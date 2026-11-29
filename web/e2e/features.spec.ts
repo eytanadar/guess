@@ -945,33 +945,42 @@ test("streamFrom applies Gephi streaming events to the graph", async ({ page }) 
   expect(await lastError(page)).toBeNull();
 });
 
-test("boxes and ellipses, upright or turned, enclose their groups", async ({ page }) => {
+test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
   await boot(page);
-  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)");
+  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept9', 'blob', connect=true, strokecolor=red, strokewidth=2)");
   const shapes = await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     return r.hulls.map((h: any) => {
-      const out = r.hullOutline(h);
-      // every member's centre is inside the outline (crossing-number test)
+      const rings = r.hullOutline(h), out = rings[0];
+      // every member's centre is inside the outline (crossing-number test over all rings)
       const inside = (x: number, y: number) => {
         let k = false;
-        for (let i = 0, j = out.length - 1; i < out.length; j = i++) {
-          const [xi, yi] = out[i], [xj, yj] = out[j];
-          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) k = !k;
-        }
+        for (const ring of rings)
+          for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [xi, yi] = ring[i], [xj, yj] = ring[j];
+            if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) k = !k;
+          }
         return k;
       };
       const all = h.nodes.map((id: number) => r.nodes.get(id)).every((n: any) => inside(n.x + n.w / 2, n.y + n.h / 2));
       const upright = out.length === 4 && out.every((p: number[], i: number) => p[0] === out[(i + 1) % 4][0] || p[1] === out[(i + 1) % 4][1]);
-      return { sh: h.sh ?? "hull", rot: !!h.rot, points: out.length, all, upright };
+      return { sh: h.sh ?? "hull", rot: !!h.rot, points: h.sh === "blob" ? out.length > 20 : out.length, all, upright, pieces: rings.length };
     });
   });
   expect(shapes).toEqual([
-    { sh: "ellipse", rot: true, points: 72, all: true, upright: false },
-    { sh: "box", rot: true, points: 4, all: true, upright: expect.any(Boolean) },
-    { sh: "box", rot: false, points: 4, all: true, upright: true },
+    { sh: "ellipse", rot: true, points: 72, all: true, upright: false, pieces: 1 },
+    { sh: "box", rot: true, points: 4, all: true, upright: expect.any(Boolean), pieces: 1 },
+    { sh: "box", rot: false, points: 4, all: true, upright: true, pieces: 1 },
+    { sh: "blob", rot: true, points: true, all: true, upright: false, pieces: expect.any(Number) },
+    { sh: "blob", rot: true, points: true, all: true, upright: false, pieces: 1 },
   ]);
   await page.screenshot({ path: test.info().outputPath("shapes.png") });
+  // hovering a hull in the output highlights it (and its nodes)
+  await run(page, "d");
+  await page.locator(".result").last().getByText(/<blob/).hover();
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.hl.hulls])).toHaveLength(1);
+  expect(await page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size)).toBeGreaterThan(5);
+  await page.screenshot({ path: test.info().outputPath("hover.png") });
 });
 
 test("the graph's cursor shows what a click or drag would do, before pressing", async ({ page }) => {

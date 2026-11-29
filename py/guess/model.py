@@ -332,6 +332,15 @@ class GSet(list):
         return r
 
     # helpers ----------------------------------------------------------
+    def encircle(self, shape=None, color=None, **look):
+        """s.encircle("blob") draws a shape around the set's nodes, as
+        encircle(s, ...) does; again on the same nodes, it changes that shape."""
+        g = next((x._g for x in elements_of(self)), None)
+        fn = next((l.ns["encircle"] for l in getattr(g, "listeners", ()) if "encircle" in getattr(l, "ns", {})), None)
+        if fn is None:
+            raise GuessError("encircle needs a set of nodes or edges")
+        return fn(self, shape, color, **look)
+
     def sortBy(self, field, descending=False):
         return sort_by(self, field, descending)
 

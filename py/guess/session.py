@@ -25,6 +25,7 @@ import traceback
 from . import colors, compiler, runtime
 from . import colors as colors_mod
 from .model import (EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal, Node)
+from .visuals import ConvexHull
 
 MAX_ITEMS = 500
 _MISSING = object()
@@ -456,6 +457,8 @@ class Session:
                     self.view.refresh_legends()     # legendFor legends follow the colours
                 except Exception:   # noqa: BLE001 - a stale legend must never break a command
                     pass
+                if any(h._query for h in self.view.hulls.values()):
+                    self.view.dirty = True          # live hulls re-run their queries (any field may have changed)
             self.flush()
         return ok
 
@@ -1282,28 +1285,34 @@ class Session:
         {title, lines, items, colors?}. Only side-effect-free expressions are
         evaluated (names, constants, comparisons, & | and or not in, tuples;
         no calls), and nothing is recorded."""
-        import ast
         expr = str(expr).strip()
+        ok, value = self._plain_eval(expr)
+        return self._peek_value(expr, value) if ok else None
+
+    def _plain_eval(self, expr):
+        """(True, value) for a side-effect-free expression (as peek allows),
+        else (False, None). Prints nothing and records nothing."""
+        import ast
         if not expr or len(expr) > 400:
-            return None
+            return False, None
         try:
             tree = ast.parse(expr, mode="eval")
         except SyntaxError:
-            return None
+            return False, None
         ok = (ast.Expression, ast.Name, ast.Load, ast.Constant, ast.Compare, ast.BoolOp, ast.And, ast.Or,
               ast.BinOp, ast.BitAnd, ast.BitOr, ast.UnaryOp, ast.Not, ast.USub, ast.Tuple, ast.List,
               ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.In, ast.NotIn, ast.Is, ast.IsNot,
               ast.Attribute)
         for node in ast.walk(tree):
             if not isinstance(node, ok):
-                return None
+                return False, None
             if isinstance(node, ast.BinOp) and not isinstance(node.op, (ast.BitAnd, ast.BitOr)):
-                return None
+                return False, None
             if isinstance(node, ast.Attribute) and (node.attr.startswith("_") or not isinstance(node.value, ast.Name)):
-                return None
+                return False, None
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         if any(n.startswith("__") for n in names):
-            return None
+            return False, None
         try:
             self._prepare_fields(names)
             code = compiler.compile_gython(f"__peek__ = ({expr})", is_protected=None, interactive=False)
@@ -1316,8 +1325,8 @@ class Session:
             finally:
                 sys.stdout = old_out
         except Exception:  # noqa: BLE001 - a hover must never fail loudly
-            return None
-        return self._peek_value(expr, value)
+            return False, None
+        return True, value
 
     def cluster_info(self, field):
         """For the Cluster tool: the nodes labelled in `field` ([[id, value], ...]),
@@ -1477,14 +1486,19 @@ class Session:
                 self.flush()        # whatever it touched is redrawn as it was
 
     def _peek_value(self, expr, value):
-        def item(x):
-            return ["n" if isinstance(x, Node) else "e", x._id]
+        item = _item
         if isinstance(value, (Node, Edge)):
             return {"title": f"{expr}: {value!r}", "lines": [], "items": [item(value)]}
         if isinstance(value, Field):
             return self._peek_field(expr, value)
-        if isinstance(value, (GSet, list, tuple, set, frozenset, dict)) and _contains_elements(value):
+        if isinstance(value, ConvexHull) or (isinstance(value, (GSet, list, tuple, set, frozenset, dict))
+                                             and _contains_elements(value)):
             els = list(_walk_elements(value))
+            hulls = [x for x in els if isinstance(x, ConvexHull)]
+            els = [x for x in els if not isinstance(x, ConvexHull)]
+            if isinstance(value, ConvexHull):
+                return {"title": f"{expr}: {value!r}", "lines": [", ".join(x._name for x in els[:12]) + (" …" if len(els) > 12 else "")],
+                        "items": [item(value)] + [item(x) for x in els[:MAX_EXTRA]]}
             nodes = sum(1 for x in els if isinstance(x, Node))
             what = ", ".join(p for p in (f"{nodes} node{'s' * (nodes != 1)}" if nodes else "",
                                          f"{len(els) - nodes} edge{'s' * (len(els) - nodes != 1)}"
@@ -1495,7 +1509,7 @@ class Session:
             import re
             same = ann and re.sub(r"\W", "", ann.replace('"', "'")) == re.sub(r"\W", "", expr.replace('"', "'"))
             return {"title": f"{expr} — {what} now" + (f" ({ann})" if ann and not same else ""),
-                    "lines": lines, "items": [item(x) for x in els[:MAX_EXTRA]]}
+                    "lines": lines, "items": [item(x) for x in hulls + els[:MAX_EXTRA]]}
         if isinstance(value, GSet):
             return {"title": f"{expr} — empty now", "lines": [], "items": []}
         return {"title": f"{expr} = {_safe_repr(value)[:200]}", "lines": [], "items": []}
@@ -1578,15 +1592,23 @@ def _custom_repr(value):
 def _all_items(value, limit=MAX_EXTRA):
     out = []
     for x in _walk_elements(value):
-        out.append(["n" if isinstance(x, Node) else "e", x._id])
+        out.append(_item(x))
         if len(out) >= limit:
             break
     return out
 
 
+def _item(x):
+    """An element's (or a hull's) reference for highlighting in the page."""
+    return ["n" if isinstance(x, Node) else "e" if isinstance(x, Edge) else "h", x._id]
+
+
 def _walk_elements(value, depth=0):
     if isinstance(value, (Node, Edge)):
         yield value
+    elif isinstance(value, ConvexHull):
+        yield value            # highlighted as a shape, along with its nodes
+        yield from value._nodes
     elif depth < 20 and isinstance(value, dict):
         for k, v in value.items():
             yield from _walk_elements(k, depth + 1)
@@ -1669,6 +1691,8 @@ def segment(value, depth=0, limit=MAX_ITEMS):
         return {"n": value._id, "t": value._name}
     if isinstance(value, Edge):
         return edge_seg(value)
+    if isinstance(value, ConvexHull):
+        return {"g": [repr(value)], "x": _all_items(value)}
     if isinstance(value, Field):
         return f"{value.name}"
     if isinstance(value, LinkedStr) and value.linked:
@@ -1994,7 +2018,7 @@ def _contains_elements(seq, depth=0):
     if isinstance(seq, dict):
         seq = [x for kv in seq.items() for x in kv]
     for x in seq:
-        if isinstance(x, (Node, Edge)):
+        if isinstance(x, (Node, Edge, ConvexHull)):
             return True
         if isinstance(x, LinkedStr) and x.linked:
             return True

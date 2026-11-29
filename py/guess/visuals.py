@@ -15,30 +15,52 @@ from .model import NODE, Edge, GSet, GuessError, Node, elements_of
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
 
 
-HULL_SHAPES = ("hull", "box", "ellipse")
+HULL_SHAPES = ("hull", "box", "ellipse", "blob")
 
 
 def _hull_shape(shape):
     s = str(shape).lower()
     if s not in HULL_SHAPES:
-        raise GuessError('the shape around a group is "hull", "box" or "ellipse"')
+        raise GuessError('the shape around a group is "hull", "box", "ellipse" or "blob"')
     return s
+
+
+def _stroke_color(v):
+    return None if v is None else colors.normalize(v)
+
+
+# a hull's look: name -> (default, how a new value is checked); undo and saving go through this
+_HULL_LOOK = {"shape": ("hull", _hull_shape), "rotate": (False, bool), "padding": (6.0, float),
+              "connect": (False, bool), "strokecolor": (None, _stroke_color), "strokewidth": (1.0, float),
+              "visible": (True, bool)}
 
 
 class ConvexHull:
     """A shaded shape around a group of nodes: its convex hull (the default),
-    a box or an ellipse, either upright or turned to fit the group (rotate).
-    Returned by encircle and encircleBy; .color, .shape, .rotate and
-    .padding can be changed, and removeConvexHull(h) takes it away."""
+    a box or an ellipse, either upright or turned to fit the group (rotate),
+    or a blob (metaballs: a soft outline that hugs the nodes, in pieces if
+    the group is spread out, or one piece with connect=true).
+    Returned by encircle and encircleBy (and a set's .encircle()); .color
+    (the fill), .strokecolor (None: a darker fill), .strokewidth (0: no
+    outline), .shape, .rotate, .padding, .connect and .visible can be
+    changed, and removeConvexHull(h) takes it away. Made from a query string
+    (encircle("dept == 'dept3'")) it is live: .query, re-run whenever the
+    graph changes. Hovering it in the console highlights it and its nodes."""
 
-    def __init__(self, view, hid, nodes, color, shape="hull", rotate=False, padding=6):
+    def __init__(self, view, hid, nodes, color, shape="hull", rotate=False, padding=6, query=None, **look):
         object.__setattr__(self, "_view", view)
+        object.__setattr__(self, "_query", query)
         object.__setattr__(self, "_id", hid)
         object.__setattr__(self, "_nodes", nodes)
         object.__setattr__(self, "_color", colors.normalize(color))
-        object.__setattr__(self, "_shape", _hull_shape(shape))
-        object.__setattr__(self, "_rotate", bool(rotate))
-        object.__setattr__(self, "_pad", float(padding))
+        object.__setattr__(self, "_look", {k: d for k, (d, _) in _HULL_LOOK.items()})
+        for k, v in dict(look, shape=shape, rotate=rotate, padding=padding).items():
+            self._set(k, v)
+
+    def _set(self, name, value):
+        if name not in _HULL_LOOK:
+            raise GuessError(f"convex hulls have no setting '{name}' ({', '.join(['color', *_HULL_LOOK])})")
+        self._look[name] = _HULL_LOOK[name][1](value)
 
     @property
     def nodes(self):
@@ -49,43 +71,50 @@ class ConvexHull:
         return self._color
 
     @property
-    def shape(self):
-        return self._shape
+    def query(self):
+        return self._query
 
-    @property
-    def rotate(self):
-        return self._rotate
-
-    @property
-    def padding(self):
-        return self._pad
+    def __getattr__(self, name):
+        if name in _HULL_LOOK:
+            return self._look[name]
+        raise AttributeError(name)
 
     def __setattr__(self, name, value):
         if name == "color":
             object.__setattr__(self, "_color", colors.normalize(value))
-        elif name == "shape":
-            object.__setattr__(self, "_shape", _hull_shape(value))
-        elif name == "rotate":
-            object.__setattr__(self, "_rotate", bool(value))
-        elif name == "padding":
-            object.__setattr__(self, "_pad", float(value))
         else:
-            raise GuessError(f"convex hulls have no settable attribute '{name}' (color, shape, rotate, padding)")
+            self._set(name, value)
         self._view.changed()
 
+    def changed_look(self):
+        """The settings that differ from the defaults (for saving)."""
+        return {k: v for k, v in self._look.items() if v != _HULL_LOOK[k][0]}
+
     def __repr__(self):
-        kind = "hull" if self._shape == "hull" else ("turned " if self._rotate else "") + self._shape
-        return f"<{kind} {self._id}: {len(self._nodes)} nodes>"
+        sh, rot = self._look["shape"], self._look["rotate"]
+        kind = sh if sh in ("hull", "blob") else ("turned " if rot else "") + sh
+        if sh == "blob" and self._look["connect"]:
+            kind = "connected blob"
+        live = f", live: {self._query}" if self._query else ""
+        hidden = ", hidden" if not self._look["visible"] else ""
+        return f"<{kind} {self._id}: {len(self._nodes)} nodes{live}{hidden}>"
 
     def record(self):
         rgb, a = colors.to_rgba_int(self._color)
+        L = self._look
         r = {"i": self._id, "nodes": [n._id for n in self._nodes], "c": rgb, "a": a}
-        if self._shape != "hull":
-            r["sh"] = self._shape
-        if self._rotate:
+        if L["shape"] != "hull":
+            r["sh"] = L["shape"]
+        if L["rotate"]:
             r["rot"] = True
-        if self._pad != 6:
-            r["pad"] = self._pad
+        if L["padding"] != 6:
+            r["pad"] = L["padding"]
+        if L["connect"]:
+            r["join"] = True
+        if L["strokecolor"] is not None:
+            r["sc"], r["sa"] = colors.to_rgba_int(L["strokecolor"])
+        if L["strokewidth"] != 1:
+            r["sw"] = L["strokewidth"]
         return r
 
 
@@ -295,7 +324,7 @@ class View:
 
     def capture(self):
         """Everything undo needs to put the view back as it is now."""
-        return {"hulls": [(h, h._color, list(h._nodes), (h._shape, h._rotate, h._pad)) for h in self.hulls.values()],
+        return {"hulls": [(h, h._color, list(h._nodes), dict(h._look)) for h in self.hulls.values()],
                 "legends": [(lg, list(lg._entries), lg._ramp, lg._auto) for lg in self.legends.values()],
                 "background": self.background, "image": self.image, "arrow": dict(self.arrow),
                 "curvature": self.curvature, "edge_color": self.edge_color, "labels": dict(self.labels),
@@ -310,13 +339,9 @@ class View:
 
     def restore(self, snap):
         self.hulls = {}
-        for h, color, nodes, *look in snap["hulls"]:
+        for h, color, nodes, look in snap["hulls"]:
             object.__setattr__(h, "_color", color)
-            if look:
-                shape, rotate, pad = look[0]
-                object.__setattr__(h, "_shape", shape)
-                object.__setattr__(h, "_rotate", rotate)
-                object.__setattr__(h, "_pad", pad)
+            h._look.update(look)
             h._nodes[:] = nodes
             self.hulls[h._id] = h
         self.legends = {}
@@ -349,8 +374,13 @@ class View:
         live = self.session.graph._node_ids
         hulls = []
         for h in self.hulls.values():
+            if h._query:
+                ok, nodes = self.session._query_nodes(h._query)
+                if ok:
+                    h._nodes[:] = nodes
             h._nodes[:] = [n for n in h._nodes if live.get(n._id) is n]
-            hulls.append(h.record())
+            if h._look["visible"]:
+                hulls.append(h.record())
         bg = None if self.background is None else colors.to_rgba_int(self.background, (255, 255, 255, 255))[0]
         return {"type": "overlay", "background": bg, "image": self.image, "arrow": self.arrow,
                 "curvature": self.curvature, "edgeColor": self.edge_color, "directedStyle": self.directed,
@@ -381,35 +411,77 @@ def install(session):
                 if id(n) not in seen:
                     seen.add(id(n))
                     nodes.append(n)
-        if not nodes:
-            raise GuessError("a shape around a group needs nodes or edges")
         return nodes
 
-    def _make_hull(seq, color, shape, rotate, padding):
-        h = ConvexHull(view, view.next_id(), _hull_nodes(seq), color, shape, rotate, padding)
+    def _query_nodes(expr):
+        """(True, nodes) for a live hull's query (plain queries only), else (False, None)."""
+        ok, value = session._plain_eval(expr)
+        if not ok or isinstance(value, (str, int, float, bool)) or value is None:
+            return False, None
+        return True, _hull_nodes(value)
+    session._query_nodes = _query_nodes
+
+    # a new shape's look; reusing one changes only what is given
+    _NEW = {"shape": "ellipse", "rotate": True, "padding": 10}
+
+    def encircle(seq, shape=None, color=None, **look):
+        """encircle(seq) draws a shaded ellipse around a group of nodes (edges
+        contribute their endpoints), turned to fit it; encircle(seq, "box") a
+        box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
+        outline hugging the nodes (metaballs), in one piece with connect=true
+        (bridged along the shortest links between members). Also as a set's
+        method: (dept == 'dept3').encircle("blob").
+        Settings: rotate=false keeps a box or ellipse upright; padding= is the
+        room left around the nodes; strokecolor= (default a darker fill) and
+        strokewidth= (0: none) style the outline; visible=false hides it.
+        Without a color, each group gets its own (light) colour.
+        A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
+        shape: its nodes are whatever the query matches as the graph changes.
+        Encircling the same nodes (or the same query) again changes that shape
+        instead of adding another: only the settings given change.
+        Returns the shape: .color, .strokecolor, .strokewidth, .shape,
+        .rotate, .padding, .connect and .visible change it;
+        removeConvexHull(hull) removes it and removeConvexHulls() removes
+        them all."""
+        if shape is not None:
+            look["shape"] = shape
+        query = None
+        if isinstance(seq, str):
+            query = seq.strip()
+            ok, nodes = _query_nodes(query)
+            if not ok:
+                raise GuessError(f"encircle(\"{query}\"): a live shape needs a plain query "
+                                 "(names, fields, comparisons, & | not; no calls)")
+            same = [h for h in view.hulls.values() if h._query == query]
+        else:
+            nodes = _hull_nodes(seq)
+            if not nodes:
+                raise GuessError("a shape around a group needs nodes or edges")
+            key = {id(n) for n in nodes}
+            same = [h for h in view.hulls.values() if not h._query and {id(n) for n in h._nodes} == key]
+        if same:
+            h = same[0]
+            for k, v in look.items():
+                h._set(k, v)
+            if color is not None:
+                object.__setattr__(h, "_color", colors.normalize(color))
+            view.changed()
+            return h
+        if color is None:
+            pal = colors.distinctColors(12)
+            color = f"{pal[len(view.hulls) % len(pal)]},55"
+        h = ConvexHull(view, view.next_id(), nodes, color, query=query, **{**_NEW, **look})
         view.hulls[h._id] = h
         view.changed()
         return h
 
-    def encircle(seq, shape="ellipse", color=None, rotate=True, padding=10):
-        """encircle(seq) draws a shaded ellipse around a group of nodes (edges
-        contribute their endpoints), turned to fit it; encircle(seq, "box") a
-        box, encircle(seq, "hull") the convex hull. rotate=false keeps a box
-        or ellipse upright; padding= is the room left around the nodes.
-        Without a color, each group gets its own (light) colour. Returns the
-        shape: .color, .shape, .rotate and .padding change it;
-        removeConvexHull(hull) removes it and removeConvexHulls() removes
-        them all."""
-        if color is None:
-            pal = colors.distinctColors(12)
-            color = f"{pal[len(view.hulls) % len(pal)]},55"
-        return _make_hull(seq, color, shape, rotate, padding)
-
-    def encircleBy(field, shape="ellipse", rotate=True, padding=10, smallest=2):
+    def encircleBy(field, shape="ellipse", smallest=2, **look):
         """encircleBy(field) draws one shape around each group of nodes that
         share a value of a node field (with at least `smallest` members), each
-        in its own colour: encircleBy(louvain_class), encircleBy(dept, "box").
-        Returns the shapes; removeConvexHulls() removes them."""
+        in its own colour: encircleBy(louvain_class), encircleBy(dept, "box"),
+        encircleBy(dept, "blob", connect=true). The other settings (rotate,
+        padding, connect, strokecolor, strokewidth, visible) are as in
+        encircle. Returns the shapes; removeConvexHulls() removes them."""
         from .model import NODE, as_field, group_by
         f = as_field(session.graph, field, "encircleBy")
         if f.kind != NODE:
@@ -417,8 +489,7 @@ def install(session):
         groups = [grp for grp in sorted(group_by(f.elements(), f), key=len, reverse=True)
                   if len(grp) >= int(smallest) and f.get(grp[0]) not in (None, "")]
         pal = colors.distinctColors(max(1, min(len(groups), 24)))
-        out = [_make_hull(grp, f"{pal[i % len(pal)]},55", shape, rotate, padding) for i, grp in enumerate(groups)]
-        return out
+        return [encircle(grp, shape, f"{pal[i % len(pal)]},55", **look) for i, grp in enumerate(groups)]
 
     def removeConvexHull(hull):
         """removeConvexHull(hull) removes one shape drawn by encircle."""

@@ -278,7 +278,7 @@ export class Renderer {
   /** render on demand: only frames where something changed are drawn */
   private needsRender = true;
   private labelsDirty = true;
-  private hl = { nodes: new Set<number>(), edges: new Set<number>() };
+  private hl = { nodes: new Set<number>(), edges: new Set<number>(), hulls: new Set<number>() };
   private tween: { from: number[]; to: number[]; t0: number; ms: number } | null = null;
   // the last center() request, so a panel or chart that opens just after it
   // (and shrinks the graph area) doesn't leave the graph cut off
@@ -344,7 +344,7 @@ export class Renderer {
     this.nodes = new Map(nodes.map((n) => [n.i, n]));
     this.edges = new Map(edges.map((e) => [e.i, e]));
     this.order = nodes.map((n) => n.i);
-    this.hl = { nodes: new Set(), edges: new Set() };
+    this.hl = { nodes: new Set(), edges: new Set(), hulls: new Set() };
     this.selection.clear();
     this.curvesDirty = true;
     this.invalidate(true);
@@ -617,8 +617,8 @@ export class Renderer {
     this.needsRender = true;
   }
 
-  highlight(nodes: Iterable<number>, edges: Iterable<number>) {
-    this.hl = { nodes: new Set(nodes), edges: new Set(edges) };
+  highlight(nodes: Iterable<number>, edges: Iterable<number>, hulls: Iterable<number> = []) {
+    this.hl = { nodes: new Set(nodes), edges: new Set(edges), hulls: new Set(hulls) };
     this.drawOverlay();
   }
 
@@ -887,29 +887,38 @@ export class Renderer {
     }
   }
 
-  /** The outline of a hull record: its convex hull, box or ellipse (upright or turned to fit). */
-  hullOutline(h: HullRec): [number, number][] {
-    const pts: [number, number][] = [];
+  /** The outline of a hull record as rings: its convex hull, box or ellipse
+   *  (upright or turned to fit) is one ring; a blob may be several, and rings
+   *  inside another are holes. */
+  hullOutline(h: HullRec): [number, number][][] {
     const pad = h.pad ?? 6;
-    for (const id of h.nodes) {
-      const n = this.nodes.get(id);
-      if (!n || !n.v) continue;
+    const vis = h.nodes.map((id) => this.nodes.get(id)).filter((n): n is NodeRec => !!n && !!n.v);
+    if (!vis.length) return [];
+    if (h.sh === "blob") return blobOutline(vis.map((n) => [n.x + n.w / 2, n.y + n.h / 2, Math.max(n.w, n.h) / 2 + pad]), !!h.join);
+    const pts: [number, number][] = [];
+    for (const n of vis)
       pts.push([n.x - pad, n.y - pad], [n.x + n.w + pad, n.y - pad],
                [n.x - pad, n.y + n.h + pad], [n.x + n.w + pad, n.y + n.h + pad]);
-    }
-    if (!pts.length) return [];
-    return groupOutline(pts, h.sh ?? "hull", !!h.rot);
+    return [groupOutline(pts, h.sh ?? "hull", !!h.rot)];
   }
 
   private drawHulls() {
     const g = this.hullG;
     g.clear();
     for (const h of this.hulls) {
-      const hull = this.hullOutline(h);
-      if (!hull.length) continue;
-      g.poly(hull.flat());
-      g.fill({ color: h.c, alpha: h.a });
-      g.stroke({ width: 1, color: darken(h.c), alpha: Math.min(1, h.a + 0.2), join: "round" });
+      const rings = this.hullOutline(h);
+      const holes = rings.map((r, i) => rings.some((o, j) => j !== i && inPolygon(r[0], o)));
+      rings.forEach((r, i) => {
+        if (holes[i]) return;
+        g.poly(r.flat());
+        g.fill({ color: h.c, alpha: h.a });
+        for (const [j, q] of rings.entries()) if (holes[j] && inPolygon(q[0], r)) g.poly(q.flat()).cut();
+      });
+      const sw = h.sw ?? 1;
+      if (sw > 0) for (const r of rings) {
+        g.poly(r.flat());
+        g.stroke({ width: sw, color: h.sc ?? darken(h.c), alpha: h.sc != null ? h.sa ?? 1 : Math.min(1, h.a + 0.2), join: "round" });
+      }
     }
   }
 
@@ -1623,6 +1632,15 @@ export class Renderer {
       g.fill({ color: SELECT, alpha: 0.08 });
       g.stroke({ width: 1.25 * px, color: SELECT, alpha: 0.9 });
     }
+    // a hull hovered in the console: its outline, traced in the highlight colour
+    for (const h of this.hulls) {
+      if (!this.hl.hulls.has(h.i)) continue;
+      for (const r of this.hullOutline(h)) {
+        g.poly(r.flat());
+        g.fill({ color: HIGHLIGHT, alpha: 0.12 });
+        g.stroke({ width: 3 * px, color: HIGHLIGHT, alpha: 1, join: "round" });
+      }
+    }
     if (!this.hl.nodes.size && !this.hl.edges.size) return;
     // hidden elements hovered elsewhere (console, table, chart): a ghost, dashed, so it's clear they're there
     const dash = 5 * px, gap = 4 * px;
@@ -2076,8 +2094,11 @@ export class Renderer {
       }
     }
     for (const h of this.hulls) {
-      const outline = this.hullOutline(h);
-      if (outline.length) out.push(`<polygon points="${outline.map((p) => p.map((v) => v.toFixed(2)).join(",")).join(" ")}" fill="${col(h.c)}" fill-opacity="${h.a}" stroke="${col(darken(h.c))}"/>`);
+      const rings = this.hullOutline(h).filter((r) => r.length);
+      const d = rings.map((r) => "M" + r.map((p) => p.map((v) => v.toFixed(2)).join(",")).join("L") + "Z").join("");
+      const sw = h.sw ?? 1;
+      const stroke = sw > 0 ? `stroke="${col(h.sc ?? darken(h.c))}" stroke-opacity="${h.sc != null ? h.sa ?? 1 : Math.min(1, h.a + 0.2)}" stroke-width="${sw}"` : `stroke="none"`;
+      if (d) out.push(`<path d="${d}" fill-rule="evenodd" fill="${col(h.c)}" fill-opacity="${h.a}" ${stroke}/>`);
     }
     const ink = this.labelColor;
     const dash = (d: { st: string; w: number }) =>
@@ -2239,6 +2260,127 @@ export function groupOutline(points: [number, number][], shape: string, rotate: 
     out.push(back(cu + k * a0 * Math.cos(t), cv + k * b0 * Math.sin(t)));
   }
   return out;
+}
+
+/** Metaball outline around circles [cx, cy, r]: each circle adds a smooth
+ *  bump (1 - d²/R²)² with R = 2r, and the outline is where the sum reaches
+ *  9/16, so a lone node gets a circle of radius r and close nodes melt together.
+ *  join bridges the circles along their minimum spanning tree (a bump around
+ *  each segment, half the smaller radius thick), so the blob is one piece.
+ *  Traced with marching squares; returns closed rings (holes included). */
+export function blobOutline(circles: [number, number, number][], join = false): [number, number][][] {
+  const T = 0.5625;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, rmin = Infinity;
+  for (const [x, y, r] of circles) {
+    x0 = Math.min(x0, x - 2 * r); x1 = Math.max(x1, x + 2 * r);
+    y0 = Math.min(y0, y - 2 * r); y1 = Math.max(y1, y + 2 * r);
+    rmin = Math.min(rmin, r);
+  }
+  const cell = Math.max(rmin / 3, (x1 - x0) / 240, (y1 - y0) / 240, 1e-6);
+  x0 -= cell; y0 -= cell;
+  const nx = Math.ceil((x1 - x0) / cell) + 2, ny = Math.ceil((y1 - y0) / cell) + 2;   // grid points
+  const f = new Float32Array(nx * ny);
+  for (const [cx, cy, r] of circles) {
+    const R = 2 * r, R2 = R * R;
+    const i0 = Math.max(0, Math.floor((cx - R - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((cx + R - x0) / cell));
+    const j0 = Math.max(0, Math.floor((cy - R - y0) / cell)), j1 = Math.min(ny - 1, Math.ceil((cy + R - y0) / cell));
+    for (let j = j0; j <= j1; j++) {
+      const dy = y0 + j * cell - cy;
+      for (let i = i0; i <= i1; i++) {
+        const dx = x0 + i * cell - cx, q = 1 - (dx * dx + dy * dy) / R2;
+        if (q > 0) f[j * nx + i] += q * q;
+      }
+    }
+  }
+  if (join) for (const [a, b] of spanningTree(circles)) {
+    const [ax, ay, ar] = circles[a], [bx, by, br] = circles[b];
+    const R = Math.min(ar, br), R2 = R * R, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + R - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(ay, by) - R - y0) / cell)), j1 = Math.min(ny - 1, Math.ceil((Math.max(ay, by) + R - y0) / cell));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const px = x0 + i * cell - ax, py = y0 + j * cell - ay;
+        const t = Math.max(0, Math.min(1, (px * dx + py * dy) / L2));
+        const ex = px - t * dx, ey = py - t * dy, q = 1 - (ex * ex + ey * ey) / R2;
+        if (q > 0) f[j * nx + i] += q * q;
+      }
+    }
+  }
+  const at = (i: number, j: number) => f[j * nx + i];
+  // a crossing on a grid edge: horizontal (i,j)-(i+1,j) is 2k, vertical (i,j)-(i,j+1) is 2k+1
+  const pts = new Map<number, [number, number]>();
+  const cross = (i: number, j: number, vert: boolean): number => {
+    const key = 2 * (j * nx + i) + (vert ? 1 : 0);
+    if (!pts.has(key)) {
+      const a = at(i, j), b = vert ? at(i, j + 1) : at(i + 1, j), t = (T - a) / (b - a);
+      pts.set(key, vert ? [x0 + i * cell, y0 + (j + t) * cell] : [x0 + (i + t) * cell, y0 + j * cell]);
+    }
+    return key;
+  };
+  const next = new Map<number, number[]>();
+  const link = (a: number, b: number) => {
+    (next.get(a) ?? next.set(a, []).get(a)!).push(b);
+    (next.get(b) ?? next.set(b, []).get(b)!).push(a);
+  };
+  for (let j = 0; j < ny - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const v0 = at(i, j) >= T, v1 = at(i + 1, j) >= T, v2 = at(i + 1, j + 1) >= T, v3 = at(i, j + 1) >= T;
+      const e: number[] = [];   // crossed edges in order bottom, right, top, left
+      if (v0 !== v1) e.push(cross(i, j, false));
+      if (v1 !== v2) e.push(cross(i + 1, j, true));
+      if (v3 !== v2) e.push(cross(i, j + 1, false));
+      if (v0 !== v3) e.push(cross(i, j, true));
+      if (e.length === 2) link(e[0], e[1]);
+      else if (e.length === 4) {   // a saddle: the centre decides which corners join
+        const centreIn = (at(i, j) + at(i + 1, j) + at(i + 1, j + 1) + at(i, j + 1)) / 4 >= T;
+        if (centreIn === v0) { link(e[0], e[1]); link(e[2], e[3]); } else { link(e[3], e[0]); link(e[1], e[2]); }
+      }
+    }
+  }
+  const rings: [number, number][][] = [];
+  const done = new Set<number>();
+  for (const start of next.keys()) {
+    if (done.has(start)) continue;
+    const ring: [number, number][] = [];
+    let prev = -1, cur = start;
+    while (!done.has(cur)) {
+      done.add(cur);
+      ring.push(pts.get(cur)!);
+      const nb = next.get(cur)!;
+      const nxt = nb[0] !== prev ? nb[0] : nb[1];
+      prev = cur; cur = nxt;
+    }
+    if (ring.length >= 3) rings.push(ring);
+  }
+  return rings;
+}
+
+/** Prim's minimum spanning tree over circle centres, as index pairs. */
+function spanningTree(c: [number, number, number][]): [number, number][] {
+  const n = c.length, best = new Float64Array(n).fill(Infinity), from = new Int32Array(n), done = new Uint8Array(n), out: [number, number][] = [];
+  let cur = 0;
+  for (let k = 1; k < n; k++) {
+    done[cur] = 1;
+    let nxt = -1;
+    for (let i = 0; i < n; i++) {
+      if (done[i]) continue;
+      const d = (c[i][0] - c[cur][0]) ** 2 + (c[i][1] - c[cur][1]) ** 2;
+      if (d < best[i]) { best[i] = d; from[i] = cur; }
+      if (nxt < 0 || best[i] < best[nxt]) nxt = i;
+    }
+    out.push([from[nxt], nxt]);
+    cur = nxt;
+  }
+  return out;
+}
+
+function inPolygon([x, y]: [number, number], poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 function convexHull(points: [number, number][]): [number, number][] {

@@ -2,7 +2,7 @@
 // fields as sortable, searchable columns, linked to the graph selection, with
 // inline editing that writes Gython.
 
-type Item = ["n" | "e", number];
+type Item = ["n" | "e" | "h", number];
 
 export interface TableData {
   fields: { name: string; type: string; editable: boolean }[];

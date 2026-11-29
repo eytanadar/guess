@@ -19,7 +19,8 @@ import {
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { Seg } from "./protocol";
 
-export type Item = ["n" | "e", number];
+/** a node, an edge, or a hull (a shape drawn by encircle) */
+export type Item = ["n" | "e" | "h", number];
 
 export interface ConsoleHost {
   /** Run code; `cell` is the console cell number it belongs to. */
@@ -1430,8 +1431,10 @@ export function groupTip(t: HTMLElement): { title: string; lines: string[] } {
   const members = Array.from(box.children).filter((c) => (c as HTMLElement).dataset.k) as HTMLElement[];
   const items = collect(t);
   const nodes = items.filter((i) => i[0] === "n").length;
-  const edges = items.length - nodes;
+  const edges = items.filter((i) => i[0] === "e").length;
+  const hulls = items.length - nodes - edges;
   const parts = [];
+  if (hulls) parts.push(`${hulls} shape${hulls === 1 ? "" : "s"}`);
   if (nodes) parts.push(`${nodes} node${nodes === 1 ? "" : "s"}`);
   if (edges) parts.push(`${edges} edge${edges === 1 ? "" : "s"}`);
   const title = (t.dataset.a ? t.dataset.a + " — " : "") + (parts.join(", ") || "empty");

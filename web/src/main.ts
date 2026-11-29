@@ -518,7 +518,8 @@ async function lineAt(expr: string | null, title: string, lines: string[], ev: M
 function highlightItems(items: Item[] | null, charts = true) {
   const list = items ?? [];
   renderer.highlight(list.filter((i) => i[0] === "n").map((i) => i[1]),
-                     list.filter((i) => i[0] === "e").map((i) => i[1]));
+                     list.filter((i) => i[0] === "e").map((i) => i[1]),
+                     list.filter((i) => i[0] === "h").map((i) => i[1]));
   if (charts) dock.highlight(items);
   term.highlight(items);
   dataTable.highlight(items);
@@ -539,7 +540,7 @@ function selectItems(items: Item[], add: boolean) {
   const nodes = new Set<number>(add ? renderer.selection : []);
   for (const [k, id] of items) {
     if (k === "n") nodes.add(id);
-    else {
+    else if (k === "e") {
       const e = renderer.edges.get(id);
       if (e) nodes.add(e.s).add(e.t);
     }
@@ -1169,6 +1170,7 @@ async function itemsExpr(items: Item[], expr?: string | null): Promise<string | 
 }
 
 async function insertItems(items: Item[], expr?: string | null) {
+  items = items.filter((i) => i[0] !== "h");   // a hull stands for its nodes, listed with it
   const code = await itemsExpr(items, expr);
   if (code) term.insertAtCursor(code);
 }
@@ -1180,6 +1182,7 @@ async function targetExpr(items: Item[]): Promise<string> {
 }
 
 function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; title?: string } = {}) {
+  items = items.filter((i) => i[0] !== "h");
   if (!items.length) return;
   hideTip();
   menuExpr = opts.expr ?? null;
@@ -1259,7 +1262,7 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
   act("Insert as code", () => insertItems(items, exprHere));
   if (items.length === 1) {
     act("Show the code that changed it", async () => {
-      const info = await request<Info | null>((id) => ({ type: "describe", id, kind: items[0][0], ident: items[0][1] }));
+      const info = await request<Info | null>((id) => ({ type: "describe", id, kind: items[0][0] as "n" | "e", ident: items[0][1] }));
       const newest = info?.prov?.[0];
       if (!newest) term.note("No console cell has changed it (it is as loaded).");
       else if (!term.reveal(newest[1])) term.note(`[${newest[1]}] ${newest[2]} (no longer in the console)`);

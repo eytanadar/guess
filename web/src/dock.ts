@@ -2,7 +2,7 @@
 import type { ChartMsg, PanelRec, WidgetRec } from "./protocol";
 import type { VegaChart, VegaMsg } from "./vegachart";
 
-export type Item = ["n" | "e", number];
+export type Item = ["n" | "e" | "h", number];
 
 export interface DockHost {
   /** A widget event (click/change/slide/enter) for Python. */

@@ -49,8 +49,9 @@ export type Seg =
   /** a table (x >> table): each cell is output, so nodes in it stay linked; c: starts folded */
   | { tbl: { cols: string[]; rows: Seg[][] }; a?: string; x?: ["n" | "e", number][]; c?: number };
 
-/** sh: the shape around the group (absent: convex hull); rot: turned to fit; pad: room around the nodes */
-export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "ellipse"; rot?: boolean; pad?: number }
+/** sh: the shape around the group (absent: convex hull; blob: metaballs); join: a blob in one piece;
+ *  sc/sa: outline colour and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
+export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "ellipse" | "blob"; rot?: boolean; pad?: number; join?: boolean; sc?: number; sa?: number; sw?: number }
 
 /** k: node, edge or hull swatch; "x" a text-only line ("… 32 more") */
 export interface LegendEntry {

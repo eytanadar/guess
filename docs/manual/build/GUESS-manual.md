@@ -1944,6 +1944,58 @@ encircleBy(dept)                              # one ellipse per department
 removeConvexHulls()
 ```
 
+`"blob"` draws a soft outline that hugs the nodes, like drops of liquid
+(metaballs): nodes close together melt into one shape, a node far from the
+rest gets its own, and a ring of nodes leaves a hole in the middle.
+`padding` is how far the outline stays from each node. With
+`connect=true` the blob is one piece: thin bridges join each group along
+the shortest links between its members.
+
+```python
+encircleBy(dept, "blob")
+removeConvexHulls()
+encircleBy(dept, "blob", connect=true)
+```
+
+Every shape is filled with `color` and outlined with `strokecolor`
+(by default a darker shade of the fill) at `strokewidth` (0 for no
+outline). These can be given to `encircle` and `encircleBy` or changed
+later:
+
+```python
+b = encircle(dept == 'dept1', "blob", connect=true, strokecolor=red, strokewidth=2)
+b.color = "100,149,237,60"
+b.strokewidth = 0
+```
+
+A shape printed in the console, such as `b` or the list `encircleBy`
+returns, is linked like a set: hovering it highlights the shape and its
+nodes, and clicking it selects the nodes.
+
+Any set can draw its own shape with `.encircle(...)`, which takes the same
+settings. Calling it again on the same nodes changes that shape rather
+than adding a second one, and only the settings given change. With
+`visible=false` the shape is hidden but kept, so it can come back:
+
+```python
+(dept == 'dept3').encircle("blob")
+(dept == 'dept3').encircle(strokecolor=red, strokewidth=2)   # the same shape, restyled
+(dept == 'dept3').encircle(visible=false)                    # hidden
+(dept == 'dept3').encircle(visible=true)                     # and back
+```
+
+Given a query as a string, the shape is *live*: its nodes are whatever
+the query matches after each command, so nodes join and leave it as their
+fields change. Only plain queries can be live (names, fields, comparisons,
+`&`, `|`, `not`), not calls:
+
+```python
+h = encircle("dept == 'dept3'", "blob")
+(dept == 'dept4').dept = 'dept3'          # the blob grows to take them in
+h.query
+removeConvexHulls()
+```
+
 ![Hulls around three departments.](img/hulls.png){width=75%}
 
 ![The three shapes: `shape="hull"` (the default), `"box"` and `"ellipse"`.](img/enclosures.png){width=75%}
