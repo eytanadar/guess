@@ -14,6 +14,7 @@ def test_cross_immunity_residual_network_and_thresholds():
     a.press("Disease 1 only, to the end")
     assert not a.errors(), a.errors()
     assert a.ev("two['phase']") == "between"
+    assert a.ev("getMessages()") == []                 # the last step crossed no edges
     inf1 = a.ev("set(two['inf1'])")
     # the outbreak is exactly the cluster of occupied (u1 < phi1) edges around the first case
     occ = a.ev("occupied(1, phi1.value)")
@@ -56,6 +57,11 @@ def test_sweeps_follow_theory_and_coinfection_needs_disease_one():
     a.tab("Coinfection")
     a.press("Coinfection to the end")
     assert not a.errors(), a.errors()
+    a.press("Clear")
+    a.call("step()\nstep()")                           # disease 1's first generation: a red dot per edge crossed
+    assert a.ev("len(getMessages())") == len(a.ev("two['fresh_edges']")) > 0
+    assert len(a.ev("{m.color for m in getMessages()}")) == 1
+    a.press("Coinfection to the end")
     inf1, inf2 = a.ev("set(two['inf1'])"), a.ev("set(two['inf2'])")
     assert inf2 and inf2 <= inf1                       # disease 2 only among people who had disease 1
     a.press("Simulate: sweep φ₁ (coinfection)")

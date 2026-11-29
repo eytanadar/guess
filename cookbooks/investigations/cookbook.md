@@ -187,6 +187,9 @@ len(findCycles(6))
 subgraph(amount > 10000, "big money")
 loops = findCycles(8)
 for c in loops: print(c.annotation)
+for c in loops:
+    hops = c.difference(c.nodes)            # the cycle's transfers, in order
+    for e in hops: sendMessage(e, at=e.day - min(hops.day))
 ```
 
 **How it works.** `findCycles(maxLength)` lists the directed cycles of up
@@ -196,7 +199,11 @@ keeps only large transfers and the accounts they join (20 accounts, 19
 transfers). In that graph the only cycles left are the four planted round
 trips, of 3, 4, 5 and 6 accounts. Each loop's amounts shrink a little at
 every hop (a fee skimmed each time), and the hops run on consecutive
-days. Both are checks to apply to any cycle you find.
+days. Both are checks to apply to any cycle you find. The last lines
+send a message along each transfer of a loop, one second a day from the
+loop's first transfer: in GUESS the money then visibly goes round each
+loop, a hop a day, and comes home to the account it left (the message
+bar under the graph replays it).
 
 **Variations.** `showTime(day, field)` with a time window on the edges, or
 `colorBy(day, ...)`, shows whether a loop's transfers follow each other

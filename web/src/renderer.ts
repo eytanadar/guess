@@ -594,14 +594,16 @@ export class Renderer {
   }
 
   // ---- messages ---------------------------------------------------------------
-  /** New messages start playing from when the first of them leaves (unless already playing). */
+  /** New messages start playing from when the first of them leaves (unless already playing
+   *  others: then they follow on, as a simulation sending a step at a time expects). */
   private setMessages(list: MessageRec[]) {
     const known = new Set(this.messages.map((m) => m.i));
     const fresh = list.filter((m) => !known.has(m.i));
     this.messages = list;
     const c = this.msgClock;
     c.end = list.reduce((e, m) => Math.max(e, m.t + m.d * m.e.length), 0);
-    if (fresh.length && !c.playing) {
+    // a new batch (nothing earlier left, e.g. clearMessages() then send) restarts even while playing
+    if (fresh.length && (!c.playing || fresh.length === list.length)) {
       c.t = Math.min(...fresh.map((m) => m.t));
       this.playMessages();
     } else {

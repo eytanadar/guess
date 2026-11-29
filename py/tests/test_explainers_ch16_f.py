@@ -17,6 +17,7 @@ def test_sir_sis_in_time():
     assert a.ev("run['t']") >= 5
     for e in a.ev("run['lit']"):
         assert e.linestyle == "flow"
+    assert a.ev("len(getMessages())") == len(a.ev("run['lit']"))       # and a dot along each
     a.press("To the end")
     curve = a.ev("run['curve']")
     assert curve[-1][1] == 0 or a.ev("run['t']") == 120                # SIR ends when no one is infected

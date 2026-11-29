@@ -208,6 +208,7 @@ def start_over():
     run["newly"] = list(first)
     run["curve"] = [(0, k0 / len(names), 0.0)]
     run["theory"] = theory_curve(net, model, beta_sl.value, gamma_sl.value, k0 / len(names), MAX_T[model])
+    clearMessages()
     repaint_states()
 
 
@@ -242,6 +243,9 @@ def step_once():
         if e is not None:
             e.color, e.width, e.linestyle = NEW_EDGE, 2.6, "flow"
             run["lit"].append(e)
+    clearMessages()                                # and a dot carries each one, infector to infected
+    for v, w in used:
+        sendMessage(g.getNodeByName(v), g.getNodeByName(w), duration=0.4)
     return i_
 
 
@@ -321,6 +325,7 @@ def long_sis():
     names = sorted(adjl[net])
     seeds = [g.getNodeByName(v) for v in random.Random(5).sample(names, max(1, int(0.1 * len(names))))]
     steps = 400
+    clearMessages()
     spread(seeds, model="SIS", beta=b, gamma=c, steps=steps, show=false, seed=9)
     Node.prevalence = 0.0
     shares = {}
@@ -529,7 +534,8 @@ ui.title("SIR and SIS in time", "Networks, Sections 16.6–16.7")
 ui.layout(
     right=Column(
         Markdown("""### Degree-based approximations
-Infected nodes are red and larger; each transmission flashes along its edge.
+Infected nodes are red and larger; each transmission flashes along its edge,
+and a dot carries it from the infector.
 Node size is degree."""),
         Dropdown(list(NETS), label="Network", onChange=pick_net),
         Dropdown(["SIR", "SIS"], label="Model", onChange=pick_model),

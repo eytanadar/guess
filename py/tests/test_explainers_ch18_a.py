@@ -53,6 +53,9 @@ def test_distributed_search_strategies_and_scaling():
     assert res["Flooding"][1] > res["Walk to the best-connected neighbour"][1]
     assert res["Walk to the best-connected neighbour"][1] < res["Random walk"][1]
     assert len(a.ev("st['done']")) == 3
+    msgs = a.ev("getMessages()")                     # the last search's queries, one after another
+    assert 0 < len(msgs) == res["Walk to the best-connected neighbour"][1]
+    assert all(m1.start < m2.start for m1, m2 in zip(msgs, msgs[1:]))
     # the paced search runs and stops when found
     a.set("dropdown", "Strategy", "Random walk")
     a.press("Search")

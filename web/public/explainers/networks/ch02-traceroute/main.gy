@@ -15,6 +15,8 @@ HUB = sorted(DEG.values())[int(0.9 * len(DEG))]     # the top tenth by degree ar
 resize(degree, 5, 24)
 
 QUIET = "170,170,170,70"
+HOP = 0.4                  # seconds a packet takes per link
+REPLY = "40,170,90"        # the report coming back
 
 
 def plain():
@@ -32,6 +34,7 @@ trace = {"src": None, "dst": None, "ttl": 0, "path": []}
 def trace_click(n):
     if trace["src"] is None or trace["dst"] is not None:
         plain()
+        clearMessages()
         trace.update(src=n, dst=None, ttl=0, path=[])
         n.color = "30,30,30"
         n.labelvisible = true
@@ -57,6 +60,10 @@ def ttl_up():
     if k < len(p) - 1:
         hop.color = "230,120,30"
     hop.labelvisible = true
+    out = [g.getNodeByName(v) for v in p[:k + 1]]
+    clearMessages()
+    sendMessage(*out, duration=HOP)                                  # the probe, out to where it dies
+    sendMessage(*reversed(out), at=k * HOP, duration=HOP, color=REPLY)    # and the report, back home
 
 
 def trace_text():
@@ -73,6 +80,8 @@ def trace_text():
                      if i < len(p) - 1 else f"- TTL {i}: **AS{who}** is the destination: done")
     if k < len(p) - 1:
         lines.append("\n*Press TTL + 1 to send the next packet one hop further.*")
+    if k:
+        lines.append("\n*Watch the packet go out and the report (green) come back.*")
     return "\n".join(lines)
 
 
@@ -85,8 +94,12 @@ coverage = []
 def discover(src):
     """Every route from src to every other AS: a breadth-first tree."""
     sources.append(src)
+    depth = {src: 0}
+    clearMessages()                    # the newest source's packets fan out, a wave per hop
     for a, b in nx.bfs_edges(G0, src):
         found.add(frozenset((a, b)))
+        depth[b] = depth[a] + 1
+        sendMessage(g.getNodeByName(a), g.getNodeByName(b), at=depth[a] * 0.6, duration=0.6)
     coverage.append((len(sources), 100 * len(found) / len(ALL_EDGES)))
     draw_map()
 
@@ -140,6 +153,7 @@ def clear_map():
     sources[:] = []
     found.clear()
     coverage[:] = []
+    clearMessages()
     plain()
 
 
@@ -157,7 +171,8 @@ def map_text():
             f"the {len(ALL_EDGES)} links (**{pct:.0f}%**), though every AS was reached. "
             f"By kind: {', '.join(parts)} (hubs: the {len([v for v in DEG if DEG[v] >= HUB])} "
             f"ASes with {HUB} or more links here). Each source sees one route to each "
-            "destination, so where there are many alternatives, most of them are never seen.")
+            "destination, so where there are many alternatives, most of them are never seen. "
+            "*The moving dots are the newest source's packets, spreading out a hop at a time.*")
 
 
 def coverage_chart():
@@ -176,6 +191,7 @@ def click(n):
 def switch(title):
     mode[0] = title
     plain()
+    clearMessages()
     trace.update(src=None, dst=None, ttl=0, path=[])
     if title == "Build a map":
         draw_map()

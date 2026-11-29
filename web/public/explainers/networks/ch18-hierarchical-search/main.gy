@@ -31,6 +31,7 @@ PATH_EDGE, HOP_EDGE = "245,150,40", "255,110,30"
 HOLD, HOLD_LINE = "255,215,60", "120,80,0"
 TARGET, TARGET_LINE = "235,70,60", "100,0,0"
 TREE_LINE, TREE_HOT = "140,140,150", "245,150,40"
+HOP = 0.3                  # seconds the letter takes per hop: no longer than the fastest step
 
 net = {"alpha": 1.0, "H": 2, "seed": 1, "leaf": [], "adj": [], "edges": {}}
 msg = {"src": None, "dst": None, "at": None, "path": [], "ydist": [], "state": "ready", "timer": None,
@@ -216,6 +217,7 @@ def new_pair():
 def reset_message(src, dst):
     msg.update(src=src, dst=dst, at=src, path=[src], ydist=[social(src, dst, net["leaf"], net["H"])],
                state="ready", via=[], rnd=letter_rnd(src, dst))
+    clearMessages()
     repaint()
 
 
@@ -281,6 +283,10 @@ def hop():
         hs = [h for h in range(H) if hdist(leaf[h][nxt], leaf[h][dst]) == social(nxt, dst, leaf, H)]
         why = f"closest in hierarchy {hs[0] + 1}"
     msg["via"].append(why)
+    k = len(msg["path"]) - 1
+    # hop k leaves at k * HOP on the page's clock: if the clock has stopped (the last hop arrived) it jumps
+    # there and plays, if not this hop simply follows on, so the bar can replay the whole journey
+    sendMessage(g.getNodeByName(nm(at)), g.getNodeByName(nm(nxt)), at=k * HOP, duration=HOP)
     msg["at"] = nxt
     msg["path"].append(nxt)
     msg["ydist"].append(social(nxt, dst, leaf, H))
@@ -379,7 +385,8 @@ def letter_text():
             "Each holder passes the letter to the friend closest to the target *in any hierarchy*. The tree "
             "shows hierarchy 1; orange marks the lowest group that holds both the holder and the target, and "
             "the other hierarchies are invisible here: people close in them can sit anywhere.\n\n"
-            f"Chain (last 8): {chain}\n\n*Click a person to start there, then another for the target. "
+            f"Chain (last 8): {chain}\n\n*Watch the letter travel; the bar below the graph replays it. "
+            "Click a person to start there, then another for the target. "
             "This is the model behind the Milgram explainer's six steps (Chapter 4).*")
 
 

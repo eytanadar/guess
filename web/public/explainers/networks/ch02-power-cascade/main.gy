@@ -60,6 +60,10 @@ def draw():
             e.color = "150,150,150,160" if up else "120,120,120,35"
             e.width = 1.4 if up else 0.6
             e.linestyle = "solid"
+    clearMessages()                       # load leaving the stations that just failed, towards their neighbours
+    out = [(v, w) for v in sorted(new) for w in G0[v] if w in alive][:1000]
+    for v, w in out:
+        sendMessage(NODE[v], NODE[w], duration=0.5)
 
 
 def loads(alive):
@@ -191,7 +195,8 @@ These are **400 stations** of the Western US power grid (Watts and Strogatz's
 data; positions are a layout, not geography). Each station's **load** is how
 many shortest paths pass through it, and it can carry **(1 + α)** times its
 normal load. Colour: green = its normal load, red = its spare capacity used
-up."""),
+up. Dots run from each failing station to its neighbours: the paths it
+carried must go another way."""),
         alpha,
         Row(Button("Fail the busiest station", onClick=busiest), Button("Fail a random one", onClick=random_one)),
         Row(Button("Repair everything", onClick=reset), Button("Run 12 random failures", onClick=run_batch)),

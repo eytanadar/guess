@@ -71,6 +71,7 @@ def test_dijkstra():
     assert len(a["WINDING"]) == 2 and nx.is_connected(R)
     assert all(e.labelvisible and e.label for e in a.s.graph._edges_list())          # lengths on the roads
     a.press("Step")
+    assert a.ev("len(getMessages())") == sum(1 for _w, _n, better, _o in a.ev("dk['looked']") if better) > 0
     assert a.ev("dk['settled']") == ["Ashby"] and "Priority queue" in a.markdown() and "(guess:n" in a.markdown()
     a.press("Run")
     a.tick(40)
@@ -88,6 +89,11 @@ def test_dijkstra():
     s, t = a.ev("dk['src']"), a.ev("route['to']")
     hop, km = nx.shortest_path(R, s, t), nx.shortest_path(R, s, t, weight="km")
     assert len(km) > len(hop) and "They differ" in a.markdown()
+    arrive = {}                                                  # the race: one dot per road, the km route wins
+    for col, end in a.ev("[(m.color, m.end) for m in getMessages()]"):
+        arrive[col] = max(arrive.get(col, 0), end)
+    assert a.ev("len(getMessages())") == len(hop) + len(km) - 2 and len(arrive) == 2
+    assert arrive["50,160,80"] < arrive["70,130,230"] and abs(arrive["70,130,230"] - 6) < 1e-9
     _tab(a, "Cost")
     a.press("Simulate: list or heap")
     a.tick(8)

@@ -63,3 +63,11 @@ def test_remove_takes_one_several_or_a_list():
     assert s.run("sendMessage(v1, v9)\nremoveMessage(getMessages())") and not s.view.messages
     assert not s.run("removeMessage(v1)")
     assert "takes messages" in s.rec.of("error")[-1]["summary"]
+
+
+def test_a_cycle_goes_all_the_way_round():
+    s = _s()
+    assert s.run("c = findCycles()[0]\nm = sendMessage(c)")
+    m, c = s.ns["m"], s.ns["c"]
+    loop = [x for x in c if isinstance(x, type(m._nodes[0]))]
+    assert m._nodes[0] is m._nodes[-1] and len(m._edges) == len(loop)

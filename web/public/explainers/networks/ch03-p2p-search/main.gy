@@ -10,6 +10,7 @@ import random
 import networkx as nx
 
 PEERS, SUPERS, COPIES = 200, 20, 3
+HOP = 0.3                  # seconds a query takes per hop: no longer than the fastest step
 ttl = Slider(1, 8, 4, 1, label="hop limit (TTL)")
 results = []
 search = {"trace": [], "timer": None, "front": [], "hop": 0, "reached": {}, "messages": 0, "found": None, "origin": None}
@@ -51,6 +52,7 @@ NET = {}
 
 def build(kind):
     stop()
+    clearMessages()
     mode[0] = kind
     H = flat() if kind == "flat" else two_tier()
     peers = sorted(v for v in H if H.nodes[v]["tier"] == "peer")
@@ -89,6 +91,7 @@ def start(n):
         return
     stop()
     dress()
+    clearMessages()
     G = NET["G"]
     if mode[0] == "flat":
         search.update(front=[(n.name, None)], hop=0, reached={n.name: 0}, messages=0, found=None, origin=n.name,
@@ -98,6 +101,7 @@ def start(n):
         search.update(front=[(sup, None)], hop=1, reached={n.name: 0, sup: 1}, messages=1, found=None, origin=n.name,
                       trace=[(0, 0, 1), (1, 1, 2)])
         check(sup, 1)
+        sendMessage(n, g.getNodeByName(sup), duration=HOP)
     n.color = "20,20,20"
     n.width = n.height = 24
     search["timer"] = everyPaced(spread_one, slow=1.0, fast=0.35, ramp=2)
@@ -138,6 +142,8 @@ def spread_one():
                 e.width = 3
                 e.linestyle = "flow"
             search["messages"] += 1
+            # hop h's queries leave at h * HOP: the page's clock jumps there once the last hop's have arrived
+            sendMessage(g.getNodeByName(v), g.getNodeByName(w), at=search["hop"] * HOP, duration=HOP)
             if w not in search["reached"]:
                 search["reached"][w] = search["hop"] + 1
                 nxt.append((w, v))
@@ -182,7 +188,8 @@ def now_text():
     f = search["found"]
     where = (f"**found** at hop {f[1]}" if f else "not found yet")
     return (f"Hop **{search['hop']}** of {ttl.value}: {len(search['reached'])} peers reached, "
-            f"**{search['messages']}** messages sent, file {where}.")
+            f"**{search['messages']}** messages sent, file {where}. Each moving dot is one message; "
+            "the bar below the graph replays them.")
 
 
 def results_list():

@@ -24,7 +24,7 @@ test("an app from ?app= arranges the window and its controls work", async ({ pag
   await expect(page.locator("#app-statusbar")).toContainText("0 selected");
   // a menu item runs its command
   await page.locator(".menubar .menu-title", { hasText: "Analysis" }).click();
-  await page.locator(".menubar .menu-pop button", { hasText: "Hubs" }).click();
+  await page.locator(".menubar .menu-pop button", { hasText: /^Hubs$/ }).click();
   await expect.poll(() => page.evaluate(() =>
     [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.lv).length)).toBe(10);
   // the console comes back with Ctrl+` (this app allows it)

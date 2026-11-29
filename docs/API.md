@@ -986,7 +986,7 @@ size= (default: from the theme and the nodes). The page plays the
 messages, with a bar to pause, scrub, change speed or loop; see also
 playMessages, pauseMessages, messageTime and clearMessages. E.g. a
 broadcast, one hop a second:
-    for e in v1.getOutEdges(): sendMessage(e)
+    for n in v1.getNeighbors(): sendMessage(v1, n)
 Returns the message (.start, .duration, .color, .size; .end is when
 it arrives).
 
@@ -1046,10 +1046,15 @@ infected (vaccinated, say: state V). weight=field makes long contacts
 riskier: beta is then the chance per unit of weight, so an edge of
 weight w transmits with chance 1 - (1 - beta)**w per step. Stores
 `infected_at` (the step a node was reached; -1 = never), `state`
-(S, E, I, R or V at the end) and `infected_steps` (steps spent
-infected, e.g. for SIS prevalence by degree), plots how many are in each state at each
-step, and returns those counts. Replay it with showTime(t,
-infected_at); outbreaks() repeats it many times.
+(S, E, I, R or V at the end), `infected_steps` (steps spent
+infected, e.g. for SIS prevalence by degree) and `infected_by` (the
+name of the node that first passed it on; "" for seeds and the
+threshold model), plots how many are in each state at each step, and
+returns those counts. Replay it with showTime(t, infected_at), or
+watch it pass from node to node:
+    for n in infected_by != "":
+        sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
+outbreaks() repeats it many times.
 
 ### `straightenEdges()`
 

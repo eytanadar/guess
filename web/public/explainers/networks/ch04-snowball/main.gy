@@ -84,6 +84,7 @@ def run(method):
     seed = r.choice(sorted(G))
     n = int(interviews.value)
     plain()
+    clearMessages()
     if method == "snowball":
         sample, waves = snowball(seed, n)
         top = max(waves[v] for v in sample) or 1
@@ -98,6 +99,9 @@ def run(method):
             NODE[v].color = f"{int(230 - 120 * t)},{int(90 + 60 * t)},{int(60 + 150 * t)}"
             NODE[v].width = NODE[v].height = 15
             NODE[v].strokecolor = "40,40,40"
+        for v in sample:                              # each referral, a wave a second
+            if v in named_by:
+                sendMessage(NODE[named_by[v]], NODE[v], at=waves[v] - 1)
     else:
         sample = walk(seed, n, r)
         for a, b in zip(sample, sample[1:]):          # the walk's steps
@@ -108,6 +112,7 @@ def run(method):
             NODE[v].color = "60,160,90"
             NODE[v].width = NODE[v].height = 11 + 3 * sample.count(v)
             NODE[v].strokecolor = "20,80,40"
+        sendMessage(*[NODE[v] for v in sample], duration=min(0.4, 8 / len(sample)))   # the ticket, in about 8 s
     NODE[seed].color = "20,20,20"
     last.update(method=method, sample=sample)
     pts = []
@@ -138,6 +143,8 @@ def result():
                      f"**{k_raw:.1f}** ({verdict(k_raw)}), trait **{100 * p_raw:.0f}%**. But a walk finds people "
                      f"in proportion to their degree, which every interview records. Weighting each answer by "
                      f"1/degree gives mean degree **{k_w:.1f}** and trait **{100 * p_w:.0f}%**.")
+    lines.append("\n*Watch the " + ("referrals spread, a wave at a time" if m == "snowball" else "walk go from person to person")
+                 + "; the bar below the graph replays it.*")
     return "\n".join(lines)
 
 

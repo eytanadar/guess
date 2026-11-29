@@ -52,6 +52,9 @@ def test_ch08_bfs_queue_naive_and_paths():
     a.press("Pause")
     a.press("Run to the end")
     assert a.ev("st['dist']") == dict(nx.single_source_shortest_path_length(G, "v0"))
+    msgs = a.ev("getMessages()")                                 # the whole search replayed, layer by layer
+    assert len(msgs) == G.number_of_nodes() - 1
+    assert all(m.start == 0.8 * a.ev(f"st['dist']['{m.nodes[0].name}']") for m in msgs)
     n, m = G.number_of_nodes(), G.number_of_edges()
     assert a.ev("st['ops']") == n + 2 * m
     a.set("dropdown", "Version", "Naive: rescan every node each round")

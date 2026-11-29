@@ -66,10 +66,21 @@ def build_coinfection():
     co["seed"] = max(adj, key=lambda i: (len(adj[i]) == 4, -i))      # a typical node to start from
 
 
+def send_dots(batches):
+    """Dots along this step's edges, from the side that had it to the new one: [(edges, new, colour)]."""
+    clearMessages()
+    for edges, new, col in batches:
+        for k in edges:
+            a, b = sorted(k, key=lambda i: i in new)
+            pre = "q" if graphNames()[0] == "two diseases" else "w"
+            sendMessage(g.getNodeByName(f"{pre}{a}"), g.getNodeByName(f"{pre}{b}"), duration=0.5, color=col)
+
+
 def co_reset():
     co_stop()
     co.update(A={i: False for i in co["adj"]}, B={i: False for i in co["adj"]}, freshA=set(), freshB=set(),
               edgesA=set(), edgesB=set(), gen=0, curve=[])
+    clearMessages()
     co_paint()
 
 
@@ -140,6 +151,7 @@ def co_step():
     both = sum(1 for i in co["adj"] if co["A"][i] and co["B"][i])
     co["curve"].append((co["gen"], a_, b_, both))
     co_paint()
+    send_dots([(eA, newA, A_COL), (eB, newB, B_COL)])
     if not newA and not newB:
         co_btn.text = "Start both diseases"
         return False
@@ -216,7 +228,8 @@ def co_text():
     txt = (f"Two diseases, red and blue, start from the same person (yellow ring) in a random network of "
            f"{CO_N} people with mean degree {CO_C:g}. Each newly infected person gets one try at each contact: "
            f"the chance of passing a disease on is **p = {p:.2f}**, and {how}. People with both are purple and "
-           "outlined. The edges a disease crossed this generation flash in its colour.")
+           "outlined. The edges a disease crossed this generation flash in its colour, and a dot of that colour "
+           "carries it along.")
     if co["curve"]:
         g_, a_, b_, both = co["curve"][-1]
         txt += (f"\n\nGeneration **{g_}**: red reached **{a_}**, blue **{b_}**, both **{both}** "
@@ -362,6 +375,7 @@ def build_ring(label):
 def cx_reset():
     cx_stop()
     cx.update(adopted={i: False for i in cx["adj"]}, fresh=set(), edges=set(), step=0, curve=[])
+    clearMessages()
     cx_paint()
 
 
@@ -393,6 +407,7 @@ def cx_step():
     total = sum(ad.values())
     cx["curve"].append((cx["step"], total))
     cx_paint()
+    send_dots([(edges, set(new), None)])
     if not new or total == CX_N:
         cx_btn.text = "Spread the idea"
         if not new:
@@ -449,7 +464,8 @@ def cx_text():
             f"a person adopts only after **{m}** of their contacts have")
     txt = (f"{CX_N} people on a ring, each knowing their {CX_K} nearest neighbours; blue lines are shortcuts "
            f"made by rewiring. Four neighbours start with an idea (orange); {rule}. Each step, the edges "
-           "from the people who convinced a new adopter flash.")
+           "from the people who convinced a new adopter flash, and a dot runs along each: a new adopter "
+           "receives as many dots as it has adopting contacts.")
     if cx["curve"]:
         s_, tot = cx["curve"][-1]
         txt += f"\n\nStep **{s_}**: **{tot}** of {CX_N} have adopted."
@@ -561,6 +577,7 @@ def switch(title):
     mode[0] = title
     co_stop()
     cx_stop()
+    clearMessages()
     if title in ("Two diseases", "Simulate the jump"):
         if graphNames()[0] != "two diseases":
             use("two diseases")

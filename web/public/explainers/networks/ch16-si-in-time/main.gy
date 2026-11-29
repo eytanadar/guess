@@ -330,6 +330,7 @@ def node(name):
 def reset_outbreak():
     stop_all()
     sim.update(times={}, parent={}, t=0.0, seed=None, seeds=[], fresh=set())
+    clearMessages()
     paint_net()
 
 
@@ -356,6 +357,10 @@ def step_outbreak():
     sim["t"] = t0 + sim["dt"]
     sim["fresh"] = {v for v, t in sim["times"].items() if t0 < t <= sim["t"]}
     paint_net()
+    clearMessages()                                  # a dot from each infector to whom it just infected
+    for v in sim["fresh"]:
+        if sim["parent"].get(v):
+            sendMessage(node(sim["parent"][v]), node(v), duration=0.4)
     left = sum(1 for t in sim["times"].values() if t > sim["t"])
     if left == 0:
         go_btn.text = "Start an outbreak"
@@ -419,6 +424,7 @@ def to_end():
         start_outbreak()
     sim["t"] = max(sim["times"].values()) + 1e-9
     sim["fresh"] = set()
+    clearMessages()
     paint_net()
     go_btn.text = "Start an outbreak"
 
@@ -448,7 +454,7 @@ def outbreak_text():
     head = (f"**{n}** people (the network's largest connected piece), mean degree **{d['deg'].mean():.1f}**. "
             f"Each infected person (red) passes the disease to each susceptible neighbour (blue) at rate "
             f"β = {b:.2f} per unit time, and stays infected. The edge each new infection came along flashes "
-            "orange, and the newest cases are outlined. Bigger nodes have more neighbours. *Click a person* to "
+            "orange, a dot runs along it from the infector, and the newest cases are outlined. Bigger nodes have more neighbours. *Click a person* to "
             "start there.")
     if not sim["times"]:
         return head
@@ -755,6 +761,7 @@ def switch(title):
     if title != "Outbreak" and sim["timer"] is not None and sim["timer"].running:
         go()
     if title == "Who is infected first":
+        clearMessages()
         paint_mean_times()
     else:
         paint_net()

@@ -23,6 +23,10 @@ def test_epidemics_on_networks():
     for pair in a.ev("sim['tree']"):
         u, v = tuple(pair)
         assert v in a.ev(f"adj['random'][{u!r}]")
+    when = a.ev("sim['when']")                                        # a dot from infector to infected
+    for u, v in a.ev("[(m.nodes[0].name, m.nodes[-1].name) for m in getMessages()]"):
+        assert when[u] < when[v] == a.ev("sim['t']")
+    assert a.ev("len(getMessages())") == len(a.ev("sim['fresh']"))
     a.press("To the end")
     assert a.ev("sim['curve'][-1][2]") == 0 and "**Over.**" in a.markdown()
     assert _positions(a) == before                                    # nodes never move
@@ -81,6 +85,7 @@ def test_two_diseases_and_complex_contagion():
     for pair in a.ev("co['edgesA']"):
         u, v = tuple(pair)
         assert v in a.ev(f"co['adj'][{u}]")
+    assert a.ev("len(getMessages())") == len(a.ev("co['edgesA']")) + len(a.ev("co['edgesB']"))   # a dot per crossing
     a.press("To the end")
     assert not a.ev("co['freshA']") and not a.ev("co['freshB']")
     assert _positions(a) == before
@@ -97,6 +102,10 @@ def test_two_diseases_and_complex_contagion():
     a.tab("Complex contagion")
     assert a.ev("graphNames()[0]") == "ideas"
     a.press("Spread the idea")
+    a.tick(3)
+    fresh = a.ev("cx['fresh']")                                       # each new adopter gets a dot per adopting contact
+    ends = [int(m) for m in a.ev("[m.nodes[-1].name[1:] for m in getMessages()]")]
+    assert fresh and set(ends) == fresh and all(ends.count(v) >= 2 for v in fresh)
     a.tick(80)
     assert a.ev("cx['curve'][-1][1]") == 150
     for pair in a.ev("cx['edges']"):

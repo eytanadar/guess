@@ -107,6 +107,8 @@ counts = spread([p001], "SIR", beta=0.03, gamma=0.2, seed=1)
 colorBy(infected_at, yellow, red)
 (infected_at < 0).color = lightgray
 center()
+for n in infected_by != "":    # each infection, from the person who passed it on
+    sendMessage(g.getNodeByName(n.infected_by), n, at=0.15 * (n.infected_at - 1), duration=0.15)
 ```
 
 ![One simulated outbreak, coloured by the day each person was infected (yellow early, red late, grey never)](img/epi-outbreak.png)
@@ -114,11 +116,18 @@ center()
 **How it works.** `spread` runs an SIR model: each day, each infected
 person infects each susceptible contact with probability `beta`, and
 recovers with probability `gamma`. It stores the day each person was
-infected (`infected_at`, −1 for never) and the final `state`, and plots
+infected (`infected_at`, −1 for never), who infected them (`infected_by`)
+and the final `state`, and plots
 the susceptible, infected and recovered counts in the chart panel. This
 run started in class 1A and reached 207 of the 256 people, in every
 class, over 49 days. 46 people were infectious at the peak, on day 20.
 With `seed=0` it fizzles out at once: chance matters most at the start.
+
+The loop at the end sends a message for each infection, from the infector
+to the person infected, arriving on the day it happened (0.15 seconds a
+day). In GUESS the dots then spread out from class 1A through the whole school
+in about six seconds; the message bar under the graph pauses, replays or
+scrubs the outbreak.
 
 **Variations.** `showTime(10, infected_at)` shows only the people
 infected by day 10; drag a slider over it to replay the outbreak.
@@ -428,6 +437,7 @@ colorBy(onset, yellow, red)
 resize(outdegree, 4, 24)
 legendFor(setting)
 center()
+for e in g.edges: sendMessage(e, at=0.1 * e.node1.onset, duration=0.1 * (e.node2.onset - e.node1.onset))
 ```
 
 ![The transmission tree: edges coloured by setting, cases by onset day, sized by how many they infected](img/epi-tree.png)
@@ -438,7 +448,11 @@ cases with no known infector. Of 234 cases, 29 are roots: the first three,
 and those contact tracing couldn't link. `treeLayout(horizontal=true)`
 draws each chain of transmission as a tree growing to the right, and the
 loop then moves each case to its onset day, so the drawing is also a
-timeline.
+timeline. The last line sends a message along each transmission, leaving
+on the infector's onset day and arriving on the case's (0.1 seconds a
+day). Because left to right is time, in GUESS the dots sweep across the
+tree as one front, the outbreak as it happened; the message bar under
+the graph stops it on any day.
 
 ```python
 plotHistogram(onset, 13)

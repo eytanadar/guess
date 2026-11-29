@@ -187,6 +187,7 @@ def paint_coins():
 def reset_outbreak():
     stop_outbreak()
     cases.update(state={v: "S" for v in net["adj"]}, when={}, t=0, curve=[(0, 0, 0)], pending={}, flow=set())
+    clearMessages()
     paint_coins()
 
 
@@ -222,11 +223,13 @@ def outbreak_step():
     st, t = cases["state"], cases["t"] + 1
     cases["t"] = t
     cases["flow"] = set()
+    clearMessages()
     for u, w in cases["pending"].pop(t, []):
         if st[w] == "S" and st[u] == "I":
             st[w] = "I"
             cases["when"][w] = t
             cases["flow"].add(frozenset((u, w)))
+            sendMessage(g.getNodeByName(u), g.getNodeByName(w), duration=0.4)    # the disease crossing the edge
             schedule(w, t)
     for v, s0 in list(cases["when"].items()):
         if st[v] == "I" and t - s0 >= K:
@@ -308,7 +311,8 @@ def coins_text():
         st = cases["state"]
         ever = {v for v in cases["when"]}
         out += (f"\n\n**Step {cases['t']}**: {sum(1 for x in st.values() if x == 'I')} infectious, "
-                f"{sum(1 for x in st.values() if x == 'R')} recovered.")
+                f"{sum(1 for x in st.values() if x == 'R')} recovered. A dot runs along each solid edge as the "
+                "disease crosses it.")
         done = not any(x == "I" for x in st.values()) and not cases["pending"]
         if done:
             same = "exactly the cluster" if ever == cl else "different from the cluster (it shouldn't be)"

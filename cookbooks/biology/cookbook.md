@@ -387,6 +387,10 @@ dotLayout()
 (effect == "activates").color = darkgray
 STE2.color = orange
 STE12.color = purple
+depth = {n: len(shortestPath(STE2, n)) // 2 for n in descendants(STE2)}   # steps from the receptor
+depth[STE2] = 0
+for e in g.edges:
+    if e.node1 in depth: sendMessage(e, at=depth[e.node1])
 ```
 
 ![The pheromone pathway, laid out by Graphviz](img/bio-pathway.png)
@@ -395,6 +399,12 @@ STE12.color = purple
 following the arrows. Feedback edges point back up, which makes loops
 easy to spot. `fitNodesToLabels()` sizes each node to hold its name. Do it
 *before* the layout, so the layout leaves room for the bigger nodes.
+The last lines follow the signal: `depth` counts the steps from the
+receptor to each protein it reaches, and every edge sends a message once
+the signal reaches its source, a step a second. In GUESS the dots run
+down from STE2 to STE12 and the cell-cycle arrest, then back up the
+feedback edges to the receptor and the G protein; the message bar under
+the graph replays them.
 
 **Variations.** `descendants(STE2)` is everything downstream of the
 receptor. `ancestors(CDC28)` is everything that can influence the cell-cycle

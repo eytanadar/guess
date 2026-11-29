@@ -54,7 +54,8 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     infectious with probability `sigma` per step. duration=k: infectious for
     exactly k steps instead of recovering with probability gamma (then SIR is
     exactly bond percolation with T = 1 - (1 - beta)**k). counts.infected_steps
-    gives each node's number of steps spent infectious."""
+    gives each node's number of steps spent infectious; counts.infected_by the
+    node that first infected each one (seeds, and the threshold model, none)."""
     m = model
     state = {n: "S" for n in nodes}
     for n in immune:
@@ -69,6 +70,7 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     counts.exposed = [0]
     since = {n: 0 for n in start if when[n] == 0}       # step each infectious node became infectious
     steps_in = {n: 0 for n in nodes}
+    by, src = {}, {}
     dur = None if duration is None else max(1, int(duration))
     g_, th, w_, s_ig = float(gamma), float(threshold), float(waning), float(sigma)
     for t in range(1, int(steps) + 1):
@@ -85,6 +87,7 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
                     if state[nb] == "S" and nb not in seen and rng.random() < p:
                         new.append(nb)
                         seen.add(nb)
+                        src[nb] = n
         recovered, waned, onset = [], [], []
         for n in nodes:
             if state[n] == "I":
@@ -104,6 +107,8 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
                 since[n] = t
             if when[n] < 0:
                 when[n] = t
+                if n in src:
+                    by[n] = src[n]
         for n in onset:
             state[n] = "I"
             since[n] = t
@@ -123,6 +128,7 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
         elif not new:
             break
     counts.infected_steps = steps_in
+    counts.infected_by = by
     return state, when, counts
 
 

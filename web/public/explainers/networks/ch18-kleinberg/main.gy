@@ -29,6 +29,7 @@ PERSON, PERSON_LINE = "170,185,210", "80,90,110"
 HOLD, HOLD_LINE = "255,215,60", "120,80,0"
 TARGET, TARGET_LINE = "235,70,60", "100,0,0"
 VISITED = "250,170,90"
+HOP = 0.3                  # seconds the message dot takes per hop: no longer than the fastest step
 
 net = {"alpha": 2.0, "seed": 1, "contact": {}, "edges": {}}
 msg = {"src": None, "dst": None, "at": None, "path": [], "dist": [], "timer": None, "pick": None, "offer": None}
@@ -148,6 +149,7 @@ def new_pair():
 
 def reset_message(src, dst):
     msg.update(src=src, dst=dst, at=src, path=[src], dist=[dist(src, dst)], offer=None)
+    clearMessages()
     repaint()
 
 
@@ -203,6 +205,10 @@ def hop():
     if msg["at"] == msg["dst"]:
         return False
     nxt = greedy_next(msg["at"], msg["dst"], L_DRAWN, net["contact"][msg["at"]])
+    k = len(msg["path"]) - 1
+    # hop k leaves at k * HOP on the page's clock: if the clock has stopped (the last hop arrived) it jumps
+    # there and plays, if not this hop simply follows on, so the bar can replay the whole journey
+    sendMessage(g.getNodeByName(nm(msg["at"])), g.getNodeByName(nm(nxt)), at=k * HOP, duration=HOP)
     msg["at"] = nxt
     msg["path"].append(nxt)
     msg["dist"].append(dist(nxt, msg["dst"]))
@@ -281,7 +287,8 @@ def message_text():
                False: ("Most contacts are far away and random: good shortcuts exist, but greedy routing can't "
                        "steer with them near the target." if a < 2 else
                        "Most contacts are close by: they rarely help on a long trip.")}[abs(a - 2) < 1e-9]
-            + f"\n\n{state}\n\nChain (last 8): {chain}\n\n*Click a person to start there, then another for the target.*")
+            + f"\n\n{state}\n\nChain (last 8): {chain}\n\n*Click a person to start there, then another for the target. "
+            "The dot is the message; the bar below the graph replays its journey.*")
 
 
 # ---- delivery time against alpha ------------------------------------------------------------------------

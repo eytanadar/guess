@@ -123,6 +123,12 @@ def route(session, items):
             raise GuessError(f"no path from {a._name} to {b._name} for the message to follow")
         nodes += hop_nodes[1:]
         edges += hop_edges
+    # a cycle (findCycles lists its nodes once): a given edge back to the start closes it
+    back = next((e for e in given if e not in edges and {e._n1, e._n2} == {nodes[-1], nodes[0]}
+                 and not (e._directed and e._n1 is not nodes[-1])), None)
+    if back is not None:
+        nodes.append(nodes[0])
+        edges.append(back)
     return nodes, edges
 
 
@@ -154,7 +160,7 @@ def install(session):
         messages, with a bar to pause, scrub, change speed or loop; see also
         playMessages, pauseMessages, messageTime and clearMessages. E.g. a
         broadcast, one hop a second:
-            for e in v1.getOutEdges(): sendMessage(e)
+            for n in v1.getNeighbors(): sendMessage(v1, n)
         Returns the message (.start, .duration, .color, .size; .end is when
         it arrives)."""
         nodes, edges = route(session, path)

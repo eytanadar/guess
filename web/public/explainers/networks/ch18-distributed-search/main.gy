@@ -12,6 +12,7 @@
 
 import math
 import random
+import time
 import numpy as np
 
 N_DRAWN = 220
@@ -154,8 +155,23 @@ def pick_pair(seed=None):
 def reset_search():
     stop()
     st.update(gen=None, cur=[st["src"]], used=[], visited={st["src"]}, path=[], msgs=0, steps=0, found=False,
-              curve=[(0, 0)])
+              curve=[(0, 0)], t0=time.time(), last=0.0, next=0.0)
+    clearMessages()
     redraw()
+
+
+def send_queries(used):
+    """This step's queries as dots. The page plays them in real time, so they leave now (in seconds since the
+    search began), or straight after the last step's when steps come faster than that (To the end); each
+    takes as long as the time since the last step, between 0.08 and 0.3 seconds."""
+    if len(getMessages()) + len(used) > 1000:         # shortcut: dots stop after 1000 (all drawn every frame); fine unless walks get much longer
+        return
+    now = time.time() - st["t0"]
+    at = max(now, st["next"])
+    d = min(0.3, max(0.08, now - st["last"]))
+    st["last"], st["next"] = now, at + d
+    for a, b in used:
+        sendMessage(nd(a), nd(b), at=at, duration=d)
 
 
 def start_gen():
@@ -179,6 +195,7 @@ def step_once():
     st["cur"], st["used"], st["msgs"], st["found"] = cur, used, msgs, found
     st["visited"].update(cur)
     st["path"] += used
+    send_queries(used)
     st["curve"].append((st["steps"], msgs))
     if found:
         st["done"][st["strat"] + (" (+ index)" if st["index"] else "")] = list(st["curve"])
@@ -281,6 +298,7 @@ def search_text():
                                                   "it hasn't visited yet."}[st["strat"]]
     idx = (" Every peer also knows its neighbours' files, so reaching a neighbour of the green peer is enough."
            if st["index"] else " Peers know only their own files.")
+    idx += " Each moving dot is one message; the bar below the graph replays them."
     state = (f"\n\nAfter **{k}** step{'s' if k != 1 else ''}: **{st['msgs']}** messages, **{len(st['visited'])}** "
              f"peers reached.")
     if st["found"]:

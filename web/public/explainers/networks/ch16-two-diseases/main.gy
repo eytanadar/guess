@@ -176,6 +176,7 @@ def reset():
     stop()
     plan()
     two.update(phase="idle", shown1=0, shown2=0, inf1=set(), inf2=set(), fresh=set(), fresh_edges=set(), curve=[])
+    clearMessages()
     redraw()
 
 
@@ -222,6 +223,11 @@ def step():
             two["fresh"], two["fresh_edges"] = set(), set()
     two["curve"].append((len(two["curve"]), len(two["inf1"]), len(two["inf2"])))
     redraw()
+    clearMessages()                     # a dot in the disease's colour along each edge it just crossed
+    col = D1 if two["phase"] == "d1" else (D2 if two["mode"] == "cross" else BOTH)
+    for key in two["fresh_edges"]:
+        b = key[0] if key[0] in two["fresh"] else key[1]
+        sendMessage(node_of(key[0] + key[1] - b), node_of(b), duration=0.5, color=col)
     if two["phase"] == "done":
         stop()
         return False
@@ -561,7 +567,8 @@ ui.layout(
     right=Column(
         Markdown("""### One disease shapes the network for the other
 Each infected person passes a disease along each contact with probability φ,
-so each outbreak is a percolation cluster (edges flash as it spreads)."""),
+so each outbreak is a percolation cluster (edges flash as it spreads, and a
+dot in the disease's colour runs along each one)."""),
         phi1, phi2,
         Tabs(
             Tab("Cross-immunity",

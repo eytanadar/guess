@@ -170,12 +170,15 @@ def test_traceroute_steps_and_maps():
     for _ in range(8):
         a.press("TTL + 1")
     assert "is the destination: done" in a.markdown()
+    out, back = a.ev("getMessages()")                # the last probe out, and its report back
+    assert out.nodes[0] is nodes[5] and back.nodes[-1] is nodes[5] and back.start == out.end
     a.s.dispatch(_tabs(a)._id, "change", "Build a map")
     a.press("5 spread-out")
     one = a.ev("len(found)")
     for _ in range(5):
         a.press("Add a random")
     assert a.ev("len(found)") > one and "**10** sources" in a.markdown()
+    assert len(a.ev("getMessages()")) == len(nodes) - 1      # the newest source's routes, a dot per link
     chart = next(w for w in a.s.gui.widgets.values() if w.kind == "chart")
     assert len(chart.spec["series"][0]["points"]) == 10
 
@@ -195,8 +198,11 @@ def test_telephone_blocks_calls_when_trunks_are_full():
 def test_power_cascade_spreads_and_records_outages():
     a = App("ch02-power-cascade")
     a.press("busiest")
+    v = a.ev("state['start']")
+    assert a.ev("len(getMessages())") == a.ev(f"G0.degree('{v}')")    # dots to the failed station's neighbours
     a.tick(20)
     assert a.ev("len(outages)") == 1 and a.ev("outages[0]") > 0.05
+    assert a.ev("getMessages()") == []                                  # the cascade stopped: no new failures
     a.press("Run 12")
     a.tick(14)
     assert a.ev("len(outages)") == 13
@@ -258,6 +264,7 @@ def test_p2p_supernodes_send_fewer_messages():
     a.click("peer40")
     a.tick(10)
     flat = a.ev("results[0]['messages']")
+    assert len(a.ev("getMessages()")) == flat                # every query is a dot
     a.set("dropdown", "Network", "Two tiers (supernodes)")
     a.click("peer40")
     a.tick(10)
@@ -346,6 +353,7 @@ def test_milgram_letters_and_bias():
     a = App("ch04-milgram")
     a.press("Send 96")
     assert "letters arrived" in a.markdown() and "Funnelling" in a.markdown()
+    assert len(a.ev("getMessages()")) == 96                  # every letter travels
 
 
 def test_snowball_overestimates_and_walk_corrects():
@@ -356,6 +364,10 @@ def test_snowball_overestimates_and_walk_corrects():
     k_raw, _ = a.ev(f"estimates(last['sample'], False)")
     k_w, _ = a.ev(f"estimates(last['sample'], True)")
     assert k_raw > a.ev("TRUE_K") * 1.5 and abs(k_w - a.ev("TRUE_K")) < 1 and len(sample) == 200
+    (ticket,) = a.ev("getMessages()")                        # the walk is one journey
+    assert len(ticket.edges) == 199
+    a.press("Snowball")
+    assert len(a.ev("getMessages()")) == len(a.ev("last['sample']")) - 1   # one referral per person found
 
 
 def test_metabolism_currency_hubs():
@@ -520,6 +532,10 @@ def test_walk_counts_match_matrix_powers():
     a.click("n0")
     a.click("n9")
     assert "that is the distance" in a.markdown()
+    a.call("power.value = 5\nrepaint()")
+    walks = a.ev("walks('n0', 'n9', 5)")
+    assert walks and a.ev("[[x.name for x in m.nodes] for m in getMessages()]") == walks    # a dot per walk
+    assert "A dot walks" in a.markdown()
     import numpy as np
     import networkx as nx
     G = a.ev("G0")

@@ -11,9 +11,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") 
 
 export class MessageBar {
   private restart = el("button", "", "⏮");
-  private play = el("button", "tl-play", "▶");
+  private play = el("button", "mb-play", "▶");
   private slider = el("input") as HTMLInputElement;
-  private label = el("span", "tl-time");
+  private label = el("span", "mb-time");
   private speed = el("select");
   private loop = el("input") as HTMLInputElement;
   private close = el("button", "", "✕");

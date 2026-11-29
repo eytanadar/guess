@@ -19,6 +19,9 @@ def test_outbreak_is_the_percolation_cluster_and_theory_matches():
         assert not a.errors(), a.errors()
         assert a.ev("set(cases['when']) == cases['cluster']")
         assert "exactly the cluster" in a.markdown()
+    a.call("start_outbreak()\nwhile not cases['flow']: outbreak_step()")    # a dot along each edge crossed
+    assert a.ev("len(getMessages())") == len(a.ev("cases['flow']")) > 0
+    a.press("To the end")
     # infections last exactly K steps: everyone infected ends recovered
     assert a.ev("all(cases['state'][v] == 'R' for v in cases['when'])")
     assert a.ev("{v.name: (v.x, v.y) for v in g.nodes}") == before          # nodes never move

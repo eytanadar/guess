@@ -25,8 +25,26 @@ def Ar(r):
     return np.linalg.matrix_power(A.astype(np.int64), int(r))
 
 
+def walks(i, j, r, limit=5):
+    """Up to `limit` walks of exactly r steps from i to j."""
+    out = []
+
+    def go(path):
+        if len(out) >= limit:
+            return
+        if len(path) == r + 1:
+            if path[-1] == j:
+                out.append(path)
+            return
+        for w in sorted(G0[path[-1]], key=lambda s: int(s[1:])):
+            go(path + [w])
+    go([i])
+    return out
+
+
 def repaint(v=None):
     r = int(power.value)
+    clearMessages()
     for n in g.nodes:
         n.width = n.height = 26
         n.labelpos = "inside"
@@ -56,6 +74,9 @@ def repaint(v=None):
                 for e in g.edges:
                     if {e.node1.name, e.node2.name} == {a, b}:
                         e.color, e.width, e.linestyle = "230,60,50", 4, "flow"
+        d = 0.4
+        for k, w in enumerate(walks(i, j, r)):         # a dot walks a few of them, one after another
+            sendMessage(*[g.getNodeByName(x) for x in w], at=k * (r * d + 0.4), duration=d)
 
 
 def click(n):
@@ -88,6 +109,9 @@ def text():
                  f"non-zero one is at r = **{d}**: that is the distance. There "
                  + (f"are **{len(paths)}** shortest paths (red), all of length {d}." if len(paths) > 1 else
                     f"is one shortest path (red)."))
+        if counts[r - 1]:
+            line += (f" A dot walks {min(5, counts[r - 1])} of the {counts[r - 1]} walks of length {r}, one after "
+                     "another" + (": watch it double back and revisit nodes." if r > d else "."))
     return line
 
 

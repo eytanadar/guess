@@ -387,6 +387,8 @@ addEdgeField("capacity", DOUBLE, None)
 for e in g.edges: e.capacity = e.weight
 minCostFlow(SEA, MIA, 5, cost="km")
 [(e.node1.iata, e.node2.iata, e.flow) for e in g.edges if e.flow > 0]
+for k in range(4): sendMessage(SEA, MIA, at=k / 2, duration=2)
+sendMessage(SEA, TPA, MIA)
 ```
 
 **How it works.** `minCostFlow(a, b, amount)` sends `amount` units from
@@ -394,7 +396,9 @@ minCostFlow(SEA, MIA, 5, cost="km")
 `capacity` and costing its `cost` field per unit. Here capacity is a
 stand-in, the number of airlines on each route, and cost is distance.
 The cheapest way to move five units from Seattle to Miami splits them
-between the direct route and a route through Tampa. That's the shape of
+between the direct route and a route through Tampa. The last two lines
+send one message per unit along those routes, so in GUESS you watch four
+units fly direct and one go by way of Tampa. That's the shape of
 real logistics problems: freight, evacuation, network bandwidth.
 
 # Regional systems

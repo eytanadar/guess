@@ -1922,7 +1922,18 @@ pauseMessages()
 messageTime(1.5)            # as they are at 1.5 seconds
 m.duration = 0.5            # .start, .duration, .color and .size can change
 m.end                       # when it arrives
+removeMessage([x for x in getMessages() if x.start > 1])   # one, several or a list
 clearMessages()
+```
+
+`spread` (section 7.7) records who infected whom in `infected_by`, so an
+outbreak can be replayed as messages, each infection travelling from the
+person who passed it on:
+
+```python
+spread([v1], "SIR", beta=0.2, show=false)
+for n in infected_by != "":
+    sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 ```
 
 Without a colour, a message is white on a dark background and near-black

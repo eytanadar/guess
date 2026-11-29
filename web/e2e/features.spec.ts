@@ -994,7 +994,7 @@ test("messages travel along edges, with a bar to pause, scrub and change speed",
   await expect.poll(async () => (await clock()).t).toBeGreaterThan(0.2);
   expect((await clock()).end).toBe(6);                     // three hops, two seconds each
   // pause, then scrub to the middle of the first hop: the dot sits on that edge, halfway
-  await bar.locator(".tl-play").click();
+  await bar.locator(".mb-play").click();
   expect((await clock()).playing).toBe(false);
   await bar.locator("input[type=range]").fill("1");
   const where = await page.evaluate(() => {
@@ -1008,7 +1008,7 @@ test("messages travel along edges, with a bar to pause, scrub and change speed",
   });
   expect(where.drawn).toBe(true);
   expect(Math.hypot(where.x - where.mx, where.y - where.my)).toBeLessThan(where.len * 0.2 + 10);
-  await expect(bar.locator(".tl-time")).toHaveText("t = 1.0 / 6.0 s");
+  await expect(bar.locator(".mb-time")).toHaveText("t = 1.0 / 6.0 s");
   // Python steers the same clock
   await run(page, "messageTime(5)");
   await expect.poll(async () => (await clock()).t).toBe(5);

@@ -92,6 +92,7 @@ def dk_reset(src=None):
         dk["src"] = src
     s = dk["src"]
     dk.update(dist={s: 0}, pred={}, settled=[], heap=[(0, s)], cur=None, looked=[], log=[])
+    clearMessages()
     dk_paint()
 
 
@@ -120,6 +121,10 @@ def dk_step():
             dk["pred"][w] = u
             heapq.heappush(dk["heap"], (new, w))
     dk["looked"] = looked
+    clearMessages()                                     # a dot along each road that gave a shorter route
+    for w, new, better, old in looked:
+        if better:
+            sendMessage(g.getNodeByName(u), g.getNodeByName(w), duration=0.6)
     dk_paint()
     return len(TOWNS) - len(dk["settled"]) + 1
 
@@ -222,6 +227,7 @@ route = {"to": None}
 
 def route_paint():
     base()
+    clearMessages()
     s, t = dk["src"], route["to"]
     src = g.getNodeByName(s)
     src.color, src.width, src.height = "30,30,30", 34, 34
@@ -238,6 +244,13 @@ def route_paint():
         e.color, e.width, e.linestyle = ("120,90,200" if both else "50,160,80"), 6, "flow"
     tn = g.getNodeByName(t)
     tn.color, tn.strokecolor, tn.width, tn.height = "230,60,50", "120,0,0", 34, 34
+    sec = 6.0 / max(km_of(hop), km_of(km))              # a race at one speed: the longer route takes 6 s
+    for p, col in ((hop, "70,130,230"), (km, "50,160,80")):
+        t0 = 0
+        for a, b in zip(p, p[1:]):                      # one message per road, its time in proportion to km
+            d = ROADS.edges[a, b]["km"] * sec
+            sendMessage(g.getNodeByName(a), g.getNodeByName(b), at=t0, duration=d, color=col)
+            t0 += d
 
 
 def route_click(nd):
@@ -274,7 +287,8 @@ def route_text():
     s, t = dk["src"], route["to"]
     if t is None:
         return (f"From **{s}** (black). *Click* a destination to compare the route with the fewest roads "
-                "(breadth-first search, blue dashed) with the shortest in kilometres (Dijkstra, green, moving).")
+                "(breadth-first search, blue dashed) with the shortest in kilometres (Dijkstra, green, moving). A dot "
+                "drives each route at the same speed: the shorter one gets there first.")
     hop = nx.shortest_path(ROADS, s, t)
     km = nx.shortest_path(ROADS, s, t, weight="km")
     if km_of(hop) == km_of(km):
@@ -389,6 +403,7 @@ def click(nd):
 def switch(title):
     mode[0] = title
     dk_stop()
+    clearMessages()
     if title == "Dijkstra":
         dk_paint()
     elif title == "Fewest roads or fewest km":

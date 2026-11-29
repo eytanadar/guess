@@ -15,6 +15,8 @@ def test_kleinberg_greedy_routing_and_the_best_alpha():
     d = a.ev("msg['dist']")
     assert a.ev("msg['at'] == msg['dst']") and all(x > y for x, y in zip(d, d[1:]))
     assert "Delivered" in a.markdown()
+    msgs = a.ev("getMessages()")                                         # one dot per hop, one after another
+    assert len(msgs) == len(d) - 1 and all(m.start == i * 0.3 for i, m in enumerate(msgs))
     assert a.ev("{v.name: (v.x, v.y) for v in g.nodes}") == before          # nodes never move
     # contacts thin out with distance: higher alpha, nearer contacts
     mean_r = {}
@@ -66,6 +68,8 @@ def test_hierarchical_model_routing_and_searchability():
     adj = a.ev("net['adj']")
     assert all(v in adj[u] for u, v in zip(path, path[1:])) and path[-1] == a.ev("msg['dst']")
     assert "Delivered" in a.markdown()
+    msgs = a.ev("getMessages()")                                         # one dot per hop, one after another
+    assert len(msgs) == len(path) - 1 and msgs[-1].end == (len(path) - 1) * 0.3
     # linked friendships come out where homophily says: alpha = 2 keeps most friends in the same small group
     a.s.run("hslider.value = 1\nset_h()\naslider.value = 2\nset_alpha()")
     assert not a.errors(), a.errors()

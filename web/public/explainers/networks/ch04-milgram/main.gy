@@ -74,6 +74,10 @@ def experiment():
     results = [send(s, r, lose.value) for s in starts]
     runs.append((results, starts))
     draw(results)
+    clearMessages()
+    for path, ok in results:            # every letter moves at once, a hop every 0.3 s; lost ones in purple
+        if len(path) > 1:
+            sendMessage(*[NODE[p] for p in path], duration=0.3, color=None if ok else "150,60,200")
     return results
 
 
@@ -111,7 +115,8 @@ def stats():
     lossless = [len(p) - 1 for p, ok in (send(s, random.Random(0), 0) for s in starts) if ok]
     last = Counter(p[-2] for p, ok in results if ok)
     top3 = sum(c for _, c in last.most_common(3))
-    lines = [f"**{len(done)}** of 96 letters arrived ({100 * len(done) / 96:.0f}%)."]
+    lines = [f"**{len(done)}** of 96 letters arrived ({100 * len(done) / 96:.0f}%). Watch them travel (purple: "
+             "lost on the way); the bar below the graph replays them."]
     if done:
         bias = (f" If none were lost, the same 96 letters would average **{sum(lossless) / len(lossless):.1f}**: "
                 "long chains are the likeliest to break, so the survivors look shorter." if len(done) < 96 else "")

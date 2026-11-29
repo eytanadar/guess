@@ -32,6 +32,9 @@ def test_si_in_time_outbreak_theories_and_simulation():
     for v, p in sim["parent"].items():
         if p is not None:
             assert idx[p] in nb[idx[v]] and sim["times"][p] < sim["times"][v]
+    a.call("while not sim['fresh'] and step_outbreak(): pass")
+    routes = a.ev("[(m.nodes[0].name, m.nodes[-1].name) for m in getMessages()]")    # a dot per new case
+    assert routes and sorted(routes) == sorted((sim["parent"][v], v) for v in sim["fresh"] if sim["parent"][v])
     a.press("To the end")
     assert all(t <= a.ev("sim")["t"] for t in a.ev("sim")["times"].values())
     assert _positions(a) == before

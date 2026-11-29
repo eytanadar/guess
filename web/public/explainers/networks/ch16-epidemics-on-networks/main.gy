@@ -114,6 +114,7 @@ def reset_outbreak():
     net = sim["net"]
     sim.update(state={v: "S" for v in adj[net]}, when={v: -1 for v in adj[net]}, t=0, fresh=set(), tree=set(),
                curve=[], newdeg=[])
+    clearMessages()
     paint_net()
 
 
@@ -190,6 +191,10 @@ def step_sir():
     if new:
         sim["newdeg"].append((sim["t"], sum(deg[net][u] for u in new) / len(new)))
     paint_net()
+    clearMessages()                                # a dot from each infector to whom it just infected
+    for k in fresh:
+        u, w = sorted(k, key=lambda x: sim["when"][x])
+        sendMessage(g.getNodeByName(u), g.getNodeByName(w), duration=0.4)
     if i_ == 0:
         go_btn.text = "Start an outbreak"
         return False
@@ -253,6 +258,7 @@ def finish_now():
         if step_sir() is False:
             break
     sim["fresh"] = set()
+    clearMessages()
     paint_net()
 
 
@@ -325,7 +331,8 @@ def outbreak_text():
     head = (f"**{n}** people, mean degree **{mean_degree(net):.1f}**. Each step an infected person (red) "
             f"infects each susceptible contact (blue) with probability β = {b:.2f}, then recovers (grey) with "
             f"probability γ = {c:.2f}. So each contact is infected with chance **T = {T:.2f}** in all. "
-            "The edges each new infection travelled along flash orange, and the trail stays. Bigger nodes have "
+            "The edges each new infection travelled along flash orange, with a dot running from the infector, "
+            "and the trail stays. Bigger nodes have "
             "more contacts. *Click a person* to start there.")
     if not sim["curve"]:
         return head

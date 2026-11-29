@@ -643,6 +643,8 @@ frLayout()
 spread([m1], "SIR", beta=0.15, gamma=0.3, seed=1)
 colorBy(infected_at, yellow, red)
 (infected_at < 0).color = lightgray
+for n in infected_by != "":    # from the friend who passed it on
+    sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 reach = []
 for k in range(20):
     spread([m12], "SIR", beta=0.15, gamma=0.3, seed=k, show=False)
@@ -653,8 +655,13 @@ sum(reach) / len(reach)
 **How it works.** `spread(seeds, model)` simulates step by step. In the
 SIR model each infected member infects each susceptible friend with
 probability `beta` per step, and recovers with probability `gamma`. It
-stores when each member was reached (`infected_at`, −1 if never) and plots
-the susceptible, infected and recovered counts. Because it's random, one
+stores when each member was reached (`infected_at`, −1 if never) and
+from whom (`infected_by`), and plots
+the susceptible, infected and recovered counts. The first loop sends a
+message to each member reached, from the friend who passed it on, one
+step a second:
+in GUESS the dots fan out from the instructor, and the message bar under
+the graph replays the run. Because it's random, one
 run proves little: the loop repeats it 20 times. Started from the
 instructor, an outbreak with these parameters reaches about 18 members on
 average. Started from member 12, who has a single friend, it reaches about

@@ -51,6 +51,7 @@ def reset_search():
     s = st["src"]
     st.update(dist={s: 0}, pred={}, queue=[s], read=0, ops=0, round=0, current=[], new=[], done=False)
     st["hist"][st["impl"]] = [(1, 0)]
+    clearMessages()
     draw_search()
 
 
@@ -103,7 +104,11 @@ def naive_step():
 def search_step():
     if st["done"]:
         return False
-    return queue_step() if st["impl"] == IMPLS[0] else naive_step()
+    left = queue_step() if st["impl"] == IMPLS[0] else naive_step()
+    clearMessages()                                     # a dot to each node found this step
+    for w in st["new"]:
+        sendMessage(g.getNodeByName(st["pred"][w]), g.getNodeByName(w), duration=0.5)
+    return left
 
 
 def play():
@@ -122,6 +127,9 @@ def run_all():
         reset_search()
     while search_step():
         pass
+    clearMessages()                                     # replay the whole search, a layer every 0.8 s
+    for w, p in st["pred"].items():
+        sendMessage(g.getNodeByName(p), g.getNodeByName(w), at=st["dist"][p] * 0.8, duration=0.8)
 
 
 def draw_search():
@@ -179,7 +187,8 @@ def search_text():
         body = (f"**Taken off the queue** (finished): {chips(done)}\n\n"
                 f"**In the queue** (orange rings, first in first out): {chips(wait)}\n\n"
                 "Each step takes the next node off the front, looks at its neighbours (orange) and puts the unseen "
-                "ones on the back of the queue with distance one more (green: the edge they were found along).")
+                "ones on the back of the queue with distance one more (green: the edge they were found along). A "
+                "dot runs to each node found; *Run to the end* replays the whole search, layer by layer.")
     else:
         body = (f"Round **{st['round']}**: each round scans all {n} nodes for those at the current distance, then "
                 "looks at their neighbours. Nodes found so far: " + chips(sorted(st["dist"], key=lambda v:
@@ -389,6 +398,7 @@ def click(nd):
 def switch(title):
     mode[0] = title
     stop_all()
+    clearMessages()
     if title == "Shortest paths":
         draw_paths()
     else:
