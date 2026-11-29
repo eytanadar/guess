@@ -894,6 +894,11 @@ export class Renderer {
     const pad = h.pad ?? 6;
     const vis = h.nodes.map((id) => this.nodes.get(id)).filter((n): n is NodeRec => !!n && !!n.v);
     if (!vis.length) return [];
+    if (h.sh === "bubble") {
+      const mine = new Set(h.nodes);
+      const others = [...this.nodes.values()].filter((n) => n.v && !mine.has(n.i));
+      return bubbleOutline(vis, others, pad);
+    }
     if (h.sh === "blob") return blobOutline(vis.map((n) => [n.x + n.w / 2, n.y + n.h / 2, Math.max(n.w, n.h) / 2 + pad]), !!h.join);
     const pts: [number, number][] = [];
     for (const n of vis)
@@ -2306,6 +2311,12 @@ export function blobOutline(circles: [number, number, number][], join = false): 
       }
     }
   }
+  return contours(f, nx, ny, x0, y0, cell, T);
+}
+
+/** Marching squares over a grid of values f (nx × ny points, spacing cell,
+ *  starting at x0, y0): the closed rings where f crosses T, holes included. */
+function contours(f: Float32Array, nx: number, ny: number, x0: number, y0: number, cell: number, T: number): [number, number][][] {
   const at = (i: number, j: number) => f[j * nx + i];
   // a crossing on a grid edge: horizontal (i,j)-(i+1,j) is 2k, vertical (i,j)-(i,j+1) is 2k+1
   const pts = new Map<number, [number, number]>();
@@ -2353,6 +2364,137 @@ export function blobOutline(circles: [number, number, number][], join = false): 
     if (ring.length >= 3) rings.push(ring);
   }
   return rings;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+type Pt = [number, number];
+
+/** Bubble Sets (Collins, Penn & Carpendale, IEEE TVCG 2009): an outline
+ *  around the members that keeps out the other nodes where it can.
+ *  - A backbone of virtual edges joins the members, starting from the one
+ *    nearest the centroid; each joins the already-joined member that
+ *    minimises distance × (1 + non-members crossed).
+ *  - Virtual edges that cross a non-member are bent around a corner of its
+ *    box, offset by a buffer that shrinks when the bend still crosses
+ *    (a simplified Algorithm 2).
+ *  - Energy w(R1 − d)²/(R1 − R0)² from members (w = 1), virtual edges (only
+ *    the nearest segment of each route) and, where already positive,
+ *    non-members (w = −0.8); d is the distance to a node's box.
+ *  - The outline is the contour at energy 1; until one piece holds every
+ *    member the threshold drops, then positive weights grow and negative
+ *    ones shrink. */
+export function bubbleOutline(members: Box[], others: Box[], pad: number): Pt[][] {
+  if (!members.length) return [];
+  const R0 = Math.max(pad, 2), R1 = R0 * 3.3, eR0 = R0 * 0.66, eR1 = R0 * 1.33;
+  const mid = (b: Box): Pt => [b.x + b.w / 2, b.y + b.h / 2];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, small = Infinity;
+  for (const b of members) {
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+    small = Math.min(small, Math.max(b.w, b.h));
+  }
+  x0 -= R1; y0 -= R1; x1 += R1; y1 += R1;
+  // the active region: only non-members inside it can matter
+  const obs = others.filter((o) => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
+  const crossed = (a: Pt, b: Pt, skip?: Box) => obs.filter((o) => o !== skip && segHitsBox(a, b, o));
+
+  // 1. the backbone: members joined outward from the centroid
+  const cs = members.map(mid);
+  const cx = cs.reduce((t, p) => t + p[0], 0) / cs.length, cy = cs.reduce((t, p) => t + p[1], 0) / cs.length;
+  const order = cs.map((_, i) => i).sort((a, b) => Math.hypot(cs[a][0] - cx, cs[a][1] - cy) - Math.hypot(cs[b][0] - cx, cs[b][1] - cy));
+  const routes: Pt[][] = [];
+  let splits = 0;
+  const route = (a: Pt, b: Pt, depth: number): Pt[] => {
+    const hits = crossed(a, b).filter((o) => boxDist(o, a[0], a[1]) > 0 && boxDist(o, b[0], b[1]) > 0);
+    if (!hits.length || depth > 6 || splits > 200) return [a, b];
+    const hit = hits.reduce((p, q) => (Math.hypot(...sub(mid(p), a)) <= Math.hypot(...sub(mid(q), a)) ? p : q));
+    for (let buf = R1; buf > 0.5; buf /= 2) {
+      let best: Pt | null = null, len = Infinity;
+      for (const [sx, sy] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        const c: Pt = [hit.x + sx * hit.w + (sx ? buf : -buf), hit.y + sy * hit.h + (sy ? buf : -buf)];
+        if (segHitsBox(a, c, hit) || segHitsBox(c, b, hit) || obs.some((o) => boxDist(o, c[0], c[1]) === 0)) continue;
+        const l = Math.hypot(...sub(c, a)) + Math.hypot(...sub(b, c));
+        if (l < len) { len = l; best = c; }
+      }
+      if (best) {
+        splits++;
+        return [...route(a, best, depth + 1), ...route(best, b, depth + 1).slice(1)];
+      }
+    }
+    return [a, b];
+  };
+  for (let k = 1; k < order.length; k++) {
+    const i = order[k], p = cs[i];
+    // the ten nearest joined members are the candidates (the cost counts crossings, which is slow)
+    const near = order.slice(0, k).sort((a, b) => Math.hypot(...sub(cs[a], p)) - Math.hypot(...sub(cs[b], p))).slice(0, 10);
+    let j = near[0], cost = Infinity;
+    for (const q of near) {
+      const c = Math.hypot(...sub(cs[q], p)) * (1 + crossed(p, cs[q], members[q]).length);
+      if (c < cost) { cost = c; j = q; }
+    }
+    routes.push(route(cs[j], p, 0));
+  }
+
+  // 2. the energy field, over the members and the bent routes (one empty cell beyond)
+  for (const r of routes) for (const [x, y] of r) {
+    x0 = Math.min(x0, x - eR1); y0 = Math.min(y0, y - eR1); x1 = Math.max(x1, x + eR1); y1 = Math.max(y1, y + eR1);
+  }
+  const cell = Math.max(R0 / 2, small / 4, (x1 - x0) / 240, (y1 - y0) / 240, 1e-6);
+  x0 -= cell; y0 -= cell;
+  const nx = Math.ceil((x1 - x0) / cell) + 3, ny = Math.ceil((y1 - y0) / cell) + 3;
+  const f = new Float32Array(nx * ny);
+  const splat = (bx0: number, by0: number, bx1: number, by1: number, r1: number, fn: (k: number, x: number, y: number) => void) => {
+    const i0 = Math.max(0, Math.floor((bx0 - r1 - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((bx1 + r1 - x0) / cell));
+    const j0 = Math.max(0, Math.floor((by0 - r1 - y0) / cell)), j1 = Math.min(ny - 1, Math.ceil((by1 + r1 - y0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * nx + i, x0 + i * cell, y0 + j * cell);
+  };
+  const energy = (d: number, r0: number, r1: number) => (d >= r1 ? 0 : (r1 - d) ** 2 / (r1 - r0) ** 2);
+  let rings: Pt[][] = [];
+  for (let round = 0, wPos = 1, wNeg = -0.8; round < 5; round++, wPos *= 1.3, wNeg *= 0.6) {
+    f.fill(0);
+    for (const b of members) splat(b.x, b.y, b.x + b.w, b.y + b.h, R1, (k, x, y) => { f[k] += wPos * energy(boxDist(b, x, y), R0, R1); });
+    for (const r of routes) {
+      const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);
+      splat(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), eR1, (k, x, y) => {
+        let d = Infinity;   // only the nearest segment of a route counts (no bulges at its bends)
+        for (let s = 1; s < r.length; s++) d = Math.min(d, segDist(x, y, r[s - 1][0], r[s - 1][1], r[s][0], r[s][1]));
+        f[k] += wPos * energy(d, eR0, eR1);
+      });
+    }
+    for (const o of obs) splat(o.x, o.y, o.x + o.w, o.y + o.h, R1, (k, x, y) => { if (f[k] > 0) f[k] += wNeg * energy(boxDist(o, x, y), R0, R1); });
+    for (let i = 0; i < nx; i++) f[i] = f[(ny - 1) * nx + i] = 0;   // closed contours: nothing on the border
+    for (let j = 0; j < ny; j++) f[j * nx] = f[j * nx + nx - 1] = 0;
+    // 3. the contour, lowered until it holds every member
+    for (let it = 0, T = 1; it < 10; it++, T *= 0.8) {
+      rings = contours(f, nx, ny, x0, y0, cell, T);
+      if (rings.some((r) => cs.every((p) => inPolygon(p, r)))) return keepMembers(rings, cs);   // one piece holds them all
+    }
+  }
+  return keepMembers(rings, cs);
+}
+
+/** The rings that hold a member, and the holes inside those (stray islands go). */
+function keepMembers(rings: Pt[][], cs: Pt[]): Pt[][] {
+  const outer = rings.filter((r) => cs.some((p) => inPolygon(p, r)));
+  return rings.filter((r) => outer.includes(r) || outer.some((o) => o !== r && inPolygon(r[0], o)));
+}
+
+const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
+
+function boxDist(b: Box, x: number, y: number): number {
+  return Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h));
+}
+
+/** Does segment ab pass through box o? (Liang–Barsky clipping) */
+function segHitsBox(a: Pt, b: Pt, o: Box): boolean {
+  let t0 = 0, t1 = 1;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  for (const [p, q] of [[-dx, a[0] - o.x], [dx, o.x + o.w - a[0]], [-dy, a[1] - o.y], [dy, o.y + o.h - a[1]]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; t0 = Math.max(t0, t); }
+    else { if (t < t0) return false; t1 = Math.min(t1, t); }
+  }
+  return t0 < t1;
 }
 
 /** Prim's minimum spanning tree over circle centres, as index pairs. */
