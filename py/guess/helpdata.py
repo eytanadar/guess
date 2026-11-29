@@ -94,6 +94,7 @@ EXAMPLES = [
         ("Ellipse or box around a group", "encircle(dept == 'dept1')\nencircle(dept == 'dept2', 'box')", "encircle ellipse box rotate group outline"),
         ("A shape around every group", "encircleBy(dept)", "encircle ellipse hull groups communities"),
         ("Soft blobs around groups", "encircleBy(dept, 'blob')\nencircleBy(dept, 'blob', connect=true)", "encircle blob metaball bubble outline groups communities connect"),
+        ("A bubble that avoids other nodes", "encircle(dept == 'dept1', 'bubble')", "encircle bubble sets bubblesets outline avoid group"),
         ("A set draws its own shape", "(dept == 'dept1').encircle('blob')\n(dept == 'dept1').encircle(visible=false)", "encircle set method hull blob hide show visible"),
         ("A shape that follows a query", "encircle(\"dept == 'dept1'\", 'blob')", "encircle live query hull blob follows changes"),
         ("Style a group's shape", "h = encircle(dept == 'dept1', 'blob')\nh.strokecolor = red\nh.strokewidth = 2\nh.color = '100,149,237,60'", "hull blob stroke outline color fill style"),

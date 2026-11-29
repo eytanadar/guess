@@ -1957,6 +1957,18 @@ removeConvexHulls()
 encircleBy(dept, "blob", connect=true)
 ```
 
+`"bubble"` draws a Bubble Set (Collins, Penn and Carpendale, 2009). It is
+one piece, like a connected blob, but its bridges bend around the nodes
+that are not in the group, and those nodes push the outline away, so the
+shape takes in as few outsiders as it can. Use it when a group is spread
+across a layout made for something else, where a hull or an ellipse would
+cover other nodes:
+
+```python
+encircle(dept == 'dept3', "bubble")
+removeConvexHulls()
+```
+
 Every shape is filled with `color` and outlined with `strokecolor`
 (by default a darker shade of the fill) at `strokewidth` (0 for no
 outline). These can be given to `encircle` and `encircleBy` or changed
@@ -5481,23 +5493,37 @@ edgeLabelsAlong() turns edge labels to run along their edges (kept
 upright, so they read left to right); edgeLabelsAlong(false) keeps them
 horizontal (the default).
 
-### `encircle(seq, shape='ellipse', color=None, rotate=True, padding=10)`
+### `encircle(seq, shape=None, color=None, **look)`
 
 encircle(seq) draws a shaded ellipse around a group of nodes (edges
 contribute their endpoints), turned to fit it; encircle(seq, "box") a
-box, encircle(seq, "hull") the convex hull. rotate=false keeps a box
-or ellipse upright; padding= is the room left around the nodes.
-Without a color, each group gets its own (light) colour. Returns the
-shape: .color, .shape, .rotate and .padding change it;
+box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
+outline hugging the nodes (metaballs), in one piece with connect=true
+(bridged along the shortest links between members), encircle(seq,
+"bubble") a Bubble Set (Collins et al. 2009): one outline that winds
+around the nodes not in the group, so it doesn't take them in. Also as a set's
+method: (dept == 'dept3').encircle("blob").
+Settings: rotate=false keeps a box or ellipse upright; padding= is the
+room left around the nodes; strokecolor= (default a darker fill) and
+strokewidth= (0: none) style the outline; visible=false hides it.
+Without a color, each group gets its own (light) colour.
+A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
+shape: its nodes are whatever the query matches as the graph changes.
+Encircling the same nodes (or the same query) again changes that shape
+instead of adding another: only the settings given change.
+Returns the shape: .color, .strokecolor, .strokewidth, .shape,
+.rotate, .padding, .connect and .visible change it;
 removeConvexHull(hull) removes it and removeConvexHulls() removes
 them all.
 
-### `encircleBy(field, shape='ellipse', rotate=True, padding=10, smallest=2)`
+### `encircleBy(field, shape='ellipse', smallest=2, **look)`
 
 encircleBy(field) draws one shape around each group of nodes that
 share a value of a node field (with at least `smallest` members), each
-in its own colour: encircleBy(louvain_class), encircleBy(dept, "box").
-Returns the shapes; removeConvexHulls() removes them.
+in its own colour: encircleBy(louvain_class), encircleBy(dept, "box"),
+encircleBy(dept, "blob", connect=true). The other settings (rotate,
+padding, connect, strokecolor, strokewidth, visible) are as in
+encircle. Returns the shapes; removeConvexHulls() removes them.
 
 ### `excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)`
 
@@ -6937,6 +6963,41 @@ encircle(dept == 'dept2', 'box')
 
 ```python
 encircleBy(dept)
+```
+
+**Soft blobs around groups**
+
+```python
+encircleBy(dept, 'blob')
+encircleBy(dept, 'blob', connect=true)
+```
+
+**A bubble that avoids other nodes**
+
+```python
+encircle(dept == 'dept1', 'bubble')
+```
+
+**A set draws its own shape**
+
+```python
+(dept == 'dept1').encircle('blob')
+(dept == 'dept1').encircle(visible=false)
+```
+
+**A shape that follows a query**
+
+```python
+encircle("dept == 'dept1'", 'blob')
+```
+
+**Style a group's shape**
+
+```python
+h = encircle(dept == 'dept1', 'blob')
+h.strokecolor = red
+h.strokewidth = 2
+h.color = '100,149,237,60'
 ```
 
 **Dark background**

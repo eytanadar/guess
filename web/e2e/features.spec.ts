@@ -947,7 +947,7 @@ test("streamFrom applies Gephi streaming events to the graph", async ({ page }) 
 
 test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
   await boot(page);
-  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept2', 'blob', connect=true, strokecolor=red, strokewidth=2)");
+  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept2', 'blob', connect=true, strokecolor=red, strokewidth=2)\nf = encircle(dept == 'dept5', 'bubble')");
   const shapes = await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     return r.hulls.map((h: any) => {
@@ -964,7 +964,7 @@ test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
       };
       const all = h.nodes.map((id: number) => r.nodes.get(id)).every((n: any) => inside(n.x + n.w / 2, n.y + n.h / 2));
       const upright = out.length === 4 && out.every((p: number[], i: number) => p[0] === out[(i + 1) % 4][0] || p[1] === out[(i + 1) % 4][1]);
-      return { sh: h.sh ?? "hull", rot: !!h.rot, points: h.sh === "blob" ? out.length > 20 : out.length, all, upright, pieces: rings.length };
+      return { sh: h.sh ?? "hull", rot: !!h.rot, points: h.sh === "blob" || h.sh === "bubble" ? out.length > 20 : out.length, all, upright, pieces: rings.length };
     });
   });
   expect(shapes).toEqual([
@@ -973,6 +973,7 @@ test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
     { sh: "box", rot: false, points: 4, all: true, upright: true, pieces: 1 },
     { sh: "blob", rot: true, points: true, all: true, upright: false, pieces: expect.any(Number) },
     { sh: "blob", rot: true, points: true, all: true, upright: false, pieces: 1 },
+    { sh: "bubble", rot: true, points: true, all: true, upright: false, pieces: expect.any(Number) },
   ]);
   await page.screenshot({ path: test.info().outputPath("shapes.png") });
   // hovering a hull in the output highlights it (and its nodes)

@@ -15,13 +15,13 @@ from .model import NODE, Edge, GSet, GuessError, Node, elements_of
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
 
 
-HULL_SHAPES = ("hull", "box", "ellipse", "blob")
+HULL_SHAPES = ("hull", "box", "ellipse", "blob", "bubble")
 
 
 def _hull_shape(shape):
     s = str(shape).lower()
     if s not in HULL_SHAPES:
-        raise GuessError('the shape around a group is "hull", "box", "ellipse" or "blob"')
+        raise GuessError('the shape around a group is "hull", "box", "ellipse", "blob" or "bubble"')
     return s
 
 
@@ -39,7 +39,8 @@ class ConvexHull:
     """A shaded shape around a group of nodes: its convex hull (the default),
     a box or an ellipse, either upright or turned to fit the group (rotate),
     or a blob (metaballs: a soft outline that hugs the nodes, in pieces if
-    the group is spread out, or one piece with connect=true).
+    the group is spread out, or one piece with connect=true), or a bubble
+    (Bubble Sets: one piece that bends around the nodes outside the group).
     Returned by encircle and encircleBy (and a set's .encircle()); .color
     (the fill), .strokecolor (None: a darker fill), .strokewidth (0: no
     outline), .shape, .rotate, .padding, .connect and .visible can be
@@ -429,7 +430,9 @@ def install(session):
         contribute their endpoints), turned to fit it; encircle(seq, "box") a
         box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
         outline hugging the nodes (metaballs), in one piece with connect=true
-        (bridged along the shortest links between members). Also as a set's
+        (bridged along the shortest links between members), encircle(seq,
+        "bubble") a Bubble Set (Collins et al. 2009): one outline that winds
+        around the nodes not in the group, so it doesn't take them in. Also as a set's
         method: (dept == 'dept3').encircle("blob").
         Settings: rotate=false keeps a box or ellipse upright; padding= is the
         room left around the nodes; strokecolor= (default a darker fill) and

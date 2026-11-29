@@ -2431,7 +2431,9 @@ encircle(seq) draws a shaded ellipse around a group of nodes (edges
 contribute their endpoints), turned to fit it; encircle(seq, "box") a
 box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
 outline hugging the nodes (metaballs), in one piece with connect=true
-(bridged along the shortest links between members). Also as a set's
+(bridged along the shortest links between members), encircle(seq,
+"bubble") a Bubble Set (Collins et al. 2009): one outline that winds
+around the nodes not in the group, so it doesn't take them in. Also as a set's
 method: (dept == 'dept3').encircle("blob").
 Settings: rotate=false keeps a box or ellipse upright; padding= is the
 room left around the nodes; strokecolor= (default a darker fill) and
@@ -3900,6 +3902,12 @@ encircleBy(dept)
 ```python
 encircleBy(dept, 'blob')
 encircleBy(dept, 'blob', connect=true)
+```
+
+**A bubble that avoids other nodes**
+
+```python
+encircle(dept == 'dept1', 'bubble')
 ```
 
 **A set draws its own shape**

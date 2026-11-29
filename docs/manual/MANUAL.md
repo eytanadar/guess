@@ -1957,6 +1957,18 @@ removeConvexHulls()
 encircleBy(dept, "blob", connect=true)
 ```
 
+`"bubble"` draws a Bubble Set (Collins, Penn and Carpendale, 2009). It is
+one piece, like a connected blob, but its bridges bend around the nodes
+that are not in the group, and those nodes push the outline away, so the
+shape takes in as few outsiders as it can. Use it when a group is spread
+across a layout made for something else, where a hull or an ellipse would
+cover other nodes:
+
+```python
+encircle(dept == 'dept3', "bubble")
+removeConvexHulls()
+```
+
 Every shape is filled with `color` and outlined with `strokecolor`
 (by default a darker shade of the fill) at `strokewidth` (0 for no
 outline). These can be given to `encircle` and `encircleBy` or changed
