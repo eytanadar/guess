@@ -18,7 +18,8 @@ def summary(session):
     lines = [f"graph: {n} nodes, {m} edges"
              + (f" ({directed} directed)" if directed else " (undirected)")]
     if n > 1:
-        lines.append(f"density: {m / (n * (n - 1) / 2):.4f}")
+        from .model import linked_pairs
+        lines.append(f"density: {linked_pairs(edges) / (n * (n - 1) / 2):.4f}")
     if n:
         degs = sorted(len(x._inc) for x in nodes)
         lines.append(f"degree: min {degs[0]}, median {degs[len(degs) // 2]}, max {degs[-1]}, "

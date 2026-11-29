@@ -390,9 +390,33 @@ def _table(cols, rows, ann=None, rest=()):
     return out
 
 
+def _records(recs, fields, sort_name, descending, rows):
+    """A list of records (a dict per row, as groupStats returns): a column per key."""
+    from .session import GROUP_SHOWN
+    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r))
+
+    def cell(x):
+        if isinstance(x, (GSet, list, tuple, set, frozenset)) and not isinstance(x, (Node, Edge)) and len(x) > 1:
+            seg = _segment(list(x), 1, GROUP_SHOWN)
+            if isinstance(seg, dict):
+                seg["c"] = 1          # folded, like the members of a group table
+                a = _ann(x)
+                if a:
+                    seg["a"] = a
+            return seg
+        return _cell(x)
+
+    rws = [[cell(r.get(c)) for c in cols] for r in recs]
+    if sort_name:
+        rws = _sorted_rows(rws, [r.get(sort_name) for r in recs], sort_name, True if descending is None else bool(descending))
+    return _table(cols, rws[:rows], rest=[x for r in recs[rows:] for x in r.values() if isinstance(x, (Node, Edge))])
+
+
 def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, **_):
     v, kind = ctx.value, ctx.kind
     sort_name = _field_name(sort) if sort is not None else None
+    if isinstance(v, (list, tuple)) and v and all(isinstance(r, dict) for r in v):
+        return _records(v, fields, sort_name, descending, rows)
     if kind == "groups":
         from .session import GROUP_SHOWN, _group_label
         recs = []
@@ -470,7 +494,8 @@ BUILTIN = [
     ("folded", folded, "lists start folded ([v1, … +27 more]); one folded list per group", None),
     ("table", table, "a table: a row per element (fields as columns: table(degree, dept), "
                      "sort=degree, descending=False), a row per group (label, size, members), "
-                     "a row per value (value, count) or a node's fields", None),
+                     "a row per value (value, count), a row per record (a list of dicts, as "
+                     "groupStats returns: a column per key) or a node's fields", None),
     ("summary", summary, "a one-line summary (12 nodes; 21 groups, sizes 3–28), linked to the elements", None),
     ("count", count, "just how many, linked to the elements", None),
     ("plain", plain, "unlinked text, easy to copy (v1, v2, v3; a line per group)", None),

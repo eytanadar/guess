@@ -399,6 +399,12 @@ def _flatten(seq):
             yield x
 
 
+def linked_pairs(edges):
+    """How many different pairs of nodes the edges link (parallel edges count
+    once, self-loops not at all): the numerator of density."""
+    return len({frozenset((e._n1._id, e._n2._id)) for e in edges if e._n1 is not e._n2})
+
+
 def elements_of(obj):
     """Yield the graph elements contained in obj (node, edge, or nested seqs)."""
     if isinstance(obj, (Node, Edge)):

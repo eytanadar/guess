@@ -21,7 +21,7 @@ import numpy as np
 
 from . import colors, igr
 from .algorithms import _betweenness_edges, _betweenness_nodes, _nx, to_networkx
-from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of
+from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of, linked_pairs
 
 # --------------------------------------------------------------------------
 # arrays
@@ -440,7 +440,7 @@ def install(session):
         lines = [
             f"nodes            {nn}",
             f"edges            {ne}" + (f" ({directed} directed)" if directed else ""),
-            f"density          {(ne / (nn * (nn - 1) / 2) if nn > 1 else 0):.4f}",
+            f"density          {(linked_pairs(g._edges_list()) / (nn * (nn - 1) / 2) if nn > 1 else 0):.4f}",
             f"average degree   {(2 * ne / nn if nn else 0):.3f}",
             f"components       {ncomp} (largest {giant} nodes)",
             f"diameter         {int(ecc.max()) if nn else 0}",

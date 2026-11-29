@@ -186,8 +186,8 @@ def install(session):
     @cmd
     def groupStats(field, count=12, show=True):
         """groupStats(louvain_class) profiles each group of nodes sharing a
-        value of a field: size, internal edges, density (internal edges /
-        possible pairs), boundary edges (to the rest), conductance (boundary
+        value of a field: size, internal edges, density (the share of its
+        node pairs that are linked; parallel edges count once), boundary edges (to the rest), conductance (boundary
         / all edges touching the group: low = well separated), and the
         group's most connected member. Prints the largest `count` groups and
         returns a row per group, largest first; a dense, isolated group of
@@ -203,7 +203,7 @@ def install(session):
         for v, members in groups.items():
             ids = {m._id for m in members}
             internal = boundary = 0
-            seen = set()
+            seen, inner_pairs = set(), set()
             for m in members:
                 for e in m._inc.values():
                     if e._id in seen:
@@ -211,6 +211,8 @@ def install(session):
                     seen.add(e._id)
                     if e._n1._id in ids and e._n2._id in ids:
                         internal += 1
+                        if e._n1 is not e._n2:
+                            inner_pairs.add(frozenset((e._n1._id, e._n2._id)))
                     else:
                         boundary += 1
             k = len(members)
@@ -218,7 +220,7 @@ def install(session):
             vol = 2 * internal + boundary
             hub = max(members, key=lambda m: (len(m._inc), -m._id))
             rows.append({"group": v, "size": k, "internal": internal,
-                         "density": internal / pairs if pairs else 0.0, "boundary": boundary,
+                         "density": len(inner_pairs) / pairs if pairs else 0.0, "boundary": boundary,
                          "conductance": boundary / vol if vol else 0.0, "hub": hub,
                          "members": GSet(members, annotation=f"{f.name} == {v!r}")})
         rows.sort(key=lambda r: (-r["size"], str(r["group"])))

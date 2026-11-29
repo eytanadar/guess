@@ -89,7 +89,7 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
 - Visual fields on nodes: x, y, color, size (sets width and height), width, height, label, labelvisible,
   labelcolor, labelsize, strokecolor, strokewidth, style, visible. On edges: color, width, visible, label.
 - Computed node fields work like stored ones: degree, indegree, outdegree, totaldegree, pagerank, betweenness, ...
-- addNodeField(name, type, default) / addEdgeField(...); types INTEGER, DOUBLE, STRING (VARCHAR), BOOLEAN.
+- addNodeField(name, type, default) / addEdgeField(...); types INTEGER, DOUBLE, VARCHAR (text), BOOLEAN.
 - Use only commands from the index below, or Python itself. Never invent a command or a keyword argument.
 
 Answer with one fenced ```python block of Gython and nothing else. Keep it short and runnable in the

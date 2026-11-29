@@ -113,3 +113,27 @@ def test_formats_lists_kinds_and_formats():
     kinds, fmts = [o["segs"][0] for o in s.rec.of("out")]
     assert ["groups", "a set of groups (groupBy(dept), louvainClusters())", "table(sort='size')"] in kinds["tbl"]["rows"]
     assert {r[0] for r in fmts["tbl"]["rows"]} == {"list", "folded", "table", "summary", "count", "plain"}
+
+
+def test_table_of_records_has_a_column_per_key_and_links_members():
+    s = _s()
+    assert s.run("louvainClusters()")
+    s.rec.clear()
+    assert s.run("showAs(groupStats(louvain_class, show=False), 'table')")
+    t = s.rec.of("out")[-1]["segs"][0]["tbl"]
+    assert t["cols"] == ["group", "size", "internal", "density", "boundary", "conductance", "hub", "members"]
+    row = t["rows"][0]
+    assert "n" in row[6] and row[7].get("c") == 1           # the hub links to its node; members folded
+    s.rec.clear()
+    assert s.run("[{'a': 1, 'b': 'x'}, {'a': 3}] >> table(sort='a')")
+    t = s.rec.of("out")[-1]["segs"][0]["tbl"]
+    assert t["cols"] == ["a", "b"] and t["rows"] == [["3", ""], ["1", "x"]]
+
+
+def test_density_counts_each_linked_pair_once():
+    s = _s()
+    assert s.run("newGraph('t')\nfor k in 'abc': addNode(k)\naddEdge(a, b)\naddEdge(a, b)\naddEdge(b, b)\n"
+                 "addNodeField('team', VARCHAR, 'x')"), s.rec.of("error")
+    assert s.ns["density"]() == 1 / 3                        # one pair linked of three (parallel and loop ignored)
+    (row,) = s.ns["groupStats"](s.ns["team"], show=False)
+    assert row["density"] == 1 / 3 and row["internal"] == 3   # internal still counts every edge
