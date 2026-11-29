@@ -261,6 +261,8 @@ export class Renderer {
   /** display background set from Python (null: the theme's) */
   private userBg: number | null = null;
   private dark = false;
+  /** the background (the theme's or the user's) is dark: default hull fills are stronger */
+  private bgDark = false;
   private pieColors: number[] | null = null;
   private borderWidth = 0.75;
   /** default label colour: dark on light backgrounds, light on dark ones */
@@ -578,6 +580,7 @@ export class Renderer {
     this.app.renderer.background.color = bg;
     const lum = 0.2126 * ((bg >> 16) & 255) + 0.7152 * ((bg >> 8) & 255) + 0.0722 * (bg & 255);
     this.labelColor = lum < 128 ? 0xe6e5e1 : 0x222222;
+    this.bgDark = lum < 128;
     for (const h of this.haloPool.values()) h.tint = bg;
     this.invalidate(true);
   }
@@ -907,6 +910,12 @@ export class Renderer {
     return [groupOutline(pts, h.sh ?? "hull", !!h.rot)];
   }
 
+  /** A hull's fill opacity: its own, or for a default colour (auto) one that
+   *  reads on the background: faint on light, stronger on dark. */
+  private hullAlpha(h: HullRec): number {
+    return h.auto && this.bgDark ? Math.max(h.a, 0.42) : h.a;
+  }
+
   private drawHulls() {
     const g = this.hullG;
     g.clear();
@@ -916,13 +925,13 @@ export class Renderer {
       rings.forEach((r, i) => {
         if (holes[i]) return;
         g.poly(r.flat());
-        g.fill({ color: h.c, alpha: h.a });
+        g.fill({ color: h.c, alpha: this.hullAlpha(h) });
         for (const [j, q] of rings.entries()) if (holes[j] && inPolygon(q[0], r)) g.poly(q.flat()).cut();
       });
       const sw = h.sw ?? 1;
       if (sw > 0) for (const r of rings) {
         g.poly(r.flat());
-        g.stroke({ width: sw, color: h.sc ?? darken(h.c), alpha: h.sc != null ? h.sa ?? 1 : Math.min(1, h.a + 0.2), join: "round" });
+        g.stroke({ width: sw, color: h.sc ?? darken(h.c), alpha: h.sc != null ? h.sa ?? 1 : Math.min(1, this.hullAlpha(h) + 0.2), join: "round" });
       }
     }
   }
@@ -2102,8 +2111,8 @@ export class Renderer {
       const rings = this.hullOutline(h).filter((r) => r.length);
       const d = rings.map((r) => "M" + r.map((p) => p.map((v) => v.toFixed(2)).join(",")).join("L") + "Z").join("");
       const sw = h.sw ?? 1;
-      const stroke = sw > 0 ? `stroke="${col(h.sc ?? darken(h.c))}" stroke-opacity="${h.sc != null ? h.sa ?? 1 : Math.min(1, h.a + 0.2)}" stroke-width="${sw}"` : `stroke="none"`;
-      if (d) out.push(`<path d="${d}" fill-rule="evenodd" fill="${col(h.c)}" fill-opacity="${h.a}" ${stroke}/>`);
+      const stroke = sw > 0 ? `stroke="${col(h.sc ?? darken(h.c))}" stroke-opacity="${h.sc != null ? h.sa ?? 1 : Math.min(1, this.hullAlpha(h) + 0.2)}" stroke-width="${sw}"` : `stroke="none"`;
+      if (d) out.push(`<path d="${d}" fill-rule="evenodd" fill="${col(h.c)}" fill-opacity="${this.hullAlpha(h)}" ${stroke}/>`);
     }
     const ink = this.labelColor;
     const dash = (d: { st: string; w: number }) =>

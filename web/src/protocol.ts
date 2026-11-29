@@ -50,8 +50,8 @@ export type Seg =
   | { tbl: { cols: string[]; rows: Seg[][] }; a?: string; x?: ["n" | "e", number][]; c?: number };
 
 /** sh: the shape around the group (absent: convex hull; blob: metaballs; bubble: Bubble Sets); join: a blob in one piece;
- *  sc/sa: outline colour and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
-export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "ellipse" | "blob" | "bubble"; rot?: boolean; pad?: number; join?: boolean; sc?: number; sa?: number; sw?: number }
+ *  auto: a default colour, its opacity chosen for the background; sc/sa: outline colour and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
+export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "ellipse" | "blob" | "bubble"; rot?: boolean; pad?: number; auto?: boolean; join?: boolean; sc?: number; sa?: number; sw?: number }
 
 /** k: node, edge or hull swatch; "x" a text-only line ("… 32 more") */
 export interface LegendEntry {

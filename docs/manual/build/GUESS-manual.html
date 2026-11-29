@@ -2867,8 +2867,10 @@ title.</p>
 <code>&quot;box&quot;</code> or <code>&quot;ellipse&quot;</code>, turned to fit the group
 (the smallest box at any angle, and the ellipse around it) or, with
 <code>rotate=false</code>, upright. Without a colour each shape gets one
-of its own; <code>encircleBy</code> draws one shape per value of a
-field. The shape, rotation and padding can be changed later:</p>
+of its own, faint on a light background and stronger on a dark one (a
+colour you give is used as it is); <code>encircleBy</code> draws one
+shape per value of a field. The shape, rotation and padding can be
+changed later:</p>
 <div class="sourceCode" id="cb78"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a>e <span class="op">=</span> encircle(dept <span class="op">==</span> <span class="st">&#39;dept4&#39;</span>)                 <span class="co"># a turned ellipse</span></span>
 <span id="cb78-2"><a href="#cb78-2" aria-hidden="true" tabindex="-1"></a>encircle(dept <span class="op">==</span> <span class="st">&#39;dept6&#39;</span>, <span class="st">&quot;box&quot;</span>)              <span class="co"># a turned box</span></span>
 <span id="cb78-3"><a href="#cb78-3" aria-hidden="true" tabindex="-1"></a>encircle(dept <span class="op">==</span> <span class="st">&#39;dept9&#39;</span>, <span class="st">&quot;box&quot;</span>, rotate<span class="op">=</span>false)   <span class="co"># an upright box</span></span>

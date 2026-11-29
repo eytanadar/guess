@@ -48,9 +48,10 @@ class ConvexHull:
     (encircle("dept == 'dept3'")) it is live: .query, re-run whenever the
     graph changes. Hovering it in the console highlights it and its nodes."""
 
-    def __init__(self, view, hid, nodes, color, shape="hull", rotate=False, padding=6, query=None, **look):
+    def __init__(self, view, hid, nodes, color, shape="hull", rotate=False, padding=6, query=None, auto=False, **look):
         object.__setattr__(self, "_view", view)
         object.__setattr__(self, "_query", query)
+        object.__setattr__(self, "_auto", bool(auto))   # a default colour: the page picks its opacity for the theme
         object.__setattr__(self, "_id", hid)
         object.__setattr__(self, "_nodes", nodes)
         object.__setattr__(self, "_color", colors.normalize(color))
@@ -83,6 +84,7 @@ class ConvexHull:
     def __setattr__(self, name, value):
         if name == "color":
             object.__setattr__(self, "_color", colors.normalize(value))
+            object.__setattr__(self, "_auto", False)
         else:
             self._set(name, value)
         self._view.changed()
@@ -112,6 +114,8 @@ class ConvexHull:
             r["pad"] = L["padding"]
         if L["connect"]:
             r["join"] = True
+        if self._auto:
+            r["auto"] = True
         if L["strokecolor"] is not None:
             r["sc"], r["sa"] = colors.to_rgba_int(L["strokecolor"])
         if L["strokewidth"] != 1:
@@ -325,7 +329,7 @@ class View:
 
     def capture(self):
         """Everything undo needs to put the view back as it is now."""
-        return {"hulls": [(h, h._color, list(h._nodes), dict(h._look)) for h in self.hulls.values()],
+        return {"hulls": [(h, (h._color, h._auto), list(h._nodes), dict(h._look)) for h in self.hulls.values()],
                 "legends": [(lg, list(lg._entries), lg._ramp, lg._auto) for lg in self.legends.values()],
                 "background": self.background, "image": self.image, "arrow": dict(self.arrow),
                 "curvature": self.curvature, "edge_color": self.edge_color, "labels": dict(self.labels),
@@ -340,8 +344,9 @@ class View:
 
     def restore(self, snap):
         self.hulls = {}
-        for h, color, nodes, look in snap["hulls"]:
+        for h, (color, auto), nodes, look in snap["hulls"]:
             object.__setattr__(h, "_color", color)
+            object.__setattr__(h, "_auto", auto)
             h._look.update(look)
             h._nodes[:] = nodes
             self.hulls[h._id] = h
@@ -421,6 +426,7 @@ def install(session):
             return False, None
         return True, _hull_nodes(value)
     session._query_nodes = _query_nodes
+    session._encircle = lambda *a, **k: _encircle(*a, **k)    # for commands that pick the colour (motifLayout, showOverlaps)
 
     # a new shape's look; reusing one changes only what is given
     _NEW = {"shape": "ellipse", "rotate": True, "padding": 10}
@@ -446,6 +452,10 @@ def install(session):
         .rotate, .padding, .connect and .visible change it;
         removeConvexHull(hull) removes it and removeConvexHulls() removes
         them all."""
+        return _encircle(seq, shape, color, False, **look)
+
+    def _encircle(seq, shape, color, auto, **look):
+        """encircle; auto: a colour chosen by a command, its opacity left to the theme."""
         if shape is not None:
             look["shape"] = shape
         query = None
@@ -468,12 +478,14 @@ def install(session):
                 h._set(k, v)
             if color is not None:
                 object.__setattr__(h, "_color", colors.normalize(color))
+                object.__setattr__(h, "_auto", auto)
             view.changed()
             return h
         if color is None:
+            auto = True
             pal = colors.distinctColors(12)
             color = f"{pal[len(view.hulls) % len(pal)]},55"
-        h = ConvexHull(view, view.next_id(), nodes, color, query=query, **{**_NEW, **look})
+        h = ConvexHull(view, view.next_id(), nodes, color, query=query, auto=auto, **{**_NEW, **look})
         view.hulls[h._id] = h
         view.changed()
         return h
@@ -492,7 +504,7 @@ def install(session):
         groups = [grp for grp in sorted(group_by(f.elements(), f), key=len, reverse=True)
                   if len(grp) >= int(smallest) and f.get(grp[0]) not in (None, "")]
         pal = colors.distinctColors(max(1, min(len(groups), 24)))
-        return [encircle(grp, shape, f"{pal[i % len(pal)]},55", **look) for i, grp in enumerate(groups)]
+        return [_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look) for i, grp in enumerate(groups)]
 
     def removeConvexHull(hull):
         """removeConvexHull(hull) removes one shape drawn by encircle."""

@@ -113,7 +113,8 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
         "ranges": [["n", nidx[id(x)], iv] if isinstance(x, Node) else ["e", eidx[id(x)], iv]
                    for x, iv in g.ranges.items() if id(x) in nidx or id(x) in eidx],
         "bends": [[eidx[id(e)], pts] for e, pts in g.bends.items() if id(e) in eidx],
-        "hulls": [{"nodes": [nidx[id(n)] for n in h._nodes if id(n) in nidx], "color": h._color, **h.changed_look(), **({"query": h._query} if h._query else {})}
+        "hulls": [{"nodes": [nidx[id(n)] for n in h._nodes if id(n) in nidx], "color": h._color, **h.changed_look(), **({"query": h._query} if h._query else {}),
+                   **({"auto": True} if h._auto else {})}
                   for h in (() if subset else view.hulls.values())],
         "legends": [lg.record() for lg in view.legends.values()],
         "groups": [[nidx[id(g._node_ids[mid])], [nidx[id(n)] for n in info["members"]],

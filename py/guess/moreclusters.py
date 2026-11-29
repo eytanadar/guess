@@ -671,10 +671,10 @@ def install(session):
         view.pie = {"mode": "members", "labels": [lab for lab, _ in groups], "colors": cols,
                     "members": {n._name: ks for n, ks in member_of.items() if len(ks) > 1}}
         if hulls:
-            make = session.ns.get("encircle")
+            make = getattr(session, "_encircle", None)
             for (_, nodes), c in zip(groups, cols):
                 if len(nodes) >= 3 and make is not None:
-                    make(GSet(nodes), "hull", f"{c},70")
+                    make(GSet(nodes), "hull", f"{c},70", True)
         _pie_legend()
         overlap = sum(1 for ks in member_of.values() if len(ks) > 1)
         print(f"{len(groups)} communities; {overlap} nodes in several (pies), "

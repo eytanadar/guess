@@ -65,3 +65,14 @@ def test_a_live_shape_follows_its_query():
     assert h2.query == "dept == 'dept3'" and h2.strokewidth == 4
     assert not s.run("encircle('highest(degree, 3)')")              # a call isn't live-able
     assert "plain query" in s.rec.of("error")[-1]["summary"]
+
+
+def test_default_colours_let_the_page_pick_their_opacity():
+    s = _s()
+    assert s.run("a = encircle(dept == 'dept1')\nb = encircle(dept == 'dept2', color='255,0,0,40')")
+    assert s.ns["a"].record().get("auto") and "auto" not in s.ns["b"].record()
+    assert s.run("c = encircleBy(dept)")
+    assert all(h.record().get("auto") for h in s.ns["c"])
+    assert s.run("a.color = blue")                       # the user's colour: used as given
+    assert "auto" not in s.ns["a"].record()
+    assert s.run("undo()") and s.ns["a"].record().get("auto")

@@ -1930,7 +1930,8 @@ Hulls follow their nodes when you move them or run a layout.
 A group can also be marked by a box or an ellipse (the default):
 `"box"` or `"ellipse"`, turned to fit the group (the smallest box at any
 angle, and the ellipse around it) or, with `rotate=false`, upright. Without
-a colour each shape gets one of its own; `encircleBy` draws one shape per
+a colour each shape gets one of its own, faint on a light background and
+stronger on a dark one (a colour you give is used as it is); `encircleBy` draws one shape per
 value of a field. The shape, rotation and padding can be changed later:
 
 ```python
