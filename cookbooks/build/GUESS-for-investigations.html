@@ -386,7 +386,10 @@ and comes back through others, which disguises where it came from.</p>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(findCycles(<span class="dv">6</span>))</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>subgraph(amount <span class="op">&gt;</span> <span class="dv">10000</span>, <span class="st">&quot;big money&quot;</span>)</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>loops <span class="op">=</span> findCycles(<span class="dv">8</span>)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c <span class="kw">in</span> loops: <span class="bu">print</span>(c.annotation)</span></code></pre></div>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c <span class="kw">in</span> loops: <span class="bu">print</span>(c.annotation)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c <span class="kw">in</span> loops:</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    hops <span class="op">=</span> c.difference(c.nodes)            <span class="co"># the cycle&#39;s transfers, in order</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> e <span class="kw">in</span> hops: sendMessage(e, at<span class="op">=</span>e.day <span class="op">-</span> <span class="bu">min</span>(hops.day))</span></code></pre></div>
 <p><strong>How it works.</strong> <code>findCycles(maxLength)</code>
 lists the directed cycles of up to <code>maxLength</code> accounts. In a
 busy network many cycles occur by chance: there are 155 short ones among
@@ -395,7 +398,11 @@ large transfers and the accounts they join (20 accounts, 19 transfers).
 In that graph the only cycles left are the four planted round trips, of
 3, 4, 5 and 6 accounts. Each loop’s amounts shrink a little at every hop
 (a fee skimmed each time), and the hops run on consecutive days. Both
-are checks to apply to any cycle you find.</p>
+are checks to apply to any cycle you find. The last lines send a message
+along each transfer of a loop, one second a day from the loop’s first
+transfer: in GUESS the money then visibly goes round each loop, a hop a
+day, and comes home to the account it left (the message bar under the
+graph replays it).</p>
 <p><strong>Variations.</strong> <code>showTime(day, field)</code> with a
 time window on the edges, or <code>colorBy(day, ...)</code>, shows
 whether a loop’s transfers follow each other in time, as a real round

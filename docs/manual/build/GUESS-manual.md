@@ -1922,7 +1922,18 @@ pauseMessages()
 messageTime(1.5)            # as they are at 1.5 seconds
 m.duration = 0.5            # .start, .duration, .color and .size can change
 m.end                       # when it arrives
+removeMessage([x for x in getMessages() if x.start > 1])   # one, several or a list
 clearMessages()
+```
+
+`spread` (section 7.7) records who infected whom in `infected_by`, so an
+outbreak can be replayed as messages, each infection travelling from the
+person who passed it on:
+
+```python
+spread([v1], "SIR", beta=0.2, show=false)
+for n in infected_by != "":
+    sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 ```
 
 Without a colour, a message is white on a dark background and near-black
@@ -4023,9 +4034,11 @@ Repeatedly remove nodes of total degree <= 1. Returns what was removed.
 
 removeMap() removes the map drawn by geoLayout (the positions stay).
 
-### `removeMessage(message)`
+### `removeMessage(*messages)`
 
-removeMessage(m) removes one message sent by sendMessage.
+removeMessage(m) removes a message sent by sendMessage; it also
+takes several, or a list: removeMessage(getMessages()),
+removeMessage([m for m in getMessages() if m.start > 2]).
 
 ### `removeNode(node)`
 
@@ -4100,7 +4113,7 @@ size= (default: from the theme and the nodes). The page plays the
 messages, with a bar to pause, scrub, change speed or loop; see also
 playMessages, pauseMessages, messageTime and clearMessages. E.g. a
 broadcast, one hop a second:
-    for e in v1.getOutEdges(): sendMessage(e)
+    for n in v1.getNeighbors(): sendMessage(v1, n)
 Returns the message (.start, .duration, .color, .size; .end is when
 it arrives).
 
@@ -4160,10 +4173,15 @@ infected (vaccinated, say: state V). weight=field makes long contacts
 riskier: beta is then the chance per unit of weight, so an edge of
 weight w transmits with chance 1 - (1 - beta)**w per step. Stores
 `infected_at` (the step a node was reached; -1 = never), `state`
-(S, E, I, R or V at the end) and `infected_steps` (steps spent
-infected, e.g. for SIS prevalence by degree), plots how many are in each state at each
-step, and returns those counts. Replay it with showTime(t,
-infected_at); outbreaks() repeats it many times.
+(S, E, I, R or V at the end), `infected_steps` (steps spent
+infected, e.g. for SIS prevalence by degree) and `infected_by` (the
+name of the node that first passed it on; "" for seeds and the
+threshold model), plots how many are in each state at each step, and
+returns those counts. Replay it with showTime(t, infected_at), or
+watch it pass from node to node:
+    for n in infected_by != "":
+        sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
+outbreaks() repeats it many times.
 
 ### `straightenEdges()`
 

@@ -869,21 +869,26 @@ matters where it starts.</p>
 <span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>spread([m1], <span class="st">&quot;SIR&quot;</span>, beta<span class="op">=</span><span class="fl">0.15</span>, gamma<span class="op">=</span><span class="fl">0.3</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>colorBy(infected_at, yellow, red)</span>
 <span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>(infected_at <span class="op">&lt;</span> <span class="dv">0</span>).color <span class="op">=</span> lightgray</span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>reach <span class="op">=</span> []</span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    spread([m12], <span class="st">&quot;SIR&quot;</span>, beta<span class="op">=</span><span class="fl">0.15</span>, gamma<span class="op">=</span><span class="fl">0.3</span>, seed<span class="op">=</span>k, show<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    reach.append(<span class="bu">len</span>(infected_at <span class="op">&gt;=</span> <span class="dv">0</span>))</span>
-<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a><span class="bu">sum</span>(reach) <span class="op">/</span> <span class="bu">len</span>(reach)</span></code></pre></div>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> infected_by <span class="op">!=</span> <span class="st">&quot;&quot;</span>:    <span class="co"># from the friend who passed it on</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    sendMessage(g.getNodeByName(n.infected_by), n, at<span class="op">=</span>n.infected_at <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>reach <span class="op">=</span> []</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    spread([m12], <span class="st">&quot;SIR&quot;</span>, beta<span class="op">=</span><span class="fl">0.15</span>, gamma<span class="op">=</span><span class="fl">0.3</span>, seed<span class="op">=</span>k, show<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    reach.append(<span class="bu">len</span>(infected_at <span class="op">&gt;=</span> <span class="dv">0</span>))</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a><span class="bu">sum</span>(reach) <span class="op">/</span> <span class="bu">len</span>(reach)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>spread(seeds, model)</code>
 simulates step by step. In the SIR model each infected member infects
 each susceptible friend with probability <code>beta</code> per step, and
 recovers with probability <code>gamma</code>. It stores when each member
-was reached (<code>infected_at</code>, −1 if never) and plots the
-susceptible, infected and recovered counts. Because it’s random, one run
-proves little: the loop repeats it 20 times. Started from the
-instructor, an outbreak with these parameters reaches about 18 members
-on average. Started from member 12, who has a single friend, it reaches
-about 8. Position decides reach.</p>
+was reached (<code>infected_at</code>, −1 if never) and from whom
+(<code>infected_by</code>), and plots the susceptible, infected and
+recovered counts. The first loop sends a message to each member reached,
+from the friend who passed it on, one step a second: in GUESS the dots
+fan out from the instructor, and the message bar under the graph replays
+the run. Because it’s random, one run proves little: the loop repeats it
+20 times. Started from the instructor, an outbreak with these parameters
+reaches about 18 members on average. Started from member 12, who has a
+single friend, it reaches about 8. Position decides reach.</p>
 <p><strong>Variations.</strong> <code>showTime(t, infected_at)</code>
 replays a run step by step. Compare <code>&quot;SI&quot;</code> (no recovery), and
 <code>&quot;cascade&quot;</code>, where each newly reached member gets one chance

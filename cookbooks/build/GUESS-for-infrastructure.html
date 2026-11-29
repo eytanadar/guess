@@ -642,15 +642,19 @@ starts at the first stop.</p>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>addEdgeField(<span class="st">&quot;capacity&quot;</span>, DOUBLE, <span class="va">None</span>)</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> e <span class="kw">in</span> g.edges: e.capacity <span class="op">=</span> e.weight</span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>minCostFlow(SEA, MIA, <span class="dv">5</span>, cost<span class="op">=</span><span class="st">&quot;km&quot;</span>)</span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>[(e.node1.iata, e.node2.iata, e.flow) <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> e.flow <span class="op">&gt;</span> <span class="dv">0</span>]</span></code></pre></div>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>[(e.node1.iata, e.node2.iata, e.flow) <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> e.flow <span class="op">&gt;</span> <span class="dv">0</span>]</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>): sendMessage(SEA, MIA, at<span class="op">=</span>k <span class="op">/</span> <span class="dv">2</span>, duration<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>sendMessage(SEA, TPA, MIA)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>minCostFlow(a, b, amount)</code>
 sends <code>amount</code> units from <code>a</code> to <code>b</code> as
 cheaply as possible, with each edge limited to its <code>capacity</code>
 and costing its <code>cost</code> field per unit. Here capacity is a
 stand-in, the number of airlines on each route, and cost is distance.
 The cheapest way to move five units from Seattle to Miami splits them
-between the direct route and a route through Tampa. That’s the shape of
-real logistics problems: freight, evacuation, network bandwidth.</p>
+between the direct route and a route through Tampa. The last two lines
+send one message per unit along those routes, so in GUESS you watch four
+units fly direct and one go by way of Tampa. That’s the shape of real
+logistics problems: freight, evacuation, network bandwidth.</p>
 <h1 data-number="6" id="regional-systems"><span class="header-section-number">6</span> Regional systems</h1>
 <h2 data-number="6.1" id="find-the-regional-systems-intermediate"><span class="header-section-number">6.1</span> Find the regional systems <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
