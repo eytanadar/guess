@@ -984,6 +984,44 @@ test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath("hover.png") });
 });
 
+test("messages travel along edges, with a bar to pause, scrub and change speed", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()\nm = sendMessage(v1, v9, duration=2)");
+  const bar = page.locator("#msgbar");
+  await expect(bar).toBeVisible();
+  const clock = () => page.evaluate(() => ({ ...(window as any).__guess.renderer.msgClock }));
+  // it plays by itself, and ends where the route ends
+  await expect.poll(async () => (await clock()).t).toBeGreaterThan(0.2);
+  expect((await clock()).end).toBe(6);                     // three hops, two seconds each
+  // pause, then scrub to the middle of the first hop: the dot sits on that edge, halfway
+  await bar.locator(".tl-play").click();
+  expect((await clock()).playing).toBe(false);
+  await bar.locator("input[type=range]").fill("1");
+  const where = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const g = r.msgG;
+    const b = g.getLocalBounds();
+    const m = r.messages[0], a = r.nodes.get(m.n[0]), c = r.nodes.get(m.n[1]);
+    return { drawn: b.width > 0, x: b.x + b.width / 2, y: b.y + b.height / 2,
+             mx: (a.x + a.w / 2 + c.x + c.w / 2) / 2, my: (a.y + a.h / 2 + c.y + c.h / 2) / 2,
+             len: Math.hypot(a.x - c.x, a.y - c.y) };
+  });
+  expect(where.drawn).toBe(true);
+  expect(Math.hypot(where.x - where.mx, where.y - where.my)).toBeLessThan(where.len * 0.2 + 10);
+  await expect(bar.locator(".tl-time")).toHaveText("t = 1.0 / 6.0 s");
+  // Python steers the same clock
+  await run(page, "messageTime(5)");
+  await expect.poll(async () => (await clock()).t).toBe(5);
+  await run(page, "playMessages(speed=4, loop=true)");
+  await expect.poll(async () => (await clock()).speed).toBe(4);
+  expect((await clock()).loop).toBe(true);
+  await expect(bar.locator("select")).toHaveValue("4");
+  await page.screenshot({ path: test.info().outputPath("messages.png") });
+  await run(page, "clearMessages()");
+  await expect(bar).toBeHidden();
+  expect(await lastError(page)).toBeNull();
+});
+
 test("the graph's cursor shows what a click or drag would do, before pressing", async ({ page }) => {
   await boot(page);
   const canvas = page.locator("#graph canvas").first();

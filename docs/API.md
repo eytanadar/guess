@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (121)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (128)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -105,6 +105,10 @@ Undirected edges count both ways.
 ### `center(*d)`
 
 center() fits the whole graph; center(seq) zooms to the given elements.
+
+### `clearMessages()`
+
+clearMessages() removes every message.
 
 ### `collapseMotifs(kind='fan', smallest=3)`
 
@@ -406,6 +410,10 @@ below. Outlines: Natural Earth 1:110m, public domain.
 ### `getEdgeSchema()`
 
 The edge fields.
+
+### `getMessages()`
+
+getMessages(): every message, in the order sent.
 
 ### `getNodeSchema()`
 
@@ -775,6 +783,10 @@ from the others, `aliases` records the other names and labels, and
 `merged` counts the nodes it stands for. One undo step. Also takes a
 set or a list of pairs from findDuplicates (each pair merged).
 
+### `messageTime(t)`
+
+messageTime(t) shows the messages as they are at time t (paused).
+
 ### `minCostFlow(source, target, amount, capacity='capacity', cost='weight', name='flow')`
 
 minCostFlow(source, target, 100) finds the cheapest way to send
@@ -831,6 +843,16 @@ where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
 
+### `pauseMessages()`
+
+pauseMessages() stops the messages where they are.
+
+### `playMessages(speed=None, loop=None, at=None)`
+
+playMessages() plays the messages (from where the clock is; from
+the start once they've all arrived). speed= 2 is twice as fast;
+loop=true starts over at the end; at= jumps to a time first.
+
 ### `plotSpectrum(matrix='laplacian')`
 
 plotSpectrum() charts the eigenvalues of the Laplacian (or
@@ -884,6 +906,12 @@ Repeatedly remove nodes of total degree <= 1. Returns what was removed.
 ### `removeMap()`
 
 removeMap() removes the map drawn by geoLayout (the positions stay).
+
+### `removeMessage(*messages)`
+
+removeMessage(m) removes a message sent by sendMessage; it also
+takes several, or a list: removeMessage(getMessages()),
+removeMessage([m for m in getMessages() if m.start > 2]).
 
 ### `removeNode(node)`
 
@@ -946,6 +974,21 @@ sbm_class (0 = largest; name= another field) and returns them, with
 the fit's log-likelihood in .loglik.
 Edge direction and self-loops are ignored. Meant for networks of up to
 a few hundred nodes.
+
+### `sendMessage(*path, at=0, duration=1, color=None, size=None)`
+
+sendMessage(a, b) sends a message (a small dot) from node a to node
+b along the edge between them, or along a shortest path if they
+aren't neighbours. It also takes an edge (node1 to node2), several
+nodes or edges in order, or a path: sendMessage(shortestPath(v1, v9)).
+at= when it leaves (seconds), duration= the time per edge; color= and
+size= (default: from the theme and the nodes). The page plays the
+messages, with a bar to pause, scrub, change speed or loop; see also
+playMessages, pauseMessages, messageTime and clearMessages. E.g. a
+broadcast, one hop a second:
+    for e in v1.getOutEdges(): sendMessage(e)
+Returns the message (.start, .duration, .color, .size; .end is when
+it arrives).
 
 ### `shortcutNodes()`
 
@@ -3908,6 +3951,13 @@ encircleBy(dept, 'blob', connect=true)
 
 ```python
 encircle(dept == 'dept1', 'bubble')
+```
+
+**Send a message along edges**
+
+```python
+sendMessage(v1, v9)
+playMessages(speed=2)
 ```
 
 **A set draws its own shape**

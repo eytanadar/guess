@@ -17,6 +17,7 @@ import { HelpPanel, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
 import { DataTable, type QueryResult, type TableData } from "./table";
 import { TimelineBar, type TimelineInfo } from "./timeline";
+import { MessageBar } from "./msgbar";
 import { ExcentricLens } from "./lens";
 import { FilterPanel, StylePanel, VarsPanel, pyLit, type FieldInfo, type PanelHost, type Workspace } from "./panels";
 import * as store from "./store";
@@ -878,6 +879,11 @@ function handle(m: FromWorker) {
       break;
     case "center":
       renderer.center(m.nodes, m.edges);
+      break;
+    case "messages":      // playMessages / pauseMessages / messageTime
+      if (m.do === "play") renderer.playMessages({ speed: m.speed, loop: m.loop, t: m.t });
+      else if (m.do === "pause") renderer.pauseMessages();
+      else if (m.do === "seek") renderer.seekMessages(m.t ?? 0);
       break;
     case "overlay":
       renderer.setOverlay(m);
@@ -1874,6 +1880,9 @@ async function stopImages() {
   download(c.name, await makeZip(c.files));
   status.textContent = `Saved ${c.files.length} image${c.files.length === 1 ? "" : "s"} in ${c.name}`;
 }
+
+// ---- messages (sendMessage): the bar steers the renderer's clock -------------------------
+new MessageBar($("#msgbar"), renderer);
 
 // ---- timeline ------------------------------------------------------------------------
 const timeline = new TimelineBar($("#timeline"), {

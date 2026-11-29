@@ -1883,6 +1883,53 @@ them.
 
 ![showTime(1995, 'year', 5): only nodes from 1991–1995 are shown.](img/timeline.png)
 
+## 11.3 Messages
+
+A **message** is a small dot that travels from node to node along the
+edges, following each edge's drawn path (curves and bends included). Use
+messages to watch something spread: a broadcast, a rumour, a packet's
+route. `sendMessage(a, b)` sends one from `a` to `b`, along the edge
+between them, or along a shortest path when they aren't neighbours. It
+also takes an edge, edges in order, nodes in order, or a path:
+
+```python
+m = sendMessage(v1, v9)                 # along a shortest path
+sendMessage(shortestPath(v1, v30), at=2, color=red)
+```
+
+Time is in seconds. `at=` is when the message leaves, and `duration=` is
+the time it takes per edge (1 by default). A broadcast that spreads one
+hop a second, a wave at a time:
+
+```python
+clearMessages()
+for e in v1.getIncidentEdges():
+    sendMessage(v1, e.opposite(v1))
+for n in v1.getNeighbors():
+    for e in n.getIncidentEdges():
+        if e.opposite(n) not in (v1, n):
+            sendMessage(n, e.opposite(n), at=1)
+```
+
+New messages start playing by themselves. The **message bar** under the
+graph has a play/pause button, a button to go back to the start, a slider
+to scrub through time, the speed (×0.25 to ×8) and a loop switch. The
+same controls are commands:
+
+```python
+playMessages(speed=2, loop=true)
+pauseMessages()
+messageTime(1.5)            # as they are at 1.5 seconds
+m.duration = 0.5            # .start, .duration, .color and .size can change
+m.end                       # when it arrives
+clearMessages()
+```
+
+Without a colour, a message is white on a dark background and near-black
+on a light one, so it stands out from nodes and edges of any colour.
+Printed in the console, a message is linked to its route: hover it to
+highlight the nodes and edges it travels.
+
 \newpage
 
 # 12. Legends, hulls and the display
@@ -3175,6 +3222,10 @@ Undirected edges count both ways.
 
 center() fits the whole graph; center(seq) zooms to the given elements.
 
+### `clearMessages()`
+
+clearMessages() removes every message.
+
 ### `collapseMotifs(kind='fan', smallest=3)`
 
 collapseMotifs("fan") collapses every motif found by findMotifs into
@@ -3475,6 +3526,10 @@ below. Outlines: Natural Earth 1:110m, public domain.
 ### `getEdgeSchema()`
 
 The edge fields.
+
+### `getMessages()`
+
+getMessages(): every message, in the order sent.
 
 ### `getNodeSchema()`
 
@@ -3844,6 +3899,10 @@ from the others, `aliases` records the other names and labels, and
 `merged` counts the nodes it stands for. One undo step. Also takes a
 set or a list of pairs from findDuplicates (each pair merged).
 
+### `messageTime(t)`
+
+messageTime(t) shows the messages as they are at time t (paused).
+
 ### `minCostFlow(source, target, amount, capacity='capacity', cost='weight', name='flow')`
 
 minCostFlow(source, target, 100) finds the cheapest way to send
@@ -3900,6 +3959,16 @@ where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
 
+### `pauseMessages()`
+
+pauseMessages() stops the messages where they are.
+
+### `playMessages(speed=None, loop=None, at=None)`
+
+playMessages() plays the messages (from where the clock is; from
+the start once they've all arrived). speed= 2 is twice as fast;
+loop=true starts over at the end; at= jumps to a time first.
+
 ### `plotSpectrum(matrix='laplacian')`
 
 plotSpectrum() charts the eigenvalues of the Laplacian (or
@@ -3953,6 +4022,10 @@ Repeatedly remove nodes of total degree <= 1. Returns what was removed.
 ### `removeMap()`
 
 removeMap() removes the map drawn by geoLayout (the positions stay).
+
+### `removeMessage(message)`
+
+removeMessage(m) removes one message sent by sendMessage.
 
 ### `removeNode(node)`
 
@@ -4015,6 +4088,21 @@ sbm_class (0 = largest; name= another field) and returns them, with
 the fit's log-likelihood in .loglik.
 Edge direction and self-loops are ignored. Meant for networks of up to
 a few hundred nodes.
+
+### `sendMessage(*path, at=0, duration=1, color=None, size=None)`
+
+sendMessage(a, b) sends a message (a small dot) from node a to node
+b along the edge between them, or along a shortest path if they
+aren't neighbours. It also takes an edge (node1 to node2), several
+nodes or edges in order, or a path: sendMessage(shortestPath(v1, v9)).
+at= when it leaves (seconds), duration= the time per edge; color= and
+size= (default: from the theme and the nodes). The page plays the
+messages, with a bar to pause, scrub, change speed or loop; see also
+playMessages, pauseMessages, messageTime and clearMessages. E.g. a
+broadcast, one hop a second:
+    for e in v1.getOutEdges(): sendMessage(e)
+Returns the message (.start, .duration, .color, .size; .end is when
+it arrives).
 
 ### `shortcutNodes()`
 
@@ -6977,6 +7065,13 @@ encircleBy(dept, 'blob', connect=true)
 
 ```python
 encircle(dept == 'dept1', 'bubble')
+```
+
+**Send a message along edges**
+
+```python
+sendMessage(v1, v9)
+playMessages(speed=2)
 ```
 
 **A set draws its own shape**

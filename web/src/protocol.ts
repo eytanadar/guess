@@ -104,7 +104,13 @@ export interface Overlay {
   legends: LegendRec[];
   /** drawLine/drawText/drawRect/drawCircle, in graph coordinates; c null = the theme's ink */
   drawings?: DrawingRec[];
+  /** messages travelling along edges (sendMessage), played by the page's own clock */
+  messages?: MessageRec[];
 }
+
+/** n: the nodes it visits; e: the edges between them; t: when it leaves; d: seconds per edge;
+ *  c/a: colour and alpha (absent: the theme's); s: radius (absent: from the nodes) */
+export interface MessageRec { i: number; n: number[]; e: number[]; t: number; d: number; c?: number; a?: number; s?: number }
 
 export type DrawingRec = { i: number; c: number | null; a: number } & (
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; w: number; st: "solid" | "dashed" | "dotted"; ar: boolean }
@@ -227,6 +233,7 @@ export type FromWorker =
   | { type: "graphs"; names: string[]; current: string }
   | { type: "table"; kind: "n" | "e"; ids: number[] | null }
   | { type: "center"; nodes: number[]; edges: number[] }
+  | { type: "messages"; do: "play" | "pause" | "seek"; speed?: number; loop?: boolean; t?: number }
   | Overlay
   | ChartMsg
   | { type: "movie"; op: "start"; fps: number; name: string }

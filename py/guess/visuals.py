@@ -301,7 +301,8 @@ class View:
         Display preferences (background colour, curved edges, edge colours,
         label options, styles) stay."""
         had = bool(self.legends or self.hulls or self.guides or self.pie or self.drag or getattr(self, "slides", None)
-                   or self.map or self.image or self.drawings)
+                   or self.map or self.image or self.drawings or getattr(self, "messages", None))
+        self.messages = {}
         self.map = None
         self.drawings = []
         self.image = None
@@ -327,6 +328,15 @@ class View:
     def _drag_record(self):
         return dict(self.drag)
 
+    def _message_records(self):
+        """Messages whose route still exists (an edge deleted under one drops it)."""
+        g = self.session.graph
+        out = []
+        for m in self.messages.values():
+            if all(g._node_ids.get(n._id) is n for n in m._nodes) and all(g._edges.get(e._id) is e for e in m._edges):
+                out.append(m.record())
+        return out
+
     def capture(self):
         """Everything undo needs to put the view back as it is now."""
         return {"hulls": [(h, (h._color, h._auto), list(h._nodes), dict(h._look)) for h in self.hulls.values()],
@@ -340,6 +350,7 @@ class View:
                 "guides": [dict(x) for x in self.guides], "guides_note": self.guides_note,
                 "map": self.map, "raise_changed": self.raise_changed,
                 "drawings": [dict(d) for d in self.drawings],
+                "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
                 "hover_fields": {k: list(v) for k, v in self.hover_fields.items()}}
 
     def restore(self, snap):
@@ -365,6 +376,11 @@ class View:
         self.guides_note = snap.get("guides_note", "")
         self.map = snap.get("map")
         self.drawings = [dict(d) for d in snap.get("drawings", [])]
+        self.messages = {}
+        for m, nodes, edges, look in snap.get("messages", []):
+            m._nodes[:], m._edges[:] = nodes, edges
+            m._look.update(look)
+            self.messages[m._id] = m
         self.raise_changed = snap.get("raise_changed", True)
         self.hover_fields = {k: list(v) for k, v in snap.get("hover_fields", {"n": [], "e": []}).items()}
         self.session.emit({"type": "slides", "slides": [{"note": s["note"]} for s in self.slides], "index": None})
@@ -394,7 +410,8 @@ class View:
                 "pie": [colors.to_rgba_int(c)[0] for c in self.pie["colors"]] if self.pie else None,
                 "borderWidth": self.border_width, "raiseChanged": self.raise_changed,
                 "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
-                "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls, "legends": [l.record() for l in self.legends.values()]}
+                "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,
+                "messages": self._message_records(), "legends": [l.record() for l in self.legends.values()]}
 
 
 def _data_url(path):

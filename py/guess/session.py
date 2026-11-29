@@ -26,6 +26,7 @@ from . import colors, compiler, runtime
 from . import colors as colors_mod
 from .model import (EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal, Node)
 from .visuals import ConvexHull
+from .messages import Message
 
 MAX_ITEMS = 500
 _MISSING = object()
@@ -93,6 +94,8 @@ class Session:
         colalayout.install(self)
         ciselayout.install(self)
         visuals.install(self)
+        from . import messages
+        messages.install(self)
         styles.install(self)
         groups.install(self)
         workspaces.install(self)
@@ -1491,7 +1494,7 @@ class Session:
             return {"title": f"{expr}: {value!r}", "lines": [], "items": [item(value)]}
         if isinstance(value, Field):
             return self._peek_field(expr, value)
-        if isinstance(value, ConvexHull) or (isinstance(value, (GSet, list, tuple, set, frozenset, dict))
+        if isinstance(value, (ConvexHull, Message)) or (isinstance(value, (GSet, list, tuple, set, frozenset, dict))
                                              and _contains_elements(value)):
             els = list(_walk_elements(value))
             hulls = [x for x in els if isinstance(x, ConvexHull)]
@@ -1609,6 +1612,9 @@ def _walk_elements(value, depth=0):
     elif isinstance(value, ConvexHull):
         yield value            # highlighted as a shape, along with its nodes
         yield from value._nodes
+    elif isinstance(value, Message):
+        yield from value._edges   # its route
+        yield from value._nodes
     elif depth < 20 and isinstance(value, dict):
         for k, v in value.items():
             yield from _walk_elements(k, depth + 1)
@@ -1691,7 +1697,7 @@ def segment(value, depth=0, limit=MAX_ITEMS):
         return {"n": value._id, "t": value._name}
     if isinstance(value, Edge):
         return edge_seg(value)
-    if isinstance(value, ConvexHull):
+    if isinstance(value, (ConvexHull, Message)):
         return {"g": [repr(value)], "x": _all_items(value)}
     if isinstance(value, Field):
         return f"{value.name}"
@@ -2018,7 +2024,7 @@ def _contains_elements(seq, depth=0):
     if isinstance(seq, dict):
         seq = [x for kv in seq.items() for x in kv]
     for x in seq:
-        if isinstance(x, (Node, Edge, ConvexHull)):
+        if isinstance(x, (Node, Edge, ConvexHull, Message)):
             return True
         if isinstance(x, LinkedStr) and x.linked:
             return True

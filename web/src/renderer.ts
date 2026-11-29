@@ -1,7 +1,7 @@
 // Graph renderer on PixiJS. Holds only visual state; the model lives in the worker.
 import { Application, BitmapFont, BitmapText, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
-import type { DrawingRec, EdgeRec, HullRec, Morph, NodeRec, Overlay } from "./protocol";
+import type { DrawingRec, EdgeRec, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
 import { dashes, DIRECTIONAL, gradientPieces, headDepth, headPrims, linePrims, type Prim, trimEnd } from "./edgestyles";
 
 interface Anim {
@@ -214,6 +214,13 @@ export class Renderer {
   private flowG = new Graphics();
   private flowEdges: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
   private flowAt = 0;
+  /** messages (sendMessage): dots moving along edges, on their own layer above the nodes */
+  private msgG = new Graphics();
+  private messages: MessageRec[] = [];
+  /** the messages' clock, in seconds: t now, end when the last arrives; at: the frame it last moved */
+  readonly msgClock = { t: 0, end: 0, playing: false, speed: 1, loop: false, at: 0 };
+  /** told whenever the clock moves or its settings change (the message bar) */
+  onMessageClock: (() => void) | null = null;
   private reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private nodeG = new Graphics();
   private labels = new Container();
@@ -333,7 +340,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.edgeG, this.flowG, this.nodeG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.edgeG, this.flowG, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -505,6 +512,7 @@ export class Renderer {
     this.guides = ov.guides ?? [];
     this.guidesNote = ov.guidesNote ?? "";
     this.drawings = ov.drawings ?? [];
+    this.setMessages(ov.messages ?? []);
     this.map = ov.map ?? null;
     this.pieColors = ov.pie ?? null;
     this.borderWidth = ov.borderWidth ?? 0.75;
@@ -583,6 +591,107 @@ export class Renderer {
     this.bgDark = lum < 128;
     for (const h of this.haloPool.values()) h.tint = bg;
     this.invalidate(true);
+  }
+
+  // ---- messages ---------------------------------------------------------------
+  /** New messages start playing from when the first of them leaves (unless already playing). */
+  private setMessages(list: MessageRec[]) {
+    const known = new Set(this.messages.map((m) => m.i));
+    const fresh = list.filter((m) => !known.has(m.i));
+    this.messages = list;
+    const c = this.msgClock;
+    c.end = list.reduce((e, m) => Math.max(e, m.t + m.d * m.e.length), 0);
+    if (fresh.length && !c.playing) {
+      c.t = Math.min(...fresh.map((m) => m.t));
+      this.playMessages();
+    } else {
+      c.t = Math.min(c.t, c.end);
+      this.drawMessages();
+      this.onMessageClock?.();
+    }
+  }
+
+  /** Play from where the clock is (from the start once everything has arrived). */
+  playMessages(opts: { speed?: number; loop?: boolean; t?: number } = {}) {
+    const c = this.msgClock;
+    if (opts.speed != null && opts.speed > 0) c.speed = opts.speed;
+    if (opts.loop != null) c.loop = opts.loop;
+    if (opts.t != null) c.t = Math.max(0, Math.min(opts.t, c.end));
+    else if (c.t >= c.end) c.t = 0;
+    c.playing = this.messages.length > 0;
+    c.at = performance.now();
+    this.drawMessages();
+    this.needsRender = true;
+    this.onMessageClock?.();
+  }
+
+  get messageCount(): number {
+    return this.messages.length;
+  }
+
+  pauseMessages() {
+    this.msgClock.playing = false;
+    this.onMessageClock?.();
+  }
+
+  /** Show the messages as they are at time t (paused). */
+  seekMessages(t: number) {
+    const c = this.msgClock;
+    c.playing = false;
+    c.t = Math.max(0, Math.min(t, c.end));
+    this.drawMessages();
+    this.needsRender = true;
+    this.onMessageClock?.();
+  }
+
+  setMessageOptions(opts: { speed?: number; loop?: boolean }) {
+    if (opts.speed != null && opts.speed > 0) this.msgClock.speed = opts.speed;
+    if (opts.loop != null) this.msgClock.loop = opts.loop;
+    this.onMessageClock?.();
+  }
+
+  private stepMessages(now: number) {
+    const c = this.msgClock;
+    c.t += ((now - c.at) / 1000) * c.speed;
+    c.at = now;
+    if (c.t >= c.end) {
+      if (c.loop && c.end > 0) c.t %= c.end;
+      else { c.t = c.end; c.playing = false; }
+    }
+    this.drawMessages();
+    this.needsRender = true;
+    this.onMessageClock?.();
+  }
+
+  private drawMessages() {
+    const g = this.msgG;
+    g.clear();
+    const t = this.msgClock.t, px = 1 / this.scale;
+    for (const m of this.messages) {
+      const k = (t - m.t) / m.d;
+      if (k < 0 || k > m.e.length || !m.e.length) continue;      // not left yet, or arrived
+      const hop = Math.min(m.e.length - 1, Math.floor(k)), f = k - hop;
+      const e = this.edges.get(m.e[hop]), a = this.nodes.get(m.n[hop]), b = this.nodes.get(m.n[hop + 1]);
+      const s = e && this.nodes.get(e.s), d = e && this.nodes.get(e.t);
+      if (!e || !a || !b || !s || !d || !e.v || !a.v || !b.v) continue;
+      let pts = this.edgePoints(e, s, d);
+      if (e.s !== a.i) {               // travelling against the edge's own direction
+        const back: number[] = [];
+        for (let i = pts.length - 2; i >= 0; i -= 2) back.push(pts[i], pts[i + 1]);
+        pts = back;
+      }
+      const r = m.s ?? Math.max(4 * px, Math.min(a.w, a.h, b.w, b.h) * 0.45);
+      // the default stands out from nodes and edges of any colour: white on dark, near-black on light
+      const col = m.c ?? (this.bgDark ? 0xffffff : 0x1a1a1a), alpha = m.a ?? 1;
+      for (let j = 4; j >= 1; j--) {   // a short fading trail
+        const q = f - j * 0.04;
+        if (q < 0) continue;
+        const [x, y] = pointAlong(pts, q);
+        g.circle(x, y, r * (1 - j * 0.15)).fill({ color: col, alpha: alpha * (0.5 - j * 0.1) });
+      }
+      const [x, y] = pointAlong(pts, f);
+      g.circle(x, y, r).fill({ color: col, alpha }).stroke({ width: 1.5 * px, color: m.c != null ? darken(m.c) : this.bgDark ? 0x000000 : 0xffffff, alpha: 0.8 * alpha });
+    }
   }
 
   /** Dim everything except a node and its neighbours (null clears). */
@@ -746,6 +855,7 @@ export class Renderer {
       if (t >= 1) this.tween = null;
     }
     if (this.anim) this.stepAnim(performance.now());
+    if (this.msgClock.playing) this.stepMessages(performance.now());
     if (this.flowEdges.length && !this.reducedMotion && !this.dirty) {
       const now = performance.now();
       if (now - this.flowAt > 33) {            // about 30 frames a second, only while flow edges show
@@ -759,6 +869,7 @@ export class Renderer {
       this.drawMap();
       this.drawGuides();
       this.drawHulls();
+      this.drawMessages();
       this.drawDrawings();
       this.drawEdges();
       this.drawNodes();
@@ -2523,6 +2634,19 @@ function spanningTree(c: [number, number, number][]): [number, number][] {
     cur = nxt;
   }
   return out;
+}
+
+/** The point a fraction f of the way along a polyline (flat [x0, y0, x1, y1, …]). */
+function pointAlong(p: number[], f: number): [number, number] {
+  let total = 0;
+  for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  let left = Math.max(0, Math.min(1, f)) * total;
+  for (let i = 2; i < p.length; i += 2) {
+    const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    if (left <= l && l > 0) return [p[i - 2] + ((p[i] - p[i - 2]) * left) / l, p[i - 1] + ((p[i + 1] - p[i - 1]) * left) / l];
+    left -= l;
+  }
+  return [p[p.length - 2], p[p.length - 1]];
 }
 
 function inPolygon([x, y]: [number, number], poly: [number, number][]): boolean {

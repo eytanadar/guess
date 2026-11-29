@@ -113,6 +113,10 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
         "ranges": [["n", nidx[id(x)], iv] if isinstance(x, Node) else ["e", eidx[id(x)], iv]
                    for x, iv in g.ranges.items() if id(x) in nidx or id(x) in eidx],
         "bends": [[eidx[id(e)], pts] for e, pts in g.bends.items() if id(e) in eidx],
+        "messages": [{"nodes": [nidx[id(n)] for n in m._nodes], "edges": [eidx[id(e)] for e in m._edges],
+                      **{k: v for k, v in m._look.items() if v is not None}}
+                     for m in (() if subset else view.messages.values())
+                     if all(id(n) in nidx for n in m._nodes) and all(id(e) in eidx for e in m._edges)],
         "hulls": [{"nodes": [nidx[id(n)] for n in h._nodes if id(n) in nidx], "color": h._color, **h.changed_look(), **({"query": h._query} if h._query else {}),
                    **({"auto": True} if h._auto else {})}
                   for h in (() if subset else view.hulls.values())],
@@ -147,6 +151,7 @@ def load(session, data):
     g.ranges.clear()
     view = session.view
     view.hulls.clear()
+    view.messages.clear()
     view.legends.clear()
     for spec in data.get("nodeFields", []):
         g.addNodeField(spec["name"], spec["type"], spec["default"])
@@ -193,6 +198,11 @@ def load(session, data):
         look = {k: v for k, v in h.items() if k not in ("nodes", "color")}
         hull = ConvexHull(view, view.next_id(), [nodes[i] for i in h["nodes"]], h["color"], **look)
         view.hulls[hull._id] = hull
+    from .messages import Message
+    for rec in data.get("messages", []):
+        m = Message(view, view.next_id(), [nodes[i] for i in rec["nodes"]], [edges[i] for i in rec["edges"]],
+                    rec.get("start", 0), rec.get("duration", 1), rec.get("color"), rec.get("size"))
+        view.messages[m._id] = m
     for rec in data.get("legends", []):
         lg = Legend(view, view.next_id())
         lg._entries, lg._ramp, lg._auto = rec["entries"], rec.get("ramp"), rec.get("auto")
