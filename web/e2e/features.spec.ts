@@ -947,7 +947,7 @@ test("streamFrom applies Gephi streaming events to the graph", async ({ page }) 
 
 test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
   await boot(page);
-  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept9', 'blob', connect=true, strokecolor=red, strokewidth=2)");
+  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept2', 'blob', connect=true, strokecolor=red, strokewidth=2)");
   const shapes = await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     return r.hulls.map((h: any) => {
