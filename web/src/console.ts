@@ -1372,6 +1372,10 @@ function renderTable(s: Extract<Seg, { tbl: unknown }>): HTMLElement {
   const body = el("tbody");
   const trs = rows.map((r) => {
     const tr = el("tr");
+    // a row is a group of its own: hovering a plain cell (a number) shows that row's
+    // elements, not the whole table's
+    tr.dataset.k = "g";
+    tr.dataset.a = `${cols[0]} ${typeof r[0] === "string" ? r[0] : ""}`.trim();
     for (const c of r) {
       const td = el("td");
       td.append(renderSeg(c));

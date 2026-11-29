@@ -613,3 +613,16 @@ test("field values printed in a loop link to the elements with that value", asyn
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size)).toBe(43);
   expect(await lastError(page)).toBeNull();
 });
+
+test("hovering a table row highlights that row's elements, not the whole table's", async ({ page }) => {
+  await boot(page);
+  await run(page, "louvainClusters()");
+  await run(page, "showAs(groupStats(louvain_class, show=False), 'table')");
+  const row = page.locator(".out-tbl tbody tr").first();
+  const size = Number(await row.locator("td").nth(1).innerText());
+  const hl = () => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size);
+  await row.locator("td").nth(3).hover();                          // a number: the row's group
+  await expect.poll(hl).toBe(size);
+  await row.locator("td").nth(6).locator("[data-k=n]").hover();    // the hub: just that node
+  await expect.poll(hl).toBe(1);
+});
