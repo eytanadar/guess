@@ -96,6 +96,7 @@ EXAMPLES = [
         ("Soft blobs around groups", "encircleBy(dept, 'blob')\nencircleBy(dept, 'blob', connect=true)", "encircle blob metaball bubble outline groups communities connect"),
         ("A bubble that avoids other nodes", "encircle(dept == 'dept1', 'bubble')", "encircle bubble sets bubblesets outline avoid group"),
         ("Ask an AI for code", "useModel(\"ollama\", \"llama3.2\")\n# then type a request and press Option/Alt+Enter", "ai llm model claude openai ollama assistant generate code key settings"),
+        ("Uncertain edges as an animation (NetHOPs)", "h = netHOPs(p, samples=50)\nh.alpha = 1\nh.stop()", "nethops uncertainty probability probabilistic edges hypothetical outcome plots animation sample"),
         ("Send a message along edges", "sendMessage(v1, v9)\nplayMessages(speed=2)", "message animate packet dot travel send broadcast spread path"),
         ("A set draws its own shape", "(dept == 'dept1').encircle('blob')\n(dept == 'dept1').encircle(visible=false)", "encircle set method hull blob hide show visible"),
         ("A shape that follows a query", "encircle(\"dept == 'dept1'\", 'blob')", "encircle live query hull blob follows changes"),

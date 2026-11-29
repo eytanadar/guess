@@ -99,6 +99,8 @@ class Session:
         messages.install(self)
         from . import ai
         ai.install(self)
+        from . import nethops
+        nethops.install(self)
         styles.install(self)
         groups.install(self)
         workspaces.install(self)

@@ -1982,6 +1982,56 @@ on a light one, so it stands out from nodes and edges of any colour.
 Printed in the console, a message is linked to its route: hover it to
 highlight the nodes and edges it travels.
 
+## 11.4 Uncertain edges: NetHOPs
+
+Sometimes each edge only *might* exist: a tie reported by some of the
+people asked, a predicted link, an interaction seen by chance. Drawing
+such edges thin or faint makes it hard to judge anything that depends on
+many of them at once, such as a path, an isolate or a community.
+**Network hypothetical outcome plots** (NetHOPs; Zhang, Adar and Hullman,
+2021) show the uncertainty as frequency instead. `netHOPs` samples many
+possible versions of the graph (each edge kept with its probability) and
+plays them one after another. You judge how likely something is by how
+often you see it.
+
+```python
+makeFromGDF("karate.gdf")
+import random
+random.seed(2)
+Edge.p = 0.0
+for e in g.edges: e.p = random.uniform(0.35, 0.95)   # each edge's probability
+h = netHOPs(p, samples=50, speed=1)
+```
+
+The probability can be an edge field, a number, or a function of an edge.
+Without one, `netHOPs` uses a field named `probability`, `prob` or `p`, or
+`weight` if its values lie between 0 and 1.
+
+**Layout.** NetHOPs first finds a reference layout, by stress
+majorization on each pair's average shortest path across all versions;
+pairs whose distance varies little count more. Each version is then laid
+out near that reference. `alpha=` sets how near: 1 keeps every node in
+place, so only the edges change; 0 lays each version out on its own; the
+default 0.5 lets nodes move a little. Layouts are kept for each alpha, so
+changing it while the animation plays is quick.
+
+**Communities.** Each version is split into communities (Louvain), and the
+communities are matched across versions, so the same community keeps its
+colour even though Louvain numbers it differently each time. Nodes in a
+community that has no stable core are grey. `hulls="hull"`, `"blob"` or
+`"bubble"` also draws a shape around each community. `hops_stability` (0
+to 1) says how consistently a node shares a community with the same others,
+and `hops_frequency` the share of versions an edge appears in.
+
+```python
+h.alpha = 1                 # hold the nodes still
+h.speed = 0.3               # seconds per version
+h.pause(); h.show(12); h.play()
+import networkx as nx
+plotHistogram(h.values(nx.density))   # how density varies across the versions
+h.stop()                    # put the graph back
+```
+
 \newpage
 
 # 12. Legends, hulls and the display

@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (131)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (132)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -808,6 +808,27 @@ field saying which side each node is on; rows= names one side
 (default: the first value). Returns (NODF, NODF of the rows, NODF of
 the columns). Compare with a randomised network (rewire()) to judge
 whether a value is high.
+
+### `netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60)`
+
+netHOPs(probability) animates network hypothetical outcome plots
+(Zhang, Adar & Hullman 2021): when each edge exists only with some
+probability, it samples `samples` realizations (each edge kept
+independently with its probability) and shows them one after another,
+so you judge uncertainty by how often things appear: an edge, a path,
+an isolate, a community. probability= an edge field (or its name), a
+number, or a function of an edge; by default a field named
+probability, prob or p, or weight if it lies between 0 and 1.
+alpha= anchors the layout (0: each realization laid out on its own,
+1: nodes never move; the paper's aggregated stress layout), speed=
+seconds per realization. communities=true colours Louvain communities
+matched across realizations (the same community keeps its colour,
+grey: no stable community); hulls="hull", "blob" or "bubble" also
+draws a shape around each. Stores hops_stability (how consistently a
+node shares a community, 0..1) and hops_frequency (the share of
+realizations an edge is in). Returns the animation: .play(), .pause(),
+.show(k), .stop() (puts the graph back), .alpha, .speed, and
+.values(f) for a statistic's distribution, e.g. h.values(nx.density).
 
 ### `ninverse(seq)`
 
@@ -3986,6 +4007,14 @@ encircle(dept == 'dept1', 'bubble')
 ```python
 useModel("ollama", "llama3.2")
 # then type a request and press Option/Alt+Enter
+```
+
+**Uncertain edges as an animation (NetHOPs)**
+
+```python
+h = netHOPs(p, samples=50)
+h.alpha = 1
+h.stop()
 ```
 
 **Send a message along edges**
