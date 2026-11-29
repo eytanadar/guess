@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { boot, clickNode, lastError, menu, nodePoint, run } from "./helpers";
+import { boot, clickNode, lastError, menu, nodePoint, run, type } from "./helpers";
 
 test("layouts run without errors", async ({ page }) => {
   await boot(page);
@@ -1153,4 +1153,69 @@ test("analysis menu items on the selection name the selected nodes", async ({ pa
   await expect(page.locator(".cell").last()).toContainText("groupStats(dept)");
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test("settings choose a language model; keys stay out of the console", async ({ page }) => {
+  await boot(page);
+  // a local OpenAI-compatible server, mocked: no real model is called
+  await page.route("http://localhost:11434/v1/**", (route) => {
+    const url = route.request().url();
+    if (url.endsWith("/models")) return route.fulfill({ json: { data: [{ id: "tiny" }, { id: "big" }] } });
+    expect(route.request().postDataJSON().model).toBe("tiny");
+    return route.fulfill({ json: { choices: [{ message: { role: "assistant", content: "OK" } }] } });
+  });
+  await menu(page, "Edit", "Settings…");
+  const dlg = page.locator(".settings-dialog");
+  await expect(dlg).toBeVisible();
+  await dlg.locator("select").selectOption("ollama");
+  await expect(dlg.locator("input").first()).toHaveValue("http://localhost:11434/v1");
+  await dlg.getByRole("button", { name: "List" }).click();
+  await expect(dlg.locator(".settings-result")).toContainText("2 models");
+  await dlg.getByPlaceholder("model name").fill("tiny");
+  await dlg.getByRole("button", { name: "Test" }).click();
+  await expect(dlg.locator(".settings-result")).toHaveText("✓ OK");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(dlg).toBeHidden();
+  // the .env check answers (true/false only), and Gython sets keys without showing them
+  const env = await page.evaluate(() => fetch("/__guess/llm/env").then((r) => r.json()));
+  expect(Object.values(env).every((v) => typeof v === "boolean")).toBe(true);
+  await run(page, 'setApiKey("sk-test-secret", provider="openai")');
+  await expect(page.locator(".console-out").getByText(/Language model: OpenAI/)).toBeVisible();
+  expect(await page.locator(".console-out").innerText()).not.toContain("sk-test-secret");
+  expect(await page.evaluate(() => localStorage.getItem("guess.history") ?? "")).not.toContain("sk-test-secret");
+  expect(await page.evaluate(() => localStorage.getItem("guess.llm") ?? "")).not.toContain("sk-test-secret");   // not remembered
+  // ⌘, opens the dialog again
+  await page.keyboard.press("ControlOrMeta+Comma");
+  await expect(dlg).toBeVisible();
+  await expect(dlg.locator(".settings-status")).toContainText("key set for this session");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("Option/Alt+Enter asks the language model for code, checks it, and leaves it to run", async ({ page }) => {
+  await boot(page);
+  const asked: { system: string; user: string }[] = [];
+  // a mocked local model: first a made-up command (the check sends it back), then real code
+  await page.route("http://localhost:11434/v1/chat/completions", (route) => {
+    const body = route.request().postDataJSON();
+    asked.push({ system: body.messages[0].content, user: body.messages[1].content });
+    const content = asked.length === 1 ? "```python\ncolorByDepartment()\n```" : "Here:\n```python\n(dept == 'dept3').color = red\n```";
+    return route.fulfill({ json: { choices: [{ message: { role: "assistant", content } }] } });
+  });
+  await run(page, 'useModel("ollama", "tiny")');
+  await type(page, "colour department 3 red");
+  await page.keyboard.press("Alt+Enter");
+  await expect(page.locator(".ask-note")).toContainText("Suggested by tiny");
+  await expect(page.locator("#console .cm-content").first()).toContainText("(dept == 'dept3').color = red");
+  expect(asked).toHaveLength(2);                                   // one fix after the check
+  expect(asked[0].system).toContain("Commands (names;");          // local: the compact index
+  expect(asked[0].user).toContain("dept (varchar)");              // this graph's fields
+  expect(asked[0].user).toContain("colour department 3 red");
+  // nothing ran; Shift+Enter runs it, marked as the model's
+  const cells = page.locator(".cell");
+  const before = await cells.count();
+  await page.keyboard.press("Shift+Enter");
+  await expect(cells).toHaveCount(before + 1);
+  await expect(cells.last().locator(".cell-badge")).toHaveText("AI");
+  expect(await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.c === 0xff0000).length)).toBeGreaterThan(0);
+  expect(await lastError(page)).toBeNull();
 });

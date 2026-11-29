@@ -27,6 +27,7 @@ from . import colors as colors_mod
 from .model import (EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal, Node)
 from .visuals import ConvexHull
 from .messages import Message
+from .ai import redact as ai_redact
 
 MAX_ITEMS = 500
 _MISSING = object()
@@ -96,6 +97,8 @@ class Session:
         visuals.install(self)
         from . import messages
         messages.install(self)
+        from . import ai
+        ai.install(self)
         styles.install(self)
         groups.install(self)
         workspaces.install(self)
@@ -445,7 +448,7 @@ class Session:
                 vlcharts.ensure_alt(self)
             exec(code, self.ns)
             if self.log_lines is not None and interactive:
-                self.log_lines.append(source)
+                self.log_lines.append(ai_redact(source))
         except SyntaxError as e:
             ok = False
             self.emit(self._error_message(e, _format_syntax_error(e), filename))
@@ -511,7 +514,7 @@ class Session:
     PROVENANCE_CAP = 50000
 
     def _note_provenance(self, cell, code, journal):
-        lines = [ln for ln in str(code).strip().splitlines() if ln.strip()]
+        lines = [ln for ln in ai_redact(str(code)).strip().splitlines() if ln.strip()]
         first = lines[0] if lines else ""
         self.cell_code[cell] = first[:70] + (" …" if len(first) > 70 or len(lines) > 1 else "")
         touched = {}

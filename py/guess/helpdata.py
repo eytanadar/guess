@@ -95,6 +95,7 @@ EXAMPLES = [
         ("A shape around every group", "encircleBy(dept)", "encircle ellipse hull groups communities"),
         ("Soft blobs around groups", "encircleBy(dept, 'blob')\nencircleBy(dept, 'blob', connect=true)", "encircle blob metaball bubble outline groups communities connect"),
         ("A bubble that avoids other nodes", "encircle(dept == 'dept1', 'bubble')", "encircle bubble sets bubblesets outline avoid group"),
+        ("Ask an AI for code", "useModel(\"ollama\", \"llama3.2\")\n# then type a request and press Option/Alt+Enter", "ai llm model claude openai ollama assistant generate code key settings"),
         ("Send a message along edges", "sendMessage(v1, v9)\nplayMessages(speed=2)", "message animate packet dot travel send broadcast spread path"),
         ("A set draws its own shape", "(dept == 'dept1').encircle('blob')\n(dept == 'dept1').encircle(visible=false)", "encircle set method hull blob hide show visible"),
         ("A shape that follows a query", "encircle(\"dept == 'dept1'\", 'blob')", "encircle live query hull blob follows changes"),

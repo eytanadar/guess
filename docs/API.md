@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (128)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (131)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -990,6 +990,20 @@ broadcast, one hop a second:
 Returns the message (.start, .duration, .color, .size; .end is when
 it arrives).
 
+### `setApiKey(key=None, provider=None, remember=False)`
+
+setApiKey("…") sets the key for the language model GUESS uses to
+help write code; provider= switches provider too ("anthropic",
+"openai", "ollama", "lmstudio" or "custom"). The key stays in this
+page (remember=true keeps it in this browser) and is blanked out
+wherever the code is shown or kept. With no key, it opens Edit →
+Settings to type it there instead. On the dev server, a key in .env
+(ANTHROPIC_API_KEY, OPENAI_API_KEY) is used without setting one.
+
+### `settings()`
+
+settings() opens Edit → Settings (the language model and other preferences).
+
 ### `shortcutNodes()`
 
 Repeatedly replace degree-2 nodes by an edge between their neighbours.
@@ -1091,6 +1105,14 @@ web, otherwise 1 + the mean level of what it eats), `omnivory` (the
 spread of its food's levels: 0 = eats on one level) and `role`
 (basal: eats nothing here; top: nothing eats it; else intermediate).
 Prints a summary and returns the trophic field.
+
+### `useModel(provider, model=None, url=None)`
+
+useModel(provider, model) picks the language model: provider is
+"anthropic", "openai", "ollama", "lmstudio" or "custom" (any
+OpenAI-compatible server, with url= its address, e.g.
+"http://localhost:8080/v1"). Without a model, the provider's first
+one (if it has one we can name). E.g. useModel("ollama", "llama3.2").
 
 ### `wordCloud(field, count=80, stopwords=None, minLength=3)`
 
@@ -3956,6 +3978,13 @@ encircleBy(dept, 'blob', connect=true)
 
 ```python
 encircle(dept == 'dept1', 'bubble')
+```
+
+**Ask an AI for code**
+
+```python
+useModel("ollama", "llama3.2")
+# then type a request and press Option/Alt+Enter
 ```
 
 **Send a message along edges**

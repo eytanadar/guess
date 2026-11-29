@@ -18,6 +18,9 @@ import { Palette, type PaletteItem } from "./palette";
 import { DataTable, type QueryResult, type TableData } from "./table";
 import { TimelineBar, type TimelineInfo } from "./timeline";
 import { MessageBar } from "./msgbar";
+import { openSettings } from "./settings";
+import { askForCode } from "./aiask";
+import { keyStatus, provider as llmProvider, setSettings as setLLMSettings, getSettings as getLLMSettings } from "./llm";
 import { ExcentricLens } from "./lens";
 import { FilterPanel, StylePanel, VarsPanel, pyLit, type FieldInfo, type PanelHost, type Workspace } from "./panels";
 import * as store from "./store";
@@ -619,6 +622,10 @@ function clearTimer(id: string) {
 }
 
 const term = new Console($("#console"), {
+  ask: (req, ctx, signal) => askForCode({
+    ask: (args) => request((id) => ({ type: "ai", id, args: { do: "ask", ...args } })),
+    check: (code) => request((id) => ({ type: "ai", id, args: { do: "check", code } })),
+  }, req, ctx, signal),
   run: async (code, cell, quiet) => {
     if (interruptBuf) new Uint8Array(interruptBuf)[0] = 0;
     const ok = await request<boolean>((id) => ({ type: "run", id, code, cell, quiet }));
@@ -879,6 +886,18 @@ function handle(m: FromWorker) {
       break;
     case "center":
       renderer.center(m.nodes, m.edges);
+      break;
+    case "llm":           // setApiKey / useModel / settings() from Gython: the key stays in the page
+      void (async () => {
+        if (m.do === "open") {
+          await openSettings();
+        } else {
+          if (m.do === "model") setLLMSettings({ provider: m.provider ?? getLLMSettings().provider, ...(m.model ? { model: m.model } : {}), ...(m.url ? { baseURL: m.url } : {}) });
+          if (m.do === "key") setLLMSettings({ ...(m.provider ? { provider: m.provider } : {}), apiKey: m.key ?? "", remember: !!m.remember });
+          const s = getLLMSettings();
+          term.note(`Language model: ${llmProvider(s.provider).label}${s.model ? `, ${s.model}` : ""} (${await keyStatus()}).`);
+        }
+      })();
       break;
     case "messages":      // playMessages / pauseMessages / messageTime
       if (m.do === "play") renderer.playMessages({ speed: m.speed, loop: m.loop, t: m.t });
@@ -1789,8 +1808,12 @@ document.addEventListener("keydown", (ev) => {
   } else if (k === "s") {
     ev.preventDefault();
     $("#save").click();
+  } else if (k === ",") {
+    ev.preventDefault();
+    void openSettings();
   }
 });
+$("#open-settings").addEventListener("click", () => void openSettings());
 
 // Delete selected nodes: Edit menu, or Delete/Backspace when no text field has focus
 async function deleteSelection() {

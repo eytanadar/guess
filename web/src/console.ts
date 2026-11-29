@@ -2,6 +2,7 @@
 // runs it) above which executed cells stack up with their output. Output spans
 // are linked to graph elements; an executed cell can be pulled back into the
 // working cell to edit and run again.
+import { redactKeys } from "./llm";
 import { Compartment, EditorState, Prec, StateField, type Extension } from "@codemirror/state";
 import {
   EditorView, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
@@ -43,6 +44,9 @@ export interface ConsoleHost {
   unpin?(id: string): void;
   /** After every command and watched-cell refresh (e.g. the history panel follows). */
   afterRun?(): void;
+  /** Option/Alt+Enter: ask the language model for code for this request. */
+  ask?(request: string, context: { recent: string[]; error: string | null }, signal: AbortSignal):
+    Promise<{ code: string; model: string; problems: string[] }>;
 }
 
 const MAX_TIP_ITEMS = 15;
@@ -118,7 +122,7 @@ export class Console {
     gutter.title = "Run (Shift+Enter)";
     gutter.onclick = () => this.runEditor();
     const hint = el("div", "cell-hint");
-    hint.textContent = "Shift+Enter to run · Tab completes · ↑ on the first line for history · Esc interrupts";
+    hint.textContent = `Shift+Enter to run · ${/Mac|iPhone|iPad/.test(navigator.platform) ? "Option" : "Alt"}+Enter asks the AI · Tab completes · ↑ on the first line for history · Esc interrupts`;
     const editorBox = el("div", "cell-editor");
     this.inputBox.append(gutter, editorBox, hint);
     root.append(this.out, this.inputBox);
@@ -177,6 +181,10 @@ export class Console {
       return true;
     };
     const escape: Command = () => {
+      if (this.asking) {
+        this.asking.abort();
+        return true;
+      }
       if (!this.busy) return false;
       this.host.interrupt();
       return true;
@@ -237,6 +245,7 @@ export class Console {
       Prec.highest(keymap.of([
         { key: "Shift-Enter", run },
         { key: "Mod-Enter", run },
+        { key: "Alt-Enter", run: () => (void this.askModel(), true) },
         { key: "Escape", run: escape },
         { key: "Ctrl-l", run: () => (this.clear(), true) },
       ])),
@@ -601,14 +610,69 @@ export class Console {
   private runEditor() {
     const code = this.code().replace(/\s+$/, "");
     if (!code.trim()) return;
-    if (this.busy) {
+    if (this.busy || this.asking) {
       this.inputBox.classList.remove("nudge");
       void this.inputBox.offsetWidth;
       this.inputBox.classList.add("nudge");
       return;
     }
     this.setCode("");
-    void this.submit(code);
+    // a model's suggestion run as it was suggested is marked as such
+    const fromModel = this.suggestion !== null && code === this.suggestion.replace(/\s+$/, "");
+    this.setAskNote(null);
+    const run = this.queue.then(() => this.execute(code, false, fromModel ? "AI" : undefined));
+    this.queue = run.catch(() => false);
+  }
+
+  // ---- asking a language model (Option/Alt+Enter) -------------------------------------
+  private asking: AbortController | null = null;
+  private suggestion: string | null = null;
+  private lastError: string | null = null;
+  private askNote: HTMLElement | null = null;
+
+  private setAskNote(text: string | null, kind: "busy" | "done" | "error" = "done") {
+    if (text === null) {
+      this.askNote?.remove();
+      this.askNote = null;
+      this.suggestion = null;
+      return;
+    }
+    if (!this.askNote) {
+      this.askNote = el("div", "ask-note");
+      this.askNote.setAttribute("role", "status");
+      this.inputBox.before(this.askNote);
+    }
+    this.askNote.className = `ask-note ${kind}`;
+    this.askNote.textContent = text;
+  }
+
+  /** Send the working cell to the language model; its code replaces the cell
+   *  (one undoable change: Mod-Z brings the request back). Nothing runs. */
+  private async askModel() {
+    const request = this.code().trim();
+    if (!request || !this.host.ask || this.asking) return;
+    const ctl = new AbortController();
+    this.asking = ctl;
+    this.inputBox.classList.add("asking");
+    this.setAskNote("Asking the language model… (Esc cancels)", "busy");
+    try {
+      const recent = this.history.slice(-4);
+      const r = await this.host.ask(request, { recent, error: this.lastError }, ctl.signal);
+      if (ctl.signal.aborted) return;
+      this.setCode(r.code);
+      this.suggestion = r.code;
+      this.setAskNote(r.problems.length
+        ? `${r.model} suggested this, but: ${r.problems.join("; ")}. Edit it, or ${modKey()}Z for your request.`
+        : `Suggested by ${r.model}. Shift+Enter runs it; ${modKey()}Z brings back your request.`,
+        r.problems.length ? "error" : "done");
+    } catch (e) {
+      if (ctl.signal.aborted) this.setAskNote("Cancelled.", "done");
+      else this.setAskNote(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      this.asking = null;
+      this.inputBox.classList.remove("asking");
+      this.focus();
+    }
   }
 
   // ---- executed cells ----------------------------------------------------------------
@@ -635,14 +699,14 @@ export class Console {
    * exports include it — but stays out of sight unless "Show hidden commands" is on,
    * or it fails. */
   private async execute(code: string, hidden = false, badge?: string): Promise<boolean> {
-    const cell = this.newCell(code, hidden);
+    const cell = this.newCell(redactKeys(code), hidden);   // a key in setApiKey("…") is never shown or kept
     if (badge) {
       const b = el("span", "cell-badge");
       b.textContent = badge;
       cell.root.querySelector(".cell-num")?.after(b);
       cell.root.dataset.badge = badge;
     }
-    if (!hidden) this.remember(code);
+    if (!hidden) this.remember(redactKeys(code));
     this.current = cell.out;
     this.currentCell = cell.root;
     this.currentCode = code;
@@ -668,6 +732,7 @@ export class Console {
       }
       if (!cell.out.childElementCount) cell.root.classList.add("empty");
       this.lastCellText = cell.out.innerText;
+      if (!hidden) this.lastError = ok ? null : this.lastCellText.slice(0, 600);
       this.runsThisVisit++;
       if (/\bdemo\(/.test(code)) this.newcomer = false;
       this.nextHint();
@@ -1510,4 +1575,9 @@ function sigDom(sig: string, name: string, arg: number, keyword: string | null):
   });
   box.append(")");
   return box;
+}
+
+/** "⌘" on a Mac, "Ctrl+" elsewhere (for notes that name a shortcut). */
+function modKey(): string {
+  return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 }

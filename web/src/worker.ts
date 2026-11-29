@@ -357,6 +357,14 @@ json.dumps(session.help_index() if __w == "help" else session.panel_data(__w, __
       post({ type: "reply", id: msg.id, value: JSON.parse(text) });
       break;
     }
+    case "ai": {
+      py!.globals.set("__q", JSON.stringify(msg.args));
+      const text = py!.runPython(`
+from guess import ai as __ai
+json.dumps(__ai.request(session, json.loads(__q)))`) as string;
+      post({ type: "reply", id: msg.id, value: JSON.parse(text) });
+      break;
+    }
     case "writeFile":
       // a dataset not yet downloaded is a lazy, read-only file: replace it
       if (py!.FS.analyzePath(`/data/${msg.name}`).exists) py!.FS.unlink(`/data/${msg.name}`);

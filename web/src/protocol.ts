@@ -234,6 +234,7 @@ export type FromWorker =
   | { type: "table"; kind: "n" | "e"; ids: number[] | null }
   | { type: "center"; nodes: number[]; edges: number[] }
   | { type: "messages"; do: "play" | "pause" | "seek"; speed?: number; loop?: boolean; t?: number }
+  | { type: "llm"; do: "open" | "key" | "model" | "status"; provider?: string; key?: string; remember?: boolean; model?: string; url?: string }
   | Overlay
   | ChartMsg
   | { type: "movie"; op: "start"; fps: number; name: string }
@@ -293,6 +294,8 @@ export type ToWorker =
   | { type: "click"; x: number; y: number }
   | { type: "writeFile"; id: number; name: string; data: Uint8Array }
   /** help index, field summaries (filters/style panel) or data-table rows */
+  /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
+  | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
   | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {

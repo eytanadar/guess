@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
@@ -39,6 +39,66 @@ const manuals = (): Plugin => ({
   },
 });
 
+// Language models (src/llm.ts): keys in .env (the repository's or web/'s) are
+// used by a proxy on the dev server, so they never reach the browser:
+// /__guess/llm/env says which providers have one (true/false, never the key),
+// /__guess/llm/<provider>/… forwards to the provider with the key added.
+// Only requests from this machine are served.
+const LLM_ENV: Record<string, { env: string; base: string; auth: (k: string) => Record<string, string> }> = {
+  anthropic: { env: "ANTHROPIC_API_KEY", base: "https://api.anthropic.com", auth: (k) => ({ "x-api-key": k }) },
+  openai: { env: "OPENAI_API_KEY", base: "https://api.openai.com/v1", auth: (k) => ({ authorization: `Bearer ${k}` }) },
+};
+function envKey(name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  for (const f of [join(import.meta.dirname, ".env"), join(import.meta.dirname, "..", ".env")]) {
+    if (!existsSync(f)) continue;
+    for (const line of readFileSync(f, "utf8").split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (m && m[1] === name) return m[2].replace(/^(["'])(.*)\1$/, "$2") || undefined;
+    }
+  }
+  return undefined;
+}
+const llmProxy = (): Plugin => ({
+  name: "guess-llm-proxy",
+  configureServer(server) {
+    server.middlewares.use("/__guess/llm", async (req, res, next) => {
+      const ip = req.socket.remoteAddress ?? "";
+      if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip)) {
+        res.statusCode = 403;
+        return res.end("only from this machine");
+      }
+      const url = req.url ?? "/";
+      if (url === "/env") {
+        res.setHeader("Content-Type", "application/json");
+        return res.end(JSON.stringify(Object.fromEntries(Object.entries(LLM_ENV).map(([id, p]) => [id, !!envKey(p.env)]))));
+      }
+      const m = url.match(/^\/([a-z]+)(\/.*)$/);
+      const p = m && LLM_ENV[m[1]];
+      const key = p && envKey(p.env);
+      if (!p || !key) return next();
+      const chunks: Buffer[] = [];
+      for await (const c of req) chunks.push(c as Buffer);
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers))
+        if (typeof v === "string" && !["host", "origin", "referer", "x-api-key", "authorization", "content-length", "connection", "cookie"].includes(k)) headers[k] = v;
+      try {
+        const up = await fetch(p.base + m[2], {
+          method: req.method, headers: { ...headers, ...p.auth(key) },
+          body: chunks.length ? Buffer.concat(chunks) : undefined,
+        });
+        res.statusCode = up.status;
+        up.headers.forEach((v, k) => { if (!["content-encoding", "content-length", "transfer-encoding"].includes(k)) res.setHeader(k, v); });
+        if (up.body) for await (const c of up.body as unknown as AsyncIterable<Uint8Array>) res.write(c);
+        res.end();
+      } catch (e) {
+        res.statusCode = 502;
+        res.end(`proxy error: ${(e as Error).message}`);
+      }
+    });
+  },
+});
+
 // Cross-origin isolation enables SharedArrayBuffer, which Pyodide uses to
 // interrupt long-running Python (the "stop" button / Ctrl-C).
 const isolation = {
@@ -57,5 +117,5 @@ export default defineConfig({
   server: { headers: isolation, fs: { allow: [".."] } },
   preview: { headers: isolation },
   worker: { format: "es" },
-  plugins: [manuals()],
+  plugins: [manuals(), llmProxy()],
 });

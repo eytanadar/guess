@@ -152,6 +152,46 @@ There are several ways in:
 
 ![The help panel, searching for "color". Commands come first, then examples.](img/help.png){width=85%}
 
+## 2.4 Asking an AI for code
+
+GUESS can ask a language model to write Gython for you. Type what you want
+in the code box, in plain words or as half-written code, and press
+**Option+Enter** (Alt+Enter on Windows and Linux) instead of Shift+Enter:
+
+    make the five busiest people bigger and show their names
+
+The model's code replaces your request in the code box. Nothing runs until
+you press Shift+Enter, and **Cmd/Ctrl+Z** brings your request back.
+**Esc** cancels a request that is still waiting. Cells that run a
+suggestion unchanged are marked *AI*.
+
+Choose the model in **Edit → Settings…** (Cmd/Ctrl+,). It can be Claude
+(Anthropic), OpenAI, any other server that speaks the OpenAI chat
+protocol, or a model on your own computer through Ollama or LM Studio.
+*List* asks the provider for its models, and *Test* sends a tiny request.
+The same can be done in code:
+
+```text
+setApiKey("…", provider="anthropic")   # the key stays in this page
+useModel("ollama", "llama3.2")          # a local model, no key needed
+settings()                              # opens the dialog
+```
+
+A key is kept only in the page; *remember the key in this browser* keeps
+it for next time. The key in a `setApiKey` call is blanked out wherever the
+code is shown or saved. When GUESS runs from its development server, keys
+in a `.env` file (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) are used without
+setting one, and never reach the page.
+
+Each request sends the model GUESS's Gython rules, an index of every command,
+a description of the graph you have open (its fields with sample values,
+its size, your variables, your last few cells and the last error), and the
+full help of the commands that best match your request. Before showing the
+answer, GUESS checks that it compiles and uses only names that exist. If
+not, it asks the model once to fix it, and says if a problem remains.
+Models on your own computer get a shorter command index, because they
+usually have less room for context.
+
 \newpage
 
 # 3. Tutorial
