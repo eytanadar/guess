@@ -295,7 +295,8 @@ undone cells are struck through in the console. Redo brings them back.
 GUESS also has analysis commands that simplify common tasks. First, let's
 put things back: `g.nodes.visible = true`, `g.edges.color = dandelion` and
 `g.nodes.color = cornflowerblue` (the defaults). Now type `density()`. This
-calculates the density of the graph (0.009).
+calculates the density of the graph, the share of all pairs of nodes that
+are linked (0.0076).
 
 Other commands do more interesting things. `colorize(dept)` gives each
 department its own colour, chosen to be as different from each other as

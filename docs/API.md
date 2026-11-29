@@ -198,7 +198,8 @@ first step of that level (basic, intermediate, advanced).
 
 ### `density()`
 
-Edges divided by the number of possible undirected node pairs.
+The share of all possible node pairs that are linked: linked pairs
+divided by n(n-1)/2 (parallel edges count once, self-loops not at all).
 
 ### `distance(source, target)`
 
@@ -430,8 +431,8 @@ groupBy(field) or groupBy(seq, field): groups of elements sharing a value.
 ### `groupStats(field, count=12, show=True)`
 
 groupStats(louvain_class) profiles each group of nodes sharing a
-value of a field: size, internal edges, density (internal edges /
-possible pairs), boundary edges (to the rest), conductance (boundary
+value of a field: size, internal edges, density (the share of its
+node pairs that are linked; parallel edges count once), boundary edges (to the rest), conductance (boundary
 / all edges touching the group: low = well separated), and the
 group's most connected member. Prints the largest `count` groups and
 returns a row per group, largest first; a dense, isolated group of

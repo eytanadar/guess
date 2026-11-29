@@ -677,8 +677,8 @@ struck through in the console. Redo brings them back.</p>
 let’s put things back: <code>g.nodes.visible = true</code>,
 <code>g.edges.color = dandelion</code> and
 <code>g.nodes.color = cornflowerblue</code> (the defaults). Now type
-<code>density()</code>. This calculates the density of the graph
-(0.009).</p>
+<code>density()</code>. This calculates the density of the graph, the
+share of all pairs of nodes that are linked (0.0076).</p>
 <p>Other commands do more interesting things.
 <code>colorize(dept)</code> gives each department its own colour, chosen
 to be as different from each other as possible.
@@ -5016,7 +5016,9 @@ and a small app. Each step explains an idea and runs its code as a
 normal console cell. demo(9) starts at step 9; demo(“advanced”) at the
 first step of that level (basic, intermediate, advanced).</p>
 <h3 id="density"><code>density()</code></h3>
-<p>Edges divided by the number of possible undirected node pairs.</p>
+<p>The share of all possible node pairs that are linked: linked pairs
+divided by n(n-1)/2 (parallel edges count once, self-loops not at
+all).</p>
 <h3 id="distancesource-target"><code>distance(source, target)</code></h3>
 <p>distance(source, target): the straight-line distance between two
 nodes’ positions on screen.</p>
@@ -5192,12 +5194,13 @@ Earth 1:110m, public domain.</p>
 value.</p>
 <h3 id="groupstatsfield-count12-showtrue"><code>groupStats(field, count=12, show=True)</code></h3>
 <p>groupStats(louvain_class) profiles each group of nodes sharing a
-value of a field: size, internal edges, density (internal edges /
-possible pairs), boundary edges (to the rest), conductance (boundary /
-all edges touching the group: low = well separated), and the group’s
-most connected member. Prints the largest <code>count</code> groups and
-returns a row per group, largest first; a dense, isolated group of
-entities that should be unrelated is a classic red flag.</p>
+value of a field: size, internal edges, density (the share of its node
+pairs that are linked; parallel edges count once), boundary edges (to
+the rest), conductance (boundary / all edges touching the group: low =
+well separated), and the group’s most connected member. Prints the
+largest <code>count</code> groups and returns a row per group, largest
+first; a dense, isolated group of entities that should be unrelated is a
+classic red flag.</p>
 <h3 id="helpobjnone"><code>help(obj=None)</code></h3>
 <p>help() opens the help browser (searchable commands and examples; also
 F1 or Cmd/Ctrl+K for the command palette); help(command) prints that

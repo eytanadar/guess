@@ -1216,6 +1216,6 @@ test("Option/Alt+Enter asks the language model for code, checks it, and leaves i
   await page.keyboard.press("Shift+Enter");
   await expect(cells).toHaveCount(before + 1);
   await expect(cells.last().locator(".cell-badge")).toHaveText("AI");
-  expect(await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.c === 0xff0000).length)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.c === 0xff0000).length)).toBeGreaterThan(0);
   expect(await lastError(page)).toBeNull();
 });
