@@ -2257,6 +2257,21 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   background. `hideOverlappingLabels()` drops labels that would collide,
   keeping the bigger nodes' labels. `edgeLabelsAlong()` turns edge labels to
   run along their edges.
+- **Label font**: `labelFont("Georgia")` draws labels (and `drawText`) in
+  another font, with fallbacks after commas (`labelFont("Avenir, Helvetica,
+  sans-serif")`); `weight="bold"` or a number from 100 to 900. Any font
+  installed on the computer works; `serif`, `sans-serif` and `monospace`
+  always do. SVG exports use the same font. `labelFont()` goes back to
+  Helvetica.
+- **Density map**: `densityMap()` shades the space under the graph by how
+  crowded it is with nodes, and draws contour lines around the dense areas.
+  `densityMap(sales)` weights each node by a numeric field instead of
+  counting it once. `radius=` is how far each node spreads (default: from the
+  node spacing), `levels=` the number of contour lines or a list of fractions
+  of the peak (`levels=[0.25, 0.5, 0.75]`), `palette=` any colour scale,
+  `heat=false` keeps only the lines and `lines=false` only the heat. It follows
+  layouts and hidden nodes and is redrawn as nodes move.
+  `removeDensityMap()` takes it away.
 - **Drawing order**: a node or edge whose colour, size, shape, label or
   visibility changes is drawn on top of the others (edges stay under nodes),
   so what you just changed isn't hidden. Moving a node doesn't raise it.
@@ -3491,6 +3506,19 @@ first step of that level (basic, intermediate, advanced).
 The share of all possible node pairs that are linked: linked pairs
 divided by n(n-1)/2 (parallel edges count once, self-loops not at all).
 
+### `densityMap(weight=None, radius=None, levels=4, palette='Blues', heat=True, lines=True, opacity=0.6)`
+
+densityMap() shades the space under the graph by how crowded it is
+with nodes (a heatmap) and draws contour lines around the dense areas.
+densityMap(sales) weights each node by a numeric field instead of
+counting it once (missing or negative values count 0).
+radius= is how far each node spreads, in graph units (default: from
+the spacing of the nodes); levels= is the number of contour lines, or
+a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
+palette= any colour scale (colorScales()); heat=false draws only the
+lines, lines=false only the heat; opacity= the heat's strongest
+opacity. It follows layouts and hidden nodes. removeDensityMap().
+
 ### `distance(source, target)`
 
 distance(source, target): the straight-line distance between two
@@ -4219,6 +4247,10 @@ add(name) or addNode(name) puts it back.
 ### `removeComplete(seq)`
 
 Remove nodes and/or edges permanently (they cannot be re-added).
+
+### `removeDensityMap()`
+
+removeDensityMap() takes away the density map (densityMap()).
 
 ### `removeDisconnected()`
 
@@ -5934,6 +5966,15 @@ hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
 field both have, such as color); hoverFields() goes back to labels
 only. View → Hover fields… picks them from a list.
 
+### `labelFont(family=None, weight=None)`
+
+labelFont("Georgia") draws labels (and drawText) in another font:
+a font installed on this computer or loaded by the page, with
+fallbacks after commas ("Avenir, Helvetica, sans-serif"); generic
+names serif, sans-serif and monospace always work. weight= is
+"normal", "bold" or a number 100..900. labelFont() goes back to the
+default (Helvetica).
+
 ### `labelOutlines(on=True)`
 
 labelOutlines() draws a halo in the background colour around labels so
@@ -7275,6 +7316,21 @@ directedEdges('arrow')
 ```python
 labelOutlines()
 hideOverlappingLabels()
+```
+
+**Label font**
+
+```python
+labelFont("Georgia, serif", weight="bold")
+labelFont()
+```
+
+**Where the nodes crowd (density map)**
+
+```python
+densityMap()
+densityMap(pagerank, palette="Reds", heat=false)
+removeDensityMap()
 ```
 
 **Shade a group**
