@@ -18,11 +18,10 @@ import networkx as nx
 
 N, K = 60, 4                     # 60 nodes, each joined to its 2 + 2 nearest neighbours
 R = 300.0
-mode = ["Rewire"]
+mode = "Rewire"
 Edge.kind = ""
 Edge.idx = 0
-st = {"p": 0.0, "edges": [], "order": [], "timer": None, "hist": {}, "focus": None,
-      "sim": [], "simtimer": None, "simrows": []}
+st = State(p=0.0, edges=[], order=[], timer=None, hist={}, focus=None, sim=[], simrows=[])
 LATTICE_COL, SHORT_COL, FLASH = "150,160,175", "250,150,40", "255,215,0"
 
 
@@ -41,8 +40,8 @@ def build():
                 break
         used.add(frozenset((a, t)))
         edges.append({"a": a, "b": b, "t": t, "u": u})
-    st["edges"] = edges
-    st["order"] = sorted(range(len(edges)), key=lambda k: edges[k]["u"])
+    st.edges = edges
+    st.order = sorted(range(len(edges)), key=lambda k: edges[k]["u"])
     remove(list(g.nodes))
     nodes = []
     for i in range(N):
@@ -58,15 +57,15 @@ def build():
 
 
 def rewired(p=None):
-    p = st["p"] if p is None else p
-    return [k for k, d in enumerate(st["edges"]) if d["u"] < p]
+    p = st.p if p is None else p
+    return [k for k, d in enumerate(st.edges) if d["u"] < p]
 
 
 def current_graph(p=None):
     G = nx.Graph()
     G.add_nodes_from(range(N))
-    for d in st["edges"]:
-        if d["u"] < (st["p"] if p is None else p):
+    for d in st.edges:
+        if d["u"] < (st.p if p is None else p):
             G.add_edge(d["a"], d["t"])
         else:
             G.add_edge(d["a"], d["b"])
@@ -99,11 +98,11 @@ def distances_from(i):
 def show(flash=None):
     """Draw the ring for the current p. flash: an edge index just rewired."""
     on = set(rewired())
-    dist = distances_from(st["focus"]) if st["focus"] is not None else None
+    dist = distances_from(st.focus) if st.focus is not None else None
     far = max(dist.values()) if dist else 1
     for v in g.nodes:
         i = int(v.name[1:])
-        v.width = v.height = 16
+        v.size = 16
         v.strokewidth = 0
         v.strokecolor = "60,60,60"
         v.labelvisible = dist is not None
@@ -114,8 +113,8 @@ def show(flash=None):
             t = d / max(1, far)
             v.color = f"{int(250 - 150 * t)},{int(220 - 120 * t)},{int(90 + 150 * t)}"
             v.label = str(d)
-            if i == st["focus"]:
-                v.color, v.width, v.height = "255,230,60", 26, 26
+            if i == st.focus:
+                v.color, v.size = "255,230,60", 26
                 v.strokecolor, v.strokewidth = "40,40,40", 3
     for e in g.edges:
         k = e.idx
@@ -127,8 +126,8 @@ def show(flash=None):
             e.color, e.width, e.linestyle = SHORT_COL, 2.2, "solid"
             if k == flash:
                 e.color, e.width, e.linestyle = FLASH, 4.5, "flow"
-                for v in (e.node1, e.node2):
-                    v.width = v.height = 24
+                for v in e:
+                    v.size = 24
                     v.strokecolor, v.strokewidth = "120,60,0", 3
     record()
 
@@ -136,66 +135,66 @@ def show(flash=None):
 def record():
     """Remember C and L for this many shortcuts (for the chart)."""
     C, L = measures()
-    st["hist"][len(rewired())] = (C / C0, L / L0)
+    st.hist[len(rewired())] = (C / C0, L / L0)
 
 
 def set_p(v=None):
     stop_rewiring()
-    st["p"] = 10 ** float(pslider.value)
+    st.p = 10 ** float(pslider.value)
     show()
 
 
 def lattice_only():
     stop_rewiring()
-    st["p"] = 0.0
+    st.p = 0.0
     show()
 
 
 def click(v):
     i = int(v.name[1:])
-    st["focus"] = None if st["focus"] == i else i
+    st.focus = None if st.focus == i else i
     show()
 
 
 # ---- one shortcut at a time -----------------------------------------------------------------------
 def rewire_step():
-    left = [k for k in st["order"] if st["edges"][k]["u"] >= st["p"]]
+    left = [k for k in st.order if st.edges[k]["u"] >= st.p]
     if not left or len(rewired()) >= 40:
         stop_rewiring()
         return False
     k = left[0]
-    st["p"] = st["edges"][k]["u"] + 1e-9
-    pslider.value = round(max(-3, math.log10(st["p"])), 2)   # the slider follows
+    st.p = st.edges[k]["u"] + 1e-9
+    pslider.value = round(max(-3, math.log10(st.p)), 2)   # the slider follows
     show(flash=k)
     return 40 - len(rewired())
 
 
 def rewire_play():
-    if st["timer"] is not None:
+    if st.timer is not None:
         stop_rewiring()
         return
     if len(rewired()) >= 40:
-        st["p"] = 0.0
-        st["hist"] = {}
+        st.p = 0.0
+        st.hist = {}
         show()
-    st["timer"] = everyPaced(rewire_step, slow=1.0, fast=0.35, ramp=3)
+    st.timer = everyPaced(rewire_step, slow=1.0, fast=0.35, ramp=3)
     play_btn.text = "Pause"
 
 
 def stop_rewiring():
-    if st["timer"] is not None:
-        st["timer"].stop()
-        st["timer"] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
     play_btn.text = "Rewire one by one"
 
 
 def rewire_text():
-    if mode[0] != "Rewire":
+    if mode != "Rewire":
         return ""
     C, L = measures()
     n_sc = len(rewired())
-    p = st["p"]
-    out = (f"**p = {p:.3g}**: **{n_sc}** of {len(st['edges'])} edges are shortcuts (orange).\n\n"
+    p = st.p
+    out = (f"**p = {p:.3g}**: **{n_sc}** of {len(st.edges)} edges are shortcuts (orange).\n\n"
            f"| | lattice (p = 0) | now | random (p = 1) |\n|---|---|---|---|\n"
            f"| clustering C | {C0:.2f} | **{C:.2f}** | {RANDOM_C:.2f} |\n"
            f"| mean distance ℓ | {L0:.2f} | **{L:.2f}** | {RANDOM_L:.2f} |\n\n")
@@ -215,9 +214,9 @@ def rewire_text():
 
 
 def rewire_chart():
-    if mode[0] != "Rewire" or len(st["hist"]) < 2:
+    if mode != "Rewire" or len(st.hist) < 2:
         return None
-    pts = sorted(st["hist"].items())
+    pts = sorted(st.hist.items())
     return plotLine({"ℓ / ℓ(lattice)": [(k, v[1]) for k, v in pts], "C / C(lattice)": [(k, v[0]) for k, v in pts]},
                     title="As shortcuts are added", xlabel="shortcuts", ylabel="share of the lattice's value",
                     dots=true, yrange=(0, 1))
@@ -230,39 +229,37 @@ REPS = 3
 
 
 def sim_step():
-    k = len(st["sim"])
+    k = len(st.sim)
     if k >= len(SIM_P) * REPS:
         stop_sim()
         return False
     p = SIM_P[k // REPS]
     G = nx.watts_strogatz_graph(SIM_N, SIM_K, p, seed=100 + k)
-    st["sim"].append((p, nx.transitivity(G), mean_distance(G)))
+    st.sim.append((p, nx.transitivity(G), mean_distance(G)))
     pslider.value = round(max(-3, math.log10(p)), 2)
-    st["p"] = p                                   # the ring shows the same p as it goes
+    st.p = p                                   # the ring shows the same p as it goes
     show()
-    return len(SIM_P) * REPS - len(st["sim"])
+    return len(SIM_P) * REPS - len(st.sim)
 
 
 def run_sim():
     stop_sim()
-    st["sim"] = []
-    st["simtimer"] = everyPaced(sim_step, slow=0.8, fast=0.2, ramp=3)
+    st.sim = []
+    everyPaced(sim_step, slow=0.8, fast=0.2, ramp=3, name="sim")
 
 
 def stop_sim():
-    if st["simtimer"] is not None:
-        st["simtimer"].stop()
-        st["simtimer"] = None
+    stopTimers("sim")
 
 
 def sim_points():
-    if not st["sim"]:
+    if not st.sim:
         return [], []
-    base = [r for r in st["sim"] if r[0] == SIM_P[0]]
+    base = [r for r in st.sim if r[0] == SIM_P[0]]
     c0 = sum(r[1] for r in base) / len(base)
     l0 = sum(r[2] for r in base) / len(base)
     by = {}
-    for p, C, L in st["sim"]:
+    for p, C, L in st.sim:
         by.setdefault(p, []).append((C, L))
     cs = [(p, sum(c for c, _ in v) / len(v) / c0) for p, v in sorted(by.items())]
     ls = [(p, sum(l for _, l in v) / len(v) / l0) for p, v in sorted(by.items())]
@@ -270,7 +267,7 @@ def sim_points():
 
 
 def sim_chart():
-    if mode[0] != "Simulate" or len(st["sim"]) < 4:
+    if mode != "Simulate" or len(st.sim) < 4:
         return None
     cs, ls = sim_points()
     return plotLine({"C(p) / C(0)": cs, "ℓ(p) / ℓ(0)": ls}, title="Watts and Strogatz's curves",
@@ -279,16 +276,16 @@ def sim_chart():
 
 
 def sim_text():
-    if mode[0] != "Simulate":
+    if mode != "Simulate":
         return ""
     head = (f"\"Simulate\" builds small-world networks of **{SIM_N}** nodes (k = {SIM_K}) for p from 0.0001 to 1, "
             "three at each p, and plots their clustering and mean distance as shares of the lattice's (p on a log "
             "scale). The ring on the left follows the same p.")
-    if len(st["sim"]) < 4:
+    if len(st.sim) < 4:
         return head
     cs, ls = sim_points()
     window = [(p, c, l) for (p, c), (_, l) in zip(cs, ls) if l < 0.5 and c > 0.75]
-    out = head + f"\n\n{len(st['sim'])} of {len(SIM_P) * REPS} networks done."
+    out = head + f"\n\n{len(st.sim)} of {len(SIM_P) * REPS} networks done."
     if window:
         p, c, l = window[0]
         out += (f" At p = **{p:.3g}** the mean distance is already down to **{100 * l:.0f}%** while the "
@@ -314,7 +311,8 @@ to make the whole network close."""
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_rewiring()
     stop_sim()
     show()
@@ -345,5 +343,5 @@ into a random shortcut with probability p."""),
     sizes={"right": 420},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"{N} nodes · p = {st['p']:.3g} · {len(rewired())} shortcuts"))
+ui.statusbar(Label(lambda: f"{N} nodes · p = {st.p:.3g} · {len(rewired())} shortcuts"))
 center(g.nodes)
