@@ -3731,7 +3731,8 @@ ui.dock(p), or place it with ui.layout(left=p, …). position is "bottom",
 PlayButton(step, every=0.6, text="Run", pauseText="Pause"): a button that
 runs step() again and again and pauses on the next click. step() returning
 False ends the run (as does steps=, a number of calls); paced=True runs it
-slow-fast-slow (everyPaced). onDone=fn is called when a run ends by itself.
+slow-fast-slow (everyPaced; slow=, fast= and ramp= as there). onDone=fn is
+called when a run ends by itself.
 .play(), .pause() and .playing work from code.
 
 ### `Row(*a, **k)`

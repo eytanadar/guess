@@ -17,16 +17,16 @@ def test_power_iteration_converges_to_the_eigenvector():
     for _ in range(60):
         a.call("power_step()")
     p = a["power"]
-    x = p["x"] / p["x"].max()
+    x = p.x / p.x.max()
     assert np.abs(x - a["VEC"]).max() < 1e-3
-    assert abs(p["kappa"][-1][1] - a["KAPPA"]) < 1e-3
+    assert abs(p.kappa[-1][1] - a["KAPPA"]) < 1e-3
     assert "Step **60**" in a.ev("power_text()")
     assert a.ev("power_chart()") is not None
     a.press("Start from one node")
-    assert a["power"]["t"] == 0 and a["power"]["x"].sum() == 1
+    assert a["power"].t == 0 and a["power"].x.sum() == 1
     a.press("Iterate")
     a.tick(5)
-    assert a["power"]["t"] == 5
+    assert a["power"].t == 5
     assert any(e.linestyle == "flow" for e in a.s.graph.edges)
     a.press("Pause")
 
@@ -37,15 +37,15 @@ def test_directed_zeros_spread_and_katz_removes_them():
     assert a.s.ns["graphNames"]()[0] == "directed"
     a.press("Iterate x ← Ax")
     a.tick(12)
-    zeros = {v for v, val in zip(a["DNAMES"], a["dpow"]["x"]) if val == 0}
+    zeros = {v for v, val in zip(a["DNAMES"], a["dpow"].x) if val == 0}
     assert {"S1", "S2", "S3", "P1", "P2", "Q1"} <= zeros
     assert not zeros & {"A", "B", "C", "D", "E", "F", "G", "H", "I"}
     assert "have score zero" in a.ev("dtext()")
     a.press("Iterate Katz")
     a.tick(12)
-    assert (a["dpow"]["x"] > 0).all()
+    assert (a["dpow"].x > 0).all()
     a.press("Reset")
-    assert a["dpow"]["t"] == 0
+    assert a["dpow"].t == 0
 
 
 def test_katz_alpha_slides_from_degree_to_eigenvector():
@@ -60,7 +60,7 @@ def test_katz_alpha_slides_from_degree_to_eigenvector():
     text = a.ev("katz_text()")
     assert "| rank | degree | Katz | eigenvector |" in text
     a.press("Simulate: sweep α")
-    assert a["katzs"]["sweep"] is not None and a.ev("katz_chart()") is not None
+    assert a["katzs"].sweep is not None and a.ev("katz_chart()") is not None
     a.press("Scatter against degree")
     assert a.ev("katz_chart()") is not None
     assert deg.max() == 17

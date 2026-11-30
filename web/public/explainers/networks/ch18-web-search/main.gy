@@ -200,7 +200,7 @@ def repaint(flash=None):
         f.size = 30
         f.strokecolor, f.strokewidth = "160,0,160", 4
         for e in g.edges:
-            if e.visible and flash in (e.node1.name, e.node2.name):
+            if e.visible and f in e:
                 e.color, e.width, e.linestyle = "200,40,200", 3, "flow"
 
 
