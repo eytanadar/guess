@@ -18,7 +18,7 @@ import math
 import random
 import numpy as np
 
-mode = ["Edges or hops"]
+mode = "Edges or hops"
 
 
 # ---- shared: a network as an adjacency matrix, kept in step with the drawing ---------------------
@@ -105,14 +105,13 @@ def look():
     for i, name_ in enumerate(net.names):
         v_ = g.getNodeByName(name_)
         s_ = 10 + 26 * math.sqrt(deg[i] / top)
-        v_.width = v_.height = s_
+        v_.size = s_
         v_.x, v_.y = net.P[i][0] - s_ / 2, net.P[i][1] - s_ / 2       # keep the centre fixed
         v_.color = "120,170,230" if i != hub else "250,200,60"
         v_.strokecolor, v_.strokewidth = ("120,70,0", 3) if i == hub else ("40,40,40", 0.75)
         v_.label = str(int(deg[i]))
         v_.labelvisible = deg[i] >= max(4, top // 2)
-    for e in g.edges:
-        e.color, e.width, e.linestyle = ("150,150,150,140", 1.2, "solid")
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,140", 1.2, "solid"
     clearDrawings()
     if net.last is None:
         return
@@ -193,7 +192,7 @@ def step_run():
 
 def run_btn_text():
     if run_btn is not None:
-        run_btn.text = "Optimise: hill climb" if mode[0] == "Edges or hops" else "Optimise: anneal"
+        run_btn.text = "Optimise: hill climb" if mode == "Edges or hops" else "Optimise: anneal"
 
 
 def start_run():
@@ -211,10 +210,8 @@ def stop_run():
     if net.timer is not None:
         net.timer.stop()
         net.timer = None
-    for t in (sweep_h, sweep_m):
-        if t["timer"] is not None:
-            t["timer"].stop()
-            t["timer"] = None
+    stopTimers("sweep_h")
+    stopTimers("sweep_m")
     run_btn_text()
 
 
@@ -291,7 +288,7 @@ def new_start():
 
 
 def hops_text():
-    if mode[0] != "Edges or hops":
+    if mode != "Edges or hops":
         return ""
     n = len(net.P)
     lam = net.lam
@@ -316,14 +313,14 @@ def hops_text():
 
 
 def hops_chart():
-    if mode[0] != "Edges or hops" or len(net.trace) < 2:
+    if mode != "Edges or hops" or len(net.trace) < 2:
         return None
     return plotLine({"E": [(t, e) for t, e, _m, _l in net.trace],
                      "ℓ (legs)": [(t, l) for t, _e, _m, l in net.trace]},
                     title="Quality while climbing", xlabel="changes tried", ylabel="E, ℓ")
 
 
-sweep_h = {"timer": None, "rows": [], "todo": []}
+sweep_h = {"rows": [], "todo": []}
 LAMS = [-3, -2.5, -2, -1.75, -1.5, -1.25, -1, -0.75, -0.5]
 
 
@@ -359,11 +356,11 @@ def sweep_h_step():
 def simulate_hops():
     stop_run()
     sweep_h.update(rows=[], todo=list(LAMS))
-    sweep_h["timer"] = everyPaced(sweep_h_step, steps=len(LAMS) + 1, slow=0.7, fast=0.3, ramp=1)
+    everyPaced(sweep_h_step, steps=len(LAMS) + 1, slow=0.7, fast=0.3, ramp=1, name="sweep_h")
 
 
 def sweep_h_text():
-    if mode[0] != "Edges or hops" or not sweep_h["rows"]:
+    if mode != "Edges or hops" or not sweep_h["rows"]:
         return ""
     n = N_HOPS
     rows = ["| λ | edges m | ℓ | biggest hub |", "|---|---|---|---|"]
@@ -375,7 +372,7 @@ def sweep_h_text():
 
 
 def sweep_h_chart():
-    if mode[0] != "Edges or hops" or not sweep_h["rows"]:
+    if mode != "Edges or hops" or not sweep_h["rows"]:
         return None
     n = N_HOPS
     return plotLine({"biggest hub / (n − 1)": [(lam, hub / (n - 1)) for lam, _m, _l, hub in sweep_h["rows"]],
@@ -408,7 +405,7 @@ def preset(delta):
 
 
 def map_text():
-    if mode[0] != "Roads or airlines":
+    if mode != "Roads or airlines":
         return ""
     delta, lam = float(dslider.value), net.lam
     _t, E, m, ell = net.trace[-1]
@@ -432,14 +429,14 @@ def map_text():
 
 
 def map_chart():
-    if mode[0] != "Roads or airlines" or len(net.trace) < 2:
+    if mode != "Roads or airlines" or len(net.trace) < 2:
         return None
     return plotLine({"E": [(t, e) for t, e, _m, _l in net.trace],
                      "ℓ (trip time)": [(t, l) for t, _e, _m, l in net.trace]},
                     title="Quality while annealing", xlabel="changes tried", ylabel="E, ℓ")
 
 
-sweep_m = {"timer": None, "rows": [], "todo": []}
+sweep_m = {"rows": [], "todo": []}
 DELTAS = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
 
 
@@ -485,11 +482,11 @@ def sweep_m_step():
 def simulate_map():
     stop_run()
     sweep_m.update(rows=[], todo=list(DELTAS))
-    sweep_m["timer"] = everyPaced(sweep_m_step, steps=len(DELTAS) + 1, slow=0.7, fast=0.3, ramp=1)
+    everyPaced(sweep_m_step, steps=len(DELTAS) + 1, slow=0.7, fast=0.3, ramp=1, name="sweep_m")
 
 
 def sweep_m_text():
-    if mode[0] != "Roads or airlines" or not sweep_m["rows"]:
+    if mode != "Roads or airlines" or not sweep_m["rows"]:
         return ""
     rows = ["| δ (airport time) | routes | biggest hub | total length |", "|---|---|---|---|"]
     for d, m, hub, length in sweep_m["rows"]:
@@ -500,7 +497,7 @@ def sweep_m_text():
 
 
 def sweep_m_chart():
-    if mode[0] != "Roads or airlines" or not sweep_m["rows"]:
+    if mode != "Roads or airlines" or not sweep_m["rows"]:
         return None
     n = N_TOWNS
     return plotLine({"biggest hub / (n − 1)": [(d, hub / (n - 1)) for d, _m, hub, _l in sweep_m["rows"]]},
@@ -510,7 +507,8 @@ def sweep_m_chart():
 
 # ---- layout ------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_run()
     if title == "Edges or hops":
         setup_hops()
