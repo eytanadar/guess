@@ -1346,6 +1346,14 @@ other field:
 | `wclustering` | clustering weighted by edge weights |
 | `knn` | the average degree of a node's neighbours |
 
+Edge fields computed the same way: `betweenness`, and two kinds of
+curvature (direction and weights ignored). `forman` is Forman curvature,
+4 − deg(a) − deg(b) + 3 × the triangles on the edge, quick on any graph.
+`ricci` is Ollivier–Ricci curvature: positive on edges inside dense groups,
+negative on bridges between them. It solves a small transport problem per
+edge, so very large or hub-heavy graphs are refused; use `forman` there.
+`colorize(ricci)` shows the communities and the ties between them.
+
 ```python
 (pagerank > 0.01).labelvisible = true
 sortBy(betweenness)[-10:]           # the ten most "between" nodes
@@ -1634,6 +1642,37 @@ percolation()                             # random failure: share present agains
 percolation("degree")                     # attack: hubs removed first
 spread([v1], model="SIS", beta=0.3, gamma=0.2, steps=50)
 spread([v1], model="SEIR", sigma=0.3)
+```
+
+How sure is a ranking? `centralityRange(measure)` recomputes a computed
+measure many times, each time with a random share of the edges dropped (as
+if they had been missed when the data was collected). It adds the fields
+`<measure>_low` and `<measure>_high` (the 5th and 95th percentiles) and
+`<measure>_top` (the share of trials in which the node was in the top
+`top`), and prints the current leaders with their ranges:
+
+```python
+centralityRange(betweenness)              # 50 trials, 10% of edges dropped, top 10
+centralityRange(pagerank, drop=0.2, top=5)
+colorize(betweenness_top)                 # 1 = a safe call, 0.5 = could be another
+```
+
+For a multiplex network (one set of nodes, several kinds of edge told apart
+by an edge field), `layerStats(kind)` compares the layers. It prints each
+layer's nodes, edges, mean degree and density, and for each pair of layers
+the edge overlap (the share of linked pairs linked in both) and the degree
+correlation (are hubs in one layer hubs in the other?). It adds the node
+fields `participation` (Battiston et al.'s multiplex participation
+coefficient: 0 when all of a node's edges are in one layer, 1 when they are
+spread evenly over all of them) and `layercount`, and the edge field
+`multiplexity` (in how many layers that pair is linked).
+`expandLayers(kind)` then draws the layers as a stack:
+
+```python
+g.edges.kind = lambda e: "inside" if e.node1.dept == e.node2.dept else "across"
+layerStats(kind)
+colorize(participation)
+g.edges.width = multiplexity
 ```
 
 For a signed network (an edge field of +1 and -1, or "+" and "-"),

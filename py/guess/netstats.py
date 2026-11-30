@@ -1,0 +1,322 @@
+"""Comparing layers, edge curvature and how sure a centrality ranking is.
+
+    layerStats(kind)            a multiplex network's layers (told apart by the edge
+                                field `kind`): size, density, how much they overlap,
+                                whether hubs in one are hubs in another; adds node
+                                fields participation and layercount and the edge
+                                field multiplexity
+    centralityRange(betweenness)  recompute a measure with a share of the edges
+                                dropped, many times: a range for each node and how
+                                often it stays in the top k
+
+Edge fields computed on first use (direction and weights ignored):
+
+    forman      Forman curvature 4 - deg(a) - deg(b) + 3 * triangles on the edge
+    ricci       Ollivier-Ricci curvature (alpha = 0.5): positive inside dense
+                groups, negative on bridges between them
+"""
+import random
+from fractions import Fraction
+
+import numpy as np
+
+from .algorithms import _nx
+from .model import DOUBLE, EDGE, INT, NODE, Field, Graph, GuessError
+
+
+# ---- curvature ---------------------------------------------------------------
+
+def _simple(graph):
+    """{node: set of neighbours} with direction, parallels and self-loops dropped."""
+    nb = {n: set() for n in graph._nodes_list()}
+    for e in graph._edges_list():
+        a, b = e._n1, e._n2
+        if a is not b:
+            nb[a].add(b)
+            nb[b].add(a)
+    return nb
+
+
+def _per_edge(graph, value_of_pair):
+    out = {}
+    cache = {}
+    for e in graph._edges_list():
+        a, b = e._n1, e._n2
+        if a is b:
+            out[e] = None
+            continue
+        key = (a, b) if a._id < b._id else (b, a)
+        if key not in cache:
+            cache[key] = value_of_pair(*key)
+        out[e] = cache[key]
+    return out
+
+
+def _forman(graph):
+    nb = _simple(graph)
+    return _per_edge(graph, lambda a, b: float(4 - len(nb[a]) - len(nb[b]) + 3 * len(nb[a] & nb[b])))
+
+
+RICCI_BUDGET = 1_000_000     # sum over edges of (deg a + 1)(deg b + 1): transport problems solved
+
+
+def ollivier_ricci(graph, alpha=0.5):
+    """kappa(a, b) = 1 - W1(m_a, m_b), m_x = alpha on x and (1 - alpha)/deg(x)
+    on each neighbour, W1 the earth mover's distance with hop distances.
+    Solved exactly with networkx's network simplex on integer masses."""
+    nx = _nx()
+    nb = _simple(graph)
+    work = sum((len(nb[e._n1]) + 1) * (len(nb[e._n2]) + 1) for e in graph._edges_list())
+    if work > RICCI_BUDGET:
+        raise GuessError("ricci curvature solves one transport problem per edge and this graph has "
+                         "too many high-degree edges; use forman (the quick version) instead")
+    a_frac = Fraction(alpha).limit_denominator(1000)
+    p, q = a_frac.numerator, a_frac.denominator
+    near = {}
+
+    def dist_from(x):           # hop distances up to 3 (the most two neighbourhoods can be apart)
+        if x not in near:
+            d, frontier = {x: 0}, [x]
+            for k in (1, 2, 3):
+                nxt = []
+                for v in frontier:
+                    for w in nb[v]:
+                        if w not in d:
+                            d[w] = k
+                            nxt.append(w)
+                frontier = nxt
+            near[x] = d
+        return near[x]
+
+    def kappa(a, b):
+        da, db = len(nb[a]), len(nb[b])
+        scale = q * da * db                       # every mass becomes a whole number
+        src = {a: p * da * db, **{x: (q - p) * db for x in nb[a]}}
+        dst = {b: p * da * db, **{y: (q - p) * da for y in nb[b]}}
+        G = nx.DiGraph()
+        for x, m in src.items():
+            G.add_node(("s", x), demand=-m)
+        for y, m in dst.items():
+            G.add_node(("t", y), demand=m)
+        for x in src:
+            d = dist_from(x)
+            for y in dst:
+                G.add_edge(("s", x), ("t", y), weight=d[y])
+        cost, _ = nx.network_simplex(G)
+        return 1.0 - cost / scale
+    return _per_edge(graph, kappa)
+
+
+# ---- centrality ranges ---------------------------------------------------------
+
+def _thinned(graph, keep, rnd):
+    """A scratch copy with every node and each edge kept with chance `keep`."""
+    h = Graph()
+    for n in graph._nodes_list():
+        h.addNode(n._name)
+    for e in graph._edges_list():
+        if rnd.random() < keep:
+            c = h.addEdge(e._n1._name, e._n2._name, e._directed)
+            if "weight" in e._vals:
+                c._vals["weight"] = e._vals["weight"]
+    return h
+
+
+def centrality_trials(graph, fn, trials, drop, seed):
+    """[{node name: value}] for `trials` copies with a share `drop` of edges removed."""
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(int(trials)):
+        vals = fn(_thinned(graph, 1 - drop, rnd))
+        if isinstance(vals, tuple):
+            vals = vals[0]
+        out.append({n._name: v for n, v in vals.items()})
+    return out
+
+
+# ---- layers --------------------------------------------------------------------
+
+def layer_summary(graph, f, order=None):
+    """Per-layer pair sets and degrees for a multiplex network."""
+    nodes = graph._nodes_list()
+    pairs = {}
+    for e in graph._edges_list():
+        lay = f.get(e)
+        if lay is None or e._n1 is e._n2:
+            continue
+        a, b = e._n1, e._n2
+        pairs.setdefault(lay, set()).add((a, b) if a._id < b._id else (b, a))
+    layers = sorted(pairs, key=str) if order is None else [x for x in order if x in pairs]
+    if not layers:
+        raise GuessError(f"no edges have a value of {f.name}")
+    deg = {lay: dict.fromkeys(nodes, 0) for lay in layers}
+    for lay in layers:
+        for a, b in pairs[lay]:
+            deg[lay][a] += 1
+            deg[lay][b] += 1
+    return layers, pairs, deg
+
+
+def participation(degrees, L):
+    """Multiplex participation coefficient (Battiston et al. 2014): 1 when a
+    node's edges are spread evenly over all L layers, 0 when all in one."""
+    o = sum(degrees)
+    if o == 0 or L < 2:
+        return 0.0
+    return L / (L - 1) * (1 - sum((k / o) ** 2 for k in degrees))
+
+
+def _pearson(x, y):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if x.std() == 0 or y.std() == 0:
+        return None
+    return float(np.corrcoef(x, y)[0, 1])
+
+
+def install(session):
+    session.graph.lazy_fields[(EDGE, "forman")] = _forman
+    session.graph.lazy_fields[(EDGE, "ricci")] = ollivier_ricci
+
+    def cmd(fn):
+        session.register_command(fn.__name__, fn)
+        return fn
+
+    def g():
+        return session.graph
+
+    def field_of(x, kind, what, example):
+        if isinstance(x, Field) and x.kind == kind:
+            return x
+        schema = g().node_schema if kind == NODE else g().edge_schema
+        name = getattr(x, "name", x)
+        if isinstance(name, str):
+            if name in schema:
+                return schema[name]
+            if (kind, name) in g().lazy_fields:
+                return g()._lazy_field(kind, name)
+        raise GuessError(f"{what} needs {'a node' if kind == NODE else 'an edge'} field, e.g. {example}")
+
+    @cmd
+    def layerStats(kind, order=None, show=True):
+        """layerStats(kind) compares the layers of a multiplex network: one set
+        of nodes, several kinds of edge told apart by the edge field `kind`
+        (direction ignored). It prints, per layer, the nodes with an edge in
+        it, its edges, mean degree and density; for each pair of layers the
+        edge overlap (the share of pairs linked in either that are linked in
+        both, Jaccard) and the degree correlation (do hubs in one layer have
+        many edges in the other?). It adds node fields `participation` (0 =
+        all of a node's edges in one layer, 1 = spread evenly over all of
+        them) and `layercount` (layers it has an edge in), and the edge field
+        `multiplexity` (in how many layers that pair is linked), so
+        colorize(participation) or g.edges.width = multiplexity show them.
+        order= a list of layer values sets the order. Returns {"layers":
+        {layer: {...}}, "overlap": {(l1, l2): share}, "correlation": {(l1,
+        l2): r}}."""
+        gr = g()
+        f = field_of(kind, EDGE, "layerStats", "layerStats(kind)")
+        layers, pairs, deg = layer_summary(gr, f, order)
+        nodes = gr._nodes_list()
+        L = len(layers)
+        stats = {}
+        for lay in layers:
+            active = sum(1 for n in nodes if deg[lay][n])
+            m = len(pairs[lay])
+            stats[lay] = {"nodes": active, "edges": m, "meanDegree": 2 * m / active if active else 0.0,
+                          "density": m / (active * (active - 1) / 2) if active > 1 else 0.0}
+        overlap, corr = {}, {}
+        for i, a in enumerate(layers):
+            for b in layers[i + 1:]:
+                union = len(pairs[a] | pairs[b])
+                overlap[(a, b)] = len(pairs[a] & pairs[b]) / union if union else 0.0
+                corr[(a, b)] = _pearson([deg[a][n] for n in nodes], [deg[b][n] for n in nodes])
+        pf = gr.addNodeField("participation", DOUBLE, 0.0)
+        lc = gr.addNodeField("layercount", INT, 0)
+        for n in nodes:
+            ks = [deg[lay][n] for lay in layers]
+            pf.set(n, participation(ks, L))
+            lc.set(n, sum(1 for k in ks if k))
+        count = {}
+        for lay in layers:
+            for pr in pairs[lay]:
+                count[pr] = count.get(pr, 0) + 1
+        mf = gr.addEdgeField("multiplexity", INT, 0)
+        for e in gr._edges_list():
+            a, b = e._n1, e._n2
+            mf.set(e, count.get((a, b) if a._id < b._id else (b, a), 0))
+        if show:
+            w = max(len(str(x)) for x in layers + ["layer"])
+            lines = [f"{'layer':<{w}}  nodes  edges  mean degree  density"]
+            for lay in layers:
+                s = stats[lay]
+                lines.append(f"{str(lay):<{w}}  {s['nodes']:>5}  {s['edges']:>5}  {s['meanDegree']:>11.2f}  {s['density']:>7.3f}")
+            if overlap:
+                lines.append("")
+                lines.append("layers  edge overlap  degree correlation")
+                for (a, b), o in overlap.items():
+                    r = corr[(a, b)]
+                    lines.append(f"{a} / {b}  {o:.2f}  {'—' if r is None else f'{r:+.2f}'}")
+            mean_p = sum(pf.get(n) for n in nodes) / len(nodes) if nodes else 0
+            lines.append("")
+            lines.append(f"mean participation {mean_p:.2f}; fields participation, layercount, multiplexity added")
+            print("\n".join(lines))
+        return {"layers": stats, "overlap": overlap, "correlation": corr}
+
+    @cmd
+    def centralityRange(measure="betweenness", trials=50, drop=0.1, top=10, seed=0, show=True):
+        """centralityRange(betweenness) asks how much a centrality ranking
+        depends on the exact edges: it recomputes the measure `trials` times,
+        each time on a copy with a random share `drop` of the edges removed
+        (as if they had been missed when the data was collected). Node fields
+        <measure>_low and <measure>_high get the 5th and 95th percentiles,
+        <measure>_top the share of trials in which the node was in the top
+        `top`. It prints the current top nodes with their ranges: a hub whose
+        top share is near 1 is a safe call, one near 0.5 could easily be
+        another. measure: a computed node field (betweenness, pagerank,
+        closeness, eigenvector, coreness, katz, ...). The graph isn't
+        changed. Returns {name: (low, high)}."""
+        gr = g()
+        name = getattr(measure, "name", measure)
+        fn = gr.lazy_fields.get((NODE, name)) if isinstance(name, str) else None
+        if fn is None:
+            raise GuessError("centralityRange needs a computed node measure, e.g. centralityRange(betweenness) "
+                             "or centralityRange(pagerank)")
+        if not 0 < float(drop) < 1:
+            raise GuessError("drop should be a share between 0 and 1, e.g. 0.1")
+        if int(trials) < 2:
+            raise GuessError("centralityRange needs at least 2 trials")
+        nodes = gr._nodes_list()
+        if not nodes:
+            raise GuessError("the graph is empty")
+        runs = centrality_trials(gr, fn, trials, float(drop), seed)
+        k = max(1, min(int(top), len(nodes)))
+        in_top = dict.fromkeys((n._name for n in nodes), 0)
+        for r in runs:
+            best = sorted(r, key=lambda x: -(r[x] if r[x] is not None else float("-inf")))[:k]
+            for x in best:
+                in_top[x] += 1
+        lo_f = gr.addNodeField(f"{name}_low", DOUBLE, None)
+        hi_f = gr.addNodeField(f"{name}_high", DOUBLE, None)
+        top_f = gr.addNodeField(f"{name}_top", DOUBLE, 0.0)
+        out = {}
+        for n in nodes:
+            vals = [r[n._name] for r in runs if r.get(n._name) is not None]
+            lo, hi = (float(np.percentile(vals, 5)), float(np.percentile(vals, 95))) if vals else (None, None)
+            lo_f.set(n, lo)
+            hi_f.set(n, hi)
+            top_f.set(n, in_top[n._name] / len(runs))
+            out[n._name] = (lo, hi)
+        if show:
+            cur = {n: getattr(n, name) for n in nodes}
+            ranked = sorted(nodes, key=lambda n: -(cur[n] if cur[n] is not None else float("-inf")))[:k]
+            w = max(len(n._name) for n in ranked)
+            lines = [f"{name}, {len(runs)} trials with {float(drop):.0%} of edges dropped",
+                     f"{'node':<{w}}  {'now':>9}  {'5%–95% range':>21}  in top {k}"]
+            for n in ranked:
+                lo, hi = out[n._name]
+                rng = "—" if lo is None else f"{lo:9.4g} – {hi:<9.4g}"
+                now = "—" if cur[n] is None else f"{cur[n]:.4g}"
+                lines.append(f"{n._name:<{w}}  {now:>9}  {rng:>21}  "
+                             f"{in_top[n._name] / len(runs):.0%}")
+            lines.append(f"fields {name}_low, {name}_high, {name}_top added")
+            print("\n".join(lines))
+        return out
