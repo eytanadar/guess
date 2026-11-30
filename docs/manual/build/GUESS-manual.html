@@ -443,8 +443,9 @@ meant.</li>
 is for <em>exploring</em>: looking, asking, changing, and looking again.
 It does a fair amount of analysis, and when you need more it’s still
 Python.</li>
-<li>A tool for enormous graphs. Tens of thousands of nodes are fine.
-Millions are not what it’s built for.</li>
+<li>A tool for enormous graphs. A hundred thousand nodes are fine (see
+section 12.3 for keeping them fast). Millions are not what it’s built
+for.</li>
 </ul>
 <h1 id="getting-started">2. Getting started</h1>
 <h2 id="opening-guess">2.1 Opening GUESS</h2>
@@ -3124,7 +3125,8 @@ so both ends can agree on an arc). Both return
 <code>lombardiness()</code> before and after: 100 means every node’s
 edges leave it at equal angles. Each edge’s bend is its <code>arc</code>
 field (degrees; 0 = straight), which you can also set yourself;
-<code>straightenEdges()</code> undoes it.</p>
+<code>straightenEdges()</code> undoes it (and any other curving: routed
+or bundled edges and <code>curvedEdges(true)</code>).</p>
 <div class="sourceCode" id="cb93"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb93-1"><a href="#cb93-1" aria-hidden="true" tabindex="-1"></a>makeSample(<span class="st">&quot;petersen&quot;</span>)</span>
 <span id="cb93-2"><a href="#cb93-2" aria-hidden="true" tabindex="-1"></a>lombardiEdges()          <span class="co"># e.g. (58.7, 83.2)</span></span>
 <span id="cb93-3"><a href="#cb93-3" aria-hidden="true" tabindex="-1"></a>lombardiLayout()</span>
@@ -3177,6 +3179,16 @@ installed on the computer works; <code>serif</code>,
 <code>sans-serif</code> and <code>monospace</code> always do. SVG
 exports use the same font. <code>labelFont()</code> goes back to
 Helvetica.</li>
+<li><strong>Big graphs</strong>: plain nodes (circles, ellipses, boxes,
+rounded boxes) and straight edges, solid or the default taper of a
+directed edge, are drawn by the graphics card, so a hundred thousand of
+them redraw in a few hundredths of a second. Pie charts, images, polygon
+shapes (triangles and the like), curved or bent edges, self-loops, line
+styles and arrowheads are drawn the slower way, a node or edge at a
+time; on a big graph, keep them to the few elements that need them.
+Setting a field on a whole set at once
+(<code>g.nodes.color = red</code>) is much faster than a loop over the
+nodes.</li>
 <li><strong>Density map</strong>: <code>densityMap()</code> shades the
 space under the graph by how crowded it is with nodes, and draws contour
 lines around the dense areas. <code>densityMap(sales)</code> weights
@@ -5893,7 +5905,10 @@ node: for n in infected_by != ““:
 sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 outbreaks() repeats it many times.</p>
 <h3 id="straightenedges"><code>straightenEdges()</code></h3>
-<p>straightenEdges() makes every edge straight again (arc = 0).</p>
+<p>straightenEdges() makes every edge straight again: no arcs (arc = 0,
+from lombardiEdges), no bends (from edge routing or bundleEdges) and no
+curves (curvedEdges(true)). Parallel edges between the same two nodes
+still curve apart, so each stays visible.</p>
 <h3 id="structuralbalancesignsign-namecamp"><code>structuralBalance(sign=&#39;sign&#39;, name=&#39;camp&#39;)</code></h3>
 <p>structuralBalance(sign) tests a signed network (an edge field of
 +1/-1, or “+”/“-”) for structural balance: every cycle has an even
