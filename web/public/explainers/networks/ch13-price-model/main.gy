@@ -16,11 +16,10 @@ import math
 import random
 
 N_DRAWN = 250
-st = {"c": 3.0, "a": 1.0, "seed": 1, "k": 0, "timer": None, "cites": [], "indeg": [], "final": [],
-      "top": [], "series": {}}
-sim = {"timer": None, "targets": [], "cited": [], "indeg": [], "n": 0, "goal": 20000}
-sweep = {"timer": None, "rows": [], "todo": []}
-mode = ["Grow it"]
+st = State(c=3.0, a=1.0, seed=1, k=0, timer=None, cites=[], indeg=[], final=[], top=[], series={})
+sim = {"targets": [], "cited": [], "indeg": [], "n": 0, "goal": 20000}
+sweep = {"rows": [], "todo": []}
+mode = "Grow it"
 grow_btn = None
 A_VALUES = [0.25, 0.5, 1, 2, 3, 4, 6]
 
@@ -28,29 +27,29 @@ A_VALUES = [0.25, 0.5, 1, 2, 3, 4, 6]
 # ---- the drawn network -----------------------------------------------------------------------------
 def build(v=None):
     stop_timers()
-    st["c"], st["a"] = float(cslider.value), float(aslider.value)
-    makePriceModel(N_DRAWN, c=st["c"], a=st["a"], seed=st["seed"])
+    st.c, st.a = float(cslider.value), float(aslider.value)
+    makePriceModel(N_DRAWN, c=st.c, a=st.a, seed=st.seed)
     noverlapLayout(margin=4)
     n = len(g.nodes)
     cites = [[] for _ in range(n)]
     for e in g.edges:
         cites[e.node1.born].append(e.node2.born)
-    st["cites"] = [sorted(x) for x in cites]
+    st.cites = [sorted(x) for x in cites]
     final = [0] * n
-    for x in st["cites"]:
+    for x in st.cites:
         for t in x:
             final[t] += 1
-    st["final"] = final
-    st["top"] = sorted(range(n), key=lambda i: (-final[i], i))[:5]
+    st.final = final
+    st.top = sorted(range(n), key=lambda i: (-final[i], i))[:5]
     for v_ in g.nodes:
         v_.label = f"paper {v_.born}"
-    st["k"] = 0
-    st["indeg"] = [0] * n
-    st["series"] = {i: [(0, 0)] for i in st["top"]}
+    st.k = 0
+    st.indeg = [0] * n
+    st.series = {i: [(0, 0)] for i in st.top}
     center(g.nodes)                        # frame the finished network before hiding it
     revealUpTo(0)
     look()
-    if mode[0] != "Grow it":
+    if mode != "Grow it":
         all_papers()                       # the other tabs show the finished network
     sim.update(indeg=[], n=0)              # simulations belong to the old c and a
     sweep.update(rows=[])
@@ -61,29 +60,28 @@ def paper(i):
 
 
 def look():
-    n = len(st["final"])
-    top = max(1, max(st["final"]))
+    n = len(st.final)
+    top = max(1, max(st.final))
     for v_ in g.nodes:
         i = v_.born
         t = i / max(1, n - 1)              # arrival time: old = warm red, new = pale blue
         v_.color = f"{int(225 - 95 * t)},{int(90 + 105 * t)},{int(80 + 160 * t)}"
-        v_.width = v_.height = 8 + 30 * math.sqrt(st["indeg"][i] / top)
+        v_.size = 8 + 30 * math.sqrt(st.indeg[i] / top)
         v_.strokecolor, v_.strokewidth = "40,40,40", 0.75
-        v_.labelvisible = i in st["top"] and st["indeg"][i] > 0
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,90", 1, "solid"
+        v_.labelvisible = i in st.top and st.indeg[i] > 0
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,90", 1, "solid"
 
 
 def add_paper():
-    n = len(st["final"])
-    if st["k"] >= n - 1:
+    n = len(st.final)
+    if st.k >= n - 1:
         return False
-    st["k"] += 1
-    k = st["k"]
-    for t in st["cites"][k]:
-        st["indeg"][t] += 1
-    for i in st["top"]:
-        st["series"][i].append((k, st["indeg"][i]))
+    st.k += 1
+    k = st.k
+    for t in st.cites[k]:
+        st.indeg[t] += 1
+    for i in st.top:
+        st.series[i].append((k, st.indeg[i]))
     look()
     for x in revealUpTo(k):                # the new paper and its citations, highlighted
         if hasattr(x, "node1"):
@@ -91,75 +89,76 @@ def add_paper():
             x.node2.strokecolor, x.node2.strokewidth = "200,90,0", 3
         else:
             x.color, x.strokecolor, x.strokewidth = "255,215,80", "90,50,0", 3
-            x.width = x.height = max(x.width, 18)
+            x.size = max(x.width, 18)
             x.labelvisible = true
     return n - 1 - k
 
 
 def grow():
-    if st["timer"] is not None and st["timer"].running:
+    if st.timer is not None and st.timer.running:
         stop_timers()
         return
-    if st["k"] >= len(st["final"]) - 1:
+    if st.k >= len(st.final) - 1:
         restart()
-    st["timer"] = everyPaced(add_paper, steps=len(st["final"]) - st["k"], slow=0.9, fast=0.06, ramp=4)
+    st.timer = everyPaced(add_paper, steps=len(st.final) - st.k, slow=0.9, fast=0.06, ramp=4)
     grow_btn.text = "Pause"
 
 
 def all_papers():
     stop_timers()
-    n = len(st["final"])
-    st["k"] = n - 1
-    st["indeg"] = list(st["final"])
-    st["series"] = {i: series_of(i) for i in st["top"]}
+    n = len(st.final)
+    st.k = n - 1
+    st.indeg = list(st.final)
+    st.series = {i: series_of(i) for i in st.top}
     revealUpTo(n)
     look()
 
 
 def series_of(i):
     pts, k_ = [(0, 0)], 0
-    for step, cited in enumerate(st["cites"]):
+    for step, cited in enumerate(st.cites):
         if i in cited:
             k_ += 1
             pts.append((step, k_))
-    pts.append((len(st["cites"]) - 1, k_))
+    pts.append((len(st.cites) - 1, k_))
     return pts
 
 
 def restart():
     stop_timers()
-    st["k"] = 0
-    st["indeg"] = [0] * len(st["final"])
-    st["series"] = {i: [(0, 0)] for i in st["top"]}
+    st.k = 0
+    st.indeg = [0] * len(st.final)
+    st.series = {i: [(0, 0)] for i in st.top}
     revealUpTo(0)
     look()
 
 
 def stop_timers():
-    for holder in (st, sim, sweep):
-        if holder["timer"] is not None:
-            holder["timer"].stop()
-            holder["timer"] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    stopTimers("sim")
+    stopTimers("sweep")
     if grow_btn is not None:
         grow_btn.text = "Grow it, paper by paper"
 
 
 def new_seed():
-    st["seed"] += 1
+    st.seed += 1
     build()
 
 
 def grow_text():
-    k, n = st["k"], len(st["final"])
-    c, a = st["c"], st["a"]
-    total = sum(st["indeg"][:k]) + a * k          # sum of (in-degree + a) over the k papers it could cite
-    lead = max(range(k), key=lambda i: st["indeg"][i]) if k else 0
+    k, n = st.k, len(st.final)
+    c, a = st.c, st.a
+    total = sum(st.indeg[:k]) + a * k          # sum of (in-degree + a) over the k papers it could cite
+    lead = max(range(k), key=lambda i: st.indeg[i]) if k else 0
     out = (f"**Paper {k}** of {n} has arrived" + (" and cites " + " ".join(
-        linkTo(paper(t), f"paper {t} (now {st['indeg'][t]})") for t in st["cites"][k]) if k else "") + ".")
+        linkTo(paper(t), f"paper {t} (now {st.indeg[t]})") for t in st.cites[k]) if k else "") + ".")
     if k:
-        share = (st["indeg"][lead] + a) / total
+        share = (st.indeg[lead] + a) / total
         out += (f"\n\nThe next paper picks each earlier one with probability ∝ in-degree + a = in-degree + {a:g}. "
-                f"The most-cited so far, {linkTo(paper(lead), f'paper {lead}')} with {st['indeg'][lead]} citations, "
+                f"The most-cited so far, {linkTo(paper(lead), f'paper {lead}')} with {st.indeg[lead]} citations, "
                 f"gets **{100 * share:.1f}%** of each choice, an uncited paper {100 * a / total:.2f}%. "
                 "The rich get richer.")
     out += (f"\n\n*Simulated by:* with probability c/(c + a) = {c / (c + a):.2f} copy a random earlier citation "
@@ -169,17 +168,17 @@ def grow_text():
 
 
 def growth_chart():
-    if mode[0] != "Grow it" or not st["series"]:
+    if mode != "Grow it" or not st.series:
         return None
-    data = {f"paper {i}": pts for i, pts in st["series"].items()}
+    data = {f"paper {i}": pts for i, pts in st.series.items()}
     return plotLine(data, title="Citations of the five eventual leaders", xlabel="papers arrived",
                     ylabel="in-degree")
 
 
 # ---- theory --------------------------------------------------------------------------------------------
 def alpha_theory(c=None, a=None):
-    c = st["c"] if c is None else c
-    a = st["a"] if a is None else a
+    c = st.c if c is None else c
+    a = st.a if a is None else a
     return 2 + a / c
 
 
@@ -228,10 +227,10 @@ def ccdf_points(vals):
 
 # ---- degree distribution tab ---------------------------------------------------------------------------
 def dist_text():
-    if mode[0] != "Distribution":
+    if mode != "Distribution":
         return ""
-    a = st["a"]
-    vals = st["final"]
+    a = st.a
+    vals = st.final
     try:
         al, sg, k0 = fit_shifted(vals, a)
     except Exception:
@@ -252,13 +251,13 @@ def dist_text():
 
 
 def dist_chart():
-    if mode[0] != "Distribution":
+    if mode != "Distribution":
         return None
-    c, a = st["c"], st["a"]
+    c, a = st.c, st.a
     if sim["indeg"]:
         pts, label = ccdf_points(sim["indeg"]), f"simulated ({sim['n']:,} papers)"
     else:
-        pts, label = ccdf_points(st["final"]), f"this network ({len(st['final'])} papers)"
+        pts, label = ccdf_points(st.final), f"this network ({len(st.final)} papers)"
     # the exact formula, renormalised to cited papers (k >= 1) to match the plotted points
     p1 = exact_ccdf(1, c, a)
     ks = sorted({int(round(10 ** (i / 20))) for i in range(0, 20 * int(math.log10(pts[-1][0]) + 1) + 1)})
@@ -274,7 +273,7 @@ def sim_step():
     # grow the same simulated network in chunks, so the tail can be watched lengthening
     chunk = 5000
     rnd = sim["rnd"]
-    c, a = st["c"], st["a"]
+    c, a = st.c, st.a
     indeg, targets = sim["indeg"], sim["targets"]
     start = sim["n"]
     if start == 0:
@@ -298,8 +297,8 @@ def sim_step():
 
 def simulate_big():
     stop_timers()
-    sim.update(targets=[], indeg=[], n=0, rnd=random.Random(st["seed"] + 100))
-    sim["timer"] = everyPaced(sim_step, steps=5, slow=0.8, fast=0.4, ramp=1)
+    sim.update(targets=[], indeg=[], n=0, rnd=random.Random(st.seed + 100))
+    everyPaced(sim_step, steps=5, slow=0.8, fast=0.4, ramp=1, name="sim")
 
 
 # ---- sweep a ---------------------------------------------------------------------------------------------
@@ -307,7 +306,7 @@ def sweep_step():
     if not sweep["todo"]:
         return False
     a = sweep["todo"].pop(0)
-    c = st["c"]
+    c = st.c
     vals = price_indegrees(8000, c, a, random.Random(7))
     al, sg, k0 = fit_shifted(vals, a)
     sweep["rows"].append((a, al, sg, k0))
@@ -317,13 +316,13 @@ def sweep_step():
 def simulate_sweep():
     stop_timers()
     sweep.update(rows=[], todo=list(A_VALUES))
-    sweep["timer"] = everyPaced(sweep_step, steps=len(A_VALUES) + 1, slow=0.8, fast=0.3, ramp=1)
+    everyPaced(sweep_step, steps=len(A_VALUES) + 1, slow=0.8, fast=0.3, ramp=1, name="sweep")
 
 
 def sweep_chart():
-    if mode[0] != "Vary a":
+    if mode != "Vary a":
         return None
-    c = st["c"]
+    c = st.c
     theory = [(x / 10, 2 + x / 10 / c) for x in range(1, 66)]
     data = {"2 + a/c": theory}
     if sweep["rows"]:
@@ -333,9 +332,9 @@ def sweep_chart():
 
 
 def sweep_text():
-    if mode[0] != "Vary a":
+    if mode != "Vary a":
         return ""
-    c = st["c"]
+    c = st.c
     out = (f"a is what a paper is 'worth' before anyone cites it. Small a: the rich take almost everything, "
            f"α → 2. Large a: choices are nearer uniform, a thinner tail. Theory: α = 2 + a/{c:g}.")
     if sweep["rows"]:
@@ -383,7 +382,7 @@ def load_real():
 
 
 def real_text():
-    if mode[0] != "Real citations":
+    if mode != "Real citations":
         return ""
     load_real()
     n, m = real["n"], real["m"]
@@ -401,7 +400,7 @@ def real_text():
 
 
 def real_chart():
-    if mode[0] != "Real citations":
+    if mode != "Real citations":
         return None
     load_real()
     return plotLine({"vis papers": ccdf_points(real["indeg"]), "Price model, same n and c, a = 1":
@@ -411,7 +410,8 @@ def real_chart():
 
 # ---- tabs ----------------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_timers()
     if title != "Grow it":
         all_papers()                       # the other tabs talk about the finished network

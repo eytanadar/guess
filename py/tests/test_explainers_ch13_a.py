@@ -22,22 +22,22 @@ def test_price_model_grows_in_place_and_fits():
     before = _positions(a)
     a.press("Grow it, paper by paper")
     a.tick(12)
-    k = a.ev("st['k']")
+    k = a.ev("st.k")
     assert 1 <= k <= 12
     assert a.ev("len([v for v in g.nodes if v.visible])") == k + 1
     # every shown citation points from a newer paper to an older one, and the newest are highlighted
     assert a.ev("all(e.node1.born > e.node2.born for e in g.edges if e.visible)")
-    assert a.ev("len([e for e in g.edges if e.visible and e.linestyle == 'flow'])") == len(a.ev("st['cites'][st['k']]"))
+    assert a.ev("len([e for e in g.edges if e.visible and e.linestyle == 'flow'])") == len(a.ev("st.cites[st.k]"))
     newest = a.node(f"nd{k}")
     assert newest.color == "255,215,80" and newest.strokewidth == 3                   # the arriving paper
     md = a.markdown()
     assert f"**Paper {k}** of 250" in md and "The rich get richer" in md
     a.press("All papers at once")
     assert a.ev("all(v.visible for v in g.nodes)") and _positions(a) == before        # nobody moved
-    assert a.ev("st['indeg']") == a.ev("[v.indegree for v in sorted(g.nodes, key=lambda v: v.born)]")
+    assert a.ev("st.indeg") == a.ev("[v.indegree for v in sorted(g.nodes, key=lambda v: v.born)]")
     # the growth chart: each leader's citations over time end at its final in-degree
-    ser = a.ev("st['series']")
-    assert all(pts[-1][1] == a.ev("st['final']")[i] for i, pts in ser.items())
+    ser = a.ev("st.series")
+    assert all(pts[-1][1] == a.ev("st.final")[i] for i, pts in ser.items())
     # distribution: a fitted line on the drawn network, then a big simulation against the exact formula
     _tab(a, "Distribution")
     assert "theory says **2 + a/c = 2.33**" in a.markdown()

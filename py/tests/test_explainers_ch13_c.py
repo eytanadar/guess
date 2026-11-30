@@ -11,12 +11,12 @@ def test_growth_variations_replays_additions_and_removals_in_place():
     assert a.ev("len([v for v in g.nodes if v.visible])") == 3                 # the starting clique
     a.set("slider", "extra edges per step, w", 1.0)
     a.set("slider", "edges removed per step, v", 0.5)
-    assert a.ev("(st['w'], st['v'])") == (1.0, 0.5)
+    assert a.ev("(st.w, st.v)") == (1.0, 0.5)
     assert a.ev("sum(1 for e in g.edges if e.died >= 0)") > 0                   # removals recorded
     before = _positions(a)
     a.press("Grow it, node by node")
     a.tick(60)
-    k = a.ev("st['k']")
+    k = a.ev("st.k")
     assert k == 60 and a.ev("len([v for v in g.nodes if v.visible])") == k + 3
     # an edge removed earlier is hidden; one removed this step shows once, red and dashed
     assert a.ev(f"all(not e.visible for e in g.edges if 0 <= e.died < {k})")
@@ -35,7 +35,7 @@ def test_growth_variations_replays_additions_and_removals_in_place():
     a.tab("Change the exponent")
     a.press("Simulate: sweep the removal rate")
     a.tick(6)
-    sw = a.ev("st['sweep']")
+    sw = a.ev("st.sweep")
     assert [r["v"] for r in sw] == [0.0, 0.25, 0.5, 0.75]
     assert sw[-1]["fit"] > sw[0]["fit"]                                       # removals steepen the tail
     assert a.ev("sweep_alpha_chart()") is not None and a.ev("sweep_ccdf_chart()") is not None
@@ -52,13 +52,13 @@ def test_nonlinear_attachment_regimes():
     before = _positions(a)
     a.press("Grow it, node by node")
     a.tick(30)
-    assert a.ev("st['k']") == 30 and "leader" in a.markdown() and a.ev("grow_chart()") is not None
+    assert a.ev("st.k") == 30 and "leader" in a.markdown() and a.ev("grow_chart()") is not None
     a.press("Show the whole network")
     assert _positions(a) == before
     a.set("slider", "attachment", 1.5)
-    hi = a.ev("st['hist'][-1][1]")
+    hi = a.ev("st.hist[-1][1]")
     a.set("slider", "attachment", 0.6)
-    lo = a.ev("st['hist'][-1][1]")
+    lo = a.ev("st.hist[-1][1]")
     assert hi > 3 * lo                                                        # condensation against no hubs
     assert abs(a.ev("solve_mu(1.0)") - 4) < 1e-3                              # mu = mean degree 2c for gamma = 1
     a.tab("Degree distributions")
@@ -72,7 +72,7 @@ def test_nonlinear_attachment_regimes():
     a.tab("Condensation")
     a.press("Simulate: 250 to 4,000 nodes")
     a.tick(7)
-    sim = a.ev("st['sim']")
+    sim = a.ev("st.sim")
     assert len(sim) == 5
     assert sim[-1][1.5] > 0.25 and sim[-1][0.8] < sim[0][0.8]
     assert a.ev("sim_chart()") is not None and "condensate" in a.markdown()

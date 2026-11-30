@@ -17,23 +17,23 @@ def _positions(a):
 
 def test_barabasi_albert_grows_in_place_and_makes_hubs():
     a = App("ch13-barabasi-albert")
-    n, m = a.ev("st['n']"), a.ev("st['m']")
+    n, m = a.ev("st.n"), a.ev("st.m")
     assert len(a.s.graph._nodes_list()) == n
     assert a.ev("len([v for v in g.nodes if v.visible])") == m + 1         # only the starting clique
     before = _positions(a)
     a.press("Grow node by node")
     a.tick(8)
-    assert a.ev("st['k']") == 8 and a.ev("len([v for v in g.nodes if v.visible])") == m + 1 + 8
+    assert a.ev("st.k") == 8 and a.ev("len([v for v in g.nodes if v.visible])") == m + 1 + 8
     assert sum(1 for e in a.s.graph._edges_list() if e.visible and e.linestyle == "flow") == m   # the newcomer's edges
     assert "linked to" in a.markdown() and a.ev("grow_chart()") is not None
     a.press("Show the whole network")
     assert all(v.visible for v in a.s.graph._nodes_list()) and _positions(a) == before   # nobody moved
     # degrees: every newcomer brings m edges
     deg = a.ev("shown_degrees()")
-    assert sum(deg) == 2 * len(a.ev("st['edges']")) and min(deg) >= m
+    assert sum(deg) == 2 * len(a.ev("st.edges")) and min(deg) >= m
     # uniform attachment: no big hubs
     a.set("dropdown", "Attach", "Uniform (any node equally)")
-    assert a.ev("st['model']").startswith("Uniform")
+    assert a.ev("st.model").startswith("Uniform")
     _tab(a, "Degree distributions")
     b = a.ev("big_pair()")
     assert max(b["pref"]) > 3 * max(b["unif"])
@@ -43,7 +43,7 @@ def test_barabasi_albert_grows_in_place_and_makes_hubs():
     _tab(a, "Hubs")
     a.press("Simulate: networks of 250 to 16,000 nodes")
     a.tick(10)
-    sw = a.ev("st['sweep']")
+    sw = a.ev("st.sweep")
     assert len(sw) == 7 and sw[-1][1] > 4 * sw[0][1] and sw[-1][2] < 2.5 * sw[0][2]
     assert a.ev("hubs_chart()") is not None and "√n" in a.markdown()
 
@@ -56,14 +56,14 @@ def test_first_mover_oldest_win_follow_and_citations():
     assert a.ev("oldest_chart()") is not None
     a.press("Simulate: 30 networks of 2,000")
     a.tick(32)
-    assert a.ev("st['sim']['runs']") == 30 and a.ev("sim_chart()") is not None
+    assert a.ev("st.sim['runs']") == 30 and a.ev("sim_chart()") is not None
     before = _positions(a)
     _tab(a, "Follow a node")
     a.press("An early node")
-    assert a.ev("st['follow']") == 5
+    assert a.ev("st.follow") == 5
     a.press("Replay the growth")
     a.tick(40)
-    k = a.ev("st['k']")
+    k = a.ev("st.k")
     assert 0 < k < a.ev("steps()")
     shown = a.ev("len([v for v in g.nodes if v.visible])")
     assert shown == k + 3 and _positions(a) == before                         # revealed in place

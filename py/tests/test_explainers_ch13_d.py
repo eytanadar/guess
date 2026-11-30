@@ -13,14 +13,14 @@ def test_node_copying_grows_in_place_and_matches_price():
     before = {v._name: (v.x, v.y) for v in a.s.graph._nodes_list()}
     a.press("Grow it, node by node")
     a.tick(6)
-    k = a.ev("st['k']")
+    k = a.ev("st.k")
     assert 1 <= k <= 6 and a.ev("len([v for v in g.nodes if v.visible])") == 4 + k
-    last = a.ev("st['last']")
+    last = a.ev("st.last")
     src, new = last["src"], last["new"]
-    assert len(last["copied"]) + len(last["random"]) == a.ev("len(st['outs'][st['last']['new']])")
+    assert len(last["copied"]) + len(last["random"]) == a.ev("len(st.outs[st.last['new']])")
     # the copied links really are in the copied node's list, and they are drawn purple; random ones orange
-    assert set(last["copied"]) <= set(a.ev(f"st['outs'][{src}]"))
-    assert a.ev(f"all(e.color == ('170,90,230' if int(e.node2.name[2:]) in st['outs'][{src}] else '245,150,40') "
+    assert set(last["copied"]) <= set(a.ev(f"st.outs[{src}]"))
+    assert a.ev(f"all(e.color == ('170,90,230' if int(e.node2.name[2:]) in st.outs[{src}] else '245,150,40') "
                 f"for e in g.edges if e.visible and e.node1.name == 'nd{new}')")
     assert a.node(f"nd{src}").strokewidth == 4 and a.node(f"nd{new}").color == "255,215,80"
     md = a.markdown()
@@ -28,7 +28,7 @@ def test_node_copying_grows_in_place_and_matches_price():
     a.press("All nodes at once")
     assert a.ev("all(v.visible for v in g.nodes)")
     assert {v._name: (v.x, v.y) for v in a.s.graph._nodes_list()} == before          # nobody moved
-    assert a.ev("st['indeg']") == a.ev("[v.indegree for v in sorted(g.nodes, key=lambda v: int(v.name[2:]))]")
+    assert a.ev("st.indeg") == a.ev("[v.indegree for v in sorted(g.nodes, key=lambda v: int(v.name[2:]))]")
     # theory: equivalent to Price's model with a = c(1 - copy)/copy
     assert abs(a.ev("shift_a(3, 0.5)") - 3.0) < 1e-12
     assert abs(a.ev("exact_ccdf(0, 3, 3.0)") - 1) < 1e-9

@@ -803,7 +803,8 @@ a list is spread over the members only when it is exactly as long as the set.
 **Finding things by name.** `g.nodes["New York"]` is the node with that
 name (for names that aren't valid variable names). `edgeBetween("a", "b")`
 is the set of edges joining two nodes (names or nodes; usually one edge), and
-`pathEdges(path)` the edges along a list of nodes, so a path from elsewhere
+`pathEdges(path)` the edges along a list of nodes (following the path's
+direction where edges are directed), so a path from elsewhere
 (networkx, your own search) can be styled at once:
 `pathEdges(["a", "b", "c"]).width = 4`. `shortestPath(a, b)` already gives
 the path's nodes and edges together.
@@ -2856,7 +2857,8 @@ after(5, gemLayout)      # once, in 5 seconds
 Give a timer a name and starting another with the same name stops the first,
 so running the cell again doesn't leave two timers going:
 `every(1, tick, name="poll")`; `stopTimers("poll")` stops just that one.
-`every`, `after` and `everyPaced` all take `name=`.
+`every`, `after` and `everyPaced` all take `name=`, and `getTimer("poll")` is
+that timer while it runs (`None` once it has stopped).
 
 **A Run/Pause button.** `PlayButton(step)` is a button that calls `step()`
 every `every=` seconds (0.6) when clicked, shows *Pause* while running, and

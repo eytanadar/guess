@@ -42,7 +42,7 @@ Commands can be called without parentheses when they take no arguments
 - [States and morphing](#states-and-morphing) (13)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
 - [Charts](#charts) (10)
-- [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (26)
+- [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (27)
 - [Sessions and apps](#sessions-and-apps) (3)
 - [SQL](#sql) (1)
 - [Output formats: tables, summaries and counts in the console](#output-formats-tables-summaries-and-counts-in-the-console) (4)
@@ -938,9 +938,10 @@ the nodes).
 ### `pathEdges(path)`
 
 pathEdges(path) is the set of edges along a path given as a list of
-nodes (or names): one edge between each pair of neighbours in the list,
-e.g. pathEdges(["a", "b", "c"]).width = 4. A pair with no edge is
-skipped.
+nodes (or names), e.g. pathEdges(["a", "b", "c"]).width = 4. For each
+step a -> b: the edges that go that way (undirected ones, or directed
+a -> b; parallel edges included), or, if there are none, any edge
+joining the two. A step with no edge is skipped.
 
 ### `pauseMessages()`
 
@@ -3680,6 +3681,11 @@ process can be followed on screen: `slow` seconds apart for the first
 last `ramp` calls. Give steps= when the number of calls is known, or
 let fn() return how many calls are left (an int); returning False
 stops. Returns a timer with .stop().
+
+### `getTimer(name)`
+
+getTimer("sim"): the running timer started with name="sim" (every,
+after, everyPaced), or None if there is none or it has stopped.
 
 ### `Group(*a, **k)`
 

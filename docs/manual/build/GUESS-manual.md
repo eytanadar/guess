@@ -803,7 +803,8 @@ a list is spread over the members only when it is exactly as long as the set.
 **Finding things by name.** `g.nodes["New York"]` is the node with that
 name (for names that aren't valid variable names). `edgeBetween("a", "b")`
 is the set of edges joining two nodes (names or nodes; usually one edge), and
-`pathEdges(path)` the edges along a list of nodes, so a path from elsewhere
+`pathEdges(path)` the edges along a list of nodes (following the path's
+direction where edges are directed), so a path from elsewhere
 (networkx, your own search) can be styled at once:
 `pathEdges(["a", "b", "c"]).width = 4`. `shortestPath(a, b)` already gives
 the path's nodes and edges together.
@@ -2856,12 +2857,14 @@ after(5, gemLayout)      # once, in 5 seconds
 Give a timer a name and starting another with the same name stops the first,
 so running the cell again doesn't leave two timers going:
 `every(1, tick, name="poll")`; `stopTimers("poll")` stops just that one.
-`every`, `after` and `everyPaced` all take `name=`.
+`every`, `after` and `everyPaced` all take `name=`, and `getTimer("poll")` is
+that timer while it runs (`None` once it has stopped).
 
 **A Run/Pause button.** `PlayButton(step)` is a button that calls `step()`
 every `every=` seconds (0.6) when clicked, shows *Pause* while running, and
 stops on the next click, when `step()` returns `False`, or after `steps=`
-calls. `paced=True` runs it slow-fast-slow, like `everyPaced`; `onDone=` is
+calls. `paced=True` runs it slow-fast-slow, like `everyPaced` (with its
+`slow=`, `fast=` and `ramp=`); `onDone=` is
 called when a run ends by itself; `.play()`, `.pause()` and `.playing` work
 from code. Values the step function changes between calls go in a `State`
 (or use Python's `global`):
@@ -4282,9 +4285,10 @@ the nodes).
 ### `pathEdges(path)`
 
 pathEdges(path) is the set of edges along a path given as a list of
-nodes (or names): one edge between each pair of neighbours in the list,
-e.g. pathEdges(["a", "b", "c"]).width = 4. A pair with no edge is
-skipped.
+nodes (or names), e.g. pathEdges(["a", "b", "c"]).width = 4. For each
+step a -> b: the edges that go that way (undirected ones, or directed
+a -> b; parallel edges included), or, if there are none, any edge
+joining the two. A step with no edge is skipped.
 
 ### `pauseMessages()`
 
@@ -7025,6 +7029,11 @@ last `ramp` calls. Give steps= when the number of calls is known, or
 let fn() return how many calls are left (an int); returning False
 stops. Returns a timer with .stop().
 
+### `getTimer(name)`
+
+getTimer("sim"): the running timer started with name="sim" (every,
+after, everyPaced), or None if there is none or it has stopped.
+
 ### `Group(*a, **k)`
 
 Group(title, *widgets, collapsed=False): a titled box that can be folded.
@@ -7075,7 +7084,8 @@ ui.dock(p), or place it with ui.layout(left=p, …). position is "bottom",
 PlayButton(step, every=0.6, text="Run", pauseText="Pause"): a button that
 runs step() again and again and pauses on the next click. step() returning
 False ends the run (as does steps=, a number of calls); paced=True runs it
-slow-fast-slow (everyPaced). onDone=fn is called when a run ends by itself.
+slow-fast-slow (everyPaced; slow=, fast= and ramp= as there). onDone=fn is
+called when a run ends by itself.
 .play(), .pause() and .playing work from code.
 
 ### `Row(*a, **k)`

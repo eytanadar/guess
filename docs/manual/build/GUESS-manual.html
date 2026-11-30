@@ -1475,8 +1475,9 @@ height together.</p>
 <code>g.nodes[&quot;New York&quot;]</code> is the node with that name (for names
 that aren’t valid variable names). <code>edgeBetween(&quot;a&quot;, &quot;b&quot;)</code> is
 the set of edges joining two nodes (names or nodes; usually one edge),
-and <code>pathEdges(path)</code> the edges along a list of nodes, so a
-path from elsewhere (networkx, your own search) can be styled at once:
+and <code>pathEdges(path)</code> the edges along a list of nodes
+(following the path’s direction where edges are directed), so a path
+from elsewhere (networkx, your own search) can be styled at once:
 <code>pathEdges([&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]).width = 4</code>.
 <code>shortestPath(a, b)</code> already gives the path’s nodes and edges
 together.</p>
@@ -3959,14 +3960,16 @@ first, so running the cell again doesn’t leave two timers going:
 <code>every(1, tick, name=&quot;poll&quot;)</code>;
 <code>stopTimers(&quot;poll&quot;)</code> stops just that one. <code>every</code>,
 <code>after</code> and <code>everyPaced</code> all take
-<code>name=</code>.</p>
+<code>name=</code>, and <code>getTimer(&quot;poll&quot;)</code> is that timer
+while it runs (<code>None</code> once it has stopped).</p>
 <p><strong>A Run/Pause button.</strong> <code>PlayButton(step)</code> is
 a button that calls <code>step()</code> every <code>every=</code>
 seconds (0.6) when clicked, shows <em>Pause</em> while running, and
 stops on the next click, when <code>step()</code> returns
 <code>False</code>, or after <code>steps=</code> calls.
 <code>paced=True</code> runs it slow-fast-slow, like
-<code>everyPaced</code>; <code>onDone=</code> is called when a run ends
+<code>everyPaced</code> (with its <code>slow=</code>, <code>fast=</code>
+and <code>ramp=</code>); <code>onDone=</code> is called when a run ends
 by itself; <code>.play()</code>, <code>.pause()</code> and
 <code>.playing</code> work from code. Values the step function changes
 between calls go in a <code>State</code> (or use Python’s
@@ -5819,9 +5822,10 @@ a bar to see where those outbreaks started), and returns them (.mean,
 the nodes).</p>
 <h3 id="pathedgespath"><code>pathEdges(path)</code></h3>
 <p>pathEdges(path) is the set of edges along a path given as a list of
-nodes (or names): one edge between each pair of neighbours in the list,
-e.g. pathEdges([“a”, “b”, “c”]).width = 4. A pair with no edge is
-skipped.</p>
+nodes (or names), e.g. pathEdges([“a”, “b”, “c”]).width = 4. For each
+step a -&gt; b: the edges that go that way (undirected ones, or directed
+a -&gt; b; parallel edges included), or, if there are none, any edge
+joining the two. A step with no edge is skipped.</p>
 <h3 id="pausemessages"><code>pauseMessages()</code></h3>
 <p>pauseMessages() stops the messages where they are.</p>
 <h3 id="playmessagesspeednone-loopnone-atnone"><code>playMessages(speed=None, loop=None, at=None)</code></h3>
@@ -7925,6 +7929,9 @@ the first <code>ramp</code> calls, speeding up to <code>fast</code>, and
 slowing down again over the last <code>ramp</code> calls. Give steps=
 when the number of calls is known, or let fn() return how many calls are
 left (an int); returning False stops. Returns a timer with .stop().</p>
+<h3 id="gettimername"><code>getTimer(name)</code></h3>
+<p>getTimer(“sim”): the running timer started with name=“sim” (every,
+after, everyPaced), or None if there is none or it has stopped.</p>
 <h3 id="groupa-k"><code>Group(*a, **k)</code></h3>
 <p>Group(title, *widgets, collapsed=False): a titled box that can be
 folded.</p>
@@ -7961,8 +7968,9 @@ ui.dock(p), or place it with ui.layout(left=p, …). position is “bottom”,
 <p>PlayButton(step, every=0.6, text=“Run”, pauseText=“Pause”): a button
 that runs step() again and again and pauses on the next click. step()
 returning False ends the run (as does steps=, a number of calls);
-paced=True runs it slow-fast-slow (everyPaced). onDone=fn is called when
-a run ends by itself. .play(), .pause() and .playing work from code.</p>
+paced=True runs it slow-fast-slow (everyPaced; slow=, fast= and ramp= as
+there). onDone=fn is called when a run ends by itself. .play(), .pause()
+and .playing work from code.</p>
 <h3 id="rowa-k"><code>Row(*a, **k)</code></h3>
 <p>Row(*widgets): widgets side by side.</p>
 <h3 id="separator"><code>Separator()</code></h3>

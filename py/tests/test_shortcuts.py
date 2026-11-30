@@ -92,3 +92,15 @@ def test_a_variable_keeps_its_name_when_a_field_of_that_name_arrives():
     ok(s, "del hits")
     ok(s, "h = hits")
     assert type(s.ns["h"]).__name__ == "Field"                     # and the name comes back
+
+
+def test_path_edges_follow_the_path_direction_and_get_timer():
+    s = _s()
+    ok(s, "a = addNode('pa')\nb = addNode('pb')\nc = addNode('pc')\n"
+          "ab = addDirectedEdge(a, b)\nba = addDirectedEdge(b, a)\nbc = addEdge(b, c)\nbc2 = addEdge(b, c)\n"
+          "p = pathEdges(['pa', 'pb', 'pc'])\nq = pathEdges(['pc', 'pb', 'pa'])")
+    ns = s.ns
+    assert list(ns["p"]) == [ns["ab"], ns["bc"], ns["bc2"]]          # a -> b only, both parallel b - c
+    assert list(ns["q"]) == [ns["bc"], ns["bc2"], ns["ba"]]
+    ok(s, "t = every(1, lambda: None, name='w')\nr1 = getTimer('w')\nstopTimers('w')\nr2 = getTimer('w')")
+    assert ns["r1"] is ns["t"] and ns["r2"] is None

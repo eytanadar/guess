@@ -884,6 +884,12 @@ def install(session):
             raise GuessError("everyPaced needs a function to call")
         return named(name, PacedTimer(gui, fn, None if steps is None else int(steps), slow, fast, ramp))
 
+    def getTimer(name):
+        """getTimer("sim"): the running timer started with name="sim" (every,
+        after, everyPaced), or None if there is none or it has stopped."""
+        t = gui.named_timers.get(str(name))
+        return t if t is not None and t.running else None
+
     def stopTimers(name=None):
         """stopTimers() stops all timers; stopTimers("sim") only the one
         started with name="sim" (every, after, everyPaced)."""
@@ -907,6 +913,7 @@ def install(session):
     session._bind("every", every, kind="command")
     session._bind("after", after, kind="command")
     session._bind("everyPaced", everyPaced, kind="command")
+    session._bind("getTimer", getTimer, kind="command")
 
     def linkTo(element, text=None):
         """linkTo(element) is Markdown for a small chip naming a node (or edge):

@@ -53,15 +53,16 @@ def install(session):
     @cmd
     def pathEdges(path):
         """pathEdges(path) is the set of edges along a path given as a list of
-        nodes (or names): one edge between each pair of neighbours in the list,
-        e.g. pathEdges(["a", "b", "c"]).width = 4. A pair with no edge is
-        skipped."""
+        nodes (or names), e.g. pathEdges(["a", "b", "c"]).width = 4. For each
+        step a -> b: the edges that go that way (undirected ones, or directed
+        a -> b; parallel edges included), or, if there are none, any edge
+        joining the two. A step with no edge is skipped."""
         nodes = [node(x, "pathEdges") for x in path if isinstance(x, (Node, str))]
         out = []
         for a, b in zip(nodes, nodes[1:]):
             es = joining(a, b)
-            if es:
-                out.append(es[0])
+            forward = [e for e in es if not e._directed or e._n1 is a]
+            out.extend(forward or es)
         return GSet(out, annotation="path edges")
 
     session._bind("State", State, kind="command")

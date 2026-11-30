@@ -52,7 +52,7 @@ def test_cross_network_table_centralities_clustering_mixing():
     assert a.ev("len([n for n in g.nodes if n.strokewidth == 3])") == 5
     assert "Valjean" in [n for n in a.ev("[n.name for n in g.nodes if n.labelvisible]")]
     a.press("Simulate: random edges, same degrees")
-    assert len(a.ev("cent['sim']")) == 2
+    assert len(a.ev("cent.sim")) == 2
     # clustering: a clicked node's triangles are green
     a.s.dispatch(_tabs(a)._id, "change", "Clustering")
     a.click("Valjean")
@@ -63,7 +63,7 @@ def test_cross_network_table_centralities_clustering_mixing():
     # mixing: the shuffles give 20 values of r for random edges with the same degrees
     a.s.dispatch(_tabs(a)._id, "change", "Mixing")
     a.press("Simulate: 20 shuffles keeping degrees")
-    assert len(a.ev("mix['sim'][1]")) == 20 and "20 shuffles" in a.markdown()
+    assert len(a.ev("mix.sim[1]")) == 20 and "20 shuffles" in a.markdown()
     # a network in many pieces is packed; the centrality text copes with mostly-zero betweenness
     a.s.dispatch(_tabs(a)._id, "change", "Centralities")
     a.set("dropdown", "Network", "Visualisation papers")

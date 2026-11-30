@@ -62,7 +62,7 @@ def test_small_world_shortcuts_collapse_distance_not_clustering():
     a.press("Rewire one by one")
     a.tick(10)
     assert a.ev("len(rewired())") == 10
-    assert abs(a.ev("pslider.value") - __import__("math").log10(a.ev("st['p']"))) < 0.01   # the slider follows
+    assert abs(a.ev("pslider.value") - __import__("math").log10(a.ev("st.p"))) < 0.01   # the slider follows
     assert a.ev("len([e for e in g.edges if e.visible and e.kind == 'shortcut'])") == 10
     assert sum(1 for e in a.s.graph._edges_list() if e.visible and e.linestyle == "flow") == 1
     C, L = a.ev("measures()")
