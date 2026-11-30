@@ -14,6 +14,8 @@ Edge fields computed on first use (direction and weights ignored):
     forman      Forman curvature 4 - deg(a) - deg(b) + 3 * triangles on the edge
     ricci       Ollivier-Ricci curvature (alpha = 0.5): positive inside dense
                 groups, negative on bridges between them
+
+ricciLayout() (in stresslayouts) lays out the lengths ricci_flow() gives.
 """
 import random
 from fractions import Fraction
@@ -60,18 +62,42 @@ def _forman(graph):
 RICCI_BUDGET = 1_000_000     # sum over edges of (deg a + 1)(deg b + 1): transport problems solved
 
 
+def _masses(alpha):
+    a = Fraction(alpha).limit_denominator(1000)
+    return a.numerator, a.denominator
+
+
+def _w1(nx, a, b, nb, cost, p, q):
+    """Earth mover's distance between m_a and m_b (m_x = alpha on x and
+    (1 - alpha)/deg(x) on each neighbour), in units of the whole-number
+    `cost(x, y)`; solved exactly by networkx's network simplex."""
+    da, db = len(nb[a]), len(nb[b])
+    scale = q * da * db                       # every mass becomes a whole number
+    src = {a: p * da * db, **{x: (q - p) * db for x in nb[a]}}
+    dst = {b: p * da * db, **{y: (q - p) * da for y in nb[b]}}
+    G = nx.DiGraph()
+    for x, m in src.items():
+        G.add_node(("s", x), demand=-m)
+    for y, m in dst.items():
+        G.add_node(("t", y), demand=m)
+    for x in src:
+        for y in dst:
+            G.add_edge(("s", x), ("t", y), weight=cost(x, y))
+    return nx.network_simplex(G)[0] / scale
+
+
+def _ricci_work(nb, pairs):
+    return sum((len(nb[a]) + 1) * (len(nb[b]) + 1) for a, b in pairs)
+
+
 def ollivier_ricci(graph, alpha=0.5):
-    """kappa(a, b) = 1 - W1(m_a, m_b), m_x = alpha on x and (1 - alpha)/deg(x)
-    on each neighbour, W1 the earth mover's distance with hop distances.
-    Solved exactly with networkx's network simplex on integer masses."""
+    """kappa(a, b) = 1 - W1(m_a, m_b) with hop distances."""
     nx = _nx()
     nb = _simple(graph)
-    work = sum((len(nb[e._n1]) + 1) * (len(nb[e._n2]) + 1) for e in graph._edges_list())
-    if work > RICCI_BUDGET:
+    if _ricci_work(nb, [(e._n1, e._n2) for e in graph._edges_list()]) > RICCI_BUDGET:
         raise GuessError("ricci curvature solves one transport problem per edge and this graph has "
                          "too many high-degree edges; use forman (the quick version) instead")
-    a_frac = Fraction(alpha).limit_denominator(1000)
-    p, q = a_frac.numerator, a_frac.denominator
+    p, q = _masses(alpha)
     near = {}
 
     def dist_from(x):           # hop distances up to 3 (the most two neighbourhoods can be apart)
@@ -87,24 +113,53 @@ def ollivier_ricci(graph, alpha=0.5):
                 frontier = nxt
             near[x] = d
         return near[x]
+    return _per_edge(graph, lambda a, b: 1.0 - _w1(nx, a, b, nb, lambda x, y: dist_from(x)[y], p, q))
 
-    def kappa(a, b):
-        da, db = len(nb[a]), len(nb[b])
-        scale = q * da * db                       # every mass becomes a whole number
-        src = {a: p * da * db, **{x: (q - p) * db for x in nb[a]}}
-        dst = {b: p * da * db, **{y: (q - p) * da for y in nb[b]}}
-        G = nx.DiGraph()
-        for x, m in src.items():
-            G.add_node(("s", x), demand=-m)
-        for y, m in dst.items():
-            G.add_node(("t", y), demand=m)
-        for x in src:
-            d = dist_from(x)
-            for y in dst:
-                G.add_edge(("s", x), ("t", y), weight=d[y])
-        cost, _ = nx.network_simplex(G)
-        return 1.0 - cost / scale
-    return _per_edge(graph, kappa)
+
+def weighted_apsp(n, pairs, w):
+    """All-pairs shortest path lengths (Floyd-Warshall); inf when unreachable."""
+    D = np.full((n, n), np.inf)
+    np.fill_diagonal(D, 0.0)
+    if len(pairs):
+        a, b = pairs[:, 0], pairs[:, 1]
+        D[a, b] = np.minimum(D[a, b], w)
+        D[b, a] = np.minimum(D[b, a], w)
+    for k in range(n):
+        np.minimum(D, D[:, k, None] + D[None, k, :], out=D)
+    return D
+
+
+FLOW_NODES = 1500           # dense all-pairs lengths, recomputed every round
+
+
+def ricci_flow(n, pairs, iterations=10, alpha=0.5):
+    """Discrete Ricci flow (Ni et al. 2019): every round each edge length w
+    becomes w - kappa * w, with kappa the Ollivier-Ricci curvature under the
+    current lengths, then lengths are rescaled to average 1. Bridges
+    (negative curvature) stretch, edges inside groups shrink. `pairs`: an
+    (m, 2) array of distinct undirected node indices. Returns (lengths, D)
+    with D the final all-pairs shortest path lengths."""
+    nx = _nx()
+    if n > FLOW_NODES:
+        raise GuessError(f"ricciLayout keeps all-pairs lengths: up to {FLOW_NODES} nodes")
+    nb = [set() for _ in range(n)]
+    for a, b in pairs.tolist():
+        nb[a].add(b)
+        nb[b].add(a)
+    if _ricci_work(nb, pairs.tolist()) * max(1, int(iterations)) > 3 * RICCI_BUDGET:
+        raise GuessError("ricciLayout solves one transport problem per edge per round and this graph "
+                         "has too many high-degree edges; try fewer iterations= or another layout")
+    p, q = _masses(alpha)
+    w = np.ones(len(pairs))
+    D = weighted_apsp(n, pairs, w)
+    for _ in range(int(iterations)):
+        cost = np.rint(np.where(np.isfinite(D), D, 0) * 1e6).astype(np.int64)    # integer costs
+        kap = np.array([1.0 - _w1(nx, a, b, nb, lambda x, y: int(cost[x, y]), p, q) / 1e6 / D[a, b]
+                        for a, b in pairs.tolist()])
+        w = np.maximum(w - kap * w, 1e-3)
+        w *= len(w) / w.sum()
+        D = weighted_apsp(n, pairs, w)
+    return w, D
 
 
 # ---- centrality ranges ---------------------------------------------------------

@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (141)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (142)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1054,6 +1054,18 @@ transform="log"); transform is "linear", "log", "sqrt" or "rank"
 ### `resizeRandom(field, smallest, largest)`
 
 Give each distinct value of field a random size (or edge width) between smallest and largest.
+
+### `ricciLayout(iterations=10, length=50)`
+
+ricciLayout() lays the graph out by Ricci flow (Ni et al. 2019): each
+round, every edge's length changes by its Ollivier-Ricci curvature
+(see the ricci field), so bridges between groups stretch and edges
+inside groups shrink; after `iterations` rounds the lengths are laid
+out by stress. Communities come apart, joined by long ties. The final
+lengths go in the edge field ricciflow (average 1), e.g.
+(ricciflow > 2).color = red marks the stretched bridges. Direction
+and weights are ignored; it solves one small transport problem per
+edge per round, so it suits graphs up to a few thousand edges.
 
 ### `richClub(normalized=True, trials=5, seed=0, show=True)`
 
@@ -4219,6 +4231,13 @@ centralityLayout(pagerank)
 
 ```python
 constrainedStressLayout(x=degree)
+```
+
+**Pull communities apart (Ricci flow)**
+
+```python
+ricciLayout()
+(ricciflow > 2).color = red
 ```
 
 **Find hidden groups in a hairball**

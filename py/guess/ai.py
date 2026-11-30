@@ -90,7 +90,7 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
 - One value per element, no loop: `g.nodes.size = lambda n: 4 + n.degree`, `g.nodes.size = 4 + 2 * g.nodes.degree`
   (lists of values compute element-wise), `g.nodes.label = dept` (copy a field),
   `g.nodes.color = tier.map({'gold': orange}, default=grey)`. Use size, not width and height, for round nodes.
-- Multiplex layers: layerStats(kind) prints overlap/degree correlation and adds node fields participation, layercount and edge field multiplexity. Edge curvature fields (computed on use): ricci (Ollivier-Ricci; bridges negative), forman. centralityRange(betweenness) gives betweenness_low/_high/_top under random edge loss
+- Multiplex layers: layerStats(kind) prints overlap/degree correlation and adds node fields participation, layercount and edge field multiplexity. Edge curvature fields (computed on use): ricci (Ollivier-Ricci; bridges negative), forman. ricciLayout() spreads communities apart (edge field ricciflow). centralityRange(betweenness) gives betweenness_low/_high/_top under random edge loss
 - State shared by callbacks: `sim = State(t=0)` then `sim.t += 1`. Animation: PlayButton(step, every=0.5)
   in a Panel runs step() until it returns False (paced=True, slow=, fast= for slow-fast-slow); every(s, fn, name='x') / stopTimers('x') for named timers.
 - true/false are True/False. Colours are names (red, lightgray), "r,g,b" or "r,g,b,alpha" strings, or '#RRGGBB'.

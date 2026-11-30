@@ -8,6 +8,8 @@ src/constrained_stress.cpp, src/reweight.cpp):
 - constrainedStressLayout(x= or y=): one axis fixed to a field, the other by stress
 - backboneLayout(): the layout of the most embedded edges, which shows hidden
   groups in hairballs (Nocaj, Ortmann & Brandes 2015)
+- ricciLayout(): stress on the edge lengths Ricci flow gives (Ni et al. 2019;
+  the flow is in netstats), which pulls communities apart
 
 Also the shared stress solver (stress_major), all-pairs hop distances and
 classical MDS, used by netHOPs too.
@@ -22,7 +24,7 @@ import math
 
 import numpy as np
 
-from .model import BOOL, NODE, GuessError
+from .model import BOOL, DOUBLE, NODE, GuessError
 
 MAX_NODES = 4000       # dense all-pairs distances
 
@@ -448,5 +450,35 @@ def install(session):
         place(s, stress_major(start(D), inverse_square(D), D) * float(length))
         session.say(f"backboneLayout: {int(bone.sum())} of {len(pairs)} edges in the backbone (edge field backbone)")
 
-    for f in (focusLayout, centralityLayout, constrainedStressLayout, backboneLayout):
+    def ricciLayout(iterations=10, length=50):
+        """ricciLayout() lays the graph out by Ricci flow (Ni et al. 2019): each
+        round, every edge's length changes by its Ollivier-Ricci curvature
+        (see the ricci field), so bridges between groups stretch and edges
+        inside groups shrink; after `iterations` rounds the lengths are laid
+        out by stress. Communities come apart, joined by long ties. The final
+        lengths go in the edge field ricciflow (average 1), e.g.
+        (ricciflow > 2).color = red marks the stretched bridges. Direction
+        and weights are ignored; it solves one small transport problem per
+        edge per round, so it suits graphs up to a few thousand edges."""
+        from .netstats import ricci_flow
+        s = lay.snap()
+        if s.n < 2:
+            return
+        und = {}
+        for e, (a, b) in enumerate(zip(s.src.tolist(), s.dst.tolist())):
+            if a != b:
+                und.setdefault((min(a, b), max(a, b)), []).append(e)
+        pairs = np.array(sorted(und), dtype=np.intp).reshape(-1, 2)
+        w, D = ricci_flow(s.n, pairs, iterations)
+        gr = g()
+        f = gr.addEdgeField("ricciflow", DOUBLE, None)
+        for key, v in zip(map(tuple, pairs.tolist()), w.tolist()):
+            for e in und[key]:
+                f.set(s.edges[e], v)
+        D = fill_unreachable(D)
+        place(s, stress_major(start(D), inverse_square(D), D) * float(length))
+        session.say(f"ricciLayout: {int(iterations)} rounds of Ricci flow; "
+                    f"edge lengths {w.min():.2f} to {w.max():.2f} (edge field ricciflow)")
+
+    for f in (focusLayout, centralityLayout, constrainedStressLayout, backboneLayout, ricciLayout):
         session.register_command(f.__name__, f)

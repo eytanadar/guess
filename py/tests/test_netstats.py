@@ -77,3 +77,29 @@ def test_centrality_range_gives_ranges_and_top_shares():
     assert len(s.graph._edges_list()) == edges                               # the graph isn't changed
     assert not s.run("centralityRange(dept)")
     assert not s.run("centralityRange(betweenness, drop=1.5)")
+
+
+def test_ricci_layout_stretches_the_bridge_and_parts_the_groups():
+    s = _s()
+    ok(s, "remove(list(g.nodes))\nfor a, b in [(1,2),(1,3),(2,3),(1,4),(2,4),(3,4),(5,6),(5,7),(6,7),(5,8),(6,8),(7,8),(1,5)]:\n"
+          "    addEdge(addNode(str(a)), addNode(str(b)))\n"
+          "ricciLayout()\nbridge = edgeBetween('1', '5')[0]\ninner = edgeBetween('2', '3')[0]")
+    b, i = s.ns["bridge"], s.ns["inner"]
+    assert b.ricciflow > 1 > i.ricciflow
+    nodes = {n.name: n for n in s.graph._nodes_list()}
+    d = lambda u, v: ((nodes[u].x - nodes[v].x) ** 2 + (nodes[u].y - nodes[v].y) ** 2) ** 0.5   # noqa: E731
+    assert d("1", "5") > 2 * d("2", "3")                                     # the tie between groups is long
+
+
+def test_ricci_flow_with_equal_lengths_matches_ricci():
+    import numpy as np
+    from guess.netstats import ricci_flow
+    s = _s()
+    gr = s.graph
+    idx = {n: k for k, n in enumerate(gr._nodes_list())}
+    pairs = sorted({tuple(sorted((idx[e._n1], idx[e._n2]))) for e in gr._edges_list() if e._n1 is not e._n2})
+    w, _ = ricci_flow(len(idx), np.array(pairs), iterations=1)
+    k = {tuple(sorted((idx[e._n1], idx[e._n2]))): e.ricci for e in gr._edges_list() if e._n1 is not e._n2}
+    expect = np.array([1 - k[pr] for pr in pairs])                    # one round from lengths 1
+    expect = np.maximum(expect, 1e-3)
+    assert np.allclose(w, expect * len(w) / expect.sum())

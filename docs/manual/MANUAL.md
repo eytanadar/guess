@@ -962,6 +962,7 @@ stopLayout()
 | `centralityLayout(field)` | the higher a node's value (degree, pagerank, …), the nearer the centre, angles arranged by stress; `group=` as above (graphlayouts) |
 | `constrainedStressLayout(x=field)` | one axis fixed by a field, stress on the other (`y=` for upwards) (graphlayouts) |
 | `backboneLayout(keep=0.2)` | lays out only the most embedded edges, so hidden groups in a hairball come apart; marks them in the edge field `backbone` (graphlayouts) |
+| `ricciLayout(iterations=10)` | Ricci flow (Ni et al. 2019): bridges between groups stretch and edges inside them shrink, then stress lays out the lengths; the final lengths go in the edge field `ricciflow` (average 1). Up to a few thousand edges |
 | `circleLayout()` | a circle; `circleLayout(dept)` makes one circle per group |
 | `hiveLayout(axis, position)` | a hive plot (below) |
 | `scatterLayout(x, y)` | a scatter plot of two fields |
@@ -1082,6 +1083,7 @@ focusLayout(v1, group=dept)            # ... each department in its own sector
 centralityLayout(pagerank)             # nearer the centre, the higher the pagerank
 constrainedStressLayout(x=degree)      # x from degree, y by stress
 backboneLayout()                       # the groups hidden in a hairball
+ricciLayout()                          # groups pulled apart along long bridges
 (backbone == false).color = '200,200,200,60'
 gemLayout()
 ```

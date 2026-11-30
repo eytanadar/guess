@@ -105,6 +105,7 @@ EXAMPLES = [
         ("Rings around a node", "focusLayout(v1)\nfocusLayout(v1, group=dept)", "focus radial rings distance ego layout stress"),
         ("Nearer the centre by a value", "centralityLayout(pagerank)", "centrality radial layout rings center stress"),
         ("A timeline that still reads as a network", "constrainedStressLayout(x=degree)", "constrained stress axis timeline ordered layout"),
+        ("Pull communities apart (Ricci flow)", "ricciLayout()\n(ricciflow > 2).color = red", "ricci flow curvature communities bridges layout stretch"),
         ("Find hidden groups in a hairball", "backboneLayout()\n(backbone == false).color = '200,200,200,60'", "backbone hairball groups layout simmelian quadrangle"),
         ("Uncertain edges as an animation (NetHOPs)", "h = netHOPs(p, samples=50)\nh.alpha = 1\nh.stop()", "nethops uncertainty probability probabilistic edges hypothetical outcome plots animation sample"),
         ("Send a message along edges", "sendMessage(v1, v9)\nplayMessages(speed=2)", "message animate packet dot travel send broadcast spread path"),
