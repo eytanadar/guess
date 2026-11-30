@@ -357,6 +357,7 @@ export class DataTable {
       for (const i of this.cols) {
         const c = document.createElement("div");
         c.className = "dtable-cell" + (typeof rec[i + 2] === "number" ? " num" : "");
+        c.dataset.field = f[i].name;
         const v = rec[i + 2];
         c.textContent = v === null ? "" : typeof v === "number" && !Number.isInteger(v) ? String(Math.round(v * 1e4) / 1e4) : String(v);
         if (f[i].editable) {
