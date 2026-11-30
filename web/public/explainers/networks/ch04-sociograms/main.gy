@@ -50,8 +50,8 @@ for k in KIDS:
     G.nodes[k]["pos"] = (px * 420, py * 420)
 fromNetworkX(G)
 NODE = {n.name: n for n in g.nodes}
-g.nodes.style = gender.map({"boy": "triangle"}, default="circle")
-g.nodes.color = gender.map({"boy": "90,140,220"}, default="230,110,150")
+g.nodes.style = Node.gender.map({"boy": "triangle"}, default="circle")
+g.nodes.color = Node.gender.map({"boy": "90,140,220"}, default="230,110,150")
 g.nodes.size = 18
 g.nodes.labelvisible = true
 saveState("sociogram")

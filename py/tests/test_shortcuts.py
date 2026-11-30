@@ -86,7 +86,8 @@ def test_a_variable_keeps_its_name_when_a_field_of_that_name_arrives():
     s = Session(rec)
     s.rec = rec
     ok(s, "hits = State(show=1)\nhits.update(t=2)")
-    ok(s, "makeFromGDF('../gdfs/sample.gdf')")
+    from tests.test_linked_output import SAMPLE
+    ok(s, f"makeFromGDF({str(SAMPLE)!r})")
     ok(s, "def f():\n    return hits.show + hits.t\nr = f()\nv = g.nodes[0].hits")
     assert s.ns["r"] == 3 and isinstance(s.ns["v"], float)       # the field still works on nodes
     ok(s, "del hits")

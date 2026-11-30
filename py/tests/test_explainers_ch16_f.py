@@ -44,7 +44,7 @@ def test_sir_sis_in_time():
     assert a.ev("prevalence_chart()") is not None and "five biggest hubs" in a.markdown()
     # the heavy-tailed network: prevalence by degree too, after switching networks
     a.set("dropdown", "Network", "Heavy-tailed degrees (power law)")
-    assert a.ev("graphNames()")[0] == "powerlaw" and a.ev("len(emap)") > 0
+    assert a.ev("graphNames()")[0] == "powerlaw" and a.ev("len(g.edges)") > 0
     # the threshold: the heavy-tailed network keeps the infection alive at low beta
     a.tab("The threshold")
     a.press("Simulate: SIS at each β")
