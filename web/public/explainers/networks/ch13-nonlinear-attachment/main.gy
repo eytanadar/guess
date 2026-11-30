@@ -19,9 +19,8 @@ import numpy as np
 
 C = 2
 N_DRAWN = 200
-st = {"gamma": 1.0, "seed": 5, "k": 0, "E": [], "hist": [], "timer": None, "last": None,
-      "dist": None, "axes": "log–log", "sim": [], "stimer": None, "mu": {}}
-mode = ["Grow it"]
+st = State(gamma=1.0, seed=5, k=0, E=[], hist=[], timer=None, last=None, dist=None, axes="log–log", sim=[], mu={})
+mode = "Grow it"
 play_btn = None
 
 
@@ -29,8 +28,8 @@ play_btn = None
 def solve_mu(gamma, c=C, K=100000):
     """mu, the mean attachment kernel, from sum_{k>=c} prod_{r=c..k} (1 + mu / c r^gamma)^-1 = c."""
     key = round(gamma, 3)
-    if key in st["mu"]:
-        return st["mu"][key]
+    if key in st.mu:
+        return st.mu[key]
     r = np.arange(c, K + 1, dtype=float) ** gamma
 
     def excess(mu):
@@ -44,8 +43,8 @@ def solve_mu(gamma, c=C, K=100000):
             lo = mid
         else:
             hi = mid
-    st["mu"][key] = (lo + hi) / 2
-    return st["mu"][key]
+    st.mu[key] = (lo + hi) / 2
+    return st.mu[key]
 
 
 def exact_pk(gamma, c=C, K=3000):
@@ -98,7 +97,7 @@ def idx(nd):
 
 def degrees_at(k):
     deg = [0] * N_DRAWN
-    for a, b, born in st["E"]:
+    for a, b, born in st.E:
         if born <= k:
             deg[a] += 1
             deg[b] += 1
@@ -109,7 +108,7 @@ def leader_history():
     """For every step: (step, share of edges at the largest node, at the second largest)."""
     deg = [0] * N_DRAWN
     by_step = {}
-    for a, b, born in st["E"]:
+    for a, b, born in st.E:
         by_step.setdefault(born, []).append((a, b))
     out, m = [], 0
     for s in range(total_steps() + 1):
@@ -124,27 +123,27 @@ def leader_history():
 
 def build(v=None):
     stop_timers()
-    makeGrowingNetwork(N_DRAWN, m=C, gamma=st["gamma"], a=0.01, seed=st["seed"])
-    st["E"] = [(idx(e.node1), idx(e.node2), e.born) for e in g.edges]
-    st["hist"] = leader_history()
-    st["k"], st["last"] = total_steps(), None
+    makeGrowingNetwork(N_DRAWN, m=C, gamma=st.gamma, a=0.01, seed=st.seed)
+    st.E = [(idx(e.node1), idx(e.node2), e.born) for e in g.edges]
+    st.hist = leader_history()
+    st.k, st.last = total_steps(), None
     look()
     noverlapLayout(margin=6)
     center(g.nodes)
-    st["k"] = 0
+    st.k = 0
     revealUpTo(0)
     look()
 
 
 def look():
-    deg = degrees_at(st["k"])
+    deg = degrees_at(st.k)
     top = max(max(deg), 1)
     order = sorted(range(N_DRAWN), key=lambda i: -deg[i])
     leader = order[0]
     for nd in g.nodes:
         i = idx(nd)
         t = math.sqrt(deg[i] / top)
-        nd.width = nd.height = 8 + 34 * t
+        nd.size = 8 + 34 * t
         nd.color = f"{int(140 + 110 * t)},{int(185 - 95 * t)},{int(240 - 190 * t)}"
         nd.strokecolor, nd.strokewidth = "40,40,50", 0.8
         nd.labelvisible = i in order[:3] and deg[i] > 0
@@ -153,92 +152,91 @@ def look():
     if lead is not None and lead.visible:
         lead.strokecolor, lead.strokewidth = "200,20,20", 4
         lead.label = f"leader, k={deg[leader]}"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,120", 1.1, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,120", 1.1, "solid"
 
 
 def add_one():
-    if st["k"] >= total_steps():
+    if st.k >= total_steps():
         return False
-    st["k"] += 1
+    st.k += 1
     look()
     new, targets = None, []
-    for x in revealUpTo(st["k"]):
+    for x in revealUpTo(st.k):
         if hasattr(x, "node1"):
             x.color, x.width, x.linestyle = "245,150,40", 3.2, "flow"
         else:
             new = x
     if new is not None:
         for e in g.edges:
-            if e.visible and e.born == st["k"]:
+            if e.visible and e.born == st.k:
                 targets.append(e.node2 if e.node1 is new else e.node1)
         new.color, new.strokecolor, new.strokewidth = "255,220,60", "30,30,30", 3
-        new.width = new.height = max(new.width, 22)
-    st["last"] = (new, targets)
-    return total_steps() - st["k"]
+        new.size = max(new.width, 22)
+    st.last = (new, targets)
+    return total_steps() - st.k
 
 
 def play():
-    if st["timer"] is not None and st["timer"].running:
+    if st.timer is not None and st.timer.running:
         stop_timers()
         return
-    if st["k"] >= total_steps():
-        st["k"] = 0
+    if st.k >= total_steps():
+        st.k = 0
         revealUpTo(0)
         look()
-    st["timer"] = everyPaced(add_one, steps=total_steps() - st["k"] + 1, slow=0.8, fast=0.06, ramp=5)
+    st.timer = everyPaced(add_one, steps=total_steps() - st.k + 1, slow=0.8, fast=0.06, ramp=5)
     play_btn.text = "Pause"
 
 
 def show_whole():
     stop_timers()
-    st["k"] = total_steps()
-    revealUpTo(st["k"])
-    st["last"] = None
+    st.k = total_steps()
+    revealUpTo(st.k)
+    st.last = None
     look()
 
 
 def stop_timers():
-    for key in ("timer", "stimer"):
-        if st[key] is not None:
-            st[key].stop()
-            st[key] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    stopTimers("sim")
     if play_btn is not None:
         play_btn.text = "Grow it, node by node"
 
 
 def set_gamma(v):
-    st["gamma"] = round(float(v), 2)
+    st.gamma = round(float(v), 2)
     build()
 
 
 def new_network():
-    st["seed"] += 1
+    st.seed += 1
     build()
 
 
 def grow_text():
-    k = st["k"]
-    gm = st["gamma"]
+    k = st.k
+    gm = st.gamma
     deg = degrees_at(k)
-    m = sum(1 for _a, _b, born in st["E"] if born <= k)
+    m = sum(1 for _a, _b, born in st.E if born <= k)
     order = sorted(range(N_DRAWN), key=lambda i: -deg[i])
     lead = g.getNodeByName(f"nd{order[0]}")
     out = (f"Step **{k}** of {total_steps()}, γ = **{gm:g}**: a new node (yellow) attaches its {C} edges (orange) "
            f"with probability ∝ k^{gm:g}. The leader (red ring), {linkTo(lead)}, has **{deg[order[0]]}** of the "
            f"{m} edges (**{100 * deg[order[0]] / max(1, m):.0f}%**); the runner-up {deg[order[1]]}.\n\n"
            f"For large networks γ = {gm:g} gives {regime(gm)}.")
-    if st["last"] and st["last"][0] is not None:
-        new, targets = st["last"]
+    if st.last and st.last[0] is not None:
+        new, targets = st.last
         chips = ", ".join(linkTo(t, f"{t.name} (k={deg[idx(t)] - 1})") for t in targets)
         out += f"\n\n{linkTo(new)} chose {chips}."
     return out
 
 
 def grow_chart():
-    if mode[0] != "Grow it" or st["k"] < 3:
+    if mode != "Grow it" or st.k < 3:
         return None
-    h = st["hist"][:st["k"] + 1]
+    h = st.hist[:st.k + 1]
     return plotLine({"largest node": [(s, a) for s, a, _b in h], "second largest": [(s, b) for s, _a, b in h]},
                     title="Share of all edges held by the biggest nodes", xlabel="step",
                     ylabel="share of edges", yrange=(0, 1))
@@ -271,17 +269,17 @@ DIST_G = [0.8, 1.0, 1.2]
 
 
 def dist_data():
-    if st["dist"] is None:
-        st["dist"] = {gm: grow_nl(DIST_N, gm, 11) for gm in DIST_G}
-    return st["dist"]
+    if st.dist is None:
+        st.dist = {gm: grow_nl(DIST_N, gm, 11) for gm in DIST_G}
+    return st.dist
 
 
 def pick_axes(v):
-    st["axes"] = v
+    st.axes = v
 
 
 def dist_text():
-    if mode[0] != "Degree distributions":
+    if mode != "Degree distributions":
         return ""
     d = dist_data()
     mus = {gm: solve_mu(gm) for gm in DIST_G if gm <= 1}
@@ -298,7 +296,7 @@ def dist_text():
 
 
 def dist_chart():
-    if mode[0] != "Degree distributions":
+    if mode != "Degree distributions":
         return None
     d = dist_data()
     series, dashed = {}, []
@@ -309,7 +307,7 @@ def dist_chart():
             name = f"exact, γ = {gm:g}"
             series[name] = exact_ccdf(gm, max(d[gm]))
             dashed.append(name)
-    loglog = st["axes"] == "log–log"
+    loglog = st.axes == "log–log"
     # log-linear: the γ = 1.2 leader would squash everything into the left edge, so show k up to 150
     return plotLine(series, title=f"Degree distributions, {DIST_N:,} nodes (cumulative)", xlabel="degree k",
                     ylabel="share with degree ≥ k", logX=loglog, logY=true, dots=true, dashed=dashed,
@@ -322,12 +320,12 @@ SIM_N = [250, 500, 1000, 2000, 4000]
 
 def run_sim():
     stop_timers()
-    st["sim"] = []
-    st["stimer"] = everyPaced(sim_step, steps=len(SIM_N) + 1, slow=0.7, fast=0.3, ramp=2)
+    st.sim = []
+    everyPaced(sim_step, steps=len(SIM_N) + 1, slow=0.7, fast=0.3, ramp=2, name="sim")
 
 
 def sim_step():
-    i = len(st["sim"])
+    i = len(st.sim)
     if i >= len(SIM_N):
         return False
     n = SIM_N[i]
@@ -339,23 +337,23 @@ def sim_step():
             m = sum(deg) / 2
             shares.append(max(deg) / m)
         row[gm] = sum(shares) / len(shares)
-    st["sim"].append(row)
-    return len(SIM_N) - len(st["sim"])
+    st.sim.append(row)
+    return len(SIM_N) - len(st.sim)
 
 
 def sim_text():
-    if mode[0] != "Condensation":
+    if mode != "Condensation":
         return ""
     out = ("Does the biggest node keep a share of all the edges as the network grows? *Simulate* grows networks of "
            "250 to 4,000 nodes (two of each) for four values of γ and records the share of edges at the largest "
            "node.")
-    if st["sim"]:
+    if st.sim:
         rows = ["| n | " + " | ".join(f"γ = {gm:g}" for gm in SIM_G) + " |", "|---" * (len(SIM_G) + 1) + "|"]
-        for r in st["sim"]:
+        for r in st.sim:
             rows.append(f"| {r['n']:,} | " + " | ".join(f"{100 * r[gm]:.1f}%" for gm in SIM_G) + " |")
         out += "\n\n" + "\n".join(rows)
-    if len(st["sim"]) >= 2:
-        a, b = st["sim"][0], st["sim"][-1]
+    if len(st.sim) >= 2:
+        a, b = st.sim[0], st.sim[-1]
         out += (f"\n\nFrom n = {a['n']:,} to {b['n']:,}: at γ = 0.8 the leader's share falls from "
                 f"{100 * a[0.8]:.1f}% to {100 * b[0.8]:.1f}%, and at γ = 1 from {100 * a[1.0]:.1f}% to "
                 f"{100 * b[1.0]:.1f}% (it falls like n^−1/2: hubs grow, but more slowly than the network). At "
@@ -366,16 +364,17 @@ def sim_text():
 
 
 def sim_chart():
-    if mode[0] != "Condensation" or len(st["sim"]) < 2:
+    if mode != "Condensation" or len(st.sim) < 2:
         return None
-    return plotLine({f"γ = {gm:g}": [(r["n"], r[gm]) for r in st["sim"]] for gm in SIM_G},
+    return plotLine({f"γ = {gm:g}": [(r["n"], r[gm]) for r in st.sim] for gm in SIM_G},
                     title="Share of all edges at the largest node", xlabel="n", ylabel="share of edges",
                     logX=true, dots=true, yrange=(0, 1))
 
 
 # ---- wiring ---------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_timers()
 
 
@@ -405,4 +404,4 @@ power law."""),
     sizes={"right": 440},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"step {st['k']} of {total_steps()} · {st['k'] + C + 1} nodes · γ = {st['gamma']:g}"))
+ui.statusbar(Label(lambda: f"step {st.k} of {total_steps()} · {st.k + C + 1} nodes · γ = {st.gamma:g}"))
