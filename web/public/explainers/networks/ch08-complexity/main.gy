@@ -32,9 +32,8 @@ pos = nx.spring_layout(H, seed=2, iterations=80)
 for k in H:
     H.nodes[k]["pos"] = (pos[k][0] * 520, pos[k][1] * 520)
 fromNetworkX(H)
-for v in g.nodes:
-    v.width = v.height = 12
-    v.color = "150,170,210"
+g.nodes.size = 12
+g.nodes.color = "150,170,210"
 g.edges.color = "150,150,150,110"
 center(g.nodes)                                   # framed for the final picture
 
@@ -126,16 +125,14 @@ def timeit_ms(fn, n):
 
 # ---- simulate: time them at growing sizes, growing the drawing as we go -----------------------------------
 SIZES = [25, 50, 100, 200, 400, 800, 1600]
-sim = {"k": 0, "rows": {a[0]: [] for a in ALGS}, "timer": None}
+sim = State(k=0, rows={a[0]: [] for a in ALGS})
 
 
 def show_size(n):
     shown = min(n, SHOWN)
-    for v in g.nodes:
-        v.width = v.height = 12
-        v.color, v.strokecolor = "150,170,210", "80,80,80"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,110", 1, "solid"
+    g.nodes.size = 12
+    g.nodes.color, g.nodes.strokecolor = "150,170,210", "80,80,80"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,110", 1, "solid"
     fresh = revealUpTo(shown - 1)
     dist = bfs(shown)
     far = max(dist) or 1
@@ -158,32 +155,30 @@ def show_size(n):
         if hasattr(x, "node1"):
             continue
         if x.born >= shown // 2:
-            x.width = x.height = 16
+            x.size = 16
             x.strokecolor = "200,40,40"
     src = nd(0)
-    src.width = src.height = 22
+    src.size = 22
     src.strokecolor = "20,20,20"
 
 
 def sim_step():
-    k = sim["k"]
+    k = sim.k
     if k >= len(SIZES):
         return False
     n = SIZES[k]
     show_size(n)
     for label, fn, _p, cap in ALGS:
         if n <= cap:
-            sim["rows"][label].append((n, timeit_ms(fn, n)))
-    sim["k"] = k + 1
-    return len(SIZES) - sim["k"] or False
+            sim.rows[label].append((n, timeit_ms(fn, n)))
+    sim.k = k + 1
+    return len(SIZES) - sim.k or False
 
 
 def simulate():
-    if sim["timer"] is not None:
-        sim["timer"].stop()
-    sim.update(k=0, rows={a[0]: [] for a in ALGS})
+    sim.k, sim.rows = 0, {a[0]: [] for a in ALGS}
     revealUpTo(-1)
-    sim["timer"] = everyPaced(sim_step, slow=1.0, fast=0.5, ramp=2)
+    everyPaced(sim_step, slow=1.0, fast=0.5, ramp=2, name="sim")      # (stops an earlier run)
 
 
 def fit(points):
@@ -199,11 +194,11 @@ def fit(points):
 
 
 def time_chart():
-    if not any(sim["rows"].values()):
+    if not any(sim.rows.values()):
         return None
     series = {}
     for label, _fn, _p, _cap in ALGS:
-        pts = sim["rows"][label]
+        pts = sim.rows[label]
         if pts:
             f = fit(pts)
             series[SHORT[label] + (f" {f[0]:.1f}" if f else "")] = pts
@@ -211,15 +206,15 @@ def time_chart():
 
 
 def time_text():
-    if not any(sim["rows"].values()):
+    if not any(sim.rows.values()):
         return ("**Simulate** times four calculations on the first n nodes of one network (each new node links "
                 "to two earlier ones, so m ≈ 2n), for n = 25 to 1,600, and grows the drawing as it goes. "
                 "The drawing shows the breadth-first search from node 0 (black), coloured by distance.")
-    n = SIZES[sim["k"] - 1]
+    n = SIZES[sim.k - 1]
     lines = [f"n = **{n:,}** (m = {sum(1 for a, b in EDGES if b < n):,}). On log–log axes a running time ∝ nᵇ is a "
              "straight line of slope b:", "", "| calculation | expected slope | measured |", "|---|---|---|"]
     for label, _fn, p, cap in ALGS:
-        f = fit(sim["rows"][label])
+        f = fit(sim.rows[label])
         lines.append(f"| {label} | {p} | {f[0]:.2f} |" if f else f"| {label} | {p} | – |")
     lines.append("")
     lines.append("Times are medians of repeats, and small sizes are noisy (fixed overheads flatten the slope). "
@@ -243,7 +238,7 @@ def extrapolate_text():
     n = 10 ** int(target.value)
     rows = ["| calculation | here, in the browser | 1,000× faster computer |", "|---|---|---|"]
     for label, _fn, p, _cap in ALGS:
-        pts = sim["rows"][label]
+        pts = sim.rows[label]
         if len(pts) >= 2:
             big = [q for q in pts if q[0] >= 100] or pts
             c = sum(t / q ** p for q, t in big) / len(big)     # constant for the expected exponent
@@ -267,9 +262,8 @@ def growth_chart():
 
 # ---- wiring ---------------------------------------------------------------------------------------------
 def switch(title):
-    if title != "Time it" and sim["timer"] is not None:
-        sim["timer"].stop()
-        sim["timer"] = None
+    if title != "Time it":
+        stopTimers("sim")
 
 
 revealUpTo(SHOWN)

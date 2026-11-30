@@ -58,7 +58,7 @@ def plain_edges():
     g.edges.width = 1
     g.edges.linestyle = "solid"
 
-crawl = State(trace=[], seen=set(), queue=deque(), done=[], start=None, timer=None, now=None)
+crawl = State(trace=[], seen=set(), queue=deque(), done=[], start=None, now=None)
 COL = {"unseen": "200,200,200", "queued": "245,190,40", "done": "60,120,210", "now": "220,40,40"}
 
 
@@ -122,19 +122,8 @@ def crawl_step():
     return len(crawl.queue) if crawl.queue else False
 
 
-def play():
-    if crawl.timer is None:
-        crawl.timer = everyPaced(crawl_step, slow=0.9, fast=0.12)
-        go.text = "Pause"
-    else:
-        stop_play()
-
-
 def stop_play():
-    if crawl.timer is not None:
-        crawl.timer.stop()
-        crawl.timer = None
-    go.text = "Play"
+    go.pause()
 
 
 def finish():
@@ -197,7 +186,7 @@ def reach_field():
 
 Node.reach = 0
 graphevents.clickNode = start
-go = Button("Play", onClick=play)
+go = PlayButton(crawl_step, text="Play", paced=True, slow=0.9, fast=0.12)
 every_note = Markdown("")
 colour()
 hoverFields("url", "site")

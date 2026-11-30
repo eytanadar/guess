@@ -23,14 +23,13 @@ pos = nx.spring_layout(G0, seed=11, iterations=300)
 for v in G0:
     G0.nodes[v]["pos"] = (pos[v][1] * 460, pos[v][0] * 460)     # turned upright: room for the labels on the right
 fromNetworkX(G0)
-g.nodes.width = g.nodes.height = 30
+g.nodes.size = 30
 noverlapLayout(margin=70)                  # room for "12  σ8  δ0.333" beside every node
 NAMES = sorted(G0, key=lambda v: int(v[1:]))
 TRUE_BTW = nx.betweenness_centrality(G0, normalized=False)
 Node.btw_sofar = 0.0
 Node.btw_true = 0.0
-for nd in g.nodes:
-    nd.btw_true = TRUE_BTW[nd.name]
+g.nodes.btw_true = lambda nd: TRUE_BTW[nd.name]
 LAYER = ["250,215,90", "250,165,70", "235,110,80", "200,80,150", "130,90,200", "80,120,220", "70,170,200", "90,180,120"]
 
 
@@ -38,158 +37,151 @@ def num(v):
     return v[1:]
 
 
-def edge_of(u, v):
-    for e in g.edges:
-        if {e.node1.name, e.node2.name} == {u, v}:
-            return e
-
-
 def base(size=30):
     removeConvexHulls()
-    for nd in g.nodes:
-        nd.width = nd.height = size
-        nd.color = "175,185,205"
-        nd.strokecolor = "80,80,80"
-        nd.labelpos = "inside"
-        nd.labelvisible = true
-        nd.label = num(nd.name)
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "160,160,160,120", 1.5, "solid"
-        e.labelvisible = false
+    g.nodes.size = size
+    g.nodes.color = "175,185,205"
+    g.nodes.strokecolor = "80,80,80"
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.label = lambda nd: num(nd.name)
+    g.edges.color, g.edges.width, g.edges.linestyle = "160,160,160,120", 1.5, "solid"
+    g.edges.labelvisible = false
 
 
 # ---- one source ----------------------------------------------------------------------------------
-st = {"src": "n1", "phase": "idle", "queue": [], "head": 0, "order": [], "dist": {}, "sigma": {}, "preds": {},
-      "delta": {}, "back": 0, "timer": None, "cur": None, "touched": []}
+st = State(src="n1", phase="idle", queue=[], head=0, order=[], dist={}, sigma={}, preds={},
+           delta={}, back=0, timer=None, cur=None, touched=[])
 
 
 def reset_source(src=None):
     stop()
     if src is not None:
-        st["src"] = src
-    s = st["src"]
-    st.update(phase="ready", queue=[s], head=0, order=[], dist={s: 0}, sigma={s: 1}, preds={s: []}, delta={},
-              back=0, cur=None, touched=[])
+        st.src = src
+    s = st.src
+    st.phase, st.queue, st.head, st.order = "ready", [s], 0, []
+    st.dist, st.sigma, st.preds, st.delta = {s: 0}, {s: 1}, {s: []}, {}
+    st.back, st.cur, st.touched = 0, None, []
     repaint()
 
 
 def forward_step():
-    if st["head"] >= len(st["queue"]):
-        st["phase"] = "counted"
-        st["cur"], st["touched"] = None, []
-        st["delta"] = {v: 0.0 for v in st["order"]}
+    if st.head >= len(st.queue):
+        st.phase = "counted"
+        st.cur, st.touched = None, []
+        st.delta = {v: 0.0 for v in st.order}
         repaint()
         return False
-    st["phase"] = "forward"
-    u = st["queue"][st["head"]]
-    st["head"] += 1
-    st["order"].append(u)
-    st["cur"] = u
+    st.phase = "forward"
+    u = st.queue[st.head]
+    st.head += 1
+    st.order.append(u)
+    st.cur = u
     touched = []
     for w in sorted(G0[u], key=lambda v: int(v[1:])):
-        if w not in st["dist"]:
-            st["dist"][w] = st["dist"][u] + 1
-            st["sigma"][w] = 0
-            st["preds"][w] = []
-            st["queue"].append(w)
-        if st["dist"][w] == st["dist"][u] + 1:
-            st["sigma"][w] += st["sigma"][u]
-            st["preds"][w].append(u)
+        if w not in st.dist:
+            st.dist[w] = st.dist[u] + 1
+            st.sigma[w] = 0
+            st.preds[w] = []
+            st.queue.append(w)
+        if st.dist[w] == st.dist[u] + 1:
+            st.sigma[w] += st.sigma[u]
+            st.preds[w].append(u)
             touched.append((u, w, None))
-    st["touched"] = touched
+    st.touched = touched
     repaint()
-    return len(st["queue"]) - st["head"] + 1
+    return len(st.queue) - st.head + 1
 
 
 def backward_step():
-    if st["phase"] in ("ready", "forward"):
+    if st.phase in ("ready", "forward"):
         while forward_step() is not False:
             pass
-    rev = list(reversed(st["order"]))
-    if st["back"] >= len(rev):
-        st["phase"] = "done"
-        st["cur"], st["touched"] = None, []
+    rev = list(reversed(st.order))
+    if st.back >= len(rev):
+        st.phase = "done"
+        st.cur, st.touched = None, []
         repaint()
         return False
-    st["phase"] = "backward"
-    w = rev[st["back"]]
-    st["back"] += 1
-    st["cur"] = w
+    st.phase = "backward"
+    w = rev[st.back]
+    st.back += 1
+    st.cur = w
     touched = []
-    for u in st["preds"].get(w, []):
-        c = st["sigma"][u] / st["sigma"][w] * (1 + st["delta"][w])
-        if u != st["src"]:                         # the source's own paths don't count towards its betweenness
-            st["delta"][u] += c
+    for u in st.preds.get(w, []):
+        c = st.sigma[u] / st.sigma[w] * (1 + st.delta[w])
+        if u != st.src:                         # the source's own paths don't count towards its betweenness
+            st.delta[u] += c
         touched.append((u, w, c))
-    st["touched"] = touched
+    st.touched = touched
     repaint()
-    return len(rev) - st["back"] + 1
+    return len(rev) - st.back + 1
 
 
 def one_step():
     stop()
-    if st["phase"] in ("ready", "forward"):
+    if st.phase in ("ready", "forward"):
         forward_step()
-    elif st["phase"] in ("counted", "backward"):
+    elif st.phase in ("counted", "backward"):
         backward_step()
 
 
 def stop():
-    if st["timer"] is not None:
-        st["timer"].stop()
-        st["timer"] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
 
 
 def play(which):
     stop()
     if which == "forward":
-        if st["phase"] not in ("ready", "forward"):
+        if st.phase not in ("ready", "forward"):
             reset_source()
-        st["timer"] = everyPaced(forward_step, slow=1.1, fast=0.35, ramp=2)
+        st.timer = everyPaced(forward_step, slow=1.1, fast=0.35, ramp=2)
     else:
-        if st["phase"] == "done":
+        if st.phase == "done":
             reset_source()
-        if st["phase"] in ("ready", "forward"):
+        if st.phase in ("ready", "forward"):
             while forward_step() is not False:
                 pass
-        st["timer"] = everyPaced(backward_step, slow=1.1, fast=0.35, ramp=2)
+        st.timer = everyPaced(backward_step, slow=1.1, fast=0.35, ramp=2)
 
 
 def repaint():
     base()
-    s = st["src"]
-    back = st["phase"] in ("backward", "done")
-    top = max([1.0] + list(st["delta"].values())) if back else 1.0
+    s = st.src
+    back = st.phase in ("backward", "done")
+    top = max([1.0] + list(st.delta.values())) if back else 1.0
     for nd in g.nodes:
         v = nd.name
-        if v not in st["dist"]:
+        if v not in st.dist:
             nd.color = "200,200,200"
             continue
-        d = st["dist"][v]
+        d = st.dist[v]
         nd.color = LAYER[d % len(LAYER)]
-        waiting = v in st["queue"][st["head"]:]
+        waiting = v in st.queue[st.head:]
         if back:
-            dl = st["delta"].get(v, 0.0)
-            nd.width = nd.height = 28 + 34 * dl / top
-            nd.label = f"{num(v)}  σ{st['sigma'][v]}  δ{dl:.3g}" if v != s else f"{num(v)} source"
+            dl = st.delta.get(v, 0.0)
+            nd.size = 28 + 34 * dl / top
+            nd.label = f"{num(v)}  σ{st.sigma[v]}  δ{dl:.3g}" if v != s else f"{num(v)} source"
         else:
-            nd.label = f"{num(v)}  d{d}  σ{st['sigma'][v]}" if v != s else f"{num(v)} source"
+            nd.label = f"{num(v)}  d{d}  σ{st.sigma[v]}" if v != s else f"{num(v)} source"
             if waiting:
                 nd.strokecolor = "40,120,220"                     # waiting in the queue: blue ring
         nd.labelpos = "right" if len(nd.label) > 3 else "inside"
-    for w, ps in st["preds"].items():                              # the shortest-path DAG found so far
+    for w, ps in st.preds.items():                              # the shortest-path DAG found so far
         for u in ps:
-            e = edge_of(u, w)
+            e = edgeBetween(u, w)
             e.color, e.width = "90,90,90", 2.5
     src = g.getNodeByName(s)
     src.color, src.strokecolor = "30,30,30", "0,0,0"
     src.labelpos = "right"
-    if st["cur"] is not None:
-        cur = g.getNodeByName(st["cur"])
+    if st.cur is not None:
+        cur = g.getNodeByName(st.cur)
         cur.strokecolor = "230,30,30"
-        cur.width = cur.height = max(cur.width, 40)
-        for u, w, c in st["touched"]:
-            e = edge_of(u, w)
+        cur.size = max(cur.width, 40)
+        for u, w, c in st.touched:
+            e = edgeBetween(u, w)
             if c is None:                                         # forward: a path count passed along
                 e.color, e.width, e.linestyle = "240,140,30", 5, "flow"
             else:                                                 # backward: a share of the dependency sent back
@@ -203,33 +195,33 @@ def chips(vs, show):
 
 
 def one_text():
-    s, ph = st["src"], st["phase"]
+    s, ph = st.src, st.phase
     if ph == "ready":
         return (f"Source **{num(s)}** (black). *Forward pass* runs a breadth-first search from it, counting shortest "
                 "paths; *Backward pass* then sends dependencies back. *Click* a node to make it the source.")
     if ph in ("forward", "counted"):
-        q = st["queue"][st["head"]:]
-        cur = st["cur"]
+        q = st.queue[st.head:]
+        cur = st.cur
         line = ""
         if cur is not None:
-            ps = [u for u, w, c in st["touched"]]
-            nxt = [w for u, w, c in st["touched"]]
-            line = (f"Taking **{num(cur)}** off the queue (red ring). It passes its σ = {st['sigma'][cur]} to the "
+            ps = [u for u, w, c in st.touched]
+            nxt = [w for u, w, c in st.touched]
+            line = (f"Taking **{num(cur)}** off the queue (red ring). It passes its σ = {st.sigma[cur]} to the "
                     f"nodes one step further out: {', '.join(num(w) for w in nxt) or 'none'} (orange).\n\n")
         return (line + "**Forward pass**: σ is the number of shortest paths from the source; each node's σ is the sum "
                 "of its predecessors' (the dark edges lead back to them). d is the distance.\n\n"
                 f"Queue: {chips(q, num)}" + ("\n\n**All counted.** Now the backward pass." if ph == "counted" else ""))
-    rev = list(reversed(st["order"]))
-    left = rev[st["back"]:]
+    rev = list(reversed(st.order))
+    left = rev[st.back:]
     line = ""
-    if st["cur"] is not None and st["touched"]:
-        w = st["cur"]
-        parts = [f"σ{num(u)}/σ{num(w)} × (1 + δ{num(w)}) = {st['sigma'][u]}/{st['sigma'][w]} × "
-                 f"{1 + st['delta'][w]:.3g} = **{c:.3g}** to {num(u)}" for u, w2, c in st["touched"]]
+    if st.cur is not None and st.touched:
+        w = st.cur
+        parts = [f"σ{num(u)}/σ{num(w)} × (1 + δ{num(w)}) = {st.sigma[u]}/{st.sigma[w]} × "
+                 f"{1 + st.delta[w]:.3g} = **{c:.3g}** to {num(u)}" for u, w2, c in st.touched]
         line = f"Node **{num(w)}** sends back (purple): " + "; ".join(parts) + ".\n\n"
     done = ""
     if ph == "done":
-        done = (f"\n\n**Done.** δ(v) is the number of shortest paths from {num(st['src'])} to the other nodes that run "
+        done = (f"\n\n**Done.** δ(v) is the number of shortest paths from {num(st.src)} to the other nodes that run "
                 "through v (paths shared equally when a target has several). Node size shows δ. Do this from every "
                 "source and add up: that is betweenness (next tab).")
     return (line + "**Backward pass**, farthest nodes first: each node w sends each predecessor u the share "
@@ -237,20 +229,20 @@ def one_text():
 
 
 def one_chart():
-    if len(st["dist"]) < 2:
+    if len(st.dist) < 2:
         return None
-    if st["phase"] in ("backward", "done"):
-        pts = [(int(num(v)), st["delta"].get(v, 0.0)) for v in NAMES if v in st["dist"]]
+    if st.phase in ("backward", "done"):
+        pts = [(int(num(v)), st.delta.get(v, 0.0)) for v in NAMES if v in st.dist]
         return plotLine({"δ": pts}, title="Dependency δ of each node", xlabel="node", ylabel="δ", dots=true)
     layers = {}
-    for v, d in st["dist"].items():
+    for v, d in st.dist.items():
         layers[d] = layers.get(d, 0) + 1
     return plotLine({"nodes found": sorted(layers.items())}, title="Nodes found at each distance", xlabel="distance d",
                     ylabel="nodes", dots=true)
 
 
 # ---- all sources -------------------------------------------------------------------------------
-acc = {"i": 0, "total": {v: 0.0 for v in NAMES}, "timer": None, "ops": 0}
+acc = State(i=0, total={v: 0.0 for v in NAMES}, timer=None, ops=0)
 
 
 def brandes(s, count=None):
@@ -281,42 +273,42 @@ def brandes(s, count=None):
 
 
 def acc_step():
-    if acc["i"] >= len(NAMES):
+    if acc.i >= len(NAMES):
         acc_stop()
         return False
-    s = NAMES[acc["i"]]
+    s = NAMES[acc.i]
     delta, preds = brandes(s)
     for v, x in delta.items():
-        acc["total"][v] += x
-    acc["i"] += 1
+        acc.total[v] += x
+    acc.i += 1
     acc_paint(s, preds)
-    if acc["i"] >= len(NAMES):
+    if acc.i >= len(NAMES):
         acc_stop()
         return False
-    return len(NAMES) - acc["i"]
+    return len(NAMES) - acc.i
 
 
 def acc_stop():
-    if acc["timer"] is not None:
-        acc["timer"].stop()
-        acc["timer"] = None
+    if acc.timer is not None:
+        acc.timer.stop()
+        acc.timer = None
     run_btn.text = "Run through every source"
 
 
 def acc_play():
-    if acc["timer"] is not None:
+    if acc.timer is not None:
         acc_stop()
         return
-    if acc["i"] >= len(NAMES):
+    if acc.i >= len(NAMES):
         acc_reset()
-    acc["timer"] = everyPaced(acc_step, slow=1.0, fast=0.25, ramp=3)
+    acc.timer = everyPaced(acc_step, slow=1.0, fast=0.25, ramp=3)
     run_btn.text = "Pause"
 
 
 def acc_reset():
     acc_stop()
-    acc["i"] = 0
-    acc["total"] = {v: 0.0 for v in NAMES}
+    acc.i = 0
+    acc.total = {v: 0.0 for v in NAMES}
     acc_paint()
 
 
@@ -324,27 +316,27 @@ def acc_paint(s=None, preds=None):
     base()
     top = max(TRUE_BTW.values())
     for nd in g.nodes:
-        half = acc["total"][nd.name] / 2
+        half = acc.total[nd.name] / 2
         nd.btw_sofar = half
-        nd.width = nd.height = 24 + 40 * half / top
+        nd.size = 24 + 40 * half / top
         nd.color = "250,190,80" if half > 0 else "175,185,205"
         nd.label = f"{num(nd.name)}  {half:.3g}" if half > 0 else num(nd.name)
         nd.labelpos = "right" if half > 0 else "inside"
     if s is not None:
         for w, ps in preds.items():
             for u in ps:
-                e = edge_of(u, w)
+                e = edgeBetween(u, w)
                 e.color, e.width, e.linestyle = "150,70,210", 3, "flow"
         src = g.getNodeByName(s)
         src.color, src.strokecolor = "30,30,30", "230,30,30"
 
 
 def acc_text():
-    i = acc["i"]
+    i = acc.i
     if i == 0:
         return ("*Next source* runs both passes from one node at a time (its shortest-path DAG flows purple) and adds "
                 "its δ to a running total. Node size and label: half the total so far.")
-    exact = all(abs(acc["total"][v] / 2 - TRUE_BTW[v]) < 1e-9 for v in NAMES)
+    exact = all(abs(acc.total[v] / 2 - TRUE_BTW[v]) < 1e-9 for v in NAMES)
     msg = (f"Sources done: **{i}** of {len(NAMES)}. Size and label: half the running total of δ.")
     if i >= len(NAMES):
         msg += (" **Finished**: " + ("half the total equals networkx's betweenness for every node, exactly. "
@@ -354,7 +346,7 @@ def acc_text():
 
 
 def acc_chart():
-    if acc["i"] == 0:
+    if acc.i == 0:
         return None
     top = max(TRUE_BTW.values())
     return plotScatter(btw_true, btw_sofar, title="Running total against the true betweenness",
@@ -363,13 +355,13 @@ def acc_chart():
 
 # ---- cost ---------------------------------------------------------------------------------------
 SIZES = [8, 16, 32, 64, 128, 256]
-cost = {"rows": [], "timer": None}
+cost = State(rows=[], timer=None)
 
 
 def cost_step():
-    k = len(cost["rows"])
+    k = len(cost.rows)
     if k >= len(SIZES):
-        cost["timer"] = None
+        cost.timer = None
         return False
     n = SIZES[k]
     H = nx.gnm_random_graph(n, 2 * n, seed=k)
@@ -395,28 +387,28 @@ def cost_step():
             count[0] += 1 + len(preds[w])
     m = H.number_of_edges()
     naive = n * (n + 2 * m) + n ** 3               # all distances by BFS, then every (s, t, v) triple checked
-    cost["rows"].append((n, count[0], naive))
+    cost.rows.append((n, count[0], naive))
     return len(SIZES) - k - 1
 
 
 def simulate_cost():
-    if cost["timer"] is not None:
+    if cost.timer is not None:
         return
-    cost["rows"] = []
-    cost["timer"] = everyPaced(cost_step, slow=0.8, fast=0.4, ramp=2)
+    cost.rows = []
+    cost.timer = everyPaced(cost_step, slow=0.8, fast=0.4, ramp=2)
 
 
 def cost_chart():
-    if not cost["rows"]:
+    if not cost.rows:
         return None
-    return plotLine({"fast algorithm (counted)": [(n, b) for n, b, _ in cost["rows"]],
-                     "check every (s, t, v) triple": [(n, c) for n, _, c in cost["rows"]]},
+    return plotLine({"fast algorithm (counted)": [(n, b) for n, b, _ in cost.rows],
+                     "check every (s, t, v) triple": [(n, c) for n, _, c in cost.rows]},
                     title="Operations to compute betweenness", xlabel="nodes n (m = 2n)", ylabel="operations",
                     log=true, dots=true)
 
 
 def cost_text():
-    rows = cost["rows"]
+    rows = cost.rows
     if len(rows) < 2:
         return ("*Simulate* computes betweenness on random networks with m = 2n and counts the steps, against the "
                 "obvious method: find all distances, then for every pair s, t check every node v for "
@@ -432,16 +424,16 @@ def cost_text():
 
 
 # ---- wiring --------------------------------------------------------------------------------------
-mode = ["One source"]
+view = State(mode="One source")
 
 
 def click(nd):
-    if mode[0] == "One source":
+    if view.mode == "One source":
         reset_source(nd.name)
 
 
 def switch(title):
-    mode[0] = title
+    view.mode = title
     stop()
     acc_stop()
     if title == "One source":

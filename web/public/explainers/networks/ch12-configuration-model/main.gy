@@ -34,7 +34,7 @@ BAD = "230,45,45"
 
 st = {"name": "A few hubs (30 nodes)", "seed": 1, "pairs": [], "step": 0, "timer": None, "spoke": 12.0,
       "bad": {}, "hist": [], "sim": None, "simple": None, "chart": "progress", "nodes": [], "edge_at": {}}
-mode = ["Pair the stubs"]
+mode = "Pair the stubs"
 
 
 def ks_now():
@@ -80,10 +80,9 @@ def stop_all():
         st["timer"].stop()
         st["timer"] = None
     go.text = "Pair them up"
-    for t in (prob, cl, grow):
-        if t.get("timer") is not None:
-            t["timer"].stop()
-            t["timer"] = None
+    stopTimers("prob")
+    stopTimers("cl")
+    stopTimers("grow")
 
 
 # ---- building ------------------------------------------------------------------------------------
@@ -144,7 +143,7 @@ def start_over():
 def look_nodes():
     for i, n in enumerate(st["nodes"]):
         k = ks_now()[i]
-        n.width = n.height = 14 + 1.6 * k
+        n.size = 14 + 1.6 * k
         n.color = "120,175,245"
         n.strokecolor = "35,45,60"
         n.strokewidth = 1
@@ -170,7 +169,7 @@ def used_stubs():
 
 def draw_spokes():
     clearDrawings()
-    if mode[0] != "Pair the stubs":
+    if mode != "Pair the stubs":
         return
     used = used_stubs()
     L = st["spoke"]
@@ -261,7 +260,7 @@ def make_simple():
             e.color, e.width, e.linestyle = SIMPLE_EDGE, 1.6, "solid"
     short = []
     for i, n in enumerate(st["nodes"]):
-        k_now = sum(1 for e in g.edges if e.visible and e.node1 != e.node2 and n in (e.node1, e.node2))
+        k_now = sum(1 for e in g.edges if e.visible and e.node1 != e.node2 and n in e)
         if k_now < ks_now()[i]:
             n.label = f"{ks_now()[i]}→{k_now}"
             n.strokecolor, n.strokewidth = BAD, 3.5
@@ -317,7 +316,7 @@ def pairing_text():
 
 
 def pairing_chart():
-    if mode[0] != "Pair the stubs":
+    if mode != "Pair the stubs":
         return None
     ks = ks_now()
     if st["chart"] == "sim" and st["sim"]:
@@ -366,7 +365,7 @@ def simulate_pairings():
 
 
 # ---- edge probability ---------------------------------------------------------------------------
-prob = {"timer": None, "runs": 0, "count": None, "loops": None, "pick": None}
+prob = {"runs": 0, "count": None, "loops": None, "pick": None}
 
 
 def prob_reset():
@@ -395,7 +394,7 @@ def prob_batch(k=100):
 def run_prob():
     stop_all()
     prob_reset()
-    prob["timer"] = everyPaced(lambda: prob_batch(100), steps=20, slow=0.7, fast=0.2, ramp=2)
+    everyPaced(lambda: prob_batch(100), steps=20, slow=0.7, fast=0.2, ramp=2, name="prob")
 
 
 def predicted(i, j):
@@ -419,7 +418,7 @@ def prob_click(n):
 
 
 def show_pick():
-    if mode[0] != "Edge probability":
+    if mode != "Edge probability":
         return
     i = prob["pick"]
     look_nodes()
@@ -466,7 +465,7 @@ def prob_text():
 
 
 def prob_chart():
-    if mode[0] != "Edge probability" or not prob["runs"]:
+    if mode != "Edge probability" or not prob["runs"]:
         return None
     ks = ks_now()
     n = len(ks)
@@ -481,7 +480,7 @@ def prob_chart():
 
 
 # ---- expected degree (Chung-Lu) ------------------------------------------------------------------
-cl = {"timer": None, "draw": 0, "sim": None, "batches": 12}
+cl = {"draw": 0, "sim": None, "batches": 12}
 
 
 def chung_lu_edges(seed):
@@ -509,7 +508,7 @@ def draw_chung_lu():
     look_nodes()
     revealUpTo(0)
     cl["step"] = 0
-    cl["timer"] = everyPaced(cl_step, steps=cl["batches"] + 1, slow=0.6, fast=0.25, ramp=2)
+    everyPaced(cl_step, steps=cl["batches"] + 1, slow=0.6, fast=0.25, ramp=2, name="cl")
 
 
 def cl_step():
@@ -530,7 +529,7 @@ def cl_step():
 def cl_marks():
     ks = ks_now()
     for i, n in enumerate(st["nodes"]):
-        k = sum(1 for e in g.edges if e.visible and n in (e.node1, e.node2))
+        k = sum(1 for e in g.edges if e.visible and n in e)
         d = k - ks[i]
         n.label = f"{ks[i]}→{k}"
         n.color = "245,165,60" if d > 0 else ("110,160,245" if d < 0 else "200,205,215")
@@ -571,7 +570,7 @@ def simulate_cl():
 
 
 def cl_chart():
-    if mode[0] != "Expected degree" or not cl["sim"]:
+    if mode != "Expected degree" or not cl["sim"]:
         return None
     rows = cl["sim"]["rows"]
     top = rows[-1][0]
@@ -584,7 +583,7 @@ def cl_chart():
 
 
 # ---- bigger networks ------------------------------------------------------------------------------
-grow = {"timer": None, "rows": [], "i": 0}
+grow = {"rows": [], "i": 0}
 SIZES = [50, 100, 200, 400, 800, 1600, 3200]
 
 
@@ -626,11 +625,11 @@ def grow_step():
 def run_grow():
     stop_all()
     grow.update(rows=[], i=0)
-    grow["timer"] = everyPaced(grow_step, slow=0.8, fast=0.3, ramp=2)
+    everyPaced(grow_step, slow=0.8, fast=0.3, ramp=2, name="grow")
 
 
 def grow_chart():
-    if mode[0] != "Bigger networks" or len(grow["rows"]) < 2:
+    if mode != "Bigger networks" or len(grow["rows"]) < 2:
         return None
     rs = grow["rows"]
     return plotLine({"Poisson degrees": [(r["n"], r["poisson"][0]) for r in rs],
@@ -658,13 +657,14 @@ def grow_text():
 
 # ---- tabs ---------------------------------------------------------------------------------------------
 def click(n):
-    if mode[0] == "Edge probability":
+    if mode == "Edge probability":
         prob_click(n)
 
 
 def switch(title):
-    left = mode[0]
-    mode[0] = title
+    global mode
+    left = mode
+    mode = title
     stop_all()
     if left == "Expected degree" and title != "Expected degree":
         restore_edges()
@@ -692,7 +692,7 @@ def choose(v):
     prob_reset()
     cl["sim"] = None
     st["sim"] = None
-    switch(mode[0])
+    switch(mode)
 
 
 go = Button("Pair them up", onClick=lambda: play())

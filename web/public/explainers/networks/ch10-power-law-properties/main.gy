@@ -49,7 +49,7 @@ def build_sample():
         nd = g.getNodeByName(f"x{k}")
         nd.x = 26 * math.sqrt(k + 0.5) * math.cos(k * golden)
         nd.y = 26 * math.sqrt(k + 0.5) * math.sin(k * golden)
-        nd.width = nd.height = node_size(x)
+        nd.size = node_size(x)
         nd.color = node_colour(x, top)
         nd.strokecolor = "90,60,40"
         nd.strokewidth = 0
@@ -118,7 +118,7 @@ def new_sample():
 
 def exponent_changed(v=None):
     smp["sim"] = None
-    if mode[0] == "Moments":
+    if mode == "Moments":
         build_sample()
 
 
@@ -221,7 +221,7 @@ def paint_top():
     top = {n.name for n in nodes[:k]}
     big = max(n.degree for n in nodes) or 1
     for n in nodes:
-        n.width = n.height = 7 + 30 * math.sqrt(n.degree / big)
+        n.size = 7 + 30 * math.sqrt(n.degree / big)
         n.labelvisible = false
         if n.name in top:
             n.color, n.strokecolor, n.strokewidth = "245,130,40", "120,30,10", 3
@@ -238,7 +238,7 @@ def paint_top():
 
 
 def top_text():
-    if mode[0] != "Top-heavy":
+    if mode != "Top-heavy":
         return ""
     p = share.value / 100
     here = [n.degree for n in g.nodes]
@@ -263,7 +263,7 @@ def top_text():
 
 
 def top_chart():
-    if mode[0] != "Top-heavy":
+    if mode != "Top-heavy":
         return None
     series = {"this sample": w_curve([n.degree for n in g.nodes])}
     for name, vals in SEQ.items():
@@ -285,11 +285,12 @@ newGraph("internet")
 makeFromFile("internet-as-sample.gdf")
 use("sample")
 build_sample()
-mode = ["Moments"]
+mode = "Moments"
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_drawing()
     if title == "Moments":
         use("sample")
@@ -300,7 +301,7 @@ def switch(title):
         center()
 
 
-share.onChange = lambda v: paint_top() if mode[0] == "Top-heavy" else None
+share.onChange = lambda v: paint_top() if mode == "Top-heavy" else None
 exponent.onChange = exponent_changed
 constantLabelSize(size=14)
 ui.title("Properties of power laws", "Networks, Section 10.4.2")

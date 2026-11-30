@@ -16,25 +16,22 @@ import math
 import random
 import networkx as nx
 
-mode = ["Directed"]
-st = {"seed": 1, "timer": None, "sim": [], "simkey": None, "bip_proj": False, "found": None}
+mode = "Directed"
+st = {"seed": 1, "sim": [], "simkey": None, "bip_proj": False, "found": None}
 ORANGE, GREEN, PURPLE, GREY, BLUE = "250,150,40", "70,200,110", "170,120,240", "150,155,165", "90,170,250"
 BLOCK_COLS = ["250,120,90", "90,190,250", "130,220,110", "240,200,70", "200,130,240"]
 
 
 def stop_timer():
-    if st["timer"] is not None:
-        st["timer"].stop()
-        st["timer"] = None
+    stopTimers("sim")
 
 
 def load(G, label_nodes=False):
     """Replace the drawing with networkx graph G (positions in its `pos` attribute)."""
     fromNetworkX(G)
-    for v in g.nodes:
-        v.labelvisible = label_nodes
-        v.strokewidth = 0
-        v.strokecolor = "50,50,50"
+    g.nodes.labelvisible = label_nodes
+    g.nodes.strokewidth = 0
+    g.nodes.strokecolor = "50,50,50"
 
 
 def poisson(rnd, mean):
@@ -124,7 +121,7 @@ def directed_build(v=None):
     load(H)
     st["parts"] = bowTie().sizes
     for v_ in g.nodes:
-        v_.width = v_.height = 10 + 1.5 * min(v_.degree, 12)
+        v_.size = 10 + 1.5 * min(v_.degree, 12)
         v_.color = {"core": PURPLE, "in": ORANGE, "out": GREEN, "tendril": "240,220,90"}.get(v_.bowtie, GREY)
     for e in g.edges:
         a, b = e.node1.bowtie, e.node2.bowtie
@@ -140,7 +137,7 @@ def directed_build(v=None):
 
 
 def directed_text():
-    if mode[0] != "Directed":
+    if mode != "Directed":
         return ""
     sz = st.get("parts") or {}
     n = DN
@@ -174,11 +171,11 @@ def directed_sim_step():
 def directed_sim():
     stop_timer()
     st["sim"], st["simkey"] = [], "Directed"
-    st["timer"] = everyPaced(directed_sim_step, slow=0.6, fast=0.15)
+    everyPaced(directed_sim_step, slow=0.6, fast=0.15, name="sim")
 
 
 def directed_chart():
-    if mode[0] != "Directed" or st["simkey"] != "Directed" or len(st["sim"]) < 2:
+    if mode != "Directed" or st["simkey"] != "Directed" or len(st["sim"]) < 2:
         return None
     rows = st["sim"]
     return plotLine({"core": [(r[0], r[1]) for r in rows], "in": [(r[0], r[2]) for r in rows],
@@ -226,11 +223,11 @@ def bip_build(v=None):
     load(B)
     for v_ in g.nodes:
         if v_.side == "group":
-            v_.color, v_.width, v_.height, v_.style = "250,190,70", 26, 26, "square"
+            v_.color, v_.size, v_.style = "250,190,70", 26, "square"
             v_.strokecolor, v_.strokewidth = "120,80,0", 2
             v_.label, v_.labelvisible = "G" + v_.name[2:], true
         else:
-            v_.color, v_.width, v_.height = BLUE, 14, 14
+            v_.color, v_.size = BLUE, 14
     g.edges.color = "160,160,170,140"
     center(g.nodes)
 
@@ -252,8 +249,7 @@ def bip_projection(B):
     load(P)
     frLayout()
     pack()
-    for v_ in g.nodes:
-        v_.color, v_.width, v_.height = BLUE, 14, 14
+    g.nodes.color, g.nodes.size = BLUE, 14
     for e in g.edges:
         e.color = BLOCK_COLS[e.via % len(BLOCK_COLS)] + ",170"
         e.width = 1.4
@@ -275,7 +271,7 @@ def config_C(degs, reps=4):
 
 
 def bip_text():
-    if mode[0] != "Bipartite":
+    if mode != "Bipartite":
         return ""
     B = st.get("B")
     if B is None:
@@ -313,14 +309,14 @@ def acyc_build(v=None):
     for v_ in g.nodes:
         t = int(v_.name[1:]) / (AN - 1)
         v_.color = f"{int(250 - 130 * t)},{int(210 - 60 * t)},{int(90 + 150 * t)}"
-        v_.width = v_.height = 18
+        v_.size = 18
         v_.labelpos = "inside"
     g.edges.color = "170,170,180,170"
     center(g.nodes)
 
 
 def acyc_text():
-    if mode[0] != "Acyclic":
+    if mode != "Acyclic":
         return ""
     G = st.get("A")
     if G is None:
@@ -378,14 +374,13 @@ def clust_build(v=None):
     load(H)
     frLayout()
     pack()
-    for v_ in g.nodes:
-        v_.color, v_.width, v_.height = BLUE, 13, 13
+    g.nodes.color, g.nodes.size = BLUE, 13
     for e in g.edges:
         e.color, e.width = (GREEN, 2.0) if e.tri else ("160,160,170,150", 1.2)
 
 
 def clust_text():
-    if mode[0] != "Clustered" or st.get("G") is None:
+    if mode != "Clustered" or st.get("G") is None:
         return ""
     G = st["G"]
     C = nx.transitivity(G)
@@ -413,11 +408,11 @@ def clust_sim_step():
 def clust_sim():
     stop_timer()
     st["sim"], st["simkey"] = [], "Clustered"
-    st["timer"] = everyPaced(clust_sim_step, slow=0.6, fast=0.2)
+    everyPaced(clust_sim_step, slow=0.6, fast=0.2, name="sim")
 
 
 def clust_chart():
-    if mode[0] != "Clustered" or st["simkey"] != "Clustered" or len(st["sim"]) < 2:
+    if mode != "Clustered" or st["simkey"] != "Clustered" or len(st["sim"]) < 2:
         return None
     rows = st["sim"]
     return plotLine({"with triangle corners": [(r[0], r[1]) for r in rows],
@@ -445,15 +440,16 @@ def comm_build(v=None):
 def comm_paint():
     for v_ in g.nodes:
         v_.color = BLOCK_COLS[v_.block % len(BLOCK_COLS)]
-        v_.width = v_.height = 13
+        v_.size = 13
         v_.strokewidth, v_.strokecolor = 0, "40,40,40"
         v_.labelvisible = false
         if st["found"] is not None and st["found"]["wrong"].get(v_.name):
-            v_.strokewidth, v_.width, v_.height = 3, 22, 22
+            v_.strokewidth, v_.size = 3, 22
             v_.strokecolor = "255,255,255"                # put with the wrong group: white ring
     for e in g.edges:
-        same = e.node1.block == e.node2.block
-        e.color = (BLOCK_COLS[e.node1.block % len(BLOCK_COLS)] + ",150") if same else "235,235,235,190"
+        a, b = e
+        same = a.block == b.block
+        e.color = (BLOCK_COLS[a.block % len(BLOCK_COLS)] + ",150") if same else "235,235,235,190"
         e.width = 1.2 if same else 1.6
 
 
@@ -483,7 +479,7 @@ def comm_find():
 
 
 def comm_text():
-    if mode[0] != "Communities":
+    if mode != "Communities":
         return ""
     a, b = float(inslider.value), float(outslider.value)
     c = a + b
@@ -539,11 +535,11 @@ def comm_sim_step():
 def comm_sim():
     stop_timer()
     st["sim"], st["simkey"] = [], "Communities"
-    st["timer"] = everyPaced(comm_sim_step, slow=0.6, fast=0.2)
+    everyPaced(comm_sim_step, slow=0.6, fast=0.2, name="sim")
 
 
 def comm_chart():
-    if mode[0] != "Communities":
+    if mode != "Communities":
         return None
     if st["simkey"] == "Communities" and len(st["sim"]) >= 2:
         rows = sorted(st["sim"])
@@ -561,7 +557,8 @@ BUILD = {"Directed": directed_build, "Bipartite": bip_build, "Acyclic": acyc_bui
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_timer()
     st["sim"], st["simkey"] = [], None
     BUILD[title]()
@@ -569,7 +566,7 @@ def switch(title):
 
 def new_draw():
     st["seed"] += 1
-    BUILD[mode[0]]()
+    BUILD[mode]()
 
 
 dslider = Slider(0.4, 3, 1.6, 0.1, label="mean degree c")
@@ -604,5 +601,5 @@ Each tab wires stubs at random in a different way."""),
     sizes={"right": 430},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"{mode[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges"))
+ui.statusbar(Label(lambda: f"{mode}: {len(g.nodes)} nodes · {len(g.edges)} edges"))
 center(g.nodes)

@@ -579,3 +579,22 @@ def test_laplacian_spectrum_split_walk_and_resistance():
     a.click("v0")
     a.click("v20")
     assert "effective resistance" in a.markdown()
+
+
+@pytest.mark.parametrize("name,setup", [("ch05-worm-brain", "Fire 5"), ("ch03-web-crawler", None)])
+def test_play_buttons_run_to_the_end_and_reset(name, setup):
+    a = App(name)
+    if setup:
+        a.press(setup)
+    else:
+        a.click(next(iter(a.s.graph.nodes)))          # the crawl starts at a clicked page
+    go = a["go"]
+    a.press("Play")
+    assert go.playing and go.text == "Pause"
+    a.tick(5)
+    if go.playing:
+        a.press("Pause")                               # activity may go on: pause it by hand
+    assert not go.playing and go.text == "Play"
+    a.press("Play")
+    a.tick(400)                                        # a crawl ends by itself; the button resets
+    assert name == "ch05-worm-brain" or (not go.playing and go.text == "Play")

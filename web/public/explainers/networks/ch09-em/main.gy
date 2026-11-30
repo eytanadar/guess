@@ -146,7 +146,7 @@ def repaint(flash=()):
             k = sum(1 for kk, (u, v) in enumerate(PAIRS) if E[kk] > N / 2 and nd.name in (u, v))
         else:
             k = sum(float(Q[kk]) for kk, (u, v) in enumerate(PAIRS) if nd.name in (u, v))
-        nd.width = nd.height = 12 + 2 * min(k, 8)
+        nd.size = 12 + 2 * min(k, 8)
         nd.strokecolor, nd.strokewidth = "50,50,50", 1
 
 
@@ -246,7 +246,7 @@ def q_chart():
 
 
 # ---- how many measurements? (Simulate) -----------------------------------------------------------------------
-sim = {"rows": [], "Ns": [], "timer": None}
+sim = {"rows": [], "Ns": []}
 DRAWS = 4
 
 
@@ -271,11 +271,9 @@ def sim_one():
 
 def simulate():
     stop_em()
-    if sim["timer"] is not None:
-        sim["timer"].stop()
     sim["rows"] = []
     sim["Ns"] = list(range(1, 16))
-    sim["timer"] = everyPaced(sim_one, steps=15, slow=0.7, fast=0.2, ramp=2)
+    everyPaced(sim_one, steps=15, slow=0.7, fast=0.2, ramp=2, name="sim")   # replaces a running one
 
 
 def sim_chart():
@@ -300,9 +298,8 @@ def sim_text():
 
 def switch(title):
     stop_em()
-    if sim["timer"] is not None and not title.startswith("How"):
-        sim["timer"].stop()
-        sim["timer"] = None
+    if not title.startswith("How"):
+        stopTimers("sim")
 
 
 for sl in (scans, alpha_true, beta_true):

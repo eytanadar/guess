@@ -103,7 +103,7 @@ def look():
             sizes[x] = len(cc)
     for v in g.nodes:
         s = sizes[v.name]
-        v.width = v.height = 12
+        v.size = 12
         v.strokecolor = "60,60,60"
         v.strokewidth = 0
         v.labelvisible = false
@@ -128,7 +128,7 @@ def pick(v):
     world["picked"] = v.name
     for x in cc:
         m = g.getNodeByName(x)
-        m.width = m.height = 20 if len(cc) < 40 else 14
+        m.size = 20 if len(cc) < 40 else 14
         m.strokecolor = "20,20,20"
         m.strokewidth = 3
     for e in g.edges:
@@ -189,7 +189,7 @@ def new_graph():
 
 # ---- size distribution, many graphs ----------------------------------------------------------------
 BIG_N = 2000
-dist = {"timer": None, "runs": 0, "count": {}, "c": None}
+dist = {"runs": 0, "count": {}, "c": None}
 
 
 def dist_step():
@@ -207,7 +207,7 @@ def dist_step():
 def run_dist():
     stop_all()
     dist.update(runs=0, count={}, c=float(cnow.value))
-    dist["timer"] = everyPaced(dist_step, steps=40, slow=0.5, fast=0.08, ramp=3)
+    everyPaced(dist_step, steps=40, slow=0.5, fast=0.08, ramp=3, name="dist")
 
 
 def dist_chart():
@@ -238,7 +238,7 @@ def dist_text():
 
 
 # ---- mean size, sweeping c --------------------------------------------------------------------------
-sweep = {"timer": None, "rows": [], "cs": []}
+sweep = {"rows": [], "cs": []}
 
 
 def sweep_step():
@@ -261,7 +261,7 @@ def run_sweep():
     stop_all()
     sweep["rows"] = []
     sweep["cs"] = [round(0.2 + 0.1 * i, 1) for i in range(29)]
-    sweep["timer"] = everyPaced(sweep_step, steps=29, slow=0.6, fast=0.1, ramp=3)
+    everyPaced(sweep_step, steps=29, slow=0.6, fast=0.1, ramp=3, name="sweep")
 
 
 def theory_cs():
@@ -298,10 +298,8 @@ def mean_text():
 
 
 def stop_all():
-    for st in (dist, sweep):
-        if st["timer"] is not None:
-            st["timer"].stop()
-            st["timer"] = None
+    stopTimers("dist")
+    stopTimers("sweep")
 
 
 cnow.onChange = build

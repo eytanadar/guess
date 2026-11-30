@@ -24,7 +24,7 @@ CHOICES = ["Poisson, mean 3", "Exponential, mean 3", "Power law, α = 2.5 (k ≥
            "Les Misérables (real network)", "Power grid region (real network)"]
 REAL = {"Les Misérables (real network)": "lesmis.gdf", "Power grid region (real network)": "power-grid-region.gdf"}
 net = {"choice": None, "pk": np.array([1.0]), "k": {}, "adj": {}, "ends": [], "real": False, "names": {}}
-mode = ["g₀ and its slope"]
+mode = "g₀ and its slope"
 rnd = random.Random(11)
 
 
@@ -90,10 +90,9 @@ def sample_degrees(pk, n):
 
 # ---- the network on screen ------------------------------------------------------------------------------------
 def stop_all():
-    for st in (passing, pairs, walk):
-        if st.get("timer") is not None:
-            st["timer"].stop()
-            st["timer"] = None
+    stopTimers("passing")
+    stopTimers("pairs")
+    stopTimers("walk")
 
 
 def load(choice):
@@ -144,28 +143,27 @@ def base():
     kmax = max(1, max(net["k"].values()))
     for v in g.nodes:
         t = math.sqrt(net["k"][v.name] / kmax)
-        v.width = v.height = 7 + 22 * t
+        v.size = 7 + 22 * t
         v.color = "135,170,230"
         v.strokecolor = "60,70,90"
         v.strokewidth = 0
         v.labelvisible = false
         v.label = short(v.name)
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,110", 1, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,110", 1, "solid"
 
 
 def mark(v, color, text=None, ring="40,40,40", w=3):
     v.color = color
     v.strokecolor = ring
     v.strokewidth = w
-    v.width = v.height = max(v.width, 16)
+    v.size = max(v.width, 16)
     if text is not None:
         v.label = text
         v.labelvisible = true
 
 
 # ---- tab 1: g0 and its slope ----------------------------------------------------------------------------------
-passing = {"timer": None, "tested": 0, "ok": 0, "order": [], "z": None, "results": []}
+passing = {"tested": 0, "ok": 0, "order": [], "z": None, "results": []}
 zs = Slider(5, 95, 60, 5, label="z: the chance each edge end passes (%)")
 
 
@@ -201,7 +199,7 @@ def run_passing():
     names = [v.name for v in g.nodes]
     rnd.shuffle(names)
     passing.update(tested=0, ok=0, order=names, z=z)
-    passing["timer"] = everyPaced(test_batch, slow=0.7, fast=0.08, ramp=3)
+    everyPaced(test_batch, slow=0.7, fast=0.08, ramp=3, name="passing")
 
 
 def passing_all():
@@ -236,7 +234,7 @@ def g0_text():
 
 
 def g0_chart():
-    if mode[0] != "g₀ and its slope":
+    if mode != "g₀ and its slope":
         return None
     zz = [i / 50 for i in range(51)]
     m1 = mean_k()
@@ -252,7 +250,7 @@ def g0_chart():
 
 
 def pk_chart():
-    if mode[0] != "g₀ and its slope":
+    if mode != "g₀ and its slope":
         return None
     pk = net["pk"]
     pts = [(k, float(p)) for k, p in enumerate(pk) if p > 0 and k <= 40]
@@ -261,7 +259,7 @@ def pk_chart():
 
 
 # ---- tab 2: adding degrees -------------------------------------------------------------------------------------
-pairs = {"timer": None, "sums": {}, "total": 0}
+pairs = {"sums": {}, "total": 0}
 
 
 def pick_pair():
@@ -279,7 +277,7 @@ def pick_pair():
 
 def run_pairs():
     stop_all()
-    pairs["timer"] = everyPaced(pick_pair, steps=60, slow=0.8, fast=0.1, ramp=3)
+    everyPaced(pick_pair, steps=60, slow=0.8, fast=0.1, ramp=3, name="pairs")
 
 
 def pairs_many():
@@ -311,7 +309,7 @@ def pairs_text():
 
 
 def pairs_chart():
-    if mode[0] != "Adding degrees":
+    if mode != "Adding degrees":
         return None
     pk = net["pk"]
     sq = np.convolve(pk, pk)
@@ -323,7 +321,7 @@ def pairs_chart():
 
 
 # ---- tab 3: excess degree ----------------------------------------------------------------------------------------
-walk = {"timer": None, "counts": {}, "total": 0, "last": None}
+walk = {"counts": {}, "total": 0, "last": None}
 
 
 def follow_one(show=True):
@@ -349,7 +347,7 @@ def follow_one(show=True):
 
 def run_walk():
     stop_all()
-    walk["timer"] = everyPaced(lambda: follow_one(True), steps=80, slow=0.9, fast=0.1, ramp=3)
+    everyPaced(lambda: follow_one(True), steps=80, slow=0.9, fast=0.1, ramp=3, name="walk")
 
 
 def walk_many():
@@ -382,7 +380,7 @@ def walk_text():
 
 
 def walk_chart():
-    if mode[0] != "Excess degree g₁":
+    if mode != "Excess degree g₁":
         return None
     q = qk()
     pk = net["pk"]
@@ -471,7 +469,7 @@ def second_text():
 
 
 def second_chart():
-    if mode[0] != "Second neighbours":
+    if mode != "Second neighbours":
         return None
     top = max(60, max(second["all"]) if second["all"] else 0)
     L = top + 1
@@ -500,12 +498,13 @@ second_cache = {}
 
 # ---- wiring ----------------------------------------------------------------------------------------------------------
 def click(v):
-    if mode[0] == "Second neighbours":
+    if mode == "Second neighbours":
         show_second(v.name)
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_all()
     base()
     if title == "Second neighbours" and second["at"] is not None:

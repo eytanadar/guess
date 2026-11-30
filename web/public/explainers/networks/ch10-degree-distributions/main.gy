@@ -15,7 +15,7 @@ DATA = {"Political blogs (600-blog sample)": "polblogs-sample.gdf", "US airports
         "C. elegans neurons": "celegans-neural.gdf", "Les Misérables (characters)": "lesmis.gdf"}
 VIEWS = ["Plain histogram", "Log–log histogram", "Logarithmic bins", "Cumulative (log–log)"]
 cur = {"choice": None, "view": VIEWS[0], "names": {}}
-mode = ["Histograms"]
+mode = "Histograms"
 
 # whole networks, as degree sequences (network, degree, count): too big to draw here
 WHOLE = {}
@@ -39,7 +39,7 @@ def load(choice):
     count.update(order=[], i=0, hist={})
     fit_state.update(kmin=None, result=None)
     base()
-    if mode[0] == "Fit a power law":
+    if mode == "Fit a power law":
         best_fit()                         # a new network on the fit tab: show its best fit straight away
     center()
 
@@ -54,7 +54,7 @@ def base():
     kmax = max(1, max(degs()))
     for v in g.nodes:
         t = math.sqrt(v.degree / kmax)
-        v.width = v.height = 6 + 30 * t
+        v.size = 6 + 30 * t
         v.color = f"{int(110 + 130 * t)},{int(150 - 60 * t)},{int(210 - 150 * t)}"
         v.strokecolor = "80,80,80"
         v.strokewidth = 0
@@ -63,8 +63,7 @@ def base():
     for v in top:                                       # the hubs, by name
         v.label = short(v)
         v.labelvisible = true
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,60", 0.8, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,60", 0.8, "solid"
 
 
 def stop_all():
@@ -88,8 +87,7 @@ def count_step():
     for e in g.edges:
         if e.linestyle == "flow":
             e.color, e.width, e.linestyle = "150,150,150,60", 0.8, "solid"
-    for v in g.nodes:
-        v.strokewidth = 0
+    g.nodes.strokewidth = 0
     now = set(batch)
     for v in batch:
         count["hist"][v.degree] = count["hist"].get(v.degree, 0) + 1
@@ -128,7 +126,7 @@ def log_bins():
 
 
 def hist_chart():
-    if mode[0] != "Histograms":
+    if mode != "Histograms":
         return None
     if count["timer"] is not None or (count["hist"] and count["i"] < len(count["order"])):
         n = max(1, count["i"])
@@ -208,7 +206,7 @@ def best_fit():
 
 
 def fit_chart():
-    if mode[0] != "Fit a power law" or not fit_state["result"]:
+    if mode != "Fit a power law" or not fit_state["result"]:
         return None
     return plotFrequency(degree, cumulative=true, log=true, fit=true, kmin=fit_state["result"]["kmin"])
 
@@ -237,7 +235,7 @@ def fit_text():
 
 
 # ---- whole networks ---------------------------------------------------------------------------------
-whole = {"name": WHOLE_NAMES[0]}
+whole = State(name=WHOLE_NAMES[0])
 sim = {"timer": None, "rows": [], "plan": [], "k": 0}
 
 
@@ -291,11 +289,11 @@ def ccdf(vals):
 
 
 def pick_whole(v):
-    whole["name"] = v
+    whole.name = v
 
 
 def whole_chart():
-    if mode[0] != "Whole networks":
+    if mode != "Whole networks":
         return None
     if sim["rows"]:
         full = FITS[WHOLE_NAMES[0]]["alpha"]
@@ -303,15 +301,15 @@ def whole_chart():
                            line=[(sim["rows"][0][0], full), (len(WHOLE[WHOLE_NAMES[0]]), full)],
                            title="α estimated from samples of the Internet's nodes",
                            xlabel="nodes in the sample (log scale)", ylabel="fitted α")
-    r = FITS[whole["name"]]
-    vals = WHOLE[whole["name"]]
+    r = FITS[whole.name]
+    vals = WHOLE[whole.name]
     share = r["n"] / len(vals)
     top = max(vals)
     k0 = r["kmin"]
     line = [(k0 * (top / k0) ** (i / 30), share * ((k0 * (top / k0) ** (i / 30) - 0.5) / (k0 - 0.5)) ** (1 - r["alpha"]))
             for i in range(31)]
     data = {nm.split(" (")[0]: ccdf(v) for nm, v in WHOLE.items()}
-    data[f"fit, {whole['name'].split(' (')[0]}"] = line
+    data[f"fit, {whole.name.split(' (')[0]}"] = line
     return plotLine(data, log=true, dots=true, title="Cumulative degree distributions, whole networks",
                     xlabel="degree k", ylabel="P(K ≥ k)")
 
@@ -361,7 +359,8 @@ def clear_sim():
 
 # ---- wiring -------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_all()
     base()
     if title == "Fit a power law":

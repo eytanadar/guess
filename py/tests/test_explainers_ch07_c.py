@@ -44,12 +44,12 @@ def test_ch07_reciprocity_and_balance():
     a.click("A1")
     assert "**A1** names" in a.markdown()
     a.press("Shuffle the nominations")
-    assert a.ev("recip(noms['edges'])") < r0
+    assert a.ev("recip(noms.edges)") < r0
     assert a.ev("len(g.edges)") == len(a.ev("REAL"))
     a.press("Real nominations")
     assert a.ev("abs(reciprocity() - recip(REAL)) < 1e-9")
     a.press("Simulate: 50 shuffles")
-    assert len(a.ev("noms['sims']")) == 50 and a.ev("noms_chart()") is not None
+    assert len(a.ev("noms.sims")) == 50 and a.ev("noms_chart()") is not None
     # balance
     a.s.dispatch(_tabs(a)._id, "change", "Structural balance")
     assert not a.errors() and a.ev("graphNames()[0]") == "signed"
@@ -70,7 +70,7 @@ def test_ch07_reciprocity_and_balance():
     assert r["balanced"] and a.ev("balance_chart()") is not None
     a.press("New random signs")
     a.press("Simulate: 40 runs")
-    sims = a.ev("bal['sims']")
+    sims = a.ev("bal.sims")
     assert len(sims) == 40 and all(big >= 4 for _, big in sims)
     assert "simulated runs" in a.markdown()
     a.s.dispatch(_tabs(a)._id, "change", "Reciprocity")

@@ -46,7 +46,7 @@ JOBS = ["director", "vice-director", "head", "staff"]
 JOBCOL = {"director": "90,90,90", "vice-director": "150,110,190", "head": "230,140,50", "staff": "90,150,210"}
 MEASURES = ["Cosine (shared neighbours)", "Jaccard (shared / all neighbours)", "Pearson correlation",
             "Regular: σ = αAσA + I", "Regular: σ = αAσ + I (similarTo)"]
-state = {"node": "s0", "measure": MEASURES[0]}
+state = State(node="s0", measure=MEASURES[0])
 alpha = Slider(0.1, 0.99, 0.9, 0.01, label="α, as a share of its limit")
 
 
@@ -83,7 +83,7 @@ def scores(v, measure, live=False):
 
 
 def recolour(_=None):
-    v, measure = state["node"], state["measure"]
+    v, measure = state.node, state.measure
     sc = scores(v, measure)
     others = [x for w, x in sc.items() if w != v]
     top = max([abs(x) for x in others] + [1e-9])
@@ -92,14 +92,14 @@ def recolour(_=None):
         n.labelvisible = true
         n.strokecolor = JOBCOL[n.job]
         if n.name == v:
-            n.color, n.width, n.height, n.strokecolor = "250,200,40", 44, 44, "230,40,40"
+            n.color, n.size, n.strokecolor = "250,200,40", 44, "230,40,40"
             continue
         t = sc[n.name] / top
         if t >= 0:
             n.color = f"{int(235 - 105 * t)},{int(235 - 195 * t)},{int(240 - 60 * t)}"
         else:
             n.color = f"{int(240 + 110 * t)},{int(240 + 60 * t)},240"
-        n.width = n.height = 18 + 26 * abs(t)
+        n.size = 18 + 26 * abs(t)
     g.nodes.simcos = 0.0
     g.nodes.simnow = 0.0
     cos = matrix(MEASURES[0])
@@ -120,12 +120,12 @@ def recolour(_=None):
 
 
 def click(n):
-    state["node"] = n.name
+    state.node = n.name
     recolour()
 
 
 def pick_measure(m):
-    state["measure"] = m
+    state.measure = m
     recolour()
 
 
@@ -134,7 +134,7 @@ def lbl(w):
 
 
 def text():
-    v, measure = state["node"], state["measure"]
+    v, measure = state.node, state.measure
     sc = scores(v, measure, live=True)
     ranked = sorted((w for w in NAMES if w != v), key=lambda w: -sc[w])[:6]
     rows = ["| most similar | score | shared neighbours |", "|---|---|---|"]
@@ -157,15 +157,15 @@ def text():
 
 
 def chart():
-    if state["measure"].startswith("Cosine"):
+    if state.measure.startswith("Cosine"):
         return None
-    return plotScatter(simcos, simnow, title=f"Similarity to {lbl(state['node'])}",
-                       xlabel="cosine (shared neighbours)", ylabel=state["measure"].split(" (")[0])
+    return plotScatter(simcos, simnow, title=f"Similarity to {lbl(state.node)}",
+                       xlabel="cosine (shared neighbours)", ylabel=state.measure.split(" (")[0])
 
 
 # ---- roles: average similarity within and between jobs and departments -------------------------------
 def roles_text():
-    measure = state["measure"]
+    measure = state.measure
     S = matrix(measure)
     job = {w: ORG.nodes[w]["job"] for w in NAMES}
     unit = {w: ORG.nodes[w]["unit"] for w in NAMES}
@@ -192,12 +192,10 @@ def roles_text():
 
 
 def show_roles(_=None):
-    for n in g.nodes:
-        n.color = JOBCOL[n.job]
-        n.strokecolor = "60,60,60"
-        n.width = n.height = 26
-    for e in g.edges:
-        e.color, e.width = "170,170,170", 1.5
+    g.nodes.color = job.map(JOBCOL)
+    g.nodes.strokecolor = "60,60,60"
+    g.nodes.size = 26
+    g.edges.color, g.edges.width = "170,170,170", 1.5
 
 
 def switch(title):
@@ -208,7 +206,7 @@ def switch(title):
 
 
 def slide(_):
-    if state["measure"].startswith("Regular"):
+    if state.measure.startswith("Regular"):
         recolour()
 
 

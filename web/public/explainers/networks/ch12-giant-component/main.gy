@@ -16,15 +16,13 @@ import networkx as nx
 
 N13 = 300
 NPL = 500
-mode = ["Degrees 1 and 3"]
+mode = "Degrees 1 and 3"
 shown = {"kind": None, "giant": set(), "n": 0, "S": 0.0, "second": 0, "k": {}}
 
 
 def stop_all():
-    for st in (cob, sweep13, sweeppl, dist):
-        if st.get("timer") is not None:
-            st["timer"].stop()
-            st["timer"] = None
+    for name in ("cob", "sweep13", "sweeppl", "dist"):
+        stopTimers(name)
 
 
 # ---- degrees 1 and 3: theory -------------------------------------------------------------------------
@@ -137,7 +135,7 @@ def look():
     big = shown["S"] >= 0.05
     for v in g.nodes:
         k = v.stubs
-        v.width = v.height = 7 + 4 * math.sqrt(k)
+        v.size = 7 + 4 * math.sqrt(k)
         v.labelvisible = false
         v.strokecolor = "40,40,40"
         if big and v.name in shown["giant"]:
@@ -151,7 +149,7 @@ def look():
 
 
 # ---- tab 1: degrees 1 and 3 ----------------------------------------------------------------------------
-sweep13 = {"timer": None, "rows": {}, "todo": []}
+sweep13 = {"rows": {}, "todo": []}
 
 
 def text13():
@@ -177,7 +175,7 @@ def text13():
 
 
 def chart13():
-    if mode[0] != "Degrees 1 and 3":
+    if mode != "Degrees 1 and 3":
         return None
     curve = [(p / 100, theory13(p / 100)[1]) for p in range(0, 101)]
     data = {"theory S": curve}
@@ -200,15 +198,14 @@ def sweep13_step():
 
 
 def run_sweep13():
-    if sweep13["timer"] is not None:
-        sweep13["timer"].stop()
+    stopTimers("sweep13")
     sweep13["todo"] = [(n, p / 20) for n in (300, 3000) for p in range(1, 21) if (n, p / 20) not in sweep13["rows"]]
     if sweep13["todo"]:
-        sweep13["timer"] = everyPaced(sweep13_step, slow=0.5, fast=0.12, ramp=3)
+        everyPaced(sweep13_step, slow=0.5, fast=0.12, ramp=3, name="sweep13")
 
 
 # ---- tab 2: solving u = g1(u) ------------------------------------------------------------------------
-cob = {"timer": None, "u": [0.0]}
+cob = {"u": [0.0]}
 
 
 def cob_paint():
@@ -219,8 +216,7 @@ def cob_paint():
         v.color = f"{int(150 + 100 * t)},{int(175 - 10 * t)},{int(215 - 165 * t)}"
         v.strokewidth = 2.5 if t > 0.5 else 0.5
         v.strokecolor = "40,40,40"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,110", 1.0, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,110", 1.0, "solid"
 
 
 def cob_step():
@@ -233,17 +229,13 @@ def cob_step():
 
 
 def run_cob():
-    if cob["timer"] is not None:
-        cob["timer"].stop()
     if len(cob["u"]) >= 25 or (len(cob["u"]) > 1 and abs(cob["u"][-1] - cob["u"][-2]) <= 1e-6):
         cob["u"] = [0.0]
-    cob["timer"] = everyPaced(cob_step, slow=1.0, fast=0.35, ramp=3)
+    everyPaced(cob_step, slow=1.0, fast=0.35, ramp=3, name="cob")      # replaces a running one
 
 
 def cob_reset():
-    if cob["timer"] is not None:
-        cob["timer"].stop()
-        cob["timer"] = None
+    stopTimers("cob")
     cob["u"] = [0.0]
     look()
 
@@ -266,7 +258,7 @@ def cob_text():
 
 
 def cob_chart():
-    if mode[0] != "Solve u = g₁(u)":
+    if mode != "Solve u = g₁(u)":
         return None
     p3 = p3s.value / 100
     curve = [(z / 50, g1_13(p3, z / 50)) for z in range(51)]
@@ -281,7 +273,7 @@ def cob_chart():
 
 
 # ---- tab 3: power laws ----------------------------------------------------------------------------------
-sweeppl = {"timer": None, "rows": {}, "todo": []}
+sweeppl = {"rows": {}, "todo": []}
 PL_CURVE = {}
 
 
@@ -305,7 +297,7 @@ def pl_text():
 
 
 def pl_chart():
-    if mode[0] != "Power laws":
+    if mode != "Power laws":
         return None
     if not PL_CURVE:
         for i in range(0, 41):
@@ -331,16 +323,15 @@ def sweeppl_step():
 
 
 def run_sweeppl():
-    if sweeppl["timer"] is not None:
-        sweeppl["timer"].stop()
+    stopTimers("sweeppl")
     sweeppl["todo"] = [(n, round(2.1 + 0.2 * i, 2)) for n in (500, 5000) for i in range(10)
                        if (n, round(2.1 + 0.2 * i, 2)) not in sweeppl["rows"]]
     if sweeppl["todo"]:
-        sweeppl["timer"] = everyPaced(sweeppl_step, slow=0.5, fast=0.15, ramp=3)
+        everyPaced(sweeppl_step, slow=0.5, fast=0.15, ramp=3, name="sweeppl")
 
 
 # ---- tab 4: diameter -----------------------------------------------------------------------------------
-dist = {"timer": None, "rows": [], "todo": [], "from": None}
+dist = {"rows": [], "todo": [], "from": None}
 SIZES = [100, 200, 400, 800, 1600, 3200, 6400]
 
 
@@ -369,11 +360,9 @@ def dist_step():
 
 
 def run_dist():
-    if dist["timer"] is not None:
-        dist["timer"].stop()
     dist["rows"] = []
     dist["todo"] = [(kind, n) for n in SIZES for kind in ("13", "pl")]
-    dist["timer"] = everyPaced(dist_step, slow=0.6, fast=0.3, ramp=2)
+    everyPaced(dist_step, slow=0.6, fast=0.3, ramp=2, name="dist")     # replaces a running one
 
 
 def rings_from_hub():
@@ -384,7 +373,7 @@ def rings_from_hub():
     heatMap(g.getNodeByName(hub))
     h = g.getNodeByName(hub)
     h.color, h.strokecolor, h.strokewidth = "255,230,60", "30,30,30", 3
-    h.width = h.height = h.width + 10
+    h.size = h.width + 10
     h.label, h.labelvisible = f"start, k = {h.stubs}", true
     dist["from"] = hub
 
@@ -411,7 +400,7 @@ def dist_text():
 
 
 def dist_chart():
-    if mode[0] != "Diameter" or not dist["rows"]:
+    if mode != "Diameter" or not dist["rows"]:
         return None
     c1 = 0.4 + 1.8
     c2 = 0.4 + 5.4 - c1
@@ -426,20 +415,21 @@ def dist_chart():
 
 # ---- wiring ------------------------------------------------------------------------------------------
 def p3_changed(v=None):
-    if mode[0] in ("Degrees 1 and 3", "Solve u = g₁(u)", "Diameter"):
+    if mode in ("Degrees 1 and 3", "Solve u = g₁(u)", "Diameter"):
         cob["u"] = [0.0]
         build("13")
-        if mode[0] == "Diameter":
+        if mode == "Diameter":
             rings_from_hub()
 
 
 def alpha_changed(v=None):
-    if mode[0] == "Power laws":
+    if mode == "Power laws":
         build("pl")
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_all()
     if title == "Power laws":
         if shown["kind"] != "pl":

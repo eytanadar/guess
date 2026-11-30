@@ -60,123 +60,115 @@ fromNetworkX(ROADS)
 INF = float("inf")
 
 
-def edge_of(u, v):
-    for e in g.edges:
-        if {e.node1.name, e.node2.name} == {u, v}:
-            return e
-
-
 def base():
-    for nd in g.nodes:
-        nd.width = nd.height = 22
-        nd.color = "190,195,205"
-        nd.strokecolor = "90,90,90"
-        nd.labelpos = "right"
-        nd.labelvisible = true
-        nd.label = nd.name
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,170", 2, "solid"
-        e.label = f"{e.km}"
-        e.labelvisible = true
-        e.arc = 38 if e.winding else 0
+    g.nodes.size = 22
+    g.nodes.color = "190,195,205"
+    g.nodes.strokecolor = "90,90,90"
+    g.nodes.labelpos = "right"
+    g.nodes.labelvisible = true
+    g.nodes.label = name
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,170", 2, "solid"
+    g.edges.label = lambda e: f"{e.km}"
+    g.edges.labelvisible = true
+    g.edges.arc = lambda e: 38 if e.winding else 0
 
 
 # ---- Dijkstra step by step -------------------------------------------------------------------------
-dk = {"src": "Ashby", "dist": {}, "pred": {}, "settled": [], "heap": [], "cur": None, "looked": [], "timer": None,
-      "log": []}
+dk = State(src="Ashby", dist={}, pred={}, settled=[], heap=[], cur=None, looked=[], timer=None, log=[])
 
 
 def dk_reset(src=None):
     dk_stop()
     if src is not None:
-        dk["src"] = src
-    s = dk["src"]
-    dk.update(dist={s: 0}, pred={}, settled=[], heap=[(0, s)], cur=None, looked=[], log=[])
+        dk.src = src
+    s = dk.src
+    dk.dist, dk.pred, dk.settled, dk.heap = {s: 0}, {}, [], [(0, s)]
+    dk.cur, dk.looked, dk.log = None, [], []
     clearMessages()
     dk_paint()
 
 
 def dk_step():
-    while dk["heap"] and dk["heap"][0][1] in dk["settled"]:
-        heapq.heappop(dk["heap"])                       # an out-of-date entry: skip it
-    if not dk["heap"]:
-        dk["cur"], dk["looked"] = None, []
-        dk["timer"] = None
+    while dk.heap and dk.heap[0][1] in dk.settled:
+        heapq.heappop(dk.heap)                       # an out-of-date entry: skip it
+    if not dk.heap:
+        dk.cur, dk.looked = None, []
+        dk.timer = None
         run_btn.text = "Run"
         dk_paint()
         return False
-    d, u = heapq.heappop(dk["heap"])
-    dk["settled"].append(u)
-    dk["cur"] = u
-    dk["log"].append((len(dk["settled"]), d, nx.shortest_path_length(ROADS, dk["src"], u)))
+    d, u = heapq.heappop(dk.heap)
+    dk.settled.append(u)
+    dk.cur = u
+    dk.log.append((len(dk.settled), d, nx.shortest_path_length(ROADS, dk.src, u)))
     looked = []
     for w in ROADS[u]:
-        if w in dk["settled"]:
+        if w in dk.settled:
             continue
         new = d + ROADS.edges[u, w]["km"]
-        better = new < dk["dist"].get(w, INF)
-        looked.append((w, new, better, dk["dist"].get(w, INF)))
+        better = new < dk.dist.get(w, INF)
+        looked.append((w, new, better, dk.dist.get(w, INF)))
         if better:
-            dk["dist"][w] = new
-            dk["pred"][w] = u
-            heapq.heappush(dk["heap"], (new, w))
-    dk["looked"] = looked
+            dk.dist[w] = new
+            dk.pred[w] = u
+            heapq.heappush(dk.heap, (new, w))
+    dk.looked = looked
     clearMessages()                                     # a dot along each road that gave a shorter route
     for w, new, better, old in looked:
         if better:
             sendMessage(g.getNodeByName(u), g.getNodeByName(w), duration=0.6)
     dk_paint()
-    return len(TOWNS) - len(dk["settled"]) + 1
+    return len(TOWNS) - len(dk.settled) + 1
 
 
 def dk_stop():
-    if dk["timer"] is not None:
-        dk["timer"].stop()
-        dk["timer"] = None
+    if dk.timer is not None:
+        dk.timer.stop()
+        dk.timer = None
     run_btn.text = "Run"
 
 
 def dk_play():
-    if dk["timer"] is not None:
+    if dk.timer is not None:
         dk_stop()
         return
-    if len(dk["settled"]) == len(TOWNS):
+    if len(dk.settled) == len(TOWNS):
         dk_reset()
-    dk["timer"] = everyPaced(dk_step, slow=1.2, fast=0.45, ramp=3)
+    dk.timer = everyPaced(dk_step, slow=1.2, fast=0.45, ramp=3)
     run_btn.text = "Pause"
 
 
 def dk_paint():
     base()
-    settled = set(dk["settled"])
+    settled = set(dk.settled)
     for nd in g.nodes:
         v = nd.name
-        d = dk["dist"].get(v)
+        d = dk.dist.get(v)
         if v in settled:
             nd.color, nd.strokecolor = "70,165,95", "30,90,45"
-            nd.width = nd.height = 30
+            nd.size = 30
             nd.label = f"{v}  {d}"
         elif d is not None:
             nd.color, nd.strokecolor = "250,205,90", "220,120,20"      # tentative: heard of, not settled
-            nd.width = nd.height = 26
+            nd.size = 26
             nd.label = f"{v}  {d}?"
         else:
             nd.label = f"{v}  ∞"
-    for w, u in dk["pred"].items():
-        e = edge_of(u, w)
+    for w, u in dk.pred.items():
+        e = edgeBetween(u, w)
         if w in settled:
             e.color, e.width = "50,140,70", 5                          # the shortest-path tree
         else:
             e.color, e.width, e.linestyle = "230,150,40", 3, "dashed"   # best route found so far
-    src = g.getNodeByName(dk["src"])
+    src = g.getNodeByName(dk.src)
     src.color, src.strokecolor = "30,30,30", "0,0,0"
-    src.width = src.height = 34
-    if dk["cur"] is not None:
-        cur = g.getNodeByName(dk["cur"])
+    src.size = 34
+    if dk.cur is not None:
+        cur = g.getNodeByName(dk.cur)
         cur.strokecolor = "230,30,30"
-        cur.width = cur.height = 40
-        for w, new, better, old in dk["looked"]:
-            e = edge_of(dk["cur"], w)
+        cur.size = 40
+        for w, new, better, old in dk.looked:
+            e = edgeBetween(dk.cur, w)
             if better:
                 e.color, e.width, e.linestyle = "240,120,20", 6, "flow"    # relaxed: a shorter route
             else:
@@ -185,29 +177,29 @@ def dk_paint():
 
 def queue_chips():
     best = {}
-    for d, v in dk["heap"]:
-        if v not in dk["settled"] and dk["dist"].get(v) == d:
+    for d, v in dk.heap:
+        if v not in dk.settled and dk.dist.get(v) == d:
             best[v] = d
     order = sorted(best, key=lambda v: (best[v], v))
     return " ".join(linkTo(g.getNodeByName(v), f"{v} {best[v]}") for v in order) or "*empty*"
 
 
 def dk_text():
-    s = dk["src"]
-    if not dk["settled"]:
+    s = dk.src
+    if not dk.settled:
         return (f"Start: **{s}** (black) at distance 0. *Run* or *Step* settles one town at a time. "
                 "*Click* a town to start from there. Numbers on roads are kilometres.\n\n"
                 f"Priority queue: {queue_chips()}")
-    u = dk["cur"]
+    u = dk.cur
     parts = []
-    for w, new, better, old in dk["looked"]:
+    for w, new, better, old in dk.looked:
         o = "∞" if old == INF else str(old)
-        parts.append(f"{w}: {dk['dist'][u]} + {ROADS.edges[u, w]['km']} = {new}" +
+        parts.append(f"{w}: {dk.dist[u]} + {ROADS.edges[u, w]['km']} = {new}" +
                      (f" < {o}, **update**" if better else f" ≥ {o}, no change"))
-    head = (f"Settled **{u}** at **{dk['dist'][u]} km** (red ring): it was the closest unsettled town, so no "
+    head = (f"Settled **{u}** at **{dk.dist[u]} km** (red ring): it was the closest unsettled town, so no "
             "other route can beat it. Relaxing its roads:\n\n" + ("; ".join(parts) or "nothing new") + "\n\n"
             if u is not None else "")
-    done = len(dk["settled"]) == len(TOWNS)
+    done = len(dk.settled) == len(TOWNS)
     tail = ("**Finished.** The green edges form the shortest-path tree from " + s + ". Settled towns (green) were "
             "taken in order of distance: see the chart." if done else
             "Green: settled. Yellow with *?*: a tentative distance, which may still shrink. Grey: not reached.")
@@ -215,35 +207,33 @@ def dk_text():
 
 
 def dk_chart():
-    if not dk["log"]:
+    if not dk.log:
         return None
-    return plotLine({"distance (km) when settled": [(k, d) for k, d, h in dk["log"]]},
+    return plotLine({"distance (km) when settled": [(k, d) for k, d, h in dk.log]},
                     title="Towns are settled in order of distance", xlabel="settling step", ylabel="km", dots=true)
 
 
 # ---- hops against kilometres ------------------------------------------------------------------------
-route = {"to": None}
+route = State(to=None)
 
 
 def route_paint():
     base()
     clearMessages()
-    s, t = dk["src"], route["to"]
+    s, t = dk.src, route.to
     src = g.getNodeByName(s)
-    src.color, src.width, src.height = "30,30,30", 34, 34
+    src.color, src.size = "30,30,30", 34
     if t is None:
         return
     hop = nx.shortest_path(ROADS, s, t)
     km = nx.shortest_path(ROADS, s, t, weight="km")
-    for a, b in zip(hop, hop[1:]):
-        e = edge_of(a, b)
-        e.color, e.width, e.linestyle = "70,130,230", 6, "dashed"
-    for a, b in zip(km, km[1:]):
-        e = edge_of(a, b)
+    e = pathEdges(hop)
+    e.color, e.width, e.linestyle = "70,130,230", 6, "dashed"
+    for e in pathEdges(km):
         both = e.linestyle == "dashed"
         e.color, e.width, e.linestyle = ("120,90,200" if both else "50,160,80"), 6, "flow"
     tn = g.getNodeByName(t)
-    tn.color, tn.strokecolor, tn.width, tn.height = "230,60,50", "120,0,0", 34, 34
+    tn.color, tn.strokecolor, tn.size = "230,60,50", "120,0,0", 34
     sec = 6.0 / max(km_of(hop), km_of(km))              # a race at one speed: the longer route takes 6 s
     for p, col in ((hop, "70,130,230"), (km, "50,160,80")):
         t0 = 0
@@ -254,9 +244,9 @@ def route_paint():
 
 
 def route_click(nd):
-    if nd.name == dk["src"]:
+    if nd.name == dk.src:
         return
-    route["to"] = nd.name
+    route.to = nd.name
     route_paint()
 
 
@@ -275,7 +265,7 @@ def surprising():
             if best is None or score > best[0]:
                 best = (score, s, t)
     dk_reset(best[1])
-    route["to"] = best[2]
+    route.to = best[2]
     route_paint()
 
 
@@ -284,7 +274,7 @@ def km_of(p):
 
 
 def route_text():
-    s, t = dk["src"], route["to"]
+    s, t = dk.src, route.to
     if t is None:
         return (f"From **{s}** (black). *Click* a destination to compare the route with the fewest roads "
                 "(breadth-first search, blue dashed) with the shortest in kilometres (Dijkstra, green, moving). A dot "
@@ -305,7 +295,7 @@ def route_text():
 
 # ---- cost: a plain list against a heap ------------------------------------------------------------------
 SIZES = [25, 50, 100, 200, 400]
-cost = {"rows": [], "timer": None}
+cost = State(rows=[], timer=None)
 
 
 def count_dijkstra(H, s, heap_based):
@@ -347,9 +337,9 @@ def count_dijkstra(H, s, heap_based):
 
 
 def cost_step():
-    k = len(cost["rows"])
+    k = len(cost.rows)
     if k >= len(SIZES):
-        cost["timer"] = None
+        cost.timer = None
         return False
     n = SIZES[k]
     H = nx.random_geometric_graph(n, math.sqrt(6 / (math.pi * n)), seed=k)
@@ -357,27 +347,27 @@ def cost_step():
         H.edges[u, v]["weight"] = math.dist(H.nodes[u]["pos"], H.nodes[v]["pos"])
     big = max(nx.connected_components(H), key=len)
     s = min(big)
-    cost["rows"].append((n, count_dijkstra(H, s, False), count_dijkstra(H, s, True)))
+    cost.rows.append((n, count_dijkstra(H, s, False), count_dijkstra(H, s, True)))
     return len(SIZES) - k - 1
 
 
 def simulate_cost():
-    if cost["timer"] is None:
-        cost["rows"] = []
-        cost["timer"] = everyPaced(cost_step, slow=0.8, fast=0.4, ramp=2)
+    if cost.timer is None:
+        cost.rows = []
+        cost.timer = everyPaced(cost_step, slow=0.8, fast=0.4, ramp=2)
 
 
 def cost_chart():
-    if not cost["rows"]:
+    if not cost.rows:
         return None
-    return plotLine({"plain list: scan for the minimum": [(n, a) for n, a, b in cost["rows"]],
-                     "binary heap": [(n, b) for n, a, b in cost["rows"]]},
+    return plotLine({"plain list: scan for the minimum": [(n, a) for n, a, b in cost.rows],
+                     "binary heap": [(n, b) for n, a, b in cost.rows]},
                     title="Steps for Dijkstra's algorithm", xlabel="towns n (sparse road maps)", ylabel="steps",
                     log=true, dots=true)
 
 
 def cost_text():
-    rows = cost["rows"]
+    rows = cost.rows
     if len(rows) < 2:
         return ("*Simulate* runs Dijkstra on random road maps of growing size, counting steps two ways: finding the "
                 "closest unsettled town by scanning a plain list (n steps each time, so O(n²) in all), or keeping "
@@ -390,18 +380,18 @@ def cost_text():
 
 
 # ---- wiring ----------------------------------------------------------------------------------------
-mode = ["Dijkstra"]
+view = State(mode="Dijkstra")
 
 
 def click(nd):
-    if mode[0] == "Dijkstra":
+    if view.mode == "Dijkstra":
         dk_reset(nd.name)
-    elif mode[0] == "Fewest roads or fewest km":
+    elif view.mode == "Fewest roads or fewest km":
         route_click(nd)
 
 
 def switch(title):
-    mode[0] = title
+    view.mode = title
     dk_stop()
     clearMessages()
     if title == "Dijkstra":

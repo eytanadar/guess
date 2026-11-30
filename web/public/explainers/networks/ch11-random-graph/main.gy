@@ -15,11 +15,10 @@ import math
 import random
 import networkx as nx
 
-st = {"n": 50, "c": 3.0, "model": "G(n, p)", "seed": 1, "edges": [], "k": 0, "timer": None,
-      "sim": None, "simtimer": None, "csim": [], "ctimer": None}
+st = State(n=50, c=3.0, model="G(n, p)", seed=1, edges=[], k=0, timer=None, sim=None, csim=[])
 REAL = {"Les Misérables (77 characters)": "lesmis.gdf", "Karate club (34 people)": "karate.gdf",
         "Dolphins (62 dolphins)": "dolphins.gdf", "Florentine families (15 families)": "florentine.gdf"}
-mode = ["Build it"]
+mode = "Build it"
 play_btn = None                            # the play button, made with the panel below
 Node.born = 0                              # the step at which each node and edge appears (revealUpTo)
 Edge.born = 0
@@ -64,21 +63,20 @@ def draw_edges(n, c, model, seed):
 def build(v=None):
     stop_timers()
     n, c = int(nslider.value), float(cslider.value)
-    st.update(n=n, c=c, k=0)
-    st["edges"] = draw_edges(n, c, st["model"], st["seed"])
+    st.n, st.c, st.k = n, c, 0
+    st.edges = draw_edges(n, c, st.model, st.seed)
     remove(list(g.nodes))
     nodes = [addNode(f"r{i}", label=str(i)) for i in range(n)]
-    for k, (i, j) in enumerate(st["edges"]):
+    for k, (i, j) in enumerate(st.edges):
         e = addEdge(nodes[i], nodes[j])
         e.born = k + 1
-    for v_ in nodes:
-        v_.born = 0
+    g.nodes.born = 0
     frLayout()
     binPackLayout(false)                   # the pieces packed side by side,
     noverlapLayout(margin=6)               # then no node on top of another
     look()
     center(g.nodes)                        # frame the finished network before hiding its edges
-    st["k"] = 0
+    st.k = 0
     revealUpTo(0)
     look()
 
@@ -86,22 +84,19 @@ def build(v=None):
 def look():
     deg = shown_degrees()
     top = max(deg) if deg else 1
-    for v_ in g.nodes:
-        k = deg[int(v_.name[1:])]
-        v_.width = v_.height = 10 + 14 * math.sqrt(k / max(1, top))
-        v_.color = "150,190,240"
-        v_.strokecolor = "50,60,80"
-        v_.strokewidth = 0
-        v_.labelvisible = false
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,150", 1.3, "solid"
-    if mode[0] == "Clustering":
+    g.nodes.size = lambda v_: 10 + 14 * math.sqrt(deg[int(v_.name[1:])] / max(1, top))
+    g.nodes.color = "150,190,240"
+    g.nodes.strokecolor = "50,60,80"
+    g.nodes.strokewidth = 0
+    g.nodes.labelvisible = false
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,150", 1.3, "solid"
+    if mode == "Clustering":
         mark_triangles()
 
 
 def shown_degrees():
-    deg = [0] * st["n"]
-    for i, j in st["edges"][:st["k"]]:
+    deg = [0] * st.n
+    for i, j in st.edges[:st.k]:
         deg[i] += 1
         deg[j] += 1
     return deg
@@ -109,64 +104,65 @@ def shown_degrees():
 
 # ---- build it, edge by edge ------------------------------------------------------------------------
 def add_one():
-    if st["k"] >= len(st["edges"]):
+    if st.k >= len(st.edges):
         return False
-    st["k"] += 1
+    st.k += 1
     look()
-    for x in revealUpTo(st["k"]):          # the new edge and its two ends, highlighted
+    for x in revealUpTo(st.k):          # the new edge and its two ends, highlighted
         if hasattr(x, "node1"):
             x.color, x.width, x.linestyle = "245,150,40", 3.5, "flow"
-            for end in (x.node1, x.node2):
+            for end in x:
                 end.color, end.strokecolor, end.strokewidth = "255,205,90", "120,60,0", 2.5
-    return len(st["edges"]) - st["k"]
+    return len(st.edges) - st.k
 
 
 def play():
-    if st["timer"] is not None and st["timer"].running:
-        st["timer"].stop()
-        st["timer"] = None
+    if st.timer is not None and st.timer.running:
+        st.timer.stop()
+        st.timer = None
         play_btn.text = "Add edges one at a time"
         return
-    if st["k"] >= len(st["edges"]):
-        st["k"] = 0
+    if st.k >= len(st.edges):
+        st.k = 0
         revealUpTo(0)
-    st["timer"] = everyPaced(add_one, steps=len(st["edges"]) - st["k"] + 1, slow=0.7, fast=0.05, ramp=4)
+    st.timer = everyPaced(add_one, steps=len(st.edges) - st.k + 1, slow=0.7, fast=0.05, ramp=4)
     play_btn.text = "Pause"
 
 
 def all_edges():
     stop_timers()
-    st["k"] = len(st["edges"])
-    revealUpTo(st["k"])
+    st.k = len(st.edges)
+    revealUpTo(st.k)
     look()
 
 
 def new_graph():
-    st["seed"] += 1
+    st.seed += 1
     build()
 
 
 def pick_model(v):
-    st["model"] = v
+    st.model = v
     build()
 
 
 def stop_timers():
-    for key in ("timer", "simtimer", "ctimer"):
-        if st[key] is not None:
-            st[key].stop()
-            st[key] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    stopTimers("sim")
+    stopTimers("csim")
     if play_btn is not None:
         play_btn.text = "Add edges one at a time"
 
 
 def build_text():
-    n, c, k = st["n"], st["c"], st["k"]
+    n, c, k = st.n, st.c, st.k
     total = n * (n - 1) // 2
     p = c / (n - 1)
     shown = 2 * k / n
-    m_all = len(st["edges"])
-    if st["model"] == "G(n, p)":
+    m_all = len(st.edges)
+    if st.model == "G(n, p)":
         how = (f"Each of the **{total}** pairs got its own coin toss with p = c/(n−1) = **{p:.4f}**, so the number "
                f"of edges is itself random: expected {p * total:.1f}, this time **{m_all}**.")
     else:
@@ -189,10 +185,10 @@ def binomial(n, p, k):
 
 
 def degree_chart():
-    if mode[0] != "Degrees":
+    if mode != "Degrees":
         return None
-    n, c = st["n"], st["c"]
-    deg = shown_degrees() if st["k"] else [0] * n
+    n, c = st.n, st.c
+    deg = shown_degrees() if st.k else [0] * n
     kmax = max(max(deg), int(c + 4 * math.sqrt(c) + 3))
     counts = [0] * (kmax + 1)
     for d in deg:
@@ -200,7 +196,7 @@ def degree_chart():
     data = {"this network": [(k, counts[k] / n) for k in range(kmax + 1)],
             "Poisson e^−c c^k / k!": [(k, poisson(c, k)) for k in range(kmax + 1)],
             "binomial(n−1, p)": [(k, binomial(n - 1, c / (n - 1), k)) for k in range(kmax + 1)]}
-    sim = st["sim"]
+    sim = st.sim
     if sim and sim["graphs"]:
         tot = sum(sim["hist"].values())
         data[f"{sim['graphs']} graphs, n = {sim['n']}"] = [(k, sim["hist"].get(k, 0) / tot) for k in range(kmax + 1)]
@@ -210,14 +206,14 @@ def degree_chart():
 
 def run_degree_sim():
     stop_timers()
-    st["sim"] = {"n": 1000, "graphs": 0, "hist": {}, "rnd": random.Random(7)}
-    st["simtimer"] = everyPaced(degree_sim_step, steps=20, slow=0.6, fast=0.15, ramp=3)
+    st.sim = {"n": 1000, "graphs": 0, "hist": {}, "rnd": random.Random(7)}
+    everyPaced(degree_sim_step, steps=20, slow=0.6, fast=0.15, ramp=3, name="sim")
 
 
 def degree_sim_step():
-    sim = st["sim"]
+    sim = st.sim
     for _ in range(5):                         # five graphs of 1000 nodes a step
-        G = nx.fast_gnp_random_graph(sim["n"], st["c"] / (sim["n"] - 1), seed=sim["rnd"].randrange(10**9))
+        G = nx.fast_gnp_random_graph(sim["n"], st.c / (sim["n"] - 1), seed=sim["rnd"].randrange(10**9))
         for _v, d in G.degree():
             sim["hist"][d] = sim["hist"].get(d, 0) + 1
         sim["graphs"] += 1
@@ -225,27 +221,27 @@ def degree_sim_step():
 
 
 def degree_text():
-    n, c = st["n"], st["c"]
+    n, c = st.n, st.c
     deg = shown_degrees()
     mean = sum(deg) / n
     var = sum((d - mean) ** 2 for d in deg) / n
     out = (f"Mean degree **{mean:.2f}**, variance **{var:.2f}**. For a Poisson distribution the two are equal "
            f"(both c = {c:g}). With n = {n} the exact distribution is binomial; already it is hard to tell from the "
            "Poisson curve, and it gets closer as n grows. Few nodes are far from c: no hubs.")
-    sim = st["sim"]
+    sim = st.sim
     if sim and sim["graphs"]:
         tot = sum(sim["hist"].values())
         m1 = sum(k * v for k, v in sim["hist"].items()) / tot
         m2 = sum(k * k * v for k, v in sim["hist"].items()) / tot
         out += (f"\n\n**Simulated:** {sim['graphs']} graphs of {sim['n']} nodes: mean **{m1:.3f}**, variance "
                 f"**{m2 - m1 * m1:.3f}**.")
-    if not st["k"]:
+    if not st.k:
         out = "*Add some edges first (the first tab), or press **Show all edges** there.*\n\n" + out
     return out
 
 
 # ---- clustering ------------------------------------------------------------------------------------
-real_choice = [list(REAL)[0]]
+real_choice = list(REAL)[0]
 REAL_CACHE = {}
 
 
@@ -262,13 +258,14 @@ def real_stats(name):
 
 
 def pick_real(v):
-    real_choice[0] = v
+    global real_choice
+    real_choice = v
 
 
 def current_graph():
     G = nx.Graph()
-    G.add_nodes_from(range(st["n"]))
-    G.add_edges_from(st["edges"][:st["k"]])
+    G.add_nodes_from(range(st.n))
+    G.add_edges_from(st.edges[:st.k])
     return G
 
 
@@ -290,12 +287,12 @@ def mark_triangles():
 
 def clustering_text():
     G = current_graph()
-    n, c = st["n"], st["c"]
+    n, c = st.n, st.c
     C = nx.transitivity(G) if G.number_of_edges() else 0.0
     tris = sum(nx.triangles(G).values()) // 3
-    r = real_stats(real_choice[0])
+    r = real_stats(real_choice)
     rows = ["| | n | m | max degree | C | C for random edges |", "|---|---|---|---|---|---|",
-            f"| {real_choice[0].split(' (')[0]} | {r['n']} | {r['m']} | {r['kmax']} | **{r['C']:.3f}** | "
+            f"| {real_choice.split(' (')[0]} | {r['n']} | {r['m']} | {r['kmax']} | **{r['C']:.3f}** | "
             f"{r['Crand']:.3f} |",
             f"| this random graph | {n} | {G.number_of_edges()} | {max(dict(G.degree()).values()) if n else 0} | "
             f"**{C:.3f}** | {c / (n - 1):.3f} (= c/(n−1)) |"]
@@ -309,36 +306,37 @@ def clustering_text():
 
 def run_c_sim():
     stop_timers()
-    st["csim"] = []
-    st["ctimer"] = everyPaced(c_sim_step, steps=7, slow=0.8, fast=0.3, ramp=2)
+    st.csim = []
+    everyPaced(c_sim_step, steps=7, slow=0.8, fast=0.3, ramp=2, name="csim")
 
 
 def c_sim_step():
     sizes = [50, 100, 200, 400, 800, 1600, 3200]
-    i = len(st["csim"])
+    i = len(st.csim)
     if i >= len(sizes):
         return False
     n = sizes[i]
     rnd = random.Random(n)
     vals = [nx.transitivity(nx.fast_gnp_random_graph(n, 4 / (n - 1), seed=rnd.randrange(10**9))) for _ in range(3)]
-    st["csim"].append((n, sum(vals) / len(vals)))
-    return len(sizes) - len(st["csim"])
+    st.csim.append((n, sum(vals) / len(vals)))
+    return len(sizes) - len(st.csim)
 
 
 def c_chart():
-    if mode[0] != "Clustering":
+    if mode != "Clustering":
         return None
-    if not st["csim"]:
+    if not st.csim:
         return None
-    pts = [(n, max(Cv, 1e-4)) for n, Cv in st["csim"]]
-    theory = [(n, 4 / (n - 1)) for n, _ in st["csim"]]
+    pts = [(n, max(Cv, 1e-4)) for n, Cv in st.csim]
+    theory = [(n, 4 / (n - 1)) for n, _ in st.csim]
     return plotLine({"measured, c = 4": pts, "c/(n−1)": theory}, title="Clustering against network size",
                     xlabel="n", ylabel="C", log=true, dots=true, dashed=["c/(n−1)"])
 
 
 # ---- wiring ------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_timers()
     look()
 
@@ -372,4 +370,4 @@ Every pair of nodes is joined by chance, independently of the rest."""),
     sizes={"right": 420},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"{st['n']} nodes · {st['k']} of {len(st['edges'])} edges shown · {st['model']}"))
+ui.statusbar(Label(lambda: f"{st.n} nodes · {st.k} of {len(st.edges)} edges shown · {st.model}"))

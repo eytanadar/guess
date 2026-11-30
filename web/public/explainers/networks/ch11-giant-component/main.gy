@@ -19,7 +19,7 @@ import networkx as nx
 
 N = 200
 CMAX = 4.0
-mode = ["Phase transition"]
+mode = "Phase transition"
 Node.born = 0.0
 Edge.born = 0.0
 st = {"c": 0.5, "pairs": [], "seen": {}, "timer": None, "prev": 0.0, "sim": [], "simtimer": None,
@@ -52,9 +52,8 @@ def build():
     st["pairs"] = pairs
     remove(list(g.nodes))
     nodes = [addNode(f"p{i}", label=str(i)) for i in range(N)]
-    for v in nodes:
-        v.born = 0.0
-        v.labelvisible = false
+    g.nodes.born = 0.0
+    g.nodes.labelvisible = false
     for i, j, when in pairs:
         e = addEdge(nodes[i], nodes[j])
         e.born = when
@@ -96,13 +95,13 @@ def show(c=None):
         i = int(v.name[1:])
         if i in big and len(big) > 1:
             v.color, v.strokecolor, v.strokewidth = ORANGE, ORANGE_EDGE, 1.5
-            v.width = v.height = 14
+            v.size = 14
         elif i in second:
             v.color, v.strokecolor, v.strokewidth = BLUE, "20,70,110", 1.5
-            v.width = v.height = 11
+            v.size = 11
         else:
             v.color, v.strokecolor, v.strokewidth = "175,185,205", "70,70,80", 0
-            v.width = v.height = 8
+            v.size = 8
     for e in g.edges:
         if not e.visible:
             continue
@@ -139,24 +138,24 @@ def sweep():
     stop_all()
     st["prev"] = 0.0
     st["seen"] = {}
-    sweep_state["c"] = 0.0
+    sweep_state.c = 0.0
     show(0.0)
     st["timer"] = everyPaced(sweep_step, steps=81, slow=0.8, fast=0.12, ramp=6)
     sweep_btn.text = "Pause"
 
 
-sweep_state = {"c": 0.0}
+sweep_state = State(c=0.0)
 
 
 def sweep_step():
-    sweep_state["c"] = round(sweep_state["c"] + 0.05, 2)
-    if sweep_state["c"] > CMAX:
+    sweep_state.c = round(sweep_state.c + 0.05, 2)
+    if sweep_state.c > CMAX:
         sweep_btn.text = "Sweep c from 0 to 4"
         show(st["c"])                      # the sweep is over: clear the last flash
         return False
-    cslider.value = sweep_state["c"]
-    show(sweep_state["c"])
-    return int(round((CMAX - sweep_state["c"]) / 0.05))
+    cslider.value = sweep_state.c
+    show(sweep_state.c)
+    return int(round((CMAX - sweep_state.c) / 0.05))
 
 
 def transition_text():
@@ -178,7 +177,7 @@ def transition_text():
 
 
 def transition_chart():
-    if mode[0] != "Phase transition":
+    if mode != "Phase transition":
         return None
     seen = sorted(st["seen"].items())
     curve = [(k / 20, theory_S(k / 20)) for k in range(0, 81)]
@@ -218,7 +217,7 @@ def sim_step():
 
 
 def sim_chart():
-    if mode[0] != "Simulate" or not st["sim"]:
+    if mode != "Simulate" or not st["sim"]:
         return None
     data = {"theory": [(k / 20, theory_S(k / 20)) for k in range(0, 61)]}
     for i, n in enumerate(SIZES):
@@ -257,7 +256,7 @@ def cob_step():
 
 
 def cob_chart():
-    if mode[0] != "Solving for S":
+    if mode != "Solving for S":
         return None
     c = st["c"]
     data = {"y = 1 − e^(−cS)": [(k / 50, 1 - math.exp(-c * k / 50)) for k in range(51)],
@@ -304,7 +303,8 @@ def one_text():
 
 # ---- wiring ------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_all()
     show()
 

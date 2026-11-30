@@ -17,7 +17,7 @@ DATA = {"Les Misérables (characters)": "lesmis.gdf", "Karate club (friendships)
         "US airports (routes)": "us-airports.gdf", "C. elegans neurons": "celegans-neural.gdf"}
 net = {"choice": None, "G": None, "giant": set(), "n": 0, "c": 0.0, "ell": None, "diam": None, "names": {}}
 MEASURED = {}                      # dataset -> (n of the giant component, mean distance), for the growth chart
-mode = ["Rings"]
+mode = "Rings"
 
 
 def stop_all():
@@ -62,15 +62,13 @@ def exact_stats():
 
 def base():
     small = len(g.nodes) <= 80
-    for v in g.nodes:
-        v.width = v.height = 16 if small else 11
-        v.color = "170,185,210" if v.name in net["giant"] else "205,205,205"
-        v.strokecolor = "90,90,90"
-        v.strokewidth = 0
-        v.labelvisible = false
-        v.labelpos = "inside"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "160,160,160,90", 1.0, "solid"
+    g.nodes.size = 16 if small else 11
+    g.nodes.color = lambda v: "170,185,210" if v.name in net["giant"] else "205,205,205"
+    g.nodes.strokecolor = "90,90,90"
+    g.nodes.strokewidth = 0
+    g.nodes.labelvisible = false
+    g.nodes.labelpos = "inside"
+    g.edges.color, g.edges.width, g.edges.linestyle = "160,160,160,90", 1.0, "solid"
 
 
 def node_label(v):
@@ -96,7 +94,7 @@ def show_rings(v, upto=None):
         if d is None or d > upto:
             m.color = "215,215,215"
             continue
-        m.width = m.height = (22 if small else 14) if d < upto else (30 if small else 20)
+        m.size = (22 if small else 14) if d < upto else (30 if small else 20)
         if small or d == upto:
             m.label = str(d)
             m.labelvisible = true
@@ -107,7 +105,7 @@ def show_rings(v, upto=None):
             e.color = "235,120,30" if out else "120,120,120,160"
             e.width = 3 if out else 1.4
             e.linestyle = "flow" if out else "solid"
-    v.width = v.height = 40
+    v.size = 40
     v.color = "250,200,40"
     v.strokecolor = "20,20,20"
     v.strokewidth = 4
@@ -159,7 +157,7 @@ def rings_text():
 
 
 def rings_chart():
-    if rings["centre"] is None or mode[0] != "Rings":
+    if rings["centre"] is None or mode != "Rings":
         return None
     counts = {}
     for d in rings["dist"].values():
@@ -236,7 +234,7 @@ def pairs_text():
 
 
 def pairs_chart():
-    if not pairs["total"] or mode[0] != "All pairs":
+    if not pairs["total"] or mode != "All pairs":
         return None
     return plotLine({"share of pairs": [(d, k / pairs["total"]) for d, k in sorted(pairs["counts"].items())]},
                     title="How far apart are pairs of nodes?", xlabel="distance (hops)", ylabel="share of pairs",
@@ -325,7 +323,7 @@ def growth_text():
 
 
 def growth_chart():
-    if mode[0] != "Grows like log n":
+    if mode != "Grows like log n":
         return None
     data = {}
     if growth["rows"]:
@@ -351,7 +349,7 @@ def game_mark():
     for key, col in (("a", "60,170,90"), ("b", "200,30,30")):            # start green, end red
         if game[key]:
             v = g.getNodeByName(game[key])
-            v.width = v.height = 34
+            v.size = 34
             v.color = col
             v.strokecolor = "20,20,20"
             v.strokewidth = 4
@@ -384,13 +382,12 @@ def reveal():
     d = len(path) - 1
     game["log"].append((int(guess.value), d))
     game_mark()
-    on = set(zip(path, path[1:])) | set(zip(path[1:], path))
-    for e in g.edges:
-        if (e.node1.name, e.node2.name) in on:
-            e.color, e.width, e.linestyle = "235,120,30", 4, "flow"
+    for u, w in zip(path, path[1:]):
+        on = edgeBetween(u, w)                  # every edge joining them, either direction
+        on.color, on.width, on.linestyle = "235,120,30", 4, "flow"
     for u in path[1:-1]:
         v = g.getNodeByName(u)
-        v.width = v.height = 24
+        v.size = 24
         v.color = "250,200,40"
         v.label = node_label(v)
         v.labelvisible = true
@@ -418,18 +415,19 @@ def game_text():
 
 # ---- wiring ------------------------------------------------------------------------------------------
 def click(v):
-    if mode[0] == "Rings":
+    if mode == "Rings":
         if rings["timer"] is not None:
             rings["timer"].stop()
             rings["timer"] = None
         if v.name in net["G"]:
             show_rings(v)
-    elif mode[0] == "Six degrees":
+    elif mode == "Six degrees":
         game_click(v)
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     if tour["timer"] is not None:            # leaving mid-tour: go back to the network that was chosen
         back = tour["back"]
         stop_all()

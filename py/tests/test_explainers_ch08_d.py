@@ -60,7 +60,7 @@ def test_simulate_shortest_against_any():
     a = App("ch08-maxflow")
     _tab(a, "Which path?")
     a.press("Simulate: shortest paths against any paths")
-    rows = a.ev("sim['rows']")
+    rows = a.ev("sim.rows")
     assert len(rows) == 4 and all(b <= d for _, b, d in rows)
     assert a.ev("sim_chart()") is not None and "paths when taking the shortest" in a.markdown()
 
@@ -78,7 +78,7 @@ def test_node_independent_paths_by_splitting():
     # choose new ends by clicking: v2 then v8
     a.click("v2i")
     a.click("v8o")
-    assert a.ev("ends['a']") == "v2" and a.ev("ends['b']") == "v8"
+    assert a.ev("ends.a") == "v2" and a.ev("ends.b") == "v8"
     a.press("Next step")
     assert "Augmenting path 1" in a.markdown()
     a.press("Play")

@@ -14,7 +14,7 @@ G = toNetworkX()
 NODE = {n.name: n for n in g.nodes}
 IN = {v: [(u, G[u][v].get("weight", 1)) for u in G.predecessors(v)] for v in G}
 theta = Slider(1, 12, 4, 1, label="threshold (input weight needed to fire)")
-sim = State(firing=set(), resting=set(), ever=set(), t=0, trace=[], timer=None)
+sim = State(firing=set(), resting=set(), ever=set(), t=0, trace=[])
 sweep = []
 
 
@@ -36,8 +36,8 @@ def step():
     sim.t += 1
     sim.trace.append((sim.t, len(new)))
     paint_brain()
-    if not new and sim.timer is not None:
-        stop()
+    if not new and go.playing:
+        go.pause()
 
 
 def paint_brain():
@@ -78,19 +78,8 @@ def brain_step():
     return len(sim.firing) if sim.firing else False
 
 
-def play():
-    if sim.timer is None:
-        sim.timer = everyPaced(brain_step, slow=1.0, fast=0.3)
-        go.text = "Pause"
-    else:
-        stop()
-
-
 def stop():
-    if sim.timer is not None:
-        sim.timer.stop()
-        sim.timer = None
-    go.text = "Play"
+    go.pause()
 
 
 def reach(th, seeds):
@@ -146,7 +135,7 @@ def status():
 
 
 graphevents.clickNode = click
-go = Button("Play", onClick=play)
+go = PlayButton(brain_step, text="Play", paced=True, slow=1.0, fast=0.3)
 paint_brain()
 hoverFields("label", "indegree", "outdegree")
 constantLabelSize(size=14)     # labels keep a readable size on screen at any zoom

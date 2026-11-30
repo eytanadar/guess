@@ -84,7 +84,7 @@ def compare_all():
 
 
 def compare_table():
-    if mode[0] != "Many networks":
+    if mode != "Many networks":
         return ""
     if not cmp_["rows"]:
         return "*Compare the networks* to fill in the table, one network at a time."
@@ -114,7 +114,7 @@ def show_network(choice):
         n.labelvisible = false
         big = n.name in biggest
         n.color = "90,120,210" if big else "235,140,40"
-        n.width = n.height = 8 if big else 12
+        n.size = 8 if big else 12
         n.strokewidth = 0 if big else 1.5
         n.strokecolor = "120,60,0"
     g.edges.color = "150,150,150,90"
@@ -127,7 +127,7 @@ def show_network(choice):
 
 
 def pieces_text():
-    if mode[0] != "Many networks":
+    if mode != "Many networks":
         return ""
     r = cmp_["rows"].get(cmp_["shown"])
     if r is None:
@@ -146,7 +146,7 @@ def pieces_text():
 
 
 def sizes_chart():
-    if mode[0] != "Many networks":
+    if mode != "Many networks":
         return None
     r = cmp_["rows"].get(cmp_["shown"])
     if r is None or len(r["sizes"]) < 2:
@@ -210,8 +210,8 @@ def bowtie_positions():
 POS = bowtie_positions()
 for n in g.nodes:
     n.x, n.y = POS[n.name]
-colour_by = ["Part of the bow tie"]
-tie = {"timer": None, "path": [], "i": 0, "note": "", "picked": None}
+colour_by = "Part of the bow tie"
+tie = {"path": [], "i": 0, "note": "", "picked": None}
 
 
 def edge_kind(u, v):
@@ -229,18 +229,18 @@ EKCOL = {"in→core": "235,140,40,90", "core→out": "50,165,90,90", "core": "13
 
 
 def paint_tie():
-    for n in g.nodes:
-        n.labelvisible = false
-        n.strokewidth = 0
-        n.strokecolor = "60,60,60"
-        n.width = n.height = 7 + 1.4 * math.sqrt(B.degree(n.name))
-        n.color = COL[PART[n.name]] if colour_by[0].startswith("Part") else LEANCOL[LEAN[n.name]]
+    g.nodes.labelvisible = false
+    g.nodes.strokewidth = 0
+    g.nodes.strokecolor = "60,60,60"
+    g.nodes.size = lambda n: 7 + 1.4 * math.sqrt(B.degree(n.name))
+    g.nodes.color = lambda n: COL[PART[n.name]] if colour_by.startswith("Part") else LEANCOL[LEAN[n.name]]
     for e in g.edges:
         e.color, e.width, e.linestyle = EKCOL[edge_kind(e.node1.name, e.node2.name)], 1, "solid"
 
 
 def pick_colour(v):
-    colour_by[0] = v
+    global colour_by
+    colour_by = v
     paint_tie()
 
 
@@ -260,7 +260,7 @@ def follow_path():
     tie["i"] = 0
     paint_tie()
     tie["note"] = ""
-    tie["timer"] = everyPaced(path_step, steps=len(tie["path"]), slow=1.0, fast=0.5, ramp=1)
+    everyPaced(path_step, steps=len(tie["path"]), slow=1.0, fast=0.5, ramp=1, name="tie")
 
 
 def path_step():
@@ -270,7 +270,7 @@ def path_step():
         return False
     v = p[i]
     n = g.getNodeByName(v)
-    n.width = n.height = 22
+    n.size = 22
     n.strokewidth, n.strokecolor = 4, "250,210,60"
     n.labelvisible = true
     n.label = ADDR[v][:28]
@@ -285,7 +285,7 @@ def path_step():
 
 
 def tie_text():
-    if mode[0] != "Bow tie":
+    if mode != "Bow tie":
         return ""
     n = len(B)
     rows = ["| part | blogs | share | the Web, 1999 |", "|---|---|---|---|"]
@@ -307,7 +307,7 @@ def tie_text():
 
 
 # ---- reach from one blog --------------------------------------------------------------------------------
-reach = {"timer": None, "src": None, "fwd": [], "bwd": [], "step": 0, "outset": set(), "inset": set(),
+reach = {"src": None, "fwd": [], "bwd": [], "step": 0, "outset": set(), "inset": set(),
          "curve": {"out": [], "in": []}}
 
 
@@ -334,21 +334,19 @@ def start_reach(v):
     reach.update(src=v, fwd=layers(v, True), bwd=layers(v, False), step=0, outset={v}, inset={v},
                  curve={"out": [(0, 1)], "in": [(0, 1)]})
     n = g.getNodeByName(v)
-    n.color, n.width, n.height, n.strokewidth, n.strokecolor = "20,20,20", 24, 24, 4, "250,200,40"
+    n.color, n.size, n.strokewidth, n.strokecolor = "20,20,20", 24, 4, "250,200,40"
     n.labelvisible, n.label = true, ADDR[v][:28]
-    reach["timer"] = everyPaced(reach_step, steps=len(reach["fwd"]) + len(reach["bwd"]), slow=0.9, fast=0.35)
+    everyPaced(reach_step, steps=len(reach["fwd"]) + len(reach["bwd"]), slow=0.9, fast=0.35, name="reach")
 
 
 def paint_reach_base():
-    for n in g.nodes:
-        n.labelvisible = false
-        n.strokewidth = 0
-        n.strokecolor = "60,60,60"
-        n.width = n.height = 8
-        n.color = "210,210,210"
+    g.nodes.labelvisible = false
+    g.nodes.strokewidth = 0
+    g.nodes.strokecolor = "60,60,60"
+    g.nodes.size = 8
+    g.nodes.color = "210,210,210"
     g.edges.color = "170,170,170,25"
-    for e in g.edges:
-        e.width, e.linestyle = 1, "solid"
+    g.edges.width, g.edges.linestyle = 1, "solid"
 
 
 def reach_step():
@@ -374,7 +372,7 @@ def reach_step():
         n = g.getNodeByName(w)
         both = w in reach["outset"] and w in reach["inset"]
         n.color = "130,90,210" if both else ("50,165,90" if w in reach["outset"] else "235,140,40")
-        n.width = n.height = 14
+        n.size = 14
     key = "out" if forward else "in"
     steps = (k + 1) if forward else (k - nf + 1)
     reach["curve"][key].append((steps, len(reach["outset"] if forward else reach["inset"])))
@@ -383,7 +381,7 @@ def reach_step():
 
 
 def reach_text():
-    if mode[0] != "Reach":
+    if mode != "Reach":
         return ""
     v = reach["src"]
     if v is None:
@@ -399,7 +397,7 @@ def reach_text():
 
 
 def reach_chart():
-    if mode[0] != "Reach" or reach["src"] is None:
+    if mode != "Reach" or reach["src"] is None:
         return None
     c = reach["curve"]
     data = {"out-component (following links)": c["out"]}
@@ -409,31 +407,30 @@ def reach_chart():
 
 
 # ---- tabs and clicks -------------------------------------------------------------------------------------
-mode = ["Many networks"]
+mode = "Many networks"
 
 
 def stop_timers():
-    for d in (tie, reach):
-        if d["timer"] is not None:
-            d["timer"].stop()
-            d["timer"] = None
+    stopTimers("tie")
+    stopTimers("reach")
 
 
 def click(n):
-    if mode[0] == "Reach":
+    if mode == "Reach":
         start_reach(n.name)
-    elif mode[0] == "Bow tie":
+    elif mode == "Bow tie":
         tie["picked"] = n.name
         paint_tie()
         m = g.getNodeByName(n.name)
-        m.width = m.height = 20
+        m.size = 20
         m.strokewidth, m.strokecolor = 4, "250,210,60"
         m.labelvisible, m.label = true, ADDR[n.name][:28]
 
 
 def switch(title):
+    global mode
     stop_timers()
-    mode[0] = title
+    mode = title
     if title == "Many networks":
         use("pieces")
     else:

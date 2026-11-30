@@ -28,12 +28,6 @@ def layer_colour(d):
     return LAYER[min(d, len(LAYER) - 1)]
 
 
-def edge_of(a, b):
-    for e in g.edges:
-        if not e.overlay and {e.node1.name, e.node2.name} == {a, b}:
-            return e
-
-
 def clear_overlay():
     remove([e for e in g.edges if e.overlay])
     for e in g.edges:
@@ -42,105 +36,106 @@ def clear_overlay():
 
 # ---- the search -----------------------------------------------------------------------------------
 IMPLS = ["A queue (first in, first out)", "Naive: rescan every node each round"]
-st = {"src": "v0", "impl": IMPLS[0], "dist": {}, "pred": {}, "queue": [], "read": 0, "ops": 0, "round": 0,
-      "current": [], "new": [], "done": False, "timer": None, "hist": {}}
+st = State(src="v0", impl=IMPLS[0], dist={}, pred={}, queue=[], read=0, ops=0, round=0,
+           current=[], new=[], done=False, timer=None, hist={})
 
 
 def reset_search():
     stop_all()
-    s = st["src"]
-    st.update(dist={s: 0}, pred={}, queue=[s], read=0, ops=0, round=0, current=[], new=[], done=False)
-    st["hist"][st["impl"]] = [(1, 0)]
+    s = st.src
+    st.dist, st.pred, st.queue, st.read, st.ops, st.round = {s: 0}, {}, [s], 0, 0, 0
+    st.current, st.new, st.done = [], [], False
+    st.hist[st.impl] = [(1, 0)]
     clearMessages()
     draw_search()
 
 
 def queue_step():
-    if st["read"] >= len(st["queue"]):
-        st.update(done=True, current=[], new=[])
+    if st.read >= len(st.queue):
+        st.done, st.current, st.new = True, [], []
         draw_search()
         return False
-    u = st["queue"][st["read"]]
-    st["read"] += 1
+    u = st.queue[st.read]
+    st.read += 1
     new = []
     for w in NBRS[u]:
-        st["ops"] += 1                                  # one look at a neighbour
-        if w not in st["dist"]:
-            st["dist"][w] = st["dist"][u] + 1
-            st["pred"][w] = u
-            st["queue"].append(w)
+        st.ops += 1                                  # one look at a neighbour
+        if w not in st.dist:
+            st.dist[w] = st.dist[u] + 1
+            st.pred[w] = u
+            st.queue.append(w)
             new.append(w)
-    st["ops"] += 1                                      # taking u off the queue
-    st.update(current=[u], new=new)
-    st["hist"][st["impl"]].append((len(st["dist"]), st["ops"]))
+    st.ops += 1                                      # taking u off the queue
+    st.current, st.new = [u], new
+    st.hist[st.impl].append((len(st.dist), st.ops))
     draw_search()
-    return len(st["queue"]) - st["read"] + 1
+    return len(st.queue) - st.read + 1
 
 
 def naive_step():
-    d = st["round"]
-    st["ops"] += len(NAMES)                             # scan every node, looking for those at distance d
-    layer = [v for v in NAMES if st["dist"].get(v) == d]
+    d = st.round
+    st.ops += len(NAMES)                             # scan every node, looking for those at distance d
+    layer = [v for v in NAMES if st.dist.get(v) == d]
     if not layer:
-        st.update(done=True, current=[], new=[])
-        st["hist"][st["impl"]].append((len(st["dist"]), st["ops"]))
+        st.done, st.current, st.new = True, [], []
+        st.hist[st.impl].append((len(st.dist), st.ops))
         draw_search()
         return False
     new = []
     for u in layer:
         for w in NBRS[u]:
-            st["ops"] += 1
-            if w not in st["dist"]:
-                st["dist"][w] = d + 1
-                st["pred"][w] = u
+            st.ops += 1
+            if w not in st.dist:
+                st.dist[w] = d + 1
+                st.pred[w] = u
                 new.append(w)
-    st["round"] += 1
-    st.update(current=layer, new=new)
-    st["hist"][st["impl"]].append((len(st["dist"]), st["ops"]))
+    st.round += 1
+    st.current, st.new = layer, new
+    st.hist[st.impl].append((len(st.dist), st.ops))
     draw_search()
     return true
 
 
 def search_step():
-    if st["done"]:
+    if st.done:
         return False
-    left = queue_step() if st["impl"] == IMPLS[0] else naive_step()
+    left = queue_step() if st.impl == IMPLS[0] else naive_step()
     clearMessages()                                     # a dot to each node found this step
-    for w in st["new"]:
-        sendMessage(g.getNodeByName(st["pred"][w]), g.getNodeByName(w), duration=0.5)
+    for w in st.new:
+        sendMessage(g.getNodeByName(st.pred[w]), g.getNodeByName(w), duration=0.5)
     return left
 
 
 def play():
-    if st["timer"] is not None:
+    if st.timer is not None:
         stop_all()
         return
-    if st["done"]:
+    if st.done:
         reset_search()
-    st["timer"] = everyPaced(search_step, slow=1.0, fast=0.2)
+    st.timer = everyPaced(search_step, slow=1.0, fast=0.2)
     go_btn.text = "Pause"
 
 
 def run_all():
     stop_all()
-    if st["done"]:
+    if st.done:
         reset_search()
     while search_step():
         pass
     clearMessages()                                     # replay the whole search, a layer every 0.8 s
-    for w, p in st["pred"].items():
-        sendMessage(g.getNodeByName(p), g.getNodeByName(w), at=st["dist"][p] * 0.8, duration=0.8)
+    for w, p in st.pred.items():
+        sendMessage(g.getNodeByName(p), g.getNodeByName(w), at=st.dist[p] * 0.8, duration=0.8)
 
 
 def draw_search():
     clear_overlay()
-    dist = st["dist"]
-    waiting = set(st["queue"][st["read"]:]) if st["impl"] == IMPLS[0] else set()
+    dist = st.dist
+    waiting = set(st.queue[st.read:]) if st.impl == IMPLS[0] else set()
     for nd in g.nodes:
         d = dist.get(nd.name)
         nd.labelpos = "inside"
         nd.labelvisible = true
-        nd.width = nd.height = 34
+        nd.size = 34
         nd.strokecolor = "70,70,70"
         if d is None:
             nd.color, nd.label = "215,215,215", ""
@@ -148,59 +143,59 @@ def draw_search():
             nd.color, nd.label = layer_colour(d), str(d)
         if nd.name in waiting:
             nd.strokecolor = "230,110,20"               # in the queue, waiting its turn
-            nd.width = nd.height = 40
+            nd.size = 40
     for e in g.edges:
         a, b = e.node1.name, e.node2.name
-        tree = st["pred"].get(a) == b or st["pred"].get(b) == a
+        tree = st.pred.get(a) == b or st.pred.get(b) == a
         e.color, e.width, e.linestyle = ("90,160,90", 2.6, "solid") if tree else ("170,170,170,130", 1.2, "solid")
-    for u in st["current"]:
+    for u in st.current:
         nd = g.getNodeByName(u)
         nd.strokecolor = "20,20,20"
-        nd.width = nd.height = 46
+        nd.size = 46
         for w in NBRS[u]:
-            e = edge_of(u, w)
+            e = edgeBetween(u, w)          # (no overlay edges while searching)
             e.color, e.width, e.linestyle = "240,130,30", 3.2, "flow"
-    for w in st["new"]:
-        e = edge_of(w, st["pred"][w])
+    for w in st.new:
+        e = edgeBetween(w, st.pred[w])
         e.color, e.width, e.linestyle = "30,180,70", 5, "flow"
         nd = g.getNodeByName(w)
-        nd.width = nd.height = 42
-    s = g.getNodeByName(st["src"])
+        nd.size = 42
+    s = g.getNodeByName(st.src)
     s.strokecolor = "200,30,30"
-    s.width = s.height = max(s.width, 42)
+    s.size = max(s.width, 42)
 
 
 def chips(names, show_d=True):
     if not names:
         return "*(empty)*"
-    return " ".join(linkTo(g.getNodeByName(v), f"{v}·{st['dist'][v]}" if show_d else v) for v in names)
+    return " ".join(linkTo(g.getNodeByName(v), f"{v}·{st.dist[v]}" if show_d else v) for v in names)
 
 
 def search_text():
     n = len(NAMES)
     m = G0.number_of_edges()
-    head = (f"Source **{st['src']}** (red ring); *click any node* to search from it instead. Labels are "
+    head = (f"Source **{st.src}** (red ring); *click any node* to search from it instead. Labels are "
             f"distances; colours are layers.")
-    if st["impl"] == IMPLS[0]:
-        done = st["queue"][:st["read"]]
-        wait = st["queue"][st["read"]:]
+    if st.impl == IMPLS[0]:
+        done = st.queue[:st.read]
+        wait = st.queue[st.read:]
         body = (f"**Taken off the queue** (finished): {chips(done)}\n\n"
                 f"**In the queue** (orange rings, first in first out): {chips(wait)}\n\n"
                 "Each step takes the next node off the front, looks at its neighbours (orange) and puts the unseen "
                 "ones on the back of the queue with distance one more (green: the edge they were found along). A "
                 "dot runs to each node found; *Run to the end* replays the whole search, layer by layer.")
     else:
-        body = (f"Round **{st['round']}**: each round scans all {n} nodes for those at the current distance, then "
-                "looks at their neighbours. Nodes found so far: " + chips(sorted(st["dist"], key=lambda v:
-                                                                                (st["dist"][v], int(v[1:])))))
-    tail = (f"\n\nOperations so far: **{st['ops']}**. "
+        body = (f"Round **{st.round}**: each round scans all {n} nodes for those at the current distance, then "
+                "looks at their neighbours. Nodes found so far: " + chips(sorted(st.dist, key=lambda v:
+                                                                                (st.dist[v], int(v[1:])))))
+    tail = (f"\n\nOperations so far: **{st.ops}**. "
             + (f"Done: every node reached. A queue search costs about n + 2m = {n + 2 * m}; the naive one about "
-               f"n × (number of rounds) + 2m." if st["done"] else ""))
+               f"n × (number of rounds) + 2m." if st.done else ""))
     return head + "\n\n" + body + tail
 
 
 def search_chart():
-    series = {k.split(" (")[0].split(":")[0]: v for k, v in st["hist"].items() if len(v) > 1}
+    series = {k.split(" (")[0].split(":")[0]: v for k, v in st.hist.items() if len(v) > 1}
     if not series:
         return None
     return plotLine(series, title="Work done as nodes are found", xlabel="nodes found", ylabel="operations",
@@ -208,12 +203,12 @@ def search_chart():
 
 
 def pick_impl(v):
-    st["impl"] = v
+    st.impl = v
     reset_search()
 
 
 # ---- shortest paths ---------------------------------------------------------------------------------
-sp = {"all": False, "target": None}
+sp = State(all=False, target=None)
 
 
 def all_preds(src):
@@ -239,37 +234,34 @@ def all_preds(src):
 
 def draw_paths():
     clear_overlay()
-    src = st["src"]
+    src = st.src
     dist, preds, sigma = all_preds(src)
-    for nd in g.nodes:
-        d = dist[nd.name]
-        nd.color, nd.strokecolor = layer_colour(d), "70,70,70"
-        nd.width = nd.height = 34
-        nd.labelpos = "inside"
-        nd.labelvisible = true
-        nd.label = str(sigma[nd.name]) if sp["all"] else str(d)
+    g.nodes.color = lambda nd: layer_colour(dist[nd.name])
+    g.nodes.strokecolor = "70,70,70"
+    g.nodes.size = 34
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.label = lambda nd: str(sigma[nd.name]) if sp.all else str(dist[nd.name])
     g.getNodeByName(src).strokecolor = "200,30,30"
-    g.getNodeByName(src).width = g.getNodeByName(src).height = 42
+    g.getNodeByName(src).size = 42
     links = []
     for v, ps in preds.items():
-        for p in (ps if sp["all"] else ps[:1]):
+        for p in (ps if sp.all else ps[:1]):
             links.append((v, p))
-    for e in g.edges:
-        e.color, e.width = "170,170,170,90", 1
+    g.edges.color, g.edges.width = "170,170,170,90", 1
     for v, p in links:                                  # each node points back to where it was reached from
-        old = edge_of(v, p)
-        old.visible = false
+        edgeBetween(v, p).visible = false
         e = addDirectedEdge(g.getNodeByName(v), g.getNodeByName(p))
         e.overlay = true
         e.color, e.width = "90,150,90", 3.6
-    t = sp["target"]
+    t = sp.target
     if t is None or t == src:
         return
     on = {t}
     todo = [t]
     while todo:                                         # every node on a shortest path back from t
         v = todo.pop()
-        for p in (preds[v] if sp["all"] else preds[v][:1]):
+        for p in (preds[v] if sp.all else preds[v][:1]):
             if p not in on:
                 on.add(p)
                 todo.append(p)
@@ -279,7 +271,7 @@ def draw_paths():
     for v in on:
         g.getNodeByName(v).strokecolor = "200,30,30"
     nd = g.getNodeByName(t)
-    nd.width = nd.height = 46
+    nd.size = 46
     nd.strokecolor = "20,20,20"
 
 
@@ -299,21 +291,21 @@ def paths_of(t, preds, limit=6):
 
 
 def paths_text():
-    src = st["src"]
+    src = st.src
     dist, preds, sigma = all_preds(src)
-    lab = "the **number of shortest paths** from the source (σ)" if sp["all"] else "distances"
+    lab = "the **number of shortest paths** from the source (σ)" if sp.all else "distances"
     head = (f"From **{src}** (red ring). Each node **points back** to the node it was reached from (the taper is wide "
             f"at the node, narrow at its predecessor); follow the arrows to get back to the source. Labels: {lab}.")
-    if sp["all"]:
+    if sp.all:
         head += (" With every predecessor kept, a node's σ is the sum of its predecessors' σ, counted during the same "
                  "search at no extra cost.")
-    t = sp["target"]
+    t = sp.target
     if t is None or t == src:
         return head + "\n\n*Click a node* to trace its path back."
-    ps = paths_of(t, preds) if sp["all"] else [paths_of(t, {v: p[:1] for v, p in preds.items()})[0]]
+    ps = paths_of(t, preds) if sp.all else [paths_of(t, {v: p[:1] for v, p in preds.items()})[0]]
     lines = "\n".join("- " + " → ".join(linkTo(g.getNodeByName(v)) for v in p) for p in ps)
-    more = f" (showing {len(ps)})" if sigma[t] > len(ps) and sp["all"] else ""
-    if sp["all"]:
+    more = f" (showing {len(ps)})" if sigma[t] > len(ps) and sp.all else ""
+    if sp.all:
         what = (f"**1** shortest path, of length {dist[t]}" if sigma[t] == 1 else
                 f"**{sigma[t]}** shortest paths{more}, all of length {dist[t]}")
     else:
@@ -323,39 +315,39 @@ def paths_text():
 
 
 def pick_pred(v):
-    sp["all"] = v.startswith("All")
+    sp.all = v.startswith("All")
     draw_paths()
 
 
 # ---- running time ----------------------------------------------------------------------------------
-rt = {"rows": [], "timer": None, "sizes": [100, 200, 400, 800, 1600, 3200, 6400]}
+rt = State(rows=[], timer=None, sizes=[100, 200, 400, 800, 1600, 3200, 6400])
 
 
 def rt_step():
-    i = len(rt["rows"])
-    if i >= len(rt["sizes"]):
+    i = len(rt.rows)
+    if i >= len(rt.sizes):
         return False
-    n = rt["sizes"][i]
+    n = rt.sizes[i]
     out = [n]
     for p in (0.1, 0.0):
         H = nx.watts_strogatz_graph(n, 4, p, seed=i) if p else nx.watts_strogatz_graph(n, 4, 0.0)
         m = H.number_of_edges()
         rounds = max(nx.single_source_shortest_path_length(H, 0).values()) + 2   # the last round finds nothing
         out.append((n + 2 * m, n * rounds + 2 * m))
-    rt["rows"].append(out)
-    return len(rt["sizes"]) - len(rt["rows"]) or False
+    rt.rows.append(out)
+    return len(rt.sizes) - len(rt.rows) or False
 
 
 def simulate():
     stop_all()
-    rt["rows"] = []
-    rt["timer"] = everyPaced(rt_step, steps=len(rt["sizes"]), slow=0.7, fast=0.3, ramp=2)
+    rt.rows = []
+    rt.timer = everyPaced(rt_step, steps=len(rt.sizes), slow=0.7, fast=0.3, ramp=2)
 
 
 def rt_chart():
-    if len(rt["rows"]) < 2:
+    if len(rt.rows) < 2:
         return None
-    r = rt["rows"]
+    r = rt.rows
     return plotLine({"queue (either network)": [(n, sw[0]) for n, sw, _ in r],
                      "naive, small world": [(n, sw[1]) for n, sw, _ in r],
                      "naive, ring (long and thin)": [(n, ring[1]) for n, _, ring in r]},
@@ -363,10 +355,10 @@ def rt_chart():
 
 
 def rt_text():
-    if len(rt["rows"]) < 2:
+    if len(rt.rows) < 2:
         return ("*Simulate* to count the operations of both versions on growing networks: a small world, whose "
                 "diameter grows slowly, and a ring, which is long and thin.")
-    (n0, sw0, ring0), (n1, sw1, ring1) = rt["rows"][0], rt["rows"][-1]
+    (n0, sw0, ring0), (n1, sw1, ring1) = rt.rows[0], rt.rows[-1]
     f = n1 / n0
     return (f"n grew ×{f:g}. The queue version's work grew ×{sw1[0] / sw0[0]:.0f}, in proportion: **O(m + n)**. "
             f"The naive version grew ×{sw1[1] / sw0[1]:.0f} on the small world (rounds grow like log n) but "
@@ -375,28 +367,28 @@ def rt_text():
 
 
 # ---- wiring ---------------------------------------------------------------------------------------
-mode = ["Search"]
+view = State(mode="Search")
 
 
 def stop_all():
     for s in (st, rt):
-        if s.get("timer") is not None:
-            s["timer"].stop()
-            s["timer"] = None
+        if s.timer is not None:
+            s.timer.stop()
+            s.timer = None
     go_btn.text = "Search"
 
 
 def click(nd):
-    if mode[0] == "Search":
-        st["src"] = nd.name
+    if view.mode == "Search":
+        st.src = nd.name
         reset_search()
-    elif mode[0] == "Shortest paths":
-        sp["target"] = nd.name
+    elif view.mode == "Shortest paths":
+        sp.target = nd.name
         draw_paths()
 
 
 def switch(title):
-    mode[0] = title
+    view.mode = title
     stop_all()
     clearMessages()
     if title == "Shortest paths":
@@ -432,5 +424,5 @@ ui.layout(
     sizes={"right": 410},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"{len(NAMES)} nodes · {G0.number_of_edges()} edges · source {st['src']}"))
+ui.statusbar(Label(lambda: f"{len(NAMES)} nodes · {G0.number_of_edges()} edges · source {st.src}"))
 center()

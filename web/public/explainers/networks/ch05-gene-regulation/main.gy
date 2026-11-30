@@ -21,7 +21,7 @@ with open("pheromone-pathway.csv", encoding="utf-8") as fh:
     CIRCUITS["Yeast pheromone response"] = [(r["Source"], r["Target"], r["effect"]) for r in csv.DictReader(fh)]
 ALL_OF = {"Feed-forward loop (a delay)": {"Z"}}            # genes that need ALL their activators
 rnd = random.Random(1)
-sim = State(circuit=None, on={}, t=0, trace=[], timer=None, held=set())
+sim = State(circuit=None, on={}, t=0, trace=[], held=set())
 
 
 def load(name):
@@ -113,21 +113,10 @@ def toggle(n):
     repaint()
 
 
-def play():
-    if sim.timer is None:
-        sim.timer = everyPaced(step, slow=1.0, fast=0.5, ramp=3)
-        go.text = "Pause"
-    else:
-        stop()
-
-
 def stop():
-    if sim.timer is not None:
-        sim.timer.stop()
-        sim.timer = None
     try:
-        go.text = "Play"
-    except NameError:
+        go.pause()
+    except NameError:                     # before the button exists
         pass
 
 
@@ -151,7 +140,7 @@ def state_text():
 
 
 Edge.effect = ""                      # "activates" or "inhibits"
-go = Button("Play", onClick=play)
+go = PlayButton(step, text="Play", paced=True, slow=1.0, fast=0.5, ramp=3)
 graphevents.clickNode = toggle
 load("Toggle switch (memory)")
 constantLabelSize(size=14)     # labels keep a readable size on screen at any zoom

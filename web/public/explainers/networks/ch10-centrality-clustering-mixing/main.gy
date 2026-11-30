@@ -126,15 +126,15 @@ def mixing_chart():
 
 
 # ---- the network on screen --------------------------------------------------------------------------------
-shown = {"name": "Les Misérables"}
-mode = ["Compare"]
+shown = State(name="Les Misérables")
+mode = "Compare"
 
 
 def load(name=None):
     if name:
-        shown["name"] = name
-    makeFromFile(NETS[shown["name"]][0])
-    if shown["name"] not in GEO and nx.number_connected_components(toNetworkX(directed=False)) > 1:
+        shown.name = name
+    makeFromFile(NETS[shown.name][0])
+    if shown.name not in GEO and nx.number_connected_components(toNetworkX(directed=False)) > 1:
         binPackLayout(false)                    # several pieces: pack them, then keep nodes apart
         noverlapLayout()
     restyle()
@@ -143,22 +143,20 @@ def load(name=None):
 
 def plain():
     top = max([n.degree for n in g.nodes] + [1])
-    kind = NETS[shown["name"]][1]
-    for n in g.nodes:
-        n.width = n.height = 7 + 30 * (n.degree / top) ** 0.5
-        n.color = KINDCOL[kind]
-        n.strokecolor, n.strokewidth = "60,60,60", 0
-        n.labelvisible = false
-    for e in g.edges:
-        e.color, e.width = "150,150,150,90", 0.9
+    kind = NETS[shown.name][1]
+    g.nodes.size = lambda n: 7 + 30 * (n.degree / top) ** 0.5
+    g.nodes.color = KINDCOL[kind]
+    g.nodes.strokecolor, g.nodes.strokewidth = "60,60,60", 0
+    g.nodes.labelvisible = false
+    g.edges.color, g.edges.width = "150,150,150,90", 0.9
 
 
 def restyle():
-    if mode[0] == "Centralities":
+    if mode == "Centralities":
         paint_centrality()
-    elif mode[0] == "Clustering":
+    elif mode == "Clustering":
         paint_clustering()
-    elif mode[0] == "Mixing":
+    elif mode == "Mixing":
         paint_mixing()
     else:
         plain()
@@ -171,8 +169,8 @@ def name_of(n):
 
 # ---- centralities ----------------------------------------------------------------------------------------
 MEASURES = ["degree", "eigenvector", "betweenness"]
-measure = ["eigenvector"]
-cent = {"sim": None}
+measure = "eigenvector"
+cent = State(sim=None)
 
 
 def values(field):
@@ -180,12 +178,12 @@ def values(field):
 
 
 def paint_centrality():
-    vals = values(measure[0])
+    vals = values(measure)
     top = max(vals.values()) or 1
     ranked = sorted(g.nodes, key=lambda n: -vals[n.name])
     for n in g.nodes:
         t = (vals[n.name] / top) ** 0.5
-        n.width = n.height = 6 + 40 * t
+        n.size = 6 + 40 * t
         n.color = f"{int(255 - 70 * t)},{int(225 - 170 * t)},{int(120 - 80 * t)}"
         n.strokecolor, n.strokewidth = "90,60,30", 0
         n.labelvisible = false
@@ -193,12 +191,11 @@ def paint_centrality():
         n.strokecolor, n.strokewidth = "20,20,20", 3
         n.labelvisible = true
         n.label = name_of(n)
-    for e in g.edges:
-        e.color, e.width = "150,150,150,80", 0.8
+    g.edges.color, g.edges.width = "150,150,150,80", 0.8
 
 
 def centrality_text():
-    vals = sorted(values(measure[0]).values(), reverse=True)
+    vals = sorted(values(measure).values(), reverse=True)
     n = len(vals)
     tot = sum(vals) or 1
     k = max(1, round(0.1 * n))
@@ -206,21 +203,22 @@ def centrality_text():
     med = vals[n // 2]
     middle = (f"the mean is {mean / med:.1f}× the median" if med > 0 else
               f"at least half the nodes score 0 ({sum(1 for v in vals if v == 0)} of {n})")
-    return (f"**{shown['name']}**, {measure[0]} centrality: the largest is **{vals[0] / mean:.1f}×** the mean, "
+    return (f"**{shown.name}**, {measure} centrality: the largest is **{vals[0] / mean:.1f}×** the mean, "
             f"{middle}, and the top 10% of nodes hold **{100 * sum(vals[:k]) / tot:.0f}%** "
             "of the total. Like degree, centralities are **right-skewed**: a long tail of a few very central nodes "
             "(ringed and named). The chart is the cumulative distribution on log–log axes.")
 
 
 def centrality_chart():
-    if mode[0] != "Centralities":
+    if mode != "Centralities":
         return None
-    return plotFrequency(measure[0], cumulative=true, log=true)
+    return plotFrequency(measure, cumulative=true, log=true)
 
 
 def pick_measure(v):
-    measure[0] = v
-    cent["sim"] = None
+    global measure
+    measure = v
+    cent.sim = None
     paint_centrality()
 
 
@@ -241,7 +239,7 @@ def simulate_centrality():
     G = nx.Graph(G)
     fn = {"degree": lambda H: dict(H.degree()),
           "eigenvector": eigvec,
-          "betweenness": lambda H: nx.betweenness_centrality(H, k=min(len(H), 120), seed=1)}[measure[0]]
+          "betweenness": lambda H: nx.betweenness_centrality(H, k=min(len(H), 120), seed=1)}[measure]
 
     def ccdf(vals):
         vs = sorted(v for v in vals if v > 0)
@@ -260,41 +258,40 @@ def simulate_centrality():
             pass
         pool.extend(fn(H).values())
     out["random edges, same degrees (5 copies)"] = ccdf(pool)
-    cent["sim"] = out
+    cent.sim = out
 
 
 def sim_chart():
-    if mode[0] != "Centralities" or cent["sim"] is None:
+    if mode != "Centralities" or cent.sim is None:
         return None
-    return plotLine(cent["sim"], title=f"{measure[0]}: real against randomised", xlabel=measure[0],
+    return plotLine(cent.sim, title=f"{measure}: real against randomised", xlabel=measure,
                     ylabel="fraction with this value or more", log=true)
 
 
 # ---- clustering --------------------------------------------------------------------------------------------
-picked = {"node": None}
+picked = State(node=None)
 
 
 def paint_clustering():
     top = max([n.degree for n in g.nodes] + [1])
     for n in g.nodes:
         c = n.clustering
-        n.width = n.height = 7 + 30 * (n.degree / top) ** 0.5
+        n.size = 7 + 30 * (n.degree / top) ** 0.5
         n.color = f"{int(250 - 200 * c)},{int(215 - 75 * c)},{int(90 + 130 * c)}"
         n.strokecolor, n.strokewidth = "60,60,60", 0
         n.labelvisible = false
-    for e in g.edges:
-        e.color, e.width = "150,150,150,80", 0.8
-    nd = g.getNodeByName(picked["node"]) if picked["node"] else None
+    g.edges.color, g.edges.width = "150,150,150,80", 0.8
+    nd = g.getNodeByName(picked.node) if picked.node else None
     if nd is not None:
-        nbrs = {e.node2.name if e.node1 is nd else e.node1.name for e in g.edges if nd in (e.node1, e.node2)}
+        nbrs = {e.node2.name if e.node1 is nd else e.node1.name for e in g.edges if nd in e}
         nd.strokecolor, nd.strokewidth = "20,20,20", 4
         nd.labelvisible = true
         nd.label = name_of(nd)
         for e in g.edges:
-            a, b = e.node1.name, e.node2.name
-            if a in nbrs and b in nbrs:              # a triangle through the picked node
+            a, b = e
+            if a.name in nbrs and b.name in nbrs:    # a triangle through the picked node
                 e.color, e.width = "40,170,80", 3
-            elif nd.name in (a, b):
+            elif nd in e:
                 e.color, e.width = "240,140,30", 2.2
 
 
@@ -307,11 +304,11 @@ def clustering_text():
     q = max(1, len(by) // 4)
     low = sum(n.clustering for n in by[:q]) / q
     high = sum(n.clustering for n in by[-q:]) / q
-    out = (f"**{shown['name']}**: C = **{st['C']:.3f}**, against **{st['Cconf']:.3f}** for random edges with the same "
+    out = (f"**{shown.name}**: C = **{st['C']:.3f}**, against **{st['Cconf']:.3f}** for random edges with the same "
            f"degrees. Colour is each node's local clustering (blue high, yellow low). The quarter of nodes with the "
            f"fewest links average **{low:.2f}**, the best-connected quarter **{high:.2f}**: local clustering **falls "
            "with degree**. Hubs join different groups whose members don't know each other.")
-    nd = g.getNodeByName(picked["node"]) if picked["node"] else None
+    nd = g.getNodeByName(picked.node) if picked.node else None
     if nd is not None:
         out += (f"\n\n**{name_of(nd)}**: degree {nd.degree}, local clustering **{nd.clustering:.2f}** (green: links "
                 "between its neighbours, each closing a triangle).")
@@ -321,7 +318,7 @@ def clustering_text():
 
 
 def clustering_chart():
-    if mode[0] != "Clustering":
+    if mode != "Clustering":
         return None
     by = {}
     for n in g.nodes:
@@ -333,7 +330,7 @@ def clustering_chart():
 
 
 # ---- mixing --------------------------------------------------------------------------------------------
-mix = {"sim": None}
+mix = State(sim=None)
 
 
 def hub_cut():
@@ -346,7 +343,7 @@ def paint_mixing():
     top = max([n.degree for n in g.nodes] + [1])
     for n in g.nodes:
         hub = n.degree >= cut
-        n.width = n.height = 7 + 30 * (n.degree / top) ** 0.5
+        n.size = 7 + 30 * (n.degree / top) ** 0.5
         n.color = "230,90,60" if hub else "120,150,200"
         n.strokecolor, n.strokewidth = ("120,20,10", 2) if hub else ("60,60,60", 0)
         n.labelvisible = false
@@ -370,11 +367,11 @@ def mixing_text():
     r = assortativity()
     lean = ("**assortative**: hubs link to hubs more than chance" if r > 0.05 else
             "**disassortative**: hubs link to small nodes" if r < -0.05 else "close to **neutral**")
-    out = (f"**{shown['name']}**: r = **{r:+.3f}**, {lean}. Hubs (red; degree ≥ {cut}, about the top 20%) are joined "
+    out = (f"**{shown.name}**: r = **{r:+.3f}**, {lean}. Hubs (red; degree ≥ {cut}, about the top 20%) are joined "
            f"by **{hh}** edges (red), against about **{expect:.0f}** if edge ends were paired at random. Orange edges join a "
            "hub to a small node.")
-    if mix["sim"] is not None:
-        real, fake = mix["sim"]
+    if mix.sim is not None:
+        real, fake = mix.sim
         out += (f"\n\nWith the same degrees but random edges (20 shuffles), r = {sum(fake) / len(fake):+.3f} on average "
                 f"(from {min(fake):+.3f} to {max(fake):+.3f}); the real network's {real:+.3f} is "
                 + ("outside that range: a real preference." if not (min(fake) <= real <= max(fake)) else
@@ -385,7 +382,7 @@ def mixing_text():
 
 
 def mixing_scatter():
-    if mode[0] != "Mixing":
+    if mode != "Mixing":
         return None
     return plotScatter(degree, ends=true, log=true, title="Degree at either end of each edge")
 
@@ -404,24 +401,25 @@ def simulate_mixing():
         except nx.NetworkXException:
             pass
         fake.append(nx.degree_assortativity_coefficient(H))
-    mix["sim"] = (real, fake)
+    mix.sim = (real, fake)
 
 
 def click(n):
-    if mode[0] == "Clustering":
-        picked["node"] = n.name
+    if mode == "Clustering":
+        picked.node = n.name
         paint_clustering()
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     restyle()
 
 
 def pick_network(v):
-    picked["node"] = None
-    cent["sim"] = None
-    mix["sim"] = None
+    picked.node = None
+    cent.sim = None
+    mix.sim = None
     load(v)
 
 
@@ -439,17 +437,17 @@ Pick a network to draw; the comparison table covers them all."""),
             Tab("Compare", Markdown(compare_text), Chart(real_vs_random_chart), Chart(mixing_chart)),
             Tab("Centralities",
                 Dropdown(MEASURES, label="Measure", value="eigenvector", onChange=pick_measure),
-                Markdown(lambda: centrality_text() if mode[0] == "Centralities" else ""),
+                Markdown(lambda: centrality_text() if mode == "Centralities" else ""),
                 Chart(centrality_chart),
                 Button("Simulate: random edges, same degrees", onClick=lambda: simulate_centrality()),
                 Chart(sim_chart)),
-            Tab("Clustering", Markdown(lambda: clustering_text() if mode[0] == "Clustering" else ""),
+            Tab("Clustering", Markdown(lambda: clustering_text() if mode == "Clustering" else ""),
                 Chart(clustering_chart)),
-            Tab("Mixing", Markdown(lambda: mixing_text() if mode[0] == "Mixing" else ""), Chart(mixing_scatter),
+            Tab("Mixing", Markdown(lambda: mixing_text() if mode == "Mixing" else ""), Chart(mixing_scatter),
                 Button("Simulate: 20 shuffles keeping degrees", onClick=lambda: simulate_mixing())),
             onChange=switch)),
     sizes={"right": 430},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"{shown['name']}: {len(g.nodes)} nodes · {len(g.edges)} edges"))
+ui.statusbar(Label(lambda: f"{shown.name}: {len(g.nodes)} nodes · {len(g.edges)} edges"))
 center()

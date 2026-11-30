@@ -19,14 +19,15 @@ DATA = {"Les Misérables (characters)": "lesmis.gdf", "Karate club (friendships)
         "US airports (routes)": "us-airports.gdf"}
 net = {"choice": None, "G": None, "k": {}, "n": 0, "m": 0, "mean": 0.0, "k2": 0.0, "random": False,
        "names": {}, "edges": [], "byname": {}, "edge_of": {}}
-mode = ["Follow an edge"]
+mode = "Follow an edge"
 
 
 def stop_all():
-    for st in (walk, compare, sim):
-        if st.get("timer") is not None:
-            st["timer"].stop()
-            st["timer"] = None
+    if walk["timer"] is not None:
+        walk["timer"].stop()
+        walk["timer"] = None
+    stopTimers("compare")
+    stopTimers("sim")
 
 
 def measure():
@@ -45,8 +46,9 @@ def measure():
     for v in g.nodes:
         nb = list(G[v.name]) if v.name in G else []
         v.nbrk = sum(k[u] for u in nb) / len(nb) if nb else 0.0
+    global picked
     walk.update(counts={}, total=0, last=None)
-    picked[0] = None
+    picked = None
 
 
 def load(choice):
@@ -71,13 +73,12 @@ def base():
     kmax = max(1, max(net["k"].values() or [1]))
     for v in g.nodes:
         t = math.sqrt(net["k"].get(v.name, 0) / kmax)
-        v.width = v.height = 7 + 24 * t
+        v.size = 7 + 24 * t
         v.color = "150,175,215"
         v.strokecolor = "60,60,60"
         v.strokewidth = 0
         v.labelvisible = false
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "160,160,160,90", 1.0, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "160,160,160,90", 1.0, "solid"
 
 
 # ---- following edges ---------------------------------------------------------------------------------
@@ -188,7 +189,7 @@ def walk_text():
 
 
 def walk_chart():
-    if mode[0] != "Follow an edge" or net["n"] == 0:
+    if mode != "Follow an edge" or net["n"] == 0:
         return None
     n, mean = net["n"], net["mean"]
     pk = {}
@@ -208,8 +209,8 @@ def walk_chart():
 
 
 # ---- the friendship paradox -------------------------------------------------------------------------
-picked = [None]
-compare = {"timer": None, "todo": [], "rows": {}}
+picked = None
+compare = {"todo": [], "rows": {}}
 
 
 def paradox_share(G):
@@ -231,13 +232,13 @@ def paint_paradox():
             v.color = "190,190,190"
         v.strokewidth = 0
         v.labelvisible = false
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "160,160,160,90", 1.0, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "160,160,160,90", 1.0, "solid"
 
 
 def show_friends(v):
+    global picked
     paint_paradox()
-    picked[0] = v.name
+    picked = v.name
     v.strokecolor, v.strokewidth = "20,20,20", 4
     v.label = f"{short(v.name)}  k={net['k'].get(v.name, 0)}"
     v.labelvisible = true
@@ -257,7 +258,7 @@ def paradox_text():
            f"them); blue: fewer. A node has **{mean:.2f}** friends on average; a friend, reached along an edge, has "
            f"**{net['k2'] / mean if mean else 0:.2f}**. Popular people are on many friend lists, so they are "
            "over-counted.")
-    v = picked[0]
+    v = picked
     if v is not None and v in G:
         nb = sorted(G[v], key=lambda u: -net["k"][u])
         avg = sum(net["k"][u] for u in nb) / len(nb) if nb else 0
@@ -308,15 +309,13 @@ def compare_step():
 
 
 def run_compare():
-    if compare["timer"] is not None:
-        compare["timer"].stop()
     compare["todo"] = [c for c in DATA if c not in compare["rows"]]
     if compare["todo"]:
-        compare["timer"] = everyPaced(compare_step, slow=0.6, fast=0.3, ramp=1)
+        everyPaced(compare_step, slow=0.6, fast=0.3, ramp=1, name="compare")
 
 
 def paradox_chart():
-    if mode[0] != "Friendship paradox":
+    if mode != "Friendship paradox":
         return None
     kmax = max(net["k"].values() or [1])
     wide = kmax > 40
@@ -326,7 +325,7 @@ def paradox_chart():
 
 
 # ---- second neighbours and clustering ---------------------------------------------------------------
-sim = {"timer": None, "rows": [], "sizes": [100, 200, 400, 800, 1600, 3200], "i": 0, "rnd": random.Random(9)}
+sim = {"rows": [], "sizes": [100, 200, 400, 800, 1600, 3200], "i": 0, "rnd": random.Random(9)}
 
 
 def second_neighbours(G, v):
@@ -354,8 +353,9 @@ def clustering_numbers(G):
 
 
 def show_second(v):
+    global picked
     base()
-    picked[0] = v.name
+    picked = v.name
     G = net["G"]
     if v.name not in G:
         return
@@ -383,7 +383,7 @@ stats_cache = {}
 
 
 def second_text():
-    if mode[0] != "Second neighbours":
+    if mode != "Second neighbours":
         return ""
     G = net["G"]
     n, mean, k2 = net["n"], net["mean"], net["k2"]
@@ -407,7 +407,7 @@ def second_text():
     out += (f"| clustering C | value |\n|---|---|\n| this network | {real:.3f} |\n"
            f"| configuration model, formula (⟨k²⟩−⟨k⟩)² / n⟨k⟩³ | {formula:.3f} |\n"
            f"| configuration model, measured (3 rewirings) | {rand:.3f} |")
-    v = picked[0]
+    v = picked
     if v is not None and v in G:
         first = set(G[v])
         tri = sum(1 for a in first for b in first if a < b and G.has_edge(a, b))
@@ -462,14 +462,12 @@ def sim_step():
 
 
 def run_sim():
-    if sim["timer"] is not None:
-        sim["timer"].stop()
     sim.update(rows=[], i=0, rnd=random.Random(9))
-    sim["timer"] = everyPaced(sim_step, slow=0.8, fast=0.4, ramp=2)
+    everyPaced(sim_step, slow=0.8, fast=0.4, ramp=2, name="sim")      # replaces a running one
 
 
 def sim_chart():
-    if mode[0] != "Second neighbours" or not sim["rows"]:
+    if mode != "Second neighbours" or not sim["rows"]:
         return None
     return plotLine({"measured C": [(n, c) for n, c, _ in sim["rows"] if c > 0],
                      "formula (⟨k²⟩−⟨k⟩)² / n⟨k⟩³": [(n, f) for n, _, f in sim["rows"]]},
@@ -479,19 +477,20 @@ def sim_chart():
 
 # ---- wiring ------------------------------------------------------------------------------------------
 def click(v):
-    if mode[0] == "Friendship paradox":
+    if mode == "Friendship paradox":
         show_friends(v)
-    elif mode[0] == "Second neighbours":
+    elif mode == "Second neighbours":
         show_second(v)
 
 
 def switch(title):
-    mode[0] = title
+    global mode, picked
+    mode = title
     stop_all()
     walk_btn.text = "Follow random edges"
     if net["random"] and title != "Second neighbours":
         load(net["choice"])
-    picked[0] = None
+    picked = None
     if title == "Friendship paradox":
         paint_paradox()
     else:

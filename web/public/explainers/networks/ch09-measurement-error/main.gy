@@ -38,7 +38,7 @@ missing_nodes = Slider(0, 40, 0, 5, label="nodes not surveyed (%)")
 merged_pairs = Slider(0, 6, 0, 1, label="pairs of nodes merged")
 
 st = {"M": None, "missed": set(), "extra": set(), "via_merge": {}, "gone": set(), "merged": {},
-      "seed": 1, "events": [], "timer": None}
+      "seed": 1, "events": []}
 
 
 def draw_measurement(fn, fp, pn, k, seed):
@@ -106,17 +106,17 @@ def node_colour(name):
 
 
 def base():
-    for nd in g.nodes:
-        nd.labelvisible = false
-        nd.strokecolor, nd.strokewidth = "60,60,60", 0.8
-        nd.color = node_colour(nd.name)
-        nd.visible = true
+    g.nodes.labelvisible = false
+    g.nodes.strokecolor = "60,60,60"
+    g.nodes.strokewidth = 0.8
+    g.nodes.color = lambda nd: node_colour(nd.name)
+    g.nodes.visible = true
 
 
 def node_sizes(M):
     for nd in g.nodes:
         k = M.degree(nd.name) if nd.name in M else 0
-        nd.width = nd.height = 9 + 2.2 * min(k, 14)
+        nd.size = 9 + 2.2 * min(k, 14)
 
 
 def edge_style(e, state):
@@ -197,17 +197,15 @@ def watch():
     st.update(M=M, missed=missed, extra=extra, via_merge=via, gone=gone, merged=merged)
     base()
     clear_extras()
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "200,200,200,60", 1, "solid"
-    for nd in g.nodes:
-        nd.width = nd.height = 12
+    g.edges.color, g.edges.width, g.edges.linestyle = "200,200,200,60", 1, "solid"
+    g.nodes.size = 12
     pairs = sorted(PAIR, key=lambda p: sorted(p))
     events = [("true", pairs[i:i + 6]) for i in range(0, len(pairs), 6)]
     events += [("extra", sorted(extra, key=sorted)[i:i + 3]) for i in range(0, len(extra), 3)]
     events += [("merge", [b]) for b in sorted(merged)]
     st["events"] = events
     st["flashing"] = []
-    st["timer"] = everyPaced(watch_step, steps=len(events) + 1, slow=0.8, fast=0.12, ramp=3)   # + 1: settle
+    everyPaced(watch_step, steps=len(events) + 1, slow=0.8, fast=0.12, ramp=3, name="watch")   # + 1: settle
 
 
 def watch_step():
@@ -244,9 +242,7 @@ def watch_step():
 
 
 def stop_watch():
-    if st["timer"] is not None:
-        st["timer"].stop()
-        st["timer"] = None
+    stopTimers("watch")
 
 
 def stats_table():
@@ -277,7 +273,7 @@ def legend_text():
 
 # ---- which measures survive? (Simulate) ---------------------------------------------------------------------
 KINDS = ["missed edges", "spurious edges", "nodes not surveyed"]
-sim = {"kind": KINDS[0], "rows": [], "timer": None, "rates": []}
+sim = {"kind": KINDS[0], "rows": [], "rates": []}
 DRAWS = 5
 
 
@@ -303,11 +299,9 @@ def sweep_one():
 
 def simulate():
     stop_watch()
-    if sim["timer"] is not None:
-        sim["timer"].stop()
     sim["rows"] = []
     sim["rates"] = [i / 20 for i in range(0, 11)]          # 0% to 50%
-    sim["timer"] = everyPaced(sweep_one, steps=11, slow=0.7, fast=0.25, ramp=2)
+    everyPaced(sweep_one, steps=11, slow=0.7, fast=0.25, ramp=2, name="sim")    # replaces a running one
 
 
 def pick_kind(v):
@@ -343,15 +337,10 @@ def sweep_text():
     return f"At 50% {sim['kind']}, the measure thrown off most is **{worst[0]}** ({worst[1]:.2f} × the truth). " + why
 
 
-switch_mode = ["Measure"]
-
-
 def switch(title):
-    switch_mode[0] = title
     stop_watch()
-    if sim["timer"] is not None and not title.startswith("Which"):
-        sim["timer"].stop()
-        sim["timer"] = None
+    if not title.startswith("Which"):
+        stopTimers("sim")
 
 
 for sl in (missing_edges, spurious_edges, missing_nodes, merged_pairs):
