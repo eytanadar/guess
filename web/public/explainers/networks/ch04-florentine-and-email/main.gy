@@ -20,9 +20,8 @@ gone = []
 
 
 def florence_look():
-    for n in g.nodes:
-        n.width = n.height = 12 + 60 * BC.get(n.name, 0)
-        n.color = "200,160,60" if n.name == "Medici" else "150,170,200"
+    g.nodes.size = lambda n: 12 + 60 * BC.get(n.name, 0)
+    g.nodes.color = lambda n: "200,160,60" if n.name == "Medici" else "150,170,200"
     g.edges.color = "140,140,140"
     g.edges.width = 2
 
@@ -90,9 +89,8 @@ week_pick = Slider(0, 4, 0, 1, label="week (0 = the whole month)")
 
 
 def show_week(v=None):
-    for e in g.edges:
-        e.visible = week_pick.value == 0 or e.week == week_pick.value
-        e.color = "100,100,100,160"
+    g.edges.visible = lambda e: week_pick.value == 0 or e.week == week_pick.value
+    g.edges.color = "100,100,100,160"
 
 
 def email_text():

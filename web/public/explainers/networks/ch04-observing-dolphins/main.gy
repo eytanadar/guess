@@ -28,19 +28,20 @@ for i, a in enumerate(NAMES):
             RATE[k] = 0.03 if pod[a] == pod[b] else 0.008   # chance encounters, more likely in the same pod
 remove(list(g.edges))
 seen = {k: 0 for k in RATE}
-days = [0]
+days = 0
 cut = Slider(2, 40, 10, 1, label="tie if seen together on at least this % of days")
 sim = random.Random(9)
 
 
 def watch(n):
+    global days
     for _ in range(n):
-        days[0] += 1
+        days += 1
         for k, r in RATE.items():
             if sim.random() < r:
                 seen[k] += 1
         obs = observed()
-        progress.append((days[0], 100 * len(obs & TRUE) / len(TRUE), len(obs - TRUE)))
+        progress.append((days, 100 * len(obs & TRUE) / len(TRUE), len(obs - TRUE)))
     redraw()
 
 
@@ -80,9 +81,9 @@ def sweep_chart():
 
 
 def observed():
-    if not days[0]:
+    if not days:
         return set()
-    return {k for k, c in seen.items() if c / days[0] >= cut.value / 100}
+    return {k for k, c in seen.items() if c / days >= cut.value / 100}
 
 
 def redraw():
@@ -93,28 +94,28 @@ def redraw():
         real = k in TRUE
         e.color = "50,80,140" if real else "220,60,50"
         e.linestyle = "solid" if real else "dashed"
-        e.width = 1.2 + 3 * seen[k] / days[0]
-    for n in g.nodes:
-        n.color = "170,190,215"
-        n.labelvisible = true
-        n.width = n.height = 14
+        e.width = 1.2 + 3 * seen[k] / days
+    g.nodes.color = "170,190,215"
+    g.nodes.labelvisible = true
+    g.nodes.size = 14
 
 
 def reset():
+    global days
     for k in seen:
         seen[k] = 0
-    days[0] = 0
+    days = 0
     progress[:] = []
     redraw()
 
 
 def result():
-    if not days[0]:
+    if not days:
         return "*Watch for some days.* Every day, each pair may be seen together."
     obs = observed()
     found = len(obs & TRUE)
     false = len(obs - TRUE)
-    return (f"After **{days[0]}** day{'s' if days[0] != 1 else ''}: **{len(obs)}** ties declared. **{found}** of the {len(TRUE)} real "
+    return (f"After **{days}** day{'s' if days != 1 else ''}: **{len(obs)}** ties declared. **{found}** of the {len(TRUE)} real "
             f"associations found ({100 * found / len(TRUE):.0f}%), and **{false}** false tie{'s' if false != 1 else ''} (red, dashed) "
             "from chance encounters.")
 

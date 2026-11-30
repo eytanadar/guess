@@ -17,7 +17,7 @@ import random
 # ---- shared ---------------------------------------------------------------------------------------
 A_COL, B_COL, AB_COL, NONE_COL = "235,70,60", "60,125,235", "155,70,205", "205,210,220"
 ADOPT, ADOPT_LINE, NOT_YET = "250,165,40", "120,60,0", "200,205,215"
-mode = ["Two diseases"]
+mode = State(tab="Two diseases")
 co = {"shown": False, "adj": {}, "A": {}, "B": {}, "freshA": set(), "freshB": set(), "edgesA": set(), "edgesB": set(),
       "gen": 0, "curve": [], "timer": None, "sweep": [], "sweeptimer": None, "seed": None, "start": None}
 cx = {"adj": {}, "adopted": {}, "fresh": set(), "edges": set(), "step": 0, "curve": [], "timer": None,
@@ -110,7 +110,7 @@ def co_start(seed=None):
 
 def chance(other_has, p):
     """The chance of passing a disease along one contact: p, or q if the other disease is there."""
-    return q_sl.value if (helping[0] and other_has) else p
+    return q_sl.value if (helping.on and other_has) else p
 
 
 def co_generation(rnd, adj, A, B, freshA, freshB, p):
@@ -178,7 +178,7 @@ def co_paint():
             v.color, v.strokecolor, v.strokewidth = NONE_COL, "120,120,130", 0.4
             v.size = 8
         if new and co["gen"] > 0:
-            v.size = v.width + 6
+            v.size += 6
         if i == co["start"]:
             v.strokecolor, v.strokewidth = "255,220,60", 3.5
         v.labelvisible = false
@@ -224,7 +224,7 @@ def co_to_end():
 def co_text():
     p = p_sl.value
     how = (f"someone who already has the other disease catches it with probability **q = {q_sl.value:.2f}**"
-           if helping[0] else "the two diseases ignore each other")
+           if helping.on else "the two diseases ignore each other")
     txt = (f"Two diseases, red and blue, start from the same person (yellow ring) in a random network of "
            f"{CO_N} people with mean degree {CO_C:g}. Each newly infected person gets one try at each contact: "
            f"the chance of passing a disease on is **p = {p:.2f}**, and {how}. People with both are purple and "
@@ -244,7 +244,7 @@ def co_text():
 
 
 def co_chart():
-    if mode[0] != "Two diseases" or not co["curve"]:
+    if mode.tab != "Two diseases" or not co["curve"]:
         return None
     # in this order the palette draws each disease in its own colour
     return plotLine({"blue": [(g_, b_) for g_, a_, b_, bo in co["curve"]],
@@ -270,11 +270,11 @@ def co_final(adj, p, helped, rnd):
     s_ = rnd.choice(sorted(adj))
     A[s_] = B[s_] = True
     fA, fB = {s_}, {s_}
-    keep = helping[0]
-    helping[0] = helped
+    keep = helping.on
+    helping.on = helped
     while fA or fB:
         fA, fB, _ea, _eb = co_generation(rnd, adj, A, B, fA, fB, p)
-    helping[0] = keep
+    helping.on = keep
     return sum(A.values()) / len(adj)
 
 
@@ -297,7 +297,7 @@ def theory_alone(p):
 
 
 def co_sweep_chart():
-    if mode[0] != "Simulate the jump":
+    if mode.tab != "Simulate the jump":
         return None
     series = {"alone, theory": [(p / 100, theory_alone(p / 100)) for p in range(5, 61)]}
     if co["sweep"]:
@@ -482,7 +482,7 @@ def cx_text():
 
 
 def cx_chart():
-    if mode[0] != "Complex contagion" or not cx["curve"]:
+    if mode.tab != "Complex contagion" or not cx["curve"]:
         return None
     return plotLine({"adopted": cx["curve"]}, title="People who have adopted", xlabel="step", ylabel="people",
                     dots=true, yrange=(0, CX_N))
@@ -541,7 +541,7 @@ def cx_sweep_text():
 
 
 def cx_sweep_chart():
-    if mode[0] != "Shortcuts help or hurt" or not cx["sweep"]:
+    if mode.tab != "Shortcuts help or hurt" or not cx["sweep"]:
         return None
     return plotLine({"two contacts: share reached": [(p, f2) for p, f2, t in cx["sweep"]],
                      "one contact: steps to 90% ÷ 100": [(p, t / 100) for p, f2, t in cx["sweep"] if t]},
@@ -551,11 +551,11 @@ def cx_sweep_chart():
 
 
 # ---- wiring -----------------------------------------------------------------------------------------------
-helping = [true]
+helping = State(on=true)
 
 
 def set_help(v):
-    helping[0] = v.startswith("Helping")
+    helping.on = v.startswith("Helping")
 
 
 def pick_ring(label):
@@ -574,7 +574,7 @@ def click_node(v):
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     co_stop()
     cx_stop()
     clearMessages()

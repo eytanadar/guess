@@ -16,7 +16,7 @@ COLS = ["240,140,60", "80,150,230", "120,190,90", "200,110,200", "230,200,70", "
         "220,110,110", "160,160,230", "190,150,100", "150,210,160"]
 st = {"net": NETS[0], "side": {}, "truth": {}, "names": [], "edges": [], "deg": {}, "m": 1,
       "moved": None, "timer": None, "run": None, "hist": [], "note": "", "starts": [], "sim": None}
-mode = ["By hand"]
+mode = State(tab="By hand")
 
 
 # ---- the network --------------------------------------------------------------------------------
@@ -93,7 +93,7 @@ def repaint(moved=None, edge_glow=True):
         v.strokecolor, v.strokewidth = "20,20,20", 3.5
         if edge_glow:
             for e in g.edges:
-                if e.node1 is v or e.node2 is v:
+                if v in e:
                     inside = side[e.node1.name] == side[e.node2.name]
                     e.color = "250,200,40" if inside else "230,70,60"
                     e.width = 3.5
@@ -129,7 +129,7 @@ def all_alone():
 
 
 def click(v):
-    if mode[0] == "Equal halves or free?":
+    if mode.tab == "Equal halves or free?":
         return
     stop_all()
     side = dict(st["side"])
@@ -257,7 +257,7 @@ def opt_text():
 
 
 def opt_chart():
-    if mode[0] != "Optimise" or len(st["hist"]) < 2:
+    if mode.tab != "Optimise" or len(st["hist"]) < 2:
         return None
     last = st["hist"][-1][0]
     return plotLine({"Q as nodes move": st["hist"], st["truth_name"]: [(0, st["qtrue"]), (last, st["qtrue"])]},
@@ -285,7 +285,7 @@ def one_start():
 
 
 def starts_chart():
-    if mode[0] != "Optimise" or not st["starts"]:
+    if mode.tab != "Optimise" or not st["starts"]:
         return None
     n = len(st["starts"])
     return plotLine({"final Q from each random start": [(i, q) for i, q, _a in st["starts"]],
@@ -371,7 +371,7 @@ def stop_all():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     stop_all()
     st["note"] = ""
     repaint(st["moved"]) if title == "By hand" else repaint()

@@ -304,7 +304,7 @@ def redraw():
 
 
 def click_node(v):
-    if mode_tab[0] == "Two thresholds":
+    if mode_tab.tab == "Two thresholds":
         return
     two["chosen"] = int(v.name[1:])
     reset()
@@ -533,11 +533,11 @@ def coinf_text():
 
 
 # ---- tabs and layout ----------------------------------------------------------------------------
-mode_tab = ["Cross-immunity"]
+mode_tab = State(tab="Cross-immunity")
 
 
 def switch(title):
-    mode_tab[0] = title
+    mode_tab.tab = title
     stop()
     if title == "Coinfection" and two["mode"] != "coinfection":
         two["mode"] = "coinfection"

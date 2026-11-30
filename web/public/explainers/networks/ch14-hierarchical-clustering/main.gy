@@ -18,7 +18,7 @@ COLS = ["240,140,60", "80,150,230", "120,190,90", "200,110,200", "230,200,70", "
         "220,110,110", "160,160,230", "190,150,100", "150,210,160"]
 hc = {"net": NETS[0], "link": LINKS[0], "sim": SIMS[0], "names": [], "S": None, "merges": [], "heights": [],
       "t": 0, "timer": None, "truth": {}, "G": None, "simrows": {}, "simstate": None}
-mode = ["Merge step by step"]
+mode = State(tab="Merge step by step")
 
 
 def short(nm):
@@ -231,10 +231,10 @@ def last_merge_text():
 
 def tree_now():
     n = len(hc["names"])
-    t = hc["t"] if mode[0] == "Merge step by step" else n - 1
-    if mode[0] == "Merge step by step" and t == 0:
+    t = hc["t"] if mode.tab == "Merge step by step" else n - 1
+    if mode.tab == "Merge step by step" and t == 0:
         return None
-    k = n - t if mode[0] == "Merge step by step" else int(kslider.value)
+    k = n - t if mode.tab == "Merge step by step" else int(kslider.value)
     return showDendrogram(hc["merges"][:t], nodes=[g.getNodeByName(x) for x in hc["names"]],
                           heights=hc["heights"][:t], cut=k, title=f"Dendrogram ({hc['link']})")
 
@@ -286,7 +286,7 @@ def cut_text():
 
 
 def q_chart():
-    if mode[0] != "Cut the tree":
+    if mode.tab != "Cut the tree":
         return None
     pts = [(k, q_of(cut(k))) for k in range(1, min(10, len(hc["names"])) + 1)]
     k = int(kslider.value)
@@ -301,7 +301,7 @@ def to_best():
 
 # ---- linkage compared ---------------------------------------------------------------------------------------------
 def linkage_table():
-    if mode[0] != "Linkage and chaining":
+    if mode.tab != "Linkage and chaining":
         return ""
     rows = ["| linkage | sizes at 2 groups | NMI at 2 | best-Q groups | Q | NMI |", "|---|---|---|---|---|---|"]
     for rule in LINKS:
@@ -382,7 +382,7 @@ def stop_all():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     stop_all()
     if title == "Merge step by step":
         repaint()
@@ -393,20 +393,20 @@ def switch(title):
 def pick_link(v):
     hc["link"] = v
     rebuild_tree()
-    if mode[0] != "Merge step by step":
+    if mode.tab != "Merge step by step":
         cut_now()
 
 
 def pick_sim(v):
     hc["sim"] = v
     rebuild_tree()
-    if mode[0] != "Merge step by step":
+    if mode.tab != "Merge step by step":
         cut_now()
 
 
 def pick_net(v):
     load(v)
-    if mode[0] != "Merge step by step":
+    if mode.tab != "Merge step by step":
         cut_now()
     center()
 
@@ -440,5 +440,5 @@ Similarity: how much two nodes' neighbourhoods overlap."""),
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
 ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(groups_after(hc['t']))} groups after {hc['t']} merges"
-                   if mode[0] == "Merge step by step" else f"{len(g.nodes)} nodes · cut into {int(kslider.value)} groups"))
+                   if mode.tab == "Merge step by step" else f"{len(g.nodes)} nodes · cut into {int(kslider.value)} groups"))
 center()

@@ -44,10 +44,10 @@ NODE = {r[0]: g.getNodeByName(r[0]) for r in regions}
 IDX = {r[0]: i for i, r in enumerate(regions)}
 colorize(system)
 legendFor(system)
-g.nodes.width = g.nodes.height = 16
+g.nodes.size = 16
 g.nodes.labelvisible = true
 cut = Slider(0.0, 0.9, 0.5, 0.05, label="draw an edge if correlation is at least")
-picked = [regions[0][0]]
+picked = regions[0][0]
 sweep = []
 
 
@@ -75,18 +75,19 @@ def network_text():
 
 
 def pick(n):
-    picked[0] = n.name
+    global picked
+    picked = n.name
 
 
 def series_chart():
-    i = IDX[picked[0]]
+    i = IDX[picked]
     j = max((k for k in range(N) if k != i), key=lambda k: C[i, k])
     far = min(range(N), key=lambda k: C[i, k])
     t = range(0, T, 2)
-    plotLine({picked[0]: [(k, float(X[i, k])) for k in t],
+    plotLine({picked: [(k, float(X[i, k])) for k in t],
               f"{regions[j][0]} (r = {C[i, j]:.2f})": [(k, float(X[j, k]) + 5) for k in t],
               f"{regions[far][0]} (r = {C[i, far]:.2f})": [(k, float(X[far, k]) + 10) for k in t]},
-             title=f"Activity of {picked[0]} and two others", xlabel="time", ylabel="activity (offset)")
+             title=f"Activity of {picked} and two others", xlabel="time", ylabel="activity (offset)")
 
 
 def run_sweep():

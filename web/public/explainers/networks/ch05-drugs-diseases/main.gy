@@ -43,14 +43,11 @@ def build_drugs():
 
 
 def look_drugs():
-    for n in g.nodes:
-        n.labelvisible = true
-        n.style = "circle" if n.side == "drug" else "square"
-        n.width = n.height = 16 if n.side == "drug" else 12
+    g.nodes.labelvisible = true
+    g.nodes.style = side.map({"drug": "circle"}, default="square")
+    g.nodes.size = side.map({"drug": 16}, default=12)
     colorize(treats)
-    for n in g.nodes:
-        if n.side == "target":
-            n.color = "170,170,170"
+    (side == "target").color = "170,170,170"
     g.edges.color = "150,150,150,160"
 
 
@@ -99,10 +96,9 @@ def protein(v=None):
     colorize(structure)
     legendFor(structure)
     hoverFields("aa", "seq", "structure")
-    for e in g.edges:
-        e.width = 3.5 if e.kind == "chain" else 0.8
-        e.color = "90,90,90" if e.kind == "chain" else "150,150,150,110"
-    g.nodes.width = g.nodes.height = 11
+    g.edges.width = lambda e: 3.5 if e.kind == "chain" else 0.8
+    g.edges.color = lambda e: "90,90,90" if e.kind == "chain" else "150,150,150,110"
+    g.nodes.size = 11
     center()
 
 

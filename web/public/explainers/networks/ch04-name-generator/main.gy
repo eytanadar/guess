@@ -31,14 +31,14 @@ for s in STUDENTS:
 fromNetworkX(H)
 NODE = {n.name: n for n in g.nodes}
 limit = Slider(1, 11, 8, 1, label="names allowed (11 = no limit)")
-question = ["Who are your best friends?"]
+question = "Who are your best friends?"
 FORGET = 0.15            # each friend is left off a list with this probability
 
 
 def survey():
     """Each student lists true contacts, closest first, up to the limit."""
     remove(list(g.edges))
-    net = TRUE[question[0]]
+    net = TRUE[question]
     cap = None if limit.value >= 11 else int(limit.value)
     r = random.Random(7)
     for s in STUDENTS:
@@ -52,7 +52,7 @@ def survey():
 
 
 def survey_text():
-    net = TRUE[question[0]]
+    net = TRUE[question]
     true_deg = dict(net.degree()) if not net.is_directed() else dict(net.out_degree())
     outs = [n.outdegree for n in g.nodes]
     ins = [n.indegree for n in g.nodes]
@@ -74,7 +74,8 @@ def survey_text():
 
 
 def ask(choice):
-    question[0] = choice
+    global question
+    question = choice
     survey()
 
 

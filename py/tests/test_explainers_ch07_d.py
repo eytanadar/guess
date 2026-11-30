@@ -62,11 +62,11 @@ def test_assortativity_category_value_degree_and_shuffle():
     a.press("Shuffle, keeping degrees")
     a.tick(40)
     assert a.ev("sorted((n.name, n.degree) for n in g.nodes)") == deg and a.ev("len(g.edges)") == m
-    assert a.ev("shuffle['swaps']") > 40 and a.ev("grade_r()") < r_grade
+    assert a.ev("shuffle.swaps") > 40 and a.ev("grade_r()") < r_grade
     assert any(w > 3 for w in a.ev("[e.width for e in g.edges]"))          # the newest swap is marked
     a.press("Simulate 20 full shuffles")
-    assert len(a.ev("shuffle['null']")) == 20 and "20 full shuffles" in a.markdown()
-    assert a.ev("max(abs(x[0]) for x in shuffle['null'])") < 0.2
+    assert len(a.ev("shuffle.null")) == 20 and "20 full shuffles" in a.markdown()
+    assert a.ev("max(abs(x[0]) for x in shuffle.null)") < 0.2
     a.press("Restore")
     assert a.ev("abs(grade_r() - %r)" % r_grade) < 1e-9
     a.s.dispatch(tabs._id, "change", "Category")

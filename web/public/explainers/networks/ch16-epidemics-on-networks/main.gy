@@ -29,7 +29,7 @@ deg = {}            # graph name -> {node name: degree}
 sim = {"net": "random", "state": {}, "when": {}, "t": 0, "fresh": set(), "tree": set(), "curve": [],
        "newdeg": [], "timer": None, "seed": None, "rnd": random.Random(1), "chosen": None,
        "sweep": [], "sweeptimer": None, "cmp": {}, "cmptimer": None, "shown": set()}
-mode = ["Outbreak"]
+mode = State(tab="Outbreak")
 
 
 # ---- the three networks, built once ---------------------------------------------------------------
@@ -353,7 +353,7 @@ def outbreak_text():
 
 
 def outbreak_chart():
-    if mode[0] != "Outbreak" or not sim["curve"]:
+    if mode.tab != "Outbreak" or not sim["curve"]:
         return None
     net = sim["net"]
     steps = max(30, sim["curve"][-1][0] + 5)
@@ -386,7 +386,7 @@ def hubs_text():
 
 
 def hubs_chart():
-    if mode[0] != "Who catches it first" or len(sim["newdeg"]) < 2:
+    if mode.tab != "Who catches it first" or len(sim["newdeg"]) < 2:
         return None
     net = sim["net"]
     last = sim["newdeg"][-1][0]
@@ -470,7 +470,7 @@ def sweep_text():
 
 
 def sweep_chart():
-    if mode[0] != "Simulate":
+    if mode.tab != "Simulate":
         return None
     net = sim["net"]
     c = gamma_sl.value
@@ -542,7 +542,7 @@ def pick_net(label):
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title != "Outbreak" and sim["timer"] is not None and sim["timer"].running:
         go()
 

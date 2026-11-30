@@ -32,7 +32,7 @@ estimates = []           # (egos interviewed, estimated mean degree, estimated c
 def plain():
     g.nodes.strokecolor = "90,95,110"
     g.nodes.color = "175,185,205"
-    g.nodes.width = g.nodes.height = 9
+    g.nodes.size = 9
     g.edges.color = "170,170,170,70"
     g.edges.width = 0.8
 
@@ -44,7 +44,7 @@ def interview(k=10):
     for v in egos:
         for u in G[v]:
             NODE[u].color = "245,170,60"
-            NODE[u].width = NODE[u].height = 14
+            NODE[u].size = 14
             NODE[u].strokecolor = "150,90,0"
     alters_of = {v: set(G[v]) for v in egos}
     for e in g.edges:
@@ -56,7 +56,7 @@ def interview(k=10):
                 e.color, e.width = "40,110,210,220", 1.6
     for v in egos:
         NODE[v].color = "220,40,40"
-        NODE[v].width = NODE[v].height = 20
+        NODE[v].size = 20
         NODE[v].strokecolor = "90,0,0"
     k_hat = sum(G.degree(v) for v in egos) / len(egos)
     c_hat = sum(nx.clustering(G, v) for v in egos) / len(egos)
@@ -87,7 +87,7 @@ def ego_chart():
 
 
 # ---- the scale-up method -------------------------------------------------------------------
-person = [None]
+person = None
 share = Slider(1, 30, 10, 1, label="the name list covers this % of the town")
 trials = []
 
@@ -119,30 +119,31 @@ def scale_up(n, seed=0):
 
 
 def choose(n):
-    person[0] = n
+    global person
+    person = n
     trials[:] = []
     plain()
     est, true_n, hits, names, p = scale_up(n)
     for u in acquaintances(n.name):
         NODE[u].color = "245,200,120"
-        NODE[u].width = NODE[u].height = 11
+        NODE[u].size = 11
     for u in hits:
         NODE[u].color = "220,40,40"
-        NODE[u].width = NODE[u].height = 16
+        NODE[u].size = 16
         NODE[u].strokecolor = "90,0,0"
     n.color = "30,30,30"
-    n.width = n.height = 22
+    n.size = 22
     trials.append(est)
 
 
 def many_lists():
-    if person[0] is None:
+    if person is None:
         return
-    trials[:] = [scale_up(person[0], seed)[0] for seed in range(30)]
+    trials[:] = [scale_up(person, seed)[0] for seed in range(30)]
 
 
 def scale_text():
-    n = person[0]
+    n = person
     if n is None:
         return "*Click someone.* They know everyone within two steps (pale)."
     est, true_n, hits, names, p = scale_up(n)
@@ -156,21 +157,22 @@ def scale_text():
     return line
 
 
-mode = ["Interview egos"]
+mode = "Interview egos"
 
 
 def click(n):
-    if mode[0] == "How many people do you know?":
+    if mode == "How many people do you know?":
         choose(n)
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     plain()
 
 
 graphevents.clickNode = click
-share.onChange = lambda v: choose(person[0]) if person[0] is not None else None
+share.onChange = lambda v: choose(person) if person is not None else None
 plain()
 hoverFields("surname", "degree")
 constantLabelSize(size=14)     # labels keep a readable size on screen at any zoom

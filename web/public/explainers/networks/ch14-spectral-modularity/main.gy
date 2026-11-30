@@ -18,7 +18,7 @@ COLS = ["240,140,60", "80,150,230", "120,190,90", "200,110,200", "230,200,70", "
 st = {"net": NETS[0], "names": [], "idx": {}, "A": None, "truth": None, "u": None, "beta": 0.0,
       "parts": [], "final": set(), "looking": None, "hist": [], "timer": None, "note": "",
       "lou": None, "sim": [], "simq": []}
-mode = ["Leading eigenvector"]
+mode = State(tab="Leading eigenvector")
 
 
 # ---- the network ------------------------------------------------------------------------------
@@ -80,11 +80,9 @@ def q_of(groups):
 
 
 def plain():
-    for v in g.nodes:
-        v.size = 28
-        v.strokecolor, v.strokewidth = "60,60,60", 0
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,150", 1.3, "solid"
+    g.nodes.size = 28
+    g.nodes.strokecolor, g.nodes.strokewidth = "60,60,60", 0
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,150", 1.3, "solid"
 
 
 # ---- the leading eigenvector -------------------------------------------------------------------------
@@ -168,7 +166,7 @@ def vector_text():
 
 
 def vector_chart():
-    if mode[0] != "Leading eigenvector":
+    if mode.tab != "Leading eigenvector":
         return None
     return plotScatter(rank, u1, title="Entries of the leading eigenvector, smallest first",
                        xlabel="rank", ylabel="uᵢ", line=[(0, 0), (len(st["names"]) + 1, 0)])
@@ -294,14 +292,14 @@ def splits_text():
 
 
 def splits_chart():
-    if mode[0] != "More groups" or len(st["hist"]) < 2:
+    if mode.tab != "More groups" or len(st["hist"]) < 2:
         return None
     return plotLine({"Q": st["hist"]}, title="Modularity as groups are split", xlabel="groups", ylabel="Q",
                     dots=true, highlight=["Q"])
 
 
 def matrix_chart():
-    if mode[0] != "More groups":
+    if mode.tab != "More groups":
         return None
     return showMatrix(order="grp", title="Adjacency matrix, ordered by group")
 
@@ -413,7 +411,7 @@ def sim_step():
 
 
 def sim_chart():
-    if mode[0] != "Compare" or not st["sim"]:
+    if mode.tab != "Compare" or not st["sim"]:
         return None
     return plotLine({"spectral": [(d, s) for d, s, _l in st["sim"]], "Louvain": [(d, l) for d, _s, l in st["sim"]]},
                     title="Finding 3 planted groups (60 nodes, mean degree 8)",
@@ -439,7 +437,7 @@ def stop_all():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     stop_all()
     if title == "Leading eigenvector":
         show_vector()

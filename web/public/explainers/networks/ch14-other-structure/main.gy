@@ -16,7 +16,7 @@ PALETTE = ["230,120,60", "70,140,230", "90,180,90", "200,90,200", "235,200,60", 
            "220,80,90", "150,150,235", "180,140,90", "130,210,150"]
 HULL = ["230,120,60,40", "70,140,230,40", "90,180,90,40", "200,90,200,40", "235,200,60,40", "60,190,190,40",
         "220,80,90,40", "150,150,235,40", "180,140,90,40", "130,210,150,40"]
-mode = ["Overlapping"]
+mode = State(tab="Overlapping")
 st = {"note": ""}
 
 
@@ -35,12 +35,10 @@ def clean():
 
 
 def plain(size=16, labels=true):
-    for v in g.nodes:
-        v.color, v.strokecolor, v.strokewidth = "190,195,205", "60,60,60", 0
-        v.size = size
-        v.labelvisible = labels
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,140", 1.2, "solid"
+    g.nodes.color, g.nodes.strokecolor, g.nodes.strokewidth = "190,195,205", "60,60,60", 0
+    g.nodes.size = size
+    g.nodes.labelvisible = labels
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,140", 1.2, "solid"
 
 
 # ---- overlapping ---------------------------------------------------------------------------------
@@ -96,7 +94,7 @@ def one_each():
 
 
 def overlap_text():
-    if mode[0] != "Overlapping":
+    if mode.tab != "Overlapping":
         return ""
     many = [v for v in g.nodes if "," in v.groups]
     head = ("Three circles of people: a workplace (w), a family (f) and a team (t). Three people belong to two of "
@@ -119,8 +117,7 @@ def overlap_text():
 
 
 # ---- hierarchy -------------------------------------------------------------------------------------
-HI = {"merges": [], "heights": [], "names": [], "truth": {}, "k": 4, "link": "average", "step": None,
-      "timer": None}
+HI = {"merges": [], "heights": [], "names": [], "truth": {}, "k": 4, "link": "average", "step": None}
 
 
 def build_hierarchy():
@@ -229,17 +226,15 @@ def set_link(v):
 
 
 def merge_play():
-    if HI["timer"] is not None:
-        HI["timer"].stop()
+    stopTimers("merge")
     HI["step"] = 0
     paint_cut()
-    HI["timer"] = everyPaced(merge_step, steps=len(HI["merges"]), slow=0.8, fast=0.15, ramp=4)
+    everyPaced(merge_step, steps=len(HI["merges"]), slow=0.8, fast=0.15, ramp=4, name="merge")
 
 
 def merge_step():
     n = len(HI["names"])
     if HI["step"] is None or HI["step"] >= len(HI["merges"]):
-        HI["timer"] = None
         return False
     HI["step"] += 1
     latest = _members_of(n + HI["step"] - 1)              # the group this merge just made
@@ -256,7 +251,7 @@ def _members_of(c):
 
 
 def dendro_chart():
-    if mode[0] != "Hierarchy" or not HI["merges"]:
+    if mode.tab != "Hierarchy" or not HI["merges"]:
         return None
     n = len(HI["names"])
     k = n - HI["step"] if HI["step"] is not None else HI["k"]
@@ -265,7 +260,7 @@ def dendro_chart():
 
 
 def hier_text():
-    if mode[0] != "Hierarchy":
+    if mode.tab != "Hierarchy":
         return ""
     n = len(HI["names"])
     steps = HI["step"] if HI["step"] is not None else n - HI["k"]
@@ -370,7 +365,7 @@ def plain_sbm():
 
 
 def core_text():
-    if mode[0] != "Core and periphery":
+    if mode.tab != "Core and periphery":
         return ""
     if cp["res"] is None:
         return "Press **Find core and periphery**."
@@ -397,13 +392,13 @@ def core_text():
 
 
 def core_matrix():
-    if mode[0] != "Core and periphery" or cp["res"] is None:
+    if mode.tab != "Core and periphery" or cp["res"] is None:
         return None
     return showMatrix(order="core", title="Adjacency matrix, core first")
 
 
 # ---- ranking ----------------------------------------------------------------------------------------
-RK = {"strength": {}, "scrambled": False, "ranked": False, "sim": [], "timer": None, "share": None}
+RK = {"strength": {}, "scrambled": False, "ranked": False, "sim": [], "share": None}
 
 
 def contests(r, steep, n=30):
@@ -478,7 +473,7 @@ def spearman(a, b):
 
 
 def rank_text():
-    if mode[0] != "Ranking":
+    if mode.tab != "Ranking":
         return ""
     head = ("Thirty animals and who beat whom (an arrow from winner to loser); each has a hidden strength, and "
             "the stronger usually, not always, wins. "
@@ -494,11 +489,9 @@ def rank_text():
 
 
 def sim_ranks():
-    if RK["timer"] is not None:
-        RK["timer"].stop()
     RK["sim"] = []
     RK["todo"] = [(s_, rep) for s_ in (0.0, 0.5, 1.0, 1.5, 2.5, 4.0, 6.0) for rep in range(4)]
-    RK["timer"] = everyPaced(sim_rank_step, steps=len(RK["todo"]) + 1, slow=0.5, fast=0.1, ramp=2)
+    everyPaced(sim_rank_step, steps=len(RK["todo"]) + 1, slow=0.5, fast=0.1, ramp=2, name="ranks")
 
 
 def spring_rank(names, wins):
@@ -515,7 +508,6 @@ def spring_rank(names, wins):
 
 def sim_rank_step():
     if not RK["todo"]:
-        RK["timer"] = None
         return False
     steep, rep = RK["todo"].pop(0)
     strength, wins = contests(random.Random(100 + rep * 13 + int(steep * 10)), steep)
@@ -526,7 +518,7 @@ def sim_rank_step():
 
 
 def rank_chart():
-    if mode[0] != "Ranking" or not RK["sim"]:
+    if mode.tab != "Ranking" or not RK["sim"]:
         return None
     by = {}
     for s_, rho, down in RK["sim"]:
@@ -583,7 +575,7 @@ def from_edges():
 
 
 def latent_text():
-    if mode[0] != "Latent space":
+    if mode.tab != "Latent space":
         return ""
     names = [v.name for v in g.nodes]
     pos = {v.name: (v.x, v.y) for v in g.nodes}
@@ -609,11 +601,9 @@ BUILD = {"Overlapping": build_overlap, "Hierarchy": build_hierarchy, "Core and p
 
 
 def switch(title):
-    mode[0] = title
-    for t in (HI["timer"], RK["timer"]):
-        if t is not None:
-            t.stop()
-    HI["timer"] = RK["timer"] = None
+    mode.tab = title
+    stopTimers("merge")
+    stopTimers("ranks")
     HI["step"] = None
     clean()
     BUILD[title]()
@@ -663,5 +653,5 @@ ui.layout(
     sizes={"right": 410},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"{mode[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges"))
+ui.statusbar(Label(lambda: f"{mode.tab}: {len(g.nodes)} nodes · {len(g.edges)} edges"))
 center()

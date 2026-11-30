@@ -25,7 +25,7 @@ PARTS = ["The real groups", "One group (no communities)", "Best map equation (fo
 st = {"net": NETS[0], "menu": PARTS[0], "part_name": PARTS[0], "part": {}, "truth": {}, "edges": [], "deg": {}, "nbrs": {},
       "names": [], "at": None, "prev": None, "steps": 0, "bits": 0, "bits1": 0, "hist": [], "strip": [],
       "codes": None, "codes1": None, "timer": None, "rnd": random.Random(1), "sim": None, "rows": None}
-mode = ["Random walk"]
+mode = State(tab="Random walk")
 
 
 # ---- the map equation -------------------------------------------------------------------------------
@@ -281,16 +281,14 @@ def repaint():
         here = g.getNodeByName(st["at"])
         here.color, here.strokecolor, here.strokewidth = "255,225,60", "30,30,30", 4
         here.size = 36
-        for e in g.edges:
-            if {e.node1.name, e.node2.name} == {st["prev"], st["at"]}:
-                moved = part[st["prev"]] != part[st["at"]]
-                e.color = "230,60,60" if moved else "250,170,40"
-                e.width, e.linestyle = 4, "flow"
+        hop = edgeBetween(st["prev"], st["at"])
+        hop.color = "230,60,60" if part[st["prev"]] != part[st["at"]] else "250,170,40"
+        hop.width, hop.linestyle = 4, "flow"
 
 
 def click(v):
     """Move the clicked node to the next module (or a new one), to see L change."""
-    if mode[0] != "Random walk":
+    if mode.tab != "Random walk":
         return
     part = dict(st["part"])
     k = len(set(part.values()))
@@ -300,7 +298,7 @@ def click(v):
 
 
 def walk_text():
-    if mode[0] != "Random walk":
+    if mode.tab != "Random walk":
         return ""
     index, books = st["codes"]
     k = len(books)
@@ -329,7 +327,7 @@ def walk_text():
 
 
 def walk_chart():
-    if mode[0] != "Random walk" or len(st["hist"]) < 2:
+    if mode.tab != "Random walk" or len(st["hist"]) < 2:
         return None
     L, L1 = L_now(), L_one()
     xs = [h[0] for h in st["hist"]]
@@ -384,7 +382,7 @@ def compare_rows():
 
 
 def compare_text():
-    if mode[0] != "Compare partitions":
+    if mode.tab != "Compare partitions":
         return ""
     rows = compare_rows()
     lines = ["| partition | modules | L (bits/step) | Q | NMI with the real groups |", "|---|---|---|---|---|"]
@@ -401,7 +399,7 @@ def compare_text():
 
 
 def compare_chart():
-    if mode[0] != "Compare partitions":
+    if mode.tab != "Compare partitions":
         return None
     rows = compare_rows()
     Ls = [r[2] for r in rows]
@@ -441,7 +439,7 @@ def sim_step():
 
 def sim_chart():
     sm = st["sim"]
-    if mode[0] != "Compare partitions" or not sm or not sm["res"]:
+    if mode.tab != "Compare partitions" or not sm or not sm["res"]:
         return None
     xs = sorted(sm["res"])
     avg = lambda x, j: sum(r[j] for r in sm["res"][x]) / len(sm["res"][x])
@@ -453,7 +451,7 @@ def sim_chart():
 
 def sim_text():
     sm = st["sim"]
-    if mode[0] != "Compare partitions" or not sm or not sm["res"]:
+    if mode.tab != "Compare partitions" or not sm or not sm["res"]:
         return "*Simulate* builds networks with three planted groups and more and more edges between them."
     xs = sorted(sm["res"])
     lines = ["| between-group chance | modules found | NMI with the planted groups |", "|---|---|---|"]
@@ -467,7 +465,7 @@ def sim_text():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     stop_all()
     repaint()
 

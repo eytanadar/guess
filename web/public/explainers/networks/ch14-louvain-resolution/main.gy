@@ -387,7 +387,7 @@ def merged_note():
 
 
 def lv_chart():
-    if mode[0] != "Louvain" or len(lv.get("qhist", [])) < 2:
+    if mode.tab != "Louvain" or len(lv.get("qhist", [])) < 2:
         return None
     pts = list(lv["qhist"])
     if pts[-1][0] < lv["visits"]:                       # Q holds steady through the steps that moved nothing
@@ -401,7 +401,7 @@ def lv_chart():
 
 
 # ---- the resolution limit: a ring of cliques ----------------------------------------------------------
-ring = {"G": None, "found": [], "rows": [], "timer": None}
+ring = {"G": None, "found": [], "rows": []}
 
 
 def ring_graph(nc, k):
@@ -515,14 +515,12 @@ def ring_sim_step():
 
 
 def ring_sim():
-    if ring["timer"] is not None and ring["timer"].running:
-        ring["timer"].stop()
     ring["rows"] = []
-    ring["timer"] = everyPaced(ring_sim_step, slow=0.5, fast=0.15, ramp=2)
+    everyPaced(ring_sim_step, slow=0.5, fast=0.15, ramp=2, name="ring")
 
 
 def ring_chart():
-    if mode[0] != "Resolution limit":
+    if mode.tab != "Resolution limit":
         return None
     k, res = int(ksl.value), float(rsl.value)
     nstar = threshold(k, res)
@@ -540,11 +538,11 @@ def ring_chart():
 
 
 # ---- tabs ------------------------------------------------------------------------------------------
-mode = ["Louvain"]
+mode = State(tab="Louvain")
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title == "Louvain":
         if graphNames()[0] != "louvain":
             use("louvain")

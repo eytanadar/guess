@@ -36,7 +36,7 @@ RUNS = 40
 net = {}            # key -> {"names", "idx", "nbrs", "A", "kappa", "v1", "deg"}
 sim = {"key": "poisson", "times": {}, "parent": {}, "t": 0.0, "dt": 0.1, "seed": None, "fresh": set(),
        "timer": None, "avg": {}, "simtimer": None, "chosen": None, "rnd": random.Random(3)}
-mode = ["Outbreak"]
+mode = State(tab="Outbreak")
 _theory_cache = {}
 
 
@@ -476,7 +476,7 @@ def outbreak_text():
 
 
 def outbreak_chart():
-    if mode[0] != "Outbreak" or not sim["times"]:
+    if mode.tab != "Outbreak" or not sim["times"]:
         return None
     th = solve_all(sim["key"], beta())
     data = {"this outbreak": this_curve()}
@@ -573,7 +573,7 @@ def theory_text():
 
 
 def theory_chart():
-    if mode[0] != "Theory and simulation":
+    if mode.tab != "Theory and simulation":
         return None
     th = solve_all(sim["key"], beta())
     data = {}
@@ -650,7 +650,7 @@ def early_text():
 
 
 def early_chart():
-    if mode[0] != "Early growth":
+    if mode.tab != "Early growth":
         return None
     key, b = sim["key"], beta()
     end = early_end(key, b)
@@ -667,7 +667,7 @@ def early_chart():
 
 # ---- who is infected first --------------------------------------------------------------------------------------------
 def paint_mean_times():
-    if mode[0] != "Who is infected first":
+    if mode.tab != "Who is infected first":
         return
     rec = sim["avg"].get(sim_key())
     key = sim["key"]
@@ -688,8 +688,7 @@ def paint_mean_times():
         v.eigvec = float(d["v1"][i])
         v.label = v.name if i in top else ""
         v.labelvisible = i in top
-    for e in g.edges:
-        e.color, e.width, e.linestyle = BASE_EDGE, 0.6, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = BASE_EDGE, 0.6, "solid"
 
 
 def spearman(a, b_):
@@ -719,7 +718,7 @@ def first_text():
 
 
 def first_chart():
-    if mode[0] != "Who is infected first":
+    if mode.tab != "Who is infected first":
         return None
     rec = sim["avg"].get(sim_key())
     if not rec or not rec["runs"]:
@@ -746,7 +745,7 @@ def pick_net(label):
     constantLabelSize(size=14)
     reset_outbreak()
     go_btn.text = "Start an outbreak"
-    if mode[0] == "Who is infected first":
+    if mode.tab == "Who is infected first":
         paint_mean_times()
 
 
@@ -757,7 +756,7 @@ def pick_beta(v=None):
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title != "Outbreak" and sim["timer"] is not None and sim["timer"].running:
         go()
     if title == "Who is infected first":

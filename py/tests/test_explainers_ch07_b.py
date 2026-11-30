@@ -17,7 +17,7 @@ def test_closeness_betweenness():
     a = App("ch07-closeness-betweenness")
     assert "Valjean" in a.markdown() and "Harmonic" in a.markdown()
     a.press("Most peripheral")
-    assert a.ev("centre[0]") == min(a["CLOSE"], key=lambda v: a["CLOSE"][v])
+    assert a.ev("view.centre") == min(a["CLOSE"], key=lambda v: a["CLOSE"][v])
     a.click("Javert")
     assert a.node("Valjean").label == "1" and a.ev("close_chart()") is not None
     _tab(a, "Paths through a node")
@@ -30,11 +30,11 @@ def test_closeness_betweenness():
     _tab(a, "Adding up")
     a.press("Add up over all pairs")
     a.tick(5)
-    assert a.ev("acc['i']") == 5 and a.ev("acc_chart()") is not None
+    assert a.ev("acc.i") == 5 and a.ev("acc_chart()") is not None
     a.press("All at once")
     assert "exactly the betweenness" in a.markdown() and "mismatch" not in a.markdown()
     a.press("Reset")
-    assert a.ev("acc['i']") == 0
+    assert a.ev("acc.i") == 0
     _tab(a, "Brokers")
     assert a.ev("len(brokers())") >= 1 and "**Red**" in a.markdown()
     a.press("Remove the top broker")

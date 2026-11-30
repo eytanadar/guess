@@ -17,7 +17,7 @@ fromNetworkX(G0)
 NAMES = sorted(G0, key=lambda v: int(v[1:]))
 IDX = {v: i for i, v in enumerate(NAMES)}
 A = nx.to_numpy_array(G0, nodelist=NAMES)
-pick = {"i": None, "j": None}
+pick = State(i=None, j=None)
 power = Slider(1, 6, 1, 1, label="walk length r")
 
 
@@ -45,16 +45,14 @@ def walks(i, j, r, limit=5):
 def repaint(v=None):
     r = int(power.value)
     clearMessages()
-    for n in g.nodes:
-        n.width = n.height = 26
-        n.labelpos = "inside"
-        n.labelvisible = true
-        n.label = n.name[1:]
-        n.color = "170,185,210"
-        n.strokecolor = "60,60,60"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150", 1.5, "solid"
-    i, j = pick["i"], pick["j"]
+    g.nodes.size = 26
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.label = lambda n: n.name[1:]
+    g.nodes.color = "170,185,210"
+    g.nodes.strokecolor = "60,60,60"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150", 1.5, "solid"
+    i, j = pick.i, pick.j
     if i is None:
         return
     W = Ar(r)
@@ -64,26 +62,24 @@ def repaint(v=None):
         if w:
             t = w / most
             n.color = f"{int(250 - 30 * t)},{int(220 - 150 * t)},{int(120 - 80 * t)}"
-            n.width = n.height = 26 + 22 * t
+            n.size = 26 + 22 * t
             n.label = f"{n.name[1:]}·{w}"
     g.getNodeByName(i).color = "40,40,40"
     if j is not None:
         g.getNodeByName(j).strokecolor = "230,40,40"
         for path in nx.all_shortest_paths(G0, i, j):
-            for a, b in zip(path, path[1:]):
-                for e in g.edges:
-                    if {e.node1.name, e.node2.name} == {a, b}:
-                        e.color, e.width, e.linestyle = "230,60,50", 4, "flow"
+            e = pathEdges(path)
+            e.color, e.width, e.linestyle = "230,60,50", 4, "flow"
         d = 0.4
         for k, w in enumerate(walks(i, j, r)):         # a dot walks a few of them, one after another
             sendMessage(*[g.getNodeByName(x) for x in w], at=k * (r * d + 0.4), duration=d)
 
 
 def click(n):
-    if pick["i"] is None or pick["j"] is not None:
-        pick.update(i=n.name, j=None)
-    elif n.name != pick["i"]:
-        pick["j"] = n.name
+    if pick.i is None or pick.j is not None:
+        pick.i, pick.j = n.name, None
+    elif n.name != pick.i:
+        pick.j = n.name
     repaint()
 
 
@@ -93,7 +89,7 @@ def step_up():
 
 
 def text():
-    i, j = pick["i"], pick["j"]
+    i, j = pick.i, pick.j
     r = int(power.value)
     if i is None:
         return "*Click a node* to start walks there, then another as the destination."

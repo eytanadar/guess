@@ -315,7 +315,7 @@ def search_text():
 
 
 def search_chart():
-    if mode[0] != "Search":
+    if mode.tab != "Search":
         return None
     data = {name: pts for name, pts in st["done"].items()}
     label = "this search"
@@ -361,7 +361,7 @@ def simulate():
 
 
 def sim_chart():
-    if mode[0] != "How costs grow" or len(st["simrows"]) < 2:
+    if mode.tab != "How costs grow" or len(st["simrows"]) < 2:
         return None
     data, cols, dashed = {}, {}, []
     for alpha in SIM_ALPHAS:
@@ -406,11 +406,11 @@ def sim_text():
     return "\n".join(out)
 
 
-mode = ["Search"]
+mode = State(tab="Search")
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title != "Search":
         stop()
 

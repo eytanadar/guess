@@ -83,7 +83,7 @@ def experiment():
 
 def draw(results):
     g.nodes.color = "175,185,205"
-    g.nodes.width = g.nodes.height = 8
+    g.nodes.size = 8
     g.edges.color = "170,170,170,30"
     g.edges.width = 0.5
     used = Counter()
@@ -96,14 +96,14 @@ def draw(results):
         EDGE[k].width = 1 + c * 0.6
     for p in STARTERS:
         NODE[p].color = "60,120,230"
-        NODE[p].width = NODE[p].height = 12
+        NODE[p].size = 12
     for path, ok in results:
         if ok:
             for p in path[1:-1]:
                 NODE[p].color = "230,110,40"
-                NODE[p].width = NODE[p].height = 11
+                NODE[p].size = 11
     t = NODE[TARGET]
-    t.color, t.width, t.height, t.label, t.labelvisible = "200,30,30", 16, 16, "target (stockbroker)", true
+    t.color, t.size, t.label, t.labelvisible = "200,30,30", 16, "target (stockbroker)", true
 
 
 def stats():
@@ -127,19 +127,19 @@ def stats():
     return "\n\n".join(lines)
 
 
-SWEEP = {"timer": None, "p": 0, "rows": []}
+SWEEP = State(timer=None, p=0, rows=[])
 
 
 def sweep_loss():
     """For each chance of losing a letter, 3 rounds of 96 letters."""
-    if SWEEP["timer"] is None:
-        SWEEP.update(p=0, rows=[])
-        SWEEP["timer"] = every(0.05, sweep_one)
+    if SWEEP.timer is None:
+        SWEEP.p, SWEEP.rows = 0, []
+        SWEEP.timer = every(0.05, sweep_one)
 
 
 def sweep_one():
-    p = SWEEP["p"] / 20
-    r = random.Random(SWEEP["p"])
+    p = SWEEP.p / 20
+    r = random.Random(SWEEP.p)
     done, lengths = 0, []
     for _ in range(3):
         for _ in range(96):
@@ -147,15 +147,15 @@ def sweep_one():
             if ok:
                 done += 1
                 lengths.append(len(path) - 1)
-    SWEEP["rows"].append((p, 100 * done / 288, sum(lengths) / len(lengths) if lengths else None))
-    SWEEP["p"] += 1
-    if SWEEP["p"] > 10:
-        SWEEP["timer"].stop()
-        SWEEP["timer"] = None
+    SWEEP.rows.append((p, 100 * done / 288, sum(lengths) / len(lengths) if lengths else None))
+    SWEEP.p += 1
+    if SWEEP.p > 10:
+        SWEEP.timer.stop()
+        SWEEP.timer = None
 
 
 def sweep_charts():
-    rows = SWEEP["rows"]
+    rows = SWEEP.rows
     if rows:
         plotLine({"letters arrived (%)": [(p, a) for p, a, _ in rows],
                   "steps in completed chains × 10": [(p, 10 * m) for p, _, m in rows if m is not None]},

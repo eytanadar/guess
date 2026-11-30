@@ -25,7 +25,7 @@ FILES = {NETS[1]: "internet-as-sample.gdf", NETS[2]: "power-grid-region.gdf"}
 st = {"net": NETS[0], "names": [], "edges": [], "nbrs": [], "deg": [], "order": [], "k": 0, "flash": None,
       "imm": set(), "pairs": [], "random": None, "trace": {}, "timer": None, "acqtimer": None,
       "cmp": {}, "cmptimer": None, "cmpq": [], "strat": None, "strattimer": None, "theory": None}
-mode = ["Attack"]
+mode = State(tab="Attack")
 GIANT, GIANT_EDGE, OTHER, GONE = "250,165,60", "110,55,0", "150,170,210", "95,95,105,55"
 
 
@@ -117,7 +117,7 @@ def pieces(gone):
 
 
 def removed_set():
-    return set(st["order"][:st["k"]]) if mode[0] == "Attack" else set(st["imm"])
+    return set(st["order"][:st["k"]]) if mode.tab == "Attack" else set(st["imm"])
 
 
 def show():
@@ -126,7 +126,7 @@ def show():
     big = set(comps[0]) if comps and len(comps[0]) > 1 else set()
     flash = st["flash"]
     idx = {nm: i for i, nm in enumerate(st["names"])}
-    acq = mode[0] == "Acquaintance immunisation"
+    acq = mode.tab == "Acquaintance immunisation"
     picker = st["pairs"][-1][0] if acq and st["pairs"] and flash is not None else None
     for v in g.nodes:
         i = idx[v.name]
@@ -157,7 +157,7 @@ def show():
         else:
             e.color, e.width, e.linestyle = "150,155,175,150", 0.9, "solid"
     S = len(big) / n_nodes() if big else 0.0
-    if mode[0] == "Attack":
+    if mode.tab == "Attack":
         st["trace"][round(len(gone) / n_nodes(), 4)] = S
     return S
 
@@ -267,7 +267,7 @@ def attack_text():
 
 
 def attack_chart():
-    if mode[0] != "Attack":
+    if mode.tab != "Attack":
         return None
     data = {"random failure": [(f, s_) for f, s_ in st["random"] if f <= 0.5],
             "attack, theory": st["theory"]}
@@ -379,7 +379,7 @@ def half_point(curve):
 
 
 def compare_text():
-    if mode[0] != "Random vs attack":
+    if mode.tab != "Random vs attack":
         return ""
     if not st["cmp"]:
         return ("**Compare** removes nodes from all three networks two ways: at random (10 orders) and hubs first. "
@@ -408,7 +408,7 @@ def compare_text():
 
 
 def compare_chart():
-    if mode[0] != "Random vs attack" or not st["cmp"]:
+    if mode.tab != "Random vs attack" or not st["cmp"]:
         return None
     data, dashed = {}, []
     for net in NETS:
@@ -463,7 +463,7 @@ def acq_one():
 
 
 def acq_text():
-    if mode[0] != "Acquaintance immunisation":
+    if mode.tab != "Acquaintance immunisation":
         return ""
     n = n_nodes()
     mean = sum(st["deg"]) / n
@@ -485,7 +485,7 @@ def acq_text():
 
 
 def acq_chart():
-    if mode[0] != "Acquaintance immunisation" or not st["pairs"]:
+    if mode.tab != "Acquaintance immunisation" or not st["pairs"]:
         return None
     rp, rf, pts_p, pts_f = 0, 0, [], []
     for k, (p, f) in enumerate(st["pairs"], 1):
@@ -544,7 +544,7 @@ def strat_step():
 
 def strat_chart():
     s = st["strat"]
-    if mode[0] != "Acquaintance immunisation" or not s or not s["random"]:
+    if mode.tab != "Acquaintance immunisation" or not s or not s["random"]:
         return None
     n = n_nodes()
     avg = lambda runs: [(runs[0][r][0], sum(c[r][1] for c in runs) / len(runs)) for r in range(n + 1)]
@@ -557,7 +557,7 @@ def strat_chart():
 # ---- wiring ------------------------------------------------------------------------------------
 def switch(title):
     stop_all()
-    mode[0] = title
+    mode.tab = title
     st["flash"] = None
     show()
     # re-send the shown tab's controls: changes made while a tab is hidden don't reach the page

@@ -32,7 +32,7 @@ cases = {"first": None, "state": {}, "when": {}, "t": 0, "timer": None, "curve":
          "pending": {}, "flow": set()}
 hist = {"rows": [], "T": None, "large": None, "meanlarge": None, "timer": None}
 sweep = {"rows": {}, "timer": None, "i": 0}
-mode = ["Coins and clusters"]
+mode = State(tab="Coins and clusters")
 
 
 # ---- degree sequences, graphs and theory ---------------------------------------------------------
@@ -196,7 +196,7 @@ def change_T(v=None):
 
 
 def pick(node):
-    if mode[0] == "Coins and clusters":
+    if mode.tab == "Coins and clusters":
         cases["first"] = node.name
         reset_outbreak()
 
@@ -324,7 +324,7 @@ def coins_text():
 
 
 def outbreak_chart():
-    if mode[0] != "Coins and clusters" or len(cases["curve"]) < 2:
+    if mode.tab != "Coins and clusters" or len(cases["curve"]) < 2:
         return None
     h = max(len(cases["cluster"]), 1)
     end = cases["curve"][-1][0]
@@ -353,7 +353,7 @@ def simulate_sizes():
 
 
 def sizes_chart():
-    if mode[0] != "Outbreak sizes" or not hist["rows"]:
+    if mode.tab != "Outbreak sizes" or not hist["rows"]:
         return None
     return plotLine({f"T = {hist['T']:.2f}": hist["rows"]}, title="Sizes of 300 outbreaks (spread with duration=3)",
                     xlabel="people infected (bins double in width)", ylabel="share of outbreaks", logX=true,
@@ -441,7 +441,7 @@ def start_sweep():
 
 
 def sweep_chart():
-    if mode[0] != "Size against T":
+    if mode.tab != "Size against T":
         return None
     data, cols = {}, {}
     for kind, name, col in (("poisson", "Poisson", "70,120,220"), ("powerlaw", "heavy tail", "220,90,40")):
@@ -484,7 +484,7 @@ def stop_all():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title == "Coins and clusters":
         paint_outbreak() if cases["when"] else paint_coins()
         run_btn.text = "Pause" if cases["timer"] is not None and cases["timer"].running else "Run the outbreak"

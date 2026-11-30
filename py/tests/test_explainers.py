@@ -239,7 +239,7 @@ def test_crawler_finds_only_what_it_can_reach():
     a.press("Finish")
     m = a.markdown()
     assert "**Finished.**" in m and "have no incoming links at all" in m
-    assert a.ev("all(G.in_degree(v) > 0 for v in crawl['seen'] if v != 'news_3')")
+    assert a.ev("all(G.in_degree(v) > 0 for v in crawl.seen if v != 'news_3')")
     a.press("Try every")
     assert "Colour = how many pages" in a.markdown()
 
@@ -360,14 +360,14 @@ def test_snowball_overestimates_and_walk_corrects():
     a = App("ch04-snowball")
     a.set("slider", "interviews", 200)
     a.press("Random-walk")
-    sample = a.ev("last['sample']")
-    k_raw, _ = a.ev(f"estimates(last['sample'], False)")
-    k_w, _ = a.ev(f"estimates(last['sample'], True)")
+    sample = a.ev("last.sample")
+    k_raw, _ = a.ev(f"estimates(last.sample, False)")
+    k_w, _ = a.ev(f"estimates(last.sample, True)")
     assert k_raw > a.ev("TRUE_K") * 1.5 and abs(k_w - a.ev("TRUE_K")) < 1 and len(sample) == 200
     (ticket,) = a.ev("getMessages()")                        # the walk is one journey
     assert len(ticket.edges) == 199
     a.press("Snowball")
-    assert len(a.ev("getMessages()")) == len(a.ev("last['sample']")) - 1   # one referral per person found
+    assert len(a.ev("getMessages()")) == len(a.ev("last.sample")) - 1   # one referral per person found
 
 
 def test_metabolism_currency_hubs():
@@ -395,12 +395,12 @@ def test_gene_circuits_remember_and_oscillate():
     a.click("B")
     for _ in range(3):
         a.press("Step")
-    assert a.ev("sim['on']") == {"A": False, "B": True}            # the switch remembers
+    assert a.ev("sim.on") == {"A": False, "B": True}            # the switch remembers
     a.set("dropdown", "Circuit", "Repressilator (a clock)")
     seen = set()
     for _ in range(9):
         a.press("Step")
-        seen.add(tuple(sorted(v for v, s in a.ev("sim['on']").items() if s)))
+        seen.add(tuple(sorted(v for v, s in a.ev("sim.on").items() if s)))
     assert len(seen) >= 3                                            # it keeps changing
 
 

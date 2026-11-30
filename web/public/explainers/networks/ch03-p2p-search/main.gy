@@ -13,7 +13,7 @@ PEERS, SUPERS, COPIES = 200, 20, 3
 HOP = 0.3                  # seconds a query takes per hop: no longer than the fastest step
 ttl = Slider(1, 8, 4, 1, label="hop limit (TTL)")
 results = []
-search = {"trace": [], "timer": None, "front": [], "hop": 0, "reached": {}, "messages": 0, "found": None, "origin": None}
+search = State(trace=[], front=[], hop=0, reached={}, messages=0, found=None, origin=None)
 
 
 def flat():
@@ -46,35 +46,32 @@ def two_tier():
     return H
 
 
-mode = ["flat"]
-NET = {}
+mode = "flat"
+NET = State(G=None, holders=set())
 
 
 def build(kind):
     stop()
+    global mode
     clearMessages()
-    mode[0] = kind
+    mode = kind
     H = flat() if kind == "flat" else two_tier()
     peers = sorted(v for v in H if H.nodes[v]["tier"] == "peer")
     holders = random.Random(9).sample(peers, COPIES)
     for v in H:
         H.nodes[v]["hasfile"] = v in holders
     fromNetworkX(H)
-    NET["G"] = H
-    NET["holders"] = set(holders)
-    NET["edge"] = {frozenset((e.node1.name, e.node2.name)): e for e in g.edges}
+    NET.G = H
+    NET.holders = set(holders)
     dress()
     center()
 
 
 def dress():
-    for n in g.nodes:
-        n.color = "190,190,190"
-        n.style = "square" if n.hasfile else "circle"
-        n.width = n.height = 20 if n.tier == "supernode" else (18 if n.hasfile else 12)
-        n.strokecolor = "30,30,30" if n.hasfile else "120,120,120"
-        if n.tier == "supernode":
-            n.color = "120,120,160"
+    g.nodes.color = tier.map({"supernode": "120,120,160"}, default="190,190,190")
+    g.nodes.style = lambda n: "square" if n.hasfile else "circle"
+    g.nodes.size = lambda n: 20 if n.tier == "supernode" else (18 if n.hasfile else 12)
+    g.nodes.strokecolor = lambda n: "30,30,30" if n.hasfile else "120,120,120"
     g.edges.color = "160,160,160,110"
     g.edges.width = 1
     g.edges.linestyle = "solid"
@@ -92,103 +89,101 @@ def start(n):
     stop()
     dress()
     clearMessages()
-    G = NET["G"]
-    if mode[0] == "flat":
-        search.update(front=[(n.name, None)], hop=0, reached={n.name: 0}, messages=0, found=None, origin=n.name,
-                      trace=[(0, 0, 1)])
+    global search
+    G = NET.G
+    if mode == "flat":
+        search = State(front=[(n.name, None)], hop=0, reached={n.name: 0}, messages=0, found=None, origin=n.name,
+                       trace=[(0, 0, 1)])
     else:
         sup = next(iter(G[n.name]))                       # the peer asks its supernode
-        search.update(front=[(sup, None)], hop=1, reached={n.name: 0, sup: 1}, messages=1, found=None, origin=n.name,
-                      trace=[(0, 0, 1), (1, 1, 2)])
+        search = State(front=[(sup, None)], hop=1, reached={n.name: 0, sup: 1}, messages=1, found=None, origin=n.name,
+                       trace=[(0, 0, 1), (1, 1, 2)])
         check(sup, 1)
         sendMessage(n, g.getNodeByName(sup), duration=HOP)
     n.color = "20,20,20"
-    n.width = n.height = 24
-    search["timer"] = everyPaced(spread_one, slow=1.0, fast=0.35, ramp=2)
+    n.size = 24
+    everyPaced(spread_one, slow=1.0, fast=0.35, ramp=2, name="search")
 
 
 def holds(v):
     """Does v have the file, or (a supernode) index a peer that has it?"""
-    if v in NET["holders"]:
+    if v in NET.holders:
         return true
-    if mode[0] == "two" and NET["G"].nodes[v]["tier"] == "supernode":
-        return any(u in NET["holders"] for u in NET["G"][v])
+    if mode == "two" and NET.G.nodes[v]["tier"] == "supernode":
+        return any(u in NET.holders for u in NET.G[v])
     return false
 
 
 def check(v, hop):
-    if search["found"] is None and holds(v):
-        search["found"] = (v, hop)
+    if search.found is None and holds(v):
+        search.found = (v, hop)
 
 
 def spread_one():
-    G = NET["G"]
-    if search["hop"] >= ttl.value or not search["front"]:
+    G = NET.G
+    if search.hop >= ttl.value or not search.front:
         finish()
         return False
     nxt = []
     for e in g.edges:                                      # last hop's messages: no longer moving
         if e.linestyle == "flow":
             e.linestyle = "solid"
-    for v, came_from in search["front"]:
+    for v, came_from in search.front:
         for w in G[v]:
             if w == came_from:
                 continue
-            if mode[0] == "two" and G.nodes[w]["tier"] != "supernode":
+            if mode == "two" and G.nodes[w]["tier"] != "supernode":
                 continue                                   # supernodes answer for their peers
-            e = NET["edge"].get(frozenset((v, w)))
-            if e is not None:                              # the message travels along this edge now
-                e.color = heat(search["hop"] + 1)
-                e.width = 3
-                e.linestyle = "flow"
-            search["messages"] += 1
+            e = edgeBetween(v, w)                          # the message travels along this edge now
+            e.color = heat(search.hop + 1)
+            e.width = 3
+            e.linestyle = "flow"
+            search.messages += 1
             # hop h's queries leave at h * HOP: the page's clock jumps there once the last hop's have arrived
-            sendMessage(g.getNodeByName(v), g.getNodeByName(w), at=search["hop"] * HOP, duration=HOP)
-            if w not in search["reached"]:
-                search["reached"][w] = search["hop"] + 1
+            sendMessage(g.getNodeByName(v), g.getNodeByName(w), at=search.hop * HOP, duration=HOP)
+            if w not in search.reached:
+                search.reached[w] = search.hop + 1
                 nxt.append((w, v))
-                check(w, search["hop"] + 1)
-    search["hop"] += 1
-    search["front"] = nxt
-    search["trace"].append((search["hop"], search["messages"], len(search["reached"])))
-    for v, h in search["reached"].items():
+                check(w, search.hop + 1)
+    search.hop += 1
+    search.front = nxt
+    search.trace.append((search.hop, search.messages, len(search.reached)))
+    for v, h in search.reached.items():
         nd = g.getNodeByName(v)
-        if v != search["origin"]:
+        if v != search.origin:
             nd.color = heat(h)
-            nd.width = nd.height = max(nd.width, 16)
+            nd.size = max(nd.width, 16)
             nd.strokecolor = "40,40,40"
-    if search["found"]:
-        nd = g.getNodeByName(search["found"][0])
+    if search.found:
+        nd = g.getNodeByName(search.found[0])
         nd.color = "40,180,60"
-        nd.width = nd.height = 26
-    return max(1, int(ttl.value) - search["hop"])          # hops left: everyPaced slows down near the end
+        nd.size = 26
+    return max(1, int(ttl.value) - search.hop)          # hops left: everyPaced slows down near the end
 
 
 def finish():
     stop()
-    if search["origin"] is None:
+    if search.origin is None:
         return
-    f = search["found"]
-    results.insert(0, {"mode": "flat" if mode[0] == "flat" else "supernodes", "ttl": ttl.value,
-                       "hop": f[1] if f else None, "messages": search["messages"],
-                       "reached": len(search["reached"])})
+    f = search.found
+    results.insert(0, {"mode": "flat" if mode == "flat" else "supernodes", "ttl": ttl.value,
+                       "hop": f[1] if f else None, "messages": search.messages,
+                       "reached": len(search.reached)})
     del results[6:]
-    search["origin"] = None
+    search.origin = None
 
 
 def stop():
-    if search["timer"] is not None:
-        search["timer"].stop()
-        search["timer"] = None
+    stopTimers("search")
 
 
 def now_text():
-    if search["origin"] is None and not results:
+    if search.origin is None and not results:
         return "*Click a peer to search for the file* (the squares have copies)."
-    f = search["found"]
+    f = search.found
     where = (f"**found** at hop {f[1]}" if f else "not found yet")
-    return (f"Hop **{search['hop']}** of {ttl.value}: {len(search['reached'])} peers reached, "
-            f"**{search['messages']}** messages sent, file {where}. Each moving dot is one message; "
+    return (f"Hop **{search.hop}** of {ttl.value}: {len(search.reached)} peers reached, "
+            f"**{search.messages}** messages sent, file {where}. Each moving dot is one message; "
             "the bar below the graph replays them.")
 
 
@@ -201,7 +196,7 @@ def results_list():
 
 
 def search_chart():
-    tr = search.get("trace") or []
+    tr = search.trace
     if len(tr) > 1:
         plotLine({"messages sent": [(h, m) for h, m, _ in tr], "computers reached": [(h, r) for h, _, r in tr]},
                  title="This search, hop by hop", xlabel="hop", ylabel="count", dots=true)
@@ -232,42 +227,42 @@ def flood(H, holders, origin, limit, two):
     return found, msgs
 
 
-SIM = {"timer": None, "ttl": 1, "rows": {}}
+SIM = State(timer=None, ttl=1, rows={}, nets={})
 
 
 def simulate():
-    if SIM["timer"] is not None:
+    if SIM.timer is not None:
         return
-    SIM["nets"] = {}
+    SIM.nets = {}
     for kind, maker in (("flat", flat), ("supernodes", two_tier)):
         H = maker()
         peers = sorted(v for v in H if H.nodes[v]["tier"] == "peer")
-        SIM["nets"][kind] = (H, set(random.Random(9).sample(peers, COPIES)), peers)
-    SIM.update(ttl=1, rows={"flat": [], "supernodes": []})
-    SIM["timer"] = every(0.05, simulate_one)
+        SIM.nets[kind] = (H, set(random.Random(9).sample(peers, COPIES)), peers)
+    SIM.ttl, SIM.rows = 1, {"flat": [], "supernodes": []}
+    SIM.timer = every(0.05, simulate_one)
 
 
 def simulate_one():
-    t = SIM["ttl"]
+    t = SIM.ttl
     r = random.Random(t)
-    for kind, (H, holders, peers) in SIM["nets"].items():
+    for kind, (H, holders, peers) in SIM.nets.items():
         runs = [flood(H, holders, r.choice(peers), t, kind == "supernodes") for _ in range(40)]
-        SIM["rows"][kind].append((t, 100 * sum(f for f, _ in runs) / len(runs), sum(m for _, m in runs) / len(runs)))
-    SIM["ttl"] += 1
-    if SIM["ttl"] > 7:
-        SIM["timer"].stop()
-        SIM["timer"] = None
+        SIM.rows[kind].append((t, 100 * sum(f for f, _ in runs) / len(runs), sum(m for _, m in runs) / len(runs)))
+    SIM.ttl += 1
+    if SIM.ttl > 7:
+        SIM.timer.stop()
+        SIM.timer = None
 
 
 def found_chart():
-    if any(SIM["rows"].values()):
-        plotLine({k: [(t, f) for t, f, _ in v] for k, v in SIM["rows"].items()}, title="Searches that find the file",
+    if any(SIM.rows.values()):
+        plotLine({k: [(t, f) for t, f, _ in v] for k, v in SIM.rows.items()}, title="Searches that find the file",
                  xlabel="hop limit (TTL)", ylabel="% found", dots=true)
 
 
 def cost_chart():
-    if any(SIM["rows"].values()):
-        plotLine({k: [(t, m) for t, _, m in v] for k, v in SIM["rows"].items()}, title="Messages per search",
+    if any(SIM.rows.values()):
+        plotLine({k: [(t, m) for t, _, m in v] for k, v in SIM.rows.items()}, title="Messages per search",
                  xlabel="hop limit (TTL)", ylabel="messages", dots=true)
 
 

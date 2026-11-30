@@ -18,8 +18,7 @@ def ident(s):
 def southern():
     makeFromFile("southern-women.gdf")
     Node.side = ""
-    for n in g.nodes:
-        n.side = "people" if n.kind == "woman" else "groups"
+    g.nodes.side = kind.map({"woman": "people"}, default="groups")
 
 
 def coauthors():
@@ -52,23 +51,23 @@ def coauthors():
 
 DATA = {"Southern Women (Davis et al., 1941)": (southern, "women", "events"),
         "Coauthors of graph-drawing papers": (coauthors, "authors", "papers")}
-current = ["Southern Women (Davis et al., 1941)"]
+current = "Southern Women (Davis et al., 1941)"
 VIEWS = ["Two-mode (people and groups)", "People only (projection)", "Groups only (projection)"]
-method = ["count"]
+method = "count"
 BIGGEST = {}          # side -> (label, number of members) of its largest node
 
 
 def dress():
-    for n in g.nodes:
-        n.style = "circle" if n.side == "people" else "square"
-        n.color = "230,120,90" if n.side == "people" else "90,130,200"
-        n.width = n.height = 12 if n.side == "people" else 9
-        n.labelvisible = false             # crowded in two rows: hover for names
+    g.nodes.style = side.map({"people": "circle"}, default="square")
+    g.nodes.color = side.map({"people": "230,120,90"}, default="90,130,200")
+    g.nodes.size = side.map({"people": 12}, default=9)
+    g.nodes.labelvisible = false             # crowded in two rows: hover for names
     g.edges.color = "150,150,150,120"
 
 
 def setup(choice):
-    current[0] = choice
+    global current
+    current = choice
     if graphNames()[0] != "two-mode" and "two-mode" in graphNames():
         use("two-mode")
     for nm in graphNames()[1:]:
@@ -96,16 +95,16 @@ def pick_view(choice):
         return
     keep = "people" if choice == VIEWS[1] else "groups"
     other = "groups" if keep == "people" else "people"
-    project(side, keep, method=method[0], name="projection")
+    project(side, keep, method=method, name="projection")
     louvainClusters()
     colorize(louvain_class)
     resize(degree, 6, 22)
     g.edges.width = 1
     g.nodes.labelvisible = len(g.nodes) <= 40
     label_, k = BIGGEST[other]
-    words = DATA[current[0]]
+    words = DATA[current]
     note.text = (f"The projection onto the {words[1] if keep == 'people' else words[2]} has **{len(g.nodes)}** "
-                 f"nodes and **{len(g.edges)}** edges (weight: {method[0]}); colours are communities. "
+                 f"nodes and **{len(g.edges)}** edges (weight: {method}); colours are communities. "
                  f"What's lost: every one of the {words[2] if keep == 'people' else words[1]} turns into a clique. "
                  f"*{label_}*, linked to {k} {words[1] if keep == 'people' else words[2]}, alone becomes "
                  f"{k * (k - 1) // 2} edges, which look just like many separate pairings. Click an edge to see "
@@ -114,16 +113,17 @@ def pick_view(choice):
 
 
 def pick_method(choice):
-    method[0] = choice
+    global method
+    method = choice
     pick_view(view_pick.value)
 
 
 def shared(e):
     if graphNames()[0] != "projection":
         return
-    a, b = e.node1.name, e.node2.name
+    a, b = e
     use("two-mode")
-    na, nb = g.getNodeByName(a), g.getNodeByName(b)
+    na, nb = g.getNodeByName(a.name), g.getNodeByName(b.name)
     common = sorted(set(x.label for x in na.getNeighbors()) & set(x.label for x in nb.getNeighbors()))
     la, lb = na.label, nb.label
     use("projection")
@@ -135,7 +135,7 @@ note = Markdown("")
 note2 = Markdown("")
 graphevents.clickEdge = shared
 view_pick = Dropdown(VIEWS, label="Show", onChange=pick_view)
-setup(current[0])
+setup(current)
 constantLabelSize(size=14)     # labels keep a readable size on screen at any zoom
 ui.title("Affiliation networks", "Networks, Section 4.5")
 ui.layout(

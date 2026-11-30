@@ -21,7 +21,7 @@ N = 300
 MODELS = ["Poisson degrees (mean 4)", "Power-law degrees (α = 2.5)"]
 st = {"model": MODELS[0], "phi": 1.0, "names": [], "edges": [], "nbrs": [], "u": [], "failing": None,
       "timer": None, "trace": {}, "sim": {}, "simtimer": None, "simq": [], "curve": None, "pk": None}
-mode = ["Fail nodes"]
+mode = State(tab="Fail nodes")
 GIANT, GIANT_EDGE = "250,165,60", "110,55,0"
 OTHER, GONE = "150,170,210", "95,95,105,55"
 
@@ -262,7 +262,7 @@ def fail_text():
 
 
 def fail_chart():
-    if mode[0] != "Fail nodes":
+    if mode.tab != "Fail nodes":
         return None
     if st["curve"] is None:
         st["curve"] = theory_curve(st["pk"])
@@ -364,7 +364,7 @@ def sim_pk(model):
 
 
 def sim_chart():
-    if mode[0] != "Theory and simulation":
+    if mode.tab != "Theory and simulation":
         return None
     data = {}
     dashed = []
@@ -436,7 +436,7 @@ def cutoff_rows():
 
 
 def tails_text():
-    if mode[0] != "Heavy tails":
+    if mode.tab != "Heavy tails":
         return ""
     pks = real_degrees()
     rows = ["| network (whole degree sequence) | ⟨k⟩ | ⟨k²⟩ | φ_c |", "|---|---|---|---|"]
@@ -453,7 +453,7 @@ def tails_text():
 
 
 def tails_chart():
-    if mode[0] != "Heavy tails":
+    if mode.tab != "Heavy tails":
         return None
     pks = real_degrees()
     data = {name: theory_curve(pk, 41) for name, pk in pks.items()}
@@ -463,7 +463,7 @@ def tails_chart():
 
 # ---- wiring -----------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title != "Fail nodes" and st["timer"] is not None:
         stop_all()
         st["failing"] = None

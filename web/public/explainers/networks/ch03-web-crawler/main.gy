@@ -44,9 +44,8 @@ for i in range(10):
 
 fromNetworkX(G)
 NODE = {n.name: n for n in g.nodes}
-for n in g.nodes:
-    n.label = n.url
-    n.width = n.height = 14 if n.name.endswith("_0") else 9
+g.nodes.label = url
+g.nodes.size = lambda n: 14 if n.name.endswith("_0") else 9
 g.edges.color = "150,150,150,90"
 g.edges.width = 1
 OUT = {}
@@ -59,7 +58,7 @@ def plain_edges():
     g.edges.width = 1
     g.edges.linestyle = "solid"
 
-crawl = {"trace": [], "seen": set(), "queue": deque(), "done": [], "start": None, "timer": None, "now": None}
+crawl = State(trace=[], seen=set(), queue=deque(), done=[], start=None, timer=None, now=None)
 COL = {"unseen": "200,200,200", "queued": "245,190,40", "done": "60,120,210", "now": "220,40,40"}
 
 
@@ -67,17 +66,18 @@ SIZE = {"now": 24, "done": 14, "queued": 14, "unseen": 9}
 
 
 def colour():
-    done = set(crawl["done"])
+    done = set(crawl.done)
     for v, n in NODE.items():
-        st = ("now" if v == crawl["now"] else "done" if v in done else "queued" if v in crawl["seen"] else "unseen")
+        st = ("now" if v == crawl.now else "done" if v in done else "queued" if v in crawl.seen else "unseen")
         n.color = COL[st]
-        n.width = n.height = SIZE[st] + (4 if v.endswith("_0") else 0)
+        n.size = SIZE[st] + (4 if v.endswith("_0") else 0)
         n.strokecolor = "40,40,40" if st != "unseen" else "150,150,150"
 
 
 def start(n):
     stop_play()
-    crawl.update(seen={n.name}, queue=deque([n.name]), done=[], start=n.name, now=None, trace=[(0, 0, 1)])
+    crawl.seen, crawl.queue, crawl.done = {n.name}, deque([n.name]), []
+    crawl.start, crawl.now, crawl.trace = n.name, None, [(0, 0, 1)]
     g.nodes.labelvisible = false
     n.labelvisible = true
     plain_edges()
@@ -85,13 +85,13 @@ def start(n):
 
 
 def step():
-    if crawl["start"] is None:
+    if crawl.start is None:
         StatusBar.setStatus("Click a page to start the crawl there")
         return
-    q = crawl["queue"]
+    q = crawl.queue
     if not q:
         stop_play()
-        crawl["now"] = None
+        crawl.now = None
         colour()
         return
     v = q.popleft()
@@ -99,73 +99,73 @@ def step():
         if e.linestyle == "flow":
             e.linestyle = "solid"
             e.width = 1.6
-    crawl["now"] = v
-    crawl["done"].append(v)
+    crawl.now = v
+    crawl.done.append(v)
     for e in OUT.get(v, []):              # this page's links: orange if they found a new page
         w = e.node2.name
-        new = w not in crawl["seen"]
+        new = w not in crawl.seen
         e.color = "240,150,30" if new else "120,140,190,160"
         e.width = 3 if new else 1.6
         e.linestyle = "flow"
         if new:
-            crawl["seen"].add(w)
+            crawl.seen.add(w)
             q.append(w)
-    crawl["trace"].append((len(crawl["done"]), len(crawl["done"]), len(q)))
+    crawl.trace.append((len(crawl.done), len(crawl.done), len(q)))
     colour()
 
 
 def crawl_step():
-    if not crawl["queue"]:
+    if not crawl.queue:
         step()
         return False
     step()
-    return len(crawl["queue"]) if crawl["queue"] else False
+    return len(crawl.queue) if crawl.queue else False
 
 
 def play():
-    if crawl["timer"] is None:
-        crawl["timer"] = everyPaced(crawl_step, slow=0.9, fast=0.12)
+    if crawl.timer is None:
+        crawl.timer = everyPaced(crawl_step, slow=0.9, fast=0.12)
         go.text = "Pause"
     else:
         stop_play()
 
 
 def stop_play():
-    if crawl["timer"] is not None:
-        crawl["timer"].stop()
-        crawl["timer"] = None
+    if crawl.timer is not None:
+        crawl.timer.stop()
+        crawl.timer = None
     go.text = "Play"
 
 
 def finish():
-    while crawl["queue"]:
+    while crawl.queue:
         step()
     step()
 
 
 def store_text():
-    if crawl["start"] is None:
+    if crawl.start is None:
         return "*Click any page to start a crawl from it.*"
-    q = list(crawl["queue"])
+    q = list(crawl.queue)
     head = "\n".join(f"- `{NODE[v].url}`" for v in q[:7])
     more = f"\n- … and {len(q) - 7} more" if len(q) > 7 else ""
-    now = f"Downloaded `{NODE[crawl['now']].url}`. " if crawl["now"] else ""
-    return (f"{now}**{len(crawl['done'])}** pages downloaded. The **store** of URLs waiting "
+    now = f"Downloaded `{NODE[crawl.now].url}`. " if crawl.now else ""
+    return (f"{now}**{len(crawl.done)}** pages downloaded. The **store** of URLs waiting "
             f"({len(q)}), oldest first:\n\n{head or '- (empty)'}{more}")
 
 
 def crawl_chart():
-    tr = crawl.get("trace") or []
+    tr = crawl.trace
     if len(tr) > 1:
         plotLine({"pages downloaded": [(t, d) for t, d, _ in tr], "URLs waiting in the store": [(t, q) for t, _, q in tr]},
                  title="The crawl so far", xlabel="downloads", ylabel="pages")
 
 
 def result_text():
-    if crawl["start"] is None or crawl["queue"]:
+    if crawl.start is None or crawl.queue:
         return ""
-    found = len(crawl["done"])
-    missed = [v for v in G if v not in crawl["seen"]]
+    found = len(crawl.done)
+    missed = [v for v in G if v not in crawl.seen]
     nolinks = [v for v in missed if G.in_degree(v) == 0]
     return (f"**Finished.** The crawl found **{found}** of {len(G)} pages "
             f"(**{100 * found / len(G):.0f}%**). Of the {len(missed)} it never saw, "
@@ -175,11 +175,10 @@ def result_text():
 
 def every_start():
     stop_play()
-    crawl["start"] = None
+    crawl.start = None
     plain_edges()
     reach = {v: len(nx.descendants(G, v)) + 1 for v in G}
-    for v, n in NODE.items():
-        n.reach = reach[v]
+    g.nodes.reach = lambda n: reach[n.name]
     colorBy(reach_field(), "235,235,235", "40,90,180")
     best, worst = max(reach.values()), min(reach.values())
     many = sum(1 for v in reach if reach[v] == best)

@@ -7,56 +7,55 @@
 
 SPECIES = Slider(15, 60, 30, 1, label="species")
 CONNECT = Slider(0.05, 0.25, 0.12, 0.01, label="connectance (links / species²)")
-web = {"seed": 1, "pick": None, "mode": "source"}
+web = State(seed=1, pick=None, mode="source")
 
 
 def new_web(v=None):
-    makeNicheModel(species=int(SPECIES.value), connectance=CONNECT.value, seed=web["seed"])
+    makeNicheModel(species=int(SPECIES.value), connectance=CONNECT.value, seed=web.seed)
     trophicLevels()
     orderedLayout(trophic, axis="y", inverted=true, length=650)
     xs = [n.x for n in g.nodes]
     lo, hi = min(xs), max(xs)
     for n in g.nodes:                     # spread sideways: the ordered layout packs them tightly
         n.x = (n.x - lo) / ((hi - lo) or 1) * 700
-    web["pick"] = None
+    web.pick = None
     dress()
     center()
 
 
 def another():
-    web["seed"] += 1
+    web.seed += 1
     new_web()
 
 
 def dress():
     colorBy(trophic, "110,180,80", "200,60,40")
-    for n in g.nodes:
-        n.width = n.height = 14
-        n.strokecolor = "60,60,60"
-        n.labelvisible = false
+    g.nodes.size = 14
+    g.nodes.strokecolor = "60,60,60"
+    g.nodes.labelvisible = false
     g.edges.color = "150,150,150,80"
     g.edges.width = 1
 
 
 def pick(n):
-    web["pick"] = n
+    web.pick = n
     show()
 
 
 def show(v=None):
     dress()
-    n = web["pick"]
+    n = web.pick
     if n is None:
         return
-    group = descendants(n) if web["mode"] == "source" else ancestors(n)
+    group = descendants(n) if web.mode == "source" else ancestors(n)
     for m in g.nodes:
         if m not in group and m is not n:
             m.color = "200,200,200,90"
-            m.width = m.height = 9
+            m.size = 9
         else:
-            m.width = m.height = 20
+            m.size = 20
             m.labelvisible = true
-    n.width = n.height = 28
+    n.size = 28
     n.strokecolor = "20,20,20"
     for e in g.edges:
         if (e.node1 in group or e.node1 is n) and (e.node2 in group or e.node2 is n):
@@ -64,7 +63,7 @@ def show(v=None):
 
 
 def set_mode(choice):
-    web["mode"] = "source" if choice.startswith("Source") else "sink"
+    web.mode = "source" if choice.startswith("Source") else "sink"
     show()
 
 
@@ -110,13 +109,13 @@ def lump():
 
 
 def info():
-    n = web["pick"]
+    n = web.pick
     base = (f"**{len(g.nodes)}** species, **{len(g.edges)}** links. Trophic level 1 = eats nothing in the web "
             "(basal); otherwise 1 + the average level of its prey, so omnivores sit between levels.")
     if n is None:
         return base + "\n\n*Click a species.*"
-    group = descendants(n) if web["mode"] == "source" else ancestors(n)
-    what = ("get energy from it, directly or not: its **source web**" if web["mode"] == "source"
+    group = descendants(n) if web.mode == "source" else ancestors(n)
+    what = ("get energy from it, directly or not: its **source web**" if web.mode == "source"
             else "it gets energy from: its **sink web**")
     return (base + f"\n\n**{n.name}**: trophic level **{n.trophic:.2f}**, {n.role}. "
             f"**{len(group)}** species {what}.")

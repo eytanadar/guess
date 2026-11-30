@@ -235,7 +235,7 @@ def results_text():
 
 
 def scatter_chart():
-    if mode[0] != "Search":
+    if mode.tab != "Search":
         return None
     return plotScatter(textscore, prshare, title="Every page: text match against PageRank",
                        xlabel="text match (best = 1)", ylabel="PageRank share")
@@ -308,7 +308,7 @@ def farm_text():
 
 
 def farm_chart():
-    if mode[0] != "Link farm":
+    if mode.tab != "Link farm":
         return None
     if st["sweep"]:
         return plotLine({"stuffed page on top, at this share of blends": st["sweep"]},
@@ -352,11 +352,11 @@ def sweep_text():
             f"{FARM} farm pages it wins at **{last:.0%}**: the links that were meant to catch it now help it.")
 
 
-mode = ["Search"]
+mode = State(tab="Search")
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title == "Search" and st["timer"] is not None:
         build_farm()
     farm_btn.text = "Pause" if (st["timer"] is not None and st["timer"].running) else "Build a link farm, page by page"

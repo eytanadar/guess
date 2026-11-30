@@ -22,7 +22,7 @@ HULLS = ["230,120,60,45", "70,140,230,45", "90,180,90,45", "200,90,200,45", "235
          "220,80,90,45", "150,150,235,45", "180,140,90,45", "130,210,150,45", "240,150,190,45", "160,160,160,45"]
 N = 250
 st = {"mu": 0.2, "seed": 1, "method": "Louvain", "found": None, "note": "", "planted": 0,
-      "sim": {}, "simtimer": None, "simtodo": [], "real": None}
+      "sim": {}, "simtodo": [], "real": None}
 
 
 def have_igraph():
@@ -137,12 +137,11 @@ def build():
 
 def base():
     removeConvexHulls()
-    for v in g.nodes:
-        v.color = PALETTE[v.community % len(PALETTE)]
-        v.size = 11
-        v.strokecolor = "50,50,50"
-        v.strokewidth = 0
-        v.labelvisible = false
+    g.nodes.color = lambda v: PALETTE[v.community % len(PALETTE)]
+    g.nodes.size = 11
+    g.nodes.strokecolor = "50,50,50"
+    g.nodes.strokewidth = 0
+    g.nodes.labelvisible = false
     for e in g.edges:
         inside = e.node1.community == e.node2.community
         e.color = "150,150,150,110" if inside else "220,90,90,55"
@@ -258,18 +257,15 @@ def start_sim():
     st["sim"] = {}
     st["simtodo"] = [(mu, rep) for mu in MUS for rep in range(2)]
     st["simmethods"] = methods_ready()
-    st["simtimer"] = everyPaced(sim_step, steps=len(st["simtodo"]) + 1, slow=0.6, fast=0.2, ramp=2)
+    everyPaced(sim_step, steps=len(st["simtodo"]) + 1, slow=0.6, fast=0.2, ramp=2, name="sim")
 
 
 def stop_sim():
-    if st["simtimer"] is not None:
-        st["simtimer"].stop()
-        st["simtimer"] = None
+    stopTimers("sim")
 
 
 def sim_step():
     if not st["simtodo"]:
-        st["simtimer"] = None
         return False
     mu, rep = st["simtodo"].pop(0)
     G, truth = lfr_graph(mu, 100 + 17 * rep + int(mu * 1000))
@@ -375,7 +371,7 @@ def real_rows():
 
 
 def real_text():
-    if mode[0] != "Real networks":
+    if mode.tab != "Real networks":
         return ""
     out = []
     for label, n, k, res in real_rows():
@@ -390,11 +386,11 @@ def real_text():
     return "\n\n".join(out)
 
 
-mode = ["Benchmark"]
+mode = State(tab="Benchmark")
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     if title == "Real networks":
         st["real"] = None if st["real"] is not None and len(st["real"][0][3]) < len(methods_ready()) else st["real"]
 

@@ -53,9 +53,8 @@ def build():
         nbrs[a].append(b)
         nbrs[b].append(a)
     net.update(names=names, edges=sorted(pairs), edge_obj=edge_obj, nbrs=nbrs)
-    for v in g.nodes:
-        v.size = 18
-        v.labelvisible = false
+    g.nodes.size = 18
+    g.nodes.labelvisible = false
     frLayout()
     noverlapLayout(margin=8)
     run["avg"] = None
@@ -505,7 +504,7 @@ def needed(curve, level=0.5):
 
 
 def real_chart():
-    if mode_tab[0] != "Real networks":
+    if mode_tab.tab != "Real networks":
         return None
     n, pairs, rand, attack = curves_for(real["pick"])
     return plotLine({"random failure (10 orders)": rand, "attack on the hubs": attack},
@@ -514,7 +513,7 @@ def real_chart():
 
 
 def real_text():
-    if mode_tab[0] != "Real networks":
+    if mode_tab.tab != "Real networks":
         return ""
     n, pairs, rand, attack = curves_for(real["pick"])
     c = 2 * len(pairs) / n
@@ -562,11 +561,11 @@ def compare_all():
 
 
 # ---- layout --------------------------------------------------------------------------------------------
-mode_tab = ["One at a time"]
+mode_tab = State(tab="One at a time")
 
 
 def switch(title):
-    mode_tab[0] = title
+    mode_tab.tab = title
     if title != "One at a time":
         stop_all()
 

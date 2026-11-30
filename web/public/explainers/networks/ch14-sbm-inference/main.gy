@@ -23,7 +23,7 @@ COLS = ["240,140,60", "80,150,230", "120,190,90", "200,110,200", "230,200,70", "
 st = {"net": NETS[0], "model": MODELS[0], "k": 2, "part": {}, "truth": {}, "edges": [], "deg": {}, "nbrs": {},
       "names": [], "moved": None, "hist": [], "timer": None, "seed": 1, "done": False, "starts": [], "sim": None,
       "both": None}
-mode = ["Fit"]
+mode = State(tab="Fit")
 
 
 # ---- the likelihood ------------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def repaint():
         v = g.getNodeByName(st["moved"])
         v.strokecolor, v.strokewidth = "20,20,20", 5
         for e in g.edges:
-            if v in (e.node1, e.node2):
+            if v in e:
                 e.color, e.width, e.linestyle = "250,170,40", 3, "flow"
 
 
@@ -220,7 +220,7 @@ def hubs(n=5):
 
 
 def fit_text():
-    if mode[0] != "Fit":
+    if mode.tab != "Fit":
         return ""
     part = st["part"]
     L, Lt = loglik(part), loglik(st["truth"])
@@ -241,7 +241,7 @@ def fit_text():
 
 
 def fit_chart():
-    if mode[0] != "Fit" or len(st["hist"]) < 2:
+    if mode.tab != "Fit" or len(st["hist"]) < 2:
         return None
     Lt = loglik(st["truth"])
     xs = [h[0] for h in st["hist"]]
@@ -252,13 +252,13 @@ def fit_chart():
 
 # ---- the block matrix --------------------------------------------------------------------------------------------
 def matrix_chart():
-    if mode[0] != "Block matrix":
+    if mode.tab != "Block matrix":
         return None
     return showMatrix(order="fit", title="Adjacency matrix, ordered by the fitted groups")
 
 
 def matrix_text():
-    if mode[0] != "Block matrix":
+    if mode.tab != "Block matrix":
         return ""
     M, nr, kr = counts(st["part"], st["k"])
     k = st["k"]
@@ -292,7 +292,7 @@ def both_rows():
 
 
 def both_text():
-    if mode[0] != "Plain or degree-corrected":
+    if mode.tab != "Plain or degree-corrected":
         return ""
     rows = both_rows()
     lines = ["| model | best log-likelihood found | the real groups | NMI with the real groups | sizes | 5 hubs together? |",
@@ -342,7 +342,7 @@ def sim_step():
 
 
 def sim_chart():
-    if mode[0] != "Plain or degree-corrected" or not st["starts"]:
+    if mode.tab != "Plain or degree-corrected" or not st["starts"]:
         return None
     Ls = sorted((x[0] for x in st["starts"]), reverse=True)
     Lt = loglik(st["truth"])
@@ -354,7 +354,7 @@ def sim_chart():
 
 
 def sim_text():
-    if mode[0] != "Plain or degree-corrected":
+    if mode.tab != "Plain or degree-corrected":
         return ""
     if not st["starts"]:
         return ("*Simulate* climbs from 20 random starts with the current model, one best move at a time, to "
@@ -367,7 +367,7 @@ def sim_text():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     stop_all()
     repaint()
 
@@ -384,7 +384,7 @@ def pick_model(v):
 
 def click(v):
     """Move a node to the next group by hand."""
-    if mode[0] != "Fit":
+    if mode.tab != "Fit":
         return
     st["part"][v.name] = (st["part"][v.name] + 1) % st["k"]
     st["moved"], st["done"] = v.name, False

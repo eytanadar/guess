@@ -15,7 +15,7 @@ COLS = ["240,140,60", "80,150,230", "120,190,90", "200,110,200", "230,200,70", "
         "220,110,110", "160,160,230", "190,150,100", "150,210,160"]
 gn = {"net": NETS[0], "names": [], "seq": [], "splits": [], "comp_at": [], "q_at": [], "merges": [],
       "heights": [], "step": 0, "timer": None, "truth": {}, "sim": None, "simrows": []}
-mode = ["Cut the busiest edges"]
+mode = State(tab="Cut the busiest edges")
 
 
 def short(nm):
@@ -144,12 +144,8 @@ def repaint(flash=None):
             e.labelvisible = true
     if flash is not None:                             # the edge just removed: dashed red, ends outlined
         a_, b_ = flash
-        for e in g.edges:
-            if {e.node1.name, e.node2.name} == {a_, b_}:
-                e.visible = true
-                e.linestyle = "dashed"
-                e.color = "235,70,60"
-                e.width = 3
+        cut = edgeBetween(a_, b_)
+        cut.visible, cut.linestyle, cut.color, cut.width = true, "dashed", "235,70,60", 3
         for nm in (a_, b_):
             v = g.getNodeByName(nm)
             v.strokecolor, v.strokewidth = "20,20,20", 4
@@ -340,7 +336,7 @@ def stop_all():
 
 
 def switch(title):
-    mode[0] = title
+    mode.tab = title
     stop_all()
     if title == "Read the tree":
         cut_at()

@@ -25,22 +25,15 @@ fromNetworkX(H)
 NODE = {v: g.getNodeByName(f"p{v}") for v in G}
 interviews = Slider(20, 200, 80, 10, label="interviews")
 curves = {}
-last = {"method": None, "sample": []}
-
-
-EDGE = {}
+last = State(method=None, sample=[])
 
 
 def plain():
-    for v, n in NODE.items():
-        n.color = "175,185,205"
-        n.width = n.height = 8
-        n.strokecolor = "120,120,120"
+    g.nodes.color = "175,185,205"
+    g.nodes.size = 8
+    g.nodes.strokecolor = "120,120,120"
     g.edges.color = "170,170,170,40"
     g.edges.width = 0.8
-    if not EDGE:
-        for e in g.edges:
-            EDGE[frozenset((e.node1.name, e.node2.name))] = e
 
 
 named_by = {}                 # snowball: who named each person found
@@ -90,14 +83,14 @@ def run(method):
         top = max(waves[v] for v in sample) or 1
         for v in sample:                              # the referral edges, coloured by wave
             if v in named_by:
-                e = EDGE[frozenset((f"p{v}", f"p{named_by[v]}"))]
+                e = edgeBetween(f"p{v}", f"p{named_by[v]}")
                 t = waves[v] / top
                 e.color = f"{int(230 - 120 * t)},{int(90 + 60 * t)},{int(60 + 150 * t)}"
                 e.width = 2.5
         for v in sample:
             t = waves[v] / top
             NODE[v].color = f"{int(230 - 120 * t)},{int(90 + 60 * t)},{int(60 + 150 * t)}"
-            NODE[v].width = NODE[v].height = 15
+            NODE[v].size = 15
             NODE[v].strokecolor = "40,40,40"
         for v in sample:                              # each referral, a wave a second
             if v in named_by:
@@ -105,16 +98,16 @@ def run(method):
     else:
         sample = walk(seed, n, r)
         for a, b in zip(sample, sample[1:]):          # the walk's steps
-            e = EDGE[frozenset((f"p{a}", f"p{b}"))]
+            e = edgeBetween(f"p{a}", f"p{b}")[0]
             e.color = "40,170,90"
             e.width = min(6, e.width + 1.2)
         for v in set(sample):
             NODE[v].color = "60,160,90"
-            NODE[v].width = NODE[v].height = 11 + 3 * sample.count(v)
+            NODE[v].size = 11 + 3 * sample.count(v)
             NODE[v].strokecolor = "20,80,40"
         sendMessage(*[NODE[v] for v in sample], duration=min(0.4, 8 / len(sample)))   # the ticket, in about 8 s
     NODE[seed].color = "20,20,20"
-    last.update(method=method, sample=sample)
+    last.method, last.sample = method, sample
     pts = []
     for k in range(10, n + 1, 10):
         sub = sample[:k]
@@ -127,7 +120,7 @@ def verdict(k):
 
 
 def result():
-    s, m = last["sample"], last["method"]
+    s, m = last.sample, last.method
     if not s:
         return "*Pick a method.* A random person is the first one found (black)."
     k_raw, p_raw = estimates(s, False)

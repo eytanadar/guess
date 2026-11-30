@@ -50,11 +50,10 @@ for k in KIDS:
     G.nodes[k]["pos"] = (px * 420, py * 420)
 fromNetworkX(G)
 NODE = {n.name: n for n in g.nodes}
-for n in g.nodes:
-    n.style = "triangle" if n.gender == "boy" else "circle"
-    n.color = "90,140,220" if n.gender == "boy" else "230,110,150"
-    n.width = n.height = 18
-    n.labelvisible = true
+g.nodes.style = gender.map({"boy": "triangle"}, default="circle")
+g.nodes.color = gender.map({"boy": "90,140,220"}, default="230,110,150")
+g.nodes.size = 18
+g.nodes.labelvisible = true
 saveState("sociogram")
 for k, n in NODE.items():
     n.x, n.y = seat[k][0] * 120, seat[k][1] * 110
@@ -62,15 +61,15 @@ saveState("classroom")
 morph("sociogram", 0)
 TIES = ["best friends", "seat neighbours", "recess playmates", "all three"]
 COLOUR = {"best friends": "60,60,60", "seat neighbours": "200,150,40", "recess playmates": "60,160,110"}
-showing = ["best friends"]
+showing = "best friends"
 
 
 def show(choice):
-    showing[0] = choice
-    for e in g.edges:
-        e.visible = choice == "all three" or e.tie == choice
-        e.color = COLOUR[e.tie]
-        e.width = 2
+    global showing
+    showing = choice
+    g.edges.visible = lambda e: choice == "all three" or e.tie == choice
+    g.edges.color = tie.map(COLOUR)
+    g.edges.width = 2
 
 
 def mixing():

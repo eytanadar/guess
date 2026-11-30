@@ -41,18 +41,16 @@ closeGraph("main") if "main" in graphNames() else None
 DATASETS = {"This school": None, "Karate club": "karate.gdf", "Dolphins": "dolphins.gdf",
             "Les Misérables": "lesmis.gdf", "Power grid (region)": "power-grid-region.gdf",
             "Internet (AS sample)": "internet-as-sample.gdf", "US airports": "us-airports.gdf"}
-mode = ["Category"]
-picked = ["Karate club"]
+view = State(mode="Category", picked="Karate club")
 compared = {}
 
 
 def school_style():
-    for n in g.nodes:
-        n.width = n.height = 22
-        n.labelpos = "inside"
-        n.labelvisible = true
-        n.color = GRADECOL[n.grade]
-        n.strokecolor = "60,60,60"
+    g.nodes.size = 22
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.color = grade.map(GRADECOL)
+    g.nodes.strokecolor = "60,60,60"
     for e in g.edges:
         edge_look(e)
 
@@ -70,12 +68,12 @@ def age_colour(v):
 
 
 def age_style():
-    for n in g.nodes:
-        n.color = age_colour(n.age)
-        n.labelvisible = false
-        n.width = n.height = 22
-    for e in g.edges:                     # each edge in the colour of its ends' mean age (and its dot in the chart)
-        e.color, e.width = age_colour((e.node1.age + e.node2.age) / 2), 1.6
+    g.nodes.color = age.map(age_colour)
+    g.nodes.labelvisible = false
+    g.nodes.size = 22
+    # each edge in the colour of its ends' mean age (and its dot in the chart)
+    g.edges.color = lambda e: age_colour((e.node1.age + e.node2.age) / 2)
+    g.edges.width = 1.6
 
 
 # ---- by category: the mixing matrix and Q ------------------------------------------------------------
@@ -139,7 +137,7 @@ def value_chart():
 
 # ---- by degree: several networks -----------------------------------------------------------------------
 def load(which):
-    picked[0] = which
+    view.picked = which
     if which == "This school":
         use("school")
         school_style()
@@ -157,19 +155,18 @@ def degree_style():
     top = max([n.degree for n in g.nodes] + [1])
     for n in g.nodes:
         t = n.degree / top
-        n.width = n.height = 8 + 34 * t ** 0.5
+        n.size = 8 + 34 * t ** 0.5
         n.color = f"{int(250 - 200 * t)},{int(200 - 120 * t)},{int(80 + 120 * t)}"
         n.strokecolor = "60,60,60"
         n.labelvisible = false
-    for e in g.edges:
-        e.color, e.width = "140,140,140,110", 1.0
+    g.edges.color, g.edges.width = "140,140,140,110", 1.0
 
 
 def degree_text():
     r = assortativity()
     lean = ("**assortative**: high-degree nodes tend to link to high-degree nodes" if r > 0.05 else
             "**disassortative**: hubs tend to link to low-degree nodes" if r < -0.05 else "close to **neutral**")
-    out = f"**{picked[0] if graphNames()[0] != 'school' else 'This school'}**: degree assortativity r = **{r:.3f}**, {lean}."
+    out = f"**{view.picked if graphNames()[0] != 'school' else 'This school'}**: degree assortativity r = **{r:.3f}**, {lean}."
     if compared:
         rows = ["| network | r |", "|---|---|"] + [f"| {k} | {v:+.3f} |" for k, v in compared.items()]
         out += ("\n\n" + "\n".join(rows) + "\n\nNewman finds big social networks usually assortative and "
@@ -183,7 +180,7 @@ def degree_chart():
 
 
 def compare_all():
-    keep = picked[0]
+    keep = view.picked
     for k in DATASETS:
         load(k)
         compared[k] = assortativity()
@@ -191,7 +188,7 @@ def compare_all():
 
 
 # ---- shuffling: double edge swaps that keep every degree -------------------------------------------------
-shuffle = {"timer": None, "swaps": 0, "trace": [], "rnd": random.Random(11), "null": []}
+shuffle = State(timer=None, swaps=0, trace=[], rnd=random.Random(11), null=[])
 
 
 def r_now():
@@ -204,7 +201,7 @@ def swap_once(rnd, mark=True):
     linked = {frozenset((e.node1.name, e.node2.name)) for e in es}
     for _ in range(50):
         e1, e2 = rnd.sample(es, 2)
-        a, b, c, d = e1.node1, e1.node2, e2.node1, e2.node2
+        (a, b), (c, d) = e1, e2
         if rnd.random() < 0.5:
             c, d = d, c
         if len({a.name, b.name, c.name, d.name}) < 4:
@@ -228,26 +225,26 @@ def shuffle_step():
     for e in g.edges:
         if e.width > 3:
             edge_look(e)
-    k = 1 if shuffle["swaps"] < 10 else 5
+    k = 1 if shuffle.swaps < 10 else 5
     for i in range(k):
-        swap_once(shuffle["rnd"], mark=(i == k - 1) or k == 1)
-    shuffle["swaps"] += k
-    shuffle["trace"].append((shuffle["swaps"],) + r_now())
-    left = 2 * len(g.edges) - shuffle["swaps"]
+        swap_once(shuffle.rnd, mark=(i == k - 1) or k == 1)
+    shuffle.swaps += k
+    shuffle.trace.append((shuffle.swaps,) + r_now())
+    left = 2 * len(g.edges) - shuffle.swaps
     return max(1, left // 5) if left > 0 else False
 
 
 def start_shuffle():
-    if shuffle["timer"] is None or not shuffle["timer"].running:
-        if not shuffle["trace"]:
-            shuffle["trace"].append((0,) + r_now())
-        shuffle["timer"] = everyPaced(shuffle_step, slow=0.9, fast=0.12, ramp=4)
+    if shuffle.timer is None or not shuffle.timer.running:
+        if not shuffle.trace:
+            shuffle.trace.append((0,) + r_now())
+        shuffle.timer = everyPaced(shuffle_step, slow=0.9, fast=0.12, ramp=4)
 
 
 def stop_shuffle():
-    if shuffle["timer"] is not None:
-        shuffle["timer"].stop()
-        shuffle["timer"] = None
+    if shuffle.timer is not None:
+        shuffle.timer.stop()
+        shuffle.timer = None
 
 
 def restore():
@@ -255,7 +252,7 @@ def restore():
     remove(list(g.edges))
     for u, v in ORIGINAL:
         addEdge(u, v)
-    shuffle["swaps"], shuffle["trace"] = 0, []
+    shuffle.swaps, shuffle.trace = 0, []
     school_style()
 
 
@@ -271,11 +268,11 @@ def simulate():
         nx.set_node_attributes(H, {v: attrs[v][1] for v in H}, "age")
         out.append((nx.attribute_assortativity_coefficient(H, "grade"),
                     nx.numeric_assortativity_coefficient(H, "age"), nx.degree_assortativity_coefficient(H)))
-    shuffle["null"] = out
+    shuffle.null = out
 
 
 def shuffle_chart():
-    tr = shuffle["trace"]
+    tr = shuffle.trace
     if graphNames()[0] != "school" or len(tr) < 2:
         return None
     return plotLine({"r by grade": [(t[0], t[1]) for t in tr], "r by age": [(t[0], t[2]) for t in tr],
@@ -284,7 +281,7 @@ def shuffle_chart():
 
 
 def null_chart():
-    nul = shuffle["null"]
+    nul = shuffle.null
     if not nul:
         return None
     G0 = nx.Graph(ORIGINAL)
@@ -301,15 +298,15 @@ def null_chart():
 def shuffle_text():
     if graphNames()[0] != "school":
         return ""
-    tr = shuffle["trace"]
+    tr = shuffle.trace
     now = r_now()
-    out = (f"**{shuffle['swaps']}** swaps so far (each new edge flashes red). r by grade **{now[0]:.3f}**, by age "
+    out = (f"**{shuffle.swaps}** swaps so far (each new edge flashes red). r by grade **{now[0]:.3f}**, by age "
            f"**{now[1]:.3f}**, by degree **{now[2]:.3f}**.")
     if tr and len(tr) > 1:
         out += (f" At the start: {tr[0][1]:.3f}, {tr[0][2]:.3f}, {tr[0][3]:.3f}. Every node keeps its degree, yet the "
                 "grade and age mixing drains away: it was in *who* links to whom, not in how many links they have.")
-    if shuffle["null"]:
-        nul = shuffle["null"]
+    if shuffle.null:
+        nul = shuffle.null
         out += (f"\n\nIn 20 full shuffles, r by grade ranged from **{min(x[0] for x in nul):.3f}** to "
                 f"**{max(x[0] for x in nul):.3f}**, by age {min(x[1] for x in nul):.3f} to "
                 f"{max(x[1] for x in nul):.3f}: chance alone gives about zero.")
@@ -317,11 +314,11 @@ def shuffle_text():
 
 
 def switch(title):
-    mode[0] = title
+    view.mode = title
     if title != "Shuffle":
         stop_shuffle()
     if title == "Degree":
-        load(picked[0])
+        load(view.picked)
         return
     if graphNames()[0] != "school":
         use("school")

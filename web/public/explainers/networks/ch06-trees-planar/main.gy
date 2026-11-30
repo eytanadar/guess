@@ -13,26 +13,24 @@ def tree():
     T = nx.random_labeled_tree(25, seed=3) if hasattr(nx, "random_labeled_tree") else nx.random_tree(25, seed=3)
     T = nx.relabel_nodes(T, {v: f"t{v}" for v in T})
     fromNetworkX(T, "tree")
-    root[0] = "t0"
+    view.root = "t0"
     treeLayout(g.getNodeByName("t0"))
     tree_look()
 
 
-root = ["t0"]
+view = State(root="t0")
 extra_edge = []
 
 
 def tree_look():
-    for n in g.nodes:
-        n.width = n.height = 22
-        n.color = "250,190,50" if n.name == root[0] else "110,160,90"
-        n.labelvisible = false
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "120,120,120", 2, "solid"
+    g.nodes.size = 22
+    g.nodes.color = lambda n: "250,190,50" if n.name == view.root else "110,160,90"
+    g.nodes.labelvisible = false
+    g.edges.color, g.edges.width, g.edges.linestyle = "120,120,120", 2, "solid"
 
 
 def reroot(n):
-    root[0] = n.name
+    view.root = n.name
     if not extra_edge:
         treeLayout(n)
     tree_look()
@@ -53,10 +51,9 @@ def add_loop():
     G.add_edge(a, b)
     cyc = nx.find_cycle(G, a)
     tree_look()
-    on = {frozenset(p) for p in cyc}
-    for x in g.edges:
-        if frozenset((x.node1.name, x.node2.name)) in on:
-            x.color, x.width, x.linestyle = "230,60,50", 4, "flow"
+    for u, v in cyc:
+        e = edgeBetween(u, v)
+        e.color, e.width, e.linestyle = "230,60,50", 4, "flow"
 
 
 def drop_loop():
@@ -78,11 +75,11 @@ def tree_text():
 # ---- planarity ----------------------------------------------------------------------------
 SHAPES = ["A planar network, drawn badly", "K5 (5 nodes, all joined)", "K3,3 (three houses, three utilities)",
           "The US states (drawn on the map)"]
-current = [SHAPES[0]]
+view.current = SHAPES[0]
 
 
 def planar_graph(choice):
-    current[0] = choice
+    view.current = choice
     if choice.startswith("A planar"):
         G = nx.grid_2d_graph(3, 4)
         G = nx.relabel_nodes(G, {v: f"p{v[0]}{v[1]}" for v in G})
@@ -104,7 +101,7 @@ def planar_graph(choice):
         shuffle()
     mark_crossings()
     g.nodes.labelvisible = len(g.nodes) < 15
-    g.nodes.width = g.nodes.height = 20
+    g.nodes.size = 20
     g.edges.width = 2
     center()
 
@@ -142,8 +139,7 @@ def planar_text():
 
 
 def mark_crossings():
-    for e in g.edges:
-        e.color, e.width = "130,130,130", 2
+    g.edges.color, g.edges.width = "130,130,130", 2
     for a, b in edgeCrossings(pairs=true):
         a.color = b.color = "230,60,50"
         a.width = b.width = 3
@@ -151,7 +147,7 @@ def mark_crossings():
 
 # ---- four colours -------------------------------------------------------------------------------
 PALETTE = ["230,90,80", "90,160,220", "250,200,60", "110,190,110", "170,110,200"]
-col = {"order": [], "timer": None}
+col = State(G=None, done={})
 
 
 def colour_map():
@@ -163,12 +159,12 @@ def colour_map():
         n.color_class = -1
     # DSATUR, one state at a time: next is the state with the most differently coloured neighbours
     G = toNetworkX()
-    col["G"], col["done"] = G, {}
-    col["timer"] = everyPaced(colour_one, steps=len(G), slow=0.7, fast=0.08)
+    col.G, col.done = G, {}
+    everyPaced(colour_one, steps=len(G), slow=0.7, fast=0.08)
 
 
 def colour_one():
-    G, done = col["G"], col["done"]
+    G, done = col.G, col.done
     left = [v for v in G if v not in done]
     if not left:
         return False
@@ -180,9 +176,9 @@ def colour_one():
     n = g.getNodeByName(v)
     n.color = PALETTE[c % len(PALETTE)]
     n.color_class = c
-    n.width = n.height = 22
+    n.size = 22
     for e in g.edges:                     # the borders just checked
-        if n in (e.node1, e.node2):
+        if n in e:
             e.color, e.width = "40,40,40", 2.5
     return len(left) - 1 or False
 
@@ -190,7 +186,7 @@ def colour_one():
 def map_text():
     if graphNames()[0] != "map":
         return ""
-    done = col.get("done", {})
+    done = col.done
     used = len(set(done.values())) if done else 0
     return (f"**48** states, joined when they share a border. Coloured so far: **{len(done)}**, using **{used}** "
             "colour" + ("s" if used != 1 else "") + ". The four colour theorem (Appel and Haken, 1976) says four are "
@@ -202,7 +198,7 @@ def switch(title):
         use("tree")
     elif title.startswith("Planar"):
         if "planar" not in graphNames():
-            planar_graph(current[0])
+            planar_graph(view.current)
         use("planar")
     else:
         use("map")
@@ -218,8 +214,7 @@ tree()
 newGraph("map")
 makeFromMap("usa")
 g.nodes.labelvisible = true
-for n in g.nodes:
-    n.label = n.abbrev
+g.nodes.label = abbrev
 use("tree")
 closeGraph("main") if "main" in graphNames() else None
 graphevents.clickNode = click
