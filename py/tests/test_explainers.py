@@ -525,6 +525,10 @@ def test_degree_sums_and_growth():
     a.tick(125)
     assert a.ev("grow.n") == 120 and a.ev("all(v.visible for v in g.nodes)")
     assert a.ev("{v.name: (v.x, v.y) for v in g.nodes}") == before  # nobody moved
+    a.press("Grow again")                                           # rebuilding reuses the born fields
+    a.set("dropdown", "Rule", a.ev("RULES[1]"))
+    a.tick(130)
+    assert a.ev("grow.n") == 120
 
 
 def test_walk_counts_match_matrix_powers():

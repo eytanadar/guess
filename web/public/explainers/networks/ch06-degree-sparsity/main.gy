@@ -71,8 +71,9 @@ def build_final():
     else:
         use("growing")
     remove(list(g.nodes))
-    Node.born = -1
-    Edge.born = -1
+    if not hasattr(Node, "born"):                   # made once; "Grow again" reuses them
+        Node.born = -1
+        Edge.born = -1
     for k in G:
         v = addNode(f"p{k}", x=pos[k][0] * 420, y=pos[k][1] * 420)
         v.born = k

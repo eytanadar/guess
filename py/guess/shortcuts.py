@@ -15,6 +15,11 @@ class State:
     def __init__(self, **values):
         self.__dict__.update(values)
 
+    def update(self, **values):
+        """sim.update(t=0, trace=[]): set several values at once."""
+        self.__dict__.update(values)
+        return self
+
     def __repr__(self):
         inner = ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items())
         return f"State({inner})"

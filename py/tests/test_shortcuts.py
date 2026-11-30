@@ -77,3 +77,18 @@ def test_play_button_runs_until_step_says_stop():
     assert q.playing
     q._run["timer"].fn()
     assert not q.playing
+
+
+def test_a_variable_keeps_its_name_when_a_field_of_that_name_arrives():
+    from guess import Session
+    from tests.test_gython import Recorder
+    rec = Recorder()
+    s = Session(rec)
+    s.rec = rec
+    ok(s, "hits = State(show=1)\nhits.update(t=2)")
+    ok(s, "makeFromGDF('../gdfs/sample.gdf')")
+    ok(s, "def f():\n    return hits.show + hits.t\nr = f()\nv = g.nodes[0].hits")
+    assert s.ns["r"] == 3 and isinstance(s.ns["v"], float)       # the field still works on nodes
+    ok(s, "del hits")
+    ok(s, "h = hits")
+    assert type(s.ns["h"]).__name__ == "Field"                     # and the name comes back

@@ -644,8 +644,24 @@ def compile_gython(source, *, is_protected=None, interactive=True, filename="<co
     tree = transform(source, is_protected=is_protected, interactive=interactive, filename=filename,
                      imports=imports)
     if names is not None:
-        names.update(n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load))
+        read = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        names.update(read - _module_stores(tree))     # hits = State(): the code's own variable, not a field
     return compile(tree, filename, "exec")
+
+
+def _module_stores(tree):
+    """Names the code assigns at module level (outside functions and classes)."""
+    out = set()
+
+    def walk(node):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                continue
+            if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store):
+                out.add(child.id)
+            walk(child)
+    walk(tree)
+    return out
 
 
 def to_python(source, **kw):

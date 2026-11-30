@@ -22,9 +22,8 @@ import numpy as np
 
 C = 2                                  # edges brought by each new node
 N_DRAWN = 200
-st = {"w": 0.0, "v": 0.0, "seed": 4, "k": 0, "E": [], "last": None, "timer": None,
-      "sweep": [], "sweep_w": 0.0, "stimer": None, "exact": {}}
-mode = ["Grow it"]
+st = State(w=0.0, v=0.0, seed=4, k=0, E=[], last=None, timer=None, sweep=[], sweep_w=0.0, exact={})
+mode = "Grow it"
 play_btn = None
 
 
@@ -39,8 +38,8 @@ def exact_pk(c, w, v, K=3000):
     """Stationary degree distribution from the master equation (Newman Eq. 13.77), solved as a
     tridiagonal linear system for k = 0..K (Thomas algorithm)."""
     key = (c, round(w, 4), round(v, 4))
-    if key in st["exact"]:
-        return st["exact"][key]
+    if key in st.exact:
+        return st.exact[key]
     D = 2 * (c + w - v)
     if D <= 0:
         return None
@@ -64,7 +63,7 @@ def exact_pk(c, w, v, K=3000):
     p[K] = dp[K]
     for i in range(K - 1, -1, -1):
         p[i] = dp[i] - cp[i] * p[i + 1]
-    st["exact"][key] = p
+    st.exact[key] = p
     return p
 
 
@@ -103,7 +102,7 @@ def total_steps():
 
 def degrees_at(k):
     deg = [0] * N_DRAWN
-    for a, b, born, died in st["E"]:
+    for a, b, born, died in st.E:
         if born <= k and (died < 0 or died > k):
             deg[a] += 1
             deg[b] += 1
@@ -116,39 +115,38 @@ def idx(nd):
 
 def build(v=None):
     stop_timers()
-    makeGrowingNetwork(N_DRAWN, m=C, gamma=1, a=0.01, extra=st["w"], remove=st["v"], seed=st["seed"])
-    st["E"] = [(idx(e.node1), idx(e.node2), e.born, e.died) for e in g.edges]
-    st["k"], st["last"] = total_steps(), None
+    makeGrowingNetwork(N_DRAWN, m=C, gamma=1, a=0.01, extra=st.w, remove=st.v, seed=st.seed)
+    st.E = [(idx(e.node1), idx(e.node2), e.born, e.died) for e in g.edges]
+    st.k, st.last = total_steps(), None
     look()                                   # final sizes, so the overlap removal leaves room for them
     binPackLayout(false)
     noverlapLayout(margin=6)
     center(g.nodes)                          # frame the grown network, then go back to the start
-    st["k"] = 0
+    st.k = 0
     revealUpTo(0)
     look()
 
 
 def look():
-    deg = degrees_at(st["k"])
+    deg = degrees_at(st.k)
     top = max(max(deg), 1)
     leaders = sorted(range(N_DRAWN), key=lambda i: -deg[i])[:3]
     for nd in g.nodes:
         i = idx(nd)
         t = math.sqrt(deg[i] / top)
-        nd.width = nd.height = 8 + 28 * t
+        nd.size = 8 + 28 * t
         nd.color = f"{int(140 + 110 * t)},{int(185 - 95 * t)},{int(240 - 190 * t)}"
         nd.strokecolor, nd.strokewidth = "40,40,50", 0.8
         nd.labelvisible = i in leaders and deg[i] > 0
         nd.label = f"k={deg[i]}"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,130", 1.1, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,130", 1.1, "solid"
 
 
 def add_one():
-    if st["k"] >= total_steps():
+    if st.k >= total_steps():
         return False
-    st["k"] += 1
-    k = st["k"]
+    st.k += 1
+    k = st.k
     look()
     new, own, extra = None, [], []
     arrivals = revealUpTo(k)
@@ -157,13 +155,13 @@ def add_one():
             new = x
     for x in arrivals:
         if hasattr(x, "node1"):
-            if new is not None and new in (x.node1, x.node2):
+            if new is not None and new in x:
                 x.color, x.width, x.linestyle = "245,150,40", 3.2, "flow"      # the newcomer's own edges
                 own.append(x)
             else:
                 x.color, x.width, x.linestyle = "60,140,250", 3.2, "flow"      # an extra edge between old nodes
                 extra.append(x)
-                for end in (x.node1, x.node2):
+                for end in x:
                     end.strokecolor, end.strokewidth = "20,70,170", 3
     gone = []
     for e in g.edges:
@@ -173,79 +171,79 @@ def add_one():
             gone.append(e)
     if new is not None:
         new.color, new.strokecolor, new.strokewidth = "255,220,60", "30,30,30", 3
-        new.width = new.height = max(new.width, 24)
-    st["last"] = {"new": new, "own": own, "extra": extra, "gone": gone}
+        new.size = max(new.width, 24)
+    st.last = {"new": new, "own": own, "extra": extra, "gone": gone}
     return total_steps() - k
 
 
 def play():
-    if st["timer"] is not None and st["timer"].running:
+    if st.timer is not None and st.timer.running:
         stop_timers()
         return
-    if st["k"] >= total_steps():
-        st["k"] = 0
+    if st.k >= total_steps():
+        st.k = 0
         revealUpTo(0)
         look()
-    st["timer"] = everyPaced(add_one, steps=total_steps() - st["k"] + 1, slow=0.9, fast=0.06, ramp=5)
+    st.timer = everyPaced(add_one, steps=total_steps() - st.k + 1, slow=0.9, fast=0.06, ramp=5)
     play_btn.text = "Pause"
 
 
 def show_whole():
     stop_timers()
-    st["k"] = total_steps()
-    revealUpTo(st["k"])
-    st["last"] = None
+    st.k = total_steps()
+    revealUpTo(st.k)
+    st.last = None
     look()
 
 
 def stop_timers():
-    for key in ("timer", "stimer"):
-        if st[key] is not None:
-            st[key].stop()
-            st[key] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    stopTimers("sweep")
     if play_btn is not None:
         play_btn.text = "Grow it, node by node"
 
 
 def set_w(val):
-    st["w"] = round(float(val), 2)
+    st.w = round(float(val), 2)
     build()
 
 
 def set_v(val):
-    st["v"] = round(float(val), 2)
+    st.v = round(float(val), 2)
     build()
 
 
 def new_network():
-    st["seed"] += 1
+    st.seed += 1
     build()
 
 
 def law_line():
-    a = alpha_theory(C, st["w"], st["v"])
-    net = C + st["w"] - st["v"]
+    a = alpha_theory(C, st.w, st.v)
+    net = C + st.w - st.v
     if a is None:
-        return (f"With v = {st['v']:g} ≥ c/2 + w = {C / 2 + st['w']:g} removals win against the preference: "
+        return (f"With v = {st.v:g} ≥ c/2 + w = {C / 2 + st.w:g} removals win against the preference: "
                 "the tail is no longer a power law (it becomes a stretched exponential)"
                 + ("" if net > 0 else ", and with v ≥ c + w the network loses edges faster than it gains them")
                 + ".")
-    return (f"Theory: **α = 2 + c / (c + 2w − 2v) = {a:.2f}** (c = {C}, w = {st['w']:g}, v = {st['v']:g}); "
+    return (f"Theory: **α = 2 + c / (c + 2w − 2v) = {a:.2f}** (c = {C}, w = {st.w:g}, v = {st.v:g}); "
             f"mean degree tends to 2(c + w − v) = {2 * net:g}.")
 
 
 def grow_text():
-    k = st["k"]
+    k = st.k
     shown = k + C + 1
-    alive = sum(1 for _a, _b, born, died in st["E"] if born <= k and (died < 0 or died > k))
-    born_so_far = sum(1 for _a, _b, born, _d in st["E"] if born <= k)
+    alive = sum(1 for _a, _b, born, died in st.E if born <= k and (died < 0 or died > k))
+    born_so_far = sum(1 for _a, _b, born, _d in st.E if born <= k)
     clique = C * (C + 1) // 2
     extra = born_so_far - clique - C * k
-    removed = sum(1 for _a, _b, born, died in st["E"] if 0 <= died <= k)
+    removed = sum(1 for _a, _b, born, died in st.E if 0 <= died <= k)
     out = (f"Step **{k}** of {total_steps()}: **{shown}** nodes, **{alive}** edges. Each newcomer (yellow) brings "
            f"c = {C} edges (orange) to nodes chosen by degree; **{extra}** extra edges between old nodes have been "
            f"added (blue) and **{removed}** removed at random (red, then gone).\n\n" + law_line())
-    last = st["last"]
+    last = st.last
     if last:
         parts = []
         if last["new"] is not None:
@@ -261,14 +259,14 @@ def grow_text():
 
 
 def grow_chart():
-    if mode[0] != "Grow it":
+    if mode != "Grow it":
         return None
-    deg = degrees_at(st["k"])[:st["k"] + C + 1]
+    deg = degrees_at(st.k)[:st.k + C + 1]
     if max(deg) < 3:
         return None
     pts = ccdf(deg)
     series = {"this network": pts}
-    ex = exact_ccdf(C, st["w"], st["v"], max(200, 3 * max(deg)))
+    ex = exact_ccdf(C, st.w, st.v, max(200, 3 * max(deg)))
     if ex:
         series["exact solution, large n"] = ex
     return plotLine(series, title="Degrees so far (cumulative)", xlabel="degree k", ylabel="share with degree ≥ k",
@@ -339,34 +337,34 @@ def grow_fast(n, c, w, v, seed):
 
 def run_sweep():
     stop_timers()
-    st["sweep"], st["sweep_w"] = [], st["w"]
-    st["stimer"] = everyPaced(sweep_step, steps=len(VS) + 1, slow=0.7, fast=0.3, ramp=2)
+    st.sweep, st.sweep_w = [], st.w
+    everyPaced(sweep_step, steps=len(VS) + 1, slow=0.7, fast=0.3, ramp=2, name="sweep")
 
 
 def sweep_step():
-    i = len(st["sweep"])
+    i = len(st.sweep)
     if i >= len(VS):
         return False
-    v, w = VS[i], st["sweep_w"]
+    v, w = VS[i], st.sweep_w
     fits, last = [], None
     for rep in range(2):
         deg = grow_fast(BIG, C, w, v, 500 + 31 * rep + i)
         fits.append(fitPowerLaw([k for k in deg if k > 0], kmin=8)["alpha"])
         last = deg
-    st["sweep"].append({"v": v, "fit": sum(fits) / len(fits), "ccdf": ccdf(last), "kmax": max(last)})
-    return len(VS) - len(st["sweep"])
+    st.sweep.append({"v": v, "fit": sum(fits) / len(fits), "ccdf": ccdf(last), "kmax": max(last)})
+    return len(VS) - len(st.sweep)
 
 
 def sweep_text():
-    if mode[0] != "Change the exponent":
+    if mode != "Change the exponent":
         return ""
-    w = st["w"] if not st["sweep"] else st["sweep_w"]
+    w = st.w if not st.sweep else st.sweep_w
     out = (f"*Simulate* grows networks of **{BIG:,}** nodes (two for each removal rate v, with w = {w:g} extra "
            "edges per step and attachment exactly in proportion to degree) and fits the tail exponent by maximum "
            "likelihood from k ≥ 8.")
-    if st["sweep"]:
+    if st.sweep:
         rows = ["| v | edges gained per step, c + w − v | theory α | fitted α |", "|---|---|---|---|"]
-        for r in st["sweep"]:
+        for r in st.sweep:
             a = alpha_theory(C, w, r["v"])
             rows.append(f"| {r['v']:g} | {C + w - r['v']:g} | {('%.2f' % a) if a else '–'} | {r['fit']:.2f} |")
         out += "\n\n" + "\n".join(rows)
@@ -382,9 +380,9 @@ def sweep_text():
 
 
 def sweep_alpha_chart():
-    if mode[0] != "Change the exponent" or not st["sweep"]:
+    if mode != "Change the exponent" or not st.sweep:
         return None
-    w = st["sweep_w"]
+    w = st.sweep_w
     vmax = min(0.95 * (C / 2 + w), 1.5)
     th = []
     for j in range(41):
@@ -392,17 +390,17 @@ def sweep_alpha_chart():
         a = alpha_theory(C, w, v)
         if a is not None and a <= 8:
             th.append((v, a))
-    return plotLine({"fitted, k ≥ 8": [(r["v"], r["fit"]) for r in st["sweep"]], "theory 2 + c/(c + 2w − 2v)": th},
+    return plotLine({"fitted, k ≥ 8": [(r["v"], r["fit"]) for r in st.sweep], "theory 2 + c/(c + 2w − 2v)": th},
                     title="Tail exponent against the removal rate", xlabel="edges removed per step, v",
                     ylabel="α", highlight=["fitted, k ≥ 8"], dashed=["theory 2 + c/(c + 2w − 2v)"])
 
 
 def sweep_ccdf_chart():
-    if mode[0] != "Change the exponent" or not st["sweep"]:
+    if mode != "Change the exponent" or not st.sweep:
         return None
-    w = st["sweep_w"]
+    w = st.sweep_w
     series, dashed = {}, []
-    ends = [st["sweep"][0]] + ([st["sweep"][-1]] if len(st["sweep"]) > 1 else [])   # lowest and highest v
+    ends = [st.sweep[0]] + ([st.sweep[-1]] if len(st.sweep) > 1 else [])   # lowest and highest v
     for r in ends:
         series[f"v = {r['v']:g}"] = r["ccdf"]
     for r in ends:
@@ -415,7 +413,8 @@ def sweep_ccdf_chart():
 
 # ---- wiring ---------------------------------------------------------------------------------------------
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_timers()
 
 
@@ -443,4 +442,4 @@ disappear. Does the power law survive?"""),
     sizes={"right": 440},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"step {st['k']} of {total_steps()} · {st['k'] + C + 1} nodes · w = {st['w']:g}, v = {st['v']:g}"))
+ui.statusbar(Label(lambda: f"step {st.k} of {total_steps()} · {st.k + C + 1} nodes · w = {st.w:g}, v = {st.v:g}"))

@@ -14,9 +14,8 @@ import math
 import random
 
 N, M = 300, 2
-st = {"born": [], "edges": [], "k": 0, "follow": None, "timer": None, "sim": None, "simtimer": None,
-      "papers": False, "paper": None}
-mode = ["Oldest win"]
+st = State(born=[], edges=[], k=0, follow=None, timer=None, sim=None, papers=False, paper=None)
+mode = "Oldest win"
 replay_btn = None
 Node.born = 0
 Edge.born = 0
@@ -48,7 +47,7 @@ def steps():
 
 def degrees_at(step):
     deg = [0] * N
-    for a, b, s_ in st["edges"]:
+    for a, b, s_ in st.edges:
         if s_ <= step:
             deg[a] += 1
             deg[b] += 1
@@ -67,19 +66,19 @@ def arrival_of(i):
 
 # ---- the model network ----------------------------------------------------------------------------------
 def build():
-    st["born"], st["edges"] = grow(N, M, 7)
+    st.born, st.edges = grow(N, M, 7)
     nodes = []
     for i in range(N):
         nd = addNode(f"p{i}", label=str(i))
-        nd.born = st["born"][i]
+        nd.born = st.born[i]
         nd.arrival = arrival_of(i)
         nodes.append(nd)
-    for a, b, s_ in st["edges"]:
+    for a, b, s_ in st.edges:
         e = addEdge(nodes[a], nodes[b])
         e.born = s_
     frLayout()
     noverlapLayout(margin=6)
-    st["k"] = steps()
+    st.k = steps()
     look()
     center(g.nodes)
 
@@ -92,24 +91,23 @@ def arrival_colour(i):
 def look():
     if graphNames()[0] != "model":
         return
-    deg = degrees_at(st["k"])
+    deg = degrees_at(st.k)
     top = max(max(deg), 1)
     hubs = sorted(range(N), key=lambda i: -deg[i])[:5]
     for nd in g.nodes:
         i = int(nd.name[1:])
-        nd.width = nd.height = 7 + 30 * math.sqrt(deg[i] / top)
+        nd.size = 7 + 30 * math.sqrt(deg[i] / top)
         nd.color = arrival_colour(i)
         nd.strokecolor, nd.strokewidth = "40,40,50", 0.8
         nd.labelvisible = i in hubs
         nd.label = f"#{i + 1}, k={deg[i]}"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,120", 1.0, "solid"
-    f = st["follow"]
-    if f is not None and mode[0] == "Follow a node":
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,120", 1.0, "solid"
+    f = st.follow
+    if f is not None and mode == "Follow a node":
         nd = g.getNodeByName(f"p{f}")
         nd.color, nd.strokecolor, nd.strokewidth = "255,225,60", "20,20,20", 4
         nd.labelvisible = true
-        nd.width = nd.height = max(nd.width, 26)
+        nd.size = max(nd.width, 26)
 
 
 # ---- tab 1: the oldest win ----------------------------------------------------------------------------------
@@ -154,7 +152,7 @@ def oldest_text():
 
 
 def oldest_chart():
-    if mode[0] != "Oldest win" or graphNames()[0] != "model":
+    if mode != "Oldest win" or graphNames()[0] != "model":
         return None
     line = [(t, M * math.sqrt(N / t)) for t in (3, 5, 10, 20, 50, 100, 200, N)]
     return plotScatter(arrival, degree, log=true, line=line, title="Degree against arrival",
@@ -166,8 +164,8 @@ SIM_N, SIM_RUNS = 2000, 30
 
 def run_sim():
     stop_timers()
-    st["sim"] = {"runs": 0, "sums": {}, "counts": {}}
-    st["simtimer"] = everyPaced(sim_step, steps=SIM_RUNS + 1, slow=0.6, fast=0.1, ramp=3)
+    st.sim = {"runs": 0, "sums": {}, "counts": {}}
+    everyPaced(sim_step, steps=SIM_RUNS + 1, slow=0.6, fast=0.1, ramp=3, name="sim")
 
 
 def bucket(t):
@@ -175,7 +173,7 @@ def bucket(t):
 
 
 def sim_step():
-    sim = st["sim"]
+    sim = st.sim
     if sim["runs"] >= SIM_RUNS:
         return False
     _b, edges = grow(SIM_N, M, 500 + sim["runs"])
@@ -192,9 +190,9 @@ def sim_step():
 
 
 def sim_text():
-    if mode[0] != "Oldest win":
+    if mode != "Oldest win":
         return ""
-    sim = st["sim"]
+    sim = st.sim
     if not sim or not sim["runs"]:
         return "*Simulate* averages 30 networks of 2,000 nodes, so the scatter's noise averages out."
     return (f"**{sim['runs']}** networks of {SIM_N:,} nodes: mean degree by arrival time (half-octave bins). The points "
@@ -202,8 +200,8 @@ def sim_text():
 
 
 def sim_chart():
-    sim = st["sim"]
-    if mode[0] != "Oldest win" or not sim or not sim["runs"]:
+    sim = st.sim
+    if mode != "Oldest win" or not sim or not sim["runs"]:
         return None
     pts = []
     for q in sorted(sim["sums"]):
@@ -217,9 +215,9 @@ def sim_chart():
 # ---- tab 2: follow a node ---------------------------------------------------------------------------------------
 def follow(i):
     stop_timers()
-    st["follow"] = i
-    st["k"] = steps()
-    revealUpTo(st["k"])
+    st.follow = i
+    st.k = steps()
+    revealUpTo(st.k)
     look()
 
 
@@ -227,57 +225,57 @@ def trajectory(i):
     """[(t, degree of node i once there are t nodes)] from its arrival on."""
     out, d = [], 0
     by_step = {}
-    for a, b, s_ in st["edges"]:
+    for a, b, s_ in st.edges:
         if a == i or b == i:
             by_step[s_] = by_step.get(s_, 0) + 1
-    for s_ in range(st["born"][i], steps() + 1):
+    for s_ in range(st.born[i], steps() + 1):
         d += by_step.get(s_, 0)
         out.append((nodes_at(s_), d))
     return out
 
 
 def replay_one():
-    if st["k"] >= steps():
+    if st.k >= steps():
         return False
-    st["k"] += 1
+    st.k += 1
     look()
-    f = st["follow"]
-    for x in revealUpTo(st["k"]):
+    f = st.follow
+    for x in revealUpTo(st.k):
         if hasattr(x, "node1"):
-            ends = {int(x.node1.name[1:]), int(x.node2.name[1:])}
+            ends = {int(end.name[1:]) for end in x}
             if f in ends:
                 x.color, x.width, x.linestyle = "245,150,40", 4, "flow"
             else:
                 x.color, x.width = "120,170,240", 2
         else:
             x.strokecolor, x.strokewidth = "30,30,30", 2.5
-    return steps() - st["k"]
+    return steps() - st.k
 
 
 def replay():
-    if st["timer"] is not None and st["timer"].running:
+    if st.timer is not None and st.timer.running:
         stop_timers()
         return
-    if st["follow"] is None:
-        st["follow"] = 120
-    st["k"] = 0
+    if st.follow is None:
+        st.follow = 120
+    st.k = 0
     revealUpTo(0)
     look()
-    st["timer"] = everyPaced(replay_one, steps=steps() + 1, slow=0.6, fast=0.04, ramp=6)
+    st.timer = everyPaced(replay_one, steps=steps() + 1, slow=0.6, fast=0.04, ramp=6)
     replay_btn.text = "Pause"
 
 
 def follow_text():
     if graphNames()[0] != "model":
         return ""
-    f = st["follow"]
+    f = st.follow
     if f is None:
         return "*Click a node*, or pick an early or a late one, then **Replay the growth**."
     ti = arrival_of(f)
     traj = trajectory(f)
-    now = [d for t, d in traj if t <= nodes_at(st["k"])]
+    now = [d for t, d in traj if t <= nodes_at(st.k)]
     k_now = now[-1] if now else 0
-    shown = nodes_at(st["k"])
+    shown = nodes_at(st.k)
     out = (f"Following {linkTo(g.getNodeByName(f'p{f}'), 'node #' + str(f + 1))} (yellow): it arrives when there are "
            f"**{ti}** nodes. ")
     if shown < ti:
@@ -294,11 +292,11 @@ def follow_text():
 
 
 def follow_chart():
-    f = st["follow"]
-    if mode[0] != "Follow a node" or f is None or graphNames()[0] != "model":
+    f = st.follow
+    if mode != "Follow a node" or f is None or graphNames()[0] != "model":
         return None
     ti = arrival_of(f)
-    upto = nodes_at(st["k"])
+    upto = nodes_at(st.k)
     mine = [(t, d) for t, d in trajectory(f) if t <= upto]
     first = [(t, d) for t, d in trajectory(0) if t <= upto]
     ts = [t for t in range(ti, N + 1, 5)] + [N]
@@ -318,10 +316,10 @@ def late():
 
 # ---- tab 3: real citations -------------------------------------------------------------------------------------
 def open_papers():
-    if not st["papers"]:
+    if not st.papers:
         newGraph("papers")
         makeFromFile("vis-papers.gdf")
-        st["papers"] = True
+        st.papers = True
     else:
         use("papers")
     papers_look()
@@ -335,13 +333,12 @@ def papers_look():
     for nd in g.nodes:
         t = ((nd.year or lo) - lo) / max(1, hi - lo)
         nd.color = f"{int(235 - 85 * t)},{int(110 + 90 * t)},{int(40 + 200 * t)}"
-        nd.width = nd.height = 5 + 5 * math.sqrt(nd.indegree)
+        nd.size = 5 + 5 * math.sqrt(nd.indegree)
         nd.strokecolor, nd.strokewidth = "40,40,50", 0.6
         nd.labelvisible = nd in top
-    for e in g.edges:
-        e.color, e.width = "150,150,150,50", 0.6
-    if st["paper"] is not None:
-        nd = g.getNodeByName(st["paper"])
+    g.edges.color, g.edges.width = "150,150,150,50", 0.6
+    if st.paper is not None:
+        nd = g.getNodeByName(st.paper)
         if nd is not None:
             nd.strokecolor, nd.strokewidth = "255,255,255", 3
             nd.labelvisible = true
@@ -362,7 +359,7 @@ def median(v):
 
 
 def papers_text():
-    if mode[0] != "Real citations" or graphNames()[0] != "papers":
+    if mode != "Real citations" or graphNames()[0] != "papers":
         return ""
     by = papers_by_year()
     world = papers_by_year("cites")
@@ -387,8 +384,8 @@ def papers_text():
            "simply having had longer to be cited, since a paper can only be cited by later ones (the newest have "
            "had almost no time). Newman (2009) told them apart by comparing papers with others published at the "
            "same time; the first in a field still came out ahead.")
-    if st["paper"] is not None:
-        nd = g.getNodeByName(st["paper"])
+    if st.paper is not None:
+        nd = g.getNodeByName(st.paper)
         if nd is not None:
             out += (f"\n\nSelected: {linkTo(nd)} *{nd.title}* ({nd.year}): cited by **{nd.indegree}** papers here, "
                     f"{nd.cites:,} in all.")
@@ -396,7 +393,7 @@ def papers_text():
 
 
 def papers_chart():
-    if mode[0] != "Real citations" or graphNames()[0] != "papers":
+    if mode != "Real citations" or graphNames()[0] != "papers":
         return None
     by = papers_by_year()
     bins = {}
@@ -411,40 +408,42 @@ def papers_chart():
 
 # ---- wiring -------------------------------------------------------------------------------------------------
 def stop_timers():
-    for key in ("timer", "simtimer"):
-        if st[key] is not None:
-            st[key].stop()
-            st[key] = None
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    stopTimers("sim")
     if replay_btn is not None:
         replay_btn.text = "Replay the growth"
 
 
 def click(nd):
+    global mode_follow_hint
     if graphNames()[0] == "papers":
-        st["paper"] = nd.name
+        st.paper = nd.name
         papers_look()
-    elif mode[0] == "Follow a node":
+    elif mode == "Follow a node":
         follow(int(nd.name[1:]))
     else:
-        mode_follow_hint[0] = int(nd.name[1:])
+        mode_follow_hint = int(nd.name[1:])
 
 
-mode_follow_hint = [None]
+mode_follow_hint = None
 
 
 def switch(title):
+    global mode
     stop_timers()
-    mode[0] = title
+    mode = title
     if title == "Real citations":
         open_papers()
         return
     if graphNames()[0] != "model":
         use("model")
         center()
-    st["k"] = steps()
-    revealUpTo(st["k"])
-    if title == "Follow a node" and st["follow"] is None:
-        st["follow"] = mode_follow_hint[0] if mode_follow_hint[0] is not None else 120
+    st.k = steps()
+    revealUpTo(st.k)
+    if title == "Follow a node" and st.follow is None:
+        st.follow = mode_follow_hint if mode_follow_hint is not None else 120
     look()
 
 
