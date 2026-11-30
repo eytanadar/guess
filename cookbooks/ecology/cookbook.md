@@ -326,10 +326,10 @@ colorize(role)
 legendFor(role)
 addNodeField("lost", VARCHAR, None)
 prey = {n: [e.node1 for e in n.getInEdges()] for n in g.nodes}
-state = {"removed": []}
+state = State(removed=[])
 
 def cascade():
-    gone = set(state["removed"])
+    gone = set(state.removed)
     changed = True
     while changed:
         changed = False
@@ -337,20 +337,19 @@ def cascade():
             if n not in gone and prey[n] and all(p in gone for p in prey[n]):
                 gone.add(n)
                 changed = True
-    for n in g.nodes:
-        n.lost = None if n not in gone else ("removed" if n in state["removed"] else "starved")
+    g.nodes.lost = lambda n: None if n not in gone else ("removed" if n in state.removed else "starved")
     (lost == "removed").color = black
     (lost == "starved").color = "200,200,200"
-    tally.text = f"removed {len(state['removed'])}, starved {len(gone) - len(state['removed'])}, surviving {len(g.nodes) - len(gone)} of {len(g.nodes)}"
+    tally.text = f"removed {len(state.removed)}, starved {len(gone) - len(state.removed)}, surviving {len(g.nodes) - len(gone)} of {len(g.nodes)}"
     StatusBar.setStatus(tally.text)
 
 def remove_species(n):
-    if n not in state["removed"]:
-        state["removed"].append(n)
+    if n not in state.removed:
+        state.removed.append(n)
     cascade()
 
 def reset():
-    state["removed"] = []
+    state.removed = []
     colorize(role)
     cascade()
 
@@ -359,7 +358,7 @@ def apply_order(name):
            "highest level": lambda n: -n.trophic, "producers": lambda n: n.trophic}[name]
     order = sorted(g.nodes, key=key)
     reset()
-    state["removed"] = order[:int(depth.value)]
+    state.removed = order[:int(depth.value)]
     cascade()
 
 tally = Label("click a species to remove it")

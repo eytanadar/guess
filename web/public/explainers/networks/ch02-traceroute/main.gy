@@ -28,35 +28,35 @@ def plain():
 
 
 # ---- one route, hop by hop --------------------------------------------------------
-trace = {"src": None, "dst": None, "ttl": 0, "path": []}
+trace = State(src=None, dst=None, ttl=0, path=[])
 
 
 def trace_click(n):
-    if trace["src"] is None or trace["dst"] is not None:
+    if trace.src is None or trace.dst is not None:
         plain()
         clearMessages()
-        trace.update(src=n, dst=None, ttl=0, path=[])
+        trace.src, trace.dst, trace.ttl, trace.path = n, None, 0, []
         n.color = "30,30,30"
         n.labelvisible = true
-    elif n is not trace["src"]:
-        trace["dst"] = n
+    elif n is not trace.src:
+        trace.dst = n
         n.color = "40,120,220"
         n.labelvisible = true
-        trace["path"] = nx.shortest_path(G0, trace["src"].name, n.name)
+        trace.path = nx.shortest_path(G0, trace.src.name, n.name)
 
 
 def ttl_up():
-    p = trace["path"]
+    p = trace.path
     if not p:
         StatusBar.setStatus("Click a source, then a destination")
         return
-    if trace["ttl"] >= len(p) - 1:
+    if trace.ttl >= len(p) - 1:
         return
-    trace["ttl"] += 1
-    k = trace["ttl"]
+    trace.ttl += 1
+    k = trace.ttl
     hop = g.getNodeByName(p[k])
-    ALL_EDGES[frozenset((p[k - 1], p[k]))].color = "230,120,30"
-    ALL_EDGES[frozenset((p[k - 1], p[k]))].width = 4
+    edgeBetween(p[k - 1], p[k]).color = "230,120,30"
+    edgeBetween(p[k - 1], p[k]).width = 4
     if k < len(p) - 1:
         hop.color = "230,120,30"
     hop.labelvisible = true
@@ -67,12 +67,12 @@ def ttl_up():
 
 
 def trace_text():
-    p, k = trace["path"], trace["ttl"]
-    if trace["src"] is None:
+    p, k = trace.path, trace.ttl
+    if trace.src is None:
         return "*Click a source AS (it turns black), then a destination (blue).*"
     if not p:
-        return f"Source **AS{trace['src'].label}**. *Now click a destination.*"
-    lines = [f"Source **AS{trace['src'].label}** → destination **AS{trace['dst'].label}**, "
+        return f"Source **AS{trace.src.label}**. *Now click a destination.*"
+    lines = [f"Source **AS{trace.src.label}** → destination **AS{trace.dst.label}**, "
              f"{len(p) - 1} hops away.", ""]
     for i in range(1, k + 1):
         who = g.getNodeByName(p[i]).label
@@ -181,18 +181,19 @@ def coverage_chart():
 
 
 # ---- tabs ---------------------------------------------------------------------------
-mode = ["One route"]
+mode = "One route"
 
 
 def click(n):
-    (trace_click if mode[0] == "One route" else map_click)(n)
+    (trace_click if mode == "One route" else map_click)(n)
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     plain()
     clearMessages()
-    trace.update(src=None, dst=None, ttl=0, path=[])
+    trace.src, trace.dst, trace.ttl, trace.path = None, None, 0, []
     if title == "Build a map":
         draw_map()
 

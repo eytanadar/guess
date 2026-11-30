@@ -15,29 +15,26 @@ POS = {p: (300 + 220 * math.cos(2 * math.pi * i / len(PEOPLE) - math.pi / 2),
            260 + 220 * math.sin(2 * math.pi * i / len(PEOPLE) - math.pi / 2)) for i, p in enumerate(PEOPLE)}
 COLOUR = {"G1": "230,90,90", "G2": "90,160,90", "G3": "80,130,220", "G4": "220,160,40", "G5": "160,90,200"}
 VIEWS = ["Hypergraph: groups as loops", "Bipartite: people and groups", "Projection onto the people"]
-view = [VIEWS[0]]
+st = State(view=VIEWS[0], big=False)
 
 
 def groups():
-    return dict(GROUPS, **extra) if big[0] else dict(GROUPS)
-
-
-big = [False]
+    return dict(GROUPS, **extra) if st.big else dict(GROUPS)
 
 
 def draw(choice=None):
     if choice:
-        view[0] = choice
+        st.view = choice
     removeConvexHulls()
     remove(list(g.nodes))
     for p in PEOPLE:
         n = addNode(p, x=POS[p][0], y=POS[p][1])
         n.kind = "person"
     G = groups()
-    if view[0] == VIEWS[0]:
+    if st.view == VIEWS[0]:
         for gname, members in G.items():
             encircle([g.getNodeByName(m) for m in members], shape="hull", color=COLOUR[gname] + ",60", padding=18)
-    elif view[0] == VIEWS[1]:
+    elif st.view == VIEWS[1]:
         for i, (gname, members) in enumerate(sorted(G.items())):
             gn = addNode(gname, x=60 + i * 130, y=-120)
             gn.kind = "group"
@@ -59,7 +56,7 @@ def draw(choice=None):
             e.labelvisible = true
             e.width = 1.5 + 2 * (k - 1)
     for n in g.nodes:
-        n.width = n.height = 30 if n.kind == "person" else 22
+        n.size = 30 if n.kind == "person" else 22
         n.style = "circle" if n.kind == "person" else "square"
         n.color = "120,160,220" if n.kind == "person" else COLOUR.get(n.name, "150,150,150")
         n.labelvisible = true
@@ -69,12 +66,12 @@ def draw(choice=None):
 
 
 def toggle_big(on):
-    big[0] = bool(on)
+    st.big = bool(on)
     draw()
 
 
 def matrix_view():
-    if view[0] == VIEWS[1]:
+    if st.view == VIEWS[1]:
         return showMatrix(rows=(kind == "group"), cols=(kind == "person"), numbers=true, order=name,
                           title="Incidence matrix B (groups × people)")
     return None
@@ -92,7 +89,7 @@ def p_table():
             VIEWS[1]: "The same groups as a **bipartite** network: people only link to groups. B is its incidence matrix.",
             VIEWS[2]: (f"The **projection**: two people are joined if they share a group; the label is how many. Each "
                        f"group becomes a clique (the biggest, {k} people, alone makes {k * (k - 1) // 2} edges), and "
-                       "you can no longer tell which edges came from which group.")}[view[0]]
+                       "you can no longer tell which edges came from which group.")}[st.view]
     return note + "\n\n**P = BᵀB** (diagonal: how many groups each person is in):\n\n" + head + "\n" + "\n".join(rows)
 
 

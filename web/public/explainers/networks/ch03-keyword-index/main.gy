@@ -63,7 +63,7 @@ def dress():
             n.color, n.style, n.width, n.height = "240,240,235", "square", 16, 20
             n.strokecolor = "90,90,90"
         else:
-            n.color, n.style, n.width, n.height = "70,120,190", "circle", 9, 9
+            n.color, n.style, n.size = "70,120,190", "circle", 9
     g.edges.color = "150,150,150,45"
     g.edges.width = 0.8
 
@@ -97,7 +97,7 @@ for k, (px, py) in pts.items():          # into the same area as the index drawi
     NODE[k].y = 100 + (py - min(ys)) / (max(ys) - min(ys)) * 550
 saveState("lsa")
 morph("index", 0)
-chosen = [None]
+chosen = None
 
 
 def ranges(nums):
@@ -112,19 +112,20 @@ def ranges(nums):
 
 
 def choose(n):
-    chosen[0] = n
+    global chosen
+    chosen = n
     dress()
     n.color = "220,40,40"
     if n.kind == "word":
         for e in g.edges:
-            if n in (e.node1, e.node2):
+            if n in e:
                 e.color, e.width = "220,40,40", 2
                 other = e.node2 if e.node1 is n else e.node1
                 other.color = "250,200,180"
         return
     i = int(n.name[4:]) - 1
     for e in g.edges:
-        if n in (e.node1, e.node2):
+        if n in e:
             e.color, e.width = "220,40,40,160", 1.5
     for j in top(SIM_WORDS, i):
         NODE[f"page{j + 1}"].color = "250,190,40"
@@ -139,11 +140,11 @@ def top(M, i, k=3):
 
 
 def chosen_text():
-    n = chosen[0]
+    n = chosen
     if n is None:
         return "*Click a word* (blue) to see its index entry, or *a page* (white) to find similar pages."
     if n.kind == "word":
-        pg = sorted(int(e.node2.name[4:] if e.node1 is n else e.node1.name[4:]) for e in g.edges if n in (e.node1, e.node2))
+        pg = sorted(int(e.node2.name[4:] if e.node1 is n else e.node1.name[4:]) for e in g.edges if n in e)
         return f"Index entry: **{n.label}**, {ranges(pg)}"
     i = int(n.name[4:]) - 1
     shared = lambda j: ", ".join(w for w in terms if words_by_page[i][w] and words_by_page[j][w]) or "none"

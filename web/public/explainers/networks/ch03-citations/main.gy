@@ -64,7 +64,7 @@ def loops():
 
 
 # ---- one paper: cocitation and coupling ------------------------------------------------
-pick = [None]
+pick = None
 
 
 def related(v):
@@ -87,7 +87,8 @@ def choose(n):
     n = NODE.get(n.name)
     if n is None:
         return
-    pick[0] = n
+    global pick
+    pick = n
     base()
     g.nodes.color = "220,220,220,90"
     co, cp = related(n.name)
@@ -102,7 +103,7 @@ def choose(n):
 
 
 def paper_text():
-    n = pick[0]
+    n = pick
     if n is None:
         return "*Click a paper* to see the papers related to it."
     co, cp = related(n.name)

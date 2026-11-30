@@ -286,30 +286,30 @@ project(kind, "person")
 _ = removeDisconnected()
 forceAtlas2Layout()
 queue = sorted(groupStats(component, show=False), key=lambda rw: -sum(p.claims for p in rw["members"]) / rw["size"])
-state = {"i": 0, "min": 2.0}
+state = State(i=0, min=2.0)
 
 def score(rw): return sum(p.claims for p in rw["members"]) / rw["size"]
-def in_queue(): return [rw for rw in queue if score(rw) >= state["min"]]
+def in_queue(): return [rw for rw in queue if score(rw) >= state.min]
 
 def show(i):
     q = in_queue()
     if not q:
         info.text = "no group above the threshold"
         return
-    state["i"] = i % len(q)
-    rw = q[state["i"]]
+    state.i = i % len(q)
+    rw = q[state.i]
     g.nodes.color = "210,210,210"
     g.nodes.size = 6
     g.nodes.labelvisible = false
     rw["members"].color = orange
     rw["members"].size = 16
     rw["members"].labelvisible = true
-    info.text = (f"group {state['i'] + 1}/{len(q)}: {rw['size']} people, "
+    info.text = (f"group {state.i + 1}/{len(q)}: {rw['size']} people, "
                  f"{sum(p.claims for p in rw['members'])} claims, score {score(rw):.1f}")
     StatusBar.setStatus(f"{len(flag == 'suspect')} flagged so far")
 
 def threshold(v):
-    state["min"] = float(v)
+    state.min = float(v)
     show(0)
 
 def details(n):
@@ -322,8 +322,8 @@ def flag_it(n):
 
 slider = Slider(0, 5, 2, step=0.5, label="minimum claims per member", onChange=threshold)
 info, person = Label(""), Label("click a person for details")
-panel = Panel("Review queue", slider, Button("Previous", onClick=lambda: show(state["i"] - 1)),
-              Button("Next", onClick=lambda: show(state["i"] + 1)), info, person, position="bottom")
+panel = Panel("Review queue", slider, Button("Previous", onClick=lambda: show(state.i - 1)),
+              Button("Next", onClick=lambda: show(state.i + 1)), info, person, position="bottom")
 ui.dock(panel)
 graphevents.clickNode = details
 item = NodeEditorPopup.addItem("Flag as suspect")
@@ -341,7 +341,8 @@ center()
 - **The queue.** The work happens in the person network linked by shared
   identifiers (the shared-identifiers recipe), with each person's claim
   count copied along. `queue` holds every group, ranked by claims per
-  member. `state` keeps the reviewer's place and the slider's threshold,
+  member. `state` keeps the reviewer's place and the slider's threshold
+  (a `State`, so every function reads and sets them as `state.i`),
   and `in_queue()` is the queue above that threshold.
 - **The controls.** `Slider`, `Button` and `Label` build the controls, and
   `Panel` and `ui.dock` put them below the graph. Moving the slider calls

@@ -523,7 +523,7 @@ def test_degree_sums_and_growth():
     assert 1 <= shown <= 10
     assert a.ev("all(e.node1.visible and e.node2.visible for e in g.edges if e.visible)")
     a.tick(125)
-    assert a.ev("grow['n']") == 120 and a.ev("all(v.visible for v in g.nodes)")
+    assert a.ev("grow.n") == 120 and a.ev("all(v.visible for v in g.nodes)")
     assert a.ev("{v.name: (v.x, v.y) for v in g.nodes}") == before  # nobody moved
 
 

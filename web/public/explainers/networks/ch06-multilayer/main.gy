@@ -33,10 +33,9 @@ def transport():
     fromNetworkX(G, "transport")
     isometricLayout(level, layers=3)        # bus at the bottom, then train, then air
     colorize(layer)
-    for e in g.edges:
-        e.linestyle = "dashed" if e.kind == "transfer" else "solid"
-        e.label = f"{e.minutes:g} min"
-        e.labelvisible = true
+    g.edges.linestyle = lambda e: "dashed" if e.kind == "transfer" else "solid"
+    g.edges.label = lambda e: f"{e.minutes:g} min"
+    g.edges.labelvisible = true
     g.nodes.labelvisible = true
 
 
@@ -49,9 +48,8 @@ def plan(n):
     if len(trip) == 2:
         trip[:] = []
     trip.append(n)
-    for e in g.edges:
-        e.width = 1.5
-        e.color = "150,150,150"
+    g.edges.width = 1.5
+    g.edges.color = "150,150,150"
     if len(trip) == 2:
         path = shortestPath(trip[0], trip[1], weight="weight")
         for x in path:
@@ -156,7 +154,7 @@ def show_spread():
     ill, static = infect()
     for n in g.nodes:
         n.color = "230,60,50" if n.name in ill else ("240,190,90" if n.name in static else "170,180,200")
-        n.width = n.height = 26 if n.name in ill else 18
+        n.size = 26 if n.name in ill else 18
         n.label = f"{n.name} (day {ill[n.name]})" if n.name in ill else n.name
     for e in g.edges:
         a, b = e.node1.name, e.node2.name
