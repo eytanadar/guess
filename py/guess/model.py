@@ -186,11 +186,85 @@ class Values(list):
         vals = [v for v in self if v is not None]
         return max(vals) if vals else None
 
+    # element-wise arithmetic: (g.nodes.degree * 2 + 4) is one value per element,
+    # not list repetition. With a number, or another Values of the same length.
+    def _zip(self, other, op):
+        if isinstance(other, Values):
+            if len(other) != len(self):
+                raise GuessError(f"these lists of values have different lengths ({len(self)} and {len(other)})")
+            pairs = zip(self, other)
+        elif isinstance(other, (int, float)) and not isinstance(other, bool):
+            pairs = ((v, other) for v in self)
+        else:
+            return NotImplemented
+        out = Values(None if a is None or b is None else op(a, b) for a, b in pairs)
+        out.__dict__.update({k: v for k, v in self.__dict__.items() if k == "_src"})
+        return out
+
+    def __add__(self, o):
+        r = self._zip(o, operator.add)
+        return list.__add__(self, o) if r is NotImplemented and isinstance(o, list) else r
+
+    def __radd__(self, o):
+        return self._zip(o, lambda a, b: b + a)
+
+    def __sub__(self, o):
+        return self._zip(o, operator.sub)
+
+    def __rsub__(self, o):
+        return self._zip(o, lambda a, b: b - a)
+
+    def __mul__(self, o):
+        return self._zip(o, operator.mul)
+
+    def __rmul__(self, o):
+        return self._zip(o, lambda a, b: b * a)
+
+    def __truediv__(self, o):
+        return self._zip(o, lambda a, b: a / b if b else None)
+
+    def __rtruediv__(self, o):
+        return self._zip(o, lambda a, b: b / a if a else None)
+
+    def __floordiv__(self, o):
+        return self._zip(o, lambda a, b: a // b if b else None)
+
+    def __mod__(self, o):
+        return self._zip(o, lambda a, b: a % b if b else None)
+
+    def __pow__(self, o):
+        return self._zip(o, operator.pow)
+
+    def __neg__(self):
+        return self._zip(-1, operator.mul)
+
+    def map(self, mapping, default=None):
+        """values.map({"a": red, "b": blue}, default=grey): each value looked up
+        in mapping (a dict, or a function of the value)."""
+        look = mapping if callable(mapping) else (lambda v: mapping.get(v, default))
+        out = Values(look(v) for v in self)
+        out.__dict__.update({k: v for k, v in self.__dict__.items() if k == "_src"})
+        return out
+
     @property
     def distinct(self):
         out = _distinct(self.__dict__.get("_name"), self)
         src = self.__dict__.get("_src")
         return DistinctValues(out, self.__dict__.get("_name"), src) if src is not None else out
+
+
+class FieldMap:
+    """A field's values looked up in a mapping, one per element (Field.map)."""
+
+    def __init__(self, field, mapping, default):
+        self.field, self.default = field, default
+        self.look = mapping if callable(mapping) else (lambda v: mapping.get(v, default))
+
+    def __call__(self, elem):
+        return self.look(self.field.get(elem))
+
+    def __repr__(self):
+        return f"{self.field.name}.map(...)"
 
 
 class GSet(list):
@@ -223,6 +297,11 @@ class GSet(list):
         if name in ("annotation", "grouplabel"):
             object.__setattr__(self, name, None if value is None else str(value) if name == "grouplabel" else value)
             return
+        per = self._per_element(value)
+        if per is not None:
+            for x, v in zip(self, per):
+                setattr(x, name, v)
+            return
         fields = self._bulk_fields(name)
         if fields:
             for f in fields:
@@ -230,6 +309,23 @@ class GSet(list):
             return
         for x in self:
             setattr(x, name, value)
+
+    def _per_element(self, value):
+        """The value for each member when value gives one per member: a function
+        of the member (s.width = lambda n: n.degree), a field (s.label = dept),
+        a field's .map(...), or a Values / list as long as the set. None: one
+        value for all (tuples are never split: (255, 0, 0) is a colour)."""
+        if isinstance(value, Field):
+            return [value.get(x) for x in self]
+        if isinstance(value, FieldMap):
+            return [value(x) for x in self]
+        if isinstance(value, Values) or (type(value) is list and value and len(value) == len(self)):
+            if len(value) != len(self):
+                raise GuessError(f"{len(value)} values for {len(self)} elements; give one value per element")
+            return list(value)
+        if callable(value) and not isinstance(value, (type, GSet)) and not hasattr(value, "_rgba"):
+            return [value(x) for x in self]
+        return None
 
     def _bulk_fields(self, name):
         """The fields for s.name = value when every member is a node (or every one an
@@ -350,6 +446,12 @@ class GSet(list):
         return GSet((x for x in _flatten(self) if id(x) not in drop))
 
     def __getitem__(self, key):
+        if isinstance(key, str):
+            # g.nodes["New York"]: the member with that name
+            for x in self:
+                if getattr(x, "_name", None) == key:
+                    return x
+            raise GuessError(f"no {'node' if any(isinstance(x, Node) for x in self[:1]) else 'element'} called {key!r} here")
         r = super().__getitem__(key)
         if isinstance(key, slice):
             return GSet(r, self.annotation)
@@ -661,6 +763,12 @@ class Field:
         """``dept.find('eng')``: the elements whose value is 'eng' (the same
         as ``dept == 'eng'``)."""
         return self._query("==", value)
+
+    def map(self, mapping, default=None):
+        """``g.nodes.color = tier.map({"gold": orange, "silver": grey}, default=white)``:
+        each element's value looked up in mapping (a dict, or a function of the
+        value), for setting a field on a set, one value per element."""
+        return FieldMap(self, mapping, default)
 
     def isin(self, values):
         """``dept in ("a", "b")`` in Gython: the elements whose value is one of
@@ -1134,6 +1242,14 @@ class Edge:
 
     def opposite(self, node):
         return self._n2 if node is self._n1 else self._n1
+
+    def __iter__(self):
+        """``a, b = e``: the two ends (node1, node2)."""
+        return iter((self._n1, self._n2))
+
+    def __contains__(self, node):
+        """``n in e``: n is one of the edge's ends."""
+        return node is self._n1 or node is self._n2
 
     def getNode1(self):
         return self._n1

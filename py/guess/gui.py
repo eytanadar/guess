@@ -149,6 +149,64 @@ class Button(Widget):
         super().__init__(gui, text=str(text), enabled=True, onClick=onClick)
 
 
+class PlayButton(Button):
+    """PlayButton(step, every=0.6, text="Run", pauseText="Pause"): a button that
+    runs step() again and again and pauses on the next click. step() returning
+    False ends the run (as does steps=, a number of calls); paced=True runs it
+    slow-fast-slow (everyPaced). onDone=fn is called when a run ends by itself.
+    .play(), .pause() and .playing work from code."""
+    _props = ("text", "enabled")
+    _events = ("onClick", "onDone")
+
+    def __init__(self, gui, step, every=0.6, text="Run", pauseText="Pause", steps=None, paced=False, onDone=None):
+        if not callable(step):
+            raise GuessError("PlayButton needs a function to call, e.g. PlayButton(step)")
+        object.__setattr__(self, "_run", {"step": step, "every": float(every), "steps": steps, "paced": bool(paced),
+                                          "text": str(text), "pause": str(pauseText), "timer": None, "count": 0})
+        super().__init__(gui, text=str(text), onClick=self.toggle)
+        self.onDone = onDone
+
+    @property
+    def playing(self):
+        return self._run["timer"] is not None
+
+    def toggle(self):
+        self.pause() if self.playing else self.play()
+
+    def play(self):
+        r = self._run
+        if r["timer"] is not None:
+            return
+        r["count"] = 0
+        if r["paced"]:
+            r["timer"] = PacedTimer(self._gui, r["step"], r["steps"], 0.9, 0.15, 3, onDone=self._finished)
+        else:
+            r["timer"] = self._gui.add_timer(self._tick, r["every"], True)
+        self.text = r["pause"]
+
+    def pause(self):
+        r = self._run
+        if r["timer"] is not None:
+            r["timer"].stop()
+            r["timer"] = None
+        self.text = r["text"]
+
+    def _tick(self):
+        r = self._run
+        result = r["step"]()
+        r["count"] += 1
+        if result is False or (r["steps"] is not None and r["count"] >= r["steps"]):
+            self._finished()
+
+    def _finished(self):
+        self.pause()
+        if self._handlers.get("onDone"):
+            self._handlers["onDone"]()
+
+    def __repr__(self):
+        return f"<play button {self._id}: {'playing' if self.playing else 'paused'}>"
+
+
 class Slider(Widget):
     """Slider(min, max, value=None, step=1, label="", onChange=None, onSlide=None).
     onChange fires on release, onSlide while dragging."""
@@ -401,8 +459,8 @@ class PacedTimer:
     """Calls fn() repeatedly, slowly at first, faster in the middle and slowly
     again near the end (see everyPaced)."""
 
-    def __init__(self, gui, fn, steps, slow, fast, ramp):
-        self._gui, self.fn, self.steps = gui, fn, steps
+    def __init__(self, gui, fn, steps, slow, fast, ramp, onDone=None):
+        self._gui, self.fn, self.steps, self.onDone = gui, fn, steps, onDone
         self.slow, self.fast, self.ramp = float(slow), float(fast), max(1, int(ramp))
         self.count, self.running, self._timer = 0, True, None
         self._schedule(None)
@@ -423,6 +481,8 @@ class PacedTimer:
         self.count += 1
         if result is False or (self.steps is not None and self.count >= self.steps):
             self.running = False
+            if self.onDone is not None:
+                self.onDone()
             return
         left = result if isinstance(result, int) and not isinstance(result, bool) else (
             self.steps - self.count if self.steps is not None else None)
@@ -612,6 +672,7 @@ class Gui:
         self.widgets = {}
         self.docked = set()
         self.timers = {}
+        self.named_timers = {}      # every(..., name=): the latest timer of each name
         self.defaults = {"highlight": True, "zoom": True, "edgeHighlight": True, "edgeZoom": True}
         self._next = 0
         self.events = GraphEvents(self)
@@ -785,19 +846,31 @@ def install(session):
         make.__doc__ = cls.__doc__
         return make
 
-    for cls in (Panel, Label, Button, Slider, Checkbox, Dropdown, TextField, Markdown, Chart, View, Tabs, Tab, Group,
+    for cls in (Panel, Label, Button, PlayButton, Slider, Checkbox, Dropdown, TextField, Markdown, Chart, View, Tabs, Tab, Group,
                 Row, Column, MenuItem):
         session._bind(cls.__name__, ctor(cls), kind="command")
 
-    def every(seconds, fn):
-        """Call fn() every `seconds` seconds; returns a timer with .stop()."""
-        return gui.add_timer(fn, seconds, True)
+    def named(name, timer):
+        """Remember timer under name, stopping an earlier timer of that name."""
+        if name is not None:
+            old = gui.named_timers.get(str(name))
+            if old is not None and old is not timer:
+                old.stop()
+            gui.named_timers[str(name)] = timer
+        return timer
 
-    def after(seconds, fn):
-        """Call fn() once after `seconds` seconds; returns a timer with .stop()."""
-        return gui.add_timer(fn, seconds, False)
+    def every(seconds, fn, name=None):
+        """Call fn() every `seconds` seconds; returns a timer with .stop().
+        name="sim" replaces (stops) an earlier timer of that name, and
+        stopTimers("sim") stops it."""
+        return named(name, gui.add_timer(fn, seconds, True))
 
-    def everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3):
+    def after(seconds, fn, name=None):
+        """Call fn() once after `seconds` seconds; returns a timer with .stop().
+        name= as for every()."""
+        return named(name, gui.add_timer(fn, seconds, False))
+
+    def everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3, name=None):
         """everyPaced(fn) calls fn() again and again, slow-fast-slow, so a
         process can be followed on screen: `slow` seconds apart for the first
         `ramp` calls, speeding up to `fast`, and slowing down again over the
@@ -806,10 +879,19 @@ def install(session):
         stops. Returns a timer with .stop()."""
         if not callable(fn):
             raise GuessError("everyPaced needs a function to call")
-        return PacedTimer(gui, fn, None if steps is None else int(steps), slow, fast, ramp)
+        return named(name, PacedTimer(gui, fn, None if steps is None else int(steps), slow, fast, ramp))
 
-    def stopTimers():
-        """Stop all timers."""
+    def stopTimers(name=None):
+        """stopTimers() stops all timers; stopTimers("sim") only the one
+        started with name="sim" (every, after, everyPaced)."""
+        if name is not None:
+            t = gui.named_timers.pop(str(name), None)
+            if t is not None:
+                t.stop()
+            return
+        for t in list(gui.named_timers.values()):
+            t.stop()
+        gui.named_timers.clear()
         for t in list(gui.timers.values()):
             t.stop()
 

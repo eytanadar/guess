@@ -135,6 +135,8 @@ class Session:
         stresslayouts.install(self)
         from . import densitymap
         densitymap.install(self)
+        from . import shortcuts
+        shortcuts.install(self)
         styles.install(self)
         groups.install(self)
         workspaces.install(self)
