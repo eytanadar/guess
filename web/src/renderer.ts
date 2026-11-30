@@ -1,5 +1,5 @@
 // Graph renderer on PixiJS. Holds only visual state; the model lives in the worker.
-import { Application, BitmapFont, BitmapText, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Application, BitmapFont, BitmapText, Container, Graphics, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
 import type { DrawingRec, EdgeRec, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
 import { dashes, DIRECTIONAL, gradientPieces, headDepth, headPrims, linePrims, type Prim, trimEnd } from "./edgestyles";
@@ -56,7 +56,9 @@ const CURVE_SPACING = 12;   // graph units between parallel edges
 const CURVE_SAMPLES = 16;
 // Labels are BitmapText rendered at 4x and scaled down, so they stay crisp
 // when zoomed in and are cheap to create in the thousands.
-const LABEL_STYLE = { fontFamily: "Helvetica, Arial, sans-serif", fontSize: 40, fill: 0xffffff };
+const DEFAULT_FONT = "Helvetica, Arial, sans-serif";
+// mutable: labelFont() changes the family and weight (see setLabelFont)
+const LABEL_STYLE = { fontFamily: DEFAULT_FONT, fontSize: 40, fill: 0xffffff, fontWeight: "normal" as TextStyleFontWeight };
 const LABEL_SCALE = 0.25;
 const THEME_BG = { light: 0xffffff, dark: 0x18181a };
 // the same glyphs with a thick stroke, drawn underneath in the background colour; installed
@@ -201,6 +203,15 @@ export class Renderer {
   private mapG = new Graphics();
   private map: Overlay["map"] = null;
   private mapKey = "";
+  /** densityMap(): heat as a stretched image, contours as lines; recomputed when positions change */
+  private densityG = new Graphics();
+  private densityHeat = Object.assign(new Sprite(), { visible: false });
+  private density: Overlay["density"] = null;
+  private densityKey = "";
+  private densityCanvas: HTMLCanvasElement | null = null;
+  private densityBox = { x: 0, y: 0, w: 0, h: 0 };
+  private densityRings: { rings: [number, number][][]; c: number }[] = [];
+  private fontWanted = "";
   private guideLabels = new Container();
   /** drawLine/drawRect/drawCircle under the graph; drawText above it */
   private drawG = new Graphics();
@@ -340,7 +351,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.edgeG, this.flowG, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.edgeG, this.flowG, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -517,6 +528,12 @@ export class Renderer {
     this.drawings = ov.drawings ?? [];
     this.setMessages(ov.messages ?? []);
     this.map = ov.map ?? null;
+    const dens = ov.density ?? null;
+    if (JSON.stringify(dens) !== JSON.stringify(this.density)) {
+      this.density = dens;
+      this.densityKey = "";
+    }
+    this.setLabelFont(ov.labels?.font || DEFAULT_FONT, ov.labels?.weight || "normal");
     this.pieColors = ov.pie ?? null;
     this.borderWidth = ov.borderWidth ?? 0.75;
     this.applyBackground();
@@ -872,6 +889,7 @@ export class Renderer {
       this.dirty = false;
       this.updateFocus();
       this.drawMap();
+      this.drawDensity();
       this.drawGuides();
       this.drawHulls();
       this.drawMessages();
@@ -923,6 +941,115 @@ export class Renderer {
     for (const r of m.rings) {
       if (r.length < 4) continue;
       g.poly(r, true).stroke({ width: 1, color: stroke, pixelLine: true });
+    }
+  }
+
+  /** labelFont(): load the font (if the page knows it), then rebuild every label in it. */
+  private setLabelFont(family: string, weight: string) {
+    const want = `${weight}|${family}`;
+    if (want === this.fontWanted) return;
+    this.fontWanted = want;
+    const first = family.split(",")[0].trim();
+    const css = `${weight} 40px ${/^["']|^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/.test(first) ? first : JSON.stringify(first)}`;
+    const apply = () => {
+      if (this.fontWanted !== want) return;      // a later labelFont() won
+      LABEL_STYLE.fontFamily = family;
+      LABEL_STYLE.fontWeight = weight as TextStyleFontWeight;
+      BitmapFont.uninstall("guess-label-halo");
+      installHaloFont();
+      for (const map of [this.labelPool, this.haloPool]) {
+        for (const t of map.values()) t.destroy();
+        map.clear();
+      }
+      this.probe?.destroy();
+      this.probe = null;
+      this.measureCache.clear();
+      this.labelsDirty = true;
+      this.invalidate(true);
+    };
+    let loading: Promise<unknown> = Promise.resolve();
+    try { loading = document.fonts.load(css); } catch { /* an odd family name: draw with what the browser has */ }
+    loading.then(apply, apply);
+  }
+
+  /** densityMap(): splat each visible node (weighted) with a smooth kernel onto a grid
+   *  over the graph, then draw the grid as a coloured image and its contour lines. */
+  private drawDensity() {
+    const d = this.density;
+    if (!d) {
+      if (this.densityHeat.visible || this.densityRings.length) {
+        this.densityG.clear();
+        this.densityHeat.visible = false;
+        this.densityCanvas = null;
+        this.densityRings = [];
+      }
+      return;
+    }
+    const pts: number[] = [];
+    let sig = 0;
+    for (const n of this.nodes.values()) {
+      if (!n.v) continue;
+      const w = d.w ? d.w[n.i] ?? 0 : 1;
+      if (!(w > 0)) continue;
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+      pts.push(cx, cy, w);
+      sig = (sig * 31 + cx * 7 + cy * 13 + w) % 1e9;
+    }
+    const key = `${pts.length}|${sig}|${this.bgDark}`;
+    if (key === this.densityKey) return;
+    this.densityKey = key;
+    const g = this.densityG;
+    g.clear();
+    this.densityRings = [];
+    this.densityHeat.visible = false;
+    const count = pts.length / 3;
+    if (!count) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < pts.length; k += 3) {
+      x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]);
+      y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]);
+    }
+    const span = Math.max(x1 - x0, y1 - y0, 1);
+    const r = d.r ?? Math.max((2 * span) / Math.sqrt(count), span / 40, 10);
+    const f = densityGrid(pts, x0, y0, x1, y1, r);
+    let peak = 0;
+    for (const v of f.f) peak = Math.max(peak, v);
+    if (!(peak > 0)) return;
+    const { nx, ny, gx, gy, cell } = f;
+    const ramp = d.colors;
+    if (d.heat) {
+      const cv = document.createElement("canvas");
+      cv.width = nx; cv.height = ny;
+      const ctx = cv.getContext("2d")!;
+      const img = ctx.createImageData(nx, ny);
+      for (let k = 0; k < nx * ny; k++) {
+        const t = f.f[k] / peak;
+        if (t < 0.01) continue;
+        // skip the palette's palest third: faint white-ish heat reads as fog on a dark background
+        const c = ramp[Math.min(ramp.length - 1, Math.round((0.3 + 0.7 * t) * (ramp.length - 1)))];
+        img.data[4 * k] = (c >> 16) & 255; img.data[4 * k + 1] = (c >> 8) & 255; img.data[4 * k + 2] = c & 255;
+        img.data[4 * k + 3] = Math.round(255 * d.a * Math.sqrt(t));   // faint where sparse, d.a at the peak
+      }
+      ctx.putImageData(img, 0, 0);
+      const old = this.densityHeat.texture;
+      this.densityHeat.texture = Texture.from(cv, true);
+      if (old && old !== Texture.EMPTY) old.destroy(true);
+      // each pixel is a grid point: centre it on its point
+      this.densityBox = { x: gx - cell / 2, y: gy - cell / 2, w: nx * cell, h: ny * cell };
+      this.densityHeat.position.set(this.densityBox.x, this.densityBox.y);
+      this.densityHeat.scale.set(cell);
+      this.densityHeat.visible = true;
+      this.densityCanvas = cv;
+    } else this.densityCanvas = null;
+    if (d.lines) {
+      for (const L of d.levels) {
+        // lines darker than the heat under them on a light background, lighter on a dark one
+        const base = ramp[Math.min(ramp.length - 1, Math.round((0.35 + 0.65 * L) * (ramp.length - 1)))];
+        const c = this.bgDark ? base : darken(base);
+        const rings = contours(f.f, nx, ny, gx, gy, cell, L * peak);
+        this.densityRings.push({ rings, c });
+        for (const ring of rings) g.poly(ring.flat(), true).stroke({ width: Math.max(cell * 0.3, 0.75), color: c, alpha: 0.9, join: "round" });
+      }
     }
   }
 
@@ -2223,6 +2350,14 @@ export class Renderer {
         out.push(`<path d="${d}" fill="${col(fill)}" stroke="${col(stroke)}" stroke-width="0.6"/>`);
       }
     }
+    if (this.density) {
+      const b = this.densityBox;
+      if (this.densityCanvas) out.push(`<image x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="none" href="${this.densityCanvas.toDataURL("image/png")}"/>`);
+      for (const { rings, c } of this.densityRings) {
+        const d = rings.map((r) => "M" + r.map((p) => p.map((v) => v.toFixed(2)).join(",")).join("L") + "Z").join("");
+        if (d) out.push(`<path d="${d}" fill="none" stroke="${col(c)}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+      }
+    }
     for (const h of this.hulls) {
       const rings = this.hullOutline(h).filter((r) => r.length);
       const d = rings.map((r) => "M" + r.map((p) => p.map((v) => v.toFixed(2)).join(",")).join("L") + "Z").join("");
@@ -2302,11 +2437,11 @@ export class Renderer {
       const halo = this.labelOutline && p.halo ? ` stroke="${bgc}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : "";
       const top = p.y - p.ay * p.h;
       const tspans = lines.map((ln, i) => `<tspan x="${p.x}" y="${top + (i + 0.5) * lineH}">${esc(ln)}</tspan>`).join("");
-      out.push(`<text font-size="${size}" font-family="Helvetica, Arial, sans-serif" text-anchor="${anchor}" dominant-baseline="central" fill="${col(p.color)}"${halo}${rot}>${tspans}</text>`);
+      out.push(`<text font-size="${size}" font-family="${esc(LABEL_STYLE.fontFamily)}" font-weight="${LABEL_STYLE.fontWeight}" text-anchor="${anchor}" dominant-baseline="central" fill="${col(p.color)}"${halo}${rot}>${tspans}</text>`);
     }
     for (const d of this.drawings) {
       if (d.k !== "text") continue;
-      out.push(`<text x="${d.x}" y="${d.y}" font-family="Helvetica, Arial, sans-serif" font-size="${d.s}" fill="${col(d.c ?? this.labelColor)}" fill-opacity="${d.a}" text-anchor="${d.an}" dominant-baseline="central">${esc(d.t)}</text>`);
+      out.push(`<text x="${d.x}" y="${d.y}" font-family="${esc(LABEL_STYLE.fontFamily)}" font-weight="${LABEL_STYLE.fontWeight}" font-size="${d.s}" fill="${col(d.c ?? this.labelColor)}" fill-opacity="${d.a}" text-anchor="${d.an}" dominant-baseline="central">${esc(d.t)}</text>`);
     }
     out.push("</svg>");
     return out.join("\n");
@@ -2437,6 +2572,29 @@ export function blobOutline(circles: [number, number, number][], join = false): 
     }
   }
   return contours(f, nx, ny, x0, y0, cell, T);
+}
+
+/** The density grid for densityMap: points [x, y, w, …] splatted with the kernel w(1 − d²/r²)²
+ *  onto a grid with a border of zeros (so every contour closes); at most about 260 × 260 points. */
+export function densityGrid(pts: number[], x0: number, y0: number, x1: number, y1: number, r: number) {
+  const cell = Math.max((Math.max(x1 - x0, y1 - y0) + 2 * r) / 256, r / 8);
+  const gx = x0 - r - cell, gy = y0 - r - cell;
+  const nx = Math.ceil((x1 - x0 + 2 * r) / cell) + 3, ny = Math.ceil((y1 - y0 + 2 * r) / cell) + 3;
+  const f = new Float32Array(nx * ny);
+  const R2 = r * r;
+  for (let k = 0; k < pts.length; k += 3) {
+    const px = pts[k], py = pts[k + 1], w = pts[k + 2];
+    const i0 = Math.max(1, Math.ceil((px - r - gx) / cell)), i1 = Math.min(nx - 2, Math.floor((px + r - gx) / cell));
+    const j0 = Math.max(1, Math.ceil((py - r - gy) / cell)), j1 = Math.min(ny - 2, Math.floor((py + r - gy) / cell));
+    for (let j = j0; j <= j1; j++) {
+      const dy = gy + j * cell - py;
+      for (let i = i0; i <= i1; i++) {
+        const dx = gx + i * cell - px, q = 1 - (dx * dx + dy * dy) / R2;
+        if (q > 0) f[j * nx + i] += w * q * q;
+      }
+    }
+  }
+  return { f, nx, ny, gx, gy, cell };
 }
 
 /** Marching squares over a grid of values f (nx × ny points, spacing cell,

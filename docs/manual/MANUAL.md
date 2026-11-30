@@ -2257,6 +2257,21 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   background. `hideOverlappingLabels()` drops labels that would collide,
   keeping the bigger nodes' labels. `edgeLabelsAlong()` turns edge labels to
   run along their edges.
+- **Label font**: `labelFont("Georgia")` draws labels (and `drawText`) in
+  another font, with fallbacks after commas (`labelFont("Avenir, Helvetica,
+  sans-serif")`); `weight="bold"` or a number from 100 to 900. Any font
+  installed on the computer works; `serif`, `sans-serif` and `monospace`
+  always do. SVG exports use the same font. `labelFont()` goes back to
+  Helvetica.
+- **Density map**: `densityMap()` shades the space under the graph by how
+  crowded it is with nodes, and draws contour lines around the dense areas.
+  `densityMap(sales)` weights each node by a numeric field instead of
+  counting it once. `radius=` is how far each node spreads (default: from the
+  node spacing), `levels=` the number of contour lines or a list of fractions
+  of the peak (`levels=[0.25, 0.5, 0.75]`), `palette=` any colour scale,
+  `heat=false` keeps only the lines and `lines=false` only the heat. It follows
+  layouts and hidden nodes and is redrawn as nodes move.
+  `removeDensityMap()` takes it away.
 - **Drawing order**: a node or edge whose colour, size, shape, label or
   visibility changes is drawn on top of the others (edges stay under nodes),
   so what you just changed isn't hidden. Moving a node doesn't raise it.

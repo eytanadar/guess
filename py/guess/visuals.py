@@ -9,7 +9,7 @@ import base64
 import mimetypes
 import os
 
-from . import colors
+from . import colors, densitymap
 from .model import NODE, Edge, GSet, GuessError, Node, elements_of
 
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
@@ -281,6 +281,7 @@ class View:
         self.drag = {}              # declarative dragging context: ring, axes
         self.guides = []            # labelled lines drawn under the graph (hive plot axes)
         self.map = None             # geoLayout's outlines: {"rings", "fill", "stroke"}
+        self.density = None         # densityMap() settings (densitymap.py)
         self.guides_note = ""
         self.drawings = []          # drawLine/drawText/drawRect/drawCircle records (plain dicts)
         self.border_width = 0.75
@@ -301,9 +302,11 @@ class View:
         Display preferences (background colour, curved edges, edge colours,
         label options, styles) stay."""
         had = bool(self.legends or self.hulls or self.guides or self.pie or self.drag or getattr(self, "slides", None)
-                   or self.map or self.image or self.drawings or getattr(self, "messages", None))
+                   or self.map or self.image or self.drawings or getattr(self, "messages", None)
+                   or self.density)
         self.messages = {}
         self.map = None
+        self.density = None
         self.drawings = []
         self.image = None
         self.legends = {}
@@ -348,7 +351,7 @@ class View:
                 "pie": self.pie, "border_width": self.border_width,
                 "slides": [dict(s) for s in getattr(self, "slides", [])],
                 "guides": [dict(x) for x in self.guides], "guides_note": self.guides_note,
-                "map": self.map, "raise_changed": self.raise_changed,
+                "map": self.map, "density": self.density, "raise_changed": self.raise_changed,
                 "drawings": [dict(d) for d in self.drawings],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
                 "hover_fields": {k: list(v) for k, v in self.hover_fields.items()}}
@@ -375,6 +378,7 @@ class View:
         self.guides = [dict(x) for x in snap.get("guides", [])]
         self.guides_note = snap.get("guides_note", "")
         self.map = snap.get("map")
+        self.density = snap.get("density")
         self.drawings = [dict(d) for d in snap.get("drawings", [])]
         self.messages = {}
         for m, nodes, edges, look in snap.get("messages", []):
@@ -411,6 +415,7 @@ class View:
                 "borderWidth": self.border_width, "raiseChanged": self.raise_changed,
                 "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,
+                "density": densitymap.record(self.session, self.density),
                 "messages": self._message_records(), "legends": [l.record() for l in self.legends.values()]}
 
 
@@ -688,6 +693,25 @@ def install(session):
         view.labels["outline"] = bool(on)
         view.changed()
 
+    def labelFont(family=None, weight=None):
+        """labelFont("Georgia") draws labels (and drawText) in another font:
+        a font installed on this computer or loaded by the page, with
+        fallbacks after commas ("Avenir, Helvetica, sans-serif"); generic
+        names serif, sans-serif and monospace always work. weight= is
+        "normal", "bold" or a number 100..900. labelFont() goes back to the
+        default (Helvetica)."""
+        if family is not None:
+            family = str(family).strip()
+            if not family or any(ch in family for ch in ';{}<>"\\'):
+                raise GuessError('labelFont takes a font name, e.g. labelFont("Georgia") or labelFont("Menlo, monospace")')
+        if weight is not None:
+            weight = str(weight).strip().lower()
+            if weight not in ("normal", "bold") and not (weight.isdigit() and 100 <= int(weight) <= 900):
+                raise GuessError('weight is "normal", "bold" or a number from 100 to 900')
+        view.labels["font"] = family
+        view.labels["weight"] = weight
+        view.changed()
+
     def raiseChanged(on=True):
         """raiseChanged() (the default) draws a node or edge on top of the others
         once its appearance changes (colour, size, shape, label, visibility),
@@ -956,7 +980,7 @@ def install(session):
     for fn in (encircle, encircleBy, removeConvexHull, removeConvexHulls, getConvexHulls,
                setDisplayBackground, getDisplayBackground, setBackgroundImage,
                removeBackgroundImage, overrideArrowLength, overrideArrowWidth, curvedEdges,
-               setEdgeColorMode, directedEdges, labelOutlines, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
+               setEdgeColorMode, directedEdges, labelOutlines, labelFont, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
                labelPlacement, constantLabelSize, optimizeLabels, excentricLens, select):
         reg(fn.__name__, fn)
     # Legend()/GradientLegend() are constructors: don't auto-call on a bare name

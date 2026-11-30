@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (136)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (138)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -25,7 +25,7 @@ Commands can be called without parentheses when they take no arguments
 - [Layouts](#layouts) (35)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (44)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (45)
 - [Styles and visual mappings](#styles-and-visual-mappings) (14)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (5)
@@ -233,6 +233,19 @@ first step of that level (basic, intermediate, advanced).
 
 The share of all possible node pairs that are linked: linked pairs
 divided by n(n-1)/2 (parallel edges count once, self-loops not at all).
+
+### `densityMap(weight=None, radius=None, levels=4, palette='Blues', heat=True, lines=True, opacity=0.6)`
+
+densityMap() shades the space under the graph by how crowded it is
+with nodes (a heatmap) and draws contour lines around the dense areas.
+densityMap(sales) weights each node by a numeric field instead of
+counting it once (missing or negative values count 0).
+radius= is how far each node spreads, in graph units (default: from
+the spacing of the nodes); levels= is the number of contour lines, or
+a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
+palette= any colour scale (colorScales()); heat=false draws only the
+lines, lines=false only the heat; opacity= the heat's strongest
+opacity. It follows layouts and hidden nodes. removeDensityMap().
 
 ### `distance(source, target)`
 
@@ -962,6 +975,10 @@ add(name) or addNode(name) puts it back.
 ### `removeComplete(seq)`
 
 Remove nodes and/or edges permanently (they cannot be re-added).
+
+### `removeDensityMap()`
+
+removeDensityMap() takes away the density map (densityMap()).
 
 ### `removeDisconnected()`
 
@@ -2677,6 +2694,15 @@ hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
 field both have, such as color); hoverFields() goes back to labels
 only. View → Hover fields… picks them from a list.
 
+### `labelFont(family=None, weight=None)`
+
+labelFont("Georgia") draws labels (and drawText) in another font:
+a font installed on this computer or loaded by the page, with
+fallbacks after commas ("Avenir, Helvetica, sans-serif"); generic
+names serif, sans-serif and monospace always work. weight= is
+"normal", "bold" or a number 100..900. labelFont() goes back to the
+default (Helvetica).
+
 ### `labelOutlines(on=True)`
 
 labelOutlines() draws a halo in the background colour around labels so
@@ -4018,6 +4044,21 @@ directedEdges('arrow')
 ```python
 labelOutlines()
 hideOverlappingLabels()
+```
+
+**Label font**
+
+```python
+labelFont("Georgia, serif", weight="bold")
+labelFont()
+```
+
+**Where the nodes crowd (density map)**
+
+```python
+densityMap()
+densityMap(pagerank, palette="Reds", heat=false)
+removeDensityMap()
 ```
 
 **Shade a group**

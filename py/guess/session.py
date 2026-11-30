@@ -103,6 +103,8 @@ class Session:
         nethops.install(self)
         from . import stresslayouts
         stresslayouts.install(self)
+        from . import densitymap
+        densitymap.install(self)
         styles.install(self)
         groups.install(self)
         workspaces.install(self)

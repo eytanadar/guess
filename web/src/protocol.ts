@@ -99,7 +99,14 @@ export interface Overlay {
   guidesNote?: string;
   /** context for semantic dragging (see main.ts dragBehaviour) */
   drag?: DragContext;
-  labels?: { outline: boolean; cull: boolean; along?: boolean; placement?: string; screen?: boolean; screenSize?: number };
+  labels?: { outline: boolean; cull: boolean; along?: boolean; placement?: string; screen?: boolean; screenSize?: number;
+    /** labelFont(): CSS font family (null: Helvetica) and weight */
+    font?: string | null; weight?: string | null };
+  /** densityMap(): w = weight by node id (null: 1 each); r = spread in graph units (null: from the
+   *  node spacing); levels = contour lines as fractions of the peak; colors = the heat ramp, low to high;
+   *  a = the heat's strongest opacity */
+  density?: { w: Record<string, number> | null; r: number | null; levels: number[]; colors: number[];
+    heat: boolean; lines: boolean; a: number } | null;
   hulls: HullRec[];
   legends: LegendRec[];
   /** drawLine/drawText/drawRect/drawCircle, in graph coordinates; c null = the theme's ink */

@@ -90,6 +90,8 @@ EXAMPLES = [
         ("Line styles and arrowheads", "lineStyleBy(directed)\ng.edges.arrowhead = 'swept'", "dashed dotted taper fade wave double fuzzy gradient flow arrow head"),
         ("Tapered or arrowed directed edges", "directedEdges('taper')\ndirectedEdges('arrow')", "direction taper fade arrowheads holten"),
         ("Readable labels", "labelOutlines()\nhideOverlappingLabels()", "halo cull overlap"),
+        ("Label font", "labelFont(\"Georgia, serif\", weight=\"bold\")\nlabelFont()", "font typeface family bold weight text labels"),
+        ("Where the nodes crowd (density map)", "densityMap()\ndensityMap(pagerank, palette=\"Reds\", heat=false)\nremoveDensityMap()", "density heatmap heat map contours kde crowd weight"),
         ("Shade a group", "encircle(dept == 'dept1', 'hull', lavender.alpha(90))", "hull region"),
         ("Ellipse or box around a group", "encircle(dept == 'dept1')\nencircle(dept == 'dept2', 'box')", "encircle ellipse box rotate group outline"),
         ("A shape around every group", "encircleBy(dept)", "encircle ellipse hull groups communities"),

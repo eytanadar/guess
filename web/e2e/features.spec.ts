@@ -1219,3 +1219,34 @@ test("Option/Alt+Enter asks the language model for code, checks it, and leaves i
   await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.c === 0xff0000).length)).toBeGreaterThan(0);
   expect(await lastError(page)).toBeNull();
 });
+
+test("density map and label font", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()\ndensityMap()");
+  const d = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return { heat: r.densityHeat.visible, w: r.densityHeat.texture.width, lines: r.densityRings.length,
+      rings: r.densityRings.reduce((k: number, x: any) => k + x.rings.length, 0) };
+  });
+  await expect.poll(async () => (await d()).heat).toBe(true);
+  const a = await d();
+  expect(a.lines).toBe(4);
+  expect(a.rings).toBeGreaterThan(3);
+  await page.screenshot({ path: test.info().outputPath("density.png") });
+  // weighted, lines only, then follows a layout change
+  await run(page, "densityMap(degree, heat=false, levels=[0.5])\nlabelFont('Georgia, serif', weight='bold')\ng.nodes[0].labelvisible = true");
+  await expect.poll(async () => (await d()).heat).toBe(false);
+  expect((await d()).lines).toBe(1);
+  await expect.poll(() => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const t = [...r.labelPool.values()][0];
+    return t ? `${t.style.fontFamily}|${t.style.fontWeight}` : "";
+  })).toBe("Georgia, serif|bold");
+  await page.screenshot({ path: test.info().outputPath("density-lines-font.png") });
+  const svg = await page.evaluate(() => (window as any).__guess.renderer.exportSVG());
+  expect(svg).toContain('font-family="Georgia, serif"');
+  expect(svg).toContain('vector-effect="non-scaling-stroke"');
+  await run(page, "removeDensityMap()\nlabelFont()");
+  await expect.poll(async () => (await d()).lines).toBe(0);
+  expect(await lastError(page)).toBeNull();
+});
