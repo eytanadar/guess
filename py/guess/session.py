@@ -249,9 +249,14 @@ class Session:
         cur = self.system.get(name)
         if cur is not None and self._PRIORITY[cur[1]] > self._PRIORITY[kind]:
             return False
-        if cur is None and name in self.ns and not name.startswith("__"):
-            # a user variable with this name exists; system binding wins
-            pass
+        if (kind == "field" and cur is None and name in self.ns and not name.startswith("_")
+                and self._baseline.get(name) != id(self.ns[name])):
+            # a field arriving later (a new graph, a computed field) doesn't replace the
+            # user's own variable of that name: the variable keeps it, as an import would
+            self._shadowed[name] = (obj, kind)
+            self.emit({"type": "text", "text": f"note: {name} is your variable, so the field {name} is "
+                                               f"Node.{name} / Edge.{name} (del {name} brings it back)\n"})
+            return False
         self.system[name] = (obj, kind)
         self.ns[name] = obj
         return True
