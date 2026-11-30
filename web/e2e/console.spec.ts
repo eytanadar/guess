@@ -46,6 +46,7 @@ test("completion offers a function's keyword names and their values", async ({ p
   await page.waitForTimeout(150);                           // the editor ignores Enter just after a list opens
   await page.keyboard.press("Enter");                       // picks palette= and opens the scales
   await expect(list).toContainText('"viridis"');
+  await expect(list.locator("li").filter({ hasText: '"viridis"' }).locator(".palette-swatch")).toBeVisible();
   await page.keyboard.type('"Set');                         // the closing quote is added by the editor
   await expect(list.locator("li")).toHaveText(['"Set1"', '"Set2"', '"Set3"']);
   await list.getByText('"Set2"', { exact: true }).click();
@@ -54,6 +55,13 @@ test("completion offers a function's keyword names and their values", async ({ p
   await page.keyboard.type('multiEdges("');                 // a positional value
   await expect(list).toContainText('"lanes"');
   await page.keyboard.press("Escape");
+  // a scale named in code gets a strip of its colours; a colour keeps its square
+  await run(page, 'colorize(dept, palette="Set2")\ncolorBy(freq, "white", "darkred")');
+  const code = page.locator(".cell").last().locator(".cell-code");
+  await expect(code.locator(".palette-swatch")).toHaveCount(1);
+  await expect(code.locator(".code-swatch:not(.palette-swatch)")).toHaveCount(2);
+  await page.keyboard.type("colorize(dept, palette=");
+  await expect(list).toContainText('"viridis"');
 });
 
 test("cells: Enter adds a line, Shift+Enter runs, Edit and Run again reuse a cell", async ({ page }) => {

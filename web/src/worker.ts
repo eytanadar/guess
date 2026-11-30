@@ -296,6 +296,9 @@ function handle(msg: ToWorker) {
     case "colors":
       post({ type: "reply", id: msg.id, value: call("color_table") });
       break;
+    case "scales":
+      post({ type: "reply", id: msg.id, value: call("scale_table") });
+      break;
     case "describe":
       post({ type: "reply", id: msg.id, value: call("describe", msg.kind, msg.ident) });
       break;

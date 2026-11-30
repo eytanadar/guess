@@ -268,6 +268,12 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 /* a name or query in executed code under the pointer */
 .cell-code .code-fold { color: var(--muted); cursor: pointer; font-style: italic; }
 .cell-code .code-swatch { width: 0.8em; height: 0.8em; margin: 0 2px 0 4px; vertical-align: -0.05em; user-select: none; }
+/* a colour scale: a strip of its colours (in code and in the completion list) */
+.swatch.palette-swatch, .cell-code .palette-swatch { width: 2.6em; background: var(--swatch); }
+.cm-tooltip-autocomplete li:has(> .code-swatch) { display: flex; align-items: center; }
+.cm-tooltip-autocomplete li > .code-swatch { width: 0.8em; height: 0.8em; margin: 0 0 0 auto; padding: 0; flex: none; }
+.cm-tooltip-autocomplete li > .cm-completionLabel { padding-right: 10px; }
+.cm-tooltip-autocomplete li > .palette-swatch { width: 3.2em; }
 .cell-code .code-fold:hover { color: var(--text); }
 .cell-code .peeking { background: rgba(255, 31, 107, 0.12); border-radius: 2px; cursor: help; }
 /* output that mentions what's hovered elsewhere (graph, table, chart, legend) */

@@ -2532,6 +2532,7 @@ document.addEventListener("keydown", (ev) => {
 async function onReady() {
   term.docs = await request<Record<string, string>>((id) => ({ type: "docs", id }));
   term.colors = await request<Record<string, string>>((id) => ({ type: "colors", id }));
+  term.scales = await request<Record<string, [string, string[]]>>((id) => ({ type: "scales", id }));
   if (sharedSession) {
     try {
       const text = await unpackSession(sharedSession);

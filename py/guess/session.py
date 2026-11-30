@@ -1046,6 +1046,17 @@ class Session:
         "#rrggbb", so the console can show a swatch beside a colour in code."""
         return {name: "#%02x%02x%02x" % tuple(c[:3]) for name, c in colors_mod.COLORS.items()}
 
+    def scale_table(self):
+        """name -> [kind, up to 9 "#rrggbb" stops] for every colour scale, so the
+        console can show a palette's colours beside its name."""
+        from . import scales
+        out = {}
+        for name in scales.SCALES:
+            h = scales.get(name)._hex
+            step = max(1, (len(h) - 1) / 8) if len(h) > 9 else 1
+            out[name] = [scales.SCALES[name][0], [h[round(i * step)] for i in range(min(len(h), 9))]]
+        return out
+
     def command_docs(self):
         """name -> 'signature\ndoc' for every system command (for hover help)."""
         import inspect

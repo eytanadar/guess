@@ -241,6 +241,16 @@ export class Console {
         activateOnTyping: true,
         icons: false,
         maxRenderedOptions: 80,
+        // a colour's square or a colour scale's strip beside it in the list
+        addToOptions: [{
+          position: 60,
+          render: (c) => {
+            const name = c.label.replace(/^(['"])(.*)\1$/, "$2");
+            const pal = paletteCss(c.label);
+            const col = pal ? null : colorTable[name.toLowerCase()];
+            return pal || col ? codeSwatch(pal ?? col!, name, !!pal) : null;
+          },
+        }],
       }),
       Prec.highest(keymap.of([
         { key: "Shift-Enter", run },
@@ -829,6 +839,17 @@ export class Console {
   /** Syntax-highlighted source; documented command names become hoverable,
    *  and every token knows its offset (for hovering names and queries). */
   /** Colour names GUESS knows ("#rrggbb" by lower-case name), from the worker. */
+  /** Colour scales (name -> [kind, stops]), for palette strips beside their names. */
+  set scales(t: Record<string, [string, string[]]>) {
+    scaleCss = new Map();
+    for (const [name, [kind, stops]] of Object.entries(t)) {
+      const css = kind === "categorical"
+        ? stops.map((c, i) => `${c} ${(100 * i) / stops.length}% ${(100 * (i + 1)) / stops.length}%`).join(", ")
+        : stops.join(", ");
+      scaleCss.set(name.toLowerCase(), `linear-gradient(to right, ${css})`);
+    }
+  }
+
   get colors(): Record<string, string> {
     return colorTable;
   }
@@ -861,6 +882,7 @@ export class Console {
     const tree = pythonLanguage.parser.parse(code);
     let line = el("span", "code-line");
     let pos = 0;
+    const recent: string[] = [];   // the last two tokens that aren't spaces
     highlightCode(code, tree, classHighlighter, (text, classes) => {
       const span = el("span", classes || "tok");
       if (classes && text in this.docs && classes.includes("variableName")) span.classList.add("fn");
@@ -868,7 +890,11 @@ export class Console {
       span.textContent = text;
       line.append(span);
       const col = this.codeColor(text, classes);
-      if (col) line.append(codeSwatch(col, text));
+      const pal = classes.includes("string") ? paletteCss(text) : null;
+      // a name that is both a colour and a scale ("darkblue") is a scale only after palette=
+      if (pal && (!col || recent.join("") === "palette=")) line.append(codeSwatch(pal, text, true));
+      else if (col) line.append(codeSwatch(col, text));
+      if (text.trim()) recent.splice(0, recent.length, ...recent.slice(-1), text.trim());
       pos += text.length;
     }, () => {
       frag.append(line);
@@ -1162,6 +1188,7 @@ const ITEM = /^\s*(?:[A-Za-z_]\w*|g\.getNodeByName\("(?:[^"\\]|\\.)*"\)|\((?:[A-
 const FOLD_MIN = 6;
 let colorTable: Record<string, string> = {};
 let colorNames = new Map<string, string>();   // "#rrggbb" -> its first name
+let scaleCss = new Map<string, string>();     // lower-case scale name -> CSS gradient
 
 /** A colour as generated code: its name (a bare identifier, as in red) when it
  *  is exactly a named colour, else a quoted string ("#e8384f"). Takes a name
@@ -1208,11 +1235,16 @@ export function foldRanges(code: string): { from: number; to: number; count: num
   return out;
 }
 
-/** A small swatch after a colour in code (not part of the code's text). */
-function codeSwatch(color: string, text: string): HTMLElement {
-  const sw = el("span", "swatch code-swatch");
+/** The CSS gradient of a colour scale named by `text` ("viridis" or '"Set2"'), else null. */
+function paletteCss(text: string): string | null {
+  return scaleCss.get(text.replace(/^(['"])(.*)\1$/, "$2").toLowerCase()) ?? null;
+}
+
+/** A small swatch after a colour (or a strip after a colour scale) in code (not part of the code's text). */
+function codeSwatch(color: string, text: string, palette = false): HTMLElement {
+  const sw = el("span", palette ? "swatch code-swatch palette-swatch" : "swatch code-swatch");
   sw.style.setProperty("--swatch", color);
-  sw.title = `${text.replace(/^['"]|['"]$/g, "")}: ${color}`;
+  sw.title = palette ? `colour scale ${text.replace(/^['"]|['"]$/g, "")}` : `${text.replace(/^['"]|['"]$/g, "")}: ${color}`;
   sw.setAttribute("aria-hidden", "true");
   return sw;
 }
