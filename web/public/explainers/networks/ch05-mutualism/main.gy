@@ -53,11 +53,10 @@ def rank_nodes():
 
 
 def look():
-    for n in g.nodes:
-        n.style = "square" if n.side == "plant" else "circle"
-        n.color = "90,170,90" if n.side == "plant" else "240,170,40"
-        n.width = n.height = 8 + n.degree
-        n.strokecolor = "60,60,60"
+    g.nodes.style = side.map({"plant": "square"}, default="circle")
+    g.nodes.color = side.map({"plant": "90,170,90"}, default="240,170,40")
+    g.nodes.size = 8 + g.nodes.degree
+    g.nodes.strokecolor = "60,60,60"
     g.edges.color = "140,140,140,110"
 
 

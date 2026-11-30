@@ -47,19 +47,13 @@ def nd(v):
     return g.getNodeByName(v)
 
 
-def edges_between(u, v):
-    return [e for e in g.edges if {e.node1.name, e.node2.name} == {u, v}]
-
-
 def plain(size=24):
-    for n in g.nodes:
-        n.width = n.height = size
-        n.color = "180,195,215"
-        n.strokecolor = "70,70,70"
-        n.labelpos = "inside"
-        n.labelvisible = true
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,150", 1.5, "solid"
+    g.nodes.size = size
+    g.nodes.color = "180,195,215"
+    g.nodes.strokecolor = "70,70,70"
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,150", 1.5, "solid"
 
 
 def show_sizes(names, vals, lo=22, hi=60, hot=None):
@@ -67,7 +61,7 @@ def show_sizes(names, vals, lo=22, hi=60, hot=None):
     for v, val in zip(names, vals):
         n = nd(v)
         t = val / top
-        n.width = n.height = lo + (hi - lo) * t
+        n.size = lo + (hi - lo) * t
         n.color = f"{int(250 - 40 * t)},{int(225 - 150 * t)},{int(140 - 110 * t)}"
         n.strokecolor = "70,70,70"
     if hot:
@@ -80,70 +74,69 @@ eig = np.linalg.eigh(KA)
 KAPPA = float(eig[0][-1])
 VEC = np.abs(eig[1][:, -1])
 VEC = VEC / VEC.max()
-power = {"x": np.ones(len(KNAMES)), "t": 0, "changes": [], "kappa": [], "timer": None, "start": "all ones"}
+power = State(x=np.ones(len(KNAMES)), t=0, changes=[], kappa=[], timer=None, start="all ones")
 
 
 def reset_power(how="all ones"):
-    if power["timer"] is not None:
-        power["timer"].stop()
-        power["timer"] = None
+    if power.timer is not None:
+        power.timer.stop()
+        power.timer = None
     x = np.ones(len(KNAMES)) if how == "all ones" else np.zeros(len(KNAMES))
     if how.startswith("one node"):
         x[KNAMES.index("k12")] = 1.0                 # a node with one neighbour: the score has to travel
-    power.update(x=x, t=0, changes=[], kappa=[], start=how)
+    power.x, power.t, power.changes, power.kappa, power.start = x, 0, [], [], how
     plain()
     show_sizes(KNAMES, x)
     iter_btn.text = "Iterate"
 
 
 def power_step():
-    x = power["x"]
+    x = power.x
     new = KA @ x
     k_est = float(np.linalg.norm(new) / (np.linalg.norm(x) or 1))
     new = new / (new.max() or 1)
     old = x / (x.max() or 1)
-    power["changes"].append((power["t"] + 1, float(np.abs(new - old).max()) + 1e-12))
-    power["kappa"].append((power["t"] + 1, k_est))
-    power["x"] = new
-    power["t"] += 1
+    power.changes.append((power.t + 1, float(np.abs(new - old).max()) + 1e-12))
+    power.kappa.append((power.t + 1, k_est))
+    power.x = new
+    power.t += 1
     # highlight where the biggest rise came from: the edges into the node that gained most
     gain = new - old
     hot = KNAMES[int(np.argmax(gain))] if gain.max() > 1e-6 else KNAMES[int(np.argmax(new))]
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,150", 1.5, "solid"
     for e in g.edges:
-        e.color, e.width, e.linestyle = "150,150,150,150", 1.5, "solid"
-    for e in g.edges:
-        if hot in (e.node1.name, e.node2.name):
+        if nd(hot) in e:
             e.color, e.width, e.linestyle = "230,120,30", 3.5, "flow"
     show_sizes(KNAMES, new, hot=hot)
-    return 40 - power["t"] if power["t"] < 40 else False
+    return 40 - power.t if power.t < 40 else False
 
 
 def play_power():
-    if power["timer"] is not None and power["timer"].running:
-        power["timer"].stop()
-        power["timer"] = None
+    if power.timer is not None and power.timer.running:
+        power.timer.stop()
+        power.timer = None
         iter_btn.text = "Iterate"
         return
-    power["timer"] = everyPaced(power_step, slow=0.9, fast=0.2, ramp=3)
+    power.timer = everyPaced(power_step, slow=0.9, fast=0.2, ramp=3)
     iter_btn.text = "Pause"
 
 
 def power_chart():
-    if not power["changes"]:
+    if not power.changes:
         return None
-    return plotLine({"largest change in a score": power["changes"]}, title="Power iteration: change per step",
+    return plotLine({"largest change in a score": power.changes}, title="Power iteration: change per step",
                     xlabel="step", ylabel="change", logY=true, dots=true)
 
 
 def power_text():
-    x = power["x"] / (power["x"].max() or 1)
-    t = power["t"]
+    x = power.x / (power.x.max() or 1)
+    t = power.t
     deg = KA.sum(axis=1)
     top_e = [KNAMES[i][1:] for i in np.argsort(-x)[:5]]
     top_d = [KNAMES[i][1:] for i in np.argsort(-deg, kind="stable")[:5]]
-    k_est = power["kappa"][-1][1] if power["kappa"] else float("nan")
+    k_est = power.kappa[-1][1] if power.kappa else float("nan")
     err = float(np.abs(x - VEC).max())
-    return (f"Step **{t}** (start: {power['start']}). Each step replaces every score by the **sum of its "
+    return (f"Step **{t}** (start: {power.start}). Each step replaces every score by the **sum of its "
             f"neighbours' scores** (then rescales so the top is 1). The ratio of sizes before and after is "
             f"**{k_est:.3f}**, heading for κ₁ = **{KAPPA:.3f}**, the largest eigenvalue of A. Distance from the "
             f"eigenvector: **{err:.4f}**.\n\nTop five now: **{', '.join(top_e)}**; by degree: {', '.join(top_d)}. "
@@ -151,25 +144,25 @@ def power_text():
 
 
 # ---- directed: zeros spread ---------------------------------------------------------------------
-dpow = {"x": np.ones(len(DNAMES)), "t": 0, "timer": None, "katz": False}
+dpow = State(x=np.ones(len(DNAMES)), t=0, timer=None, katz=False)
 DOUT = {v: [w for u, w in DEDGES if u == v] for v in DNAMES}
 DIN = {v: [u for u, w in DEDGES if w == v] for v in DNAMES}
 
 
 def dpaint(newzero=()):
-    x = dpow["x"]
+    x = dpow.x
     top = x.max() or 1
     for i, v in enumerate(DNAMES):
         n = nd(v)
         n.labelpos = "inside"
         n.labelvisible = true
         if x[i] <= 1e-12:
-            n.width = n.height = 26
+            n.size = 26
             n.color = "225,225,225"
             n.strokecolor = "200,30,30" if v in newzero else "150,150,150"
         else:
             t = x[i] / top
-            n.width = n.height = 26 + 34 * t
+            n.size = 26 + 34 * t
             n.color = f"{int(250 - 40 * t)},{int(225 - 150 * t)},{int(140 - 110 * t)}"
             n.strokecolor = "70,70,70"
     for e in g.edges:
@@ -179,51 +172,51 @@ def dpaint(newzero=()):
 
 
 def dreset():
-    if dpow["timer"] is not None:
-        dpow["timer"].stop()
-        dpow["timer"] = None
-    dpow.update(x=np.ones(len(DNAMES)), t=0, katz=False)
+    if dpow.timer is not None:
+        dpow.timer.stop()
+        dpow.timer = None
+    dpow.x, dpow.t, dpow.katz = np.ones(len(DNAMES)), 0, False
     dpaint()
 
 
 def dstep():
-    x = dpow["x"]
-    new = (DKATZ * (DA @ x) + 1.0) if dpow["katz"] else DA @ x
+    x = dpow.x
+    new = (DKATZ * (DA @ x) + 1.0) if dpow.katz else DA @ x
     zero_before = {v for i, v in enumerate(DNAMES) if x[i] <= 1e-12}
     new = new / (new.max() or 1)
     new[new < 1e-12] = 0.0
-    dpow["x"] = new
-    dpow["t"] += 1
+    dpow.x = new
+    dpow.t += 1
     newzero = {v for i, v in enumerate(DNAMES) if new[i] <= 1e-12} - zero_before
     dpaint(newzero)
-    return 12 - dpow["t"] if dpow["t"] < 12 else False
+    return 12 - dpow.t if dpow.t < 12 else False
 
 
 def dplay(katz=False):
-    if dpow["timer"] is not None:
-        dpow["timer"].stop()
-    dpow.update(x=np.ones(len(DNAMES)), t=0, katz=katz)
+    if dpow.timer is not None:
+        dpow.timer.stop()
+    dpow.x, dpow.t, dpow.katz = np.ones(len(DNAMES)), 0, katz
     dpaint()
-    dpow["timer"] = everyPaced(dstep, slow=1.0, fast=0.35, ramp=2)
+    dpow.timer = everyPaced(dstep, slow=1.0, fast=0.35, ramp=2)
 
 
 def dtext():
-    x = dpow["x"]
+    x = dpow.x
     zeros = [v for i, v in enumerate(DNAMES) if x[i] <= 1e-12]
-    what = ("Katz: x ← αAx + β with β = 1, so every node keeps at least β" if dpow["katz"]
+    what = ("Katz: x ← αAx + β with β = 1, so every node keeps at least β" if dpow.katz
             else "eigenvector: x ← Ax, the sum of the scores of the nodes pointing **in**")
-    return (f"Step **{dpow['t']}**, {what}.\n\n**{len(zeros)}** of {len(DNAMES)} nodes have score zero"
+    return (f"Step **{dpow.t}**, {what}.\n\n**{len(zeros)}** of {len(DNAMES)} nodes have score zero"
             + (f": {', '.join(zeros)}" if zeros else "") + ". "
             + ("S1, S2 and S3 have no in-links, so they get nothing; then P1 and Q1 (pointed to only by them) get "
                "nothing, then P2. Red outlines and dashed links mark the zeros spreading. Only the core A–E, "
                "where links go round, and what it points to (F, G, H, I) keep a score."
-               if not dpow["katz"] else
+               if not dpow.katz else
                "No zeros: the free β gives sources a score, which they pass on. That is the point of Katz centrality."))
 
 
 # ---- Katz: alpha from degree to eigenvector ------------------------------------------------------
 frac = Slider(1, 99, 50, 1, label="α as % of 1/κ₁")
-katzs = {"sweep": None}
+katzs = State(sweep=None)
 
 
 def ranks(v):
@@ -270,30 +263,30 @@ def sweep():
         vals, a = katz_values(f)
         pd.append((f, max(1e-4, 1 - spearman(vals, deg))))
         pe.append((f, max(1e-4, 1 - spearman(vals, VEC))))
-    katzs["sweep"] = {"from degree": pd, "from eigenvector": pe}
+    katzs.sweep = {"from degree": pd, "from eigenvector": pe}
 
 
 def katz_chart():
-    if katzs["sweep"] is None:
+    if katzs.sweep is None:
         return plotScatter("degree", "katz", title="Katz score against degree")
-    return plotLine(katzs["sweep"], title="How far Katz's ranking is from degree's and eigenvector's",
+    return plotLine(katzs.sweep, title="How far Katz's ranking is from degree's and eigenvector's",
                     xlabel="α (% of 1/κ₁)", ylabel="1 − rank correlation", logY=true, dots=true)
 
 
 def clear_sweep():
-    katzs["sweep"] = None
+    katzs.sweep = None
 
 
 # ---- tabs -------------------------------------------------------------------------------------
-current = ["Power iteration"]
+view = State(tab="Power iteration")
 
 
 def switch(title):
-    current[0] = title
-    for t in (power["timer"], dpow["timer"]):
+    view.tab = title
+    for t in (power.timer, dpow.timer):
         if t is not None:
             t.stop()
-    power["timer"] = dpow["timer"] = None
+    power.timer = dpow.timer = None
     iter_btn.text = "Iterate"
     if title.startswith("Directed"):
         use("directed")
@@ -304,7 +297,7 @@ def switch(title):
             show_katz()
         else:
             plain()
-            show_sizes(KNAMES, power["x"])
+            show_sizes(KNAMES, power.x)
     center()
 
 

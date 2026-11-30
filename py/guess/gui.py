@@ -153,16 +153,19 @@ class PlayButton(Button):
     """PlayButton(step, every=0.6, text="Run", pauseText="Pause"): a button that
     runs step() again and again and pauses on the next click. step() returning
     False ends the run (as does steps=, a number of calls); paced=True runs it
-    slow-fast-slow (everyPaced). onDone=fn is called when a run ends by itself.
+    slow-fast-slow (everyPaced; slow=, fast= and ramp= as there). onDone=fn is
+    called when a run ends by itself.
     .play(), .pause() and .playing work from code."""
     _props = ("text", "enabled")
     _events = ("onClick", "onDone")
 
-    def __init__(self, gui, step, every=0.6, text="Run", pauseText="Pause", steps=None, paced=False, onDone=None):
+    def __init__(self, gui, step, every=0.6, text="Run", pauseText="Pause", steps=None, paced=False, onDone=None,
+                 slow=0.9, fast=0.15, ramp=3):
         if not callable(step):
             raise GuessError("PlayButton needs a function to call, e.g. PlayButton(step)")
         object.__setattr__(self, "_run", {"step": step, "every": float(every), "steps": steps, "paced": bool(paced),
-                                          "text": str(text), "pause": str(pauseText), "timer": None, "count": 0})
+                                          "text": str(text), "pause": str(pauseText), "timer": None, "count": 0,
+                                          "pace": (slow, fast, ramp)})
         super().__init__(gui, text=str(text), onClick=self.toggle)
         self.onDone = onDone
 
@@ -179,7 +182,7 @@ class PlayButton(Button):
             return
         r["count"] = 0
         if r["paced"]:
-            r["timer"] = PacedTimer(self._gui, r["step"], r["steps"], 0.9, 0.15, 3, onDone=self._finished)
+            r["timer"] = PacedTimer(self._gui, r["step"], r["steps"], *r["pace"], onDone=self._finished)
         else:
             r["timer"] = self._gui.add_timer(self._tick, r["every"], True)
         self.text = r["pause"]

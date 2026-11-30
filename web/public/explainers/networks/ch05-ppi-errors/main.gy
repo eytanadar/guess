@@ -59,18 +59,17 @@ def screen_text():
 
 # ---- pull-downs ---------------------------------------------------------------------------
 MODULES = sorted(set(n.module for n in g.nodes))
-pulled = {"module": None}
+pulled = State(module=None, bait=None, real=set(), model=set())
 
 
 def pulldown(mod):
-    pulled["module"] = mod
+    pulled.module = mod
     members = [v for v in NAMES if NODE[v].module == mod]
     G0 = nx.Graph([tuple(p) for p in TRUE if all(NODE[v].module == mod for v in p)])
     bait = max(members, key=lambda v: (G0.degree(v) if v in G0 else 0, v))
     remove(list(g.edges))
-    for n in g.nodes:
-        n.visible = n.module == mod
-        n.labelvisible = n.module == mod
+    g.nodes.visible = lambda n: n.module == mod
+    g.nodes.labelvisible = lambda n: n.module == mod
     spoke = {frozenset((bait, v)) for v in members if v != bait}
     matrix = {frozenset((a, b)) for i, a in enumerate(members) for b in members[i + 1:]}
     real = {p for p in TRUE if all(v in members for v in p)}
@@ -81,34 +80,33 @@ def pulldown(mod):
         e.color = "60,140,80" if p in real else "220,60,50,170"
         e.linestyle = "solid" if p in real else "dashed"
     NODE[bait].labelvisible = true
-    pulled.update(bait=bait, real=real, model=model)
+    pulled.bait, pulled.real, pulled.model = bait, real, model
     center([NODE[v] for v in members])
 
 
 def pull_text():
-    if not pulled["module"]:
+    if not pulled.module:
         return "*Choose a complex.*"
-    real, model = pulled["real"], pulled["model"]
+    real, model = pulled.real, pulled.model
     hit = len(real & model)
-    return (f"Bait: **{pulled['bait']}**. The pull-down finds all {len({v for p in model for v in p})} members of "
-            f"the **{pulled['module']}** group. Recorded as **{model_pick.value.split(':')[0].lower()}**: "
+    return (f"Bait: **{pulled.bait}**. The pull-down finds all {len({v for p in model for v in p})} members of "
+            f"the **{pulled.module}** group. Recorded as **{model_pick.value.split(':')[0].lower()}**: "
             f"{len(model)} edges, of which **{hit}** are real interactions (green) and **{len(model) - hit}** "
             f"are not (red); **{len(real) - hit}** real ones are left out.")
 
 
 def switch(title):
-    for n in g.nodes:
-        n.visible = true
-        n.labelvisible = false
+    g.nodes.visible = true
+    g.nodes.labelvisible = false
     if title == "Noisy screens":
         screen()
         center()
     else:
-        pulldown(pulled["module"] or MODULES[0])
+        pulldown(pulled.module or MODULES[0])
 
 
 model_pick = Dropdown(["Spoke: bait to each prey", "Matrix: every pair"], label="Record as",
-                      onChange=lambda v: pulldown(pulled["module"] or MODULES[0]))
+                      onChange=lambda v: pulldown(pulled.module or MODULES[0]))
 miss.onChange = screen
 fake.onChange = screen
 screen()

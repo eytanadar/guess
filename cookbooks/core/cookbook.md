@@ -1029,7 +1029,7 @@ def story():
     return (f"**{len(run['sick'])}** of {len(g.nodes)} infected. Newest: {names}. More in "
             "[the epidemics explainer](?app=explainers/networks/ch16-epidemics-on-networks/manifest.json).")
 
-ui.layout(right=Column(Markdown(story), Chart(chart), Row(PlayButton(step, text="Spread", paced=True))),
+ui.layout(right=Column(Markdown(story), Chart(chart), Row(PlayButton(step, text="Spread", paced=True, fast=0.2))),
           sizes={"right": 360})
 look()
 for _ in range(3):

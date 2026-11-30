@@ -14,7 +14,7 @@ G = toNetworkX()
 NODE = {n.name: n for n in g.nodes}
 IN = {v: [(u, G[u][v].get("weight", 1)) for u in G.predecessors(v)] for v in G}
 theta = Slider(1, 12, 4, 1, label="threshold (input weight needed to fire)")
-sim = {"firing": set(), "resting": set(), "ever": set(), "t": 0, "trace": [], "timer": None}
+sim = State(firing=set(), resting=set(), ever=set(), t=0, trace=[], timer=None)
 sweep = []
 
 
@@ -29,67 +29,67 @@ def next_firing(firing, resting, th):
 
 
 def step():
-    new = next_firing(sim["firing"], sim["resting"], theta.value)
-    sim["resting"] = sim["firing"]
-    sim["firing"] = new
-    sim["ever"] |= new
-    sim["t"] += 1
-    sim["trace"].append((sim["t"], len(new)))
+    new = next_firing(sim.firing, sim.resting, theta.value)
+    sim.resting = sim.firing
+    sim.firing = new
+    sim.ever |= new
+    sim.t += 1
+    sim.trace.append((sim.t, len(new)))
     paint_brain()
-    if not new and sim["timer"] is not None:
+    if not new and sim.timer is not None:
         stop()
 
 
 def paint_brain():
     for v, n in NODE.items():
-        if v in sim["firing"]:
-            n.color, n.width, n.height, n.strokecolor = "255,210,40", 22, 22, "140,60,0"
-        elif v in sim["ever"]:
-            n.color, n.width, n.height, n.strokecolor = "235,120,60", 11, 11, "120,50,20"
+        if v in sim.firing:
+            n.color, n.size, n.strokecolor = "255,210,40", 22, "140,60,0"
+        elif v in sim.ever:
+            n.color, n.size, n.strokecolor = "235,120,60", 11, "120,50,20"
         else:
-            n.color, n.width, n.height, n.strokecolor = "120,135,165", 8, 8, "80,90,110"
+            n.color, n.size, n.strokecolor = "120,135,165", 8, "80,90,110"
     g.edges.color = "140,140,160,35"
     g.edges.width = 0.8
     g.edges.linestyle = "solid"
     for e in g.edges:                     # signals leaving the neurons that fire now
-        if e.node1.name in sim["firing"]:
+        if e.node1.name in sim.firing:
             e.color, e.width, e.linestyle = "250,190,40,200", 2.2, "flow"
 
 
 def stimulate(names):
-    sim["firing"] = set(names)
-    sim["resting"] = set()
-    sim["ever"] = set(names)
-    sim["t"] = 0
-    sim["trace"] = [(0, len(names))]
+    sim.firing = set(names)
+    sim.resting = set()
+    sim.ever = set(names)
+    sim.t = 0
+    sim.trace = [(0, len(names))]
     paint_brain()
 
 
 def click(n):
-    stimulate(sim["firing"] | {n.name})
+    stimulate(sim.firing | {n.name})
 
 
 def random_five():
-    stimulate(random.Random(sim["t"] + len(sim["ever"])).sample(sorted(G), 5))
+    stimulate(random.Random(sim.t + len(sim.ever)).sample(sorted(G), 5))
 
 
 def brain_step():
     step()
-    return len(sim["firing"]) if sim["firing"] else False
+    return len(sim.firing) if sim.firing else False
 
 
 def play():
-    if sim["timer"] is None:
-        sim["timer"] = everyPaced(brain_step, slow=1.0, fast=0.3)
+    if sim.timer is None:
+        sim.timer = everyPaced(brain_step, slow=1.0, fast=0.3)
         go.text = "Pause"
     else:
         stop()
 
 
 def stop():
-    if sim["timer"] is not None:
-        sim["timer"].stop()
-        sim["timer"] = None
+    if sim.timer is not None:
+        sim.timer.stop()
+        sim.timer = None
     go.text = "Play"
 
 
@@ -104,32 +104,32 @@ def reach(th, seeds):
     return len(ever) / len(G)
 
 
-sweeping = {"timer": None, "next": 1, "rnd": None}
+sweeping = State(timer=None, next=1, rnd=None)
 
 
 def run_sweep():
     """For every threshold, 15 runs from 5 random neurons each: how much of the brain is reached?
     One threshold per tick, so the chart fills in as it goes."""
-    if sweeping["timer"] is not None:
+    if sweeping.timer is not None:
         return
     sweep[:] = []
-    sweeping.update(next=1, rnd=random.Random(1))
-    sweeping["timer"] = every(0.05, sweep_one)
+    sweeping.next, sweeping.rnd = 1, random.Random(1)
+    sweeping.timer = every(0.05, sweep_one)
 
 
 def sweep_one():
-    th, r = sweeping["next"], sweeping["rnd"]
+    th, r = sweeping.next, sweeping.rnd
     runs = [reach(th, r.sample(sorted(G), 5)) for _ in range(15)]
     sweep.append((th, 100 * sum(runs) / len(runs)))
-    sweeping["next"] += 1
-    if sweeping["next"] > 12:
-        sweeping["timer"].stop()
-        sweeping["timer"] = None
+    sweeping.next += 1
+    if sweeping.next > 12:
+        sweeping.timer.stop()
+        sweeping.timer = None
 
 
 def firing_chart():
-    if len(sim["trace"]) > 1:
-        plotLine(sim["trace"], title="Neurons firing at each step", xlabel="step", ylabel="neurons", dots=true)
+    if len(sim.trace) > 1:
+        plotLine(sim.trace, title="Neurons firing at each step", xlabel="step", ylabel="neurons", dots=true)
 
 
 def sweep_chart():
@@ -139,9 +139,9 @@ def sweep_chart():
 
 
 def status():
-    if not sim["ever"]:
+    if not sim.ever:
         return "*Click neurons to fire them*, or stimulate five at random, then Play."
-    return (f"Step **{sim['t']}**: **{len(sim['firing'])}** firing now (yellow); **{len(sim['ever'])}** of "
+    return (f"Step **{sim.t}**: **{len(sim.firing)}** firing now (yellow); **{len(sim.ever)}** of "
             f"{len(G)} neurons have fired so far (orange).")
 
 

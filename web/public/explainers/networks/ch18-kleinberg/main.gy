@@ -154,10 +154,9 @@ def reset_message(src, dst):
 
 
 def base_look():
-    for v in g.nodes:
-        v.color, v.strokecolor, v.strokewidth = PERSON, PERSON_LINE, 0.8
-        v.size = 14
-        v.labelvisible = False
+    g.nodes.color, g.nodes.strokecolor, g.nodes.strokewidth = PERSON, PERSON_LINE, 0.8
+    g.nodes.size = 14
+    g.nodes.labelvisible = False
     for e in g.edges:
         if e.kind == "lattice":
             e.color, e.width, e.linestyle = LAT_EDGE, 1, "solid"

@@ -91,7 +91,7 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
   (lists of values compute element-wise), `g.nodes.label = dept` (copy a field),
   `g.nodes.color = tier.map({'gold': orange}, default=grey)`. Use size, not width and height, for round nodes.
 - State shared by callbacks: `sim = State(t=0)` then `sim.t += 1`. Animation: PlayButton(step, every=0.5)
-  in a Panel runs step() until it returns False; every(s, fn, name='x') / stopTimers('x') for named timers.
+  in a Panel runs step() until it returns False (paced=True, slow=, fast= for slow-fast-slow); every(s, fn, name='x') / stopTimers('x') for named timers.
 - true/false are True/False. Colours are names (red, lightgray), "r,g,b" or "r,g,b,alpha" strings, or '#RRGGBB'.
 - Visual fields on nodes: x, y, color, size (sets width and height), width, height, label, labelvisible,
   labelcolor, labelsize, strokecolor, strokewidth, style, visible. On edges: color, width, visible, label.

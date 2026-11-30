@@ -32,7 +32,6 @@ CURVE_COL = {"infected": I_COL, "infected (degree-based theory)": I_COL,
 
 adjl = {}                     # network -> {node name: [neighbour names]}
 degs = {}                     # network -> {node name: degree}
-emap = {}                     # frozenset of two names -> edge, for the network shown
 run = {"net": "poisson", "model": "SIR", "st": {}, "t": 0, "curve": [], "theory": [], "lit": [], "newly": [],
        "timer": None, "rnd": random.Random(2), "prev": None, "prevrun": None,
        "sweep": [], "sweeptimer": None, "bigs": {}}
@@ -94,12 +93,6 @@ def build_networks():
     lay_out()
     collect("powerlaw")
     use("poisson")
-
-
-def edge_map():
-    emap.clear()
-    for e in g.edges:
-        emap[frozenset((e.node1.name, e.node2.name))] = e
 
 
 def mean_deg(net):
@@ -165,8 +158,7 @@ def base_look():
         v.size = 7 + 2.6 * math.sqrt(degs[net][v.name])
         v.color, v.strokecolor, v.strokewidth = S_COL, S_LINE, 0.6
         v.labelvisible = false
-    for e in g.edges:
-        e.color, e.width, e.linestyle = BASE_EDGE, 1, "solid"
+    g.edges.color, g.edges.width, g.edges.linestyle = BASE_EDGE, 1, "solid"
 
 
 def repaint_states():
@@ -239,10 +231,9 @@ def step_once():
     run["newly"] = new
     repaint_states()
     for v, w in used:                              # this step's transmissions travel along their edges
-        e = emap.get(frozenset((v, w)))
-        if e is not None:
-            e.color, e.width, e.linestyle = NEW_EDGE, 2.6, "flow"
-            run["lit"].append(e)
+        hop = edgeBetween(v, w)
+        hop.color, hop.width, hop.linestyle = NEW_EDGE, 2.6, "flow"
+        run["lit"].extend(hop)
     clearMessages()                                # and a dot carries each one, infector to infected
     for v, w in used:
         sendMessage(g.getNodeByName(v), g.getNodeByName(w), duration=0.4)
@@ -498,7 +489,6 @@ def pick_net(choice):
     run["net"] = NETS[choice]
     use(run["net"])
     constantLabelSize(size=14)
-    edge_map()
     base_look()
     start_over()
     center(g.nodes)
@@ -526,7 +516,6 @@ gamma_sl.onChange = rates_changed
 go_btn = Button("Run the epidemic", onClick=lambda: toggle_run())
 
 build_networks()
-edge_map()
 constantLabelSize(size=14)
 base_look()
 start_over()

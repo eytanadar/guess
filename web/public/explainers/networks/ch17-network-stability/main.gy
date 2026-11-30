@@ -54,8 +54,7 @@ def build(choice):
     vals, vecs = np.linalg.eigh(A)
     st["ev"], st["vec"] = vals, vecs
     SPECTRA[choice] = (float(A.sum() / len(nodes)), float(vals[-1]), float(vals[0]))
-    for n in g.nodes:
-        n.labelvisible = false
+    g.nodes.labelvisible = false
     reset()
     center(g.nodes)
 

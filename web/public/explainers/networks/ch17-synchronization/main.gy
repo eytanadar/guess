@@ -81,10 +81,9 @@ def build(net):
     Node.phase = 0.0
     Node.cx = 0.0
     Node.cy = 0.0
-    for v in g.nodes:
-        v.labelvisible = false
-        v.strokecolor = "40,40,40"
-        v.strokewidth = 1
+    g.nodes.labelvisible = false
+    g.nodes.strokecolor = "40,40,40"
+    g.nodes.strokewidth = 1
     rng = np.random.default_rng(7)
     osc["omega"] = rng.normal(0.0, SIGMA, len(osc["names"]))
     scramble()
