@@ -1669,6 +1669,7 @@ spread evenly over all of them) and `layercount`, and the edge field
 `expandLayers(kind)` then draws the layers as a stack:
 
 ```python
+Edge.kind = ""                            # a text field for the kind of tie
 g.edges.kind = lambda e: "inside" if e.node1.dept == e.node2.dept else "across"
 layerStats(kind)
 colorize(participation)

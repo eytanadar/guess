@@ -251,10 +251,11 @@ def install(session):
                 lines.append(f"{str(lay):<{w}}  {s['nodes']:>5}  {s['edges']:>5}  {s['meanDegree']:>11.2f}  {s['density']:>7.3f}")
             if overlap:
                 lines.append("")
-                lines.append("layers  edge overlap  degree correlation")
+                pw = max(len(f"{a} / {b}") for a, b in overlap)
+                lines.append(f"{'layers':<{pw}}  edge overlap  degree correlation")
                 for (a, b), o in overlap.items():
                     r = corr[(a, b)]
-                    lines.append(f"{a} / {b}  {o:.2f}  {'—' if r is None else f'{r:+.2f}'}")
+                    lines.append(f"{f'{a} / {b}':<{pw}}  {o:>12.2f}  {'—' if r is None else f'{r:+.2f}':>18}")
             mean_p = sum(pf.get(n) for n in nodes) / len(nodes) if nodes else 0
             lines.append("")
             lines.append(f"mean participation {mean_p:.2f}; fields participation, layercount, multiplexity added")

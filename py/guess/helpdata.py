@@ -183,7 +183,7 @@ EXAMPLES = [
         ("Clusters of nearby nodes", "dbscanClusters()\ncolorize(dbscan_class)", "dbscan density positions noise"),
         ("Dense complexes (MCODE)", "mcodeClusters()\n(mcode_class == 0).color = red", "mcode protein complex dense"),
         ("Overlapping communities", "cs = cliquePercolationClusters(3)\nshowOverlaps(cs)", "clique percolation overlap pies"),
-        ("Compare the layers of a multiplex network", "g.edges.kind = lambda e: 'inside' if e.node1.dept == e.node2.dept else 'across'\nlayerStats(kind)\ncolorize(participation)", "multiplex multilayer layers overlap participation coefficient kinds of edge"),
+        ("Compare the layers of a multiplex network", "Edge.kind = ''\ng.edges.kind = lambda e: 'inside' if e.node1.dept == e.node2.dept else 'across'\nlayerStats(kind)\ncolorize(participation)", "multiplex multilayer layers overlap participation coefficient kinds of edge"),
         ("Edges inside groups vs bridges (curvature)", "colorize(ricci)\ncolorize(forman)", "ricci ollivier forman curvature bridges communities geometry"),
         ("How sure is a centrality ranking?", "centralityRange(betweenness)\ncolorize(betweenness_top)", "uncertainty robustness stability confidence range perturb bootstrap ranking"),
         ("Communities of edges", "linkCommunities()\nshowOverlaps(link_classes)", "link communities ahn overlap edges"),

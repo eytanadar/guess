@@ -15,6 +15,7 @@ Commands can be called without parentheses when they take no arguments
 - [Clustering and generators](#clustering-and-generators) (11)
 - [More measures: Katz, prestige, bridging, cliques, MDS, k-brace; field tools and generators](#more-measures-katz-prestige-bridging-cliques-mds-k-brace;-field-tools-and-generators) (13)
 - [More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities](#more-clustering-chinese-whispers-mcl-dbscan-mcode-overlapping-communities) (7)
+- [Comparing layers (multiplex), edge curvature, how sure a centrality ranking is](#comparing-layers-multiplex-edge-curvature-how-sure-a-centrality-ranking-is) (2)
 - [Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions](#structure-bridges-cut-nodes-backbones-directed-graphs-mixing-comparing-partitions) (17)
 - [networkx bridge and sample graphs](#networkx-bridge-and-sample-graphs) (4)
 - [igraph: communities, large-graph layouts, similarity, patterns, cuts and flows](#igraph-communities-large-graph-layouts-similarity-patterns-cuts-and-flows) (29)
@@ -1637,6 +1638,39 @@ cliquePercolationClusters()/linkCommunities(), any set of sets, or a
 field listing them (cpm_classes, link_classes, or a class field).
 hulls=True also shades each community. removePies() goes back to
 plain nodes.
+
+## Comparing layers (multiplex), edge curvature, how sure a centrality ranking is
+
+### `centralityRange(measure='betweenness', trials=50, drop=0.1, top=10, seed=0, show=True)`
+
+centralityRange(betweenness) asks how much a centrality ranking
+depends on the exact edges: it recomputes the measure `trials` times,
+each time on a copy with a random share `drop` of the edges removed
+(as if they had been missed when the data was collected). Node fields
+<measure>_low and <measure>_high get the 5th and 95th percentiles,
+<measure>_top the share of trials in which the node was in the top
+`top`. It prints the current top nodes with their ranges: a hub whose
+top share is near 1 is a safe call, one near 0.5 could easily be
+another. measure: a computed node field (betweenness, pagerank,
+closeness, eigenvector, coreness, katz, ...). The graph isn't
+changed. Returns {name: (low, high)}.
+
+### `layerStats(kind, order=None, show=True)`
+
+layerStats(kind) compares the layers of a multiplex network: one set
+of nodes, several kinds of edge told apart by the edge field `kind`
+(direction ignored). It prints, per layer, the nodes with an edge in
+it, its edges, mean degree and density; for each pair of layers the
+edge overlap (the share of pairs linked in either that are linked in
+both, Jaccard) and the degree correlation (do hubs in one layer have
+many edges in the other?). It adds node fields `participation` (0 =
+all of a node's edges in one layer, 1 = spread evenly over all of
+them) and `layercount` (layers it has an edge in), and the edge field
+`multiplexity` (in how many layers that pair is linked), so
+colorize(participation) or g.edges.width = multiplexity show them.
+order= a list of layer values sets the order. Returns {"layers":
+{layer: {...}}, "overlap": {(l1, l2): share}, "correlation": {(l1,
+l2): r}}.
 
 ## Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions
 
@@ -4667,6 +4701,29 @@ mcodeClusters()
 ```python
 cs = cliquePercolationClusters(3)
 showOverlaps(cs)
+```
+
+**Compare the layers of a multiplex network**
+
+```python
+Edge.kind = ''
+g.edges.kind = lambda e: 'inside' if e.node1.dept == e.node2.dept else 'across'
+layerStats(kind)
+colorize(participation)
+```
+
+**Edges inside groups vs bridges (curvature)**
+
+```python
+colorize(ricci)
+colorize(forman)
+```
+
+**How sure is a centrality ranking?**
+
+```python
+centralityRange(betweenness)
+colorize(betweenness_top)
 ```
 
 **Communities of edges**

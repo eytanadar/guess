@@ -1346,6 +1346,14 @@ other field:
 | `wclustering` | clustering weighted by edge weights |
 | `knn` | the average degree of a node's neighbours |
 
+Edge fields computed the same way: `betweenness`, and two kinds of
+curvature (direction and weights ignored). `forman` is Forman curvature,
+4 − deg(a) − deg(b) + 3 × the triangles on the edge, quick on any graph.
+`ricci` is Ollivier–Ricci curvature: positive on edges inside dense groups,
+negative on bridges between them. It solves a small transport problem per
+edge, so very large or hub-heavy graphs are refused; use `forman` there.
+`colorize(ricci)` shows the communities and the ties between them.
+
 ```python
 (pagerank > 0.01).labelvisible = true
 sortBy(betweenness)[-10:]           # the ten most "between" nodes
@@ -1634,6 +1642,38 @@ percolation()                             # random failure: share present agains
 percolation("degree")                     # attack: hubs removed first
 spread([v1], model="SIS", beta=0.3, gamma=0.2, steps=50)
 spread([v1], model="SEIR", sigma=0.3)
+```
+
+How sure is a ranking? `centralityRange(measure)` recomputes a computed
+measure many times, each time with a random share of the edges dropped (as
+if they had been missed when the data was collected). It adds the fields
+`<measure>_low` and `<measure>_high` (the 5th and 95th percentiles) and
+`<measure>_top` (the share of trials in which the node was in the top
+`top`), and prints the current leaders with their ranges:
+
+```python
+centralityRange(betweenness)              # 50 trials, 10% of edges dropped, top 10
+centralityRange(pagerank, drop=0.2, top=5)
+colorize(betweenness_top)                 # 1 = a safe call, 0.5 = could be another
+```
+
+For a multiplex network (one set of nodes, several kinds of edge told apart
+by an edge field), `layerStats(kind)` compares the layers. It prints each
+layer's nodes, edges, mean degree and density, and for each pair of layers
+the edge overlap (the share of linked pairs linked in both) and the degree
+correlation (are hubs in one layer hubs in the other?). It adds the node
+fields `participation` (Battiston et al.'s multiplex participation
+coefficient: 0 when all of a node's edges are in one layer, 1 when they are
+spread evenly over all of them) and `layercount`, and the edge field
+`multiplexity` (in how many layers that pair is linked).
+`expandLayers(kind)` then draws the layers as a stack:
+
+```python
+Edge.kind = ""                            # a text field for the kind of tie
+g.edges.kind = lambda e: "inside" if e.node1.dept == e.node2.dept else "across"
+layerStats(kind)
+colorize(participation)
+g.edges.width = multiplexity
 ```
 
 For a signed network (an edge field of +1 and -1, or "+" and "-"),
@@ -4985,6 +5025,39 @@ field listing them (cpm_classes, link_classes, or a class field).
 hulls=True also shades each community. removePies() goes back to
 plain nodes.
 
+## Comparing layers (multiplex), edge curvature, how sure a centrality ranking is
+
+### `centralityRange(measure='betweenness', trials=50, drop=0.1, top=10, seed=0, show=True)`
+
+centralityRange(betweenness) asks how much a centrality ranking
+depends on the exact edges: it recomputes the measure `trials` times,
+each time on a copy with a random share `drop` of the edges removed
+(as if they had been missed when the data was collected). Node fields
+<measure>_low and <measure>_high get the 5th and 95th percentiles,
+<measure>_top the share of trials in which the node was in the top
+`top`. It prints the current top nodes with their ranges: a hub whose
+top share is near 1 is a safe call, one near 0.5 could easily be
+another. measure: a computed node field (betweenness, pagerank,
+closeness, eigenvector, coreness, katz, ...). The graph isn't
+changed. Returns {name: (low, high)}.
+
+### `layerStats(kind, order=None, show=True)`
+
+layerStats(kind) compares the layers of a multiplex network: one set
+of nodes, several kinds of edge told apart by the edge field `kind`
+(direction ignored). It prints, per layer, the nodes with an edge in
+it, its edges, mean degree and density; for each pair of layers the
+edge overlap (the share of pairs linked in either that are linked in
+both, Jaccard) and the degree correlation (do hubs in one layer have
+many edges in the other?). It adds node fields `participation` (0 =
+all of a node's edges in one layer, 1 = spread evenly over all of
+them) and `layercount` (layers it has an edge in), and the edge field
+`multiplexity` (in how many layers that pair is linked), so
+colorize(participation) or g.edges.width = multiplexity show them.
+order= a list of layer values sets the order. Returns {"layers":
+{layer: {...}}, "overlap": {(l1, l2): share}, "correlation": {(l1,
+l2): r}}.
+
 ## Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions
 
 ### `ancestors(node)`
@@ -8014,6 +8087,29 @@ mcodeClusters()
 ```python
 cs = cliquePercolationClusters(3)
 showOverlaps(cs)
+```
+
+**Compare the layers of a multiplex network**
+
+```python
+Edge.kind = ''
+g.edges.kind = lambda e: 'inside' if e.node1.dept == e.node2.dept else 'across'
+layerStats(kind)
+colorize(participation)
+```
+
+**Edges inside groups vs bridges (curvature)**
+
+```python
+colorize(ricci)
+colorize(forman)
+```
+
+**How sure is a centrality ranking?**
+
+```python
+centralityRange(betweenness)
+colorize(betweenness_top)
 ```
 
 **Communities of edges**
