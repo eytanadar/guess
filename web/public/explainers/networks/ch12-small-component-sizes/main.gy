@@ -22,15 +22,15 @@ NSIM = 2000                   # nodes in simulated networks
 KCAP = 60
 M = 31                        # sizes s = 1 .. 30 are predicted
 DISTS = ["Poisson degrees", "Exponential degrees"]
-dist = [DISTS[0]]
-mode = ["Iterate h₁"]
+dist = DISTS[0]
+mode = "Iterate h₁"
 rnd = random.Random(3)
 shown = {"comps": [], "giant": None, "of": {}, "picked": None, "who": None}
 
 
 # ---- theory ------------------------------------------------------------------------------------------------
 def pk_for(c, which=None):
-    which = dist[0] if which is None else which
+    which = dist if which is None else which
     ks = np.arange(KCAP + 1, dtype=float)
     if which.startswith("Poisson"):
         p = np.exp(-c + ks * math.log(c) - np.array([math.lgamma(k + 1) for k in ks])) if c > 0 else (ks == 0) * 1.0
@@ -102,7 +102,7 @@ cache = {}
 
 
 def solution():
-    key = (dist[0], round(cs.value, 2))
+    key = (dist, round(cs.value, 2))
     if key not in cache:
         th = theory(cs.value / 10)
         pi, h1 = pi_series(th["pk"], th["q"])
@@ -166,7 +166,7 @@ def base():
     for v in g.nodes:
         i = shown["of"].get(v.name)
         size = len(shown["comps"][i]) if i is not None else 1
-        v.width = v.height = 11
+        v.size = 11
         v.labelvisible = false
         v.strokewidth = 0
         v.strokecolor = "60,60,70"
@@ -182,7 +182,7 @@ def outline(comp, color="20,20,20", w=3, flow=False):
     for name in comp:
         v = g.getNodeByName(name)
         v.strokecolor, v.strokewidth = color, w
-        v.width = v.height = 15
+        v.size = 15
     for e in g.edges:
         if e.node1.name in names:
             e.width, e.color = 2.5, "60,60,60"
@@ -220,7 +220,7 @@ def picked_text():
 
 
 # ---- tab 1: iterate h1 --------------------------------------------------------------------------------------------
-it = {"timer": None, "t": 0, "h1": np.zeros(M)}
+it = {"t": 0, "h1": np.zeros(M)}
 
 
 def iter_reset():
@@ -245,7 +245,7 @@ def run_iter():
     stop_all()
     if it["t"] >= M - 1:
         iter_reset()
-    it["timer"] = everyPaced(iter_step, steps=M - 1 - it["t"], slow=1.0, fast=0.2, ramp=3)
+    everyPaced(iter_step, steps=M - 1 - it["t"], slow=1.0, fast=0.2, ramp=3, name="iter")
 
 
 def iter_text():
@@ -269,7 +269,7 @@ def iter_text():
 
 
 def iter_chart():
-    if mode[0] != "Iterate h₁":
+    if mode != "Iterate h₁":
         return None
     th, pi, _h1 = solution()
     h0 = times_z(compose(th["pk"], it["h1"]))
@@ -280,7 +280,7 @@ def iter_chart():
 
 
 # ---- tab 2: against simulation -------------------------------------------------------------------------------------
-sim = {"timer": None, "counts": {}, "nodes": 0, "runs": 0}
+sim = {"counts": {}, "nodes": 0, "runs": 0}
 
 
 def sim_one():
@@ -301,7 +301,7 @@ def sim_one():
 def run_sim():
     stop_all()
     sim.update(counts={}, nodes=0, runs=0)
-    sim["timer"] = everyPaced(sim_one, steps=20, slow=0.6, fast=0.15, ramp=2)
+    everyPaced(sim_one, steps=20, slow=0.6, fast=0.15, ramp=2, name="sim")
 
 
 def sim_text():
@@ -322,7 +322,7 @@ def sim_text():
 
 
 def sim_chart():
-    if mode[0] != "Against simulation":
+    if mode != "Against simulation":
         return None
     th, pi, _h1 = solution()
     counts = small_counts()
@@ -336,7 +336,7 @@ def sim_chart():
 
 
 # ---- tab 3: mean size ---------------------------------------------------------------------------------------------
-sweep = {"timer": None, "pts": [], "i": 0}
+sweep = {"pts": [], "i": 0}
 CGRID = [round(0.2 * i, 1) for i in range(1, 16)]
 
 
@@ -364,12 +364,12 @@ def sweep_one():
 def run_sweep():
     stop_all()
     sweep.update(pts=[], i=0)
-    sweep["timer"] = everyPaced(sweep_one, steps=len(CGRID), slow=0.7, fast=0.2, ramp=2)
+    everyPaced(sweep_one, steps=len(CGRID), slow=0.7, fast=0.2, ramp=2, name="sweep")
 
 
 def mean_text():
     th, _pi, _h1 = solution()
-    which = "Poisson" if dist[0].startswith("Poisson") else "exponential"
+    which = "Poisson" if dist.startswith("Poisson") else "exponential"
     crit = "1" if which == "Poisson" else "½"
     sizes = [len(c) for c in shown["comps"]]
     here = mean_small(sizes, shown["giant"] is not None)
@@ -388,7 +388,7 @@ def mean_text():
 
 
 def mean_chart():
-    if mode[0] != "Mean size":
+    if mode != "Mean size":
         return None
     curve = []
     for i in range(1, 61):
@@ -406,10 +406,8 @@ def mean_chart():
 
 # ---- wiring ---------------------------------------------------------------------------------------------------------
 def stop_all():
-    for st in (it, sim, sweep):
-        if st.get("timer") is not None:
-            st["timer"].stop()
-            st["timer"] = None
+    for name in ("iter", "sim", "sweep"):
+        stopTimers(name)
 
 
 def changed(v=None):
@@ -419,13 +417,15 @@ def changed(v=None):
 
 
 def pick_dist(choice):
-    dist[0] = choice
+    global dist
+    dist = choice
     sweep.update(pts=[], i=0)
     changed()
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     stop_all()
     base()
     if shown["picked"] is not None:
