@@ -35,9 +35,8 @@ load = {k: 0 for k in E}
 SUBS = sorted(v for v in G if v.startswith("S"))
 SIZE = {"long-distance office": 30, "local exchange": 18, "subscriber": 12}
 SHAPE = {"long-distance office": "square", "local exchange": "rounded", "subscriber": "circle"}
-for n in g.nodes:
-    n.width = n.height = SIZE[n.kind]
-    n.style = SHAPE[n.kind]
+g.nodes.size = kind.map(SIZE)
+g.nodes.style = kind.map(SHAPE)
 (kind != "subscriber").labelvisible = true
 
 capacity = Slider(1, 8, 3, 1, label="circuits per trunk line")
@@ -47,7 +46,7 @@ rate = Slider(1, 6, 2, 1, label="new calls per step")
 calls = []           # {"a", "b", "path", "left", "long"}
 stats = {"placed": 0, "connected": 0, "blocked": 0, "busy": 0, "long": 0, "long_blocked": 0}
 flash = []
-clock = {"timer": None, "steps": 0}
+clock = State(steps=0)
 
 
 def in_call():
@@ -94,7 +93,7 @@ def place_call():
 
 
 def step(new=None):
-    clock["steps"] += 1
+    clock.steps += 1
     for c in calls:
         c["left"] -= 1
     for c in [c for c in calls if c["left"] <= 0]:
@@ -106,7 +105,7 @@ def step(new=None):
         place_call()
     s_ = stats
     tried = s_["connected"] + s_["blocked"]
-    timeline_.append((clock["steps"], 100 * s_["blocked"] / tried if tried else 0, len(calls)))
+    timeline_.append((clock.steps, 100 * s_["blocked"] / tried if tried else 0, len(calls)))
     del timeline_[:-80]
     draw()
 
@@ -118,11 +117,11 @@ def draw():
         if n.kind != "subscriber":
             n.color = "70,90,130"
         elif n.name in flash:
-            n.color, n.width, n.height = "220,40,40", 20, 20
+            n.color, n.size = "220,40,40", 20
         elif n.name in talking:
-            n.color, n.width, n.height = "40,170,90", 16, 16
+            n.color, n.size = "40,170,90", 16
         else:
-            n.color, n.width, n.height = "180,180,180", 12, 12
+            n.color, n.size = "180,180,180", 12
     for k, e in E.items():
         used = load[k]
         if e.trunk:
@@ -133,16 +132,6 @@ def draw():
             e.width = 2 if used else 0.8
             e.color = "60,160,90" if used else "190,190,190,90"
         e.linestyle = "flow" if used and e.trunk else "solid"
-
-
-def play():
-    if clock["timer"] is None:
-        clock["timer"] = every(0.6, step)
-        go.text = "Pause"
-    else:
-        clock["timer"].stop()
-        clock["timer"] = None
-        go.text = "Run"
 
 
 def burst():
@@ -191,36 +180,35 @@ def run_model(cap, loc, per_step, steps, seed):
     return 100 * blocked / tried if tried else 0
 
 
-SIM = {"timer": None, "cap": 1, "rows": {}}
+SIM = State(timer=None, cap=1, rows={})
 SHARES = (0.3, 0.6, 0.9)
 
 
 def simulate():
-    if SIM["timer"] is None:
-        SIM.update(cap=1, rows={f"{int(100 * l)}% local": [] for l in SHARES})
-        SIM["timer"] = every(0.05, simulate_one)
+    if SIM.timer is None:
+        SIM.cap, SIM.rows = 1, {f"{int(100 * l)}% local": [] for l in SHARES}
+        SIM.timer = every(0.05, simulate_one)
 
 
 def simulate_one():
-    c = SIM["cap"]
+    c = SIM.cap
     for l in SHARES:
         runs = [run_model(c, l, 3, 50, seed) for seed in range(3)]
-        SIM["rows"][f"{int(100 * l)}% local"].append((c, sum(runs) / len(runs)))
-    SIM["cap"] += 1
-    if SIM["cap"] > 6:
-        SIM["timer"].stop()
-        SIM["timer"] = None
+        SIM.rows[f"{int(100 * l)}% local"].append((c, sum(runs) / len(runs)))
+    SIM.cap += 1
+    if SIM.cap > 6:
+        SIM.timer.stop()
+        SIM.timer = None
 
 
 def sim_chart():
-    if any(SIM["rows"].values()):
-        plotLine(SIM["rows"], title="Calls blocked, by trunk capacity", xlabel="circuits per trunk line",
+    if any(SIM.rows.values()):
+        plotLine(SIM.rows, title="Calls blocked, by trunk capacity", xlabel="circuits per trunk line",
                  ylabel="% blocked", dots=true)
 
 
 def reset():
-    if clock["timer"] is not None:
-        play()
+    go.pause()
     calls[:] = []
     for k in load:
         load[k] = 0
@@ -245,7 +233,7 @@ def call_report():
             f"- the other person was busy: {s['busy']}")
 
 
-go = Button("Run", onClick=play)
+go = PlayButton(step, every=0.6)
 capacity.onChange = lambda v: draw()
 draw()
 constantLabelSize(size=14)     # labels keep a readable size on screen at any zoom
@@ -275,5 +263,5 @@ needed only for the rest.""")),
     sizes={"right": 370},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
-ui.statusbar(Label(lambda: f"step {clock['steps']} · {len(calls)} calls in progress"))
+ui.statusbar(Label(lambda: f"step {clock.steps} · {len(calls)} calls in progress"))
 center()

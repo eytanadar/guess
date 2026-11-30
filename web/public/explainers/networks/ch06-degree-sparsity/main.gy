@@ -12,12 +12,12 @@ import random
 DATA = {"Karate club (friendships)": "karate.gdf", "Dolphins (associations)": "dolphins.gdf",
         "Power grid region": "power-grid-region.gdf", "Internet (300 ASes)": "internet-as-sample.gdf",
         "US airports (routes)": "us-airports.gdf", "C. elegans neurons (directed)": "celegans-neural.gdf"}
-current = ["Karate club (friendships)"]
+view = State(current="Karate club (friendships)", mode="count")
 
 
 def load(choice):
-    current[0] = choice
-    stop_growing()
+    view.current = choice
+    stopTimers("grow")
     makeFromFile(DATA[choice])
     if choice.startswith("US airports"):
         geoLayout()
@@ -27,7 +27,7 @@ def load(choice):
 
 
 def numbers():
-    if mode[0] != "count":
+    if view.mode != "count":
         return ""
     n, m = len(g.nodes), len(g.edges)
     directed = any(e.directed for e in g.edges)
@@ -48,9 +48,8 @@ def numbers():
 # The whole network is built first and laid out once; then the nodes are revealed in the order they
 # joined, so each appears where it will stay (revealUpTo shows nodes whose `born` step has come).
 GROW_N = 120
-grow = {"timer": None, "n": 0, "m_fixed": 0, "m_share": 0.0, "rows": []}
 RULES = ["each newcomer makes 3 friends", "each newcomer befriends 10% of everyone"]
-rule = [RULES[0]]
+grow = State(n=0, m_fixed=0, m_share=0.0, rows=[], rule=RULES[0])
 
 
 def build_final():
@@ -59,7 +58,7 @@ def build_final():
     G = nx.Graph()
     for k in range(GROW_N):
         others = list(range(k))
-        if rule[0] == RULES[0]:
+        if grow.rule == RULES[0]:
             friends = r.sample(others, min(3, k))
         else:
             friends = [o for o in others if r.random() < 0.10]
@@ -77,7 +76,7 @@ def build_final():
     for k in G:
         v = addNode(f"p{k}", x=pos[k][0] * 420, y=pos[k][1] * 420)
         v.born = k
-        v.width = v.height = 12
+        v.size = 12
         v.color = "120,150,200"
     for a, b, d in G.edges(data=True):
         e = addEdge(g.getNodeByName(f"p{a}"), g.getNodeByName(f"p{b}"))
@@ -88,49 +87,43 @@ def build_final():
 
 
 def start_growing():
-    stop_growing()
+    stopTimers("grow")
     build_final()
-    grow.update(n=0, m_fixed=0, m_share=0.0, rows=[])
-    grow["timer"] = everyPaced(grow_one, steps=GROW_N, slow=0.6, fast=0.04)
+    grow.n, grow.m_fixed, grow.m_share, grow.rows = 0, 0, 0.0, []
+    everyPaced(grow_one, steps=GROW_N, slow=0.6, fast=0.04, name="grow")
 
 
 def grow_one():
-    k = grow["n"]
+    k = grow.n
     for e in g.edges:
         if e.linestyle == "flow":
             e.color, e.width, e.linestyle = "150,150,150,90", 1, "solid"
     for v in g.nodes:
         if v.born == k - 1:
-            v.color, v.width, v.height = "120,150,200", 12, 12
+            v.color, v.size = "120,150,200", 12
     for x in revealUpTo(k):                           # the newcomer and its friendships, highlighted
         if not hasattr(x, "node1"):
-            x.color, x.width, x.height = "240,140,30", 18, 18
+            x.color, x.size = "240,140,30", 18
         else:
             x.color, x.width, x.linestyle = "240,140,30", 2.5, "flow"
-    grow["n"] = k + 1
+    grow.n = k + 1
     # both rules, counted side by side (expected numbers of edges)
-    n = grow["n"]
-    grow["m_fixed"] += min(3, n - 1)
-    grow["m_share"] += 0.10 * (n - 1)
+    n = grow.n
+    grow.m_fixed += min(3, n - 1)
+    grow.m_share += 0.10 * (n - 1)
     if n >= 4:
-        grow["rows"].append((n, 2 * grow["m_fixed"] / (n * (n - 1)), 2 * grow["m_share"] / (n * (n - 1))))
+        grow.rows.append((n, 2 * grow.m_fixed / (n * (n - 1)), 2 * grow.m_share / (n * (n - 1))))
     return GROW_N - n
 
 
-def stop_growing():
-    if grow["timer"] is not None:
-        grow["timer"].stop()
-        grow["timer"] = None
-
-
 def density_chart():
-    if mode[0] == "grow" and len(grow["rows"]) > 2:
-        plotLine({RULES[0]: [(n, d) for n, d, _ in grow["rows"]], RULES[1]: [(n, s) for n, _, s in grow["rows"]]},
+    if view.mode == "grow" and len(grow.rows) > 2:
+        plotLine({RULES[0]: [(n, d) for n, d, _ in grow.rows], RULES[1]: [(n, s) for n, _, s in grow.rows]},
                  title="Density as the network grows", xlabel="n", ylabel="density", log=true)
 
 
 def grow_text():
-    if mode[0] != "grow" or not grow["n"]:
+    if view.mode != "grow" or not grow.n:
         return ""
     n = len([v for v in g.nodes if v.visible])
     m = len([e for e in g.edges if e.visible])
@@ -141,28 +134,25 @@ def grow_text():
             "density stays put: **dense**. Real social networks look like the first.")
 
 
-mode = ["count"]
-
-
 def switch(title):
     if title.startswith("Count"):
-        mode[0] = "count"
-        stop_growing()
+        view.mode = "count"
+        stopTimers("grow")
         if graphNames()[0] == "growing":
             use(graphNames()[1])
     else:
-        mode[0] = "grow"
+        view.mode = "grow"
         start_growing()
     center()
 
 
 def pick_rule(v):
-    rule[0] = v
-    if mode[0] == "grow":
+    grow.rule = v
+    if view.mode == "grow":
         start_growing()
 
 
-load(current[0])
+load(view.current)
 constantLabelSize(size=14)
 ui.title("Degree, density and sparsity", "Networks, Section 6.10")
 ui.layout(
@@ -171,7 +161,7 @@ ui.layout(
             Tab("Count",
                 Dropdown(list(DATA), label="Network", onChange=load),
                 Markdown(numbers),
-                Chart(lambda: plotFrequency(degree) if mode[0] == "count" else None)),
+                Chart(lambda: plotFrequency(degree) if view.mode == "count" else None)),
             Tab("Grow",
                 Dropdown(RULES, label="Rule", onChange=pick_rule),
                 Button("Grow again", onClick=start_growing),

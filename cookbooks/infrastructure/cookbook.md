@@ -339,7 +339,7 @@ makeFromGDF("us-airports.gdf")
 geoDistance()
 hops = shortestPath(BRW, MIA)
 [n.iata for n in hops if n in g.nodes], round(sum(e.km for e in hops if e in g.edges))
-for e in g.edges: e.weight = e.km
+g.edges.weight = km
 short = shortestPath(BRW, MIA, weight="weight")
 [n.iata for n in short if n in g.nodes], round(sum(e.km for e in short if e in g.edges))
 ```
@@ -384,7 +384,7 @@ Boston, Miami, Denver, Los Angeles and back, 11,705 km in five flights.
 makeFromGDF("us-airports.gdf")
 geoDistance()
 addEdgeField("capacity", DOUBLE, None)
-for e in g.edges: e.capacity = e.weight
+g.edges.capacity = weight
 minCostFlow(SEA, MIA, 5, cost="km")
 [(e.node1.iata, e.node2.iata, e.flow) for e in g.edges if e.flow > 0]
 for k in range(4): sendMessage(SEA, MIA, at=k / 2, duration=2)
@@ -495,31 +495,30 @@ resize(degree, 2, 22)
 g.edges.color = "130,130,130,35"
 _ = robustness(["random", "degree", "betweenness"])
 saveState("open")
-state = {"closed": []}
+state = State(closed=[])
 
 def update():
     main = giantComponent()
     g.nodes.color = "70,110,180"
     stranded = [n for n in g.nodes if n not in main]
     for n in stranded: n.color = red
-    status.text = f"closed {len(state['closed'])}: {', '.join(state['closed'][:8])}; {len(stranded)} airports cut off"
+    status.text = f"closed {len(state.closed)}: {', '.join(state.closed[:8])}; {len(stranded)} airports cut off"
     StatusBar.setStatus(status.text)
 
 def close(n):
-    state["closed"].append(n.iata)
+    state.closed.append(n.iata)
     remove(n)
     update()
 
 def reopen():
     loadState("open")
-    state["closed"] = []
+    state.closed = []
     update()
 
 def close_top(measure, k):
     reopen()
     ranked = sortBy(degree if measure == "routes" else betweenness)[-int(k):]
-    for n in ranked:
-        state["closed"].append(n.iata)
+    state.closed += [n.iata for n in ranked]
     remove(ranked)
     update()
 
