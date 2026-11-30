@@ -10,7 +10,7 @@ the data table. The style panel in the page writes these commands.
 """
 import math
 
-from . import colors
+from . import colors, timeline
 from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, group_by
 
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
@@ -390,6 +390,8 @@ def field_info(graph, kind, bins=24):
                 freq[key] = freq.get(key, 0) + 1
             top = sorted(freq.items(), key=lambda kv: (-kv[1], str(kv[0])))
             info.update(numeric=False, values=[[k, c] for k, c in top[:60]], distinct=len(freq))
+            if timeline.is_dates(vals[:500]):
+                info["date"] = True
         out.append(info)
     return out
 

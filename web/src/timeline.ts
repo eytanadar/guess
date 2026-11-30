@@ -1,14 +1,16 @@
-// Timeline bar: scrub or play through time (existence ranges or a numeric field
-// such as year), with a sparkline of how much exists at each step. Scrubbing
+// Timeline bar: scrub or play through time (existence ranges, a numeric field
+// such as year, or a field of dates), with a sparkline of how much exists at each step. Scrubbing
 // runs showTime(...) quietly; "Keep" records the current time as a command.
 
 export interface TimelineInfo {
   source: string | null; min: number; max: number; steps: number[]; counts: number[]; kind?: string;
+  /** a field of dates: steps are seconds since 1970 and labels name them */
+  date?: boolean; labels?: string[];
 }
 
 export interface TimelineHost {
   info(source: string): Promise<TimelineInfo>;
-  /** numeric fields that can act as time */
+  /** numeric and date fields that can act as time */
   fields(): Promise<string[]>;
   quiet(code: string): Promise<boolean>;
   submit(code: string): void;
@@ -56,7 +58,7 @@ export class TimelineBar {
     this.windowIn.onchange = () => this.scrub(Number(this.slider.value));
     const keep = el("button", "", "Keep");
     keep.title = "Record this moment as a command (showTime) in the console";
-    keep.onclick = () => this.host.submit(this.code(this.time()));
+    keep.onclick = () => this.host.submit(this.code(Number(this.slider.value)));
     const all = el("button", "", "Show all");
     all.onclick = () => {
       this.stop();
@@ -113,7 +115,8 @@ export class TimelineBar {
     this.slider.max = String(info.steps.length - 1);
     this.slider.step = "1";
     this.slider.value = String(info.steps.length - 1);
-    this.label.textContent = fmt(info.steps[info.steps.length - 1]);
+    this.label.textContent = this.text(info.steps.length - 1);
+    this.windowIn.placeholder = info.date ? "days" : "all";
     const top = Math.max(1, ...info.counts);
     const w = 300 / info.counts.length;
     this.spark.replaceChildren();
@@ -128,26 +131,27 @@ export class TimelineBar {
     });
   }
 
-  private time() {
-    return this.info?.steps[Number(this.slider.value)] ?? 0;
+  private text(k: number) {
+    return this.info?.labels?.[k] ?? fmt(this.info?.steps[k] ?? 0);
   }
 
-  private code(t: number) {
+  private code(k: number) {
     const f = this.source.value;
     const w = this.windowIn.value.trim();
-    return f ? `showTime(${fmt(t)}, ${f}${w ? `, window=${Number(w)}` : ""})` : `showTime(${fmt(t)})`;
+    const t = this.info?.date ? JSON.stringify(this.text(k)) : this.text(k);
+    return f ? `showTime(${t}, ${f}${w ? `, window=${Number(w)}` : ""})` : `showTime(${t})`;
   }
 
   /** Show time step k; coalesces while a previous update is still running. */
   private scrub(k: number) {
     if (!this.info?.steps.length) return;
-    this.label.textContent = fmt(this.info.steps[k]);
+    this.label.textContent = this.text(k);
     if (this.busy) {
       this.pending = k;
       return;
     }
     this.busy = true;
-    void this.host.quiet(this.code(this.info.steps[k])).finally(() => {
+    void this.host.quiet(this.code(k)).finally(() => {
       this.busy = false;
       if (this.pending !== null) {
         const p = this.pending;

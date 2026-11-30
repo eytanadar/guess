@@ -6,6 +6,8 @@ export interface FieldInfo {
   type: string;
   builtin: boolean;
   numeric: boolean;
+  /** text values that are all dates (the timeline can use them) */
+  date?: boolean;
   min?: number;
   max?: number;
   integer?: boolean;

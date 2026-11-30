@@ -1304,3 +1304,19 @@ test("PlayButton runs a step until it says stop, and per-element assignment show
   expect(ok).toBe(true);
   expect(await lastError(page)).toBeNull();
 });
+
+test("the timeline scrubs a field of dates", async ({ page }) => {
+  await boot(page);
+  await run(page, "Node.joined = ''\nfor i, n in enumerate(g.nodes):\n    n.joined = '2021-03-%02d' % (1 + i % 10)");
+  await menu(page, "View", "#btn-timeline");
+  await page.locator(".timeline select").first().selectOption("joined");
+  await expect(page.locator(".tl-time")).toHaveText("2021-03-10");
+  await page.locator(".tl-slider").fill("2");
+  await expect(page.locator(".tl-time")).toHaveText("2021-03-03");
+  await page.waitForTimeout(500);
+  await run(page, "print(sorted({n.joined for n in g.nodes if n.visible}))");
+  await expect(page.locator(".cell").last()).toContainText("['2021-03-01', '2021-03-02', '2021-03-03']");
+  await page.locator(".timeline button", { hasText: "Keep" }).click();
+  await expect(page.locator(".cell").last()).toContainText('showTime("2021-03-03", joined)');
+  expect(await lastError(page)).toBeNull();
+});

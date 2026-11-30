@@ -1,14 +1,18 @@
 """Time: show the graph as it was at a moment (Gephi's timeline).
 
-Time comes from existence ranges (addRange(v1, "1990-1995")) or from a numeric
-field such as year. The Timeline panel scrubs and plays through it.
+Time comes from existence ranges (addRange(v1, "1990-1995")), from a numeric
+field such as year, or from a field of dates ("2021-03-04", "2021-03-04 10:15",
+"2021-03-04T10:15:00Z"). The Timeline panel scrubs and plays through it.
 
     showTime(1994)                      only what exists in 1994 (ranges)
     showTime(1994, year)                nodes/edges with year <= 1994 (cumulative)
     showTime(1994, year, window=5)      ... with 1989 < year <= 1994
+    showTime("2021-03-04", date, window=7)   dates: window in days, or "12h", "2w", "3mo", "1y"
     showAll()                           everything again
 """
 import math
+import re
+from datetime import date, datetime, timedelta, timezone
 
 from .model import EDGE, NODE, Edge, Field, GuessError, Node
 
@@ -23,6 +27,75 @@ def _num(v):
     return f if math.isfinite(f) else None
 
 
+_DATE = re.compile(r"^(?P<y>\d{4})[-/](?P<mo>\d{1,2})(?:[-/](?P<d>\d{1,2}))?"
+                   r"(?:[T ](?P<h>\d{1,2}):(?P<mi>\d{2})(?::(?P<s>\d{2})(?P<f>\.\d+)?)?)?"
+                   r"\s*(?P<tz>Z|[+-]\d{2}:?\d{2})?$")
+
+
+def to_time(v):
+    """Seconds since 1970 (UTC) for a date: a datetime, a date or text such as
+    "2021-03-04", "2021/3/4", "2021-03", "2021-03-04 10:15" or an ISO
+    timestamp with Z or an offset. None for anything else (numbers included).
+    Times without a zone count as UTC."""
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).timestamp()
+    if isinstance(v, date):
+        return datetime(v.year, v.month, v.day, tzinfo=timezone.utc).timestamp()
+    if not isinstance(v, str):
+        return None
+    m = _DATE.match(v.strip())
+    if not m:
+        return None
+    tz = timezone.utc
+    if m["tz"] and m["tz"] != "Z":
+        z = m["tz"].replace(":", "")
+        off = timedelta(hours=int(z[1:3]), minutes=int(z[3:5]))
+        tz = timezone(off if z[0] == "+" else -off)
+    try:
+        dt = datetime(int(m["y"]), int(m["mo"]), int(m["d"] or 1), int(m["h"] or 0), int(m["mi"] or 0),
+                      int(m["s"] or 0), int(round(float(m["f"] or 0) * 1e6)), tzinfo=tz)
+    except ValueError:
+        return None
+    return dt.timestamp()
+
+
+def fmt_time(t, with_time=False):
+    dt = datetime.fromtimestamp(t, timezone.utc)
+    return dt.strftime("%Y-%m-%d %H:%M" if with_time else "%Y-%m-%d")
+
+
+def is_dates(values):
+    """True when every value (Nones aside, at least one) is a date and none is a number."""
+    vals = [v for v in values if v not in (None, "")]
+    return bool(vals) and all(_num(v) is None and to_time(v) is not None for v in vals)
+
+
+_UNITS = {"s": 1, "min": 60, "h": 3600, "d": 86400, "w": 604800, "mo": 2629746, "y": 31556952}
+
+
+def duration(w):
+    """Seconds in a window for dates: a number of days, or "12h", "30min", "2w", "3mo", "1y"."""
+    if isinstance(w, str):
+        m = re.fullmatch(r"\s*([\d.]+)\s*(s|min|h|d|w|mo|y)\s*", w)
+        if not m:
+            raise GuessError('window should be a number of days or e.g. "12h", "30min", "2w", "3mo", "1y"')
+        return float(m[1]) * _UNITS[m[2]]
+    return float(w) * 86400
+
+
+def _date_steps(lo, hi):
+    """Steps of a whole minute, hour, day or week (at most 400), else 120 even ones."""
+    for unit in (60, 3600, 86400, 604800):
+        if (hi - lo) / unit <= 400:
+            t = math.floor(lo / unit) * unit
+            steps = []
+            while t < hi:
+                steps.append(float(t))
+                t += unit
+            return steps + [float(t)], unit
+    return [lo + (hi - lo) * k / 119 for k in range(120)], None
+
+
 def _inside(iv, t):
     return any(lo <= t <= hi for lo, hi in iv)
 
@@ -33,9 +106,19 @@ def info(graph, field_name=None, bins=60):
         f = graph.node_schema.get(field_name) or graph.edge_schema.get(field_name)
         if f is None:
             raise GuessError(f"no field {field_name!r}")
-        vals = [v for v in (_num(f.get(x)) for x in f.elements()) if v is not None]
+        raw = [f.get(x) for x in f.elements()]
+        if is_dates(raw):
+            vals = sorted(to_time(v) for v in raw if v not in (None, ""))
+            lo, hi = vals[0], vals[-1]
+            steps, unit = _date_steps(lo, hi) if hi > lo else ([lo], 86400)
+            with_time = (unit is not None and unit < 86400) or any(t % 86400 for t in vals)
+            import bisect
+            return {"source": field_name, "min": lo, "max": hi, "steps": steps,
+                    "counts": [bisect.bisect_right(vals, t) for t in steps], "date": True,
+                    "labels": [fmt_time(t, with_time) for t in steps], "kind": "node" if f.kind == NODE else "edge"}
+        vals = [v for v in (_num(v) for v in raw) if v is not None]
         if not vals:
-            raise GuessError(f"field {field_name!r} has no numbers")
+            raise GuessError(f"field {field_name!r} has no numbers or dates")
         lo, hi = min(vals), max(vals)
         steps = _steps(lo, hi, all(float(v).is_integer() for v in vals), bins)
         svals = sorted(vals)
@@ -68,19 +151,33 @@ def install(session):
         """showTime(t) shows only the nodes and edges whose ranges contain time t
         (elements without ranges stay visible); showTime(t, field) shows those
         whose numeric field is <= t (window=w: only within the last w).
+        A field of dates works the same way: showTime("2021-03-04", date,
+        window=7) shows the week up to 4 March (window in days, or "12h",
+        "30min", "2w", "3mo", "1y"); t may also be "2021-03-04 18:00".
         Edges are shown only when both ends are."""
-        t = float(t)
-        w = None if window is None else float(window)
-
-        def ok(v):
-            v = _num(v)
-            return v is not None and v <= t and (w is None or v > t - w)
-
         if isinstance(field, str):            # showTime(1995, "year") as well as showTime(1995, year)
             field = session.ns.get(field, field)
+        if field is not None and not isinstance(field, Field):
+            raise GuessError("showTime(t, field) needs a field, e.g. year")
+        dates = field is not None and is_dates(field.get(x) for x in field.elements())
+        read = to_time if dates else _num
+        if dates:
+            t = to_time(t) if isinstance(t, (str, date)) else float(t)
+            if t is None:
+                raise GuessError('showTime needs a date for a date field, e.g. showTime("2021-03-04", date)')
+            w = None if window is None else duration(window)
+        else:
+            if isinstance(t, str) and to_time(t) is not None:
+                raise GuessError("that's a date, but the field holds numbers" if field is not None
+                                 else "showTime with a date needs a date field, e.g. showTime(\"2021-03-04\", date)")
+            t = float(t)
+            w = None if window is None else float(window)
+
+        def ok(v):
+            v = read(v)
+            return v is not None and v <= t and (w is None or v > t - w)
+
         if field is not None:
-            if not isinstance(field, Field):
-                raise GuessError("showTime(t, field) needs a field, e.g. year")
             for n in g._nodes_list():
                 n.visible = ok(field.get(n)) if field.kind == NODE else True
             for e in g._edges_list():
@@ -97,4 +194,4 @@ def install(session):
     session.register_command("showTime", showTime)
 
 
-__all__ = ["install", "info", "Node", "Edge"]
+__all__ = ["install", "info", "to_time", "is_dates", "Node", "Edge"]

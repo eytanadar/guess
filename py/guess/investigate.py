@@ -2,6 +2,7 @@
 
     findDuplicates(name)              likely duplicate entities, for review
     mergeNodes(a, b, ...)             merge them into one (edges and fields)
+    groupEdges(by=kind, amount="sum") one edge per pair (and kind), summing fields
     groupStats(louvain_class)      size, density, boundary of each group
     findCycles(maxLength=5)           closed loops (round-tripping)
 """
@@ -21,6 +22,28 @@ def normalize_name(s):
     s = re.sub(r"[^a-z0-9 ]+", " ", s.lower())
     s = re.sub(_SUFFIXES, " ", s)
     return " ".join(sorted(s.split()))
+
+
+def _mode(xs):
+    counts = {}
+    for x in xs:
+        counts[x] = counts.get(x, 0) + 1
+    return max(counts, key=counts.get)
+
+
+def _unique(xs):
+    seen = []
+    for x in xs:
+        if str(x) not in seen:
+            seen.append(str(x))
+    return ", ".join(seen)
+
+
+COMBINE = {
+    "sum": sum, "mean": lambda xs: sum(xs) / len(xs), "min": min, "max": max,
+    "first": lambda xs: xs[0], "last": lambda xs: xs[-1], "mode": _mode, "unique": _unique,
+}
+NUMERIC_ONLY = ("sum", "mean")
 
 
 def install(session):
@@ -121,6 +144,66 @@ def install(session):
         session.scene()
         session.say("merged ", (f"{done} group{'s' if done != 1 else ''}", kept), " (into these nodes)")
         return done
+
+    @cmd
+    def groupEdges(by=None, count="count", **combine):
+        """groupEdges() turns the parallel edges between each pair of nodes
+        (same direction) into one edge; groupEdges(by=kind) keeps one per
+        pair and kind (by= a field or a list of them). Fields are combined
+        as you say, field="how": amount="sum", date="min" (earliest),
+        "mean", "max", "first", "last", "mode" (most common), "unique" (the
+        different values as text, e.g. "wire, cash"). weight is summed
+        unless you say otherwise; any other field keeps the first edge's
+        value. The edge field `count` (count= another name, or None) says
+        how many edges each stands for (grouping again adds them up).
+        Self-loops are grouped too. One undo step: undo() brings the
+        separate edges back. Returns the number of edges removed."""
+        gr = g()
+        bys = [] if by is None else (list(by) if isinstance(by, (list, tuple)) else [by])
+        by_fields = []
+        for b in bys:
+            name = getattr(b, "name", b)
+            f = gr.edge_schema.get(name) if isinstance(name, str) else None
+            if f is None:
+                raise GuessError(f"groupEdges: by= needs edge fields, e.g. by=kind (no edge field {name!r})")
+            by_fields.append(f)
+        how = {"weight": "sum"} if "weight" in gr.edge_schema else {}
+        for name, h in combine.items():
+            if name not in gr.edge_schema:
+                raise GuessError(f"groupEdges: no edge field {name!r}")
+            h = str(h).lower()
+            if h not in COMBINE:
+                raise GuessError(f"groupEdges: {name}= should be one of " + ", ".join(f'"{k}"' for k in COMBINE))
+            how[name] = h
+        groups = {}
+        for e in gr._edges_list():
+            a, b = e._n1._id, e._n2._id
+            pair = (a, b, True) if e._directed else (min(a, b), max(a, b), False)
+            key = pair + tuple(repr(f.get(e)) for f in by_fields)
+            groups.setdefault(key, []).append(e)
+        multi = [es for es in groups.values() if len(es) > 1]
+        cf = None
+        if count is not None:
+            cf = gr.edge_schema.get(str(count)) or gr.addEdgeField(str(count), INT, 1)
+        removed = []
+        for es in multi:
+            keep = es[0]
+            for name, h in how.items():
+                f = gr.edge_schema[name]
+                vals = [f.get(e) for e in es if f.get(e) is not None]
+                if not vals:
+                    continue
+                if h in NUMERIC_ONLY and not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+                    raise GuessError(f'groupEdges: {name}="{h}" needs numbers')
+                f.set(keep, COMBINE[h](vals))
+            if cf is not None:
+                cf.set(keep, sum(1 if cf.get(e) is None else int(cf.get(e)) for e in es))
+            removed += es[1:]
+        if removed:
+            gr.remove(removed)
+        session.say(f"groupEdges: {len(removed)} edges folded into {len(multi)}"
+                    + (f" (edge field {cf.name} counts them)" if cf is not None and multi else ""))
+        return len(removed)
 
     def _merge(gr, keep, others):
         if "aliases" not in gr.node_schema:

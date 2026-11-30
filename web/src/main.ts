@@ -1913,7 +1913,7 @@ const timeline = new TimelineBar($("#timeline"), {
   fields: async () => {
     const [nf, ef] = await Promise.all([loadFields("n"), loadFields("e")]);
     const skip = new Set(["x", "y", "width", "height", "style", "indegree", "outdegree", "totaldegree", "weight"]);
-    return [...nf, ...ef].filter((f) => f.numeric && !skip.has(f.name)).map((f) => f.name).filter((v, i, a) => a.indexOf(v) === i);
+    return [...nf, ...ef].filter((f) => (f.numeric || f.date) && !skip.has(f.name)).map((f) => f.name).filter((v, i, a) => a.indexOf(v) === i);
   },
   quiet: async (code) => {
     if (term.busy) return false;
