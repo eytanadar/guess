@@ -133,7 +133,9 @@ def test_patch_emitted_for_visual_changes(s):
     s.run("(freq > 10).color = blue")
     patches = s.rec.of("patch")
     assert len(patches) == 1
-    assert [e["c"] for e in patches[0]["edges"]] == [0x0000FF]
+    # a colour-only change goes as columns, not whole records
+    assert patches[0]["edges"] == [] and patches[0]["ecols"]["c"] == [0x0000FF]
+    assert set(patches[0]["ecols"]) == {"i", "c", "a"}
 
 
 def test_protected_names(s):
@@ -226,10 +228,10 @@ def test_sample_gdf():
     assert len(scene["edges"]) > 300
     rec.clear()
     assert sess.run("(freq > 10).color = blue")
-    assert rec.of("patch")[0]["edges"]
+    assert rec.of("patch")[0]["ecols"]["i"]
     rec.clear()
     assert sess.run("colorize(dept)")
-    assert len(rec.of("patch")[0]["nodes"]) == n_nodes
+    assert len(rec.of("patch")[0]["ncols"]["i"]) == n_nodes
 
 
 def test_completions(s):
@@ -259,3 +261,33 @@ def test_minus_selects_undirected_edges_like_the_original(s):
     assert ev(s, "5 - 2") == 3                # numbers are untouched
     # set difference is a method
     assert names(ev(s, "g.nodes.difference(dept == 'IT')")) == names(ev(s, "dept != 'IT'"))
+
+
+def test_column_patches_fall_back_to_records():
+    rec = Recorder()
+    sess = Session(rec)
+    assert sess.run(f"makeFromGDF({str(SAMPLE)!r})")
+    rec.clear()
+    assert sess.run("v = g.nodes[0]\nv.color = red\nv.size = 30\nv.visible = false\nv.visible = true")
+    p = rec.of("patch")[-1]
+    assert p["nodes"] == [] and set(p["ncols"]) == {"i", "c", "a", "w", "h", "v"} and p["ncols"]["w"] == [30.0]
+    rec.clear()
+    assert sess.run("g.nodes[0].label = 'hi'")          # not a column field: the whole record
+    p = rec.of("patch")[-1]
+    assert "ncols" not in p and p["nodes"][0]["l"] == "hi"
+    rec.clear()
+    assert sess.run("addNode('fresh')\nfresh.color = blue\ng.nodes[1].color = blue")   # new: whole, old: column
+    p = rec.of("patch")[-1]
+    assert [n["name"] for n in p["nodes"]] == ["fresh"] and len(p["ncols"]["i"]) == 1
+
+
+def test_bulk_assignment_checks_once_and_undoes():
+    rec = Recorder()
+    sess = Session(rec)
+    assert sess.run(f"makeFromGDF({str(SAMPLE)!r})")
+    before = {n._name: n._vals.get("color") for n in sess.graph._nodes_list()}
+    assert sess.run("g.nodes.color = red\ng.nodes.size = 7")
+    assert all(n.width == 7 and n.height == 7 for n in sess.graph._nodes_list())
+    assert not sess.run("g.nodes.color = 'notacolour'")          # checked once, nothing half-set
+    assert sess.run("undo()")                                     # one cell: both assignments
+    assert {n._name: n._vals.get("color") for n in sess.graph._nodes_list()} == before

@@ -851,7 +851,7 @@ function handle(m: FromWorker) {
       markGone();
       break;
     case "patch":
-      renderer.applyPatch(m.nodes, m.edges, m.removedNodes, m.removedEdges, m.morph, m.pos);
+      renderer.applyPatch(m.nodes, m.edges, m.removedNodes, m.removedEdges, m.morph, m.pos, m.ncols, m.ecols);
       // deleted elements are struck through in the output (and restored by undo)
       if (m.removedNodes.length || m.removedEdges.length || (anyGone && (m.nodes.length || m.edges.length))) markGone();
       break;

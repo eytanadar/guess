@@ -223,8 +223,32 @@ class GSet(list):
         if name in ("annotation", "grouplabel"):
             object.__setattr__(self, name, None if value is None else str(value) if name == "grouplabel" else value)
             return
+        fields = self._bulk_fields(name)
+        if fields:
+            for f in fields:
+                f.set_all(self, value)
+            return
         for x in self:
             setattr(x, name, value)
+
+    def _bulk_fields(self, name):
+        """The fields for s.name = value when every member is a node (or every one an
+        edge) of one graph and name is a plain field (or a node's size): each set in
+        one pass (Field.set_all). None: set member by member."""
+        if len(self) < 64:
+            return None
+        first = self[0]
+        kind = type(first)
+        if kind not in (Node, Edge):
+            return None
+        g = first._g
+        if not all(type(x) is kind and x._g is g for x in self):
+            return None
+        schema = g.node_schema if kind is Node else g.edge_schema
+        if kind is Node and name == "size":
+            return [schema["width"], schema["height"]]
+        f = schema.get(name)
+        return [f] if f is not None else None
 
     def __contains__(self, x):
         """`n in s`: a hash lookup for nodes and edges (cached while the set is
@@ -464,6 +488,16 @@ class Field:
         return elem._vals.get(self.name, self.default)
 
     def set(self, elem, value):
+        self._store(elem, self._check(value))
+
+    def set_all(self, elems, value):
+        """The same value for every element (s.color = red): checked once, then stored."""
+        v = self._check(value)
+        for e in elems:
+            self._store(e, v)
+
+    def _check(self, value):
+        """value as stored, or a GuessError."""
         if self.readonly:
             raise GuessError(f"field '{self.name}' is read-only")
         if self.name == "labelpos" and self.kind == NODE and value is not None:
@@ -484,11 +518,13 @@ class Field:
             except ValueError as e:
                 raise GuessError(str(e)) from None
         try:
-            v = coerce(self.type, value)
+            return coerce(self.type, value)
         except (TypeError, ValueError):
             raise GuessError(
                 f"cannot store {value!r} in {self.kind} field '{self.name}' ({self.type})"
             ) from None
+
+    def _store(self, elem, v):
         j = self.graph.journal
         if j is not None:
             j.note(elem, self.name)
@@ -504,7 +540,7 @@ class Field:
             if self.name in ("x", "y") and isinstance(elem, Node):
                 self.graph.moved_nodes.add(elem._id)
             else:
-                self.graph._mark(elem)
+                self.graph._mark_field(elem, self.name)
 
     def elements(self):
         return self.graph._nodes_list() if self.kind == NODE else self.graph._edges_list()
@@ -1236,12 +1272,30 @@ class Graph:
         self.dirty_edges = set()
         self.removed_nodes = set()
         self.removed_edges = set()
+        # what the front end needs: whole records for these, or (session.flush) only the
+        # fields named in *_fields for the rest of dirty_*
+        self.full_nodes = set()
+        self.full_edges = set()
+        self.node_fields = set()
+        self.edge_fields = set()
 
     def _mark(self, elem):
+        """elem needs its whole record sent (new, or changed in a way no single field says)."""
         if isinstance(elem, Node):
             self.dirty_nodes.add(elem._id)
+            self.full_nodes.add(elem._id)
         else:
             self.dirty_edges.add(elem._id)
+            self.full_edges.add(elem._id)
+
+    def _mark_field(self, elem, name):
+        """elem's visual field name changed."""
+        if isinstance(elem, Node):
+            self.dirty_nodes.add(elem._id)
+            self.node_fields.add(name)
+        else:
+            self.dirty_edges.add(elem._id)
+            self.edge_fields.add(name)
 
     def set_bends(self, edge, points):
         """Route an edge through intermediate points (centre coordinates)."""

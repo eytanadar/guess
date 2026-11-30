@@ -46,6 +46,36 @@ class _Writer:
         pass
 
 
+# fields a patch can send as columns, and their record keys (as in node_record / edge_record)
+_NODE_COLS = {"color": ("c", "a"), "visible": ("v",), "width": ("w",), "height": ("h",), "style": ("s",),
+              "labelvisible": ("lv",)}
+_EDGE_COLS = {"color": ("c", "a"), "visible": ("v",), "width": ("w",), "labelvisible": ("lv",)}
+
+
+def _columns(elems, fields, schema, keys, default_color):
+    """{"i": ids, key: [values], ...} for the record keys of the changed fields."""
+    out = {"i": [e._id for e in elems]}
+    for f in fields:
+        dflt = schema[f].default
+        vals = [e._vals.get(f, dflt) for e in elems]
+        if f == "color":
+            memo = {}
+            ca = []
+            for v in vals:
+                k = v if isinstance(v, (str, int, tuple)) else id(v)
+                r = memo.get(k)
+                if r is None:
+                    r = memo[k] = colors.to_rgba_int(v, default_color)
+                ca.append(r)
+            out["c"] = [c for c, _ in ca]
+            out["a"] = [a for _, a in ca]
+        elif f in ("visible", "labelvisible"):
+            out[keys[f][0]] = [bool(v) for v in vals]
+        else:
+            out[keys[f][0]] = vals
+    return out
+
+
 class Session:
     def __init__(self, emit=None):
         self.emit = emit or (lambda msg: None)
@@ -1249,18 +1279,33 @@ class Session:
         if not (g.dirty_nodes or g.dirty_edges or g.removed_nodes or g.removed_edges or g.moved_nodes):
             self._flush_overlay()
             return
-        nodes = [self.node_record(g._node_ids[i]) for i in sorted(g.dirty_nodes) if i in g._node_ids]
+        # elements whose only changes are a few simple fields go as columns (ids plus one
+        # list per record key), not whole records: recolouring 100k nodes sends ~1 MB, not ~20
+        morph = self.pending_morph is not None
+        ncol = not morph and g.node_fields <= _NODE_COLS.keys()
+        ecol = not morph and g.edge_fields <= _EDGE_COLS.keys()
+        full_n = g.full_nodes if ncol else g.dirty_nodes
+        full_e = g.full_edges if ecol else g.dirty_edges
+        nodes = [self.node_record(g._node_ids[i]) for i in sorted(g.dirty_nodes & full_n) if i in g._node_ids]
         # nodes whose only change is position: a flat [id, x, y, ...] array
         pos = []
         for i in g.moved_nodes - g.dirty_nodes:
             n = g._node_ids.get(i)
             if n is not None:
                 pos += [i, n._vals.get("x", 500.0), n._vals.get("y", 500.0)]
-        edges = [self.edge_record(g._edges[i]) for i in sorted(g.dirty_edges) if i in g._edges]
+        edges = [self.edge_record(g._edges[i]) for i in sorted(g.dirty_edges & full_e) if i in g._edges]
         msg = {"type": "patch", "nodes": nodes, "edges": edges,
                "removedNodes": sorted(g.removed_nodes), "removedEdges": sorted(g.removed_edges)}
         if pos:
             msg["pos"] = pos
+        if ncol:
+            ids = sorted(i for i in g.dirty_nodes - full_n if i in g._node_ids)
+            if ids:
+                msg["ncols"] = _columns([g._node_ids[i] for i in ids], g.node_fields, g.node_schema, _NODE_COLS, (100, 149, 237, 255))
+        if ecol:
+            ids = sorted(i for i in g.dirty_edges - full_e if i in g._edges)
+            if ids:
+                msg["ecols"] = _columns([g._edges[i] for i in ids], g.edge_fields, g.edge_schema, _EDGE_COLS, (252, 216, 112, 255))
         if self.pending_morph:
             msg["morph"] = self.pending_morph
             self.pending_morph = None

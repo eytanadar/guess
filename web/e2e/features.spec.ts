@@ -1250,3 +1250,37 @@ test("density map and label font", async ({ page }) => {
   await expect.poll(async () => (await d()).lines).toBe(0);
   expect(await lastError(page)).toBeNull();
 });
+
+test("plain nodes and straight edges are drawn by the GPU; styled ones fall back", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()\nsetDisplayBackground(white)\nv = g.nodes[0]\nv.style = 2\nv.size = 30\nv.color = red\ng.nodes[1].style = 11");
+  const counts = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const vis = [...r.nodes.values()].filter((n: any) => n.v).length;
+    return { fast: r.fast, nodes: r.fastNodes.mesh.geometry.instanceCount, vis, edges: r.fastEdges.mesh.geometry.instanceCount };
+  });
+  await expect.poll(async () => { const c = await counts(); return c.fast && c.nodes === c.vis - 1; }).toBe(true);   // the triangle falls back
+  expect((await counts()).edges).toBeGreaterThan(500);
+  // the shader really draws: the red node's centre is red in an export of the view
+  await page.evaluate(() => (window as any).__guess.renderer.settled());
+  const px = await page.evaluate(async () => {
+    const r = (window as any).__guess.renderer;
+    const n = [...r.nodes.values()].find((m: any) => m.c === 0xff0000);
+    const { sx, sy } = r.toScreen(n.x + n.w / 2, n.y + n.h / 2);
+    const img = new Image();
+    img.src = await r.exportImage("png");
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const k = img.naturalWidth / r.app.screen.width;
+    return [...ctx.getImageData(Math.round(sx * k), Math.round(sy * k), 1, 1).data];
+  });
+  expect(px[0]).toBeGreaterThan(200);
+  expect(px[1]).toBeLessThan(80);
+  // curved edges go back to Graphics
+  await run(page, "curvedEdges(true)");
+  await expect.poll(async () => (await counts()).edges).toBe(0);
+  expect(await lastError(page)).toBeNull();
+});

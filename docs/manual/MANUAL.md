@@ -59,8 +59,8 @@ This tool isn't:
 - A replacement for Gephi, Cytoscape, UCINET, Pajek or networkx. GUESS is for
   *exploring*: looking, asking, changing, and looking again. It does a fair
   amount of analysis, and when you need more it's still Python.
-- A tool for enormous graphs. Tens of thousands of nodes are fine. Millions
-  are not what it's built for.
+- A tool for enormous graphs. A hundred thousand nodes are fine (see
+  section 12.3 for keeping them fast). Millions are not what it's built for.
 
 \newpage
 
@@ -2263,6 +2263,14 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   installed on the computer works; `serif`, `sans-serif` and `monospace`
   always do. SVG exports use the same font. `labelFont()` goes back to
   Helvetica.
+- **Big graphs**: plain nodes (circles, ellipses, boxes, rounded boxes) and
+  straight edges, solid or the default taper of a directed edge, are drawn by
+  the graphics card, so a hundred thousand of them redraw in a few hundredths
+  of a second. Pie charts, images, polygon shapes (triangles and the like),
+  curved or bent edges, self-loops, line styles and arrowheads are drawn the
+  slower way, a node or edge at a time; on a big graph, keep them to the few
+  elements that need them. Setting a field on a whole set at once
+  (`g.nodes.color = red`) is much faster than a loop over the nodes.
 - **Density map**: `densityMap()` shades the space under the graph by how
   crowded it is with nodes, and draws contour lines around the dense areas.
   `densityMap(sales)` weights each node by a numeric field instead of

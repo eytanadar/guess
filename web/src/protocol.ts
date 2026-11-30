@@ -125,6 +125,9 @@ export type DrawingRec = { i: number; c: number | null; a: number } & (
   | { k: "rect"; x: number; y: number; ww: number; hh: number; w: number; st: "solid" | "dashed" | "dotted"; f: number | null; fa: number }
   | { k: "circle"; x: number; y: number; r: number; w: number; st: "solid" | "dashed" | "dotted"; f: number | null; fa: number });
 
+/** Columns of record values: i = the element ids, every other key a list aligned with them. */
+export type Columns = { i: number[] } & Record<string, unknown[]>;
+
 export interface Morph {
   duration: number;
   nodeAppearAfter: number; nodeDisappearBy: number;
@@ -218,7 +221,9 @@ export type FromWorker =
   | { type: "status"; text: string }
   | { type: "ready"; interruptible: boolean }
   | { type: "scene"; nodes: NodeRec[]; edges: EdgeRec[]; gid?: number; gname?: string }
-  | { type: "patch"; nodes: NodeRec[]; edges: EdgeRec[]; removedNodes: number[]; removedEdges: number[]; morph?: Morph; pos?: number[] }
+  | { type: "patch"; nodes: NodeRec[]; edges: EdgeRec[]; removedNodes: number[]; removedEdges: number[]; morph?: Morph; pos?: number[];
+      /** elements with only a few simple fields changed: ids, and one list per record key (see Columns) */
+      ncols?: Columns; ecols?: Columns }
   | { type: "out"; segs: Seg[]; gid?: number }
   | { type: "text"; text: string }
   /** summary: one line (with a "did you mean" hint); line: the cell line it happened on */

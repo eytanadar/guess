@@ -1,7 +1,8 @@
 // Graph renderer on PixiJS. Holds only visual state; the model lives in the worker.
-import { Application, BitmapFont, BitmapText, Container, Graphics, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
+import { Application, BitmapFont, BitmapText, Container, Graphics, RendererType, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
+import { EDGE_FLOATS, NODE_FLOATS, edgeLayer, fastShape, nodeLayer, putColor } from "./fastdraw";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
-import type { DrawingRec, EdgeRec, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
+import type { Columns, DrawingRec, EdgeRec, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
 import { dashes, DIRECTIONAL, gradientPieces, headDepth, headPrims, linePrims, type Prim, trimEnd } from "./edgestyles";
 
 interface Anim {
@@ -234,6 +235,10 @@ export class Renderer {
   onMessageClock: (() => void) | null = null;
   private reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private nodeG = new Graphics();
+  /** plain nodes and straight edges, drawn by the GPU (fastdraw.ts); the Graphics layers keep the rest */
+  private fastNodes = nodeLayer();
+  private fastEdges = edgeLayer();
+  private fast = false;
   private labels = new Container();
   private labelPool = new Map<string, BitmapText>();
   private halos = new Container();
@@ -334,6 +339,7 @@ export class Renderer {
       resolution: window.devicePixelRatio || 1,
     });
     this.host.appendChild(this.app.canvas);
+    this.fast = this.app.renderer.type === RendererType.WEBGL;     // the shaders are GLSL only
     installHaloFont();
     // the host also changes size when the console divider is dragged, not just with the window
     new ResizeObserver(() => {
@@ -351,7 +357,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.edgeG, this.flowG, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.fastNodes.mesh, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -370,8 +376,12 @@ export class Renderer {
     this.invalidate(true);
   }
 
-  applyPatch(nodes: NodeRec[], edges: EdgeRec[], removedNodes: number[], removedEdges: number[], morph?: Morph, pos?: number[]) {
+  applyPatch(nodes: NodeRec[], edges: EdgeRec[], removedNodes: number[], removedEdges: number[], morph?: Morph, pos?: number[],
+             ncols?: Columns, ecols?: Columns) {
     this.finishAnim();
+    // column changes become whole records (copies of the current ones), so the rest is as before
+    if (ncols) nodes = nodes.concat(fromColumns(ncols, this.nodes));
+    if (ecols) edges = edges.concat(fromColumns(ecols, this.edges));
     if (pos?.length) {
       if (morph && morph.duration > 0) {
         // fold position-only changes into full records so they animate too
@@ -909,6 +919,9 @@ export class Renderer {
       this.needsRender = true;
     } else if (this.labelCull && Math.abs(this.scale / (this.cullScale || 1) - 1) > 0.03) this.cullLabels();
     if (this.needsRender || this.app.renderer.width !== this.lastSize[0] || this.app.renderer.height !== this.lastSize[1]) {
+      const px = 1 / (this.scale * this.app.renderer.resolution);
+      this.fastNodes.setPixel(px);
+      this.fastEdges.setPixel(px);
       this.needsRender = false;
       this.lastSize = [this.app.renderer.width, this.app.renderer.height];
       this.app.render();
@@ -1188,11 +1201,21 @@ export class Renderer {
     const batches = new Map<string, { c: number; w: number; a: number; edges: [EdgeRec, NodeRec, NodeRec][] }>();
     const styled: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
     const flow: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
+    const fe = this.fastEdges, fd = fe.begin(this.fast ? this.edges.size : 0);
+    let nf = 0;
     for (const e of this.edges.values()) {
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
       if (!e.v || !a || !b || !a.v || !b.v) continue;
       const c = this.edgeColor(e, a, b);
       const alpha = this.focus && !this.focus.edges.has(e.i) ? e.a * DIM_EDGE : e.a;
+      if (this.fast && this.fastEdge(e, a, b)) {
+        const k = nf++ * EDGE_FLOATS, w = Math.max(e.w, 0.1);
+        fd[k] = a.x + a.w / 2; fd[k + 1] = a.y + a.h / 2; fd[k + 2] = b.x + b.w / 2; fd[k + 3] = b.y + b.h / 2;
+        // a directed edge tapers (as linePrims "taper"): wide at the source, a point at the target
+        if (e.d) { fd[k + 4] = Math.max(w * 2.4, 3) + 0.4; fd[k + 5] = 0.4; } else { fd[k + 4] = w; fd[k + 5] = w; }
+        putColor(fd, k + 6, c, alpha);
+        continue;
+      }
       if (this.shaped(e, a, b)) {
         // a line style or arrowhead of its own (or a tapered directed edge): drawn edge by edge, after the plain ones
         (e.st === "flow" ? flow : styled).push([e, a, b, c, alpha]);
@@ -1216,6 +1239,7 @@ export class Renderer {
       }
       if (arrows) g.fill({ color: c, alpha });
     }
+    fe.end(nf);
     for (const [e, a, b, c, alpha] of styled) this.drawPrims(g, this.edgePrims(e, a, b, c, alpha));
     this.flowEdges = flow;
     this.drawFlow(performance.now());
@@ -1230,6 +1254,13 @@ export class Renderer {
       const speed = Math.max(24, e.w * 10);                 // graph units a second
       this.drawPrims(g, this.edgePrims(e, a, b, c, alpha), this.reducedMotion ? 0 : (now / 1000) * speed);
     }
+  }
+
+  /** Whether the GPU layer can draw an edge: a straight line between centres, solid, or the default
+   *  taper of a directed edge; no bends, curves, arcs, self-loops, line styles or arrowheads. */
+  private fastEdge(e: EdgeRec, a: NodeRec, b: NodeRec): boolean {
+    if (a === b || e.st || e.ah || (e.b && e.b.length >= 2) || e.k || this.curvature > 0 || this.curveOffset.get(e.i)) return false;
+    return !e.d || this.directedStyle === "taper";
   }
 
   /** Whether an edge needs edgePrims (a style, an arrowhead, or a directed edge drawn tapered or faded). */
@@ -1399,11 +1430,24 @@ export class Renderer {
     const g = this.nodeG;
     g.clear();
     for (const c of this.imageLayer.removeChildren()) c.destroy();
+    const fn = this.fastNodes, fd = fn.begin(this.fast ? this.nodes.size : 0);
+    let nf = 0;
     for (const id of this.order) {
       const n = this.nodes.get(id);
       if (!n || !n.v) continue;
       const alpha = this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a;
       const tex = n.s === 7 && n.img ? this.textures.get(n.img) : undefined;
+      const kind = this.fast && !tex && !(this.pieColors && n.p) ? fastShape(n.s) : -1;
+      if (kind >= 0) {
+        // the GPU layer (under the Graphics one, so styled nodes draw above plain ones)
+        const k = nf++ * NODE_FLOATS, fill = this.preview?.n.get(id) ?? n.c;
+        fd[k] = n.x + n.w / 2; fd[k + 1] = n.y + n.h / 2; fd[k + 2] = n.w / 2; fd[k + 3] = n.h / 2;
+        putColor(fd, k + 4, fill, alpha);
+        putColor(fd, k + 8, n.sc >= 0 && fill === n.c ? n.sc : darken(fill), alpha);
+        fd[k + 12] = kind;
+        fd[k + 13] = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
+        continue;
+      }
       if (tex) {
         const sp = new Sprite(tex);
         sp.position.set(n.x, n.y);
@@ -1436,6 +1480,7 @@ export class Renderer {
       g.fill({ color: fill, alpha });
       g.stroke({ width: border, color: n.sc >= 0 && fill === n.c ? n.sc : darken(fill), alpha });
     }
+    fn.end(nf);
   }
 
   /** [width, height] of a text at scale 1 (BitmapText units; multi-line aware). */
@@ -2595,6 +2640,19 @@ export function densityGrid(pts: number[], x0: number, y0: number, x1: number, y
     }
   }
   return { f, nx, ny, gx, gy, cell };
+}
+
+/** Records for the ids in cols: each a copy of the current record with the column values set. */
+function fromColumns<T extends { i: number }>(cols: Columns, cur: Map<number, T>): T[] {
+  const keys = Object.keys(cols).filter((k) => k !== "i"), out: T[] = [];
+  cols.i.forEach((id, j) => {
+    const r = cur.get(id);
+    if (!r) return;
+    const c = { ...r } as Record<string, unknown>;
+    for (const k of keys) c[k] = cols[k][j];
+    out.push(c as T);
+  });
+  return out;
 }
 
 /** Marching squares over a grid of values f (nx × ny points, spacing cell,
