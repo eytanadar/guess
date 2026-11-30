@@ -149,6 +149,9 @@ KIND_ORDER = ["sequential", "diverging", "cyclical", "categorical"]
 
 
 def install(session):
+    session.choices["palette"] = lambda: sorted(SCALES, key=str.lower)
+    session.choices["colorScales.kind"] = KIND_ORDER
+    session.choices["colorBy.transform"] = ["linear", "log", "sqrt", "rank"]
     def cmd(fn):
         session.register_command(fn.__name__, fn)
         return fn

@@ -38,6 +38,24 @@ test("blocks, completion and doc hovers", async ({ page }) => {
   await expect(page.locator("#tip")).toContainText("colorize(field");
 });
 
+test("completion offers a function's keyword names and their values", async ({ page }) => {
+  await boot(page);
+  const list = page.locator(".cm-tooltip-autocomplete");
+  await type(page, "colorize(dept, pal");
+  await expect(list.locator("li").first()).toHaveText("palette=");
+  await page.waitForTimeout(150);                           // the editor ignores Enter just after a list opens
+  await page.keyboard.press("Enter");                       // picks palette= and opens the scales
+  await expect(list).toContainText('"viridis"');
+  await page.keyboard.type('"Set');                         // the closing quote is added by the editor
+  await expect(list.locator("li")).toHaveText(['"Set1"', '"Set2"', '"Set3"']);
+  await list.getByText('"Set2"', { exact: true }).click();
+  await expect(page.locator(input)).toHaveText('colorize(dept, palette="Set2"');   // fill() typed no ")"; no doubled quote
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type('multiEdges("');                 // a positional value
+  await expect(list).toContainText('"lanes"');
+  await page.keyboard.press("Escape");
+});
+
 test("cells: Enter adds a line, Shift+Enter runs, Edit and Run again reuse a cell", async ({ page }) => {
   await boot(page);
   await type(page, "k = 2");

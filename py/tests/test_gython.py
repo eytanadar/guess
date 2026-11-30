@@ -244,6 +244,19 @@ def test_completions(s):
     assert "colorize" in s.command_docs()
 
 
+def test_completions_inside_a_call(s):
+    c = s.completions("colorize(dept, pa")
+    assert c["items"][0] == "palette=" and "transform=" not in c["items"]
+    assert "palette=" not in s.completions("colorize(dept, palette='Set2', pa")["items"]   # already given
+    c = s.completions('colorize(dept, palette="Se')
+    assert c["prefix"] == '"Se' and c["items"] == ['"Set1"', '"Set2"', '"Set3"']
+    assert '"viridis"' in s.completions("colorBy(dept, palette=")["items"]
+    assert s.completions('multiEdges("la')["items"] == ['"lanes"']                       # positional
+    assert s.completions('multiEdges("fan", expand=')["items"] == ['"click"', '"hover"']
+    assert s.completions('print("(", colorize(dept, palette="Se')["items"][0] == '"Set1"'  # quotes skipped
+    assert "colorize" in s.completions("print(colo")["items"]                            # names still work
+
+
 def test_session_log(s, tmp_path):
     log = tmp_path / "s.py"
     s.run(f"log({str(log)!r})")

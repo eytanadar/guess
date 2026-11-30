@@ -518,7 +518,9 @@ export class Console {
     const m = /([A-Za-z_]\w*)?$/.exec(before)!;
     const word = m[1] ?? "";
     const afterDot = before.slice(0, before.length - word.length).endsWith(".");
-    if (!ctx.explicit) {
+    // a value spot: `palette=`, `palette="Se` or `multiEdges("` (Python offers the values it knows)
+    const valueSpot = /(?:[(,]\s*[A-Za-z_]\w*\s*=|[(,]\s*["'])\s*["']?[\w-]*$/.test(before) && !/==\s*["']?[\w-]*$/.test(before);
+    if (!ctx.explicit && !valueSpot) {
       if (!afterDot && word.length < 2) return null;
       const node = syntaxTree(ctx.state).resolveInner(ctx.pos, -1);
       if (/String|Comment/.test(node.name)) return null;
@@ -527,15 +529,25 @@ export class Console {
     if (this.busy) return null; // the worker is occupied; don't queue requests behind the run
     const { prefix, items } = await this.host.completions(before);
     if (ctx.aborted || !items.length) return null;
+    // after `x=` with no known values, don't pop up every name
+    if (valueSpot && !ctx.explicit && !/^["']/.test(items[0]) && word.length < 2) return null;
     return {
       from: ctx.pos - prefix.length,
       options: items.map((label) => ({
         label,
+        boost: label.endsWith("=") ? 1 : undefined,   // keyword names first
+        // `palette=` opens its values at once; a quoted value doesn't add a second closing quote
+        apply: label.endsWith("=")
+          ? (v: EditorView, _c: unknown, from: number, to: number) => {
+            v.dispatch({ changes: { from, to, insert: label }, selection: { anchor: from + label.length } });
+            setTimeout(() => startCompletion(v));   // after this pick has closed the list
+          }
+          : /^["']/.test(label) && ctx.state.sliceDoc(ctx.pos, ctx.pos + 1) === label[0] ? label.slice(0, -1) : undefined,
         type: label in this.docs ? "function" : undefined,
         detail: label in this.docs ? signature(this.docs[label], label) : undefined,
         info: label in this.docs ? () => docDom(this.docs[label]) : undefined,
       })),
-      validFor: /^\w*$/,
+      validFor: /^["']?[\w-]*=?$/,
     };
   }
 

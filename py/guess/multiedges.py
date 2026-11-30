@@ -119,3 +119,5 @@ def install(session):
         view.changed()
 
     session.register_command("multiEdges", multiEdges)
+    session.choices["multiEdges.style"] = STYLES
+    session.choices["multiEdges.expand"] = ["click", "hover"]

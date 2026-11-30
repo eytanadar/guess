@@ -430,6 +430,7 @@ def _data_url(path):
 
 
 def install(session):
+    session.choices["setEdgeColorMode.mode"] = ["original", "source", "target", "mixed"]
     view = View(session)
     session.view = view
     reg = session.register_command

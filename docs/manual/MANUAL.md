@@ -136,7 +136,10 @@ There are several ways in:
 - `help(colorize)` in the console prints the documentation of a command.
   `help()` alone opens the help panel.
 - Hovering over a command name in the console shows its documentation. Typing
-  `colorize(` shows its signature, and **Tab** completes names.
+  `colorize(` shows its signature, and **Tab** completes names. Inside a call
+  it also offers the command's options (`colorize(dept, pa` → `palette=`) and,
+  where there is a fixed list, their values: after `palette=` the colour
+  scales, after `multiEdges("` the styles.
 - When something goes wrong, the error names the line and, for misspelled
   names, the name you probably meant. Click *details* for the full Python
   traceback.
@@ -2718,7 +2721,7 @@ several things are selected, the function receives the selection.
 |---|---|
 | Shift+Enter, Cmd/Ctrl+Enter | run the cell |
 | Enter | a new line |
-| Tab | complete commands, fields, nodes and attributes |
+| Tab | complete commands, fields, nodes and attributes, a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands) |
 | Esc, or *Stop* | interrupt running code |
 | Ctrl+L | clear the output |

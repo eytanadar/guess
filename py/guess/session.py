@@ -83,6 +83,7 @@ class Session:
         self.graph.listeners.append(self)
         self.ns = {"__name__": "__console__", "__builtins__": __builtins__}
         self.system = {}          # name -> object for protected bindings
+        self.choices = {}         # "param" or "func.param" -> values (or a function giving them) for completion
         self._shadowed = {}       # system names replaced by the user's own imports
         self.graph_gen = 0        # counts graph loads/switches: output is tagged with it
         self.provenance = {}      # ("n"|"e", id) -> {aspect: cell} : which cell last changed what
@@ -739,7 +740,39 @@ class Session:
 
     # ---- introspection for the console ----------------------------------------------
     def completions(self, text):
-        """Tab completion for the identifier (or dotted path) ending `text`."""
+        """Tab completion for the identifier (or dotted path) ending `text`.
+        Inside a call it also offers the function's keyword names (`palette=`)
+        and, after `palette=` or an opening quote, the values in self.choices."""
+        call = _call_context(text)
+        if call:
+            fn = self.ns.get(call[0])
+            arg = call[1]
+            m = re.match(r"\s*(?:([A-Za-z_]\w*)\s*=(?!=)\s*)?((['\"]?)([\w\-]*))$", arg)
+            if m and (m.group(1) or m.group(3)):
+                param = m.group(1) or _positional_name(fn, call[2])
+                vals = self._choices(call[0], param)
+                if vals is not None:
+                    q = m.group(3) or '"'
+                    part = m.group(4)
+                    return {"prefix": m.group(2), "items": [f"{q}{v}{q}" for v in vals if str(v).startswith(part)][:200]}
+            out = self._names(text)
+            m = re.match(r"\s*([A-Za-z_]\w*)$", arg)
+            if m and callable(fn):
+                given = set(re.findall(r"[(,]\s*([A-Za-z_]\w*)\s*=(?!=)", text[text.rfind(call[0] + "("):]))
+                kws = [k + "=" for k in _keywords(fn) if k.startswith(m.group(1)) and k not in given]
+                out["items"] = kws + [i for i in out["items"] if i + "=" not in kws]
+            return out
+        return self._names(text)
+
+    def _choices(self, func, param):
+        if not param:
+            return None
+        vals = self.choices.get(f"{func}.{param}", self.choices.get(param))
+        if callable(vals):
+            vals = vals()
+        return list(vals) if vals is not None else None
+
+    def _names(self, text):
         import builtins
         import re
         m = re.search(r"([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)*)?\.?$", text)
@@ -2147,3 +2180,63 @@ def _has_call(tree):
 def _first_line(src):
     lines = src.strip().splitlines() or [""]
     return lines[0] + (" ..." if len(lines) > 1 else "")
+
+
+def _call_context(text):
+    """(function name, current argument's text, its position) for the innermost
+    call still open at the end of `text`, or None."""
+    stack, q, i = [], None, 0
+    while i < len(text):
+        c = text[i]
+        if q:
+            if c == "\\":
+                i += 1
+            elif c == q:
+                q = None
+        elif c in "'\"":
+            q = c
+        elif c in "([{":
+            stack.append([i, []])
+        elif c in ")]}":
+            if stack:
+                stack.pop()
+        elif c == "," and stack:
+            stack[-1][1].append(i)
+        elif c == "#":
+            break
+        i += 1
+    if not stack or text[stack[-1][0]] != "(":
+        return None
+    start, commas = stack[-1]
+    m = re.search(r"([A-Za-z_]\w*)\s*$", text[:start])
+    if not m:
+        return None
+    arg = text[(commas[-1] if commas else start) + 1:]
+    return m.group(1), arg, len(commas)
+
+
+def _signature(fn):
+    import inspect
+    try:
+        return inspect.signature(fn)
+    except (TypeError, ValueError):
+        return None
+
+
+def _keywords(fn):
+    import inspect
+    sig = _signature(fn)
+    ok = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    return [p.name for p in sig.parameters.values() if p.kind in ok] if sig else []
+
+
+def _positional_name(fn, k):
+    import inspect
+    sig = _signature(fn) if callable(fn) else None
+    if not sig:
+        return None
+    ps = list(sig.parameters.values())
+    for p in ps[:k + 1]:
+        if p.kind == inspect.Parameter.VAR_POSITIONAL:
+            return None
+    return ps[k].name if k < len(ps) and ps[k].kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD) else None
