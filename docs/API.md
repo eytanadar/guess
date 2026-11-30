@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (138)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (141)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -42,7 +42,7 @@ Commands can be called without parentheses when they take no arguments
 - [States and morphing](#states-and-morphing) (13)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
 - [Charts](#charts) (10)
-- [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (25)
+- [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (26)
 - [Sessions and apps](#sessions-and-apps) (3)
 - [SQL](#sql) (1)
 - [Output formats: tables, summaries and counts in the console](#output-formats-tables-summaries-and-counts-in-the-console) (4)
@@ -251,6 +251,13 @@ opacity. It follows layouts and hidden nodes. removeDensityMap().
 
 distance(source, target): the straight-line distance between two
 nodes' positions on screen.
+
+### `edgeBetween(a, b)`
+
+edgeBetween("Alice", "Bob") is the set of edges joining two nodes
+(given by name or as nodes), in either direction; usually one edge,
+empty when they aren't linked. edgeBetween(a, b).color = red styles it;
+edgeBetween(a, b)[0] is the edge itself.
 
 ### `edgeCrossings(pairs=False)`
 
@@ -928,6 +935,13 @@ where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
 
+### `pathEdges(path)`
+
+pathEdges(path) is the set of edges along a path given as a list of
+nodes (or names): one edge between each pair of neighbours in the list,
+e.g. pathEdges(["a", "b", "c"]).width = 4. A pair with no edge is
+skipped.
+
 ### `pauseMessages()`
 
 pauseMessages() stops the messages where they are.
@@ -1158,6 +1172,12 @@ watch it pass from node to node:
     for n in infected_by != "":
         sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 outbreaks() repeats it many times.
+
+### `State(**values)`
+
+State(t=0, timer=None): values that functions (button handlers, timer
+steps) share and change, read and set as attributes: sim.t += 1. Any
+attribute can be added later (sim.best = v1).
 
 ### `straightenEdges()`
 
@@ -3617,9 +3637,10 @@ Action(name): one of GUESS's own commands for a menu or toolbar: "open",
 "tool:path", "tool:heat", "tool:paint", "tool:cluster", "tools"
 (the whole tool strip, for a toolbar) and "source" (an app's code).
 
-### `after(seconds, fn)`
+### `after(seconds, fn, name=None)`
 
 Call fn() once after `seconds` seconds; returns a timer with .stop().
+name= as for every().
 
 ### `Button(*a, **k)`
 
@@ -3645,11 +3666,13 @@ Column(*widgets): widgets one under another.
 Dropdown(options, value=None, label="", onChange=fn): a choice list; calls
 fn(value) when the selection changes.
 
-### `every(seconds, fn)`
+### `every(seconds, fn, name=None)`
 
 Call fn() every `seconds` seconds; returns a timer with .stop().
+name="sim" replaces (stops) an earlier timer of that name, and
+stopTimers("sim") stops it.
 
-### `everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3)`
+### `everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3, name=None)`
 
 everyPaced(fn) calls fn() again and again, slow-fast-slow, so a
 process can be followed on screen: `slow` seconds apart for the first
@@ -3703,6 +3726,14 @@ Panel(title, *widgets, position="bottom", vertical=False). Show with
 ui.dock(p), or place it with ui.layout(left=p, …). position is "bottom",
 "right" or "left".
 
+### `PlayButton(*a, **k)`
+
+PlayButton(step, every=0.6, text="Run", pauseText="Pause"): a button that
+runs step() again and again and pauses on the next click. step() returning
+False ends the run (as does steps=, a number of calls); paced=True runs it
+slow-fast-slow (everyPaced). onDone=fn is called when a run ends by itself.
+.play(), .pause() and .playing work from code.
+
 ### `Row(*a, **k)`
 
 Row(*widgets): widgets side by side.
@@ -3716,9 +3747,10 @@ Separator(): a line between menu or toolbar items.
 Slider(min, max, value=None, step=1, label="", onChange=None, onSlide=None).
 onChange fires on release, onSlide while dragging.
 
-### `stopTimers()`
+### `stopTimers(name=None)`
 
-Stop all timers.
+stopTimers() stops all timers; stopTimers("sim") only the one
+started with name="sim" (every, after, everyPaced).
 
 ### `Tab(*a, **k)`
 

@@ -1284,3 +1284,23 @@ test("plain nodes and straight edges are drawn by the GPU; styled ones fall back
   await expect.poll(async () => (await counts()).edges).toBe(0);
   expect(await lastError(page)).toBeNull();
 });
+
+test("PlayButton runs a step until it says stop, and per-element assignment shows", async ({ page }) => {
+  await boot(page);
+  await run(page, [
+    "sim = State(t=0)",
+    "lab = Label('')",
+    "def step():",
+    "    sim.t += 1",
+    "    lab.text = 'step %d' % sim.t",
+    "    return sim.t < 3",
+    "ui.dock(Panel('Run', PlayButton(step, every=0.1), lab))",
+    "g.nodes.size = 4 + 2 * g.nodes.degree",
+  ].join("\n"));
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator(".w-label")).toHaveText("step 3");
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();     // back to Run when done
+  const ok = await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].slice(0, 20).every((n: any) => n.w > 4));
+  expect(ok).toBe(true);
+  expect(await lastError(page)).toBeNull();
+});

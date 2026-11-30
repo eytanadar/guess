@@ -85,6 +85,13 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
 - Edges between nodes or sets: `a -> b` (directed a to b), `a <- b`, `a <-> b` or `a - b` (either), `a ? b` (any).
   `.nodes` on edges gives endpoints; `.edges` on nodes gives touching edges.
 - Node methods: getNeighbors(), getIncidentEdges(), getInEdges(), getOutEdges(); edges have node1, node2, opposite(n).
+  `a, b = e` unpacks an edge's ends; `n in e` tests an end. g.nodes['name'] finds a node by name;
+  edgeBetween(a, b) and pathEdges([a, b, c]) give edges (names or nodes).
+- One value per element, no loop: `g.nodes.size = lambda n: 4 + n.degree`, `g.nodes.size = 4 + 2 * g.nodes.degree`
+  (lists of values compute element-wise), `g.nodes.label = dept` (copy a field),
+  `g.nodes.color = tier.map({'gold': orange}, default=grey)`. Use size, not width and height, for round nodes.
+- State shared by callbacks: `sim = State(t=0)` then `sim.t += 1`. Animation: PlayButton(step, every=0.5)
+  in a Panel runs step() until it returns False; every(s, fn, name='x') / stopTimers('x') for named timers.
 - true/false are True/False. Colours are names (red, lightgray), "r,g,b" or "r,g,b,alpha" strings, or '#RRGGBB'.
 - Visual fields on nodes: x, y, color, size (sets width and height), width, height, label, labelvisible,
   labelcolor, labelsize, strokecolor, strokewidth, style, visible. On edges: color, width, visible, label.
