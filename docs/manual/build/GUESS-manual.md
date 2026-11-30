@@ -2378,6 +2378,8 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   | `"badge"` | one edge with the number of edges in a bubble |
   | `"ticks"` | one edge with a tick per member, placed along it by `at=` (a number or date field; earliest at the source end) |
 
+  ![The six styles on three pairs with 4, 3 and 2 edges (work in red, home in blue) and three self-loops on the bottom node. The ticks are placed by date over all edges, so the top pair's early dates sit near its source end.](img/multiedges.png){width=90%}
+
   `order=kind` puts edges with the same value in the same lane on every pair
   (fan, lanes, stripes). `expand="click"` opens a merged pair into a fan when
   you click it (click again to fold it); `expand="hover"` while the pointer is

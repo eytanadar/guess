@@ -357,6 +357,29 @@ const SHOTS = {
     }
     saveData(await grid(parts, 2), "bundling", 1200);
   },
+  multiedges: async () => {
+    // three pairs with 4, 3 and 2 edges (work red, home blue) and three self-loops
+    await run([CLEAR, "Edge.kind = ''", "Edge.when = ''",
+      "a = addNode('a', x=0, y=0, width=22, height=22)",
+      "b = addNode('b', x=320, y=0, width=22, height=22)",
+      "c = addNode('c', x=160, y=240, width=22, height=22)",
+      "day = 1",
+      "for s, t, ks in [(a, b, 'wwhh'), (a, c, 'whw'), (b, c, 'hw')]:",
+      "    for k in ks:",
+      "        addEdge(s, t, kind={'w': 'work', 'h': 'home'}[k], color={'w': red, 'h': blue}[k], width=3, when='2021-03-%02d' % day)",
+      "        day += 1",
+      "for i in range(3):",
+      "    addEdge(c, c, color=gray, width=2)",
+      "center()"].join("\n"), 1000);
+    await zoomOut(150);
+    const parts = [];
+    for (const cmd of ["multiEdges()", 'multiEdges("lanes", order=kind)', 'multiEdges("merge")',
+                       'multiEdges("stripes", order=kind)', 'multiEdges("badge")', 'multiEdges("ticks", at=when)']) {
+      await run(cmd, 700);
+      parts.push([cmd, await tight(30)]);
+    }
+    saveData(await grid(parts, 3), "multiedges", 1400);
+  },
   colorscales: async () => {
     // nodes in a grid, ordered by pagerank: how much of the range each scale colours
     await run([GIANT, "g.edges.visible = false",
