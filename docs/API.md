@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (132)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (136)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -90,6 +90,18 @@ nodes (by node or name), as addEdge does.
 
 Color edges the average of their endpoint colors (all edges by default).
 
+### `backboneLayout(keep=0.2, length=50)`
+
+backboneLayout() lays the graph out by its backbone, the edges most
+embedded in dense groups (quadrilateral Simmelian backbone, Nocaj,
+Ortmann & Brandes 2015; graphlayouts' layout_as_backbone): edges are
+weighted by the quadrangles they're in, re-weighted by how much their
+ends' strongest neighbours overlap, and the strongest `keep` share
+(0.2) plus every maximum spanning tree is laid out by stress. Hidden
+groups in a hairball come apart. Every edge stays drawn; the edge
+field backbone says which ones shaped the layout, e.g.
+(backbone == false).color = '200,200,200,60'.
+
 ### `bowTie(name='bowtie')`
 
 bowTie() splits a directed network the way the Web was described in
@@ -105,6 +117,18 @@ Undirected edges count both ways.
 ### `center(*d)`
 
 center() fits the whole graph; center(seq) zooms to the given elements.
+
+### `centralityLayout(field='degree', group=None, shrink=10, length=50)`
+
+centralityLayout(field) puts the node with the highest value of a
+numeric field (degree, pagerank, betweenness, ...) in the centre and
+every other node at a distance that grows as its value falls, then
+arranges the angles by stress so linked nodes stay near each other
+(Brandes & Pich 2011, graphlayouts' layout_with_centrality). Unlike
+concentricLayout, the radius follows the value exactly instead of a
+few rings. group= a node field keeps each group in its own angular
+sector, shrink= degrees of gap between sectors (10); length= pixels
+per hop (sets the overall size).
 
 ### `clearMessages()`
 
@@ -172,6 +196,15 @@ Everything (nodes if seq has nodes, edges if it has edges) not in seq.
 
 removeDisconnected, removeSelfLoops, then alternate removeLeaves and
 shortcutNodes until nothing changes. Returns [removed, added].
+
+### `constrainedStressLayout(x=None, y=None, length=50)`
+
+constrainedStressLayout(x=year) puts every node at its value of a
+numeric field along one axis (x= left to right, or y= upwards) and
+arranges the other axis by stress, so it reads as a timeline or a
+ranking and still as a network (graphlayouts'
+layout_with_constrained_stress). The field's range is spread over as
+many hops as the graph is wide; length= pixels per hop.
 
 ### `copyNode(template, name, **extra)`
 
@@ -384,6 +417,17 @@ log=true, fit=true) draws the fit.
 ### `floatRange(a, b, inc)`
 
 Like range() but for floats.
+
+### `focusLayout(node, group=None, shrink=10, length=50)`
+
+focusLayout(node) puts node in the centre and every other node on a
+ring at its distance (in hops) from it, arranging each ring by stress
+so the whole graph stays readable, not just a spanning tree (Brandes &
+Pich 2011, graphlayouts' layout_with_focus). group= a node field keeps
+each group in its own angular sector, shrink= degrees of gap between
+sectors (10). length= the least pixels per hop; the rings are spread
+further when needed so every ring has room for its nodes. Nodes not
+connected to the focus stay where they are.
 
 ### `geoDistance(name='km', lat=None, lon=None)`
 
@@ -809,7 +853,7 @@ field saying which side each node is on; rows= names one side
 the columns). Compare with a randomised network (rewire()) to judge
 whether a value is high.
 
-### `netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60)`
+### `netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60, tween=0.4)`
 
 netHOPs(probability) animates network hypothetical outcome plots
 (Zhang, Adar & Hullman 2021): when each edge exists only with some
@@ -819,14 +863,20 @@ so you judge uncertainty by how often things appear: an edge, a path,
 an isolate, a community. probability= an edge field (or its name), a
 number, or a function of an edge; by default a field named
 probability, prob or p, or weight if it lies between 0 and 1.
-alpha= anchors the layout (0: each realization laid out on its own,
-1: nodes never move; the paper's aggregated stress layout), speed=
-seconds per realization. communities=true colours Louvain communities
-matched across realizations (the same community keeps its colour,
-grey: no stable community); hulls="hull", "blob" or "bubble" also
-draws a shape around each. Stores hops_stability (how consistently a
-node shares a community, 0..1) and hops_frequency (the share of
-realizations an edge is in). Returns the animation: .play(), .pause(),
+alpha= anchors the layout: each realization's stress layout is blended
+with a reference layout of the average distances, (1 - alpha) *
+own + alpha * reference (0: each on its own, 1: nodes never move).
+speed= seconds per realization. tween= the share of each realization's
+time spent changing to it (0.4): vanishing edges fade out, nodes
+glide, new edges fade in, so it's clearer what changed; 0 jumps, as
+the authors' prototype did. communities=true colours Louvain
+communities matched across realizations, so the same community keeps
+its colour (Tableau 10); hulls="hull", "blob" or "bubble" also draws a
+shape around each. Stores hops_stability (0..1: how many
+realizations a node stays linked to and in a community with its most
+constant partner) and hops_frequency (the share of realizations an
+edge is in). Follows the authors' R code and graphlayouts'
+layout_as_dynamic. Returns the animation: .play(), .pause(),
 .show(k), .stop() (puts the graph back), .alpha, .speed, and
 .values(f) for a statistic's distribution, e.g. h.values(nx.density).
 
@@ -4007,6 +4057,32 @@ encircle(dept == 'dept1', 'bubble')
 ```python
 useModel("ollama", "llama3.2")
 # then type a request and press Option/Alt+Enter
+```
+
+**Rings around a node**
+
+```python
+focusLayout(v1)
+focusLayout(v1, group=dept)
+```
+
+**Nearer the centre by a value**
+
+```python
+centralityLayout(pagerank)
+```
+
+**A timeline that still reads as a network**
+
+```python
+constrainedStressLayout(x=degree)
+```
+
+**Find hidden groups in a hairball**
+
+```python
+backboneLayout()
+(backbone == false).color = '200,200,200,60'
 ```
 
 **Uncertain edges as an animation (NetHOPs)**

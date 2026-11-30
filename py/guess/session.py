@@ -101,6 +101,8 @@ class Session:
         ai.install(self)
         from . import nethops
         nethops.install(self)
+        from . import stresslayouts
+        stresslayouts.install(self)
         styles.install(self)
         groups.install(self)
         workspaces.install(self)

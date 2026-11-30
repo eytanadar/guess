@@ -1,7 +1,7 @@
 """netHOPs: sampled realizations of an uncertain graph, anchored layouts, matched communities."""
 import numpy as np
 
-from guess.nethops import _apsp, _smacof, match_communities
+from guess.nethops import _apsp, adjust_dist, isolate_thresholds, match_communities, norm_coords, stress_major
 from tests.test_linked_output import _s
 
 THREE_GROUPS = """newGraph('h')
@@ -70,12 +70,41 @@ def test_timer_steps_values_and_stop_restores():
     assert "probability" in s.rec.of("error")[-1]["summary"]
 
 
-def test_building_blocks():
+def test_building_blocks_follow_the_r_code():
     D = _apsp(4, np.array([0, 1]), np.array([1, 2]))
     assert D[0, 2] == 2 and np.isinf(D[0, 3])
+    # adjust_dist: in realization order, in place; one pair (0, 1) over five realizations
+    inf = np.inf
+    seq = np.zeros((5, 2, 2))
+    seq[:, 0, 1] = seq[:, 1, 0] = [inf, 2, inf, inf, 4]
+    out = adjust_dist(seq)[:, 0, 1]
+    # k=0: next finite (2) + 1 = 3; k=2: previous (2) toward next (4, two steps on): 2.5*... = (1-1/3)*2 + 1/3*4 + 1
+    assert out[0] == 3 and out[1] == 2
+    assert abs(out[2] - ((1 - 1 / 3) * 2 + (1 / 3) * 4 + 1)) < 1e-12
+    assert abs(out[3] - ((1 - 1 / 2) * out[2] + (1 / 2) * 4 + 1)) < 1e-12   # uses the filled value before it
+    gone = np.full((3, 2, 2), inf)
+    gone[:, 0, 0] = gone[:, 1, 1] = 0
+    never = adjust_dist(gone)[:, 0, 1]
+    # never reachable: sqrt(n) first, then each filled value + 1 (R fills in place)
+    assert np.allclose(never, [np.sqrt(2), np.sqrt(2) + 1, np.sqrt(2) + 2])
+    # stress majorization lays a path out straight; norm_coords fills the box per axis
     Dp = np.array([[0, 1, 2], [1, 0, 1], [2, 1, 0]], float)
-    X = _smacof(Dp, np.where(Dp > 0, 1 / np.maximum(Dp, 1) ** 2, 0), np.random.default_rng(0).random((3, 2)), iters=300)
-    assert abs(np.linalg.norm(X[0] - X[2]) - 2) < 0.05            # a path lays out straight
+    X = stress_major(np.random.default_rng(0).random((3, 2)), np.where(Dp > 0, 1 / np.maximum(Dp, 1) ** 2, 0), Dp)
+    assert abs(np.linalg.norm(X[0] - X[2]) - 2) < 0.05
+    Y = norm_coords(X)
+    assert np.allclose(Y.min(0), -0.5) and np.allclose(Y.max(0), 0.5)
+    # communities: counted only where the pair is linked; relabelled communities keep their colour
     labels = np.array([[0, 0, 1, 1], [1, 1, 0, 0], [0, 0, 1, 1]])
-    stab, frames, anchors = match_communities(labels, ["a", "b"])
-    assert frames[0][0] == frames[1][0] and frames[0][0] != frames[0][2]   # same community, same colour, though relabelled
+    linked = np.zeros((3, 4, 4), bool)
+    for L in linked:
+        L[0, 1] = L[1, 0] = L[2, 3] = L[3, 2] = True
+    T, frames, anchors = match_communities(labels, linked)
+    assert list(T) == [4, 4, 4, 4] and len(anchors) == 2              # never alone within 3 realizations
+    assert frames[0][0] == frames[1][0] != frames[0][2]
+    assert list(isolate_thresholds(np.array([[0, 2], [2, 0]]), 5)) == [3, 3]
+    # a community with no anchor takes a spare colour, not grey
+    labels = np.array([[0, 0, 1, 2]])
+    linked = np.zeros((1, 4, 4), bool)
+    linked[0, 0, 1] = linked[0, 1, 0] = True
+    T, frames, anchors = match_communities(labels, linked)
+    assert anchors == [0] and len(set(frames[0])) == 3 and "190,190,190" not in frames[0]

@@ -1,107 +1,106 @@
 """Network Hypothetical Outcome Plots (Zhang, Adar & Hullman, "Visualizing
 Uncertainty in Probabilistic Graphs with Network Hypothetical Outcome Plots
-(NetHOPs)", IEEE TVCG 2021).
+(NetHOPs)", IEEE TVCG 2021), following the authors' R code (NetHOPs/report/
+scripts: helper-nodeColoring.R, helper-dynamicLayout.R) and the layout it
+calls, graphlayouts::layout_as_dynamic (R/layout_dynamic.R, src/stress.cpp,
+R/utils.R adjust_dist).
 
 Each edge exists with a probability. netHOPs() samples N realizations (every
 edge kept independently with its probability) and animates them, so
 uncertainty is read as frequency: how often an edge, a path or a community
 shows up.
 
-- Layout (Sect. 3.3.1): a reference layout by stress majorization on the mean
-  shortest-path distances over all realizations, each pair weighted
-  1/mean^2 * 1/(1 + variance) (Eq. 2); each realization is then laid out by
-  stress majorization anchored to the reference, (1 - alpha) * stress +
-  alpha * sum |p_i - reference_i|^2 (Eq. 3). alpha = 1 keeps every node still,
-  alpha = 0 lays each realization out on its own.
-- Communities (Sect. 3.2, 3.3.2): Louvain on each realization; a co-community
-  graph counts how often two nodes share a community. A node's stability is
-  the most times it shared one with any other node. Raising a threshold t
-  from 1 to N removes co-community edges seen fewer than t times; each new
-  component's most stable node becomes an anchor with its own colour, and in
-  every realization a community takes the colour of the most stable anchor in
-  it (grey if none), so the same community keeps its colour across frames.
+Layout (layout_as_dynamic):
+- Shortest-path distances per realization; an unreachable pair takes, in
+  realization order, the previous realization's (already filled) distance
+  interpolated toward the next realization where it is reachable, plus one;
+  the next one plus one at the first realization; sqrt(n) if never reachable.
+- Reference layout: stress majorization on the mean distances, weights
+  1/mean^2 + 1/(1 + variance), from classical MDS of the union graph with a
+  little jitter.
+- Each realization: plain stress majorization (weights 1/d^2) starting from
+  the previous realization's layout (the reference for the first), then
+  blended with the reference: (1 - alpha) * layout + alpha * reference.
+  Stress majorization runs up to 500 sweeps and stops once stress improves by
+  less than 1e-4 of itself. (The paper's Eq. 2-3 describe the weights as a
+  product and the anchoring inside the stress; the code does the above.)
+- Each realization's coordinates are then scaled to the same box, each axis
+  on its own (normalize_layoutCoordinate, igraph::norm_coords).
 
-Unreachable pairs in a realization count as one more than its longest
-shortest path (the paper doesn't say; this keeps the stress finite)."""
+Communities (helper-nodeColoring.R):
+- A community per node per realization (the study used igraph's
+  cluster_optimal, exact modularity; here Louvain, which scales).
+- Co-community counts: for each linked pair, the realizations in which the
+  edge is present and both ends share a community.
+- A node's isolate threshold: the first threshold t at which, keeping only
+  pairs counted at least t times, it has no partner left.
+- For t = 1, 2, ...: in each component of two or more nodes, the node with
+  the highest isolate threshold (lowest index on ties) gets the next colour
+  of Tableau's Classic 10 unless it has one; stop once every node is alone.
+- In each realization, the anchors (most stable first) colour their whole
+  community; communities with no anchor take the unused colours, the
+  community with the most stable member first."""
 import math
 
 import numpy as np
 
-from . import colors
 from .model import DOUBLE, EDGE, Field, GuessError
+from .stresslayouts import apsp as _apsp, classical as _classical, stress_major
 
 _PROB_FIELDS = ("probability", "prob", "p")
-NO_COMMUNITY = "190,190,190"
+# Tableau "Classic 10" (get_tableauColor), then the R code's backup list for more
+TABLEAU10 = ["#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#9467BD", "#8C564B", "#E377C2", "#7F7F7F", "#BCBD22", "#17BECF"]
+BACKUP = ["#4E79A7", "#F28E2B", "#59A14F", "#B6992D", "#499894", "#E15759", "#79706E", "#D37295", "#B07AA1", "#9D7660",
+          "#A0CBE8", "#FFBE7D", "#8CD17D", "#F1CE63", "#86BCB6", "#FF9D9A", "#BAB0AC", "#FABFD2", "#D4A6C8", "#D7B5A6"]
+TABLEAU10 = [f"{int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)}" for h in TABLEAU10]   # as "r,g,b"
+BACKUP = [f"{int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)}" for h in BACKUP]
+NO_COMMUNITY = "190,190,190"      # only when every colour is taken
+MAX_CELLS = 30_000_000            # realizations x nodes^2 kept in memory
 
 
-def _apsp(n, src, dst):
-    """All-pairs hop distances of an undirected graph (inf when unreachable),
-    by a breadth-first search from every node at once."""
-    A = np.zeros((n, n), dtype=np.float32)
-    A[src, dst] = 1
-    A[dst, src] = 1
-    np.fill_diagonal(A, 0)
-    D = np.full((n, n), np.inf)
-    np.fill_diagonal(D, 0)
-    seen = np.eye(n, dtype=bool)
-    frontier = np.eye(n, dtype=np.float32)
-    for k in range(1, n):
-        nxt = (frontier @ A > 0) & ~seen
-        if not nxt.any():
-            break
-        D[nxt] = k
-        seen |= nxt
-        frontier = nxt.astype(np.float32)
+def adjust_dist(D):
+    """graphlayouts' adjust_dist on an N x n x n array: fills unreachable (inf)
+    entries in realization order, in place, so a filled value is what the
+    next realization sees as its previous one."""
+    D = np.array(D, dtype=float)
+    N, n = D.shape[0], D.shape[1]
+    # the next realization where each pair is reachable (from the original values)
+    nxt_v = np.full((N, n, n), np.inf)
+    nxt_i = np.zeros((N, n, n))
+    cur_v, cur_i = np.full((n, n), np.inf), np.zeros((n, n))
+    for k in range(N - 1, -1, -1):
+        nxt_v[k], nxt_i[k] = cur_v, cur_i
+        fin = np.isfinite(D[k])
+        cur_v = np.where(fin, D[k], cur_v)
+        cur_i = np.where(fin, k, cur_i)
+    for k in range(N):
+        bad = ~np.isfinite(D[k])
+        if not bad.any():
+            continue
+        nv, ni = nxt_v[k], nxt_i[k]
+        has_next = np.isfinite(nv)
+        if k == 0:
+            val = np.where(has_next, nv + 1, math.sqrt(n))
+        else:
+            last = D[k - 1]                       # already filled: always finite
+            with np.errstate(divide="ignore", invalid="ignore"):
+                beta = (k - (k - 1)) / (ni - (k - 1))
+                val = np.where(has_next, (1 - beta) * last + beta * nv + 1, last + 1)
+        D[k][bad] = val[bad]
     return D
 
 
-def _fill_unreachable(D):
-    finite = D[np.isfinite(D)]
-    big = (finite.max() if finite.size else 0) + 1
-    return np.where(np.isfinite(D), D, big)
-
-
-def _classical(D):
-    """Classical MDS (2 dimensions): the starting point."""
-    k = len(D)
-    J = np.eye(k) - 1.0 / k
-    B = -0.5 * J @ (D * D) @ J
-    w, V = np.linalg.eigh(B)
-    idx = np.argsort(w)[::-1][:2]
-    return V[:, idx] * np.sqrt(np.maximum(w[idx], 1e-9))
-
-
-def _smacof(D, W, X0, anchor=None, alpha=0.0, iters=100):
-    """Stress majorization: minimise (1 - alpha) * sum_{i<j} W_ij (D_ij - |x_i - x_j|)^2
-    + alpha * sum_i |x_i - anchor_i|^2 (Eq. 1-3 of the paper)."""
-    n = len(D)
-    X = X0.copy()
-    if n < 2:
-        return X
-    W = W.copy()
-    np.fill_diagonal(W, 0.0)
-    a = float(alpha) if anchor is not None else 0.0
-    wsum = (1 - a) * W.sum(1) + a
-    wsum[wsum == 0] = 1.0
-    prev = math.inf
-    for _ in range(iters):
-        diff = X[:, None, :] - X[None, :, :]
-        dist = np.hypot(diff[..., 0], diff[..., 1])
-        dist[dist < 1e-9] = 1e-9
-        B = W * D / dist
-        np.fill_diagonal(B, 0.0)
-        # Jacobi step: where every other node says this one should be, pulled toward its anchor
-        pull = a * anchor if (a and anchor is not None) else 0.0
-        X = ((1 - a) * (W @ X + B.sum(1)[:, None] * X - B @ X) + pull) / wsum[:, None]
-        s = float((W * (dist - D) ** 2).sum())
-        if abs(prev - s) < 1e-7 * max(s, 1.0):
-            break
-        prev = s
-    return X
+def norm_coords(X, lo=-0.5, hi=0.5):
+    """igraph::norm_coords: each axis scaled to [lo, hi] on its own."""
+    out = np.array(X, dtype=float)
+    for c in range(2):
+        a, b = out[:, c].min(), out[:, c].max()
+        out[:, c] = (lo + hi) / 2 if b - a < 1e-12 else lo + (out[:, c] - a) * (hi - lo) / (b - a)
+    return out
 
 
 def _components(adj):
-    """Connected components of a boolean adjacency matrix, as lists of indices."""
+    """Connected components of a boolean adjacency matrix, as sorted index lists."""
     n = len(adj)
     seen = np.zeros(n, bool)
     out = []
@@ -120,47 +119,71 @@ def _components(adj):
     return out
 
 
-def match_communities(labels, palette):
-    """Sect. 3.2 / 3.3.2: labels is N x n (a community id per node per
-    realization). Returns (stability per node, colour per node per realization,
-    the anchor nodes)."""
+def isolate_thresholds(W, N):
+    """compute_isolateThreshold: the first t (1..N) at which a node, keeping only
+    pairs counted at least t times, has no partner (N + 1 if it never does)."""
+    best = W.max(1) if len(W) > 1 else np.zeros(len(W), dtype=np.int64)
+    return np.minimum(best + 1, N + 1)
+
+
+def match_communities(labels, linked, palette=None):
+    """helper-nodeColoring.R. labels: N x n community ids; linked: N x n x n,
+    whether a pair is joined by an edge in each realization. Returns (isolate
+    threshold per node, colour per node per realization, anchor nodes in rank
+    order)."""
+    palette = list(palette or TABLEAU10 + BACKUP)
     N, n = labels.shape
-    W = np.zeros((n, n), dtype=np.int64)
-    for row in labels:
-        W += row[:, None] == row[None, :]
+    W = np.zeros((n, n), dtype=np.int64)            # create_coCommunityEdgelist
+    for row, L in zip(labels, linked):
+        W += (row[:, None] == row[None, :]) & L
     np.fill_diagonal(W, 0)
-    stability = W.max(1) if n > 1 else np.zeros(n, dtype=np.int64)
-    anchors = []                                   # in the order they got colours
-    has = np.zeros(n, bool)
-    for t in range(1, N + 1):
-        for comp in _components(W >= t):
-            if len(comp) < 2 or has[comp].any():
-                continue
-            best = max(comp, key=lambda i: (stability[i], -i))
-            anchors.append(best)
-            has[best] = True
-    col = {a: palette[k % len(palette)] for k, a in enumerate(anchors)}
-    rank = {a: (stability[a], -a) for a in anchors}
+    T = isolate_thresholds(W, N)
+    colour = {}                                      # assign_nodeColors
+    vault = list(palette)
+    for t in range(1, int(T.max()) + 1):
+        comps = _components(W >= t)
+        if len(comps) == n:
+            break
+        reps = []
+        for comp in comps:
+            if len(comp) > 1:
+                rep = max(comp, key=lambda i: (T[i], -i))
+                reps.append((T[rep], rep))
+        for _score, rep in sorted(reps, key=lambda r: -r[0]):      # stable: most stable first
+            if rep not in colour and vault:
+                colour[rep] = vault.pop(0)
+    anchors = sorted(colour, key=lambda i: (-T[i], i))
+    unused = [c for c in palette if c not in colour.values()]
     frames = []
-    for row in labels:
-        lab_col = {}
-        for c in set(row.tolist()):
-            members = np.nonzero(row == c)[0]
-            inside = [a for a in anchors if a in set(members.tolist())]
-            lab_col[c] = col[max(inside, key=lambda a: rank[a])] if inside else NO_COMMUNITY
-        frames.append([lab_col[c] for c in row.tolist()])
-    return stability, frames, anchors
+    for row in labels:                               # assign_colorToSingleNetwork
+        node_col = [None] * n
+        comms = {}
+        for i, c in enumerate(row.tolist()):
+            comms.setdefault(c, []).append(i)
+        for a in anchors:
+            if node_col[a] is None:
+                for i in comms[row[a]]:
+                    node_col[i] = colour[a]
+        free = list(unused)
+        rest = [m for m in comms.values() if node_col[m[0]] is None]
+        for m in sorted(rest, key=lambda m: -max(T[i] for i in m)):
+            c = free.pop(0) if free else NO_COMMUNITY
+            for i in m:
+                node_col[i] = c
+        frames.append(node_col)
+    return T, frames, anchors
 
 
 class NetHOPs:
     """An animation of sampled realizations of a graph whose edges are
     uncertain (see netHOPs). .play(), .pause(), .show(k) and .stop() (puts the
-    graph back); .alpha (layout anchoring, 0..1) and .speed (seconds per
-    realization) can be changed while it plays; .frame is the realization
+    graph back); .alpha (layout anchoring, 0..1), .speed (seconds per
+    realization) and .tween (0..1, the share of it spent changing) can be
+    changed while it plays; .frame is the realization
     shown; .values(f) gives f(realization) for each one, where f takes a
     networkx graph, e.g. h.values(nx.density)."""
 
-    def __init__(self, session, prob, samples, alpha, speed, seed, communities, hulls, length):
+    def __init__(self, session, prob, samples, alpha, speed, seed, communities, hulls, length, tween=0.4):
         import networkx as nx
         g = session.graph
         self._s = session
@@ -175,41 +198,50 @@ class NetHOPs:
             raise GuessError("edge probabilities must be between 0 and 1")
         self.p = p
         self.N = N = max(1, int(samples))
+        if N * n * n > MAX_CELLS:
+            raise GuessError(f"netHOPs keeps every realization's distances: {N} realizations of {n} nodes is "
+                             f"too many; use fewer samples= (at most {MAX_CELLS // (n * n)})")
         rng = np.random.default_rng(seed)
         self.kept = rng.random((N, m)) < p              # realization x edge
         src = np.array([idx[e._n1._id] for e in self.edges], dtype=np.intp)
         dst = np.array([idx[e._n2._id] for e in self.edges], dtype=np.intp)
         loops = src == dst
-        Ds = []
-        for k in range(N):
-            keep = self.kept[k] & ~loops
-            Ds.append(_fill_unreachable(_apsp(n, src[keep], dst[keep])))
-        self.D = np.array(Ds)                           # N x n x n
+        self.D = adjust_dist([_apsp(n, src[self.kept[k] & ~loops], dst[self.kept[k] & ~loops]) for k in range(N)])
         mean, var = self.D.mean(0), self.D.var(0)
         with np.errstate(divide="ignore"):
-            Wref = np.where(mean > 0, 1.0 / (mean * mean) / (1.0 + var), 0.0)
-        self.reference = _smacof(mean, Wref, _classical(mean), iters=300)
-        self.length = float(length)
+            Wref = np.where(mean > 0, 1.0 / (mean * mean), 0.0) + 1.0 / (1.0 + var)
+        np.fill_diagonal(Wref, 0.0)
+        union = _apsp(n, src[(p > 0) & ~loops], dst[(p > 0) & ~loops])
+        finite = union[np.isfinite(union)]
+        union[~np.isfinite(union)] = (finite.max() if finite.size else 0) + 1
+        start = _classical(union) + rng.uniform(-0.1, 0.1, (n, 2))
+        self.reference = stress_major(start, Wref, mean)
+        # the box every realization is scaled into: about the reference's own size
+        self.length = float(length) * max(2.0, float(mean.max()))
         self._layouts = {}
         self.communities = bool(communities)
         self.colors = None
         if self.communities:
             labels = np.zeros((N, n), dtype=np.int64)
+            linked = np.zeros((N, n, n), dtype=bool)
             for k in range(N):
+                keep = self.kept[k] & ~loops
+                linked[k, src[keep], dst[keep]] = True
+                linked[k, dst[keep], src[keep]] = True
                 G = nx.Graph()
                 G.add_nodes_from(range(n))
                 keep = self.kept[k] & ~loops
                 G.add_edges_from(zip(src[keep].tolist(), dst[keep].tolist()))
                 for c, members in enumerate(nx.community.louvain_communities(G, seed=int(seed) + k)):
                     labels[k, list(members)] = c
-            palette = colors.distinctColors(10)
-            self.stability, self.colors, self.anchors = match_communities(labels, palette)
+            self.threshold, self.colors, self.anchors = match_communities(labels, linked)
         else:
-            self.stability = np.zeros(n, dtype=np.int64)
+            self.threshold = np.ones(n, dtype=np.int64)
             self.anchors = []
         self._src, self._dst, self._loops = src, dst, loops
         self._alpha = min(1.0, max(0.0, float(alpha)))
         self._speed = max(0.05, float(speed))
+        self._tween = min(1.0, max(0.0, float(tween)))
         self.frame = 0
         self._timer = None
         self._hull_shape = hulls
@@ -218,7 +250,7 @@ class NetHOPs:
         g.addNodeField("hops_stability", DOUBLE, 0.0)
         g.addEdgeField("hops_frequency", DOUBLE, 0.0)
         for i, nd in enumerate(self.nodes):
-            nd.hops_stability = float(self.stability[i]) / N
+            nd.hops_stability = (float(self.threshold[i]) - 1) / N
         for j, e in enumerate(self.edges):
             e.hops_frequency = float(self.kept[:, j].mean())
         self._label = None
@@ -230,11 +262,15 @@ class NetHOPs:
         if key not in self._layouts:
             n = len(self.nodes)
             out = np.zeros((self.N, n, 2))
+            prev = self.reference
             for k in range(self.N):
                 Dk = self.D[k]
                 with np.errstate(divide="ignore"):
                     Wk = np.where(Dk > 0, 1.0 / (Dk * Dk), 0.0)
-                out[k] = self.reference if key >= 1 else _smacof(Dk, Wk, self.reference, self.reference, key, iters=60)
+                # layout_as_dynamic: a plain stress layout from the previous one, blended with the reference
+                X = self.reference if key >= 1 else stress_major(prev, Wk, Dk)
+                prev = (1 - key) * X + key * self.reference
+                out[k] = norm_coords(prev)
             self._layouts[key] = out
         return self._layouts[key]
 
@@ -261,6 +297,7 @@ class NetHOPs:
         for i, c in enumerate(self.colors[k] if self.colors else []):
             if c != NO_COMMUNITY:
                 groups.setdefault(c, []).append(self.nodes[i])
+        groups = {c: m for c, m in groups.items() if len(m) > 1}     # no shape around a lone node
         for c, h in list(self._hulls.items()):
             if c not in groups:
                 view.hulls.pop(h._id, None)
@@ -295,6 +332,7 @@ class NetHOPs:
             if self._timer is None:
                 return
             self.show(self.frame + 1)
+            self._stage()
             self._s.flush()
         self._timer = self._s.gui.add_timer(tick, self._speed, True)
 
@@ -332,6 +370,24 @@ class NetHOPs:
     def alpha(self, value):
         self._alpha = min(1.0, max(0.0, float(value)))
         self.show(self.frame)
+
+    def _stage(self):
+        """Animate the change just made (not in the R prototype, which jumps): edges
+        that vanish fade out in the first third, nodes glide, new edges fade in
+        in the last third, over `tween` of the frame's time."""
+        if self._tween > 0:
+            self._s.pending_morph = {"duration": self._tween * self._speed * 1000,
+                                     "nodeAppearAfter": 2 / 3, "nodeDisappearBy": 1 / 3,
+                                     "edgeAppearAfter": 2 / 3, "edgeDisappearBy": 1 / 3,
+                                     "colorStep": True}         # community colours switch, never blend
+
+    @property
+    def tween(self):
+        return self._tween
+
+    @tween.setter
+    def tween(self, value):
+        self._tween = min(1.0, max(0.0, float(value)))
 
     @property
     def speed(self):
@@ -395,7 +451,8 @@ def _resolve(g, probability):
 
 
 def install(session):
-    def netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60):
+    def netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60,
+                tween=0.4):
         """netHOPs(probability) animates network hypothetical outcome plots
         (Zhang, Adar & Hullman 2021): when each edge exists only with some
         probability, it samples `samples` realizations (each edge kept
@@ -404,14 +461,20 @@ def install(session):
         an isolate, a community. probability= an edge field (or its name), a
         number, or a function of an edge; by default a field named
         probability, prob or p, or weight if it lies between 0 and 1.
-        alpha= anchors the layout (0: each realization laid out on its own,
-        1: nodes never move; the paper's aggregated stress layout), speed=
-        seconds per realization. communities=true colours Louvain communities
-        matched across realizations (the same community keeps its colour,
-        grey: no stable community); hulls="hull", "blob" or "bubble" also
-        draws a shape around each. Stores hops_stability (how consistently a
-        node shares a community, 0..1) and hops_frequency (the share of
-        realizations an edge is in). Returns the animation: .play(), .pause(),
+        alpha= anchors the layout: each realization's stress layout is blended
+        with a reference layout of the average distances, (1 - alpha) *
+        own + alpha * reference (0: each on its own, 1: nodes never move).
+        speed= seconds per realization. tween= the share of each realization's
+        time spent changing to it (0.4): vanishing edges fade out, nodes
+        glide, new edges fade in, so it's clearer what changed; 0 jumps, as
+        the authors' prototype did. communities=true colours Louvain
+        communities matched across realizations, so the same community keeps
+        its colour (Tableau 10); hulls="hull", "blob" or "bubble" also draws a
+        shape around each. Stores hops_stability (0..1: how many
+        realizations a node stays linked to and in a community with its most
+        constant partner) and hops_frequency (the share of realizations an
+        edge is in). Follows the authors' R code and graphlayouts'
+        layout_as_dynamic. Returns the animation: .play(), .pause(),
         .show(k), .stop() (puts the graph back), .alpha, .speed, and
         .values(f) for a statistic's distribution, e.g. h.values(nx.density)."""
         g = session.graph
@@ -419,7 +482,7 @@ def install(session):
         old = getattr(session, "_nethops", None)
         if old is not None:
             old.stop()
-        h = NetHOPs(session, prob, samples, alpha, speed, seed, communities, hulls, length)
+        h = NetHOPs(session, prob, samples, alpha, speed, seed, communities, hulls, length, tween)
         session._nethops = h
         h.show(0)
         session.ns["center"]()

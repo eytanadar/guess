@@ -122,6 +122,8 @@ export interface Morph {
   duration: number;
   nodeAppearAfter: number; nodeDisappearBy: number;
   edgeAppearAfter: number; edgeDisappearBy: number;
+  /** colours switch halfway instead of blending (categories, e.g. NetHOPs communities) */
+  colorStep?: boolean;
 }
 
 /** children: containers (tabs, tab, group, row, column) */

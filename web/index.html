@@ -169,6 +169,7 @@
 <button role="menuitem" data-run="jkkLayout()" title="the 2006 JUNG version (jkkLayout())">Kamada–Kawai (JUNG)</button>
 <button role="menuitem" data-run="sgdLayout()" title="stress layout by stochastic gradient descent (sgdLayout())">Stress (SGD)</button>
 <button role="menuitem" data-run="neatoLayout()" title="Graphviz neato (neatoLayout())">Stress (neato)</button>
+<button role="menuitem" data-run="backboneLayout()" title="lay out the most embedded edges: hidden groups in a hairball come apart (backboneLayout())">Backbone (hidden groups)</button>
 <button role="menuitem" data-run="mdsLayout()" title="multidimensional scaling (mdsLayout())">MDS</button>
 <button role="menuitem" data-run="umapLayout()" title="tight, well-separated islands for clusters (umapLayout())">UMAP (clusters apart)</button>
 </div></div>
@@ -182,6 +183,7 @@
 <button role="menuitem" data-run='elkLayout("mrtree")' title="Eclipse Layout Kernel tree (elkLayout(&quot;mrtree&quot;))">Tree (ELK)</button>
 <button role="menuitem" data-run-sel="radialLayout({first})" data-run-none="radialLayout(g.nodes[0])" title="radialLayout: rings around a node by distance">Radial around selection</button>
 <button role="menuitem" data-run-sel="twopiLayout({first})" data-run-none="twopiLayout()" title="twopiLayout: Graphviz rings around a root">Rings around selection (twopi)</button>
+<button role="menuitem" data-run-sel="focusLayout({first})" data-run-none="focusLayout(highest(degree, 1)[0])" title="focusLayout: rings by distance from the selected node, arranged by stress so every edge reads">Focus rings around selection</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Circles and groups</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -190,6 +192,7 @@
 <button role="menuitem" data-run="ciseLayout(louvainClusters())" title="each community on its own circle (ciseLayout(louvainClusters()))">Communities as circles (CiSE)</button>
 <button role="menuitem" data-run="dualCircleLayout()" title="the busiest nodes on an inner circle (dualCircleLayout())">Hubs inside, the rest outside</button>
 <button role="menuitem" data-run="concentricLayout(degree)" title="the best-connected nodes in the middle (concentricLayout(degree))">Rings by degree</button>
+<button role="menuitem" data-run-field="centralityLayout({field})" data-numeric title="the higher a node's value, the nearer the centre, arranged by stress (asks for the field)">Distance from centre by a field…</button>
 <button role="menuitem" data-run="hiveLayout()" title="nodes on radial axes by role (hiveLayout())">Hive plot</button>
 <button role="menuitem" data-run="lombardiLayout()" title="circular-arc edges leaving each node at nearly equal angles (lombardiLayout())">Lombardi-style (arcs, even angles)</button>
 <button role="menuitem" data-run="motifLayout()" title="rings for cycles, stars for hubs, grids for twins (motifLayout())">By structure (motifs)</button>
@@ -200,6 +203,7 @@
 <button role="menuitem" data-run-field="bipartiteLayout({field})" title="a two-mode network: one row per value (asks for the field)">Two rows…</button>
 <button role="menuitem" data-run-field="multipartiteLayout({field})" title="one column per value, ordered to reduce crossings (asks for the field)">Columns…</button>
 <button role="menuitem" data-run-field="orderedLayout({field})" data-numeric title="one axis fixed by a numeric field, ForceAtlas2 on the other (asks for the field)">Ordered along x…</button>
+<button role="menuitem" data-run-field="constrainedStressLayout(x={field})" data-numeric title="one axis fixed by a numeric field, stress on the other: a timeline that still reads as a network (asks for the field)">Along x by a field, stress…</button>
 <button role="menuitem" data-run-field="scatterLayout({field}, {field2})" data-numeric title="two numeric fields as x and y (asks for the field)">Scatter plot…</button>
 <button role="menuitem" data-run-field="circlePackLayout({field})" title="nodes packed into labelled circles by a field (asks for the field)">Nested circles…</button>
 <button role="menuitem" data-run-field="isometricLayout({field})" title="the current layout in tilted layers by a field (asks for the field)">Stacked layers…</button>

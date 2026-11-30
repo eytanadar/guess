@@ -922,6 +922,10 @@ stopLayout()
 | `sugiyamaLayout()`, `dagLayout()` | layered drawing for hierarchies |
 | `treeLayout(root)` | a tree (`horizontal=true` for left to right) |
 | `radialLayout(v1)` | rings around a node by distance |
+| `focusLayout(v1)` | rings around a node by distance, arranged by stress so every edge reads, not just a tree; `group=` keeps each group in its own sector (graphlayouts) |
+| `centralityLayout(field)` | the higher a node's value (degree, pagerank, …), the nearer the centre, angles arranged by stress; `group=` as above (graphlayouts) |
+| `constrainedStressLayout(x=field)` | one axis fixed by a field, stress on the other (`y=` for upwards) (graphlayouts) |
+| `backboneLayout(keep=0.2)` | lays out only the most embedded edges, so hidden groups in a hairball come apart; marks them in the edge field `backbone` (graphlayouts) |
 | `circleLayout()` | a circle; `circleLayout(dept)` makes one circle per group |
 | `hiveLayout(axis, position)` | a hive plot (below) |
 | `scatterLayout(x, y)` | a scatter plot of two fields |
@@ -1031,6 +1035,27 @@ colorize(motif)
 motifLayout(outline=true, spacing=40)
 removeConvexHulls()
 ```
+
+**Around a node, by a value, along an axis.** Four layouts ported from the
+graphlayouts R package (David Schoch) are built on stress majorization,
+so linked nodes stay near each other while one thing is held fixed:
+
+```python
+focusLayout(v1)                        # rings by distance from v1
+focusLayout(v1, group=dept)            # ... each department in its own sector
+centralityLayout(pagerank)             # nearer the centre, the higher the pagerank
+constrainedStressLayout(x=degree)      # x from degree, y by stress
+backboneLayout()                       # the groups hidden in a hairball
+(backbone == false).color = '200,200,200,60'
+gemLayout()
+```
+
+`focusLayout` and `centralityLayout` (Brandes and Pich's radial layouts)
+differ from `radialLayout` and `concentricLayout` in that every edge
+counts, not just a spanning tree or a ring. `backboneLayout` (Nocaj,
+Ortmann and Brandes) weights each edge by the quadrangles it is part of,
+keeps the strongest share (`keep=`) plus the edges of every maximum
+spanning tree, and lays out just those; the other edges are still drawn.
 
 `orderedLayout` suits anything with an order, such as citations by year
 or events by step, and works like Gephi's Ordered Layout and Event Graph
@@ -2009,21 +2034,35 @@ Without one, `netHOPs` uses a field named `probability`, `prob` or `p`, or
 
 **Layout.** NetHOPs first finds a reference layout, by stress
 majorization on each pair's average shortest path across all versions;
-pairs whose distance varies little count more. Each version is then laid
-out near that reference. `alpha=` sets how near: 1 keeps every node in
-place, so only the edges change; 0 lays each version out on its own; the
-default 0.5 lets nodes move a little. Layouts are kept for each alpha, so
-changing it while the animation plays is quick.
+pairs whose distance varies little count more. Each version gets its own
+stress layout, which is then blended with the reference: `alpha=` is the
+reference's share. 1 keeps every node in place, so only the edges change;
+0 lays each version out on its own; the default 0.5 lets nodes move a
+little. Layouts are kept for each alpha, so changing it while the
+animation plays is quick. This follows the authors' R code, which uses the
+`layout_as_dynamic` layout of the graphlayouts package.
 
 **Communities.** Each version is split into communities (Louvain), and the
 communities are matched across versions, so the same community keeps its
-colour even though Louvain numbers it differently each time. Nodes in a
-community that has no stable core are grey. `hulls="hull"`, `"blob"` or
+colour even though Louvain numbers it differently each time. A community
+that appears only in some versions gets one of the colours left over. (The
+study used exact modularity optimization, which only works on very small
+graphs; GUESS uses Louvain.) `hulls="hull"`, `"blob"` or
 `"bubble"` also draws a shape around each community. `hops_stability` (0
-to 1) says how consistently a node shares a community with the same others,
-and `hops_frequency` the share of versions an edge appears in.
+to 1) says in how many versions a node stays linked to, and in one
+community with, its most constant partner, and `hops_frequency` the share
+of versions an edge appears in.
+
+**Transitions.** By default each change is staged over the first 40% of a
+version's time (`tween=0.4`): edges that vanish fade out first, the nodes
+glide to their new places and switch colour halfway, and the new edges fade
+in last, so it's easier to see what changed. `tween=0` jumps from one
+version to the next, as the authors' prototype did. `morph()` between
+saved states (section 11) stages edges and nodes that are shown or hidden
+in the same way.
 
 ```python
+h.tween = 0.7               # slower, clearer changes
 h.alpha = 1                 # hold the nodes still
 h.speed = 0.3               # seconds per version
 h.pause(); h.show(12); h.play()

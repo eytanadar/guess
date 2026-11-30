@@ -470,9 +470,11 @@ export class Renderer {
       } else {
         n.x = lerp(from.x, to.x, k); n.y = lerp(from.y, to.y, k);
         n.w = lerp(from.w, to.w, k); n.h = lerp(from.h, to.h, k);
-        n.c = lerpColor(from.c, to.c, k);
+        n.c = a.m.colorStep ? (k < 0.5 ? from.c : to.c) : lerpColor(from.c, to.c, k);
         n.v = from.v || to.v;
-        n.a = fresh ? to.a * (1 - fade(t, a.m.nodeAppearAfter, 1)) : lerp(from.v ? from.a : 0, to.v ? to.a : 0, k);
+        // coming (or shown) late in the animation, going (or hidden) early: a staged transition
+        n.a = fresh || (!from.v && to.v) ? to.a * (1 - fade(t, a.m.nodeAppearAfter, 1))
+          : from.v && !to.v ? from.a * fade(t, 0, a.m.nodeDisappearBy) : lerp(from.a, to.a, k);
       }
     }
     for (const [id, { from, to, fresh }] of a.edges) {
@@ -484,7 +486,8 @@ export class Renderer {
         e.w = lerp(from.w, to.w, k);
         e.c = lerpColor(from.c, to.c, k);
         e.v = from.v || to.v;
-        e.a = fresh ? to.a * (1 - fade(t, a.m.edgeAppearAfter, 1)) : lerp(from.v ? from.a : 0, to.v ? to.a : 0, k);
+        e.a = fresh || (!from.v && to.v) ? to.a * (1 - fade(t, a.m.edgeAppearAfter, 1))
+          : from.v && !to.v ? from.a * fade(t, 0, a.m.edgeDisappearBy) : lerp(from.a, to.a, k);
       }
     }
     this.invalidate(true);

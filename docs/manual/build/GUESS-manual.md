@@ -922,6 +922,10 @@ stopLayout()
 | `sugiyamaLayout()`, `dagLayout()` | layered drawing for hierarchies |
 | `treeLayout(root)` | a tree (`horizontal=true` for left to right) |
 | `radialLayout(v1)` | rings around a node by distance |
+| `focusLayout(v1)` | rings around a node by distance, arranged by stress so every edge reads, not just a tree; `group=` keeps each group in its own sector (graphlayouts) |
+| `centralityLayout(field)` | the higher a node's value (degree, pagerank, …), the nearer the centre, angles arranged by stress; `group=` as above (graphlayouts) |
+| `constrainedStressLayout(x=field)` | one axis fixed by a field, stress on the other (`y=` for upwards) (graphlayouts) |
+| `backboneLayout(keep=0.2)` | lays out only the most embedded edges, so hidden groups in a hairball come apart; marks them in the edge field `backbone` (graphlayouts) |
 | `circleLayout()` | a circle; `circleLayout(dept)` makes one circle per group |
 | `hiveLayout(axis, position)` | a hive plot (below) |
 | `scatterLayout(x, y)` | a scatter plot of two fields |
@@ -1031,6 +1035,27 @@ colorize(motif)
 motifLayout(outline=true, spacing=40)
 removeConvexHulls()
 ```
+
+**Around a node, by a value, along an axis.** Four layouts ported from the
+graphlayouts R package (David Schoch) are built on stress majorization,
+so linked nodes stay near each other while one thing is held fixed:
+
+```python
+focusLayout(v1)                        # rings by distance from v1
+focusLayout(v1, group=dept)            # ... each department in its own sector
+centralityLayout(pagerank)             # nearer the centre, the higher the pagerank
+constrainedStressLayout(x=degree)      # x from degree, y by stress
+backboneLayout()                       # the groups hidden in a hairball
+(backbone == false).color = '200,200,200,60'
+gemLayout()
+```
+
+`focusLayout` and `centralityLayout` (Brandes and Pich's radial layouts)
+differ from `radialLayout` and `concentricLayout` in that every edge
+counts, not just a spanning tree or a ring. `backboneLayout` (Nocaj,
+Ortmann and Brandes) weights each edge by the quadrangles it is part of,
+keeps the strongest share (`keep=`) plus the edges of every maximum
+spanning tree, and lays out just those; the other edges are still drawn.
 
 `orderedLayout` suits anything with an order, such as citations by year
 or events by step, and works like Gephi's Ordered Layout and Event Graph
@@ -1981,6 +2006,70 @@ Without a colour, a message is white on a dark background and near-black
 on a light one, so it stands out from nodes and edges of any colour.
 Printed in the console, a message is linked to its route: hover it to
 highlight the nodes and edges it travels.
+
+## 11.4 Uncertain edges: NetHOPs
+
+Sometimes each edge only *might* exist: a tie reported by some of the
+people asked, a predicted link, an interaction seen by chance. Drawing
+such edges thin or faint makes it hard to judge anything that depends on
+many of them at once, such as a path, an isolate or a community.
+**Network hypothetical outcome plots** (NetHOPs; Zhang, Adar and Hullman,
+2021) show the uncertainty as frequency instead. `netHOPs` samples many
+possible versions of the graph (each edge kept with its probability) and
+plays them one after another. You judge how likely something is by how
+often you see it.
+
+```python
+makeFromGDF("karate.gdf")
+import random
+random.seed(2)
+Edge.p = 0.0
+for e in g.edges: e.p = random.uniform(0.35, 0.95)   # each edge's probability
+h = netHOPs(p, samples=50, speed=1)
+```
+
+The probability can be an edge field, a number, or a function of an edge.
+Without one, `netHOPs` uses a field named `probability`, `prob` or `p`, or
+`weight` if its values lie between 0 and 1.
+
+**Layout.** NetHOPs first finds a reference layout, by stress
+majorization on each pair's average shortest path across all versions;
+pairs whose distance varies little count more. Each version gets its own
+stress layout, which is then blended with the reference: `alpha=` is the
+reference's share. 1 keeps every node in place, so only the edges change;
+0 lays each version out on its own; the default 0.5 lets nodes move a
+little. Layouts are kept for each alpha, so changing it while the
+animation plays is quick. This follows the authors' R code, which uses the
+`layout_as_dynamic` layout of the graphlayouts package.
+
+**Communities.** Each version is split into communities (Louvain), and the
+communities are matched across versions, so the same community keeps its
+colour even though Louvain numbers it differently each time. A community
+that appears only in some versions gets one of the colours left over. (The
+study used exact modularity optimization, which only works on very small
+graphs; GUESS uses Louvain.) `hulls="hull"`, `"blob"` or
+`"bubble"` also draws a shape around each community. `hops_stability` (0
+to 1) says in how many versions a node stays linked to, and in one
+community with, its most constant partner, and `hops_frequency` the share
+of versions an edge appears in.
+
+**Transitions.** By default each change is staged over the first 40% of a
+version's time (`tween=0.4`): edges that vanish fade out first, the nodes
+glide to their new places and switch colour halfway, and the new edges fade
+in last, so it's easier to see what changed. `tween=0` jumps from one
+version to the next, as the authors' prototype did. `morph()` between
+saved states (section 11) stages edges and nodes that are shown or hidden
+in the same way.
+
+```python
+h.tween = 0.7               # slower, clearer changes
+h.alpha = 1                 # hold the nodes still
+h.speed = 0.3               # seconds per version
+h.pause(); h.show(12); h.play()
+import networkx as nx
+plotHistogram(h.values(nx.density))   # how density varies across the versions
+h.stop()                    # put the graph back
+```
 
 \newpage
 
@@ -3258,6 +3347,18 @@ nodes (by node or name), as addEdge does.
 
 Color edges the average of their endpoint colors (all edges by default).
 
+### `backboneLayout(keep=0.2, length=50)`
+
+backboneLayout() lays the graph out by its backbone, the edges most
+embedded in dense groups (quadrilateral Simmelian backbone, Nocaj,
+Ortmann & Brandes 2015; graphlayouts' layout_as_backbone): edges are
+weighted by the quadrangles they're in, re-weighted by how much their
+ends' strongest neighbours overlap, and the strongest `keep` share
+(0.2) plus every maximum spanning tree is laid out by stress. Hidden
+groups in a hairball come apart. Every edge stays drawn; the edge
+field backbone says which ones shaped the layout, e.g.
+(backbone == false).color = '200,200,200,60'.
+
 ### `bowTie(name='bowtie')`
 
 bowTie() splits a directed network the way the Web was described in
@@ -3273,6 +3374,18 @@ Undirected edges count both ways.
 ### `center(*d)`
 
 center() fits the whole graph; center(seq) zooms to the given elements.
+
+### `centralityLayout(field='degree', group=None, shrink=10, length=50)`
+
+centralityLayout(field) puts the node with the highest value of a
+numeric field (degree, pagerank, betweenness, ...) in the centre and
+every other node at a distance that grows as its value falls, then
+arranges the angles by stress so linked nodes stay near each other
+(Brandes & Pich 2011, graphlayouts' layout_with_centrality). Unlike
+concentricLayout, the radius follows the value exactly instead of a
+few rings. group= a node field keeps each group in its own angular
+sector, shrink= degrees of gap between sectors (10); length= pixels
+per hop (sets the overall size).
 
 ### `clearMessages()`
 
@@ -3340,6 +3453,15 @@ Everything (nodes if seq has nodes, edges if it has edges) not in seq.
 
 removeDisconnected, removeSelfLoops, then alternate removeLeaves and
 shortcutNodes until nothing changes. Returns [removed, added].
+
+### `constrainedStressLayout(x=None, y=None, length=50)`
+
+constrainedStressLayout(x=year) puts every node at its value of a
+numeric field along one axis (x= left to right, or y= upwards) and
+arranges the other axis by stress, so it reads as a timeline or a
+ranking and still as a network (graphlayouts'
+layout_with_constrained_stress). The field's range is spread over as
+many hops as the graph is wide; length= pixels per hop.
 
 ### `copyNode(template, name, **extra)`
 
@@ -3552,6 +3674,17 @@ log=true, fit=true) draws the fit.
 ### `floatRange(a, b, inc)`
 
 Like range() but for floats.
+
+### `focusLayout(node, group=None, shrink=10, length=50)`
+
+focusLayout(node) puts node in the centre and every other node on a
+ring at its distance (in hops) from it, arranging each ring by stress
+so the whole graph stays readable, not just a spanning tree (Brandes &
+Pich 2011, graphlayouts' layout_with_focus). group= a node field keeps
+each group in its own angular sector, shrink= degrees of gap between
+sectors (10). length= the least pixels per hop; the rings are spread
+further when needed so every ring has room for its nodes. Nodes not
+connected to the focus stay where they are.
 
 ### `geoDistance(name='km', lat=None, lon=None)`
 
@@ -3976,6 +4109,33 @@ field saying which side each node is on; rows= names one side
 (default: the first value). Returns (NODF, NODF of the rows, NODF of
 the columns). Compare with a randomised network (rewire()) to judge
 whether a value is high.
+
+### `netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60, tween=0.4)`
+
+netHOPs(probability) animates network hypothetical outcome plots
+(Zhang, Adar & Hullman 2021): when each edge exists only with some
+probability, it samples `samples` realizations (each edge kept
+independently with its probability) and shows them one after another,
+so you judge uncertainty by how often things appear: an edge, a path,
+an isolate, a community. probability= an edge field (or its name), a
+number, or a function of an edge; by default a field named
+probability, prob or p, or weight if it lies between 0 and 1.
+alpha= anchors the layout: each realization's stress layout is blended
+with a reference layout of the average distances, (1 - alpha) *
+own + alpha * reference (0: each on its own, 1: nodes never move).
+speed= seconds per realization. tween= the share of each realization's
+time spent changing to it (0.4): vanishing edges fade out, nodes
+glide, new edges fade in, so it's clearer what changed; 0 jumps, as
+the authors' prototype did. communities=true colours Louvain
+communities matched across realizations, so the same community keeps
+its colour (Tableau 10); hulls="hull", "blob" or "bubble" also draws a
+shape around each. Stores hops_stability (0..1: how many
+realizations a node stays linked to and in a community with its most
+constant partner) and hops_frequency (the share of realizations an
+edge is in). Follows the authors' R code and graphlayouts'
+layout_as_dynamic. Returns the animation: .play(), .pause(),
+.show(k), .stop() (puts the graph back), .alpha, .speed, and
+.values(f) for a statistic's distribution, e.g. h.values(nx.density).
 
 ### `ninverse(seq)`
 
@@ -7154,6 +7314,40 @@ encircle(dept == 'dept1', 'bubble')
 ```python
 useModel("ollama", "llama3.2")
 # then type a request and press Option/Alt+Enter
+```
+
+**Rings around a node**
+
+```python
+focusLayout(v1)
+focusLayout(v1, group=dept)
+```
+
+**Nearer the centre by a value**
+
+```python
+centralityLayout(pagerank)
+```
+
+**A timeline that still reads as a network**
+
+```python
+constrainedStressLayout(x=degree)
+```
+
+**Find hidden groups in a hairball**
+
+```python
+backboneLayout()
+(backbone == false).color = '200,200,200,60'
+```
+
+**Uncertain edges as an animation (NetHOPs)**
+
+```python
+h = netHOPs(p, samples=50)
+h.alpha = 1
+h.stop()
 ```
 
 **Send a message along edges**
