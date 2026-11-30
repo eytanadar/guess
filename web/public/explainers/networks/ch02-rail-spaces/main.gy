@@ -48,19 +48,18 @@ for e in g.edges:
         TRAINS.add_edge(e.node1.name, e.node2.name, route=e.route)
 BIP = nx.Graph([(e.node1.name, e.node2.name) for e in g.edges if e.kind == "member"])
 
-for e in g.edges:
-    e.color = COLOUR[e.route]
+g.edges.color = route.map(COLOUR)
 for n in g.nodes:
     n.labelvisible = true
     if n.kind == "line":
         n.color = COLOUR[n.name[:-5]]
         n.style = "square"
-        n.width = n.height = 26
+        n.size = 26
         n.label = n.name[:-5] + " line"
     else:
         n.color = "250,250,250"
         n.strokecolor = "60,60,60"
-        n.width = n.height = 14
+        n.size = 14
 saveState("map")
 
 # the bipartite drawing: lines in a row above the stations, in the order of their mean position
@@ -74,36 +73,35 @@ saveState("bipartite")
 morph("map", 0)
 
 VIEWS = {"Stops in sequence": "stop", "One train between them": "train", "Stations and lines (bipartite)": "member"}
-view = ["stop"]
+view = "stop"
 ends = []
 
 
 def show(choice):
-    view[0] = VIEWS[choice]
-    morph("bipartite" if view[0] == "member" else "map", 800)
+    global view
+    view = VIEWS[choice]
+    morph("bipartite" if view == "member" else "map", 800)
     repaint()
 
 
 def repaint():
-    kinds = ("stop", "train") if view[0] == "train" else (view[0],)
+    kinds = ("stop", "train") if view == "train" else (view,)
     for e in g.edges:
         e.visible = e.kind in kinds
-        e.width = 3 if view[0] == "stop" else 1.6
-        e.color = COLOUR[e.route] if view[0] != "train" else COLOUR[e.route] + ",140"
+        e.width = 3 if view == "stop" else 1.6
+        e.color = COLOUR[e.route] if view != "train" else COLOUR[e.route] + ",140"
     for n in g.nodes:
-        n.visible = n.kind == "station" or view[0] == "member"
+        n.visible = n.kind == "station" or view == "member"
         if n.kind == "station":
             n.color = "30,30,30" if n in ends else "250,250,250"
     if len(ends) == 2:
         a, b = ends[0].name, ends[1].name
-        net = {"stop": STOPS, "train": TRAINS, "member": BIP}[view[0]]
+        net = {"stop": STOPS, "train": TRAINS, "member": BIP}[view]
         path = nx.shortest_path(net, a, b)
         for u, v in zip(path, path[1:]):
-            for e in g.edges:
-                if e.kind in kinds and {e.node1.name, e.node2.name} == {u, v}:
-                    e.width = 6
-                    e.color = "30,30,30"
-                    break
+            e = next(e for e in edgeBetween(u, v) if e.kind in kinds)
+            e.width = 6
+            e.color = "30,30,30"
 
 
 def pick(n):

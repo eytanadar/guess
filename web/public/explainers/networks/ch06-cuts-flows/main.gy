@@ -30,38 +30,29 @@ for v in G0:
 fromNetworkX(G0)
 ends = {"A": "a0", "B": "b7"}
 PATHCOL = ["230,80,60", "60,140,230", "60,170,90", "200,120,30", "150,80,200", "40,170,170", "220,90,170"]
-mode = ["Edge-independent paths"]
-weighted = [False]
-
-
-def edge_of(u, v):
-    for e in g.edges:
-        if {e.node1.name, e.node2.name} == {u, v}:
-            return e
+view = State(mode="Edge-independent paths", weighted=False)
 
 
 def base():
-    for n in g.nodes:
-        n.width = n.height = 24
-        n.labelpos = "inside"
-        n.labelvisible = true
-        n.color = "170,185,210"
-        n.strokecolor = "70,70,70"
-    for e in g.edges:
-        e.color, e.linestyle = "160,160,160,150", "solid"
-        e.width = (0.8 + 1.1 * e.cap) if weighted[0] else 1.5
-        e.label = str(e.cap) if weighted[0] else ""
-        e.labelvisible = weighted[0]
+    g.nodes.size = 24
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.color = "170,185,210"
+    g.nodes.strokecolor = "70,70,70"
+    g.edges.color, g.edges.linestyle = "160,160,160,150", "solid"
+    g.edges.width = lambda e: (0.8 + 1.1 * e.cap) if view.weighted else 1.5
+    g.edges.label = lambda e: str(e.cap) if view.weighted else ""
+    g.edges.labelvisible = view.weighted
     for v in (ends["A"], ends["B"]):
         n = g.getNodeByName(v)
         n.color = "40,40,40"
-        n.width = n.height = 32
+        n.size = 32
 
 
 def show():
     base()
     s, t = ends["A"], ends["B"]
-    if weighted[0]:
+    if view.weighted:
         D = nx.DiGraph()
         for u, v, d in G0.edges(data=True):
             D.add_edge(u, v, capacity=d["cap"])
@@ -70,27 +61,27 @@ def show():
         cut_value, (S, T) = nx.minimum_cut(D, s, t)
         for u, v in G0.edges():
             f = flow[u][v] - flow[v][u]
-            e = edge_of(u, v)
+            e = edgeBetween(u, v)[0]
             if abs(f) > 1e-9:
                 e.color, e.linestyle = "60,140,230", "flow"
                 e.width = 1 + 1.6 * abs(f)
             if (u in S) != (v in S):
                 e.color, e.linestyle = "230,50,40", "dashed"
         return
-    if mode[0].startswith("Edge"):
+    if view.mode.startswith("Edge"):
         paths = list(nx.edge_disjoint_paths(G0, s, t))
         cut = nx.minimum_edge_cut(G0, s, t)
-        for e in [edge_of(u, v) for u, v in cut]:
+        for u, v in cut:
+            e = edgeBetween(u, v)
             e.color, e.width, e.linestyle = "230,50,40", 5, "dashed"
     else:
         paths = list(nx.node_disjoint_paths(G0, s, t))
         cut = nx.minimum_node_cut(G0, s, t)
         for v in cut:
             n = g.getNodeByName(v)
-            n.strokecolor, n.width, n.height = "230,40,40", 34, 34
+            n.strokecolor, n.size = "230,40,40", 34
     for k, p in enumerate(paths):
-        for u, v in zip(p, p[1:]):
-            e = edge_of(u, v)
+        for e in pathEdges(p):
             if e.linestyle != "dashed":
                 e.color, e.width, e.linestyle = PATHCOL[k % len(PATHCOL)], 4, "flow"
 
@@ -108,7 +99,7 @@ def click(n):
 
 def text():
     s, t = ends["A"], ends["B"]
-    if weighted[0]:
+    if view.weighted:
         D = nx.DiGraph()
         for u, v, d in G0.edges(data=True):
             D.add_edge(u, v, capacity=d["cap"])
@@ -120,7 +111,7 @@ def text():
                 f"**{value:g}** (blue, moving). The cheapest cut, the red dashed edges, has total capacity "
                 f"{' + '.join(str(G0.edges[u, v]['cap']) for u, v in crossing)} = **{cut_value:g}**. Equal: "
                 "max-flow/min-cut.")
-    if mode[0].startswith("Edge"):
+    if view.mode.startswith("Edge"):
         k = len(list(nx.edge_disjoint_paths(G0, s, t)))
         c = len(nx.minimum_edge_cut(G0, s, t))
         what = ("edge-independent paths (no shared edges; colours)", "edges", "red dashed")
@@ -133,12 +124,12 @@ def text():
 
 
 def pick_mode(v):
-    mode[0] = v
+    view.mode = v
     show()
 
 
 def switch(title):
-    weighted[0] = title.startswith("Capacities")
+    view.weighted = title.startswith("Capacities")
     show()
 
 

@@ -583,7 +583,7 @@ forceAtlas2Layout()
 resize(betweenness, 6, 40)
 bridging = interEdges(module)
 bridging.color = red
-ends = [n for e in bridging for n in (e.node1, e.node2)]
+ends = [n for e in bridging for n in e]          # both ends of each edge
 sorted(set(n.name for n in ends if n.module == "pheromone response"))
 ```
 
@@ -663,19 +663,19 @@ names = {}
 for grp in groupBy(leiden_class):
     names[enrichment(grp, go, show=False)[0]["set"]] = grp[0].leiden_class
 times = [lfc15, lfc30, lfc60]
-state = {"t": 2}
+now = State(t=2)          # the time point shown, shared by the handlers
 
 def recolour(i):
-    state["t"] = int(i)
-    colorBy(times[state["t"]], blue, red, midpoint=0)
-    legendFor(times[state["t"]], title=f"log2 change at {[15, 30, 60][state['t']]} min")
+    now.t = int(i)
+    colorBy(times[now.t], blue, red, midpoint=0)
+    legendFor(times[now.t], title=f"log2 change at {[15, 30, 60][now.t]} min")
 
 def pick_module(term):
     members = (leiden_class == names[term])
     g.nodes.labelvisible = false
     members.labelvisible = true
     center(members)
-    up = len(members & (times[state["t"]] > 1))
+    up = len(members & (times[now.t] > 1))
     info.text = f"{term}: {len(members)} genes, {up} up more than 2-fold"
 
 def evidence(only):

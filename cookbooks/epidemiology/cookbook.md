@@ -431,7 +431,7 @@ ward) · `outbreak-transmissions-SIMULATED.csv` (Source, Target, setting) ·
 ```python
 makeFromCSV("outbreak-transmissions-SIMULATED.csv", "outbreak-cases-SIMULATED.csv", directed=true)
 treeLayout(horizontal=true, spacing=6)
-for n in g.nodes: n.x = 20 * n.onset
+g.nodes.x = 20 * g.nodes.onset
 colorize(setting)
 colorBy(onset, yellow, red)
 resize(outdegree, 4, 24)
@@ -447,7 +447,7 @@ infected Target), and the cases table adds each case's fields, including
 cases with no known infector. Of 234 cases, 29 are roots: the first three,
 and those contact tracing couldn't link. `treeLayout(horizontal=true)`
 draws each chain of transmission as a tree growing to the right, and the
-loop then moves each case to its onset day, so the drawing is also a
+next line moves each case to its onset day, so the drawing is also a
 timeline. The last line sends a message along each transmission, leaving
 on the infector's onset day and arriving on the case's (0.1 seconds a
 day). Because left to right is time, in GUESS the dots sweep across the
@@ -620,7 +620,7 @@ This recipe builds a small control room:
 makeFromGDF("school-contacts-SIMULATED.gdf")
 import random
 saveState("school")
-plan = {"immune": [], "log": []}
+plan = State(immune=[], log=[])
 
 def choose(strategy, share):
     dose = round(share * len(g.nodes))
@@ -640,27 +640,27 @@ def setup():
     loadState("school")
     if bubbles.checked:
         remove([e for e in g.edges if e.node1.room != e.node2.room])
-    plan["immune"] = choose(strategy.value, coverage.value / 100)
+    plan.immune = choose(strategy.value, coverage.value / 100)
 
 def run():
     setup()
     beta = contagion.value / 100
-    sz = outbreaks(200, beta=beta, gamma=0.2, immune=plan["immune"] or None)
+    sz = outbreaks(200, beta=beta, gamma=0.2, immune=plan.immune or None)
     colorBy(risk, white, red)
-    for n in plan["immune"]: n.color = "60,120,220"
+    for n in plan.immune: n.color = "60,120,220"
     line = (f"{strategy.value}, {coverage.value:.0f}% vaccinated" + (", bubbles" if bubbles.checked else "")
             + f", beta {beta:.2f}: mean {sz.mean:.0f} infected, {sz.large:.0%} take off")
-    plan["log"].append(line)
-    result.text = "\n".join(plan["log"][-5:])
+    plan.log.append(line)
+    result.text = "\n".join(plan.log[-5:])
     StatusBar.setStatus(line)
 
 def one_outbreak(n):
-    if n in plan["immune"]:
+    if n in plan.immune:
         return
-    spread([n], beta=contagion.value / 100, gamma=0.2, immune=plan["immune"] or None, seed=len(plan["log"]))
+    spread([n], beta=contagion.value / 100, gamma=0.2, immune=plan.immune or None, seed=len(plan.log))
     colorBy(infected_at, yellow, red)
     (infected_at < 0).color = lightgray
-    for m in plan["immune"]: m.color = "60,120,220"
+    for m in plan.immune: m.color = "60,120,220"
 
 strategy = Dropdown(["none", "random", "acquaintance", "most contacts"], value="acquaintance", label="vaccinate")
 coverage = Slider(0, 50, 20, label="coverage %")
@@ -678,7 +678,7 @@ center()
 
 **How it works.**
 
-- **The plan.** `setup()` restores the school with `ls`, cuts the
+- **The plan.** `setup()` restores the school with `loadState`, cuts the
   between-class contacts if *class bubbles* is ticked, and chooses whom
   to vaccinate with the same strategies as the recipe above.
 - **The button.** `run()` calls `outbreaks` with the vaccinated people
@@ -691,7 +691,7 @@ center()
 **Variations.**
 
 - Add a slider for vaccine efficacy: drop a random share of
-  `plan["immune"]` before each run.
+  `plan.immune` before each run.
 - Add "teachers only" as a strategy (`role == "teacher"`).
 - `exportApp()` shares the control room as a page.
 

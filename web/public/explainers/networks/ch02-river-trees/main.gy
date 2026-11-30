@@ -37,16 +37,15 @@ def key(v):
     return f"p{v[0]}_{v[1]}"
 OUT = NODE[key(OUTLET)]
 threshold = Slider(1, 40, 4, 1, label="show streams draining at least this many cells")
-picked = [None]
+picked = None
 extra = []           # the loop edge, when added
 
 
 def dress():
-    for n in g.nodes:
-        n.width = n.height = 4
-        n.color = "120,150,190,90"
-        n.labelvisible = false
-    OUT.width = OUT.height = 16
+    g.nodes.size = 4
+    g.nodes.color = "120,150,190,90"
+    g.nodes.labelvisible = false
+    OUT.size = 16
     OUT.color = "20,60,160"
     OUT.label = "outlet"
     OUT.labelvisible = true
@@ -69,25 +68,24 @@ def current_net():
 
 
 def trace(n):
-    picked[0] = n
+    global picked
+    picked = n
     dress()
-    n.width = n.height = 12
+    n.size = 12
     n.color = "220,40,40"
     net = current_net()
     for path in nx.all_simple_paths(net, n.name, OUT.name):
-        for a, b in zip(path, path[1:]):
-            for e in g.edges:
-                if {e.node1.name, e.node2.name} == {a, b}:
-                    e.visible = true
-                    e.color = "220,40,40" if not e.loop else "240,120,20"
-                    e.width = max(e.width, 3)
+        for e in pathEdges(path):
+            e.visible = true
+            e.color = "220,40,40" if not e.loop else "240,120,20"
+            e.width = max(e.width, 3)
 
 
 def add_loop():
     if extra:
         return
-    start = picked[0] or NODE[key((3, 4))]
-    if picked[0] is None:
+    start = picked or NODE[key((3, 4))]
+    if picked is None:
         trace(start)
     # walk part-way down from the clicked point, then join a grid neighbour on another branch
     v = tuple(int(t) for t in start.name[1:].split("_"))
@@ -109,14 +107,14 @@ def remove_loop():
     for e in extra:
         removeEdge(e)
     extra[:] = []
-    if picked[0] is not None:
-        trace(picked[0])
+    if picked is not None:
+        trace(picked)
     else:
         dress()
 
 
 def routes_text():
-    n = picked[0]
+    n = picked
     if n is None:
         return "*Click any point in the basin* to follow its water to the outlet."
     paths = list(nx.all_simple_paths(current_net(), n.name, OUT.name))
@@ -132,14 +130,14 @@ def routes_text():
 
 # ---- Buffon's lines -------------------------------------------------------------------
 SPACING = 60.0
-lines = {"angle": None, "results": {}}
+lines = State(angle=None, results={})
 
 
 def segments():
     out = []
     for e in g.edges:
         if e.visible and not e.loop:
-            a, b = e.node1, e.node2
+            a, b = e
             out.append(((a.x + a.width / 2, a.y + a.height / 2), (b.x + b.width / 2, b.y + b.height / 2)))
     return out
 
@@ -175,25 +173,25 @@ def draw_lines(theta):
 def measure(choice):
     if choice == "no lines":
         clearDrawings()
-        lines["angle"] = None
+        lines.angle = None
         return
     deg = int(choice.split("°")[0])
     theta = math.radians(deg)
     draw_lines(theta)
-    lines["angle"] = deg
-    lines["results"][deg] = crossings(theta, true)
+    lines.angle = deg
+    lines.results[deg] = crossings(theta, true)
 
 
 def buffon_text():
-    if not lines["results"]:
+    if not lines.results:
         return ("*Pick a direction* to lay parallel lines 60 units apart over the basin and count "
                 "where the shown streams cross them (red dots).")
     true_len = sum(math.dist(a, b) for a, b in segments())
     rows = []
-    for deg, n in sorted(lines["results"].items()):
+    for deg, n in sorted(lines.results.items()):
         est = math.pi * SPACING * n / 2
         rows.append(f"- {deg}°: **{n}** crossings → length ≈ π·d·n/2 = **{est:,.0f}**")
-    mean = sum(lines["results"].values()) / len(lines["results"])
+    mean = sum(lines.results.values()) / len(lines.results)
     est = math.pi * SPACING * mean / 2
     return ("\n".join(rows) + f"\n\nAverage of the directions tried: **{est:,.0f}**. True length of the "
             f"streams shown: **{true_len:,.0f}** ({100 * (est - true_len) / true_len:+.0f}%). One direction "
@@ -202,10 +200,10 @@ def buffon_text():
 
 
 def threshold_changed(v):
-    lines["results"] = {}
+    lines.results = {}
     clearDrawings()
-    if picked[0] is not None:
-        trace(picked[0])
+    if picked is not None:
+        trace(picked)
     else:
         dress()
 
