@@ -107,6 +107,11 @@ export interface Overlay {
    *  a = the heat's strongest opacity */
   density?: { w: Record<string, number> | null; r: number | null; levels: number[]; colors: number[];
     heat: boolean; lines: boolean; a: number } | null;
+  /** multiEdges(): how several edges between two nodes are drawn (null: the default fan).
+   *  order: lane rank by edge id; at: tick position 0..1 by edge id; maxSpread: a fan's widest
+   *  bulge as a share of the edge's length; expand: open a merged pair on click or hover */
+  multi?: { style: "fan" | "lanes" | "merge" | "stripes" | "badge" | "ticks"; maxSpread: number;
+    expand: "click" | "hover" | null; order?: Record<string, number>; at?: Record<string, number> } | null;
   hulls: HullRec[];
   legends: LegendRec[];
   /** drawLine/drawText/drawRect/drawCircle, in graph coordinates; c null = the theme's ink */

@@ -83,9 +83,10 @@ def duration(w):
     return float(w) * 86400
 
 
-def _date_steps(lo, hi):
-    """Steps of a whole minute, hour, day or week (at most 400), else 120 even ones."""
-    for unit in (60, 3600, 86400, 604800):
+def _date_steps(lo, hi, whole_days=False):
+    """Steps of a whole minute, hour, day or week (at most 400; days at least
+    when every value is a plain date), else 120 even ones."""
+    for unit in ((86400, 604800) if whole_days else (60, 3600, 86400, 604800)):
         if (hi - lo) / unit <= 400:
             t = math.floor(lo / unit) * unit
             steps = []
@@ -110,8 +111,9 @@ def info(graph, field_name=None, bins=60):
         if is_dates(raw):
             vals = sorted(to_time(v) for v in raw if v not in (None, ""))
             lo, hi = vals[0], vals[-1]
-            steps, unit = _date_steps(lo, hi) if hi > lo else ([lo], 86400)
-            with_time = (unit is not None and unit < 86400) or any(t % 86400 for t in vals)
+            times = any(t % 86400 for t in vals)
+            steps, unit = _date_steps(lo, hi, not times) if hi > lo else ([lo], 86400)
+            with_time = times or (unit is not None and unit < 86400)
             import bisect
             return {"source": field_name, "min": lo, "max": hi, "steps": steps,
                     "counts": [bisect.bisect_right(vals, t) for t in steps], "date": True,

@@ -1812,6 +1812,23 @@ addNode(v10)
 `removeComplete(x)` removes something for good (it doesn't go to
 `g.deleted`). Undo works either way.
 
+Data such as transactions or messages often has many edges between the
+same two nodes. `groupEdges()` folds them into one edge per pair (and
+direction); `by=` keeps one per pair *and* kind. Say how each field
+combines: `"sum"`, `"mean"`, `"min"`, `"max"`, `"first"`, `"last"`,
+`"mode"` (most common) or `"unique"` (the different values as text).
+`weight` is summed unless you say otherwise, other fields keep the first
+edge's value, and the edge field `count` says how many edges each one
+stands for. `undo()` brings the separate edges back.
+
+```python
+makeFromGDF("sample.gdf")
+Edge.amount = 0.0
+for e in g.edges: e.amount = e.freq * 10
+groupEdges(by=directed, amount="sum")   # one edge per pair and direction
+makeFromGDF("sample.gdf")
+```
+
 Three field tools: `castField(score, INTEGER)` changes a field's type and
 converts its values; `showOnly(readNames("keep.txt"))` keeps the nodes
 listed in a file (one name per line); `copyColors("other")` copies node
@@ -2021,9 +2038,24 @@ showTime(1995, year, 5)         # only the last five years
 showTime(3)                     # by ranges: only what exists at time 3
 ```
 
+Dates work too: a field whose values are all dates (text such as
+`"2021-03-04"`, `"2021/3/4"`, `"2021-03-04 10:15"` or ISO timestamps like
+`"2021-03-04T10:15:00Z"`) can be used like a number. Times without a time
+zone count as UTC. With dates, `window=` is in days, or a text such as
+`"12h"`, `"30min"`, `"2w"`, `"3mo"` or `"1y"`:
+
+```python
+Node.joined = ""
+for n in g.nodes: n.joined = "2021-03-%02d" % (1 + int(n.name[1:]) % 28)
+showTime("2021-03-14", joined)              # joined on or before 14 March
+showTime("2021-03-14", joined, window=7)    # only the week up to it
+showAll()
+```
+
 The **timeline** (*View → Panels → Timeline*) gives you a slider and a play button for
-the same thing. It finds number fields that look like time and plays through
-them.
+the same thing. It finds number and date fields that look like time and
+plays through them (by the minute, hour, day or week for dates, depending on
+the span), labelling each step with its date.
 
 ![showTime(1995, 'year', 5): only nodes from 1991–1995 are shown.](img/timeline.png)
 
@@ -2330,8 +2362,33 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   theme again.
 - **Edges**: *View → Edges → Curved edges* or `curvedEdges(true)`.
   `setEdgeColorMode("mixed")` draws each edge in the colours of its two ends.
-  Parallel edges between the same two nodes are always drawn as separate
-  curves.
+- **Several edges between two nodes**: by default they fan out as curves (at
+  most 40% of the edge's length to each side, so many edges squeeze
+  together), and several self-loops on a node nest. `multiEdges(style)` draws
+  them another way. Only the drawing changes; queries, degrees and the table
+  still see every edge (`groupEdges()` is the one that merges them in the
+  data):
+
+  | style | draws each pair as |
+  |---|---|
+  | `"fan"` | curves spreading out (the default; `maxSpread=` the widest bulge as a share of the length) |
+  | `"lanes"` | straight lines side by side, like rail tracks |
+  | `"merge"` | one edge, as wide as its edges together, in their most common colour |
+  | `"stripes"` | one band made of each edge's colour and width |
+  | `"badge"` | one edge with the number of edges in a bubble |
+  | `"ticks"` | one edge with a tick per member, placed along it by `at=` (a number or date field; earliest at the source end) |
+
+  `order=kind` puts edges with the same value in the same lane on every pair
+  (fan, lanes, stripes). `expand="click"` opens a merged pair into a fan when
+  you click it (click again to fold it); `expand="hover"` while the pointer is
+  on it. The hover tip of a merged pair says how many edges it stands for.
+  Lanes, merge and stripes stay on the graphics card.
+
+  ```python
+  multiEdges("lanes")
+  multiEdges("merge", expand="click")
+  multiEdges()                              # back to the fan
+  ```
 - **Labels**: `labelOutlines()` draws labels with a halo so they read on any
   background. `hideOverlappingLabels()` drops labels that would collide,
   keeping the bigger nodes' labels. `edgeLabelsAlong()` turns edge labels to

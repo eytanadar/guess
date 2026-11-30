@@ -636,6 +636,8 @@ class Field:
             self.graph._version += 1     # weighted measures depend on it
         was = elem._vals.get(self.name, self.default) if self.name == "visible" else None
         elem._vals[self.name] = v
+        if self.name in self.graph.watched:
+            self.graph.watched_changed = True
         if self.name == "visible" and bool(v) != bool(was):
             self.graph._visibility_cascade(elem, bool(v))
         if self.visual:
@@ -1355,6 +1357,8 @@ class Graph:
         self.journal = None       # Journal recording changes while a command runs (undo)
         self.range_fields = {NODE: "range", EDGE: "range"}   # text fields holding ranges
         self._clearing = False
+        self.watched = frozenset()    # non-visual edge/node fields the view depends on (multiEdges order=, at=)
+        self.watched_changed = False
         self._keep_names = False      # set while remove()/removeNode() run (names stay bound)
         self.reset_dirty()
         for name, t, d, vis in _NODE_BUILTINS:

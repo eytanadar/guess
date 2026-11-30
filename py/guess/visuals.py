@@ -9,7 +9,7 @@ import base64
 import mimetypes
 import os
 
-from . import colors, densitymap
+from . import colors, densitymap, multiedges
 from .model import NODE, Edge, GSet, GuessError, Node, elements_of
 
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
@@ -282,6 +282,7 @@ class View:
         self.guides = []            # labelled lines drawn under the graph (hive plot axes)
         self.map = None             # geoLayout's outlines: {"rings", "fill", "stroke"}
         self.density = None         # densityMap() settings (densitymap.py)
+        self.multi = None           # multiEdges() settings (multiedges.py); None: the default fan
         self.guides_note = ""
         self.drawings = []          # drawLine/drawText/drawRect/drawCircle records (plain dicts)
         self.border_width = 0.75
@@ -351,7 +352,7 @@ class View:
                 "pie": self.pie, "border_width": self.border_width,
                 "slides": [dict(s) for s in getattr(self, "slides", [])],
                 "guides": [dict(x) for x in self.guides], "guides_note": self.guides_note,
-                "map": self.map, "density": self.density, "raise_changed": self.raise_changed,
+                "map": self.map, "density": self.density, "multi": self.multi, "raise_changed": self.raise_changed,
                 "drawings": [dict(d) for d in self.drawings],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
                 "hover_fields": {k: list(v) for k, v in self.hover_fields.items()}}
@@ -379,6 +380,7 @@ class View:
         self.guides_note = snap.get("guides_note", "")
         self.map = snap.get("map")
         self.density = snap.get("density")
+        self.multi = snap.get("multi")
         self.drawings = [dict(d) for d in snap.get("drawings", [])]
         self.messages = {}
         for m, nodes, edges, look in snap.get("messages", []):
@@ -416,6 +418,7 @@ class View:
                 "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,
                 "density": densitymap.record(self.session, self.density),
+                "multi": multiedges.record(self.session, self.multi),
                 "messages": self._message_records(), "legends": [l.record() for l in self.legends.values()]}
 
 

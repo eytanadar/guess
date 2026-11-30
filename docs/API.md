@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (142)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (144)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -493,6 +493,20 @@ Like groupBy, with the groups ordered by value.
 
 groupBy(field) or groupBy(seq, field): groups of elements sharing a value.
 
+### `groupEdges(by=None, count='count', **combine)`
+
+groupEdges() turns the parallel edges between each pair of nodes
+(same direction) into one edge; groupEdges(by=kind) keeps one per
+pair and kind (by= a field or a list of them). Fields are combined
+as you say, field="how": amount="sum", date="min" (earliest),
+"mean", "max", "first", "last", "mode" (most common), "unique" (the
+different values as text, e.g. "wire, cash"). weight is summed
+unless you say otherwise; any other field keeps the first edge's
+value. The edge field `count` (count= another name, or None) says
+how many edges each stands for (grouping again adds them up).
+Self-loops are grouped too. One undo step: undo() brings the
+separate edges back. Returns the number of edges removed.
+
 ### `groupStats(field, count=12, show=True)`
 
 groupStats(louvain_class) profiles each group of nodes sharing a
@@ -862,6 +876,26 @@ per unit (default: weight; missing = 1). Direction is followed for
 directed edges; an undirected edge can carry flow either way. Stores
 each edge's flow in flow (name= another field) and returns the total
 cost (an error if the amount can't get through).
+
+### `multiEdges(style='fan', order=None, at=None, maxSpread=0.4, expand=None)`
+
+multiEdges(style) sets how several edges between the same two
+nodes are drawn; the edges themselves don't change (groupEdges()
+merges them in the data). Styles:
+  "fan"      curves spreading out (the default), at most maxSpread of
+             the edge's length to each side; self-loops nest
+  "lanes"    straight lines side by side, like rail tracks
+  "merge"    one edge per pair: as wide as its edges together, in
+             their most common colour; the hover tip counts them
+  "stripes"  one band per pair made of each edge's colour and width
+             (colour by kind first to see the mix)
+  "badge"    one edge with the number of edges in a bubble
+  "ticks"    one edge with a tick per member, placed along it by
+             at= (a number or date field: earliest at the source end)
+order=kind puts edges with the same value in the same lane on every
+pair (fan, lanes, stripes). expand="click" (or "hover") opens a
+merged pair into a fan on click (or while the pointer is on it).
+multiEdges() goes back to the default.
 
 ### `nestedness(field, rows=None)`
 
@@ -3096,6 +3130,9 @@ use(name) switches to another graph of this session (see graphNames()).
 showTime(t) shows only the nodes and edges whose ranges contain time t
 (elements without ranges stay visible); showTime(t, field) shows those
 whose numeric field is <= t (window=w: only within the last w).
+A field of dates works the same way: showTime("2021-03-04", date,
+window=7) shows the week up to 4 March (window in days, or "12h",
+"30min", "2w", "3mo", "1y"); t may also be "2021-03-04 18:00".
 Edges are shown only when both ends are.
 
 ## Presentations (slides)
@@ -4106,6 +4143,15 @@ legendFor(dept)
 resize(freq, 1, 8)
 ```
 
+**Several edges between two nodes**
+
+```python
+multiEdges('lanes')
+multiEdges('merge', expand='click')
+multiEdges('badge')
+multiEdges()
+```
+
 **Curved, mixed-colour edges**
 
 ```python
@@ -4743,6 +4789,13 @@ colorize(forman)
 ```python
 centralityRange(betweenness)
 colorize(betweenness_top)
+```
+
+**Fold repeated edges into one**
+
+```python
+groupEdges()
+groupEdges(by=directed, weight='max')
 ```
 
 **Communities of edges**

@@ -1320,3 +1320,102 @@ test("the timeline scrubs a field of dates", async ({ page }) => {
   await expect(page.locator(".cell").last()).toContainText('showTime("2021-03-03", joined)');
   expect(await lastError(page)).toBeNull();
 });
+
+test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges or ticks", async ({ page }) => {
+  await boot(page);
+  await run(page, [
+    "remove(list(g.nodes))",
+    "Edge.kind = ''",
+    "Edge.when = ''",
+    "a = addNode('a', x=0, y=0)",
+    "b = addNode('b', x=300, y=0)",
+    "c = addNode('c', x=0, y=300)",
+    "for k, col, w in [('work', red, '2021-03-05'), ('home', blue, '2021-03-01'), ('work', red, '2021-03-03'), ('home', blue, '2021-03-02')]:",
+    "    addEdge(a, b, kind=k, color=col, when=w)",
+    "addEdge(a, c)",
+    "for i in range(3):",
+    "    addEdge(c, c)",
+    "center()",
+  ].join("\n"));
+  const state = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    r.settled?.();
+    return { fast: r.fast, gpu: r.fastEdges.mesh.geometry.instanceCount, away: r.mergedAway.size, badges: r.badgePool.size,
+      badgeText: [...r.badgePool.values()].map((t: any) => t.text), curves: r.curveOffset.size };
+  });
+  const fast = (await state()).fast;
+  // the default fan: four curves (off the GPU), one straight edge, three nested self-loops
+  await expect.poll(async () => (await state()).curves).toBe(4);
+  if (fast) expect((await state()).gpu).toBe(1);
+  const radii = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const c = [...r.nodes.values()].find((n: any) => n.name === "c");
+    return [...r.edges.values()].filter((e: any) => e.s === c.i && e.t === c.i).map((e: any) => r.loopCircle(e, c)[2]);
+  });
+  expect(new Set(radii).size).toBe(3);
+  // lanes: straight, side by side, on the GPU
+  await run(page, "multiEdges('lanes', order=kind)");
+  await expect.poll(async () => (await state()).curves).toBe(0);
+  if (fast) await expect.poll(async () => (await state()).gpu).toBe(5);
+  // merge: one edge per pair (the self-loops merge too)
+  await run(page, "multiEdges('merge', expand='click')");
+  await expect.poll(async () => (await state()).away).toBe(5);
+  if (fast) expect((await state()).gpu).toBe(2);
+  // clicking the merged pair opens it into a fan, and again folds it back
+  await page.evaluate(() => (window as any).__guess.renderer.settled());
+  const mid = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const [a, b] = ["a", "b"].map((n) => [...r.nodes.values()].find((m: any) => m.name === n));
+    const box = r.app.canvas.getBoundingClientRect();
+    const p = r.toScreen((a.x + a.w / 2 + b.x + b.w / 2) / 2, (a.y + a.h / 2 + b.y + b.h / 2) / 2);
+    return { x: box.left + p.sx, y: box.top + p.sy };
+  });
+  await page.mouse.move(mid.x, mid.y);
+  await expect(page.locator("#tip")).toContainText("4 edges");
+  await page.mouse.click(mid.x, mid.y);
+  await expect.poll(async () => (await state()).away).toBe(2);
+  await expect.poll(async () => (await state()).curves).toBe(4);
+  const near = await page.evaluate(([x, y]) => {
+    const r = (window as any).__guess.renderer;
+    const box = r.app.canvas.getBoundingClientRect();
+    for (let d = 0; d < 80; d += 2) {
+      const h = r.hitTest(x - box.left, y - box.top - d);
+      if (h?.kind === "e") return { x, y: y - d };
+    }
+    return null;
+  }, [mid.x, mid.y]);
+  expect(near).not.toBeNull();
+  await page.waitForTimeout(700);                         // not a double-click
+  await page.mouse.click(near!.x, near!.y);
+  await expect.poll(async () => (await state()).away).toBe(5);
+  // stripes: every edge drawn (as bands), on the GPU
+  await run(page, "multiEdges('stripes', order=kind)");
+  await expect.poll(async () => (await state()).away).toBe(0);
+  if (fast) await expect.poll(async () => (await state()).gpu).toBe(5);
+  // badge: the count in a bubble, in the SVG export too
+  await run(page, "multiEdges('badge')");
+  await expect.poll(async () => (await state()).badgeText).toEqual(["4"]);
+  const svg = await page.evaluate(() => (window as any).__guess.renderer.exportSVG());
+  expect(svg).toContain(">4</text>");
+  // ticks: one line plus a tick per edge
+  await run(page, "multiEdges('ticks', at=when)");
+  await expect.poll(async () => (await state()).badges).toBe(0);
+  const svg2 = await page.evaluate(() => (window as any).__guess.renderer.exportSVG());
+  const ticks = [...svg2.matchAll(/<line x1="([\d.]+)" [^>]*stroke="(#[0-9a-f]{6})" stroke-width="[\d.]+"\/>/g)];
+  expect(ticks.length).toBe(4);                            // one per edge of the pair
+  // placed by date, earliest at the source end, within the middle 80% of the line from x = 5 to 305:
+  // 1, 2, 3 and 5 March
+  expect(ticks.map((m: RegExpMatchArray) => Math.round(Number(m[1]))).sort((p: number, q: number) => p - q)).toEqual([35, 95, 155, 275]);
+  expect(new Set(ticks.map((m: RegExpMatchArray) => m[2])).size).toBe(2);   // in the edges' own colours (red, blue)
+  // expand="hover": open only while the pointer is on the pair
+  await run(page, "multiEdges('badge', expand='hover')");
+  await expect.poll(async () => (await state()).away).toBe(5);
+  await page.mouse.move(mid.x - 200, mid.y + 200);
+  await page.mouse.move(mid.x, mid.y);
+  await expect.poll(async () => (await state()).away).toBe(2);
+  await page.mouse.move(mid.x, mid.y + 150);
+  await expect.poll(async () => (await state()).away).toBe(5);
+  await run(page, "multiEdges()");
+  await expect.poll(async () => (await state()).curves).toBe(4);
+  expect(await lastError(page)).toBeNull();
+});

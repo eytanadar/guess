@@ -301,6 +301,8 @@ function onGraphClick(hit: Hit, shift: boolean) {
     }
     return;
   }
+  // multiEdges(expand="click"): a merged pair opens into a fan (and folds back)
+  if (hit?.kind === "e" && !shift && renderer.toggleExpand(hit.id)) return;
   if (hit) {
     const name = `${shift ? "shiftClick" : "click"}${hit.kind === "n" ? "Node" : "Edge"}`;
     if (graphEvents.has(name)) {
@@ -1037,7 +1039,11 @@ function quickTitle(kind: "n" | "e", ident: number): string | null {
     return n ? n.l || n.name : null;
   }
   const e = renderer.edges.get(ident);
-  return e ? e.l || edgeName(ident) : null;
+  if (!e) return null;
+  const title = e.l || edgeName(ident);
+  // a merged pair (multiEdges merge, stripes, badge, ticks) stands for several edges
+  const n = renderer.isMerged(ident) ? renderer.pairMembers(ident).length : 1;
+  return n > 1 ? `${n} edges · ${title}` : title;
 }
 
 /** A tooltip in two stages: the label and the hoverFields() fields at once,
@@ -1052,7 +1058,8 @@ async function describeTip(kind: "n" | "e", ident: number, x: number, y: number)
   const rows = info.rows.filter(([k, v]) => v !== "" && !HIDDEN_ROWS.has(k));
   const byName = new Map(info.rows);
   const quickLines = hoverFields[kind].filter((f) => byName.has(f)).map((f) => `${f}: ${byName.get(f)}`);
-  const title = kind === "e" ? prettyEdge(info.title) : info.title;
+  const many = kind === "e" && renderer.isMerged(ident) ? renderer.pairMembers(ident).length : 0;
+  const title = kind === "e" ? (many ? `${many} edges · ` : "") + prettyEdge(info.title) : info.title;
   showTip(quick ?? title, quickLines, tipAt.x, tipAt.y);
   await new Promise((r) => setTimeout(r, FULL_TIP_MS));
   if (token !== tipToken) return;
@@ -1075,6 +1082,7 @@ const HIDDEN_ROWS = new Set(["name", "image", "labelcolor", "strokecolor", "node
 
 let lastGraphHit = "";
 function onGraphHover(hit: Hit, x: number, y: number) {
+  renderer.hoverExpand(hit?.kind === "e" ? hit.id : null);
   // the lens shows the labels itself; a hover popup would cover them
   if (tool === "lens") {
     hideTip();

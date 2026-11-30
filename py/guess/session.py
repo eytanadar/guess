@@ -22,7 +22,7 @@ import sys
 import time
 import traceback
 
-from . import colors, compiler, runtime
+from . import colors, compiler, multiedges, runtime
 from . import colors as colors_mod
 from .model import (EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal, Node)
 from .visuals import ConvexHull
@@ -137,6 +137,7 @@ class Session:
         densitymap.install(self)
         from . import netstats
         netstats.install(self)
+        multiedges.install(self)
         from . import shortcuts
         shortcuts.install(self)
         styles.install(self)
@@ -1285,6 +1286,10 @@ class Session:
 
     def flush(self):
         g = self.graph
+        g.watched = multiedges.watched(self.view.multi)
+        if (g.dirty_edges or g.removed_edges or g.watched_changed) and g.watched:
+            self.view.dirty = True          # multiEdges(order=, at=) ranks follow the edges' values
+        g.watched_changed = False
         if not (g.dirty_nodes or g.dirty_edges or g.removed_nodes or g.removed_edges or g.moved_nodes):
             self._flush_overlay()
             return

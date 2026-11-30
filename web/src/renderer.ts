@@ -55,6 +55,11 @@ const HIGHLIGHT = 0xff1f6b;
 const SELECT = 0x1d6fe8;
 const CURVE_SPACING = 12;   // graph units between parallel edges
 const CURVE_SAMPLES = 16;
+const LANE_GAP = 2;         // graph units between multiEdges("lanes") lines, beyond the widest
+const MERGE_MAX = 40;       // widest a merged pair is drawn (graph units)
+type MultiStyle = NonNullable<Overlay["multi"]>["style"];
+/** multiEdges styles that draw (or treat) a pair's edges as one */
+const MERGED_STYLES = new Set<MultiStyle>(["merge", "stripes", "badge", "ticks"]);
 // Labels are BitmapText rendered at 4x and scaled down, so they stay crisp
 // when zoomed in and are cheap to create in the thousands.
 const DEFAULT_FONT = "Helvetica, Arial, sans-serif";
@@ -323,6 +328,22 @@ export class Renderer {
   /** perpendicular offset (in multiples of CURVE_SPACING) for parallel edges */
   private curveOffset = new Map<number, number>();
   private curvesDirty = true;
+  /** multiEdges() settings (null: the default fan) */
+  private multi: Overlay["multi"] = null;
+  /** for each edge in a pair with several visible edges: the pair's members, ordered (lanes, stripes, ticks) */
+  private pairOf = new Map<number, number[]>();
+  /** an edge's place in its pair's ordered members */
+  private slot = new Map<number, number>();
+  /** members a merged pair's first edge draws for them */
+  private mergedAway = new Set<number>();
+  /** k-th self-loop on its node (loops nest instead of overlapping) */
+  private loopIndex = new Map<number, number>();
+  /** merged pairs opened into a fan: by click, and the one under the pointer (expand="hover") */
+  private expanded = new Set<string>();
+  private hoverOpen: string | null = null;
+  private badgeG = new Graphics();
+  private badgeTexts = new Container();
+  private badgePool = new Map<number, BitmapText>();
   /** double-click zooms to the element under the pointer (vf.defaultNodeZooming) */
   zoomOnDoubleClick = true;
   /** double-click on an edge zooms to it (vf.defaultEdgeZooming) */
@@ -357,7 +378,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.fastNodes.mesh, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.badgeG, this.badgeTexts, this.fastNodes.mesh, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -551,6 +572,13 @@ export class Renderer {
     this.arrowLen = ov.arrow.length;
     this.arrowWidth = ov.arrow.width;
     this.curvature = ov.curvature ?? 0;
+    const multi = ov.multi ?? null;
+    if (JSON.stringify(multi) !== JSON.stringify(this.multi)) {
+      if ((multi?.style ?? "fan") !== (this.multi?.style ?? "fan")) this.expanded.clear();
+      this.multi = multi;
+      this.curvesDirty = true;
+      this.labelsDirty = true;
+    }
     this.directedStyle = ov.directedStyle ?? "taper";
     this.edgeColorMode = ov.edgeColor ?? "original";
     this.raiseChanged = ov.raiseChanged ?? true;
@@ -1203,14 +1231,23 @@ export class Renderer {
     const flow: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
     const fe = this.fastEdges, fd = fe.begin(this.fast ? this.edges.size : 0);
     let nf = 0;
-    for (const e of this.edges.values()) {
+    const marks: [EdgeRec, NodeRec, NodeRec, number, number][] = [];     // pairs drawn with badges or ticks
+    for (const e0 of this.edges.values()) {
+      const e = this.drawRec(e0);
+      if (!e) continue;
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
       if (!e.v || !a || !b || !a.v || !b.v) continue;
       const c = this.edgeColor(e, a, b);
       const alpha = this.focus && !this.focus.edges.has(e.i) ? e.a * DIM_EDGE : e.a;
+      if (e !== e0 && a !== b) marks.push([e, a, b, c, alpha]);
       if (this.fast && this.fastEdge(e, a, b)) {
         const k = nf++ * EDGE_FLOATS, w = Math.max(e.w, 0.1);
-        fd[k] = a.x + a.w / 2; fd[k + 1] = a.y + a.h / 2; fd[k + 2] = b.x + b.w / 2; fd[k + 3] = b.y + b.h / 2;
+        if (this.laneShift(e) !== undefined) {
+          const p = this.edgePoints(e, a, b);
+          fd[k] = p[0]; fd[k + 1] = p[1]; fd[k + 2] = p[2]; fd[k + 3] = p[3];
+        } else {
+          fd[k] = a.x + a.w / 2; fd[k + 1] = a.y + a.h / 2; fd[k + 2] = b.x + b.w / 2; fd[k + 3] = b.y + b.h / 2;
+        }
         // a directed edge tapers (as linePrims "taper"): wide at the source, a point at the target
         if (e.d) { fd[k + 4] = Math.max(w * 2.4, 3) + 0.4; fd[k + 5] = 0.4; } else { fd[k + 4] = w; fd[k + 5] = w; }
         putColor(fd, k + 6, c, alpha);
@@ -1243,6 +1280,54 @@ export class Renderer {
     for (const [e, a, b, c, alpha] of styled) this.drawPrims(g, this.edgePrims(e, a, b, c, alpha));
     this.flowEdges = flow;
     this.drawFlow(performance.now());
+    this.drawMarks(g, marks);
+  }
+
+  /** multiEdges("ticks"): a tick across the line for each member, placed by at= (else evenly);
+   *  multiEdges("badge"): the number of edges in a bubble at the middle. */
+  private drawMarks(g: Graphics, marks: [EdgeRec, NodeRec, NodeRec, number, number][]) {
+    const bg = this.badgeG;
+    bg.clear();
+    const style = this.multi?.style, used = new Set<number>();
+    for (const [e, a, b, c, alpha] of marks) {
+      const p = this.edgePoints(e, a, b);
+      const x0 = p[0], y0 = p[1], x1 = p[p.length - 2], y1 = p[p.length - 1];
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+      const ids = this.pairOf.get(e.i) ?? [e.i];
+      if (style === "ticks") {
+        // measured from the source end of the drawn line (its own s), so "earliest" sits there
+        ids.forEach((id, k) => {
+          const m = this.edges.get(id);
+          if (!m) return;
+          const t = 0.1 + 0.8 * (this.multi?.at?.[id] ?? k / Math.max(1, ids.length - 1));   // clear of the nodes
+          const half = Math.max(4, e.w * 2.5);
+          const px = x0 + ux * len * t, py = y0 + uy * len * t;
+          g.moveTo(px - uy * half, py + ux * half).lineTo(px + uy * half, py - ux * half);
+          g.stroke({ width: Math.max(1.2, m.w * 0.8), color: m.c, alpha: Math.max(alpha, 0.6), cap: "butt" });
+        });
+      } else if (style === "badge") {
+        const r = Math.max(7, e.w * 1.2), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+        bg.circle(mx, my, r).fill({ color: c, alpha: Math.max(alpha, 0.85) });
+        bg.circle(mx, my, r).stroke({ width: Math.max(1, r * 0.12), color: this.bgColor(), alpha: 0.9 });
+        let t = this.badgePool.get(e.i);
+        if (!t) {
+          t = new BitmapText({ text: "", style: LABEL_STYLE });
+          t.anchor.set(0.5);
+          this.badgePool.set(e.i, t);
+          this.badgeTexts.addChild(t);
+        }
+        t.text = String(ids.length);
+        t.scale.set((r * (ids.length > 99 ? 0.85 : 1.15)) / 40);
+        t.position.set(mx, my);
+        t.tint = contrastText(c);
+        used.add(e.i);
+      }
+    }
+    for (const [id, t] of this.badgePool) {
+      if (used.has(id)) continue;
+      t.destroy();
+      this.badgePool.delete(id);
+    }
   }
 
   /** Flow edges: dashes moving from source to target (still when the system asks for less motion). */
@@ -1273,7 +1358,7 @@ export class Renderer {
     const w = Math.max(e.w, 0.1);
     let p: number[];
     if (a === b) {
-      const r = Math.max(a.w, a.h) * 0.6, cx = a.x + a.w / 2, cy = a.y - r * 0.6;
+      const [cx, cy, r] = this.loopCircle(e, a);
       p = [];
       for (let k = 0; k <= 40; k++) p.push(cx + r * Math.sin((k / 40) * 2 * Math.PI), cy + r * Math.cos((k / 40) * 2 * Math.PI));
     } else p = this.edgePoints(e, a, b);
@@ -1335,23 +1420,135 @@ export class Renderer {
     }
   }
 
-  /** Parallel edges between the same two nodes are drawn as separate curves. */
+  /** Parallel edges between the same two nodes: grouped by pair (visible ones only), ordered by
+   *  multiEdges(order=) then id, and given a fan offset, a lane, or merged into the first. */
   private computeCurves() {
     this.curvesDirty = false;
     const groups = new Map<string, number[]>();
     for (const e of this.edges.values()) {
-      if (e.s === e.t || !e.v) continue;              // a hidden edge doesn't bend its visible twin
-      const key = e.s < e.t ? `${e.s}-${e.t}` : `${e.t}-${e.s}`;
+      if (!e.v) continue;                             // a hidden edge doesn't bend its visible twin
+      const key = this.pairKey(e);
       const list = groups.get(key);
       if (list) list.push(e.i);
       else groups.set(key, [e.i]);
     }
-    this.curveOffset.clear();
-    for (const ids of groups.values()) {
+    for (const m of [this.curveOffset, this.pairOf, this.slot, this.loopIndex]) m.clear();
+    this.mergedAway.clear();
+    const style = this.multi?.style ?? "fan", order = this.multi?.order;
+    const rank = (id: number) => order?.[id] ?? Infinity;
+    for (const [key, ids] of groups) {
       if (ids.length < 2) continue;
-      ids.sort((p, q) => p - q);
-      ids.forEach((id, k) => this.curveOffset.set(id, k - (ids.length - 1) / 2));
+      ids.sort((p, q) => rank(p) - rank(q) || p - q);
+      const merged = MERGED_STYLES.has(style) && !this.isOpen(key);
+      const first = this.edges.get(ids[0])!;
+      ids.forEach((id, k) => {
+        this.pairOf.set(id, ids);
+        this.slot.set(id, k);
+        if (merged && style !== "stripes" && k > 0) this.mergedAway.add(id);
+        else if (first.s === first.t) this.loopIndex.set(id, merged && style !== "stripes" ? 0 : k);
+        else if (style === "fan" || !merged && style !== "lanes") this.curveOffset.set(id, k - (ids.length - 1) / 2);
+      });
     }
+  }
+
+  private pairKey(e: EdgeRec): string {
+    return e.s < e.t ? `${e.s}-${e.t}` : `${e.t}-${e.s}`;
+  }
+
+  private isOpen(key: string): boolean {
+    return this.expanded.has(key) || this.hoverOpen === key;
+  }
+
+  /** The edges drawn together with this one (itself included): its pair, when it has company. */
+  pairMembers(id: number): number[] {
+    if (this.curvesDirty) this.computeCurves();
+    return this.pairOf.get(id) ?? [id];
+  }
+
+  /** Whether this edge stands for a merged pair just now (a merged multiEdges style, not opened). */
+  isMerged(id: number): boolean {
+    const e = this.edges.get(id);
+    if (!e || !MERGED_STYLES.has(this.multi?.style ?? "fan") || this.pairMembers(id).length < 2) return false;
+    return !this.isOpen(this.pairKey(e));
+  }
+
+  /** multiEdges(expand="click"): clicking a merged pair opens it into a fan, clicking an edge of an
+   *  opened pair folds it back. True when the click was taken. */
+  toggleExpand(id: number): boolean {
+    const e = this.edges.get(id);
+    if (!e || this.multi?.expand !== "click" || !MERGED_STYLES.has(this.multi.style) || this.pairMembers(id).length < 2) return false;
+    const key = this.pairKey(e);
+    if (this.expanded.has(key)) this.expanded.delete(key);
+    else this.expanded.add(key);
+    this.curvesDirty = true;
+    this.labelsDirty = true;
+    this.dirty = true;
+    return true;
+  }
+
+  /** multiEdges(expand="hover"): the pair under the pointer is open while it stays there. */
+  hoverExpand(id: number | null) {
+    if (this.multi?.expand !== "hover") return;
+    const e = id === null ? undefined : this.edges.get(id);
+    const key = e && MERGED_STYLES.has(this.multi.style) && this.pairMembers(e.i).length > 1 ? this.pairKey(e) : null;
+    if (key === this.hoverOpen) return;
+    this.hoverOpen = key;
+    this.curvesDirty = true;
+    this.labelsDirty = true;
+    this.dirty = true;
+  }
+
+  /** Sideways shift (graph units) of a lanes or stripes edge, or undefined. */
+  private laneShift(e: EdgeRec): number | undefined {
+    const style = this.multi?.style;
+    if (style !== "lanes" && style !== "stripes") return undefined;
+    const ids = this.pairOf.get(e.i);
+    if (!ids || e.s === e.t || (style === "stripes" && this.isOpen(this.pairKey(e)))) return undefined;
+    const k = this.slot.get(e.i)!;
+    const width = (id: number) => Math.max(this.edges.get(id)?.w ?? 1, 0.1);
+    if (style === "lanes") {
+      let widest = 0;
+      for (const id of ids) widest = Math.max(widest, width(id));
+      return (k - (ids.length - 1) / 2) * (widest + LANE_GAP);
+    }
+    let total = 0, before = 0;
+    ids.forEach((id, j) => {
+      total += width(id);
+      if (j < k) before += width(id);
+    });
+    return -total / 2 + before + width(e.i) / 2;
+  }
+
+  /** What to draw for an edge: null when its merged pair's first edge draws it, the first edge
+   *  standing in for its pair (merge, badge, ticks), or the edge itself. */
+  private drawRec(e: EdgeRec): EdgeRec | null {
+    if (this.mergedAway.has(e.i)) return null;
+    const style = this.multi?.style;
+    if (style !== "merge" && style !== "badge" && style !== "ticks") return e;
+    const ids = this.pairOf.get(e.i);
+    if (!ids || this.isOpen(this.pairKey(e))) return e;
+    let w = 0, widest = 0, alpha = 0, same = true;
+    const colours = new Map<number, number>();
+    for (const id of ids) {
+      const m = this.edges.get(id);
+      if (!m) continue;
+      w += Math.max(m.w, 0.1);
+      widest = Math.max(widest, m.w);
+      alpha = Math.max(alpha, m.a);
+      colours.set(m.c, (colours.get(m.c) ?? 0) + 1);
+      if (!m.d || m.s !== e.s || m.t !== e.t) same = false;
+    }
+    let c = e.c, most = 0;
+    for (const [col, n] of colours) if (n > most) [c, most] = [col, n];
+    // one direction for all: an arrow that way; mixed or undirected: a plain line
+    // a merged self-loop keeps the widest member's width: summed, a small loop would fill in
+    return { ...e, c, a: alpha, d: same && e.d, w: style === "merge" && e.s !== e.t ? Math.min(w, MERGE_MAX) : widest };
+  }
+
+  /** A self-loop: the circle above its node, larger for each further loop on the node. */
+  private loopCircle(e: EdgeRec, a: NodeRec): [number, number, number] {
+    const r = Math.max(a.w, a.h) * 0.6 * (1 + 0.45 * (this.loopIndex.get(e.i) ?? 0));
+    return [a.x + a.w / 2, a.y - r * 0.6, r];
   }
 
   /** Polyline (centre coordinates) for an edge between distinct nodes. */
@@ -1367,6 +1564,14 @@ export class Renderer {
       for (let i = back.length - 2; i >= 0; i -= 2) out.push(back[i], back[i + 1]);
       return out;
     }
+    const shift = this.laneShift(e);
+    if (shift !== undefined) {
+      // straight, moved sideways from the canonical (low id -> high id) direction
+      const [lo, hi] = e.s < e.t ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
+      const len = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) || 1;
+      const nx = -(hi[1] - lo[1]) / len * shift, ny = (hi[0] - lo[0]) / len * shift;
+      return [ax + nx, ay + ny, bx + nx, by + ny];
+    }
     const off = this.curveOffset.get(e.i);
     if (this.curvature > 0) {
       // parallel edges in the same direction get different curvatures (Gephi overlaps them)
@@ -1379,7 +1584,11 @@ export class Renderer {
     const [lo, hi] = e.s < e.t ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
     const dx = hi[0] - lo[0], dy = hi[1] - lo[1];
     const len = Math.hypot(dx, dy) || 1;
-    const bend = off * Math.max(CURVE_SPACING, len * 0.12) * 2;
+    // the bulge of the k-th curve is half its control point's offset; the outermost stays
+    // within maxSpread of the length, so many edges squeeze together instead of fanning wider
+    const n = this.pairOf.get(e.i)?.length ?? 2;
+    const each = Math.min(Math.max(CURVE_SPACING, len * 0.12) * 2, (2 * (this.multi?.maxSpread ?? 0.4) * len) / Math.max(1, (n - 1) / 2));
+    const bend = off * each;
     const cx = (ax + bx) / 2 - (dy / len) * bend, cy = (ay + by) / 2 + (dx / len) * bend;
     const pts: number[] = [];
     for (let k = 0; k <= CURVE_SAMPLES; k++) {
@@ -1391,8 +1600,8 @@ export class Renderer {
 
   private edgePath(g: Graphics, e: EdgeRec, a: NodeRec, b: NodeRec) {
     if (a === b) {
-      const r = Math.max(a.w, a.h) * 0.6;
-      g.circle(a.x + a.w / 2, a.y - r * 0.6, r);
+      const [cx, cy, r] = this.loopCircle(e, a);
+      g.circle(cx, cy, r);
       return;
     }
     const p = this.edgePoints(e, a, b);
@@ -1620,7 +1829,7 @@ export class Renderer {
     }
     for (const e of this.edges.values()) {
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-      if (!e.v || !e.lv || !e.l || !a || !b || !a.v || !b.v) continue;
+      if (!e.v || !e.lv || !e.l || !a || !b || !a.v || !b.v || this.mergedAway.has(e.i)) continue;
       if (focus && !focus.edges.has(e.i)) continue;
       const p = a === b ? [a.x + a.w / 2, a.y - Math.max(a.w, a.h) * 1.3, a.x + a.w / 2 + 1, a.y - Math.max(a.w, a.h) * 1.3] : this.edgePoints(e, a, b);
       const scale = LABEL_SCALE * EDGE_LABEL * (e.ls ?? 1);
@@ -1657,7 +1866,7 @@ export class Renderer {
     if (this.edges.size <= 40000) {
       for (const e of this.edges.values()) {
         const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-        if (!e.v || !a || !b || !a.v || !b.v || a === b) continue;
+        if (!e.v || !a || !b || !a.v || !b.v || a === b || this.mergedAway.has(e.i)) continue;
         occ.addPolyline(this.edgePoints(e, a, b), -1 - e.i, a.i, b.i);
       }
     }
@@ -2027,18 +2236,19 @@ export class Renderer {
     const tolMin = 4 / this.scale;
     for (const e of this.edges.values()) {
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-      if (!e.v || !a || !b || !a.v || !b.v || a === b) continue;
+      if (!e.v || !a || !b || !a.v || !b.v || a === b || this.mergedAway.has(e.i)) continue;
+      const grouped = this.pairOf.has(e.i);
       if (!e.b) {
         // quick reject: a curve bows at most half its length away from the chord
         const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
-        const reach = (this.curvature > 0 || this.curveOffset.has(e.i) || e.k ? Math.hypot(bx - ax, by - ay) * 0.55 : 0) + Math.max(e.w / 2, tolMin);
+        const reach = (this.curvature > 0 || grouped || e.k ? Math.hypot(bx - ax, by - ay) * 0.55 : 0) + Math.max(e.w / 2, tolMin);
         if (x < Math.min(ax, bx) - reach || x > Math.max(ax, bx) + reach || y < Math.min(ay, by) - reach || y > Math.max(ay, by) + reach) continue;
-        if (!this.curvature && !this.curveOffset.has(e.i) && !e.k && segDist(x, y, ax, ay, bx, by) > reach) continue;
+        if (!this.curvature && !grouped && !e.k && segDist(x, y, ax, ay, bx, by) > reach) continue;
       }
       const p = this.edgePoints(e, a, b);
       let d = Infinity;
       for (let k = 0; k + 3 < p.length; k += 2) d = Math.min(d, segDist(x, y, p[k], p[k + 1], p[k + 2], p[k + 3]));
-      const tol = Math.max(e.w / 2, 4 / this.scale);
+      const tol = Math.max((this.drawRec(e)?.w ?? e.w) / 2, 4 / this.scale);
       if (d < tol && d < bestD) {
         bestD = d;
         best = { kind: "e", id: e.i };
@@ -2339,6 +2549,29 @@ export class Renderer {
 
   /** Vector export of the whole graph. */
   /** SVG for edge shapes; gradients and flow use SVG's own gradient, dashes and animation. */
+  /** multiEdges ticks and badges, as SVG (the same geometry as drawMarks). */
+  private svgMarks(e: EdgeRec, a: NodeRec, b: NodeRec, c: number, col: (c: number) => string): string[] {
+    const style = this.multi?.style, out: string[] = [];
+    const p = this.edgePoints(e, a, b);
+    const x0 = p[0], y0 = p[1], x1 = p[p.length - 2], y1 = p[p.length - 1];
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const ids = this.pairOf.get(e.i) ?? [e.i];
+    if (style === "ticks") {
+      ids.forEach((id, k) => {
+        const m = this.edges.get(id);
+        if (!m) return;
+        const t = 0.1 + 0.8 * (this.multi?.at?.[id] ?? k / Math.max(1, ids.length - 1)), half = Math.max(4, e.w * 2.5);
+        const px = x0 + ux * len * t, py = y0 + uy * len * t;
+        out.push(`<line x1="${px - uy * half}" y1="${py + ux * half}" x2="${px + uy * half}" y2="${py - ux * half}" stroke="${col(m.c)}" stroke-width="${Math.max(1.2, m.w * 0.8)}"/>`);
+      });
+    } else if (style === "badge") {
+      const r = Math.max(7, e.w * 1.2), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      out.push(`<circle cx="${mx}" cy="${my}" r="${r}" fill="${col(c)}" stroke="${col(this.bgColor())}" stroke-width="${Math.max(1, r * 0.12)}"/>`,
+        `<text x="${mx}" y="${my}" font-size="${r * 1.15}" font-family="${LABEL_STYLE.fontFamily}" text-anchor="middle" dominant-baseline="central" fill="${col(contrastText(c))}">${ids.length}</text>`);
+    }
+    return out;
+  }
+
   private svgPrims(prims: Prim[], col: (c: number) => string, id: string): string[] {
     const out: string[] = [];
     const pts = (p: number[]) => p.map((v) => +v.toFixed(2)).join(" ");
@@ -2429,19 +2662,23 @@ export class Renderer {
           : `<circle cx="${d.x}" cy="${d.y}" r="${d.r}" ${fill}${stroke}/>`);
       }
     }
-    for (const e of this.edges.values()) {
+    const svgMarks: string[] = [];
+    for (const e0 of this.edges.values()) {
+      const e = this.drawRec(e0);
+      if (!e) continue;
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
       if (!e.v || !a || !b || !a.v || !b.v) continue;
       const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
       const ec = this.edgeColor(e, a, b);
+      if (e !== e0 && a !== b) svgMarks.push(...this.svgMarks(e, a, b, ec, col));
       if (this.shaped(e, a, b)) {
         out.push(...this.svgPrims(this.edgePrims(e, a, b, ec, e.a), col, `eg${e.i}`));
         continue;
       }
       const stroke = `stroke="${col(ec)}" stroke-opacity="${e.a}" stroke-width="${e.w}" fill="none" stroke-linecap="round"`;
       if (a === b) {
-        const r = Math.max(a.w, a.h) * 0.6;
-        out.push(`<circle cx="${ax}" cy="${a.y - r * 0.6}" r="${r}" ${stroke}/>`);
+        const [cx, cy, r] = this.loopCircle(e, a);
+        out.push(`<circle cx="${cx}" cy="${cy}" r="${r}" ${stroke}/>`);
         continue;
       }
       const p = this.edgePoints(e, a, b);
@@ -2453,6 +2690,7 @@ export class Renderer {
         out.push(`<polygon points="${q.join(" ")}" fill="${col(ec)}" fill-opacity="${e.a}"/>`);
       }
     }
+    out.push(...svgMarks);
     for (const id of this.order) {
       const n = this.nodes.get(id);
       if (!n || !n.v) continue;
