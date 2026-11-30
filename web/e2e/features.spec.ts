@@ -271,7 +271,7 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await page.locator(".dtable-bar input[type=search]").fill("dept3");
   await expect(page.locator(".dtable-count")).not.toContainText("402 of");
   await page.locator(".dtable-bar input[type=search]").fill("");
-  const firstJob = page.locator(".dtable-rows .dtable-row").first().locator('.dtable-cell.editable[data-field="jobfunc"]');
+  const firstJob = page.locator(".dtable-rows .dtable-row").first().locator('.dtable-cell.editable[data-field="jobfun"]');
   await firstJob.dblclick();
   await page.locator(".dtable-edit").fill("boss");
   await page.keyboard.press("Enter");

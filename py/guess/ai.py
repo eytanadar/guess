@@ -95,6 +95,9 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
 - Parallel edges (drawing only): multiEdges("fan"|"lanes"|"merge"|"stripes"|"badge"|"ticks", order=kind, at=date, expand="click"|"hover"); multiEdges() resets
 - State shared by callbacks: `sim = State(t=0)` then `sim.t += 1`. Animation: PlayButton(step, every=0.5)
   in a Panel runs step() until it returns False (paced=True, slow=, fast= for slow-fast-slow); every(s, fn, name='x') / stopTimers('x') for named timers.
+- Names GUESS already uses can't be assigned (x = ..., for d in ...): every field (name, x, y, color, size, label, dept, ...),
+  every node name, every command (colorize, center, ...), every colour (red, gray, ...), g, true, false. Pick other names
+  for variables and loop variables: xs, val, node_, k, n, e, row (function parameters and comprehension variables are fine).
 - true/false are True/False. Colours are names (red, lightgray), "r,g,b" or "r,g,b,alpha" strings, or '#RRGGBB'.
 - Visual fields on nodes: x, y, color, size (sets width and height), width, height, label, labelvisible,
   labelcolor, labelsize, strokecolor, strokewidth, style, visible. On edges: color, width, visible, label.
@@ -235,6 +238,10 @@ def context(session, recent=(), error=None):
         lines += ["Edge fields:"] + ef
     if nodes:
         lines.append("Some node names: " + ", ".join(n._name for n in nodes[:8]))
+        # short node names are the ones a loop variable or temporary is most likely to hit
+        short = sorted((n._name for n in nodes if len(n._name) <= 3 and n._name.isidentifier()), key=len)[:40]
+        if short:
+            lines.append("Short node names (taken: don't use them as variable names): " + ", ".join(short))
     try:
         mine = [f"{v['name']} ({v['type']})" for v in session.workspace().get("vars", [])][:30]
     except Exception:  # noqa: BLE001 - context is best-effort
@@ -268,7 +275,8 @@ def check(session, code):
     from . import compiler
     names = set()
     try:
-        compiler.compile_gython(code, is_protected=None, interactive=False, names=names)
+        # is_protected: assigning a field, node, command or colour name (x = ..., for d in ...) is an error
+        compiler.compile_gython(code, is_protected=session.is_protected, interactive=False, names=names)
         tree = ast.parse(compiler.to_python(code))
     except SyntaxError as e:
         return {"ok": False, "problems": [f"syntax error on line {e.lineno}: {e.msg}"]}
