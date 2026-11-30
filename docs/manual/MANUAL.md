@@ -2861,7 +2861,8 @@ so running the cell again doesn't leave two timers going:
 **A Run/Pause button.** `PlayButton(step)` is a button that calls `step()`
 every `every=` seconds (0.6) when clicked, shows *Pause* while running, and
 stops on the next click, when `step()` returns `False`, or after `steps=`
-calls. `paced=True` runs it slow-fast-slow, like `everyPaced`; `onDone=` is
+calls. `paced=True` runs it slow-fast-slow, like `everyPaced` (with its
+`slow=`, `fast=` and `ramp=`); `onDone=` is
 called when a run ends by itself; `.play()`, `.pause()` and `.playing` work
 from code. Values the step function changes between calls go in a `State`
 (or use Python's `global`):

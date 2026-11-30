@@ -300,7 +300,7 @@ def phase_text():
 
 
 # ---- the endemic threshold ---------------------------------------------------------------------
-sweep = {"pts": {}, "timer": None, "todo": [], "rnd": None}
+sweep = {"pts": {}, "todo": [], "rnd": None}
 R0S = [0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
 SWEEP_N = 1000
 
@@ -327,7 +327,6 @@ def sis_level(r0, rng, n=SWEEP_N, gm=0.2, steps=400, sub=10):
 
 def sweep_step():
     if not sweep["todo"]:
-        sweep["timer"] = None
         return False
     r0 = sweep["todo"].pop(0)
     sweep["pts"][r0] = [sis_level(r0, sweep["rnd"]) for _ in range(3)]
@@ -335,10 +334,8 @@ def sweep_step():
 
 
 def run_sweep():
-    if sweep["timer"] is not None:
-        sweep["timer"].stop()
     sweep.update(pts={}, todo=list(R0S), rnd=np.random.default_rng(11))
-    sweep["timer"] = everyPaced(sweep_step, steps=len(R0S), slow=0.6, fast=0.2, ramp=2)
+    everyPaced(sweep_step, steps=len(R0S), slow=0.6, fast=0.2, ramp=2, name="sweep")
 
 
 def sweep_chart():

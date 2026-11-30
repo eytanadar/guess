@@ -171,11 +171,10 @@ def load(choice):
     louv = nx.community.louvain_communities(toNetworkX(directed=False), seed=1)
     start = {v: i for i, c in enumerate(louv) for v in c}
     st["found"], st["found_L"] = best_partition(st["edges"], st["deg"], start)
-    for v in g.nodes:
-        v.label = "".join(c for c in v.name if c.isdigit())
-        v.labelpos = "inside"
-        v.labelvisible = true
-        v.size = 26
+    g.nodes.label = lambda v: "".join(c for c in v.name if c.isdigit())
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.size = 26
     st["rows"] = None
     use_partition(st["menu"])
     center()
@@ -267,11 +266,10 @@ def stop_all():
 
 def repaint():
     part = st["part"]
-    for v in g.nodes:
-        v.color = COLS[part[v.name] % len(COLS)]
-        v.strokecolor = "50,50,50"
-        v.strokewidth = 0
-        v.size = 26
+    g.nodes.color = lambda v: COLS[part[v.name] % len(COLS)]
+    g.nodes.strokecolor = "50,50,50"
+    g.nodes.strokewidth = 0
+    g.nodes.size = 26
     for e in g.edges:
         cross = part[e.node1.name] != part[e.node2.name]
         e.color = "150,150,150,110" if not cross else "200,90,90,150"

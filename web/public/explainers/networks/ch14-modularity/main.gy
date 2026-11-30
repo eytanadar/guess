@@ -98,8 +98,7 @@ def repaint(moved=None, edge_glow=True):
                     e.color = "250,200,40" if inside else "230,70,60"
                     e.width = 3.5
                     e.linestyle = "flow" if inside else "dashed"
-    for v in g.nodes:
-        v.grp = side[v.name]
+    g.nodes.grp = lambda v: side[v.name]
 
 
 def set_side(side, moved=None):

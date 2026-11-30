@@ -69,14 +69,12 @@ def pagerank_of(alpha):
 
 
 def plain():
-    for n in g.nodes:
-        n.color = "185,200,220"
-        n.strokecolor = "70,70,70"
-        n.width = n.height = 26
-        n.labelvisible = true
-        n.labelpos = "outside"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "140,140,140,170", 2.2, "solid"
+    g.nodes.color = "185,200,220"
+    g.nodes.strokecolor = "70,70,70"
+    g.nodes.size = 26
+    g.nodes.labelvisible = true
+    g.nodes.labelpos = "outside"
+    g.edges.color, g.edges.width, g.edges.linestyle = "140,140,140,170", 2.2, "solid"
 
 
 def size_by(vals, col=(240, 140, 40)):
@@ -84,20 +82,20 @@ def size_by(vals, col=(240, 140, 40)):
     for v, val in vals.items():
         n = nd(v)
         t = val / top
-        n.width = n.height = 18 + 44 * math.sqrt(t)
+        n.size = 18 + 44 * math.sqrt(t)
         n.color = f"{int(235 - (235 - col[0]) * t)},{int(235 - (235 - col[1]) * t)},{int(235 - (235 - col[2]) * t)}"
 
 
 # ---- the random surfer --------------------------------------------------------------------------
-surf = {"at": "portal", "visits": {v: 0 for v in PAGES}, "steps": 0, "timer": None, "rnd": random.Random(3),
-        "jumps": 0, "last": ""}
+surf = State(at="portal", visits={v: 0 for v in PAGES}, steps=0, timer=None, rnd=random.Random(3),
+             jumps=0, last="")
 
 
 def surf_reset():
-    if surf["timer"] is not None:
-        surf["timer"].stop()
-        surf["timer"] = None
-    surf.update(at="portal", visits={v: 0 for v in PAGES}, steps=0, jumps=0, last="", rnd=random.Random(3))
+    if surf.timer is not None:
+        surf.timer.stop()
+        surf.timer = None
+    surf.at, surf.visits, surf.steps, surf.jumps, surf.last, surf.rnd = "portal", {v: 0 for v in PAGES}, 0, 0, "", random.Random(3)
     surf_btn.text = "Surf"
     clearDrawings()
     plain()
@@ -106,48 +104,44 @@ def surf_reset():
 
 def surf_move():
     alpha = damp.value / 100.0
-    here = surf["at"]
+    here = surf.at
     out = OUTL[here]
-    r = surf["rnd"]
+    r = surf.rnd
     if out and r.random() < alpha:
         nxt, how = r.choice(out), "link"
     else:
         nxt, how = r.choice(PAGES), ("dangling" if not out else "jump")
-        surf["jumps"] += 1
-    surf["at"] = nxt
-    surf["visits"][nxt] += 1
-    surf["steps"] += 1
+        surf.jumps += 1
+    surf.at = nxt
+    surf.visits[nxt] += 1
+    surf.steps += 1
     return here, nxt, how
 
 
 def surf_paint(prev, how):
-    total = max(1, surf["steps"])
-    for v in PAGES:
-        nd(v).share = surf["visits"][v] / total
+    total = max(1, surf.steps)
+    g.nodes.share = lambda n: surf.visits[n.name] / total
     prv = pagerank_of(damp.value / 100.0)
-    for v in PAGES:
-        nd(v).prval = float(prv[IX[v]])
-    if surf["steps"]:
-        size_by({v: surf["visits"][v] / total for v in PAGES})
-    for n in g.nodes:
-        n.strokecolor = "70,70,70"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "140,140,140,170", 2.2, "solid"
-    here = nd(surf["at"])
+    g.nodes.prval = lambda n: float(prv[IX[n.name]])
+    if surf.steps:
+        size_by({v: surf.visits[v] / total for v in PAGES})
+    g.nodes.strokecolor = "70,70,70"
+    g.edges.color, g.edges.width, g.edges.linestyle = "140,140,140,170", 2.2, "solid"
+    here = nd(surf.at)
     here.color, here.strokecolor = "250,210,40", "160,40,20"
-    here.width = here.height = max(here.width, 44)
+    here.size = max(here.width, 44)
     clearDrawings()
     if prev is None:
         return
     if how == "link":
         for e in g.edges:
-            if e.node1.name == prev and e.node2.name == surf["at"]:
+            if e.node1.name == prev and e.node2.name == surf.at:
                 e.color, e.width, e.linestyle = "230,110,20", 5, "flow"
     else:
         p = nd(prev)
         drawLine(p.x + p.width / 2, p.y + p.height / 2, here.x + here.width / 2, here.y + here.height / 2,
                  color="150,60,200", width=2.5, style="dashed", arrow=true)
-    surf["last"] = how
+    surf.last = how
 
 
 def surf_step():
@@ -157,12 +151,12 @@ def surf_step():
 
 
 def surf_play():
-    if surf["timer"] is not None:
-        surf["timer"].stop()
-        surf["timer"] = None
+    if surf.timer is not None:
+        surf.timer.stop()
+        surf.timer = None
         surf_btn.text = "Surf"
         return
-    surf["timer"] = everyPaced(surf_step, slow=1.0, fast=0.12, ramp=4)
+    surf.timer = everyPaced(surf_step, slow=1.0, fast=0.12, ramp=4)
     surf_btn.text = "Pause"
 
 
@@ -173,23 +167,23 @@ def surf_many(k=2000):
 
 
 def surf_chart():
-    if surf["steps"] < 5:
+    if surf.steps < 5:
         return None
     top = max(n.prval for n in g.nodes) * 1.1
-    return plotScatter("prval", "share", title=f"Time spent on each page ({surf['steps']} steps) against PageRank",
+    return plotScatter("prval", "share", title=f"Time spent on each page ({surf.steps} steps) against PageRank",
                        xlabel="PageRank", ylabel="share of the surfer's time", line=[(0, 0), (top, top)])
 
 
 def surf_text():
     how = {"link": "followed a link (orange)", "jump": "got bored and **jumped** to a random page (purple dashes)",
-           "dangling": "was on a page with **no links**, so it jumped (purple dashes)", "": "–"}[surf["last"]]
-    return (f"The surfer (yellow) is on **{surf['at'].replace('_', ' ')}**, after **{surf['steps']}** steps "
-            f"({surf['jumps']} jumps). Last step: {how}. Each page's size is the share of time spent there. As the "
+           "dangling": "was on a page with **no links**, so it jumped (purple dashes)", "": "–"}[surf.last]
+    return (f"The surfer (yellow) is on **{surf.at.replace('_', ' ')}**, after **{surf.steps}** steps "
+            f"({surf.jumps} jumps). Last step: {how}. Each page's size is the share of time spent there. As the "
             "steps add up the dots settle on the dashed line: **the share of time is the PageRank**.")
 
 
 # ---- PageRank itself ----------------------------------------------------------------------------
-prs = {"sweep": None}
+prs = State(sweep=None)
 
 
 def show_pr(v=None):
@@ -228,24 +222,24 @@ def pr_sweep():
         prv = pagerank_of(a / 100.0)
         for v in top:
             out[v.replace("_", " ")].append((a, float(prv[IX[v]])))
-    prs["sweep"] = out
+    prs.sweep = out
 
 
 def pr_chart():
-    if prs["sweep"] is None:
+    if prs.sweep is None:
         return plotScatter("indegree", "prval", title="PageRank against links in", xlabel="links in",
                            ylabel="PageRank")
-    return plotLine(prs["sweep"], title="PageRank of the top pages as α changes", xlabel="α (%)",
+    return plotLine(prs.sweep, title="PageRank of the top pages as α changes", xlabel="α (%)",
                     ylabel="PageRank", dots=true)
 
 
 def pr_scatter():
-    prs["sweep"] = None
+    prs.sweep = None
 
 
 # ---- hubs and authorities -----------------------------------------------------------------------
 B = A.T                                               # B_ij = 1 for a link from i to j
-hits_show = ["Authorities"]
+view = State(hits="Authorities")
 
 
 def hits_scores():
@@ -257,12 +251,12 @@ def hits_scores():
 
 def show_hits(v=None):
     if v is not None:
-        hits_show[0] = v
+        view.hits = v
     plain()
     hub, auth = hits_scores()
     for p in PAGES:
         nd(p).hubscore, nd(p).authscore = float(hub[IX[p]]), float(auth[IX[p]])
-    if hits_show[0] == "Authorities":
+    if view.hits == "Authorities":
         size_by({p: float(auth[IX[p]]) for p in PAGES}, col=(60, 120, 220))
         best = [PAGES[i] for i in np.argsort(-hub)[:2]]
     else:
@@ -270,7 +264,7 @@ def show_hits(v=None):
         best = [PAGES[i] for i in np.argsort(-auth)[:2]]
     for e in g.edges:                                  # the links between the best hubs and authorities
         if e.node1.name in [PAGES[i] for i in np.argsort(-hub)[:2]] and auth[IX[e.node2.name]] > 0.3:
-            e.color, e.width, e.linestyle = "60,120,220" if hits_show[0] == "Authorities" else "230,120,40", 4, "flow"
+            e.color, e.width, e.linestyle = "60,120,220" if view.hits == "Authorities" else "230,120,40", 4, "flow"
 
 
 def hits_text():
@@ -289,12 +283,12 @@ def hits_chart():
 
 
 # ---- tabs ---------------------------------------------------------------------------------------
-current = ["Random surfer"]
+view.tab = "Random surfer"
 
 
 def switch(title):
-    current[0] = title
-    if surf["timer"] is not None:
+    view.tab = title
+    if surf.timer is not None:
         surf_play()
     clearDrawings()
     if title == "Random surfer":
@@ -307,9 +301,9 @@ def switch(title):
 
 
 def damp_changed(v=None):
-    if current[0] == "PageRank":
+    if view.tab == "PageRank":
         show_pr()
-    elif current[0] == "Random surfer":
+    elif view.tab == "Random surfer":
         surf_paint(None, None)
 
 

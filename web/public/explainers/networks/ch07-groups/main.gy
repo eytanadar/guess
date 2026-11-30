@@ -31,14 +31,12 @@ use("main")
 
 def base():
     removeConvexHulls()
-    for n in g.nodes:
-        n.width = n.height = 18
-        n.color = "170,185,210"
-        n.strokecolor = "90,90,90"
-        n.labelvisible = false
-        n.labelpos = "right"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "160,160,160,130", 1.3, "solid"
+    g.nodes.size = 18
+    g.nodes.color = "170,185,210"
+    g.nodes.strokecolor = "90,90,90"
+    g.nodes.labelvisible = false
+    g.nodes.labelpos = "right"
+    g.edges.color, g.edges.width, g.edges.linestyle = "160,160,160,130", 1.3, "solid"
 
 
 def edges_among(names):
@@ -48,7 +46,7 @@ def edges_among(names):
 
 # ---- k-cores ---------------------------------------------------------------------------------------
 kslider = Slider(1, KMAX + 1, 3, 1, label="k")
-peel = {"gone": [], "trace": [], "timer": None, "done": False}
+peel = State(gone=[], trace=[], timer=None, done=False)
 
 
 def left_degree(v, gone):
@@ -56,69 +54,69 @@ def left_degree(v, gone):
 
 
 def peel_reset(v=None):
-    if peel["timer"] is not None:
-        peel["timer"].stop()
-        peel["timer"] = None
+    if peel.timer is not None:
+        peel.timer.stop()
+        peel.timer = None
         peel_btn.text = "Peel"
-    peel.update(gone=[], trace=[(0, len(G0))], done=False)
+    peel.gone, peel.trace, peel.done = [], [(0, len(G0))], False
     base()
 
 
 def peel_step():
     k = int(kslider.value)
-    gone = set(peel["gone"])
+    gone = set(peel.gone)
     nxt = next((v for v in sorted(G0, key=lambda v: (left_degree(v, gone), v))
                 if v not in gone and left_degree(v, gone) < k), None)
     base()
-    for v in peel["gone"]:                          # already peeled: small and faded
+    for v in peel.gone:                          # already peeled: small and faded
         n = g.getNodeByName(v)
-        n.width = n.height = 10
+        n.size = 10
         n.color, n.strokecolor = "225,225,225", "200,200,200"
     for e in g.edges:
         if e.node1.name in gone or e.node2.name in gone:
             e.color = "200,200,200,50"
     if nxt is None:
-        peel["done"] = True
+        peel.done = True
         survivors = [v for v in G0 if v not in gone]
         for v in survivors:
             n = g.getNodeByName(v)
-            n.width = n.height = 24
+            n.size = 24
             n.color, n.strokecolor = "90,180,110", "20,90,40"
         for e in edges_among(survivors):
             e.color, e.width = "60,150,80", 2.2
         if survivors:
             encircle([g.getNodeByName(v) for v in survivors], shape="hull", color="90,180,110,40", padding=16)
-        peel["timer"] = None
+        peel.timer = None
         peel_btn.text = "Peel"
         return False
     n = g.getNodeByName(nxt)                       # the node being peeled now: big, red, with its links
-    n.width = n.height = 36
+    n.size = 36
     n.color, n.strokecolor = "230,70,50", "120,0,0"
     n.labelvisible = true
     for e in g.edges:
-        if n in (e.node1, e.node2) and e.node1.name not in gone and e.node2.name not in gone:
+        if n in e and e.node1.name not in gone and e.node2.name not in gone:
             e.color, e.width = "230,70,50", 3.5
-    peel["gone"].append(nxt)
-    peel["trace"].append((len(peel["gone"]), len(G0) - len(peel["gone"])))
+    peel.gone.append(nxt)
+    peel.trace.append((len(peel.gone), len(G0) - len(peel.gone)))
     return True
 
 
 def peel_play():
-    if peel["timer"] is not None and peel["timer"].running:
-        peel["timer"].stop()
-        peel["timer"] = None
+    if peel.timer is not None and peel.timer.running:
+        peel.timer.stop()
+        peel.timer = None
         peel_btn.text = "Peel"
         return
-    if peel["done"]:
+    if peel.done:
         peel_reset()
-    peel["timer"] = everyPaced(peel_step, slow=0.9, fast=0.12, ramp=3)
+    peel.timer = everyPaced(peel_step, slow=0.9, fast=0.12, ramp=3)
     peel_btn.text = "Pause"
 
 
 def peel_all():
-    if peel["timer"] is not None:
-        peel["timer"].stop()
-        peel["timer"] = None
+    if peel.timer is not None:
+        peel.timer.stop()
+        peel.timer = None
         peel_btn.text = "Peel"
     while peel_step():
         pass
@@ -129,7 +127,7 @@ def show_cores():
     for n in g.nodes:
         c = CORE[n.name]
         n.color = CORE_COL[min(c, len(CORE_COL) - 1)]
-        n.width = n.height = 12 + 6 * c
+        n.size = 12 + 6 * c
     for e in g.edges:
         c = min(CORE[e.node1.name], CORE[e.node2.name])
         e.color = CORE_COL[min(c, len(CORE_COL) - 1)]
@@ -139,13 +137,13 @@ def show_cores():
 def peel_text():
     k = int(kslider.value)
     size = sum(1 for v in G0 if CORE[v] >= k)
-    gone = len(peel["gone"])
-    if gone == 0 and not peel["done"]:
+    gone = len(peel.gone)
+    if gone == 0 and not peel.done:
         counts = " · ".join(f"{c}-core: {sum(1 for v in G0 if CORE[v] >= c)}" for c in range(1, KMAX + 1))
         return (f"**Peel** removes, one at a time, a dolphin with fewer than **k = {k}** links to those still left "
                 f"(red). Removing it lowers its neighbours' counts, so peeling cascades. Sizes: {counts}. "
                 "*Colour by core* shows every node's core number at once: 1 pale blue, 2 blue, 3 orange, 4 red.")
-    if peel["done"]:
+    if peel.done:
         return (f"Done: **{gone}** dolphins peeled and **{len(G0) - gone}** remain (green), each with at least {k} "
                 f"links inside the group. That is the **{k}-core**." if gone < len(G0) else
                 f"Everyone was peeled: there is no {k}-core. The deepest is the {KMAX}-core.")
@@ -153,21 +151,21 @@ def peel_text():
 
 
 def peel_chart():
-    if len(peel["trace"]) < 2:
+    if len(peel.trace) < 2:
         return None
-    return plotLine(peel["trace"], title="Dolphins left while peeling", xlabel="nodes peeled", ylabel="left",
+    return plotLine(peel.trace, title="Dolphins left while peeling", xlabel="nodes peeled", ylabel="left",
                     dots=true)
 
 
 # ---- cliques ---------------------------------------------------------------------------------------
 CLIQUES = sorted((sorted(c) for c in nx.find_cliques(G0) if len(c) >= 3), key=lambda c: (-len(c), c))
-clq = {"i": -1}
+clq = State(i=-1)
 
 
 def show_clique(members, hull=True, col="150,80,200"):
     for v in members:
         n = g.getNodeByName(v)
-        n.width = n.height = 30
+        n.size = 30
         n.color, n.strokecolor = col, "40,0,60"
         n.labelvisible = true
     for e in edges_among(members):
@@ -177,13 +175,13 @@ def show_clique(members, hull=True, col="150,80,200"):
 
 
 def next_clique():
-    clq["i"] = (clq["i"] + 1) % len(CLIQUES)
+    clq.i = (clq.i + 1) % len(CLIQUES)
     base()
-    show_clique(CLIQUES[clq["i"]])
+    show_clique(CLIQUES[clq.i])
 
 
 def largest_cliques():
-    clq["i"] = -2
+    clq.i = -2
     base()
     big = len(CLIQUES[0])
     pal = ["150,80,200", "230,120,40", "40,150,170", "200,60,110", "90,150,60"]
@@ -200,19 +198,19 @@ def clique_text():
             "| how many | " + " | ".join(str(sizes[s]) for s in sorted(sizes)) + " |"]
     head = ("A **clique** is a set of dolphins all linked to each other. Maximal cliques (that can't be "
             "extended) of three or more:\n\n" + "\n".join(rows) + "\n\n")
-    if clq["i"] >= 0:
-        c = CLIQUES[clq["i"]]
+    if clq.i >= 0:
+        c = CLIQUES[clq.i]
         others = sum(1 for d in CLIQUES if d != c and set(d) & set(c))
-        head += (f"Clique {clq['i'] + 1} of {len(CLIQUES)}: **{', '.join(c)}**. It overlaps {others} other "
+        head += (f"Clique {clq.i + 1} of {len(CLIQUES)}: **{', '.join(c)}**. It overlaps {others} other "
                  "maximal cliques: cliques overlap, and one missing link splits a group into smaller ones. That "
                  "is why looser groups like k-cores are useful.")
-    elif clq["i"] == -2:
+    elif clq.i == -2:
         head += f"The largest cliques have **{len(CLIQUES[0])}** members (one shape each)."
     return head
 
 
 # ---- k-components ------------------------------------------------------------------------------
-kc = {"k": None}
+kc = State(k=None)
 KSETS = {}                                          # k -> the k-components' node names (computed once)
 
 
@@ -226,7 +224,7 @@ KCOL = {1: "160,200,240", 2: "250,170,60", 3: "220,60,50"}
 
 
 def show_kcomp(k):
-    kc["k"] = k
+    kc.k = k
     base()
     levels = [1, 2, 3] if k == 0 else [k]
     for lev in levels:
@@ -237,20 +235,20 @@ def show_kcomp(k):
         for comp in comps:
             for n in comp:
                 n.color = KCOL[lev]
-                n.width = n.height = 14 + 5 * lev
+                n.size = 14 + 5 * lev
     if k == 2:
         for v in nx.articulation_points(G0):
             n = g.getNodeByName(v)
             n.strokecolor = "200,0,0"
-            n.width = n.height = 30
+            n.size = 30
             n.labelvisible = true
             for e in g.edges:
-                if n in (e.node1, e.node2):
+                if n in e:
                     e.color, e.width = "220,60,50", 2.5
 
 
 def kcomp_text():
-    k = kc["k"]
+    k = kc.k
     if k is None:
         return ("A **k-component** is a group in which every two members are joined by at least k paths that share "
                 "no other nodes (k = 1: components; 2: bicomponents; 3: tricomponents). They nest: each "
@@ -272,22 +270,20 @@ def kcomp_text():
 
 
 # ---- the small example: two rings ------------------------------------------------------------
-rings = {"show": None}
+rings = State(show=None)
 
 
 def rings_base():
     removeConvexHulls()
-    for n in g.nodes:
-        n.width = n.height = 34
-        n.color, n.strokecolor = "170,185,210", "70,70,70"
-        n.labelvisible = true
-        n.labelpos = "inside"
-    for e in g.edges:
-        e.color, e.width, e.linestyle = "120,120,120", 2.5, "solid"
+    g.nodes.size = 34
+    g.nodes.color, g.nodes.strokecolor = "170,185,210", "70,70,70"
+    g.nodes.labelvisible = true
+    g.nodes.labelpos = "inside"
+    g.edges.color, g.edges.width, g.edges.linestyle = "120,120,120", 2.5, "solid"
 
 
 def rings_core():
-    rings["show"] = "core"
+    rings.show = "core"
     rings_base()
     core = nx.k_core(toNetworkX(directed=False), 2)
     for n in g.nodes:
@@ -297,22 +293,21 @@ def rings_core():
 
 
 def rings_comps():
-    rings["show"] = "comps"
+    rings.show = "comps"
     rings_base()
     pal = ["250,170,60", "110,170,230"]
     for i, comp in enumerate(kComponents(2)):
         for n in comp:
             n.color = pal[i]
         encircle(comp, shape="hull", color=pal[i] + ",55", padding=20)
-    for e in g.edges:
-        if {e.node1.name, e.node2.name} == {"a0", "b0"}:
-            e.color, e.width, e.linestyle = "220,40,40", 4, "dashed"
+    e = edgeBetween("a0", "b0")
+    e.color, e.width, e.linestyle = "220,40,40", 4, "dashed"
 
 
 def rings_text():
-    if rings["show"] is None:
+    if rings.show is None:
         return "Two rings of five, joined by one link. Every node has at least two links."
-    if rings["show"] == "core":
+    if rings.show == "core":
         return ("**One 2-core**: every node has at least 2 neighbours in the group, so nothing is peeled; the "
                 "whole network is a single 2-core.")
     return ("**Two 2-components**: within a ring every pair has two separate routes (both ways round), but a0 "
@@ -321,19 +316,19 @@ def rings_text():
 
 
 # ---- wiring ---------------------------------------------------------------------------------------
-mode = ["k-cores"]
+view = State(mode="k-cores")
 
 
 def switch(title):
-    mode[0] = title
-    if peel["timer"] is not None:
+    view.mode = title
+    if peel.timer is not None:
         peel_play()
     if title == "Core ≠ component":
         use("rings")
         rings_base()
-        if rings["show"] == "core":
+        if rings.show == "core":
             rings_core()
-        elif rings["show"] == "comps":
+        elif rings.show == "comps":
             rings_comps()
     else:
         if graphNames()[0] != "main":
@@ -342,12 +337,12 @@ def switch(title):
             peel_reset()
         elif title == "Cliques":
             base()
-            if clq["i"] >= 0:
-                show_clique(CLIQUES[clq["i"]])
-            elif clq["i"] == -2:
+            if clq.i >= 0:
+                show_clique(CLIQUES[clq.i])
+            elif clq.i == -2:
                 largest_cliques()
         elif title == "k-components":
-            show_kcomp(kc["k"]) if kc["k"] is not None else base()
+            show_kcomp(kc.k) if kc.k is not None else base()
     center()
 
 

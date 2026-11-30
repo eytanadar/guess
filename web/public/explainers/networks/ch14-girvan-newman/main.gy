@@ -122,10 +122,9 @@ def repaint(flash=None):
     btw = gn["seq"][k]["btw"] if k < len(gn["seq"]) else {}
     bmax = max(btw.values()) if btw else 1
     col = colour_of(comps_now())
-    for v in g.nodes:
-        v.color = col[v.name]
-        v.size = 26
-        v.strokecolor, v.strokewidth = "50,50,50", 0
+    g.nodes.color = lambda v: col[v.name]
+    g.nodes.size = 26
+    g.nodes.strokecolor, g.nodes.strokewidth = "50,50,50", 0
     for e in g.edges:
         key = frozenset((e.node1.name, e.node2.name))
         if key in removed:

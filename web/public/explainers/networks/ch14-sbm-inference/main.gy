@@ -130,11 +130,10 @@ def stop_all():
 
 def repaint():
     part = st["part"]
-    for v in g.nodes:
-        v.color = COLS[part[v.name] % len(COLS)]
-        v.strokecolor = "50,50,50"
-        v.strokewidth = 0
-        v.fit = part[v.name]
+    g.nodes.color = lambda v: COLS[part[v.name] % len(COLS)]
+    g.nodes.strokecolor = "50,50,50"
+    g.nodes.strokewidth = 0
+    g.nodes.fit = lambda v: part[v.name]
     for e in g.edges:
         cross = part[e.node1.name] != part[e.node2.name]
         e.color = "200,90,90,150" if cross else "150,150,150,120"

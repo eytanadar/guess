@@ -169,7 +169,7 @@ def repaint():
     on_path = set(msg["path"])
     for p in on_path:
         v = g.getNodeByName(nm(p))
-        v.color, v.width, v.height = VISITED, 18, 18
+        v.color, v.size = VISITED, 18
     for a, b in zip(msg["path"], msg["path"][1:]):
         for e in hop_edges(a, b):
             e.color, e.width, e.linestyle = PATH_EDGE, 3, "solid"
@@ -184,12 +184,12 @@ def repaint():
         cv = g.getNodeByName(nm(c))
         cv.strokecolor, cv.strokewidth = OFFER_EDGE, 3
     t = g.getNodeByName(nm(msg["dst"]))
-    t.color, t.strokecolor, t.strokewidth, t.width, t.height = TARGET, TARGET_LINE, 4, 26, 26
+    t.color, t.strokecolor, t.strokewidth, t.size = TARGET, TARGET_LINE, 4, 26
     t.label, t.labelvisible = "target", True
     s0 = g.getNodeByName(nm(msg["src"]))
     s0.label, s0.labelvisible = "start", True
     h = g.getNodeByName(nm(msg["at"]))
-    h.color, h.strokecolor, h.strokewidth, h.width, h.height = HOLD, HOLD_LINE, 4, 26, 26
+    h.color, h.strokecolor, h.strokewidth, h.size = HOLD, HOLD_LINE, 4, 26
     if msg["at"] == msg["dst"]:
         h.color, h.label = TARGET, "delivered"
     elif msg["at"] != msg["src"]:

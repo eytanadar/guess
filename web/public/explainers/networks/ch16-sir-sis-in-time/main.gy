@@ -154,10 +154,9 @@ def endemic_by_degree(ks, beta, gamma, iters=3000):
 # ---- one epidemic on the drawing, step by step --------------------------------------------------------
 def base_look():
     net = run["net"]
-    for v in g.nodes:
-        v.size = 7 + 2.6 * math.sqrt(degs[net][v.name])
-        v.color, v.strokecolor, v.strokewidth = S_COL, S_LINE, 0.6
-        v.labelvisible = false
+    g.nodes.size = lambda v: 7 + 2.6 * math.sqrt(degs[net][v.name])
+    g.nodes.color, g.nodes.strokecolor, g.nodes.strokewidth = S_COL, S_LINE, 0.6
+    g.nodes.labelvisible = false
     g.edges.color, g.edges.width, g.edges.linestyle = BASE_EDGE, 1, "solid"
 
 

@@ -71,19 +71,19 @@ def test_random_surfer_converges_to_pagerank():
     assert len(a.s.graph.nodes) == 19
     a.press("Surf")
     a.tick(6)
-    assert a["surf"]["steps"] == 6
+    assert a["surf"].steps == 6
     assert any(e.linestyle == "flow" for e in a.s.graph.edges) or a.s.view.drawings
     a.press("Pause")
     a.press("2,000 steps at once")
     for _ in range(10):
         a.call("surf_many(2000)")
     pr = a.ev("pagerank_of(0.85)")
-    share = np.array([a["surf"]["visits"][v] for v in a["PAGES"]]) / a["surf"]["steps"]
+    share = np.array([a["surf"].visits[v] for v in a["PAGES"]]) / a["surf"].steps
     assert np.abs(share - pr).max() < 0.02
     assert abs(pr.sum() - 1) < 1e-9
     assert a.ev("surf_chart()") is not None and "share of time is the PageRank" in a.ev("surf_text()")
     a.press("Reset")
-    assert a["surf"]["steps"] == 0
+    assert a["surf"].steps == 0
 
 
 def test_pagerank_tab_damping_and_sweep():
@@ -104,9 +104,9 @@ def test_pagerank_tab_damping_and_sweep():
     assert "| page | PageRank |" in a.ev("pr_text()")
     assert a.ev("pr_chart()") is not None
     a.press("Simulate: sweep α")
-    assert len(a["prs"]["sweep"]) == 5 and a.ev("pr_chart()") is not None
+    assert len(a["prs"].sweep) == 5 and a.ev("pr_chart()") is not None
     a.press("PageRank against links in")
-    assert a["prs"]["sweep"] is None
+    assert a["prs"].sweep is None
 
 
 def test_hubs_and_authorities():

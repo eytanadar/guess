@@ -36,7 +36,7 @@ HOP = 0.3                  # seconds the letter takes per hop: no longer than th
 net = {"alpha": 1.0, "H": 2, "seed": 1, "leaf": [], "adj": [], "edges": {}}
 msg = {"src": None, "dst": None, "at": None, "path": [], "ydist": [], "state": "ready", "timer": None,
        "pick": None, "via": [], "rnd": None, "fresh_build": True}
-drop = [0.25]
+drop = State(p=0.25)
 sim = {"rows": {}, "len": {}, "timer": None, "i": 0}
 
 
@@ -162,10 +162,6 @@ def build():
     new_pair()
 
 
-def edge_of(u, v):
-    return net["edges"].get((min(u, v), max(u, v)))
-
-
 def draw_tree(hot=None):
     """The first hierarchy as a tree above the groups; hot = (leaf a, leaf b) highlights their paths to the
     lowest common group."""
@@ -206,7 +202,7 @@ def new_pair():
         # the first letter on a new network is one that arrives, in at least 3 hops, so there is something to
         # watch; later letters take their chances (each holder may give up)
         for a, b in pairs:
-            good, path = route(a, b, net["leaf"], net["adj"], net["H"], drop[0], letter_rnd(a, b))
+            good, path = route(a, b, net["leaf"], net["adj"], net["H"], drop.p, letter_rnd(a, b))
             if good and len(path) >= 4:
                 src, dst = a, b
                 break
@@ -231,26 +227,24 @@ def repaint():
         v.labelvisible = False
     for (u, w), e in net["edges"].items():
         e.color, e.width, e.linestyle = (NEAR_EDGE if e.near else FRIEND_EDGE), 1, "solid"
-    for a, b in zip(msg["path"], msg["path"][1:]):
-        e = edge_of(a, b)
-        if e is not None:
-            e.color, e.width = PATH_EDGE, 3.5
-    if len(msg["path"]) > 1:
-        e = edge_of(msg["path"][-2], msg["path"][-1])
-        if e is not None:
-            e.color, e.width, e.linestyle = HOP_EDGE, 5, "flow"
+    path = [nm(i) for i in msg["path"]]
+    trail = pathEdges(path)
+    trail.color, trail.width = PATH_EDGE, 3.5
+    if len(path) > 1:
+        hop = edgeBetween(path[-2], path[-1])
+        hop.color, hop.width, hop.linestyle = HOP_EDGE, 5, "flow"
     for i in msg["path"]:
         v = g.getNodeByName(nm(i))
         v.size = 20
         v.strokecolor, v.strokewidth = PATH_EDGE, 2.5
     t = g.getNodeByName(nm(msg["dst"]))
-    t.color, t.strokecolor, t.strokewidth, t.width, t.height = TARGET, TARGET_LINE, 4, 28, 28
+    t.color, t.strokecolor, t.strokewidth, t.size = TARGET, TARGET_LINE, 4, 28
     t.label, t.labelvisible = "target", True
     s0 = g.getNodeByName(nm(msg["src"]))
     s0.label, s0.labelvisible = "start", True
     h = g.getNodeByName(nm(msg["at"]))
     if msg["at"] != msg["dst"]:
-        h.color, h.strokecolor, h.strokewidth, h.width, h.height = HOLD, HOLD_LINE, 4, 28, 28
+        h.color, h.strokecolor, h.strokewidth, h.size = HOLD, HOLD_LINE, 4, 28
         if msg["state"] == "dropped":
             h.label, h.labelvisible = "gave up", True
         elif msg["at"] != msg["src"]:
@@ -269,7 +263,7 @@ def hop():
     if dst in adj[at]:
         nxt, why = dst, "the target is a friend"
     else:
-        if rnd.random() < drop[0]:
+        if rnd.random() < drop.p:
             msg["state"] = "dropped"
             repaint()
             run_btn.text = "Send the letter"
@@ -345,7 +339,7 @@ def set_h(v=None):
 
 
 def set_drop(v=None):
-    drop[0] = round(float(pslider.value), 2)
+    drop.p = round(float(pslider.value), 2)
 
 
 def new_network():
@@ -376,7 +370,7 @@ def letter_text():
     head = {"ready": "Ready.",
             "travelling": f"Hop **{hops}**: {msg['via'][-1] if msg['via'] else ''}.",
             "delivered": f"**Delivered** in **{hops}** hops.",
-            "dropped": f"**Dropped** after {hops} hops: this holder gave up (chance {drop[0]:.0%} at each step)."}[st]
+            "dropped": f"**Dropped** after {hops} hops: this holder gave up (chance {drop.p:.0%} at each step)."}[st]
     chain = " → ".join(linkTo(g.getNodeByName(nm(i)), f"#{i}") for i in msg["path"][-8:])
     return (f"Homophily α = **{net['alpha']:g}**, **{H}** "
             + ("hierarchy" if H == 1 else "hierarchies") + f". {head}\n\n"
@@ -412,7 +406,7 @@ def sim_step():
             t0 = rnd.randrange(n)
             while t0 == s0:
                 t0 = rnd.randrange(n)
-            good, path = route(s0, t0, leaf, adj, H, drop[0], rnd)
+            good, path = route(s0, t0, leaf, adj, H, drop.p, rnd)
             if good:
                 ok += 1
                 lengths.append(len(path) - 1)
@@ -450,7 +444,7 @@ def sim_text():
     if not sim["rows"]:
         return (f"*Simulate* builds bigger networks, of {n:,} people ({2 ** SIM_D} groups of {SIM_G}, about "
                 f"{2 * SIM_ZH} friends each) at each homophily α, with one, two and three hierarchies, and sends "
-                f"{SIM_MSGS} letters between random people; each holder gives up with chance {drop[0]:.0%}.")
+                f"{SIM_MSGS} letters between random people; each holder gives up with chance {drop.p:.0%}.")
     best = {}
     for label, pts in sim["rows"].items():
         best[label] = max(pts, key=lambda p: p[1])

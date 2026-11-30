@@ -228,7 +228,7 @@ def outbreak_text():
 
 
 # ---- R0 and the final size -------------------------------------------------------------------
-sweep = {"pts": {}, "timer": None, "todo": [], "rnd": None}
+sweep = {"pts": {}, "todo": [], "rnd": None}
 SWEEP_N = 1000
 R0S = [0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0]
 
@@ -247,7 +247,6 @@ def sim_final(r0, rng, n=SWEEP_N, gm=0.2, seeds=5):
 
 def sweep_step():
     if not sweep["todo"]:
-        sweep["timer"] = None
         return False
     r0 = sweep["todo"].pop(0)
     sweep["pts"][r0] = [sim_final(r0, sweep["rnd"]) for _ in range(4)]
@@ -255,10 +254,8 @@ def sweep_step():
 
 
 def run_sweep():
-    if sweep["timer"] is not None:
-        sweep["timer"].stop()
     sweep.update(pts={}, todo=list(R0S), rnd=np.random.default_rng(3))
-    sweep["timer"] = everyPaced(sweep_step, steps=len(R0S), slow=0.6, fast=0.2, ramp=2)
+    everyPaced(sweep_step, steps=len(R0S), slow=0.6, fast=0.2, ramp=2, name="sweep")
 
 
 def sweep_chart():

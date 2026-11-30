@@ -49,15 +49,15 @@ def test_groups():
     G0, core = a["G0"], a["CORE"]
     a.press("Peel")
     a.tick(3)
-    assert len(a.ev("peel['gone']")) == 3 and a.ev("peel_chart()") is not None
+    assert len(a.ev("peel.gone")) == 3 and a.ev("peel_chart()") is not None
     a.press("All at once")
     k = int(a.ev("kslider.value"))
-    left = [v for v in G0 if v not in set(a.ev("peel['gone']"))]
+    left = [v for v in G0 if v not in set(a.ev("peel.gone"))]
     assert sorted(left) == sorted(v for v in G0 if core[v] >= k)
     assert f"{k}-core" in a.markdown()
     a.set("slider", "k", a["KMAX"] + 1)
     a.press("All at once")
-    assert "no " in a.markdown() and len(a.ev("peel['gone']")) == len(G0)
+    assert "no " in a.markdown() and len(a.ev("peel.gone")) == len(G0)
     a.press("Colour by core")
     _tab(a, "Cliques")
     a.press("Next clique")
