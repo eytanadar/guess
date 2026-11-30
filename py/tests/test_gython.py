@@ -291,3 +291,13 @@ def test_bulk_assignment_checks_once_and_undoes():
     assert not sess.run("g.nodes.color = 'notacolour'")          # checked once, nothing half-set
     assert sess.run("undo()")                                     # one cell: both assignments
     assert {n._name: n._vals.get("color") for n in sess.graph._nodes_list()} == before
+
+
+def test_straighten_edges_undoes_every_kind_of_curve():
+    rec = Recorder()
+    sess = Session(rec)
+    assert sess.run(f"makeFromGDF({str(SAMPLE)!r})")
+    assert sess.run("curvedEdges(true)\nbundleEdges()\ne = g.edges[0]\ne.arc = 30")
+    assert sess.view.curvature > 0 and sess.graph.bends
+    assert sess.run("straightenEdges()"), rec.of("error")
+    assert sess.view.curvature == 0 and not sess.graph.bends and sess.ns["e"].arc == 0

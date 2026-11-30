@@ -278,10 +278,18 @@ def install(session):
         return (round(before, 1), round(lombardiness(), 1))
 
     def straightenEdges():
-        """straightenEdges() makes every edge straight again (arc = 0)."""
+        """straightenEdges() makes every edge straight again: no arcs (arc = 0,
+        from lombardiEdges), no bends (from edge routing or bundleEdges) and no
+        curves (curvedEdges(true)). Parallel edges between the same two nodes
+        still curve apart, so each stays visible."""
         for e in g().edges:
             if e.arc:
                 e.arc = 0.0
+        g().clear_bends()
+        view = session.view
+        if view.curvature:
+            view.curvature = 0.0
+            view.changed()
 
     def lombardiLayout(iterations=400, seed=0):
         """lombardiLayout() makes a Lombardi-style drawing: circular-arc edges,

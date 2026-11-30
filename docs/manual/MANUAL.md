@@ -2209,7 +2209,8 @@ possible; `lombardiLayout()` also places the nodes (a spring embedder with an
 extra force that turns edges so both ends can agree on an arc). Both return
 `lombardiness()` before and after: 100 means every node's edges leave it at
 equal angles. Each edge's bend is its `arc` field (degrees; 0 = straight),
-which you can also set yourself; `straightenEdges()` undoes it.
+which you can also set yourself; `straightenEdges()` undoes it (and any other
+curving: routed or bundled edges and `curvedEdges(true)`).
 
 ```python
 makeSample("petersen")

@@ -1161,7 +1161,10 @@ outbreaks() repeats it many times.
 
 ### `straightenEdges()`
 
-straightenEdges() makes every edge straight again (arc = 0).
+straightenEdges() makes every edge straight again: no arcs (arc = 0,
+from lombardiEdges), no bends (from edge routing or bundleEdges) and no
+curves (curvedEdges(true)). Parallel edges between the same two nodes
+still curve apart, so each stays visible.
 
 ### `structuralBalance(sign='sign', name='camp')`
 
