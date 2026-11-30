@@ -171,11 +171,11 @@ def paint_coins():
         v.color = CL_COL if inside else S_COL
         v.strokecolor = CL_LINE if inside else S_LINE
         v.strokewidth = 2 if inside else 0
-        v.width = v.height = 15 if inside else 12
+        v.size = 15 if inside else 12
         v.labelvisible = false
     first = g.getNodeByName(cases["first"])
     first.color, first.strokecolor, first.strokewidth = I_COL, "20,20,20", 4
-    first.width = first.height = 22
+    first.size = 22
     first.label, first.labelvisible = "first case", true
     for key, e in net["edge"].items():
         if occupied(key):
@@ -248,14 +248,14 @@ def paint_outbreak():
         inside = v.name in cases["cluster"]
         if s_ == "I":
             v.color, v.strokecolor, v.strokewidth = I_COL, I_LINE, 3
-            v.width = v.height = 21 if cases["when"].get(v.name) == cases["t"] else 16
+            v.size = 21 if cases["when"].get(v.name) == cases["t"] else 16
         elif s_ == "R":
             v.color, v.strokecolor, v.strokewidth = R_COL, "90,90,95", 1
-            v.width = v.height = 13
+            v.size = 13
         else:
             v.color = S_COL
             v.strokecolor, v.strokewidth = (CL_LINE, 2) if inside else (S_LINE, 0)
-            v.width = v.height = 12
+            v.size = 12
     for key, e in net["edge"].items():
         if key in cases["flow"]:
             e.color, e.width, e.linestyle = FLOW_EDGE, 4, "flow"

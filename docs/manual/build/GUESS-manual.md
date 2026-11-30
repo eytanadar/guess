@@ -783,6 +783,41 @@ for n in (dept == 'dept3'):
 len(freq > 100)
 ```
 
+**One value per element, without a loop.** Setting a field on a set gives
+every member the same value. To give each its own, assign a function of the
+member, a field, a field's `.map(...)`, or a list of values as long as the
+set. Field values read from a set do arithmetic element by element:
+
+```python
+g.nodes.size = lambda n: 4 + n.degree               # a function of each node
+g.nodes.size = 4 + 2 * g.nodes.degree               # values, element by element
+g.nodes.label = dept                                # copy another field
+g.nodes.color = dept.map({"dept1": red, "dept2": blue}, default=lightgray)
+(dept == 'dept3').label = lambda n: f"{n.name} ({n.dept})"
+```
+
+A tuple stays one value (`g.nodes.color = (255, 0, 0)` is one colour), and
+a list is spread over the members only when it is exactly as long as the set.
+`size` sets a node's width and height together.
+
+**Finding things by name.** `g.nodes["New York"]` is the node with that
+name (for names that aren't valid variable names). `edgeBetween("a", "b")`
+is the set of edges joining two nodes (names or nodes; usually one edge), and
+`pathEdges(path)` the edges along a list of nodes, so a path from elsewhere
+(networkx, your own search) can be styled at once:
+`pathEdges(["a", "b", "c"]).width = 4`. `shortestPath(a, b)` already gives
+the path's nodes and edges together.
+
+An edge unpacks into its two ends, and `in` asks whether a node is one of
+them:
+
+```python
+for e in g.edges:
+    a, b = e                     # e.node1, e.node2
+    if v1 in e:
+        e.color = red
+```
+
 ## 5.3 Visibility
 
 Hidden nodes and edges stay in the graph, so they still show up in queries.
@@ -2818,6 +2853,29 @@ t.stop()                 # or stopTimers() for all of them
 after(5, gemLayout)      # once, in 5 seconds
 ```
 
+Give a timer a name and starting another with the same name stops the first,
+so running the cell again doesn't leave two timers going:
+`every(1, tick, name="poll")`; `stopTimers("poll")` stops just that one.
+`every`, `after` and `everyPaced` all take `name=`.
+
+**A Run/Pause button.** `PlayButton(step)` is a button that calls `step()`
+every `every=` seconds (0.6) when clicked, shows *Pause* while running, and
+stops on the next click, when `step()` returns `False`, or after `steps=`
+calls. `paced=True` runs it slow-fast-slow, like `everyPaced`; `onDone=` is
+called when a run ends by itself; `.play()`, `.pause()` and `.playing` work
+from code. Values the step function changes between calls go in a `State`
+(or use Python's `global`):
+
+```python
+sim = State(t=0)
+status = Label("")
+def step():
+    sim.t += 1
+    status.text = f"step {sim.t}"
+    return sim.t < 20                  # False ends the run
+ui.dock(Panel("Simulation", PlayButton(step, every=0.3), status))
+```
+
 A timer's code runs between your commands, so it never interrupts one. A
 handler that takes longer than its interval doesn't pile up behind itself.
 
@@ -3143,6 +3201,11 @@ Gython is Python 3 with these additions:
 | `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
 | a trailing `;` | hides the echo of the line's value (`louvainClusters();`) |
 | `sel` | the nodes selected in the graph |
+| `set.field = lambda x: ...`, `= other_field`, `= field.map({...})`, `= [values]` | one value per member, computed or looked up (a list must be as long as the set) |
+| `set.field * 2 + 1` | field values from a set do arithmetic element by element |
+| `a, b = e`, `n in e` | an edge's two ends; whether `n` is one of them |
+| `g.nodes["name"]`, `edgeBetween(a, b)`, `pathEdges(path)` | a node by name; the edges joining two nodes; the edges along a path |
+| `State(t=0)` | a namespace for values shared by functions: `sim.t += 1` |
 | `highest(field, k)`, `lowest(field, k)`, `set.where(fn)` | the top or bottom `k` elements; the members passing your test, as a set |
 | `with scratch():` | runs the block, then puts the graph back as it was |
 | `red.alpha(90)`, `.lighter()`, `.darker()` | colour variants; colours compare by meaning (`color == "#ff0000"` matches `red`) |
@@ -3532,6 +3595,13 @@ opacity. It follows layouts and hidden nodes. removeDensityMap().
 
 distance(source, target): the straight-line distance between two
 nodes' positions on screen.
+
+### `edgeBetween(a, b)`
+
+edgeBetween("Alice", "Bob") is the set of edges joining two nodes
+(given by name or as nodes), in either direction; usually one edge,
+empty when they aren't linked. edgeBetween(a, b).color = red styles it;
+edgeBetween(a, b)[0] is the edge itself.
 
 ### `edgeCrossings(pairs=False)`
 
@@ -4209,6 +4279,13 @@ where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
 
+### `pathEdges(path)`
+
+pathEdges(path) is the set of edges along a path given as a list of
+nodes (or names): one edge between each pair of neighbours in the list,
+e.g. pathEdges(["a", "b", "c"]).width = 4. A pair with no edge is
+skipped.
+
 ### `pauseMessages()`
 
 pauseMessages() stops the messages where they are.
@@ -4439,6 +4516,12 @@ watch it pass from node to node:
     for n in infected_by != "":
         sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 outbreaks() repeats it many times.
+
+### `State(**values)`
+
+State(t=0, timer=None): values that functions (button handlers, timer
+steps) share and change, read and set as attributes: sim.t += 1. Any
+attribute can be added later (sim.best = v1).
 
 ### `straightenEdges()`
 
@@ -6898,9 +6981,10 @@ Action(name): one of GUESS's own commands for a menu or toolbar: "open",
 "tool:path", "tool:heat", "tool:paint", "tool:cluster", "tools"
 (the whole tool strip, for a toolbar) and "source" (an app's code).
 
-### `after(seconds, fn)`
+### `after(seconds, fn, name=None)`
 
 Call fn() once after `seconds` seconds; returns a timer with .stop().
+name= as for every().
 
 ### `Button(*a, **k)`
 
@@ -6926,11 +7010,13 @@ Column(*widgets): widgets one under another.
 Dropdown(options, value=None, label="", onChange=fn): a choice list; calls
 fn(value) when the selection changes.
 
-### `every(seconds, fn)`
+### `every(seconds, fn, name=None)`
 
 Call fn() every `seconds` seconds; returns a timer with .stop().
+name="sim" replaces (stops) an earlier timer of that name, and
+stopTimers("sim") stops it.
 
-### `everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3)`
+### `everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3, name=None)`
 
 everyPaced(fn) calls fn() again and again, slow-fast-slow, so a
 process can be followed on screen: `slow` seconds apart for the first
@@ -6984,6 +7070,14 @@ Panel(title, *widgets, position="bottom", vertical=False). Show with
 ui.dock(p), or place it with ui.layout(left=p, …). position is "bottom",
 "right" or "left".
 
+### `PlayButton(*a, **k)`
+
+PlayButton(step, every=0.6, text="Run", pauseText="Pause"): a button that
+runs step() again and again and pauses on the next click. step() returning
+False ends the run (as does steps=, a number of calls); paced=True runs it
+slow-fast-slow (everyPaced). onDone=fn is called when a run ends by itself.
+.play(), .pause() and .playing work from code.
+
 ### `Row(*a, **k)`
 
 Row(*widgets): widgets side by side.
@@ -6997,9 +7091,10 @@ Separator(): a line between menu or toolbar items.
 Slider(min, max, value=None, step=1, label="", onChange=None, onSlide=None).
 onChange fires on release, onSlide while dragging.
 
-### `stopTimers()`
+### `stopTimers(name=None)`
 
-Stop all timers.
+stopTimers() stops all timers; stopTimers("sim") only the one
+started with name="sim" (every, after, everyPaced).
 
 ### `Tab(*a, **k)`
 
@@ -7328,6 +7423,32 @@ directedEdges('arrow')
 ```python
 labelOutlines()
 hideOverlappingLabels()
+```
+
+**A different value for each node**
+
+```python
+g.nodes.size = lambda n: 4 + n.degree
+g.nodes.size = 4 + 2 * g.nodes.degree
+g.nodes.color = dept.map({'dept1': red}, default=lightgray)
+```
+
+**Edges between named nodes**
+
+```python
+edgeBetween('v1', 'v19').color = red
+pathEdges(['v1', 'v19', 'v40']).width = 4
+a, b = g.edges[0]
+```
+
+**A Run/Pause button**
+
+```python
+sim = State(t=0)
+def step():
+    sim.t += 1
+    return sim.t < 20
+ui.dock(Panel('Run', PlayButton(step)))
 ```
 
 **Label font**

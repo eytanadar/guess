@@ -4081,6 +4081,32 @@ labelOutlines()
 hideOverlappingLabels()
 ```
 
+**A different value for each node**
+
+```python
+g.nodes.size = lambda n: 4 + n.degree
+g.nodes.size = 4 + 2 * g.nodes.degree
+g.nodes.color = dept.map({'dept1': red}, default=lightgray)
+```
+
+**Edges between named nodes**
+
+```python
+edgeBetween('v1', 'v19').color = red
+pathEdges(['v1', 'v19', 'v40']).width = 4
+a, b = g.edges[0]
+```
+
+**A Run/Pause button**
+
+```python
+sim = State(t=0)
+def step():
+    sim.t += 1
+    return sim.t < 20
+ui.dock(Panel('Run', PlayButton(step)))
+```
+
 **Label font**
 
 ```python

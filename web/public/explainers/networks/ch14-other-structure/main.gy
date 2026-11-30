@@ -37,7 +37,7 @@ def clean():
 def plain(size=16, labels=true):
     for v in g.nodes:
         v.color, v.strokecolor, v.strokewidth = "190,195,205", "60,60,60", 0
-        v.width = v.height = size
+        v.size = size
         v.labelvisible = labels
     for e in g.edges:
         e.color, e.width, e.linestyle = "150,150,150,140", 1.2, "solid"
@@ -91,7 +91,7 @@ def one_each():
         v.color = PALETTE[v.louvain_class % len(PALETTE)]
         if "," in v.groups:
             v.strokecolor, v.strokewidth = "220,30,30", 4
-            v.width = v.height = 26
+            v.size = 26
     ov["view"] = "louvain"
 
 
@@ -202,14 +202,14 @@ def paint_cut(latest=None):
         for v in nodes_:
             v.color = TREE[j % len(TREE)]
             v.strokewidth = 0
-            v.width = v.height = 16
+            v.size = 16
         if len(grp) > 2:
             encircle(nodes_, shape="hull", color=TREE[j % len(TREE)] + ",45", padding=8)
     latest_names = {HI["names"][i] for i in latest} if latest is not None else set()
     for v in g.nodes:
         if v.name in latest_names:
             v.strokecolor, v.strokewidth = "20,20,20", 4
-            v.width = v.height = 24
+            v.size = 24
     for e in g.edges:
         inside = e.node1.name in latest_names and e.node2.name in latest_names
         e.color, e.width = ("240,140,30", 2.5) if inside else ("150,150,150,140", 1.2)
@@ -327,7 +327,7 @@ def find_core():
     radial()
     for v in g.nodes:
         v.color = "230,110,60" if v.core == 1 else "120,160,220"
-        v.width = v.height = 22 if v.core == 1 else 14
+        v.size = 22 if v.core == 1 else 14
         v.strokecolor, v.strokewidth = "40,40,40", 2 if v.core == 1 else 0
     for e in g.edges:
         both = e.node1.core + e.node2.core

@@ -162,7 +162,7 @@ def endemic_by_degree(ks, beta, gamma, iters=3000):
 def base_look():
     net = run["net"]
     for v in g.nodes:
-        v.width = v.height = 7 + 2.6 * math.sqrt(degs[net][v.name])
+        v.size = 7 + 2.6 * math.sqrt(degs[net][v.name])
         v.color, v.strokecolor, v.strokewidth = S_COL, S_LINE, 0.6
         v.labelvisible = false
     for e in g.edges:
@@ -176,13 +176,13 @@ def repaint_states():
         size = 7 + 2.6 * math.sqrt(degs[net][v.name])
         if st == "I":
             v.color, v.strokecolor, v.strokewidth = I_COL, I_LINE, 2.5
-            v.width = v.height = size * 1.35
+            v.size = size * 1.35
         elif st == "R":
             v.color, v.strokecolor, v.strokewidth = R_COL, "110,110,120", 0.6
-            v.width = v.height = size * 0.85
+            v.size = size * 0.85
         else:
             v.color, v.strokecolor, v.strokewidth = S_COL, S_LINE, 0.6
-            v.width = v.height = size
+            v.size = size
     for e in run["lit"]:
         e.color, e.width, e.linestyle = BASE_EDGE, 1, "solid"
     run["lit"] = []

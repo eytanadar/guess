@@ -80,12 +80,12 @@ def show_people(new=()):
     for k, nd in enumerate(PEOPLE):
         st = ep["who"][k]
         nd.color, nd.strokecolor = COL[st], OUTLINE[st]
-        nd.width = nd.height = {"I": 30, "E": 26, "R": 18, "S": 22}[st]
+        nd.size = {"I": 30, "E": 26, "R": 18, "S": 22}[st]
         nd.strokewidth = 3 if st in "EI" else 1
         nd.labelvisible = false
     for k in new:
         nd = PEOPLE[k]
-        nd.width = nd.height = 38
+        nd.size = 38
         nd.strokewidth = 5
         nd.strokecolor = "40,0,0"
 

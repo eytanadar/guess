@@ -139,7 +139,7 @@ def base():
     removeConvexHulls()
     for v in g.nodes:
         v.color = PALETTE[v.community % len(PALETTE)]
-        v.width = v.height = 11
+        v.size = 11
         v.strokecolor = "50,50,50"
         v.strokewidth = 0
         v.labelvisible = false
@@ -175,7 +175,7 @@ def find():
     for v in g.nodes:
         if major[v.found_class] != v.community:
             v.strokecolor, v.strokewidth = "230,30,30", 3
-            v.width = v.height = 15
+            v.size = 15
 
 
 def scores():

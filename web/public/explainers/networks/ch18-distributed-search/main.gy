@@ -234,7 +234,7 @@ def redraw():
     for u in NODES:
         v = nd(u)
         k = len(ADJ0[u])
-        v.width = v.height = 8 + 26 * math.sqrt(k / KMAX)
+        v.size = 8 + 26 * math.sqrt(k / KMAX)
         v.color, v.strokecolor, v.strokewidth = "175,185,205", "70,70,70", 0
         v.labelvisible = false
         if u in st["visited"]:
@@ -245,7 +245,7 @@ def redraw():
         s.label, s.labelvisible = "asks", true
         t = nd(st["target"])
         t.color, t.strokecolor, t.strokewidth = "60,190,90", "0,70,20", 3
-        t.width = t.height = max(t.width, 18)
+        t.size = max(t.width, 18)
         t.label, t.labelvisible = "has the file", true
     for u in st["cur"]:
         v = nd(u)

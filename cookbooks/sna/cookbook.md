@@ -469,8 +469,7 @@ and the categorical measure is used instead:
 ```python
 makeFromGDF("karate.gdf")
 addNodeField("side_code", INTEGER, 0)
-for n in g.nodes:
-    n.side_code = 1 if n.club == "Mr Hi" else 2
+g.nodes.side_code = club.map({"Mr Hi": 1}, default=2)
 assortativity(side_code, categorical=true)
 ```
 
@@ -534,7 +533,7 @@ for a, b, sg in ties:
     e = addEdge(g.getNodeByName(a), g.getNodeByName(b))
     e.sign = sg
 circleLayout()
-g.nodes.width = g.nodes.height = 30
+g.nodes.size = 30
 labelBy(name)
 r = structuralBalance(sign)
 colorize(camp)

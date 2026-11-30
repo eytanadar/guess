@@ -379,13 +379,13 @@ def paint_net():
         infected = v.name in times and times[v.name] <= t
         if infected:
             v.color, v.strokecolor, v.strokewidth = I_COL, I_LINE, 1.5
-            v.width = v.height = size + 5
+            v.size = size + 5
             if v.name in sim["fresh"]:
                 v.strokecolor, v.strokewidth = "20,20,20", 3.5
-                v.width = v.height = size + 9
+                v.size = size + 9
         else:
             v.color, v.strokecolor, v.strokewidth = S_COL, S_LINE, 0.6
-            v.width = v.height = size
+            v.size = size
         if v.name in sim.get("seeds", []) or (sim["seed"] is None and v.name == sim["chosen"]):
             v.strokecolor, v.strokewidth = "255,220,60", 4
     used = {frozenset((v, p)) for v, p in sim["parent"].items() if p is not None and sim["times"][v] <= t}

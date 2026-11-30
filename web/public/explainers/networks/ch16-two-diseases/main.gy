@@ -267,21 +267,21 @@ def redraw():
     later = two["phase"] in ("between", "d2", "done")
     for i in range(N):
         v = node_of(i)
-        v.width = v.height = 9
+        v.size = 9
         v.strokecolor = "90,90,90"
         v.strokewidth = 0
         v.labelvisible = false
         if i in two["inf2"]:
             v.color = D2 if cross else BOTH
-            v.width = v.height = 12
+            v.size = 12
         elif i in two["inf1"]:
             # after disease 1, its survivors are out of the game for disease 2 (cross-immunity)
             v.color = D1_PALE if (cross and later) else D1
-            v.width = v.height = 8 if (cross and later) else 11
+            v.size = 8 if (cross and later) else 11
         else:
             v.color = NONE
         if i in two["fresh"]:
-            v.width = v.height = 17
+            v.size = 17
             v.strokecolor = "30,30,30"
             v.strokewidth = 2.5
     for key, e in two["edge"].items():

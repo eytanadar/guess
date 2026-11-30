@@ -191,7 +191,7 @@ def show():
         v = float(xs[i])
         n.dev = v
         n.color = colour(v, scale) if abs(v) > 1e-12 else "235,235,235"
-        n.width = n.height = 16 + 26 * min(1.0, abs(v) / scale)
+        n.size = 16 + 26 * min(1.0, abs(v) / scale)
         n.strokecolor = "255,210,40" if nm == st["kicked"] else "40,40,40"
         n.strokewidth = 4 if nm == st["kicked"] else 0.8
     # where the coupling acts: an edge carries tanh of each end's value to the other

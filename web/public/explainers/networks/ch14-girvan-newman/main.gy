@@ -124,7 +124,7 @@ def repaint(flash=None):
     col = colour_of(comps_now())
     for v in g.nodes:
         v.color = col[v.name]
-        v.width = v.height = 26
+        v.size = 26
         v.strokecolor, v.strokewidth = "50,50,50", 0
     for e in g.edges:
         key = frozenset((e.node1.name, e.node2.name))
@@ -153,7 +153,7 @@ def repaint(flash=None):
         for nm in (a_, b_):
             v = g.getNodeByName(nm)
             v.strokecolor, v.strokewidth = "20,20,20", 4
-            v.width = v.height = 32
+            v.size = 32
     removeConvexHulls()
     for c in comps_now():
         if 1 < len(c) < len(gn["names"]):

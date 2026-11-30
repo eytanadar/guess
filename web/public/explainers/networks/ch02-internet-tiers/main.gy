@@ -87,9 +87,8 @@ SIZES = {"backbone": 22, "regional ISP": 16, "local ISP": 12, "end user": 7}
 
 
 def dress():
-    for n in g.nodes:
-        n.color = COLOURS.get(n.tier, "120,120,120")
-        n.width = n.height = SIZES.get(n.tier, 14)
+    g.nodes.color = tier.map(COLOURS, default="120,120,120")
+    g.nodes.size = tier.map(SIZES, default=14)
     g.edges.color = "160,160,160,120"
     g.edges.width = 1.2
     g.edges.linestyle = "solid"
@@ -108,12 +107,13 @@ LEVELS = {
     "Domains": domain,
     "Autonomous systems": asys,
 }
-level = ["Everything"]
+level = "Everything"
 route = []
 
 
 def show_level(choice):
-    level[0] = choice
+    global level
+    level = choice
     route[:] = []
     expandAll()
     g.nodes.visible = true
@@ -131,7 +131,7 @@ def show_level(choice):
 
 
 def pick(n):
-    if level[0] != "Everything" or n.tier != "end user":
+    if level != "Everything" or n.tier != "end user":
         StatusBar.setStatus("Click an end user (a grey dot) in the Everything view")
         return
     if len(route) == 2:
@@ -164,7 +164,7 @@ def level_text():
     vis = [n for n in g.nodes if n.visible]
     edges = [e for e in g.edges if e.visible and e.node1.visible and e.node2.visible]
     total = len(users)
-    how = LEVELS[level[0]]
+    how = LEVELS[level]
     how = how if how is None or how == "routers" else how.name
     notes = {
         None: f"Every device: **{total}** of the {len(G)} nodes are end users' computers.",

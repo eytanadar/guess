@@ -36,7 +36,7 @@ INFO = {
         "plankton at the bottom, top predators at the top.",
         "species", "who eats whom"),
 }
-current = ["A small network"]
+current = "A small network"
 
 
 def toy():
@@ -46,8 +46,7 @@ def toy():
     G.add_edges_from(TOY_EDGES)
     fromNetworkX(G)
     g.nodes.labelvisible = true
-    g.nodes.width = 18
-    g.nodes.height = 18
+    g.nodes.size = 18
     g.edges.width = 2
 
 
@@ -88,14 +87,15 @@ BUILD = {"A small network": toy, "Technological: US airports": airports,
 
 
 def show(choice):
-    current[0] = choice
+    global current
+    current = choice
     removeLegends()
     BUILD[choice]()
     center()
 
 
 def caption():
-    text, nodes_are, edges_are = INFO[current[0]]
+    text, nodes_are, edges_are = INFO[current]
     kind = "directed" if any(e.directed for e in g.edges) else "undirected"
     return (f"{text}\n\n**{len(g.nodes)}** nodes ({nodes_are}) · **{len(g.edges)}** edges "
             f"({edges_are}) · {kind}")

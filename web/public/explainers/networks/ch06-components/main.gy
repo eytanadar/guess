@@ -36,20 +36,20 @@ def undirected():
         H.nodes[v]["pos"] = (pos[v][0] * 400, pos[v][1] * 400)
         H.nodes[v]["shuffled"] = shuffle.index(v)
     fromNetworkX(H, "undirected")
-    g.nodes.width = g.nodes.height = 18
+    g.nodes.size = 18
     binPackLayout()                                    # the components packed side by side,
     noverlapLayout()                                   # then nudged so no nodes overlap
     colorize("component")
 
 
-ordered = [False]
+view = State(ordered=False, show="strong", picked=None)
 
 
 def matrix():
     if graphNames()[0] != "undirected":
         return None
-    return showMatrix(order=("component" if ordered[0] else "shuffled"),
-                      title="A, ordered by component" if ordered[0] else "A, nodes in a random order")
+    return showMatrix(order=("component" if view.ordered else "shuffled"),
+                      title="A, ordered by component" if view.ordered else "A, nodes in a random order")
 
 
 # ---- directed ------------------------------------------------------------------------------------
@@ -63,24 +63,19 @@ def make_directed():
     for v in G:
         G.nodes[v]["pos"] = (pos[v][0] * 380, pos[v][1] * 380)
     fromNetworkX(G, "directed")
-    g.nodes.width = g.nodes.height = 24
+    g.nodes.size = 24
     binPackLayout()
     noverlapLayout()
     plain_directed()
 
 
-picked = [None]
-show = ["strong"]
-
-
 def plain_directed():
     removeConvexHulls()
-    for n in g.nodes:
-        n.width = n.height = 24
-        n.labelpos = "inside"
-        n.labelvisible = true
+    g.nodes.size = 24
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
     g.edges.width = 2
-    if show[0] == "strong":
+    if view.show == "strong":
         colorize("strongcomponent")
         for grp in groupsOf("strongcomponent"):
             if len(grp) > 1:
@@ -99,7 +94,7 @@ def groupsOf(fname):
 def pick(n):
     if graphNames()[0] != "directed":
         return
-    picked[0] = n
+    view.picked = n
     removeConvexHulls()
     outc = descendants(n)
     inc = ancestors(n)
@@ -107,7 +102,7 @@ def pick(n):
         o, i = (m in outc or m is n), (m in inc or m is n)
         m.color = "150,80,200" if o and i else ("70,160,90" if o else ("230,140,40" if i else "200,200,200"))
     for e in g.edges:
-        a, b = e.node1, e.node2
+        a, b = e
         on_out = (a is n or a in outc) and (b in outc or b is n)
         on_in = (b is n or b in inc) and (a in inc or a is n)
         e.color = "70,160,90" if on_out else ("230,140,40" if on_in else "180,180,180,120")
@@ -118,7 +113,7 @@ def pick(n):
 def dir_text():
     if graphNames()[0] != "directed":
         return ""
-    n = picked[0]
+    n = view.picked
     G = toNetworkX()
     weak = nx.number_weakly_connected_components(G)
     strong = nx.number_strongly_connected_components(G)
@@ -141,11 +136,11 @@ def switch(title):
 
 
 def set_order(v):
-    ordered[0] = v.startswith("By")
+    view.ordered = v.startswith("By")
 
 
 def set_show(v):
-    show[0] = "strong" if v.startswith("Strong") else "weak"
+    view.show = "strong" if v.startswith("Strong") else "weak"
     plain_directed()
 
 

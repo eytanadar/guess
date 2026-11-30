@@ -17,7 +17,7 @@ for i in range(1, N):
     for j in rnd.sample(range(i), min(i, rnd.choice([1, 2, 2, 3]))):
         EDGES.append((f"v{hidden[i]}", f"v{hidden[j]}"))
 BAD = (f"v{hidden[1]}", f"v{hidden[8]}")  # an edge back up the order closes a loop
-st = {"number": {}, "loop": False, "stuck": False, "timer": None}
+st = State(number={}, loop=False, stuck=False, timer=None)
 
 
 def build():
@@ -25,17 +25,17 @@ def build():
     r = random.Random(2)
     for k in range(N):
         addNode(f"v{k}", x=r.uniform(0, 500), y=r.uniform(0, 400))
-    for a, b in EDGES + ([BAD] if st["loop"] else []):
+    for a, b in EDGES + ([BAD] if st.loop else []):
         addDirectedEdge(g.getNodeByName(a), g.getNodeByName(b))
     for n in g.nodes:
         n.number = 99
-    st["number"] = {}
-    st["stuck"] = False
+    st.number = {}
+    st.stuck = False
     look()
 
 
 def remaining():
-    return [n for n in g.nodes if n.name not in st["number"]]
+    return [n for n in g.nodes if n.name not in st.number]
 
 
 def sinks():
@@ -45,28 +45,28 @@ def sinks():
 
 
 def look():
-    can = {n.name for n in sinks()} if not st["stuck"] else set()
+    can = {n.name for n in sinks()} if not st.stuck else set()
+    g.nodes.size = 26
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
     for n in g.nodes:
-        n.width = n.height = 26
-        n.labelpos = "inside"
-        n.labelvisible = true
-        if n.name in st["number"]:
-            n.color, n.label = "170,170,170", str(st["number"][n.name])
+        if n.name in st.number:
+            n.color, n.label = "170,170,170", str(st.number[n.name])
         else:
             n.label = "?"
-            n.color = "250,200,60" if n.name in can else ("230,70,60" if st["stuck"] else "110,150,220")
+            n.color = "250,200,60" if n.name in can else ("230,70,60" if st.stuck else "110,150,220")
     for e in g.edges:
-        done = e.node1.name in st["number"]
-        e.color = "150,150,150,120" if done else ("230,70,60" if st["stuck"] else "80,80,80")
+        done = e.node1.name in st.number
+        e.color = "150,150,150,120" if done else ("230,70,60" if st.stuck else "80,80,80")
         e.width = 1.2 if done else 2.2
 
 
 def step():
-    if st["stuck"] or not remaining():
+    if st.stuck or not remaining():
         return False
     s = sinks()
     if not s:
-        st["stuck"] = True
+        st.stuck = True
         look()
         for c in findCycles(N):
             for x in c:
@@ -77,8 +77,8 @@ def step():
             break
         return False
     n = sorted(s, key=lambda m: m.name)[0]
-    k = len(st["number"]) + 1
-    st["number"][n.name] = k
+    k = len(st.number) + 1
+    st.number[n.name] = k
     n.number = k
     n.x = 250 + 120 * ((k % 3) - 1)            # numbered nodes stack from the bottom up
     n.y = 600 - 50 * k
@@ -87,25 +87,25 @@ def step():
 
 
 def run_all():
-    if st["timer"] is None or not st["timer"].running:
-        st["timer"] = everyPaced(step, slow=0.9, fast=0.3)
+    if st.timer is None or not st.timer.running:
+        st.timer = everyPaced(step, slow=0.9, fast=0.3)
 
 
 def loop_on(on):
-    st["loop"] = bool(on)
+    st.loop = bool(on)
     build()
     center()
 
 
 def status():
-    if st["stuck"]:
+    if st.stuck:
         return (f"**Stuck** with {len(remaining())} nodes left: every one still has an outgoing edge. They contain "
                 "a **cycle** (red), so the network is not acyclic.")
     if not remaining():
         return ("**Done.** Every node was removed, so the network is **acyclic**. Drawn in removal order, every "
                 "arrow points **down**, and with rows and columns in that order the matrix is **triangular**: all its "
                 "1s on one side of the diagonal.")
-    return (f"**{len(st['number'])}** of {N} nodes numbered. Yellow nodes have no outgoing edges left: one of them is "
+    return (f"**{len(st.number)}** of {N} nodes numbered. Yellow nodes have no outgoing edges left: one of them is "
             "removed next.")
 
 

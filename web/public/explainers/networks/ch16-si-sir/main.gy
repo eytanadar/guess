@@ -61,12 +61,12 @@ def show_people(new=()):
     for k, nd in enumerate(PEOPLE):
         st = ep["who"][k]
         nd.color, nd.strokecolor = COL[st], OUTLINE[st]
-        nd.width = nd.height = 30 if st == "I" else (18 if st == "R" else 22)
+        nd.size = 30 if st == "I" else (18 if st == "R" else 22)
         nd.strokewidth = 3 if st == "I" else 1
         nd.labelvisible = false
     for k in new:                                   # just infected: biggest, with a thick dark ring
         nd = PEOPLE[k]
-        nd.width = nd.height = 38
+        nd.size = 38
         nd.strokewidth = 5
         nd.strokecolor = "40,0,0"
 

@@ -175,7 +175,7 @@ def load(choice):
         v.label = "".join(c for c in v.name if c.isdigit())
         v.labelpos = "inside"
         v.labelvisible = true
-        v.width = v.height = 26
+        v.size = 26
     st["rows"] = None
     use_partition(st["menu"])
     center()
@@ -271,7 +271,7 @@ def repaint():
         v.color = COLS[part[v.name] % len(COLS)]
         v.strokecolor = "50,50,50"
         v.strokewidth = 0
-        v.width = v.height = 26
+        v.size = 26
     for e in g.edges:
         cross = part[e.node1.name] != part[e.node2.name]
         e.color = "150,150,150,110" if not cross else "200,90,90,150"
@@ -280,7 +280,7 @@ def repaint():
     if st["at"] is not None and st["steps"]:
         here = g.getNodeByName(st["at"])
         here.color, here.strokecolor, here.strokewidth = "255,225,60", "30,30,30", 4
-        here.width = here.height = 36
+        here.size = 36
         for e in g.edges:
             if {e.node1.name, e.node2.name} == {st["prev"], st["at"]}:
                 moved = part[st["prev"]] != part[st["at"]]

@@ -172,7 +172,7 @@ def repaint(flash=None):
             continue
         v.prshare = pr.get(p, 0.0)
         v.textscore = ts.get(p, 0.0) / tmax
-        v.width = v.height = 14 + 34 * math.sqrt(pr.get(p, 0) / pmax)
+        v.size = 14 + 34 * math.sqrt(pr.get(p, 0) / pmax)
         v.strokewidth = 0
         v.strokecolor = "60,60,60"
         if p in place:
@@ -197,7 +197,7 @@ def repaint(flash=None):
             e.color, e.width, e.linestyle = "150,150,150,130", 1.2, "solid"
     if flash is not None:
         f = nd(flash)
-        f.width = f.height = 30
+        f.size = 30
         f.strokecolor, f.strokewidth = "160,0,160", 4
         for e in g.edges:
             if e.visible and flash in (e.node1.name, e.node2.name):

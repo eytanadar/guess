@@ -149,7 +149,7 @@ def build():
     for i in range(n):
         x, y = node_xy(i)
         v = addNode(nm(i), x=x, y=y)
-        v.width = v.height = 14
+        v.size = 14
     for u in range(n):
         for v in adj[u]:
             if u < v:
@@ -227,7 +227,7 @@ def repaint():
         i = int(v.name[1:])
         v.color = QUARTER[(leaf[0][i] * 4) // (2 ** D_DRAWN)]
         v.strokecolor, v.strokewidth = "60,60,70", 0.8
-        v.width = v.height = 14
+        v.size = 14
         v.labelvisible = False
     for (u, w), e in net["edges"].items():
         e.color, e.width, e.linestyle = (NEAR_EDGE if e.near else FRIEND_EDGE), 1, "solid"
@@ -241,7 +241,7 @@ def repaint():
             e.color, e.width, e.linestyle = HOP_EDGE, 5, "flow"
     for i in msg["path"]:
         v = g.getNodeByName(nm(i))
-        v.width = v.height = 20
+        v.size = 20
         v.strokecolor, v.strokewidth = PATH_EDGE, 2.5
     t = g.getNodeByName(nm(msg["dst"]))
     t.color, t.strokecolor, t.strokewidth, t.width, t.height = TARGET, TARGET_LINE, 4, 28, 28

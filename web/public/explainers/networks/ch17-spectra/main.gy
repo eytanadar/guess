@@ -111,7 +111,7 @@ def paint_vector(pos):
         nd.color = mix(MID_COL, POS_COL if t >= 0 else NEG_COL, min(1.0, abs(t)))
         nd.strokecolor = "60,60,60"
         nd.strokewidth = 0.8
-        nd.width = nd.height = 7 + 20 * abs(t)
+        nd.size = 7 + 20 * abs(t)
         nd.labelvisible = nd.name in big
         nd.label = f"{by[nd.name]:+.2f}"
     for e in g.edges:

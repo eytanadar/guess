@@ -103,7 +103,7 @@ def load(choice):
         v.label = "".join(c for c in v.name if c.isdigit())
         v.labelpos = "inside"
         v.labelvisible = true
-        v.width = v.height = 20 + 22 * math.sqrt(st["deg"][v.name] / kmax)   # size: degree
+        v.size = 20 + 22 * math.sqrt(st["deg"][v.name] / kmax)   # size: degree
     st["both"], st["starts"] = None, []
     random_start()
     center()

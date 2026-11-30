@@ -80,7 +80,7 @@ def repaint(moved=None, edge_glow=True):
     for v in g.nodes:
         r = side[v.name]
         v.color = COLS[r % len(COLS)] if len(set(side.values())) <= len(COLS) else "170,170,180"
-        v.width = v.height = 30
+        v.size = 30
         v.strokecolor, v.strokewidth = "60,60,60", 0
     for e in g.edges:
         if side[e.node1.name] == side[e.node2.name]:
@@ -89,7 +89,7 @@ def repaint(moved=None, edge_glow=True):
             e.color, e.width, e.linestyle = "230,70,60", 1.6, "dashed"
     if moved is not None:
         v = g.getNodeByName(moved)
-        v.width = v.height = 42
+        v.size = 42
         v.strokecolor, v.strokewidth = "20,20,20", 3.5
         if edge_glow:
             for e in g.edges:

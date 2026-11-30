@@ -153,12 +153,12 @@ def colour(groups, focus=()):
         for x in grp:
             v = g.getNodeByName(nm[x])
             v.color = cols[x]
-            v.width = v.height = 26
+            v.size = 26
             v.strokecolor, v.strokewidth = "50,50,50", 0
     for x in focus:
         v = g.getNodeByName(nm[x])
         v.strokecolor, v.strokewidth = "20,20,20", 4
-        v.width = v.height = 32
+        v.size = 32
     side = {}
     for i, grp in enumerate(groups):
         for x in grp:

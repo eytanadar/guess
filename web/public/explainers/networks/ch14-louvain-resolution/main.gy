@@ -291,7 +291,7 @@ def repaint():
     for v in ORDER:
         nd = g.getNodeByName(v)
         nd.color = col[v]
-        nd.width = nd.height = 30 if v in hot else 20
+        nd.size = 30 if v in hot else 20
         nd.strokecolor = "20,20,20" if v in hot else "70,70,70"
         nd.strokewidth = 3 if v in hot else 0
         nd.labelvisible = False
@@ -329,7 +329,7 @@ def show_collapsed():
     for i in H:
         nd = g.getNodeByName(f"s{i}")
         mem = len(lv["members"][i])
-        nd.width = nd.height = 18 + 46 * math.sqrt(mem / big)
+        nd.size = 18 + 46 * math.sqrt(mem / big)
         nd.color = colour_of(lv["comm"][i], len([v for v in ORDER if lv["comm"][lv["hnode"][v]] == lv["comm"][i]]))
         nd.strokecolor, nd.strokewidth = "40,40,40", 1.5
         nd.labelvisible = True
@@ -461,7 +461,7 @@ def ring_paint():
     for nd in g.nodes:
         i = which[nd.name]
         nd.color = PALETTE[i % len(PALETTE)] if len(ring["found"]) > 1 else PALETTE[0]
-        nd.width = nd.height = 18
+        nd.size = 18
         nd.strokecolor, nd.strokewidth = "50,50,50", 0
         nd.labelvisible = False
     for e in g.edges:

@@ -198,7 +198,7 @@ def test_telephone_blocks_calls_when_trunks_are_full():
 def test_power_cascade_spreads_and_records_outages():
     a = App("ch02-power-cascade")
     a.press("busiest")
-    v = a.ev("state['start']")
+    v = a.ev("state.start")
     assert a.ev("len(getMessages())") == a.ev(f"G0.degree('{v}')")    # dots to the failed station's neighbours
     a.tick(20)
     assert a.ev("len(outages)") == 1 and a.ev("outages[0]") > 0.05

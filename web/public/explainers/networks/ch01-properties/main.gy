@@ -4,12 +4,11 @@
 
 makeFromFile("karate.gdf")
 Node.member = ""
-for n in g.nodes:
-    n.member = n.label          # Zachary's number for each member
+g.nodes.member = label          # Zachary's number for each member
 BASE = "160,180,210"
 picked = []          # the nodes clicked on the "Small world" tab
-mode = ["Degree"]
-grouped = [False]    # Louvain has run
+mode = "Degree"
+grouped = False      # Louvain has run
 
 
 def plain():
@@ -19,8 +18,7 @@ def plain():
     g.nodes.style = "circle"
     g.edges.color = "170,170,170,140"
     g.edges.width = 1.5
-    g.nodes.width = 14
-    g.nodes.height = 14
+    g.nodes.size = 14
     labelBy(member)
 
 
@@ -52,7 +50,7 @@ def path_view():
 
 
 def pick(n):
-    if mode[0] != "Small world":
+    if mode != "Small world":
         return
     if len(picked) == 2:
         picked[:] = []
@@ -97,8 +95,9 @@ def path_text():
 # ---- communities ----------------------------------------------------------------------
 def community_view():
     plain()
+    global grouped
     louvainClusters()
-    grouped[0] = true
+    grouped = true
     colorize(louvain_class)
     encircleBy(louvain_class)
     real.checked = false
@@ -114,7 +113,7 @@ def show_real(on):
 
 
 def community_text():
-    if not grouped[0]:
+    if not grouped:
         return ""
     groups = len(set(n.louvain_class for n in g.nodes))
     agree = compareClusters(louvain_class, club)
@@ -132,7 +131,8 @@ VIEWS = {"Degree": degree_view, "Small world": path_view, "Communities": communi
 
 
 def switch(title):
-    mode[0] = title
+    global mode
+    mode = title
     VIEWS[title]()
 
 

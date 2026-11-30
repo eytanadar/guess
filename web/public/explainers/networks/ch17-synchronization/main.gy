@@ -154,7 +154,7 @@ def show():
     k = degrees(osc["A"])
     for i, nm in enumerate(osc["names"]):
         v = g.getNodeByName(nm)
-        v.width = v.height = 8 + 2.2 * math.sqrt(k[i])
+        v.size = 8 + 2.2 * math.sqrt(k[i])
 
 
 def run_step():

@@ -167,18 +167,18 @@ def co_paint():
         new = i in co["freshA"] or i in co["freshB"]
         if a and b:
             v.color, v.strokecolor, v.strokewidth = AB_COL, "50,10,70", 2.5
-            v.width = v.height = 15
+            v.size = 15
         elif a:
             v.color, v.strokecolor, v.strokewidth = A_COL, "90,10,10", 1.2
-            v.width = v.height = 11
+            v.size = 11
         elif b:
             v.color, v.strokecolor, v.strokewidth = B_COL, "10,30,90", 1.2
-            v.width = v.height = 11
+            v.size = 11
         else:
             v.color, v.strokecolor, v.strokewidth = NONE_COL, "120,120,130", 0.4
-            v.width = v.height = 8
+            v.size = 8
         if new and co["gen"] > 0:
-            v.width = v.height = v.width + 6
+            v.size = v.width + 6
         if i == co["start"]:
             v.strokecolor, v.strokewidth = "255,220,60", 3.5
         v.labelvisible = false
@@ -424,10 +424,10 @@ def cx_paint():
         i = int(v.name[1:])
         if cx["adopted"].get(i, False):
             v.color, v.strokecolor, v.strokewidth = ADOPT, ADOPT_LINE, 2 if i in cx["fresh"] else 1
-            v.width = v.height = 20 if i in cx["fresh"] and cx["step"] > 0 else 12
+            v.size = 20 if i in cx["fresh"] and cx["step"] > 0 else 12
         else:
             v.color, v.strokecolor, v.strokewidth = NOT_YET, "110,110,120", 0.5
-            v.width = v.height = 9
+            v.size = 9
         v.labelvisible = false
     for e in g.edges:
         key = frozenset((int(e.node1.name[1:]), int(e.node2.name[1:])))

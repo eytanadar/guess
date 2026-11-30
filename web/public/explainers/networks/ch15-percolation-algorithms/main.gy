@@ -54,7 +54,7 @@ def build():
         nbrs[b].append(a)
     net.update(names=names, edges=sorted(pairs), edge_obj=edge_obj, nbrs=nbrs)
     for v in g.nodes:
-        v.width = v.height = 18
+        v.size = 18
         v.labelvisible = false
     frLayout()
     noverlapLayout(margin=8)
@@ -189,7 +189,7 @@ def show_step(k):
     for i in range(NN):
         v = node(i)
         v.color = colour.get(i, LONE)
-        v.width = v.height = 18
+        v.size = 18
         v.strokecolor = "60,60,60"
         v.strokewidth = 0
         v.labelvisible = false
@@ -208,7 +208,7 @@ def show_step(k):
             src = node(b)
         else:
             v = node(ev_["item"])
-            v.width = v.height = 28
+            v.size = 28
             v.strokecolor, v.strokewidth = "20,20,20", 4
             v.labelvisible = true
             v.label = "new"

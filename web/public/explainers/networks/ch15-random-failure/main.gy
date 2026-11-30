@@ -98,7 +98,7 @@ def build(model):
     st["phi"] = 1.0
     for v in nodes:
         k = len(nb[idx[v.name]])
-        v.width = v.height = 6 + 3.2 * math.sqrt(k)
+        v.size = 6 + 3.2 * math.sqrt(k)
         v.labelvisible = false
     show(1.0)
 
@@ -140,7 +140,7 @@ def show(phi=None):
     for v in g.nodes:
         i = idx[v.name]
         base = 6 + 3.2 * math.sqrt(len(st["nbrs"][i]))
-        v.width = v.height = base * 1.9 + 6 if i == fail else base
+        v.size = base * 1.9 + 6 if i == fail else base
         if i == fail:
             v.color, v.strokecolor, v.strokewidth = "235,45,45", "60,0,0", 3
         elif not pres[i]:

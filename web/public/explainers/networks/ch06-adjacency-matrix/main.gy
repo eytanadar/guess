@@ -10,7 +10,7 @@ import random
 POS = {"n1": (0, 120), "n2": (150, 0), "n3": (170, 170), "n4": (330, 60), "n5": (60, 300), "n6": (330, 300)}
 START = [("n1", "n2"), ("n2", "n3"), ("n2", "n4"), ("n3", "n4"), ("n1", "n5"), ("n3", "n5"), ("n3", "n6")]
 
-state = {"first": None, "weighted": False}
+state = State(first=None, weighted=False)
 
 
 def build():
@@ -23,40 +23,38 @@ def build():
 
 
 def dress():
-    for n in g.nodes:
-        n.width = n.height = 30
-        n.labelvisible = true
-        n.labelpos = "inside"
-        n.color = "250,200,60" if n is state["first"] else "120,160,220"
-        n.strokecolor = "40,40,40"
-    for e in g.edges:
-        e.color = "120,120,120"
-        e.width = 1.5 + (1.5 * e.weight if state["weighted"] else 1)
-        e.label = (f"{e.weight:g}" if state["weighted"] else "")
-        e.labelvisible = state["weighted"]
+    g.nodes.size = 30
+    g.nodes.labelvisible = true
+    g.nodes.labelpos = "inside"
+    g.nodes.color = lambda n: "250,200,60" if n is state.first else "120,160,220"
+    g.nodes.strokecolor = "40,40,40"
+    g.edges.color = "120,120,120"
+    g.edges.width = lambda e: 1.5 + (1.5 * e.weight if state.weighted else 1)
+    g.edges.label = lambda e: f"{e.weight:g}" if state.weighted else ""
+    g.edges.labelvisible = state.weighted
 
 
 def click(n):
-    a = state["first"]
+    a = state.first
     if a is None:
-        state["first"] = n
+        state.first = n
     elif a is n:
-        state["first"] = None
+        state.first = None
     else:
-        between = [e for e in g.edges if {e.node1, e.node2} == {a, n}]
+        between = edgeBetween(a, n)
         if between:
             remove(between)                       # all edges between them go
         else:
             e = addEdge(a, n)
-            e.weight = round(random.uniform(0.5, 3), 1) if state["weighted"] else 1
-        state["first"] = None
+            e.weight = round(random.uniform(0.5, 3), 1) if state.weighted else 1
+        state.first = None
     dress()
 
 
 def double_edge():
     pairs = [e for e in g.edges if e.node1 is not e.node2]
-    if state["first"] is not None:
-        mine = [e for e in pairs if state["first"] in (e.node1, e.node2)]
+    if state.first is not None:
+        mine = [e for e in pairs if state.first in e]
         pairs = mine or pairs
     e = pairs[0]
     addEdge(e.node1, e.node2)
@@ -64,14 +62,14 @@ def double_edge():
 
 
 def self_edge():
-    n = state["first"] or g.nodes[0]
+    n = state.first or g.nodes[0]
     addEdge(n, n)
-    state["first"] = None
+    state.first = None
     dress()
 
 
 def weights(on):
-    state["weighted"] = bool(on)
+    state.weighted = bool(on)
     r = random.Random(3)
     for e in g.edges:
         e.weight = round(r.uniform(0.5, 3), 1) if on else 1
@@ -79,7 +77,7 @@ def weights(on):
 
 
 def matrix():
-    return showMatrix(order=name, numbers=true, weight=(weight if state["weighted"] else None),
+    return showMatrix(order=name, numbers=true, weight=(weight if state.weighted else None),
                       title="The adjacency matrix A")
 
 
@@ -88,7 +86,7 @@ def facts():
     A = {(a, b): 0.0 for a in names for b in names}
     for e in g.edges:
         a, b = e.node1.name, e.node2.name
-        w = e.weight if state["weighted"] else 1
+        w = e.weight if state.weighted else 1
         if a == b:
             A[(a, a)] += 2 * w
         else:
@@ -97,14 +95,14 @@ def facts():
     rows = {a: sum(A[(a, b)] for b in names) for a in names}
     total = sum(rows.values())
     m = len(g.edges)
-    pick = state["first"]
+    pick = state.first
     line = (f"**{len(names)}** nodes, **{m}** edges. The matrix is **symmetric** (A_ij = A_ji), since an edge "
             f"joins i and j both ways. Adding up every cell gives **{total:g}**"
-            + (f" = 2m = 2 × {m}: each edge is counted from both ends." if not state["weighted"] else
+            + (f" = 2m = 2 × {m}: each edge is counted from both ends." if not state.weighted else
                ": twice the total weight."))
     if pick is not None:
         line += (f"\n\nRow **{pick.name}** adds up to **{rows[pick.name]:g}**: "
-                 + ("its degree (a self-edge adds 2)." if not state["weighted"] else "its strength, the total weight of its edges."))
+                 + ("its degree (a self-edge adds 2)." if not state.weighted else "its strength, the total weight of its edges."))
     return line
 
 

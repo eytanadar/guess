@@ -206,8 +206,8 @@ getNodeSchema()
 **How it works.** `addNodeField(name, type, default)` and `addEdgeField`
 create a field with a default value. Assigning to a set (`(… ).senior =
 true`) sets it on every member. The types are `VARCHAR` (text), `INTEGER`,
-`DOUBLE`, `BOOLEAN`. Python works too:
-`for n in g.nodes: n.senior = n.degree > 5`.
+`DOUBLE`, `BOOLEAN`. A function sets each member from its own values:
+`g.nodes.senior = lambda n: n.degree > 5`.
 
 **Pitfalls.** Field, node and colour names are reserved, so they can't
 be used as variable names. `x = 5` is an error because `x` is the field
@@ -849,7 +849,7 @@ numbers (`saveState(1999)`), which suits snapshots over time.
 ```python
 makeFromGDF("sample.gdf")
 addEdgeField("since", INTEGER, 0)
-for e in g.edges: e.since = e.freq          # pretend freq is a year
+g.edges.since = freq                        # pretend freq is a year
 showTime(60, since)                         # edges that exist by "60"
 showTime(150, since, window=50)             # only the last 50
 ```
@@ -1000,12 +1000,12 @@ def look():
     for n in g.nodes:
         ill = n.name in run["sick"]
         n.color = "230,60,50" if ill else "120,160,220"
-        n.width = n.height = 26 if n in run["new"] else (18 if ill else 12)
+        n.size = 26 if n in run["new"] else (18 if ill else 12)
         n.strokewidth = 3 if n in run["new"] else 0          # the newest cases stand out
     fresh = {n.name for n in run["new"]}
     for e in g.edges:                                        # the edges the infection just crossed
-        hit = (e.node1.name in fresh) != (e.node2.name in fresh) \
-            and e.node1.name in run["sick"] and e.node2.name in run["sick"]
+        a, b = e
+        hit = (a.name in fresh) != (b.name in fresh) and a.name in run["sick"] and b.name in run["sick"]
         e.color, e.width, e.linestyle = ("240,140,30", 3, "flow") if hit else ("160,160,160,120", 1, "solid")
 
 def step():
@@ -1018,9 +1018,6 @@ def step():
     look()
     return len(g.nodes) - len(run["sick"])                   # 0 stops the timer
 
-def start():
-    everyPaced(step, slow=0.9, fast=0.2)
-
 def chart():
     t = len(run["curve"])
     return plotLine({"infected": run["curve"], "everyone": [(0, len(g.nodes)), (t, len(g.nodes))]},
@@ -1032,7 +1029,7 @@ def story():
     return (f"**{len(run['sick'])}** of {len(g.nodes)} infected. Newest: {names}. More in "
             "[the epidemics explainer](?app=explainers/networks/ch16-epidemics-on-networks/manifest.json).")
 
-ui.layout(right=Column(Markdown(story), Chart(chart), Row(Button("Spread", onClick=lambda: start()))),
+ui.layout(right=Column(Markdown(story), Chart(chart), Row(PlayButton(step, text="Spread", paced=True))),
           sizes={"right": 360})
 look()
 for _ in range(3):
@@ -1043,11 +1040,13 @@ for _ in range(3):
 
 **How it works.**
 
-- **Pacing.** `everyPaced(step, slow=, fast=)` calls `step` on a timer that
-  starts slow, speeds up, and slows down again as `step`'s return value (the
-  steps left) runs out, so the start and end of a process can be watched
-  and the middle doesn't drag. Returning 0 or `False` stops it; `steps=`
-  fixes the number of steps instead.
+- **Pacing.** `PlayButton(step, paced=True)` calls `step` on a timer when
+  clicked, and a second click pauses it. Paced, the timer starts slow,
+  speeds up, and slows down again as `step`'s return value (the steps left)
+  runs out, so the start and end of a process can be watched and the middle
+  doesn't drag. Returning 0 or `False` stops it; `steps=` fixes the number
+  of steps instead. Without a button, `everyPaced(step, slow=, fast=)`
+  starts the same timer from code.
 - **Making changes visible.** The newest cases are bigger and outlined
   (`strokewidth`), and the edges the infection just crossed flow orange. A
   colour change alone is easy to miss on small nodes.

@@ -17,7 +17,7 @@ NODE = {n.name: n for n in g.nodes}
 EDGES = list(g.edges)
 alpha = Slider(0.05, 1.0, 0.25, 0.05, label="spare capacity α")
 
-state = {"alive": set(G0), "new": set(), "round": 0, "load": dict(L0), "running": None, "start": None}
+state = State(alive=set(G0), new=set(), round=0, load=dict(L0), running=None, start=None)
 outages = []         # fraction of stations lost, one per finished cascade
 
 
@@ -34,23 +34,23 @@ def ramp(t):
 
 
 def draw():
-    alive, load = state["alive"], state["load"]
+    alive, load = state.alive, state.load
     for v, n in NODE.items():
-        if v in state["new"]:
+        if v in state.new:
             n.color = "230,30,30"
-            n.width = n.height = 22
+            n.size = 22
             n.strokecolor = "90,0,0"
         elif v not in alive:
             n.color = "70,70,70,140"
-            n.width = n.height = 7
+            n.size = 7
             n.strokecolor = "40,40,40"
         else:
             spare = capacity(v) - L0[v]               # how much of its spare capacity is used
             t = (load.get(v, 0) - L0[v]) / spare if spare > 0 else 0
             n.color = ramp(t)
-            n.width = n.height = 11 + 8 * max(0.0, min(1.0, t))     # stressed stations grow
+            n.size = 11 + 8 * max(0.0, min(1.0, t))     # stressed stations grow
             n.strokecolor = "60,60,60"
-    new = state["new"]
+    new = state.new
     for e in EDGES:
         a, b = e.node1.name, e.node2.name
         up = a in alive and b in alive
@@ -71,13 +71,13 @@ def loads(alive):
 
 
 def next_round():
-    alive = state["alive"]
+    alive = state.alive
     load = loads(alive)
     over = {v for v in alive if load[v] > capacity(v) + 1e-9}
-    state["load"] = load
-    state["new"] = over
-    state["round"] += 1
-    state["alive"] = alive - over
+    state.load = load
+    state.new = over
+    state.round += 1
+    state.alive = alive - over
     return over
 
 
@@ -86,28 +86,28 @@ def animate():
     draw()
     if over:
         return len(over)                  # still failing: keep going (slowing down as it dies away)
-    state["running"] = None
-    outages.append(1 - len(state["alive"]) / N)
+    state.running = None
+    outages.append(1 - len(state.alive) / N)
     return False
 
 
 def fail(v):
-    if state["running"] is not None:
+    if state.running is not None:
         return
     reset(keep=true)
-    state["start"] = v
-    state["alive"] = set(G0) - {v}
-    state["new"] = {v}
-    state["round"] = 0
+    state.start = v
+    state.alive = set(G0) - {v}
+    state.new = {v}
+    state.round = 0
     draw()
-    state["running"] = everyPaced(animate, slow=1.2, fast=0.45, ramp=2)
+    state.running = everyPaced(animate, slow=1.2, fast=0.45, ramp=2)
 
 
 def reset(keep=False):
-    if state["running"] is not None:
-        state["running"].stop()
-        state["running"] = None
-    state.update(alive=set(G0), new=set(), round=0, load=dict(L0), start=None)
+    if state.running is not None:
+        state.running.stop()
+        state.running = None
+    state.alive, state.new, state.round, state.load, state.start = set(G0), set(), 0, dict(L0), None
     if not keep:
         draw()
 
@@ -130,23 +130,23 @@ def cascade_size(v):
         alive -= over
 
 
-batch = {"timer": None, "left": 0, "rnd": random.Random(0)}
+batch = State(timer=None, left=0, rnd=random.Random(0))
 
 
 def run_batch():
-    if batch["timer"] is not None:
+    if batch.timer is not None:
         return
-    batch["left"] = 12
-    batch["timer"] = every(0.05, batch_step)
+    batch.left = 12
+    batch.timer = every(0.05, batch_step)
 
 
 def batch_step():
-    v = batch["rnd"].choice(sorted(G0))
+    v = batch.rnd.choice(sorted(G0))
     outages.append(cascade_size(v))
-    batch["left"] -= 1
-    if batch["left"] <= 0:
-        batch["timer"].stop()
-        batch["timer"] = None
+    batch.left -= 1
+    if batch.left <= 0:
+        batch.timer.stop()
+        batch.timer = None
 
 
 def outage_chart():
@@ -158,19 +158,19 @@ def outage_chart():
 
 
 def status():
-    if state["start"] is None:
+    if state.start is None:
         return "*Click a station to fail it, or use a button.*"
-    lost = N - len(state["alive"])
-    parts = sorted((len(c) for c in nx.connected_components(G0.subgraph(state["alive"]))), reverse=True)
+    lost = N - len(state.alive)
+    parts = sorted((len(c) for c in nx.connected_components(G0.subgraph(state.alive))), reverse=True)
     biggest = parts[0] if parts else 0
-    end = "" if state["running"] is not None else " The cascade has stopped."
-    return (f"Round **{state['round']}**: **{lost}** of {N} stations down ({100 * lost / N:.1f}%); "
+    end = "" if state.running is not None else " The cascade has stopped."
+    return (f"Round **{state.round}**: **{lost}** of {N} stations down ({100 * lost / N:.1f}%); "
             f"the largest connected part has **{biggest}** stations.{end}")
 
 
 def batch_text():
-    if batch["timer"] is not None:
-        return f"Running random failures… {12 - batch['left']} of 12 (each takes a moment)."
+    if batch.timer is not None:
+        return f"Running random failures… {12 - batch.left} of 12 (each takes a moment)."
     if not outages:
         return ""
     big = sum(1 for s in outages if s > 0.05)

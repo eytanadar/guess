@@ -212,13 +212,13 @@ def paint_net():
         v.labelvisible = false
         if s == "I":
             v.color, v.strokecolor, v.strokewidth = I_COL, I_LINE, 2.5
-            v.width = v.height = size + 7
+            v.size = size + 7
         elif s == "R":
             v.color, v.strokecolor, v.strokewidth = R_COL, "120,120,125", 0.5
-            v.width = v.height = size
+            v.size = size
         else:
             v.color, v.strokecolor, v.strokewidth = S_COL, S_LINE, 0.8
-            v.width = v.height = size
+            v.size = size
         if v.name == sim["seed"] or (sim["seed"] is None and v.name == sim["chosen"]):
             v.strokecolor, v.strokewidth = "255,220,60", 4
     for e in g.edges:
