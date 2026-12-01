@@ -2736,6 +2736,29 @@ several things are selected, the function receives the selection.
 
 *View → Console → Vim keys in the code cell* switches the editor to vim bindings.
 
+**Changing values in the last command.** The values in the most recent
+command are underlined. Click one to change it, and the command is undone and
+run again in place, as the same cell, with one step in the undo history:
+
+| click on | you get | its range or choices |
+|---|---|---|
+| a colour: `red`, `"#fa002a"` | a colour picker | any colour; one with a name is written by name |
+| a number compared with a field: `(freq < 100)` | a slider | the field's smallest to largest value |
+| a number given to a property: `.size = 3` | a slider | a range for that property (`size` 1–50, `labelsize` 4–48, …) |
+| a command's number: `kCore(3)`, `beta=0.3` | a slider | guessed from the command's default |
+| text compared with a field: `dept == 'dept4'` | a list | the field's values |
+| a command's option: `multiEdges(style='fan')`, `palette="Set2"` | a list | the values Tab completion offers |
+| a field given to a command: `colorize(freq)` | a list | the other fields of that kind |
+| `true` / `false` | — | clicking switches it |
+| `<`, `==`, … | a list | `<`, `<=`, `>`, `>=`, `==`, `!=`; only `==` and `!=` for text |
+| `->`, `<-`, `<->`, `-`, `?` | a list | the other edge operators |
+
+Only the last command can change this way, and only until something else runs
+(a command, a node drag). Commands that do something undo can't take back,
+such as saving, exporting, loading a graph or starting a timer, aren't
+underlined. *View → Console → Editable values in the last command* turns this
+off.
+
 Long results print compactly: a set of many groups (`groupBy(dept)`, the
 communities from `louvainClusters()`) shows as a list of groups, each folded
 to its label and first member, `[[dept0: v1, … +27 more], [dept1: v2, … +42
@@ -3186,7 +3209,9 @@ show()                           # pan, zoom, search, hover for fields
   data fields. Charts (`plotSizesPie`, …), `graphvizLayout` and the panels
   need the GUESS app; the other layouts run in the kernel.
 
-`docs/notebook/guess-in-jupyter.ipynb` is a worked example.
+`docs/notebook/README.md` explains installing it (with
+`docs/notebook/requirements.txt`), and `docs/notebook/guess-in-jupyter.ipynb`
+is a worked example.
 
 ## 16.4 Deploying GUESS
 
