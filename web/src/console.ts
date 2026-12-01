@@ -876,21 +876,38 @@ export class Console {
     const lv = this.live;
     if (!lv) return;
     lv.cell.root.classList.add("live");
-    for (const s of lv.cell.root.querySelectorAll<HTMLElement>(".cell-code [data-from]")) {
-      const f = Number(s.dataset.from);
-      const i = lv.spots.findIndex((p) => f >= p.from && f < p.to);
-      if (i < 0 || !s.textContent?.trim()) continue;
-      s.classList.add("live-val");
-      s.dataset.spot = String(i);
-      s.tabIndex = 0;
-      s.title = lv.spots[i].kind === "bool" ? "Click to switch" : "Click to change";
-      s.onkeydown = (ev) => {
+    const src = lv.cell.root.querySelector<HTMLElement>(".cell-code")!;
+    const tokens = () => [...src.querySelectorAll<HTMLElement>("[data-from]")];
+    // split tokens at the values' edges (the highlighter joins "?" with its spaces,
+    // and splits "<->" into three), then wrap each value's tokens in one target
+    for (const p of lv.spots) {
+      for (const b of [p.from, p.to]) {
+        const t = tokens().find((x) => Number(x.dataset.from) < b && b < Number(x.dataset.from) + (x.textContent ?? "").length);
+        if (!t) continue;
+        const k = b - Number(t.dataset.from);
+        const rest = t.cloneNode() as HTMLElement;
+        rest.textContent = t.textContent!.slice(k);
+        rest.dataset.from = String(b);
+        t.textContent = t.textContent!.slice(0, k);
+        t.after(rest);
+      }
+    }
+    lv.spots.forEach((p, i) => {
+      const covered = tokens().filter((x) => Number(x.dataset.from) >= p.from && Number(x.dataset.from) < p.to);
+      if (!covered.length || covered.some((x) => x.parentElement !== covered[0].parentElement)) return;
+      const w = el("span", "live-val");
+      covered[0].before(w);
+      w.append(...covered);
+      w.dataset.spot = String(i);
+      w.tabIndex = 0;
+      w.title = p.kind === "bool" ? "Click to switch" : "Click to change";
+      w.onkeydown = (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
-          this.openLive(i, s);
+          this.openLive(i, w);
         }
       };
-    }
+    });
   }
 
   private endLive() {
@@ -900,12 +917,7 @@ export class Console {
     this.live = null;
     this.livePending = null;
     lv.cell.root.classList.remove("live");
-    for (const s of lv.cell.root.querySelectorAll<HTMLElement>(".live-val")) {
-      s.classList.remove("live-val");
-      s.removeAttribute("tabindex");
-      s.removeAttribute("title");
-      s.onkeydown = null;
-    }
+    for (const w of lv.cell.root.querySelectorAll<HTMLElement>(".live-val")) w.replaceWith(...w.childNodes);
   }
 
   private openLive(i: number, anchor: HTMLElement) {

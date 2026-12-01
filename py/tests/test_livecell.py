@@ -28,10 +28,14 @@ def test_spots_by_context(s):
     style = livecell.spots(s, "multiEdges(style='fan')")[0]
     assert "'lanes'" in style["options"]
     assert kinds(s, "v1 <-> v2 ; v1 <- v2 ; v1 -> v2") == [("<->", "op"), ("<-", "op"), ("->", "op")]
+    assert kinds(s, "v267-v303 ; (dept == 'dept1') - v2") == [("-", "op"), ("==", "op"), ("'dept1'", "choice"), ("-", "op")]
+    assert kinds(s, "k1 = 5 - 3") == [("5", "number"), ("3", "number")]
     assert kinds(s, "sortBy(freq, descending=true)") == [("freq", "choice"), ("true", "bool")]
     assert kinds(s, "x = (freq >= -5)") == [(">=", "op"), ("-5", "number")]
     assert kinds(s, "g.nodes.color = '#ff0000'") == [("'#ff0000'", "color")]
     assert kinds(s, "print(f'{freq}')") == []
+    ops = lambda code: livecell.spots(s, code)[0]["options"]   # noqa: E731
+    assert ops("dept == 'dept4'") == ["==", "!="] and ops("freq == 100")[0] == "<"
 
 
 def test_replace_last_undoes_and_reruns_in_place(s):

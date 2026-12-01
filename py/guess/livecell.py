@@ -20,7 +20,8 @@ import math
 import tokenize
 
 COMPARE = ["<", "<=", ">", ">=", "==", "!="]
-EDGE_OPS = ["->", "<-", "<->", "?"]
+EQUALITY = ["==", "!="]                  # for text: dept == 'dept4'
+EDGE_OPS = ["->", "<-", "<->", "-", "?"]     # - : undirected edges between (v1 - v2)
 # property -> (low, high) for `x.prop = number`
 PROP_RANGES = {"size": (1, 50), "width": (0.5, 20), "height": (1, 100), "labelsize": (4, 48),
                "strokewidth": (0, 10), "arc": (-1, 1), "x": (-1000, 1000), "y": (-1000, 1000)}
@@ -75,8 +76,11 @@ def spots(session, code):
             continue
         if t.string in ("->", "?") and not code[starts[t.start[0] - 1]:].lstrip().startswith("def "):
             out.append(_choice(a, b, t.string, EDGE_OPS, "op"))
+        elif t.string == "-" and 0 < i < n - 1 and _group_end(session, toks[i - 1]) and _group_start(session, toks[i + 1]):
+            out.append(_choice(a, b, "-", EDGE_OPS, "op"))
         elif t.type == tokenize.OP and t.string in COMPARE:
-            out.append(_choice(a, b, t.string, COMPARE, "op"))
+            sides = [toks[k] for k in (i - 1, i + 1) if 0 <= k < n]
+            out.append(_choice(a, b, t.string, EQUALITY if any(_categorical(session, x) for x in sides) else COMPARE, "op"))
         elif t.type == tokenize.NUMBER:
             neg = s(i - 1) == "-" and not _ends_operand(toks[i - 2] if i >= 2 else None)
             if neg:
@@ -94,6 +98,28 @@ def spots(session, code):
                 out.append(sp)
         i += 1
     return out
+
+
+def _group_end(session, t):
+    """A node name or a closing bracket: what `-` joins when it means edges (v1 - v2)."""
+    return t.string == ")" or (t.type == tokenize.NAME and session.is_protected(t.string) == "node")
+
+
+def _group_start(session, t):
+    return t.string == "(" or (t.type == tokenize.NAME and session.is_protected(t.string) == "node")
+
+
+def _categorical(session, t):
+    """A string, or a field whose values aren't numbers: only == and != make sense."""
+    if t.type == tokenize.STRING:
+        return True
+    if t.type != tokenize.NAME:
+        return False
+    f = _field(session, t.string)
+    if f is None:
+        return False
+    vals = _values(session, f)[:200]
+    return bool(vals) and not _numeric(vals)
 
 
 def _ends_operand(t):

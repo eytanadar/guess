@@ -264,6 +264,9 @@ test("the last cell's values change through widgets, replacing the cell in place
   await code().locator(".live-val", { hasText: "'dept4'" }).click();
   await pop.getByRole("option", { name: "'dept2'" }).click();
   await expect(code()).toHaveText("(dept == 'dept2').color = blue");
+  await code().locator(".live-val", { hasText: "==" }).click();
+  await expect(pop.getByRole("option")).toHaveText(["==", "!="]);    // text: no < or >
+  await page.keyboard.press("Escape");
   // a number: a slider with bounds; an operator: the other comparisons
   await run(page, "(freq < 100).width = 3");
   await code().locator(".live-val", { hasText: /^3$/ }).click();
@@ -281,9 +284,17 @@ test("the last cell's values change through widgets, replacing the cell in place
   await pop.getByRole("option", { name: "'lanes'" }).click();
   await expect(code()).toHaveText("multiEdges(style='lanes')");
   await run(page, "(dept == 'dept1') <-> (dept == 'dept2')");
-  await code().locator(".live-val").nth(2).click();
+  await code().locator(".live-val", { hasText: "<->" }).click();
   await pop.getByRole("option", { name: "->", exact: true }).click();
   await expect(code()).toHaveText("(dept == 'dept1') -> (dept == 'dept2')");
+  await run(page, "v1 ? v2");
+  await code().locator(".live-val", { hasText: "?" }).click();
+  await pop.getByRole("option", { name: "<-", exact: true }).click();
+  await expect(code()).toHaveText("v1 <- v2");
+  await run(page, "v267-v303");
+  await code().locator(".live-val", { hasText: "-" }).click();
+  await pop.getByRole("option", { name: "<->", exact: true }).click();
+  await expect(code()).toHaveText("v267<->v303");
   expect(await lastError(page)).toBeNull();
   // one undo step per cell, whatever was changed
   await run(page, "undo()");
