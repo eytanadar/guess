@@ -11,6 +11,7 @@
 | [MANUAL_COMPARISON.md](MANUAL_COMPARISON.md) | the 2006 GUESS manual vs. this implementation: what matches, what differs, what was fixed |
 | [COMPETITIVE_ANALYSIS.md](COMPETITIVE_ANALYSIS.md) | comparison with Cytoscape, Gephi, Graphistry, notebooks and IDEs; prioritised suggestions |
 | [GRAPH_LIBRARIES_PROPOSAL.md](GRAPH_LIBRARIES_PROPOSAL.md) | what GUESS could take from networkx, igraph and Graphviz: ranked proposal plus the full survey notes |
+| [NOTEBOOK_PLAN.md](NOTEBOOK_PLAN.md) | proposed: a Jupyter/marimo-style notebook view as an alternative to the console (not started; decisions open) |
 
 Also: [../README.md](../README.md) (quick start), [../PLAN.md](../PLAN.md)
 (design decisions, progress log and deviations from the original GUESS), and
