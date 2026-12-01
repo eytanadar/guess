@@ -636,6 +636,14 @@ const term = new Console($("#console"), {
     return ok;
   },
   completions: (text) => request((id) => ({ type: "completions", id, text })),
+  liveSpots: (code, cell) => request((id) => ({ type: "liveSpots", id, cell, code })),
+  replace: async (code, cell) => {
+    if (interruptBuf) new Uint8Array(interruptBuf)[0] = 0;
+    const ok = await request<boolean>((id) => ({ type: "replace", id, code, cell }));
+    scheduleAutosave();
+    afterRun();
+    return ok;
+  },
   doc: (name, ev) => {
     if (!name || !ev) {
       if (!lastConsoleEl) hideTip();
@@ -1773,6 +1781,12 @@ $("#vim-keys").addEventListener("click", () => {
   const on = !term.vim;
   term.setVim(on);
   $("#vim-keys").setAttribute("aria-pressed", String(on));
+});
+$("#live-values").setAttribute("aria-pressed", String(term.liveValues));
+$("#live-values").addEventListener("click", () => {
+  const on = !term.liveValues;
+  term.setLiveValues(on);
+  $("#live-values").setAttribute("aria-pressed", String(on));
 });
 term.setShowMoves(term.showMoves);
 $("#show-moves").setAttribute("aria-pressed", String(term.showMoves));

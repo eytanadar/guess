@@ -276,6 +276,23 @@ function handle(msg: ToWorker) {
       });
       break;
     }
+    case "liveSpots":
+      post({ type: "reply", id: msg.id, value: call("live_spots", msg.cell, msg.code) });
+      break;
+    case "replace": {
+      runningCell = true;
+      const go = () => {
+        let ok = false;
+        try {
+          ok = call("replace_last", msg.cell, msg.code) as boolean;
+        } finally {
+          runningCell = false;
+        }
+        post({ type: "done", id: msg.id, ok });
+      };
+      loadImports(msg.code).then(go, () => go());
+      break;
+    }
     case "complete":
       post({ type: "reply", id: msg.id, value: call("is_complete", msg.code) });
       break;

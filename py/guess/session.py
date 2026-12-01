@@ -84,6 +84,8 @@ class Session:
         self.ns = {"__name__": "__console__", "__builtins__": __builtins__}
         self.system = {}          # name -> object for protected bindings
         self.choices = {}         # "param" or "func.param" -> values (or a function giving them) for completion
+        self.value_ranges = {}    # "param" or "func.param" -> (low, high) for a number's slider in the live cell
+        self._live = None         # the last console cell, while it can still be replaced (livecell.py)
         self._shadowed = {}       # system names replaced by the user's own imports
         self.graph_gen = 0        # counts graph loads/switches: output is tagged with it
         self.provenance = {}      # ("n"|"e", id) -> {aspect: cell} : which cell last changed what
@@ -459,6 +461,8 @@ class Session:
         self.running_cell, self.chart_seq = cell, 0
         quiet, self.quiet_next = self.quiet_next, False
         before = self._undo_snapshot()
+        top = self.undo_stack[-1] if self.undo_stack else None
+        ns_before = dict(self.ns) if cell is not None and not quiet else None
         g.journal = Journal()
         self._history_op = False
         if interactive and not quiet:
@@ -471,6 +475,11 @@ class Session:
             j, g.journal = g.journal, None
             if not self._history_op and not quiet:
                 self._record_undo(source, j, before, cell)
+            if not quiet:
+                new_top = self.undo_stack[-1] if self.undo_stack else None
+                self._live = None if cell is None or self._history_op or self.graph is not g else {
+                    "cell": cell, "graph": g, "source": source, "ns": ns_before,
+                    "entry": new_top if new_top is not top else None, "top": new_top}
             self._edge_colour_hint(j)
             if self.gui.bound or self.gui.bound_charts:
                 self.gui.refresh_bound()
@@ -514,6 +523,45 @@ class Session:
                     self.view.dirty = True          # live hulls re-run their queries (any field may have changed)
             self.flush()
         return ok
+
+    # ---- the live cell: the last console cell, edited in place ------------------
+    def _live_cell(self, cell):
+        lv = self._live
+        top = self.undo_stack[-1] if self.undo_stack else None
+        if not lv or lv["cell"] != cell or self.graph is not lv["graph"] or top is not lv["top"]:
+            return None
+        return lv
+
+    def live_spots(self, cell, code):
+        """The values in console cell `cell` the console can offer widgets for,
+        or None when that cell can't be replaced (no longer the last command, or
+        re-running it would repeat something undo doesn't reverse)."""
+        from . import livecell
+        if not self._live_cell(cell) or not livecell.replayable(code):
+            return None
+        return livecell.spots(self, code)
+
+    def replace_last(self, cell, code):
+        """Undo console cell `cell` (the last command) and run `code` in its place,
+        as the same cell; nothing is left on the redo list."""
+        lv = self._live_cell(cell)
+        if not lv:
+            self.emit({"type": "error", "text": "That cell is no longer the last command: run the new version as a new cell."})
+            return False
+        if lv["entry"] is not None:
+            self._revert(self.undo_stack.pop())
+        old = lv["ns"]
+        for k in [k for k in self.ns if k not in old and k not in self.system]:
+            del self.ns[k]
+        for k, v in old.items():
+            if k not in self.system and self.ns.get(k) is not v:
+                self.ns[k] = v
+        if self.executed and self.executed[-1] == lv["source"]:
+            self.executed.pop()
+        if self.log_lines and self.log_lines[-1] == ai_redact(lv["source"]):
+            self.log_lines.pop()
+        self.current_cell = cell
+        return self.run(code)
 
     # ---- undo / redo --------------------------------------------------------
     UNDO_LIMIT = 50

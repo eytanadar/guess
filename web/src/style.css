@@ -275,6 +275,19 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .cm-tooltip-autocomplete li > .cm-completionLabel { padding-right: 10px; }
 .cm-tooltip-autocomplete li > .palette-swatch { width: 3.2em; }
 .cell-code .code-fold:hover { color: var(--text); }
+.cell.live .cell-code .live-val { text-decoration: underline dotted var(--accent, #ff1f6b); text-underline-offset: 3px; cursor: pointer; border-radius: 2px; }
+.cell.live .cell-code .live-val:hover, .cell.live .cell-code .live-val:focus-visible { background: rgba(255, 31, 107, 0.12); outline: none; }
+.live-pop { position: fixed; z-index: 1000; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel, #fff);
+  color: var(--text); border: 1px solid var(--border, #ccc); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); font-size: 13px; }
+.live-pop input[type="range"] { width: 180px; }
+.live-pop input[type="number"] { width: 6em; }
+.live-pop .live-bounds { color: var(--muted); font-size: 12px; white-space: nowrap; font-family: var(--mono, monospace); }
+.live-pop.live-list { flex-direction: column; align-items: stretch; gap: 0; padding: 4px; max-height: 280px; overflow-y: auto; }
+.live-pop.live-list button { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; color: inherit;
+  padding: 3px 8px; border-radius: 4px; font-family: var(--mono, monospace); cursor: pointer; }
+.live-pop.live-list button > .palette-swatch { margin-left: auto; width: 3.2em; }
+.live-pop.live-list button:hover, .live-pop.live-list button:focus-visible { background: rgba(255, 31, 107, 0.12); outline: none; }
+.live-pop.live-list button.current { font-weight: 600; }
 .cell-code .peeking { background: rgba(255, 31, 107, 0.12); border-radius: 2px; cursor: help; }
 /* output that mentions what's hovered elsewhere (graph, table, chart, legend) */
 .obj.linked { background: rgba(255, 31, 107, 0.14); box-shadow: 0 0 0 1px rgba(255, 31, 107, 0.45); border-radius: 2px; }

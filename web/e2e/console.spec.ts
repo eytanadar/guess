@@ -247,3 +247,56 @@ test("the click tools are icon buttons with names for search and screen readers"
   await page.keyboard.type("Tool: Heat");
   await expect(page.locator(".palette-item").first()).toContainText("Heat");
 });
+
+test("the last cell's values change through widgets, replacing the cell in place", async ({ page }) => {
+  await boot(page);
+  const cells = page.locator(".cell");
+  const code = () => cells.last().locator(".cell-code");
+  const pop = page.locator(".live-pop");
+  // a colour: a picker; the cell is undone and re-run in place
+  await run(page, "(dept == 'dept4').color = red");
+  const n = await cells.count();
+  await code().locator(".live-val", { hasText: "red" }).click();
+  await pop.locator("input[type=color]").fill("#0000ff");
+  await expect(code()).toHaveText("(dept == 'dept4').color = blue");
+  expect(await cells.count()).toBe(n);
+  // a string compared with a field: the field's values
+  await code().locator(".live-val", { hasText: "'dept4'" }).click();
+  await pop.getByRole("option", { name: "'dept2'" }).click();
+  await expect(code()).toHaveText("(dept == 'dept2').color = blue");
+  // a number: a slider with bounds; an operator: the other comparisons
+  await run(page, "(freq < 100).width = 3");
+  await code().locator(".live-val", { hasText: /^3$/ }).click();
+  await expect(pop.locator("input[type=range]")).toHaveAttribute("max", "20");
+  await pop.locator("input[type=number]").fill("7");
+  await pop.locator("input[type=number]").press("Enter");
+  await expect(code()).toHaveText("(freq < 100).width = 7");
+  await page.keyboard.press("Escape");
+  await code().locator(".live-val", { hasText: /^<$/ }).click();
+  await pop.getByRole("option", { name: "<=", exact: true }).click();
+  await expect(code()).toHaveText("(freq <= 100).width = 7");
+  // a command's option: its alternatives; an edge operator: the other edge kinds
+  await run(page, "multiEdges(style='fan')");
+  await code().locator(".live-val", { hasText: "'fan'" }).click();
+  await pop.getByRole("option", { name: "'lanes'" }).click();
+  await expect(code()).toHaveText("multiEdges(style='lanes')");
+  await run(page, "(dept == 'dept1') <-> (dept == 'dept2')");
+  await code().locator(".live-val").nth(2).click();
+  await pop.getByRole("option", { name: "->", exact: true }).click();
+  await expect(code()).toHaveText("(dept == 'dept1') -> (dept == 'dept2')");
+  expect(await lastError(page)).toBeNull();
+  // one undo step per cell, whatever was changed
+  await run(page, "undo()");
+  await expect(cells.last()).toContainText("undid: multiEdges(style='lanes')");
+  await run(page, "undo()");
+  await expect(cells.last()).toContainText("undid: (freq <= 100).width = 7");
+  // only the last cell is live; View → Editable values turns it off
+  await expect(page.locator(".cell.live")).toHaveCount(0);
+  await run(page, "(freq > 10).width = 4");
+  await expect(code().locator(".live-val")).toHaveCount(3);
+  await menu(page, "View", "#live-values");
+  await expect(code().locator(".live-val")).toHaveCount(0);
+  await run(page, "(freq > 10).width = 5");
+  await expect(code().locator(".live-val")).toHaveCount(0);
+  await menu(page, "View", "#live-values");
+});

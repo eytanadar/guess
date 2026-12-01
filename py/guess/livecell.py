@@ -1,0 +1,303 @@
+"""The last console cell's editable values ("live values").
+
+spots(session, code) lists the values in a cell that the console can offer a
+widget for: colours (a picker), numbers (a slider), strings and field names with
+known alternatives (a list), true/false (a toggle), and comparison and edge
+operators (a list). Each spot is {from, to, kind, text, ...} with character
+offsets into `code`. The widget's bounds come from where the value sits:
+
+    (freq < 100)              a field's smallest and largest value
+    (freq < 100).size = 3     a range for the property (PROP_RANGES)
+    kCore(3), beta=0.3        Session.value_ranges, else a guess from the default
+    dept == 'dept4'           the field's values
+    style='fan'               Session.choices (as completion uses)
+    colorize(freq)            the other fields of the same kind
+"""
+import ast
+import inspect
+import io
+import math
+import tokenize
+
+COMPARE = ["<", "<=", ">", ">=", "==", "!="]
+EDGE_OPS = ["->", "<-", "<->", "?"]
+# property -> (low, high) for `x.prop = number`
+PROP_RANGES = {"size": (1, 50), "width": (0.5, 20), "height": (1, 100), "labelsize": (4, 48),
+               "strokewidth": (0, 10), "arc": (-1, 1), "x": (-1000, 1000), "y": (-1000, 1000)}
+# words that end live editing: re-running them repeats something undo can't take back
+_ONCE = {"setApiKey", "every", "everyPaced", "after", "streamFrom", "undo", "redo", "download", "sql",
+         "playMessages", "demo", "newGraph", "switchGraph", "log", "stopLog", "ask"}
+_ONCE_PREFIX = ("save", "export", "makeFrom", "load", "import", "startMovie", "stopMovie")
+_SKIP_FIELDS = {"name", "image", "node1", "node2"}
+
+
+def _prop_choices():
+    from .model import ARROWHEADS, LABEL_POSITIONS, LINE_STYLES, STYLE_NAMES
+    first = {}
+    for name, v in STYLE_NAMES.items():
+        first.setdefault(v, name)
+    return {"style": list(first.values()), "linestyle": list(LINE_STYLES),
+            "arrowhead": list(ARROWHEADS), "labelpos": list(LABEL_POSITIONS)}
+
+
+def replayable(code):
+    """False if re-running the code would repeat an effect undo doesn't reverse."""
+    try:
+        toks = list(tokenize.generate_tokens(io.StringIO(code).readline))
+    except (tokenize.TokenError, SyntaxError, IndentationError):
+        return False
+    return not any(t.type == tokenize.NAME and (t.string in _ONCE or t.string.startswith(_ONCE_PREFIX))
+                   for t in toks)
+
+
+def spots(session, code):
+    try:
+        toks = [t for t in tokenize.generate_tokens(io.StringIO(code).readline)
+                if t.type not in (tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT,
+                                  tokenize.DEDENT, tokenize.ENDMARKER)]
+    except (tokenize.TokenError, SyntaxError, IndentationError):
+        return []
+    starts = [0]
+    for line in code.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    off = lambda rc: starts[rc[0] - 1] + rc[1]   # noqa: E731
+    out = []
+    i, n = 0, len(toks)
+    s = lambda k: toks[k].string if 0 <= k < n else None   # noqa: E731
+    while i < n:
+        t = toks[i]
+        a, b = off(t.start), off(t.end)
+        # edge operators: ->, <-, <->, ? (as the compiler reads them)
+        if t.string == "<" and i + 1 < n and toks[i + 1].start == t.end and s(i + 1) in ("->", "-") \
+                and not (s(i + 1) == "-" and i + 2 < n and toks[i + 2].type == tokenize.NUMBER):
+            out.append(_choice(a, off(toks[i + 1].end), "<" + toks[i + 1].string, EDGE_OPS, "op"))
+            i += 2
+            continue
+        if t.string in ("->", "?") and not code[starts[t.start[0] - 1]:].lstrip().startswith("def "):
+            out.append(_choice(a, b, t.string, EDGE_OPS, "op"))
+        elif t.type == tokenize.OP and t.string in COMPARE:
+            out.append(_choice(a, b, t.string, COMPARE, "op"))
+        elif t.type == tokenize.NUMBER:
+            neg = s(i - 1) == "-" and not _ends_operand(toks[i - 2] if i >= 2 else None)
+            if neg:
+                a = off(toks[i - 1].start)
+            sp = _number(session, code, toks, i, a, b)
+            if sp:
+                out.append(sp)
+        elif t.type == tokenize.STRING:
+            sp = _string(session, code, toks, i, a, b)
+            if sp:
+                out.append(sp)
+        elif t.type == tokenize.NAME:
+            sp = _name(session, code, toks, i, a, b)
+            if sp:
+                out.append(sp)
+        i += 1
+    return out
+
+
+def _ends_operand(t):
+    return t is not None and (t.type in (tokenize.NAME, tokenize.NUMBER, tokenize.STRING) or t.string in ")]}")
+
+
+def _choice(a, b, text, options, kind="choice"):
+    return {"from": a, "to": b, "kind": kind, "text": text, "options": list(options)}
+
+
+def _field(session, name, prefer=None):
+    """The node or edge field called `name` (the one the name is bound to first)."""
+    from .model import NODE
+    bound = session.system.get(name)
+    if bound and bound[1] == "field" and prefer is None:
+        return bound[0]
+    g = session.graph
+    schemas = [g.node_schema, g.edge_schema]
+    if prefer is not None and prefer != NODE:
+        schemas.reverse()
+    for sch in schemas:
+        if name in sch:
+            return sch[name]
+    return None
+
+
+def _values(session, f):
+    g = session.graph
+    from .model import NODE
+    elems = g._nodes_list() if f.kind == NODE else g._edges_list()
+    return [v for v in (f.get(x) for x in elems[:20000]) if v is not None]
+
+
+def _numeric(vals):
+    return [float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))]
+
+
+def _compared_field(session, toks, i, ops):
+    """The field compared with the value at toks[i] (`freq < 100`, `100 > freq`), or None."""
+    n = len(toks)
+    if i + 2 < n and toks[i + 1].string in ops and toks[i + 2].type == tokenize.NAME:
+        return _field(session, toks[i + 2].string)
+    j = i - 1
+    if j >= 0 and toks[j].string == "-":
+        j -= 1
+    if j >= 1 and toks[j].string in ops and toks[j - 1].type == tokenize.NAME:
+        return _field(session, toks[j - 1].string)
+    return None
+
+
+def _assigned_prop(toks, i):
+    """`prop` in `x.prop = <value at i>` (or `x.prop = -<value>`), else None."""
+    j = i - 1
+    if j >= 0 and toks[j].string == "-":
+        j -= 1
+    if j >= 2 and toks[j].string == "=" and toks[j - 1].type == tokenize.NAME and toks[j - 2].string == ".":
+        return toks[j - 1].string
+    return None
+
+
+def _call_param(session, code, a):
+    """(function name, parameter name, function) for an argument starting at offset a."""
+    from .session import _call_context, _positional_name
+    import re
+    ctx = _call_context(code[:a])
+    if not ctx:
+        return None
+    func, arg, k = ctx
+    fn = session.ns.get(func)
+    m = re.match(r"\s*([A-Za-z_]\w*)\s*=(?!=)", arg)
+    if m:
+        return func, m.group(1), fn
+    if arg.strip():                   # inside an expression in the argument, not the whole argument
+        return None
+    return func, _positional_name(fn, k), fn
+
+
+def _nice_step(lo, hi, integer):
+    if integer:
+        return 1
+    span = hi - lo
+    if span <= 0:
+        return 0.1
+    return 10 ** math.floor(math.log10(span / 100))
+
+
+def _number(session, code, toks, i, a, b):
+    text = code[a:b]
+    try:
+        v = float(ast.literal_eval(text.replace(" ", "")))
+    except (ValueError, SyntaxError, TypeError):
+        return None                       # complex, etc.
+    integer = not any(c in text.lower() for c in ".e") or text.lower().startswith("0x")
+    lo = hi = None
+    f = _compared_field(session, toks, i, COMPARE)
+    if f is not None:
+        nums = _numeric(_values(session, f))
+        if nums:
+            lo, hi = min(nums), max(nums)
+            integer = integer and all(x.is_integer() for x in nums)
+    if lo is None:
+        prop = _assigned_prop(toks, i)
+        if prop in PROP_RANGES:
+            lo, hi = PROP_RANGES[prop]
+            f = _field(session, prop)
+            nums = _numeric(_values(session, f)) if f is not None else []
+            if nums:
+                lo, hi = min(lo, min(nums)), max(hi, max(nums))
+    if lo is None:
+        cp = _call_param(session, code, a)
+        if cp and cp[1]:
+            func, param, fn = cp
+            r = session.value_ranges.get(f"{func}.{param}", session.value_ranges.get(param))
+            if r:
+                lo, hi = r
+            else:
+                d = _default(fn, param)
+                if isinstance(d, float) and 0 < d <= 1 and 0 <= v <= 1:
+                    lo, hi = 0, 1
+                elif isinstance(d, (int, float)) and not isinstance(d, bool) and d:
+                    lo, hi = (0, max(10, 4 * abs(d), 2 * abs(v))) if d > 0 and v >= 0 else (-4 * abs(d), 4 * abs(d))
+    if lo is None:                        # a guess around the value itself
+        m = max(10, 2 * abs(v)) if v else 10
+        lo, hi = (0, m) if v >= 0 else (-m, m)
+    lo, hi = min(lo, v), max(hi, v)
+    if integer:
+        lo, hi = math.floor(lo), math.ceil(hi)
+    return {"from": a, "to": b, "kind": "number", "text": text, "value": v, "min": lo, "max": hi,
+            "step": _nice_step(lo, hi, integer), "integer": integer}
+
+
+def _default(fn, param):
+    from .session import _signature
+    sig = _signature(fn) if callable(fn) else None
+    p = sig.parameters.get(param) if sig else None
+    return None if p is None or p.default is inspect.Parameter.empty else p.default
+
+
+def _is_color(text):
+    import re
+    from . import colors as colors_mod
+    # a colour name, '#rrggbb' or 'r,g,b' (parse() also reads other strings)
+    t = text.strip()
+    return t.lower() in colors_mod.COLORS or bool(re.fullmatch(r"#[0-9a-fA-F]{6}|\d{1,3}(,\s*\d{1,3}){2,3}", t))
+
+
+def _string(session, code, toks, i, a, b):
+    text = code[a:b]
+    if text[:1] not in "'\"" or text[:3] in ('"""', "'''"):
+        return None                       # prefixed (f, b, r) or triple-quoted strings stay as they are
+    try:
+        v = ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        return None
+    q = text[0]
+    lit = lambda x: q + str(x).replace("\\", "\\\\").replace(q, "\\" + q) + q   # noqa: E731
+    cp = _call_param(session, code, a)
+    if cp and cp[1]:
+        opts = session._choices(cp[0], cp[1])
+        if opts:
+            return _choice(a, b, text, [lit(o) for o in opts])
+    prop = _assigned_prop(toks, i)
+    pc = _prop_choices()
+    if prop in pc:
+        return _choice(a, b, text, [lit(o) for o in pc[prop]])
+    f = _compared_field(session, toks, i, ("==", "!="))
+    if f is not None:
+        freq = {}
+        for x in _values(session, f):
+            if isinstance(x, str):
+                freq[x] = freq.get(x, 0) + 1
+        top = sorted(freq, key=lambda x: (-freq[x], x))[:50]
+        if v not in top:
+            top.insert(0, v)
+        return _choice(a, b, text, [lit(o) for o in top])
+    if v and _is_color(v) and (prop is None or "color" in prop):
+        return {"from": a, "to": b, "kind": "color", "text": text, "quote": q}
+    return None
+
+
+def _name(session, code, toks, i, a, b):
+    from .ai import _VISUAL
+    name = toks[i].string
+    prev = toks[i - 1].string if i > 0 else None
+    if prev == ".":
+        return None                       # an attribute: x.size
+    if name in ("true", "false", "True", "False"):
+        return {"from": a, "to": b, "kind": "bool", "text": name}
+    kind = session.is_protected(name)
+    if kind == "color":
+        return {"from": a, "to": b, "kind": "color", "text": name, "quote": '"'}
+    nxt = toks[i + 1].string if i + 1 < len(toks) else None
+    if kind == "field" and _field(session, name) is not None and prev in ("(", ",") and nxt in (")", ",") and _call_param(session, code, a):
+        f = _field(session, name)
+        from .model import NODE
+        g = session.graph
+        sch = g.node_schema if f.kind == NODE else g.edge_schema
+        num = bool(_numeric(_values(session, f)[:200]))
+        opts = []
+        for other in sch.values():
+            if other.name in _SKIP_FIELDS or (other.name in _VISUAL and other.name != name):
+                continue
+            if bool(_numeric(_values(session, other)[:200])) == num:
+                opts.append(other.name)
+        if len(opts) > 1:
+            return _choice(a, b, name, opts)
+    return None

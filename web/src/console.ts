@@ -19,6 +19,7 @@ import {
 } from "@codemirror/autocomplete";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { Seg } from "./protocol";
+import { closeWidget, openWidget, type LiveSpot } from "./livewidgets";
 
 /** a node, an edge, or a hull (a shape drawn by encircle) */
 export type Item = ["n" | "e" | "h", number];
@@ -44,6 +45,10 @@ export interface ConsoleHost {
   unpin?(id: string): void;
   /** After every command and watched-cell refresh (e.g. the history panel follows). */
   afterRun?(): void;
+  /** The values in the last cell that widgets can change (null: it can't be replaced). */
+  liveSpots?(code: string, cell: number): Promise<LiveSpot[] | null>;
+  /** Undo the last cell and run `code` in its place, as the same cell. */
+  replace?(code: string, cell: number): Promise<boolean>;
   /** Option/Alt+Enter: ask the language model for code for this request. */
   ask?(request: string, context: { recent: string[]; error: string | null }, signal: AbortSignal):
     Promise<{ code: string; model: string; problems: string[] }>;
@@ -93,6 +98,10 @@ export class Console {
   /** watched cells: re-run (quietly, in place) after every other command */
   private watched = new Map<HTMLElement, { code: string; n: number; out: HTMLElement; cellOut: HTMLElement; pinned: boolean }>();
   private selTimer = 0;
+  /** the last cell while its values can be changed in place (see livewidgets.ts) */
+  private live: { cell: Cell; code: string; spots: LiveSpot[] } | null = null;
+  private livePending: { i: number; text: string } | null = null;
+  private liveBusy = false;
   private findBar = el("div", "console-find");
   private findInput = el("input") as HTMLInputElement;
   private findCount = el("span", "console-find-count");
@@ -155,6 +164,12 @@ export class Console {
       this.setPeek(null, ev);
     });
     this.out.addEventListener("click", (ev) => {
+      const v = (ev.target as HTMLElement).closest<HTMLElement>(".live-val");
+      if (v && this.live) {
+        ev.stopPropagation();
+        this.openLive(Number(v.dataset.spot), v);
+        return;
+      }
       const t = (ev.target as HTMLElement).closest<HTMLElement>("[data-k]");
       if (!t || t.closest(".stale") || t.classList.contains("gone") || window.getSelection()?.toString()) return;
       this.host.click(collect(t), ev, t.dataset.q);
@@ -721,6 +736,7 @@ export class Console {
    * exports include it — but stays out of sight unless "Show hidden commands" is on,
    * or it fails. */
   private async execute(code: string, hidden = false, badge?: string): Promise<boolean> {
+    this.endLive();
     const cell = this.newCell(redactKeys(code), hidden);   // a key in setApiKey("…") is never shown or kept
     if (badge) {
       const b = el("span", "cell-badge");
@@ -757,6 +773,7 @@ export class Console {
       if (!hidden) this.lastError = ok ? null : this.lastCellText.slice(0, 600);
       this.runsThisVisit++;
       if (/\bdemo\(/.test(code)) this.newcomer = false;
+      if (!hidden && !badge) await this.startLive(cell, code);
       this.nextHint();
       if (this.watched.size) await this.runWatched();
       else this.host.afterRun?.();
@@ -791,20 +808,20 @@ export class Console {
     src.ondblclick = (ev) => {
       ev.preventDefault();
       window.getSelection()?.removeAllRanges();
-      this.edit(code);
+      this.edit(src.dataset.code!);
     };
     const actions = el("span", "cell-actions");
     const editBtn = el("button", "cell-edit");
     editBtn.textContent = "Edit";
     editBtn.title = "Copy into the working cell";
-    editBtn.onclick = () => this.edit(code);
+    editBtn.onclick = () => this.edit(src.dataset.code!);
     const rerun = el("button", "cell-rerun");
     rerun.textContent = "Run again";
-    rerun.onclick = () => void this.submit(code);
+    rerun.onclick = () => void this.submit(src.dataset.code!);
     const watch = el("button", "cell-watch");
     watch.textContent = "Watch";
     watch.title = "Re-run this cell after every command (live statistics, charts, legends)";
-    watch.onclick = () => this.toggleWatch(root, code, n, out, watch);
+    watch.onclick = () => this.toggleWatch(root, src.dataset.code!, n, out, watch);
     const pin = el("button", "cell-pin");
     pin.textContent = "Pin";
     pin.title = "Show this watched cell's live output in a side panel";
@@ -826,6 +843,154 @@ export class Console {
     while (this.out.childElementCount > MAX_CELLS) this.out.firstElementChild?.remove();
     this.scroll();
     return { root, out, n };
+  }
+
+  // ---- the live cell: values in the last cell change through widgets -------------------
+  /** Widgets on the last cell's values (remembered; on by default). */
+  setLiveValues(on: boolean) {
+    if (!on) this.endLive();
+    try {
+      localStorage.setItem("guess.liveValues", on ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  get liveValues(): boolean {
+    try {
+      return localStorage.getItem("guess.liveValues") !== "0";
+    } catch {
+      return true;
+    }
+  }
+
+  private async startLive(cell: Cell, code: string) {
+    if (!this.liveValues || !this.host.liveSpots) return;
+    const spots = await this.host.liveSpots(code, cell.n).catch(() => null);
+    if (!spots?.length || this.out.lastElementChild !== cell.root) return;
+    this.live = { cell, code, spots };
+    this.markLive();
+  }
+
+  private markLive() {
+    const lv = this.live;
+    if (!lv) return;
+    lv.cell.root.classList.add("live");
+    for (const s of lv.cell.root.querySelectorAll<HTMLElement>(".cell-code [data-from]")) {
+      const f = Number(s.dataset.from);
+      const i = lv.spots.findIndex((p) => f >= p.from && f < p.to);
+      if (i < 0 || !s.textContent?.trim()) continue;
+      s.classList.add("live-val");
+      s.dataset.spot = String(i);
+      s.tabIndex = 0;
+      s.title = lv.spots[i].kind === "bool" ? "Click to switch" : "Click to change";
+      s.onkeydown = (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          this.openLive(i, s);
+        }
+      };
+    }
+  }
+
+  private endLive() {
+    const lv = this.live;
+    if (!lv) return;
+    closeWidget();
+    this.live = null;
+    this.livePending = null;
+    lv.cell.root.classList.remove("live");
+    for (const s of lv.cell.root.querySelectorAll<HTMLElement>(".live-val")) {
+      s.classList.remove("live-val");
+      s.removeAttribute("tabindex");
+      s.removeAttribute("title");
+      s.onkeydown = null;
+    }
+  }
+
+  private openLive(i: number, anchor: HTMLElement) {
+    const sp = this.live?.spots[i];
+    if (!sp) return;
+    if (sp.kind === "bool") {
+      const flip: Record<string, string> = { true: "false", false: "true", True: "False", False: "True" };
+      void this.liveApply(i, flip[sp.text] ?? sp.text);
+      return;
+    }
+    openWidget(anchor, sp, (text) => void this.liveApply(i, text), {
+      colorName: (hex) => colorNames.get(hex) ?? null,
+      colorOf: (text) => this.codeColor(text, /^['"]/.test(text) ? "string" : "variableName"),
+      palette: (text) => (/^['"]/.test(text) ? paletteCss(text) : null),
+    });
+  }
+
+  /** Put `text` in spot i of the live cell and re-run it; while a run is going
+   *  only the newest change waits (a slider being dragged). */
+  private async liveApply(i: number, text: string) {
+    this.livePending = { i, text };
+    if (this.liveBusy) return;
+    this.liveBusy = true;
+    try {
+      while (this.livePending && this.live) {
+        const p = this.livePending;
+        this.livePending = null;
+        const sp = this.live.spots[p.i];
+        if (!sp || sp.text === p.text) continue;
+        await this.replaceLive(this.live.code.slice(0, sp.from) + p.text + this.live.code.slice(sp.to));
+      }
+    } finally {
+      this.liveBusy = false;
+    }
+  }
+
+  private replaceLive(code: string): Promise<unknown> {
+    const run = this.queue.then(async () => {
+      const lv = this.live;
+      if (!lv || !this.host.replace) return;
+      const { cell } = lv;
+      const src = cell.root.querySelector<HTMLElement>(".cell-code")!;
+      src.dataset.code = code;
+      src.replaceChildren(this.renderCode(code));
+      cell.out.replaceChildren();
+      cell.root.classList.remove("ok", "failed", "empty");
+      cell.root.querySelector(".cell-time")?.remove();
+      this.current = cell.out;
+      this.currentCell = cell.root;
+      this.currentCode = code;
+      this.lastText = null;
+      this.setBusy(true, cell);
+      let ok = false;
+      try {
+        ok = await this.host.replace(code, cell.n);
+      } finally {
+        this.current = null;
+        this.currentCell = null;
+        this.lastText = null;
+        this.setBusy(false, cell);
+        cell.root.classList.add(ok ? "ok" : "failed");
+        if (!cell.out.childElementCount) cell.root.classList.add("empty");
+        const h = this.history;
+        if (h[h.length - 1] === lv.code) {
+          h[h.length - 1] = code;
+          try {
+            localStorage.setItem("guess.history", JSON.stringify(h));
+          } catch {
+            /* storage unavailable */
+          }
+        }
+        const w = this.watched.get(cell.root);
+        if (w) w.code = code;
+        lv.code = code;
+        const spots = this.live === lv ? await this.host.liveSpots?.(code, cell.n).catch(() => null) : null;
+        if (spots?.length && this.live === lv) {
+          lv.spots = spots;
+          this.markLive();
+        } else this.endLive();
+        if (this.watched.size) await this.runWatched();
+        else this.host.afterRun?.();
+      }
+    });
+    this.queue = run.catch(() => false);
+    return run;
   }
 
   /** Strike through a cell whose effect undo() reversed (redo() clears it). */

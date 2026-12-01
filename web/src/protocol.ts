@@ -286,6 +286,8 @@ export type ToWorker =
   | { type: "run"; id: number; code: string; echo?: boolean; cell?: number; quiet?: boolean }
   | { type: "complete"; id: number; code: string }
   | { type: "completions"; id: number; text: string }
+  | { type: "liveSpots"; id: number; cell: number; code: string }
+  | { type: "replace"; id: number; cell: number; code: string }
   | { type: "docs"; id: number }
   | { type: "colors"; id: number }
   | { type: "scales"; id: number }

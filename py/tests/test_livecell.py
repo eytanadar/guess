@@ -1,0 +1,58 @@
+from pathlib import Path
+
+import pytest
+
+from guess import livecell
+from guess.session import Session
+
+SAMPLE = Path(__file__).resolve().parents[2] / "gdfs" / "sample.gdf"
+
+
+@pytest.fixture
+def s():
+    s = Session(lambda m: None)
+    assert s.run(f'makeFromGDF("{SAMPLE}")')
+    return s
+
+
+def kinds(s, code):
+    return [(code[p["from"]:p["to"]], p["kind"]) for p in livecell.spots(s, code)]
+
+
+def test_spots_by_context(s):
+    assert kinds(s, "(dept == 'dept4').color = red") == [("==", "op"), ("'dept4'", "choice"), ("red", "color")]
+    lo, size = livecell.spots(s, "(freq < 100).size = 3")[1:]
+    freqs = [e.freq for e in s.graph._edges_list()]
+    assert (lo["min"], lo["max"], lo["integer"]) == (min(freqs), max(freqs), True)
+    assert (size["min"], size["max"]) == (1, 50)
+    style = livecell.spots(s, "multiEdges(style='fan')")[0]
+    assert "'lanes'" in style["options"]
+    assert kinds(s, "v1 <-> v2 ; v1 <- v2 ; v1 -> v2") == [("<->", "op"), ("<-", "op"), ("->", "op")]
+    assert kinds(s, "sortBy(freq, descending=true)") == [("freq", "choice"), ("true", "bool")]
+    assert kinds(s, "x = (freq >= -5)") == [(">=", "op"), ("-5", "number")]
+    assert kinds(s, "g.nodes.color = '#ff0000'") == [("'#ff0000'", "color")]
+    assert kinds(s, "print(f'{freq}')") == []
+
+
+def test_replace_last_undoes_and_reruns_in_place(s):
+    v = next(n for n in s.graph._nodes_list() if n.dept == "dept4")
+    before, steps = v.color, len(s.undo_stack)
+    s.current_cell = 5
+    s.run("(dept == 'dept4').color = red\nkeep = 1")
+    assert s.live_spots(5, "(dept == 'dept4').color = red") is not None
+    assert s.replace_last(5, "(dept == 'dept4').color = blue")
+    assert v.color == "blue" and "keep" not in s.ns and len(s.undo_stack) == steps + 1
+    s.run("undo()")
+    assert v.color == before
+
+
+def test_only_the_last_replayable_cell_is_live(s):
+    s.current_cell = 1
+    s.run("a1 = 3")
+    s.current_cell = 2
+    s.run("(freq > 1).size = 4")
+    assert s.live_spots(1, "a1 = 3") is None and not s.replace_last(1, "a1 = 4")
+    assert s.ns["a1"] == 3
+    s.current_cell = 3
+    s.run("x1 = 1")
+    assert s.live_spots(3, "saveSession('x.guess')") is None
