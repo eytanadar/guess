@@ -3842,6 +3842,87 @@ back</td>
 </table>
 <p><em>View → Console → Vim keys in the code cell</em> switches the
 editor to vim bindings.</p>
+<p><strong>Changing values in the last command.</strong> The values in
+the most recent command are underlined. Click one to change it, and the
+command is undone and run again in place, as the same cell, with one
+step in the undo history:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>click on</th>
+<th>you get</th>
+<th>its range or choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a colour: <code>red</code>, <code>&quot;#fa002a&quot;</code></td>
+<td>a colour picker</td>
+<td>any colour; one with a name is written by name</td>
+</tr>
+<tr>
+<td>a number compared with a field: <code>(freq &lt; 100)</code></td>
+<td>a slider</td>
+<td>the field’s smallest to largest value</td>
+</tr>
+<tr>
+<td>a number given to a property: <code>.size = 3</code></td>
+<td>a slider</td>
+<td>a range for that property (<code>size</code> 1–50,
+<code>labelsize</code> 4–48, …)</td>
+</tr>
+<tr>
+<td>a command’s number: <code>kCore(3)</code>,
+<code>beta=0.3</code></td>
+<td>a slider</td>
+<td>guessed from the command’s default</td>
+</tr>
+<tr>
+<td>text compared with a field: <code>dept == &#39;dept4&#39;</code></td>
+<td>a list</td>
+<td>the field’s values</td>
+</tr>
+<tr>
+<td>a command’s option: <code>multiEdges(style=&#39;fan&#39;)</code>,
+<code>palette=&quot;Set2&quot;</code></td>
+<td>a list</td>
+<td>the values Tab completion offers</td>
+</tr>
+<tr>
+<td>a field given to a command: <code>colorize(freq)</code></td>
+<td>a list</td>
+<td>the other fields of that kind</td>
+</tr>
+<tr>
+<td><code>true</code> / <code>false</code></td>
+<td>—</td>
+<td>clicking switches it</td>
+</tr>
+<tr>
+<td><code>&lt;</code>, <code>==</code>, …</td>
+<td>a list</td>
+<td><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>,
+<code>&gt;=</code>, <code>==</code>, <code>!=</code>; only
+<code>==</code> and <code>!=</code> for text</td>
+</tr>
+<tr>
+<td><code>-&gt;</code>, <code>&lt;-</code>, <code>&lt;-&gt;</code>,
+<code>-</code>, <code>?</code></td>
+<td>a list</td>
+<td>the other edge operators</td>
+</tr>
+</tbody>
+</table>
+<p>Only the last command can change this way, and only until something
+else runs (a command, a node drag). Commands that do something undo
+can’t take back, such as saving, exporting, loading a graph or starting
+a timer, aren’t underlined. <em>View → Console → Editable values in the
+last command</em> turns this off.</p>
 <p>Long results print compactly: a set of many groups
 (<code>groupBy(dept)</code>, the communities from
 <code>louvainClusters()</code>) shows as a list of groups, each folded
@@ -4314,7 +4395,9 @@ fields. Charts (<code>plotSizesPie</code>, …),
 <code>graphvizLayout</code> and the panels need the GUESS app; the other
 layouts run in the kernel.</li>
 </ul>
-<p><code>docs/notebook/guess-in-jupyter.ipynb</code> is a worked
+<p><code>docs/notebook/README.md</code> explains installing it (with
+<code>docs/notebook/requirements.txt</code>), and
+<code>docs/notebook/guess-in-jupyter.ipynb</code> is a worked
 example.</p>
 <h2 id="deploying-guess">16.4 Deploying GUESS</h2>
 <p>GUESS is a set of static files, so any web server can host it. From a
