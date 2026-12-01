@@ -136,7 +136,10 @@ There are several ways in:
 - `help(colorize)` in the console prints the documentation of a command.
   `help()` alone opens the help panel.
 - Hovering over a command name in the console shows its documentation. Typing
-  `colorize(` shows its signature, and **Tab** completes names.
+  `colorize(` shows its signature, and **Tab** completes names. Inside a call
+  it also offers the command's options (`colorize(dept, pa` → `palette=`) and,
+  where there is a fixed list, their values: after `palette=` the colour
+  scales, after `multiEdges("` the styles.
 - When something goes wrong, the error names the line and, for misspelled
   names, the name you probably meant. Click *details* for the full Python
   traceback.
@@ -2718,7 +2721,7 @@ several things are selected, the function receives the selection.
 |---|---|
 | Shift+Enter, Cmd/Ctrl+Enter | run the cell |
 | Enter | a new line |
-| Tab | complete commands, fields, nodes and attributes |
+| Tab | complete commands, fields, nodes and attributes, a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands) |
 | Esc, or *Stop* | interrupt running code |
 | Ctrl+L | clear the output |
@@ -3148,6 +3151,42 @@ long. *Share as viewer* adds `&app=1`, which hides the console.
 *File → Export page or notebook → Report* writes a self-contained HTML page with the commands,
 their output and a picture of the graph. Use it to send someone what you
 found.
+
+GUESS also runs *inside* Jupyter. GUESS's Python side runs in an ordinary
+Python kernel (it needs networkx and numpy). Put the repository's `py` folder
+on the path and load the extension. Then `%%gython` cells run Gython in a
+session the kernel keeps, and `show()` draws the graph in the cell's output:
+
+```{.python .norun}
+import sys
+sys.path.insert(0, "path/to/guess/py")
+%load_ext guess.notebook
+```
+
+```{.python .norun}
+%%gython
+makeFromGDF("sample.gdf")
+colorize(dept)
+show()                           # pan, zoom, search, hover for fields
+```
+
+- **The view:** it is the page `exportHTML` writes, so it works in any
+  notebook front end.
+- **Updates:** the last `show()` redraws in place after each later cell that
+  changes the graph; `show(live=false)` keeps a snapshot instead.
+  `show(height=400)` sets its height.
+- **Redrawing replaces the whole view:** it starts again at the default
+  zoom.
+- **One-liners:** `%gython colorize(dept)`.
+- **Notebook variables:** `%%gython G` copies the notebook's variable `G` into
+  the session first, so `fromNetworkX(G)` works.
+- **From Python:** `guess.notebook.session()` is the session, and
+  `session().ns` holds its variables.
+- **Tables and charts:** `table(dept == 'dept3')` prints an HTML table of the
+  data fields. Charts (`plotSizesPie`, …), `graphvizLayout` and the panels
+  need the GUESS app; the other layouts run in the kernel.
+
+`docs/notebook/guess-in-jupyter.ipynb` is a worked example.
 
 ## 16.4 Deploying GUESS
 

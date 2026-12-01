@@ -1,0 +1,9 @@
+# GUESS in Jupyter (see README.md). From the repository's top folder:
+#   pip install -r docs/notebook/requirements.txt
+networkx>=3.1
+numpy>=1.26
+jupyterlab            # any Jupyter front end with a Python 3 kernel works (notebook, VS Code, ...)
+
+# Optional: faster statistics on large graphs, and leidenClusters(), infomapClusters()
+# and the other igraph-only commands. Uncomment to install it too.
+# igraph>=0.11

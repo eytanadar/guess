@@ -18,6 +18,7 @@ New commands (igraph only):
 and the node field knn (average degree of the neighbours).
 Pure-Python helpers here too: simplify, rewire.
 """
+import sys
 import math
 import random
 
@@ -54,6 +55,8 @@ def need(what):
     if ig is None:
         if not ENABLED[0]:
             raise GuessError(f"{what} needs igraph; useIgraph(true) turns it back on")
+        if sys.platform != "emscripten":     # a Python kernel (Jupyter), not the browser
+            raise GuessError(f"{what} needs igraph: pip install igraph")
         raise GuessError(f"{what} needs igraph, which loads in the background a few seconds "
                          "after GUESS starts; try again in a moment")
     return ig

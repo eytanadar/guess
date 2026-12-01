@@ -3152,6 +3152,44 @@ long. *Share as viewer* adds `&app=1`, which hides the console.
 their output and a picture of the graph. Use it to send someone what you
 found.
 
+GUESS also runs *inside* Jupyter. GUESS's Python side runs in an ordinary
+Python kernel (it needs networkx and numpy). Put the repository's `py` folder
+on the path and load the extension. Then `%%gython` cells run Gython in a
+session the kernel keeps, and `show()` draws the graph in the cell's output:
+
+```{.python .norun}
+import sys
+sys.path.insert(0, "path/to/guess/py")
+%load_ext guess.notebook
+```
+
+```{.python .norun}
+%%gython
+makeFromGDF("sample.gdf")
+colorize(dept)
+show()                           # pan, zoom, search, hover for fields
+```
+
+- **The view:** it is the page `exportHTML` writes, so it works in any
+  notebook front end.
+- **Updates:** the last `show()` redraws in place after each later cell that
+  changes the graph; `show(live=false)` keeps a snapshot instead.
+  `show(height=400)` sets its height.
+- **Redrawing replaces the whole view:** it starts again at the default
+  zoom.
+- **One-liners:** `%gython colorize(dept)`.
+- **Notebook variables:** `%%gython G` copies the notebook's variable `G` into
+  the session first, so `fromNetworkX(G)` works.
+- **From Python:** `guess.notebook.session()` is the session, and
+  `session().ns` holds its variables.
+- **Tables and charts:** `table(dept == 'dept3')` prints an HTML table of the
+  data fields. Charts (`plotSizesPie`, …), `graphvizLayout` and the panels
+  need the GUESS app; the other layouts run in the kernel.
+
+`docs/notebook/README.md` explains installing it (with
+`docs/notebook/requirements.txt`), and `docs/notebook/guess-in-jupyter.ipynb`
+is a worked example.
+
 ## 16.4 Deploying GUESS
 
 GUESS is a set of static files, so any web server can host it. From a copy of
