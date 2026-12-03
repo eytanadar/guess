@@ -432,6 +432,9 @@ def install(session):
         to some nodes. Rows run from the sending node to the receiving one
         for directed edges. Parallel edges add up; an undirected self-edge
         counts 2 on the diagonal (1 if directed), as in the usual definition.
+        order="rcm" (reverse Cuthill-McKee) or order="seriation" (spectral, by
+        the Fiedler vector) reorder rows and columns so that ties gather near
+        the diagonal and blocks show without a field.
         numbers=true writes each cell's value, zeros included (for small
         matrices). rows= and cols= give two sets of nodes for a rectangular
         matrix, e.g. the incidence matrix of a two-mode network:
@@ -439,7 +442,9 @@ def install(session):
         Hovering a cell highlights its edge and two nodes; clicking selects
         them. Up to 600 rows and columns."""
         g = session.graph
-        f = need_field(order) if order is not None else None
+        perm = str(order).lower() if isinstance(order, str) and str(order).lower() in ("rcm", "seriation") else None
+        f = need_field(order) if order is not None and perm is None else None
+        rank = _matrix_rank(g, perm) if perm else None
         import re as _re
 
         def natural(name):
@@ -447,6 +452,8 @@ def install(session):
             return [(0, int(t), "") if t.isdigit() else (1, 0, t.lower()) for t in _re.split(r"(\d+)", str(name)) if t]
 
         def key(n):
+            if rank is not None:
+                return (False, rank.get(n, 0), natural(n.name))
             v = f.get(n) if f is not None else None
             return (v is None, v if not isinstance(v, str) else v.lower(), natural(n.name))
 
@@ -520,3 +527,45 @@ def install(session):
 
     for fn in (plotHistogram, plotFrequency, plotLine, plotScatter, showDendrogram, showMatrix, plotSizes, plotSizesPie, plotDistrib, liveCharts):
         session.register_command(fn.__name__, fn)
+
+
+def _matrix_rank(g, how):
+    """{node: position} ordering the adjacency matrix: reverse Cuthill-McKee, or spectral
+    seriation (each component by its Fiedler vector, largest component first)."""
+    import numpy as np
+    from .groups import matrix_order
+    nodes = [n for n in g._nodes_list() if n.visible]
+    if how == "rcm":
+        return {n: i for i, n in enumerate(matrix_order(nodes))}
+    idx = {n: i for i, n in enumerate(nodes)}
+    A = np.zeros((len(nodes), len(nodes)))
+    for e in g._edges_list():
+        i, j = idx.get(e._n1), idx.get(e._n2)
+        if i is not None and j is not None and i != j:
+            A[i, j] = A[j, i] = 1
+    seen, comps = set(), []
+    for s in range(len(nodes)):
+        if s in seen:
+            continue
+        comp, stack = [], [s]
+        seen.add(s)
+        while stack:
+            v = stack.pop()
+            comp.append(v)
+            for u in np.flatnonzero(A[v]).tolist():
+                if u not in seen:
+                    seen.add(u)
+                    stack.append(u)
+        comps.append(sorted(comp))
+    out = []
+    for c in sorted(comps, key=len, reverse=True):
+        if len(c) < 3:
+            out += c
+            continue
+        M = A[np.ix_(c, c)]
+        L = np.diag(M.sum(1)) - M
+        fiedler = np.linalg.eigh(L)[1][:, 1]
+        if fiedler[0] > fiedler[-1]:
+            fiedler = -fiedler                       # a fixed orientation, so reruns agree
+        out += [c[k] for k in np.argsort(fiedler, kind="stable")]
+    return {nodes[i]: r for r, i in enumerate(out)}

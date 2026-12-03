@@ -780,6 +780,47 @@ def install(session):
             msg["max"] = int(maxLabels)
         session.emit(msg)
 
+    def fisheyeLens(on=True, distortion=None, radius=None, mode=None, sizes=None, focus=None):
+        """fisheyeLens() turns on a graphical fisheye (Sarkar & Brown 1992, as in
+        Pajek's FishEye): nodes near the pointer spread apart, those farther
+        away crowd together, edges and labels following them. Each node's
+        distance from the focus, normalised by the radius, becomes
+        (d+1)x/(dx+1) for distortion d (default 3). mode="polar" (default)
+        distorts radially, "cartesian" along x and y separately. radius in
+        pixels (default 250); 0 distorts the whole view. sizes=true grows
+        nodes by the local magnification. focus=a node or (x, y) fixes the
+        focus there; otherwise it follows the pointer. Display only: x and y,
+        layouts and the selection don't change (a node dragged under the lens
+        lands where it is dropped). fisheyeLens(false) turns it off."""
+        msg = {"type": "fisheye", "on": bool(on)}
+        if distortion is not None:
+            if float(distortion) < 0:
+                raise GuessError("distortion should be 0 or more")
+            msg["distortion"] = float(distortion)
+        if radius is not None:
+            if float(radius) < 0:
+                raise GuessError("radius should be 0 (the whole view) or more pixels")
+            msg["radius"] = float(radius)
+        if mode is not None:
+            m = str(mode).lower()
+            if m not in ("polar", "cartesian"):
+                raise GuessError('mode should be "polar" or "cartesian"')
+            msg["mode"] = m
+        if sizes is not None:
+            msg["sizes"] = bool(sizes)
+        if on:
+            if focus is None:
+                msg["focus"] = None
+            elif isinstance(focus, Node):
+                msg["focus"] = [float(focus.x) + float(focus.width) / 2, float(focus.y) + float(focus.height) / 2]
+            else:
+                try:
+                    fx, fy = focus
+                    msg["focus"] = [float(fx), float(fy)]
+                except (TypeError, ValueError):
+                    raise GuessError("focus should be a node or (x, y)")
+        session.emit(msg)
+
     def labelPlacement(method="candidates"):
         """labelPlacement("candidates") or labelPlacement("particles") chooses how
         labels with labelpos "outside" (and edge labels, which slide along their
@@ -990,7 +1031,7 @@ def install(session):
                setDisplayBackground, getDisplayBackground, setBackgroundImage,
                removeBackgroundImage, overrideArrowLength, overrideArrowWidth, curvedEdges,
                setEdgeColorMode, directedEdges, labelOutlines, labelFont, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
-               labelPlacement, constantLabelSize, optimizeLabels, excentricLens, select):
+               labelPlacement, constantLabelSize, optimizeLabels, excentricLens, fisheyeLens, select):
         reg(fn.__name__, fn)
     # Legend()/GradientLegend() are constructors: don't auto-call on a bare name
     session._bind("Legend", make_legend, kind="command")

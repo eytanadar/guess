@@ -467,7 +467,17 @@ sometimes written on one line. Both forms load.
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.
 - **GraphML** keeps typed attributes (`<key>`) with their defaults.
 - **Pajek** `.net` reads vertices (with their coordinates, shapes and colours),
-  arcs (directed) and edges (undirected), with weights.
+  arcs (directed) and edges (undirected), with weights. Relation numbers
+  (`*Arcs :2 "boss"`) go into the edge field `relation`; a two-mode network
+  (`*Vertices 30 10`) gets a node field `kind` (1 for the first 10, 2 for the
+  rest), ready for `project(kind, 1)`; time intervals such as `[5-10,12-*]`
+  become ranges, so `showTime(7)` works. A project (`.paj`) loads its first
+  network (`network=2` or `network="name"` picks another), and each
+  partition and vector becomes a node field. `readPartition("groups.clu")`
+  and `readVector("size.vec")` add separate ones. `exportPajek("graph.net")`
+  writes the network; `exportPajek("graph.paj", partitions=[dept],
+  vectors=[pagerank])` a project with those fields; `exportPartition(dept)`
+  and `exportVector(pagerank)` single `.clu` and `.vec` files.
 - **UCINET DL** reads the edgelist and full-matrix forms, with labels.
 - **GML** (networkx, igraph, yEd, Cytoscape) and **Graphviz DOT** keep their
   attributes and any layout they carry (section 4.1). `exportGML("g.gml")`
@@ -961,6 +971,7 @@ stopLayout()
 | `ciseLayout(clusters)` | CiSE (Dogrusoz et al.): each cluster on its own circle, ordered to cut crossings, circles placed by a spring embedder; `clusters` is a field (`ciseLayout(louvain_class)`) or groups (`ciseLayout(groupBy(dept))`) |
 | `springLayout()`, `weightedSpringLayout(min, max)`, `isomLayout()`, `physicsLayout()` | other force and self-organising layouts |
 | `mdsLayout()` | multidimensional scaling of the graph distances |
+| `spectralLayout()` | eigenvectors of the normalised Laplacian (Pajek's EigenValues layout): no randomness; each component laid out on its own, then packed |
 | `sugiyamaLayout()`, `dagLayout()` | layered drawing for hierarchies |
 | `treeLayout(root)` | a tree (`horizontal=true` for left to right) |
 | `radialLayout(v1)` | rings around a node by distance |
@@ -1522,7 +1533,9 @@ uses bins of equal width on a log scale and a log count axis, and
 **Adjacency matrix.** `showMatrix()` draws the network as a matrix, a row
 and a column per node with a dark cell for each edge. `order=` a field
 sorts the rows by it with lines between the groups, so communities show as
-blocks on the diagonal: `showMatrix(order=louvain_class)`. `weight=` shades
+blocks on the diagonal: `showMatrix(order=louvain_class)`. Without a field,
+`order="rcm"` (reverse Cuthill–McKee) or `order="seriation"` (spectral)
+reorders the rows so that ties gather near the diagonal. `weight=` shades
 cells by an edge field, and `nodes=` draws part of the graph. Cells are
 linked like any chart: hover one to highlight its edge and nodes.
 
@@ -1859,6 +1872,51 @@ step in the hierarchy, `transitiveReduction()` returns the edges that longer
 paths already imply (hide them to see the backbone), and `feedbackEdges()`
 returns edges that close cycles.
 
+**Methods from Pajek.** Several of Pajek's analyses, written from their papers:
+
+- `brokerage(field)`: Gould and Fernandez's brokerage roles. For each path
+  a → b → c with no tie a → c, the groups of a, b and c make b a
+  *coordinator*, *itinerant*, *representative*, *gatekeeper* or *liaison*.
+  The counts go into node fields; directed or not.
+- `eiIndex(field)`: Krackhardt's E-I index, from −1 (all ties inside
+  groups) to +1 (all across), overall, per group and per node (`ei`).
+- `islands(weight)`: the islands of a valued network (Zaveršnik and
+  Batagelj): connected groups whose internal ties are all stronger than any
+  tie leaving them. Give an edge field for line islands, a node field for
+  vertex islands; `smallest=`, `largest=`.
+- `pathfinder(weight)`: the Pathfinder network (PFNET), the backbone used for
+  co-citation and co-word maps. An edge stays only if no path joins its ends
+  more closely; `r=` and `q=` as in Pajek.
+- `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
+  strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
+  is the (k1, k2)-core of a two-mode network.
+- `mainPath(weights=, method=, routes=)`: the main path by SPC, SPLC or
+  SPNP; the local key-route path (several with `routes=`) or the global one.
+- `blockmodel(count, model)`: generalized blockmodeling (Doreian, Batagelj
+  and Ferligoj 2005). It splits the nodes so that the ties between each
+  pair of clusters fit an ideal block type, and reports the error: how many
+  ties would have to change for a perfect fit. `model="structural"` (null or
+  complete blocks), `"regular"` (null or regular), or your own model as a
+  count × count list of allowed types per block, as in Pajek's model files:
+  `nul`, `com`, `reg`, `rre`, `cre`, `rdo`, `cdo`, `den`, `dnc` (don't care).
+  Unlike `blockModelClusters`, which groups similar profiles, it fits the
+  model you give and says how well. Regular models have many local optima:
+  use more `restarts=`.
+- `signedClusters(count)`: divides a signed network (an edge field `sign`)
+  into groups with as few negative ties inside and positive ties between as
+  possible (Doreian and Mrvar); `structuralBalance()` is the two-camp case.
+
+```python
+brokerage(dept)                           # who brokers between departments, and how
+eiIndex(dept)
+islands(freq, smallest=3, largest=20)     # tightly knit groups by e-mail frequency
+showOnly(pathfinder(freq))                # the backbone of strongest links
+showAll()
+generalizedCore("sum", weight=freq)       # cores by total frequency
+cp = blockmodel(model=[["com", "dnc"], ["dnc", "nul"]], restarts=3, name="core")
+cp                                        # a dense core and its periphery, with the error
+```
+
 ## 7.8 networkx from the console
 
 networkx is loaded with GUESS, so any of its algorithms is one line away.
@@ -1939,6 +1997,16 @@ remove(freq < 10)              # edges can be removed too
 ```
 
 Removed elements go to `g.deleted`, so `add(g.deleted)` puts everything back.
+
+Pajek-style transforms change many edges at once, each an undo step:
+`reverseEdges()` turns directed edges around, `toUndirected(combine="sum")`
+merges a → b and b → a into one undirected edge, `toDirected()` splits each
+undirected edge into two directed ones, and `keepStrongest(k)` keeps only
+each node's k strongest edges (a backbone for dense similarity networks).
+`combineGraphs(other, how)` combines this graph with another tab by node
+name: `"union"`, `"intersection"`, `"difference"` or `"multiply"` (the
+matrix product, e.g. authors × papers times papers × papers); the result
+opens in a new tab.
 As in the 2006 version, a removed node keeps its name, so this works:
 
 ```python
@@ -2856,6 +2924,18 @@ pressed tool is drawn in the accent colour.
   lens is on. `excentricLens(radius=80,
   autoSize=true)` turns it on from code; with `autoSize` it grows over sparse
   areas and shrinks over dense ones.
+- **Fisheye lens** (*View → Fisheye lens*, or `fisheyeLens()`): a graphical
+  fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
+  Nodes near the pointer spread apart and those farther away crowd together;
+  edges and labels follow. A node at normalised distance u from the focus is
+  drawn at (d+1)u/(du+1), d being `distortion` (default 3). `mode="polar"`
+  distorts by distance from the focus, `mode="cartesian"` along x and y
+  separately, keeping rows and columns straight. `radius` limits it to that
+  many pixels around the focus (default 250; 0 = the whole view),
+  `sizes=true` also enlarges nodes, and `focus=Medici` or `focus=(x, y)` pins
+  the focus. Only the display changes: x, y, layouts and the selection are
+  untouched, and a node dragged under the lens lands where you drop it.
+  `fisheyeLens(false)` turns it off.
 - **Cluster** (a hull around nodes): label clusters by hand. It first asks which field to use:
   `cluster`, or `cluster1`, `cluster2`, … when that is taken. The field is
   made if it doesn't exist. If you name one that already has values, it asks

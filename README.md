@@ -212,6 +212,8 @@ and `colaLayout` of [WebCola](https://github.com/tgdwyer/WebCola) (Copyright (c)
 Dwyer). Edge bundling includes a Python port of [MINGLE](https://github.com/philogb/mingle)
 (MIT, Copyright (c) 2013 Twitter, Nicolas Garcia Belmonte); the force-directed
 bundling is written from Holten and van Wijk's paper, and the ERGM and
-STERGM fitting from the published methods (statnet's code was not used). The display uses [PixiJS](https://pixijs.com) (MIT)
+STERGM fitting, generalized blockmodeling, brokerage roles, islands,
+Pathfinder networks, generalized cores and the fisheye lens from the
+published methods (statnet's and Pajek's code was not used). The display uses [PixiJS](https://pixijs.com) (MIT)
 and the console [CodeMirror](https://codemirror.net) (MIT).
 

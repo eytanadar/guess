@@ -350,3 +350,196 @@ export class ExcentricLens {
     this.panel.classList.toggle("stuck", this.stuck);
   }
 }
+
+// Graphical fisheye (Sarkar & Brown, "Graphical Fisheye Views of Graphs",
+// CHI 1992; Pajek's Draw > FishEye). Each node's centre is moved away from the
+// focus by G(u) = (d+1)u / (du+1) on its distance normalised by the lens
+// radius (or by the distance to the edge of the view): radially ("polar") or
+// per axis ("cartesian"). Display only: the distorted boxes are written into
+// the renderer's display copies of the nodes (so edges, labels, hulls, hit
+// tests, box selection and the excentric lens all follow), the true boxes are
+// kept here and put back when the lens is turned off. Python's x and y never
+// change; a node dragged under the lens is mapped back through the inverse.
+type Box = [number, number, number, number];   // x, y, w, h
+
+const G = (u: number, d: number) => ((d + 1) * u) / (d * u + 1);
+const Ginv = (v: number, d: number) => v / (d + 1 - d * v);
+const dG = (u: number, d: number) => (d + 1) / ((d * u + 1) * (d * u + 1));
+
+export interface FisheyeOptions {
+  distortion?: number;
+  radius?: number;
+  mode?: "polar" | "cartesian";
+  sizes?: boolean;
+  /** a fixed focus in graph coordinates; null follows the pointer */
+  focus?: [number, number] | null;
+}
+
+export class FisheyeLens {
+  private active = false;
+  distortion = 3;
+  /** px; 0 distorts the whole view */
+  radius = 250;
+  mode: "polar" | "cartesian" = "polar";
+  sizes = false;
+  private fixed: [number, number] | null = null;
+  private px = NaN;
+  private py = NaN;
+  /** true and displayed box per display record (a new record is a new key) */
+  private kept = new WeakMap<NodeRec, { t: Box; d: Box }>();
+  private key = "";
+  /** a node is being dragged: hold the distortion still */
+  private held = false;
+
+  constructor(private host: HTMLElement, private renderer: Renderer) {
+    const at = (ev: PointerEvent) => {
+      const r = host.getBoundingClientRect();
+      return [ev.clientX - r.left, ev.clientY - r.top];
+    };
+    host.addEventListener("pointermove", (ev) => {
+      if (this.held || !(ev.target instanceof HTMLCanvasElement)) return;
+      [this.px, this.py] = at(ev);
+    });
+    host.addEventListener("pointerdown", (ev) => {
+      if (!this.active || !(ev.target instanceof HTMLCanvasElement)) return;
+      const [sx, sy] = at(ev);
+      this.held = renderer.hitTest(sx, sy)?.kind === "n";
+    }, true);
+    // bubbles here after the renderer's own pointerup (which reports the move)
+    const release = () => {
+      if (!this.held) return;
+      this.held = false;
+      // the dragged nodes' display boxes moved: their new true boxes are the inverse
+      for (const n of renderer.nodes.values()) {
+        const k = this.kept.get(n);
+        if (!k || (k.d[0] === n.x && k.d[1] === n.y)) continue;
+        const [x, y] = this.toTrue(n.i, n.x, n.y);
+        this.kept.set(n, { t: [x, y, k.t[2], k.t[3]], d: [n.x, n.y, n.w, n.h] });
+      }
+    };
+    host.addEventListener("pointerup", release);
+    host.addEventListener("pointercancel", release);
+    // a morph animation rewrites positions every frame, so it shows undistorted until it ends
+    const loop = () => {
+      this.update();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  isActive() {
+    return this.active;
+  }
+
+  configure(o: FisheyeOptions) {
+    if (o.distortion !== undefined) this.distortion = Math.max(0, Math.min(50, o.distortion));
+    if (o.radius !== undefined) this.radius = Math.max(0, o.radius);
+    if (o.mode) this.mode = o.mode;
+    if (o.sizes !== undefined) this.sizes = o.sizes;
+    if (o.focus !== undefined) this.fixed = o.focus;
+    this.key = "";
+  }
+
+  setActive(on: boolean) {
+    if (on === this.active) return;
+    this.active = on;
+    this.key = "";
+    if (on) return;
+    this.held = false;
+    for (const n of this.renderer.nodes.values()) {
+      const k = this.kept.get(n);
+      if (k && this.shows(n, k.d)) [n.x, n.y, n.w, n.h] = k.t;
+    }
+    this.kept = new WeakMap();
+    this.renderer["invalidate"](true);
+  }
+
+  /** The true (undistorted) box of a node as displayed now. */
+  trueBox(id: number): Box | null {
+    const n = this.renderer.nodes.get(id);
+    if (!n) return null;
+    const k = this.kept.get(n);
+    return k && this.shows(n, k.d) ? [...k.t] : [n.x, n.y, n.w, n.h];
+  }
+
+  /** A display position (top left) of node id to the true one, for drops. */
+  toTrue(id: number, x: number, y: number): [number, number] {
+    const n = this.renderer.nodes.get(id);
+    const k = n && this.kept.get(n);
+    if (!this.active || !n || !k) return [x, y];
+    const r = this.renderer;
+    const [fx, fy] = this.focus();
+    const c = r.toScreen(x + n.w / 2, y + n.h / 2);
+    const [sx, sy] = this.map(c.sx - fx, c.sy - fy, fx, fy, true);
+    const w = r.toWorld(fx + sx, fy + sy);
+    return [w.x - k.t[2] / 2, w.y - k.t[3] / 2];
+  }
+
+  private shows(n: NodeRec, d: Box) {
+    return d[0] === n.x && d[1] === n.y && d[2] === n.w && d[3] === n.h;
+  }
+
+  private focus(): [number, number] {
+    if (this.fixed) {
+      const s = this.renderer.toScreen(this.fixed[0], this.fixed[1]);
+      return [s.sx, s.sy];
+    }
+    if (!Number.isNaN(this.px)) return [this.px, this.py];
+    return [this.host.clientWidth / 2, this.host.clientHeight / 2];
+  }
+
+  /** Offset (dx, dy) from the focus to its distorted offset (or back, with
+   *  inverse), and the magnification there per axis. */
+  private map(dx: number, dy: number, fx: number, fy: number, inverse = false): [number, number, number, number] {
+    const D = this.distortion, W = this.host.clientWidth, H = this.host.clientHeight;
+    const g = inverse ? Ginv : G;
+    if (this.mode === "cartesian") {
+      const axis = (v: number, f: number, size: number): [number, number] => {
+        const R = this.radius || (v > 0 ? size - f : f);
+        const a = Math.abs(v);
+        if (R <= 0 || a >= R) return [v, 1];
+        return [Math.sign(v) * R * g(a / R, D), dG(a / R, D)];
+      };
+      const [x, mx] = axis(dx, fx, W), [y, my] = axis(dy, fy, H);
+      return [x, y, mx, my];
+    }
+    const r = Math.hypot(dx, dy);
+    if (!r) return [0, 0, D + 1, D + 1];
+    // the whole view: normalise by the distance to its edge along this ray
+    const R = this.radius || r * Math.min(
+      dx > 0 ? (W - fx) / dx : dx < 0 ? -fx / dx : Infinity,
+      dy > 0 ? (H - fy) / dy : dy < 0 ? -fy / dy : Infinity);
+    if (!(R > 0) || r >= R) return [dx, dy, 1, 1];
+    const k = (R * g(r / R, D)) / r, m = dG(r / R, D);
+    return [dx * k, dy * k, m, m];
+  }
+
+  private update() {
+    if (!this.active || this.held) return;
+    const r = this.renderer;
+    const [fx, fy] = this.focus();
+    const key = `${r.cameraKey()}|${fx},${fy}|${this.host.clientWidth}x${this.host.clientHeight}`;
+    let stale = key !== this.key;
+    // also redo it when the renderer has written new boxes (patches, new records)
+    if (!stale) {
+      for (const n of r.nodes.values()) {
+        const k = this.kept.get(n);
+        if (!k || !this.shows(n, k.d)) { stale = true; break; }
+      }
+    }
+    if (!stale) return;
+    this.key = key;
+    for (const n of r.nodes.values()) {
+      const k = this.kept.get(n);
+      const t: Box = k && this.shows(n, k.d) ? k.t : [n.x, n.y, n.w, n.h];
+      const c = r.toScreen(t[0] + t[2] / 2, t[1] + t[3] / 2);
+      const [dx, dy, mx, my] = this.map(c.sx - fx, c.sy - fy, fx, fy);
+      const w = r.toWorld(fx + dx, fy + dy);
+      // sizes grow with the magnification but never shrink (no jump at the rim)
+      const nw = this.sizes ? t[2] * Math.max(1, mx) : t[2], nh = this.sizes ? t[3] * Math.max(1, my) : t[3];
+      n.x = w.x - nw / 2; n.y = w.y - nh / 2; n.w = nw; n.h = nh;
+      this.kept.set(n, { t, d: [n.x, n.y, n.w, n.h] });
+    }
+    r["invalidate"](true);
+  }
+}

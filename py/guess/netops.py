@@ -1,0 +1,754 @@
+"""Analyses and operations from Pajek's repertoire, written from the published
+methods: brokerage roles (Gould & Fernandez 1989), the E-I index (Krackhardt &
+Stern 1988), islands (Zaversnik & Batagelj 2004), Pathfinder networks
+(Schvaneveldt 1990), generalized cores (Batagelj & Zaversnik 2002) and two-mode
+cores, arithmetic between graphs, edge-direction transforms, a spectral layout
+(Hall 1970) and partitioning of signed networks (Doreian & Mrvar 1996).
+"""
+import heapq
+import math
+from collections import defaultdict
+
+import numpy as np
+
+from .model import DOUBLE, INT, GSet, GuessError, Node, elements_of
+
+ROLES = ("coordinator", "itinerant", "representative", "gatekeeper", "liaison")
+
+
+def _num(v, d=1.0):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return d
+    return f if math.isfinite(f) else d
+
+
+def install(session):
+    def cmd(fn):
+        session.register_command(fn.__name__, fn)
+        return fn
+
+    def g():
+        return session.graph
+
+    def table(rows):
+        from .outformats import Formatted, to_format
+        return Formatted(rows, to_format(session, "table"))
+
+    def node_field(f, what):
+        from .model import NODE, as_field
+        return as_field(g(), f, what, (NODE,))
+
+    def ranked_field(name, groups):
+        """Write groups (lists of nodes, largest first) as a categorical INT field; -1 for none."""
+        from .moreclusters import _ranked, _result
+        ranked = _ranked(groups)
+        f = g().addNodeField(str(getattr(name, "name", name)), INT, -1)
+        f.categorical = True
+        for n in g()._nodes_list():
+            f.set(n, -1)
+        for i, c in enumerate(ranked):
+            for n in c:
+                f.set(n, i)
+        return ranked, _result
+
+    def weight_of(e, weight):
+        return _num(e._vals.get(str(getattr(weight, "name", weight)), 1.0)) if weight is not None else 1.0
+
+    # ---- brokerage and E-I -----------------------------------------------------------
+
+    @cmd
+    def brokerage(field, name="brokerage"):
+        """brokerage(field) counts, for every node, the five brokerage roles of
+        Gould and Fernandez (1989): each time it is the middle of a path a -> b -> c
+        with no direct tie a -> c, the groups (values of field) of a, b and c
+        say which role b plays:
+          coordinator     all three in the same group
+          itinerant       a and c in one group, b in another (a consultant)
+          representative  a and b in one group, c in another (b speaks for the group)
+          gatekeeper      b and c in one group, a in another (b lets outsiders in)
+          liaison         all three in different groups
+        Undirected edges count both ways. Each role goes into a node field
+        brokerage_coordinator, ... (name= another prefix), with the total in
+        brokerage. Returns a table of the nodes with any brokerage, most first."""
+        f = node_field(field, "brokerage")
+        gr = g()
+        nodes = gr._nodes_list()
+        idx = {n: i for i, n in enumerate(nodes)}
+        n = len(nodes)
+        A = np.zeros((n, n), bool)
+        for e in gr._edges_list():
+            a, b = idx[e._n1], idx[e._n2]
+            if a != b:
+                A[a, b] = True
+                if not e._directed:
+                    A[b, a] = True
+        grp = [f.get(x) for x in nodes]
+        codes = {v: i for i, v in enumerate(dict.fromkeys(grp))}
+        c = np.array([codes[v] for v in grp])
+        counts = np.zeros((n, 5), int)
+        for b in range(n):
+            ins, outs = np.flatnonzero(A[:, b]), np.flatnonzero(A[b])
+            if not len(ins) or not len(outs):
+                continue
+            ok = ~A[np.ix_(ins, outs)] & (ins[:, None] != outs[None, :])
+            ca, cc, cb = c[ins][:, None], c[outs][None, :], c[b]
+            same_ac, same_ab, same_bc = ca == cc, ca == cb, cc == cb
+            roles = [same_ab & same_bc, same_ac & ~same_ab, same_ab & ~same_bc, same_bc & ~same_ab,
+                     ~same_ac & ~same_ab & ~same_bc]
+            counts[b] = [int((ok & r).sum()) for r in roles]
+        prefix = str(getattr(name, "name", name))
+        for k, role in enumerate(ROLES):
+            fr = gr.addNodeField(f"{prefix}_{role}", INT, 0)
+            for i, x in enumerate(nodes):
+                fr.set(x, int(counts[i, k]))
+        ft = gr.addNodeField(prefix, INT, 0)
+        for i, x in enumerate(nodes):
+            ft.set(x, int(counts[i].sum()))
+        rows = [{"node": nodes[i].name, field_name(f): grp[i], **{r: int(counts[i, k]) for k, r in enumerate(ROLES)},
+                 "total": int(counts[i].sum())} for i in np.argsort(-counts.sum(1), kind="stable") if counts[i].sum()]
+        print(f"brokerage by {field_name(f)}: {len(rows)} nodes broker; totals in {prefix}, roles in {prefix}_<role>")
+        return table(rows)
+
+    def field_name(f):
+        return getattr(f, "name", str(f))
+
+    @cmd
+    def eiIndex(field):
+        """eiIndex(field) is Krackhardt and Stern's E-I index: (external ties -
+        internal ties) / all ties, where internal ties join two nodes with the
+        same value of field. -1: every tie stays inside its group; +1: every tie
+        crosses groups. Returns {"overall": ..., "groups": {value: index}} (a
+        group's index counts the ties of its members) and stores each node's own
+        index in the node field ei."""
+        f = node_field(field, "eiIndex")
+        gr = g()
+        inside = outside = 0
+        per = defaultdict(lambda: [0, 0])
+        node = defaultdict(lambda: [0, 0])
+        for e in gr._edges_list():
+            a, b = e._n1, e._n2
+            if a is b:
+                continue
+            same = f.get(a) == f.get(b)
+            inside += same
+            outside += not same
+            for x in (a, b):
+                per[f.get(x)][0 if same else 1] += 1
+                node[x][0 if same else 1] += 1
+        if inside + outside == 0:
+            raise GuessError("eiIndex needs some edges")
+        fe = gr.addNodeField("ei", DOUBLE, 0.0)
+        for x in gr._nodes_list():
+            i, o = node.get(x, (0, 0))
+            fe.set(x, (o - i) / (o + i) if o + i else 0.0)
+        out = {"overall": round((outside - inside) / (outside + inside), 4),
+               "groups": {k: round((o - i) / (o + i), 4) for k, (i, o) in sorted(per.items(), key=lambda kv: str(kv[0]))}}
+        print(f"E-I index by {field_name(f)}: {out['overall']} ({outside} ties across, {inside} within)")
+        return out
+
+    # ---- islands -----------------------------------------------------------------------
+
+    @cmd
+    def islands(weight="weight", smallest=2, largest=None, name="island"):
+        """islands(weight) finds the islands of a valued network (Zaversnik and
+        Batagelj 2004), Pajek's way to find the cohesive parts of a big weighted
+        network: an island is a connected group whose internal ties (a spanning
+        tree of them) are all stronger than any tie leaving it. With an edge
+        field they are line islands; with a node field, vertex islands (every
+        member's value above that of any neighbour outside). Islands nest; this
+        keeps the largest ones with between `smallest` and `largest` members
+        (default: up to a third of the nodes), so each node is in at most one.
+        Stores island (0 = the largest, -1 = in none) and returns the islands."""
+        from .model import EDGE, NODE, as_field
+        gr = g()
+        f = as_field(gr, weight, "islands", (EDGE, NODE))
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        idx = {x: i for i, x in enumerate(nodes)}
+        lo, hi = int(smallest), int(largest) if largest is not None else max(int(smallest), n // 3)
+        nb = [[] for _ in range(n)]
+        if f.kind == EDGE:
+            items = defaultdict(list)                        # weight -> edges
+            for e in gr._edges_list():
+                if e._n1 is not e._n2:
+                    items[_num(f.get(e), 0.0)].append((idx[e._n1], idx[e._n2]))
+        else:
+            for e in gr._edges_list():
+                a, b = idx[e._n1], idx[e._n2]
+                if a != b:
+                    nb[a].append(b)
+                    nb[b].append(a)
+            items = defaultdict(list)                        # value -> nodes
+            for x in nodes:
+                items[_num(f.get(x), 0.0)].append(idx[x])
+        # build the island hierarchy: merge from the strongest down, all ties of one strength at once
+        parent = list(range(n))
+        members = {i: [i] for i in range(n)}
+        tree = []                                            # (members, children)
+        node_of: dict = {i: None for i in range(n)}          # component root -> its hierarchy node
+        active = np.zeros(n, bool)
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+        for w in sorted(items, reverse=True):
+            touched = set()
+            if f.kind == EDGE:
+                for a, b in items[w]:
+                    active[a] = active[b] = True
+                    ra, rb = find(a), find(b)
+                    touched.update((ra, rb))
+                    if ra != rb:
+                        parent[rb] = ra
+                        members[ra] += members.pop(rb)
+                        node_of[ra] = (node_of[ra], node_of.pop(rb))
+            else:
+                for v in items[w]:
+                    active[v] = True
+                    touched.add(find(v))
+                    for u in nb[v]:
+                        if active[u]:
+                            ra, rb = find(v), find(u)
+                            if ra != rb:
+                                parent[rb] = ra
+                                members[ra] += members.pop(rb)
+                                node_of[ra] = (node_of[ra], node_of.pop(rb))
+                            touched.add(ra)
+            for r in {find(t) for t in touched}:
+                kids = []
+
+                def collect(x):
+                    if isinstance(x, tuple):
+                        for y in x:
+                            collect(y)
+                    elif x is not None:
+                        kids.append(x)
+                collect(node_of[r])
+                tree.append((list(members[r]), kids))
+                node_of[r] = len(tree) - 1
+        roots = [node_of[r] for r in {find(i) for i in range(n) if active[i]} if node_of[r] is not None]
+        found = []
+
+        def pick(t):
+            size = len(tree[t][0])
+            if size <= hi:
+                if size >= lo:
+                    found.append(tree[t][0])
+                return
+            for k in tree[t][1]:
+                pick(k)
+        for t in roots:
+            pick(t)
+        groups = [[nodes[i] for i in m] for m in found]
+        ranked, result = ranked_field(name, groups)
+        kind = "line" if f.kind == EDGE else "vertex"
+        print(f"{len(ranked)} {kind} islands of {lo} to {hi} nodes by {f.name} ({name}); "
+              f"{sum(map(len, ranked))} of {n} nodes are in one")
+        return result(ranked, "island")
+
+    # ---- Pathfinder --------------------------------------------------------------------
+
+    @cmd
+    def pathfinder(weight="weight", r=math.inf, q=None, distances=False, name="pathfinder"):
+        """pathfinder(weight) finds the Pathfinder network (PFNET(r, q),
+        Schvaneveldt 1990), the backbone used to map co-citation and co-word
+        networks: an edge is kept only if no path of at most q edges joins its
+        ends more closely. Weights are similarities (stronger = closer, taken as
+        distance 1/w; 0 = no tie, never kept) unless distances=true. r sets how a path's length adds up:
+        infinity (default) = its longest step, 1 = the sum, 2 = Euclidean; q
+        (default: any number of steps) limits the paths compared. Each edge gets
+        the boolean field pathfinder (name= another); showOnly(pathfinder)
+        shows the backbone. Returns the kept edges. The default (r = infinity,
+        any number of steps, undirected) is fast on any size; other settings
+        compare all paths and handle up to 1000 nodes."""
+        gr = g()
+        wname = str(getattr(weight, "name", weight))
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        idx = {x: i for i, x in enumerate(nodes)}
+        D = np.full((n, n), np.inf) if n <= 1000 else None
+        np.fill_diagonal(D, 0)
+        directed = any(e._directed for e in gr._edges_list())
+        edges, skipped = [], []
+        for e in gr._edges_list():
+            if e._n1 is e._n2:
+                continue
+            w = _num(e._vals.get(wname, 1.0), 1.0)
+            if w < 0 or (w == 0 and not distances):
+                skipped.append(e)                    # no similarity: not a tie the backbone could use
+                continue
+            d = w if distances else 1 / w
+            a, b = idx[e._n1], idx[e._n2]
+            if D is not None:
+                D[a, b] = min(D[a, b], d)
+                if not e._directed:
+                    D[b, a] = min(D[b, a], d)
+            edges.append((e, a, b, d))
+        rr = float(r)
+        if rr < 1:
+            raise GuessError("r should be 1 or more (math.inf for the longest step)")
+        f = gr.addEdgeField(str(getattr(name, "name", name)), "BOOLEAN", False)
+        for e in skipped:
+            f.set(e, False)
+        if math.isinf(rr) and q is None and not directed:
+            # PFNET(inf, n-1) is the union of all minimum spanning trees: an edge stays
+            # unless its ends are already joined by strictly shorter edges (Kruskal by groups)
+            parent = list(range(n))
+
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+            by = defaultdict(list)
+            for item in edges:
+                by[item[3]].append(item)
+            kept = []
+            for d in sorted(by):
+                for e, a, b, _d in by[d]:
+                    ok = find(a) != find(b)
+                    f.set(e, ok)
+                    if ok:
+                        kept.append(e)
+                for e, a, b, _d in by[d]:
+                    ra, rb = find(a), find(b)
+                    if ra != rb:
+                        parent[rb] = ra
+            print(f"Pathfinder (r=inf, q=n-1): {len(kept)} of {len(edges)} edges kept ({f.name})")
+            return GSet(kept, "Pathfinder backbone")
+        if n > 1000:
+            raise GuessError(f"pathfinder with r={r} or q={q} (or directed edges) handles up to 1000 nodes; "
+                             "the default r=inf, q=None works on any size")
+
+        def comb(x, y):
+            if math.isinf(rr):
+                return np.maximum(x, y)
+            if rr == 1:
+                return x + y
+            return (x ** rr + y ** rr) ** (1 / rr)
+        W = D.copy()
+        if q is None or int(q) >= n - 1:
+            for k in range(n):                       # Floyd-Warshall in the (min, comb) algebra
+                D = np.minimum(D, comb(D[:, k:k + 1], D[k:k + 1, :]))
+        else:
+            P = W.copy()
+            for _ in range(int(q) - 1):              # paths of at most q steps
+                step = np.full((n, n), np.inf)
+                for k in range(n):
+                    step = np.minimum(step, comb(P[:, k:k + 1], W[k:k + 1, :]))
+                P = np.minimum(P, step)
+            D = P
+        kept = []
+        for e, a, b, d in edges:
+            ok = d <= D[a, b] * (1 + 1e-12)
+            f.set(e, bool(ok))
+            if ok:
+                kept.append(e)
+        print(f"Pathfinder (r={'inf' if math.isinf(rr) else f'{rr:g}'}, q={'n-1' if q is None else q}): "
+              f"{len(kept)} of {len(edges)} edges kept ({f.name})" + ("; directed" if directed else ""))
+        return GSet(kept, "Pathfinder backbone")
+
+    # ---- generalized cores -------------------------------------------------------------
+
+    @cmd
+    def generalizedCore(method="degree", mode="all", weight="weight", name="gcore"):
+        """generalizedCore() gives each node its generalized core number
+        (Batagelj and Zaversnik 2002): the largest t such that the node is in
+        a group where every member scores at least t on the group's internal
+        ties. method: "degree" (the usual k-core), "sum" (sum of the weights of
+        ties inside: a weighted core) or "max" (strongest tie inside). mode:
+        "all", "in" or "out" (which ties count, for directed networks).
+        Stores the core number in gcore (name= another); showOnly(gcore >= t)
+        shows the t-core. coreness is the undirected degree version."""
+        m = str(method).lower()
+        md = str(mode).lower()
+        if m not in ("degree", "sum", "max") or md not in ("all", "in", "out"):
+            raise GuessError('method should be "degree", "sum" or "max"; mode "all", "in" or "out"')
+        gr = g()
+        nodes = gr._nodes_list()
+        idx = {x: i for i, x in enumerate(nodes)}
+        n = len(nodes)
+        nbr = [defaultdict(float) for _ in range(n)]          # ties that count for i: neighbour -> weight
+        for e in gr._edges_list():
+            a, b = idx[e._n1], idx[e._n2]
+            if a == b:
+                continue
+            w = weight_of(e, weight) if m != "degree" else 1.0
+            pairs = [(a, b), (b, a)] if not e._directed or md == "all" else ([(b, a)] if md == "in" else [(a, b)])
+            for x, y in pairs:
+                nbr[x][y] = max(nbr[x][y], w) if m == "max" else nbr[x][y] + w
+        alive = np.ones(n, bool)
+
+        def score(i):
+            vals = [w for j, w in nbr[i].items() if alive[j]]
+            if not vals:
+                return 0.0
+            return max(vals) if m == "max" else sum(vals)
+        cur = [score(i) for i in range(n)]
+        heap = [(cur[i], i) for i in range(n)]
+        heapq.heapify(heap)
+        core = np.zeros(n)
+        level = -math.inf
+        back = [defaultdict(float) for _ in range(n)]        # who counts i among their ties
+        for i in range(n):
+            for j in nbr[i]:
+                back[j][i] = 1
+        while heap:
+            s, i = heapq.heappop(heap)
+            if not alive[i] or s != cur[i]:
+                continue
+            level = max(level, s)
+            core[i] = level
+            alive[i] = False
+            for j in back[i]:
+                if alive[j]:
+                    cur[j] = score(j)
+                    heapq.heappush(heap, (cur[j], j))
+        integral = m == "degree" or all(float(w).is_integer() for d in nbr for w in d.values())
+        f = gr.addNodeField(str(getattr(name, "name", name)), INT if integral else DOUBLE, 0)
+        for i, x in enumerate(nodes):
+            f.set(x, int(core[i]) if integral else float(core[i]))
+        print(f"generalized cores ({m}, {md}): highest core {core.max() if n else 0:g} ({f.name})")
+        return f
+
+    @cmd
+    def twoModeCore(field, k1, k2, name="twomode_core"):
+        """twoModeCore(kind, k1, k2) finds the (k1, k2)-core of a two-mode network
+        (Ahmed, Batagelj et al. 2007): the largest part in which every node of the
+        first kind (the first value of field, in sorted order) has at least k1
+        neighbours and every node of the second at least k2. Ties within a kind
+        are ignored. Marks members with the boolean field twomode_core and
+        returns them; showOnly(twomode_core) shows the core."""
+        f = node_field(field, "twoModeCore")
+        gr = g()
+        kinds = sorted({f.get(x) for x in gr._nodes_list() if f.get(x) is not None}, key=str)
+        if len(kinds) != 2:
+            raise GuessError(f"twoModeCore needs a field with two values (has {len(kinds)})")
+        need = {kinds[0]: int(k1), kinds[1]: int(k2)}
+        nb = defaultdict(set)
+        for e in gr._edges_list():
+            a, b = e._n1, e._n2
+            if f.get(a) != f.get(b) and f.get(a) in need and f.get(b) in need:
+                nb[a].add(b)
+                nb[b].add(a)
+        alive = {x for x in gr._nodes_list() if f.get(x) in need}
+        changed = True
+        while changed:
+            drop = {x for x in alive if len(nb[x] & alive) < need[f.get(x)]}
+            alive -= drop
+            changed = bool(drop)
+        fm = gr.addNodeField(str(getattr(name, "name", name)), "BOOLEAN", False)
+        for x in gr._nodes_list():
+            fm.set(x, x in alive)
+        counts = {k: sum(1 for x in alive if f.get(x) == k) for k in kinds}
+        print(f"({k1}, {k2})-core: {counts[kinds[0]]} {kinds[0]}, {counts[kinds[1]]} {kinds[1]} ({fm.name})")
+        return GSet(sorted(alive, key=lambda x: x._id), f"({k1}, {k2})-core")
+
+    # ---- arithmetic between graphs -----------------------------------------------------
+
+    @cmd
+    def combineGraphs(other, how="union", name=None):
+        """combineGraphs(other, how) combines this graph with another graph of the
+        session (a tab; see graphNames()) into a new one, matching nodes by name,
+        as Pajek's Networks menu does:
+          "union"         nodes and edges of both; weights of matching edges add up
+          "intersection"  edges in both (weight: the smaller)
+          "difference"    edges of this graph that the other lacks
+          "multiply"      the matrix product: an edge a -> c weighted by the sum
+                          over b of weight(a, b) x weight(b, c), e.g. authors x
+                          papers times papers x papers gives authors x papers
+                          cited; undirected inputs give undirected edges when
+                          the product is symmetric
+        Edges are matched with their direction (undirected ones either way).
+        The result opens in a new tab; use(name) goes back."""
+        ws = getattr(session, "workspaces", None)
+        how = str(how).lower()
+        if how not in ("union", "intersection", "difference", "multiply"):
+            raise GuessError('how should be "union", "intersection", "difference" or "multiply"')
+        other = str(other)
+        if ws is None or other not in ws["stored"]:
+            names = [n for n in (ws["stored"] if ws else {})]
+            raise GuessError(f"no other graph {other!r} (graphs: {', '.join(map(repr, names)) or 'only this one'})")
+        data = ws["stored"][other]
+        onames = [x["name"] for x in data["nodes"]]
+        oedges = [(onames[x["s"]], onames[x["t"]], x["d"], _num(x["vals"].get("weight", 1.0)))
+                  for x in data["edges"] if x.get("alive", True)
+                  and data["nodes"][x["s"]].get("alive", True) and data["nodes"][x["t"]].get("alive", True)]
+        gr = g()
+        mine = [(e._n1._name, e._n2._name, e._directed, _num(e._vals.get("weight", 1.0))) for e in gr._edges_list()]
+
+        def key(a, b, d):
+            return (a, b, True) if d else (min(a, b), max(a, b), False)
+
+        def table_of(es):
+            t = {}
+            for a, b, d, w in es:
+                k = key(a, b, d)
+                t[k] = t.get(k, 0.0) + w
+            return t
+        A, B = table_of(mine), table_of(oedges)
+        if how == "union":
+            out = dict(A)
+            for k, w in B.items():
+                out[k] = out.get(k, 0.0) + w
+        elif how == "intersection":
+            out = {k: min(w, B[k]) for k, w in A.items() if k in B}
+        elif how == "difference":
+            out = {k: w for k, w in A.items() if k not in B}
+        else:
+            names = sorted({x._name for x in gr._nodes_list()} | set(onames))
+            ix = {nm: i for i, nm in enumerate(names)}
+            M1, M2 = np.zeros((len(names),) * 2), np.zeros((len(names),) * 2)
+            for (a, b, d), w in A.items():
+                M1[ix[a], ix[b]] += w
+                if not d:
+                    M1[ix[b], ix[a]] += w
+            for (a, b, d), w in B.items():
+                M2[ix[a], ix[b]] += w
+                if not d:
+                    M2[ix[b], ix[a]] += w
+            P = M1 @ M2
+            np.fill_diagonal(P, 0)
+            sym = np.allclose(P, P.T) and not any(d for (_a, _b, d) in A) and not any(d for (_a, _b, d) in B)
+            out = {}
+            ii, jj = np.nonzero(np.triu(P, 1) if sym else P)
+            for i, j in zip(ii.tolist(), jj.tolist()):
+                out[(names[i], names[j], not sym)] = float(P[i, j])
+        from . import persist
+        came_from = ws["current"]
+        keep = {x._id for x in gr._nodes_list()}
+        snap = persist.serialize(session, subset=keep)
+        snap["edges"] = []
+        extra = [nm for nm in dict.fromkeys(onames) if gr._nodes.get(nm) is None] if how in ("union", "multiply") else []
+        taken = set(ws["stored"]) | {ws["current"]}
+        base = str(name) if name else f"{came_from} {how} {other}"
+        title, k = base, 2
+        while title in taken:
+            title, k = f"{base} {k}", k + 1
+        session._switch_graph(title, snap)            # as subgraph() and project() do
+        g2 = session.graph
+        for nm in extra:
+            g2.addNode(nm)
+        if "weight" not in g2.edge_schema:
+            g2.addEdgeField("weight", DOUBLE, 1.0)
+        for (a, b, d), w in out.items():
+            g2.addEdge(g2._nodes[a], g2._nodes[b], d, weight=w)
+        session.scene()
+        print(f"now in graph '{title}': {len(g2._nodes_list())} nodes, {len(out)} edges ({how}); "
+              f"use({came_from!r}) to go back")
+
+    # ---- edge directions ---------------------------------------------------------------
+
+    def replace_edge(e, a, b, directed, **vals):
+        gr = g()
+        new = gr.addEdge(a, b, directed)
+        for k, v in e._vals.items():
+            if k not in ("node1", "node2", "directed"):
+                new._vals[k] = v
+        for k, v in vals.items():
+            new._vals[k] = v
+        gr._mark(new)
+        return new
+
+    @cmd
+    def reverseEdges(seq=None):
+        """reverseEdges() turns every directed edge around (Pajek's Transpose);
+        reverseEdges(seq) only those edges. Fields are kept; undirected edges
+        stay as they are. Returns the new edges; undo() turns them back."""
+        gr = g()
+        es = [e for e in (gr._edges_list() if seq is None else elements_of(seq)) if not isinstance(e, Node)
+              and e._directed and gr._alive(e)]
+        made = [replace_edge(e, e._n2, e._n1, True) for e in es]
+        gr.remove(es, keep=False)
+        print(f"reversed {len(made)} directed edges")
+        return GSet(made, "reversed edges")
+
+    @cmd
+    def toUndirected(combine="sum", weight="weight"):
+        """toUndirected() makes every directed edge undirected, merging a -> b
+        and b -> a (and parallel edges) into one edge whose weight is the
+        "sum" (default), "max", "min" or "mean" of theirs (Pajek's Arcs to
+        Edges). Other fields come from the first edge. undo() goes back."""
+        how = str(combine).lower()
+        if how not in ("sum", "max", "min", "mean"):
+            raise GuessError('combine should be "sum", "max", "min" or "mean"')
+        gr = g()
+        wname = str(getattr(weight, "name", weight))
+        groups = defaultdict(list)
+        for e in gr._edges_list():
+            if e._directed:
+                a, b = sorted((e._n1, e._n2), key=lambda x: x._id)
+                groups[(a, b)].append(e)
+        for e in gr._edges_list():                     # an undirected edge already there joins its pair
+            if not e._directed:
+                a, b = sorted((e._n1, e._n2), key=lambda x: x._id)
+                if (a, b) in groups:
+                    groups[(a, b)].append(e)
+        for (a, b), es in groups.items():
+            ws = [_num(e._vals.get(wname, 1.0)) for e in es]
+            w = {"sum": sum(ws), "max": max(ws), "min": min(ws), "mean": sum(ws) / len(ws)}[how]
+            replace_edge(es[0], a, b, False, **({wname: w} if wname in gr.edge_schema else {}))
+            gr.remove(es, keep=False)
+        print(f"{len(groups)} undirected edges replace {sum(map(len, groups.values()))} ({how} of {wname})")
+
+    @cmd
+    def toDirected():
+        """toDirected() replaces every undirected edge by two directed edges,
+        one each way, with the same fields (Pajek's Edges to Arcs). undo()
+        goes back."""
+        gr = g()
+        es = [e for e in gr._edges_list() if not e._directed]
+        for e in es:
+            replace_edge(e, e._n1, e._n2, True)
+            if e._n1 is not e._n2:
+                replace_edge(e, e._n2, e._n1, True)
+        gr.remove(es, keep=False)
+        print(f"{len(es)} undirected edges became {2 * len(es)} directed ones")
+
+    @cmd
+    def keepStrongest(k=3, weight="weight"):
+        """keepStrongest(k) removes every edge that is not among the k strongest
+        (by weight) of at least one of its two nodes, Pajek's "all lines except
+        k highest per vertex": a quick backbone for dense similarity networks.
+        Ties at the k-th weight are kept. undo() brings the edges back."""
+        k = int(k)
+        if k < 1:
+            raise GuessError("k should be 1 or more")
+        gr = g()
+        wname = str(getattr(weight, "name", weight))
+        by = defaultdict(list)
+        for e in gr._edges_list():
+            for x in {e._n1, e._n2}:
+                by[x].append(e)
+        keep = set()
+        for x, es in by.items():
+            ws = sorted((_num(e._vals.get(wname, 1.0)) for e in es), reverse=True)
+            cut = ws[min(k, len(ws)) - 1]
+            keep.update(e._id for e in es if _num(e._vals.get(wname, 1.0)) >= cut)
+        drop = [e for e in gr._edges_list() if e._id not in keep]
+        gr.remove(drop)
+        print(f"kept {len(gr._edges_list())} edges (each among the {k} strongest of a node by {wname}); "
+              f"removed {len(drop)}")
+
+    # ---- spectral layout ---------------------------------------------------------------
+
+    @cmd
+    def spectralLayout():
+        """spectralLayout() places the nodes by the eigenvectors of the
+        normalised Laplacian with the smallest non-zero eigenvalues (Hall 1970;
+        Pajek's Layout/EigenValues): connected nodes land close and clusters
+        separate, with no randomness. Each component is laid out on its own,
+        then they are packed (binPackLayout). Exact eigenvectors: up to a few
+        thousand nodes."""
+        from .layouts import _binpack_positions
+        lay = session._layouts
+        s = lay.snap()
+        n = s.n
+        if n > 5000:
+            raise GuessError(f"spectralLayout handles up to 5000 nodes (this graph has {n})")
+        A = np.zeros((n, n))
+        keep = s.src != s.dst
+        A[s.src[keep], s.dst[keep]] = 1
+        A = np.maximum(A, A.T)
+        P = s.pos.copy()
+        seen = np.zeros(n, bool)
+        spacing = max(float(np.median(s.size)) * 4, 30.0)
+        for start in range(n):
+            if seen[start]:
+                continue
+            comp, stack = [], [start]
+            seen[start] = True
+            while stack:
+                v = stack.pop()
+                comp.append(v)
+                for u in np.flatnonzero(A[v]):
+                    if not seen[u]:
+                        seen[u] = True
+                        stack.append(u)
+            c = np.array(sorted(comp))
+            if len(c) < 3:
+                P[c] = s.pos[c[0]] + np.arange(len(c))[:, None] * spacing
+                continue
+            M = A[np.ix_(c, c)]
+            d = M.sum(1)
+            inv = 1 / np.sqrt(d)
+            L = np.eye(len(c)) - inv[:, None] * M * inv[None, :]
+            _vals, vecs = np.linalg.eigh(L)
+            X = vecs[:, 1:3] * inv[:, None]            # back to the random-walk eigenvectors
+            X = X - X.mean(0)
+            span = np.abs(X).max() or 1.0
+            P[c] = X / span * spacing * math.sqrt(len(c)) - s.size[c] / 2
+        s.write(P)
+        s2 = lay.snap()
+        lay.apply(s2, _binpack_positions(s2, True))
+
+    # ---- signed partitioning -----------------------------------------------------------
+
+    @cmd
+    def signedClusters(count=2, sign="sign", alpha=0.5, restarts=20, seed=0, name="signed_class"):
+        """signedClusters(count) divides a signed network (an edge field `sign`,
+        positive for friendly ties and negative for hostile ones) into `count`
+        groups as balanced as possible (Doreian and Mrvar 1996): it minimises
+        alpha x (negative ties inside groups) + (1 - alpha) x (positive ties
+        between groups), weighted by |sign|, by moving nodes between groups from
+        `restarts` random starts. 0 error: a perfectly balanced (count-clusterable)
+        network. structuralBalance() is the two-camp test. Stores signed_class
+        and returns the groups; the error is printed and kept as .error."""
+        k = int(count)
+        a = float(alpha)
+        if k < 1 or not 0 <= a <= 1:
+            raise GuessError("count should be 1 or more and alpha between 0 and 1")
+        gr = g()
+        sname = str(getattr(sign, "name", sign))
+        if sname not in gr.edge_schema:
+            raise GuessError(f"no edge field {sname!r} (positive for friendly ties, negative for hostile ones)")
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        idx = {x: i for i, x in enumerate(nodes)}
+        Pm, Nm = np.zeros((n, n)), np.zeros((n, n))
+        for e in gr._edges_list():
+            i, j = idx[e._n1], idx[e._n2]
+            if i == j:
+                continue
+            v = _num(e._vals.get(sname), 0.0)
+            M = Pm if v > 0 else Nm
+            M[i, j] += abs(v)
+            M[j, i] += abs(v)                         # direction doesn't matter for balance
+        rng = np.random.default_rng(seed)
+
+        def error(lab):
+            same = lab[:, None] == lab[None, :]
+            return (a * Nm[same].sum() + (1 - a) * Pm[~same].sum()) / 2
+        best, best_err = None, math.inf
+        for _ in range(max(1, int(restarts))):
+            lab = rng.integers(k, size=n)
+            H = np.eye(k)[lab]
+            SP, SN = Pm @ H, Nm @ H                   # ties of each node into each group
+            improved = True
+            while improved:
+                improved = False
+                for v in rng.permutation(n):
+                    c = lab[v]
+                    gain = a * (SN[v] - SN[v, c]) + (1 - a) * (SP[v, c] - SP[v])
+                    t = int(np.argmin(gain))
+                    if gain[t] < -1e-12:
+                        SP[:, c] -= Pm[:, v]
+                        SN[:, c] -= Nm[:, v]
+                        SP[:, t] += Pm[:, v]
+                        SN[:, t] += Nm[:, v]
+                        lab[v] = t
+                        improved = True
+            err = error(lab)
+            if err < best_err - 1e-12:
+                best, best_err = lab.copy(), err
+        groups = [[nodes[i] for i in np.flatnonzero(best == c)] for c in range(k)]
+        ranked, result = ranked_field(name, [grp for grp in groups if grp])
+        out = result(ranked, "group")
+        object.__setattr__(out, "error", best_err)      # an attribute of the result, not a node field
+        print(f"{len(ranked)} groups ({name}); error {best_err:g} "
+              f"(alpha {a:g}: negative ties inside + positive ties between)")
+        return out

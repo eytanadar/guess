@@ -278,6 +278,8 @@ export type FromWorker =
   | { type: "labels"; op: "optimize"; ms: number }
   /** excentricLens(): the lens tool on or off, and its options */
   | { type: "lens"; on: boolean; radius?: number; auto?: boolean; max?: number }
+  /** fisheyeLens(): the graphical fisheye on or off; focus is fixed (graph coordinates) or follows the pointer */
+  | { type: "fisheye"; on: boolean; distortion?: number; radius?: number; mode?: "polar" | "cartesian"; sizes?: boolean; focus?: [number, number] | null }
   | { type: "select"; nodes: number[] }
   /** undo()/redo() reversed or re-applied the command run in console cell `cell` */
   | { type: "undone"; cell: number; undone: boolean }

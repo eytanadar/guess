@@ -36,6 +36,15 @@ FIXED = {
     "encircle.shape": ["hull", "box", "ellipse", "blob", "bubble"],
     "encircleBy.shape": ["hull", "box", "ellipse", "blob", "bubble"],
     "ergm.estimate": ["MLE", "MPLE"],
+    "fisheyeLens.mode": ["polar", "cartesian"],
+    "blockmodel.model": ["structural", "regular"],
+    "combineGraphs.how": ["union", "intersection", "difference", "multiply"],
+    "generalizedCore.method": ["degree", "sum", "max"],
+    "generalizedCore.mode": ["all", "in", "out"],
+    "toUndirected.combine": ["sum", "max", "min", "mean"],
+    "mainPath.weights": ["spc", "splc", "spnp"],
+    "mainPath.method": ["local", "global"],
+    "showMatrix.order": None,                         # a field, or "rcm" / "seriation": see below
     "tergm.estimate": ["MLE", "MPLE"],
     "evaluateLinks.method": LINK_METHODS + ["all"],
     "predictLinks.method": LINK_METHODS,
@@ -91,7 +100,8 @@ NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.f
               "showDendrogram.field"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
-              "weightedBridging.weight", "shortestPath.weight"]
+              "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
+              "pathfinder.weight", "toUndirected.weight", "signedClusters.sign"]
 
 
 def _fields(session, kind):
@@ -119,3 +129,6 @@ def install(session):
         session.choices.setdefault(key, _fields(session, NODE))
     for key in EDGE_FIELD:
         session.choices.setdefault(key, _fields(session, "edge"))
+    # islands take an edge field (line islands) or a node field (vertex islands)
+    both = (_fields(session, "edge"), _fields(session, NODE))
+    session.choices.setdefault("islands.weight", lambda: both[0]() + [n for n in both[1]() if n not in both[0]()])

@@ -132,6 +132,7 @@
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="find-output">Find in console output<kbd>⇧⌘F</kbd></button>
 <button role="menuitemcheckbox" id="vim-keys" aria-pressed="false">Vim keys in the code cell</button>
+<button role="menuitemcheckbox" id="fisheye" aria-pressed="false" title="Graphical fisheye (Sarkar &amp; Brown): spreads out the nodes near the pointer, display only (fisheyeLens())">Fisheye lens</button>
 <button role="menuitemcheckbox" id="live-values" aria-pressed="true" title="Click a value in the last command (a number, colour, choice or operator) to change it with a slider, colour picker or list; the command is undone and re-run in place">Editable values in the last command</button>
 <button role="menuitemcheckbox" id="show-moves" aria-pressed="false" title="Show the cells the console hides: node moves and cluster lassos (they are recorded as commands for undo, history and logs either way)">Show hidden commands</button>
 </div></div>
@@ -177,6 +178,7 @@
 <button role="menuitem" data-run="neatoLayout()" title="Graphviz neato (neatoLayout())">Stress (neato)</button>
 <button role="menuitem" data-run="backboneLayout()" title="lay out the most embedded edges: hidden groups in a hairball come apart (backboneLayout())">Backbone (hidden groups)</button>
 <button role="menuitem" data-run="mdsLayout()" title="multidimensional scaling (mdsLayout())">MDS</button>
+<button role="menuitem" data-run="spectralLayout()" title="eigenvectors of the Laplacian; no randomness (spectralLayout())">Spectral</button>
 <button role="menuitem" data-run="umapLayout()" title="tight, well-separated islands for clusters (umapLayout())">UMAP (clusters apart)</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Layers and trees</button>
@@ -348,6 +350,7 @@
 <button role="menuitem" data-run="triadCensus()" title="counts of the 16 kinds of three-node pattern (triadCensus())">Triad census</button>
 <button role="menuitem" data-run="transitiveReduction()" title="transitiveReduction()">Redundant edges (transitive reduction)</button>
 <button role="menuitem" data-run="mainPath()" title="the backbone of a citation network (mainPath())">Main path (citations)</button>
+<button role="menuitem" data-run="showOnly(pathfinder(weight))" title="keep only edges no path beats: the backbone of a weighted network (pathfinder(weight))">Pathfinder backbone</button>
 <button role="menuitem" data-run-sel="select(ancestors({first}))" title="select(ancestors({first}))">Upstream of the selected node</button>
 <button role="menuitem" data-run-sel="select(descendants({first}))" title="select(descendants({first}))">Downstream of the selected node</button>
 <button role="menuitem" data-run-sel="dominatorTree({first})" title="dominatorTree({first})">Dominator tree from the selected node</button>
@@ -400,6 +403,7 @@
         <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso puts the nodes it catches in the next cluster; asks for the field first (labelCluster)">Cluster</button>
         <input type="color" id="paint-color" value="#e8384f" title="Colour for Path and Paint" />
       </span>
+      <button id="fisheye-tool" data-toggle-icon="fisheye" aria-pressed="false" title="Fisheye: spreads out the nodes near the pointer and squeezes the rest, with any tool; display only (fisheyeLens)">Fisheye</button>
       <button id="search" class="search-btn" title="Search commands, examples, nodes and values (Cmd/Ctrl+K)">Search<kbd>⌘K</kbd></button>
       <button id="stop" disabled title="Interrupt the running command (Esc)">Stop</button>
       <button id="app-source" class="app-source" hidden title="See the code that builds this app">&lt;/&gt; Source</button>

@@ -1,0 +1,112 @@
+"""Pajek networks, projects (.paj), partitions (.clu) and vectors (.vec)."""
+import pytest
+
+from tests.test_phase1 import session_with
+from tests.test_small_batch import _s, ev
+
+PROJECT = """% a Pajek project
+*Network first
+*Vertices 3
+1 "a" 0.1 0.2 0.5 [5-10,12-14]
+2 "b" [1-3,7]
+3 "e" 0.3 0.4 0.0 [4-*]
+*Arcs :1 "friend"
+1 2 2
+*Arcs :2 "boss"
+2 3
+3: 1 3 4
+*Edges
+1 3 1 [6-8]
+*Network second
+*Vertices 2
+*Edges
+1 2
+*Partition groups.clu
+*Vertices 3
+1
+0
+2
+*Vector size
+*Vertices 3
+0.5
+1.5
+2
+*Partition wrong
+*Vertices 2
+1
+1
+"""
+
+
+def test_project_partitions_vectors_relations_time(tmp_path):
+    s = session_with(tmp_path, "p.paj", PROJECT, "makeFromPajek")
+    assert ev(s, "len(g.nodes)") == 3 and ev(s, "pajek1.label") == "a"
+    assert [ev(s, f"pajek{i}.groups") for i in (1, 2, 3)] == [1, 0, 2]
+    assert s.graph.node_schema["groups"].type == "INTEGER"
+    assert [ev(s, f"pajek{i}.size") for i in (1, 2, 3)] == [0.5, 1.5, 2.0]
+    assert "wrong" not in s.graph.node_schema               # 2 values for 3 vertices
+    assert ev(s, "(pajek1->pajek2).relation") == "friend" and ev(s, "(pajek1->pajek2).weight") == 2
+    assert ev(s, "(pajek2->pajek3).relation") == "boss"
+    assert ev(s, "(pajek1->pajek3).relation") == "3" and ev(s, "(pajek1->pajek3).weight") == 4
+    assert ev(s, "getRange(pajek1)") == "5-10,12-14" and ev(s, "getRange(pajek3)") == "4-inf"
+    assert ev(s, "getRange(pajek1<->pajek3)") == "6-8"
+    assert s.run("showTime(2)") and not ev(s, "pajek1.visible") and ev(s, "pajek2.visible")
+    assert ev(s, "pajek1.x") == pytest.approx(100)
+
+
+def test_project_network_choice(tmp_path):
+    s = session_with(tmp_path, "p.paj", PROJECT, "makeFromPajek")
+    assert s.run(f"makeFromPajek({str(tmp_path / 'p.paj')!r}, network='second')")
+    assert ev(s, "len(g.nodes)") == 2 and ev(s, "len(g.edges)") == 1
+    assert "groups" not in s.graph.node_schema
+    assert s.run(f"makeFromPajek({str(tmp_path / 'p.paj')!r}, network=2)") and ev(s, "len(g.nodes)") == 2
+    assert not s.run(f"makeFromPajek({str(tmp_path / 'p.paj')!r}, network=5)")
+
+
+def test_two_mode_lists_and_matrix(tmp_path):
+    two = "*Vertices 5 2\n*Edgeslist\n1 3 4\n2 4 5\n"
+    s = session_with(tmp_path, "t.net", two, "makeFromPajek")
+    assert [ev(s, f"pajek{i}.kind") for i in range(1, 6)] == [1, 1, 2, 2, 2]
+    assert ev(s, "len(g.edges)") == 4 and ev(s, "pajek1<->pajek3") is not None
+    assert s.run("project(kind, 1)") and ev(s, "len(g.nodes)") == 2
+    mat = "*Vertices 3\n*Matrix\n0 1 0\n0 0 2.5\n1 0 0\n"
+    s = session_with(tmp_path, "m.net", mat, "makeFromPajek")
+    assert ev(s, "len(g.edges)") == 3 and ev(s, "(pajek2->pajek3).weight") == 2.5
+    s = session_with(tmp_path, "b.net", "*Vertices 3 1\n*Matrix\n1 0\n", "makeFromPajek")
+    assert ev(s, "len(g.edges)") == 1 and ev(s, "pajek1<->pajek2") is not None
+    s = session_with(tmp_path, "a.net", "*Vertices 3\n*Arcslist :1 likes\n1 2 3\n", "makeFromPajek")
+    assert ev(s, "(pajek1->pajek3).relation") == "likes"
+
+
+def test_roundtrip(tmp_path):
+    s = _s()
+    assert s.run("addEdge(v1, v2).weight = 3.5\naddRange(v1, '2-4')"), s.rec.of("error")
+    before = {(e._n1.label or e._n1._name, e._n2.label or e._n2._name, e._directed, e.weight)
+              for e in s.graph._edges_list()}
+    out = tmp_path / "g.net"
+    assert s.run(f"exportPajek({str(out)!r})"), s.rec.of("error")
+    assert s.rec.of("download")[-1]["name"] == "g.net"
+    n = ev(s, "len(g.nodes)")
+    s.run(f"makeFromPajek({str(out)!r})")
+    assert ev(s, "len(g.nodes)") == n
+    after = {(e._n1.label, e._n2.label, e._directed, e.weight) for e in s.graph._edges_list()}
+    assert after == before
+    assert ev(s, "getRange(pajek1)") == "2-4"
+
+
+def test_project_and_value_files_roundtrip(tmp_path):
+    s = _s()
+    assert s.run("Node.rank = 0.0\nfor n in g.nodes: n.rank = n.x / 10"), s.rec.of("error")
+    depts = {n.label or n._name: n.dept for n in s.graph._nodes_list()}
+    out = tmp_path / "g.paj"
+    assert s.run(f"exportPajek({str(out)!r}, partitions=dept, vectors=[rank])"), s.rec.of("error")
+    assert s.run(f"exportPartition(dept, {str(tmp_path / 'd.clu')!r})")
+    assert s.run(f"exportVector('rank', {str(tmp_path / 'r.vec')!r})")
+    assert not s.run("exportVector(dept)")                   # text isn't a vector
+    s.run(f"makeFromPajek({str(out)!r})")
+    codes = {d: i for i, d in enumerate(sorted(set(depts.values())), 1)}
+    assert all(n.dept == codes[depts[n.label]] for n in s.graph._nodes_list())
+    assert s.run(f"readPartition({str(tmp_path / 'd.clu')!r}, 'dept2')\nreadVector({str(tmp_path / 'r.vec')!r})")
+    assert all(n.dept2 == n.dept and n.r == pytest.approx(n.rank, abs=1e-3) for n in s.graph._nodes_list())
+    (tmp_path / "short.clu").write_text("*Vertices 2\n1\n2\n")
+    assert not s.run(f"readPartition({str(tmp_path / 'short.clu')!r})")

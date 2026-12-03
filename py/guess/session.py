@@ -159,7 +159,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, streaming, webexport, choices
+        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, streaming, webexport, choices
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -175,6 +175,8 @@ class Session:
         bigangle.install(self)
         roles.install(self)
         ergm.install(self)
+        netops.install(self)
+        blockmodel.install(self)
         choices.install(self)               # last: modules register their own choices first
         metrics.install(self)
         compat.install(self)

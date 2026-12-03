@@ -49,6 +49,8 @@ def install(session):
         session._history_op = True     # switching isn't an undo step
         announce()
 
+    session._switch_graph = switch_to
+
     def fresh_name(base):
         taken = set(ws["stored"]) | {ws["current"]}
         name, k = base, 2

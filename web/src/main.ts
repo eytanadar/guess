@@ -21,7 +21,7 @@ import { MessageBar } from "./msgbar";
 import { openSettings } from "./settings";
 import { askForCode } from "./aiask";
 import { keyStatus, provider as llmProvider, setSettings as setLLMSettings, getSettings as getLLMSettings } from "./llm";
-import { ExcentricLens } from "./lens";
+import { ExcentricLens, FisheyeLens } from "./lens";
 import { FilterPanel, StylePanel, VarsPanel, pyLit, type FieldInfo, type PanelHost, type Workspace } from "./panels";
 import * as store from "./store";
 import sampleGdf from "../../gdfs/sample.gdf?raw";
@@ -85,6 +85,7 @@ const renderer = new Renderer($("#graph"), {
     } else if (hit) openMenu([[hit.kind, hit.id]], x, y);
   },
   held: (pos, done) => {
+    pos = fisheyeTrue(pos);
     // only while a continuous layout runs; a release only follows a hold, so a
     // plain drag is still one ordinary, undoable cell
     if (done ? !holdActive : !layoutLooping) return;
@@ -114,7 +115,7 @@ const renderer = new Renderer($("#graph"), {
       }
       void term.submit(lines.join("\n"), { hidden: true });
     });
-    pendingMoves.push(ident, x, y);
+    pendingMoves.push(...fisheyeTrue([ident, x, y]));
   },
   click: (hit, shift, alt) => {
     if (alt && hit) void insertItems([[hit.kind, hit.id]]);
@@ -122,7 +123,8 @@ const renderer = new Renderer($("#graph"), {
   },
   selected: (ids, add) => (tool === "cluster" ? clusterTool.selected(ids, !!add) : syncSelection(ids)),
   clickedAt: (x, y) => send({ type: "click", x, y }),
-  dragBehaviour: (id, alt) => (tool === "select" ? dragBehaviour(id, alt) : null),
+  // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
+  dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt) : null),
   wheel: (ev) => tool === "lens" && lens.wheel(ev),
   dragHint: (text) => {
     status.textContent = text ?? "";
@@ -250,6 +252,18 @@ const lens = new ExcentricLens($("#graph"), renderer, {
   toggle: (id) => syncSelection(renderer.toggleSelected(id)),
   zoomTo: (id) => renderer.center([id]),
 });
+// graphical fisheye (src/lens.ts): display-only distortion around the pointer, with any tool
+const fisheye = new FisheyeLens($("#graph"), renderer);
+/** Dragged positions [id, x, y, …] as displayed under the fisheye to true ones. */
+function fisheyeTrue(pos: number[]): number[] {
+  if (!fisheye.isActive()) return pos;
+  const out = pos.slice();
+  for (let k = 0; k + 2 < out.length; k += 3) [out[k + 1], out[k + 2]] = fisheye.toTrue(out[k], out[k + 1], out[k + 2]);
+  return out;
+}
+// the View menu item and the toolbar toggle both run the command, so it shows in the console
+for (const b of document.querySelectorAll("#fisheye, #fisheye-tool"))
+  b.addEventListener("click", () => void term.submit(`fisheyeLens(${fisheye.isActive() ? "false" : "true"})`));
 const lensLoop = () => {
   lens.tick();
   requestAnimationFrame(lensLoop);
@@ -964,6 +978,11 @@ function handle(m: FromWorker) {
     case "lens":
       lens.configure({ radius: m.radius, auto: m.auto, max: m.max });
       setTool(m.on ? "lens" : "select");
+      break;
+    case "fisheye":
+      fisheye.configure(m);
+      fisheye.setActive(m.on);
+      for (const b of document.querySelectorAll("#fisheye, #fisheye-tool")) b.setAttribute("aria-pressed", String(m.on));
       break;
     case "labels": {
       // after the current redraw, so the labels being optimised are laid out
@@ -2741,5 +2760,5 @@ if (import.meta.env.DEV) {
   // test and figure scripts: put a file in the app's file space without opening it
   const writeFile = (name: string, text: string) =>
     request((id) => ({ type: "writeFile", id, name, data: new TextEncoder().encode(text) }));
-  (window as unknown as { __guess: unknown }).__guess = { renderer, term, writeFile };
+  (window as unknown as { __guess: unknown }).__guess = { renderer, term, writeFile, fisheye };
 }

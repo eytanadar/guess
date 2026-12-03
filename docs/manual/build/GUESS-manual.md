@@ -467,7 +467,17 @@ sometimes written on one line. Both forms load.
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.
 - **GraphML** keeps typed attributes (`<key>`) with their defaults.
 - **Pajek** `.net` reads vertices (with their coordinates, shapes and colours),
-  arcs (directed) and edges (undirected), with weights.
+  arcs (directed) and edges (undirected), with weights. Relation numbers
+  (`*Arcs :2 "boss"`) go into the edge field `relation`; a two-mode network
+  (`*Vertices 30 10`) gets a node field `kind` (1 for the first 10, 2 for the
+  rest), ready for `project(kind, 1)`; time intervals such as `[5-10,12-*]`
+  become ranges, so `showTime(7)` works. A project (`.paj`) loads its first
+  network (`network=2` or `network="name"` picks another), and each
+  partition and vector becomes a node field. `readPartition("groups.clu")`
+  and `readVector("size.vec")` add separate ones. `exportPajek("graph.net")`
+  writes the network; `exportPajek("graph.paj", partitions=[dept],
+  vectors=[pagerank])` a project with those fields; `exportPartition(dept)`
+  and `exportVector(pagerank)` single `.clu` and `.vec` files.
 - **UCINET DL** reads the edgelist and full-matrix forms, with labels.
 - **GML** (networkx, igraph, yEd, Cytoscape) and **Graphviz DOT** keep their
   attributes and any layout they carry (section 4.1). `exportGML("g.gml")`
@@ -961,6 +971,7 @@ stopLayout()
 | `ciseLayout(clusters)` | CiSE (Dogrusoz et al.): each cluster on its own circle, ordered to cut crossings, circles placed by a spring embedder; `clusters` is a field (`ciseLayout(louvain_class)`) or groups (`ciseLayout(groupBy(dept))`) |
 | `springLayout()`, `weightedSpringLayout(min, max)`, `isomLayout()`, `physicsLayout()` | other force and self-organising layouts |
 | `mdsLayout()` | multidimensional scaling of the graph distances |
+| `spectralLayout()` | eigenvectors of the normalised Laplacian (Pajek's EigenValues layout): no randomness; each component laid out on its own, then packed |
 | `sugiyamaLayout()`, `dagLayout()` | layered drawing for hierarchies |
 | `treeLayout(root)` | a tree (`horizontal=true` for left to right) |
 | `radialLayout(v1)` | rings around a node by distance |
@@ -1522,7 +1533,9 @@ uses bins of equal width on a log scale and a log count axis, and
 **Adjacency matrix.** `showMatrix()` draws the network as a matrix, a row
 and a column per node with a dark cell for each edge. `order=` a field
 sorts the rows by it with lines between the groups, so communities show as
-blocks on the diagonal: `showMatrix(order=louvain_class)`. `weight=` shades
+blocks on the diagonal: `showMatrix(order=louvain_class)`. Without a field,
+`order="rcm"` (reverse Cuthill–McKee) or `order="seriation"` (spectral)
+reorders the rows so that ties gather near the diagonal. `weight=` shades
 cells by an edge field, and `nodes=` draws part of the graph. Cells are
 linked like any chart: hover one to highlight its edge and nodes.
 
@@ -1859,6 +1872,51 @@ step in the hierarchy, `transitiveReduction()` returns the edges that longer
 paths already imply (hide them to see the backbone), and `feedbackEdges()`
 returns edges that close cycles.
 
+**Methods from Pajek.** Several of Pajek's analyses, written from their papers:
+
+- `brokerage(field)`: Gould and Fernandez's brokerage roles. For each path
+  a → b → c with no tie a → c, the groups of a, b and c make b a
+  *coordinator*, *itinerant*, *representative*, *gatekeeper* or *liaison*.
+  The counts go into node fields; directed or not.
+- `eiIndex(field)`: Krackhardt's E-I index, from −1 (all ties inside
+  groups) to +1 (all across), overall, per group and per node (`ei`).
+- `islands(weight)`: the islands of a valued network (Zaveršnik and
+  Batagelj): connected groups whose internal ties are all stronger than any
+  tie leaving them. Give an edge field for line islands, a node field for
+  vertex islands; `smallest=`, `largest=`.
+- `pathfinder(weight)`: the Pathfinder network (PFNET), the backbone used for
+  co-citation and co-word maps. An edge stays only if no path joins its ends
+  more closely; `r=` and `q=` as in Pajek.
+- `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
+  strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
+  is the (k1, k2)-core of a two-mode network.
+- `mainPath(weights=, method=, routes=)`: the main path by SPC, SPLC or
+  SPNP; the local key-route path (several with `routes=`) or the global one.
+- `blockmodel(count, model)`: generalized blockmodeling (Doreian, Batagelj
+  and Ferligoj 2005). It splits the nodes so that the ties between each
+  pair of clusters fit an ideal block type, and reports the error: how many
+  ties would have to change for a perfect fit. `model="structural"` (null or
+  complete blocks), `"regular"` (null or regular), or your own model as a
+  count × count list of allowed types per block, as in Pajek's model files:
+  `nul`, `com`, `reg`, `rre`, `cre`, `rdo`, `cdo`, `den`, `dnc` (don't care).
+  Unlike `blockModelClusters`, which groups similar profiles, it fits the
+  model you give and says how well. Regular models have many local optima:
+  use more `restarts=`.
+- `signedClusters(count)`: divides a signed network (an edge field `sign`)
+  into groups with as few negative ties inside and positive ties between as
+  possible (Doreian and Mrvar); `structuralBalance()` is the two-camp case.
+
+```python
+brokerage(dept)                           # who brokers between departments, and how
+eiIndex(dept)
+islands(freq, smallest=3, largest=20)     # tightly knit groups by e-mail frequency
+showOnly(pathfinder(freq))                # the backbone of strongest links
+showAll()
+generalizedCore("sum", weight=freq)       # cores by total frequency
+cp = blockmodel(model=[["com", "dnc"], ["dnc", "nul"]], restarts=3, name="core")
+cp                                        # a dense core and its periphery, with the error
+```
+
 ## 7.8 networkx from the console
 
 networkx is loaded with GUESS, so any of its algorithms is one line away.
@@ -1939,6 +1997,16 @@ remove(freq < 10)              # edges can be removed too
 ```
 
 Removed elements go to `g.deleted`, so `add(g.deleted)` puts everything back.
+
+Pajek-style transforms change many edges at once, each an undo step:
+`reverseEdges()` turns directed edges around, `toUndirected(combine="sum")`
+merges a → b and b → a into one undirected edge, `toDirected()` splits each
+undirected edge into two directed ones, and `keepStrongest(k)` keeps only
+each node's k strongest edges (a backbone for dense similarity networks).
+`combineGraphs(other, how)` combines this graph with another tab by node
+name: `"union"`, `"intersection"`, `"difference"` or `"multiply"` (the
+matrix product, e.g. authors × papers times papers × papers); the result
+opens in a new tab.
 As in the 2006 version, a removed node keeps its name, so this works:
 
 ```python
@@ -2856,6 +2924,18 @@ pressed tool is drawn in the accent colour.
   lens is on. `excentricLens(radius=80,
   autoSize=true)` turns it on from code; with `autoSize` it grows over sparse
   areas and shrinks over dense ones.
+- **Fisheye lens** (*View → Fisheye lens*, or `fisheyeLens()`): a graphical
+  fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
+  Nodes near the pointer spread apart and those farther away crowd together;
+  edges and labels follow. A node at normalised distance u from the focus is
+  drawn at (d+1)u/(du+1), d being `distortion` (default 3). `mode="polar"`
+  distorts by distance from the focus, `mode="cartesian"` along x and y
+  separately, keeping rows and columns straight. `radius` limits it to that
+  many pixels around the focus (default 250; 0 = the whole view),
+  `sizes=true` also enlarges nodes, and `focus=Medici` or `focus=(x, y)` pins
+  the focus. Only the display changes: x, y, layouts and the selection are
+  untouched, and a node dragged under the lens lands where you drop it.
+  `fisheyeLens(false)` turns it off.
 - **Cluster** (a hull around nodes): label clusters by hand. It first asks which field to use:
   `cluster`, or `cluster1`, `cluster2`, … when that is taken. The field is
   made if it doesn't exist. If you name one that already has values, it asks
@@ -3870,6 +3950,44 @@ scale the two extra forces (0 turns one off: both 0 is the plain
 spring layout). It suits small graphs (the paper drew 10-50 nodes);
 crossings are checked between every pair of edges.
 
+### `blockmodel(count=None, model='structural', restarts=10, seed=0, name='block', density=0.5)`
+
+blockmodel(3, model="structural") finds a generalized blockmodel
+(Doreian, Batagelj & Ferligoj, Generalized Blockmodeling, 2005; Pajek's
+Operations > Blockmodeling): it splits the nodes into count clusters
+(default 3) so that the ties between every pair of clusters (a block) fit an ideal
+block type as closely as possible, and reports the error: how many ties
+would have to be added or removed for a perfect fit.
+model="structural": every block is null (no ties) or complete (all
+ties), i.e. structural equivalence. model="regular": null or regular
+(every node in the row cluster sends a tie into the column cluster and
+every node there receives one), i.e. regular equivalence: same kind of
+ties to the same kinds of others (bosses each have some workers).
+Or prespecify the model, as in Pajek's MDL files: a count x count list
+of rows, each cell a block type or a list of allowed types, e.g.
+[["com", "com"], ["com", "nul"]] for core-periphery (cluster 0 the core).
+Block types: "nul" null, "com" complete, "reg" regular, "rre"
+row-regular (every row has a tie), "cre" column-regular, "rdo"
+row-dominant (one row node tied to every column node), "cdo"
+column-dominant, "den" density at least density= (default 0.5),
+"dnc" don't care. Self-ties are ignored, so a
+complete diagonal block needs every tie except to itself.
+The error is minimised by relocation (moving a node to another cluster
+or swapping two, keeping improvements) from restarts= random partitions
+(default 10; seed= makes it repeatable), stopping early at error 0.
+It is a local search: more restarts can find a lower error, and
+regular models especially have many near-optimal partitions.
+Undirected graphs count each tie once. Writes each node's cluster to
+the field name= (default block): with "structural"/"regular" 0 is
+the largest cluster; with your own model, cluster i is row i of it.
+Returns the result (print it, or .error, .image, .clusters, .sizes).
+Unlike blockModelClusters (structural equivalence only, by
+correlating tie profiles and clustering them: fast, but no error and
+no choice of model), this fits the model you choose and reports how
+well it fits. Time: about 0.1-2 s per restart at 400 nodes and 3
+clusters, growing with nodes squared and with count; up to 1500 nodes.
+Self-ties and edge weights are ignored (binary blockmodeling).
+
 ### `bowTie(name='bowtie')`
 
 bowTie() splits a directed network the way the Web was described in
@@ -3881,6 +3999,21 @@ for nodes outside the core's weakly connected component. Sets the node
 field bowtie (name= another) and returns it, with the part sizes in
 .sizes, e.g. {"core": 224, "in": 89, ...}.
 Undirected edges count both ways.
+
+### `brokerage(field, name='brokerage')`
+
+brokerage(field) counts, for every node, the five brokerage roles of
+Gould and Fernandez (1989): each time it is the middle of a path a -> b -> c
+with no direct tie a -> c, the groups (values of field) of a, b and c
+say which role b plays:
+  coordinator     all three in the same group
+  itinerant       a and c in one group, b in another (a consultant)
+  representative  a and b in one group, c in another (b speaks for the group)
+  gatekeeper      b and c in one group, a in another (b lets outsiders in)
+  liaison         all three in different groups
+Undirected edges count both ways. Each role goes into a node field
+brokerage_coordinator, ... (name= another prefix), with the total in
+brokerage. Returns a table of the nodes with any brokerage, most first.
 
 ### `center(*d)`
 
@@ -3955,6 +4088,22 @@ colorize(field, "Set2") is the same): a categorical one ("Set2",
 "tableau10") gives the largest group its first colour; a sequential or
 diverging one ("Blues", "viridis", "RdBu") runs over the sorted
 values.
+
+### `combineGraphs(other, how='union', name=None)`
+
+combineGraphs(other, how) combines this graph with another graph of the
+session (a tab; see graphNames()) into a new one, matching nodes by name,
+as Pajek's Networks menu does:
+  "union"         nodes and edges of both; weights of matching edges add up
+  "intersection"  edges in both (weight: the smaller)
+  "difference"    edges of this graph that the other lacks
+  "multiply"      the matrix product: an edge a -> c weighted by the sum
+                  over b of weight(a, b) x weight(b, c), e.g. authors x
+                  papers times papers x papers gives authors x papers
+                  cited; undirected inputs give undirected edges when
+                  the product is symmetric
+Edges are matched with their direction (undirected ones either way).
+The result opens in a new tab; use(name) goes back.
 
 ### `compareGraphs(*states, models=True, seed=0)`
 
@@ -4067,6 +4216,15 @@ nodes get None) and marks the edges of the shortest-path tree in the
 edge field `eff_tree`. Arrival times of real epidemics grow almost
 linearly with it. Returns the field.
 
+### `eiIndex(field)`
+
+eiIndex(field) is Krackhardt and Stern's E-I index: (external ties -
+internal ties) / all ties, where internal ties join two nodes with the
+same value of field. -1: every tie stays inside its group; +1: every tie
+crosses groups. Returns {"overall": ..., "groups": {value: index}} (a
+group's index counts the ties of its members) and stores each node's own
+index in the node field ei.
+
 ### `einverse(seq)`
 
 All edges not in seq.
@@ -4171,6 +4329,26 @@ it): fields, positions, colours and sizes. Offered as a download.
 
 Write the graph as GraphML (offered as a download in the browser).
 
+### `exportPajek(filename=None, partitions=None, vectors=None)`
+
+exportPajek("graph.net") writes the graph for Pajek: vertices with
+labels and positions, directed edges as *Arcs and undirected ones as
+*Edges with their weights (and time ranges). partitions= and vectors=
+take node fields (one, or a list) and write a Pajek project (.paj)
+instead, e.g. exportPajek("g.paj", partitions=[cluster], vectors=pagerank).
+A text field is numbered 1, 2, ... in sorted order. Offered as a download.
+
+### `exportPartition(field, filename=None)`
+
+exportPartition(cluster) writes a node field as a Pajek partition
+(cluster.clu), in the vertex order exportPajek uses. A text field is
+numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
+
+### `exportVector(field, filename=None)`
+
+exportVector(pagerank) writes a number node field as a Pajek vector
+(pagerank.vec), in the vertex order exportPajek uses. Offered as a download.
+
 ### `extinctions(orders=('random', 'degree'), trials=10, seed=0, show=True)`
 
 extinctions() simulates species loss in a food web: species are
@@ -4260,6 +4438,17 @@ sectors (10). length= the least pixels per hop; the rings are spread
 further when needed so every ring has room for its nodes. Nodes not
 connected to the focus stay where they are.
 
+### `generalizedCore(method='degree', mode='all', weight='weight', name='gcore')`
+
+generalizedCore() gives each node its generalized core number
+(Batagelj and Zaversnik 2002): the largest t such that the node is in
+a group where every member scores at least t on the group's internal
+ties. method: "degree" (the usual k-core), "sum" (sum of the weights of
+ties inside: a weighted core) or "max" (strongest tie inside). mode:
+"all", "in" or "out" (which ties count, for directed networks).
+Stores the core number in gcore (name= another); showOnly(gcore >= t)
+shows the t-core. coreness is the undirected degree version.
+
 ### `geoDistance(name='km', lat=None, lon=None)`
 
 geoDistance() stores each edge's great-circle length in kilometres
@@ -4343,6 +4532,18 @@ highest(degree) is the 10 nodes (or edges) with the largest degree,
 largest first; highest(degree, 5), or highest(degree, 5, seq) within a
 set. Elements without a value are left out.
 
+### `islands(weight='weight', smallest=2, largest=None, name='island')`
+
+islands(weight) finds the islands of a valued network (Zaversnik and
+Batagelj 2004), Pajek's way to find the cohesive parts of a big weighted
+network: an island is a connected group whose internal ties (a spanning
+tree of them) are all stronger than any tie leaving it. With an edge
+field they are line islands; with a node field, vertex islands (every
+member's value above that of any neighbour outside). Islands nest; this
+keeps the largest ones with between `smallest` and `largest` members
+(default: up to a third of the nodes), so each node is in at most one.
+Stores island (0 = the largest, -1 = in none) and returns the islands.
+
 ### `katzCentrality(alpha=None, beta=1.0, name='katz')`
 
 katzCentrality(alpha, beta) gives each node x = alpha A x + beta: the
@@ -4366,6 +4567,13 @@ and stores each node's in the field kcomponent_class (name= another;
 shared by two bicomponents: the field holds the largest. Direction is
 ignored. Exact for k <= 2; for k >= 3 uses networkx's k_components
 (Moody and White), which can be slow on big graphs.
+
+### `keepStrongest(k=3, weight='weight')`
+
+keepStrongest(k) removes every edge that is not among the k strongest
+(by weight) of at least one of its two nodes, Pajek's "all lines except
+k highest per vertex": a quick backbone for dense similarity networks.
+Ties at the k-th weight are kept. undo() brings the edges back.
 
 ### `labelCluster(nodes, value, field='cluster', relabel=True)`
 
@@ -4593,9 +4801,18 @@ countries) and are placed on a map. Such networks are planar (when
 each region is one piece of land), which is why four colours always
 suffice to colour a map. Data: Natural Earth 1:50m, public domain.
 
-### `makeFromPajek(filename)`
+### `makeFromPajek(filename, network=None)`
 
-Replace the current graph with a Pajek .net file (nodes are named pajek<id>).
+makeFromPajek("file.net") replaces the current graph with a Pajek
+network; nodes are named pajek1, pajek2, ... with the file's labels.
+Arcs are directed, edges undirected, line values become `weight`.
+Relation numbers (*Arcs :2 "friend") go into the edge field `relation`;
+a two-mode network (*Vertices 30 10) gets a node field `kind` (1 for the
+first 10 vertices, 2 for the rest), ready for project(kind, 1); time
+intervals like [5-10,12-*] become ranges for showTime and rcontains.
+A Pajek project (.paj) loads its first network (network=2 or
+network="name" picks another) and each partition (INTEGER field) and
+vector (DOUBLE field) with one value per vertex.
 
 ### `makeFromSimilarity(filename, count=5, threshold=None, method='cosine', id=None, columns=None, features=None, values=None, mutual=False)`
 
@@ -4814,6 +5031,20 @@ step a -> b: the edges that go that way (undirected ones, or directed
 a -> b; parallel edges included), or, if there are none, any edge
 joining the two. A step with no edge is skipped.
 
+### `pathfinder(weight='weight', r=inf, q=None, distances=False, name='pathfinder')`
+
+pathfinder(weight) finds the Pathfinder network (PFNET(r, q),
+Schvaneveldt 1990), the backbone used to map co-citation and co-word
+networks: an edge is kept only if no path of at most q edges joins its
+ends more closely. Weights are similarities (stronger = closer, taken as
+distance 1/w; 0 = no tie, never kept) unless distances=true. r sets how a path's length adds up:
+infinity (default) = its longest step, 1 = the sum, 2 = Euclidean; q
+(default: any number of steps) limits the paths compared. Each edge gets
+the boolean field pathfinder (name= another); showOnly(pathfinder)
+shows the backbone. Returns the kept edges. The default (r = infinity,
+any number of steps, undirected) is fast on any size; other settings
+compare all paths and handle up to 1000 nodes.
+
 ### `pauseMessages()`
 
 pauseMessages() stops the messages where they are.
@@ -4844,6 +5075,12 @@ node field rank (higher = above; name= another) and returns it, with
 .agreement: the share of edges that agree with the ladder. alpha > 0
 pulls ranks toward 0 (useful when the network is in pieces).
 
+### `readPartition(filename, name=None)`
+
+readPartition("groups.clu") adds a Pajek partition as an INTEGER node
+field, one value per vertex in Pajek order (pajek1, pajek2, ... for a
+graph from makeFromPajek). name= names the field (default: the file's name).
+
 ### `readSets(filename, item=None, set=None, where=None)`
 
 readSets("go.csv") reads a table with one row per (item, set) pair,
@@ -4851,6 +5088,11 @@ e.g. gene,term, into {set: {items}} for enrichment(). item= and set=
 name the columns (default: the first two); where={"aspect": "process"}
 keeps only matching rows. A row's set may list several, separated by
 ";" or "|".
+
+### `readVector(filename, name=None)`
+
+readVector("sizes.vec") adds a Pajek vector as a DOUBLE node field, one
+value per vertex in Pajek order. name= names the field (default: the file's name).
 
 ### `remove(seq)`
 
@@ -4924,6 +5166,12 @@ transform="log"); transform is "linear", "log", "sqrt" or "rank"
 ### `resizeRandom(field, smallest, largest)`
 
 Give each distinct value of field a random size (or edge width) between smallest and largest.
+
+### `reverseEdges(seq=None)`
+
+reverseEdges() turns every directed edge around (Pajek's Transpose);
+reverseEdges(seq) only those edges. Fields are kept; undirected edges
+stay as they are. Returns the new edges; undo() turns them back.
 
 ### `ricciLayout(iterations=10, length=50)`
 
@@ -5025,6 +5273,17 @@ whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
 
+### `signedClusters(count=2, sign='sign', alpha=0.5, restarts=20, seed=0, name='signed_class')`
+
+signedClusters(count) divides a signed network (an edge field `sign`,
+positive for friendly ties and negative for hostile ones) into `count`
+groups as balanced as possible (Doreian and Mrvar 1996): it minimises
+alpha x (negative ties inside groups) + (1 - alpha) x (positive ties
+between groups), weighted by |sign|, by moving nodes between groups from
+`restarts` random starts. 0 error: a perfectly balanced (count-clusterable)
+network. structuralBalance() is the two-camp test. Stores signed_class
+and returns the groups; the error is printed and kept as .error.
+
 ### `simulateERGM(fit, seed=0)`
 
 simulateERGM(fit) replaces the graph's edges with a network drawn from
@@ -5041,6 +5300,15 @@ Nodes around a circle ordered by field; radius shrinks with outdegree.
 
 sortBy(field) or sortBy(seq, field), smallest first;
 descending=true for largest first.
+
+### `spectralLayout()`
+
+spectralLayout() places the nodes by the eigenvectors of the
+normalised Laplacian with the smallest non-zero eigenvalues (Hall 1970;
+Pajek's Layout/EigenValues): connected nodes land close and clusters
+separate, with no randomness. Each component is laid out on its own,
+then they are packed (binPackLayout). Exact eigenvectors: up to a few
+thousand nodes.
 
 ### `spectrum(matrix='laplacian')`
 
@@ -5124,6 +5392,19 @@ of each. states: the saved states in time order (default: all, in the
 order saved). Terms and estimate= as in ergm. Returns the fit;
 simulateERGM(fit) draws the next step from the current graph.
 
+### `toDirected()`
+
+toDirected() replaces every undirected edge by two directed edges,
+one each way, with the same fields (Pajek's Edges to Arcs). undo()
+goes back.
+
+### `toUndirected(combine='sum', weight='weight')`
+
+toUndirected() makes every directed edge undirected, merging a -> b
+and b -> a (and parallel edges) into one edge whose weight is the
+"sum" (default), "max", "min" or "mean" of theirs (Pajek's Arcs to
+Edges). Other fields come from the first edge. undo() goes back.
+
 ### `travelingSalesman(stops=None, weight='weight', cycle=True)`
 
 travelingSalesman(stops) finds a short route that visits every node
@@ -5143,6 +5424,15 @@ web, otherwise 1 + the mean level of what it eats), `omnivory` (the
 spread of its food's levels: 0 = eats on one level) and `role`
 (basal: eats nothing here; top: nothing eats it; else intermediate).
 Prints a summary and returns the trophic field.
+
+### `twoModeCore(field, k1, k2, name='twomode_core')`
+
+twoModeCore(kind, k1, k2) finds the (k1, k2)-core of a two-mode network
+(Ahmed, Batagelj et al. 2007): the largest part in which every node of the
+first kind (the first value of field, in sorted order) has at least k1
+neighbours and every node of the second at least k2. Ties within a kind
+are ignored. Marks members with the boolean field twomode_core and
+returns them; showOnly(twomode_core) shows the core.
 
 ### `useModel(provider, model=None, url=None)`
 
@@ -5673,18 +5963,25 @@ feedbackEdges(): directed edges that close cycles (back edges of a
 depth-first search, plus self-loops); removing or reversing them leaves
 the directed part acyclic. A small set, not necessarily the smallest.
 
-### `mainPath(name='spc')`
+### `mainPath(name=None, weights='spc', method='local', routes=1)`
 
 mainPath() finds the main path of a citation (or other flow)
 network: the chain of directed edges that the most source-to-sink
-paths run through (Hummon and Doreian's main path analysis, key-route
-variant). Each directed edge gets `spc` (name= another field), its
-search path count as a share of all source-to-sink paths (0..1).
-The path starts at the edge with the highest spc and extends both ways, always along the
-highest-spc edge, to a source and a sink. Edges closing cycles
-(feedbackEdges()) are ignored. Returns the path's nodes and edges.
-In a citation network with edges citing -> cited, it runs from recent
-work back to the field's foundations.
+paths run through (Hummon and Doreian's main path analysis; Batagelj
+2003). Each directed edge gets its traversal weight in a field named
+after weights= (name= another):
+  "spc"   search path count: source-to-sink paths through the edge, as a
+          share of all of them (0..1; the default)
+  "splc"  search path link count: paths from any node to a sink
+  "spnp"  search path node pair: paths from any node to any node
+(splc and spnp are scaled so the largest is 1). method="local" (the
+default) starts at the strongest edge and extends both ways along the
+strongest edge, to a source and a sink (the key-route path);
+routes=k starts from the k strongest edges and joins their paths.
+method="global" finds the source-to-sink path with the largest total
+weight. Edges closing cycles (feedbackEdges()) are ignored. Returns
+the path's nodes and edges. In a citation network with edges citing ->
+cited, it runs from recent work back to the field's foundations.
 
 ### `mixingMatrix(field, show=True)`
 
@@ -6656,6 +6953,20 @@ Save the display as PS (downloaded by the browser): an image of the current view
 ### `exportSVG(filename='guess.svg')`
 
 Save the display as SVG (downloaded by the browser, or added to the zip after startImages()). Vector: the whole graph, not just the visible area.
+
+### `fisheyeLens(on=True, distortion=None, radius=None, mode=None, sizes=None, focus=None)`
+
+fisheyeLens() turns on a graphical fisheye (Sarkar & Brown 1992, as in
+Pajek's FishEye): nodes near the pointer spread apart, those farther
+away crowd together, edges and labels following them. Each node's
+distance from the focus, normalised by the radius, becomes
+(d+1)x/(dx+1) for distortion d (default 3). mode="polar" (default)
+distorts radially, "cartesian" along x and y separately. radius in
+pixels (default 250); 0 distorts the whole view. sizes=true grows
+nodes by the local magnification. focus=a node or (x, y) fixes the
+focus there; otherwise it follows the pointer. Display only: x and y,
+layouts and the selection don't change (a node dragged under the lens
+lands where it is dropped). fisheyeLens(false) turns it off.
 
 ### `getConvexHulls()`
 
@@ -7648,6 +7959,9 @@ between groups, so blocks and nested patterns show; nodes= limits it
 to some nodes. Rows run from the sending node to the receiving one
 for directed edges. Parallel edges add up; an undirected self-edge
 counts 2 on the diagonal (1 if directed), as in the usual definition.
+order="rcm" (reverse Cuthill-McKee) or order="seriation" (spectral, by
+the Fiedler vector) reorder rows and columns so that ties gather near
+the diagonal and blocks show without a field.
 numbers=true writes each cell's value, zeros included (for small
 matrices). rows= and cols= give two sets of nodes for a rectangular
 matrix, e.g. the incidence matrix of a two-mode network:
@@ -8619,6 +8933,12 @@ optimizeLabels(2)
 constantLabelSize()
 ```
 
+**Fisheye lens (focus + context)**
+
+```python
+fisheyeLens(distortion=3, mode="polar")
+```
+
 **Excentric labelling lens**
 
 ```python
@@ -8763,6 +9083,68 @@ expandAll()
 ```python
 egoSplitClusters()
 showOverlaps(ego_classes)
+```
+
+**Pajek networks, projects, partitions and vectors**
+
+```python
+exportPajek('g.paj', partitions=[dept], vectors=[pagerank])
+readPartition('groups.clu')
+```
+
+**Generalized blockmodel (core-periphery)**
+
+```python
+blockmodel(model=[['com','dnc'],['dnc','nul']], restarts=3)
+```
+
+**Brokerage roles (Gould-Fernandez)**
+
+```python
+brokerage(dept)
+```
+
+**E-I index**
+
+```python
+eiIndex(dept)
+```
+
+**Islands in a weighted network**
+
+```python
+islands(weight, smallest=3, largest=30)
+```
+
+**Pathfinder backbone**
+
+```python
+showOnly(pathfinder(weight))
+```
+
+**Weighted or directed cores**
+
+```python
+generalizedCore('sum', weight=weight)
+```
+
+**Signed network: k balanced groups**
+
+```python
+signedClusters(3)
+```
+
+**Combine two graphs**
+
+```python
+combineGraphs('other', 'union')
+```
+
+**Reverse or merge edge directions**
+
+```python
+reverseEdges()
+toUndirected('sum')
 ```
 
 **Fit an ERGM (is it homophily?)**

@@ -227,6 +227,47 @@ shows who it is.
 they're missing from the chart. A corner is a judgement call: the brush
 shows exactly which people your judgement includes.
 
+## Five ways to broker: Gould and Fernandez's roles [Intermediate]{.level}
+
+**You have** groups (departments, factions, firms). **You want** to know not
+just who brokers, but *how*: within their group, for it, or between others.
+
+::: ingredients
+**Ingredients:** `sample.gdf` · `brokerage` · `eiIndex`
+:::
+
+```python
+makeFromGDF("sample.gdf")
+roles = brokerage(dept)
+roles
+eiIndex(dept)
+colorBy(brokerage_liaison, white, red)
+```
+
+**How it works.** Every time someone is the middle of a path a – b – c whose
+ends aren't tied, b brokers. Gould and Fernandez name the role by the three
+people's groups. A *coordinator* brokers inside their own group. An
+*itinerant* (consultant) belongs to another group than the two people it
+connects. A *representative* carries their group's contact out, and a
+*gatekeeper* lets an outsider in (in an undirected network, the two come
+in pairs). A *liaison* connects two groups it doesn't belong to.
+`brokerage(dept)` counts the five roles for every person in fields
+`brokerage_coordinator`, … and the total in `brokerage`. Here v73 brokers
+most (334 paths), in every role; v39 is a pure coordinator, all 134 of
+their paths inside their own department. Across the organisation there are
+about five coordinations for every liaison (2556 against 498): most
+brokering stays inside departments.
+
+`eiIndex(dept)` sums that up as Krackhardt's E-I index, (ties across −
+ties within) / all ties: −0.58 overall, so ties mostly stay inside. It
+also gives every department's index. A department near +1 (dept7, dept18) is
+mostly tied outward, and the node field `ei` does the same per person.
+
+**Pitfalls.** With directed ties (who asks whom), the roles separate:
+representatives send out, gatekeepers take in. Counts grow with the number
+of contacts, so compare people with similar degrees, or divide by the
+number of paths they sit on.
+
 # Cohesive subgroups
 
 ## Cores, cliques and cohesive blocks [Intermediate]{.level}
@@ -434,6 +475,52 @@ colorBy(similarity, white, red)
 **Pitfalls.** Communities and positions answer different questions. A
 position can hold people with no ties to each other at all (the followers
 of one leader), and a community can mix leaders and followers.
+
+## Test a model of positions (generalized blockmodeling) [Advanced]{.level}
+
+**You have** an idea of the structure: two rival factions, a core and its
+periphery, a chain of command. **You want** to know whether the network
+fits it, and who goes where.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `blockmodel` · `collapseBy`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+frLayout()
+factions = blockmodel(model=[["den", "nul"], ["nul", "den"]], density=0.25, restarts=20, name="faction")
+factions
+colorize(faction)
+(faction == 0).size = 14
+```
+
+**How it works.** Generalized blockmodeling (Doreian, Batagelj and
+Ferligoj) starts from a model: for each pair of positions, the kind of
+block of ties allowed between them. Here: two positions, each dense inside
+(`den`, at least a quarter of the possible ties) and no ties between them
+(`nul`). `blockmodel` moves people between positions until the network
+fits the model as well as it can, and reports the *error*, the number of
+ties that would have to be added or removed for a perfect fit. The error
+is 10: the ten friendships that cross the factions. The two positions are
+the club's real split, except for two members, who are near the middle.
+
+Block types: `nul` (no ties), `com` (complete), `reg` (regular: everyone
+in one position has a tie into the other, and is tied from it), `rre` and
+`cre` (every row or every column), `rdo` and `cdo` (one member tied to all),
+`den` (dense) and `dnc` (don't care). A core and its periphery is
+`[["com", "dnc"], ["dnc", "nul"]]`. `model="structural"` and
+`model="regular"` let it choose among null and complete, or null and
+regular blocks. Compare models by their errors.
+
+**Variations.** `collapseBy(faction)` draws the *image*, one node per
+position. Run the same model on a later wave of the network and compare the
+errors.
+
+**Pitfalls.** The search can stop at a good but not the best partition,
+especially with regular blocks: raise `restarts=` and check that the
+answer comes back. The error counts ties, so it grows with the size of the
+network; compare it with the number of ties.
 # Homophily and mixing
 
 ## Do like link to like? [Basic]{.level}
@@ -632,6 +719,23 @@ unbalanced (Dee, Fay, Gus, with one negative tie, and Cy, Dee, Gus, with
 three), and both run through the same tie: Gus–Dee, the one the camps
 can't place.
 
+**Variations.** Davis showed that a network can also be balanced with *more*
+than two camps, if no cycle has exactly one negative tie.
+`signedClusters(count)` (Doreian and Mrvar) looks for the best division
+into `count` groups, minimising negative ties inside groups and positive
+ties between, weighted by `alpha`:
+
+```python
+cl = signedClusters(3, alpha=0.8)
+colorize(signed_class)
+cl.error
+```
+
+With `alpha=0.8`, a negative tie inside a group costs four times as much as
+a positive tie between groups. The best division now puts Gus on his own:
+his friendship with Fay crosses groups (error 0.2), but neither of his
+rivalries sits inside one. With two groups the error is 0.8.
+
 **Pitfalls.** Balance theory predicts which configurations are under
 strain, not that they will change. Real signed networks are rarely
 perfectly balanced; compare the number of unbalanced triangles with what
@@ -661,6 +765,27 @@ labelBy(name)
 **How it works.** `bipartiteLayout(field)` draws the two kinds of nodes in
 two rows and orders each row to reduce crossings, so groups of women who
 attend the same events cluster together.
+
+## The core of a two-mode network [Intermediate]{.level}
+
+**You have** people and events. **You want** the regulars: the people who
+come to many of the events that many of the regulars come to.
+
+```python
+makeFromGDF("southern-women.gdf")
+bipartiteLayout(kind)
+core = twoModeCore(kind, 4, 4)
+showOnly(twomode_core)
+```
+
+**How it works.** The (k1, k2)-core of a two-mode network is the largest
+part in which every event has at least k1 participants and every person at
+least k2 events, both counted inside the core. It's peeled like a k-core:
+anyone who falls short is removed, which may push others below, until
+nothing changes. The order follows the field's sorted values, here events
+first. The (4, 4)-core keeps 14 of the 18 women and the events they share;
+Dorothy, Flora, Olivia and Pearl, who came to few of them, drop out. At
+(5, 5) nothing is left. `showAll()` brings everyone back.
 
 ## Project onto one kind [Intermediate]{.level}
 
@@ -694,6 +819,26 @@ described.
 
 **Variations.** `project(kind, "event")` gives the dual: events tied by the
 women they share, which shows how the social calendar hung together.
+
+A projection is a valued network, and Pajek's tools for valued networks find
+its structure without choosing a threshold:
+
+```python
+makeFromGDF("southern-women.gdf")
+project(kind, "woman")
+frLayout()
+groups = islands(weight, smallest=3, largest=10)
+colorize(island)
+showOnly(pathfinder(weight))
+```
+
+`islands(weight)` finds *line islands*: groups whose internal ties are all
+stronger than any tie leaving them. With weights counting shared events,
+the two islands are Davis's two cliques: Evelyn, Laura, Theresa, Brenda,
+Charlotte, Frances, Eleanor and Ruth, and Nora, Sylvia, Helen, Katherina,
+Myra and Verne. `pathfinder(weight)` keeps only the ties that no chain of
+stronger ties beats, a backbone to draw instead of the hairball, and
+`showAll()` brings the rest back.
 
 **Pitfalls.** Projection makes dense, clique-ridden networks (everyone at one
 event becomes a clique), so degree and clustering in the projection are

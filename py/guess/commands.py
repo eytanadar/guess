@@ -34,9 +34,73 @@ def install(session):
         _load(filename, gdf.read, "GDF")
 
     @cmd
-    def makeFromPajek(filename):
-        """Replace the current graph with a Pajek .net file (nodes are named pajek<id>)."""
-        _load(filename, formats.read_pajek, "Pajek")
+    def makeFromPajek(filename, network=None):
+        """makeFromPajek("file.net") replaces the current graph with a Pajek
+        network; nodes are named pajek1, pajek2, ... with the file's labels.
+        Arcs are directed, edges undirected, line values become `weight`.
+        Relation numbers (*Arcs :2 "friend") go into the edge field `relation`;
+        a two-mode network (*Vertices 30 10) gets a node field `kind` (1 for the
+        first 10 vertices, 2 for the rest), ready for project(kind, 1); time
+        intervals like [5-10,12-*] become ranges for showTime and rcontains.
+        A Pajek project (.paj) loads its first network (network=2 or
+        network="name" picks another) and each partition (INTEGER field) and
+        vector (DOUBLE field) with one value per vertex."""
+        _load(filename, lambda gr, text: formats.read_pajek(gr, text, network), "Pajek")
+
+    def _pajek_fields(fields):
+        if fields is None:
+            return []
+        return [_field(f) for f in (fields if isinstance(fields, (list, tuple)) else [fields])]
+
+    @cmd
+    def exportPajek(filename=None, partitions=None, vectors=None):
+        """exportPajek("graph.net") writes the graph for Pajek: vertices with
+        labels and positions, directed edges as *Arcs and undirected ones as
+        *Edges with their weights (and time ranges). partitions= and vectors=
+        take node fields (one, or a list) and write a Pajek project (.paj)
+        instead, e.g. exportPajek("g.paj", partitions=[cluster], vectors=pagerank).
+        A text field is numbered 1, 2, ... in sorted order. Offered as a download."""
+        parts, vecs = _pajek_fields(partitions), _pajek_fields(vectors)
+        if filename is None:
+            filename = "graph.paj" if parts or vecs else "graph.net"
+        name = os.path.splitext(os.path.basename(filename))[0]
+        _offer(filename, formats.write_pajek(g, parts, vecs, name))
+
+    def _read_values(filename, name, ftype, ext):
+        with open(filename, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        name = name or os.path.basename(filename).rsplit(ext, 1)[0]
+        f = formats.read_pajek_values(g, text, name, ftype)
+        print(f"added node field {f.name} from {os.path.basename(filename)}")
+        return f
+
+    @cmd
+    def readPartition(filename, name=None):
+        """readPartition("groups.clu") adds a Pajek partition as an INTEGER node
+        field, one value per vertex in Pajek order (pajek1, pajek2, ... for a
+        graph from makeFromPajek). name= names the field (default: the file's name)."""
+        return _read_values(filename, name, "INTEGER", ".clu")
+
+    @cmd
+    def readVector(filename, name=None):
+        """readVector("sizes.vec") adds a Pajek vector as a DOUBLE node field, one
+        value per vertex in Pajek order. name= names the field (default: the file's name)."""
+        return _read_values(filename, name, "DOUBLE", ".vec")
+
+    @cmd
+    def exportPartition(field, filename=None):
+        """exportPartition(cluster) writes a node field as a Pajek partition
+        (cluster.clu), in the vertex order exportPajek uses. A text field is
+        numbered 1, 2, ... in sorted order; no value is 0. Offered as a download."""
+        f = _field(field)
+        _offer(filename or f"{f.name}.clu", formats.write_pajek_values(g, f, "partition"))
+
+    @cmd
+    def exportVector(field, filename=None):
+        """exportVector(pagerank) writes a number node field as a Pajek vector
+        (pagerank.vec), in the vertex order exportPajek uses. Offered as a download."""
+        f = _field(field)
+        _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"))
 
     @cmd
     def makeFromGML(filename):

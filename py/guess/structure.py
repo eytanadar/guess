@@ -264,17 +264,31 @@ def install(session):
         return GSet(sorted(uniq.values(), key=lambda e: e._id), "feedback edges")
 
     @cmd
-    def mainPath(name="spc"):
+    def mainPath(name=None, weights="spc", method="local", routes=1):
         """mainPath() finds the main path of a citation (or other flow)
         network: the chain of directed edges that the most source-to-sink
-        paths run through (Hummon and Doreian's main path analysis, key-route
-        variant). Each directed edge gets `spc` (name= another field), its
-        search path count as a share of all source-to-sink paths (0..1).
-        The path starts at the edge with the highest spc and extends both ways, always along the
-        highest-spc edge, to a source and a sink. Edges closing cycles
-        (feedbackEdges()) are ignored. Returns the path's nodes and edges.
-        In a citation network with edges citing -> cited, it runs from recent
-        work back to the field's foundations."""
+        paths run through (Hummon and Doreian's main path analysis; Batagelj
+        2003). Each directed edge gets its traversal weight in a field named
+        after weights= (name= another):
+          "spc"   search path count: source-to-sink paths through the edge, as a
+                  share of all of them (0..1; the default)
+          "splc"  search path link count: paths from any node to a sink
+          "spnp"  search path node pair: paths from any node to any node
+        (splc and spnp are scaled so the largest is 1). method="local" (the
+        default) starts at the strongest edge and extends both ways along the
+        strongest edge, to a source and a sink (the key-route path);
+        routes=k starts from the k strongest edges and joins their paths.
+        method="global" finds the source-to-sink path with the largest total
+        weight. Edges closing cycles (feedbackEdges()) are ignored. Returns
+        the path's nodes and edges. In a citation network with edges citing ->
+        cited, it runs from recent work back to the field's foundations."""
+        wt = str(weights).lower()
+        how = str(method).lower()
+        if wt not in ("spc", "splc", "spnp") or how not in ("local", "global"):
+            raise GuessError('weights should be "spc", "splc" or "spnp"; method "local" or "global"')
+        if int(routes) < 1:
+            raise GuessError("routes should be 1 or more")
+        name = wt if name is None else name
         gr = g()
         back = {e._id for e in feedbackEdges()}
         edges = [e for e in gr._edges_list() if e._directed and e._id not in back and e._n1 is not e._n2]
@@ -297,35 +311,56 @@ def install(session):
                 indeg[e._n2] -= 1
                 if indeg[e._n2] == 0:
                     ready.append(e._n2)
-        before = {}          # paths from any source to n
+        # paths reaching n: from sources only (spc), or starting anywhere (splc, spnp)
+        anywhere_in = wt != "spc"
+        before = {}
         for n in order:
-            before[n] = 1 if not inc[n] else sum(before[e._n1] for e in inc[n])
-        after = {}           # paths from n to any sink
+            before[n] = (1 if anywhere_in or not inc[n] else 0) + sum(before[e._n1] for e in inc[n])
+        after = {}           # paths leaving n: to sinks (spc, splc), or ending anywhere (spnp)
         for n in reversed(order):
-            after[n] = 1 if not out[n] else sum(after[e._n2] for e in out[n])
-        total = sum(before[n] for n in nodes if not out[n]) or 1
+            after[n] = (1 if wt == "spnp" or not out[n] else 0) + sum(after[e._n2] for e in out[n])
+        spc = {e._id: before[e._n1] * after[e._n2] for e in edges}
+        total = (sum(before[n] for n in nodes if not out[n]) if wt == "spc" else max(spc.values())) or 1
         f = gr.addEdgeField(str(getattr(name, "name", name)), DOUBLE, 0.0)
-        spc = {}
         for e in edges:
-            s = before[e._n1] * after[e._n2]
-            spc[e._id] = s
-            f.set(e, s / total)
-        best = max(edges, key=lambda e: (spc[e._id], -e._id))
-        path = [best]
-        n = best._n2
-        while out[n]:
-            e = max(out[n], key=lambda x: (spc[x._id], -x._id))
-            path.append(e)
-            n = e._n2
-        n = best._n1
-        while inc[n]:
-            e = max(inc[n], key=lambda x: (spc[x._id], -x._id))
-            path.insert(0, e)
-            n = e._n1
-        members = [path[0]._n1] + [e._n2 for e in path]
-        print(f"main path: {len(members)} nodes; its strongest link carries "
-              f"{spc[best._id] / total:.0%} of all source-to-sink paths")
-        return GSet(members + path, "main path")
+            f.set(e, spc[e._id] / total)
+        if how == "global":
+            # the source-to-sink path with the largest total weight (longest path in a DAG)
+            gain, via = {}, {}
+            for n in order:
+                best_in = max(inc[n], key=lambda e: (gain[e._n1] + spc[e._id], -e._id), default=None)
+                gain[n] = 0 if best_in is None else gain[best_in._n1] + spc[best_in._id]
+                via[n] = best_in
+            n = max((x for x in nodes if not out[x]), key=lambda x: (gain[x], -x._id))
+            path = []
+            while via[n] is not None:
+                path.insert(0, via[n])
+                n = via[n]._n1
+            members = [path[0]._n1] + [e._n2 for e in path]
+            print(f"global main path ({wt}): {len(members)} nodes, total weight {gain[members[-1]] / total:.3g}")
+            return GSet(members + path, "main path")
+        picked = []
+        for best in sorted(edges, key=lambda e: (-spc[e._id], e._id))[:int(routes)]:
+            path = [best]
+            n = best._n2
+            while out[n]:
+                e = max(out[n], key=lambda x: (spc[x._id], -x._id))
+                path.append(e)
+                n = e._n2
+            n = best._n1
+            while inc[n]:
+                e = max(inc[n], key=lambda x: (spc[x._id], -x._id))
+                path.insert(0, e)
+                n = e._n1
+            picked += [e for e in path if e not in picked]
+        members = list(dict.fromkeys(x for e in picked for x in (e._n1, e._n2)))
+        top = max(spc.values()) / total
+        if wt == "spc":
+            print(f"main path: {len(members)} nodes; its strongest link carries {top:.0%} of all source-to-sink paths"
+                  + (f" ({routes} key routes)" if int(routes) > 1 else ""))
+        else:
+            print(f"main path ({wt}): {len(members)} nodes" + (f" ({routes} key routes)" if int(routes) > 1 else ""))
+        return GSet(members + picked, "main path")
 
     @cmd
     def transitiveReduction(name="redundant"):
