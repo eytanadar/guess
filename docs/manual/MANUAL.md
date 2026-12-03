@@ -133,6 +133,9 @@ There are several ways in:
   explains, with pictures, everything the mouse does.
 - **Search** (or **Cmd/Ctrl+K**) is a command palette. Type a few letters to
   find commands, examples, menu actions, nodes and fields.
+
+  ![The command palette (Cmd/Ctrl+K), searching for "lay".](img/palette.png){width=85%}
+
 - `help(colorize)` in the console prints the documentation of a command.
   `help()` alone opens the help panel.
 - Hovering over a command name in the console shows its documentation. Typing
@@ -1558,6 +1561,8 @@ makeErdosRenyiRandom(400, 0.009)
 averageClustering()
 ```
 
+![Four generators, each graph's largest component laid out with forceAtlas2Layout(), coloured by degree (by block for the block model).](img/randomgraphs.png){width=85%}
+
 To compare with a random network that has *the same degrees*, use the
 configuration model: each node gets as many stubs (half-edges) as its
 degree, and the stubs are paired at random. It keeps self-loops and repeated
@@ -1618,6 +1623,8 @@ mixingMatrix(dept)                        # edges between each pair of departmen
 louvainClusters()
 compareClusters(louvain_class, dept)   # do the communities match departments?
 ```
+
+![bridges() in red and cutNodes() enlarged, on the sample graph's largest component.](img/structure.png){width=70%}
 
 Some measures from the textbook literature (Newman, *Networks*, ch. 7):
 
@@ -1871,6 +1878,8 @@ expand(dept3group)
 
 A meta-node's size reflects how many nodes it holds, and double-clicking it
 expands it.
+
+![collapse(dept == 'dept1', 'dept1'): department 1 as one meta-node.](../../web/public/help/expand.png){width=60%}
 
 \newpage
 
@@ -2141,6 +2150,8 @@ for e in g.edges: e.p = random.uniform(0.35, 0.95)   # each edge's probability
 h = netHOPs(p, samples=50, speed=1)
 ```
 
+![Four of the sampled versions of the karate club, with hulls around the matched communities. The same community keeps its colour from version to version.](img/nethops.png)
+
 The probability can be an edge field, a number, or a function of an edge.
 Without one, `netHOPs` uses a field named `probability`, `prob` or `p`, or
 `weight` if its values lie between 0 and 1.
@@ -2219,6 +2230,8 @@ The rows' order suits the encoding:
 
 To choose the order yourself, use `order="value"` or `order="count"`, and
 `reverse=true` to turn it around: `legendFor(dept, order="value")`.
+
+![Colour (`colorize(tier, palette='Blues')`), size and shape legends. The tiers run light to dark, `tier10` last.](img/legends.png){width=75%}
 
 `GradientLegend(start, end, min, max)` makes a fixed colour ramp, and a fifth
 argument adds tick marks. For full control, build one yourself:
@@ -2649,6 +2662,10 @@ the change you meant:
 - **Editing values.** After `scatterLayout(x, y)`, dragging a node changes its
   two fields.
 
+![Alt/Option-drag between two nodes adds an edge.](../../web/public/help/edge.png){width=55%}
+
+![After scatterLayout(cost, value), dragging a node changes its two fields.](../../web/public/help/scatter.png){width=55%}
+
 ![After circleLayout(), a dragged node slides around the ring and the others make room.](../../web/public/help/ring.png){width=60%}
 
 Each of these drops appears in the console as a visible command (for
@@ -2695,6 +2712,10 @@ pressed tool is drawn in the accent colour.
   nodes, so quick lassos can overlap.
   Cmd/Ctrl-drag, or clicking a node, adds to the last cluster. *Colour by
   it* runs `colorize(cluster)`; *Done* or Esc ends the tool.
+
+![The Path tool: two clicks colour a shortest path.](../../web/public/help/path.png){width=55%}
+
+![The Heat tool: distance from the clicked node, red near it to blue far away.](../../web/public/help/heat.png){width=55%}
 
 Each click runs a command in the console
 (`shortestPath(v1, v14).color = "#e8384f"`, `heatMap(v3)`,
@@ -2783,6 +2804,8 @@ such as saving, exporting, loading a graph or starting a timer, aren't
 underlined. *View → Console → Editable values in the last command* turns this
 off.
 
+![Clicking 100 in the last command opens a slider over freq's range. Each move re-runs the cell in place.](img/livecell.png){width=75%}
+
 Long results print compactly: a set of many groups (`groupBy(dept)`, the
 communities from `louvainClusters()`) shows as a list of groups, each folded
 to its label and first member, `[[dept0: v1, … +27 more], [dept1: v2, … +42
@@ -2854,6 +2877,8 @@ functions too. GUESS decides when the line runs: if the value after `>>`
 isn't a format (after `count = 3`, say), `>>` is Python's shift as usual.
 In an f-string a formatted value shows as that format's text:
 `f"{highest(degree, 3) >> count} nodes"` is `3 nodes`.
+
+![Hovering v128 in the output of dept == 'dept3' highlights it on the graph.](../../web/public/help/output.png){width=60%}
 
 **Code and graph, linked.** The console and the graph point at each other:
 

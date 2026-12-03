@@ -398,11 +398,14 @@ const SHOTS = {
   legends: async () => {
     await run([
       "Node.role = ''",
-      "for n in g.nodes: n.role = ['staff', 'engineer', 'manager', 'director'][min(3, n.totaldegree // 4)]",
-      "colorize(dept, palette='Blues')",
+      "Node.tier = ''",
+      "for n in g.nodes:",
+      "    n.role = ['staff', 'engineer', 'manager'][int(n.name[1:]) % 3]",
+      "    n.tier = 'tier%d' % (1 + min(9, n.totaldegree // 2))",
+      "colorize(tier, palette='Blues')",
       "resize(totaldegree, 5, 40)",
       "shapeBy(role)",
-      "legendFor(dept)",
+      "legendFor(tier)",
       "legendFor(totaldegree, encoding='size')",
       "legendFor(role, encoding='shape')",
       "center()",
@@ -427,7 +430,7 @@ const SHOTS = {
       "h = netHOPs(p, samples=20, speed=1, hulls='hull')", "h.pause()"].join("\n"), 1500);
     const parts = [];
     for (const k of [0, 1, 2, 3]) {
-      await run(`h.show(${k})\ncenter()`, 1200);
+      await run(`h.show(${k})\nclearDrawings()\ncenter()`, 1200);
       parts.push([`version ${k + 1}`, await tight(20)]);
     }
     saveData(await grid(parts, 4), "nethops", 1400);
@@ -442,7 +445,7 @@ const SHOTS = {
     const parts = [];
     for (const cmd of ["makeErdosRenyiRandom(100, 0.04)", "makeWattsStrogatz(100, 4, 0.05)",
                        "makeBarabasiAlbertRandom(5, 2, 100)", "makeBlockModel([30, 30, 30], 0.3, 0.01)"]) {
-      await run(`${cmd}\ncolorize(${cmd.startsWith("makeBlock") ? "block" : "totaldegree"})\nforceAtlas2Layout()`, 500);
+      await run(`${cmd}\n${GIANT}\ncolorize(${cmd.startsWith("makeBlock") ? "block" : "totaldegree"})\nforceAtlas2Layout()`, 500);
       await settle();
       await run("center()", 900);
       parts.push([cmd, await tight(20)]);
