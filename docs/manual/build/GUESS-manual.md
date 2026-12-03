@@ -1018,9 +1018,12 @@ communities, `ciseLayout(louvain_class)` puts each on its own circle.
 ![Nine layouts of the sample graph's largest component, coloured by department.](img/layouts.png)
 
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
-screen. `bestLayout()` (*Layout → Pick the best layout*) tries several
-layouts from the current positions, measures each, keeps the best and prints
-a table of all of them:
+screen. `bestLayout()` tries several layouts from the current positions,
+measures each, keeps the best and prints a table of all of them. From the
+menu, *Layout → Pick the best layout…* first asks which layouts to try: the
+usual seven are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
+DrL and others) can be added. Every layout tried is kept: click its name in the table (or
+type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 
 | measure | what it counts | better |
 |---|---|---|
@@ -1915,6 +1918,90 @@ showAll()
 generalizedCore("sum", weight=freq)       # cores by total frequency
 cp = blockmodel(model=[["com", "dnc"], ["dnc", "nul"]], restarts=3, name="core")
 cp                                        # a dense core and its periphery, with the error
+```
+
+**Methods from SNAP.** From the Stanford Network Analysis Platform (SNAP,
+Leskovec et al.; BSD licence), ported to Python:
+
+- `localCommunity(seeds)`: the best-separated group around one or more
+  nodes, without clustering the whole graph. A random walk that keeps
+  returning to the seeds ranks nearby nodes, and the size with the lowest
+  conductance (the share of the group's ties that leave it) is kept; the
+  chart shows conductance at every size. `motif="triangle"` keeps triangles
+  together instead of edges.
+- `motifCensus(size=3 or 4)`: counts every connected pattern of three or
+  four nodes and compares it with degree-preserving rewirings (z-scores).
+  Pointing at a count highlights the nodes in those patterns.
+- `keyPlayers(k, goal=)`: the k nodes that together reach the most others
+  (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
+  that are closest to everyone (`"closeness"`) (Borgatti's key player problem).
+- `rolxRoles()`: soft, explained structural roles (RolX). Each node's main
+  role is in `rolx`, its share of each role in `rolx0`, `rolx1`, …, and each
+  role is described by the counts where its members stand out ("high
+  degree, low clustering"). `roleClusters` groups by GraphWave signatures
+  instead, with no explanation.
+- `statsOverTime(field)`: nodes, edges, density, giant component, effective
+  diameter and clustering as the network grows along a time field (or over
+  saved states), with the densification exponent. `hopPlot()` and
+  `effectiveDiameter()` measure how quickly the network is reached in hops.
+- `temporalMotifs(time, delta)`: the 36 patterns of three time-stamped events
+  among two or three nodes within `delta` (Paranjape et al.): ping-pongs,
+  cycles, stars. `trackCommunities(field)` follows a clustering across saved
+  states: births, deaths, merges and splits, with a stable id in
+  `community_track`.
+- `makeForestFire(n)`: the forest fire model of growing networks;
+  `sampleGraph(n, method=)` opens a sample of a large graph in a new tab;
+  `inferNetwork(cascades)` infers who infected whom from infection times
+  alone (NetInf, or `model="netrate"` for transmission rates), in a new tab.
+- `kronFit()` and `magFit()` fit a Kronecker graph or a Multiplicative
+  Attribute Graph to the network and compare a generated copy with it;
+  `makeKronecker(fit)` and `makeMAG(fit)` generate from a fit or from
+  parameters you give.
+- `bigclamClusters()`: overlapping communities with a strength of
+  membership for every node in every community (BigCLAM), stored as
+  `bigclam_classes` for `showOverlaps` and as strengths `bigclam0`, `bigclam1`, ….
+  `cesnaClusters(fields)` also learns from node fields and names each
+  community by the values that characterise it; `codaClusters()` finds
+  directed communities and says whether each is cohesive or a group of
+  senders aimed at a group of receivers. Leave out `count` to choose it by
+  cross-validation (slower).
+- `motifClusters(motif, count)`: spectral clustering that cuts as few motifs
+  as possible: `"triangle"`, directed `"M1"`–`"M13"` (`"M5"` is the
+  feed-forward loop) or `"bifan"` (Benson, Gleich and Leskovec). `ncpPlot()`
+  plots the best conductance at every community size: whether the network
+  has real communities, and how big.
+- `cascadesFromEvents(events, window)`: chains events at neighbouring nodes
+  within `window` into cascades, with a table of their sizes, depths and
+  durations; `.times` feeds `inferNetwork`. `fitEpidemic(cases)` fits a
+  well-mixed SIR or SEIR model to daily counts and reports R0 (give
+  `population=` for case lists).
+- `sharedItemGroups(field, members, items)`: groups of members who all share
+  the same items (accounts on the same phones and addresses), the maximal
+  complete two-mode cores (trawling). `signedTriads()` counts the triangles
+  of a signed network against chance (balance theory), or with
+  `test="status"` asks whether positive links point up a hierarchy.
+- More generators: `makeRMat`, `makeGeoPrefAttach`, `makeRandomBipartite`,
+  `makeHierarchical` (the Ravasz-Barabási network, whose clustering falls as
+  1/degree) and `makeRandomRegular`.
+
+```python
+localCommunity(v73)                       # v73's group: marks the field local
+motifCensus(size=4, trials=5)             # diamonds and cliques far above chance
+keyPlayers(5, goal="fragment")            # five people whose loss splits the network most
+r = rolxRoles()
+r.explain                                 # what each role stands for
+effectiveDiameter()
+bigclamClusters(count=12)
+showOverlaps(bigclam_classes)
+motifClusters("triangle", count=4)
+```
+
+```python
+kf = kronFit()                            # a 2x2 initiator for the sample graph
+makeKronecker(kf, isolates=false)         # a Kronecker graph like it
+makeForestFire(300)
+statsOverTime(born, steps=6)              # densification as the fire spreads
+makeFromGDF("sample.gdf")                 # back to the sample graph
 ```
 
 ## 7.8 networkx from the console
@@ -3926,7 +4013,9 @@ edgeOrthogonality):
 weights={"crossings": 3, "overlaps": 0} (the others keep their
 defaults), or a measure's name to
 rank by that alone: weights="stress".
-apply=false only compares: the graph stays as it was.
+apply=false only compares: the graph stays as it was. Every layout
+tried is kept as a saved state named after it, so morph("kkLayout()")
+(or clicking its name in the table) goes back to it.
 tries= runs each layout that many times, the first from the current
 positions and the others from random ones, and keeps its best run.
 Columns: time (seconds) and displacement (how far the layout moved
@@ -3950,6 +4039,23 @@ length= the natural edge length; iterations= steps; cosine= and sine=
 scale the two extra forces (0 turns one off: both 0 is the plain
 spring layout). It suits small graphs (the paper drew 10-50 nodes);
 crossings are checked between every pair of edges.
+
+### `bigclamClusters(count=None, seed=0, name='bigclam', minStrength=None)`
+
+bigclamClusters() finds overlapping communities with BigCLAM (Yang
+& Leskovec 2013, ported from SNAP): every node gets a strength of
+membership in every community, and two nodes are likelier to be
+linked the more communities they share strongly (P = 1 -
+exp(-sum of products of strengths)). A node is in a community when
+its strength there exceeds sqrt(-log(1 - density)) (minStrength=
+another cut). count: how many communities to fit; None chooses it by
+hiding some edges and keeping the count that predicts them best
+(slower). Stores bigclam_classes ("0;2"), bigclam_count and the raw
+strengths bigclam0, bigclam1, ... (0 = none; name= another prefix);
+returns the communities, largest first (members strongest first).
+showOverlaps(bigclam_classes) draws them; resize(bigclam0) shows
+one community's core. Direction and weights are ignored. seed=None
+varies the result.
 
 ### `blockmodel(count=None, model='structural', restarts=10, seed=0, name='block', density=0.5)`
 
@@ -4016,6 +4122,32 @@ Undirected edges count both ways. Each role goes into a node field
 brokerage_coordinator, ... (name= another prefix), with the total in
 brokerage. Returns a table of the nodes with any brokerage, most first.
 
+### `cascadesFromEvents(events, window, name='cascade', minSize=2, show=True)`
+
+cascadesFromEvents(events, window) finds cascades in a log of
+events (posts, purchases, calls, infections): an event at node v
+follows an event at a neighbour u (an edge u - v, or u -> v when
+directed) that happened before it, at most `window` earlier
+(0 < t_v - t_u <= window); chains of such events form a cascade
+(SNAP's CascGraph / CascFind; Leskovec et al. 2007). Events can be:
+  a node field              one event per node (blank or negative: none)
+  [(node, time), ...]       several events per node allowed
+  [(item, node, time), ...] item = what spread (a meme, a product, a
+                            URL): only events of the same item chain
+  [(item, node, time, src)] src = the node it replied to / reshared
+                            from: follows src's event instead of
+                            the graph (no edge needed; None = graph)
+  "events.csv"              rows node,time or item,node,time[,source]
+Nodes are nodes or names. Cascades with fewer than minSize (2)
+events are left out. Stores `cascade` on nodes (0 = largest; -1 =
+none; a node in several takes the largest) and `cascade_edge` on
+the edges events travelled along. Prints a table (size = nodes,
+events, depth = longest chain of hops, duration, start node; point at
+a row to see the cascade), charts the size distribution, and returns
+the cascades, largest first, each a set of its nodes and edges;
+.times is [{node: time}, ...] for inferNetwork(c.times) to guess who
+passed it to whom without the graph. Time grows with events x degree.
+
 ### `center(*d)`
 
 center() fits the whole graph; center(seq) zooms to the given elements.
@@ -4032,9 +4164,43 @@ few rings. group= a node field keeps each group in its own angular
 sector, shrink= degrees of gap between sectors (10); length= pixels
 per hop (sets the overall size).
 
+### `cesnaClusters(fields, count=None, alpha=0.5, seed=0, name='cesna', minStrength=None)`
+
+cesnaClusters(fields) finds overlapping communities from the links
+and from node attributes together, with CESNA (Yang, McAuley &
+Leskovec 2013, ported from SNAP): like bigclamClusters, but each
+community also predicts attributes (a logistic model per attribute),
+so nodes that share attributes are drawn together and each community
+is described by the attributes it raises. fields: node fields, e.g.
+cesnaClusters([dept, jobfun]); text fields become one yes/no
+attribute per value (dept=sales), true/false fields stay as they
+are, numbers become "above the median". alpha (0-1, default 0.5):
+the weight of the attributes against the links. Stores cesna_classes,
+cesna_count and strengths cesna0, cesna1, ... (name= another prefix);
+prints and labels each community with its most characteristic
+attributes. count=None chooses the number of communities by
+cross-validation (slower).
+
 ### `clearMessages()`
 
 clearMessages() removes every message.
+
+### `codaClusters(count=None, seed=0, name='coda', minStrength=None)`
+
+codaClusters() finds communities in a directed network with CoDA
+(Yang, McAuley & Leskovec 2014, ported from SNAP): each node gets a
+sending and a receiving strength for every community, and u -> v is
+likelier the more u sends to communities v receives in. A community
+can be cohesive (its senders are its receivers: a group that talks
+among itself) or 2-mode (senders differ from receivers: fans and
+stars, buyers and sellers). A node is a sender (receiver) of a
+community when its strength exceeds sqrt(-log(1 - density));
+minStrength= another cut. Stores coda_classes (communities a node
+sends or receives in), coda_count, and strengths coda_out0,
+coda_in0, ... (name= another prefix); prints each community's kind,
+senders and receivers; returns the communities, largest first.
+Undirected edges count both ways. count=None chooses the number by
+cross-validation (slower).
 
 ### `collapseMotifs(kind='fan', smallest=3)`
 
@@ -4204,6 +4370,15 @@ another matter.
 
 edgeData(field, ...) or edgeData(edges, field, ...): one row per edge
 (`name` is "a-b"), with `_edge`, the edge's id, for linking.
+
+### `effectiveDiameter(q=0.9, samples=None)`
+
+effectiveDiameter() is the number of hops within which 90% (q=0.9)
+of the connected pairs of nodes lie, interpolated between whole hops
+(Leskovec, Kleinberg, Faloutsos 2005; SNAP's definition). Less
+sensitive to a few long paths than the diameter. From every node, or
+`samples` random ones (by default 1000 when there are over 2000
+nodes). Direction is ignored.
 
 ### `effectiveDistance(node, weight='weight', name='eff_distance')`
 
@@ -4402,6 +4577,30 @@ collapseMotifs(kind) replaces each with one meta-node.
 
 The nodes among the members of a (possibly mixed) set.
 
+### `fitEpidemic(cases=None, model='SIR', population=None, kind='incidence', show=True, seed=0)`
+
+fitEpidemic(cases) fits a compartmental epidemic model to an
+outbreak's curve by least squares, assuming a well-mixed population
+(everyone equally likely to meet everyone: compare with spread() and
+outbreaks() on the contact network, where clusters and hubs bend the
+curve). Cases can be:
+  [3, 5, 9, ...]       counts per day (day 0 first)
+  {day: count}         missing days count 0
+  a node field         onset days, counted per day (e.g. onset, or
+                       infected_at after spread(); negative = never)
+  nothing              infected_at from the last spread()
+kind="incidence" (default): new cases per day; "prevalence": number
+currently infected each day. model="SIR" (beta = transmission rate,
+gamma = recovery rate per day) or "SEIR" (+ sigma = 1 / mean latent
+period; cases counted when infected). population: N, by default the
+number of nodes for a node field; for counts, estimated too (poorly
+determined until the curve has turned). The fit starts at the first
+case, with I0 (fitted) infected. Prints the parameters and
+R0 = beta / gamma, plots observed vs fitted, and returns them
+(.beta .gamma .sigma .R0 .I0 .N .rmse .fitted). Note the rates are
+per day of a continuous model, not spread()'s chances per contact
+per step. A few seconds for a few hundred days (SNAP's sir.cpp).
+
 ### `fitNodesToLabels(seq=None, padding=4)`
 
 fitNodesToLabels() puts each node's label inside it (labelpos =
@@ -4533,6 +4732,53 @@ highest(degree) is the 10 nodes (or edges) with the largest degree,
 largest first; highest(degree, 5), or highest(degree, 5, seq) within a
 set. Elements without a value are left out.
 
+### `hopPlot(samples=None, show=True)`
+
+hopPlot() plots, for each number of hops h, the share of (node,
+node) pairs that are within h hops of each other (each node counts
+itself at h = 0, as in SNAP), from a breadth-first search from every
+node, or from `samples` random nodes (by default 1000 when there are
+over 2000 nodes). The curve flattens at the share of pairs that are
+connected at all; the effective diameter (printed) is where it reaches
+90% of that. Direction is ignored. Returns [(h, share), ...].
+
+### `inferNetwork(time, model='netinf', edges=None, alpha=1.0, delay='exponential', horizon=None, name='inferred')`
+
+inferNetwork(cascades) guesses who infected whom (or who copied
+whom) from nothing but when each node was infected, in many
+cascades (outbreaks, rumours, adoptions, citations of one idea). It
+opens a new tab, `name` ("inferred"), with the current graph's nodes
+(and any new names in the data) and the inferred directed edges, from
+likely infector to infected, with `weight` (see below) and `rank`
+(1 = strongest). Cascades can be:
+  a node field             one cascade: infected_at from spread()
+                           (missing or negative = never infected)
+  [field1, field2, ...]    one cascade per field
+  [{v1: 0, v7: 2.5}, ...]  one dict of node (or name) -> time per cascade
+  [(c, node, time), ...]   events; c names the cascade
+  "events.csv"             rows cascade,node,time (or node,time: one cascade)
+A node can be in many cascades; only the earliest time in each counts.
+Models:
+  "netinf"   (default) NetInf (Gomez-Rodriguez, Leskovec & Krause
+             2010): greedily adds the edges that best explain every
+             cascade as a tree, each infection blamed on its likeliest
+             earlier infector. edges= how many (default: as many as
+             nodes seen in the cascades). weight = the edge's gain in
+             log-likelihood when it was added
+  "netrate"  NetRate (Gomez-Rodriguez, Balduzzi & Schoelkopf 2011):
+             a transmission rate for every pair, the convex maximum
+             likelihood that also uses who was NOT infected (until the
+             cascade's last infection, or its first + horizon: give
+             the observation window when you know it, it helps).
+             weight = the rate (expected transmissions per unit of
+             time); keeps the edges= highest rates (same default)
+delay: how long transmission takes, "exponential" (default; alpha is
+the rate, 1 / the mean delay), "powerlaw" (alpha > 1 the exponent) or
+"rayleigh". Only infections strictly later than the infector count.
+If the graph you came from has edges, says how many inferred edges
+it contains (precision) and how many of its edges were found (recall).
+A few hundred nodes and cascades take seconds.
+
 ### `islands(weight='weight', smallest=2, largest=None, name='island')`
 
 islands(weight) finds the islands of a valued network (Zaversnik and
@@ -4575,6 +4821,41 @@ keepStrongest(k) removes every edge that is not among the k strongest
 (by weight) of at least one of its two nodes, Pajek's "all lines except
 k highest per vertex": a quick backbone for dense similarity networks.
 Ties at the k-th weight are kept. undo() brings the edges back.
+
+### `keyPlayers(k, goal='reach', name='key')`
+
+keyPlayers(5) picks a set of k nodes that together matter most
+(Borgatti's key player problem, 2006), greedily one at a time as SNAP's
+MaxCPGreedyBetter does: each pick is the node that improves the set's
+score most. goal="reach" (default): reach the most nodes in one step
+(the set plus its neighbours: group degree, e.g. who to tell so news
+spreads). goal="fragment": break the network apart the most when the
+set is removed, scored by the share of the remaining node pairs that
+can no longer reach each other (Borgatti's F; 1 = all cut off). goal=
+"closeness": be close to everyone, scored by the average of
+1/distance from the set to each other node (0 if unreachable), and
+reports the average distance. Marks the set in the field key (name=
+another) and returns its nodes in the order chosen. Direction is
+ignored. reach and fragment handle tens of thousands of nodes (fragment
+recomputes the cut points for each pick: about k x a second per
+100,000 edges); closeness needs a full distance table and stops at
+5,000 nodes.
+
+### `kronFit(size=2, iterations=50, samples=20, warmup=None, seed=0)`
+
+kronFit() fits a stochastic Kronecker graph to the graph (KronFit,
+Leskovec et al. 2010): a small size x size initiator matrix whose
+k-th Kronecker power gives every pair of the size^k nodes its
+probability of an edge (the graph is padded with isolated nodes up
+to the next power of size, as SNAP does). The fit climbs the
+log-likelihood by gradient steps, averaging over ways of matching the
+graph's nodes to the model's (sampled by Metropolis node swaps);
+samples= batches of swaps averaged per step, warmup= batches before
+each (default: about 10 tries per node).
+A cell 0 near 1 with small others means a core-periphery hierarchy.
+Returns the fit (fit.initiator, fit.loglik) and shows the graph
+against one generated from it; makeKronecker(fit) generates more.
+Undirected edges count both ways. Ported from SNAP (BSD, Leskovec).
 
 ### `labelCluster(nodes, value, field='cluster', relabel=True)`
 
@@ -4621,6 +4902,25 @@ nodes and edges, edges as straight lines between node centres):
 bestLayout() uses these to compare layouts, and adds displacement (how
 much each layout changed the shape you started from) and time.
 
+### `localCommunity(seeds, alpha=0.15, motif=None, name='local')`
+
+localCommunity(v1) finds the best-separated group of nodes around one
+or more seed nodes (a node, a list or a set): a random walk that keeps
+jumping back to the seeds (approximate personalized PageRank,
+Andersen, Chung & Lang 2006) ranks the nearby nodes, then the group
+is grown one node at a time in that order and the size with the lowest
+conductance (edges leaving the group / edges touching it; low = well
+separated) is kept, as in Leskovec et al.'s network community
+profile (2009). alpha is the chance of jumping back at each step:
+larger keeps the community smaller and tighter. motif="triangle"
+weights each edge by the triangles it is in and minimises triangle
+conductance instead (MAPPR, Yin, Benson, Leskovec & Gleich 2017), so
+the group cuts as few triangles as possible; the seeds must then be in
+a triangle. Marks the members in the field local (name= another),
+charts conductance against group size, and returns the members.
+Direction is ignored. Seeds in different parts of the network give
+one combined group.
+
 ### `lombardiEdges(iterations=300, maxAngle=70)`
 
 lombardiEdges() turns the edges into circular arcs, without moving
@@ -4656,6 +4956,20 @@ with one edge are always perfect (Chernobelskiy et al., GD 2011).
 
 lowest(degree, 5): the 5 with the smallest degree, smallest first
 (see highest).
+
+### `magFit(attributes=4, iterations=20, estep=3, seed=0)`
+
+magFit(attributes=4) fits a Multiplicative Attribute Graph model (Kim
+& Leskovec 2012): every node has `attributes` hidden yes/no
+attributes, attribute l being 1 with probability mu_l, and a node
+links to another with probability the product over attributes of
+theta_l[its value][the other's value], so each attribute can make
+like link to like (large diagonal) or form a core and periphery.
+Fitted by variational EM in the spirit of SNAP's MagFit (a simpler
+mean-field version; see the manual). Returns the fit (fit.mu,
+fit.thetas, fit.loglik, a lower bound on the log-likelihood) and
+shows the graph against one generated from it; makeMAG(fit)
+generates more. Undirected edges count both ways.
 
 ### `makeBlockModel(sizes, p_in, p_out=None, seed=0, layout=True)`
 
@@ -4703,6 +5017,22 @@ about w_i: the Chung-Lu model, the configuration model's cousin with
 independent edges (Newman, Networks, section 12.1.2). weights can be a
 node field of the current graph. No self-loops or repeated edges. The
 node field `expected` keeps w. layout=false skips the layout.
+
+### `makeForestFire(n, forward=0.37, backward=0.32, seed=0, directed=True, layout=True)`
+
+makeForestFire(n) grows a network by the forest fire model
+(Leskovec, Kleinberg & Faloutsos 2005; ported from SNAP): each new node
+picks a random existing node as its ambassador and links to it, then
+"burns" outwards: from every node reached it follows a random number of
+that node's out-links (geometric, mean forward / (1 - forward)) and
+in-links (mean backward / (1 - backward)) to nodes not yet reached,
+and links to every node the fire reaches. Like real networks it gets
+heavy-tailed degrees, communities and densification (edges grow faster
+than nodes, so the mean degree rises) with a shrinking diameter.
+forward=0.37, backward=0.32 are the paper's values; higher values give
+much denser graphs. Edges point from the new node to the old one
+(directed=false makes them undirected). The field `born` gives every
+node's and edge's arrival step, so revealUpTo(step) replays the growth.
 
 ### `makeFromCalls(target)`
 
@@ -4856,6 +5186,23 @@ project(kind, "author"). a= and b= name the columns (default: the
 first two); weight= names a numeric column to use as edge weight.
 Repeated rows add to the weight.
 
+### `makeGeoPrefAttach(n, m, radius, seed=0)`
+
+makeGeoPrefAttach(n, m, radius) grows a network in space by
+geometric preferential attachment (Flaxman, Frieze & Vera 2006; ported
+from SNAP): nodes arrive one at a time at random places in the unit
+square, and each links to m of the earlier nodes within distance
+radius, picked with probability proportional to their degree + 1
+(fewer if fewer are that close; a node with none nearby stays alone).
+You get hubs, like preferential attachment, but only local ones:
+degrees are heavy-tailed while every edge is short, as in road,
+wireless or neighbourhood networks. Nodes are drawn where they landed
+(x, y), so the picture shows the geometry. (SNAP puts the points on a
+sphere to avoid edge effects; nodes near the square's border here have
+fewer neighbours.) `born` gives each node's and edge's arrival step,
+so revealUpTo(step) replays the growth. Each step compares the new node
+with all earlier ones: 10,000 nodes take a few seconds.
+
 ### `makeGrowingNetwork(n, m=2, gamma=1.0, a=1.0, extra=0.0, remove=0.0, seed=0, layout=True)`
 
 makeGrowingNetwork(n, m, gamma, a) grows an undirected network one node
@@ -4871,6 +5218,36 @@ has a `born` step; removed edges stay in the graph, hidden, with the
 step they were removed in `died` (-1 for edges still there), so
 revealUpTo(step) replays additions and removals.
 
+### `makeHierarchical(levels=3)`
+
+makeHierarchical(levels) builds the Ravasz-Barabasi deterministic
+hierarchical network (Ravasz & Barabasi 2003; ported from SNAP's
+GenBaraHierar), with 5^levels nodes: start from a module of 5 (a hub
+joined to a ring of 4), make 4 copies of it and link the outer nodes
+of the copies to the original hub; make 4 copies of those 25, link
+the nodes that are outer at every level to the main hub; and so on.
+Degrees follow a power law, yet clustering stays high, and the
+clustering of a node falls with its degree as C(k) ~ 1/k: hubs join
+modules that aren't otherwise linked. Try
+plotScatter(degree, clustering). Fields: `module` (which 5-node module,
+0, 1, ...) and `level` (0 for outer nodes, 1 for a module's hub, 2 for
+the hub of 25, ..., levels for the main hub nd0). Drawn as the paper's
+nested squares. levels runs from 1 to 6 (15,625 nodes).
+
+### `makeKronecker(initiator, k=None, seed=0, directed=None, isolates=True, layout=True)`
+
+makeKronecker([[0.9, 0.5], [0.5, 0.1]], 8) replaces the graph with a
+stochastic Kronecker graph of 2^8 nodes: the initiator's 8th Kronecker
+power gives each pair of nodes its edge probability. Edges are placed
+one at a time as in SNAP's KronGen: about sum(initiator)^k of them
+(half that many when undirected), each found by descending k levels,
+choosing a cell of the initiator in proportion to its value; repeats
+and self-loops are drawn again. initiator can be a kronFit(...)
+result, which also gives k and the direction by default. directed
+defaults to true for a matrix. isolates=false leaves out the nodes no
+edge reached (a fitted graph was padded with isolated nodes up to a
+power of the initiator's size, so this is closer to compare).
+
 ### `makeLFR(n=250, tau1=2.5, tau2=1.5, mu=0.1, degree=10, maxDegree=None, minCommunity=20, seed=0, layout=True)`
 
 makeLFR(n, tau1, tau2, mu) makes a Lancichinetti-Fortunato-Radicchi
@@ -4883,6 +5260,18 @@ compare with what an algorithm finds: compareClusters(louvain_class,
 community). degree= is the mean degree. The construction fails for some
 seeds, so up to ten seeds from seed= (default 0) are tried, the same
 ones every time; if all fail, try larger communities or a lower mu.
+
+### `makeMAG(n, mu=None, thetas=None, seed=0, directed=None, layout=True)`
+
+makeMAG(500, [0.5, 0.3], [[[0.9, 0.4], [0.4, 0.1]], [[0.8, 0.2], [0.2, 0.8]]])
+replaces the graph with a Multiplicative Attribute Graph: each of n
+nodes gets binary attributes (attribute l is 1 with probability
+mu[l]) and each pair is linked with probability the product over l
+of thetas[l][a][b], a and b being the two nodes' values. The
+attributes are kept as node fields mag0, mag1, ... (colorize(mag0)).
+makeMAG(fit) or makeMAG(fit, n) generates from a magFit(...) result
+(n defaults to the fitted graph's size). Sampled exactly, pattern by
+pattern. directed defaults to the fit's direction, else false.
 
 ### `makeNicheModel(species=30, connectance=0.15, seed=0)`
 
@@ -4906,6 +5295,44 @@ with probability c/(c + a) copy a citation made by a random earlier
 paper, otherwise pick a paper uniformly. Edges point from citing to
 cited. The field `born` gives each node's and edge's arrival step (paper
 k arrives at step k), so revealUpTo(step) replays the growth.
+
+### `makeRandomBipartite(n1, n2, m=None, p=None, seed=0, layout=True)`
+
+makeRandomBipartite(n1, n2, m) makes a random two-mode network
+(SNAP's GenRndBipart): n1 nodes a0, a1, ... and n2 nodes b0, b1, ...,
+and m distinct edges, each joining an a to a b chosen uniformly at
+random; with p= instead of m, every a-b pair is joined independently
+with probability p. Nodes get `kind` (1 for the a's, 2 for the b's,
+as makeFromPajek does for two-mode files), ready for
+bipartiteLayout(kind), project(kind, 1) or nestedness(kind): a null
+model for affiliation networks such as the Southern Women
+(makeSample("davis")). Drawn in two rows (layout=false skips that).
+
+### `makeRandomRegular(n, k, seed=0, layout=True)`
+
+makeRandomRegular(n, k) makes a random network in which every node
+has exactly k neighbours (no self-loops or repeated edges), chosen
+uniformly among all such networks (SNAP's GenRndDegK; networkx's
+random_regular_graph). The null model with no degree variation at
+all: compare clustering or path lengths against it. n x k must be even.
+
+### `makeRMat(n, m, a=0.57, b=0.19, c=0.19, d=0.05, seed=0, directed=True, layout=True)`
+
+makeRMat(n, m) makes an R-MAT graph (Chakrabarti, Zhan & Faloutsos
+2004; ported from SNAP): each of the m edges is placed by splitting the
+adjacency matrix into four quarters again and again, going into the
+top-left with probability a, top-right b, bottom-left c and
+bottom-right d, until one cell is left. Uneven a, b, c, d give
+heavy-tailed degrees, communities within communities and a small
+diameter, like the web or social networks; a = b = c = d = 0.25 is an
+ordinary random graph, and a larger a makes the hubs bigger. The
+defaults are the paper's. a, b, c, d are rescaled to add up to 1. As in
+SNAP, each level's probabilities get a little random noise (smoothing
+the degree distribution). The matrix is 2^k wide for the smallest
+2^k >= n; draws outside the n nodes, self-loops and repeats are thrown
+away and redrawn, so you get exactly n nodes and m distinct edges
+(directed=false: undirected). Up to about a million edges in a few
+seconds.
 
 ### `mergeNodes(*nodes, name=None)`
 
@@ -4931,6 +5358,43 @@ directed edges; an undirected edge can carry flow either way. Stores
 each edge's flow in flow (name= another field) and returns the total
 cost (an error if the amount can't get through).
 
+### `motifCensus(size=3, trials=20, seed=0, directed=None)`
+
+motifCensus() counts every connected pattern of 3 nodes (size=4: of
+4 nodes) in the network, as induced subgraphs, and compares each count
+with `trials` randomised copies that keep every node's degree (edge
+swaps): z = (count - random mean) / random sd. A large positive z
+marks a motif, a pattern far more common than chance (Milo et al.
+2002). Counting by igraph's RAND-ESU. Motif ids are igraph's
+isomorphism classes; undirected patterns are named (open triad,
+triangle; for 4 nodes star, path, tailed triangle, cycle, diamond,
+clique). directed=None follows the graph; directed classes get no
+names (see Graph.Isoclass in igraph). Pointing at a count shows the
+nodes taking part in that pattern when there are at most 200,000
+patterns. Returns a row per pattern.
+
+### `motifClusters(motif='triangle', count=2, name='motif_class')`
+
+motifClusters("triangle") splits the network where it cuts the fewest
+motifs rather than the fewest edges (Benson, Gleich & Leskovec,
+Science 2016). Each pair of nodes is weighted by the number of motif
+instances containing both; the Fiedler vector of that weighted graph's
+normalised Laplacian orders the nodes, and the prefix of lowest motif
+conductance (motifs cut / motifs touching the smaller side) is one
+cluster. count > 2 bisects again, each time the cluster with the most
+motif volume, so clusters come from recursive bisection, not k-means.
+motif: "edge" (ordinary spectral clustering), "triangle" (direction
+ignored), or the directed three-node motifs "M1".."M13" of the
+paper (M1 the cycle a->b->c->a, M4 the all-reciprocal triangle,
+M5 the feed-forward loop a->b, b->c, a->c; M8..M13 are open wedges)
+and "bifan" (a->c, a->d, b->c, b->d). Arrows must match exactly
+(an undirected edge counts as reciprocal). Nodes in no instance get
+-1; if the motifs fall into separate pieces those are split first
+(conductance 0). Writes the categorical field motif_class (0 = the
+largest cluster; name= another), prints each cluster's size and motif
+conductance and returns the clusters. Up to 5000 nodes in motifs
+(a dense eigendecomposition).
+
 ### `multiEdges(style='fan', order=None, at=None, maxSpread=0.4, expand=None)`
 
 multiEdges(style) sets how several edges between the same two
@@ -4950,6 +5414,26 @@ order=kind puts edges with the same value in the same lane on every
 pair (fan, lanes, stripes). expand="click" (or "hover") opens a
 merged pair into a fan on click (or while the pointer is on it).
 multiEdges() goes back to the default.
+
+### `ncpPlot(seeds=50, alpha=(0.1, 0.01, 0.002), maxSize=None, seed=0)`
+
+ncpPlot() draws the network community profile (Leskovec, Lang,
+Dasgupta & Mahoney 2009): for every group size k, the lowest
+conductance (edges leaving / edges touching the group; low = well
+separated) of any group of k nodes found, on log-log axes. Groups come
+from personalized PageRank sweeps (as localCommunity) started at
+`seeds` random nodes with each `alpha` (smaller reaches further), so
+it is an estimate from above. Reading it: a curve that falls with size
+means ever larger, ever better communities (as in a grid or a
+well-clustered network, minimum near the cluster size); a dip at small
+sizes followed by a rise, typical of large social and information
+networks, means there are small well-separated communities (tens to
+a hundred nodes) but no large ones -- big groups are no better
+separated than random ones. The minimum is marked. maxSize limits the
+sizes (default half the nodes). Only the largest connected piece is
+used (Leskovec et al. do the same). Prints the best groups at the five
+lowest-conductance sizes (linked) and returns rows of size,
+conductance and, for those five, the nodes. Direction is ignored.
 
 ### `nestedness(field, rows=None)`
 
@@ -5218,6 +5702,45 @@ components, stored in fields role0, role1, ... (name= another prefix).
 embed() instead puts nodes that are near each other close together.
 Up to 2000 nodes; direction and weights are ignored.
 
+### `rolxRoles(count=None, iterations=3, seed=0, name='rolx')`
+
+rolxRoles() finds structural roles that explain themselves (RolX,
+Henderson et al. 2012, as in SNAP): every node is described by
+ReFeX features (degree, edges inside and leaving its ego network,
+and the totals and means of its neighbours' features, recursively
+for up to `iterations` rounds, dropping near-duplicates), and those
+are split by non-negative matrix factorisation into roles. Each node
+belongs to every role in some share: its main role is in field rolx
+(0 = the largest role) and its shares in rolx0, rolx1, ... (0..1,
+summing to 1), so pieChart([rolx0, rolx1, rolx2]) draws them.
+count=None picks the number of roles (2..8) by minimum description
+length; or give it. Each role is explained by the features where its
+members are well above or below the graph's average, with a tag
+(hub, clique member, peripheral, bridge) when clear. Returns the roles,
+largest first (.explain, .memberships, .features); colorize(rolx).
+Unlike roleClusters (GraphWave, hard clusters), roles are soft and
+described. Direction counts only for in/out degree.
+
+### `sampleGraph(n, method='forestfire', seed=0, name=None)`
+
+sampleGraph(100) opens a sample of about 100 nodes of the current
+graph in a new tab (keeping fields, positions and look; use() goes
+back) and shows how it compares with the whole: nodes, edges, mean
+degree, clustering and components. Methods (Leskovec & Faloutsos 2006):
+  "forestfire"  (default) burn outwards from a random node, following
+                a geometric number of each reached node's links
+                (mean 2.3, ignoring direction), restarting elsewhere
+                when the fire dies; the sample keeps the edges among
+                the burned nodes. Best at keeping degree and
+                clustering shapes
+  "randomwalk"  walk from a random node, flying back to it with
+                probability 0.15 a step (jumping to a new start if
+                stuck); edges among the visited nodes
+  "nodes"       n nodes chosen at random and the edges among them
+                (sparser than the original)
+  "edges"       random edges and their ends, until about n nodes
+                (keeps only the chosen edges; favours hubs)
+
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
 sbmClusters(count) divides the nodes into count groups by fitting a
@@ -5262,6 +5785,25 @@ Settings to type it there instead. On the dev server, a key in .env
 
 settings() opens Edit → Settings (the language model and other preferences).
 
+### `sharedItemGroups(field=None, members=None, items=None, minMembers=3, minItems=2, name='shared_group')`
+
+sharedItemGroups(kind, "person", ["phone", "address"]) finds groups
+of at least minMembers nodes that ALL link to the same at least
+minItems items: complete bipartite cores, such as three people
+sharing the same two phones, or (on the web) pages that all link to
+the same few sites. field splits nodes into kinds: members are the
+nodes whose value is `members` (default: the first value when there
+are two), items those of the value(s) `items` (default: every other
+value). With no field, a directed graph's sources are members of the
+nodes they point to (Kumar et al.'s trawling), and an undirected
+graph's nodes are members of their neighbours. Only maximal groups
+are kept: adding a member or an item breaks them. Marks the field
+shared_group (0 = the biggest group, -1 = none; a node in several
+keeps the biggest) and shared_group_role ("member" or "item"), and
+returns a table, biggest first; pointing at a cell shows the group.
+Apriori search (as SNAP's trawling): stops past 200,000 candidate
+item sets, so very large cores need higher minimums.
+
 ### `shortcutNodes()`
 
 Repeatedly replace degree-2 nodes by an edge between their neighbours.
@@ -5284,6 +5826,27 @@ between groups), weighted by |sign|, by moving nodes between groups from
 `restarts` random starts. 0 error: a perfectly balanced (count-clusterable)
 network. structuralBalance() is the two-camp test. Stores signed_class
 and returns the groups; the error is printed and kept as .error.
+
+### `signedTriads(sign='sign', trials=0, seed=0, test='auto')`
+
+signedTriads() counts the triangles of a signed network (an edge
+field of +1/-1 or "+"/"-") by their signs and says which are more or
+less common than chance (Leskovec, Huttenlocher & Kleinberg 2010).
+test="balance" (undirected graphs) counts +++, ++-, +-- and ---
+triangles and compares each with the count expected if the same
+share of positive edges were placed at random: surprise is that
+difference in standard deviations (above 2 or below -2 is unlikely
+by chance). Balance theory ("the enemy of my enemy is my friend")
+predicts +++ and +-- above chance, ++- and --- below. trials=100
+shuffles the signs that many times instead of using the formula.
+test="status" (directed graphs) looks at each link A -> B in the
+context of every X linked to both (16 kinds of context: direction
+and sign of A-X and X-B). Status theory reads A +> X as "X is above
+A" and A -> X negative as "X is below A"; it predicts the sign of
+A -> B against A's usual share of positive links (generative
+surprise) and B's usual share of positive links received (receptive
+surprise). Each row says whether balance and status got that context
+right. Pointing at a count shows the edges.
 
 ### `simulateERGM(fit, seed=0)`
 
@@ -5362,6 +5925,25 @@ State(t=0, timer=None): values that functions (button handlers, timer
 steps) share and change, read and set as attributes: sim.t += 1. Any
 attribute can be added later (sim.best = v1).
 
+### `statsOverTime(time=None, steps=10, measures=('nodes', 'edges', 'density', 'giant', 'diameter', 'clustering'), states=None, show=True)`
+
+statsOverTime(year) measures the graph as it grows: at `steps`
+times from the first to the last value of a numeric or date field
+(an edge field: an edge counts from its time, a node from its first
+edge; a node field: a node counts from its time, an edge once both
+ends are there), it takes everything up to then and measures nodes,
+edges, density, giant (share of nodes in the largest connected
+piece), diameter (effective diameter: hops within which 90% of
+connected pairs lie; from 200 sampled nodes on snapshots over 400
+nodes) and clustering (average local clustering). With no field it
+uses existence ranges (addRange; a range's start is when an element
+appears), or saved states: statsOverTime(states=true) measures every
+saved state (or name some: states=[1999, 2000]). Plots the measures
+and, when nodes and edges are both measured, prints the
+densification exponent a in edges ~ nodes^a (Leskovec et al. 2005:
+a > 1, average degree grows as graphs grow, and the effective
+diameter often shrinks). Direction is ignored. Returns the rows.
+
 ### `straightenEdges()`
 
 straightenEdges() makes every edge straight again: no arcs (arc = 0,
@@ -5380,6 +5962,22 @@ positive edges inside and negative edges between; the node field `camp`
 a spanning tree. Returns {"balanced": ..., "unbalanced": [(a, b, c), ...]
 (triangles with an odd number of negative edges), "frustrated": [edges
 that disagree with the camps]}. Direction is ignored.
+
+### `temporalMotifs(time, delta, show=True)`
+
+temporalMotifs(time, delta) counts the 36 kinds of three-event
+motifs in a temporal network (Paranjape, Benson, Leskovec 2017): three
+edges, in time order, on two or three nodes, all within `delta` of the
+first. `time` is a numeric or date edge field (for dates delta is in
+days, or "12h", "30min", "2w"); each edge is one timestamped event, so
+use parallel edges for repeated contacts. Prints the paper's 6 x 6
+grid: M5,1 M5,2 M6,1 M6,2 are two-node motifs (e.g. M5,1 = a->b,
+b->a, a->b ping-pong), M1,3 M1,4 M2,3 M2,4 M3,5 M3,6 M4,5 M4,6 are
+triangles, the other 24 are stars. Undirected edges count as node1 ->
+node2; self-loops and edges without a time are skipped; events at the
+same time are taken in edge order. Returns the grid as 6 lists of 6
+counts (grid[i-1][j-1] is M i,j). SNAP's fast counting algorithms:
+time grows roughly with the number of edges, plus triangles.
 
 ### `tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
 
@@ -5405,6 +6003,24 @@ toUndirected() makes every directed edge undirected, merging a -> b
 and b -> a (and parallel edges) into one edge whose weight is the
 "sum" (default), "max", "min" or "mean" of theirs (Pajek's Arcs to
 Edges). Other fields come from the first edge. undo() goes back.
+
+### `trackCommunities(field, states=None, threshold=0.3, name='community_track', show=True)`
+
+trackCommunities(community) follows the groups of a node field
+(communities, clusters) through saved states (saveState; all of them
+in order, or states=[...]). Groups of consecutive states are matched
+when their Jaccard similarity (shared nodes / all their nodes) is at
+least `threshold` (Greene et al. 2010). Each matched group gets an
+event: continue, growth or shrink (one to one), merge (several
+groups become one), split (one becomes several); unmatched groups
+are a birth or, in the earlier state, a death. Each community keeps a
+stable id across states: the closest match inherits it, the rest get
+new ones. The ids are stored in the node field `name` (community_track)
+in every state (community_track[2000], and loadState/morph show them)
+and, for the latest state, on the graph now: colorize(community_track)
+colours a community the same in every state. Prints the events
+(pointing at a community shows its nodes), plots community sizes
+across states and returns the events.
 
 ### `travelingSalesman(stops=None, weight='weight', cycle=True)`
 
@@ -9097,6 +9713,195 @@ readPartition('groups.clu')
 
 ```python
 blockmodel(model=[['com','dnc'],['dnc','nul']], restarts=3)
+```
+
+**Local community around seed nodes**
+
+```python
+localCommunity(v73)
+```
+
+**Motif census (vs. random rewiring)**
+
+```python
+motifCensus(size=4)
+```
+
+**Key players (reach, fragment, closeness)**
+
+```python
+keyPlayers(5, goal='fragment')
+```
+
+**RolX roles: soft, explained structural roles**
+
+```python
+r = rolxRoles()
+r.explain
+colorize(rolx)
+```
+
+**Forest fire model**
+
+```python
+makeForestFire(500)
+```
+
+**Sample a large graph**
+
+```python
+sampleGraph(100, method='forestfire')
+```
+
+**Infer a network from cascades**
+
+```python
+inferNetwork(cs, model='netinf')
+```
+
+**How did the network grow?**
+
+```python
+statsOverTime(year)
+```
+
+**Hop plot and effective diameter**
+
+```python
+hopPlot()
+effectiveDiameter(0.9)
+```
+
+**Temporal motifs**
+
+```python
+temporalMotifs(time, 3600)
+```
+
+**Track communities over time**
+
+```python
+trackCommunities(louvain_class)
+```
+
+**Fit a Kronecker graph**
+
+```python
+kf = kronFit()
+print(kf)
+```
+
+**Generate a Kronecker graph**
+
+```python
+makeKronecker([[0.9, 0.5], [0.5, 0.1]], 10)
+```
+
+**Fit a Multiplicative Attribute Graph**
+
+```python
+mf = magFit(attributes=4)
+print(mf)
+```
+
+**Generate a MAG graph**
+
+```python
+makeMAG(500, [0.5, 0.3], [[[0.9, 0.4], [0.4, 0.1]], [[0.8, 0.2], [0.2, 0.8]]])
+colorize(mag1)
+```
+
+**R-MAT recursive matrix graph**
+
+```python
+makeRMat(1024, 5000)
+```
+
+**Geometric preferential attachment**
+
+```python
+makeGeoPrefAttach(1000, 2, 0.08)
+```
+
+**Random two-mode (bipartite) graph**
+
+```python
+makeRandomBipartite(30, 15, 80)
+project(kind, 1)
+```
+
+**Hierarchical network (Ravasz-Barabasi)**
+
+```python
+makeHierarchical(3)
+plotScatter(degree, clustering)
+```
+
+**Random regular graph**
+
+```python
+makeRandomRegular(100, 4)
+```
+
+**Groups sharing the same items (fraud rings)**
+
+```python
+sharedItemGroups(kind, 'person', ['phone', 'address'])
+colorize(shared_group)
+```
+
+**Signed triads: balance and status**
+
+```python
+signedTriads()
+signedTriads(test='status')
+```
+
+**Motif clusters (higher-order spectral)**
+
+```python
+motifClusters('triangle', count=4)
+colorize(motif_class)
+```
+
+**Network community profile (NCP plot)**
+
+```python
+ncpPlot(seeds=50)
+```
+
+**Cascades from an event log**
+
+```python
+c = cascadesFromEvents(infected_at, 1)
+inferNetwork(c.times)
+```
+
+**Fit an SIR/SEIR epidemic curve**
+
+```python
+fitEpidemic(onset, model='SIR')
+```
+
+**Overlapping communities with strengths (BigCLAM)**
+
+```python
+bigclamClusters(count=12)
+showOverlaps(bigclam_classes)
+```
+
+**Communities from links and attributes (CESNA)**
+
+```python
+cesnaClusters([dept, jobfun], count=12)
+showOverlaps(cesna_classes)
+```
+
+**Senders and receivers in directed communities (CoDA)**
+
+```python
+codaClusters(count=12)
+showOverlaps(coda_classes)
 ```
 
 **Brokerage roles (Gould-Fernandez)**
