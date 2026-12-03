@@ -932,3 +932,12 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 .ask-note.busy::before { content: "⋯ "; }
 .ask-note.error { color: var(--danger, #d9534f); }
 .asking { opacity: 0.7; }
+
+/* pauseDisplay(): the view is frozen; a note over it says so */
+.graph.display-paused canvas { opacity: 0.35; filter: grayscale(0.6); }
+.paused-note {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font: 13px system-ui, sans-serif; color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.paused-note button { margin-left: 8px; }

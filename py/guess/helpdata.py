@@ -171,6 +171,7 @@ EXAMPLES = [
         ("Labels off the edges", "g.nodes.labelpos = 'outside'\nlabelPlacement('particles')", "label placement particles leader"),
         ("Polish label positions", "optimizeLabels(2)", "label placement annealing optimize"),
         ("Labels that stay readable when zooming", "constantLabelSize()", "label zoom screen size"),
+        ("Pause the display on a big graph", "pauseDisplay()\nforceAtlas2Layout()\npauseDisplay(false)", "pause display freeze view large graph faster layout performance speed resume"),
         ("Fisheye lens (focus + context)", 'fisheyeLens(distortion=3, mode="polar")', "fisheye lens distortion focus context magnify sarkar brown pajek cartesian polar"),
         ("Excentric labelling lens", "excentricLens(radius=80)", "lens excentric labels select fekete plaisant"),
         ("Label size by a field", "labelSizeBy(pagerank, 0.8, 2)", "label size font"),

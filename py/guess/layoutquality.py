@@ -342,7 +342,10 @@ def install(session):
         _Snapshot(graph).write(positions[best["layout"], best.get("try", 1) - 1] if apply and best else start)
         session.flush()
         if apply and best:
-            session.emit({"type": "center", "nodes": [], "edges": []})
+            if session.display_paused:
+                session._center_pending = True
+            else:
+                session.emit({"type": "center", "nodes": [], "edges": []})
         rows.sort(key=lambda r: -r.get("score", -1))
         rows = [{"layout": r["layout"], "score": r["score"], **r} if "score" in r else r for r in rows]
         for r in rows:

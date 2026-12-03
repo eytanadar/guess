@@ -247,6 +247,8 @@ export type FromWorker =
   | { type: "liveState"; id: string; live: boolean }
   /** demo(): the guided tour's steps, starting at `at` */
   | { type: "demo"; steps: { level: string; title: string; text: string; code: string; notice: string }[]; at: number }
+  /** pauseDisplay(): updates to the view are held until it's resumed */
+  | { type: "displayPaused"; on: boolean }
   | { type: "error"; text: string; summary?: string; line?: number;
       /** syntax errors: where on the line (0-based columns of the code as typed; end == col: something missing there) */
       col?: number; end?: number;

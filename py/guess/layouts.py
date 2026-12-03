@@ -522,7 +522,10 @@ class _Layouts:
         s = self.session
         s.flush()
         if self.center_after:
-            s.emit({"type": "center", "nodes": [], "edges": []})
+            if s.display_paused:
+                s._center_pending = True         # fit the view when the display is resumed
+            else:
+                s.emit({"type": "center", "nodes": [], "edges": []})
 
     def apply(self, snap, pos):
         snap.write(pos)

@@ -1386,6 +1386,9 @@ class Session:
         return out
 
     def scene(self):
+        if self.display_paused:
+            self._scene_pending = True    # a new graph while paused: sent on resume
+            return
         g = self.graph
         # a new graph was loaded: computed fields the old one was using are
         # computed again, so code that names them (pagerank, ...) still works
@@ -1410,8 +1413,26 @@ class Session:
             self.view.dirty = False
             self.emit(self.view.record())
 
+    display_paused = False      # pauseDisplay(): no updates go to the page until it's resumed
+
+    def pause_display(self, on=True):
+        """pauseDisplay(): stop sending changes to the page (see the command)."""
+        on = bool(on)
+        if on == self.display_paused:
+            return
+        self.display_paused = on
+        self.emit({"type": "displayPaused", "on": on})
+        if not on:
+            self._scene_pending = False
+            self.scene()                  # everything that changed while paused, in one go
+            if getattr(self, "_center_pending", False):
+                self._center_pending = False
+                self.emit({"type": "center", "nodes": [], "edges": []})    # a layout asked to fit the view
+
     def tick_due(self):
         """True when tick() would actually send an update now."""
+        if self.display_paused:
+            return False                 # layouts skip publishing intermediate positions
         return time.monotonic() - getattr(self, "_last_tick", 0.0) >= 1 / 30
 
     def tick(self, force=False):
@@ -1420,12 +1441,16 @@ class Session:
         Long-running commands (iterative layouts, animations) call this so the
         display updates while they run.
         """
+        if self.display_paused:
+            return
         now = time.monotonic()
         if force or now - getattr(self, "_last_tick", 0.0) >= 1 / 30:
             self._last_tick = now
             self.flush()
 
     def flush(self):
+        if self.display_paused:
+            return                       # changes stay pending; resuming sends the whole graph once
         g = self.graph
         g.watched = multiedges.watched(self.view.multi)
         if (g.dirty_edges or g.removed_edges or g.watched_changed) and g.watched:

@@ -916,6 +916,11 @@ function handle(m: FromWorker) {
     case "center":
       renderer.center(m.nodes, m.edges);
       break;
+    case "displayPaused":
+      $("#paused-note").hidden = !m.on;
+      $("#graph").classList.toggle("display-paused", m.on);
+      $("#pause-display").setAttribute("aria-pressed", String(m.on));
+      break;
     case "llm":           // setApiKey / useModel / settings() from Gython: the key stays in the page
       void (async () => {
         if (m.do === "open") {
@@ -1878,6 +1883,9 @@ $("#best-layout").addEventListener("click", async () => {
   const same = chosen.length === BEST_DEFAULT.length && BEST_DEFAULT.every((l) => chosen.includes(l));
   void term.submit(same ? "bestLayout()" : `bestLayout([${chosen.map((l) => JSON.stringify(l)).join(", ")}])`);
 });
+$("#pause-display").addEventListener("click", () =>
+  void term.submit(`pauseDisplay(${$("#pause-display").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
+$("#resume-display").addEventListener("click", () => void term.submit("pauseDisplay(false)"));
 $("#hover-fields").addEventListener("click", async () => {
   const [n, e] = await Promise.all([loadFields("n"), loadFields("e")]);
   const skip = (f: FieldInfo) => HIDDEN_ROWS.has(f.name) || f.name === "label";

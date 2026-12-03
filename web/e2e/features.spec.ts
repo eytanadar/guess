@@ -1559,3 +1559,20 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await run(page, "print(len([n for n in g.nodes if n.color == blue]))");
   await expect(page.locator(".cell").last()).toContainText("0");
 });
+
+test("Pause display holds the view while a layout runs; Resume shows the result", async ({ page }) => {
+  await boot(page);
+  await menu(page, "View", "#pause-display");
+  await expect(page.locator(".cell").last()).toContainText("pauseDisplay(true)");
+  await expect(page.locator("#paused-note")).toBeVisible();
+  await expect(page.locator("#pause-display")).toHaveAttribute("aria-pressed", "true");
+  const before = await page.evaluate(() => (window as any).__guess.renderer.nodes.get(0).x);
+  await run(page, "frLayout()\nx0 = g.nodes[0].x");
+  expect(await page.evaluate(() => (window as any).__guess.renderer.nodes.get(0).x)).toBe(before);   // nothing redrawn
+  await page.locator("#resume-display").click();
+  await expect(page.locator("#paused-note")).toBeHidden();
+  await run(page, "print(g.nodes[0].x)");
+  const py = Number((await page.locator(".cell").last().locator(".cell-out").innerText()).trim());
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.nodes.get(0).x)).toBeCloseTo(py, 3);
+  expect(await lastError(page)).toBeNull();
+});

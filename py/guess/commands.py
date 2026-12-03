@@ -863,8 +863,22 @@ def install(session):
 
     # ---- view ---------------------------------------------------------------------
     @cmd
+    def pauseDisplay(on=True):
+        """pauseDisplay() stops sending changes to the graph view while you work
+        on a large graph: layouts stop animating (they run faster and send
+        nothing until they finish), and colouring, sizing and filtering update
+        nothing on screen. The console works as usual. pauseDisplay(false), or
+        the Resume button over the view, sends everything that changed in one
+        go and fits the view if a layout asked to. View → Pause display
+        toggles it."""
+        session.pause_display(bool(on))
+
+    @cmd
     def center(*d):
         """center() fits the whole graph; center(seq) zooms to the given elements."""
+        if session.display_paused:
+            session._center_pending = True         # done when the display is resumed
+            return
         session.flush()     # the display must know about new nodes before it centres on them
         if not d:
             session.emit({"type": "center", "nodes": [], "edges": []})

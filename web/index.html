@@ -132,6 +132,7 @@
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="find-output">Find in console output<kbd>⇧⌘F</kbd></button>
 <button role="menuitemcheckbox" id="vim-keys" aria-pressed="false">Vim keys in the code cell</button>
+<button role="menuitemcheckbox" id="pause-display" aria-pressed="false" title="Stop updating the graph view while working on a large graph: layouts run faster and nothing is redrawn until you resume (pauseDisplay())">Pause display</button>
 <button role="menuitemcheckbox" id="fisheye" aria-pressed="false" title="Graphical fisheye (Sarkar &amp; Brown): spreads out the nodes near the pointer, display only (fisheyeLens())">Fisheye lens</button>
 <button role="menuitemcheckbox" id="live-values" aria-pressed="true" title="Click a value in the last command (a number, colour, choice or operator) to change it with a slider, colour picker or list; the command is undone and re-run in place">Editable values in the last command</button>
 <button role="menuitemcheckbox" id="show-moves" aria-pressed="false" title="Show the cells the console hides: node moves and cluster lassos (they are recorded as commands for undo, history and logs either way)">Show hidden commands</button>
@@ -431,7 +432,7 @@
             <div id="side-filter" class="sidebar-body" hidden></div>
             <div id="side-vars" class="sidebar-body" hidden></div>
           </aside>
-          <div id="graph" class="graph"><div id="legends" class="legends"></div>
+          <div id="graph" class="graph"><div id="legends" class="legends"></div><div id="paused-note" class="paused-note" hidden role="status">Display paused: changes appear when you resume. <button id="resume-display" type="button">Resume</button></div>
             <div id="tipcard" class="tipcard" hidden><span class="tipcard-text"></span><button class="tipcard-show">Show me</button><button class="tipcard-close" aria-label="Dismiss">✕</button></div>
             <div id="present" class="present" hidden>
               <button id="slide-prev" title="Previous slide (←)">◀</button>

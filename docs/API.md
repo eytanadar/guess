@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (203)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (204)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1633,6 +1633,16 @@ the boolean field pathfinder (name= another); showOnly(pathfinder)
 shows the backbone. Returns the kept edges. The default (r = infinity,
 any number of steps, undirected) is fast on any size; other settings
 compare all paths and handle up to 1000 nodes.
+
+### `pauseDisplay(on=True)`
+
+pauseDisplay() stops sending changes to the graph view while you work
+on a large graph: layouts stop animating (they run faster and send
+nothing until they finish), and colouring, sizing and filtering update
+nothing on screen. The console works as usual. pauseDisplay(false), or
+the Resume button over the view, sends everything that changed in one
+go and fits the view if a layout asked to. View → Pause display
+toggles it.
 
 ### `pauseMessages()`
 
@@ -5652,6 +5662,14 @@ optimizeLabels(2)
 
 ```python
 constantLabelSize()
+```
+
+**Pause the display on a big graph**
+
+```python
+pauseDisplay()
+forceAtlas2Layout()
+pauseDisplay(false)
 ```
 
 **Fisheye lens (focus + context)**

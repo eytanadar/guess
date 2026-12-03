@@ -3011,6 +3011,13 @@ pressed tool is drawn in the accent colour.
   lens is on. `excentricLens(radius=80,
   autoSize=true)` turns it on from code; with `autoSize` it grows over sparse
   areas and shrinks over dense ones.
+- **Pause display** (*View → Pause display*, or `pauseDisplay()`): stops
+  updating the graph view while you work on a large graph. Layouts stop
+  animating and nothing is redrawn; the console works as usual. Resume (the
+  button over the view, or `pauseDisplay(false)`) sends everything that
+  changed in one go and fits the view if a layout asked to. On a
+  20,000-node graph this makes a layout about 10% faster, and keeps the page
+  responsive while it runs.
 - **Fisheye lens** (the toolbar's Fisheye button, *View → Fisheye lens*, or
   `fisheyeLens()`): a graphical
   fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
