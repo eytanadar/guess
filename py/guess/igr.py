@@ -632,9 +632,19 @@ def install(session):
         "regular": regular equivalence (Leicht, Holme and Newman), where nodes
         are similar if their neighbours are similar, so nodes with the same
         role score high even with no neighbours in common; alpha (below 1)
-        weighs longer paths. Direction is ignored."""
+        weighs longer paths, or "role": GraphWave signatures (as roleEmbed),
+        so nodes in the same kind of position match wherever they are, scored
+        1 / (1 + distance) (up to 2000 nodes). Direction is ignored."""
         gr = g()
         me = _node_of(node)
+        if str(method).lower() == "role":
+            from .roles import role_similarity
+            nodes, S = role_similarity(gr, me)
+            f = gr.addNodeField(str(getattr(name, "name", name)), DOUBLE, 0.0)
+            for j, x in enumerate(nodes):
+                f.set(x, 0.0 if x is me else float(S[j]))
+            ranked = sorted((x for x in nodes if x is not me), key=lambda x: (-float(S[nodes.index(x)]), x._id))
+            return GSet(ranked[:int(count)], f"most similar in role to {me._name}")
         if str(method).lower() == "regular":
             from .metrics import regular_similarity
             nodes, S = regular_similarity(gr, alpha)
@@ -653,7 +663,7 @@ def install(session):
         mine = nbrs.get(me, set())
         m = str(method).lower()
         if m not in ("jaccard", "dice", "adamic_adar", "adamicadar", "aa"):
-            raise GuessError('method should be "jaccard", "dice", "adamic_adar" or "regular"')
+            raise GuessError('method should be "jaccard", "dice", "adamic_adar", "regular" or "role"')
         scores = {}
         for z in mine:                                   # only nodes sharing a neighbour score > 0
             for other in nbrs.get(z, ()):

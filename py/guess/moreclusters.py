@@ -608,6 +608,43 @@ def install(session):
               f"{shared} nodes in more than one (link_classes, edge link_class)")
         return _result(node_groups, "community", f"{len(kept)} overlapping communities")
 
+    @cmd
+    def egoSplitClusters(resolution=1.0, smallest=2, seed=0):
+        """egoSplitClusters() finds overlapping communities by ego-splitting
+        (Epasto, Lattanzi and Paes Leme, KDD 2017): each node is split into
+        one copy per group of its neighbours that know each other (family,
+        work, school), each edge joins the right copies, Louvain clusters the
+        copies (resolution= as louvainClusters), and a node belongs to every
+        community one of its copies lands in. Unlike clique percolation,
+        every connected node gets at least one community. Communities of
+        fewer than `smallest` nodes are dropped. Stores ego_classes ("0;2")
+        and ego_count; returns the communities, largest first.
+        showOverlaps(ego_classes) draws them. Direction is ignored."""
+        nx = _nx()
+        G = to_networkx(session.graph, directed=False)
+        G.remove_edges_from(list(nx.selfloop_edges(G)))
+        persona = {}                                     # (node, neighbour) -> the node's copy facing it
+        owner = []
+        for v in G:
+            for comp in nx.connected_components(G.subgraph(G[v])):
+                for u in comp:
+                    persona[v, u] = len(owner)
+                owner.append(v)
+        P = nx.Graph()
+        P.add_nodes_from(range(len(owner)))
+        for a, b, w in G.edges(data="weight", default=1.0):
+            P.add_edge(persona[a, b], persona[b, a], weight=w)
+        P.remove_nodes_from([p for p in list(P) if P.degree(p) == 0])
+        groups = defaultdict(set)
+        for c in nx.community.louvain_communities(P, weight="weight", resolution=float(resolution), seed=seed):
+            members = {owner[p] for p in c}
+            if len(members) >= int(smallest):
+                groups[len(groups)] = members
+        ranked = _ranked(groups.values())
+        shared = store_overlapping("ego", ranked)
+        print(f"ego-splitting: {len(ranked)} communities, {shared} nodes in more than one (ego_classes)")
+        return _result(ranked, "community", f"{len(ranked)} overlapping communities")
+
     # ---- display ---------------------------------------------------------------------
 
     def memberships(communities):
