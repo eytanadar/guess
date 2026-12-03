@@ -1,0 +1,119 @@
+"""The alternatives a command's text parameters accept, for completion and the
+last cell's live-value lists (Session.choices: "func.param" -> values, or a
+function giving them). Modules may register their own too (scales, multiedges);
+this table holds the rest, so one test (test_choices) can check that every
+parameter with fixed options offers them.
+"""
+from .model import NODE
+
+TRANSFORMS = ["linear", "log", "sqrt", "rank"]
+OVERLAP = ["prism", "true", "false", "scale", "compress", "vpsc", "ortho", "voronoi"]
+LINK_METHODS = ["adamic_adar", "jaccard", "common", "resource"]
+LINE = ["solid", "dashed", "dotted"]
+EPIDEMIC = ["SI", "SIR", "SIS", "SIRS", "SEIR", "cascade", "threshold"]
+
+FIXED = {
+    "addNodeField.type": ["VARCHAR", "INTEGER", "DOUBLE", "BOOLEAN"],
+    "addEdgeField.type": ["VARCHAR", "INTEGER", "DOUBLE", "BOOLEAN"],
+    "bestLayout.weights": None,                       # filled from layoutquality.METRICS below
+    "bundleEdges.method": ["mingle", "fdeb"],
+    "collapseMotifs.kind": ["fan", "connector", "clique"],
+    "findMotifs.kind": ["fan", "connector", "clique"],
+    "colorGraph.strategy": ["DSATUR", "largest_first", "smallest_last", "random_sequential"],
+    "colorize.transform": TRANSFORMS,
+    "resize.transform": TRANSFORMS,
+    "labelSizeBy.transform": TRANSFORMS,
+    "hiveLayout.transform": ["rank", "linear", "log"],
+    "compareClusters.method": ["nmi", "ari", "rand", "vi"],
+    "directedEdges.style": ["taper", "fade", "arrow"],
+    "drawLine.style": LINE,
+    "drawRect.style": LINE,
+    "drawCircle.style": LINE,
+    "drawText.anchor": ["start", "middle", "end"],
+    "drlLayout.preset": ["default", "coarsen", "coarsest", "refine", "final"],
+    "elkLayout.algorithm": ["layered", "mrtree", "radial", "stress", "force", "disco", "box", "rectpacking", "random"],
+    "elkLayout.direction": ["DOWN", "RIGHT", "LEFT", "UP"],
+    "encircle.shape": ["hull", "box", "ellipse", "blob", "bubble"],
+    "encircleBy.shape": ["hull", "box", "ellipse", "blob", "bubble"],
+    "evaluateLinks.method": LINK_METHODS + ["all"],
+    "predictLinks.method": LINK_METHODS,
+    "exportCSV.table": ["edges", "nodes"],
+    "exportJSON.format": ["graphology", "sigma"],
+    "fcoseLayout.quality": ["default", "draft", "proof"],
+    "fdpLayout.overlap": OVERLAP,
+    "sfdpLayout.overlap": OVERLAP,
+    "neatoLayout.overlap": OVERLAP,
+    "neatoLayout.mode": ["major", "sgd", "KK"],
+    "neatoLayout.model": ["shortpath", "circuit", "subset"],
+    "geoLayout.projection": ["mercator", "equirectangular", "albers"],
+    "geoLayout.map": ["auto", "world", "usa"],
+    "graphvizLayout.engine": ["dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage", "patchwork"],
+    "dotLayout.rankdir": ["TB", "LR", "BT", "RL"],
+    "prismLayout.method": ["prism", "voronoi", "scale", "compress", "vpsc", "ortho"],
+    "labelPlacement.method": ["candidates", "particles"],
+    "legendFor.encoding": ["color", "size", "width", "shape"],
+    "legendFor.order": ["auto", "value", "count"],
+    "leidenClusters.objective": ["modularity", "CPM"],
+    "makeFromBioPAX.mode": ["sif", "reactions"],
+    "makeFromBluesky.mode": ["follows", "followers", "both"],
+    "makeFromOpenAlex.mode": ["citations", "authors"],
+    "makeFromGloBI.interaction": ["eats", "preysOn", "pollinates", "parasiteOf", "visitsFlowersOf",
+                                  "pathogenOf", "hasHost", "interactsWith"],
+    "makeFromMap.region": ["usa", "world"],
+    "makeFromSBML.reactions": ["nodes", "edges"],
+    "makeFromRDF.format": ["turtle", "nt", "xml"],
+    "makeFromSimilarity.method": ["cosine", "correlation", "jaccard", "euclidean"],
+    "makeFromText.by": ["paragraph", "sentence", "line"],
+    "makeFromURL.format": None,                       # filled from the loaders' extensions below
+    "netHOPs.hulls": ["hull", "blob", "bubble"],
+    "useModel.provider": ["anthropic", "openai", "ollama", "lmstudio", "custom"],
+    "nodeTrixLinks.mode": ["each", "merged", "bundled", "aggregate"],
+    "orderedLayout.axis": ["x", "y"],
+    "outbreaks.model": EPIDEMIC,
+    "spread.model": EPIDEMIC,
+    "percolation.order": ["random", "degree"],
+    "plotSpectrum.matrix": ["laplacian", "normalized", "adjacency"],
+    "spectrum.matrix": ["laplacian", "normalized", "adjacency"],
+    "project.method": ["count", "jaccard", "newman"],
+    "setFormat.format": ["list", "folded", "table", "summary", "count", "plain"],
+    "showAs.format": ["list", "folded", "table", "summary", "count", "plain"],
+    "similarTo.method": ["jaccard", "dice", "adamic_adar", "regular", "role"],
+    "simplify.combine": ["sum", "max", "min", "mean", "first"],
+    "useModel.model": None,                           # depends on the provider; left to useModel's own help
+}
+
+# parameters that name an existing field, given as text: offer the graph's fields of that kind
+NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.field", "revealUpTo.field",
+              "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
+              "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
+              "showDendrogram.field"]
+EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
+              "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
+              "weightedBridging.weight", "shortestPath.weight"]
+
+
+def _fields(session, kind):
+    from .ai import _VISUAL
+
+    def names():
+        g = session.graph
+        sch = g.node_schema if kind == NODE else g.edge_schema
+        return [n for n in sch if n not in _VISUAL and n not in ("name", "node1", "node2")]
+    return names
+
+
+def install(session):
+    from .layoutquality import METRICS
+    for key, vals in FIXED.items():
+        if key == "bestLayout.weights":
+            vals = list(METRICS)
+        elif key == "makeFromURL.format":
+            from .bioformats import LOADERS
+            from .connectors import _LOADERS
+            vals = list(dict.fromkeys(ext for ext, _ in _LOADERS + LOADERS))
+        if vals is not None:
+            session.choices.setdefault(key, vals)
+    for key in NODE_FIELD:
+        session.choices.setdefault(key, _fields(session, NODE))
+    for key in EDGE_FIELD:
+        session.choices.setdefault(key, _fields(session, "edge"))

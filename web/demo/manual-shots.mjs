@@ -452,6 +452,11 @@ const SHOTS = {
     }
     saveData(await grid(parts, 2), "randomgraphs", 1200);
   },
+  nodetrix: async () => {
+    await run([CLEAR, "makeSample('karate')", "forceAtlas2Layout(iterations=200)", "nodeTrix()", "center()"].join("\n"), 1200);
+    await settle();
+    saveData(await tight(), "nodetrix", 1200);
+  },
   dark: async () => {
     await page.evaluate(() => document.querySelector('[data-theme-choice="dark"]').click());
     await run("colorize(dept)\nlabelBy(name)\nhideOverlappingLabels()", 1000);

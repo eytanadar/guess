@@ -228,6 +228,9 @@ export class Renderer {
   private guides: NonNullable<Overlay["guides"]> = [];
   private guidesNote = "";
   private imageLayer = new Container();
+  /** NodeTrix member names beside each matrix node, kept per node until its members change */
+  private matrixTexts = new Container();
+  private matrixBoxes = new Map<number, { key: string; box: Container }>();
   private edgeG = new Graphics();
   /** edges drawn as moving dashes ("flow"), redrawn on their own layer each frame */
   private flowG = new Graphics();
@@ -382,7 +385,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.badgeG, this.badgeTexts, this.fastNodes.mesh, this.nodeG, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.badgeG, this.badgeTexts, this.fastNodes.mesh, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -1350,6 +1353,7 @@ export class Renderer {
    *  taper of a directed edge; no bends, curves, arcs, self-loops, line styles or arrowheads. */
   private fastEdge(e: EdgeRec, a: NodeRec, b: NodeRec): boolean {
     if (a === b || e.st || e.ah || (e.b && e.b.length >= 2) || e.k || this.curvature > 0 || this.curveOffset.get(e.i)) return false;
+    if (e.pa !== undefined || e.pb !== undefined) return false;           // meets a matrix at a row or column
     return !e.d || this.directedStyle === "taper";
   }
 
@@ -1432,6 +1436,7 @@ export class Renderer {
     const groups = new Map<string, number[]>();
     for (const e of this.edges.values()) {
       if (!e.v) continue;                             // a hidden edge doesn't bend its visible twin
+      if (e.pa !== undefined || e.pb !== undefined) continue;   // NodeTrix edges already meet different rows
       const key = this.pairKey(e);
       const list = groups.get(key);
       if (list) list.push(e.i);
@@ -1606,7 +1611,23 @@ export class Renderer {
 
   /** Polyline (centre coordinates) for an edge between distinct nodes. */
   edgePoints(e: EdgeRec, a: NodeRec, b: NodeRec): number[] {
-    const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+    let ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+    let na = [0, 0], nb = [0, 0];
+    const [cax, cay, cbx, cby] = [ax, ay, bx, by];
+    if (e.pa !== undefined && a.mx) [ax, ay, na[0], na[1]] = matrixPort(a, e.pa, cbx, cby);
+    if (e.pb !== undefined && b.mx) [bx, by, nb[0], nb[1]] = matrixPort(b, e.pb, cax, cay);
+    if ((na[0] || na[1] || nb[0] || nb[1]) && !(e.b && e.b.length >= 2) && !e.k && !(this.curvature > 0)) {
+      // NodeTrix: leave the matrix square to its side, then curve to the other end (a cubic Bezier)
+      const d = Math.hypot(bx - ax, by - ay) * 0.35;
+      const c1x = ax + na[0] * d, c1y = ay + na[1] * d, c2x = bx + nb[0] * d, c2y = by + nb[1] * d;
+      const pts: number[] = [];
+      for (let k = 0; k <= CURVE_SAMPLES; k++) {
+        const t = k / CURVE_SAMPLES, u = 1 - t;
+        pts.push(u * u * u * ax + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * bx,
+                 u * u * u * ay + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * by);
+      }
+      return pts;
+    }
     if (e.b && e.b.length >= 2) return [ax, ay, ...e.b, bx, by];
     if (e.k) {
       // a circular arc leaving each end at angle k from the chord (Lombardi-style edges)
@@ -1695,7 +1716,7 @@ export class Renderer {
       if (!n || !n.v) continue;
       const alpha = this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a;
       const tex = n.s === 7 && n.img ? this.textures.get(n.img) : undefined;
-      const kind = this.fast && !tex && !(this.pieColors && n.p) ? fastShape(n.s) : -1;
+      const kind = this.fast && !tex && !n.mx && !(this.pieColors && n.p) ? fastShape(n.s) : -1;
       if (kind >= 0) {
         // the GPU layer (under the Graphics one, so styled nodes draw above plain ones)
         const k = nf++ * NODE_FLOATS, fill = this.preview?.n.get(id) ?? n.c;
@@ -1716,6 +1737,10 @@ export class Renderer {
         continue;
       }
       const border = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
+      if (n.mx) {
+        this.drawMatrix(g, n, alpha, border);
+        continue;
+      }
       const pie = this.pieColors && n.p ? n.p : null;
       const total = pie ? pie.reduce((a, b) => a + b, 0) : 0;
       if (pie && total > 0) {
@@ -1739,6 +1764,52 @@ export class Renderer {
       g.stroke({ width: border, color: n.sc >= 0 && fill === n.c ? n.sc : darken(fill), alpha });
     }
     fn.end(nf);
+    for (const [id, m] of this.matrixBoxes) {
+      const n = this.nodes.get(id);
+      if (!n?.mx || !n.v) {
+        m.box.destroy({ children: true });
+        this.matrixBoxes.delete(id);
+      }
+    }
+  }
+
+  /** NodeTrix: a matrix node's grid, its edges as filled cells, and the members' names (rows left, columns above). */
+  private drawMatrix(g: Graphics, n: NodeRec, alpha: number, border: number) {
+    const mx = n.mx!, k = mx.o.length || 1, cw = n.w / k, ch = n.h / k;
+    g.rect(n.x, n.y, n.w, n.h).fill({ color: this.bgColor(), alpha });
+    for (let i = 1; i < k; i++) g.moveTo(n.x, n.y + i * ch).lineTo(n.x + n.w, n.y + i * ch).moveTo(n.x + i * cw, n.y).lineTo(n.x + i * cw, n.y + n.h);
+    if (k > 1) g.stroke({ width: Math.min(cw, ch) * 0.04, color: n.c, alpha: alpha * 0.3 });
+    for (let q = 0; q + 1 < mx.c.length; q += 2) g.rect(n.x + mx.c[q + 1] * cw, n.y + mx.c[q] * ch, cw, ch);
+    if (mx.c.length) g.fill({ color: n.c, alpha });
+    g.rect(n.x, n.y, n.w, n.h).stroke({ width: border, color: n.sc >= 0 ? n.sc : darken(n.c), alpha });
+    const key = `${mx.o.join("\u0000")}|${n.w}|${n.h}|${this.labelColor}`;
+    let m = this.matrixBoxes.get(n.i);
+    if (!m || m.key !== key) {
+      m?.box.destroy({ children: true });
+      const box = new Container();
+      const sc = Math.min(LABEL_SCALE, (0.8 * Math.min(cw, ch)) / LABEL_STYLE.fontSize);
+      mx.o.forEach((name, i) => {
+        for (const col of [false, true]) {
+          const t = new BitmapText({ text: name, style: LABEL_STYLE });
+          t.scale.set(sc);
+          t.tint = this.labelColor;
+          if (col) {
+            t.rotation = -Math.PI / 2;                   // reads upwards from just above the column
+            t.anchor.set(0, 0.5);
+            t.position.set((i + 0.5) * cw, -2);
+          } else {
+            t.anchor.set(1, 0.5);                        // ends just left of the row
+            t.position.set(-2, (i + 0.5) * ch);
+          }
+          box.addChild(t);
+        }
+      });
+      m = { key, box };
+      this.matrixBoxes.set(n.i, m);
+      this.matrixTexts.addChild(box);
+    }
+    m.box.position.set(n.x, n.y);
+    m.box.alpha = alpha;
   }
 
   /** [width, height] of a text at scale 1 (BitmapText units; multi-line aware). */
@@ -3264,6 +3335,15 @@ export function arcPoints(ax: number, ay: number, bx: number, by: number, k: num
   }
   pts.push(bx, by);
   return pts;
+}
+
+/** NodeTrix: where an edge meets a matrix node: its member's row (left or right side) or column
+ *  (top or bottom), on the side facing (ox, oy), the other end's centre, so the links between two
+ *  groups leave from one side; [x, y, normal x, normal y] (as port_point in groups.py). */
+export function matrixPort(n: NodeRec, k: number, ox: number, oy: number): [number, number, number, number] {
+  const size = n.mx!.o.length || 1, dx = ox - (n.x + n.w / 2), dy = oy - (n.y + n.h / 2);
+  if (Math.abs(dx) * n.h >= Math.abs(dy) * n.w) return [dx > 0 ? n.x + n.w : n.x, n.y + ((k + 0.5) * n.h) / size, dx > 0 ? 1 : -1, 0];
+  return [n.x + ((k + 0.5) * n.w) / size, dy > 0 ? n.y + n.h : n.y, 0, dy > 0 ? 1 : -1];
 }
 
 /** arcPoints from b to a, listed from a to b: the same arc bowing the other way. */

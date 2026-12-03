@@ -1468,3 +1468,23 @@ test("curved undirected edges pick a side each; directed ones keep Gephi's", asy
   expect(sides).toContain(true);                     // not all one way round the hub
   expect(sides).toContain(false);
 });
+
+test("nodeTrix draws communities as matrices with edges at their sides; expandAll undoes it", async ({ page }) => {
+  await boot(page);
+  await run(page, "makeSample('karate')\nms = nodeTrix()");
+  expect(await lastError(page)).toBeNull();
+  await page.evaluate(() => (window as any).__guess.renderer.settled());
+  const info = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const mats = [...r.nodes.values()].filter((n: any) => n.mx);
+    const e = [...r.edges.values()].find((x: any) => x.pa !== undefined && x.pb !== undefined);
+    const a = r.nodes.get(e.s), b = r.nodes.get(e.t), p = r.edgePoints(e, a, b);
+    const onBorder = (n: any, x: number, y: number) =>
+      (Math.abs(x - n.x) < 1e-6 || Math.abs(x - n.x - n.w) < 1e-6 || Math.abs(y - n.y) < 1e-6 || Math.abs(y - n.y - n.h) < 1e-6);
+    return { count: mats.length, ends: onBorder(a, p[0], p[1]) && onBorder(b, p[p.length - 2], p[p.length - 1]), first: mats[0].name };
+  });
+  expect(info.count).toBe(4);
+  expect(info.ends).toBe(true);                      // edges meet the matrices' sides, not their centres
+  await run(page, "expandAll()");
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.mx).length)).toBe(0);
+});

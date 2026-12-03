@@ -123,7 +123,9 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                   for h in (() if subset else view.hulls.values())],
         "legends": [lg.record() for lg in view.legends.values()],
         "groups": [[nidx[id(g._node_ids[mid])], [nidx[id(n)] for n in info["members"]],
-                    [eidx[id(e)] for e in info["edges"]], list(info["centre"])]
+                    [eidx[id(e)] for e in info["edges"]], list(info["centre"]),
+                    *([[[eidx[id(g._edges[i])], p] for i, p in info["ports"].items() if i in g._edges]]
+                      if info.get("matrix") else [])]
                    for mid, info in groups.items() if mid in g._node_ids],
         "view": {"background": view.background, "image": view.image, "arrow": view.arrow,
                  "curvature": view.curvature, "edgeColor": view.edge_color, "labels": view.labels,
@@ -193,9 +195,11 @@ def load(session, data):
         g._deleted[(type(x).__name__, x._id)] = x
     if hasattr(session, "groups"):
         session.groups.clear()
-        for mi, members, eds, centre in data.get("groups", []):
+        for mi, members, eds, centre, *matrix in data.get("groups", []):
             session.groups[nodes[mi]._id] = {"members": [nodes[i] for i in members],
                                              "edges": [edges[i] for i in eds], "centre": tuple(centre)}
+            if matrix:                                   # NodeTrix: [[edge, port], ...]
+                session.groups[nodes[mi]._id].update(matrix=True, ports={edges[i]._id: p for i, p in matrix[0]})
     from .visuals import ConvexHull, Legend
     for h in data.get("hulls", []):
         look = {k: v for k, v in h.items() if k not in ("nodes", "color")}

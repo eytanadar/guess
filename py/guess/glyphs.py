@@ -176,11 +176,13 @@ def install(session):
             if a is b or ga == gb:
                 g.set_bends(e, None)
                 continue
-            pa, pb = (_c(a, "x"), _c(a, "y")), (_c(b, "x"), _c(b, "y"))
-            ctrl = [pa, cent[ga], cent[gb], pb]
+            (pa, pb), stubs = _ends(e)
+            sa, sb = (stubs or [None, None])
+            ctrl = [pa, *([sa] if sa else []), cent[ga], cent[gb], *([sb] if sb else []), pb]
+            last = len(ctrl) - 1
             # straighten by (1 - beta) toward the chord (Holten's bundling strength)
-            ctrl = [(beta * x + (1 - beta) * (pa[0] + (pb[0] - pa[0]) * i / 3),
-                     beta * y + (1 - beta) * (pa[1] + (pb[1] - pa[1]) * i / 3)) for i, (x, y) in enumerate(ctrl)]
+            ctrl = [(beta * x + (1 - beta) * (pa[0] + (pb[0] - pa[0]) * i / last),
+                     beta * y + (1 - beta) * (pa[1] + (pb[1] - pa[1]) * i / last)) for i, (x, y) in enumerate(ctrl)]
             g.set_bends(e, _bspline(ctrl, 14)[1:-1])
             n_bundled += 1
         print(f"bundled {n_bundled} edges between {len(cent)} groups")
@@ -188,9 +190,12 @@ def install(session):
     def _bundle_geometric(method, beta, **opts):
         from . import bundling
         edges, coords, flipped = [], [], []
+        stubs = []
         for e in g._edges_list():
             a, b = e._n1, e._n2
-            pa, pb = (_c(a, "x"), _c(a, "y")), (_c(b, "x"), _c(b, "y"))
+            (pa, pb), st = _ends(e)
+            sa, sb = st or [None, None]
+            pa, pb = sa or pa, sb or pb                  # NodeTrix: bundle from just outside the matrix sides
             if a is b or pa == pb:
                 g.set_bends(e, None)
                 continue
@@ -201,6 +206,7 @@ def install(session):
             edges.append(e)
             coords.append((*pa, *pb))
             flipped.append(flip)
+            stubs.append((sa is not None, sb is not None))
         if not edges:
             print("no edges to bundle")
             return
@@ -213,21 +219,37 @@ def install(session):
         else:
             paths = bundling.mingle(coords, neighbors=opts["neighbors"], angle_strength=opts["angle_strength"])
         bundled = 0
-        for e, path, flip in zip(edges, paths, flipped):
+        for e, path, flip, stub in zip(edges, paths, flipped, stubs):
             if method == "mingle":
                 path = _bspline(path, 6 * len(path)) if len(path) > 2 else path   # smooth the meeting points
             pts = _toward_chord(path, beta)
             if flip:
                 pts = pts[::-1]
-            inner = pts[1:-1]
+            # a NodeTrix end's path starts at its stub point, so that point is a bend too
+            inner = pts[(0 if stub[0] else 1):(len(pts) if stub[1] else -1)]
             g.set_bends(e, inner or None)
             bundled += bool(inner)
         print(f"bundled {bundled} edges ({'MINGLE' if method == 'mingle' else 'FDEB'})")
+
+    def _ends(e):
+        """((a, b), stubs): the edge's end points (a NodeTrix matrix end at its
+        member's row or column) and, for each matrix end, a point a little out
+        from the side (None at a plain node; [] when neither end is a matrix)."""
+        from .groups import edge_ends
+        ea, eb = edge_ends(session, e)
+        ends = ((ea[0], ea[1]), (eb[0], eb[1]))
+        if not (ea[2] or ea[3] or eb[2] or eb[3]):
+            return ends, []
+        out = [(p[0] + p[2] * STUB, p[1] + p[3] * STUB) if (p[2] or p[3]) else None for p in (ea, eb)]
+        return ends, out
 
     @cmd
     def removeBundles():
         """Draw edges straight again after bundleEdges."""
         g.clear_bends()
+
+
+STUB = 18   # how far a bundled NodeTrix link runs straight out of its matrix before it bends
 
 
 def _toward_chord(path, beta):

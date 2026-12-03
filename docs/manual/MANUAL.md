@@ -1252,9 +1252,14 @@ dbscanClusters((degree, pagerank), minPts=5)       # clusters in two fields, not
 **Overlapping communities.** In real networks people belong to several
 groups at once. `cliquePercolationClusters(k)` chains cliques of k nodes that
 share k-1 of them; `linkCommunities()` clusters the edges instead of the nodes
-and cuts where partition density peaks. A node can then be in several
+and cuts where partition density peaks. `egoSplitClusters()` (Epasto et al.
+2017) splits each node into one copy per group of its neighbours that know
+each other, clusters the copies with Louvain, and puts the node in every
+community a copy lands in, so unlike clique percolation every connected node
+gets one. A node can then be in several
 communities: they're listed in a text field (`cpm_classes`, `link_classes`,
-as in `"0;3"`) with a count (`cpm_count`, `link_count`). `showOverlaps`
+`ego_classes`, as in `"0;3"`) with a count (`cpm_count`, `link_count`,
+`ego_count`). `showOverlaps`
 colours each community and draws the nodes in several as pies, one slice per
 community; `removePies()` goes back to plain nodes.
 
@@ -1706,6 +1711,28 @@ kComponents(2)                            # bicomponents (k = 3: tricomponents),
 similarTo(v1, method="regular")           # similar neighbours, not shared ones
 ```
 
+**Roles and whole-graph comparison** (ported from the karateclub library).
+Communities group nodes that are near each other; roles group nodes that play
+the same part wherever they are: the hubs of different clusters, the bridges,
+the leaves on the edge. `roleClusters(count)` groups nodes by their GraphWave
+signature (Donnat et al. 2018: how heat placed on a node spreads over the
+graph) into `role_class`; `roleEmbed(dims)` stores the signatures as
+coordinates `role0`, `role1`, …; `similarTo(v, method="role")` ranks the nodes
+most like `v`. `compareGraphs()` compares whole graphs by NetLSD (Tsitsulin et
+al. 2018: how heat spreads at every time scale): the current graph against
+saved states and against random graphs of the same size, nearest first. The
+nearest random model hints at what kind of network it is. All three handle up
+to 2000 nodes.
+
+```python
+roleClusters(4)
+colorize(role_class)
+similarTo(v1, method="role")              # same kind of position, anywhere
+saveState("full")
+compareGraphs("full")                     # how far the graph has moved since
+compareGraphs()                           # random, same degrees, scale-free or small-world?
+```
+
 `katzCentrality` stores its result in `katz` and returns that field. With a
 small `alpha` it ranks nodes almost by degree, and as `alpha` nears
 `f.limit` almost by eigenvector centrality. `kComponents(k)` sets the field
@@ -1950,6 +1977,35 @@ expand(dept3group)
 
 A meta-node's size reflects how many nodes it holds, and double-clicking it
 expands it.
+
+**Groups as matrices (NodeTrix).** Social networks are sparse overall but
+dense inside their communities, and a dense community is a tangle as nodes
+and lines. NodeTrix (Henry, Fekete and McGuffin 2007) draws such groups as
+adjacency matrices instead and keeps the lines between them. `nodeTrix()`
+finds communities and draws each as a matrix; `nodeTrix(field)` uses your
+own groups; `matrixGroup(nodes)` does one group. A matrix has a row and a
+column per member, ordered so that dense blocks show, and a filled cell for
+each edge between two members. Each edge to the rest of the graph leaves from
+its member's row (left or right) or column (top or bottom), whichever faces
+the other end. Double-click a matrix, or use `expand` or `expandAll()`, to get
+the nodes back.
+
+Links leave a matrix square to its side and curve to their other end.
+`nodeTrixLinks(mode)` offers the paper's ways of drawing them: `"each"` (every
+link, the default), `"merged"` (thick, so links from neighbouring rows blend
+into bands as wide as their number), `"bundled"` (the links between two
+groups gather into one band and fan out at each end) and `"aggregate"` (one
+link per pair of groups, labelled with how many it stands for). `bundleEdges()`
+also bundles from the ports.
+
+```python
+nodeTrix()                     # each Louvain community as a matrix
+nodeTrixLinks("bundled")       # or "merged", "aggregate", "each"
+expandAll()
+matrixGroup(dept == 'dept3')   # one group
+```
+
+![nodeTrix() on the karate club: four communities as matrices, the edges between them leaving from their members' rows and columns.](img/nodetrix.png){width=70%}
 
 ![collapse(dept == 'dept1', 'dept1'): department 1 as one meta-node.](../../web/public/help/expand.png){width=60%}
 

@@ -26,6 +26,7 @@ from . import colors, compiler, multiedges, runtime
 from . import colors as colors_mod
 from .model import (EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal, Node)
 from .visuals import ConvexHull
+from .groups import matrix_record
 from .messages import Message
 from .ai import redact as ai_redact
 
@@ -158,7 +159,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, streaming, webexport
+        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, streaming, webexport, choices
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -173,6 +174,7 @@ class Session:
         layoutquality.install(self)
         bigangle.install(self)
         roles.install(self)
+        choices.install(self)               # last: modules register their own choices first
         metrics.install(self)
         compat.install(self)
         from . import outformats, scales
@@ -1265,6 +1267,7 @@ class Session:
             **({"lp": val("labelpos")} if val("labelpos") not in (None, "right") else {}),
             **({"ls": float(val("labelsize"))} if val("labelsize") not in (None, 1.0) else {}),
             **({"m": 1} if n._id in getattr(self, "groups", ()) else {}),
+            **({"mx": matrix_record(self.groups[n._id])} if getattr(self, "groups", {}).get(n._id, {}).get("matrix") else {}),
             **({"p": self._pie(n)} if getattr(self.view, "pie", None) else {}),
         }
 
@@ -1343,7 +1346,17 @@ class Session:
             **({"st": val("linestyle")} if val("linestyle") not in (None, "solid") else {}),
             **({"ah": val("arrowhead")} if val("arrowhead") not in (None, "triangle") else {}),
             **({"k": math.radians(float(val("arc")))} if val("arc") not in (None, 0, 0.0) else {}),
+            **self._ports(e),
         }
+
+    def _ports(self, e):
+        """NodeTrix: the row/column an edge attaches to at a matrix end (pa: source, pb: target)."""
+        out = {}
+        for key, end in (("pa", e._n1), ("pb", e._n2)):
+            info = getattr(self, "groups", {}).get(end._id)
+            if info and info.get("matrix") and e._id in info["ports"]:
+                out[key] = info["ports"][e._id]
+        return out
 
     def scene(self):
         g = self.graph

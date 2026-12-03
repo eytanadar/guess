@@ -12,6 +12,8 @@ export interface NodeRec {
   m?: number;
   /** pie slice sizes (see Overlay.pie) */
   p?: number[];
+  /** NodeTrix (matrixGroup): the members' names in row order and the filled cells [row, column, ...] */
+  mx?: { o: string[]; c: number[] };
   /** label position when not "right": left, above, below, inside, outside (GUESS picks a free side) */
   lp?: string;
   /** label size as a scale (absent: 1) */
@@ -34,6 +36,9 @@ export interface EdgeRec {
   ah?: string;
   /** arc: the angle (radians) at which a circular-arc edge leaves its ends; positive bends right of source→target */
   k?: number;
+  /** NodeTrix: the member row/column the edge meets at a matrix source (pa) or target (pb) */
+  pa?: number;
+  pb?: number;
 }
 
 /** Interpreter output: text, node, edge, or a (possibly annotated) group. */
