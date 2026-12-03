@@ -89,7 +89,9 @@ def test_graph_level_statistics(big):
     assert ev(big, "radius()") >= 1
     big.rec.clear()
     assert big.run("graphStats()")
-    text = "".join(m["text"] for m in big.rec.of("text"))
+    from guess.outformats import seg_text           # linked lines (the components line) as text
+    text = "".join(m["text"] if m["type"] == "text" else seg_text(m["segs"]) + "\n"
+                   for m in big.rec.msgs if m["type"] in ("text", "out"))
     assert "diameter         13" in text and "components       28" in text
 
 

@@ -186,7 +186,8 @@ def test_blockmodel_finds_structural_equivalence():
     groups = sorted(sorted(n.name for n in p) for p in s.ns["__r"])
     assert groups == [["s1", "s2", "s3", "s4"], ["t1", "t2"]]
     assert s.graph.getNodeByName("s1").blockmodel_class == 0          # largest position first
-    printed = "".join(m.get("text", "") for m in rec.msgs)
+    from guess.outformats import seg_text           # the image matrix is a linked table
+    printed = "".join(m.get("text", "") or seg_text(m.get("segs", [])) for m in rec.msgs)
     assert "1.00" in printed and "0.00" in printed           # students -> teachers dense, within empty
     rec.clear()
     assert not s.run("blockModelClusters(99)")

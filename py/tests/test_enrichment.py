@@ -26,10 +26,7 @@ def _session(tmp_path):
 
 def _all_text(s):
     """Printed text, plain or linked (linked lines' segments joined)."""
-    def seg_text(sg):
-        if isinstance(sg, str):
-            return sg
-        return sg.get("t") or "".join(seg_text(x) for x in sg.get("g", []))
+    from guess.outformats import seg_text           # tables too
     return "".join(m.get("text", "") if m.get("type") == "text" else "".join(seg_text(x) for x in m.get("segs", []))
                    for m in s.rec.msgs if m.get("type") in ("text", "out"))
 
