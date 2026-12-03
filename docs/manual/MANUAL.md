@@ -2924,7 +2924,8 @@ pressed tool is drawn in the accent colour.
   lens is on. `excentricLens(radius=80,
   autoSize=true)` turns it on from code; with `autoSize` it grows over sparse
   areas and shrinks over dense ones.
-- **Fisheye lens** (*View → Fisheye lens*, or `fisheyeLens()`): a graphical
+- **Fisheye lens** (the toolbar's Fisheye button, *View → Fisheye lens*, or
+  `fisheyeLens()`): a graphical
   fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
   Nodes near the pointer spread apart and those farther away crowd together;
   edges and labels follow. A node at normalised distance u from the focus is

@@ -121,7 +121,12 @@ const renderer = new Renderer($("#graph"), {
     if (alt && hit) void insertItems([[hit.kind, hit.id]]);
     else onGraphClick(hit, shift);
   },
-  selected: (ids, add) => (tool === "cluster" ? clusterTool.selected(ids, !!add) : syncSelection(ids)),
+  selected: (ids, add) => {
+    if (tool === "cluster") return clusterTool.selected(ids, !!add);
+    syncSelection(ids);
+    // Paint: a box or lasso paints everything it caught (one command, so one undo)
+    if (tool === "paint" && ids.length) void term.submit(`sel.color = ${colorExpr(paintColor.value)}`);
+  },
   clickedAt: (x, y) => send({ type: "click", x, y }),
   // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
   dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt) : null),
@@ -169,7 +174,7 @@ function setTool(t: Tool) {
   renderer.setFocus(null);
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === t));
   $("#graph").dataset.tool = t;
-  status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Paint: click nodes (shift-click: with neighbours)",
+  status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Paint: click nodes (shift-click: with neighbours; shift-drag a box or Alt-drag a lasso: all inside)",
     lens: "Lens: point at nodes to list them · wheel resizes · Shift+wheel scrolls · click pins it, then select or filter · L or Esc: back to Select",
     cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select" }[t];
   lens.setActive(t === "lens");

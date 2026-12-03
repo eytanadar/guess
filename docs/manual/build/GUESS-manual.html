@@ -4091,19 +4091,20 @@ popups are off while the lens is on.
 <code>excentricLens(radius=80, autoSize=true)</code> turns it on from
 code; with <code>autoSize</code> it grows over sparse areas and shrinks
 over dense ones.</li>
-<li><strong>Fisheye lens</strong> (<em>View → Fisheye lens</em>, or
-<code>fisheyeLens()</code>): a graphical fisheye (Sarkar and Brown 1992;
-Pajek’s FishEye) that works with any tool. Nodes near the pointer spread
-apart and those farther away crowd together; edges and labels follow. A
-node at normalised distance u from the focus is drawn at (d+1)u/(du+1),
-d being <code>distortion</code> (default 3). <code>mode=&quot;polar&quot;</code>
-distorts by distance from the focus, <code>mode=&quot;cartesian&quot;</code> along
-x and y separately, keeping rows and columns straight.
-<code>radius</code> limits it to that many pixels around the focus
-(default 250; 0 = the whole view), <code>sizes=true</code> also enlarges
-nodes, and <code>focus=Medici</code> or <code>focus=(x, y)</code> pins
-the focus. Only the display changes: x, y, layouts and the selection are
-untouched, and a node dragged under the lens lands where you drop it.
+<li><strong>Fisheye lens</strong> (the toolbar’s Fisheye button,
+<em>View → Fisheye lens</em>, or <code>fisheyeLens()</code>): a
+graphical fisheye (Sarkar and Brown 1992; Pajek’s FishEye) that works
+with any tool. Nodes near the pointer spread apart and those farther
+away crowd together; edges and labels follow. A node at normalised
+distance u from the focus is drawn at (d+1)u/(du+1), d being
+<code>distortion</code> (default 3). <code>mode=&quot;polar&quot;</code> distorts
+by distance from the focus, <code>mode=&quot;cartesian&quot;</code> along x and y
+separately, keeping rows and columns straight. <code>radius</code>
+limits it to that many pixels around the focus (default 250; 0 = the
+whole view), <code>sizes=true</code> also enlarges nodes, and
+<code>focus=Medici</code> or <code>focus=(x, y)</code> pins the focus.
+Only the display changes: x, y, layouts and the selection are untouched,
+and a node dragged under the lens lands where you drop it.
 <code>fisheyeLens(false)</code> turns it off.</li>
 <li><strong>Cluster</strong> (a hull around nodes): label clusters by
 hand. It first asks which field to use: <code>cluster</code>, or

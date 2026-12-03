@@ -10,6 +10,8 @@ const ICONS: Record<string, string> = {
   heat: `<circle class="dot" cx="12" cy="12" r="2.4"/><g class="dot"><circle cx="12" cy="6.6" r="1.4"/><circle cx="17.4" cy="12" r="1.4"/><circle cx="12" cy="17.4" r="1.4"/><circle cx="6.6" cy="12" r="1.4"/></g><g class="dot faint"><circle cx="18" cy="5.5" r="1.1"/><circle cx="20.5" cy="17" r="1.1"/><circle cx="6" cy="19.5" r="1.1"/><circle cx="3.6" cy="7" r="1.1"/></g>`,
   paint: `<circle cx="8" cy="16" r="3.4" class="f"/><path class="f" d="M16.5 3.5s4 4.4 4 7.1a4 4 0 0 1-8 0c0-2.7 4-7.1 4-7.1z"/><path class="faint" d="M11.2 14.3 13.6 13"/>`,
   cluster: `<path class="f" stroke-dasharray="2.6 2.2" d="M4.5 9.5c0-3.6 3.8-5.5 7.5-5.5s7 2.3 7 5.6-3.4 5.9-7.2 5.9-7.3-2.4-7.3-6z"/><path d="M8.5 10.5 12 7.5l3.5 3"/><circle class="dot" cx="8.5" cy="10.5" r="1.6"/><circle class="dot" cx="12" cy="7.5" r="1.6"/><circle class="dot" cx="15.5" cy="10.5" r="1.6"/><path class="faint" d="M15.5 10.5 19 19"/><circle class="dot faint" cx="19" cy="19" r="1.6"/>`,
+  // a central node with its neighbours pushed outward, the outer ring squeezed at the rim
+  fisheye: `<circle class="f" cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="2.2"/><g class="dot"><circle cx="12" cy="6.2" r="1.3"/><circle cx="17.8" cy="12" r="1.3"/><circle cx="12" cy="17.8" r="1.3"/><circle cx="6.2" cy="12" r="1.3"/></g><g class="dot faint"><circle cx="17.2" cy="6.8" r="0.8"/><circle cx="17.2" cy="17.2" r="0.8"/><circle cx="6.8" cy="17.2" r="0.8"/><circle cx="6.8" cy="6.8" r="0.8"/></g>`,
   search: `<circle class="f" cx="10.5" cy="10.5" r="6"/><circle class="dot" cx="10.5" cy="10.5" r="1.8"/><path d="m15 15 5 5"/>`,
   stop: `<rect class="f" x="6.5" y="6.5" width="11" height="11" rx="2"/>`,
 };
@@ -39,6 +41,18 @@ export function iconizeToolbar(root: ParentNode = document) {
     b.classList.add("icon-tool");
     b.setAttribute("aria-label", label);
     if (b.title && !b.title.startsWith(label)) b.title = `${label}: ${b.title}`;
+  }
+  // on/off toggles beside the tools (not one of the exclusive click tools)
+  for (const b of root.querySelectorAll<HTMLButtonElement>("header.toolbar [data-toggle-icon]")) {
+    const svg = icon(b.dataset.toggleIcon!);
+    if (!svg || b.querySelector(".ticon")) continue;
+    const label = (b.textContent ?? "").trim();
+    const span = document.createElement("span");
+    span.className = "tool-label";
+    span.textContent = label;
+    b.replaceChildren(svg, span);
+    b.classList.add("icon-tool");
+    b.setAttribute("aria-label", label);
   }
   for (const [sel, name] of [["#search", "search"], ["#stop", "stop"]] as const) {
     const b = root.querySelector<HTMLElement>(sel);

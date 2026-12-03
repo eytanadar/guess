@@ -1496,3 +1496,34 @@ test("ergm fits by MCMC in the browser and checks its fit", async ({ page }) => 
   await expect(page.locator(".cell").last()).toContainText("gwesp.fixed.0.5");
   await expect(page.locator(".cell").last()).toContainText("simulated networks");
 });
+
+test("the Paint tool paints every node in a box or lasso, as one undo step", async ({ page }) => {
+  await boot(page);
+  await run(page, "g.nodes.color = gray\ncenter()");
+  await page.waitForTimeout(700);
+  await page.locator('[data-tool="paint"]').click();
+  await page.locator("#paint-color").evaluate((el: HTMLInputElement) => {
+    el.value = "#0000ff";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const box = (await page.locator("#graph canvas").boundingBox())!;
+  const at = (fx: number, fy: number) => [box.x + box.width * fx, box.y + box.height * fy] as const;
+  // a box over the left half
+  await page.keyboard.down("Shift");
+  await page.mouse.move(...at(0.005, 0.005));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.3, 0.5), { steps: 4 });
+  await page.mouse.move(...at(0.5, 0.995), { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect(page.locator(".cell").last()).toContainText("sel.color = ");
+  expect(await lastError(page)).toBeNull();
+  await run(page, "print(len(sel), len([n for n in g.nodes if n.color == blue]), len(sel) < len(g.nodes))");
+  const [selected, blue, part] = (await page.locator(".cell").last().locator(".cell-out").innerText()).trim().split(/\s+/);
+  expect(Number(selected)).toBeGreaterThan(0);
+  expect(blue).toBe(selected);                       // exactly the caught nodes were painted
+  expect(part).toBe("True");
+  await run(page, "undo()\nundo()");                 // the print, then the painting
+  await run(page, "print(len([n for n in g.nodes if n.color == blue]))");
+  await expect(page.locator(".cell").last()).toContainText("0");
+});
