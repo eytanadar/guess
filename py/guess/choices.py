@@ -38,6 +38,15 @@ FIXED = {
     "ergm.estimate": ["MLE", "MPLE"],
     "fisheyeLens.mode": ["polar", "cartesian"],
     "blockmodel.model": ["structural", "regular"],
+    "keyPlayers.goal": ["reach", "fragment", "closeness"],
+    "localCommunity.motif": ["triangle"],
+    "sampleGraph.method": ["forestfire", "randomwalk", "nodes", "edges"],
+    "inferNetwork.model": ["netinf", "netrate"],
+    "inferNetwork.delay": ["exponential", "powerlaw", "rayleigh"],
+    "signedTriads.test": ["auto", "balance", "status"],
+    "motifClusters.motif": ["triangle", "edge", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12", "M13", "bifan"],
+    "fitEpidemic.model": ["SIR", "SEIR"],
+    "fitEpidemic.kind": ["incidence", "prevalence"],
     "combineGraphs.how": ["union", "intersection", "difference", "multiply"],
     "generalizedCore.method": ["degree", "sum", "max"],
     "generalizedCore.mode": ["all", "in", "out"],
@@ -97,11 +106,11 @@ FIXED = {
 NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
-              "showDendrogram.field"]
+              "showDendrogram.field", "sharedItemGroups.field"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
-              "pathfinder.weight", "toUndirected.weight", "signedClusters.sign"]
+              "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign"]
 
 
 def _fields(session, kind):

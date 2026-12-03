@@ -1,0 +1,404 @@
+"""Local communities, motif census and key players, ported from SNAP
+(BSD-3, Copyright (c) 2007-2019 Jure Leskovec): TLocClust (ncp.cpp),
+MAPPR (localmotifcluster.h) and MaxCPGreedyBetter (centr.h).
+
+- Andersen, Chung and Lang, "Local graph partitioning using PageRank
+  vectors", FOCS 2006 (approximate personalized PageRank, conductance sweep).
+- Leskovec, Lang, Dasgupta and Mahoney, "Community structure in large
+  networks", Internet Mathematics 2009 (the network community profile).
+- Yin, Benson, Leskovec and Gleich, "Local higher-order graph clustering",
+  KDD 2017 (MAPPR: triangle-weighted PageRank and motif conductance).
+- Milo et al., "Network motifs: simple building blocks of complex networks",
+  Science 2002; Wernicke, "Efficient detection of network motifs", 2006 (ESU).
+- Borgatti, "Identifying sets of key players in a social network",
+  Computational and Mathematical Organization Theory 2006.
+"""
+import heapq
+import math
+import random
+from collections import defaultdict
+
+import numpy as np
+
+from .model import GSet, GuessError, Node, elements_of
+
+# undirected igraph isoclass ids -> names (Graph.Isoclass(k, i))
+MOTIF_NAMES = {3: {2: "open triad (path)", 3: "triangle"},
+               4: {4: "star", 6: "path", 7: "tailed triangle", 8: "cycle (square)", 9: "diamond", 10: "clique"}}
+LINK_LIMIT = 200_000      # enumerate motif instances (to link counts to nodes) only up to this many
+CLOSENESS_MAX = 5000      # keyPlayers(goal="closeness") keeps an n x n distance matrix
+
+
+def _simple(graph):
+    """Nodes, and undirected neighbour weights (parallel edges merged, loops dropped)."""
+    nodes = graph._nodes_list()
+    idx = {n._id: i for i, n in enumerate(nodes)}
+    adj = [dict() for _ in nodes]
+    for e in graph._edges_list():
+        a, b = idx[e._n1._id], idx[e._n2._id]
+        if a != b:
+            adj[a][b] = adj[b][a] = 1.0
+    return nodes, idx, adj
+
+
+def _triangle_weights(adj):
+    """Each edge weighted by the triangles it is in; edges in none are dropped."""
+    out = [dict() for _ in adj]
+    for a, nb in enumerate(adj):
+        for b in nb:
+            if a < b:
+                t = len(nb.keys() & adj[b].keys())
+                if t:
+                    out[a][b] = out[b][a] = float(t)
+    return out
+
+
+def approx_ppr(adj, seeds, alpha, eps):
+    """Andersen-Chung-Lang push for the lazy walk (as SNAP's TLocClust):
+    p approximates personalized PageRank from the seeds with residual r[u] < eps*d(u)."""
+    deg = [sum(nb.values()) for nb in adj]
+    p, r = defaultdict(float), defaultdict(float)
+    for s in seeds:
+        r[s] += 1.0 / len(seeds)
+    queue = list(seeds)
+    while queue:
+        u = queue.pop()
+        ru = r[u]
+        if ru < eps * deg[u]:
+            continue
+        p[u] += alpha * ru
+        r[u] = (1 - alpha) * ru / 2
+        share = (1 - alpha) * ru / (2 * deg[u])
+        for v, w in adj[u].items():
+            before = r[v]
+            r[v] = before + share * w
+            if before < eps * deg[v] <= r[v]:
+                queue.append(v)
+        if r[u] >= eps * deg[u]:
+            queue.append(u)
+    return p, deg
+
+
+def sweep(adj, deg, p):
+    """Order nodes by p/d and return (order, [(size, conductance)], best prefix length)."""
+    total = sum(deg)
+    order = sorted(p, key=lambda u: (-p[u] / deg[u], u))
+    inside, vol, cut, prof = set(), 0.0, 0.0, []
+    for u in order:
+        vol += deg[u]
+        cut += deg[u] - 2 * sum(w for v, w in adj[u].items() if v in inside)
+        inside.add(u)
+        den = min(vol, total - vol)
+        if den <= 0:
+            break
+        prof.append((len(inside), cut / den))
+    if not prof:
+        return order, prof, len(order)
+    best = min(range(len(prof)), key=lambda i: (prof[i][1], i))
+    return order, prof, prof[best][0]
+
+
+def esu(nbrs, k):
+    """Every connected k-node subset once (Wernicke's ESU); nbrs: list of sets."""
+    def extend(sub, ext, v):
+        if len(sub) == k:
+            yield sub
+            return
+        ext = set(ext)
+        near = set().union(*(nbrs[x] for x in sub)) | set(sub)
+        while ext:
+            w = ext.pop()
+            yield from extend(sub + [w], ext | {u for u in nbrs[w] if u > v and u not in near}, v)
+    for v in range(len(nbrs)):
+        yield from extend([v], {u for u in nbrs[v] if u > v}, v)
+
+
+def _articulation_pieces(n, adj, gone):
+    """For each live node v: the sizes of the pieces its component splits into
+    if v is removed (Tarjan low-link), and each component's size."""
+    disc, low, sub = [-1] * n, [0] * n, [1] * n
+    comp_of, comp_size, pieces = [-1] * n, [], [None] * n
+    t = 0
+    for root in range(n):
+        if gone[root] or disc[root] >= 0:
+            continue
+        cid = len(comp_size)
+        disc[root] = low[root] = t
+        t += 1
+        comp_of[root] = cid
+        pieces[root] = []
+        stack = [(root, -1, iter(adj[root]))]
+        while stack:
+            v, parent, it = stack[-1]
+            for w in it:
+                if gone[w]:
+                    continue
+                if disc[w] < 0:
+                    disc[w] = low[w] = t
+                    t += 1
+                    comp_of[w] = cid
+                    pieces[w] = []
+                    stack.append((w, v, iter(adj[w])))
+                    break
+                if w != parent:
+                    low[v] = min(low[v], disc[w])
+            else:
+                stack.pop()
+                if parent >= 0:
+                    low[parent] = min(low[parent], low[v])
+                    sub[parent] += sub[v]
+                    if low[v] >= disc[parent]:
+                        pieces[parent].append(sub[v])     # v's subtree breaks off without parent
+        comp_size.append(sub[root])
+    return comp_of, comp_size, pieces
+
+
+def install(session):
+    def cmd(fn):
+        session.register_command(fn.__name__, fn)
+        return fn
+
+    def g():
+        return session.graph
+
+    def seed_nodes(seeds):
+        gr = g()
+        items = [seeds] if isinstance(seeds, (Node, str)) else (list(seeds) if isinstance(seeds, (list, tuple, set, frozenset)) else [seeds])
+        out = []
+        for x in items:
+            if isinstance(x, str) and x in gr._nodes:
+                out.append(gr._nodes[x])
+            elif isinstance(x, str):
+                raise GuessError(f"no node named {x!r}")
+            else:
+                out.extend(y for y in elements_of(x) if isinstance(y, Node))
+        if not out:
+            raise GuessError("localCommunity needs one or more seed nodes, e.g. localCommunity(v1)")
+        return out
+
+    def mark(name, members):
+        f = g().addNodeField(str(getattr(name, "name", name)), "BOOLEAN", False)
+        for n in g()._nodes_list():
+            f.set(n, False)
+        for n in members:
+            f.set(n, True)
+        return f
+
+    @cmd
+    def localCommunity(seeds, alpha=0.15, motif=None, name="local"):
+        """localCommunity(v1) finds the best-separated group of nodes around one
+        or more seed nodes (a node, a list or a set): a random walk that keeps
+        jumping back to the seeds (approximate personalized PageRank,
+        Andersen, Chung & Lang 2006) ranks the nearby nodes, then the group
+        is grown one node at a time in that order and the size with the lowest
+        conductance (edges leaving the group / edges touching it; low = well
+        separated) is kept, as in Leskovec et al.'s network community
+        profile (2009). alpha is the chance of jumping back at each step:
+        larger keeps the community smaller and tighter. motif="triangle"
+        weights each edge by the triangles it is in and minimises triangle
+        conductance instead (MAPPR, Yin, Benson, Leskovec & Gleich 2017), so
+        the group cuts as few triangles as possible; the seeds must then be in
+        a triangle. Marks the members in the field local (name= another),
+        charts conductance against group size, and returns the members.
+        Direction is ignored. Seeds in different parts of the network give
+        one combined group."""
+        if motif not in (None, "edge", "triangle"):
+            raise GuessError('motif should be None or "triangle"')
+        alpha = float(alpha)
+        if not 0 < alpha < 1:
+            raise GuessError("alpha should be between 0 and 1 (0.15 is usual)")
+        gr = g()
+        nodes, idx, adj = _simple(gr)
+        if motif == "triangle":
+            adj = _triangle_weights(adj)
+        start = sorted({idx[n._id] for n in seed_nodes(seeds)})
+        walk = [s for s in start if adj[s]]
+        if not walk:
+            raise GuessError("the seeds are in no triangle" if motif == "triangle" else "the seeds have no edges")
+        total = sum(sum(nb.values()) for nb in adj)
+        eps = max(1e-7, 1.0 / (10 * total))     # small enough to reach the whole of a small graph
+        p, deg = approx_ppr(adj, walk, alpha, eps)
+        order, prof, size = sweep(adj, deg, p)
+        members_i = set(order[:size]) | set(start)
+        members = [nodes[i] for i in sorted(members_i)]
+        mark(name, members)
+        cond = dict(prof).get(size)
+        ids = {n._id for n in members}
+        leaving = [e for e in gr._edges_list() if (e._n1._id in ids) != (e._n2._id in ids)]
+        what = "triangle conductance" if motif == "triangle" else "conductance"
+        session.say((f"{len(members)} nodes", members),
+                    f", {what} {cond:.3f}" if cond is not None else "",
+                    ", ", (f"{len(leaving)} edges leave it", leaving))
+        if len(start) > len(walk):
+            print(f"  ({len(start) - len(walk)} seeds with no {'triangles' if motif == 'triangle' else 'edges'} were added as they are)")
+        if prof:
+            session.ns["plotLine"]({what: prof}, title="Local community sweep", xlabel="group size",
+                                   ylabel=what, logX=len(prof) > 50)
+        return GSet(members, f"local community of {', '.join(nodes[s]._name for s in start[:3])}"
+                             f"{'…' if len(start) > 3 else ''}")
+
+    @cmd
+    def motifCensus(size=3, trials=20, seed=0, directed=None):
+        """motifCensus() counts every connected pattern of 3 nodes (size=4: of
+        4 nodes) in the network, as induced subgraphs, and compares each count
+        with `trials` randomised copies that keep every node's degree (edge
+        swaps): z = (count - random mean) / random sd. A large positive z
+        marks a motif, a pattern far more common than chance (Milo et al.
+        2002). Counting by igraph's RAND-ESU. Motif ids are igraph's
+        isomorphism classes; undirected patterns are named (open triad,
+        triangle; for 4 nodes star, path, tailed triangle, cycle, diamond,
+        clique). directed=None follows the graph; directed classes get no
+        names (see Graph.Isoclass in igraph). Pointing at a count shows the
+        nodes taking part in that pattern when there are at most 200,000
+        patterns. Returns a row per pattern."""
+        from .igr import IG, need
+        ig = need("motifCensus")
+        size = int(size)
+        if size not in (3, 4):
+            raise GuessError("motifCensus counts patterns of size 3 or 4")
+        I = IG(g(), directed=directed)
+        if len(I.nodes) < size:
+            raise GuessError(f"motifCensus(size={size}) needs at least {size} nodes")
+        counts = I.G.motifs_randesu(size=size)
+        rand = []
+        rng = random.Random(seed)
+        ig.set_random_number_generator(rng)
+        try:
+            for _ in range(max(0, int(trials))):
+                H = I.G.copy()
+                if H.ecount() >= 2:
+                    H.rewire(n=10 * H.ecount())
+                rand.append(H.motifs_randesu(size=size))
+        finally:
+            ig.set_random_number_generator(random)
+        classes = [c for c, x in enumerate(counts) if not (isinstance(x, float) and math.isnan(x))]
+        # which nodes take part in each class (only if enumerating them is cheap)
+        part = None
+        if sum(counts[c] for c in classes) <= LINK_LIMIT:
+            nbrs = [set() for _ in I.nodes]
+            for a, b in I.G.get_edgelist():
+                nbrs[a].add(b)
+                nbrs[b].add(a)
+            part = defaultdict(set)
+            for sub in esu(nbrs, size):
+                part[I.G.isoclass(sub)].update(sub)
+        rows = []
+        for c in classes:
+            vals = [r[c] for r in rand]
+            mean = float(np.mean(vals)) if vals else None
+            sd = float(np.std(vals)) if vals else None
+            z = (counts[c] - mean) / sd if sd else None
+            who = [I.nodes[i] for i in sorted(part.get(c, ()))] if part is not None else []
+            rows.append({"motif": c, "name": "" if I.directed else MOTIF_NAMES[size].get(c, ""),
+                         "count": int(counts[c]), "random": mean, "sd": sd, "z": z,
+                         "_links": {"count": who} if who else {}})
+        shown = [r for r in rows if r["count"] or (r["random"] or 0) > 0]
+        fmt = lambda x, f: "—" if x is None else format(x, f)
+        session.say_table(["motif", "name", "count", "random", "sd", "z"],
+                          [[r["motif"], r["name"], (str(r["count"]), r["_links"]["count"]) if r["_links"] else r["count"],
+                            fmt(r["random"], ".1f"), fmt(r["sd"], ".1f"), fmt(r["z"], ".2f")] for r in shown],
+                          ann=f"{'directed' if I.directed else 'undirected'} {size}-node motifs vs {len(rand)} rewirings")
+        if part is None:
+            print("  (too many patterns to link counts to their nodes)")
+        if I.directed:
+            print("  motif ids are igraph isoclasses: Graph.Isoclass(size, id, directed=True) draws one")
+        return rows
+
+    @cmd
+    def keyPlayers(k, goal="reach", name="key"):
+        """keyPlayers(5) picks a set of k nodes that together matter most
+        (Borgatti's key player problem, 2006), greedily one at a time as SNAP's
+        MaxCPGreedyBetter does: each pick is the node that improves the set's
+        score most. goal="reach" (default): reach the most nodes in one step
+        (the set plus its neighbours: group degree, e.g. who to tell so news
+        spreads). goal="fragment": break the network apart the most when the
+        set is removed, scored by the share of the remaining node pairs that
+        can no longer reach each other (Borgatti's F; 1 = all cut off). goal=
+        "closeness": be close to everyone, scored by the average of
+        1/distance from the set to each other node (0 if unreachable), and
+        reports the average distance. Marks the set in the field key (name=
+        another) and returns its nodes in the order chosen. Direction is
+        ignored. reach and fragment handle tens of thousands of nodes (fragment
+        recomputes the cut points for each pick: about k x a second per
+        100,000 edges); closeness needs a full distance table and stops at
+        5,000 nodes."""
+        goal = str(goal).lower()
+        if goal not in ("reach", "fragment", "closeness"):
+            raise GuessError('goal should be "reach", "fragment" or "closeness"')
+        nodes, idx, adjw = _simple(g())
+        adj = [list(nb) for nb in adjw]
+        n = len(nodes)
+        k = int(k)
+        if not 1 <= k < n:
+            raise GuessError(f"k should be between 1 and {n - 1}")
+        deg = [len(a) for a in adj]
+        chosen = []
+        if goal == "reach":
+            covered = [False] * n
+            # lazy greedy: a node's gain only shrinks as the set grows (submodular)
+            heap = [(-(d + 1), i, i) for i, d in enumerate(deg)]
+            heapq.heapify(heap)
+            while len(chosen) < k:
+                negg, _, v = heapq.heappop(heap)
+                gain = (not covered[v]) + sum(not covered[w] for w in adj[v])
+                if heap and gain < -heap[0][0]:
+                    heapq.heappush(heap, (-gain, v, v))
+                    continue
+                chosen.append(v)
+                covered[v] = True
+                for w in adj[v]:
+                    covered[w] = True
+            reached = [nodes[i] for i in range(n) if covered[i]]
+            session.say(f"group reaches ", (f"{len(reached)} of {n} nodes", reached),
+                        f" ({len(reached) / n:.0%}) within one step")
+        elif goal == "fragment":
+            gone = [False] * n
+            for _ in range(k):
+                comp_of, comp_size, pieces = _articulation_pieces(n, adj, gone)
+                pairs = sum(s * (s - 1) for s in comp_size)
+
+                def after(v):
+                    s = comp_size[comp_of[v]]
+                    ps = pieces[v]
+                    rest = s - 1 - sum(ps)
+                    return pairs - s * (s - 1) + sum(x * (x - 1) for x in ps) + rest * (rest - 1)
+                v = min((i for i in range(n) if not gone[i]), key=lambda i: (after(i), -deg[i], i))
+                chosen.append(v)
+                gone[v] = True
+            comp_of, comp_size, _ = _articulation_pieces(n, adj, gone)
+            left = n - k
+            F = 1 - sum(s * (s - 1) for s in comp_size) / (left * (left - 1)) if left > 1 else 1.0
+            big = max(range(len(comp_size)), key=lambda c: comp_size[c]) if comp_size else None
+            largest = [nodes[i] for i in range(n) if not gone[i] and comp_of[i] == big]
+            session.say(f"fragmentation {F:.3f}: removing them leaves {len(comp_size)} pieces; the ",
+                        (f"largest has {len(largest)} nodes", largest), f" ({len(largest) / n:.0%} of all)")
+        else:
+            from .igr import IG, need
+            need("keyPlayers(goal=\"closeness\")")
+            if n > CLOSENESS_MAX:
+                # shortcut: full n x n distance table; sample or use BFS-on-demand for bigger graphs
+                raise GuessError(f'keyPlayers(goal="closeness") handles up to {CLOSENESS_MAX} nodes (this graph has {n})')
+            I = IG(g(), directed=False)
+            D = np.array(I.G.distances(), dtype=float)
+            with np.errstate(divide="ignore"):
+                H = np.where(np.isfinite(D) & (D > 0), 1.0 / D, 0.0)
+            best = np.zeros(n)
+            for _ in range(k):
+                score = np.maximum(H, best).sum(1) - best      # a node joining stops counting itself
+                score[chosen] = -1
+                v = int(np.argmax(score))
+                chosen.append(v)
+                best = np.maximum(best, H[v])
+                best[chosen] = 0
+                H[:, v] = 0
+            others = [i for i in range(n) if i not in set(chosen)]
+            dist = D[chosen][:, others].min(0) if others else np.array([])
+            ok = np.isfinite(dist)
+            session.say(f"group closeness {best.sum() / max(1, len(others)):.3f}; ",
+                        (f"{int(ok.sum())} of {len(others)} other nodes", [nodes[i] for i, y in zip(others, ok) if y]),
+                        f" reachable, average distance {dist[ok].mean() if ok.any() else float('nan'):.2f}")
+        out = [nodes[i] for i in chosen]
+        mark(name, out)
+        return GSet(out, f"{k} key players ({goal})")
+
+    return localCommunity, motifCensus, keyPlayers

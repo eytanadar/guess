@@ -141,12 +141,10 @@ def install(session):
             r["q"] = q
         rows.sort(key=lambda r: (r["p"], -r["fold"]))
         if show:
-            w = min(46, max([len(str(r["set"])) for r in rows[:count]] + [3]))
             print(f"{n} of {N} annotated nodes; {tested} sets tested")
-            print(f"{'set':<{w}}  {'k/n':>7}  {'K/N':>8}  {'fold':>5}  {'p':>8}  {'q':>8}")
-            for r in rows[:count]:
-                name = str(r["set"])[:w]                  # the set's name links to its members in the selection
-                session.say((name, r["members"]), " " * (w - len(name)),
-                            f"  {r['k']:>3}/{r['n']:<3}  {r['K']:>4}/{r['N']:<3}  "
-                            f"{r['fold']:5.1f}  {r['p']:8.1e}  {r['q']:8.1e}")
+            # a set's name and its count k point at its members in the selection
+            session.say_table(["set", "k/n", "K/N", "fold", "p", "q"],
+                              [[(str(r["set"])[:46], r["members"]), (f"{r['k']}/{r['n']}", r["members"]),
+                                f"{r['K']}/{r['N']}", f"{r['fold']:.1f}", f"{r['p']:.1e}", f"{r['q']:.1e}"]
+                               for r in rows[:count]], ann="enrichment")
         return rows

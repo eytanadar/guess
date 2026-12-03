@@ -315,3 +315,15 @@ test("the last cell's values change through widgets, replacing the cell in place
   await pop.getByRole("option", { name: '"dice"' }).click();
   await expect(code()).toHaveText('similarTo(v1, method="dice")');
 });
+
+test("syntax errors say where and what, and mark the spot in the code", async ({ page }) => {
+  await boot(page);
+  const cells = page.locator(".cell");
+  await run(page, "colorize(dept");
+  await expect(cells.last().locator(".error-summary")).toContainText("Column 9: Syntax error: this '(' after colorize is never closed: add a ')'");
+  await expect(cells.last().locator(".err-at")).toHaveText("(");
+  await run(page, "x = 3\nfor n in g.nodes\n    n.size = 3");
+  await expect(cells.last().locator(".error-summary")).toContainText("Line 2, column 17: Syntax error: a 'for' line must end with ':'");
+  await expect(cells.last().locator(".code-line").nth(1).locator(".err-gap")).toHaveCount(1);
+  await page.locator("#console").screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/syntax.png" });
+});

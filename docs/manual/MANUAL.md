@@ -1917,6 +1917,61 @@ cp = blockmodel(model=[["com", "dnc"], ["dnc", "nul"]], restarts=3, name="core")
 cp                                        # a dense core and its periphery, with the error
 ```
 
+**Methods from SNAP.** From the Stanford Network Analysis Platform (SNAP,
+Leskovec et al.; BSD licence), ported to Python:
+
+- `localCommunity(seeds)`: the best-separated group around one or more
+  nodes, without clustering the whole graph. A random walk that keeps
+  returning to the seeds ranks nearby nodes, and the size with the lowest
+  conductance (the share of the group's ties that leave it) is kept; the
+  chart shows conductance at every size. `motif="triangle"` keeps triangles
+  together instead of edges.
+- `motifCensus(size=3 or 4)`: counts every connected pattern of three or
+  four nodes and compares it with degree-preserving rewirings (z-scores).
+  Pointing at a count highlights the nodes in those patterns.
+- `keyPlayers(k, goal=)`: the k nodes that together reach the most others
+  (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
+  that are closest to everyone (`"closeness"`) (Borgatti's key player problem).
+- `rolxRoles()`: soft, explained structural roles (RolX). Each node's main
+  role is in `rolx`, its share of each role in `rolx0`, `rolx1`, …, and each
+  role is described by the counts where its members stand out ("high
+  degree, low clustering"). `roleClusters` groups by GraphWave signatures
+  instead, with no explanation.
+- `statsOverTime(field)`: nodes, edges, density, giant component, effective
+  diameter and clustering as the network grows along a time field (or over
+  saved states), with the densification exponent. `hopPlot()` and
+  `effectiveDiameter()` measure how quickly the network is reached in hops.
+- `temporalMotifs(time, delta)`: the 36 patterns of three time-stamped events
+  among two or three nodes within `delta` (Paranjape et al.): ping-pongs,
+  cycles, stars. `trackCommunities(field)` follows a clustering across saved
+  states: births, deaths, merges and splits, with a stable id in
+  `community_track`.
+- `makeForestFire(n)`: the forest fire model of growing networks;
+  `sampleGraph(n, method=)` opens a sample of a large graph in a new tab;
+  `inferNetwork(cascades)` infers who infected whom from infection times
+  alone (NetInf, or `model="netrate"` for transmission rates), in a new tab.
+- `kronFit()` and `magFit()` fit a Kronecker graph or a Multiplicative
+  Attribute Graph to the network and compare a generated copy with it;
+  `makeKronecker(fit)` and `makeMAG(fit)` generate from a fit or from
+  parameters you give.
+
+```python
+localCommunity(v73)                       # v73's group: marks the field local
+motifCensus(size=4, trials=5)             # diamonds and cliques far above chance
+keyPlayers(5, goal="fragment")            # five people whose loss splits the network most
+r = rolxRoles()
+r.explain                                 # what each role stands for
+effectiveDiameter()
+```
+
+```python
+kf = kronFit()                            # a 2x2 initiator for the sample graph
+makeKronecker(kf, isolates=false)         # a Kronecker graph like it
+makeForestFire(300)
+statsOverTime(born, steps=6)              # densification as the fire spreads
+makeFromGDF("sample.gdf")                 # back to the sample graph
+```
+
 ## 7.8 networkx from the console
 
 networkx is loaded with GUESS, so any of its algorithms is one line away.

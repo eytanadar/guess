@@ -383,6 +383,23 @@ chosen on one day protect less on another, when the weak ties have
 changed. And vaccines aren't perfect: remove a random share of `immune`
 to model that.
 
+**Variations.** For *surveillance* the question turns around: which few people
+should be tested regularly, so an outbreak anywhere shows up early? They
+should be in contact with as many others as possible, together:
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+sentinels = keyPlayers(10)
+```
+
+`keyPlayers(10)` picks ten pupils one at a time, each time the one who adds
+the most new contacts (Borgatti's key player problem). Together they're in
+direct contact with 239 of 256 pupils (93%), and they come from all five
+grades: not simply the ten most connected, who share many contacts.
+`goal="fragment"` picks the people whose removal breaks a network apart,
+which suits sparser networks than a school's.
+
+
 ## Do class bubbles work? [Intermediate]{.level}
 
 **You want** to know what keeping classes apart (no mixing at breaks and
@@ -476,6 +493,45 @@ They average 5.0 days here (1 to 15), in every setting.
 possible infectors are in the same household, the one recorded may be
 wrong. Treat a transmission tree as a hypothesis, and check it against
 onset dates: an infector whose onset is after their case's is a red flag.
+
+## Who infected whom, from dates alone [Advanced]{.level}
+
+**You have** the dates on which people fell ill, in many separate outbreaks,
+but no contact tracing. **You want** the likely routes of transmission.
+
+::: ingredients
+**Ingredients:** `school-contacts-SIMULATED.gdf` · `spread` · `inferNetwork`
+:::
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+cases, actual = [], set()
+for k in range(400):
+    spread([g.nodes[(7 * k) % 256]], model="SIR", beta=0.02, gamma=0.3, seed=k, show=false)
+    cases.append({n.name: n.infected_at for n in g.nodes if n.infected_at is not None and n.infected_at >= 0})
+    actual |= {(n.infected_by, n.name) for n in g.nodes if n.infected_by}
+routes = inferNetwork(cases, edges=300)
+len({(e.node1.name, e.node2.name) for e in routes} & actual)
+```
+
+**How it works.** Here the outbreaks are simulated, so the true routes are
+known (`actual`), but `inferNetwork` sees only the dates: one dictionary of
+infection times per outbreak. NetInf (Gomez-Rodriguez, Leskovec and
+Krause) looks for the network that best explains them: someone who often
+falls ill a short while after another person probably caught it from
+them. It adds the 300 most likely routes, best first, to a new graph tab.
+215 of the 300 (72%) are real transmissions. A random pair of pupils would
+be right 4% of the time, and a random pair known to be in contact 57% (in
+400 outbreaks, infection travels along most contacts): the dates alone
+point at the right routes more often than the contact list does.
+`model="netrate"` estimates a transmission rate for every pair instead.
+
+**Pitfalls.** Inference needs many outbreaks, and small ones. With
+`beta=0.08` each outbreak reaches most of the school, the dates say little
+about who caught it from whom, and only about half the guesses are right.
+Ties in timing (everyone falling ill on the same day) can't be told apart.
+`use("main")` goes back to the contact network.
+
 
 ## Superspreading: R and k [Intermediate]{.level}
 

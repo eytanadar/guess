@@ -55,3 +55,22 @@ def test_gof_rows_link_and_stay_numbers():
     rows = ev(s, "t.value if hasattr(t, 'value') else t")
     deg = next(r for r in rows if r["statistic"] == "degree 1")
     assert isinstance(deg["observed"], int) and len(deg["_links"]["observed"]) == deg["observed"]
+
+
+def test_layer_range_enrichment_and_graphstats_link():
+    s = _s()
+    assert s.run("Edge.kind = ''\ng.edges.kind = lambda e: 'inside' if e.node1.dept == e.node2.dept else 'across'\n"
+                 "layerStats(kind)"), s.rec.of("error")
+    t = tables(s)
+    layers, pairs = t[-2], t[-1]
+    assert all(linked(r[0]) and linked(r[2]) for r in layers["rows"])           # each layer -> its edges
+    assert {k for k, _ in linked(layers["rows"][0][1])} == {"n"}                # its node count -> nodes
+    assert "edge overlap" in pairs["cols"]
+    assert s.run("centralityRange(pagerank, trials=5)"), s.rec.of("error")
+    assert all(isinstance(r[0], dict) and "n" in r[0] for r in tables(s)[-1]["rows"])   # nodes, linked
+    assert s.run("enrichment(g.nodes[:40], {'a': g.nodes[:30], 'b': g.nodes[20:90]})"), s.rec.of("error")
+    assert linked(tables(s)[-1]["rows"][0][0])
+    assert s.run("graphStats()"), s.rec.of("error")
+    segs = [x for m in s.rec.of("out")[-12:] for x in m["segs"]]
+    giant = [x for x in segs if isinstance(x, dict) and str(x.get("g", [""])[0]).startswith("largest")]
+    assert giant and len(giant[-1]["x"]) == 368                                 # the sample's largest component

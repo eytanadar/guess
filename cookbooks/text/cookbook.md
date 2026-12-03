@@ -177,6 +177,36 @@ networks, and creep up as n grows (2.09 at 2,000 papers, 2.24 at
 fit is not evidence of the mechanism: other models, such as copying
 citations from a paper you read, give the same tail.
 
+## Does the field densify? [Intermediate]{.level}
+
+**You have** a citation network with publication years. **You want** to see
+how it grew: does every new paper cite more of the old ones?
+
+::: ingredients
+**Ingredients:** `vis-papers.gdf` · `statsOverTime`
+:::
+
+```python
+makeFromGDF("vis-papers.gdf")
+growth = statsOverTime(year, steps=8)
+```
+
+**How it works.** `statsOverTime(year)` rebuilds the network as it stood at
+eight points in time and measures each: nodes, edges, density, the share in
+the largest connected piece, the effective diameter and clustering. It
+plots them and fits the *densification* exponent a in edges ∝ nodes^a.
+Leskovec, Kleinberg and Faloutsos found a > 1 in citation, patent and web
+networks: the average number of links grows over time. Here a is 1.73:
+graph-drawing papers cite more and more of their field. The effective
+diameter (the number of steps within which 90% of connected pairs lie)
+grows from 1 to 4.7 as the field joins up, rather than shrinking as in
+the largest networks Leskovec studied.
+
+**Pitfalls.** A collection gathered by searching recent literature
+under-represents old papers and their citations, which can fake or hide
+densification.
+
+
 ## What is this collection about? [Basic]{.level}
 
 **You want** a quick look at what a set of documents covers, and anything

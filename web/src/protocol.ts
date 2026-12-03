@@ -247,6 +247,8 @@ export type FromWorker =
   /** demo(): the guided tour's steps, starting at `at` */
   | { type: "demo"; steps: { level: string; title: string; text: string; code: string; notice: string }[]; at: number }
   | { type: "error"; text: string; summary?: string; line?: number;
+      /** syntax errors: where on the line (0-based columns of the code as typed; end == col: something missing there) */
+      col?: number; end?: number;
       /** the summary with the nodes and edges it names linked; gid: the graph they belong to */
       segs?: Seg[]; gid?: number }
   | { type: "help"; topic: string | null }

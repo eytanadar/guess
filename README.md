@@ -214,6 +214,10 @@ Dwyer). Edge bundling includes a Python port of [MINGLE](https://github.com/phil
 bundling is written from Holten and van Wijk's paper, and the ERGM and
 STERGM fitting, generalized blockmodeling, brokerage roles, islands,
 Pathfinder networks, generalized cores and the fisheye lens from the
-published methods (statnet's and Pajek's code was not used). The display uses [PixiJS](https://pixijs.com) (MIT)
+published methods (statnet's and Pajek's code was not used). The local
+community, motif, key player, RolX, time, forest fire, sampling, network
+inference, Kronecker and MAG commands are Python ports of
+[SNAP](https://snap.stanford.edu) (BSD-3-Clause, Copyright (c) 2007-2019
+Jure Leskovec). The display uses [PixiJS](https://pixijs.com) (MIT)
 and the console [CodeMirror](https://codemirror.net) (MIT).
 

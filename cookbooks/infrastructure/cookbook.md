@@ -245,6 +245,20 @@ the only link for a still smaller one. A few, like Anchorage, hold up
 whole regions. Sort the cut nodes by how much they'd strand (next
 recipe) to tell them apart.
 
+A single cut node rarely tells the whole story: the worst *combination* of
+failures can be much worse than the worst single one.
+
+```python
+makeFromGDF("power-grid-region.gdf")
+weak = keyPlayers(5, goal="fragment")
+```
+
+`keyPlayers(5, goal="fragment")` picks, one at a time, the five stations
+whose loss leaves the fewest pairs of stations connected (Borgatti's key
+player problem). Losing those five leaves 16 separate pieces; the largest
+holds 81% of the stations, and a fifth of the region is cut off from it.
+
+
 ## What if a hub closes? [Intermediate]{.level}
 
 ```python

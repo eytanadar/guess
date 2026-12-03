@@ -1163,10 +1163,12 @@ export class Console {
 
   /** An error: the one-line summary, with the full traceback behind "details";
    *  `line` marks that line of the running cell. */
-  error(t: string, summary?: string, line?: number, segs?: Seg[], gid?: number) {
+  error(t: string, summary?: string, line?: number, segs?: Seg[], gid?: number, col?: number, end?: number) {
     const d = el("div", "error");
     const short = summary && summary.trim() !== t.trim() ? summary : null;
-    const where = line && this.currentCell && this.currentCode.split("\n").length > 1 ? `Line ${line}: ` : "";
+    const multi = !!(line && this.currentCell && this.currentCode.split("\n").length > 1);
+    const column = col !== undefined ? `column ${col + 1}` : "";
+    const where = multi ? `Line ${line}${column ? `, ${column}` : ""}: ` : column ? `${column[0].toUpperCase()}${column.slice(1)}: ` : "";
     // nodes and edges the message names are links, like printed output
     const linked = (into: HTMLElement) => {
       into.append(where);
@@ -1199,7 +1201,9 @@ export class Console {
     }
     if (line && this.currentCell) {
       const lines = this.currentCell.querySelectorAll(".cell-code .code-line");
-      lines[line - 1]?.classList.add("err-line");
+      const lineEl = lines[line - 1] as HTMLElement | undefined;
+      lineEl?.classList.add("err-line");
+      if (lineEl && col !== undefined) markColumns(lineEl, col, end ?? col);
     }
     this.append(d);
   }
@@ -1513,6 +1517,41 @@ function docDom(doc: string) {
     d.append(p);
   }
   return d;
+}
+
+/** Mark columns [from, to) of a highlighted code line (whose text is spread over
+ *  token spans): wrap them in .err-at, or, when from == to (something missing
+ *  there), put a thin .err-at.err-gap mark at that point. */
+function markColumns(line: HTMLElement, from: number, to: number) {
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
+  let pos = 0;
+  if (to <= from) {
+    const gap = el("span", "err-at err-gap");
+    for (const t of texts) {
+      if (from <= pos + t.data.length) {
+        const rest = t.splitText(from - pos);
+        rest.before(gap);
+        return;
+      }
+      pos += t.data.length;
+    }
+    line.append(gap);                         // at the very end of the line
+    return;
+  }
+  for (const t of texts) {
+    const len = t.data.length;                // before splitting shortens it
+    const a = Math.max(from, pos), b = Math.min(to, pos + len);
+    if (a < b) {
+      const mid = t.splitText(a - pos);
+      mid.splitText(b - a);
+      const mark = el("span", "err-at");
+      mid.before(mark);
+      mark.append(mid);
+    }
+    pos += len;
+  }
 }
 
 /** An edge's connector as typeset: an en dash for "-", arrows for "->" and "<->". */

@@ -283,6 +283,40 @@ keeps proteins with a single tie into it.
 - **MCL needs memory.** It refuses connected pieces of more than 3,000
   proteins; filter by `score` first on big networks.
 
+## Which wiring patterns are over-represented? [Intermediate]{.level}
+
+**You have** an interaction network. **You want** the small patterns that
+occur far more (or less) often than chance: network motifs.
+
+::: ingredients
+**Ingredients:** `yeast-modules.gdf` · `motifCensus`
+:::
+
+```python
+makeFromGDF("yeast-modules.gdf")
+motifCensus(size=4, trials=10)
+```
+
+**How it works.** `motifCensus(size=4)` counts every connected pattern of
+four proteins (a star, a path, a tailed triangle, a square, a diamond, a
+clique) and compares each count with ten copies of the network rewired at
+random, keeping every protein's number of partners (Milo et al.). The z-score
+says how many standard deviations the real count is from the random ones.
+Here four-protein cliques are overwhelmingly over-represented (40,930
+against about 600, z ≈ 890), while stars and paths are rarer than chance:
+the network is built of complexes, whose members all bind each other, not
+of hubs with unrelated partners. Pointing at a count highlights the
+proteins in those patterns.
+
+**Variations.** `size=3` counts open triads and triangles. In a directed
+network (`celegans-neural.gdf`) the census is of directed patterns, such
+as the feed-forward loops of gene regulation and neural circuits.
+
+**Pitfalls.** A motif is only significant relative to its null model:
+rewiring keeps degrees, but not, say, the spatial or functional constraints
+that produce the pattern.
+
+
 ## Untangle a bait-and-prey network [Intermediate]{.level}
 
 **You have** interactions from pull-down experiments: a few bait proteins,

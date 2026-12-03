@@ -891,7 +891,7 @@ function handle(m: FromWorker) {
       term.text(m.text);
       break;
     case "error":
-      term.error(m.text, m.summary, m.line, m.segs, m.gid);
+      term.error(m.text, m.summary, m.line, m.segs, m.gid, m.col, m.end);
       break;
     case "help":
       void openSide("help", m.topic);

@@ -461,7 +461,15 @@ def install(session):
             if directed:
                 lines.append(f"reciprocity      {ns['reciprocity']():.4f}")
         lines.append(f"source           {describe(g.source)}")
-        print("\n".join(lines))
+        # the components line points at the largest component
+        big = max(set(comps.values()), key=lambda c: list(comps.values()).count(c), default=None)
+        giant_nodes = [n for n, c in comps.items() if c == big] if big is not None else []
+        for line in lines:
+            if line.startswith("components") and giant_nodes:
+                head, _, rest = line.partition("(largest ")
+                session.say(head, "(", (f"largest {rest[:-1]}", giant_nodes), ")")
+            else:
+                print(line)
 
     # ---- structural filters ----------------------------------------------
     @cmd

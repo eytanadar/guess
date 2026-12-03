@@ -209,6 +209,22 @@ bar under the graph replays it).
 `colorBy(day, ...)`, shows whether a loop's transfers follow each other
 in time, as a real round trip must.
 
+Patterns in time can be counted directly. `temporalMotifs(day, 30)` counts
+every small pattern of three transfers among two or three accounts that
+happens within 30 days (Paranjape, Benson and Leskovec):
+
+```python
+makeFromGDF("transfers-SIMULATED.gdf")
+grid = temporalMotifs(day, 30)
+grid[1][3]
+```
+
+Cell M2,4 counts money that goes A → B → C → A, in that order, within the
+window: here 2, one of them the three-account round trip planted in the
+data. Ping-pongs (A → B → A) are in the bottom-left corner. Longer loops,
+through four or five accounts, need `findCycles` instead.
+
+
 ## Find the mule [Intermediate]{.level}
 
 **You want** accounts that collect many small payments and pass the money

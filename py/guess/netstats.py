@@ -299,22 +299,29 @@ def install(session):
             a, b = e._n1, e._n2
             mf.set(e, count.get((a, b) if a._id < b._id else (b, a), 0))
         if show:
-            w = max(len(str(x)) for x in layers + ["layer"])
-            lines = [f"{'layer':<{w}}  nodes  edges  mean degree  density"]
-            for lay in layers:
-                s = stats[lay]
-                lines.append(f"{str(lay):<{w}}  {s['nodes']:>5}  {s['edges']:>5}  {s['meanDegree']:>11.2f}  {s['density']:>7.3f}")
+            # pointing at a layer or its counts shows its nodes and edges; at an overlap, the pairs in both
+            by_layer, by_pair = {}, {}
+            for e in gr._edges_list():
+                lay = f.get(e)
+                if lay is not None and e._n1 is not e._n2:
+                    by_layer.setdefault(lay, []).append(e)
+                    pr = (e._n1, e._n2) if e._n1._id < e._n2._id else (e._n2, e._n1)
+                    by_pair.setdefault(pr, []).append(e)
+            members = {lay: [n for n in nodes if deg[lay][n]] for lay in layers}
+            session.say_table(["layer", "nodes", "edges", "mean degree", "density"],
+                              [[(str(lay), by_layer.get(lay, [])), (str(stats[lay]["nodes"]), members[lay]),
+                                (str(stats[lay]["edges"]), by_layer.get(lay, [])), f"{stats[lay]['meanDegree']:.2f}",
+                                f"{stats[lay]['density']:.3f}"] for lay in layers], ann=f"layers of {f.name}")
             if overlap:
-                lines.append("")
-                pw = max(len(f"{a} / {b}") for a, b in overlap)
-                lines.append(f"{'layers':<{pw}}  edge overlap  degree correlation")
+                rows = []
                 for (a, b), o in overlap.items():
+                    both = [e for pr in pairs[a] & pairs[b] for e in by_pair.get(pr, [])]
                     r = corr[(a, b)]
-                    lines.append(f"{f'{a} / {b}':<{pw}}  {o:>12.2f}  {'—' if r is None else f'{r:+.2f}':>18}")
+                    rows.append([(f"{a} / {b}", by_layer.get(a, []) + by_layer.get(b, [])), (f"{o:.2f}", both),
+                                 "—" if r is None else f"{r:+.2f}"])
+                session.say_table(["layers", "edge overlap", "degree correlation"], rows, ann="pairs of layers")
             mean_p = sum(pf.get(n) for n in nodes) / len(nodes) if nodes else 0
-            lines.append("")
-            lines.append(f"mean participation {mean_p:.2f}; fields participation, layercount, multiplexity added")
-            print("\n".join(lines))
+            print(f"mean participation {mean_p:.2f}; fields participation, layercount, multiplexity added")
         return {"layers": stats, "overlap": overlap, "correlation": corr}
 
     @cmd
@@ -364,15 +371,12 @@ def install(session):
         if show:
             cur = {n: getattr(n, name) for n in nodes}
             ranked = sorted(nodes, key=lambda n: -(cur[n] if cur[n] is not None else float("-inf")))[:k]
-            w = max(len(n._name) for n in ranked)
-            lines = [f"{name}, {len(runs)} trials with {float(drop):.0%} of edges dropped",
-                     f"{'node':<{w}}  {'now':>9}  {'5%–95% range':>21}  in top {k}"]
+            print(f"{name}, {len(runs)} trials with {float(drop):.0%} of edges dropped")
+            rows = []
             for n in ranked:
                 lo, hi = out[n._name]
-                rng = "—" if lo is None else f"{lo:9.4g} – {hi:<9.4g}"
-                now = "—" if cur[n] is None else f"{cur[n]:.4g}"
-                lines.append(f"{n._name:<{w}}  {now:>9}  {rng:>21}  "
-                             f"{in_top[n._name] / len(runs):.0%}")
-            lines.append(f"fields {name}_low, {name}_high, {name}_top added")
-            print("\n".join(lines))
+                rows.append([n, "—" if cur[n] is None else f"{cur[n]:.4g}",
+                             "—" if lo is None else f"{lo:.4g} – {hi:.4g}", f"{in_top[n._name] / len(runs):.0%}"])
+            session.say_table(["node", "now", "5%–95% range", f"in top {k}"], rows, ann=f"{name} ranges")
+            print(f"fields {name}_low, {name}_high, {name}_top added")
         return out

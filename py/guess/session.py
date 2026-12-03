@@ -159,7 +159,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, streaming, webexport, choices
+        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, streaming, webexport, choices
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -177,6 +177,15 @@ class Session:
         ergm.install(self)
         netops.install(self)
         blockmodel.install(self)
+        snapcommunity.install(self)
+        rolx.install(self)
+        snapgen.install(self)
+        snaptime.install(self)
+        snapmodels.install(self)
+        snapgenerators.install(self)
+        snapmisc.install(self)
+        snapmotif.install(self)
+        snapcasc.install(self)
         choices.install(self)               # last: modules register their own choices first
         metrics.install(self)
         compat.install(self)
@@ -307,7 +316,8 @@ class Session:
 
     # commands that draw a chart: they record how they were called, so the chart can be live
     CHART_COMMANDS = {"plotHistogram", "plotSizes", "plotSizesPie", "plotDistrib", "showChart", "wordCloud",
-                      "extinctions", "outbreaks", "offspring", "spread", "robustness"}
+                      "extinctions", "outbreaks", "offspring", "spread", "robustness",
+                      "statsOverTime", "hopPlot", "trackCommunities"}
 
     def register_command(self, name, fn):
         if name in self.CHART_COMMANDS:
@@ -518,7 +528,7 @@ class Session:
                 self.log_lines.append(ai_redact(source))
         except SyntaxError as e:
             ok = False
-            self.emit(self._error_message(e, _format_syntax_error(e), filename))
+            self.emit(self._error_message(e, _format_syntax_error(e), filename, source=source))
         except BaseException as e:  # noqa: BLE001 - includes KeyboardInterrupt from interrupts
             ok = False
             self.emit(self._error_message(e, _format_exception(e), filename))
@@ -870,14 +880,17 @@ class Session:
             obj = getattr(obj, p, _MISSING)
         return obj
 
-    def _error_message(self, e, text, filename="<console>"):
+    def _error_message(self, e, text, filename="<console>", source=None):
         """An error for the console: the full text, a one-line summary (with a
         "did you mean" suggestion when a name is misspelt) and the line of the
-        cell it happened on."""
+        cell it happened on; for a syntax error, also where on that line (col,
+        end: 0-based, in the code as typed) and a plain-language explanation."""
         line = None
+        col = end = None
         if isinstance(e, SyntaxError):
             line = e.lineno
-            summary = f"{'Syntax error' if type(e) is SyntaxError else 'Error'}: {e.msg}"
+            col, end, plain = _syntax_where(e, source)
+            summary = f"{'Syntax error' if type(e) is SyntaxError else 'Error'}: {plain}"
         elif isinstance(e, KeyboardInterrupt):
             summary = "Interrupted"
         else:
@@ -893,6 +906,8 @@ class Session:
         msg = {"type": "error", "text": text, "summary": summary}
         if line:
             msg["line"] = line
+            if col is not None:
+                msg["col"], msg["end"] = col, end
         try:
             segs = self._link_text(summary, e)
         except Exception:   # noqa: BLE001 - linking must never hide the error itself
@@ -2239,6 +2254,88 @@ def _linkable(a):
 # --------------------------------------------------------------------------
 # Error formatting
 # --------------------------------------------------------------------------
+
+_CLOSERS = {"(": ")", "[": "]", "{": "}"}
+
+
+def _syntax_where(e, source):
+    """(col, end, explanation) for a syntax error: the 0-based columns of the
+    offending text in the line as the user typed it (the code is rewritten from
+    Gython before compiling, so Python's columns are checked against the
+    source), or (None, None, msg) when they can't be placed reliably."""
+    import re
+    msg = str(e.msg or "syntax error")
+    typed = None
+    if source is not None and e.lineno:
+        lines = source.split("\n")
+        if 1 <= e.lineno <= len(lines):
+            typed = lines[e.lineno - 1]
+    col = end = None
+    text = (e.text or "").rstrip("\n")
+    if typed is not None and e.offset:
+        o = e.offset - 1
+        e_end = (e.end_offset - 1) if e.end_offset and (e.end_lineno in (None, e.lineno)) and e.end_offset > e.offset else o + 1
+        if text == typed:
+            col, end = o, e_end
+        elif text.strip() == typed.strip() and text.strip():
+            shift = (len(typed) - len(typed.lstrip())) - (len(text) - len(text.lstrip()))
+            col, end = o + shift, e_end + shift
+        elif text[o:].strip() and typed.rstrip().endswith(text[o:].rstrip()):
+            # the rewrite changed what comes before the error, not what follows it
+            col = len(typed.rstrip()) - len(text[o:].rstrip())
+            end = col + (e_end - o)
+        elif text[o:e_end].strip() and typed.count(text[o:e_end]) == 1:
+            col = typed.index(text[o:e_end])
+            end = col + (e_end - o)
+        if col is not None:
+            col = max(0, min(col, len(typed)))
+            end = max(col, min(end, len(typed))) if end is not None else col
+    at = typed[col:end] if (typed is not None and col is not None) else ""
+    before = typed[:col].rstrip() if (typed is not None and col is not None) else ""
+    word = re.search(r"([A-Za-z_][\w.]*)\s*$", before)
+
+    def after_word():
+        return f" after {word.group(1)}" if word else ""
+    m = re.match(r"'(.)' was never closed", msg)
+    if m:
+        return col, end, f"this '{m.group(1)}'{after_word()} is never closed: add a '{_CLOSERS.get(m.group(1), '')}'"
+    m = re.match(r"unmatched '(.)'", msg)
+    if m:
+        return col, end, f"this '{m.group(1)}' has no opening partner: remove it, or add the bracket it closes"
+    m = re.match(r"closing parenthesis '(.)' does not match opening parenthesis '(.)'", msg)
+    if m:
+        return col, end, (f"this '{m.group(1)}' closes a '{m.group(2)}': it should be "
+                          f"'{_CLOSERS.get(m.group(2), '')}' (or a bracket is missing before it)")
+    if msg == "expected ':'":
+        if typed is not None:
+            col = end = len(typed.rstrip())            # where the ':' belongs
+        first = (typed or "").split()[0] if (typed or "").split() else "this"
+        art = "an" if first[:1].lower() in "aeiou" else "a"
+        return col, end, f"{art} '{first}' line must end with ':': add one at the end of the line"
+    if msg.startswith("unterminated string literal") or msg.startswith("unterminated triple-quoted string"):
+        return col, end, "this string is never closed: add the matching quote at its end"
+    if msg.startswith("expected an indented block"):
+        m = re.search(r"on line (\d+)", msg)
+        where = f" on line {m.group(1)}" if m else ""
+        return col, end, f"the lines after the ':'{where} must be indented (start them with a few spaces)"
+    if msg == "unexpected indent":
+        if typed is not None:
+            col, end = 0, len(typed) - len(typed.lstrip())
+        return col, end, "this line starts with spaces but isn't inside a block (for, if, def …): remove them"
+    if msg.startswith("unindent does not match"):
+        if typed is not None:
+            col, end = 0, len(typed) - len(typed.lstrip())
+        return col, end, "this line's indent doesn't line up with any line above it"
+    if "Maybe you meant '==' or ':=' instead of '='" in msg:
+        return col, end, "to compare, use '==' ('=' sets a value)"
+    if msg.startswith("invalid syntax"):
+        hint = msg.partition(". ")[2]
+        hint = {"Perhaps you forgot a comma?": "is a comma missing here?"}.get(hint, hint)
+        shown = f"GUESS can't make sense of this, starting at {at.strip()!r}" if at.strip() \
+            else "GUESS can't make sense of this line"
+        return col, end, shown + (f" ({hint})" if hint else "")
+    return col, end, msg
+
 
 def _format_syntax_error(e):
     if isinstance(e, compiler.GythonSyntaxError) and not e.text:

@@ -403,6 +403,43 @@ through whom the two factions could still talk.
 networks whose weights mean closeness. `bridging_coef` on its own is the
 coefficient without betweenness.
 
+## Grow a group around one person [Intermediate]{.level}
+
+**You have** one person of interest. **You want** the group they belong to,
+without clustering everybody.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `localCommunity`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+frLayout()
+colorize(club)
+group = localCommunity(m34)
+(local == true).size = 16
+```
+
+**How it works.** `localCommunity` starts a random walk at the seed that
+keeps jumping back to it (personalised PageRank), ranks everyone by how
+often the walk visits them, and then grows the group one person at a
+time down that ranking. At each size it measures *conductance*: the share
+of the group's ties that leave it. The size with the lowest conductance is
+the group (Andersen, Chung and Lang; Leskovec's network community
+profile), here 17 members around the administrator, m34, of whom 15 sided
+with him in the split. Only 15 ties leave the group (conductance 0.195).
+The chart shows conductance at every size; a clear dip means a real
+group, a flat line means the person sits in no group in particular.
+
+**Variations.** Several seeds, `localCommunity([m33, m34])`, find the group
+around a pair. `motif="triangle"` counts triangles instead of ties, so the
+group keeps its friends-of-friends together. It's fast on large networks,
+since only the neighbourhood of the seed is visited.
+
+**Pitfalls.** The group depends on the seed: a broker between two groups
+gets a mixture, or one side. Compare a few seeds.
+
+
 ## Communities and the split they predict [Basic]{.level}
 
 ```python
@@ -521,6 +558,40 @@ errors.
 especially with regular blocks: raise `restarts=` and check that the
 answer comes back. The error counts ties, so it grows with the size of the
 network; compare it with the number of ties.
+## Roles you can explain (RolX) [Advanced]{.level}
+
+**You want** roles, as in the last two recipes, but described in plain terms,
+and soft: a person can be partly one role and partly another.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `rolxRoles` · `pieChart`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+frLayout()
+r = rolxRoles()
+r
+colorize(rolx)
+pieChart([rolx0, rolx1, rolx2])
+```
+
+**How it works.** RolX (Henderson et al.) describes every member by counts:
+their ties, the ties inside and leaving their ego network, and the averages
+and totals of their neighbours' counts. It then factors those counts into a
+few roles, picking how many by how compactly they describe the data, and
+says what each role is high and low on. In the club it finds three: 18
+peripheral members (few ties, small ego networks), 13 near the average, and
+3 hubs (high degree, low clustering): the instructor m1, the administrator
+m34 and his lieutenant m33. Each member's share of each role is in
+`rolx0`, `rolx1`, …; the pie chart shows members who are part hub, part
+ordinary.
+
+**Pitfalls.** Roles summarise position, not personality, and a small
+network supports only a few. The labels (hub, peripheral) are rules of
+thumb applied to the explanations.
+
+
 # Homophily and mixing
 
 ## Do like link to like? [Basic]{.level}

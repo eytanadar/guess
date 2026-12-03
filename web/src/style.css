@@ -554,6 +554,9 @@ body.app .view-col { flex: 1 1 auto; }
 
 /* ---- console: line-wise code, errors, parameter hints ---- */
 .code-line { display: block; min-height: 1.45em; }
+/* the exact spot of a syntax error: the characters, or a thin bar where something is missing */
+.code-line .err-at { background: color-mix(in srgb, var(--error) 35%, transparent); border-radius: 2px; outline: 1px solid var(--error); }
+.code-line .err-at.err-gap { display: inline-block; width: 0; height: 1.15em; vertical-align: text-bottom; outline: none; background: none; border-left: 2px solid var(--error); margin: 0 1px; }
 .code-line.err-line { background: color-mix(in srgb, var(--error) 14%, transparent); text-decoration: underline wavy var(--error); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .error-summary { font-weight: 500; }
 .error-more { font: 11px system-ui, sans-serif; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--muted); cursor: pointer; padding: 0 6px; margin-left: 4px; }
