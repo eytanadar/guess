@@ -145,7 +145,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .cell.undone .cell-code { text-decoration: line-through; text-decoration-color: var(--muted); opacity: 0.55; }
 .cell.undone .cell-out { opacity: 0.55; }
 .cell.undone .cell-num::after { content: " undone"; font: 10px system-ui, sans-serif; color: var(--muted); }
-.cell-head { display: flex; align-items: flex-start; gap: 6px; }
+.cell-head { display: flex; align-items: flex-start; gap: 6px; position: relative; }
 .cell-num {
   flex: none; font: inherit; color: var(--muted); background: none; border: 0; padding: 0;
   cursor: pointer; min-width: 4ch; text-align: left; user-select: none;
@@ -153,8 +153,12 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .cell-num:hover { color: var(--text); }
 .cell-code { flex: 1; min-width: 0; white-space: pre-wrap; cursor: text; }
 .cell-time { flex: none; color: var(--muted); font-size: 11px; padding-top: 1px; }
-.cell-actions { flex: none; display: flex; gap: 4px; visibility: hidden; }
-.cell:hover .cell-actions { visibility: visible; }
+/* the buttons float over the code's top-right corner on hover, so they don't take width from the code */
+.cell-actions {
+  position: absolute; top: -1px; right: 0; display: flex; gap: 4px; visibility: hidden;
+  padding-left: 10px; background: linear-gradient(to right, transparent, var(--console-bg) 10px);
+}
+.cell:hover .cell-actions, .cell-actions:focus-within { visibility: visible; }
 .cell-actions button {
   font: 11px system-ui, sans-serif; padding: 1px 7px; border: 1px solid var(--border);
   border-radius: 4px; background: var(--surface); cursor: pointer; color: var(--muted);

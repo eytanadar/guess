@@ -1219,6 +1219,14 @@ class Session:
         """Print a line whose nodes and edges are linked (see linked()); for commands."""
         self._print(linked(*parts))
 
+    def say_table(self, cols, rows, ann=None):
+        """Print a table for a command. A cell is a value, a node or edge, or (text,
+        elements) as in linked(): text that highlights those elements when pointed
+        at (a count standing for the edges it counts, say)."""
+        from .outformats import _cell, _table
+        self.emit({"type": "out", "segs": [_table(list(map(str, cols)), [[_cell(c) for c in r] for r in rows], ann)],
+                   "gid": self.graph_gen})
+
     def display(self, value, origin=None):
         """Show a top-level expression's value (origin: the command it came from),
         in the output format chosen for it (see outformats)."""
@@ -1871,6 +1879,9 @@ def _contains_colors(seq, depth=0):
 
 def segment(value, depth=0, limit=MAX_ITEMS):
     from .scales import ColorScale
+    hook = getattr(type(value), "__guess_segment__", None)   # a result that shows itself (linked parts)
+    if hook is not None:
+        return hook(value)
     if isinstance(value, ColorScale):
         sw = [s for s in (_color_seg(c) for c in value.preview()) if s]
         return {"g": [f"{value.label} ", *sw], "a": f"{value.label}: {value.kind} colour scale ({value.source})"}
@@ -2221,6 +2232,7 @@ def _contains_elements(seq, depth=0):
 def _linkable(a):
     from .colors import Color
     return (isinstance(a, (Node, Edge, Color)) or (isinstance(a, LinkedStr) and a.linked)
+            or getattr(type(a), "__guess_segment__", None) is not None
             or (isinstance(a, (GSet, list, tuple, set, frozenset, dict)) and _contains_elements(a)))
 
 

@@ -333,9 +333,19 @@ def _read(x, name):
         return None
 
 
+def _linked_pair(v):
+    """(text, elements): text that stands for those elements (see session.linked)."""
+    return (isinstance(v, tuple) and len(v) == 2 and isinstance(v[0], str)
+            and isinstance(v[1], (list, tuple, set, frozenset, GSet)))
+
+
 def _cell(v):
     if v is None:
         return ""
+    if _linked_pair(v):
+        from .session import _all_items
+        items = _all_items(v[1])
+        return {"g": [v[0]], "x": items} if items else v[0]
     if isinstance(v, (Node, Edge)):
         return _segment(v)
     if isinstance(v, bool):
@@ -393,9 +403,12 @@ def _table(cols, rows, ann=None, rest=()):
 def _records(recs, fields, sort_name, descending, rows):
     """A list of records (a dict per row, as groupStats returns): a column per key."""
     from .session import GROUP_SHOWN
-    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r))
+    # a row's "_links" {column: elements} links that cell's value to the elements it counts
+    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r if k != "_links"))
 
     def cell(x):
+        if _linked_pair(x):
+            return _cell(x)
         if isinstance(x, (GSet, list, tuple, set, frozenset)) and not isinstance(x, (Node, Edge)) and len(x) > 1:
             seg = _segment(list(x), 1, GROUP_SHOWN)
             if isinstance(seg, dict):
@@ -406,7 +419,13 @@ def _records(recs, fields, sort_name, descending, rows):
             return seg
         return _cell(x)
 
-    rws = [[cell(r.get(c)) for c in cols] for r in recs]
+    def linked_cell(r, c):
+        items = (r.get("_links") or {}).get(c)
+        v = r.get(c)
+        if items:
+            return _cell((plain_text(v) if not isinstance(v, float) else f"{v:.4g}", items))
+        return cell(v)
+    rws = [[linked_cell(r, c) for c in cols] for r in recs]
     if sort_name:
         rws = _sorted_rows(rws, [r.get(sort_name) for r in recs], sort_name, True if descending is None else bool(descending))
     return _table(cols, rws[:rows], rest=[x for r in recs[rows:] for x in r.values() if isinstance(x, (Node, Edge))])

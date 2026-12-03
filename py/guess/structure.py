@@ -433,22 +433,29 @@ def install(session):
         values only the 20 most common are printed."""
         f = _node_field(field)
         counts = defaultdict(Counter)
+        between = defaultdict(list)                   # (a, b) -> the edges counted in that cell
         for e in g()._edges_list():
             a, b = f.get(e._n1), f.get(e._n2)
             if a is None or b is None:
                 continue
             counts[a][b] += 1
+            between[a, b].append(e)
             if a != b:
                 counts[b][a] += 1
+                between[b, a].append(e)
         out = {a: dict(row) for a, row in counts.items()}
         if show and out:
             size = Counter({a: sum(row.values()) for a, row in out.items()})
             keys = [k for k, _c in size.most_common(20)]
             keys.sort(key=lambda k: (str(type(k)), k))
-            w = max(6, *(len(str(k)) for k in keys))
-            print(" " * w + " " + " ".join(f"{str(k)[:w]:>{w}}" for k in keys))
-            for a in keys:
-                print(f"{str(a)[:w]:>{w}} " + " ".join(f"{out.get(a, {}).get(b, 0):>{w}}" for b in keys))
+            members = defaultdict(list)
+            for n in g()._nodes_list():
+                members[f.get(n)].append(n)
+            # pointing at a value shows its nodes; at a count, the edges it counts
+            session.say_table([f.name] + [str(k) for k in keys],
+                              [[(str(a), members[a])] + [(str(out.get(a, {}).get(b, 0)), between[a, b]) for b in keys]
+                               for a in keys],
+                              ann=f"edges between values of {f.name}")
             if len(size) > len(keys):
                 print(f"({len(size) - len(keys)} more values not shown)")
         return out
@@ -471,10 +478,29 @@ def install(session):
         G = _directed(g())
         census = nx.triadic_census(G)
         if show:
-            for k, v in census.items():
-                if v and k != "003":
-                    print(f"{k:5} {v:>9}  {TRIADS[k]}")
-            print(f"003   {census['003']:>9}  {TRIADS['003']}")
+            # triads with two or more tied pairs, found through pairs of neighbours, so pointing
+            # at a count shows its nodes (the one-tie types involve nearly everyone: not linked)
+            members = defaultdict(set)
+            U = G.to_undirected(as_view=True)
+            seen, budget = set(), 200_000
+            for v in U:
+                nb = list(U[v])
+                for i in range(len(nb)):
+                    for j in range(i + 1, len(nb)):
+                        tri = frozenset((v, nb[i], nb[j]))
+                        if len(tri) < 3 or tri in seen:          # a self-loop's "neighbour" is the node itself
+                            continue
+                        seen.add(tri)
+                        H = nx.DiGraph(G.subgraph(tri))
+                        H.remove_edges_from([(x, x) for x in tri])   # self-loops aren't part of a triad
+                        members[nx.triad_type(H)].update(tri)
+                if len(seen) > budget:
+                    members.clear()                    # too many to list: counts only
+                    break
+            session.say_table(["type", "count", "meaning"],
+                              [[k, (str(v), sorted(members[k], key=lambda n: n._id)) if members.get(k) else v, TRIADS[k]]
+                               for k, v in census.items() if v and k != "003"]
+                              + [["003", census["003"], TRIADS["003"]]], ann="triad census")
         return dict(census)
 
     @cmd
@@ -772,11 +798,19 @@ def install(session):
                 cells = rows.sum() * cols.sum() - (rows.sum() if p == q else 0)
                 image[p, q] = block.sum() / cells if cells else 0.0
         if show:
-            head = "position  size  " + "  ".join(f"{q:>5}" for q in range(count))
+            block_edges = defaultdict(list)
+            idx = {x: i for i, x in enumerate(nodes)}
+            for e in gr._edges_list():
+                i, j = idx.get(e._n1), idx.get(e._n2)
+                if i is not None and j is not None:
+                    block_edges[pos[i], pos[j]].append(e)
+                    if not e._directed and pos[i] != pos[j]:
+                        block_edges[pos[j], pos[i]].append(e)
             print("tie density from each position (row) to each other (column)")
-            print(head)
-            for p in range(count):
-                print(f"{p:>8}  {len(groups[p]):>4}  " + "  ".join(f"{image[p, q]:5.2f}" for q in range(count)))
+            session.say_table(["position", "size"] + [str(q) for q in range(count)],
+                              [[(str(p), [nodes[i] for i in groups[p]]), len(groups[p])]
+                               + [(f"{image[p, q]:.2f}", block_edges[p, q]) for q in range(count)]
+                               for p in range(count)], ann="image matrix")
         out = GSet([GSet([nodes[i] for i in sorted(grp, key=lambda i: nodes[i]._id)], f"position {p}")
                     for p, grp in enumerate(groups)], f"{count} positions")
         object.__setattr__(out, "image", [[round(float(image[p, q]), 4) for q in range(count)]

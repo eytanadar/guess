@@ -238,9 +238,22 @@ def fit(A, k, allowed, restarts=10, seed=0, density=0.5):
 class Blockmodel:
     """A blockmodel: .error, .image (block type per block), .clusters (node lists), .sizes."""
 
-    def __init__(self, error, image, clusters, directed, field):
+    def __init__(self, error, image, clusters, directed, field, blocks=None):
         self.error, self.image, self.clusters, self.directed, self.field = error, image, clusters, directed, field
         self.sizes = [len(c) for c in clusters]
+        self.blocks = blocks or {}                       # (row, column) -> the edges in that block
+
+    def __guess_segment__(self):
+        """Console display: the summary, then the image as a table whose clusters and
+        blocks highlight their nodes and edges when pointed at."""
+        from .outformats import _cell, _table
+        k = len(self.image)
+        head, _sep, _rest = repr(self).partition("\n\nimage")
+        rows = [[_cell((str(i), self.clusters[i]))] + [_cell((t, self.blocks.get((i, j), [])))
+                                                     for j, t in enumerate(r)] + [str(self.sizes[i])]
+                for i, r in enumerate(self.image)]
+        return {"g": [head + "\n", _table(["from \\ to"] + [str(j) for j in range(k)] + ["size"], rows,
+                                            ann="image: block types (rows: from, columns: to)")]}
 
     def __repr__(self):
         k = len(self.image)
@@ -328,6 +341,13 @@ def install(session):
             c = rank[int(labels[i])]
             f.set(x, c)
             clusters[c].append(x)
-        return Blockmodel(err, image, clusters, directed, f.name)
+        blocks = {}
+        for e in edges:
+            a, b = rank[int(labels[idx[e._n1._id]])], rank[int(labels[idx[e._n2._id]])]
+            if e._n1 is not e._n2:
+                blocks.setdefault((a, b), []).append(e)
+                if not (directed and e._directed) and a != b:
+                    blocks.setdefault((b, a), []).append(e)
+        return Blockmodel(err, image, clusters, directed, f.name, blocks)
 
     session.register_command("blockmodel", blockmodel)

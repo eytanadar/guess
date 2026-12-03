@@ -106,7 +106,7 @@ def install(session):
         ft = gr.addNodeField(prefix, INT, 0)
         for i, x in enumerate(nodes):
             ft.set(x, int(counts[i].sum()))
-        rows = [{"node": nodes[i].name, field_name(f): grp[i], **{r: int(counts[i, k]) for k, r in enumerate(ROLES)},
+        rows = [{"node": nodes[i], field_name(f): grp[i], **{r: int(counts[i, k]) for k, r in enumerate(ROLES)},
                  "total": int(counts[i].sum())} for i in np.argsort(-counts.sum(1), kind="stable") if counts[i].sum()]
         print(f"brokerage by {field_name(f)}: {len(rows)} nodes broker; totals in {prefix}, roles in {prefix}_<role>")
         return table(rows)

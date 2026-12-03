@@ -316,9 +316,10 @@ def install(session):
             ks = sorted(result)
             step = max(1, len(ks) // 12)
             print(f"rich-club coefficient{' (normalised: > 1 = rich club)' if normalized else ''}")
-            for k in ks[::step]:
-                members = sum(1 for _n, d in G.degree() if d > k)
-                print(f"  degree > {k:>3}: {result[k]:6.2f}  ({members} nodes)")
+            node_of = {x._id: x for x in gr._nodes_list()}
+            club = [(k, [node_of[n] for n, d in G.degree() if d > k]) for k in ks[::step]]
+            session.say_table(["degree above", "coefficient", "nodes"],
+                              [[k, f"{result[k]:.2f}", (str(len(m)), m)] for k, m in club], ann="rich club")
         return result
 
     # ---- routing ---------------------------------------------------------------

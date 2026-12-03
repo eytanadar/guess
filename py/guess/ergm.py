@@ -19,6 +19,7 @@ Term names and labels follow statnet's so results can be compared.
 """
 import ast
 import math
+from collections import defaultdict
 
 import numpy as np
 
@@ -824,6 +825,23 @@ def install(session):
             A, _, _ = simulate(prob, fit.theta, interval, rng, start=A)
             sims.append(A.copy())
         rows = gof_rows(prob.y, sims, fit.directed)
+        # the observed counts point at what they count: nodes of that degree, ties with that many partners
+        y, nodes = prob.y, fit.nodes
+        U = np.maximum(y, y.T)
+        S = U @ U
+        by_esp = defaultdict(list)
+        idx = {n: i for i, n in enumerate(nodes)}
+        for e in session.graph._edges_list():
+            i, j = idx.get(e._n1), idx.get(e._n2)
+            if i is not None and j is not None and i != j:
+                by_esp[int(S[i, j])].append(e)
+        series = {k: v for k, v in degrees(y, fit.directed).items()}
+        for r in rows:
+            key, _sp, lab = r["statistic"].partition(" ")
+            if key in series and lab.isdigit():
+                r["_links"] = {"observed": [nodes[i] for i in np.flatnonzero(series[key] == int(lab))]}
+            elif key == "esp" and lab.isdigit():
+                r["_links"] = {"observed": by_esp[int(lab)]}
         bad = [r["statistic"] for r in rows if r["p"] < 0.05]
         print(f"{len(rows)} statistics compared with {samples} simulated networks; "
               + (f"{len(bad)} outside the model's range: {', '.join(bad[:8])}{' ...' if len(bad) > 8 else ''}"

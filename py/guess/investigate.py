@@ -285,7 +285,7 @@ def install(session):
         rows = []
         for v, members in groups.items():
             ids = {m._id for m in members}
-            internal = boundary = 0
+            inside, outside = [], []
             seen, inner_pairs = set(), set()
             for m in members:
                 for e in m._inc.values():
@@ -293,11 +293,12 @@ def install(session):
                         continue
                     seen.add(e._id)
                     if e._n1._id in ids and e._n2._id in ids:
-                        internal += 1
+                        inside.append(e)
                         if e._n1 is not e._n2:
                             inner_pairs.add(frozenset((e._n1._id, e._n2._id)))
                     else:
-                        boundary += 1
+                        outside.append(e)
+            internal, boundary = len(inside), len(outside)
             k = len(members)
             pairs = k * (k - 1) / 2
             vol = 2 * internal + boundary
@@ -305,16 +306,16 @@ def install(session):
             rows.append({"group": v, "size": k, "internal": internal,
                          "density": len(inner_pairs) / pairs if pairs else 0.0, "boundary": boundary,
                          "conductance": boundary / vol if vol else 0.0, "hub": hub,
-                         "members": GSet(members, annotation=f"{f.name} == {v!r}")})
+                         "members": GSet(members, annotation=f"{f.name} == {v!r}"),
+                         "_links": {"group": members, "size": members, "internal": inside, "boundary": outside}})
         rows.sort(key=lambda r: (-r["size"], str(r["group"])))
         if show:
-            print(f"{'group':>14}  {'size':>5}  {'inside':>6}  {'density':>7}  {'boundary':>8}  {'conduct.':>8}  hub")
-            for r in rows[:int(count)]:
-                gname = str(r["group"])[:14]
-                session.say(" " * (14 - len(gname)), (gname, r["members"]),
-                            f"  {r['size']:>5}  {r['internal']:>6}  {r['density']:7.2f}  "
-                            f"{r['boundary']:>8}  {r['conductance']:8.2f}  ",
-                            (str(r["hub"].label or r["hub"].name), [r["hub"]]))
+            # pointing at a group shows its members; at a count, the edges it counts
+            session.say_table(["group", "size", "inside", "density", "boundary", "conductance", "hub"],
+                              [[(str(r["group"]), r["members"]), (str(r["size"]), r["members"]),
+                                (str(r["internal"]), r["_links"]["internal"]), f"{r['density']:.2f}",
+                                (str(r["boundary"]), r["_links"]["boundary"]), f"{r['conductance']:.2f}", r["hub"]]
+                               for r in rows[:int(count)]], ann=f"groups of {f.name}")
             if len(rows) > count:
                 print(f"  … {len(rows) - count} more groups")
         return rows
