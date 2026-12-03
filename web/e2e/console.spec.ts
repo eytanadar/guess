@@ -310,4 +310,8 @@ test("the last cell's values change through widgets, replacing the cell in place
   await run(page, "(freq > 10).width = 5");
   await expect(code().locator(".live-val")).toHaveCount(0);
   await menu(page, "View", "#live-values");
+  await run(page, 'similarTo(v1, method="jaccard")');              // registered in choices.py
+  await code().locator(".live-val", { hasText: '"jaccard"' }).click();
+  await pop.getByRole("option", { name: '"dice"' }).click();
+  await expect(code()).toHaveText('similarTo(v1, method="dice")');
 });
