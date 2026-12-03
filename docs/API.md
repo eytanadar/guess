@@ -2945,13 +2945,20 @@ The saved styles: {name: [commands]}.
 labelBy(field) sets each node's (or edge's) label to its value of field
 and shows the labels; labelBy(field, false) sets them without showing.
 
-### `legendFor(field, title=None)`
+### `legendFor(field, title=None, encoding='color', order='auto', reverse=False)`
 
 legendFor(field) adds a legend explaining the current colours by field:
 one entry per value (for categories, as after colorize), or a gradient
 from the lowest to the highest value (for numbers, as after colorBy).
-The legend follows the colours: run colorize or colorBy again and it
-updates (until you add or remove entries yourself).
+legendFor(field, encoding="size") explains the node sizes (or edge
+widths) instead, as after resize; encoding="width" is edge widths and
+encoding="shape" node shapes. The legend follows the graph: run
+colorize, resize or the like again and it updates (until you add or
+remove entries yourself).
+order="value" lists the rows by value (text in natural order: dept2
+before dept10), order="count" the largest group first; reverse=true
+turns either around. By default sizes and colour scales go by value and
+one-colour-per-category legends by count.
 
 ### `lineStyleBy(field)`
 

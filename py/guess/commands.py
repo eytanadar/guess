@@ -5,7 +5,7 @@ import os
 import random
 
 from . import colors, formats, gdf, gexf
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, as_field, elements_of, group_by, sort_by
+from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, as_field, elements_of, group_by, natural_key, sort_by
 
 
 def install(session):
@@ -544,7 +544,7 @@ def install(session):
                     print(f"note: {len(groups)} values but {sc.name} has {len(sc.stops)} colours; "
                           f"they repeat (colorize({field.name}) gives each its own)")
             else:
-                groups = group_by(field.elements(), field, sort=True)
+                groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
             for grp, c in zip(groups, sc.colors(len(groups))):
                 grp.color = c
             return
@@ -563,7 +563,7 @@ def install(session):
             return
         if len(cs) not in (2, 3):
             raise TypeError("colorize(field[, start[, middle], end]) or colorize(field, palette=...)")
-        groups = group_by(field.elements(), field, sort=True)
+        groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
         if not groups:
             print("No groupings")
             return
@@ -632,7 +632,7 @@ def install(session):
         hi = hi if largest is None else float(largest)
         attr = "size" if nodes else "width"
         if kind == "categorical" or t == "rank":
-            groups = group_by(field.elements(), field, sort=True)
+            groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
             k = len(groups)
             for i, grp in enumerate(groups):
                 v = lo if k == 1 else lo + (hi - lo) * i / (k - 1)

@@ -56,6 +56,8 @@ export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?
 /** k: node, edge or hull swatch; "x" a text-only line ("… 32 more") */
 export interface LegendEntry {
   k: "n" | "e" | "h" | "x"; c: number; a: number; s?: number; w?: number; t: string;
+  /** legendFor(…, encoding="size"): the element's size (edge: width), drawn relative to the legend's largest */
+  z?: number;
   /** legendFor rows: the elements the row stands for (ik: "n" nodes, "e" edges)
    *  and a Gython expression for them (the right-click menu acts on it) */
   ids?: number[]; ik?: "n" | "e"; q?: string;
@@ -68,7 +70,7 @@ export interface LegendRec {
   entries: LegendEntry[];
   ramp?: { from: number; to: number; min: number; max: number; ticks?: number; stops?: [number, number][]; title?: string };
   /** legendFor / Legend(field): the field it follows */
-  auto?: { field: string; kind: string; title?: string | null };
+  auto?: { field: string; kind: string; title?: string | null; enc?: "size" | "shape" };
 }
 
 export interface Overlay {

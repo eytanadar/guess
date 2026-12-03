@@ -213,7 +213,8 @@ class Legend:
             return False
         from .styles import fill_legend
         before = (self._entries, self._ramp)
-        fill_legend(self, f, self._auto.get("title"), self._auto.get("mode", "auto"))
+        fill_legend(self, f, self._auto.get("title"), self._auto.get("mode", "auto"), self._auto.get("enc", "color"),
+                    self._auto.get("order", "auto"), self._auto.get("reverse", False))
         return (self._entries, self._ramp) != before
 
 

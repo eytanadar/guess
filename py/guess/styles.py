@@ -11,7 +11,7 @@ the data table. The style panel in the page writes these commands.
 import math
 
 from . import colors, timeline
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, group_by
+from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, group_by, natural_key
 
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 
@@ -121,16 +121,28 @@ def install(session):
             grp.style = 100 + lo + i % (hi - lo + 1)
 
     @cmd
-    def legendFor(field, title=None):
+    def legendFor(field, title=None, encoding="color", order="auto", reverse=False):
         """legendFor(field) adds a legend explaining the current colours by field:
         one entry per value (for categories, as after colorize), or a gradient
         from the lowest to the highest value (for numbers, as after colorBy).
-        The legend follows the colours: run colorize or colorBy again and it
-        updates (until you add or remove entries yourself)."""
-        return field_legend(field, title, "auto", "legendFor")
+        legendFor(field, encoding="size") explains the node sizes (or edge
+        widths) instead, as after resize; encoding="width" is edge widths and
+        encoding="shape" node shapes. The legend follows the graph: run
+        colorize, resize or the like again and it updates (until you add or
+        remove entries yourself).
+        order="value" lists the rows by value (text in natural order: dept2
+        before dept10), order="count" the largest group first; reverse=true
+        turns either around. By default sizes and colour scales go by value and
+        one-colour-per-category legends by count."""
+        return field_legend(field, title, "auto", "legendFor", encoding, order, reverse)
 
-    def field_legend(field, title=None, mode="auto", what="legendFor"):
+    def field_legend(field, title=None, mode="auto", what="legendFor", encoding="color", order="auto", reverse=False):
         """legendFor, Legend(field) and GradientLegend(field)."""
+        enc = ENCODINGS.get(str(encoding).lower())
+        if enc is None:
+            raise GuessError(f'{what}: encoding is "color", "size", "width" or "shape", not {encoding!r}')
+        if order not in ORDERS:
+            raise GuessError(f'{what}: order is "auto", "value" or "count", not {order!r}')
         f = field_arg(field, what)
         from .visuals import Legend
         vals = [f.get(x) for x in f.elements() if f.get(x) is not None]
@@ -139,12 +151,17 @@ def install(session):
         if mode == "gradient" and not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
             raise GuessError(f"{what} needs a numeric field; '{f.name}' has values like {vals[0]!r} "
                              f"(Legend({f.name}) lists the values)")
-        # one live legend per field: asking again replaces the earlier one
-        for prev in [x for x in view.legends.values() if x._auto and x._auto["field"] == f.name and x._auto["kind"] == f.kind]:
+        if enc == "shape" and f.kind != NODE:
+            raise GuessError(f'{what}: encoding="shape" is for node fields (edges have no shapes)')
+        # one live legend per field and encoding: asking again replaces the earlier one
+        for prev in [x for x in view.legends.values() if x._auto and x._auto["field"] == f.name and x._auto["kind"] == f.kind
+                     and x._auto.get("enc", "color") == enc]:
             view.legends.pop(prev._id, None)
         lg = Legend(view, view.next_id())
-        lg._auto = {"field": f.name, "kind": f.kind, "title": title, **({"mode": mode} if mode != "auto" else {})}
-        fill_legend(lg, f, title, mode)
+        lg._auto = {"field": f.name, "kind": f.kind, "title": title, **({"mode": mode} if mode != "auto" else {}),
+                    **({"enc": enc} if enc != "color" else {}), **({"order": order} if order != "auto" else {}),
+                    **({"reverse": True} if reverse else {})}
+        fill_legend(lg, f, title, mode, enc, order, bool(reverse))
         view.legends[lg._id] = lg
         view.changed()
         return lg
@@ -249,7 +266,19 @@ def _is_all(seq, g, kind):
     return isinstance(seq, GSet) and getattr(seq, "annotation", None) == ("g.nodes" if kind == NODE else "g.edges")
 
 
-def fill_legend(lg, f, title=None, mode="auto"):
+ENCODINGS = {"color": "color", "colour": "color", "size": "size", "width": "size", "shape": "shape", "style": "shape"}
+
+
+ORDERS = ("auto", "value", "count")
+
+
+def _order(rows, value, size, order, reverse):
+    """Rows by value (ascending) or count (largest first); reverse turns it around."""
+    out = sorted(rows, key=lambda r: natural_key(value(r))) if order == "value" else sorted(rows, key=size, reverse=True)
+    return out[::-1] if reverse else out
+
+
+def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", reverse=False):
     """(Re)build a legend's entries from the current colours of field f: a ramp
     when the colours follow the values smoothly, otherwise one entry per value
     (the 12 largest and "… N more" when there are many). mode="gradient" always
@@ -259,6 +288,8 @@ def fill_legend(lg, f, title=None, mode="auto"):
     lg._entries, lg._ramp = [], None
     if not vals:
         return
+    if enc != "color":
+        return _fill_encoding_legend(lg, f, vals, title, enc, order, reverse)
     numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for _x, v in vals)
     groups = [grp for grp in group_by(elems, f) if f.get(grp[0]) is not None]
     if numeric and (mode == "gradient" or (mode == "auto" and len(groups) > 12 and _looks_like_gradient(groups, f))):
@@ -281,7 +312,11 @@ def fill_legend(lg, f, title=None, mode="auto"):
                 stops.append([round((ordered[k][1] - lo[1]) / span, 4), colors.to_rgba_int(ordered[k][0].color)[0]])
             lg._ramp["stops"] = stops
         return
-    groups = sorted(groups, key=len, reverse=True)
+    # by default colours that run along the values (a sequential palette, colorBy) go in
+    # value order; one colour per category (colorize): the largest group first
+    if order == "auto":
+        order = "value" if len(groups) >= 3 and _looks_like_gradient(groups, f) else "count"
+    groups = _order(groups, lambda grp: f.get(grp[0]), len, order, reverse)
     # long legends: the 12 largest groups, then "… N more" which expands (in the
     # page) to the rest, up to LEGEND_MAX rows; the extra rows carry hid=True
     shown = len(groups) if len(groups) <= 16 else 12
@@ -306,6 +341,59 @@ def fill_legend(lg, f, title=None, mode="auto"):
             lg._entries[-1].update(ids=[x._id for grp in unlisted for x in grp], ik=ik, hid=True)
 
 
+def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
+    """legendFor(field, encoding="size" | "shape"): rows showing the sizes (edge
+    widths) or shapes the elements have, at values of the field: every value
+    when there are few, else five values spread from lowest to highest (each
+    row stands for the elements nearest its value)."""
+    edge = f.kind != NODE
+    ik = "e" if edge else "n"
+    look = (lambda x: x.width) if edge else (lambda x: x.size)
+    # one colour when the elements share it, else a neutral grey (the colour is some other encoding)
+    cols = {colors.to_rgba_int(x.color)[0] for x, _v in vals[:2000]}
+    c = cols.pop() if len(cols) == 1 else 0x9a9a9a
+    shapes = {x.style for x, _v in vals[:2000]} if not edge else set()
+    from .model import style_number
+    s = style_number(shapes.pop()) if len(shapes) == 1 else 2
+    numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for _x, v in vals)
+    name = f.name if not edge or f.name not in _node_schema(f) else f"Edge.{f.name}"
+    distinct = {v for _x, v in vals}
+    if numeric and len(distinct) > 8 and enc == "size":
+        ordered = sorted(vals, key=lambda p: p[1])
+        lo, hi = ordered[0][1], ordered[-1][1]
+        picks, k = [], 0
+        for i in range(5):
+            target = lo + (hi - lo) * i / 4
+            while k + 1 < len(ordered) and abs(ordered[k + 1][1] - target) <= abs(ordered[k][1] - target):
+                k += 1
+            if not picks or picks[-1][1] != ordered[k][1]:
+                picks.append(ordered[k])
+        # each row: the elements whose value is nearest its value
+        cuts = [(a[1] + b[1]) / 2 for a, b in zip(picks, picks[1:])]
+        members = [[] for _ in picks]
+        for x, v in vals:
+            members[sum(v > cut for cut in cuts)].append(x._id)
+        rows = [(x, _num(v), ids, None) for (x, v), ids in zip(picks, members)]
+    else:
+        rows = [(grp[0], f.get(grp[0]), [x._id for x in grp], f"{name} == {f.get(grp[0])!r}")
+                for grp in group_by([x for x, _v in vals], f)]
+    # by default: sizes small to large; shapes for categories by count, for numbers by value
+    if order == "auto":
+        order = "count" if enc == "shape" and not numeric else "value"
+    rows = _order(rows, lambda r: r[1], lambda r: len(r[2]), order, reverse)[:LEGEND_MAX]
+    for x, v, ids, q in rows:
+        entry = {"k": ik, "c": c, "a": 255, "t": f"{title + ': ' if title else ''}{v}", "ids": ids, "ik": ik}
+        if enc == "size":
+            entry["z"] = float(look(x))
+        if edge:
+            entry["w"] = float(x.width)
+        else:
+            entry["s"] = int(style_number(x.style)) if enc == "shape" else int(s)
+        if q:
+            entry["q"] = q
+        lg._entries.append(entry)
+
+
 def _node_schema(f):
     return f.graph.node_schema if getattr(f, "graph", None) is not None else {}
 
@@ -318,7 +406,7 @@ def _looks_like_gradient(groups, f):
     def rgb(x):
         c, _a = colors.to_rgba_int(x.color)
         return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
-    pts = [rgb(grp[0]) for grp in sorted(groups, key=lambda grp: f.get(grp[0]))]
+    pts = [rgb(grp[0]) for grp in sorted(groups, key=lambda grp: natural_key(f.get(grp[0])))]
     dist = lambda p, q: sum((a - b) ** 2 for a, b in zip(p, q)) ** 0.5
     path = sum(dist(p, q) for p, q in zip(pts, pts[1:]))
     lo, hi = pts[0], pts[-1]

@@ -1826,6 +1826,14 @@ def _side(x):
 # Grouping / sorting
 # --------------------------------------------------------------------------
 
+def natural_key(v):
+    """Sort key with text in natural order (dept2 before dept10); otherwise as _sort_key."""
+    if isinstance(v, str):
+        import re
+        return (2, "", tuple((0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", v) if p))
+    return _sort_key(v)
+
+
 def _sort_key(v):
     # None sorts first; mixed types sort by type name then value
     if v is None:

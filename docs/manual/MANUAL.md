@@ -2196,6 +2196,30 @@ from the field's lowest value to its highest, in the colours the field was
 given (after `colorBy`), titled with the field's name (`GradientLegend(freq,
 "Frequency")` for another title). These three follow the colours: run
 `colorBy` again and they change with it.
+
+A legend can explain other encodings too. `encoding="size"` shows node sizes
+(edge widths for an edge field), `encoding="width"` edge widths and
+`encoding="shape"` node shapes. Each follows the graph as the colour legend
+does:
+
+```python
+resize(totaldegree, 5, 40)
+legendFor(totaldegree, encoding="size")     # five sizes, smallest to largest
+polygonBy(dept)
+legendFor(dept, encoding="shape")
+```
+
+The rows' order suits the encoding:
+
+- **Sizes, and colours that run along a scale** (`colorBy`, or `colorize` with
+  `"Blues"` or `"viridis"`): in value order, with text in natural order
+  (`dept2` before `dept10`).
+- **One colour or shape per category** (`colorize(dept)`): the largest group
+  first.
+
+To choose the order yourself, use `order="value"` or `order="count"`, and
+`reverse=true` to turn it around: `legendFor(dept, order="value")`.
+
 `GradientLegend(start, end, min, max)` makes a fixed colour ramp, and a fifth
 argument adds tick marks. For full control, build one yourself:
 

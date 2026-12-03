@@ -84,12 +84,12 @@ test("hovering names, queries and fields in executed code", async ({ page }) => 
   await boot(page);
   await run(page, "hubs = highest(degree, 5)\nshowOnly(3 < degree < 6)\nresize(freq, 1, 3)");
   const code = page.locator(".cell-code").last();
-  await code.locator("span", { hasText: /^hubs$/ }).hover();
+  await code.locator("[data-from]", { hasText: /^hubs$/ }).hover();
   await expect(page.locator("#tip")).toContainText("hubs — 5 nodes now");
   await expect.poll(() => hlCount(page)).toBe(5);
-  await code.locator("span", { hasText: /^degree$/ }).nth(1).hover();
+  await code.locator("[data-from]", { hasText: /^degree$/ }).nth(1).hover();
   await expect(page.locator("#tip")).toContainText("3 < degree < 6 — 49 nodes now");
-  await code.locator("span", { hasText: /^freq$/ }).hover();
+  await code.locator("[data-from]", { hasText: /^freq$/ }).hover();
   await expect(page.locator("#tip")).toContainText("edge field");
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.preview?.e.size ?? 0)).toBe(725);
   await page.mouse.move(5, 5);

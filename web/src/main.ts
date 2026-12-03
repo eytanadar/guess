@@ -1402,6 +1402,18 @@ const expandedLegends = new Set<number>();
 const foldedLegends = new Set<number>();
 let lastLegends: LegendRec[] = [];
 
+/** A clip-path for a node style drawn as a regular polygon, corner at the top
+ *  (triangle 11, diamond 12, hexagon 13, octagon 14, polygon(k) = 100 + k), else null. */
+function shapeClip(s: number): string | null {
+  const k = ({ 11: 3, 12: 4, 13: 6, 14: 8 } as Record<number, number>)[s] ?? (s > 102 && s <= 164 ? s - 100 : 0);
+  if (!k) return null;
+  const pts = Array.from({ length: k }, (_, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / k;
+    return `${(50 + 50 * Math.cos(a)).toFixed(1)}% ${(50 + 50 * Math.sin(a)).toFixed(1)}%`;
+  });
+  return `polygon(${pts.join(", ")})`;
+}
+
 function renderLegends(legends: LegendRec[]) {
   legendRows = [];
   lastLegends = legends;
@@ -1486,6 +1498,14 @@ function renderLegends(legends: LegendRec[]) {
       }
       box.append(ends);
     }
+    // legendFor(…, encoding=…): a heading says what the swatches show
+    if (lg.auto?.enc && !lg.ramp) {
+      const t = document.createElement("div");
+      t.className = "ramp-title";
+      t.textContent = lg.auto.title || `${lg.auto.field} (${lg.auto.enc === "size" ? (lg.auto.kind === "edge" ? "width" : "size") : "shape"})`;
+      box.append(t);
+    }
+    const zmax = Math.max(0, ...lg.entries.map((e) => e.z ?? 0));
     for (const e of lg.entries) {
       if (e.hid && !expanded) continue;
       const row = document.createElement("div");
@@ -1495,6 +1515,20 @@ function renderLegends(legends: LegendRec[]) {
       sw.style.setProperty("--c", hex(e.c));
       sw.style.opacity = String(e.k === "h" ? Math.max(e.a, 0.35) : e.a);
       if (e.k === "e") sw.style.setProperty("--w", `${Math.min(Math.max(e.w ?? 2, 1), 8)}px`);
+      if (e.k === "n" && e.s !== undefined) {
+        const clip = shapeClip(e.s);
+        if (clip) sw.style.clipPath = clip;
+        else if (e.s === 3) sw.style.borderRadius = "25%";
+      }
+      // sizes: proportional to the legend's largest (a node 28px across, an edge 12px wide)
+      if (e.z !== undefined && zmax > 0) {
+        if (e.k === "e") sw.style.setProperty("--w", `${Math.max(1, (12 * e.z) / zmax)}px`);
+        else {
+          const px = Math.max(3, (28 * e.z) / zmax);
+          sw.style.width = sw.style.height = `${px}px`;
+          sw.style.margin = `0 ${(28 - px) / 2}px`;     // centred in a 28px column, so the labels line up
+        }
+      }
       const t = document.createElement("span");
       t.textContent = e.t;
       if (e.more && expanded) {

@@ -550,6 +550,34 @@ def test_legend_for_tells_categories_from_gradients():
     assert s.ns["lg"]._ramp is None
 
 
+def test_legend_order_suits_the_encoding_and_can_be_set():
+    """Colour scales list in value order (text naturally: dept2 before dept10),
+    category colours by count; order= and reverse= override; encoding= makes
+    size, width and shape legends that follow the graph."""
+    s = make_session()
+    run(s, f"makeFromGDF({str(SAMPLE)!r})")
+    texts = lambda name: [e["t"] for e in s.ns[name]._entries if e["k"] != "x"]   # noqa: E731
+    run(s, "colorize(dept, palette='Blues')\nlg = legendFor(dept)")
+    assert texts("lg")[:4] == ["dept0", "dept1", "dept2", "dept3"]
+    run(s, "colorize(dept)\nlg = legendFor(dept)")
+    sizes = [len(e["ids"]) for e in s.ns["lg"]._entries if e["k"] != "x"]
+    assert sizes == sorted(sizes, reverse=True)
+    run(s, "lg = legendFor(dept, order='value', reverse=true)")
+    assert texts("lg")[:2] == ["dept20", "dept19"]
+    run(s, "resize(totaldegree, 5, 40)\nls = legendFor(totaldegree, encoding='size')")
+    rows = s.ns["ls"]._entries
+    assert [r["z"] for r in rows] == sorted(r["z"] for r in rows) and rows[0]["z"] == 5 and rows[-1]["z"] == 40
+    assert sum(len(r["ids"]) for r in rows) == len(s.graph.nodes)
+    run(s, "resize(totaldegree, 10, 60)")                       # follows the sizes
+    assert s.ns["ls"]._entries[-1]["z"] == 60 and len(s.view.legends) == 2   # one per field and encoding
+    run(s, "polygonBy(dept)\nlsh = legendFor(dept, encoding='shape')")
+    assert all(isinstance(e["s"], int) and e["s"] > 100 for e in s.ns["lsh"]._entries)
+    run(s, "lw = legendFor(freq, encoding='width')")
+    assert s.ns["lw"]._entries[0]["k"] == "e" and "z" in s.ns["lw"]._entries[0]
+    for bad in ("legendFor(dept, encoding='bogus')", "legendFor(freq, encoding='shape')", "legendFor(dept, order='x')"):
+        assert not s.run(bad)
+
+
 def test_legend_for_follows_the_colours():
     """A legendFor legend rebuilds when the colours change (colorize again,
     colorBy, undo, save/load), and stops once edited by hand."""
