@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { boot, clickNode, lastError, menu, nodePoint, run, type } from "./helpers";
 
@@ -1428,5 +1428,19 @@ test("Pick the best layout tries layouts and prints their scores as a table", as
   await expect(cell.locator("table")).toContainText("crossings", { timeout: 60000 });
   await expect(cell.locator("table")).toContainText("circleLayout()");
   expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("the HTML report says where the data came from, what made it and how long each cell took", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "graphStats()");
+  await expect(page.locator(".cell").last()).toContainText("makeFromGDF(");
+  const dl = page.waitForEvent("download");
+  await menu(page, "File", "#export-report");
+  const html = readFileSync(await (await dl).path(), "utf8");
+  expect(html).toContain("sample.gdf, 26.9 kB, sha256");
+  expect(html).toMatch(/402 nodes, 725 edges, mean degree 3\.6/);
+  expect(html).toMatch(/GUESS 2\.\w+, Pyodide [\d.]+, Python 3/);
+  expect(html).toMatch(/\[1\]<br>[\d.]+s/);                         // the load cell's time
   expect(errors).toEqual([]);
 });

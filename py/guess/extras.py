@@ -17,6 +17,7 @@ import random
 import numpy as np
 
 from .model import DOUBLE, INT, NODE, STRING, GSet, GuessError, Node, elements_of
+from .provenance import describe, sparkline
 
 
 def install(session):
@@ -208,7 +209,7 @@ def install(session):
         ns = session.ns
         nodes, edges = gr._nodes_list(), gr._edges_list()
         n, m = len(nodes), len(edges)
-        lines = ["# Network report", "", f"{n} nodes, {m} edges"
+        lines = ["# Network report", "", f"Source: {describe(gr.source)}", "", f"{n} nodes, {m} edges"
                  + (f" ({sum(1 for e in edges if e._directed)} directed)" if any(e._directed for e in edges) else "") + ".", ""]
         if n == 0:
             text = "\n".join(lines)
@@ -219,6 +220,7 @@ def install(session):
             rows = [("density", f"{ns['density']():.4f}"),
                     ("components", f"{len(comps)} (largest {len(comps[0])} nodes, {len(comps[0]) / n:.0%})"),
                     ("degree", f"mean {sum(degs) / n:.2f}, median {degs[n // 2]}, max {degs[-1]}"),
+                    ("degree distribution", f"{sparkline(degs)} (0 to {degs[-1]})"),
                     ("isolated nodes", str(sum(1 for d in degs if d == 0)))]
             for label, fn in (("average path length", "averagePathLength"), ("diameter", "diameter"),
                               ("average clustering", "averageClustering"), ("transitivity", "transitivity"),

@@ -1339,6 +1339,7 @@ class Graph:
     """The working graph, bound to ``g`` in the namespace."""
 
     def __init__(self):
+        self.source = None        # where the graph came from (provenance.recording)
         self._nodes = {}          # name -> Node (insertion order)
         self._node_ids = {}       # id -> Node
         self._edges = {}          # id -> Edge (insertion order)

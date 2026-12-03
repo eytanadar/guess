@@ -2312,21 +2312,27 @@ async function exportNotebook() {
 
 async function exportReport() {
   const png = await renderer.exportImage("png");
+  const about = await request<{ source: string; runtime: string; nodes: number; edges: number; meanDegree: number; maxDegree: number; degrees: string }>(
+    (id) => ({ type: "query", id, what: "about" }));
   const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]!);
   const legendCopy = $("#legends").cloneNode(true) as HTMLElement;
   for (const b of legendCopy.querySelectorAll(".legend-close, .legend-fold")) b.remove();   // no buttons in the report
   const legends = legendCopy.innerHTML;
   const css = getComputedStyle(document.documentElement);
   const v = (n: string) => css.getPropertyValue(n).trim();
-  const cells = term.cellsForExport().filter((c) => !c.undone && !c.hidden).map((c) => `<section class="cell${c.failed ? " failed" : ""}"><div class="n">[${c.n}]</div><pre class="code">${esc(c.code)}</pre>${c.output ? `<pre class="out">${esc(c.output)}</pre>` : ""}</section>`).join("\n");
+  const cells = term.cellsForExport().filter((c) => !c.undone && !c.hidden).map((c) => `<section class="cell${c.failed ? " failed" : ""}"><div class="n">[${c.n}]${c.secs != null ? `<br>${c.secs}s` : ""}</div><pre class="code">${esc(c.code)}</pre>${c.output ? `<pre class="out">${esc(c.output)}</pre>` : ""}</section>`).join("\n");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GUESS report</title>
 <style>body{font:15px system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:${v("--text")};background:${v("--bg")}}
 h1{font-size:22px}figure{margin:0;position:relative;border:1px solid ${v("--border")};border-radius:8px;overflow:hidden}figure img{display:block;width:100%}
 .legends{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:8px}.legend{background:${v("--legend-bg")};border:1px solid ${v("--border")};border-radius:6px;padding:6px 9px;font-size:12px}
 .legend-row{display:flex;align-items:center;gap:7px}.sw{display:inline-block;width:12px;height:12px;background:var(--c);border:1px solid #0005}.sw.round{border-radius:50%}.sw-e{width:18px;height:var(--w);border:0}.ramp{width:160px;height:10px}.ramp-ends{display:flex;justify-content:space-between;font-size:11px}
 .cell{display:grid;grid-template-columns:3.5em 1fr;gap:0 8px;border-top:1px solid ${v("--border")};padding:8px 0}.n{color:${v("--muted")};font:12px ui-monospace,monospace}
-pre{margin:0;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}.out{grid-column:2;color:${v("--echo")};margin-top:4px}.failed .out{color:${v("--error")}}</style></head>
-<body><h1>GUESS report</h1><p>${esc(new Date().toLocaleString())}</p><figure><img alt="graph" src="${png}"><div class="legends">${legends}</div></figure><h2>Commands</h2>${cells}</body></html>`;
+pre{margin:0;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}.about{margin:0 0 16px;font-size:13px;border-collapse:collapse}.about th{text-align:left;color:${v("--muted")};font-weight:500;padding:2px 14px 2px 0;vertical-align:top}.spark{font-family:ui-monospace,monospace;letter-spacing:-1px}.out{grid-column:2;color:${v("--echo")};margin-top:4px}.failed .out{color:${v("--error")}}</style></head>
+<body><h1>GUESS report</h1><p>${esc(new Date().toLocaleString())}</p>
+<table class="about"><tr><th>data</th><td>${esc(about.source)}</td></tr>
+<tr><th>graph</th><td>${about.nodes} nodes, ${about.edges} edges, mean degree ${about.meanDegree}</td></tr>
+<tr><th>degrees</th><td><span class="spark">${esc(about.degrees)}</span> 0 to ${about.maxDegree}</td></tr>
+<tr><th>made with</th><td>GUESS ${esc(VERSION)}, ${esc(about.runtime)}, ${esc(navigator.userAgent)}</td></tr></table><figure><img alt="graph" src="${png}"><div class="legends">${legends}</div></figure><h2>Commands</h2>${cells}</body></html>`;
   download("guess-report.html", new Blob([html], { type: "text/html" }));
 }
 $("#export-notebook").addEventListener("click", () => void exportNotebook());

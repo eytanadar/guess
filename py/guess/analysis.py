@@ -21,6 +21,7 @@ import numpy as np
 
 from . import colors, igr
 from .algorithms import _betweenness_edges, _betweenness_nodes, _nx, to_networkx
+from .provenance import describe, sparkline
 from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of, linked_pairs
 
 # --------------------------------------------------------------------------
@@ -442,6 +443,7 @@ def install(session):
             f"edges            {ne}" + (f" ({directed} directed)" if directed else ""),
             f"density          {(linked_pairs(g._edges_list()) / (nn * (nn - 1) / 2) if nn > 1 else 0):.4f}",
             f"average degree   {(2 * ne / nn if nn else 0):.3f}",
+            f"degrees          {sparkline([len(n._inc) for n in g._nodes_list()])} (0 to {max((len(n._inc) for n in g._nodes_list()), default=0)})",
             f"components       {ncomp} (largest {giant} nodes)",
             f"diameter         {int(ecc.max()) if nn else 0}",
             f"avg path length  {(float(total.sum()) / reach.sum() if reach.sum() else 0):.3f}",
@@ -458,6 +460,7 @@ def install(session):
                 pass
             if directed:
                 lines.append(f"reciprocity      {ns['reciprocity']():.4f}")
+        lines.append(f"source           {describe(g.source)}")
         print("\n".join(lines))
 
     # ---- structural filters ----------------------------------------------

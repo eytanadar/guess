@@ -101,6 +101,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
     data = {
         "format": "guess-session",
         "version": VERSION,
+        "source": g.source,
         "nodeFields": fields(g.node_schema),
         "edgeFields": fields(g.edge_schema),
         "nodes": [{"name": n._name, "alive": g._nodes.get(n._name) is n, "vals": _vals(n._vals)} for n in nodes],
@@ -148,6 +149,8 @@ def load(session, data):
     g.clear()
     g._dropped_lazy.clear()   # a saved graph brings its own fields
     g.states.clear()
+    g.source = data.get("source")
+    g._from_session = True              # keep the saved source, not "makeFromSession(...)"
     g.ranges.clear()
     view = session.view
     view.hulls.clear()

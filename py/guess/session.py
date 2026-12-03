@@ -306,6 +306,9 @@ class Session:
     def register_command(self, name, fn):
         if name in self.CHART_COMMANDS:
             fn = self._recording(fn)
+        if name.startswith("make") and name != "makeFromSession":
+            from . import provenance
+            fn = provenance.recording(self, name, fn)
         runtime.command(fn)
         self._bind(name, fn, kind="command")
 
@@ -1077,6 +1080,9 @@ class Session:
     def panel_data(self, what, kind="n", ids=None):
         """Data for the page's panels: "table" rows, "fields" summaries or "workspace"."""
         from . import styles
+        if what == "about":
+            from . import provenance
+            return provenance.about(self)
         if what == "suggest":
             return self.suggestions()
         if what == "summary":

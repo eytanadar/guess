@@ -3294,7 +3294,15 @@ long. *Share as viewer* adds `&app=1`, which hides the console.
 *File → Export page or notebook → Jupyter notebook* writes a Jupyter notebook of your commands.
 *File → Export page or notebook → Report* writes a self-contained HTML page with the commands,
 their output and a picture of the graph. Use it to send someone what you
-found.
+found. So that someone else can check or repeat it, the report also says
+where the data came from, describes the graph (nodes, edges, mean degree and
+a small chart of the degree distribution), names the versions of GUESS,
+Python and the browser, and gives each command's running time.
+
+Every graph remembers where it came from: the command that made it, and for
+a file its name, size and SHA-256 checksum, with the time it was loaded.
+`g.source` holds this, `graphStats()` and `report()` print it, and saved
+sessions keep it.
 
 GUESS also runs *inside* Jupyter. GUESS's Python side runs in an ordinary
 Python kernel (it needs networkx and numpy). Put the repository's `py` folder

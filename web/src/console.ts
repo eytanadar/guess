@@ -443,7 +443,7 @@ export class Console {
   }
 
   /** The executed cells, for notebook and report export. */
-  cellsForExport(): { n: number; code: string; output: string; failed: boolean; undone: boolean; hidden: boolean }[] {
+  cellsForExport(): { n: number; code: string; output: string; failed: boolean; undone: boolean; hidden: boolean; secs?: number }[] {
     const out = [];
     for (const c of this.out.querySelectorAll<HTMLElement>(".cell")) {
       const code = [...c.querySelectorAll(".cell-code .code-line")].map((l) => l.textContent ?? "").join("\n");
@@ -453,6 +453,7 @@ export class Console {
         return full ? full.textContent : (x as HTMLElement).innerText ?? x.textContent;
       }).join("\n") : "";
       out.push({ n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
+                secs: c.dataset.secs ? Number(c.dataset.secs) : undefined,
                 hidden: c.classList.contains("hidden-move") && !this.out.classList.contains("show-moves") });
     }
     return out;
@@ -763,6 +764,7 @@ export class Console {
       cell.root.classList.add(ok ? "ok" : "failed");
       if (!ok) cell.root.classList.remove("hidden-move");
       const secs = (performance.now() - t0) / 1000;
+      cell.root.dataset.secs = secs.toFixed(2);   // for the report
       if (secs >= 0.5) {
         const t = el("span", "cell-time");
         t.textContent = secs < 60 ? `${secs.toFixed(1)}s` : `${Math.floor(secs / 60)}m${Math.round(secs % 60)}s`;
