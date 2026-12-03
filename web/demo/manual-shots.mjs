@@ -395,6 +395,60 @@ const SHOTS = {
     }
     saveData(await grid(parts, 2), "colorscales", 1200);
   },
+  legends: async () => {
+    await run([
+      "Node.role = ''",
+      "for n in g.nodes: n.role = ['staff', 'engineer', 'manager', 'director'][min(3, n.totaldegree // 4)]",
+      "colorize(dept, palette='Blues')",
+      "resize(totaldegree, 5, 40)",
+      "shapeBy(role)",
+      "legendFor(dept)",
+      "legendFor(totaldegree, encoding='size')",
+      "legendFor(role, encoding='shape')",
+      "center()",
+    ].join("\n"), 1200);
+    await shotGraph("legends");
+  },
+  livecell: async () => {
+    await run("(freq > 100).color = red", 600);
+    await page.locator(".cell.live .live-val", { hasText: "100" }).last().click();
+    await sleep(500);
+    const a = await page.locator(".cell.live").last().boundingBox();
+    const b = await page.locator(".live-pop").boundingBox();
+    const x0 = Math.min(a.x, b.x) - 8, y0 = Math.min(a.y, b.y) - 8;
+    const x1 = Math.max(a.x + a.width, b.x + b.width) + 8, y1 = Math.max(a.y + a.height, b.y + b.height) + 8;
+    const png = join(tmp, "livecell.png");
+    await page.screenshot({ path: png, clip: { x: x0, y: y0, width: Math.min(W, x1) - x0, height: y1 - y0 } });
+    save(png, "livecell", 1000);
+  },
+  nethops: async () => {
+    await run([CLEAR, "makeSample('karate')", "import random", "random.seed(2)", "Edge.p = 0.0",
+      "for e in g.edges: e.p = random.uniform(0.35, 0.95)",
+      "h = netHOPs(p, samples=20, speed=1, hulls='hull')", "h.pause()"].join("\n"), 1500);
+    const parts = [];
+    for (const k of [0, 1, 2, 3]) {
+      await run(`h.show(${k})\ncenter()`, 1200);
+      parts.push([`version ${k + 1}`, await tight(20)]);
+    }
+    saveData(await grid(parts, 4), "nethops", 1400);
+  },
+  structure: async () => {
+    await run(`${GIANT}\ng.nodes.color = lightgray\nbridges().color = red\nbridges().width = 3\ncutNodes().size = 24\ncutNodes().color = red`, 500);
+    await settle();
+    await run("center()", 900);
+    saveData(await tight(), "structure", 1000);
+  },
+  randomgraphs: async () => {
+    const parts = [];
+    for (const cmd of ["makeErdosRenyiRandom(100, 0.04)", "makeWattsStrogatz(100, 4, 0.05)",
+                       "makeBarabasiAlbertRandom(5, 2, 100)", "makeBlockModel([30, 30, 30], 0.3, 0.01)"]) {
+      await run(`${cmd}\ncolorize(${cmd.startsWith("makeBlock") ? "block" : "totaldegree"})\nforceAtlas2Layout()`, 500);
+      await settle();
+      await run("center()", 900);
+      parts.push([cmd, await tight(20)]);
+    }
+    saveData(await grid(parts, 2), "randomgraphs", 1200);
+  },
   dark: async () => {
     await page.evaluate(() => document.querySelector('[data-theme-choice="dark"]').click());
     await run("colorize(dept)\nlabelBy(name)\nhideOverlappingLabels()", 1000);
