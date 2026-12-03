@@ -174,14 +174,15 @@ def install(session):
         mine = heat_trace(_graph_adjacency(gr))
         rows = []
 
-        def add(label, A):
+        def add(label, A, state=None):
             edges = int(np.triu(A, 1).sum())
             rows.append({"graph": label, "nodes": len(A), "edges": edges,
-                         "distance": round(float(np.linalg.norm(heat_trace(A) - mine)), 4)})
+                         "distance": round(float(np.linalg.norm(heat_trace(A) - mine)), 4),
+                         **({"_run": {"graph": f"morph({state!r})\ncenter()"}} if state is not None else {})})
 
         for s in (states or list(gr.states)):
             snap = gr.state_lookup(s)
-            add(f"state {s!r}", _adjacency(list(snap.nodes), ((e._n1, e._n2) for e in snap.edges)))
+            add(f"state {s!r}", _adjacency(list(snap.nodes), ((e._n1, e._n2) for e in snap.edges)), state=s)
         if models:
             from .algorithms import _nx
             nx = _nx()

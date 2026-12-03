@@ -116,7 +116,7 @@ FUS1.description, FUS1.lfc60
 
 **How it works.** The second file is a node table (an `Id` column plus
 values), so GUESS adds its columns to the matching nodes instead of
-replacing the graph (*Kitchen: Add attributes from a second table*). The
+replacing the graph ([*Kitchen: Add attributes from a second table*](GUESS-for-core.html#add-attributes-from-a-second-table-basic)). The
 same works for any per-gene table: expression, essentiality, abundance,
 mutation counts. Gene names must match node names. Check the message
 ("134 updated"), since unmatched IDs become new, unconnected nodes.
@@ -137,10 +137,36 @@ hubs here are proteasome subunits (RPN11 has 45 partners), because a
 large complex makes every member a partner of many others. The cell-cycle
 kinase CDC28 is the only hub outside a complex.
 
+**Variations.** Are the hubs inside modules or between them? Ravasz et al.
+(2002) found, in metabolic networks, that a protein's clustering falls
+with its degree k, roughly as 1/k: small proteins sit in tight modules,
+and hubs join modules that aren't otherwise linked. `makeHierarchical` builds
+their model network, built to have it, to compare with:
+
+```python
+import math
+def slope():                       # of log clustering against log degree
+    pts = [(math.log(n.degree), math.log(n.clustering)) for n in g.nodes if n.clustering > 0]
+    mx = sum(x for x, y in pts) / len(pts); my = sum(y for x, y in pts) / len(pts)
+    return sum((x - mx) * (y - my) for x, y in pts) / sum((x - mx) ** 2 for x, y in pts)
+plotScatter(degree, clustering)
+round(slope(), 2)
+makeHierarchical(3)                # 125 nodes: modules of 5, of 25, then the whole
+plotScatter(degree, clustering)
+round(slope(), 2)
+```
+
+In the model the slope is −0.96: the 120 nodes with 5 or fewer partners
+have clustering 0.63 on average, the 5 hubs 0.09. In the yeast network it
+is −0.06: its hubs are members of large complexes, all of whose partners
+bind each other, so a hub's clustering is as high as anyone's.
+
 **Pitfalls.** Hubs are partly an artefact of attention: well-studied
 proteins have more recorded interactions. Compare against `experiments`
 evidence, or against a less biased data source, before concluding that a
 hub is biologically central.
+
+**See also.** [Find the bottlenecks between modules](#find-the-bottlenecks-between-modules-intermediate).
 
 ## Find the bottlenecks between modules [Intermediate]{.level}
 
@@ -172,6 +198,8 @@ and 41 of those edges have strong experimental evidence. That isn't
 necessarily function: very abundant complexes tend to turn up together in
 pull-down experiments. Check the evidence channels before reading a
 cross-module edge as cross-talk.
+
+**See also.** [*SNA: Find the brokers between groups*](GUESS-for-sna.html#find-the-brokers-between-groups-intermediate) and [*Infrastructure: Hubs are not the same as bridges*](GUESS-for-infrastructure.html#hubs-are-not-the-same-as-bridges-intermediate).
 
 # Modules and complexes
 
@@ -233,6 +261,8 @@ for grp in groupBy(leiden_class):
   (`compareClusters(leiden_class, module)` is 1.0). Real gene lists give
   messier modules, and that's when enrichment earns its keep.
 
+**See also.** [Find protein complexes with MCODE and MCL](#find-protein-complexes-with-mcode-and-mcl-intermediate), [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+
 ## Find protein complexes with MCODE and MCL [Intermediate]{.level}
 
 **You want** the tightly knit complexes in an interaction network, the way
@@ -283,6 +313,8 @@ keeps proteins with a single tie into it.
 - **MCL needs memory.** It refuses connected pieces of more than 3,000
   proteins; filter by `score` first on big networks.
 
+**See also.** [Find modules and name them](#find-modules-and-name-them-intermediate), [*SNA: Members of several groups at once*](GUESS-for-sna.html#members-of-several-groups-at-once-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+
 ## Which wiring patterns are over-represented? [Intermediate]{.level}
 
 **You have** an interaction network. **You want** the small patterns that
@@ -312,9 +344,26 @@ proteins in those patterns.
 network (`celegans-neural.gdf`) the census is of directed patterns, such
 as the feed-forward loops of gene regulation and neural circuits.
 
+Once a pattern matters, `motifClusters` divides the network where the
+fewest copies of it are cut (Benson, Gleich and Leskovec), so the circuits
+built from it stay whole. `"M5"` is the feed-forward loop (a → b, b → c,
+a → c):
+
+```python
+makeFromFile("celegans-neural.gdf")
+motifClusters("M5")
+```
+
+The worm's 1,972 feed-forward loops divide its neurons into groups of 157
+and 118, cutting 23% of the loops that touch the smaller group; 22 neurons
+are in no loop (`motif_class == -1`). `count=4` splits further, and
+`"triangle"`, `"bifan"` and `"M1"` to `"M13"` name other patterns.
+
 **Pitfalls.** A motif is only significant relative to its null model:
 rewiring keeps degrees, but not, say, the spatial or functional constraints
 that produce the pattern.
+
+**See also.** [Find the feedback loops](#find-the-feedback-loops-advanced) and [*Kitchen: Simplify a hairball with motifs*](GUESS-for-core.html#simplify-a-hairball-with-motifs-intermediate).
 
 
 ## Untangle a bait-and-prey network [Intermediate]{.level}
@@ -470,6 +519,8 @@ receptor (STE12 → STE2) is positive: responding cells make more receptor.
 **Pitfalls.** Real pathways have many overlapping cycles (24 in this
 small map). List the shortest, and look at which edges they share:
 `feedbackEdges()` gives the fewest edges whose removal breaks every cycle.
+
+**See also.** [*Software: Find the import cycles*](GUESS-for-software.html#find-the-import-cycles-intermediate) and [*Investigations: Follow the big money round in circles*](GUESS-for-investigations.html#follow-the-big-money-round-in-circles-intermediate).
 
 # Measurements on the network
 

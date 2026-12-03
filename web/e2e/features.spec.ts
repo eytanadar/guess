@@ -1420,13 +1420,45 @@ test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges o
   expect(await lastError(page)).toBeNull();
 });
 
-test("Pick the best layout tries layouts and prints their scores as a table", async ({ page }) => {
+test("Pick the best layout asks which layouts to try, then prints their scores as a table", async ({ page }) => {
   const errors = await boot(page);
   await menu(page, "Layout", "Pick the best layout");
+  const dlg = page.locator("dialog.pick-fields");
+  await expect(dlg.locator('input[data-field="kkLayout()"]')).toBeChecked();          // the defaults are ticked
+  await expect(dlg.locator('input[data-field="spectralLayout()"]')).not.toBeChecked();
+  await dlg.getByRole("button", { name: "Cancel" }).click();                          // cancelling runs nothing
+  await expect(dlg).toHaveCount(0);
+  // the defaults as they are: plain bestLayout()
+  await menu(page, "Layout", "Pick the best layout");
+  await page.locator("dialog.pick-fields").getByRole("button", { name: "Try them" }).click();
   const cell = page.locator(".cell").last();
   await expect(cell).toContainText("bestLayout()");
   await expect(cell.locator("table")).toContainText("crossings", { timeout: 60000 });
-  await expect(cell.locator("table")).toContainText("circleLayout()");
+  // a choice of one's own: the list goes into the command
+  await menu(page, "Layout", "Pick the best layout");
+  await page.locator("dialog.pick-fields").getByRole("button", { name: "Select none" }).click();
+  await page.locator('dialog.pick-fields input[data-field="spectralLayout()"]').check();
+  await page.locator('dialog.pick-fields input[data-field="circleLayout()"]').check();
+  await page.locator("dialog.pick-fields").getByRole("button", { name: "Try them" }).click();
+  await expect(page.locator(".cell").last()).toContainText('bestLayout(["circleLayout()", "spectralLayout()"])');
+  await expect(page.locator(".cell").last().locator("table")).toContainText("spectralLayout()", { timeout: 60000 });
+  // each layout's name is a link back to it
+  await page.locator(".cell").last().locator(".run-link", { hasText: "spectralLayout()" }).click();
+  await expect(page.locator(".cell").last()).toContainText("morph('spectralLayout()')");
+  // after the morph the view fits the layout: every node on screen
+  await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
+  const off = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const W = r.app.screen.width, H = r.app.screen.height;
+    let out = 0;
+    for (const n of r.nodes.values()) {
+      if (!n.v) continue;
+      const p = r.toScreen(n.x + n.w / 2, n.y + n.h / 2);
+      if (p.sx < -1 || p.sy < -1 || p.sx > W + 1 || p.sy > H + 1) out++;
+    }
+    return out;
+  });
+  expect(off).toBe(0);
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });

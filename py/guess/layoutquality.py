@@ -268,7 +268,9 @@ def install(session):
         weights={"crossings": 3, "overlaps": 0} (the others keep their
         defaults), or a measure's name to
         rank by that alone: weights="stress".
-        apply=false only compares: the graph stays as it was.
+        apply=false only compares: the graph stays as it was. Every layout
+        tried is kept as a saved state named after it, so morph("kkLayout()")
+        (or clicking its name in the table) goes back to it.
         tries= runs each layout that many times, the first from the current
         positions and the others from random ones, and keeps its best run.
         Columns: time (seconds) and displacement (how far the layout moved
@@ -343,6 +345,11 @@ def install(session):
             session.emit({"type": "center", "nodes": [], "edges": []})
         rows.sort(key=lambda r: -r.get("score", -1))
         rows = [{"layout": r["layout"], "score": r["score"], **r} if "score" in r else r for r in rows]
+        for r in rows:
+            if "score" in r:                          # each candidate was saved as a state: clicking morphs to it
+                r["_run"] = {"layout": f"morph({r['layout']!r})\ncenter()"}
+        if any("_run" in r for r in rows):
+            print("click a layout's name to see it again (each is saved as a state: morph(name))")
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 

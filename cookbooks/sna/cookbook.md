@@ -127,6 +127,7 @@ ranks almost like eigenvector centrality.
 **Pitfalls.** Betweenness and closeness assume things flow along shortest
 paths. Gossip, which wanders, is better modelled by `rwbetweenness`
 (random-walk betweenness) or `pagerank`.
+
 ## The Medici: power from position [Intermediate]{.level}
 
 **You have** the Florentine marriage network. **You want** to see why one
@@ -192,6 +193,8 @@ organisation.
 **Pitfalls.** A tie across a hole is valuable only if the groups differ in
 what they know. Check that the groups are meaningful before celebrating the
 brokers.
+
+**See also.** [Five ways to broker: Gould and Fernandez's roles](#five-ways-to-broker-gould-and-fernandezs-roles-intermediate), [Bridges with few ties](#bridges-with-few-ties-intermediate) and [*Infrastructure: Find the weak points*](GUESS-for-infrastructure.html#find-the-weak-points-basic).
 
 ## Brush the brokers out of a chart [Intermediate]{.level}
 
@@ -268,6 +271,8 @@ representatives send out, gatekeepers take in. Counts grow with the number
 of contacts, so compare people with similar degrees, or divide by the
 number of paths they sit on.
 
+**See also.** [Find the brokers between groups](#find-the-brokers-between-groups-intermediate) and [Roles you can explain (RolX)](#roles-you-can-explain-rolx-advanced).
+
 # Cohesive subgroups
 
 ## Cores, cliques and cohesive blocks [Intermediate]{.level}
@@ -300,6 +305,8 @@ one k-component:
 [len(c) for c in kComponents(2)]          # bicomponents: 28 and 6 members
 [len(c) for c in kComponents(3)]
 ```
+
+**See also.** [*Kitchen: Cores and cliques*](GUESS-for-core.html#cores-and-cliques-intermediate), [Core and periphery](#core-and-periphery-intermediate) and [The core of a two-mode network](#the-core-of-a-two-mode-network-intermediate).
 
 ## Core and periphery [Intermediate]{.level}
 
@@ -338,6 +345,8 @@ compareClusters(core, sbm_class)          # 1.0: the same five members
 matrix before calling it core–periphery. A network with two communities can
 also have a "core" of their leaders, as the karate club does.
 
+**See also.** [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Kitchen: Does a model reproduce my network?*](GUESS-for-core.html#does-a-model-reproduce-my-network-advanced).
+
 ## Members of several groups at once [Intermediate]{.level}
 
 **You want** groups that may overlap, because people belong to more than
@@ -374,6 +383,8 @@ many contexts, such as family, work and sport. Each tie gets one context
 **Pitfalls.** People in no community (`cpm_count == 0`) are not isolates:
 they have ties, just none that close a triangle.
 
+**See also.** [Grow a group around one person](#grow-a-group-around-one-person-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+
 ## Bridges with few ties [Intermediate]{.level}
 
 **You want** the people who connect parts of a network without being
@@ -402,6 +413,8 @@ through whom the two factions could still talk.
 **Variations.** `weightedBridging()` treats heavy ties as short ones, for
 networks whose weights mean closeness. `bridging_coef` on its own is the
 coefficient without betweenness.
+
+**See also.** [Find the brokers between groups](#find-the-brokers-between-groups-intermediate) and [*Kitchen: Components, bridges and cut points*](GUESS-for-core.html#components-bridges-and-cut-points-basic).
 
 ## Grow a group around one person [Intermediate]{.level}
 
@@ -436,8 +449,22 @@ around a pair. `motif="triangle"` counts triangles instead of ties, so the
 group keeps its friends-of-friends together. It's fast on large networks,
 since only the neighbourhood of the seed is visited.
 
+Are there good groups at all, and of what size? `ncpPlot()` runs the same
+sweep from 50 random seeds and charts, for every group size, the lowest
+conductance found (the *network community profile*, Leskovec et al.):
+
+```python
+ncpPlot()
+```
+
+In the club the curve bottoms out at 17 members (conductance 0.128): the
+officer's side, with m9. Groups larger or smaller are all less well
+separated.
+
 **Pitfalls.** The group depends on the seed: a broker between two groups
 gets a mixture, or one side. Compare a few seeds.
+
+**See also.** [Communities and the split they predict](#communities-and-the-split-they-predict-basic), [Members of several groups at once](#members-of-several-groups-at-once-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
 
 ## Communities and the split they predict [Basic]{.level}
@@ -456,6 +483,21 @@ between. Here, colour is the found community and shape is the side each
 member actually joined after the split. The two largely coincide: the
 fault line was visible in the friendships before the club broke up. See
 the case study for a sharper version.
+
+**Variations.** `motifClusters("triangle")` splits the club where the
+fewest *triangles* are cut, rather than ties (Benson, Gleich and
+Leskovec), so that groups of mutual friends stay together:
+
+```python
+motifClusters("triangle")
+compareClusters(motif_class, club)
+```
+
+Its *motif conductance* (triangles cut ÷ triangles touching the smaller
+side) is 0.035, and it puts 31 of 32 members on the side they joined (only m9 is misplaced). m10 and m12 are in no triangle,
+so they get no group (`motif_class == -1`).
+
+**See also.** [Case study: the karate club split](#case-study-the-karate-club-split-intermediate), [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
 # Roles and positions
 
@@ -513,6 +555,8 @@ colorBy(similarity, white, red)
 position can hold people with no ties to each other at all (the followers
 of one leader), and a community can mix leaders and followers.
 
+**See also.** [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced) and [Roles you can explain (RolX)](#roles-you-can-explain-rolx-advanced).
+
 ## Test a model of positions (generalized blockmodeling) [Advanced]{.level}
 
 **You have** an idea of the structure: two rival factions, a core and its
@@ -558,6 +602,9 @@ errors.
 especially with regular blocks: raise `restarts=` and check that the
 answer comes back. The error counts ties, so it grows with the size of the
 network; compare it with the number of ties.
+
+**See also.** [Find structurally equivalent members](#find-structurally-equivalent-members-advanced) and [Core and periphery](#core-and-periphery-intermediate).
+
 ## Roles you can explain (RolX) [Advanced]{.level}
 
 **You want** roles, as in the last two recipes, but described in plain terms,
@@ -590,6 +637,8 @@ ordinary.
 **Pitfalls.** Roles summarise position, not personality, and a small
 network supports only a few. The labels (hub, peripheral) are rules of
 thumb applied to the explanations.
+
+**See also.** [Find structurally equivalent members](#find-structurally-equivalent-members-advanced) and [Five ways to broker: Gould and Fernandez's roles](#five-ways-to-broker-gould-and-fernandezs-roles-intermediate).
 
 
 # Homophily and mixing
@@ -634,6 +683,8 @@ assortativity(side_code, categorical=true)
 **Pitfalls.** Homophily has two explanations that the network alone can't
 separate: people choose similar others (*selection*), or tied people grow
 alike (*influence*). Telling them apart needs data over time.
+
+**See also.** [Is it homophily, or just friends of friends? (ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced).
 
 ## Is it homophily, or just friends of friends? (ERGM) [Advanced]{.level}
 
@@ -709,6 +760,9 @@ complete network (*degeneracy*): `ergm` then says so. `gwesp` with a
 moderate decay (0.25 to 1) is much better behaved than `triangle`. The
 estimates come from simulation, so they move a little between seeds
 (`seed=`). Before trusting a model, check `ergmGOF`.
+
+**See also.** [Do like link to like?](#do-like-link-to-like-basic) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
+
 # Directed ties
 
 ## Reciprocity, triads and status [Intermediate]{.level}
@@ -745,6 +799,8 @@ ties that agree with the ladder in `.agreement`:
 rankNodes(endorsements=true).agreement    # 0.65 of the links agree with the ladder
 [n.name for n in sortBy(rank)[-3:]]       # the top: Wonkette, JuanCole, BlogJohnKerry
 ```
+
+**See also.** [Friends and enemies](#friends-and-enemies-intermediate) and [*Software: Draw the layers*](GUESS-for-software.html#draw-the-layers-basic).
 
 # Signed ties
 
@@ -807,10 +863,29 @@ a positive tie between groups. The best division now puts Gus on his own:
 his friendship with Fay crosses groups (error 0.2), but neither of his
 rivalries sits inside one. With two groups the error is 0.8.
 
+`signedTriads(sign)` makes the comparison with chance (Leskovec,
+Huttenlocher and Kleinberg): it counts the triangles of each sign pattern
+and sets each count against what the same share of positive ties, placed
+at random, would give:
+
+```python
+signedTriads(sign)
+```
+
+Balance theory predicts more +++ and +−− triangles than chance, and fewer
+++− and −−−. Here there are only four triangles (two +++, one ++− and one
+−−−), and no count is even 2 standard deviations from chance (the largest
+surprise is 1.5): too few to say anything. The test is for networks with thousands of triangles.
+On directed ties, `test="status"` checks status theory instead ("a
+positive link points up, a negative one down").
+
 **Pitfalls.** Balance theory predicts which configurations are under
 strain, not that they will change. Real signed networks are rarely
 perfectly balanced; compare the number of unbalanced triangles with what
-the same signs shuffled at random would give.
+the same signs shuffled at random would give (`signedTriads(sign,
+trials=1000)` shuffles them).
+
+**See also.** [Reciprocity, triads and status](#reciprocity-triads-and-status-intermediate).
 
 # Two-mode networks
 
@@ -857,6 +932,21 @@ nothing changes. The order follows the field's sorted values, here events
 first. The (4, 4)-core keeps 14 of the 18 women and the events they share;
 Dorothy, Flora, Olivia and Pearl, who came to few of them, drop out. At
 (5, 5) nothing is left. `showAll()` brings everyone back.
+
+**Variations.** Is a core of 14 women remarkable? Compare a random two-mode
+network with as many events, women and attendances:
+
+```python
+makeRandomBipartite(14, 18, 89)       # 14 "events" (kind 1), 18 "women" (kind 2), 89 ties at random
+twoModeCore(kind, 4, 4)
+```
+
+Its (4, 4)-core keeps 13 events and 14 women (12 to 14 events and 13 to 15
+women over five seeds). The size of the core is what any network this dense
+gives; what is not random is that the real core keeps only 9 of the 14
+events, the large ones.
+
+**See also.** [Cores, cliques and cohesive blocks](#cores-cliques-and-cohesive-blocks-intermediate) and [*Ecology: Is a pollination network nested?*](GUESS-for-ecology.html#is-a-pollination-network-nested-advanced).
 
 ## Project onto one kind [Intermediate]{.level}
 
@@ -915,6 +1005,8 @@ stronger ties beats, a backbone to draw instead of the hairball, and
 event becomes a clique), so degree and clustering in the projection are
 inflated. Compare with the two-mode graph, and prefer weighted measures.
 
+**See also.** [*Text: Who writes with whom?*](GUESS-for-text.html#who-writes-with-whom-intermediate) and [*Investigations: Link people by what they share*](GUESS-for-investigations.html#link-people-by-what-they-share-intermediate).
+
 # Diffusion
 
 ## How far does it spread, and from where? [Intermediate]{.level}
@@ -961,6 +1053,8 @@ average. Started from member 12, who has a single friend, it reaches about
 Compare `"SI"` (no recovery), and `"cascade"`, where each newly reached
 member gets one chance to pass it on.
 
+**See also.** [*Epidemiology: Simulate an outbreak*](GUESS-for-epidemiology.html#simulate-an-outbreak-basic), [*Epidemiology: Who infected whom, from dates alone*](GUESS-for-epidemiology.html#who-infected-whom-from-dates-alone-advanced) and [*Epidemiology: Fit the textbook model to a curve*](GUESS-for-epidemiology.html#fit-the-textbook-model-to-a-curve-intermediate).
+
 ## Simple and complex contagion [Advanced]{.level}
 
 ```python
@@ -978,6 +1072,8 @@ Seeded with the two rival leaders, it reaches 29. Complex contagions need
 seeds spread across groups, because bridging ties carry them poorly. That's
 the opposite of the advice for simple contagions, where a single central
 seed does well.
+
+**See also.** [How far does it spread, and from where?](#how-far-does-it-spread-and-from-where-intermediate).
 
 # Case studies
 

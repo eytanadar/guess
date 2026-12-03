@@ -209,6 +209,8 @@ every journey between them and the lower 48 passes through one place.
 That's a bridge, and it's the more fragile kind of importance: other hubs
 can substitute for Atlanta, but nothing can substitute for Anchorage.
 
+**See also.** [Find the weak points](#find-the-weak-points-basic), [*SNA: Bridges with few ties*](GUESS-for-sna.html#bridges-with-few-ties-intermediate) and [*Kitchen: Who is central?*](GUESS-for-core.html#who-is-central-basic).
+
 ## Do the hubs form a club? [Intermediate]{.level}
 
 ```python
@@ -258,6 +260,8 @@ whose loss leaves the fewest pairs of stations connected (Borgatti's key
 player problem). Losing those five leaves 16 separate pieces; the largest
 holds 81% of the stations, and a fifth of the region is cut off from it.
 
+**See also.** [What if a hub closes?](#what-if-a-hub-closes-intermediate), [Failures versus attacks](#failures-versus-attacks-intermediate) and [*Epidemiology: Whom to vaccinate first?*](GUESS-for-epidemiology.html#whom-to-vaccinate-first-intermediate).
+
 
 ## What if a hub closes? [Intermediate]{.level}
 
@@ -281,6 +285,8 @@ island systems), and closing Anchorage cuts off 87 more, in 12 new
 pieces, nearly all in Alaska. Closing Atlanta, the busiest hub, strands
 eleven. `loadState("open")` reopens it, and `morph("open", 1500)` animates the
 difference.
+
+**See also.** [Failures versus attacks](#failures-versus-attacks-intermediate) and [Case study: Alaska's single point of failure](#case-study-alaskas-single-point-of-failure-intermediate).
 
 # Robustness
 
@@ -339,10 +345,27 @@ Internet behaves the same way (41% against 14%), and so do the airports
 grid's largest piece falls below half the stations once about 40% of
 lines are down.
 
+Is that fragility down to hubs, or to geometry? A grid has local hubs and
+short lines. `makeGeoPrefAttach` grows a network with just those: nodes
+arrive at random places, and each links to 2 earlier ones within a radius,
+preferring the busier:
+
+```python
+makeGeoPrefAttach(400, 2, 0.1)
+percolation(trials=20)
+percolation("degree")
+```
+
+Its largest piece halves when 21% of nodes fail at random, or 7% are
+removed hubs first: close to the grid's 27% and 6%, though no node has more
+than 10 links. Short links and local hubs are enough.
+
 **Pitfalls.** Connectivity isn't capacity. A network can stay connected
 while its remaining hubs are overloaded, so simulate load (or use
 `maxFlow`) when capacity matters. In this data, "connected" also counts
 a weekly flight the same as a shuttle.
+
+**See also.** [Find the weak points](#find-the-weak-points-basic), [*Epidemiology: The epidemic threshold*](GUESS-for-epidemiology.html#the-epidemic-threshold-intermediate) and [*Ecology: Extinction cascades*](GUESS-for-ecology.html#extinction-cascades-intermediate).
 
 # Routes
 
@@ -372,6 +395,8 @@ JFK, 8,007 km.
 everything connected (with `weight` as cost, the cheapest network).
 `maxFlow(a, b)` and `minCut(a, b)` give how many separate routes join two
 places, and which few routes' loss would separate them.
+
+**See also.** [*Epidemiology: How far is it, for an epidemic?*](GUESS-for-epidemiology.html#how-far-is-it-for-an-epidemic-advanced) and [*Kitchen: Paths and distances*](GUESS-for-core.html#paths-and-distances-basic).
 
 ## A round trip through several cities [Intermediate]{.level}
 
@@ -436,6 +461,8 @@ Dallas–Fort Worth; the Mountain West and the Pacific coast around Denver
 and Las Vegas; the Midwest around Chicago and Minneapolis; and two Alaskan
 systems, one around Anchorage and one in the southeast around Juneau. On
 the map the communities overlap, because a hub's reach is continental.
+
+**See also.** [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
 # Case studies
 

@@ -333,6 +333,20 @@ def _read(x, name):
         return None
 
 
+def node_code(session, n):
+    """Code that names node n: its name when that's a variable bound to it, else a lookup."""
+    nm = n._name
+    if nm.isidentifier() and session.ns.get(nm) is n:
+        return nm
+    return f"g.getNodeByName({nm!r})"
+
+
+def run_link(text, code):
+    """Output that runs `code` when clicked (a command link), for say(), say_table()
+    and table cells."""
+    return {"g": [str(text)], "r": str(code)}
+
+
 def _linked_pair(v):
     """(text, elements): text that stands for those elements (see session.linked)."""
     return (isinstance(v, tuple) and len(v) == 2 and isinstance(v[0], str)
@@ -342,6 +356,8 @@ def _linked_pair(v):
 def _cell(v):
     if v is None:
         return ""
+    if isinstance(v, dict) and "g" in v and "r" in v:          # a command link (run_link)
+        return v
     if _linked_pair(v):
         from .session import _all_items
         items = _all_items(v[1])
@@ -404,7 +420,7 @@ def _records(recs, fields, sort_name, descending, rows):
     """A list of records (a dict per row, as groupStats returns): a column per key."""
     from .session import GROUP_SHOWN
     # a row's "_links" {column: elements} links that cell's value to the elements it counts
-    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r if k != "_links"))
+    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r if k not in ("_links", "_run")))
 
     def cell(x):
         if _linked_pair(x):
@@ -422,6 +438,9 @@ def _records(recs, fields, sort_name, descending, rows):
     def linked_cell(r, c):
         items = (r.get("_links") or {}).get(c)
         v = r.get(c)
+        code = (r.get("_run") or {}).get(c)
+        if code:                                  # a "_run" {column: code} cell is a command link
+            return {"g": [plain_text(v)], "r": code}
         if items:
             return _cell((plain_text(v) if not isinstance(v, float) else f"{v:.4g}", items))
         return cell(v)
@@ -470,7 +489,20 @@ def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, **_):
         recs = _sorted_rows([r for _, r in recs], [k for k, _ in recs], sort_name,
                             True if descending is None and sort_name in ("count", "size") else bool(descending))
         return _table([v.name, "count"], recs[:rows], ann=f"{len(v)} values of {v.name}")
-    if kind == "dict":
+    if isinstance(v, dict) and v and all(isinstance(x, dict) for x in v.values()):
+        # a dict of dicts ({row: {column: value}}, as mixingMatrix returns): a matrix
+        cols = list(dict.fromkeys(c for x in v.values() for c in x))
+        rws = [[_cell(k)] + [_cell(x.get(c, "")) for c in cols] for k, x in v.items()]
+        return _table([""] + [plain_text(c) for c in cols], rws[:rows])
+    if isinstance(v, (list, tuple)) and v and len(v) > 0 \
+            and all(isinstance(r, tuple) or (isinstance(r, list) and not isinstance(r, GSet)) for r in v) \
+            and len({len(r) for r in v}) == 1 and len(v[0]) > 1:
+        # rows of equal length, e.g. [(node, node, score), ...]
+        n = len(v[0])
+        return _table([str(i + 1) for i in range(n)], [[_cell(x) for x in r] for r in v[:rows]])
+    if isinstance(v, (list, tuple)) and v and kind == "other":
+        return _table(["value"], [[_cell(x)] for x in v[:rows]])
+    if isinstance(v, dict):                      # any dict, with or without nodes and edges: key / value
         items = list(v.items())
         rws = [[_cell(k), _cell(x)] for k, x in items]
         if sort_name in ("key", "value"):

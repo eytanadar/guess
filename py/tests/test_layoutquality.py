@@ -78,3 +78,28 @@ def test_crossing_angle_neighbourhood_displacement_tries_and_states():
     assert {r["try"] for r in rows} <= {1, 2, 3} and all(r["time"] >= 0 and "displacement" in r for r in rows)
     assert all(0 <= r["score"] <= 1 for r in rows) and rows[0]["score"] > rows[1]["score"]
     assert ev(s, "sorted(k for k in getStates() if 'Layout' in str(k))") == ["circleLayout()", "kkLayout()"]
+
+
+def test_the_menu_dialog_preselects_the_same_default_layouts():
+    """Layout → Pick the best layout… ticks web/src/main.ts BEST_DEFAULT; plain bestLayout() uses DEFAULT_LAYOUTS."""
+    import json
+    import re
+    from pathlib import Path
+    from guess.layoutquality import DEFAULT_LAYOUTS
+    src = (Path(__file__).resolve().parents[2] / "web" / "src" / "main.ts").read_text()
+    listed = json.loads(re.search(r"const BEST_DEFAULT = (\[[^\]]*\]);", src).group(1))
+    assert listed == DEFAULT_LAYOUTS
+
+
+def test_best_layout_rows_link_back_to_each_layout():
+    from tests.test_small_batch import _s, ev
+    s = _s()
+    assert s.run("t = bestLayout(['circleLayout()', 'kkLayout()'])"), s.rec.of("error")
+    rows = ev(s, "t.value if hasattr(t, 'value') else t")
+    links = {r["layout"]: r["_run"]["layout"] for r in rows}
+    assert links == {"circleLayout()": "morph('circleLayout()')\ncenter()", "kkLayout()": "morph('kkLayout()')\ncenter()"}
+    for name, code in links.items():
+        assert s.run(code), s.rec.of("error")
+        saved = s.graph.state_lookup(name)
+        n = s.graph._nodes_list()[0]
+        assert (n.x, n.y) == (saved.nodes[n]["x"], saved.nodes[n]["y"])      # back at that layout's positions

@@ -216,7 +216,9 @@ STERGM fitting, generalized blockmodeling, brokerage roles, islands,
 Pathfinder networks, generalized cores and the fisheye lens from the
 published methods (statnet's and Pajek's code was not used). The local
 community, motif, key player, RolX, time, forest fire, sampling, network
-inference, Kronecker and MAG commands are Python ports of
+inference, Kronecker, MAG, BigCLAM/CESNA/CoDA, motif clustering, network
+community profile, cascade, epidemic fitting, shared-item group, signed
+triad and SNAP generator commands are Python ports of
 [SNAP](https://snap.stanford.edu) (BSD-3-Clause, Copyright (c) 2007-2019
 Jure Leskovec). The display uses [PixiJS](https://pixijs.com) (MIT)
 and the console [CodeMirror](https://codemirror.net) (MIT).

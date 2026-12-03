@@ -83,7 +83,8 @@ def _key(n):
 
 
 def sign_of(e, field):
-    v = e._vals.get(field)
+    f = e._g.edge_schema.get(field)
+    v = e._vals.get(field, f.default if f is not None else None)     # Edge.sign = 1 sets a default
     if isinstance(v, str):
         s = v.strip().lower()
         if s in ("+", "positive", "pos", "friend", "1", "+1"):

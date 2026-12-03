@@ -106,7 +106,7 @@ FIXED = {
 NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
-              "showDendrogram.field", "sharedItemGroups.field"]
+              "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",

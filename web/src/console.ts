@@ -170,6 +170,12 @@ export class Console {
         this.openLive(Number(v.dataset.spot), v);
         return;
       }
+      const run = (ev.target as HTMLElement).closest<HTMLElement>("[data-run]");
+      if (run && !run.closest(".stale") && !window.getSelection()?.toString()) {
+        ev.stopPropagation();
+        void this.submit(run.dataset.run!);
+        return;
+      }
       const t = (ev.target as HTMLElement).closest<HTMLElement>("[data-k]");
       if (!t || t.closest(".stale") || t.classList.contains("gone") || window.getSelection()?.toString()) return;
       this.host.click(collect(t), ev, t.dataset.q);
@@ -1569,6 +1575,11 @@ export function renderSeg(s: Seg): Node {
     if (s.a) span.dataset.a = s.a;
     if (s.x?.length) span.dataset.x = JSON.stringify(s.x);
     if (s.q) span.dataset.q = s.q;
+    if (s.r) {
+      span.dataset.run = s.r;
+      span.classList.add("run-link");
+      span.title = `Click to run ${s.r}`;
+    }
     for (const c of s.g) span.append(renderSeg(c));
     collapsible(span, !!s.c);
     if (s.l) {

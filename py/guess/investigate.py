@@ -105,8 +105,10 @@ def install(session):
         if show:
             session.say((f"{len(out)} likely duplicate pairs", [x for a, b, _s in out for x in (a, b)]),
                         f" (score >= {threshold})")
+            from .outformats import node_code, run_link
             for a, b, sc in out[:int(count)]:
-                session.say(f"  {sc:.2f}  ", (f"{f.get(a)!s}", [a]), "  ~  ", (f"{f.get(b)!s}", [b]))
+                session.say(f"  {sc:.2f}  ", (f"{f.get(a)!s}", [a]), "  ~  ", (f"{f.get(b)!s}", [b]), "  ",
+                            run_link("merge", f"mergeNodes({node_code(session, a)}, {node_code(session, b)})"))
         return out
 
     @cmd

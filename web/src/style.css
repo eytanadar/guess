@@ -555,6 +555,9 @@ body.app .view-col { flex: 1 1 auto; }
 /* ---- console: line-wise code, errors, parameter hints ---- */
 .code-line { display: block; min-height: 1.45em; }
 /* the exact spot of a syntax error: the characters, or a thin bar where something is missing */
+/* output that runs a command when clicked (e.g. a bestLayout row: go to that layout) */
+.run-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.run-link:hover { text-decoration-thickness: 2px; }
 .code-line .err-at { background: color-mix(in srgb, var(--error) 35%, transparent); border-radius: 2px; outline: 1px solid var(--error); }
 .code-line .err-at.err-gap { display: inline-block; width: 0; height: 1.15em; vertical-align: text-bottom; outline: none; background: none; border-left: 2px solid var(--error); margin: 0 1px; }
 .code-line.err-line { background: color-mix(in srgb, var(--error) 14%, transparent); text-decoration: underline wavy var(--error); text-decoration-thickness: 1px; text-underline-offset: 3px; }

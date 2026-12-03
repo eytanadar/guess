@@ -189,6 +189,34 @@ while `remove(g.nodes - giantComponent())` deletes it.
 meaningful within a component. Decide whether fragments are noise or
 findings before you drop them.
 
+## Work on a sample of a big network [Intermediate]{.level}
+
+**You have** a network too big to draw or to measure quickly. **You want** a
+smaller piece that still looks like it.
+
+```python
+makeFromGDF("world-airports.gdf")
+sampleGraph(300)                          # forest fire: keeps clusters together
+use("main")
+sampleGraph(300, method="nodes")          # 300 airports at random
+```
+
+**How it works.** `sampleGraph(n)` opens a sample of about n nodes in a new
+tab, with their fields, positions and look, and prints a table comparing
+it with the whole (`use("main")` goes back). How you sample decides what
+survives (Leskovec and Faloutsos, 2006). The default, *forest fire*, starts
+at a random node and burns outwards along a few of each reached node's
+links, keeping the edges among the burned nodes. From the 3,257 airports
+it keeps 300 in two pieces, with clustering 0.60 (the whole has 0.49): the
+regional clusters survive, though the sample is denser (18.9 routes per
+airport against 11.6), because the fire reaches hubs early. Picking 300
+airports at random keeps 145 routes in 202 pieces: almost all structure is
+lost. `method="randomwalk"` also keeps clusters together; `"edges"` favours
+hubs.
+
+**Pitfalls.** No sample keeps everything. Check the measures you care about
+on two or three samples (`seed=`) and methods before trusting one.
+
 ## Make, rename and fill fields [Basic]{.level}
 
 **You have** values to store or derive. **You want** them as fields you can
@@ -333,6 +361,8 @@ use them:
 node with low degree but high betweenness is a bridge between groups. Don't
 report "the most central" node without saying which measure.
 
+**See also.** [*SNA: Which kind of central?*](GUESS-for-sna.html#which-kind-of-central-basic) and [*Infrastructure: Hubs are not the same as bridges*](GUESS-for-infrastructure.html#hubs-are-not-the-same-as-bridges-intermediate).
+
 ## Look at distributions [Basic]{.level}
 
 ```python
@@ -414,6 +444,8 @@ also takes a plain list of numbers, as for the Internet's 22,963 degrees in
 - Some growth models give a power law in k + a rather than k (Price's model,
   for one). `fitPowerLaw(degree, shift=a)` fits that form; fitting k
   directly then reads too low.
+
+**See also.** [*Text: Cumulative advantage*](GUESS-for-text.html#cumulative-advantage-intermediate).
 
 ## Charts of your own with Altair [Intermediate]{.level}
 
@@ -502,6 +534,22 @@ shortest path. `weight="weight"` treats the edge weight as a length (so
 heavier means farther; invert weights first if they measure strength).
 `heatMap(node)` colours by distance and stores it in `hops`.
 
+**Variations.** The diameter is the single longest shortest path, so one
+remote node can set it. `hopPlot()` charts the share of pairs within each
+number of hops, and `effectiveDiameter()` reads off where 90% of connected
+pairs lie (Leskovec, Kleinberg and Faloutsos):
+
+```python
+hopPlot()
+effectiveDiameter()
+```
+
+In *Les Misérables* 86% of pairs of characters are within three hops, and
+the effective diameter is 3.3, against a diameter of 5. On large networks
+both start from a sample of nodes (`samples=`).
+
+**See also.** [*Infrastructure: Fewest hops or shortest distance?*](GUESS-for-infrastructure.html#fewest-hops-or-shortest-distance-intermediate), [*Epidemiology: How far is it, for an epidemic?*](GUESS-for-epidemiology.html#how-far-is-it-for-an-epidemic-advanced) and [*Text: Does the field densify?*](GUESS-for-text.html#does-the-field-densify-intermediate).
+
 ## Coordinates for machine learning [Advanced]{.level}
 
 **You want** to feed network position into a statistical model or a
@@ -540,6 +588,8 @@ cutNodes().size = 25                    # nodes whose removal splits a part
 between two parts. A cut node holds two parts together. Both are where a
 network is fragile.
 
+**See also.** [*Infrastructure: Find the weak points*](GUESS-for-infrastructure.html#find-the-weak-points-basic) and [*SNA: Bridges with few ties*](GUESS-for-sna.html#bridges-with-few-ties-intermediate).
+
 ## Cores and cliques [Intermediate]{.level}
 
 ```python
@@ -555,6 +605,8 @@ belongs to. A clique is a group in which everyone is tied to everyone.
 `largestCliques()` returns the biggest ones. Cores are robust and
 cliques are brittle (one missing tie breaks a clique), so prefer cores for
 noisy data.
+
+**See also.** [*SNA: Cores, cliques and cohesive blocks*](GUESS-for-sna.html#cores-cliques-and-cohesive-blocks-intermediate), [*SNA: Core and periphery*](GUESS-for-sna.html#core-and-periphery-intermediate) and [*SNA: The core of a two-mode network*](GUESS-for-sna.html#the-core-of-a-two-mode-network-intermediate).
 
 ## Communities [Basic]{.level}
 
@@ -598,9 +650,28 @@ Pointing at a branch highlights its nodes; `cut=k` colours the k groups,
 `paint=true` gives the nodes the same colours, and `field="name"` stores
 the groups. `cutDendrogram(k)` re-cuts the stored field.
 
+**Variations.** Before choosing a method, ask whether the network has
+well-separated groups at all, and how big they are. `ncpPlot()` draws the
+*network community profile* (Leskovec et al., 2009): for each group size,
+the lowest conductance (the share of a group's ties that leave it) of any
+group found by random walks from 50 random seeds:
+
+```python
+makeFromGDF("sample.gdf")
+ncpPlot()
+```
+
+In GUESS's example organisation the curve falls from 0.46 at 3 people to
+0.037 at 20, and its minimum is 0.014 at 32 people, 30 of them from one
+department. Larger groups are no better separated (0.043 at 100). In many
+large social networks the curve rises again after a few dozen nodes: small
+communities are real, big ones are not much better than random sets.
+
 **Pitfalls.** Every method finds communities, even in random graphs. Check
 that the modularity is well above what you get after `rewire()`, and that
 the result is stable (`seed=None`, run again, then `compareClusters`).
+
+**See also.** [*SNA: Grow a group around one person*](GUESS-for-sna.html#grow-a-group-around-one-person-intermediate), [*SNA: Members of several groups at once*](GUESS-for-sna.html#members-of-several-groups-at-once-intermediate), [*SNA: Test a model of positions (generalized blockmodeling)*](GUESS-for-sna.html#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Biology: Find protein complexes with MCODE and MCL*](GUESS-for-biology.html#find-protein-complexes-with-mcode-and-mcl-intermediate).
 
 ## Compare two groupings [Intermediate]{.level}
 
@@ -666,6 +737,59 @@ does the same as the configuration model in place, by swapping edge ends.
   other numbers for a set of samples.
 - The generators replace the current graph; save it first (`saveState`) or
   use a separate graph (`newGraph`).
+
+**See also.** [Does a model reproduce my network?](#does-a-model-reproduce-my-network-advanced), [*SNA: Is it homophily, or just friends of friends? (ERGM)*](GUESS-for-sna.html#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and [*Ecology: Is a pollination network nested?*](GUESS-for-ecology.html#is-a-pollination-network-nested-advanced).
+
+## Does a model reproduce my network? [Advanced]{.level}
+
+**You want** a generative model fitted to your network: a few numbers from
+which networks like it can be made, and a check of how alike they are.
+
+::: ingredients
+**Ingredients:** `internet-as-sample.gdf` · `kronFit` · `makeKronecker` · `compareGraphs`
+:::
+
+```python
+makeFromGDF("internet-as-sample.gdf")
+fit = kronFit()
+fit
+makeKronecker(fit, isolates=false)
+saveState("kronecker")
+makeFromGDF("internet-as-sample.gdf")
+compareGraphs("kronecker")
+```
+
+**How it works.** A *stochastic Kronecker graph* (Leskovec et al., 2010)
+starts from a 2 × 2 matrix of probabilities, the *initiator*, and multiplies
+it by itself k times: entry (i, j) of the result is the chance that nodes i
+and j are linked. `kronFit()` finds the initiator under which the network is
+most likely. For this sample of 300 networks of the Internet it is
+[[1.00, 0.66], [0.66, 0.11]]: one cell near 1 and a small opposite one, a
+core and periphery nested inside itself, as on the Internet. It prints the
+network against one generated from the fit: the model has the hubs (top
+degree 88 against 86) but a fifth of the clustering (0.067 against 0.37). `makeKronecker(fit)` generates one; the fit was padded
+to 512 nodes (2 to the 9th), and `isolates=false` leaves out the nodes no edge
+reached (435 remain).
+
+`compareGraphs` then measures how alike the graphs are as wholes (NetLSD:
+how heat spreads over each, at every scale), and adds random graphs of the
+same size as yardsticks. The Kronecker graph is the nearest (0.028),
+ahead of the same degrees rewired (0.037), a plain random graph (0.039), a
+scale-free (0.050) and a small-world one (0.078).
+
+**Variations.** `magFit()` fits a *multiplicative attribute graph* (Kim and
+Leskovec) instead: each node gets a few hidden yes/no attributes, and each
+attribute makes like link to like, or forms a core. Here its sample keeps the
+spread of degrees (standard deviation 16.0 against 17.0) but leaves 64 nodes
+with no links. `makeMAG(fit)` generates from it, with the attributes as
+fields (`mag0`, `mag1`, …).
+
+**Pitfalls.** A model can match the numbers it was fitted to and miss
+others: check the measures you care about (clustering here) and compare
+several samples (`seed=`). `compareGraphs` distances mean something only
+relative to each other.
+
+**See also.** [Compare with a random network](#compare-with-a-random-network-intermediate) and [*Text: Does the field densify?*](GUESS-for-text.html#does-the-field-densify-intermediate).
 
 ## Collapse groups into single nodes [Intermediate]{.level}
 
@@ -816,6 +940,8 @@ with a single meta-node labelled with its kind and size. Here the
 organisation's 26 fans collapse, taking it from 402 nodes to 303 without
 losing anything: double-click a meta-node, or `expandAll()`, to open it.
 
+**See also.** [*Biology: Which wiring patterns are over-represented?*](GUESS-for-biology.html#which-wiring-patterns-are-over-represented-intermediate).
+
 ## Explore a crowded area with the lens [Basic]{.level}
 
 Press **L** (or the Lens button in the toolbar) and move over a dense area: the lens
@@ -843,6 +969,8 @@ every field) as a named state. `loadState(name)` returns to it, and
 `morph(name, ms)` animates the change. Fields can be read in a state:
 `betweenness["before"]`, `m2["before"].color`. States can be named with
 numbers (`saveState(1999)`), which suits snapshots over time.
+
+**See also.** [Show a network as of a date](#show-a-network-as-of-a-date-intermediate) and [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate).
 
 ## Show a network as of a date [Intermediate]{.level}
 
@@ -874,6 +1002,8 @@ most `step`, and the edges between them, and returns what arrived at exactly
 that step, ready to highlight. The growth models (`makePriceModel`,
 `makeBarabasiAlbertRandom`, `makeGrowingNetwork`, `makeCopyingModel`) set
 `born` themselves; for your own data, store the step or year in a field.
+
+**See also.** [*Text: Does the field densify?*](GUESS-for-text.html#does-the-field-densify-intermediate) and [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate).
 
 # Sharing
 

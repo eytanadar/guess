@@ -1018,9 +1018,12 @@ communities, `ciseLayout(louvain_class)` puts each on its own circle.
 ![Nine layouts of the sample graph's largest component, coloured by department.](img/layouts.png)
 
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
-screen. `bestLayout()` (*Layout → Pick the best layout*) tries several
-layouts from the current positions, measures each, keeps the best and prints
-a table of all of them:
+screen. `bestLayout()` tries several layouts from the current positions,
+measures each, keeps the best and prints a table of all of them. From the
+menu, *Layout → Pick the best layout…* first asks which layouts to try: the
+usual seven are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
+DrL and others) can be added. Every layout tried is kept: click its name in the table (or
+type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 
 | measure | what it counts | better |
 |---|---|---|
@@ -1954,6 +1957,32 @@ Leskovec et al.; BSD licence), ported to Python:
   Attribute Graph to the network and compare a generated copy with it;
   `makeKronecker(fit)` and `makeMAG(fit)` generate from a fit or from
   parameters you give.
+- `bigclamClusters()`: overlapping communities with a strength of
+  membership for every node in every community (BigCLAM), stored as
+  `bigclam_classes` for `showOverlaps` and as strengths `bigclam0`, `bigclam1`, ….
+  `cesnaClusters(fields)` also learns from node fields and names each
+  community by the values that characterise it; `codaClusters()` finds
+  directed communities and says whether each is cohesive or a group of
+  senders aimed at a group of receivers. Leave out `count` to choose it by
+  cross-validation (slower).
+- `motifClusters(motif, count)`: spectral clustering that cuts as few motifs
+  as possible: `"triangle"`, directed `"M1"`–`"M13"` (`"M5"` is the
+  feed-forward loop) or `"bifan"` (Benson, Gleich and Leskovec). `ncpPlot()`
+  plots the best conductance at every community size: whether the network
+  has real communities, and how big.
+- `cascadesFromEvents(events, window)`: chains events at neighbouring nodes
+  within `window` into cascades, with a table of their sizes, depths and
+  durations; `.times` feeds `inferNetwork`. `fitEpidemic(cases)` fits a
+  well-mixed SIR or SEIR model to daily counts and reports R0 (give
+  `population=` for case lists).
+- `sharedItemGroups(field, members, items)`: groups of members who all share
+  the same items (accounts on the same phones and addresses), the maximal
+  complete two-mode cores (trawling). `signedTriads()` counts the triangles
+  of a signed network against chance (balance theory), or with
+  `test="status"` asks whether positive links point up a hierarchy.
+- More generators: `makeRMat`, `makeGeoPrefAttach`, `makeRandomBipartite`,
+  `makeHierarchical` (the Ravasz-Barabási network, whose clustering falls as
+  1/degree) and `makeRandomRegular`.
 
 ```python
 localCommunity(v73)                       # v73's group: marks the field local
@@ -1962,6 +1991,9 @@ keyPlayers(5, goal="fragment")            # five people whose loss splits the ne
 r = rolxRoles()
 r.explain                                 # what each role stands for
 effectiveDiameter()
+bigclamClusters(count=12)
+showOverlaps(bigclam_classes)
+motifClusters("triangle", count=4)
 ```
 
 ```python

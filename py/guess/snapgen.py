@@ -338,7 +338,7 @@ def install(session):
         came = session.workspaces["current"]
         data = persist.serialize(session, subset=picked, edge_subset=eids)
         session._switch_graph(fresh_name(str(name) if name else f"{came} sample"), data)
-        print(f"now in graph '{session.workspaces['current']}' ({method} sample of '{came}'); use({came!r}) goes back")
+        session._go_back(f"now in graph '{session.workspaces['current']}' ({method} sample of '{came}'); ", came)
         from .outformats import Formatted, to_format
         rows = [{"measure": k, "original": before[k], "sample": after[k]} for k in before]
         return Formatted(rows, to_format(session, "table"))
@@ -485,8 +485,8 @@ def install(session):
                 hits += 1
                 matched.add(truth[(names[s], names[d])])
         session.scene()
-        print(f"{model}: {len(found)} edges inferred from {len(cascades)} cascades of {seen} nodes; "
-              f"now in graph '{session.workspaces['current']}', use({came!r}) goes back")
+        session._go_back(f"{model}: {len(found)} edges inferred from {len(cascades)} cascades of {seen} nodes; "
+                         f"now in graph '{session.workspaces['current']}'; ", came)
         if true_count and found:
             print(f"compared with '{came}': {hits} of the {len(found)} inferred edges are there "
                   f"(precision {hits / len(found):.2f}), {len(matched)} of its {true_count} edges found "

@@ -125,6 +125,27 @@ conductance (how sealed off it is). The largest groups here have 10, 8,
 other is an ordinary extended family at one address. Structure finds
 the candidates, but it can't tell a ring from a family.
 
+**Variations.** A stricter test asks for people who share *everything* in
+a set of identifiers, not just something:
+
+```python
+makeFromGDF("claims-SIMULATED.gdf")
+groups = sharedItemGroups(kind, "person", ["phone", "address"])
+```
+
+`sharedItemGroups` finds groups of at least three people who all link to
+the same two or more items (here a phone and an address): complete
+bipartite cores, which Kumar et al. "trawled" the web for. It marks
+`shared_group` and `shared_group_role` (member or item). It finds four
+groups, of 5, 4, 4 and 3 people, and every one of them is part of a planted
+ring; the family, which shares only an address, isn't among them. The rings
+come out in pieces, because each member uses one of the ring's two phones
+and one of its two addresses: the four groups hold all 8 members of ring 1,
+4 of ring 2's 6 and 4 of ring 3's 10. `minMembers=2` finds smaller groups
+too.
+
+**See also.** [Score the groups](#score-the-groups-intermediate) and [*SNA: Project onto one kind*](GUESS-for-sna.html#project-onto-one-kind-intermediate).
+
 ## Score the groups [Intermediate]{.level}
 
 **You want** to rank groups by how suspicious they are, using what the
@@ -223,6 +244,23 @@ Cell M2,4 counts money that goes A → B → C → A, in that order, within the
 window: here 2, one of them the three-account round trip planted in the
 data. Ping-pongs (A → B → A) are in the bottom-left corner. Longer loops,
 through four or five accounts, need `findCycles` instead.
+
+Chains need not close. `cascadesFromEvents` links an event at an account to
+an event at an account it sent money to, if it came at most `window` later,
+and follows such links into chains:
+
+```python
+makeFromGDF("transfers-SIMULATED.gdf")
+chains = cascadesFromEvents([(e.node2, e.day) for e in g.edges], 1)
+```
+
+Each event here is a transfer received, on its day, so a chain is money
+passed on day after day, with no filter on amounts. Of 66 chains, the three
+largest, of 5 and 6 accounts with the longest chains of hops (4 and 5), run
+through planted round trips 2, 4 and 1, and the fourth is the mule passing
+its deposits on. `cascade` and `cascade_edge` record each chain.
+
+**See also.** [Find the mule](#find-the-mule-intermediate), [*Software: Find the import cycles*](GUESS-for-software.html#find-the-import-cycles-intermediate) and [*Epidemiology: Who infected whom, from dates alone*](GUESS-for-epidemiology.html#who-infected-whom-from-dates-alone-advanced).
 
 
 ## Find the mule [Intermediate]{.level}

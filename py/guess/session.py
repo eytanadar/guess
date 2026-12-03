@@ -159,7 +159,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, streaming, webexport, choices
+        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, streaming, webexport, choices
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -186,6 +186,7 @@ class Session:
         snapmisc.install(self)
         snapmotif.install(self)
         snapcasc.install(self)
+        bigclam.install(self)
         choices.install(self)               # last: modules register their own choices first
         metrics.install(self)
         compat.install(self)
@@ -2138,6 +2139,8 @@ def linked(*parts):
             add({"n": el._id, "t": name} if isinstance(el, Node) else edge_seg(el), name)
             if padded[i + len(name):]:
                 add(padded[i + len(name):], padded[i + len(name):])
+        elif isinstance(p, dict) and "g" in p and "r" in p:          # a command link (outformats.run_link)
+            add(p, "".join(map(str, p["g"])))
         elif isinstance(p, tuple) and len(p) == 2 and isinstance(p[0], str):
             items = _all_items(p[1])
             if items:

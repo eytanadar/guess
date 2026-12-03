@@ -1860,6 +1860,24 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 $("#label-outlines").addEventListener("click", () => term.submit(`labelOutlines(${$("#label-outlines").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
+// Layout → Pick the best layout…: choose which layouts bestLayout() tries.
+// BEST_DEFAULT must match DEFAULT_LAYOUTS in py/guess/layoutquality.py (a test checks).
+const BEST_DEFAULT = ["forceAtlas2Layout()", "frLayout()", "kkLayout()", "gemLayout()", "mdsLayout()", "sgdLayout()", "circleLayout()"];
+const BEST_MORE = ["bigAngleLayout()", "spectralLayout()", "fcoseLayout()", "colaLayout()", "springLayout()", "isomLayout()",
+  "drlLayout()", "lglLayout()", "physicsLayout()", "backboneLayout()", "sugiyamaLayout()", "randomLayout()"];
+$("#best-layout").addEventListener("click", async () => {
+  const picked = await pickFields({
+    title: "Pick the best layout",
+    note: "Each layout you tick runs from the current positions, is scored on crossings, overlaps, stress, " +
+      "edge lengths and angles, and the best one is kept (undo goes back). Slow layouts make this slow on big graphs.",
+    groups: [{ key: "layouts", label: "Layouts to try", fields: [...BEST_DEFAULT, ...BEST_MORE], checked: BEST_DEFAULT }],
+    ok: "Try them", noneTitle: "Clear every box",
+  });
+  const chosen = picked?.layouts ?? [];
+  if (!chosen.length) return;
+  const same = chosen.length === BEST_DEFAULT.length && BEST_DEFAULT.every((l) => chosen.includes(l));
+  void term.submit(same ? "bestLayout()" : `bestLayout([${chosen.map((l) => JSON.stringify(l)).join(", ")}])`);
+});
 $("#hover-fields").addEventListener("click", async () => {
   const [n, e] = await Promise.all([loadFields("n"), loadFields("e")]);
   const skip = (f: FieldInfo) => HIDDEN_ROWS.has(f.name) || f.name === "label";

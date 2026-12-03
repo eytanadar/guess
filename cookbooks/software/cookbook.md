@@ -119,6 +119,8 @@ are the ones to look at: `algorithms` → `igr`, `model` → `states` and
 usual way to avoid a circular import. `orderedLayout` fixes each module's height by its rank and spreads
 them sideways.
 
+**See also.** [*SNA: Reciprocity, triads and status*](GUESS-for-sna.html#reciprocity-triads-and-status-intermediate).
+
 ## Which modules does everything depend on? [Basic]{.level}
 
 ```python
@@ -163,6 +165,8 @@ two-module cycles (`algorithms`–`igr`, `model`–`states` and
 three are safe. `feedbackEdges()` lists a small set of edges whose removal
 would break every cycle: the places to refactor first.
 
+**See also.** [Case study: the cycle hidden in `import networkx as nx`](#case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate) and [*Biology: Find the feedback loops*](GUESS-for-biology.html#find-the-feedback-loops-advanced).
+
 # Change impact
 
 ## What could a change break? [Basic]{.level}
@@ -184,6 +188,8 @@ that imports it, directly or through others. Here that's 34 of 42 modules.
 Change it carefully and test widely. `descendants(m)` goes the other way:
 everything `m` needs, which is what you must ship or mock to test it alone.
 
+**See also.** [Who controls access to whom?](#who-controls-access-to-whom-advanced) and [*Ecology: What does a predator depend on?*](GUESS-for-ecology.html#what-does-a-predator-depend-on-basic).
+
 ## Who controls access to whom? [Advanced]{.level}
 
 ```python
@@ -199,6 +205,8 @@ gatekeepers. Here most modules are dominated by `session` itself (it
 imports them directly), and a few are reached only through `commands`,
 `colors`, `geo` or `glyphs`. That's a map of which modules load which,
 useful when deciding what to load lazily.
+
+**See also.** [What could a change break?](#what-could-a-change-break-basic).
 
 # Organisation
 
@@ -224,6 +232,8 @@ They're often misplaced, or a sign that two folders are really one.
 module does `import networkx as nx`, which links each module to the root,
 so the first step is `remove(module == "networkx")`. The same happens in
 any package whose `__init__.py` re-exports its contents.
+
+**See also.** [*Kitchen: Compare two groupings*](GUESS-for-core.html#compare-two-groupings-intermediate).
 
 ## A package-level view [Basic]{.level}
 

@@ -193,7 +193,7 @@ class _Net:
                     pairs.add((b, a))
             else:
                 pairs.add((min(a, b), max(a, b)))
-        self.E = np.array(sorted(pairs), dtype=np.int64).reshape(-1, 2)
+        self.E = np.array(sorted(pairs), dtype=np.intp).reshape(-1, 2)
         und = np.unique(np.sort(self.E, 1), axis=0)
         both = np.concatenate([und, und[:, ::-1]])
         o = np.lexsort((both[:, 1], both[:, 0]))
@@ -271,14 +271,14 @@ class _Net:
                     got.add(x)
                     if len(got) >= m:
                         break
-        ne = np.array(sorted(got), dtype=np.int64)
+        ne = np.array(sorted(got), dtype=np.intp)
         ne = np.stack([ne // n, ne % n], 1).reshape(-1, 2)
         return ho_e, ne, (HO_FRAC * free / m if m else 0.0)
 
     def sides(self, ho=None):
         """Arc arrays for the rows of F (and of H when directed)."""
         n, E = self.n, self.E
-        hid = np.zeros((0, 2), np.int64)
+        hid = np.zeros((0, 2), np.intp)
         if ho is not None:
             ho_e, ne, _ = ho
             hid = np.concatenate([ho_e, ne])

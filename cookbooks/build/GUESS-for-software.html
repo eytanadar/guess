@@ -346,6 +346,8 @@ up, and they are the ones to look at: <code>algorithms</code> →
 inside a function, the usual way to avoid a circular import.
 <code>orderedLayout</code> fixes each module’s height by its rank and
 spreads them sideways.</p>
+<p><strong>See also.</strong> <a href="GUESS-for-sna.html#reciprocity-triads-and-status-intermediate"><em>SNA:
+Reciprocity, triads and status</em></a>.</p>
 <h2 data-number="3.2" id="which-modules-does-everything-depend-on-basic"><span class="header-section-number">3.2</span> Which modules does everything
 depend on? <span class="level">Basic</span></h2>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
@@ -385,6 +387,9 @@ imported first. GUESS has three two-module cycles
 direction is deferred, so all three are safe.
 <code>feedbackEdges()</code> lists a small set of edges whose removal
 would break every cycle: the places to refactor first.</p>
+<p><strong>See also.</strong> <a href="#case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate">Case
+study: the cycle hidden in <code>import networkx as nx</code></a> and <a href="GUESS-for-biology.html#find-the-feedback-loops-advanced"><em>Biology:
+Find the feedback loops</em></a>.</p>
 <h1 data-number="5" id="change-impact"><span class="header-section-number">5</span> Change impact</h1>
 <h2 data-number="5.1" id="what-could-a-change-break-basic"><span class="header-section-number">5.1</span> What could a change break?
 <span class="level">Basic</span></h2>
@@ -402,6 +407,9 @@ it, directly or through others. Here that’s 34 of 42 modules. Change it
 carefully and test widely. <code>descendants(m)</code> goes the other
 way: everything <code>m</code> needs, which is what you must ship or
 mock to test it alone.</p>
+<p><strong>See also.</strong> <a href="#who-controls-access-to-whom-advanced">Who controls access to
+whom?</a> and <a href="GUESS-for-ecology.html#what-does-a-predator-depend-on-basic"><em>Ecology:
+What does a predator depend on?</em></a>.</p>
 <h2 data-number="5.2" id="who-controls-access-to-whom-advanced"><span class="header-section-number">5.2</span> Who controls access to whom?
 <span class="level">Advanced</span></h2>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
@@ -416,6 +424,8 @@ others are gatekeepers. Here most modules are dominated by
 reached only through <code>commands</code>, <code>colors</code>,
 <code>geo</code> or <code>glyphs</code>. That’s a map of which modules
 load which, useful when deciding what to load lazily.</p>
+<p><strong>See also.</strong> <a href="#what-could-a-change-break-basic">What could a change
+break?</a>.</p>
 <h1 data-number="6" id="organisation"><span class="header-section-number">6</span> Organisation</h1>
 <h2 data-number="6.1" id="does-the-code-follow-its-folders-intermediate"><span class="header-section-number">6.1</span> Does the code follow its
 folders? <span class="level">Intermediate</span></h2>
@@ -437,6 +447,8 @@ Nearly every networkx module does <code>import networkx as nx</code>,
 which links each module to the root, so the first step is
 <code>remove(module == &quot;networkx&quot;)</code>. The same happens in any
 package whose <code>__init__.py</code> re-exports its contents.</p>
+<p><strong>See also.</strong> <a href="GUESS-for-core.html#compare-two-groupings-intermediate"><em>Kitchen:
+Compare two groupings</em></a>.</p>
 <h2 data-number="6.2" id="a-package-level-view-basic"><span class="header-section-number">6.2</span> A package-level view <span class="level">Basic</span></h2>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>makeFromImports(<span class="st">&quot;networkx&quot;</span>, level<span class="op">=</span><span class="dv">2</span>)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>labelBy(module)</span>

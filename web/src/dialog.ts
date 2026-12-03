@@ -118,6 +118,8 @@ export function choose(opts: { title: string; note?: string; choices: { label: s
 export function pickFields(opts: {
   title: string; note?: string;
   groups: { key: string; label: string; fields: string[]; checked: string[] }[];
+  /** the confirm button's text (default Apply) and what "Select none" says it does */
+  ok?: string; noneTitle?: string;
 }): Promise<Record<string, string[]> | null> {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
@@ -165,7 +167,7 @@ export function pickFields(opts: {
     const none = document.createElement("button");
     none.type = "button";
     none.textContent = "Select none";
-    none.title = "Clear every box: the tooltip shows just the label at first";
+    none.title = opts.noneTitle ?? "Clear every box: the tooltip shows just the label at first";
     none.onclick = () => boxes.forEach((b) => (b.box.checked = false));
     const spacer = document.createElement("span");
     spacer.style.flex = "1";
@@ -175,7 +177,7 @@ export function pickFields(opts: {
     const ok = document.createElement("button");
     ok.type = "submit";
     ok.className = "primary";
-    ok.textContent = "Apply";
+    ok.textContent = opts.ok ?? "Apply";
     actions.append(all, none, spacer, cancel, ok);
     form.append(actions);
     dlg.append(form);

@@ -16,6 +16,14 @@ from .model import DOUBLE, INT, GSet, GuessError, Node, elements_of
 ROLES = ("coordinator", "itinerant", "representative", "gatekeeper", "liaison")
 
 
+def _val(e, name, d=None):
+    """An edge's (or node's) value of a field, falling back to the field's default
+    (fields made with Edge.weight = 2 hold the value as their default)."""
+    sch = e._g.edge_schema if not isinstance(e, Node) else e._g.node_schema
+    f = sch.get(name)
+    return e._vals.get(name, f.default if f is not None else d)
+
+
 def _num(v, d=1.0):
     try:
         f = float(v)
@@ -54,7 +62,7 @@ def install(session):
         return ranked, _result
 
     def weight_of(e, weight):
-        return _num(e._vals.get(str(getattr(weight, "name", weight)), 1.0)) if weight is not None else 1.0
+        return _num(_val(e, str(getattr(weight, "name", weight)), 1.0)) if weight is not None else 1.0
 
     # ---- brokerage and E-I -----------------------------------------------------------
 
@@ -277,7 +285,7 @@ def install(session):
         for e in gr._edges_list():
             if e._n1 is e._n2:
                 continue
-            w = _num(e._vals.get(wname, 1.0), 1.0)
+            w = _num(_val(e, wname, 1.0), 1.0)
             if w < 0 or (w == 0 and not distances):
                 skipped.append(e)                    # no similarity: not a tie the backbone could use
                 continue
@@ -479,7 +487,7 @@ def install(session):
                   for x in data["edges"] if x.get("alive", True)
                   and data["nodes"][x["s"]].get("alive", True) and data["nodes"][x["t"]].get("alive", True)]
         gr = g()
-        mine = [(e._n1._name, e._n2._name, e._directed, _num(e._vals.get("weight", 1.0))) for e in gr._edges_list()]
+        mine = [(e._n1._name, e._n2._name, e._directed, _num(_val(e, "weight", 1.0))) for e in gr._edges_list()]
 
         def key(a, b, d):
             return (a, b, True) if d else (min(a, b), max(a, b), False)
@@ -538,8 +546,7 @@ def install(session):
         for (a, b, d), w in out.items():
             g2.addEdge(g2._nodes[a], g2._nodes[b], d, weight=w)
         session.scene()
-        print(f"now in graph '{title}': {len(g2._nodes_list())} nodes, {len(out)} edges ({how}); "
-              f"use({came_from!r}) to go back")
+        session._go_back(f"now in graph '{title}': {len(g2._nodes_list())} nodes, {len(out)} edges ({how}); ", came_from)
 
     # ---- edge directions ---------------------------------------------------------------
 
@@ -589,7 +596,7 @@ def install(session):
                 if (a, b) in groups:
                     groups[(a, b)].append(e)
         for (a, b), es in groups.items():
-            ws = [_num(e._vals.get(wname, 1.0)) for e in es]
+            ws = [_num(_val(e, wname, 1.0)) for e in es]
             w = {"sum": sum(ws), "max": max(ws), "min": min(ws), "mean": sum(ws) / len(ws)}[how]
             replace_edge(es[0], a, b, False, **({wname: w} if wname in gr.edge_schema else {}))
             gr.remove(es, keep=False)
@@ -626,9 +633,9 @@ def install(session):
                 by[x].append(e)
         keep = set()
         for x, es in by.items():
-            ws = sorted((_num(e._vals.get(wname, 1.0)) for e in es), reverse=True)
+            ws = sorted((_num(_val(e, wname, 1.0)) for e in es), reverse=True)
             cut = ws[min(k, len(ws)) - 1]
-            keep.update(e._id for e in es if _num(e._vals.get(wname, 1.0)) >= cut)
+            keep.update(e._id for e in es if _num(_val(e, wname, 1.0)) >= cut)
         drop = [e for e in gr._edges_list() if e._id not in keep]
         gr.remove(drop)
         print(f"kept {len(gr._edges_list())} edges (each among the {k} strongest of a node by {wname}); "
@@ -714,7 +721,7 @@ def install(session):
             i, j = idx[e._n1], idx[e._n2]
             if i == j:
                 continue
-            v = _num(e._vals.get(sname), 0.0)
+            v = _num(_val(e, sname), 0.0)
             M = Pm if v > 0 else Nm
             M[i, j] += abs(v)
             M[j, i] += abs(v)                         # direction doesn't matter for balance

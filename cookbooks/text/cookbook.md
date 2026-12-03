@@ -177,6 +177,8 @@ networks, and creep up as n grows (2.09 at 2,000 papers, 2.24 at
 fit is not evidence of the mechanism: other models, such as copying
 citations from a paper you read, give the same tail.
 
+**See also.** [Does the field densify?](#does-the-field-densify-intermediate) and [*Kitchen: Fit a power law*](GUESS-for-core.html#fit-a-power-law-intermediate).
+
 ## Does the field densify? [Intermediate]{.level}
 
 **You have** a citation network with publication years. **You want** to see
@@ -202,9 +204,25 @@ diameter (the number of steps within which 90% of connected pairs lie)
 grows from 1 to 4.7 as the field joins up, rather than shrinking as in
 the largest networks Leskovec studied.
 
+**Variations.** Compare with a model that densifies by design. In the
+*forest fire* model (Leskovec, Kleinberg and Faloutsos) each new paper cites
+a random earlier one, then some of the papers that one cites and is cited
+by, and so on outwards, like a reader following references:
+
+```python
+makeForestFire(1000)
+statsOverTime(born, steps=8)
+```
+
+The model densifies with a = 1.17, and its effective diameter stays between
+5.2 and 5.7 as it grows from 143 to 1,000 papers. The graph-drawing
+literature densifies much faster (1.73) than this model.
+
 **Pitfalls.** A collection gathered by searching recent literature
 under-represents old papers and their citations, which can fake or hide
 densification.
+
+**See also.** [Cumulative advantage](#cumulative-advantage-intermediate), [Name the research fronts](#name-the-research-fronts-intermediate) and [*Kitchen: Paths and distances*](GUESS-for-core.html#paths-and-distances-basic).
 
 
 ## What is this collection about? [Basic]{.level}
@@ -304,13 +322,40 @@ for grp in groupBy(leiden_class)[:6]:
 
 **How it works.** Communities in a citation network are groups of papers
 that cite each other: research fronts. `enrichment` names each one by its
-most over-represented keyword (*Biology: Find modules and name them*),
+most over-represented keyword ([*Biology: Find modules and name them*](GUESS-for-biology.html#find-modules-and-name-them-intermediate)),
 and the most cited member makes a good exemplar. The fronts found here
 are force-directed layout (around Fruchterman–Reingold), node-link
 diagrams and surveys (around Di Battista et al.'s book), planar and
 linear-time algorithms, aesthetics and symmetry (around Purchase's
 readability studies), hierarchical and Graphviz-style layout (around
 Gansner et al.), and dynamic network visualisation.
+
+**Variations.** To see how the fronts formed, find communities in the
+network as it stood at a few dates and follow them from one to the next:
+
+```python
+makeFromGDF("vis-papers.gdf")
+removeDisconnected()
+for yr in [2024, 2010, 2000]:             # the latest first: each step removes later papers
+    remove(year > yr)
+    removeDisconnected()
+    leidenClusters()
+    saveState(yr)
+events = trackCommunities(leiden_class, states=[2000, 2010, 2024])
+```
+
+`trackCommunities` matches each community with those of the next state
+that share enough of its papers (Jaccard similarity at least 0.3), labels
+what happened (continue, growth, shrink, merge, split, birth, death), and
+gives every front an id that stays the same across states, in
+`community_track`. The front around Tamassia et al. (1988) and Di Battista
+et al. (1994), the planar and orthogonal drawing algorithms, has 38 papers
+in 2000, 64 in 2010 and 109 in 2024, when it has merged with the front on
+dynamic drawings around Cohen et al. (1995). The off-topic climate papers
+(around Haywood 1997) are a front of their own throughout, growing from 16
+to 64. Most of 2024's 39 fronts are born after 2000.
+
+**See also.** [Link documents with similar content](#link-documents-with-similar-content-intermediate) and [Map the keywords](#map-the-keywords-intermediate).
 
 # Co-authorship and keywords
 
@@ -336,7 +381,7 @@ for n in sortBy(affiliations)[-5:]: print(n.label, n.affiliations, n.degree)
 **How it works.** `makeFromTwoMode(file, "paper", "author")` reads one
 row per authorship as a two-mode network: paper and author nodes, with
 `kind` saying which. `project(kind, "author")` then links authors who
-wrote together (*SNA: Project onto one kind*). `affiliations` is each
+wrote together ([*SNA: Project onto one kind*](GUESS-for-sna.html#project-onto-one-kind-intermediate)). `affiliations` is each
 author's number of papers in the set. Peter Eades, Stephen Kobourov and
 Roberto Tamassia have the most.
 
@@ -567,6 +612,8 @@ citations, under-counts recent work (it hasn't been cited yet) and work
 published in other languages. The off-topic atmospheric-science papers
 from *Who writes with whom?* bring their institutions too. A map makes a
 sample look like a census. Say how the sample was drawn.
+
+**See also.** [*Kitchen: Show a network as of a date*](GUESS-for-core.html#show-a-network-as-of-a-date-intermediate).
 
 ## Do collaborations cross borders? [Intermediate]{.level}
 

@@ -100,6 +100,8 @@ producers. The highest predator here depends, directly or indirectly, on
 33 of the 39 species. `descendants(species)` goes the other way: every
 species that eats it, or eats something that does.
 
+**See also.** [*Software: What could a change break?*](GUESS-for-software.html#what-could-a-change-break-basic).
+
 # Keystones and extinctions
 
 ## Extinction cascades [Intermediate]{.level}
@@ -141,6 +143,8 @@ happen through population dynamics: a predator released from control, a
 competitor freed. Those can make cascades worse than topology predicts
 (when a top predator goes) or better (when consumers switch prey).
 
+**See also.** [Find the keystone species](#find-the-keystone-species-intermediate) and [*Infrastructure: Failures versus attacks*](GUESS-for-infrastructure.html#failures-versus-attacks-intermediate).
+
 ## Find the keystone species [Intermediate]{.level}
 
 ```python
@@ -176,6 +180,8 @@ species that set off cascades are producers and low-level consumers
 are not the best-connected species, which have 11 to 16 links and set off
 no cascade at all.
 
+**See also.** [Extinction cascades](#extinction-cascades-intermediate) and [*Infrastructure: Find the weak points*](GUESS-for-infrastructure.html#find-the-weak-points-basic).
+
 # Structure
 
 ## Compartments [Basic]{.level}
@@ -194,6 +200,8 @@ canopy web. Compartments slow the spread of disturbances. Here Louvain
 finds four compartments (modularity 0.44). In a niche-model web they are
 overlapping stretches of the niche axis (from 0–0.65 up to 0.5–0.94),
 because species eat near their own niche.
+
+**See also.** [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
 # Mutualistic networks
 
@@ -236,10 +244,22 @@ nesting) to 100 (perfect). Here it's 67.6. Is that high? It depends on
 the null model:
 
 - **Against random links**, it's high. A two-mode network with the same
-  number of links placed at random scores about 47.
+  number of links placed at random scores 38 to 50, 45 on average (next
+  block).
 - **Against the same degrees**, it isn't. `rewire(keep=kind)` shuffles links
   while keeping every species' number of partners and keeping plants
   linked only to pollinators, and scores 67.5, the same as the original.
+
+```python
+vals = []
+for k in range(10):
+    makeRandomBipartite(15, 25, 165, seed=k, layout=false)    # 15 plants (kind 1), 25 bees, 165 links
+    vals.append(float(nestedness(kind, rows=1)[0]))
+min(vals), sum(vals) / 10, max(vals)
+```
+
+`makeRandomBipartite(n1, n2, m)` places m links at random between two sets
+of nodes, the simplest null model for a two-mode network.
 
 The nestedness of this network is fully explained by its uneven
 abundances, which is how it was built. Whether real networks are more
@@ -250,6 +270,8 @@ answer depends on exactly this choice.
 plants, which a pollination network can't contain, and would score a
 misleading 36. Always constrain a null model to what's possible in the
 system.
+
+**See also.** [*SNA: The core of a two-mode network*](GUESS-for-sna.html#the-core-of-a-two-mode-network-intermediate) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
 
 # Real data
 

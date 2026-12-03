@@ -135,6 +135,8 @@ infected by day 10; drag a slider over it to replay the outbreak.
 minutes: an edge of 20 minutes then transmits with probability
 1 − 0.998²⁰, about 4% a day.
 
+**See also.** [*SNA: How far does it spread, and from where?*](GUESS-for-sna.html#how-far-does-it-spread-and-from-where-intermediate) and [*Kitchen: Animate a process step by step*](GUESS-for-core.html#animate-a-process-step-by-step-advanced).
+
 ## An epidemic curve you can click [Basic]{.level}
 
 **You want** the classic epidemic curve, new cases per day, split by who
@@ -199,6 +201,8 @@ the least connected in 12% to 19%.
 and real outbreaks are seeded by someone who caught it elsewhere, not by
 a random pupil. Use simulations to compare options on the same network,
 not to forecast case counts.
+
+**See also.** [Where an outbreak starts matters](#where-an-outbreak-starts-matters-intermediate).
 
 ## The epidemic threshold [Intermediate]{.level}
 
@@ -278,6 +282,98 @@ The large outbreaks are as big as the giant cluster at the same T (63% at
 T = 0.1, 85% at 0.15). The two questions, "how likely?" and "how big?",
 have one answer here because contacts are symmetric; with a random
 infectious period they come apart a little.
+
+**See also.** [Fit the textbook model to a curve](#fit-the-textbook-model-to-a-curve-intermediate)
+for the R₀ a well-mixed model reads off the same outbreak.
+
+## Fit the textbook model to a curve [Intermediate]{.level}
+
+**You have** an epidemic curve. **You want** the classic SIR model's
+parameters for it, and to know what a model that ignores the contact
+network gets wrong.
+
+::: ingredients
+**Ingredients:** `school-contacts-SIMULATED.gdf` · `spread` · `fitEpidemic`
+:::
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+counts = spread([p001], "SIR", beta=0.03, gamma=0.2, seed=1, show=false)
+fit = fitEpidemic()
+fit.R0, 1 / fit.gamma
+```
+
+**How it works.** `fitEpidemic()` with no argument takes `infected_at` from
+the last `spread`, counts new cases a day, and fits the textbook SIR model
+by least squares. That model assumes a *well-mixed* population: everyone
+equally likely to meet everyone, the opposite of a school. It prints the
+fitted rates and R₀ = β/γ, and plots the curve against the fit. This is the
+outbreak of *Simulate an outbreak*, 207 of 256 people. The fit gives R₀ =
+2.06 and an infectious period of 4.0 days (the simulation's is 5 on
+average), and a well-mixed outbreak with that R₀ reaches 208 people:
+
+```python
+import math
+def final_size(R0):                # share a well-mixed outbreak reaches: z = 1 - exp(-R0 z)
+    z = 0.5
+    for i in range(100): z = 1 - math.exp(-R0 * z)
+    return z
+round(256 * final_size(fit.R0))
+```
+
+So the textbook model describes the curve well. But its R₀ is not the
+network's: the formula of *The epidemic threshold* gives 2.50 for the same
+β. In a class, a case's contacts are also each other's contacts, so many of
+them are already infected when the case gets to them, and the curve rises
+more slowly than the number of contacts suggests. A fitted R₀ is the R₀ of
+an imaginary well-mixed town that would give this curve, not a property of
+the disease.
+
+Fitting a curve that is still rising is the real use, and the hard one:
+
+```python
+inc = [len(infected_at == d) for d in range(50)]
+for days in [10, 15, 20]:
+    early = fitEpidemic(inc[:days], population=256, show=false)
+    print(days, round(early.R0, 2), round(256 * final_size(early.R0)))
+```
+
+| days of data | fitted R₀ | predicted size |
+|---|---|---|
+| 10 | 1.07 | 33 |
+| 15 | 1.59 | 163 |
+| 20 | 1.84 | 191 |
+
+New cases peak on day 15. Before that, the fit can't tell a slow start
+from a small outbreak and predicts 33 cases of the final 207.
+
+**Variations.** `model="SEIR"` adds a latent stage (`.sigma`);
+`kind="prevalence"` fits the number currently infected instead of new
+cases. A list of counts, a `{day: count}` dictionary or a node field of
+onset days all work as the cases.
+
+**Pitfalls.** *Give the population for a line list.* With a node field the
+population defaults to the number of nodes. In a line list every node is a
+case, and the fit is nonsense: `fitEpidemic(onset)` on the outbreak data
+gives R₀ = 18.9. Even with a population, early data hardly pin it down:
+
+```python
+makeFromCSV("outbreak-transmissions-SIMULATED.csv", "outbreak-cases-SIMULATED.csv", directed=true)
+before = [len(onset == d) for d in range(28)]       # cases a day, before the ban on gatherings
+for N in [1000, 10000, 100000]:
+    f = fitEpidemic(before, population=N, show=false)
+    print(N, round(f.R0, 2), round(1 / f.gamma, 1))
+```
+
+A town of 1,000 gives R₀ = 2.35 and an infectious period of 11 days;
+10,000 gives 1.55 and 5.3 days; 100,000 gives 1.49 and 4.9 days. The
+simulation behind the data used R = 1.6 and a serial interval of 5 days:
+the large towns come close, because then the outbreak barely dents the
+susceptibles. And the model's β is fixed, so it can't follow a change such
+as the ban on day 28: fit the periods separately.
+
+**See also.** [Superspreading: R and k](#superspreading-r-and-k-intermediate)
+measures R from who infected whom instead of from the curve.
 
 ## Diseases without lasting immunity [Intermediate]{.level}
 
@@ -399,6 +495,8 @@ grades: not simply the ten most connected, who share many contacts.
 `goal="fragment"` picks the people whose removal breaks a network apart,
 which suits sparser networks than a school's.
 
+**See also.** [Your contacts have more contacts than you](#your-contacts-have-more-contacts-than-you-basic) and [*Infrastructure: Find the weak points*](GUESS-for-infrastructure.html#find-the-weak-points-basic).
+
 
 ## Do class bubbles work? [Intermediate]{.level}
 
@@ -494,6 +592,8 @@ possible infectors are in the same household, the one recorded may be
 wrong. Treat a transmission tree as a hypothesis, and check it against
 onset dates: an infector whose onset is after their case's is a red flag.
 
+**See also.** [Who infected whom, from dates alone](#who-infected-whom-from-dates-alone-advanced) and [Superspreading: R and k](#superspreading-r-and-k-intermediate).
+
 ## Who infected whom, from dates alone [Advanced]{.level}
 
 **You have** the dates on which people fell ill, in many separate outbreaks,
@@ -531,6 +631,8 @@ point at the right routes more often than the contact list does.
 about who caught it from whom, and only about half the guesses are right.
 Ties in timing (everyone falling ill on the same day) can't be told apart.
 `use("main")` goes back to the contact network.
+
+**See also.** [A transmission tree from a line list](#a-transmission-tree-from-a-line-list-basic), [Fit the textbook model to a curve](#fit-the-textbook-model-to-a-curve-intermediate) and [*Investigations: Follow the big money round in circles*](GUESS-for-investigations.html#follow-the-big-money-round-in-circles-intermediate).
 
 
 ## Superspreading: R and k [Intermediate]{.level}
@@ -573,6 +675,8 @@ them.
   anyone yet, which is why the recipe stops at day 54.
 - *Missed links.* Cases whose infector wasn't found (29 here) lower R: an
   infection that tracing missed counts for no one.
+
+**See also.** [Case study: trace backwards](#case-study-trace-backwards-advanced).
 
 # Travel
 
@@ -631,6 +735,8 @@ and arrival dates follow the rings.
 passengers, so they're only a stand-in for traffic. Brockmann and Helbing
 used passenger flows. With passenger numbers in `weight`, the same
 command gives their measure.
+
+**See also.** [*Infrastructure: Fewest hops or shortest distance?*](GUESS-for-infrastructure.html#fewest-hops-or-shortest-distance-intermediate) and [*Kitchen: Paths and distances*](GUESS-for-core.html#paths-and-distances-basic).
 
 # Case study
 

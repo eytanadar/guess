@@ -51,6 +51,12 @@ def install(session):
 
     session._switch_graph = switch_to
 
+    def go_back(text, came_from):
+        """Print text and a link back to the graph we came from."""
+        from .outformats import run_link
+        session.say(text, run_link(f"use({persist_lit(came_from)})", f"use({persist_lit(came_from)})"), " goes back")
+    session._go_back = go_back
+
     def fresh_name(base):
         taken = set(ws["stored"]) | {ws["current"]}
         name, k = base, 2
@@ -79,8 +85,9 @@ def install(session):
         if not ids:
             raise GuessError("subgraph needs some nodes (or select some first)")
         data = persist.serialize(session, subset=ids, edge_subset=None if induced or not eids else eids)
+        came_from = ws["current"]
         switch_to(fresh_name(str(name) if name else f"{ws['current']} part"), data)
-        print(f"now in graph '{ws['current']}' ({len(ids)} nodes); use({persist_lit(ws['stored'] and next(iter(ws['stored'])) or 'main')}) to go back")
+        go_back(f"now in graph '{ws['current']}' ({len(ids)} nodes); ", came_from)
 
     @cmd
     def project(field, keep, method="count", name=None):
@@ -146,8 +153,8 @@ def install(session):
                 w = count / len(nbrs[a] | nbrs[b])
             g.addUndirectedEdge(names[a], names[b], shared=count, weight=w)
         session.scene()
-        print(f"now in graph '{ws['current']}': {len(kept)} nodes, {len(pairs)} edges "
-              f"(weight = {method}); use({persist_lit(came_from)}) to go back")
+        go_back(f"now in graph '{ws['current']}': {len(kept)} nodes, {len(pairs)} edges (weight = {method}); ",
+                came_from)
 
     @cmd
     def newGraph(name="untitled"):

@@ -801,9 +801,11 @@ def install(session):
             results[m] = {"precision": precision, "auc": wins / trials if trials else None}
         if show:
             print(f"hid {k} of {len(pairs)} edges")
+            from .outformats import run_link
             for m, r in results.items():
                 auc = "n/a" if r["auc"] is None else f"{r['auc']:.3f}"
-                print(f"{m:>12}: precision {r['precision']:.3f}, AUC {auc}")
+                session.say(" " * (12 - len(m)), run_link(m, f"predictLinks(method={m!r})"),
+                            f": precision {r['precision']:.3f}, AUC {auc}")
         return results if len(methods) > 1 else results[methods[0]]
 
 

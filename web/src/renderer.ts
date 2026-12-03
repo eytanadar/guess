@@ -330,6 +330,8 @@ export class Renderer {
   private textures = new Map<string, Texture>();
   private bgKey = "";
   private anim: Anim | null = null;
+  /** center() asked for during a morph: done when it finishes */
+  private centerAfterAnim: [number[], number[]] | null = null;
   /** perpendicular offset (in multiples of CURVE_SPACING) for parallel edges */
   private curveOffset = new Map<number, number>();
   private curvesDirty = true;
@@ -547,6 +549,9 @@ export class Renderer {
     const a = this.anim;
     if (!a) return;
     this.anim = null;
+    const pendingCenter = this.centerAfterAnim;
+    this.centerAfterAnim = null;
+    if (pendingCenter) queueMicrotask(() => this.center(...pendingCenter));
     for (const [id, { to }] of a.nodes) {
       if (to) this.nodes.set(id, to);
       else this.nodes.delete(id);
@@ -821,6 +826,11 @@ export class Renderer {
   }
 
   center(nodeIds: number[] = [], edgeIds: number[] = [], animate = true) {
+    if (this.anim) {
+      // a morph is running: fit where the nodes are going, once they get there
+      this.centerAfterAnim = [nodeIds, edgeIds];
+      return;
+    }
     this.fitted = { nodes: nodeIds, edges: edgeIds, at: performance.now() };
     // a panel may have opened in this same batch: measure the graph area now,
     // not at the next frame's queued resize

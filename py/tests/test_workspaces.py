@@ -20,7 +20,10 @@ def test_project_bipartite(tmp_path):
     w = {tuple(sorted((e._n1.name, e._n2.name))): (e.shared, e.weight) for e in g.edges}
     assert w == {("ann", "bo"): (2, 2.0), ("ann", "cy"): (1, 1.0), ("bo", "cy"): (1, 1.0)}
     assert g.getNodeByName("ann").affiliations == 2 and g.getNodeByName("di").affiliations == 0
-    assert "use('main')" in "".join(m.get("text", "") for m in rec.msgs)
+    from guess.outformats import seg_text
+    printed = "".join(m.get("text", "") or "".join(x if isinstance(x, str) else seg_text(x) for x in m.get("segs", []))
+                      for m in rec.msgs)
+    assert "use('main')" in printed                                      # a link back, in the output
     s.run("use('main'); project(kind, 'person', 'jaccard')")
     w = {tuple(sorted((e._n1.name, e._n2.name))): e.weight for e in s.graph.edges}
     assert w[("ann", "bo")] == 1.0 and w[("ann", "cy")] == 0.5

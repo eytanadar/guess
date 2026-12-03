@@ -26,6 +26,8 @@ from collections import defaultdict
 
 import numpy as np
 
+from .outformats import run_link
+
 from .model import EDGE, INT, NODE, Field, GuessError
 from .timeline import _num, duration, fmt_time, is_dates, to_time
 
@@ -567,6 +569,12 @@ def install(session):
             pairs = _simple((idx[a], idx[b]) for a, b in es if a in idx and b in idx)
             r = {col: label}
             r.update(snapshot_stats(len(ns), len(es), pairs, measures))
+            if col == "state":
+                r["_run"] = {col: f"morph({label!r})\ncenter()"}
+            elif time is not None:
+                r["_run"] = {col: f"showTime({label!r}, {getattr(time, 'name', time)})"}
+            else:
+                r["_run"] = {col: f"showTime({label!r})"}
             r["_n"], r["_m"] = len(ns), len(es)
             rows.append(r)
             xs.append(x)
@@ -731,7 +739,7 @@ def install(session):
             alive = lambda xs: [x for x in xs if gr._nodes.get(x._name) is x]      # noqa: E731
             changes = [r for r in rows if r["event"] != "continue"]
             session.say_table(["from", "to", "event", "community", "size", "from communities", "jaccard"],
-                              [[str(r["from_state"]), str(r["to_state"]), r["event"],
+                              [[str(r["from_state"]), run_link(r["to_state"], f"morph({r['to_state']!r})\ncenter()"), r["event"],
                                 (str(r["community"]), alive(r["_members"])), r["size"],
                                 (", ".join(map(str, r["from"])), alive(r["_from"])), r["jaccard"]]
                                for r in changes[:200]], ann=f"{fname} across {len(names)} states")
