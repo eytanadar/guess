@@ -1711,6 +1711,34 @@ kComponents(2)                            # bicomponents (k = 3: tricomponents),
 similarTo(v1, method="regular")           # similar neighbours, not shared ones
 ```
 
+**Statistical models of ties (ERGM).** `ergm(formula)` fits an exponential
+random graph model: how likely each tie is given the nodes' fields and the
+rest of the network. The formula is written as in statnet's `ergm`, terms
+joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
+`kstar(k)`, `istar(k)`, `ostar(k)`, `gwesp(decay)`, `gwdegree(decay)`,
+`gwidegree`, `gwodegree`, `degree(k)`, `isolates`, `nodematch(field)`,
+`nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)` and
+`nodefactor(field)`. When no term depends on other ties the fit is an exact
+logistic regression; otherwise it's by MCMC maximum likelihood
+(`estimate="MPLE"` for the faster pseudo-likelihood). `ergmGOF(fit)`
+compares networks simulated from the model with the real one on degrees,
+shared partners and distances; `simulateERGM(fit)` replaces the edges with a
+simulated network (`undo()` brings them back). `tergm(formation,
+persistence, states)` fits a separable temporal ERGM to saved states: one
+model for ties that form, one for ties that last. Written from the
+published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
+Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Krivitsky &
+Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
+networks.
+
+```python
+makeFromGDF("karate.gdf")
+f = ergm("edges + nodematch(club) + gwesp(0.5)")
+f.coef["nodematch.club"]                  # homophily once closure is allowed for
+ergmGOF(f)                                # what the model misses
+makeFromGDF("sample.gdf")                 # back to the sample graph
+```
+
 **Roles and whole-graph comparison** (ported from the karateclub library).
 Communities group nodes that are near each other; roles group nodes that play
 the same part wherever they are: the hubs of different clusters, the bridges,

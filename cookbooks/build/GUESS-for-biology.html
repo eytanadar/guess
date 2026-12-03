@@ -825,7 +825,7 @@ link.</p>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>resize(betweenness, <span class="dv">6</span>, <span class="dv">40</span>)</span>
 <span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>bridging <span class="op">=</span> interEdges(module)</span>
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>bridging.color <span class="op">=</span> red</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>ends <span class="op">=</span> [n <span class="cf">for</span> e <span class="kw">in</span> bridging <span class="cf">for</span> n <span class="kw">in</span> (e.node1, e.node2)]</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>ends <span class="op">=</span> [n <span class="cf">for</span> e <span class="kw">in</span> bridging <span class="cf">for</span> n <span class="kw">in</span> e]          <span class="co"># both ends of each edge</span></span>
 <span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(<span class="bu">set</span>(n.name <span class="cf">for</span> n <span class="kw">in</span> ends <span class="cf">if</span> n.module <span class="op">==</span> <span class="st">&quot;pheromone response&quot;</span>))</span></code></pre></div>
 <p>The 28 edges between the two modules touch ten pheromone genes, but
 FAR1 alone accounts for 11 of them, all to cell-cycle proteins. That
@@ -893,19 +893,19 @@ point;</li>
 <span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grp <span class="kw">in</span> groupBy(leiden_class):</span>
 <span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    names[enrichment(grp, go, show<span class="op">=</span><span class="va">False</span>)[<span class="dv">0</span>][<span class="st">&quot;set&quot;</span>]] <span class="op">=</span> grp[<span class="dv">0</span>].leiden_class</span>
 <span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>times <span class="op">=</span> [lfc15, lfc30, lfc60]</span>
-<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>state <span class="op">=</span> {<span class="st">&quot;t&quot;</span>: <span class="dv">2</span>}</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>now <span class="op">=</span> State(t<span class="op">=</span><span class="dv">2</span>)          <span class="co"># the time point shown, shared by the handlers</span></span>
 <span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> recolour(i):</span>
-<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    state[<span class="st">&quot;t&quot;</span>] <span class="op">=</span> <span class="bu">int</span>(i)</span>
-<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>    colorBy(times[state[<span class="st">&quot;t&quot;</span>]], blue, red, midpoint<span class="op">=</span><span class="dv">0</span>)</span>
-<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    legendFor(times[state[<span class="st">&quot;t&quot;</span>]], title<span class="op">=</span><span class="ss">f&quot;log2 change at </span><span class="sc">{</span>[<span class="dv">15</span>, <span class="dv">30</span>, <span class="dv">60</span>][state[<span class="st">&#39;t&#39;</span>]]<span class="sc">}</span><span class="ss"> min&quot;</span>)</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    now.t <span class="op">=</span> <span class="bu">int</span>(i)</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>    colorBy(times[now.t], blue, red, midpoint<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    legendFor(times[now.t], title<span class="op">=</span><span class="ss">f&quot;log2 change at </span><span class="sc">{</span>[<span class="dv">15</span>, <span class="dv">30</span>, <span class="dv">60</span>][now.t]<span class="sc">}</span><span class="ss"> min&quot;</span>)</span>
 <span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pick_module(term):</span>
 <span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>    members <span class="op">=</span> (leiden_class <span class="op">==</span> names[term])</span>
 <span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>    g.nodes.labelvisible <span class="op">=</span> false</span>
 <span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>    members.labelvisible <span class="op">=</span> true</span>
 <span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>    center(members)</span>
-<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>    up <span class="op">=</span> <span class="bu">len</span>(members <span class="op">&amp;</span> (times[state[<span class="st">&quot;t&quot;</span>]] <span class="op">&gt;</span> <span class="dv">1</span>))</span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>    up <span class="op">=</span> <span class="bu">len</span>(members <span class="op">&amp;</span> (times[now.t] <span class="op">&gt;</span> <span class="dv">1</span>))</span>
 <span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a>    info.text <span class="op">=</span> <span class="ss">f&quot;</span><span class="sc">{</span>term<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span><span class="bu">len</span>(members)<span class="sc">}</span><span class="ss"> genes, </span><span class="sc">{</span>up<span class="sc">}</span><span class="ss"> up more than 2-fold&quot;</span></span>
 <span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> evidence(only):</span>

@@ -1488,3 +1488,11 @@ test("nodeTrix draws communities as matrices with edges at their sides; expandAl
   await run(page, "expandAll()");
   await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.mx).length)).toBe(0);
 });
+
+test("ergm fits by MCMC in the browser and checks its fit", async ({ page }) => {
+  await boot(page);
+  await run(page, "makeSample('karate')\nf = ergm('edges + nodematch(club) + gwesp(0.5)')\nprint(f)\nprint(ergmGOF(f))");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("gwesp.fixed.0.5");
+  await expect(page.locator(".cell").last()).toContainText("simulated networks");
+});

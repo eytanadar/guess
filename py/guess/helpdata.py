@@ -192,6 +192,8 @@ EXAMPLES = [
         ("Communities of edges", "linkCommunities()\nshowOverlaps(link_classes)", "link communities ahn overlap edges"),
         ("Communities as matrices (NodeTrix)", "nodeTrix()\nnodeTrixLinks('bundled')\nexpandAll()", "nodetrix matrix adjacency hybrid communities dense groups bundled aggregate links"),
         ("Overlapping communities by ego-splitting", "egoSplitClusters()\nshowOverlaps(ego_classes)", "ego splitting persona overlap communities"),
+        ("Fit an ERGM (is it homophily?)", "f = ergm('edges + nodematch(dept) + gwesp(0.5)')\nergmGOF(f)", "ergm exponential random graph model statnet homophily closure gwesp statistics"),
+        ("Model ties forming and lasting (TERGM)", "tergm('edges + nodematch(dept)', 'edges', ['t1', 't2'])", "tergm stergm temporal ergm formation persistence dissolution waves"),
         ("Nodes that play the same role", "roleClusters(4)\ncolorize(role_class)\nsimilarTo(v1, method='role')", "structural roles graphwave equivalence position hubs bridges"),
         ("How alike are two graphs?", "compareGraphs()", "netlsd graph comparison distance random model states"),
         ("Bundle edges", "bundleEdges()", "mingle edge bundling hairball"),

@@ -476,6 +476,81 @@ assortativity(side_code, categorical=true)
 **Pitfalls.** Homophily has two explanations that the network alone can't
 separate: people choose similar others (*selection*), or tied people grow
 alike (*influence*). Telling them apart needs data over time.
+
+## Is it homophily, or just friends of friends? (ERGM) [Advanced]{.level}
+
+**You have** a network with an attribute, and ties within groups look
+common. **You want** to know whether that is homophily, or something else
+(triangle closure, popular members) that happens to keep ties in groups,
+and how sure you can be.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `ergm` · `ergmGOF` · `simulateERGM`
+:::
+
+An exponential random graph model (ERGM) says how likely each tie is, given
+the nodes' attributes *and the rest of the network*. Start with homophily
+alone:
+
+```python
+makeFromGDF("karate.gdf")
+colorize(club)
+f1 = ergm("edges + nodematch(club)")
+f1
+```
+
+`nodematch.club` is about 2.1 on the log-odds scale: a tie between two
+members of the same faction has about e^2.1^ ≈ 8 times the odds of one across.
+Now add triangle closure. `gwesp(0.5)` rewards ties that close triangles,
+with diminishing returns for each further shared friend:
+
+```python
+f2 = ergm("edges + nodematch(club) + gwesp(0.5)")
+f2
+```
+
+Homophily drops to about 1.6 and closure is clearly positive: part of what
+looked like "like links to like" was friends of friends meeting. Homophily
+is still large and significant once closure is allowed for.
+
+**How it works.** `ergm` reads a formula of terms, as statnet's `ergm`
+does. Terms like `edges` and `nodematch` depend only on the two people, so
+the fit is an ordinary logistic regression and is exact. Terms like `gwesp`
+depend on other ties, so `ergm` simulates networks by MCMC and adjusts the
+estimates until the simulated networks match the observed one on every
+term. A model is only believable if it also reproduces things it wasn't
+fitted to:
+
+```python
+ergmGOF(f2)
+```
+
+`ergmGOF` simulates 50 networks from the model and compares their degree
+distribution, edgewise shared partners and distances with the club's. Rows
+with a small p are what the model misses. Here it's the two highest
+degrees, 16 and 17: the instructor and the administrator. No term in the
+model makes two people that central. To see what the model thinks a
+network like this looks like, draw one, then go back:
+
+```python
+simulateERGM(f2)
+undo()
+```
+
+**Variations.** `nodecov(field)` (numeric attributes: do richer people have
+more ties?), `absdiff(field)` (do similar ages link?), `nodefactor(field)`
+(are some groups more active?). For directed ties, `mutual` (reciprocity)
+and `ttriple` (transitive closure). `estimate="MPLE"` is faster but its
+standard errors are too small when ties depend on each other. For a network
+observed at several times, save each wave with `saveState` and fit
+`tergm("edges + nodematch(club)", "edges", ["w1", "w2", "w3"])`: one model
+for which ties form, one for which ties last.
+
+**Pitfalls.** Some models make the simulation run away to an empty or a
+complete network (*degeneracy*): `ergm` then says so. `gwesp` with a
+moderate decay (0.25 to 1) is much better behaved than `triangle`. The
+estimates come from simulation, so they move a little between seeds
+(`seed=`). Before trusting a model, check `ergmGOF`.
 # Directed ties
 
 ## Reciprocity, triads and status [Intermediate]{.level}

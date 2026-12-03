@@ -474,30 +474,30 @@ neighbourhood;</li>
 <span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> removeDisconnected()</span>
 <span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>forceAtlas2Layout()</span>
 <span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>queue <span class="op">=</span> <span class="bu">sorted</span>(groupStats(component, show<span class="op">=</span><span class="va">False</span>), key<span class="op">=</span><span class="kw">lambda</span> rw: <span class="op">-</span><span class="bu">sum</span>(p.claims <span class="cf">for</span> p <span class="kw">in</span> rw[<span class="st">&quot;members&quot;</span>]) <span class="op">/</span> rw[<span class="st">&quot;size&quot;</span>])</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>state <span class="op">=</span> {<span class="st">&quot;i&quot;</span>: <span class="dv">0</span>, <span class="st">&quot;min&quot;</span>: <span class="fl">2.0</span>}</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>state <span class="op">=</span> State(i<span class="op">=</span><span class="dv">0</span>, <span class="bu">min</span><span class="op">=</span><span class="fl">2.0</span>)</span>
 <span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(rw): <span class="cf">return</span> <span class="bu">sum</span>(p.claims <span class="cf">for</span> p <span class="kw">in</span> rw[<span class="st">&quot;members&quot;</span>]) <span class="op">/</span> rw[<span class="st">&quot;size&quot;</span>]</span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> in_queue(): <span class="cf">return</span> [rw <span class="cf">for</span> rw <span class="kw">in</span> queue <span class="cf">if</span> score(rw) <span class="op">&gt;=</span> state[<span class="st">&quot;min&quot;</span>]]</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> in_queue(): <span class="cf">return</span> [rw <span class="cf">for</span> rw <span class="kw">in</span> queue <span class="cf">if</span> score(rw) <span class="op">&gt;=</span> state.<span class="bu">min</span>]</span>
 <span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> show(i):</span>
 <span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> in_queue()</span>
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> q:</span>
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        info.text <span class="op">=</span> <span class="st">&quot;no group above the threshold&quot;</span></span>
 <span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
-<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    state[<span class="st">&quot;i&quot;</span>] <span class="op">=</span> i <span class="op">%</span> <span class="bu">len</span>(q)</span>
-<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>    rw <span class="op">=</span> q[state[<span class="st">&quot;i&quot;</span>]]</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    state.i <span class="op">=</span> i <span class="op">%</span> <span class="bu">len</span>(q)</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>    rw <span class="op">=</span> q[state.i]</span>
 <span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    g.nodes.color <span class="op">=</span> <span class="st">&quot;210,210,210&quot;</span></span>
 <span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    g.nodes.size <span class="op">=</span> <span class="dv">6</span></span>
 <span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>    g.nodes.labelvisible <span class="op">=</span> false</span>
 <span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>    rw[<span class="st">&quot;members&quot;</span>].color <span class="op">=</span> orange</span>
 <span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>    rw[<span class="st">&quot;members&quot;</span>].size <span class="op">=</span> <span class="dv">16</span></span>
 <span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    rw[<span class="st">&quot;members&quot;</span>].labelvisible <span class="op">=</span> true</span>
-<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    info.text <span class="op">=</span> (<span class="ss">f&quot;group </span><span class="sc">{</span>state[<span class="st">&#39;i&#39;</span>] <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">/</span><span class="sc">{</span><span class="bu">len</span>(q)<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>rw[<span class="st">&#39;size&#39;</span>]<span class="sc">}</span><span class="ss"> people, &quot;</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    info.text <span class="op">=</span> (<span class="ss">f&quot;group </span><span class="sc">{</span>state<span class="sc">.</span>i <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">/</span><span class="sc">{</span><span class="bu">len</span>(q)<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>rw[<span class="st">&#39;size&#39;</span>]<span class="sc">}</span><span class="ss"> people, &quot;</span></span>
 <span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>                 <span class="ss">f&quot;</span><span class="sc">{</span><span class="bu">sum</span>(p.claims <span class="cf">for</span> p <span class="kw">in</span> rw[<span class="st">&#39;members&#39;</span>])<span class="sc">}</span><span class="ss"> claims, score </span><span class="sc">{</span>score(rw)<span class="sc">:.1f}</span><span class="ss">&quot;</span>)</span>
 <span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    StatusBar.setStatus(<span class="ss">f&quot;</span><span class="sc">{</span><span class="bu">len</span>(flag <span class="op">==</span> <span class="st">&#39;suspect&#39;</span>)<span class="sc">}</span><span class="ss"> flagged so far&quot;</span>)</span>
 <span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> threshold(v):</span>
-<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>    state[<span class="st">&quot;min&quot;</span>] <span class="op">=</span> <span class="bu">float</span>(v)</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>    state.<span class="bu">min</span> <span class="op">=</span> <span class="bu">float</span>(v)</span>
 <span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>    show(<span class="dv">0</span>)</span>
 <span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> details(n):</span>
@@ -510,8 +510,8 @@ neighbourhood;</li>
 <span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>slider <span class="op">=</span> Slider(<span class="dv">0</span>, <span class="dv">5</span>, <span class="dv">2</span>, step<span class="op">=</span><span class="fl">0.5</span>, label<span class="op">=</span><span class="st">&quot;minimum claims per member&quot;</span>, onChange<span class="op">=</span>threshold)</span>
 <span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>info, person <span class="op">=</span> Label(<span class="st">&quot;&quot;</span>), Label(<span class="st">&quot;click a person for details&quot;</span>)</span>
-<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> Panel(<span class="st">&quot;Review queue&quot;</span>, slider, Button(<span class="st">&quot;Previous&quot;</span>, onClick<span class="op">=</span><span class="kw">lambda</span>: show(state[<span class="st">&quot;i&quot;</span>] <span class="op">-</span> <span class="dv">1</span>)),</span>
-<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>              Button(<span class="st">&quot;Next&quot;</span>, onClick<span class="op">=</span><span class="kw">lambda</span>: show(state[<span class="st">&quot;i&quot;</span>] <span class="op">+</span> <span class="dv">1</span>)), info, person, position<span class="op">=</span><span class="st">&quot;bottom&quot;</span>)</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> Panel(<span class="st">&quot;Review queue&quot;</span>, slider, Button(<span class="st">&quot;Previous&quot;</span>, onClick<span class="op">=</span><span class="kw">lambda</span>: show(state.i <span class="op">-</span> <span class="dv">1</span>)),</span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>              Button(<span class="st">&quot;Next&quot;</span>, onClick<span class="op">=</span><span class="kw">lambda</span>: show(state.i <span class="op">+</span> <span class="dv">1</span>)), info, person, position<span class="op">=</span><span class="st">&quot;bottom&quot;</span>)</span>
 <span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>ui.dock(panel)</span>
 <span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>graphevents.clickNode <span class="op">=</span> details</span>
 <span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>item <span class="op">=</span> NodeEditorPopup.addItem(<span class="st">&quot;Flag as suspect&quot;</span>)</span>
@@ -531,8 +531,9 @@ people linked by shared identifiers</figcaption>
 linked by shared identifiers (the shared-identifiers recipe), with each
 person’s claim count copied along. <code>queue</code> holds every group,
 ranked by claims per member. <code>state</code> keeps the reviewer’s
-place and the slider’s threshold, and <code>in_queue()</code> is the
-queue above that threshold.</li>
+place and the slider’s threshold (a <code>State</code>, so every
+function reads and sets them as <code>state.i</code>), and
+<code>in_queue()</code> is the queue above that threshold.</li>
 <li><strong>The controls.</strong> <code>Slider</code>,
 <code>Button</code> and <code>Label</code> build the controls, and
 <code>Panel</code> and <code>ui.dock</code> put them below the graph.

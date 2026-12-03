@@ -312,18 +312,34 @@ def _name(session, code, toks, i, a, b):
     if kind == "color":
         return {"from": a, "to": b, "kind": "color", "text": name, "quote": '"'}
     nxt = toks[i + 1].string if i + 1 < len(toks) else None
-    if kind == "field" and _field(session, name) is not None and prev in ("(", ",") and nxt in (")", ",") and _call_param(session, code, a):
+    # a whole argument: f(dept), f(x, dept) or f(order=dept)
+    whole = prev in ("(", ",") or (prev == "=" and i > 1 and toks[i - 2].type == tokenize.NAME
+                                   and i > 2 and toks[i - 3].string in ("(", ","))
+    g = session.graph
+    if (kind == "field" or any(n == name for (_k, n) in g.lazy_fields)) and whole and nxt in (")", ",") \
+            and _call_param(session, code, a):
+        from .model import NODE, Field
+        bound = session.ns.get(name)
+        if bound is not None and not isinstance(bound, Field):
+            return None                   # the user's own variable of that name, not the field
         f = _field(session, name)
-        from .model import NODE
-        g = session.graph
-        sch = g.node_schema if f.kind == NODE else g.edge_schema
-        num = bool(_numeric(_values(session, f)[:200]))
+        lazy = {n for (k, n) in g.lazy_fields}
+        if f is None and name not in lazy:
+            return None
+        fkind = f.kind if f is not None else next(k for (k, n) in g.lazy_fields if n == name)
+        sch = g.node_schema if fkind == NODE else g.edge_schema
+        num = f is None or bool(_numeric(_values(session, f)[:200]))   # measures computed on demand are numbers
         opts = []
         for other in sch.values():
             if other.name in _SKIP_FIELDS or (other.name in _VISUAL and other.name != name):
                 continue
             if bool(_numeric(_values(session, other)[:200])) == num:
                 opts.append(other.name)
+        if num:
+            # measures not computed yet (betweenness, pagerank, ...): picking one computes it
+            opts += sorted(n for (k, n) in g.lazy_fields if k == fkind and n not in sch and n not in opts)
+        if name not in opts:
+            opts.insert(0, name)
         if len(opts) > 1:
             return _choice(a, b, name, opts)
     return None

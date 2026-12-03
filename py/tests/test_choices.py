@@ -44,3 +44,18 @@ def test_last_cell_offers_the_alternatives():
                        ("spanningTree(weight='weight')", "'weight'")]:
         sp = [x for x in spots(s, code) if x["kind"] == "choice"]
         assert sp and want in sp[0]["options"], (code, sp)
+
+
+def test_fields_offer_the_other_fields():
+    s = _s()
+
+    def opts(code):
+        sp = [x for x in spots(s, code) if x["kind"] == "choice"]
+        return sp[0]["options"] if sp else None
+
+    assert "jobfun" in opts("colorize(dept)") and "freq" not in opts("colorize(dept)")   # text for text
+    assert "jobfun" in opts("showMatrix(order=dept)")                                    # keyword arguments too
+    num = opts("resize(betweenness)")                                                    # not computed yet
+    assert {"degree", "pagerank", "closeness"} <= set(num) and "dept" not in num
+    assert "weight" in opts("colorize(freq)")                                            # edge fields for an edge field
+    assert s.run("betweenness = 3") and opts("resize(betweenness)") is None             # a variable, not the field

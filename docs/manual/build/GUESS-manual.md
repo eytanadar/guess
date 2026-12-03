@@ -1711,6 +1711,34 @@ kComponents(2)                            # bicomponents (k = 3: tricomponents),
 similarTo(v1, method="regular")           # similar neighbours, not shared ones
 ```
 
+**Statistical models of ties (ERGM).** `ergm(formula)` fits an exponential
+random graph model: how likely each tie is given the nodes' fields and the
+rest of the network. The formula is written as in statnet's `ergm`, terms
+joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
+`kstar(k)`, `istar(k)`, `ostar(k)`, `gwesp(decay)`, `gwdegree(decay)`,
+`gwidegree`, `gwodegree`, `degree(k)`, `isolates`, `nodematch(field)`,
+`nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)` and
+`nodefactor(field)`. When no term depends on other ties the fit is an exact
+logistic regression; otherwise it's by MCMC maximum likelihood
+(`estimate="MPLE"` for the faster pseudo-likelihood). `ergmGOF(fit)`
+compares networks simulated from the model with the real one on degrees,
+shared partners and distances; `simulateERGM(fit)` replaces the edges with a
+simulated network (`undo()` brings them back). `tergm(formation,
+persistence, states)` fits a separable temporal ERGM to saved states: one
+model for ties that form, one for ties that last. Written from the
+published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
+Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Krivitsky &
+Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
+networks.
+
+```python
+makeFromGDF("karate.gdf")
+f = ergm("edges + nodematch(club) + gwesp(0.5)")
+f.coef["nodematch.club"]                  # homophily once closure is allowed for
+ergmGOF(f)                                # what the model misses
+makeFromGDF("sample.gdf")                 # back to the sample graph
+```
+
 **Roles and whole-graph comparison** (ported from the karateclub library).
 Communities group nodes that are near each other; roles group nodes that play
 the same part wherever they are: the hubs of different clusters, the bridges,
@@ -4066,6 +4094,35 @@ q-value (the false discovery rate over all sets tested). Sets with
 fewer than smallest background members are skipped. Prints the `count`
 rows by p-value and returns all rows as dicts, best first.
 
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
+
+ergm("edges + nodematch(dept) + gwesp(0.5)") fits an exponential random
+graph model to the graph: how likely each tie is given the rest of the
+network and the nodes' fields. A positive estimate means networks with
+more of that statistic are more likely (homophily for nodematch,
+closure for gwesp). Terms: edges, mutual, triangle, ttriple, ctriple,
+kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay),
+gwidegree(decay), gwodegree(decay), degree(k), isolates,
+nodematch(field), nodecov(field), nodeicov(field), nodeocov(field),
+absdiff(field), nodefactor(field), named as in statnet's ergm.
+estimate="MPLE" (pseudo-likelihood, fast; the exact MLE when no term
+depends on other ties) or "MLE" (MCMC, the default when one does).
+samples, interval and burnin tune the MCMC. The network is directed
+if any edge is. Returns the fit (fit.coef, fit.se, fit.table);
+ergmGOF(fit) checks it and simulateERGM(fit) draws a network from it.
+Written from the published methods (Hunter & Handcock 2006 and
+others; see the manual), up to 3000 nodes.
+
+### `ergmGOF(fit, samples=50, seed=0)`
+
+ergmGOF(fit) checks an ERGM fit (Hunter, Goodreau & Handcock 2008):
+it simulates `samples` networks from the fitted model and compares them
+with the observed one on the degree distribution, edgewise shared
+partners (ESP) and geodesic distances, statistics the model wasn't
+fitted to. Each row gives the observed count, the simulated mean and
+middle 95%, and a p-value: small p (and observed outside the range)
+marks where the model misses. Returns the table.
+
 ### `execfile(filename)`
 
 Run a Gython script file in the current namespace.
@@ -4968,6 +5025,14 @@ whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
 
+### `simulateERGM(fit, seed=0)`
+
+simulateERGM(fit) replaces the graph's edges with a network drawn from
+the fitted model, keeping the nodes and their positions, so you can
+see what the model thinks networks like this look like; undo() brings
+the real edges back. For a tergm(...) fit it draws the next step from
+the current graph: ties form and persist by the fitted models.
+
 ### `skitter(field)`
 
 Nodes around a circle ordered by field; radius shrinks with outdegree.
@@ -5046,6 +5111,18 @@ positive edges inside and negative edges between; the node field `camp`
 a spanning tree. Returns {"balanced": ..., "unbalanced": [(a, b, c), ...]
 (triangles with an odd number of negative edges), "frustrated": [edges
 that disagree with the camps]}. Direction is ignored.
+
+### `tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
+
+tergm("edges + nodematch(dept)", "edges", ["s1", "s2", "s3"]) fits a
+separable temporal ERGM (Krivitsky & Handcock 2014) to a network saved
+at several moments (saveState): one model for which ties form between
+one moment and the next (Form~ terms, fitted on the dyads that were
+not tied) and one for which ties persist (Persist~ terms, on the dyads
+that were). Each transition counts; node fields are read at the start
+of each. states: the saved states in time order (default: all, in the
+order saved). Terms and estimate= as in ergm. Returns the fit;
+simulateERGM(fit) draws the next step from the current graph.
 
 ### `travelingSalesman(stops=None, weight='weight', cycle=True)`
 
@@ -8686,6 +8763,19 @@ expandAll()
 ```python
 egoSplitClusters()
 showOverlaps(ego_classes)
+```
+
+**Fit an ERGM (is it homophily?)**
+
+```python
+f = ergm('edges + nodematch(dept) + gwesp(0.5)')
+ergmGOF(f)
+```
+
+**Model ties forming and lasting (TERGM)**
+
+```python
+tergm('edges + nodematch(dept)', 'edges', ['t1', 't2'])
 ```
 
 **Nodes that play the same role**

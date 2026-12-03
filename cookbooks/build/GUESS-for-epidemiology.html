@@ -707,7 +707,7 @@ setting) · <code>makeFromCSV</code></p>
 </div>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;outbreak-transmissions-SIMULATED.csv&quot;</span>, <span class="st">&quot;outbreak-cases-SIMULATED.csv&quot;</span>, directed<span class="op">=</span>true)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>treeLayout(horizontal<span class="op">=</span>true, spacing<span class="op">=</span><span class="dv">6</span>)</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> g.nodes: n.x <span class="op">=</span> <span class="dv">20</span> <span class="op">*</span> n.onset</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>g.nodes.x <span class="op">=</span> <span class="dv">20</span> <span class="op">*</span> g.nodes.onset</span>
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>colorize(setting)</span>
 <span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>colorBy(onset, yellow, red)</span>
 <span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>resize(outdegree, <span class="dv">4</span>, <span class="dv">24</span>)</span>
@@ -725,7 +725,7 @@ list (Source infected Target), and the cases table adds each case’s
 fields, including cases with no known infector. Of 234 cases, 29 are
 roots: the first three, and those contact tracing couldn’t link.
 <code>treeLayout(horizontal=true)</code> draws each chain of
-transmission as a tree growing to the right, and the loop then moves
+transmission as a tree growing to the right, and the next line moves
 each case to its onset day, so the drawing is also a timeline. The last
 line sends a message along each transmission, leaving on the infector’s
 onset day and arriving on the case’s (0.1 seconds a day). Because left
@@ -935,7 +935,7 @@ how contagious the infection is;</li>
 <div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;school-contacts-SIMULATED.gdf&quot;</span>)</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> random</span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;school&quot;</span>)</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>plan <span class="op">=</span> {<span class="st">&quot;immune&quot;</span>: [], <span class="st">&quot;log&quot;</span>: []}</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>plan <span class="op">=</span> State(immune<span class="op">=</span>[], log<span class="op">=</span>[])</span>
 <span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> choose(strategy, share):</span>
 <span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    dose <span class="op">=</span> <span class="bu">round</span>(share <span class="op">*</span> <span class="bu">len</span>(g.nodes))</span>
@@ -955,27 +955,27 @@ how contagious the infection is;</li>
 <span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>    loadState(<span class="st">&quot;school&quot;</span>)</span>
 <span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> bubbles.checked:</span>
 <span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>        remove([e <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> e.node1.room <span class="op">!=</span> e.node2.room])</span>
-<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>    plan[<span class="st">&quot;immune&quot;</span>] <span class="op">=</span> choose(strategy.value, coverage.value <span class="op">/</span> <span class="dv">100</span>)</span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>    plan.immune <span class="op">=</span> choose(strategy.value, coverage.value <span class="op">/</span> <span class="dv">100</span>)</span>
 <span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run():</span>
 <span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>    setup()</span>
 <span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>    beta <span class="op">=</span> contagion.value <span class="op">/</span> <span class="dv">100</span></span>
-<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>    sz <span class="op">=</span> outbreaks(<span class="dv">200</span>, beta<span class="op">=</span>beta, gamma<span class="op">=</span><span class="fl">0.2</span>, immune<span class="op">=</span>plan[<span class="st">&quot;immune&quot;</span>] <span class="kw">or</span> <span class="va">None</span>)</span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>    sz <span class="op">=</span> outbreaks(<span class="dv">200</span>, beta<span class="op">=</span>beta, gamma<span class="op">=</span><span class="fl">0.2</span>, immune<span class="op">=</span>plan.immune <span class="kw">or</span> <span class="va">None</span>)</span>
 <span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>    colorBy(risk, white, red)</span>
-<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n <span class="kw">in</span> plan[<span class="st">&quot;immune&quot;</span>]: n.color <span class="op">=</span> <span class="st">&quot;60,120,220&quot;</span></span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n <span class="kw">in</span> plan.immune: n.color <span class="op">=</span> <span class="st">&quot;60,120,220&quot;</span></span>
 <span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>    line <span class="op">=</span> (<span class="ss">f&quot;</span><span class="sc">{</span>strategy<span class="sc">.</span>value<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>coverage<span class="sc">.</span>value<span class="sc">:.0f}</span><span class="ss">% vaccinated&quot;</span> <span class="op">+</span> (<span class="st">&quot;, bubbles&quot;</span> <span class="cf">if</span> bubbles.checked <span class="cf">else</span> <span class="st">&quot;&quot;</span>)</span>
 <span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a>            <span class="op">+</span> <span class="ss">f&quot;, beta </span><span class="sc">{</span>beta<span class="sc">:.2f}</span><span class="ss">: mean </span><span class="sc">{</span>sz<span class="sc">.</span>mean<span class="sc">:.0f}</span><span class="ss"> infected, </span><span class="sc">{</span>sz<span class="sc">.</span>large<span class="sc">:.0%}</span><span class="ss"> take off&quot;</span>)</span>
-<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>    plan[<span class="st">&quot;log&quot;</span>].append(line)</span>
-<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a>    result.text <span class="op">=</span> <span class="st">&quot;</span><span class="ch">\n</span><span class="st">&quot;</span>.join(plan[<span class="st">&quot;log&quot;</span>][<span class="op">-</span><span class="dv">5</span>:])</span>
+<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>    plan.log.append(line)</span>
+<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a>    result.text <span class="op">=</span> <span class="st">&quot;</span><span class="ch">\n</span><span class="st">&quot;</span>.join(plan.log[<span class="op">-</span><span class="dv">5</span>:])</span>
 <span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a>    StatusBar.setStatus(line)</span>
 <span id="cb18-37"><a href="#cb18-37" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-38"><a href="#cb18-38" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one_outbreak(n):</span>
-<span id="cb18-39"><a href="#cb18-39" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> n <span class="kw">in</span> plan[<span class="st">&quot;immune&quot;</span>]:</span>
+<span id="cb18-39"><a href="#cb18-39" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> n <span class="kw">in</span> plan.immune:</span>
 <span id="cb18-40"><a href="#cb18-40" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
-<span id="cb18-41"><a href="#cb18-41" aria-hidden="true" tabindex="-1"></a>    spread([n], beta<span class="op">=</span>contagion.value <span class="op">/</span> <span class="dv">100</span>, gamma<span class="op">=</span><span class="fl">0.2</span>, immune<span class="op">=</span>plan[<span class="st">&quot;immune&quot;</span>] <span class="kw">or</span> <span class="va">None</span>, seed<span class="op">=</span><span class="bu">len</span>(plan[<span class="st">&quot;log&quot;</span>]))</span>
+<span id="cb18-41"><a href="#cb18-41" aria-hidden="true" tabindex="-1"></a>    spread([n], beta<span class="op">=</span>contagion.value <span class="op">/</span> <span class="dv">100</span>, gamma<span class="op">=</span><span class="fl">0.2</span>, immune<span class="op">=</span>plan.immune <span class="kw">or</span> <span class="va">None</span>, seed<span class="op">=</span><span class="bu">len</span>(plan.log))</span>
 <span id="cb18-42"><a href="#cb18-42" aria-hidden="true" tabindex="-1"></a>    colorBy(infected_at, yellow, red)</span>
 <span id="cb18-43"><a href="#cb18-43" aria-hidden="true" tabindex="-1"></a>    (infected_at <span class="op">&lt;</span> <span class="dv">0</span>).color <span class="op">=</span> lightgray</span>
-<span id="cb18-44"><a href="#cb18-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> plan[<span class="st">&quot;immune&quot;</span>]: m.color <span class="op">=</span> <span class="st">&quot;60,120,220&quot;</span></span>
+<span id="cb18-44"><a href="#cb18-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> plan.immune: m.color <span class="op">=</span> <span class="st">&quot;60,120,220&quot;</span></span>
 <span id="cb18-45"><a href="#cb18-45" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-46"><a href="#cb18-46" aria-hidden="true" tabindex="-1"></a>strategy <span class="op">=</span> Dropdown([<span class="st">&quot;none&quot;</span>, <span class="st">&quot;random&quot;</span>, <span class="st">&quot;acquaintance&quot;</span>, <span class="st">&quot;most contacts&quot;</span>], value<span class="op">=</span><span class="st">&quot;acquaintance&quot;</span>, label<span class="op">=</span><span class="st">&quot;vaccinate&quot;</span>)</span>
 <span id="cb18-47"><a href="#cb18-47" aria-hidden="true" tabindex="-1"></a>coverage <span class="op">=</span> Slider(<span class="dv">0</span>, <span class="dv">50</span>, <span class="dv">20</span>, label<span class="op">=</span><span class="st">&quot;coverage %&quot;</span>)</span>
@@ -995,9 +995,9 @@ vaccination (vaccinated people in blue)</figcaption>
 <p><strong>How it works.</strong></p>
 <ul>
 <li><strong>The plan.</strong> <code>setup()</code> restores the school
-with <code>ls</code>, cuts the between-class contacts if <em>class
-bubbles</em> is ticked, and chooses whom to vaccinate with the same
-strategies as the recipe above.</li>
+with <code>loadState</code>, cuts the between-class contacts if
+<em>class bubbles</em> is ticked, and chooses whom to vaccinate with the
+same strategies as the recipe above.</li>
 <li><strong>The button.</strong> <code>run()</code> calls
 <code>outbreaks</code> with the vaccinated people as
 <code>immune</code>, colours everyone by <code>risk</code> (vaccinated
@@ -1011,7 +1011,7 @@ of infection, with its epidemic curve in the chart panel.</li>
 <p><strong>Variations.</strong></p>
 <ul>
 <li>Add a slider for vaccine efficacy: drop a random share of
-<code>plan[&quot;immune&quot;]</code> before each run.</li>
+<code>plan.immune</code> before each run.</li>
 <li>Add “teachers only” as a strategy
 (<code>role == &quot;teacher&quot;</code>).</li>
 <li><code>exportApp()</code> shares the control room as a page.</li>

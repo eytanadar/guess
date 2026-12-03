@@ -35,6 +35,8 @@ FIXED = {
     "elkLayout.direction": ["DOWN", "RIGHT", "LEFT", "UP"],
     "encircle.shape": ["hull", "box", "ellipse", "blob", "bubble"],
     "encircleBy.shape": ["hull", "box", "ellipse", "blob", "bubble"],
+    "ergm.estimate": ["MLE", "MPLE"],
+    "tergm.estimate": ["MLE", "MPLE"],
     "evaluateLinks.method": LINK_METHODS + ["all"],
     "predictLinks.method": LINK_METHODS,
     "exportCSV.table": ["edges", "nodes"],
