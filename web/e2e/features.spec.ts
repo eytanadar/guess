@@ -1419,3 +1419,14 @@ test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges o
   await expect.poll(async () => (await state()).curves).toBe(4);
   expect(await lastError(page)).toBeNull();
 });
+
+test("Pick the best layout tries layouts and prints their scores as a table", async ({ page }) => {
+  const errors = await boot(page);
+  await menu(page, "Layout", "Pick the best layout");
+  const cell = page.locator(".cell").last();
+  await expect(cell).toContainText("bestLayout()");
+  await expect(cell.locator("table")).toContainText("crossings", { timeout: 60000 });
+  await expect(cell.locator("table")).toContainText("circleLayout()");
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});

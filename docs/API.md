@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (144)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (147)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -102,6 +102,45 @@ ends' strongest neighbours overlap, and the strongest `keep` share
 groups in a hairball come apart. Every edge stays drawn; the edge
 field backbone says which ones shaped the layout, e.g.
 (backbone == false).color = '200,200,200,60'.
+
+### `bestLayout(layouts=None, weights=None, apply=True, tries=1)`
+
+bestLayout() tries several layouts from the current positions, measures
+each with layoutStats(), and keeps the best one, returning a table of
+every layout's statistics and score (1 = best on every measure, 0 =
+worst). By default it tries forceAtlas2Layout, frLayout, kkLayout,
+gemLayout, mdsLayout, sgdLayout and circleLayout.
+layouts= your own list, as commands: bestLayout(["kkLayout()",
+"forceAtlas2Layout(linLog=true)", "circleLayout(dept)"]).
+weights= how much each measure counts (1 by default, 0 for
+edgeOrthogonality):
+weights={"crossings": 3, "overlaps": 0} (the others keep their
+defaults), or a measure's name to
+rank by that alone: weights="stress".
+apply=false only compares: the graph stays as it was.
+tries= runs each layout that many times, the first from the current
+positions and the others from random ones, and keeps its best run.
+Columns: time (seconds) and displacement (how far the layout moved
+nodes from where they started, after allowing for shifting, scaling
+and turning; give it a weight to prefer layouts that keep your
+drawing's shape) are reported but not scored.
+Each layout is kept as a state named after it, so you can look:
+morph("kkLayout()") or loadState("kkLayout()") (these restore the
+whole graph as it was during the search).
+The whole search is one undo step.
+
+### `bigAngleLayout(length=80, iterations=300, cosine=1.0, sine=1.0, seed=0)`
+
+bigAngleLayout() runs BIGANGLE (Huang, Eades, Hong and Lin, 2013) from
+the current positions: a spring layout with two more forces, one that
+opens edge crossings towards right angles and one that spreads each
+node's edges evenly around it. In the authors' study it gave fewer
+crossings, wider crossing angles and more even edges than the plain
+spring layout, and people read its drawings faster and more accurately.
+length= the natural edge length; iterations= steps; cosine= and sine=
+scale the two extra forces (0 turns one off: both 0 is the plain
+spring layout). It suits small graphs (the paper drew 10-50 nodes);
+crossings are checked between every pair of edges.
 
 ### `bowTie(name='bowtie')`
 
@@ -575,6 +614,32 @@ the labelsize field; transform as in resize ("linear", "log", "sqrt", "rank").
 
 lastClick() is where the display was last clicked, as (x, y) in graph
 coordinates, or None before the first click.
+
+### `layoutStats()`
+
+layoutStats() measures how readable the current drawing is (visible
+nodes and edges, edges as straight lines between node centres):
+  crossings          pairs of edges that cross (lower is better)
+  crossingAngle      mean angle at which edges cross, in degrees; 70-90 reads
+                     well (higher)
+  overlaps           pairs of nodes that overlap (lower)
+  nodeEdgeOverlaps   edges passing through a node that isn't one of their ends (lower)
+  stress             how far distances on screen are from the number of
+                     hops between nodes, at the best scale (lower)
+  neighborhoodPreservation  how many of each node's neighbours are the
+                     nodes drawn nearest to it, 0-1 (higher)
+  nodeSpreadCV       how unevenly nodes are spread: the spread of each node's
+                     distance to its nearest neighbour, std / mean (lower)
+  edgeLength         mean edge length as a share of the drawing's diagonal (lower)
+  edgeLengthCV       spread of edge lengths: standard deviation / mean (lower)
+  angularResolution  how evenly each node's edges spread around it, 0-1 (higher)
+  aspectRatio        the drawing's short side / long side, 0-1 (higher)
+  edgeOrthogonality  how close edges are to horizontal or vertical, 0-1 (higher;
+                     not scored by bestLayout unless weighted)
+  flow               share of directed edges pointing the same way: down, up,
+                     left or right (higher; only when there are directed edges)
+bestLayout() uses these to compare layouts, and adds displacement (how
+much each layout changed the shape you started from) and time.
 
 ### `lombardiEdges(iterations=300, maxAngle=70)`
 

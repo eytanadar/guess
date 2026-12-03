@@ -144,12 +144,15 @@
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">Layout</button>
 <div class="menu-pop" role="menu" hidden>
+<button role="menuitem" data-run="bestLayout()" title="try seven layouts, score each on crossings, overlaps, stress, edge lengths and angles, and keep the best (bestLayout())">Pick the best layout</button>
+<button role="menuitem" data-run="layoutStats()" title="crossings, overlaps, stress, edge length spread and angular resolution of the current drawing (layoutStats())">Measure this layout</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Force-directed</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="forceAtlas2Layout()" title="Gephi's force layout (forceAtlas2Layout())">ForceAtlas2</button>
 <button role="menuitem" data-run="forceAtlas2Layout(linLog=true)" title="tighter, more separated clusters (forceAtlas2Layout(linLog=true))">ForceAtlas2 (LinLog clusters)</button>
 <button role="menuitemcheckbox" id="layout-loop" aria-pressed="false" title="Keep ForceAtlas2 running while you work: drag nodes or change the graph and it adapts (forceAtlas2Layout(continuous=true); Esc or stopLayout() stops it)">Run continuously (ForceAtlas2)</button>
 <button role="menuitem" data-run="frLayout()" title="from the current positions (frLayout())">Fruchterman–Reingold</button>
+<button role="menuitem" data-run="bigAngleLayout()" title="a spring layout that also opens edge crossings towards right angles and spreads each node's edges evenly; for small graphs (bigAngleLayout())">BigAngle (wide angles)</button>
 <button role="menuitem" data-run="springLayout()" title="GUESS's spring layout, from the current positions (springLayout())">Spring</button>
 <button role="menuitem" data-run="weightedSpringLayout(10, 100)" title="edge lengths from the weight field (weightedSpringLayout(10, 100))">Spring by edge weight</button>
 <button role="menuitem" data-run="physicsLayout()" title="charged nodes on springs (physicsLayout())">Physics (graphopt)</button>

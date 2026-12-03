@@ -158,7 +158,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, bioformats, cyformats, htmlexport, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, streaming, webexport
+        from . import assistant, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, streaming, webexport
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -170,6 +170,8 @@ class Session:
         morelayouts.install(self)
         webexport.install(self)
         mathtools.install(self)
+        layoutquality.install(self)
+        bigangle.install(self)
         metrics.install(self)
         compat.install(self)
         from . import outformats, scales
