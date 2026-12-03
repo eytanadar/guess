@@ -2473,6 +2473,10 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   `setDisplayBackground(black)`. `setDisplayBackground(None)` follows the
   theme again.
 - **Edges**: *View → Edges → Curved edges* or `curvedEdges(true)`.
+  Directed edges bow clockwise from source to target, as in Gephi, so a→b
+  and b→a separate. Undirected edges, on graphs of up to 150 edges, each
+  bow to the side that crosses fewer edges and nodes; on bigger graphs they
+  all bow the same way on screen, so a hub's edges mirror each other.
   `setEdgeColorMode("mixed")` draws each edge in the colours of its two ends.
 - **Several edges between two nodes**: by default they fan out as curves (at
   most 40% of the edge's length to each side, so many edges squeeze

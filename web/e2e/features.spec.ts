@@ -1444,3 +1444,27 @@ test("the HTML report says where the data came from, what made it and how long e
   expect(html).toMatch(/\[1\]<br>[\d.]+s/);                         // the load cell's time
   expect(errors).toEqual([]);
 });
+
+test("curved undirected edges pick a side each; directed ones keep Gephi's", async ({ page }) => {
+  await boot(page);
+  await run(page, [
+    "g.clear()",
+    "import math",
+    "hub = addNode('hub')",
+    "hub.x = hub.y = 0",
+    "for i in range(8):",
+    "    m = addNode('m%d' % i)",
+    "    m.x, m.y = 200 * math.cos(i * math.pi / 4), 200 * math.sin(i * math.pi / 4)",
+    "    addEdge(hub, m)",
+    "d = addNode('d')",
+    "d.x, d.y = 0, 400",
+    "addDirectedEdge(d, hub)",
+    "curvedEdges(true)",
+  ].join("\n"));
+  expect(await lastError(page)).toBeNull();
+  await page.evaluate(() => (window as any).__guess.renderer.settled());
+  const sides = await page.evaluate(() => [...(window as any).__guess.renderer.curveFlip.values()]);
+  expect(sides.length).toBe(8);                      // the directed edge isn't in the map
+  expect(sides).toContain(true);                     // not all one way round the hub
+  expect(sides).toContain(false);
+});

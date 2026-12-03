@@ -2473,6 +2473,10 @@ alpha for a translucent one); `anchor=` places text by its `"start"`,
   `setDisplayBackground(black)`. `setDisplayBackground(None)` follows the
   theme again.
 - **Edges**: *View → Edges → Curved edges* or `curvedEdges(true)`.
+  Directed edges bow clockwise from source to target, as in Gephi, so a→b
+  and b→a separate. Undirected edges, on graphs of up to 150 edges, each
+  bow to the side that crosses fewer edges and nodes; on bigger graphs they
+  all bow the same way on screen, so a hub's edges mirror each other.
   `setEdgeColorMode("mixed")` draws each edge in the colours of its two ends.
 - **Several edges between two nodes**: by default they fan out as curves (at
   most 40% of the edge's length to each side, so many edges squeeze
@@ -3294,7 +3298,15 @@ long. *Share as viewer* adds `&app=1`, which hides the console.
 *File → Export page or notebook → Jupyter notebook* writes a Jupyter notebook of your commands.
 *File → Export page or notebook → Report* writes a self-contained HTML page with the commands,
 their output and a picture of the graph. Use it to send someone what you
-found.
+found. So that someone else can check or repeat it, the report also says
+where the data came from, describes the graph (nodes, edges, mean degree and
+a small chart of the degree distribution), names the versions of GUESS,
+Python and the browser, and gives each command's running time.
+
+Every graph remembers where it came from: the command that made it, and for
+a file its name, size and SHA-256 checksum, with the time it was loaded.
+`g.source` holds this, `graphStats()` and `report()` print it, and saved
+sessions keep it.
 
 GUESS also runs *inside* Jupyter. GUESS's Python side runs in an ordinary
 Python kernel (it needs networkx and numpy). Put the repository's `py` folder
@@ -6334,9 +6346,13 @@ nodes. constantLabelSize(false) turns it off.
 
 ### `curvedEdges(on=True)`
 
-curvedEdges() draws every edge as a circular arc running clockwise from
-source to target, as in Gephi's preview, so a->b and b->a separate and
-direction reads without arrows. curvedEdges(false) goes back to straight
+curvedEdges() draws every edge as a circular arc. Directed edges run
+clockwise from source to target, as in Gephi's preview, so a->b and b->a
+separate and direction reads without arrows. Undirected edges have no
+direction to show: up to 150 edges, each bows to whichever side crosses
+fewer edges and nodes; on bigger graphs they all bow the same way on
+screen (drawn left to right), so a hub's edges mirror rather than spin.
+curvedEdges(false) goes back to straight
 lines; curvedEdges(k) sets the curvature: the arc radius is edge length / k
 (default 1.2, as in Gephi; 2 gives semicircles).
 

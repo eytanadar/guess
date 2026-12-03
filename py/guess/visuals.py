@@ -650,9 +650,13 @@ def install(session):
         view.changed()
 
     def curvedEdges(on=True):
-        """curvedEdges() draws every edge as a circular arc running clockwise from
-        source to target, as in Gephi's preview, so a->b and b->a separate and
-        direction reads without arrows. curvedEdges(false) goes back to straight
+        """curvedEdges() draws every edge as a circular arc. Directed edges run
+        clockwise from source to target, as in Gephi's preview, so a->b and b->a
+        separate and direction reads without arrows. Undirected edges have no
+        direction to show: up to 150 edges, each bows to whichever side crosses
+        fewer edges and nodes; on bigger graphs they all bow the same way on
+        screen (drawn left to right), so a hub's edges mirror rather than spin.
+        curvedEdges(false) goes back to straight
         lines; curvedEdges(k) sets the curvature: the arc radius is edge length / k
         (default 1.2, as in Gephi; 2 gives semicircles)."""
         if isinstance(on, bool) or on is None:

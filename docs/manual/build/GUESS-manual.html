@@ -3473,7 +3473,11 @@ the theme, unless you set one with
 <code>setDisplayBackground(None)</code> follows the theme
 again.</p></li>
 <li><p><strong>Edges</strong>: <em>View → Edges → Curved edges</em> or
-<code>curvedEdges(true)</code>. <code>setEdgeColorMode(&quot;mixed&quot;)</code>
+<code>curvedEdges(true)</code>. Directed edges bow clockwise from source
+to target, as in Gephi, so a→b and b→a separate. Undirected edges, on
+graphs of up to 150 edges, each bow to the side that crosses fewer edges
+and nodes; on bigger graphs they all bow the same way on screen, so a
+hub’s edges mirror each other. <code>setEdgeColorMode(&quot;mixed&quot;)</code>
 draws each edge in the colours of its two ends.</p></li>
 <li><p><strong>Several edges between two nodes</strong>: by default they
 fan out as curves (at most 40% of the edge’s length to each side, so
@@ -4589,7 +4593,15 @@ to big graphs are long. <em>Share as viewer</em> adds
 Jupyter notebook of your commands. <em>File → Export page or notebook →
 Report</em> writes a self-contained HTML page with the commands, their
 output and a picture of the graph. Use it to send someone what you
-found.</p>
+found. So that someone else can check or repeat it, the report also says
+where the data came from, describes the graph (nodes, edges, mean degree
+and a small chart of the degree distribution), names the versions of
+GUESS, Python and the browser, and gives each command’s running
+time.</p>
+<p>Every graph remembers where it came from: the command that made it,
+and for a file its name, size and SHA-256 checksum, with the time it was
+loaded. <code>g.source</code> holds this, <code>graphStats()</code> and
+<code>report()</code> print it, and saved sessions keep it.</p>
 <p>GUESS also runs <em>inside</em> Jupyter. GUESS’s Python side runs in
 an ordinary Python kernel (it needs networkx and numpy). Put the
 repository’s <code>py</code> folder on the path and load the extension.
@@ -7694,12 +7706,15 @@ labels. size= sets that size in pixels (default 10; a node’s labelsize
 still scales its own label). Labels inside nodes keep fitting their
 nodes. constantLabelSize(false) turns it off.</p>
 <h3 id="curvededgesontrue"><code>curvedEdges(on=True)</code></h3>
-<p>curvedEdges() draws every edge as a circular arc running clockwise
-from source to target, as in Gephi’s preview, so a-&gt;b and b-&gt;a
-separate and direction reads without arrows. curvedEdges(false) goes
-back to straight lines; curvedEdges(k) sets the curvature: the arc
-radius is edge length / k (default 1.2, as in Gephi; 2 gives
-semicircles).</p>
+<p>curvedEdges() draws every edge as a circular arc. Directed edges run
+clockwise from source to target, as in Gephi’s preview, so a-&gt;b and
+b-&gt;a separate and direction reads without arrows. Undirected edges
+have no direction to show: up to 150 edges, each bows to whichever side
+crosses fewer edges and nodes; on bigger graphs they all bow the same
+way on screen (drawn left to right), so a hub’s edges mirror rather than
+spin. curvedEdges(false) goes back to straight lines; curvedEdges(k)
+sets the curvature: the arc radius is edge length / k (default 1.2, as
+in Gephi; 2 gives semicircles).</p>
 <h3 id="directededgesstyletaper"><code>directedEdges(style=&#39;taper&#39;)</code></h3>
 <p>directedEdges(style) sets how directed edges show which way they go.
 “taper” (the default): wide at the source, narrowing to a point at the

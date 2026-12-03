@@ -55,6 +55,8 @@ const HIGHLIGHT = 0xff1f6b;
 const SELECT = 0x1d6fe8;
 const CURVE_SPACING = 12;   // graph units between parallel edges
 const CURVE_SAMPLES = 16;
+/** up to this many curved edges, each undirected one picks the side that crosses least (chooseCurveSides) */
+const CURVE_CHOOSE_MAX = 150;
 const LANE_GAP = 2;         // graph units between multiEdges("lanes") lines, beyond the widest
 const MERGE_MAX = 40;       // widest a merged pair is drawn (graph units)
 type MultiStyle = NonNullable<Overlay["multi"]>["style"];
@@ -328,6 +330,8 @@ export class Renderer {
   /** perpendicular offset (in multiples of CURVE_SPACING) for parallel edges */
   private curveOffset = new Map<number, number>();
   private curvesDirty = true;
+  /** undirected curved edges drawn bowing the other way (chooseCurveSides) */
+  private curveFlip = new Map<number, boolean>();
   /** multiEdges() settings (null: the default fan) */
   private multi: Overlay["multi"] = null;
   /** for each edge in a pair with several visible edges: the pair's members, ordered (lanes, stripes, ticks) */
@@ -1224,6 +1228,7 @@ export class Renderer {
     const g = this.edgeG;
     g.clear();
     if (this.curvesDirty) this.computeCurves();
+    if (this.curvature > 0) this.chooseCurveSides();
     // batch edges sharing colour, width and opacity into one stroke (one draw
     // call per style instead of per edge: big graphs draw much faster)
     const batches = new Map<string, { c: number; w: number; a: number; edges: [EdgeRec, NodeRec, NodeRec][] }>();
@@ -1451,6 +1456,54 @@ export class Renderer {
     }
   }
 
+  /**
+   * Which way each undirected curved edge bows (curvedEdges). Directed edges and parallel
+   * groups keep Gephi's rule (left of source->target), which separates a->b from b->a.
+   * Up to CURVE_CHOOSE_MAX edges, each undirected edge (longest first) takes the side whose
+   * arc crosses fewer of the edges already placed and passes over fewer nodes; on a tie it
+   * keeps last frame's side, so curves don't flicker while nodes move. Bigger graphs draw
+   * every undirected edge from its left end to its right end, so a hub's edges mirror each
+   * other instead of all turning one way.
+   */
+  private chooseCurveSides() {
+    const k = this.curvature;
+    const fixed: number[][] = [], free: [EdgeRec, number, number, number, number][] = [];
+    for (const e of this.edges.values()) {
+      const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
+      if (!e.v || !a || !b || !a.v || !b.v || a === b || e.k || (e.b && e.b.length >= 2)) continue;
+      const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+      if (e.d || this.curveOffset.get(e.i) || this.laneShift(e) !== undefined) fixed.push(coarseArc(arcPoints(ax, ay, bx, by, k)));
+      else free.push([e, ax, ay, bx, by]);
+    }
+    const prev = this.curveFlip;
+    this.curveFlip = new Map();
+    const leftToRight = (ax: number, ay: number, bx: number, by: number) => ax > bx || (ax === bx && ay > by);
+    if (fixed.length + free.length > CURVE_CHOOSE_MAX) {
+      for (const [e, ax, ay, bx, by] of free) this.curveFlip.set(e.i, leftToRight(ax, ay, bx, by));
+      return;
+    }
+    const nodes = [...this.nodes.values()].filter((n) => n.v);
+    const cost = (arc: number[], e: EdgeRec) => {
+      let c = 0;
+      const p = coarseArc(arc);
+      for (const q of fixed) c += polylineCrossings(p, q);
+      for (const n of nodes) {
+        if (n.i === e.s || n.i === e.t) continue;
+        const r = Math.max(n.w, n.h) / 2 + 2, cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+        for (let i = 8; i < arc.length - 2; i += 8) if (Math.hypot(arc[i] - cx, arc[i + 1] - cy) < r) { c++; break; }
+      }
+      return c;
+    };
+    free.sort((p, q) => Math.hypot(q[3] - q[1], q[4] - q[2]) - Math.hypot(p[3] - p[1], p[4] - p[2]));
+    for (const [e, ax, ay, bx, by] of free) {
+      const fwd = arcPoints(ax, ay, bx, by, k), back = reversedArc(ax, ay, bx, by, k);
+      const cf = cost(fwd, e), cb = cost(back, e);
+      const flip = cb < cf || (cb === cf && (prev.get(e.i) ?? leftToRight(ax, ay, bx, by)));
+      this.curveFlip.set(e.i, flip);
+      fixed.push(coarseArc(flip ? back : fwd));
+    }
+  }
+
   private pairKey(e: EdgeRec): string {
     return e.s < e.t ? `${e.s}-${e.t}` : `${e.t}-${e.s}`;
   }
@@ -1558,11 +1611,7 @@ export class Renderer {
     if (e.k) {
       // a circular arc leaving each end at angle k from the chord (Lombardi-style edges)
       const kk = Math.min(1.99, 2 * Math.sin(Math.min(Math.abs(e.k), 1.5)));
-      if (e.k < 0) return arcPoints(ax, ay, bx, by, kk);
-      const back = arcPoints(bx, by, ax, ay, kk);
-      const out: number[] = [];
-      for (let i = back.length - 2; i >= 0; i -= 2) out.push(back[i], back[i + 1]);
-      return out;
+      return e.k < 0 ? arcPoints(ax, ay, bx, by, kk) : reversedArc(ax, ay, bx, by, kk);
     }
     const shift = this.laneShift(e);
     if (shift !== undefined) {
@@ -1576,7 +1625,7 @@ export class Renderer {
     if (this.curvature > 0) {
       // parallel edges in the same direction get different curvatures (Gephi overlaps them)
       const k = off ? Math.min(1.98, Math.max(0.05, this.curvature * (1 + 0.45 * off * (e.s < e.t ? 1 : -1)))) : this.curvature;
-      return arcPoints(ax, ay, bx, by, k);
+      return this.curveFlip.get(e.i) ? reversedArc(ax, ay, bx, by, k) : arcPoints(ax, ay, bx, by, k);
     }
     if (!off) return [ax, ay, bx, by];
     // control point offset perpendicular to the canonical (low id -> high id) direction,
@@ -3215,6 +3264,32 @@ export function arcPoints(ax: number, ay: number, bx: number, by: number, k: num
   }
   pts.push(bx, by);
   return pts;
+}
+
+/** arcPoints from b to a, listed from a to b: the same arc bowing the other way. */
+function reversedArc(ax: number, ay: number, bx: number, by: number, k: number): number[] {
+  const back = arcPoints(bx, by, ax, ay, k);
+  const out: number[] = [];
+  for (let i = back.length - 2; i >= 0; i -= 2) out.push(back[i], back[i + 1]);
+  return out;
+}
+
+/** An arc as two segments (ends and middle): enough to count crossings cheaply. */
+function coarseArc(p: number[]): number[] {
+  const m = (p.length / 2 - 1) >> 1;
+  return [p[0], p[1], p[2 * m], p[2 * m + 1], p[p.length - 2], p[p.length - 1]];
+}
+
+/** Proper crossings between two polylines (shared endpoints don't count). */
+export function polylineCrossings(p: number[], q: number[]): number {
+  const side = (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => Math.sign((x2 - x1) * (y - y1) - (y2 - y1) * (x - x1));
+  let n = 0;
+  for (let i = 0; i < p.length - 2; i += 2)
+    for (let j = 0; j < q.length - 2; j += 2) {
+      const [x1, y1, x2, y2, x3, y3, x4, y4] = [p[i], p[i + 1], p[i + 2], p[i + 3], q[j], q[j + 1], q[j + 2], q[j + 3]];
+      if (side(x1, y1, x2, y2, x3, y3) * side(x1, y1, x2, y2, x4, y4) < 0 && side(x3, y3, x4, y4, x1, y1) * side(x3, y3, x4, y4, x2, y2) < 0) n++;
+    }
+  return n;
 }
 
 /** Even-odd rule; pts is [x0, y0, x1, y1, ...] (closed implicitly). */
