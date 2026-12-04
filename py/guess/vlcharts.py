@@ -349,9 +349,10 @@ def install(session):
         """plotParallel(degree, pagerank, betweenness) draws parallel coordinates
         in the dock: one line per node across an axis per numeric node field,
         each axis scaled to its own min–max (labelled in real values). Lines
-        take their node's colour, or color=field. Dragging along an axis selects
-        the nodes in that range; ranges on several axes must all hold (double-
-        click clears one). Pointing at a line highlights its node. With no
+        take their node's colour, or color=field. Dragging along an axis draws a
+        box that selects the nodes in that range and greys the other lines;
+        drag the box to move it, and boxes on several axes must all hold
+        (double-click clears one). Pointing at a line highlights its node. With no
         fields, the graph's numeric fields (up to 6). Draws at most 1000 nodes
         (a random sample); a brush still selects every matching node."""
         fs, rows, note = _node_table(fields, "plotParallel", 6, 1000)
@@ -373,26 +374,35 @@ def install(session):
             for f in fs:
                 lo, hi = span[f.name]
                 r["_n_" + f.name] = (r[f.name] - lo) / (hi - lo)
+        # a line stays coloured while it passes through every axis's box
+        inside = " && ".join(f"(!length(data('axis{i}_store')) || vlSelectionTest('axis{i}_store', datum))"
+                             for i in range(len(fs)))
         tip = [{"field": "name", "type": "nominal"}] + [{"field": f.name, "type": "quantitative"} for f in fs]
+        # [axis0, lines0, axis1, ...]: each axis in its own narrow strip (so its box covers
+        # only that axis), lines drawn past their view's edges to meet the axes' centres
+        AX = 24
+        L = max(50, 200 // max(1, len(fs) - 1))
+        reach = AX / 2 / L
         views = []
         for i, f in enumerate(fs):
             lo, hi = span[f.name]
-            axis = {"mark": {"type": "tick", "orient": "horizontal", "color": "#888", "size": 8},
-                    "params": [{"name": f"axis{i}", "select": {"type": "interval", "encodings": ["y"],
-                                                               "translate": False, "zoom": False}}],
-                    "encoding": {"x": {"datum": 0, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
-                                 "y": {"field": f.name, "type": "quantitative", "scale": {"domain": [lo, hi], "nice": False, "zero": False},
-                                       "axis": {"title": f.name, "titleAngle": 0, "titleY": -10, "titleX": 0,
-                                                "titleAlign": "center", "grid": False}}}}
-            if i == len(fs) - 1:          # the last axis: no lines to its right
-                views.append({"width": 1, "height": 300, "layer": [axis]})
+            views.append({"width": AX, "height": 300, "layer": [{
+                "mark": {"type": "tick", "orient": "horizontal", "color": "#888", "size": 8},
+                "params": [{"name": f"axis{i}", "select": {"type": "interval", "encodings": ["y"],
+                                                           "translate": True, "zoom": False}}],
+                "encoding": {"x": {"datum": 0.5, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
+                             "y": {"field": f.name, "type": "quantitative", "scale": {"domain": [lo, hi], "nice": False, "zero": False},
+                                   "axis": {"title": f.name, "titleAngle": 0, "titleY": -10, "titleX": 0,
+                                            "titleAlign": "center", "grid": False, "offset": -AX / 2}}}}]})
+            if i == len(fs) - 1:
                 break
-            lines = {"mark": {"type": "rule", "strokeWidth": 1, "strokeOpacity": 0.6},
-                     "encoding": {"x": {"datum": 0, "type": "quantitative", "axis": None}, "x2": {"datum": 1},
-                                  "y": {"field": "_n_" + f.name, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
-                                  "y2": {"field": "_n_" + fs[i + 1].name}, "color": col, "tooltip": tip}}
-            views.append({"width": max(50, 200 // (len(fs) - 1)), "height": 300, "layer": [lines, axis],
-                          "resolve": {"scale": {"y": "independent"}}})
+            views.append({"width": L, "height": 300, "mark": {"type": "rule", "strokeWidth": 1},
+                          "encoding": {"x": {"datum": -reach, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
+                                       "x2": {"datum": 1 + reach},
+                                       "y": {"field": "_n_" + f.name, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
+                                       "y2": {"field": "_n_" + fs[i + 1].name}, "tooltip": tip,
+                                       "color": {"condition": {"test": inside, **col}, "value": "#bbb"},
+                                       "strokeOpacity": {"condition": {"test": inside, "value": 0.7}, "value": 0.15}}})
         spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "data": {"values": rows},
                 "hconcat": views, "spacing": 0, "bounds": "flush", "config": {"view": {"stroke": None}}}
         emit(spec, title or "Parallel coordinates" + note)

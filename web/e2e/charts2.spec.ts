@@ -17,7 +17,7 @@ async function drag(page: Page, group: string, a: number, b: number) {
 test("plotParallel draws a line per node and brushes on its axes select nodes, ANDed", async ({ page }) => {
   await boot(page);
   await run(page, "plotParallel(degree, pagerank, betweenness)");
-  const rules = page.locator(".vega-body svg g.concat_0_layer_0_marks line");
+  const rules = page.locator(".vega-body svg g.concat_1_marks line");
   await expect(rules.first()).toBeVisible({ timeout: 60_000 });
   expect(await lastError(page)).toBeNull();
   // pointing at a line highlights its node
@@ -29,13 +29,43 @@ test("plotParallel draws a line per node and brushes on its axes select nodes, A
   await run(page, "print(len(sel))");
   const one = Number(await page.locator(".stdout").last().innerText());
   expect(one).toBeGreaterThan(0);
+  // lines outside the box are greyed
+  const grey = () => page.evaluate(() => [...document.querySelectorAll(".vega-body svg g.concat_1_marks line")]
+    .filter((l) => l.getAttribute("stroke") === "#bbb").length);
+  await expect.poll(grey).toBeGreaterThan(0);
+  // dragging the box moves it: a new range, a new selection
+  const range = async () => (await page.locator("#status").innerText()).match(/degree >= [\d.e+-]+\) & \(degree <= [\d.e+-]+/)?.[0];
+  const r0 = await range();
+  await drag(page, "concat_0_group", 0.75, 0.55);
+  await expect.poll(range).not.toBe(r0);
+  const width = (r: string | undefined) => { const [a, b] = r!.match(/-?[\d.]+(e[+-]?\d+)?/g)!.map(Number); return b - a; };
+  expect(width(await range())).toBeCloseTo(width(r0), 0);   // moved, not redrawn: same height of box
+  await drag(page, "concat_0_group", 0.55, 0.75);   // and back
   // a second brush on another axis narrows it
-  await drag(page, "concat_1_group", 0.6, 0.98);
+  await drag(page, "concat_2_group", 0.6, 0.98);
   await expect(page.locator("#status")).toContainText(/degree >= .* & \(pagerank >= /);
   await run(page, "print(len(sel))");
   const two = Number(await page.locator(".stdout").last().innerText());
   expect(two).toBeGreaterThan(0);
   expect(two).toBeLessThanOrEqual(one);
+  // each box stays on its own axis strip, narrower than the lines between axes
+  const w = async (g: string) => (await page.locator(`.vega-body svg g.${g} path.background`).first().boundingBox())!.width;
+  expect(await w("concat_0_group")).toBeLessThan(await w("concat_1_group"));
+  if (process.env.SHOT) await page.locator(".vega-body").first().screenshot({ path: process.env.SHOT });
+  // a box dragged past an end of its axis keeps that end's nodes (bottom, then top)
+  const ax2 = (await page.locator(".vega-body svg g.concat_2_group path.background").first().boundingBox())!;
+  await page.mouse.dblclick(ax2.x + ax2.width / 2, ax2.y + ax2.height * 0.8);   // inside its box: clears it
+  await expect(page.locator("#status")).not.toContainText("pagerank >=");
+  const ax0 = (await page.locator(".vega-body svg g.concat_0_group path.background").first().boundingBox())!;
+  await page.mouse.dblclick(ax0.x + ax0.width / 2, ax0.y + ax0.height * 0.8);
+  await drag(page, "concat_0_group", 0.6, 1.1);
+  console.log("STATUS", await page.locator("#status").innerText());
+  await run(page, "print(all(n in sel for n in g.nodes if n.degree == min(g.nodes.degree)))");
+  await expect(page.locator(".stdout").last()).toHaveText("True");
+  await page.mouse.dblclick(ax0.x + ax0.width / 2, ax0.y + ax0.height * 0.8);
+  await drag(page, "concat_0_group", 0.3, -0.1);
+  await run(page, "print(all(n in sel for n in g.nodes if n.degree == max(g.nodes.degree)), len(sel) > 0)");
+  await expect(page.locator(".stdout").last()).toHaveText("True True");
 });
 
 test("plotScatterMatrix draws every pair and a brush in a cell selects nodes", async ({ page }) => {

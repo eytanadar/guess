@@ -1888,9 +1888,10 @@ loop=true starts over at the end; at= jumps to a time first.
 plotParallel(degree, pagerank, betweenness) draws parallel coordinates
 in the dock: one line per node across an axis per numeric node field,
 each axis scaled to its own min–max (labelled in real values). Lines
-take their node's colour, or color=field. Dragging along an axis selects
-the nodes in that range; ranges on several axes must all hold (double-
-click clears one). Pointing at a line highlights its node. With no
+take their node's colour, or color=field. Dragging along an axis draws a
+box that selects the nodes in that range and greys the other lines;
+drag the box to move it, and boxes on several axes must all hold
+(double-click clears one). Pointing at a line highlights its node. With no
 fields, the graph's numeric fields (up to 6). Draws at most 1000 nodes
 (a random sample); a brush still selects every matching node.
 

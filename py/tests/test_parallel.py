@@ -11,14 +11,15 @@ def test_parallel_one_line_per_node_with_an_axis_brush_per_field():
     assert len(rows) == 402 and all(0 <= r["_n_degree"] <= 1 for r in rows)
     assert rows[0]["_color"].startswith("#")
     views = spec["hconcat"]
-    assert len(views) == 3 and len(views[0]["layer"]) == 2 and len(views[-1]["layer"]) == 1
-    names = [v["layer"][-1]["params"][0]["name"] for v in views]
+    axes, lines = views[::2], views[1::2]                  # axis strips with lines between them
+    assert len(axes) == 3 and len(lines) == 2 and all(v["width"] < l["width"] for v in axes for l in lines)
+    names = [v["layer"][0]["params"][0]["name"] for v in axes]
     assert names == ["axis0", "axis1", "axis2"]
     # the axis is the real field (so the brush gives real values); lines use the 0..1 columns
-    assert views[0]["layer"][1]["encoding"]["y"]["field"] == "degree"
-    assert views[0]["layer"][0]["encoding"]["y2"]["field"] == "_n_indegree"
+    assert axes[0]["layer"][0]["encoding"]["y"]["field"] == "degree"
+    assert lines[0]["encoding"]["y2"]["field"] == "_n_indegree"
     assert s.run("plotParallel(degree, indegree, color=dept)")
-    assert s.rec.of("vega")[-1]["spec"]["hconcat"][0]["layer"][0]["encoding"]["color"]["field"] == "dept"
+    assert s.rec.of("vega")[-1]["spec"]["hconcat"][1]["encoding"]["color"]["condition"]["field"] == "dept"
 
 
 def test_parallel_defaults_caps_and_errors():

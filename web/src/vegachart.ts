@@ -189,8 +189,13 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
         for (const [k, v] of Object.entries<any>(value ?? {})) {
           if (k.startsWith("vl") || !fields.has(k) || !Array.isArray(v) || !v.length) continue;
           if (type === "interval" && v.length === 2 && v.every((x) => typeof x === "number")) {
-            const round = (x: number) => Number(x.toPrecision(6));
-            const [a, b] = [round(Math.min(v[0], v[1])), round(Math.max(v[0], v[1]))];
+            // 6 significant digits, rounded outward so a brush at an end keeps the end's value
+            const round = (x: number, dir: (y: number) => number) => {
+              if (!x) return 0;
+              const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 5);
+              return Number((dir(x / p) * p).toPrecision(6));
+            };
+            const [a, b] = [round(Math.min(v[0], v[1]), Math.floor), round(Math.max(v[0], v[1]), Math.ceil)];
             parts.push(`(${k} >= ${a}) & (${k} <= ${b})`);
           } else {
             const vals = v.map(lit).filter((x): x is string => x !== null);
