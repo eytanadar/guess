@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (239)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (240)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1910,6 +1910,18 @@ plotSpectrum() charts the eigenvalues of the Laplacian (or
 "adjacency", "normalized") in order, one dot each: count the zeros
 to count components; a small second eigenvalue means the network
 nearly splits in two.
+
+### `plotUpset(*sets, max=40, title=None)`
+
+plotUpset(fruit) draws an UpSet plot in the dock: how many nodes (or
+edges) have each exact combination of sets. A set is an item of a
+list field (plotUpset(fruit): one set per fruit), a true/false field,
+or a query or set of elements (plotUpset(fruit, degree > 5)). Bars on
+top count each combination (largest first, at most max=); the dots
+below show which sets make it up; bars beside count each set. Pointing
+at a bar or a column of dots highlights its elements, clicking selects
+them (shift-click adds), right-click gives the selection menu.
+Elements in none of the sets aren't counted.
 
 ### `polyominoLayout(spacing=None)`
 
@@ -6565,6 +6577,15 @@ plotParallel(degree, pagerank, betweenness)
 
 ```python
 plotScatterMatrix(degree, pagerank, betweenness)
+```
+
+**UpSet plot: combinations of sets**
+
+```python
+Node.fruit = []
+v1.fruit = ['plum', 'apple']
+v2.fruit = ['apple']
+plotUpset(fruit, degree > 5)
 ```
 
 **Remove overlaps but keep the shape (FORBID)**

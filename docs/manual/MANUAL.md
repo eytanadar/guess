@@ -759,6 +759,7 @@ changed in place (`v1.fruit.append('fig')` is an error, since it would
 slip past undo); assign a new one instead: `v1.fruit = v1.fruit + ['fig']`.
 Items are text, numbers or true/false. Lists are kept in saved sessions;
 exports (GDF, GraphML, GEXF) and `sql()` write them as text, `plum,apple`.
+`plotUpset(fruit)` (section 7.5) charts how many nodes have each combination.
 
 Colour fields compare colours, not spellings: `color == red`,
 `color == 'red'` and `color == '#FF0000'` find the same nodes, and
@@ -1689,6 +1690,28 @@ The brushed nodes are the selection like any other (`sel`): right-click
 anywhere in the chart off the marks (on a brush, an axis, the background)
 for the same menu as a selection in the graph: assign them to a variable,
 paint them, hide their labels. Tooltips wait while you drag.
+
+**UpSet plots.** `plotUpset(...)` shows how many nodes (or edges) have each
+exact combination of sets, which a Venn diagram can't show beyond three or
+four sets. A set is an item of a list field (`plotUpset(fruit)` gives one set
+per fruit), a true/false field, or any query or set of elements:
+
+```python
+Node.fruit = []
+v1.fruit = ['plum', 'apple']
+v2.fruit = ['apple']
+v3.fruit = ['plum', 'kiwi']
+plotUpset(fruit, degree > 5)
+```
+
+The bars on top count each combination, largest first (`max=40` of them).
+The dots below show which sets make it up, and the bars at the left give each
+set's size. Point at a bar or a column of dots to highlight its elements,
+click to select them (shift-click adds), and right-click for the selection
+menu. A combination built from fields stands for a query such as
+`(fruit == 'apple') & (fruit == 'plum') & (fruit != 'kiwi')`, so the menu can
+write it into code. *Analyze → Charts → UpSet plot of a list field…* asks for
+the field.
 
 `showChart(chart, title)` shows a chart from inside a script or function.
 Running the same cell again redraws its chart in place. Altair charts can be

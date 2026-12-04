@@ -103,3 +103,22 @@ test("plotScatterMatrix draws every pair and a brush in a cell selects nodes", a
   await run(page, "print(len(sel))");
   expect(Number(await page.locator(".stdout").last().innerText())).toBeGreaterThan(0);
 });
+
+test("plotUpset counts each combination of sets; its bars and dots link to the elements", async ({ page }) => {
+  await boot(page);
+  await run(page, "Node.fruit = []\nv1.fruit = ['plum', 'apple']\nv2.fruit = ['apple']\nv3.fruit = ['plum', 'kiwi']\n"
+    + "v4.fruit = ['apple', 'plum']\nplotUpset(fruit)");
+  const bars = page.locator(".vega-body").last().locator("svg .mark-rect path");
+  await expect(bars.first()).toBeVisible({ timeout: 60_000 });
+  expect(await lastError(page)).toBeNull();
+  if (process.env.SHOT) await page.locator(".vega-body").last().screenshot({ path: process.env.SHOT });
+  // the tallest bar (first): apple & plum, two nodes
+  await bars.first().hover({ force: true });
+  await expect.poll(() => hlCount(page)).toBe(2);
+  await bars.first().click({ force: true });
+  await run(page, "print(sorted(n.name for n in sel))");
+  await expect(page.locator(".stdout").last()).toHaveText("['v1', 'v4']");
+  // right-click: the selection menu, for the combination's query
+  await bars.first().click({ button: "right", force: true });
+  await expect(page.locator("#menu .menu-head")).toContainText("apple & plum (2 nodes)");
+});

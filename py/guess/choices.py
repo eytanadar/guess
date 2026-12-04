@@ -91,6 +91,7 @@ FIXED = {
     "forbidLayout.margin": [0, 2, 5, 10, 20],
     "selectionStyle.dim": [0.05, 0.15, 0.3, 0.5, 1],
     "selectionStyle.width": [1, 2, 3, 5],
+    "plotUpset.max": [10, 20, 40, 80],
     "hoverStyle.dim": [0.05, 0.15, 0.3, 0.5, 1],
     "hoverStyle.width": [1, 2.5, 4, 6],
     "alignNodes.side": ["left", "right", "center", "top", "bottom", "middle"],
@@ -118,7 +119,7 @@ NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.f
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
-              "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "treemapLayout.size", "hideOverlappingLabels.by"]
+              "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",

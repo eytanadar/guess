@@ -250,6 +250,7 @@ EXAMPLES = [
         ("Generate trees and planar graphs", "makeCompleteTree(3, 2)\nmakeRandomTree(50)\nmakeRandomPlanar(50)", "complete balanced tree random tree prufer planar apollonian triangulation generator"),
         ("Parallel coordinates of node fields", "plotParallel(degree, pagerank, betweenness)", "parallel coordinates axes brush multivariate fields chart"),
         ("Scatter-plot matrix of node fields", "plotScatterMatrix(degree, pagerank, betweenness)", "scatter plot matrix splom pairs brush correlation fields chart"),
+        ("UpSet plot: combinations of sets", "Node.fruit = []\nv1.fruit = ['plum', 'apple']\nv2.fruit = ['apple']\nplotUpset(fruit, degree > 5)", "upset sets intersections combinations list venn chart"),
         ("Remove overlaps but keep the shape (FORBID)", "forbidLayout()", "overlap overlaps remove forbid stochastic gradient keep shape noverlap prism"),
         ("Treemap of a tree", "treemapLayout(size=totaldegree)", "treemap squarified rectangles hierarchy tree nested area"),
         ("Bubble tree", "bubbleTreeLayout()", "bubble tree nested circles hierarchy radial grivet auber"),

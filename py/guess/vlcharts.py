@@ -429,7 +429,123 @@ def install(session):
                                       "tooltip": [{"field": "name", "type": "nominal"}] + [{"field": m, "type": "quantitative"} for m in names]}}}
         emit(spec, title or "Scatter matrix" + note)
 
-    for fn in (nodeData, edgeData, showChart, wordCloud, plotParallel, plotScatterMatrix):
+    def plotUpset(*sets, max=40, title=None):
+        """plotUpset(fruit) draws an UpSet plot in the dock: how many nodes (or
+        edges) have each exact combination of sets. A set is an item of a
+        list field (plotUpset(fruit): one set per fruit), a true/false field,
+        or a query or set of elements (plotUpset(fruit, degree > 5)). Bars on
+        top count each combination (largest first, at most max=); the dots
+        below show which sets make it up; bars beside count each set. Pointing
+        at a bar or a column of dots highlights its elements, clicking selects
+        them (shift-click adds), right-click gives the selection menu.
+        Elements in none of the sets aren't counted."""
+        from .model import LIST, BOOL, GSet, as_field
+        g = session.graph
+        if not sets:
+            raise GuessError("plotUpset needs sets: a list field (plotUpset(fruit)), true/false fields, "
+                             "or queries (plotUpset(dept == 'dept1', degree > 5))")
+        # each set: (name, kind, test(element) -> bool, query when in, query when out)
+        parts, kinds = [], set()
+        for i, a in enumerate(sets):
+            if isinstance(a, str) and not isinstance(a, GSet):
+                a = as_field(g, a, "plotUpset")
+            if isinstance(a, Field):
+                q = a.name if a.kind == NODE or a.name not in g.node_schema else f"Edge.{a.name}"
+                kinds.add(a.kind)
+                if a.type == LIST:
+                    counts = {}
+                    for e in a.elements():
+                        for item in a.get(e) or ():
+                            counts[item] = counts.get(item, 0) + 1
+                    for item in sorted(counts, key=lambda x: (-counts[x], str(x))):
+                        parts.append((str(item), (lambda e, f=a, it=item: it in (f.get(e) or ())),
+                                      f"{q} == {item!r}", f"{q} != {item!r}"))
+                elif a.type == BOOL:
+                    parts.append((a.name, (lambda e, f=a: f.get(e) is True), f"{q} == true", f"{q} != true"))
+                else:
+                    raise GuessError(f"plotUpset: '{a.name}' holds one value each; give a list field, a "
+                                     f"true/false field, or queries such as {a.name} == ...")
+            else:
+                els = list(elements_of(a))
+                if not els:
+                    continue
+                kinds.add(NODE if isinstance(els[0], Node) else EDGE)
+                ids = {id(e) for e in els}
+                name = str(getattr(a, "grouplabel", None) or getattr(a, "annotation", None) or f"set {i + 1}")
+                parts.append((name, (lambda e, ids=ids: id(e) in ids), None, None))
+        if len(kinds) > 1:
+            raise GuessError("plotUpset: the sets should all be nodes or all be edges")
+        if not parts:
+            raise GuessError("plotUpset: those sets are empty")
+        if len(parts) > 20:
+            raise GuessError(f"plotUpset: {len(parts)} sets is too many to read; give at most 20")
+        kind = kinds.pop() if kinds else NODE
+        key = "_nodes" if kind == NODE else "_edges"
+        elems = g._nodes_list() if kind == NODE else g._edges_list()
+        combos = {}
+        member = [[] for _ in parts]
+        for e in elems:
+            sig = tuple(k for k, p in enumerate(parts) if p[1](e))
+            for k in sig:
+                member[k].append(e._id)
+            if sig:
+                combos.setdefault(sig, []).append(e._id)
+        if not combos:
+            raise GuessError("plotUpset: no element is in any of these sets")
+        exprs = all(p[2] for p in parts)
+
+        def expr_of(sig):
+            if not exprs:
+                return None
+            return " & ".join(f"({parts[k][2] if k in sig else parts[k][3]})" for k in range(len(parts)))
+        order = sorted(combos, key=lambda sig: (-len(combos[sig]), len(sig), sig))
+        shown, note = order[:int(max)], (f" (largest {int(max)} of {len(order)} combinations)" if len(order) > int(max) else "")
+        names = [p[0] for p in parts]
+        crow, mrow, lrow = [], [], []
+        for o, sig in enumerate(shown):
+            label = " & ".join(names[k] for k in sig)
+            link = {key: combos[sig], "_expr": expr_of(sig), "label": label}
+            crow.append({"order": o, "size": len(combos[sig]), **link})
+            for k, nm in enumerate(names):
+                mrow.append({"order": o, "set": nm, "in": k in sig, **link})
+            lrow.append({"order": o, "set": names[sig[0]], "set2": names[sig[-1]], **link})
+        srow = [{"set": nm, "size": len(member[k]), key: member[k],
+                 "_expr": parts[k][2], "label": nm} for k, nm in enumerate(names)]
+        W, H = min(600, 22 * len(shown) + 20), 20 * len(names)
+        xs = {"field": "order", "type": "ordinal", "scale": {"domain": list(range(len(shown)))}, "axis": None}
+        import builtins                  # max= is the number of combinations here
+        LX = builtins.max(30, min(140, 7 * builtins.max(len(nm) for nm in names) + 12))   # room for the longest set name
+        ys = {"field": "set", "type": "nominal", "scale": {"domain": names}, "title": None,
+              "axis": {"minExtent": LX, "maxExtent": LX, "labelLimit": LX - 6, "ticks": False, "domain": False}}
+        tip = [{"field": "label", "title": "sets"}, {"field": "size", "type": "quantitative"}]
+        top = {"data": {"name": "combos"}, "width": W, "height": 130, "mark": {"type": "bar", "color": "#4c78a8"},
+               "encoding": {"x": xs, "y": {"field": "size", "type": "quantitative", "title": None,
+                                           "axis": {"minExtent": LX, "maxExtent": LX, "format": "d", "tickMinStep": 1}},
+                            "tooltip": tip}}
+        matrix = {"width": W, "height": H, "layer": [
+            {"data": {"name": "matrix"}, "mark": {"type": "circle", "size": 110, "opacity": 1},
+             "encoding": {"x": xs, "y": ys, "color": {"condition": {"test": "datum['in']", "value": "#4c78a8"}, "value": "#ccc"},
+                          "tooltip": [{"field": "label", "title": "sets"}]}},
+            {"data": {"name": "lines"}, "mark": {"type": "rule", "strokeWidth": 2, "color": "#4c78a8"},
+             "encoding": {"x": xs, "y": ys, "y2": {"field": "set2"}}}]}
+        SW = 70      # set sizes, left of the set names, growing leftward (as in UpSet)
+        sizes = {"data": {"name": "sets"}, "width": SW, "height": H, "mark": {"type": "bar", "color": "#888"},
+                 "encoding": {"y": {**ys, "axis": None},
+                              "x": {"field": "size", "type": "quantitative", "title": "set size",
+                                    "scale": {"reverse": True}, "axis": {"format": "d", "tickMinStep": 1, "tickCount": 3}},
+                              "tooltip": [{"field": "set"}, {"field": "size", "type": "quantitative"}]}}
+        spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+                "datasets": {"combos": crow, "matrix": mrow, "lines": lrow, "sets": srow},
+                # a 2 x 2 grid: (blank, combination sizes) over (set sizes, dot matrix)
+                "concat": [{"data": {"name": "sets"}, "width": SW, "height": 130, "mark": {"type": "point", "opacity": 0},
+                            "encoding": {"x": {"datum": 0, "type": "quantitative", "axis": None},
+                                         "y": {"datum": 0, "type": "quantitative", "axis": None}}},
+                           top, sizes, matrix],
+                "columns": 2, "spacing": 4,
+                "config": {"view": {"stroke": None}}}
+        emit(spec, title or "UpSet" + note)
+
+    for fn in (nodeData, edgeData, showChart, wordCloud, plotParallel, plotScatterMatrix, plotUpset):
         session.register_command(fn.__name__, fn)
 
 

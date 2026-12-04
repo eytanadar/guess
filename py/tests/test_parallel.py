@@ -45,3 +45,21 @@ def test_scatter_matrix_repeats_fields_with_one_brush():
     assert spec["spec"]["params"][0]["name"] == "brush"
     assert spec["spec"]["encoding"]["color"]["condition"]["param"] == "brush"
     assert len(spec["data"]["values"]) == 402
+
+
+def test_upset_counts_exact_combinations():
+    from tests.test_gython import ev
+    s = _s()
+    assert s.run("Node.fruit = []\nv1.fruit = ['plum', 'apple']\nv2.fruit = ['apple']\nv3.fruit = ['plum', 'kiwi']\n"
+                 "v4.fruit = ['apple', 'plum']\nNode.vip = false\nv2.vip = true\nplotUpset(fruit, vip)"), s.rec.of("error")
+    d = s.rec.of("vega")[-1]["spec"]["datasets"]
+    combos = {c["label"]: c for c in d["combos"]}
+    assert combos["apple & plum"]["size"] == 2 and combos["apple & vip"]["size"] == 1
+    assert d["combos"][0]["label"] == "apple & plum"                          # largest first
+    assert {x["set"]: x["size"] for x in d["sets"]} == {"apple": 3, "plum": 3, "kiwi": 1, "vip": 1}
+    # a combination's query finds exactly its elements
+    q = combos["apple & plum"]["_expr"]
+    assert sorted(ev(s, f"[n.name for n in {q}]")) == ["v1", "v4"]
+    assert s.run("plotUpset(fruit, degree > 5, max=2)")
+    assert "largest 2 of" in s.rec.of("vega")[-1]["title"]
+    assert not s.run("plotUpset()") and not s.run("plotUpset(name)")
