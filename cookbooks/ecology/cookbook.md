@@ -327,7 +327,7 @@ count on each link that grows with the plant's abundance.
   **Vulnerability** is a pollinator's mean number of plants (6.9).
 - **Niche overlap** is how alike two species' partners are, within each
   side (Horn's index: 0.42 for plants, 0.55 for pollinators).
-- **H2′** is how specialised the visits are, from 0 (everyone visits in
+- **H2'** is how specialised the visits are, from 0 (everyone visits in
   proportion to abundance) to 1 (each pollinator keeps to its own plants).
   It's 0.33 here: a generalised web, as you'd expect from links drawn by
   abundance alone.
@@ -338,7 +338,7 @@ since a two-mode network has no triangles), NODF and the spectral radius.
 `twoModeCentrality(kind, "betweenness")` stores betweenness normalised for
 a two-mode network, where a species can only reach the other side directly.
 
-**Pitfalls.** H2′ and niche overlap depend on sampling effort: a web
+**Pitfalls.** H2' and niche overlap depend on sampling effort: a web
 recorded for one afternoon looks more specialised than the same web
 recorded for a season. Compare webs sampled the same way.
 

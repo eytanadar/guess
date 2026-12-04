@@ -2046,7 +2046,7 @@ use(home)
   (connectance, link density, generality, vulnerability, web asymmetry,
   niche overlap), the Latapy and Robins–Alexander clustering coefficients,
   NODF and spectral radius. With `weight=` it adds interaction diversity,
-  evenness and H2′. `twoModeCentrality(kind, measure)` stores degree,
+  evenness and H2'. `twoModeCentrality(kind, measure)` stores degree,
   closeness, betweenness or clustering, normalised for each side.
 - *Nestedness.* `nestedness(kind, method=)` gives NODF, WNODF
   (`weight=`), temperature or spectral radius. `nulls=` compares the value
