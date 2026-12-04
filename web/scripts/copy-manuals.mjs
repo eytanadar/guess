@@ -71,18 +71,24 @@ export function copyCookbooks(site, { build = false } = {}) {
   return n;
 }
 
-/** Copy docs/comparison/index.html into site/manuals/comparison/. The page is
- * written as an Artifact body (no doctype or head), so wrap it into a full page. */
+export const comparisonSource = join(root, "docs", "comparison", "index.html");
+
+/** The comparison page as a full HTML page. docs/comparison/index.html is written
+ * as an Artifact body (no doctype or head), so wrap it. The dev server
+ * (vite.config.ts) serves this too, so both show the same page. */
+export function comparisonHtml() {
+  const body = readFileSync(comparisonSource, "utf8");
+  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
+    body.replace(/<\/style>/, "</style>\n</head>\n<body>") + "\n</body>\n</html>\n";
+}
+
+/** Copy the comparison page into site/manuals/comparison/. */
 export function copyComparison(site) {
-  const src = join(root, "docs", "comparison", "index.html");
-  if (!existsSync(src)) return 0;
+  if (!existsSync(comparisonSource)) return 0;
   const dest = join(site, "manuals", "comparison");
   mkdirSync(dest, { recursive: true });
-  const body = readFileSync(src, "utf8");
-  writeFileSync(join(dest, "index.html"),
-    '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
-    body.replace(/<\/style>/, "</style>\n</head>\n<body>") + "\n</body>\n</html>\n");
+  writeFileSync(join(dest, "index.html"), comparisonHtml());
   console.log(`comparison: → ${dest}`);
   return 1;
 }

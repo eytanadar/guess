@@ -1,10 +1,12 @@
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { comparisonHtml, comparisonSource } from "./scripts/copy-manuals.mjs";
 
 // The dev server serves the built manual (docs/manual/build) at /manuals/ and
 // the cookbooks (cookbooks/build) at /manuals/cookbooks/, as the deployed site
-// does (scripts/copy-manuals.mjs), so Help → Manual and Help → Cookbooks work.
+// does (scripts/copy-manuals.mjs), so Help → Manual and Help → Cookbooks work,
+// and the comparison page (docs/comparison) at /manuals/comparison/.
 const MANUAL_DIR = join(import.meta.dirname, "..", "docs", "manual", "build");
 const COOKBOOK_DIR = join(import.meta.dirname, "..", "cookbooks", "build");
 const TYPES: Record<string, string> = {
@@ -24,6 +26,18 @@ const manuals = (): Plugin => ({
         if (!found) return next();
         res.setHeader("Content-Type", name.endsWith(".md") ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8");
         createReadStream(found).pipe(res);
+        return;
+      }
+      if (path === "/comparison") {                    // as a folder, so relative links work
+        res.statusCode = 301;
+        res.setHeader("Location", "/manuals/comparison/");
+        res.end();
+        return;
+      }
+      if (path === "/comparison/" || path === "/comparison/index.html") {
+        if (!existsSync(comparisonSource)) return next();
+        res.setHeader("Content-Type", TYPES[".html"]);
+        res.end(comparisonHtml());                       // read on each request: edits show on reload
         return;
       }
       if (path === "/cookbooks" || path.startsWith("/cookbooks/")) {

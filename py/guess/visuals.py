@@ -125,7 +125,9 @@ class ConvexHull:
 
 class Legend:
     """A legend box on the display. ``l = Legend(); l.add(bob, "managers")``.
-    Legend(field[, title]) explains the current colours by a field, as legendFor does.
+    Legend(field[, title]) explains a field, exactly as legendFor does, with the
+    same encoding= ("color", "size", "width", "shape"), order= and reverse=:
+    Legend(dept, encoding="shape", order="value").
 
     Entries snapshot the look of the node, edge or hull at the time they are added.
     """
@@ -566,9 +568,11 @@ def install(session):
         return (isinstance(x, str) and g is not None and colors.parse(x) is None
                 and (x in g.node_schema or x in g.edge_schema or any(k[1] == x for k in getattr(g, "lazy_fields", {}))))
 
-    def make_legend(field=None, title=None):
+    def make_legend(field=None, title=None, encoding="color", order="auto", reverse=False):
         if field is not None:
-            return session._field_legend(field, title, "auto", "Legend")
+            return session._field_legend(field, title, "auto", "Legend", encoding, order, reverse)
+        if (encoding, order, reverse) != ("color", "auto", False):
+            raise GuessError("encoding=, order= and reverse= need a field: Legend(dept, encoding='shape')")
         lg = Legend(view, view.next_id())
         view.legends[lg._id] = lg
         view.changed()

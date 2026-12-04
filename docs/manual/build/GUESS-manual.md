@@ -1404,7 +1404,10 @@ colorBy(freq, yellow, red, transform='log')   # transforms: 'linear', 'log', 'sq
 resize(pagerank)                        # node size (or edge width) from a field
 resize(pagerank, 5, 40, transform='log')      # ... with your own sizes and transform
 labelBy(dept)                           # labels from a field
-shapeBy(dept)                           # a shape per value
+shapeBy(dept)                           # a shape per value, the most distinct shapes first
+shapeBy(dept, order=['dept3', 'dept1']) # ... which value gets which: a list, or 'value'
+shapeBy(degree)                         # a number: more sides for more (triangle to octagon)
+legendFor(degree, encoding='shape')     # a legend for the shapes: one row per step
 polygonBy(dept, 3, 8)                   # a regular polygon per value (3 to 8 sides)
 borderBy(dept)                          # a border colour per value
 legendFor(dept)                         # a legend for the current colours
@@ -8589,10 +8592,12 @@ node, biggest nodes first, then re-places labels that still collide;
 line to labels it places away from their node. Both avoid other labels,
 nodes and edges.
 
-### `Legend(field=None, title=None)`
+### `Legend(field=None, title=None, encoding='color', order='auto', reverse=False)`
 
 A legend box on the display. ``l = Legend(); l.add(bob, "managers")``.
-Legend(field[, title]) explains the current colours by a field, as legendFor does.
+Legend(field[, title]) explains a field, exactly as legendFor does, with the
+same encoding= ("color", "size", "width", "shape"), order= and reverse=:
+Legend(dept, encoding="shape", order="value").
 
 Entries snapshot the look of the node, edge or hull at the time they are added.
 
@@ -8791,11 +8796,25 @@ removeLegends() removes every legend.
 
 removeStyle(name) deletes a saved style.
 
-### `shapeBy(field)`
+### `shapeBy(field, levels=None, transform='linear', ordered=None, order='count')`
 
-shapeBy(field) gives each value of a node field its own shape (circle,
-square, rounded square, triangle, diamond, hexagon, octagon, then
-repeating), the most common value first.
+shapeBy(field) gives node shapes by a field. Categories (text, or a
+field of group numbers such as louvain_class) get the most distinct
+shapes first: circle, triangle, square, diamond, hexagon, rounded
+square, octagon, then repeating, the most common value first; past
+five, shapes get hard to tell apart, so colour is the better choice.
+Numbers get polygons with more sides for higher values: triangle,
+square, pentagon, ... up to `levels` steps (default: one per value,
+at most 6, i.e. up to an octagon), the values binned evenly after
+transform= "linear", "log", "sqrt" or "rank" (equal counts).
+ordered=true or false overrides the guess (e.g. shapeBy(kind,
+ordered=false) for 1/2 codes). For categories, order= says which
+value gets the first shape: "count" (the most common, default),
+"value" (dept2 before dept10) or a list of values, e.g.
+shapeBy(dept, order=['dept3', 'dept1']) (unlisted values follow, by
+count). legendFor(field, encoding="shape") explains them, in the same
+order with legendFor(..., order="value"). polygonBy(field) instead
+reads a whole-number field as the number of sides itself.
 
 ### `table(seq=None, *more, sort=None, descending=None)`
 
@@ -9984,6 +10003,14 @@ labelBy(dept)
 
 ```python
 shapeBy(dept)
+legendFor(dept, encoding='shape')
+```
+
+**Shapes for a number (more sides for more)**
+
+```python
+shapeBy(degree)
+legendFor(degree, encoding='shape')
 ```
 
 **Legend for a mapping**
