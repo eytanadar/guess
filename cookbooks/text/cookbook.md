@@ -1,6 +1,6 @@
 ---
 title: "GUESS for Text, Knowledge and Citation Networks"
-subtitle: "Character and word networks from text, citation analysis and main paths, co-authorship, keyword maps, document similarity and knowledge graphs"
+subtitle: "Character and word networks from text, keywords and summaries, citation analysis and main paths, co-authorship, keyword maps, document similarity and knowledge graphs"
 ---
 
 # Why networks?
@@ -12,6 +12,7 @@ networks explicit answers questions such as:
 
 - Who is at the centre of a story, and who connects its worlds?
 - What are the themes of a corpus, and how do they relate?
+- Which words and sentences carry a text, and how are words related?
 - Where did a research field come from, and how is it organised?
 
 This book assumes the Kitchen for loading, querying and drawing. Its data
@@ -102,12 +103,254 @@ furniture (*room*, *door*, *street*), and communities are weak
 (many abstracts, many speeches), with a domain stopword list and a stricter
 weight threshold.
 
+# Language networks
+
+These recipes follow Mihalcea and Radev, *Graph-Based Natural Language
+Processing and Information Retrieval* (2011): words and sentences as
+nodes, and random walks over them to rank, summarise and relate.
+
+## Find the keywords of a text (TextRank) [Basic]{.level}
+
+**You have** a text. **You want** the words it is about, which aren't simply
+the most frequent ones.
+
+::: ingredients
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `pagerank`
+:::
+
+```python
+makeFromText("scandal-in-bohemia.txt", window=2, maxTerms=300, minCount=2)
+print([n.name for n in highest(pagerank, 12)])
+print([n.name for n in highest(count, 12)])
+resize(pagerank, 4, 30)
+labelBy(label)
+```
+
+**How it works.** This is TextRank (Mihalcea and Tarau 2004): link words
+that occur within two words of each other, then rank them with PageRank. A
+word ranks high when it sits next to other high-ranking words, so names
+and set phrases rise. By PageRank the story is about *holmes, sherlock,
+adler, irene, briony, lodge, majesty*. By frequency, after *holmes*, it's
+about *man, photograph, know, street, room, door*, the furniture of any story.
+Adjacent top words are key phrases: *irene adler*, *briony lodge*.
+
+**Pitfalls.** The original TextRank keeps only nouns and adjectives, which
+needs a part-of-speech tagger; here a stopword list does that job more
+roughly, so verbs such as *see* and *cried* slip in. Add them to
+`stopwords=[...]`.
+
+**See also.** [Build a word network](#build-a-word-network-intermediate) and [Summarise a text](#summarise-a-text-intermediate).
+
+## Summarise a text [Intermediate]{.level}
+
+**You have** a long text. **You want** the few sentences that best stand
+for it, or the ones about a given topic.
+
+::: ingredients
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromSentences` · `pagerank` · `personalizedPagerank`
+:::
+
+```python
+makeFromSentences("scandal-in-bohemia.txt")
+for n in sorted(highest(pagerank, 5), key=lambda n: n.position):
+    print(n.position, n.text)
+```
+
+**How it works.** `makeFromSentences` makes one node per sentence (678
+here) and links sentences that share words. The most central sentences
+by PageRank are the summary, printed in story order. They name the cast and
+the plot: Watson passing Holmes's door, "this marriage rather simplifies
+matters", "Irene Adler is married", the photograph found behind the
+bell-pull, and Irene's farewell letter. The weight is TextRank's: shared
+words over the sentences' log lengths. `method="lexrank"` uses LexRank's
+tf-idf cosine instead (Erkan and Radev 2004), which favours short
+sentences; in a story full of dialogue, it picks lines like "Sherlock
+Holmes."
+
+To focus on one topic, restart the walk from the sentences that mention
+it (biased LexRank, Otterbacher et al. 2005). Keep to sentences of a dozen
+words or more, so the summary isn't just the seeds:
+
+```python
+about = [n for n in g.nodes if "photograph" in n.text.lower()]
+personalizedPagerank(about)
+long = [n for n in g.nodes if n.words >= 12]
+for n in sorted(highest(ppr, 5, long), key=lambda n: n.position):
+    print(n.position, n.text)
+```
+
+The result tells the photograph's story: the plan to take it, Holmes
+pulling it from behind the bell-pull, and Watson on why Holmes calls Irene
+*the* woman.
+
+**Pitfalls.** An extract is not a summary: sentences lose their context
+("he cried"), and two central sentences can say the same thing. Skip a
+sentence that is too similar to one already chosen.
+
+**See also.** [Find the keywords of a text](#find-the-keywords-of-a-text-textrank-basic) and [Link documents with similar content](#link-documents-with-similar-content-intermediate).
+
+## Is language a small world? [Intermediate]{.level}
+
+**You want** to know whether words are organised like a social network,
+tightly knit locally yet a few steps from anywhere (Ferrer i Cancho and
+Solé 2001).
+
+::: ingredients
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `averageClustering` · `averagePathLength` · `makeErdosRenyiRandom` · `fitPowerLaw`
+:::
+
+```python
+makeFromText("scandal-in-bohemia.txt", window=2, maxTerms=1000, minCount=2)
+n, C, L, p = len(g.nodes), averageClustering(), averagePathLength(), density()
+print(n, len(g.edges), round(C, 3), round(L, 2))
+print(fitPowerLaw(degree))
+makeErdosRenyiRandom(n, p)
+print(round(averageClustering(), 3), round(averagePathLength(), 2))
+```
+
+**How it works.** The word network (622 words, 863 links between words
+within two words of each other) has clustering 0.095 and average path
+length 5.4. A random network of the same size and density has clustering
+0.008, twelve times less, and path length 6.3. High clustering with short
+paths is the small-world signature. The degree tail fits a power law with
+exponent about 3 from degree 4 up, driven by hubs such as *holmes* (37
+links). Ferrer i Cancho and Solé found the same pattern, with an exponent
+near 2.7, in a corpus of 70 million words.
+
+**Variations.** Zipf's law: `makeFromText(..., maxTerms=100000, minCount=1)`
+then `fitPowerLaw(count)` fits the word-frequency distribution (exponent
+2.9 from 4 occurrences up here; Zipf's rank law with exponent 1 corresponds
+to 2).
+
+**Pitfalls.** One short story is a small sample, and the stopword list
+removes the most frequent words, which are the biggest hubs in a real
+word network. Compare against a random network of the same size every
+time; clustering means little on its own.
+
+**See also.** [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate) and [*Kitchen: Fit a power law*](GUESS-for-core.html#fit-a-power-law-intermediate).
+
+## Whose side is each word on? [Intermediate]{.level}
+
+**You have** a word network and two words that stand for opposite poles
+(*good* and *bad*, two characters, two parties). **You want** every other
+word placed between them.
+
+::: ingredients
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `harmonicScores` · `minCut`
+:::
+
+```python
+makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
+harmonicScores(holmes, adler)
+print([n.name for n in highest(hscore, 12)])
+print([n.name for n in lowest(hscore, 12)])
+colorize(hscore)
+```
+
+**How it works.** `harmonicScores(positive, negative)` holds the positive
+seeds at 1 and the negative ones at 0, and gives every other word the
+weighted average of its neighbours (a harmonic function; Zhu, Ghahramani
+and Lafferty 2003). A word's score is the chance that a random walk from
+it reaches *holmes* before *adler*. Holmes's side is Baker Street: *murmured,
+pray, answered, voice, couch, eyes, lit*. Adler's is the plot around her:
+*irene, miss, married, love, altar, years*. With seed words such as *good*
+and *excellent* against *bad* and *poor*, the same command scores
+sentiment, the semi-supervised approach that Mihalcea and Radev survey
+for polarity and subjectivity. The seeds can be lists or selections.
+
+**Variations.** `minCut(holmes, adler, capacity=weight)` splits the words
+into two camps instead of scoring them: the fewest co-occurrences you
+must cut to separate the seeds. Pang and Lee (2004) classified sentences
+as subjective or objective this way.
+
+**Pitfalls.** Words that never meet a seed's neighbourhood get no score
+(None). A hub such as *street* gets a score near the middle simply
+because it touches everything. Read the extremes, not the middle.
+
+**See also.** [How related are two words?](#how-related-are-two-words-advanced) and [Word senses with Chinese Whispers](#word-senses-with-chinese-whispers-advanced).
+
+## How related are two words? [Advanced]{.level}
+
+**You want** a distance between words that counts every route between
+them, not only the shortest one.
+
+::: ingredients
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `walkDistance` · `personalizedPagerank`
+:::
+
+```python
+makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
+walkDistance(photograph)
+print([n.name for n in lowest(commute, 8)])
+personalizedPagerank(photograph)
+for n in g.nodes:
+    n.ppr = n.ppr / n.pagerank
+print([n.name for n in highest(ppr, 8)])
+```
+
+**How it works.** `walkDistance(v)` gives every word's commute time from
+*photograph*: the expected number of steps a random walker takes to get
+there and back. `method="resistance"` gives the effective resistance,
+reading the network as an electrical circuit (Doyle and Snell 1984). Many
+routes make two words close even when no single path is short. The closest
+words are *holmes, street, man, room, adler, irene, hand*. That's a
+lesson: commute time favours hubs, because a walker reaches a hub easily
+from anywhere (von Luxburg et al. 2010).
+
+The second measure follows Hughes and Ramage (2007): a random walk that
+keeps restarting at *photograph* (personalized PageRank), divided by plain
+PageRank to cancel how central each word is anyway. It finds *letter,
+bell, dress, evening*: the photograph of Irene in evening dress, hidden
+with a letter behind the bell-pull.
+
+**Pitfalls.** On large networks commute times converge to a function of
+the two nodes' degrees alone, so they are most useful on small or sparse
+graphs. `walkDistance` works on one connected part of up to 5,000 nodes.
+
+**See also.** [Whose side is each word on?](#whose-side-is-each-word-on-intermediate) and [*Kitchen: Paths and distances*](GUESS-for-core.html#paths-and-distances-basic).
+
+## Word senses with Chinese Whispers [Advanced]{.level}
+
+**You want** the different ways a word is used, found from the company it
+keeps (word sense induction; Biemann 2006).
+
+::: ingredients
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `chineseWhispersClusters`
+:::
+
+```python
+makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
+context = hand.neighbors()
+remove([n for n in g.nodes if n not in context])
+remove(weight < 2)
+removeDisconnected()
+chineseWhispersClusters()
+for grp in groupBy(cw_class)[:4]:
+    print([n.name for n in grp][:8])
+```
+
+**How it works.** Keep only the words that share a sentence with *hand*,
+dropping *hand* itself, and cluster what's left. Without the word in the
+middle, its contexts fall apart into groups, one per use. Chinese Whispers
+suits this: it is fast, needs no number of clusters, and leaves small
+groups small. In one story, the uses are scenes: the photograph found
+by Holmes's hand, the fire alarm (*fire, room, rushed, cry, raise*), and
+the masked visitor (*face, mask, visitor, strange*). Over a corpus, the
+same procedure separates senses, such as *bank* the river from *bank* the
+money.
+
+**Pitfalls.** Clusters depend on the threshold `remove(weight < 2)`:
+lower keeps more words and merges uses, higher leaves fragments.
+Run it on a few thresholds before trusting a split.
+
+**See also.** [Build a word network](#build-a-word-network-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+
 # Citation networks
 
 ## Explore a citation network [Basic]{.level}
 
 ::: ingredients
-**Ingredients:** `vis-papers.gdf` · `indegree` · `pagerank` · `generation`
+**Ingredients:** `vis-papers.gdf` · `indegree` · `pagerank` · `generation` · `hub` · `authority`
 :::
 
 ```python
@@ -127,6 +370,24 @@ spring heuristic rank highest. `generation` is each paper's topological
 level, counting back through chains of citation.
 `removeDisconnected()` drops the 265 papers with no citation links to the
 rest of the set.
+
+**Variations.** Hubs and authorities (HITS; Kleinberg 1999) separate the
+two jobs a paper can do:
+
+```python
+for n in highest(hub, 5): print(n.outdegree, n.label, n.title[:50])
+for n in highest(authority, 5): print(n.indegree, n.label, n.title[:50])
+```
+
+A good hub cites good authorities, and a good authority is cited by good
+hubs. The hubs are surveys that cite the classics: Gibson et al.'s 2012
+survey of layout techniques (51 references in the set), Kwon et al. 2017,
+and Kobourov's two overviews of force-directed drawing (one a chapter of
+Tamassia's handbook).
+The authorities are those classics: Fruchterman and Reingold, Kamada and
+Kawai, Eades, Di Battista et al. and Davidson and Harel. PageRank blends
+the two roles into one score; HITS keeps them apart, which is how to find
+the best reading list (a hub) on a topic.
 
 ## Cumulative advantage [Intermediate]{.level}
 

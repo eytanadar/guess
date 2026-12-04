@@ -212,6 +212,72 @@ def install(session):
               + (f"; never found: {', '.join(missing[:8])}" if missing else ""))
 
     @cmd
+    def makeFromSentences(filename, method="textrank", threshold=0.1, by="sentence", stopwords=None):
+        """makeFromSentences("article.txt") builds a sentence network, as
+        TextRank (Mihalcea and Tarau 2004) and LexRank (Erkan and Radev 2004) do
+        for summaries: one node per sentence (by="paragraph" or "line" for
+        other units), linked when they share words (common words and
+        stopwords=[...] left out). The weight is
+          "textrank"  the number of shared words / (log length + log length),
+                      the default; long, content-rich sentences come out on top
+          "lexrank"   the cosine of their tf-idf word vectors (0 to 1); short
+                      sentences can score high, e.g. lines of dialogue
+        Pairs less similar than threshold (0.1) are not linked. Nodes get
+        `text`, `position` (0 for the first sentence) and `words`. The
+        sentences with the highest pagerank are a summary; personalizedPagerank
+        of the sentences about a topic gives a summary focused on it."""
+        with open(filename, encoding="utf-8", errors="replace") as fh:
+            units = split_units(fh.read(), by)
+        if not units:
+            raise GuessError(f"{filename} has no text")
+        stop = STOPWORDS | {str(w).lower() for w in (stopwords or [])}
+        bags = []
+        for u in units:
+            bag = {}
+            for w in _WORD.findall(u):
+                lw = w.lower().strip("'’-")
+                if len(lw) > 2 and lw not in stop:
+                    bag[lw] = bag.get(lw, 0) + 1
+            bags.append(bag)
+        if method not in ("textrank", "lexrank"):
+            raise GuessError('method should be "textrank" or "lexrank"')
+        vocab = {w: i for i, w in enumerate(sorted({w for b in bags for w in b}))}
+        X = np.zeros((len(units), max(1, len(vocab))))
+        for i, b in enumerate(bags):
+            for w, c in b.items():
+                X[i, vocab[w]] = c
+        if method == "lexrank":
+            X *= np.log(len(units) / np.maximum((X > 0).sum(axis=0), 1))     # tf x idf
+            X /= np.maximum(np.linalg.norm(X, axis=1), 1e-12)[:, None]
+        else:
+            X = (X > 0).astype(float)
+            loglen = np.log([max(len(u.split()), 2) for u in units])
+        t = float(threshold)
+        gr = g()
+        gr.clear()
+        gr.addNodeField("text", STRING, None)
+        gr.addNodeField("position", INT, 0)
+        gr.addNodeField("words", INT, 0)
+        if "weight" not in gr.edge_schema:
+            gr.addEdgeField("weight", DOUBLE, 1.0)
+        for i, u in enumerate(units):
+            n = gr.addNode(f"s{i + 1}")
+            words = u.split()
+            n.label = " ".join(words[:6]) + ("…" if len(words) > 6 else "")
+            n.text, n.position, n.words = " ".join(words), i, len(words)
+        for start in range(0, len(units), 500):        # blocks of rows keep memory small on long texts
+            S = X[start:start + 500] @ X.T
+            if method == "textrank":
+                S = S / (loglen[start:start + 500, None] + loglen[None, :])
+            for a, b in zip(*np.nonzero(S >= t)):
+                j = start + a
+                if j < b:
+                    gr.addUndirectedEdge(f"s{j + 1}", f"s{b + 1}", weight=round(float(S[a, b]), 4))
+        layout()
+        print(f"{len(units)} sentences, {len(gr._edges)} links (similarity at least {t:g}); "
+              "highest(pagerank, 5) are the most central")
+
+    @cmd
     def makeFromTwoMode(filename, a=None, b=None, weight=None):
         """makeFromTwoMode("paper-authors.csv", "paper", "author") reads a table
         with one row per pair (a paper and one of its authors, a gene and one

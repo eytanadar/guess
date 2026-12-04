@@ -2004,6 +2004,32 @@ statsOverTime(born, steps=6)              # densification as the fire spreads
 makeFromGDF("sample.gdf")                 # back to the sample graph
 ```
 
+**Methods for text and random walks.** From Mihalcea and Radev,
+*Graph-Based Natural Language Processing and Information Retrieval* (2011):
+
+- `makeFromSentences(file)`: one node per sentence (`text`, `position`,
+  `words`), linked when sentences share words. The weight is TextRank's
+  overlap (the default) or LexRank's tf-idf cosine (`method="lexrank"`).
+  The sentences with the highest `pagerank` summarise the text;
+  `personalizedPagerank` of the sentences on a topic focuses the summary.
+- `harmonicScores(positive, negative)`: holds the positive nodes at 1 and
+  the negative ones at 0, and gives every other node the weighted average
+  of its neighbours: the chance that a random walk from it reaches a positive
+  node first (Zhu, Ghahramani and Lafferty 2003). Seed words give every
+  word a sentiment; two characters, every word a side. Stored in `hscore`.
+- `walkDistance(v)`: the commute time (expected steps there and back) from
+  v to every node, or `method="resistance"`, the effective resistance with
+  each edge as a resistor of 1/weight. It counts every route, not just
+  the shortest. Up to 5,000 connected nodes.
+
+```{.python .norun}
+makeFromSentences("story.txt")
+for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
+makeFromText("story.txt", by="sentence")
+harmonicScores(holmes, adler)             # which words lean to which character
+walkDistance(photograph)
+```
+
 ## 7.8 networkx from the console
 
 networkx is loaded with GUESS, so any of its algorithms is one line away.
@@ -3011,6 +3037,13 @@ pressed tool is drawn in the accent colour.
   lens is on. `excentricLens(radius=80,
   autoSize=true)` turns it on from code; with `autoSize` it grows over sparse
   areas and shrinks over dense ones.
+- **Pause display** (*View → Pause display*, or `pauseDisplay()`): stops
+  updating the graph view while you work on a large graph. Layouts stop
+  animating and nothing is redrawn; the console works as usual. Resume (the
+  button over the view, or `pauseDisplay(false)`) sends everything that
+  changed in one go and fits the view if a layout asked to. On a
+  20,000-node graph this makes a layout about 10% faster, and keeps the page
+  responsive while it runs.
 - **Fisheye lens** (the toolbar's Fisheye button, *View → Fisheye lens*, or
   `fisheyeLens()`): a graphical
   fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
@@ -4716,6 +4749,19 @@ group's most connected member. Prints the largest `count` groups and
 returns a row per group, largest first; a dense, isolated group of
 entities that should be unrelated is a classic red flag.
 
+### `harmonicScores(positive, negative, weight='weight', name='hscore')`
+
+harmonicScores(positive, negative) learns from a few labelled nodes
+(Zhu, Ghahramani and Lafferty 2003): the positive nodes are held at 1,
+the negative ones at 0, and every other node gets the weighted average
+of its neighbours. A node's score is the chance that a random walk from
+it reaches a positive node before a negative one, so it says how far
+each node leans to each side; e.g. seed words "good" and "bad" in a
+word network give every other word a sentiment. Directions are
+ignored; weight= names the edge weights. Nodes in parts of the graph
+with no seed get no score (None). Stored in hscore (name=...);
+returns the field.
+
 ### `help(obj=None)`
 
 help() opens the help browser (searchable commands and examples; also
@@ -5145,6 +5191,22 @@ A Pajek project (.paj) loads its first network (network=2 or
 network="name" picks another) and each partition (INTEGER field) and
 vector (DOUBLE field) with one value per vertex.
 
+### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
+
+makeFromSentences("article.txt") builds a sentence network, as
+TextRank (Mihalcea and Tarau 2004) and LexRank (Erkan and Radev 2004) do
+for summaries: one node per sentence (by="paragraph" or "line" for
+other units), linked when they share words (common words and
+stopwords=[...] left out). The weight is
+  "textrank"  the number of shared words / (log length + log length),
+              the default; long, content-rich sentences come out on top
+  "lexrank"   the cosine of their tf-idf word vectors (0 to 1); short
+              sentences can score high, e.g. lines of dialogue
+Pairs less similar than threshold (0.1) are not linked. Nodes get
+`text`, `position` (0 for the first sentence) and `words`. The
+sentences with the highest pagerank are a summary; personalizedPagerank
+of the sentences about a topic gives a summary focused on it.
+
 ### `makeFromSimilarity(filename, count=5, threshold=None, method='cosine', id=None, columns=None, features=None, values=None, mutual=False)`
 
 makeFromSimilarity("profiles.csv") links each row of a feature table
@@ -5529,6 +5591,16 @@ the boolean field pathfinder (name= another); showOnly(pathfinder)
 shows the backbone. Returns the kept edges. The default (r = infinity,
 any number of steps, undirected) is fast on any size; other settings
 compare all paths and handle up to 1000 nodes.
+
+### `pauseDisplay(on=True)`
+
+pauseDisplay() stops sending changes to the graph view while you work
+on a large graph: layouts stop animating (they run faster and send
+nothing until they finish), and colouring, sizing and filtering update
+nothing on screen. The console works as usual. pauseDisplay(false), or
+the Resume button over the view, sends everything that changed in one
+go and fits the view if a layout asked to. View → Pause display
+toggles it.
 
 ### `pauseMessages()`
 
@@ -6058,6 +6130,21 @@ useModel(provider, model) picks the language model: provider is
 OpenAI-compatible server, with url= its address, e.g.
 "http://localhost:8080/v1"). Without a model, the provider's first
 one (if it has one we can name). E.g. useModel("ollama", "llama3.2").
+
+### `walkDistance(source, method='commute', weight='weight', name=None)`
+
+walkDistance(v) measures how far every node is from v for a random
+walker, counting every route rather than only the shortest (the
+electrical view of random walks, Doyle and Snell 1984):
+  "commute"     the expected number of steps to walk from v to the node
+                and back (the default)
+  "resistance"  the effective resistance between them, treating each
+                edge as a resistor of 1/weight; commute time is this
+                times the total weight x 2
+Two nodes joined by many routes are close even when no single path is
+short, which makes it a semantic distance in word networks. Directions
+are ignored. Nodes the walker can't reach get None. Stored in a field
+named after the method (name=...); returns the field.
 
 ### `wordCloud(field, count=80, stopwords=None, minLength=3)`
 
@@ -9550,6 +9637,14 @@ optimizeLabels(2)
 constantLabelSize()
 ```
 
+**Pause the display on a big graph**
+
+```python
+pauseDisplay()
+forceAtlas2Layout()
+pauseDisplay(false)
+```
+
 **Fisheye lens (focus + context)**
 
 ```python
@@ -9932,6 +10027,27 @@ showOnly(pathfinder(weight))
 
 ```python
 generalizedCore('sum', weight=weight)
+```
+
+**Summarize a text (TextRank, LexRank)**
+
+```python
+makeFromSentences('article.txt')
+for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
+```
+
+**Spread labels from a few seed nodes**
+
+```python
+harmonicScores(good, bad)
+colorize(hscore)
+```
+
+**Random-walk distance from a node**
+
+```python
+walkDistance(v1)
+colorize(commute)
 ```
 
 **Signed network: k balanced groups**

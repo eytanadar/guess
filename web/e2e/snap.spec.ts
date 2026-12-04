@@ -12,6 +12,9 @@ const CMDS = [
   "c = cascadesFromEvents(infected_at, 2)",
   "bigclamClusters(count=4)", "showOverlaps(bigclam_classes)", "cesnaClusters([club], count=3)", "codaClusters(count=3)",
   "sharedItemGroups(club)", "Edge.sign = 1\nsignedTriads()",
+  // random-walk and text methods (Mihalcea and Radev), also numpy-only
+  "harmonicScores(g.nodes[0], g.nodes[33])", "walkDistance(g.nodes[0])", "walkDistance(g.nodes[0], 'resistance')",
+  "open('t.txt', 'w').write('Graphs model language. Language graphs link words. Walks rank graphs.')\nmakeFromSentences('t.txt')",
 ];
 test("every SNAP-derived command runs in the browser build (32-bit numpy)", async ({ page }) => {
   test.setTimeout(400000);

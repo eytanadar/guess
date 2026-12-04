@@ -2004,6 +2004,32 @@ statsOverTime(born, steps=6)              # densification as the fire spreads
 makeFromGDF("sample.gdf")                 # back to the sample graph
 ```
 
+**Methods for text and random walks.** From Mihalcea and Radev,
+*Graph-Based Natural Language Processing and Information Retrieval* (2011):
+
+- `makeFromSentences(file)`: one node per sentence (`text`, `position`,
+  `words`), linked when sentences share words. The weight is TextRank's
+  overlap (the default) or LexRank's tf-idf cosine (`method="lexrank"`).
+  The sentences with the highest `pagerank` summarise the text;
+  `personalizedPagerank` of the sentences on a topic focuses the summary.
+- `harmonicScores(positive, negative)`: holds the positive nodes at 1 and
+  the negative ones at 0, and gives every other node the weighted average
+  of its neighbours: the chance that a random walk from it reaches a positive
+  node first (Zhu, Ghahramani and Lafferty 2003). Seed words give every
+  word a sentiment; two characters, every word a side. Stored in `hscore`.
+- `walkDistance(v)`: the commute time (expected steps there and back) from
+  v to every node, or `method="resistance"`, the effective resistance with
+  each edge as a resistor of 1/weight. It counts every route, not just
+  the shortest. Up to 5,000 connected nodes.
+
+```{.python .norun}
+makeFromSentences("story.txt")
+for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
+makeFromText("story.txt", by="sentence")
+harmonicScores(holmes, adler)             # which words lean to which character
+walkDistance(photograph)
+```
+
 ## 7.8 networkx from the console
 
 networkx is loaded with GUESS, so any of its algorithms is one line away.

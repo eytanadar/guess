@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (204)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (207)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -820,6 +820,19 @@ group's most connected member. Prints the largest `count` groups and
 returns a row per group, largest first; a dense, isolated group of
 entities that should be unrelated is a classic red flag.
 
+### `harmonicScores(positive, negative, weight='weight', name='hscore')`
+
+harmonicScores(positive, negative) learns from a few labelled nodes
+(Zhu, Ghahramani and Lafferty 2003): the positive nodes are held at 1,
+the negative ones at 0, and every other node gets the weighted average
+of its neighbours. A node's score is the chance that a random walk from
+it reaches a positive node before a negative one, so it says how far
+each node leans to each side; e.g. seed words "good" and "bad" in a
+word network give every other word a sentiment. Directions are
+ignored; weight= names the edge weights. Nodes in parts of the graph
+with no seed get no score (None). Stored in hscore (name=...);
+returns the field.
+
 ### `help(obj=None)`
 
 help() opens the help browser (searchable commands and examples; also
@@ -1248,6 +1261,22 @@ intervals like [5-10,12-*] become ranges for showTime and rcontains.
 A Pajek project (.paj) loads its first network (network=2 or
 network="name" picks another) and each partition (INTEGER field) and
 vector (DOUBLE field) with one value per vertex.
+
+### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
+
+makeFromSentences("article.txt") builds a sentence network, as
+TextRank (Mihalcea and Tarau 2004) and LexRank (Erkan and Radev 2004) do
+for summaries: one node per sentence (by="paragraph" or "line" for
+other units), linked when they share words (common words and
+stopwords=[...] left out). The weight is
+  "textrank"  the number of shared words / (log length + log length),
+              the default; long, content-rich sentences come out on top
+  "lexrank"   the cosine of their tf-idf word vectors (0 to 1); short
+              sentences can score high, e.g. lines of dialogue
+Pairs less similar than threshold (0.1) are not linked. Nodes get
+`text`, `position` (0 for the first sentence) and `words`. The
+sentences with the highest pagerank are a summary; personalizedPagerank
+of the sentences about a topic gives a summary focused on it.
 
 ### `makeFromSimilarity(filename, count=5, threshold=None, method='cosine', id=None, columns=None, features=None, values=None, mutual=False)`
 
@@ -2172,6 +2201,21 @@ useModel(provider, model) picks the language model: provider is
 OpenAI-compatible server, with url= its address, e.g.
 "http://localhost:8080/v1"). Without a model, the provider's first
 one (if it has one we can name). E.g. useModel("ollama", "llama3.2").
+
+### `walkDistance(source, method='commute', weight='weight', name=None)`
+
+walkDistance(v) measures how far every node is from v for a random
+walker, counting every route rather than only the shortest (the
+electrical view of random walks, Doyle and Snell 1984):
+  "commute"     the expected number of steps to walk from v to the node
+                and back (the default)
+  "resistance"  the effective resistance between them, treating each
+                edge as a resistor of 1/weight; commute time is this
+                times the total weight x 2
+Two nodes joined by many routes are close even when no single path is
+short, which makes it a semantic distance in word networks. Directions
+are ignored. Nodes the walker can't reach get None. Stored in a field
+named after the method (name=...); returns the field.
 
 ### `wordCloud(field, count=80, stopwords=None, minLength=3)`
 
@@ -6054,6 +6098,27 @@ showOnly(pathfinder(weight))
 
 ```python
 generalizedCore('sum', weight=weight)
+```
+
+**Summarize a text (TextRank, LexRank)**
+
+```python
+makeFromSentences('article.txt')
+for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
+```
+
+**Spread labels from a few seed nodes**
+
+```python
+harmonicScores(good, bad)
+colorize(hscore)
+```
+
+**Random-walk distance from a node**
+
+```python
+walkDistance(v1)
+colorize(commute)
 ```
 
 **Signed network: k balanced groups**

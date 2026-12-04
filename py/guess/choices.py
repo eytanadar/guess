@@ -84,6 +84,9 @@ FIXED = {
     "makeFromRDF.format": ["turtle", "nt", "xml"],
     "makeFromSimilarity.method": ["cosine", "correlation", "jaccard", "euclidean"],
     "makeFromText.by": ["paragraph", "sentence", "line"],
+    "makeFromSentences.method": ["textrank", "lexrank"],
+    "makeFromSentences.by": ["sentence", "paragraph", "line"],
+    "walkDistance.method": ["commute", "resistance"],
     "makeFromURL.format": None,                       # filled from the loaders' extensions below
     "netHOPs.hulls": ["hull", "blob", "bubble"],
     "useModel.provider": ["anthropic", "openai", "ollama", "lmstudio", "custom"],
@@ -110,7 +113,8 @@ NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.f
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
-              "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign"]
+              "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
+              "harmonicScores.weight", "walkDistance.weight"]
 
 
 def _fields(session, kind):
