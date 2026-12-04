@@ -724,6 +724,11 @@ body.app .view-col { flex: 1 1 auto; }
 .ask-dialog p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .ask-label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .ask-label input { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--console-bg); color: var(--text); }
+.files-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
+.files-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.files-list li code { flex: 1; overflow-wrap: anywhere; }
+.files-list .files-size, .files-list .files-empty { color: var(--muted); }
+.files-list button { font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .ask-actions button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .ask-actions .primary { border-color: var(--accent); }

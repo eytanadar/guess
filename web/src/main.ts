@@ -2682,7 +2682,7 @@ async function freshStart(confirmFirst = true) {
   if (confirmFirst && !window.confirm(
     "Start fresh?\n\nThis clears what GUESS has saved in this browser: the autosaved session, " +
     "your command history, settings (theme, tips, editor mode) and panel sizes. " +
-    "Files you've downloaded aren't touched. The page reloads with the sample graph.")) return;
+    "Files uploaded this session are removed; files you've downloaded aren't touched. The page reloads with the sample graph.")) return;
   wiping = true;
   clearTimeout(saveTimer);
   await new Promise<void>((resolve) => {
@@ -2699,6 +2699,62 @@ async function freshStart(confirmFirst = true) {
   location.replace(pageUrl());               // no ?load, #s= or ?fresh: a clean start
 }
 $("#fresh-start").addEventListener("click", () => void freshStart());
+
+/** File → Files…: upload documents for this session (kept in memory only, gone on
+ *  reload or Start fresh), list them and remove them. Uploading doesn't open them. */
+function filesDialog() {
+  const dlg = document.createElement("dialog");
+  dlg.className = "ask-dialog files-dialog";
+  dlg.innerHTML = `<h3>Files</h3>
+    <p>Files for this session, read by name, e.g. <code>makeFromSentences("notes.txt")</code> or
+    <code>open("notes.txt").read()</code>. They stay in this tab only: reloading or File → Start fresh removes them.</p>
+    <ul class="files-list"></ul>
+    <div class="ask-actions"><input type="file" multiple hidden />
+    <button type="button" class="files-upload">Upload…</button><button type="button" class="primary files-close">Close</button></div>`;
+  const list = dlg.querySelector<HTMLUListElement>(".files-list")!;
+  const input = dlg.querySelector<HTMLInputElement>("input[type=file]")!;
+  const show = (files: { name: string; size: number }[]) => {
+    list.replaceChildren();
+    if (!files.length) {
+      const li = document.createElement("li");
+      li.className = "files-empty";
+      li.textContent = "No files yet.";
+      list.append(li);
+    }
+    for (const f of files.sort((a, b) => a.name.localeCompare(b.name))) {
+      const li = document.createElement("li");
+      const name = document.createElement("code");
+      name.textContent = f.name;
+      const size = document.createElement("span");
+      size.className = "files-size";
+      size.textContent = f.size < 1024 ? `${f.size} B` : f.size < 1048576 ? `${(f.size / 1024).toFixed(1)} kB` : `${(f.size / 1048576).toFixed(1)} MB`;
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.textContent = "Remove";
+      rm.title = `Delete ${f.name} from this session`;
+      rm.onclick = async () => show(await request((id) => ({ type: "files", id, remove: f.name })));
+      li.append(name, size, rm);
+      list.append(li);
+    }
+  };
+  const refresh = async () => show(await request((id) => ({ type: "files", id })));
+  input.onchange = async () => {
+    for (const file of Array.from(input.files ?? [])) {
+      const name = file.name.replace(/[^\w.\-]/g, "_");
+      const data = new Uint8Array(await file.arrayBuffer());
+      await request((id) => ({ type: "writeFile", id, name, data }));
+    }
+    input.value = "";
+    await refresh();
+  };
+  dlg.querySelector<HTMLButtonElement>(".files-upload")!.onclick = () => input.click();
+  dlg.querySelector<HTMLButtonElement>(".files-close")!.onclick = () => dlg.close();
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  void refresh();
+}
+$("#files").addEventListener("click", filesDialog);
 if (params.has("fresh")) void freshStart(false);
 
 async function restoreAutosave(): Promise<boolean> {

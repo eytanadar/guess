@@ -26,10 +26,15 @@ type Py = {
     createLazyFile(parent: string, name: string, url: string, canRead: boolean, canWrite: boolean): unknown;
     analyzePath(p: string): { exists: boolean };
     unlink(p: string): void;
+    readdir(p: string): string[];
+    stat(p: string): { size: number; mode: number };
+    isFile(mode: number): boolean;
   };
 };
 
 let py: Py | null = null;
+/** files in /data that come with the app (samples, cookbook datasets), left out of the Files list */
+const bundled = new Set<string>(["autosave.guess", "shared.guess"]);
 let session: any = null;
 const queue: ToWorker[] = [];
 
@@ -51,10 +56,12 @@ async function init(msg: Extract<ToWorker, { type: "init" }>) {
   py.FS.mkdirTree("/data");
   for (const [name, text] of Object.entries(msg.data)) {
     py.FS.writeFile(`/data/${name}`, text);
+    bundled.add(name);
   }
   // the cookbooks' datasets: listed now, downloaded the first time they're read
   for (const [name, url] of Object.entries(msg.lazy ?? {})) {
     if (!py.FS.analyzePath(`/data/${name}`).exists) py.FS.createLazyFile("/data", name, url, true, false);
+    bundled.add(name);
   }
   let interruptible = false;
   if (msg.interrupt) {
@@ -391,6 +398,17 @@ json.dumps(__ai.request(session, json.loads(__q)))`) as string;
       py!.FS.writeFile(`/data/${msg.name}`, msg.data);
       post({ type: "reply", id: msg.id, value: `/data/${msg.name}` });
       break;
+    case "files": {
+      const fs = py!.FS;
+      if (msg.remove && !bundled.has(msg.remove) && fs.analyzePath(`/data/${msg.remove}`).exists) {
+        fs.unlink(`/data/${msg.remove}`);
+      }
+      const files = fs.readdir("/data")
+        .filter((n) => !bundled.has(n) && fs.isFile(fs.stat(`/data/${n}`).mode))
+        .map((name) => ({ name, size: fs.stat(`/data/${name}`).size }));
+      post({ type: "reply", id: msg.id, value: files });
+      break;
+    }
   }
 }
 

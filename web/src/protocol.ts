@@ -329,6 +329,8 @@ export type ToWorker =
   /** the last click on the graph, in graph coordinates */
   | { type: "click"; x: number; y: number }
   | { type: "writeFile"; id: number; name: string; data: Uint8Array }
+  /** the files uploaded or written this session (not the bundled datasets), after removing `remove` */
+  | { type: "files"; id: number; remove?: string }
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
