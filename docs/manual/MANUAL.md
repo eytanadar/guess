@@ -84,6 +84,12 @@ session, the history, your settings) and starts again with the sample graph.
 The data files used by the GUESS cookbooks are there too: open them by name,
 e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.
 
+*File → Files…* holds documents for the session: upload a text, a table or
+an image without opening it as a graph, then read it by name
+(`makeFromSentences("notes.txt")`, `open("notes.txt").read()`). The dialog
+lists what you've uploaded or written and removes files. They're kept in the
+tab's memory only: reloading the page or *Start fresh* removes them.
+
 If you want to run your own copy, on a laptop with no network or on your
 group's web server, see [Deploying GUESS](#deploying-guess).
 
@@ -1054,6 +1060,13 @@ rest look alike. By default `bestLayout` tries
 `sgdLayout` and `circleLayout`. Edges count as straight lines between node
 centres.
 
+Each layout it tries is kept as a saved state, named after the layout. In the
+table it prints, hovering over a row previews that layout: the nodes move
+there and the view follows, on the display only. Moving off the table goes
+back to the current layout. Clicking a row loads it (`morph(...)`). Other
+tables whose rows stand for saved states (`compareGraphs`, `statsOverTime`
+over states, `trackCommunities`) preview the same way.
+
 ```python
 layoutStats()                                       # this drawing
 bestLayout()                                        # try the usual seven, keep the best
@@ -1112,6 +1125,14 @@ gemLayout()
 
 Use `centerAfterLayout(false)` if you'd rather the view didn't re-centre
 after every layout.
+
+Force-directed layouts (frLayout, forceAtlas2Layout, springLayout, kkLayout,
+drlLayout and the like) push small components away from the rest, often
+leaving a wide empty margin. When they finish, each smaller component slides
+straight back towards the centre of the largest, nearest first, until it is
+about to touch a node already there. Components with a fixed node stay put.
+`pullComponents(false)` turns this off; `binPackLayout()` packs components
+side by side instead.
 
 ![louvainClusters(); colorize(louvain_class); resize(pagerank, 6, 40); forceAtlas2Layout(linLog=true, preventOverlap=true)](img/fa2.png){width=80%}
 

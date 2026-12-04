@@ -442,6 +442,7 @@ class _Layouts:
         self.session = session
         self.graph = session.graph
         self.center_after = True
+        self.pull = True                    # pull drifting components back in (pullComponents)
 
     # the continuous layout, if one is running (see loop); kept on the session so
     # the other _Layouts (Graphviz, ELK, igraph) stop it too when they start
@@ -527,12 +528,15 @@ class _Layouts:
             else:
                 s.emit({"type": "center", "nodes": [], "edges": []})
 
-    def apply(self, snap, pos):
+    def apply(self, snap, pos, pull=False):
+        if pull and self.pull:
+            pos = _pull_components(snap, pos)
         snap.write(pos)
         self.finish()
 
-    def run(self, snap, gen):
-        """Drive a layout generator; see module docstring."""
+    def run(self, snap, gen, pull=True):
+        """Drive a layout generator; see module docstring. pull: afterwards, move
+        components that drifted away back towards the largest (pullComponents)."""
         s = self.session
         best = snap.pos
         interval = 1 / 30
@@ -555,6 +559,8 @@ class _Layouts:
                     s.tick()
         finally:
             snap.write(best)
+        if pull and self.pull:
+            snap.write(_pull_components(snap, best))
         self.finish()
 
 
@@ -2371,6 +2377,56 @@ def _binpack_positions(snap, rescale=True):
     return P
 
 
+def _pull_components(snap, P):
+    """Slide each smaller component straight towards the centre of the largest,
+    nearest first, until one more step would bring one of its nodes within a gap
+    of a node already in place (the largest component's, or one moved before it).
+    Collisions are checked on a grid of cells about a gap wide. Components with a
+    fixed node stay; a component only ever moves closer."""
+    comps = snap.components
+    if len(comps) <= 1:
+        return P
+    P = np.array(P, float, copy=True)
+    sz = snap.size
+    cell = max(10.0, 2 * float(np.median(sz.max(1)))) + float(sz.max())
+    C = P + sz / 2                                            # node centres
+    occupied = set()
+
+    def keys(Q):
+        ij = np.floor(Q / cell).astype(np.int64)
+        return (ij[..., 0] * 1000003 + ij[..., 1]).ravel().tolist()
+
+    def occupy(c):
+        ij = np.floor(C[c] / cell).astype(np.int64)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                occupied.update(((ij[:, 0] + dx) * 1000003 + ij[:, 1] + dy).tolist())
+    comps = [np.asarray(c) for c in comps]
+    centre = C[comps[0]].mean(0)
+    occupy(comps[0])
+    rest = []
+    for c in comps[1:]:
+        if snap.fixed[c].any():
+            occupy(c)
+        else:
+            rest.append((float(np.hypot(*(C[c].mean(0) - centre))), c))
+    rest.sort(key=lambda t: t[0])
+    for d0, c in rest:
+        if d0 > cell:
+            u = (C[c].mean(0) - centre) / d0
+            t = np.linspace(d0, 0.0, min(2000, int(d0 / (cell / 2)) + 2))   # outward to inward
+            shift = (t[:, None] - d0) * u                                    # (K, 2)
+            Q = C[c][None, :, :] + shift[:, None, :]                         # (K, |c|, 2)
+            hit = np.fromiter((k in occupied for k in keys(Q)), bool, Q.shape[0] * Q.shape[1])
+            hit = hit.reshape(Q.shape[0], Q.shape[1]).any(1)
+            stop = int(np.argmax(hit)) if hit.any() else len(t)              # first collision going in
+            if stop > 1:
+                P[c] += shift[stop - 1]
+                C[c] += shift[stop - 1]
+        occupy(c)
+    return P
+
+
 # --------------------------------------------------------------------------
 # Commands
 # --------------------------------------------------------------------------
@@ -2742,6 +2798,17 @@ def install(session):
         lay.center_after = bool(state)
 
     @cmd
+    def pullComponents(state=True):
+        """pullComponents(false) stops force-directed layouts (frLayout,
+        forceAtlas2Layout, springLayout, kkLayout, …) from pulling small
+        components back towards the largest one when they finish; by default
+        each drifts straight back towards its centre until it nearly touches
+        something, so no big empty space is left. pullComponents() turns it on
+        again."""
+        lay.pull = bool(state)
+        session.emit({"type": "ui", "op": "pullComponents", "on": lay.pull})
+
+    @cmd
     def randomLayout(width=None, height=None):
         """randomLayout() places nodes at random in a 1000 x 1000 area;
         randomLayout(width, height) uses a width x height area."""
@@ -3093,7 +3160,7 @@ def install(session):
         """noverlapLayout() nudges nodes apart until none overlap (Gephi's Noverlap):
         each node is treated as a disc of ratio x its size plus margin."""
         s = lay.snap()
-        lay.run(s, _noverlap_gen(s, rng(0), float(margin), float(ratio)))
+        lay.run(s, _noverlap_gen(s, rng(0), float(margin), float(ratio)), pull=False)
 
     @cmd
     def treeLayout(root=None, horizontal=False, spacing=None):
@@ -3114,7 +3181,7 @@ def install(session):
         """labelAdjustLayout() moves nodes just enough that nodes and their
         visible labels stop overlapping (Gephi's Label Adjust)."""
         s = lay.snap()
-        lay.run(s, _label_adjust_gen(s, rng(0), float(margin)))
+        lay.run(s, _label_adjust_gen(s, rng(0), float(margin)), pull=False)
 
     @cmd
     def ringMove(node, index):

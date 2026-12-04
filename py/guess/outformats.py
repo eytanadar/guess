@@ -14,6 +14,8 @@ value on to the default). Users can register their own: a function taking the
 value and returning something printable (strings, nodes, lists, ...), which is
 then shown linked as usual.
 """
+import re
+
 from .model import DistinctValues, Edge, Field, GSet, GuessError, Node
 
 KINDS = {
@@ -341,10 +343,18 @@ def node_code(session, n):
     return f"g.getNodeByName({nm!r})"
 
 
+_MORPH = re.compile(r"""morph\((['"])(.+?)\1\)""")
+
+
 def run_link(text, code):
     """Output that runs `code` when clicked (a command link), for say(), say_table()
-    and table cells."""
-    return {"g": [str(text)], "r": str(code)}
+    and table cells. Code that morphs to a saved state also gets "p", the state, so
+    hovering its table row previews that state's layout on the display."""
+    seg = {"g": [str(text)], "r": str(code)}
+    m = _MORPH.match(str(code))
+    if m:
+        seg["p"] = m.group(2)
+    return seg
 
 
 def _linked_pair(v):
@@ -440,7 +450,7 @@ def _records(recs, fields, sort_name, descending, rows):
         v = r.get(c)
         code = (r.get("_run") or {}).get(c)
         if code:                                  # a "_run" {column: code} cell is a command link
-            return {"g": [plain_text(v)], "r": code}
+            return run_link(plain_text(v), code)
         if items:
             return _cell((plain_text(v) if not isinstance(v, float) else f"{v:.4g}", items))
         return cell(v)

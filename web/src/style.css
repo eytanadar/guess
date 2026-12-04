@@ -109,7 +109,9 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
   border-radius: 0 5px 5px 0; background: var(--surface); cursor: pointer;
 }
 .graph[data-tool=path] canvas, .graph[data-tool=heat] canvas, .graph[data-tool=paint] canvas { cursor: crosshair; }
-.status { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+/* one line, cut short: long text (a hovered sentence) must not wrap the toolbar and move the canvas */
+.status { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px;
+  flex: 1 1 0; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .split { flex: 1; display: flex; flex-direction: row; min-height: 0; }
 .view-col { flex: 1 1 auto; min-width: 200px; display: flex; flex-direction: column; }
@@ -556,6 +558,8 @@ body.app .view-col { flex: 1 1 auto; }
 .code-line { display: block; min-height: 1.45em; }
 /* the exact spot of a syntax error: the characters, or a thin bar where something is missing */
 /* output that runs a command when clicked (e.g. a bestLayout row: go to that layout) */
+tr.preview-row { cursor: pointer; }
+tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .run-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .run-link:hover { text-decoration-thickness: 2px; }
 .code-line .err-at { background: color-mix(in srgb, var(--error) 35%, transparent); border-radius: 2px; outline: 1px solid var(--error); }

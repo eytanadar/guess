@@ -59,3 +59,16 @@ def test_fields_offer_the_other_fields():
     assert {"degree", "pagerank", "closeness"} <= set(num) and "dept" not in num
     assert "weight" in opts("colorize(freq)")                                            # edge fields for an edge field
     assert s.run("betweenness = 3") and opts("resize(betweenness)") is None             # a variable, not the field
+
+
+def test_state_names_offer_the_other_states():
+    s = _s()
+    assert s.run("saveState('kkLayout()')\nsaveState('forceAtlas2Layout()')")
+    sp = [x for x in spots(s, "morph('forceAtlas2Layout()')") if x["kind"] == "choice"]
+    assert sp and "'kkLayout()'" in sp[0]["options"], sp
+
+
+def test_morph_links_carry_a_preview_state():
+    from guess.outformats import run_link
+    assert run_link("kk", "morph('kkLayout()')\ncenter()")["p"] == "kkLayout()"
+    assert "p" not in run_link("main", "use('main')")

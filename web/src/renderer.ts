@@ -330,8 +330,6 @@ export class Renderer {
   private textures = new Map<string, Texture>();
   private bgKey = "";
   private anim: Anim | null = null;
-  /** center() asked for during a morph: done when it finishes */
-  private centerAfterAnim: [number[], number[]] | null = null;
   /** perpendicular offset (in multiples of CURVE_SPACING) for parallel edges */
   private curveOffset = new Map<number, number>();
   private curvesDirty = true;
@@ -394,7 +392,59 @@ export class Renderer {
   }
 
   // ---- model updates ----------------------------------------------------
+  // ---- previewing a saved state's layout (hovering a bestLayout row) -------------
+  /** where nodes were and the camera, while a preview shows other positions */
+  private previewFrom: { pos: Map<number, [number, number]>; view: number[] } | null = null;
+  private static readonly PREVIEW: Morph = { duration: 400, nodeAppearAfter: 0, nodeDisappearBy: 0, edgeAppearAfter: 0, edgeDisappearBy: 0 };
+
+  /** Animate nodes to `pos` ([id, x, y, ...]) and fit them, on the display only;
+   *  preview(null) animates back to where they were. */
+  previewLayout(pos: number[] | null) {
+    if (!pos && !this.previewFrom) return;    // nothing previewed: leave a running morph alone
+    this.finishAnim();
+    if (pos) {
+      if (!this.previewFrom) {
+        this.previewFrom = { pos: new Map([...this.nodes.values()].map((n) => [n.i, [n.x, n.y]])), view: this.getView() };
+      }
+      const recs: NodeRec[] = [];
+      for (let k = 0; k < pos.length; k += 3) {
+        const n = this.nodes.get(pos[k]);
+        if (n) recs.push({ ...n, x: pos[k + 1], y: pos[k + 2] });
+      }
+      this.startAnim(recs, [], [], [], Renderer.PREVIEW);
+      this.center();
+    } else if (this.previewFrom) {
+      const { pos: back } = this.previewFrom;
+      this.previewFrom = null;
+      const recs: NodeRec[] = [];
+      for (const [id, [x, y]] of back) {
+        const n = this.nodes.get(id);
+        if (n) recs.push({ ...n, x, y });
+      }
+      this.startAnim(recs, [], [], [], Renderer.PREVIEW);
+      this.center();                          // back to the current layout, fitted
+    }
+  }
+
+  /** Keep what the preview shows (the state is being loaded for real). */
+  keepPreview() {
+    this.previewFrom = null;
+  }
+
+  /** Real changes arrived during a preview: put the nodes back first, at once. */
+  private dropPreview() {
+    if (!this.previewFrom) return;
+    this.finishAnim();
+    for (const [id, [x, y]] of this.previewFrom.pos) {
+      const n = this.nodes.get(id);
+      if (n) { n.x = x; n.y = y; }
+    }
+    this.setView(this.previewFrom.view, 0);
+    this.previewFrom = null;
+  }
+
   setScene(nodes: NodeRec[], edges: EdgeRec[]) {
+    this.previewFrom = null;
     this.optimized.clear();          // a new graph: optimizeLabels() positions no longer apply
     this.anim = null;
     this.nodes = new Map(nodes.map((n) => [n.i, n]));
@@ -408,6 +458,7 @@ export class Renderer {
 
   applyPatch(nodes: NodeRec[], edges: EdgeRec[], removedNodes: number[], removedEdges: number[], morph?: Morph, pos?: number[],
              ncols?: Columns, ecols?: Columns) {
+    this.dropPreview();
     this.finishAnim();
     // column changes become whole records (copies of the current ones), so the rest is as before
     if (ncols) nodes = nodes.concat(fromColumns(ncols, this.nodes));
@@ -549,9 +600,6 @@ export class Renderer {
     const a = this.anim;
     if (!a) return;
     this.anim = null;
-    const pendingCenter = this.centerAfterAnim;
-    this.centerAfterAnim = null;
-    if (pendingCenter) queueMicrotask(() => this.center(...pendingCenter));
     for (const [id, { to }] of a.nodes) {
       if (to) this.nodes.set(id, to);
       else this.nodes.delete(id);
@@ -826,11 +874,13 @@ export class Renderer {
   }
 
   center(nodeIds: number[] = [], edgeIds: number[] = [], animate = true) {
-    if (this.anim) {
-      // a morph is running: fit where the nodes are going, once they get there
-      this.centerAfterAnim = [nodeIds, edgeIds];
-      return;
-    }
+    // during a morph, fit where the nodes are going and move the camera while they travel
+    const a = this.anim;
+    const final = (n: NodeRec | undefined): NodeRec | null => {
+      if (!n) return null;
+      const step = a?.nodes.get(n.i);
+      return step ? step.to : n;
+    };
     this.fitted = { nodes: nodeIds, edges: edgeIds, at: performance.now() };
     // a panel may have opened in this same batch: measure the graph area now,
     // not at the next frame's queued resize
@@ -841,8 +891,8 @@ export class Renderer {
       const e = this.edges.get(eid);
       if (e) ids.add(e.s).add(e.t);
     }
-    const pick = ids.size ? [...ids].map((i) => this.nodes.get(i)).filter(Boolean) as NodeRec[]
-      : [...this.nodes.values()].filter((n) => n.v);
+    const pick = ids.size ? [...ids].map((i) => final(this.nodes.get(i))).filter(Boolean) as NodeRec[]
+      : [...this.nodes.values()].map(final).filter((n): n is NodeRec => !!n && n.v);
     if (!pick.length) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const n of pick) {
@@ -853,7 +903,8 @@ export class Renderer {
     const picked = new Set(pick.map((n) => n.i));
     for (const e of this.edges.values()) {
       if (e.s !== e.t || !e.v || !picked.has(e.s)) continue;
-      const n = this.nodes.get(e.s)!;
+      const n = final(this.nodes.get(e.s));
+      if (!n) continue;
       const r = Math.max(n.w, n.h) * 0.6, cx = n.x + n.w / 2;
       x0 = Math.min(x0, cx - r); x1 = Math.max(x1, cx + r);
       y0 = Math.min(y0, n.y - r * 0.6 - r);
@@ -892,7 +943,8 @@ export class Renderer {
       this.setCamera(to);
       return;
     }
-    this.tween = { from: [this.world.x, this.world.y, this.scale], to, t0: performance.now(), ms: 450 };
+    const left = a ? a.m.duration - (performance.now() - a.t0) : 0;
+    this.tween = { from: [this.world.x, this.world.y, this.scale], to, t0: performance.now(), ms: Math.max(450, left) };
   }
 
   /** The camera as [centre x, centre y, zoom] in graph coordinates. */

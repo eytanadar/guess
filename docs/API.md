@@ -23,7 +23,7 @@ Commands can be called without parentheses when they take no arguments
 - [ELK layouts (Eclipse Layout Kernel): layered, trees, radial, stress, force, packing](#elk-layouts-eclipse-layout-kernel-layered-trees-radial-stress-force-packing) (1)
 - [Cola layout (WebCola): constrained stress layout, no overlaps, flow](#cola-layout-webcola-constrained-stress-layout-no-overlaps-flow) (1)
 - [CiSE: clusters drawn as circles](#cise-clusters-drawn-as-circles) (1)
-- [Layouts](#layouts) (35)
+- [Layouts](#layouts) (36)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
 - [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (46)
@@ -3389,6 +3389,15 @@ nodes); physicsLayout(iterations=n) runs n steps.
 continuous=true keeps it running between cells (stopLayout() or Esc ends it):
 drag nodes or change the graph and it carries on from there.
 
+### `pullComponents(state=True)`
+
+pullComponents(false) stops force-directed layouts (frLayout,
+forceAtlas2Layout, springLayout, kkLayout, …) from pulling small
+components back towards the largest one when they finish; by default
+each drifts straight back towards its centre until it nearly touches
+something, so no big empty space is left. pullComponents() turns it on
+again.
+
 ### `radialLayout(node, edges=None)`
 
 radialLayout(node) lays the graph out as a radial tree around node
@@ -6112,6 +6121,12 @@ for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
 ```python
 harmonicScores(good, bad)
 colorize(hscore)
+```
+
+**Keep small components close to the rest**
+
+```python
+pullComponents(False)  # off; pullComponents() turns it back on
 ```
 
 **Random-walk distance from a node**

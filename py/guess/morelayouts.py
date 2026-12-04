@@ -510,7 +510,7 @@ def install(session):
                 P = P.copy()
                 P[mov, lock] = target[mov]
                 yield P
-        lay.run(s, pinned())
+        lay.run(s, pinned(), pull=False)          # the ordered axis must not move
 
     # ---- Hairball Buster -------------------------------------------------------
     @cmd

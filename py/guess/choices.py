@@ -144,4 +144,9 @@ def install(session):
         session.choices.setdefault(key, _fields(session, "edge"))
     # islands take an edge field (line islands) or a node field (vertex islands)
     both = (_fields(session, "edge"), _fields(session, NODE))
+    # saved states by name (the current graph's; slides are states too but have their own commands)
+    def state_names():
+        return [str(k) for k in getattr(session.graph, "states", {}) if not str(k).startswith("slide:")]
+    for key in ("morph.state", "loadState.state"):
+        session.choices.setdefault(key, state_names)
     session.choices.setdefault("islands.weight", lambda: both[0]() + [n for n in both[1]() if n not in both[0]()])

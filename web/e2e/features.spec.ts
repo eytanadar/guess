@@ -1459,6 +1459,36 @@ test("Pick the best layout asks which layouts to try, then prints their scores a
     return out;
   });
   expect(off).toBe(0);
+  // hovering a row previews its layout on the display only; leaving puts it back
+  await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
+  const xs = () => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].slice(0, 5).map((n: any) => Math.round(n.x)));
+  const shown = await xs();
+  const table = page.locator(".cell", { hasText: 'bestLayout(["circleLayout()"' }).locator("table");
+  await table.locator("tr.preview-row", { hasText: "circleLayout()" }).hover();
+  await expect.poll(xs, { timeout: 5000 }).not.toEqual(shown);
+  await page.locator(".console-in").hover();
+  await expect.poll(xs, { timeout: 5000 }).toEqual(shown);
+  const cells = await page.locator(".cell").count();
+  expect(await page.locator(".cell").count()).toBe(cells);                    // nothing ran
+  // hover until the preview shows, then click: the display keeps it and matches Python
+  await table.locator("tr.preview-row", { hasText: "circleLayout()" }).hover();
+  await expect.poll(xs, { timeout: 5000 }).not.toEqual(shown);
+  await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
+  await table.locator("tr.preview-row", { hasText: "circleLayout()" }).locator("td").nth(1).click();
+  await expect(page.locator(".cell").last()).toContainText("morph('circleLayout()')");
+  await page.locator(".console-in").hover();
+  await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
+  await run(page, "print([round(n.x) for n in g.nodes][:5])");
+  const py = JSON.parse((await page.locator(".cell").last().locator(".cell-out").innerText()).trim());
+  expect(await xs()).toEqual(py);
+
+  // clicking anywhere in the row (here its score) runs the row's link
+  await table.locator("tr.preview-row", { hasText: "spectralLayout()" }).locator("td").nth(1).click();
+  await expect(page.locator(".cell").last()).toContainText("morph('spectralLayout()')");
+  await expect.poll(() => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return !!(r.anim && r.tween);
+  }), { timeout: 5000, intervals: [20] }).toBe(true);
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -1597,4 +1627,24 @@ test("File → Files uploads documents for the session, lists them and removes t
   await dlg.locator(".files-list li", { hasText: "b.csv" }).getByRole("button", { name: "Remove" }).click();
   await expect(dlg.locator(".files-list li")).toHaveCount(1);
   await expect(dlg.locator(".files-list li")).toContainText("notes_one.txt");
+});
+
+test("a long status (a hovered sentence) doesn't wrap the toolbar or move the canvas", async ({ page }) => {
+  await boot(page);
+  const top = async () => (await page.locator("#graph canvas").first().boundingBox())!.y;
+  const before = await top();
+  await page.evaluate(() => { document.querySelector("#status")!.textContent = "word ".repeat(200); });
+  expect(await top()).toBe(before);
+});
+
+test("Layout → Pull in small components is a checkmark that turns pullComponents off and on", async ({ page }) => {
+  await boot(page);
+  const item = page.locator("#pull-components");
+  await expect(item).toHaveAttribute("aria-pressed", "true");          // on by default
+  await menu(page, "Layout", "#pull-components");
+  await expect(page.locator(".cell").last()).toContainText("pullComponents(false)");
+  await expect(item).toHaveAttribute("aria-pressed", "false");
+  await run(page, "pullComponents()");                                  // typed: the menu follows
+  await expect(item).toHaveAttribute("aria-pressed", "true");
+  expect(await lastError(page)).toBeNull();
 });

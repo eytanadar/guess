@@ -49,7 +49,8 @@ export type Seg =
   | { e: number; t: string; ends?: [[number, string], [number, string]] }
   /** c: a list that starts collapsed; l: a label shown inside its brackets ([dept3: v1, …]) */
   /** r: code to run when it's clicked (a command link, e.g. a bestLayout row's layout) */
-  | { g: Seg[]; a?: string; x?: ["n" | "e", number][]; q?: string; c?: number; l?: string; r?: string }   // q: a query naming the members   // x: more members, linked but not shown
+  /** p: a saved state that hovering the link's table row previews on the display */
+  | { g: Seg[]; a?: string; x?: ["n" | "e", number][]; q?: string; c?: number; l?: string; r?: string; p?: string }   // q: a query naming the members   // x: more members, linked but not shown
   /** a colour, shown as a swatch: col is [r, g, b, a], t the text it stands for, nm its name */
   | { col: [number, number, number, number]; t: string; nm?: string }
   /** a table (x >> table): each cell is output, so nodes in it stay linked; c: starts folded */
@@ -212,7 +213,8 @@ export type UiMsg =
   | { type: "ui"; op: "statusbar"; items: BarItem[] }
   | { type: "ui"; op: "title"; text: string; subtitle: string | null }
   | { type: "ui"; op: "console"; mode: "hidden" | "toggle" | "shown" }
-  | { type: "ui"; op: "layoutLoop"; on: boolean; label: string };
+  | { type: "ui"; op: "layoutLoop"; on: boolean; label: string }
+  | { type: "ui"; op: "pullComponents"; on: boolean };
 
 /** What a hovered name or query in executed code means now. */
 export interface PeekInfo {
@@ -334,7 +336,7 @@ export type ToWorker =
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
-  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about"; kind?: string; ids?: number[] | null };
+  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {
   /** circleLayout(): nodes slide around the ring and reorder */

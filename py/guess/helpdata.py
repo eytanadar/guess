@@ -232,6 +232,7 @@ EXAMPLES = [
         ("Weighted or directed cores", "generalizedCore('sum', weight=weight)", "generalized core weighted sum max in out kcore pajek"),
         ("Summarize a text (TextRank, LexRank)", "makeFromSentences('article.txt')\nfor n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)", "summary summarize summarization sentences textrank lexrank extractive radev mihalcea"),
         ("Spread labels from a few seed nodes", "harmonicScores(good, bad)\ncolorize(hscore)", "harmonic function semi-supervised seeds sentiment polarity zhu ghahramani label random walk"),
+        ("Keep small components close to the rest", "pullComponents(False)  # off; pullComponents() turns it back on", "components drift isolated far away gap space compact pull giant layout"),
         ("Random-walk distance from a node", "walkDistance(v1)\ncolorize(commute)", "commute time effective resistance random walk electrical semantic distance"),
         ("Signed network: k balanced groups", "signedClusters(3)", "signed balance doreian mrvar partition negative positive"),
         ("Combine two graphs", "combineGraphs('other', 'union')", "union intersection difference multiply graphs networks pajek"),

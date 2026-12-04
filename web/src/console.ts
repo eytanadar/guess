@@ -43,6 +43,9 @@ export interface ConsoleHost {
   /** Pin a watched cell's output in a side panel; onClose runs when the panel is closed. */
   pin?(id: string, title: string, onClose: () => void): HTMLElement;
   unpin?(id: string): void;
+  /** Hovering a table row that stands for a saved state: preview it on the display
+   *  (null: left it; keep: it is being loaded for real, so leave the display as it is). */
+  preview?(state: string | null, keep?: boolean): void;
   /** After every command and watched-cell refresh (e.g. the history panel follows). */
   afterRun?(): void;
   /** The values in the last cell that widgets can change (null: it can't be replaced). */
@@ -106,6 +109,23 @@ export class Console {
   private findInput = el("input") as HTMLInputElement;
   private findCount = el("span", "console-find-count");
 
+  /** the saved state a hovered table row is previewing, if any */
+  private previewing: string | null = null;
+  private previewTimer = 0;
+
+  /** Hovering a row of a table whose rows stand for saved states (bestLayout):
+   *  preview that state after a short pause (so sweeping across rows doesn't
+   *  start an animation for each), and go back when the pointer leaves. */
+  private previewRow(tr: Element | null) {
+    const link = tr?.classList.contains("preview-row") && !tr.closest(".stale")
+      ? tr.querySelector<HTMLElement>("[data-preview]") : null;
+    const state = link?.dataset.preview ?? null;
+    if (state === this.previewing) return;
+    clearTimeout(this.previewTimer);
+    this.previewing = state;
+    this.previewTimer = window.setTimeout(() => this.host.preview?.(state), state ? 150 : 100);
+  }
+
   constructor(root: HTMLElement, private host: ConsoleHost) {
     root.classList.add("console");
     this.out = el("div", "console-out");
@@ -155,11 +175,13 @@ export class Console {
       if (!peek) this.host.doc(fn ? fn.textContent : null, fn ? ev : null);
       this.setPeek(peek, ev);
       this.onOver(ev);
+      this.previewRow((ev.target as HTMLElement).closest("tr"));
     });
     this.out.addEventListener("mousemove", (ev) => {
       if (this.hot) this.host.hover(collect(this.hot), this.hot, ev);
     });
     this.out.addEventListener("mouseleave", (ev) => {
+      this.previewRow(null);
       this.setHot(null, null);
       this.setPeek(null, ev);
     });
@@ -170,9 +192,15 @@ export class Console {
         this.openLive(Number(v.dataset.spot), v);
         return;
       }
-      const run = (ev.target as HTMLElement).closest<HTMLElement>("[data-run]");
+      // anywhere in a previewing row runs its link
+      const run = (ev.target as HTMLElement).closest<HTMLElement>("[data-run]")
+        ?? (ev.target as HTMLElement).closest("tr.preview-row")?.querySelector<HTMLElement>("[data-run]") ?? null;
       if (run && !run.closest(".stale") && !window.getSelection()?.toString()) {
         ev.stopPropagation();
+        clearTimeout(this.previewTimer);
+        this.host.preview?.(null, true);
+        // still over the row: don't preview it again; leaving it has nothing to undo
+        this.previewing = run.dataset.preview ?? null;
         void this.submit(run.dataset.run!);
         return;
       }
@@ -1575,6 +1603,7 @@ export function renderSeg(s: Seg): Node {
     if (s.a) span.dataset.a = s.a;
     if (s.x?.length) span.dataset.x = JSON.stringify(s.x);
     if (s.q) span.dataset.q = s.q;
+    if (s.p) span.dataset.preview = s.p;
     if (s.r) {
       span.dataset.run = s.r;
       span.classList.add("run-link");
@@ -1645,6 +1674,7 @@ function renderTable(s: Extract<Seg, { tbl: unknown }>): HTMLElement {
   const body = el("tbody");
   const trs = rows.map((r) => {
     const tr = el("tr");
+    if (r.some((c) => typeof c === "object" && "p" in c && c.p)) tr.classList.add("preview-row");
     // a row is a group of its own: hovering a plain cell (a number) shows that row's
     // elements, not the whole table's
     tr.dataset.k = "g";

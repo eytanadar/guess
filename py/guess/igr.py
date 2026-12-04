@@ -491,13 +491,13 @@ def install(session):
         return GSet((b for _k, b in blocks), f"{len(blocks)} cohesive blocks")
 
     # ---- layouts ----------------------------------------------------------
-    def place(I, layout, s):
+    def place(I, layout, s, pull=False):
         P = np.array(layout.coords, float)[:, :2] if len(I.nodes) else np.zeros((0, 2))
         if len(P):
             lo, hi = P.min(0), P.max(0)
             span = float(max(hi - lo)) or 1.0
             P = (P - lo) / span * (BOX - 100) + 50
-        lay.apply(s, P)
+        lay.apply(s, P, pull=pull)
 
     def layout_graph():
         s = lay.snap()
@@ -518,7 +518,7 @@ def install(session):
         seed_pos = s.pos.tolist() if options in ("refine", "final") else None
         with _Seeded(seed):
             layout = I.G.layout_drl(weights=I.positive_weights(), seed=seed_pos, options=options)
-        place(I, layout, s)
+        place(I, layout, s, pull=True)
 
     @cmd
     def lglLayout(root=None, seed=0):
@@ -535,7 +535,7 @@ def install(session):
         with _Seeded(seed), warnings.catch_warnings():
             warnings.simplefilter("ignore")
             layout = I.G.layout_lgl(root=r)
-        place(I, layout, s)
+        place(I, layout, s, pull=True)
 
     @cmd
     def umapLayout(minDist=0.01, epochs=500, seed=0):
@@ -550,7 +550,7 @@ def install(session):
         dist = [max(0.0, 1.0 - x / top) for x in w] if w and top > 0 else None
         with _Seeded(seed):
             layout = I.G.layout_umap(dist=dist, min_dist=float(minDist), epochs=int(epochs))
-        place(I, layout, s)
+        place(I, layout, s, pull=True)
 
     @cmd
     def dhLayout(seed=0):

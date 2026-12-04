@@ -1113,6 +1113,18 @@ class Session:
             return assistant.summary(self)
         if what == "workspace":
             return self.workspace()
+        if what == "statePos":
+            # a saved state's node positions as [id, x, y, ...] (kind: the state's name),
+            # for previewing it on the display without loading it
+            snap = getattr(self.graph, "states", {}).get(kind)
+            if snap is None:
+                return []
+            sch = self.graph.node_schema
+            dx, dy = sch["x"].default, sch["y"].default
+            out = []
+            for n, vals in snap.nodes.items():
+                out += [n._id, vals.get("x", dx), vals.get("y", dy)]
+            return out
         if what == "timeline":
             from . import timeline
             return timeline.info(self.graph, kind or None)

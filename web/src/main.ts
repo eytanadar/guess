@@ -614,6 +614,9 @@ function onUi(m: Extract<FromWorker, { type: "ui" }>) {
     case "statusbar": appChrome.statusbar(m.items); break;
     case "title": appChrome.title(m.text, m.subtitle); break;
     case "console": appChrome.console(m.mode); break;
+    case "pullComponents":
+      $("#pull-components").setAttribute("aria-pressed", String(m.on));
+      break;
     case "layoutLoop":
       layoutLooping = m.on;
       $("#layout-loop").setAttribute("aria-pressed", String(m.on));
@@ -681,6 +684,7 @@ const term = new Console($("#console"), {
   // clicking a node, edge or group in the output selects it (shift: adds) and shows it
   click: (items, ev, expr) => (ev.altKey ? void insertItems(items, expr ? `(${expr})` : null) : selectItems(items, ev.shiftKey)),
   cellHover: (cell) => void cellHover(cell),
+  preview: (state, keep) => void previewState(state, keep),
   peek: (expr, ev) => void peekCode(expr, ev),
   pin: (id, title, onClose) => dock.pane(id, title, "right", onClose),
   unpin: (id) => dock.close(id),
@@ -690,6 +694,18 @@ const term = new Console($("#console"), {
     void clusterTool.refresh();
   },
 });
+
+/** Show a saved state's layout on the display without loading it (hovering a
+ *  bestLayout row); null goes back. Positions are asked for each time: a state
+ *  can be saved again under the same name. */
+let previewToken = 0;
+async function previewState(state: string | null, keep = false) {
+  const token = ++previewToken;
+  if (keep) return renderer.keepPreview();
+  if (!state) return renderer.previewLayout(null);
+  const pos = await request<number[]>((id) => ({ type: "query", id, what: "statePos", kind: state }));
+  if (token === previewToken && pos.length) renderer.previewLayout(pos);
+}
 
 // a selection drawn on an Altair chart: the graph shows what it covers while it
 // changes, and selects it once it settles
@@ -1612,6 +1628,8 @@ let layoutLooping = false;
 let holdFrame = 0;
 let holdActive = false;
 let holdLatest: number[] = [];
+$("#pull-components").addEventListener("click", () =>
+  void term.submit(`pullComponents(${$("#pull-components").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
 $("#layout-loop").addEventListener("click", () => term.submit(layoutLooping ? "stopLayout()" : "forceAtlas2Layout(continuous=true)"));
 $("#center").addEventListener("click", () => term.submit("center()"));
 // ---- light / dark theme: dark by default; Automatic follows the system (View menu) -----
