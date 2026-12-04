@@ -592,6 +592,11 @@ makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500",
                url="http://localhost:7474", user="neo4j", password="...")
 ```
 
+Most of these are also on *File → Open from the web*: *Open a URL…* and
+*Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
+OpenAlex, STRING, PDB, GloBI, Neo4j, a live stream) put the command in the
+code cell for you to edit and run.
+
 `makeFromSPARQL` turns each result row into an edge from the first column to
 the second (Wikidata is the default endpoint). Columns ending in `Label` name
 the nodes, and the remaining columns become fields. `sparql(query)` returns
@@ -601,7 +606,12 @@ the rows without building a graph. A server must allow requests from web pages
 **Bluesky.** `makeFromBluesky("handle")` builds the follow network of an
 account from Bluesky's public API: who it follows (`mode="followers"` or
 `"both"` for the other directions), and with `depth=2` who they follow in
-turn, up to `maxNodes` accounts. Nodes carry `handle`, `followers`,
+turn, up to `maxNodes` accounts. `depth=1.5` builds the *ego network*: the
+account, its accounts and every follow among them, both ways, and no one
+else. It takes about n²/60 requests for n accounts, so keep `limit`
+modest; 50 accounts take a few seconds. Nodes are named after their handles
+with dots and dashes as underscores, so `bsky.app` is the variable `bsky_app`
+(`bsky_app.neighbors()`), and carry `handle` (the real one), `followers`,
 `follows`, `posts` and `description`.
 
 **Live streams.** `streamFrom(url)` follows a graph that changes as you watch,
@@ -613,6 +623,7 @@ appear next to a neighbour, and streamed changes are not undo steps.
 
 ```{.python .norun}
 makeFromBluesky("bsky.app", limit=50)
+makeFromBluesky("bsky.app", depth=1.5, limit=50, mode="both")   # the ego network
 streamFrom("http://localhost:8080/workspace1?operation=getGraph")   # Gephi's streaming server
 # each line: {"an": {"A": {"label": "Alice"}}}  {"ae": {"AB": {"source": "A", "target": "B"}}}
 stopStream()

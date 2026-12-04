@@ -592,6 +592,11 @@ makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500",
                url="http://localhost:7474", user="neo4j", password="...")
 ```
 
+Most of these are also on *File → Open from the web*: *Open a URL…* and
+*Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
+OpenAlex, STRING, PDB, GloBI, Neo4j, a live stream) put the command in the
+code cell for you to edit and run.
+
 `makeFromSPARQL` turns each result row into an edge from the first column to
 the second (Wikidata is the default endpoint). Columns ending in `Label` name
 the nodes, and the remaining columns become fields. `sparql(query)` returns
@@ -601,7 +606,12 @@ the rows without building a graph. A server must allow requests from web pages
 **Bluesky.** `makeFromBluesky("handle")` builds the follow network of an
 account from Bluesky's public API: who it follows (`mode="followers"` or
 `"both"` for the other directions), and with `depth=2` who they follow in
-turn, up to `maxNodes` accounts. Nodes carry `handle`, `followers`,
+turn, up to `maxNodes` accounts. `depth=1.5` builds the *ego network*: the
+account, its accounts and every follow among them, both ways, and no one
+else. It takes about n²/60 requests for n accounts, so keep `limit`
+modest; 50 accounts take a few seconds. Nodes are named after their handles
+with dots and dashes as underscores, so `bsky.app` is the variable `bsky_app`
+(`bsky_app.neighbors()`), and carry `handle` (the real one), `followers`,
 `follows`, `posts` and `description`.
 
 **Live streams.** `streamFrom(url)` follows a graph that changes as you watch,
@@ -613,6 +623,7 @@ appear next to a neighbour, and streamed changes are not undo steps.
 
 ```{.python .norun}
 makeFromBluesky("bsky.app", limit=50)
+makeFromBluesky("bsky.app", depth=1.5, limit=50, mode="both")   # the ego network
 streamFrom("http://localhost:8080/workspace1?operation=getGraph")   # Gephi's streaming server
 # each line: {"an": {"A": {"label": "Alice"}}}  {"ae": {"AB": {"source": "A", "target": "B"}}}
 stopStream()
@@ -9357,10 +9368,17 @@ as the format requires. Offered as a download.
 makeFromBluesky("alice.bsky.social") opens a Bluesky account's
 network from the public API: the account and up to `limit` accounts it
 follows, with directed "follows" edges. mode="followers" fetches who
-follows it instead, "both" both. depth=2 also fetches the same for
-each account found, adding the ties among them and new accounts, up
-to maxNodes accounts in all. Nodes get handle, did, followers,
-follows, posts and description; labels are display names.
+follows it instead, "both" both. depth=1.5 makes the ego network:
+the account, its accounts and every follow among them all (both
+ways), but no one else (about n^2/60 requests for n accounts, so keep
+limit modest);
+makeFromBluesky("alice.bsky.social", depth=1.5, mode="both").
+depth=2 also fetches the same for each account found, adding the ties
+among them and new accounts, up to maxNodes accounts in all. Nodes are
+named after their handles with punctuation as underscores, so they are
+variables (bsky.app is bsky_app; the handle field keeps bsky.app), and
+get did, followers, follows, posts and description; labels are
+display names.
 
 ### `makeFromCooccurrence(filename, column=None, separator=';', sheet=None, keep=True)`
 
@@ -11465,6 +11483,12 @@ makeFromRDF('foaf.ttl')
 
 ```python
 makeFromBluesky('bsky.app', limit=50)
+```
+
+**A Bluesky ego network (an account and the ties among its contacts)**
+
+```python
+makeFromBluesky('bsky.app', depth=1.5, limit=50, mode='both')
 ```
 
 **Change a field's type**

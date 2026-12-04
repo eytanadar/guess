@@ -1,6 +1,7 @@
 """Layout quality: readability metrics for the current drawing (layoutStats)
 and a search over layouts that keeps the best-scoring one (bestLayout)."""
 import contextlib
+import copy
 import io
 import math
 import time
@@ -397,6 +398,13 @@ def install(session):
         diag0 = float(np.hypot(*np.ptp(start, 0))) if len(start) else 0.0
         starts = [start] + [lo + np.random.default_rng(t).random(start.shape) * span for t in range(1, tries)]
         rows, positions = [], {}
+        # what a layout sets besides positions (circleLayout's ring to drag around, a hive
+        # plot's axes): kept per candidate, so the winner's comes back with its positions
+        view = session.view
+
+        def extras():
+            return copy.deepcopy(getattr(view, "drag", {})), list(getattr(view, "guides", []) or [])
+        start_extras, looks = extras(), {}
         session.tick = lambda force=False: None       # don't animate the candidates
         session.tick_due = lambda: False
         try:
@@ -414,6 +422,7 @@ def install(session):
                         took = time.perf_counter() - t0
                         P = _Snapshot(graph).pos.copy()
                         positions[label, t] = P
+                        looks[label, t] = extras()
                         d = float(np.hypot(*np.ptp(P, 0))) if len(P) else 0.0
                         rows.append({"layout": label, "try": t + 1,
                                      **layout_stats(session, diag0 / d if diag0 > 0 and d > 0 else 1.0),
@@ -442,6 +451,8 @@ def install(session):
         ok = [r for r in rows if "error" not in r]
         best = max(ok, key=lambda r: r["score"], default=None)
         _Snapshot(graph).write(positions[best["layout"], best.get("try", 1) - 1] if apply and best else start)
+        view.drag, view.guides = looks[best["layout"], best.get("try", 1) - 1] if apply and best else start_extras
+        view.changed()
         session.flush()
         if apply and best:
             if session.display_paused:

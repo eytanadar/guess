@@ -1023,17 +1023,27 @@ def install(session):
         """makeFromBluesky("alice.bsky.social") opens a Bluesky account's
         network from the public API: the account and up to `limit` accounts it
         follows, with directed "follows" edges. mode="followers" fetches who
-        follows it instead, "both" both. depth=2 also fetches the same for
-        each account found, adding the ties among them and new accounts, up
-        to maxNodes accounts in all. Nodes get handle, did, followers,
-        follows, posts and description; labels are display names."""
+        follows it instead, "both" both. depth=1.5 makes the ego network:
+        the account, its accounts and every follow among them all (both
+        ways), but no one else (about n^2/60 requests for n accounts, so keep
+        limit modest);
+        makeFromBluesky("alice.bsky.social", depth=1.5, mode="both").
+        depth=2 also fetches the same for each account found, adding the ties
+        among them and new accounts, up to maxNodes accounts in all. Nodes are
+        named after their handles with punctuation as underscores, so they are
+        variables (bsky.app is bsky_app; the handle field keeps bsky.app), and
+        get did, followers, follows, posts and description; labels are
+        display names."""
         g = session.graph
         if mode not in ("follows", "followers", "both"):
             raise GuessError('mode is "follows", "followers" or "both"')
         handle = str(handle).strip().lstrip("@")
         if not handle:
             raise GuessError('makeFromBluesky needs a handle, e.g. makeFromBluesky("alice.bsky.social")')
-        depth, limit, cap = max(1, int(depth)), max(1, int(limit)), max(1, int(maxNodes))
+        egonet = float(depth) == 1.5
+        if not egonet and float(depth) != int(float(depth)):
+            raise GuessError("depth is 1, 1.5 (the ego network: ties among the accounts found) or 2, 3, ...")
+        depth, limit, cap = (1 if egonet else max(1, int(depth))), max(1, int(limit)), max(1, int(maxNodes))
         accounts, edges = {}, set()
 
         def remember(a):
@@ -1085,6 +1095,30 @@ def install(session):
             frontier = nxt
         if not accounts:
             raise GuessError(f"Bluesky returned nothing for {handle!r}")
+        if egonet:
+            # the follows among the ego's accounts: each pair once, up to 30 others per request
+            # every follow among the members, both ways, the account asked for included (it's first)
+            alters = list(accounts)
+            calls = sum((len(alters) - i - 1 + 29) // 30 for i in range(len(alters)))
+            if calls > 20:
+                print(f"checking the ties among {len(alters)} accounts ({calls} requests)")
+            done = 0
+            try:
+                for i, a in enumerate(alters):
+                    rest = alters[i + 1:]
+                    for k in range(0, len(rest), 30):
+                        for rel in _bsky("app.bsky.graph.getRelationships", actor=a,
+                                         others=rest[k:k + 30]).get("relationships", []):
+                            other = rel.get("did")
+                            if other not in accounts:
+                                continue
+                            if rel.get("following"):
+                                edges.add((a, other))
+                            if rel.get("followedBy"):
+                                edges.add((other, a))
+                        done += 1
+            except GuessError as ex:
+                print(f"stopped after {done} of {calls} requests ({ex}); ties among the accounts are incomplete")
         # counts (followers, follows, posts) come with full profiles, 25 at a time
         dids = list(accounts)
         for k in range(0, len(dids), 25):
@@ -1100,7 +1134,10 @@ def install(session):
             g.addNodeField(name, ftype, None)
         nodes = {}
         for did, a in accounts.items():
-            n = g.addNode(a.get("handle") or did)
+            name = connectors._ident(a.get("handle") or did)   # a variable: alice.bsky.social -> alice_bsky_social
+            while name in g._nodes:                            # a-b.x and a.b.x would clash
+                name += "_"
+            n = g.addNode(name)
             n.label = a.get("displayName") or a.get("handle") or did
             n.handle, n.did = a.get("handle"), did
             for f, key in (("followers", "followersCount"), ("follows", "followsCount"), ("posts", "postsCount")):

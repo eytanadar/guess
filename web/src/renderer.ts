@@ -47,6 +47,8 @@ export interface RendererEvents {
   held?(pos: number[], done: boolean): void;
   /** hint text while dragging (null when done) */
   dragHint?(text: string | null): void;
+  /** a node started moving under the pointer (not on a plain click): hide what hovering showed */
+  dragStart?(): void;
   /** a wheel turn over the graph; return true to take it (no zoom) */
   wheel?(ev: WheelEvent): boolean;
 }
@@ -94,7 +96,10 @@ export interface LabelPlacement {
   color: number;
   rot: number;                 // radians (edge labels along their edge)
   pill: boolean;               // a background-coloured pill behind (edge labels)
+  box?: boolean;               // the background is a box with small corners, not a pill (hull labels)
+  frame?: number;              // the background's outline colour (hull labels: the shape's colour)
   halo: boolean;               // may get the outline halo (not for labels inside nodes)
+  haloAlways?: boolean;        // the halo even when labelOutlines() is off (hull labels have their own setting)
   priority: number;
   w: number; h: number;        // size in world units (unrotated)
   leader?: [number, number, number, number];   // a line from the node to a label placed away from it
@@ -644,6 +649,7 @@ export class Renderer {
     this.pieColors = ov.pie ?? null;
     this.borderWidth = ov.borderWidth ?? 0.75;
     this.applyBackground();
+    if (JSON.stringify(ov.hulls) !== JSON.stringify(this.hulls)) this.labelsDirty = true;   // their labels move with them
     this.hulls = ov.hulls;
     this.arrowLen = ov.arrow.length;
     this.arrowWidth = ov.arrow.width;
@@ -969,6 +975,7 @@ export class Renderer {
   }
 
   private labelFade(key: string): number {
+    if (key[0] === "h") return 1;                  // a group's name stays while its members fade
     const id = Number(key.slice(1));
     return key[0] === "n" ? this.selFade(id) * this.hlFade(id) : this.hlFade(id, true);
   }
@@ -2118,6 +2125,7 @@ export class Renderer {
       const [x, y, ax, ay] = side(n, pos);
       out.push({ key: `n${id}`, text, x, y, ax, ay, scale, color, rot: 0, pill: false, halo: true, priority, w: w * scale, h: h * scale });
     }
+    out.push(...this.hullLabelPlacements());
     // movable labels: outside node labels (candidates around the node) and
     // edge labels (sliding along the edge), placed by the chosen method
     const items: Item[] = [];
@@ -2237,6 +2245,52 @@ export class Renderer {
     return { before, after: Math.min(before, after), labels: items.length };
   }
 
+  /** encircle(..., label=): each shape's label. "top" (the default) puts it just
+   *  above the shape, centred over its topmost part, so it names the group
+   *  without covering its nodes; "bottom", "left" and "right" likewise; "center"
+   *  on the middle of the group's nodes. Hull labels come first: nothing hides them. */
+  private hullLabelPlacements(): LabelPlacement[] {
+    const out: LabelPlacement[] = [];
+    for (const h of this.hulls) {
+      if (!h.lb) continue;
+      const pts = this.hullOutline(h).flat();
+      if (!pts.length) continue;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const [x, y] of pts) {
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      // the middle of the outline's points near one side (a band 12% deep): over the shape's own top, not its box's
+      const mean = (keep: (p: [number, number]) => boolean, k: 0 | 1, all: number) => {
+        const vs = pts.filter(keep).map((p) => p[k]);
+        return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : all;
+      };
+      const bw = (x1 - x0) * 0.12, bh = (y1 - y0) * 0.12;
+      const shaped = !!h.lsh;
+      const scale = LABEL_SCALE * 1.3 * (h.lz ?? 1);
+      const [tw, th] = this.measure(h.lb);
+      const gap = (shaped ? 4 : 2.5) * (scale / LABEL_SCALE);
+      let x: number, y: number, ax: number, ay: number;
+      switch (h.lp ?? "top") {
+        case "bottom": [x, y, ax, ay] = [mean((p) => p[1] >= y1 - bh, 0, (x0 + x1) / 2), y1 + gap, 0.5, 0]; break;
+        case "left": [x, y, ax, ay] = [x0 - gap, mean((p) => p[0] <= x0 + bw, 1, (y0 + y1) / 2), 1, 0.5]; break;
+        case "right": [x, y, ax, ay] = [x1 + gap, mean((p) => p[0] >= x1 - bw, 1, (y0 + y1) / 2), 0, 0.5]; break;
+        case "center": {
+          const ns = h.nodes.map((id) => this.nodes.get(id)).filter((n): n is NodeRec => !!n && n.v);
+          const cx = ns.length ? ns.reduce((a, n) => a + n.x + n.w / 2, 0) / ns.length : (x0 + x1) / 2;
+          const cy = ns.length ? ns.reduce((a, n) => a + n.y + n.h / 2, 0) / ns.length : (y0 + y1) / 2;
+          [x, y, ax, ay] = [cx, cy, 0.5, 0.5];
+          break;
+        }
+        default: [x, y, ax, ay] = [mean((p) => p[1] <= y0 + bh, 0, (x0 + x1) / 2), y0 - gap, 0.5, 1];
+      }
+      const ink = h.sc ?? darken(h.c);
+      out.push({ key: `h${h.i}`, text: h.lb, x, y, ax, ay, scale, color: h.lc ?? (this.bgDark ? this.labelColor : ink), rot: 0,
+                 pill: shaped, box: h.lsh === "box", frame: shaped ? ink : undefined,
+                 halo: h.lo !== false, haloAlways: true, priority: Infinity, w: tw * scale, h: th * scale });
+    }
+    return out;
+  }
+
   private drawLabels() {
     const used = new Set<string>();
     const bg = this.app.renderer.background.color.toNumber();
@@ -2264,7 +2318,7 @@ export class Renderer {
       t.position.set(p.x, p.y);
       t.rotation = p.rot;
       t.alpha = this.labelFade(p.key);
-      if (this.labelOutline && p.halo) {
+      if ((this.labelOutline || p.haloAlways) && p.halo) {
         const h = pool(this.haloPool, this.halos, HALO_STYLE, p.key, p.text);
         if (h.style.align !== align) h.style.align = align;
         h.scale.set(p.scale);
@@ -2283,13 +2337,14 @@ export class Renderer {
         }
         const pad = 1.5 * (p.scale / LABEL_SCALE);
         g.clear();
-        g.roundRect(-p.ax * p.w - pad, -p.ay * p.h - pad * 0.4, p.w + 2 * pad, p.h + pad * 0.8, (p.h + pad) / 2);
+        g.roundRect(-p.ax * p.w - pad, -p.ay * p.h - pad * 0.4, p.w + 2 * pad, p.h + pad * 0.8, p.box ? pad * 0.6 : (p.h + pad) / 2);
         g.fill({ color: bg, alpha: 0.85 });
+        if (p.frame !== undefined) g.stroke({ width: 0.25 * (p.scale / LABEL_SCALE), color: p.frame, alpha: 0.9 });
         g.position.set(p.x, p.y);
         g.rotation = p.rot;
       }
     }
-    const haloKeys = new Set(this.labelOutline ? this.placements.filter((p) => p.halo).map((p) => p.key) : []);
+    const haloKeys = new Set(this.placements.filter((p) => p.halo && (this.labelOutline || p.haloAlways)).map((p) => p.key));
     for (const map of [this.labelPool, this.haloPool]) {
       for (const [key, t] of map) {
         if (!used.has(key) || (map === this.haloPool && !haloKeys.has(key))) {
@@ -2662,7 +2717,9 @@ export class Renderer {
       if (drag) {
         const dx = sx - drag.lx, dy = sy - drag.ly;
         drag.lx = sx; drag.ly = sy;
+        const was = drag.moved;
         drag.moved ||= Math.abs(dx) + Math.abs(dy) > 2;
+        if (drag.moved && !was && drag.mode === "node") this.events.dragStart?.();
         if (drag.mode === "box" || drag.mode === "lasso") {
           const w = this.toWorld(sx, sy);
           const pts = this.marquee!.pts;
@@ -3035,10 +3092,11 @@ export class Renderer {
       const rot = p.rot ? ` transform="rotate(${(p.rot * 180) / Math.PI} ${p.x} ${p.y})"` : "";
       if (p.pill) {
         const pad = 1.5 * (p.scale / LABEL_SCALE);
-        out.push(`<rect x="${p.x - p.ax * p.w - pad}" y="${p.y - p.ay * p.h - pad * 0.4}" width="${p.w + 2 * pad}" height="${p.h + pad * 0.8}" rx="${(p.h + pad) / 2}" fill="${bgc}" fill-opacity="0.85"${rot}/>`);
+        const frame = p.frame !== undefined ? ` stroke="${col(p.frame)}" stroke-opacity="0.9" stroke-width="${0.25 * (p.scale / LABEL_SCALE)}"` : "";
+        out.push(`<rect x="${p.x - p.ax * p.w - pad}" y="${p.y - p.ay * p.h - pad * 0.4}" width="${p.w + 2 * pad}" height="${p.h + pad * 0.8}" rx="${p.box ? pad * 0.6 : (p.h + pad) / 2}" fill="${bgc}" fill-opacity="0.85"${frame}${rot}/>`);
       }
       const anchor = p.ax === 0 ? "start" : p.ax === 1 ? "end" : "middle";
-      const halo = this.labelOutline && p.halo ? ` stroke="${bgc}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : "";
+      const halo = (this.labelOutline || p.haloAlways) && p.halo ? ` stroke="${bgc}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : "";
       const top = p.y - p.ay * p.h;
       const tspans = lines.map((ln, i) => `<tspan x="${p.x}" y="${top + (i + 0.5) * lineH}">${esc(ln)}</tspan>`).join("");
       out.push(`<text font-size="${size}" font-family="${esc(LABEL_STYLE.fontFamily)}" font-weight="${LABEL_STYLE.fontWeight}" text-anchor="${anchor}" dominant-baseline="central" fill="${col(p.color)}"${halo}${rot}>${tspans}</text>`);

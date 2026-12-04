@@ -138,6 +138,7 @@ const renderer = new Renderer($("#graph"), {
     hoodWheelAt = ev.timeStamp;
     return true;
   },
+  dragStart: () => hideTip(),
   dragHint: (text) => {
     status.textContent = text ?? "";
   },

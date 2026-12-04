@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { boot, clickNode, lastError, menu, nodePoint, run, type } from "./helpers";
+import { boot, clickNode, input, lastError, menu, nodePoint, run, type } from "./helpers";
 
 test("layouts run without errors", async ({ page }) => {
   await boot(page);
@@ -1802,4 +1802,71 @@ test("list fields: query by item, and hovering a printed list's items highlights
   await run(page, "print(len(fruit == ['apple', 'plum']), len(fruit.hasAny('plum', 'apple')), len(fruit.hasAll('plum', 'apple')))");
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("1 3 1");
   expect(await lastError(page)).toBeNull();
+});
+
+test("dragging a node hides its tooltip, and it doesn't pop back mid-drag", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()");
+  const tip = page.locator("#tip");
+  await page.mouse.move(5, 5);
+  const [x, y] = await nodePoint(page, "v73");
+  await page.mouse.move(x, y);
+  await expect(tip).toContainText("dept:");                  // the full tooltip is up
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 30, { steps: 6 });
+  await expect(tip).toBeHidden();
+  await page.waitForTimeout(900);                            // longer than the full tooltip's delay
+  await expect(tip).toBeHidden();
+  await page.mouse.up();
+  await expect(tip).toBeHidden();                            // still on the node: no pop-up on release
+});
+
+test("Open from the web: Bluesky and a URL ask first, the others put code in the cell to edit", async ({ page }) => {
+  await boot(page);
+  // Bluesky: the handle is asked for, then the ego network runs (without waiting on the network)
+  await menu(page, "File", "Bluesky ego network…");
+  const dlg = page.locator("dialog.ask-dialog[open]");
+  await expect(dlg.locator("input")).toHaveValue("bsky.app");
+  await dlg.locator("input").fill("@someone.bsky.social");
+  await dlg.locator("input").press("Enter");
+  await expect(page.locator(".cell-code").last()).toHaveText(
+    'makeFromBluesky("@someone.bsky.social", depth=1.5, mode="both", limit=50)');
+  await menu(page, "File", "Open a URL…");
+  await page.locator("dialog.ask-dialog[open] input").fill("https://example.org/g.gexf");
+  await page.locator("dialog.ask-dialog[open] input").press("Enter");
+  await expect(page.locator(".cell-code", { hasText: 'makeFromURL("https://example.org/g.gexf")' })).toHaveCount(1);
+  for (const [item, code] of [["GloBI species interactions…", "makeFromGloBI("], ["Neo4j (Cypher query)…", "makeFromCypher("],
+                              ["Live stream (Gephi streaming)…", "streamFrom("]] as const) {
+    await menu(page, "File", item);
+    await expect(page.locator(input)).toContainText(code);
+  }
+});
+
+test("a hull can carry a label: above the shape by default, styled like node labels", async ({ page }) => {
+  await boot(page);
+  await run(page, "hs = encircleBy(dept, label=true, smallest=25)\nhs[1].labelshape = 'pill'\nhs[2].labelpos = 'center'\n"
+    + "hs[2].labelshape = 'box'\nhs[3].labelsize = 2\ncenter()");
+  expect(await lastError(page)).toBeNull();
+  const placed = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return (r.placements as any[]).filter((p) => p.key[0] === "h").map((p) => ({ text: p.text, y: p.y, ay: p.ay, pill: p.pill, box: !!p.box, scale: p.scale }));
+  });
+  await expect.poll(async () => (await placed()).length).toBeGreaterThanOrEqual(4);
+  const labels = await placed();
+  const hulls = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return (r.hulls as any[]).map((h) => ({ lb: h.lb, top: Math.min(...r.hullOutline(h).flat().map((p: number[]) => p[1])) }));
+  });
+  for (const l of labels) {
+    const h = hulls.find((x) => x.lb === l.text)!;
+    if (l.ay === 1) expect(l.y).toBeLessThan(h.top);                 // "top": above the shape, not over its nodes
+  }
+  expect(labels.filter((l) => l.pill).length).toBe(2);              // pill and box both have a background
+  expect(labels.some((l) => l.box)).toBe(true);
+  expect(labels.some((l) => l.ay === 0.5)).toBe(true);              // "center"
+  expect(Math.max(...labels.map((l) => l.scale))).toBeCloseTo(2 * Math.min(...labels.map((l) => l.scale)), 5);
+  if (process.env.SHOT) await page.locator("#graph").screenshot({ path: process.env.SHOT });
+  // undo takes the labels away with the shapes; a saved session keeps them
+  await run(page, "h = getConvexHulls()[0]\nh.label = 'renamed'");
+  await expect.poll(async () => (await placed()).some((l) => l.text === "renamed")).toBe(true);
 });

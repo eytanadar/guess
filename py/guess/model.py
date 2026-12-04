@@ -1240,6 +1240,11 @@ class Node:
         return self.width
 
     # structure ------------------------------------------------------------
+    @property
+    def edges(self):
+        """n.edges: every edge touching the node, as (n,).edges gives for a set."""
+        return GSet(dict.fromkeys(self._inc.values()), f"edges of {self._name}")
+
     def getIncidentEdges(self):
         return GSet(self._inc.values())
 

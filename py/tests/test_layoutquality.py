@@ -120,3 +120,16 @@ def test_label_clutter_counts_labels_on_edges_nodes_and_labels():
     assert s.run("makeSample('karate')\ng.nodes.labelvisible = true")
     rows = ev(s, "bestLayout(['circleLayout()', 'kkLayout()'], weights='labelClutter', apply=false)").value
     assert all("labelClutter" in r for r in rows) and rows[0]["score"] == 1
+
+
+def test_best_layout_keeps_only_the_winners_ring():
+    # circleLayout runs last but loses: its ring (drag a node around the circle) must not stay
+    s = _s()
+    assert s.run("makeSample('karate')")
+    rows = ev(s, "bestLayout(['kkLayout()', 'circleLayout()'], weights='crossings')").value
+    assert rows[0]["layout"] == "kkLayout()"
+    assert "ring" not in s.view.drag
+    assert s.run("bestLayout(['circleLayout()'])")                  # the circle wins: its ring comes back
+    assert "ring" in s.view.drag
+    assert s.run("bestLayout(['kkLayout()'], apply=false)")         # compare only: as it was, ring included
+    assert "ring" in s.view.drag

@@ -315,6 +315,7 @@ EXAMPLES = [
         ("Co-authors from a list column", "makeFromCooccurrence('papers.csv', 'authors', ';')", "cooccurrence co-occurrence keywords coauthor"),
         ("Open RDF / Turtle", "makeFromRDF('foaf.ttl')", "rdf turtle ntriples semantic web linked data owl"),
         ("A Bluesky follow network", "makeFromBluesky('bsky.app', limit=50)", "bluesky atproto social follows followers"),
+        ("A Bluesky ego network (an account and the ties among its contacts)", "makeFromBluesky('bsky.app', depth=1.5, limit=50, mode='both')", "bluesky ego network egonet 1.5 degree personal network follows ties among alters"),
         ("Change a field's type", "castField(year, INTEGER)", "recast convert column type"),
         ("An interactive web page", "exportHTML('graph.html')", "html web publish sigma standalone viewer share"),
         ("Export for sigma.js", "exportJSON('graph.json')", "json graphology sigma web d3"),

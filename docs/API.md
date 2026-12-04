@@ -5136,10 +5136,17 @@ as the format requires. Offered as a download.
 makeFromBluesky("alice.bsky.social") opens a Bluesky account's
 network from the public API: the account and up to `limit` accounts it
 follows, with directed "follows" edges. mode="followers" fetches who
-follows it instead, "both" both. depth=2 also fetches the same for
-each account found, adding the ties among them and new accounts, up
-to maxNodes accounts in all. Nodes get handle, did, followers,
-follows, posts and description; labels are display names.
+follows it instead, "both" both. depth=1.5 makes the ego network:
+the account, its accounts and every follow among them all (both
+ways), but no one else (about n^2/60 requests for n accounts, so keep
+limit modest);
+makeFromBluesky("alice.bsky.social", depth=1.5, mode="both").
+depth=2 also fetches the same for each account found, adding the ties
+among them and new accounts, up to maxNodes accounts in all. Nodes are
+named after their handles with punctuation as underscores, so they are
+variables (bsky.app is bsky_app; the handle field keeps bsky.app), and
+get did, followers, follows, posts and description; labels are
+display names.
 
 ### `makeFromCooccurrence(filename, column=None, separator=';', sheet=None, keep=True)`
 
@@ -7244,6 +7251,12 @@ makeFromRDF('foaf.ttl')
 
 ```python
 makeFromBluesky('bsky.app', limit=50)
+```
+
+**A Bluesky ego network (an account and the ties among its contacts)**
+
+```python
+makeFromBluesky('bsky.app', depth=1.5, limit=50, mode='both')
 ```
 
 **Change a field's type**

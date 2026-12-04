@@ -76,12 +76,17 @@
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Open from the web</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run-ask='makeFromURL("{value}")' data-ask-label="Address of a graph file" data-ask-value="https://" title="Download a graph file and open it: GEXF, GraphML, GDF, GML, DOT, Pajek, CSV, RDF, Cytoscape, KEGG, WikiPathways, a session… (makeFromURL); the server must allow the browser to fetch it">Open a URL…</button>
 <button role="menuitem" id="open-ndex">Open from NDEx…</button>
 <button role="menuitem" data-run='makeFromSPARQL("""SELECT ?source ?sourceLabel ?target ?targetLabel WHERE {\n  ?source wdt:P737 ?target .\n  ?source wdt:P106 wd:Q4964182 .\n  SERVICE wikibase:label { bd:serviceParam wikibase:language \"en\". }\n} LIMIT 400""")' title="Philosophers and who influenced them, from Wikidata">Wikidata example: philosophers' influences</button>
+<button role="menuitem" data-run-ask='makeFromBluesky("{value}", depth=1.5, mode="both", limit=50)' data-ask-label="Bluesky handle" data-ask-value="bsky.app" title="An account's ego network from Bluesky: who it follows and who follows it, and the follows among them (makeFromBluesky, depth=1.5)">Bluesky ego network…</button>
 <button role="menuitem" data-insert='makeFromWikipedia("Network science", limit=100)' title="Articles linked from a Wikipedia article (makeFromWikipedia): edit the title and press Shift+Enter">Wikipedia links…</button>
 <button role="menuitem" data-insert='makeFromOpenAlex("network visualization", limit=200)' title="Papers matching a search and the citations among them (makeFromOpenAlex)">OpenAlex citations…</button>
 <button role="menuitem" data-insert='makeFromSTRING(["BRCA1", "BRCA2", "TP53", "ATM"], add=20)' title="Proteins and their interactions from STRING (makeFromSTRING)">STRING protein interactions…</button>
 <button role="menuitem" data-insert='makeFromPDB("1ubq")' title="A protein as a residue contact network, from RCSB (makeFromPDB)">Protein structure (PDB)…</button>
+<button role="menuitem" data-insert='makeFromGloBI(["Vulpes vulpes", "Lynx lynx"], interaction="eats")' title="Observed species interactions from the Global Biotic Interactions database: who eats, pollinates or parasitises whom (makeFromGloBI)">GloBI species interactions…</button>
+<button role="menuitem" data-insert='makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 200", url="http://localhost:7474", user="neo4j", password="")' title="Run a Cypher query on a Neo4j server and open what it returns (makeFromCypher); the server must allow requests from this page (CORS)">Neo4j (Cypher query)…</button>
+<button role="menuitem" data-insert='streamFrom("http://localhost:8080/workspace1?operation=getGraph")' title="Follow a live graph stream in Gephi's streaming format, over HTTP or a ws:// WebSocket (streamFrom; stopStream() stops)">Live stream (Gephi streaming)…</button>
 </div></div>
 <button role="menuitem" id="files" title="Upload documents (text, tables, images) for this session, see them and remove them; reloading removes them">Files…</button>
 <button role="menuitem" data-run='makeFromFolder(".")' title="your uploaded files and folders as a tree (makeFromFolder)">Files as a tree</button>

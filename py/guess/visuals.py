@@ -29,10 +29,36 @@ def _stroke_color(v):
     return None if v is None else colors.normalize(v)
 
 
+HULL_LABEL_POSITIONS = ("top", "bottom", "left", "right", "center")
+HULL_LABEL_SHAPES = ("none", "pill", "box")
+
+
+def _one_of(name, options):
+    def check(v):
+        v = str(v).lower()
+        if v not in options:
+            raise GuessError(f"{name} should be one of {', '.join(map(repr, options))}, not {v!r}")
+        return v
+    return check
+
+
+def _label_size(v):
+    v = float(v)
+    if v <= 0:
+        raise GuessError("labelsize should be a positive scale (1 = normal)")
+    return v
+
+
 # a hull's look: name -> (default, how a new value is checked); undo and saving go through this
 _HULL_LOOK = {"shape": ("hull", _hull_shape), "rotate": (False, bool), "padding": (6.0, float),
               "connect": (False, bool), "strokecolor": (None, _stroke_color), "strokewidth": (1.0, float),
-              "visible": (True, bool)}
+              "visible": (True, bool),
+              # its label, with the controls node and edge labels have
+              "label": (None, lambda v: None if v is None or v is False else str(v)),
+              "labelvisible": (True, bool), "labelcolor": (None, _stroke_color), "labelsize": (1.0, _label_size),
+              "labelpos": ("top", _one_of("labelpos", HULL_LABEL_POSITIONS)),
+              "labelshape": ("none", _one_of("labelshape", HULL_LABEL_SHAPES)),
+              "labeloutline": (True, bool)}
 
 
 class ConvexHull:
@@ -44,7 +70,11 @@ class ConvexHull:
     Returned by encircle and encircleBy (and a set's .encircle()); .color
     (the fill), .strokecolor (None: a darker fill), .strokewidth (0: no
     outline), .shape, .rotate, .padding, .connect and .visible can be
-    changed, and removeConvexHull(h) takes it away. Made from a query string
+    changed, and removeConvexHull(h) takes it away. Its label: .label (the
+    text), .labelvisible, .labelcolor (None: a darker fill), .labelsize,
+    .labelpos ("top", the default: just above the shape; "bottom", "left",
+    "right", "center"), .labelshape ("none", "pill" or "box": a background
+    behind the text) and .labeloutline (a halo). Made from a query string
     (encircle("dept == 'dept3'")) it is live: .query, re-run whenever the
     graph changes. Hovering it in the console highlights it and its nodes."""
 
@@ -100,7 +130,8 @@ class ConvexHull:
             kind = "connected blob"
         live = f", live: {self._query}" if self._query else ""
         hidden = ", hidden" if not self._look["visible"] else ""
-        return f"<{kind} {self._id}: {len(self._nodes)} nodes{live}{hidden}>"
+        named = f" {self._look['label']!r}" if self._look["label"] else ""
+        return f"<{kind} {self._id}{named}: {len(self._nodes)} nodes{live}{hidden}>"
 
     def record(self):
         rgb, a = colors.to_rgba_int(self._color)
@@ -120,6 +151,18 @@ class ConvexHull:
             r["sc"], r["sa"] = colors.to_rgba_int(L["strokecolor"])
         if L["strokewidth"] != 1:
             r["sw"] = L["strokewidth"]
+        if L["label"] and L["labelvisible"]:
+            r["lb"] = L["label"]
+            if L["labelcolor"] is not None:
+                r["lc"] = colors.to_rgba_int(L["labelcolor"])[0]
+            if L["labelsize"] != 1:
+                r["lz"] = L["labelsize"]
+            if L["labelpos"] != "top":
+                r["lp"] = L["labelpos"]
+            if L["labelshape"] != "none":
+                r["lsh"] = L["labelshape"]
+            if not L["labeloutline"]:
+                r["lo"] = False
         return r
 
 
@@ -477,6 +520,9 @@ def install(session):
         Settings: rotate=false keeps a box or ellipse upright; padding= is the
         room left around the nodes; strokecolor= (default a darker fill) and
         strokewidth= (0: none) style the outline; visible=false hides it.
+        label="Core" names it, shown just above the shape; labelpos=,
+        labelsize=, labelcolor=, labelshape= ("pill", "box") and
+        labeloutline= style the label as for node labels.
         Without a color, each group gets its own (light) colour.
         A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
         shape: its nodes are whatever the query matches as the graph changes.
@@ -528,8 +574,10 @@ def install(session):
         """encircleBy(field) draws one shape around each group of nodes that
         share a value of a node field (with at least `smallest` members), each
         in its own colour: encircleBy(louvain_class), encircleBy(dept, "box"),
-        encircleBy(dept, "blob", connect=true). The other settings (rotate,
-        padding, connect, strokecolor, strokewidth, visible) are as in
+        encircleBy(dept, "blob", connect=true). label=true names each shape
+        after its group's value (label="Group {}" puts the value in a text).
+        The other settings (rotate, padding, connect, strokecolor,
+        strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
         encircle. Returns the shapes; removeConvexHulls() removes them."""
         from .model import NODE, as_field, group_by
         f = as_field(session.graph, field, "encircleBy")
@@ -538,7 +586,17 @@ def install(session):
         groups = [grp for grp in sorted(group_by(f.elements(), f), key=len, reverse=True)
                   if len(grp) >= int(smallest) and f.get(grp[0]) not in (None, "")]
         pal = colors.distinctColors(max(1, min(len(groups), 24)))
-        return [_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look) for i, grp in enumerate(groups)]
+        label = look.pop("label", None)
+
+        def name(grp):
+            v = f.get(grp[0])
+            if label is True:
+                return str(v)
+            if isinstance(label, str) and "{}" in label:
+                return label.format(v)
+            return label
+        return [_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look, **({"label": name(grp)} if label else {}))
+                for i, grp in enumerate(groups)]
 
     def removeConvexHull(hull):
         """removeConvexHull(hull) removes one shape drawn by encircle."""

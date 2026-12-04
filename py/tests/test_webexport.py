@@ -375,6 +375,18 @@ def fake_bsky(monkeypatch, follows, profiles=None, fail_profiles=False):
             return json.dumps({"subject": {"did": actor if actor.startswith("did:") else "did:" + actor,
                                            "handle": actor.removeprefix("did:")},
                                "followers": [{"did": "did:" + h, "handle": h} for h in fans]})
+        if method_name == "app.bsky.graph.getRelationships":
+            me = actor.removeprefix("did:")
+            rels = []
+            for o in q["others"]:
+                other = o.removeprefix("did:")
+                r = {"did": o}
+                if other in follows.get(me, []):
+                    r["following"] = f"at://{actor}/app.bsky.graph.follow/x"
+                if me in follows.get(other, []):
+                    r["followedBy"] = f"at://{o}/app.bsky.graph.follow/y"
+                rels.append(r)
+            return json.dumps({"actor": actor, "relationships": rels})
         if method_name == "app.bsky.actor.getProfiles":
             if fail_profiles:
                 raise connectors.GuessError("HTTP 500")
@@ -391,18 +403,39 @@ def test_bluesky_follows(s, monkeypatch):
                       {"did:a.bsky.social": {"description": "hi"}})
     assert s.run('makeFromBluesky("@me.bsky.social", limit=2)'), s.rec.of("error")
     g = s.graph
-    assert sorted(g._nodes) == ["a.bsky.social", "b.bsky.social", "me.bsky.social"]     # limit=2, paged
-    assert len(g._edges) == 2 and all(e._directed and e._n1._name == "me.bsky.social" for e in g._edges_list())
-    a = g._nodes["a.bsky.social"]
+    assert sorted(g._nodes) == ["a_bsky_social", "b_bsky_social", "me_bsky_social"]     # limit=2, paged
+    assert len(g._edges) == 2 and all(e._directed and e._n1._name == "me_bsky_social" for e in g._edges_list())
+    a = g._nodes["a_bsky_social"]
     assert a.label == "A.BSKY.SOCIAL" and a.followers == 7 and a.posts == 3 and a.description == "hi"
-    assert a.did == "did:a.bsky.social"
+    assert a.did == "did:a.bsky.social" and a.handle == "a.bsky.social"     # the name is a variable, the handle keeps its dots
+    assert s.run("__h = a_bsky_social.handle") and s.ns["__h"] == "a.bsky.social"
     assert [c[0] for c in calls].count("app.bsky.graph.getFollows") == 1       # one page reaches the limit
     # depth 2 adds a's follows (z) and the a -> b tie; maxNodes caps it
     assert s.run('makeFromBluesky("me.bsky.social", depth=2)')
     names = set(s.graph._nodes)
-    assert "z.bsky.social" in names
-    assert any(e._n1._name == "a.bsky.social" and e._n2._name == "b.bsky.social" for e in s.graph._edges_list())
+    assert "z_bsky_social" in names
+    assert any(e._n1._name == "a_bsky_social" and e._n2._name == "b_bsky_social" for e in s.graph._edges_list())
     assert s.run('makeFromBluesky("me.bsky.social", depth=2, maxNodes=3)') and len(s.graph._nodes) == 3
+
+
+def test_bluesky_ego_network_has_the_ties_among_the_accounts_but_no_one_else(s, monkeypatch):
+    calls = fake_bsky(monkeypatch, {"me.bsky.social": ["a.bsky.social", "b.bsky.social", "c.bsky.social"],
+                                    "a.bsky.social": ["b.bsky.social", "z.bsky.social"],
+                                    "c.bsky.social": ["a.bsky.social", "me.bsky.social"]})
+    assert s.run('makeFromBluesky("me.bsky.social", depth=1.5)'), s.rec.of("error")
+    g = s.graph
+    assert sorted(g._nodes) == ["a_bsky_social", "b_bsky_social", "c_bsky_social", "me_bsky_social"]   # no z
+    ties = sorted((e._n1._name[0], e._n2._name[0]) for e in g._edges_list())
+    assert ties == [("a", "b"), ("c", "a"), ("c", "m"), ("m", "a"), ("m", "b"), ("m", "c")]   # c follows back
+    assert [c[0] for c in calls].count("app.bsky.graph.getRelationships") == 3        # me, a, b against the rest
+    assert not s.run('makeFromBluesky("me.bsky.social", depth=1.7)')
+
+
+def test_bluesky_handles_that_clash_as_names_get_distinct_nodes(s, monkeypatch):
+    fake_bsky(monkeypatch, {"me.bsky.social": ["a-b.bsky.social", "a.b.bsky.social"]})
+    assert s.run('makeFromBluesky("me.bsky.social")'), s.rec.of("error")
+    assert sorted(s.graph._nodes) == ["a_b_bsky_social", "a_b_bsky_social_", "me_bsky_social"]
+    assert {n.handle for n in s.graph._nodes_list()} == {"me.bsky.social", "a-b.bsky.social", "a.b.bsky.social"}
 
 
 def test_bluesky_followers_errors_and_missing_profiles(s, monkeypatch):
@@ -410,9 +443,9 @@ def test_bluesky_followers_errors_and_missing_profiles(s, monkeypatch):
               fail_profiles=True)
     assert s.run('makeFromBluesky("me.bsky.social", mode="both")'), s.rec.of("error")
     g = s.graph
-    assert {(e._n1._name, e._n2._name) for e in g._edges_list()} == {("me.bsky.social", "a.bsky.social"),
-                                                                     ("a.bsky.social", "me.bsky.social")}
-    assert g._nodes["a.bsky.social"].followers is None                  # profiles failed: still a network
+    assert {(e._n1._name, e._n2._name) for e in g._edges_list()} == {("me_bsky_social", "a_bsky_social"),
+                                                                     ("a_bsky_social", "me_bsky_social")}
+    assert g._nodes["a_bsky_social"].followers is None                  # profiles failed: still a network
     assert not s.run('makeFromBluesky("nobody.bsky.social")')
     assert "check the handle" in s.rec.of("error")[-1]["text"]
     assert not s.run('makeFromBluesky("me.bsky.social", mode="likes")')
