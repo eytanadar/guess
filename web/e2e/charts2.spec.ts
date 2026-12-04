@@ -122,3 +122,23 @@ test("plotUpset counts each combination of sets; its bars and dots link to the e
   await bars.first().click({ button: "right", force: true });
   await expect(page.locator("#menu .menu-head")).toContainText("apple & plum (2 nodes)");
 });
+
+test("the chart dock is as wide as you drag it, and stays so", async ({ page }) => {
+  await boot(page);
+  await run(page, "plotParallel(degree, pagerank, betweenness)");
+  const dock = page.locator("#dock-right");
+  await expect(dock).toBeVisible({ timeout: 60_000 });
+  const w0 = (await dock.boundingBox())!.width;
+  const edge = (await page.locator("#dock-right > .region-resize").boundingBox())!;
+  await page.mouse.move(edge.x + 3, edge.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 80, edge.y + 100, { steps: 4 });
+  await page.mouse.move(edge.x - 150, edge.y + 100, { steps: 4 });
+  await page.mouse.up();
+  const w1 = (await dock.boundingBox())!.width;
+  expect(w1).toBeGreaterThan(w0 + 100);
+  await boot(page);                                                       // a fresh page in this browser
+  await run(page, "plotParallel(degree, pagerank)");
+  await expect(dock).toBeVisible({ timeout: 60_000 });
+  expect(Math.abs((await dock.boundingBox())!.width - w1)).toBeLessThan(3);   // remembered
+});

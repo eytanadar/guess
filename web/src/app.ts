@@ -294,38 +294,45 @@ export class AppChrome {
         el.style.flex = `0 0 ${size}px`;
       }
     }
-    for (const where of ["left", "right", "bottom"]) {
-      const el = $(`#dock-${where}`);
-      if (!el || el.querySelector(":scope > .region-resize")) continue;
-      const h = document.createElement("div");
-      h.className = "region-resize";
-      h.title = "Drag to resize";
-      h.addEventListener("pointerdown", (ev) => {
-        ev.preventDefault();
-        h.setPointerCapture(ev.pointerId);
-        h.classList.add("dragging");
-        const r0 = el.getBoundingClientRect();
-        const x0 = ev.clientX, y0 = ev.clientY;
-        const move = (e: PointerEvent) => {
-          if (where === "bottom") {
-            el.style.height = `${Math.max(60, r0.height - (e.clientY - y0))}px`;
-            el.classList.add("sized-bottom");
-          } else {
-            const w = where === "left" ? r0.width + (e.clientX - x0) : r0.width - (e.clientX - x0);
-            el.style.flex = `0 0 ${Math.max(160, Math.min(window.innerWidth * 0.6, w))}px`;
-          }
-          window.dispatchEvent(new Event("resize"));
-        };
-        const up = () => {
-          h.classList.remove("dragging");
-          h.removeEventListener("pointermove", move);
-          h.removeEventListener("pointerup", up);
-        };
-        h.addEventListener("pointermove", move);
-        h.addEventListener("pointerup", up);
-      });
-      el.prepend(h);
-    }
+    regionHandles();
+  }
+}
+
+/** Drag handles on the docks' inner edges (left, right, bottom); `done` hears each new size. */
+export function regionHandles(done?: (where: string, size: number) => void) {
+  for (const where of ["left", "right", "bottom"]) {
+    const el = $(`#dock-${where}`);
+    if (!el || el.querySelector(":scope > .region-resize")) continue;
+    const h = document.createElement("div");
+    h.className = "region-resize";
+    h.title = "Drag to resize";
+    h.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      h.setPointerCapture(ev.pointerId);
+      h.classList.add("dragging");
+      const r0 = el.getBoundingClientRect();
+      const x0 = ev.clientX, y0 = ev.clientY;
+      const move = (e: PointerEvent) => {
+        if (where === "bottom") {
+          el.style.height = `${Math.max(60, r0.height - (e.clientY - y0))}px`;
+          el.classList.add("sized-bottom");
+        } else {
+          const w = where === "left" ? r0.width + (e.clientX - x0) : r0.width - (e.clientX - x0);
+          el.style.flex = `0 0 ${Math.max(160, Math.min(window.innerWidth * 0.6, w))}px`;
+        }
+        window.dispatchEvent(new Event("resize"));
+      };
+      const up = () => {
+        h.classList.remove("dragging");
+        const r = el.getBoundingClientRect();
+        done?.(where, where === "bottom" ? r.height : r.width);
+        h.removeEventListener("pointermove", move);
+        h.removeEventListener("pointerup", up);
+      };
+      h.addEventListener("pointermove", move);
+      h.addEventListener("pointerup", up);
+    });
+    el.prepend(h);
   }
 }
 

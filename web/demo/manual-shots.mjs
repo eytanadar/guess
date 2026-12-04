@@ -223,6 +223,43 @@ const SHOTS = {
     await run("colorize(dept)\nplotSizesPie(dept)", 1200);
     await shotWindow("chart");
   },
+  parallel: async () => {
+    await run("colorize(dept)\nplotParallel(degree, pagerank, betweenness)", 2500);
+    // a box on the degree axis (its upper part): those lines keep their colour and the nodes are selected
+    const axis = (await page.locator(".vega-body").last().locator("svg g.concat_0_group path.background").first().boundingBox());
+    const x = axis.x + axis.width / 2;
+    await page.mouse.move(x, axis.y + axis.height * 0.05);
+    await page.mouse.down();
+    await page.mouse.move(x, axis.y + axis.height * 0.3, { steps: 5 });
+    await page.mouse.move(x, axis.y + axis.height * 0.55, { steps: 5 });
+    await page.mouse.up();
+    await sleep(1500);
+    await page.mouse.move(5, 5);
+    await shotWindow("parallel");
+  },
+  upset: async () => {
+    await run([
+      "Node.fruit = []",
+      "import random",
+      "random.seed(3)",
+      "for n in g.nodes:",
+      "    n.fruit = [f for f, p in (('apple', 0.5), ('banana', 0.35), ('cherry', 0.25), ('plum', 0.15)) if random.random() < p]",
+      "plotUpset(fruit, max=10)",
+    ].join("\n"), 1500);
+    // widen the dock by its edge, as you would for a wide chart
+    const edge = await page.locator("#dock-right > .region-resize").boundingBox();
+    await page.mouse.move(edge.x + 3, edge.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(edge.x - 120, edge.y + 200, { steps: 5 });
+    await page.mouse.move(edge.x - 200, edge.y + 200, { steps: 5 });
+    await page.mouse.up();
+    await sleep(1000);
+    const panel = page.locator(".vega-body").last().locator("xpath=..");
+    const b = await panel.boundingBox();
+    const png = join(tmp, "upset.png");
+    await page.screenshot({ path: png, clip: { x: b.x, y: b.y, width: b.width, height: b.height } });
+    save(png, "upset", 900);
+  },
   slider: async () => {
     await run([
       "lab = Label('')",

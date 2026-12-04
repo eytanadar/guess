@@ -511,7 +511,7 @@ def install(session):
             lrow.append({"order": o, "set": names[sig[0]], "set2": names[sig[-1]], **link})
         srow = [{"set": nm, "size": len(member[k]), key: member[k],
                  "_expr": parts[k][2], "label": nm} for k, nm in enumerate(names)]
-        W, H = min(600, 22 * len(shown) + 20), 20 * len(names)
+        W, H = min(260, 22 * len(shown) + 20), 20 * len(names)     # narrower columns rather than wider than the dock
         xs = {"field": "order", "type": "ordinal", "scale": {"domain": list(range(len(shown)))}, "axis": None}
         import builtins                  # max= is the number of combinations here
         LX = builtins.max(30, min(140, 7 * builtins.max(len(nm) for nm in names) + 12))   # room for the longest set name
@@ -532,7 +532,8 @@ def install(session):
         sizes = {"data": {"name": "sets"}, "width": SW, "height": H, "mark": {"type": "bar", "color": "#888"},
                  "encoding": {"y": {**ys, "axis": None},
                               "x": {"field": "size", "type": "quantitative", "title": "set size",
-                                    "scale": {"reverse": True}, "axis": {"format": "d", "tickMinStep": 1, "tickCount": 3}},
+                                    "scale": {"reverse": True},
+                                    "axis": {"format": "d", "tickMinStep": 1, "tickCount": 3, "labelFlush": True}},
                               "tooltip": [{"field": "set"}, {"field": "size", "type": "quantitative"}]}}
         spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json",
                 "datasets": {"combos": crow, "matrix": mrow, "lines": lrow, "sets": srow},
@@ -542,6 +543,7 @@ def install(session):
                                          "y": {"datum": 0, "type": "quantitative", "axis": None}}},
                            top, sizes, matrix],
                 "columns": 2, "spacing": 4,
+                "padding": {"left": 24, "top": 6, "right": 6, "bottom": 6},   # the set-size axis starts at the left edge
                 "config": {"view": {"stroke": None}}}
         emit(spec, title or "UpSet" + note)
 

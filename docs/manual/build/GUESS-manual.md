@@ -1704,6 +1704,8 @@ v3.fruit = ['plum', 'kiwi']
 plotUpset(fruit, degree > 5)
 ```
 
+![`plotUpset(fruit, max=10)`: each column is one combination of fruits, counted above; the bars at the left are each fruit's total.](img/upset.png){width=75%}
+
 The bars on top count each combination, largest first (`max=40` of them).
 The dots below show which sets make it up, and the bars at the left give each
 set's size. Point at a bar or a column of dots to highlight its elements,
@@ -1712,6 +1714,9 @@ menu. A combination built from fields stands for a query such as
 `(fruit == 'apple') & (fruit == 'plum') & (fruit != 'kiwi')`, so the menu can
 write it into code. *Analyze → Charts → UpSet plot of a list field…* asks for
 the field.
+
+Charts sit in a column beside the graph. Drag its left edge to make it wider
+(or narrower) when a chart doesn't fit; the width is remembered.
 
 `showChart(chart, title)` shows a chart from inside a script or function.
 Running the same cell again redraws its chart in place. Altair charts can be
@@ -2161,6 +2166,8 @@ tutteLayout()
 strahler()
 plotParallel(degree, pagerank, strahler_number)
 ```
+
+![`plotParallel(degree, pagerank, betweenness)` with a box on the degree axis: the lines through it keep their colours, the rest turn grey, and those nodes are selected in the graph.](img/parallel.png){width=100%}
 
 ## 7.8 networkx from the console
 

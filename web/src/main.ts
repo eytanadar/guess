@@ -7,7 +7,7 @@ import { HistoryPanel, type HistoryStep } from "./history";
 import { ClusterTool, type ClusterInfo } from "./cluster";
 import { Tour } from "./tour";
 import { AssistantLink } from "./assistant";
-import { AppChrome, type AppManifest } from "./app";
+import { AppChrome, regionHandles, type AppManifest } from "./app";
 import { ask, choose, pickFields } from "./dialog";
 import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
@@ -2880,6 +2880,24 @@ async function main() {
 }
 
 main();
+
+// ---- resizable docks: drag a dock's inner edge (the chart panels' width); remembered here ----
+{
+  const key = (where: string) => `guess.dock.${where}`;
+  for (const where of ["left", "right", "bottom"]) {
+    let saved: number | null = null;
+    try { saved = Number(localStorage.getItem(key(where))) || null; } catch { /* no storage */ }
+    const el = document.getElementById(`dock-${where}`);
+    if (!el || !saved) continue;
+    if (where === "bottom") {
+      el.style.height = `${saved}px`;
+      el.classList.add("sized-bottom");
+    } else el.style.flex = `0 0 ${Math.max(160, Math.min(window.innerWidth * 0.6, saved))}px`;
+  }
+  regionHandles((where, size) => {
+    try { localStorage.setItem(key(where), String(Math.round(size))); } catch { /* no storage */ }
+  });
+}
 
 // ---- resizable console (beside the graph; below it on narrow screens) ---------------------
 {
