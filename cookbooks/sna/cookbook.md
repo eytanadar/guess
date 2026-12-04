@@ -1007,6 +1007,184 @@ inflated. Compare with the two-mode graph, and prefer weighted measures.
 
 **See also.** [*Text: Who writes with whom?*](GUESS-for-text.html#who-writes-with-whom-intermediate) and [*Investigations: Link people by what they share*](GUESS-for-investigations.html#link-people-by-what-they-share-intermediate).
 
+## Which shared events mean something? [Advanced]{.level}
+
+**You have** a projection, where every pair of women who attended any event
+together is tied. **You want** only the ties that are stronger than
+chance.
+
+::: ingredients
+**Ingredients:** `southern-women.gdf` · `project(backbone=…)` · `internalLinks`
+:::
+
+```python
+makeFromGDF("southern-women.gdf")
+internalLinks(kind, "woman")           # 55 of the 89 attendances aren't needed by the projection
+project(kind, "woman", backbone="hypergeometric")
+frLayout()
+labelBy(name)
+resize(p, 30, 8)                       # the smaller p, the bigger the tie
+```
+
+**How it works.** The plain projection ties 139 of the 153 pairs of women,
+because a few big events bring nearly everyone together. A tie only means
+something if two women shared more events than you'd expect from how many
+each attended. `backbone="hypergeometric"` tests each pair: given that
+Evelyn went to 8 of the 14 events and Theresa to 8, how likely is it that
+they would share 7 or more if each picked events at random? Only the pairs
+with p < 0.05 are kept (17 of 139), and each edge stores its `p`. Katherina
+and Sylvia (p = 0.002) and Olivia and Flora (p = 0.011) are the strongest.
+What's left is a sparse network of close pairs within Davis's two cliques.
+
+The hypergeometric test treats every event as equally likely to be chosen.
+Two other null models take the size of each event into account:
+
+- `backbone="fdsm"` compares against random networks in which every woman
+  attends as many events as she did and every event draws as many women
+  (`samples=` of them).
+- `backbone="sdsm"` keeps those numbers only on average, and is quicker.
+
+Both are stricter: with only 18 women, SDSM keeps 2 ties at
+`alpha=0.1`.
+
+`internalLinks(kind, "woman")` shows how much of the two-mode network the
+projection loses. It marks the attendances whose removal wouldn't change
+the projection, because the women they connect also meet at another
+event. Here that's 55 of the 89 attendances.
+
+**Pitfalls.** The test is run once per pair and isn't corrected for running
+139 of them, so expect a few ties to pass by chance. Lower `alpha` for a
+stricter backbone.
+
+## Women and events in the same groups [Intermediate]{.level}
+
+**You have** a two-mode network. **You want** groups that hold both kinds
+of node: the women *and* the events that bring them together.
+
+::: ingredients
+**Ingredients:** `southern-women.gdf` · `twoModeClusters` · `twoModeCentrality`
+:::
+
+```python
+makeFromGDF("southern-women.gdf")
+groups = twoModeClusters(kind)
+colorize(twomode_class)
+bipartiteLayout(kind)
+twoModeCentrality(kind, "degree")
+resize(bi_degree)
+labelBy(name)
+```
+
+**How it works.** `twoModeClusters` maximises Barber's bipartite modularity,
+which counts a tie inside a group only between a woman and an event. With
+LPAwb+ it finds 4 groups (Q_B = 0.345):
+
+- Evelyn, Laura, Theresa, Brenda, Charlotte, Frances and Eleanor with events
+  E1 to E6;
+- Nora, Sylvia, Helen, Katherina and Myra with E10 and E12 to E14;
+- Ruth, Verne, Pearl and Dorothy with E7 to E9, the big events both groups
+  attended;
+- Flora and Olivia with E11.
+
+That's Davis's two cliques, plus the people and events on their edge.
+`twoModeCentrality(kind, "degree")` divides each node's degree by the size of
+the other side, so women and events can be compared. E8 (attended by 78% of
+the women) and E9 are the most central.
+
+**Variations.** `twoModeClusters(kind, "brim")` uses Barber's BRIM and
+splits the middle group differently. `bicluster(kind, 2)` asks for exactly
+two blocks.
+
+## Is it really two-mode? [Basic]{.level}
+
+**You have** a network that should only join two kinds of node, such as
+buyers and sellers, mentors and mentees, or partners in a contact network.
+**You want** to check it, and find the ties that break the pattern.
+
+::: ingredients
+**Ingredients:** `isBipartite` · `bipartivity` · `bipartize` · `twoColor`
+:::
+
+```python
+makeRandomBipartite(20, 20, 50, seed=3)            # two kinds, a0... and b0...
+for a, b in [("a1", "a5"), ("b2", "b7"), ("a3", "a12")]:
+    addEdge(a, b)                                    # three ties within a kind
+isBipartite()
+bipartivity()                                        # 0.993
+bad = bipartize(edges=true)
+bad.color = red
+bad.width = 4
+```
+
+**How it works.** `isBipartite()` tries to split the nodes in two with no
+tie inside a side. Here it can't, and it prints an odd cycle as proof
+(`oddCycle()` returns it). `bipartivity()` measures how close the network
+comes, from Estrada's spectral β, where 1 is fully two-mode. Here it's
+0.993. `bipartivity("frustration")` is 1 minus the share of ties that must
+sit inside a side: 0.943, which is 3 of 53. `bipartize(edges=true)` finds
+those ties, the three that were added. `bipartize()` finds nodes to remove
+instead.
+
+Once the stray ties are gone, `twoColor()` splits the nodes into the two
+sides and stores the split in a field, `side`. The two-mode commands can
+then use it: `bipartiteLayout(side)`, `project(side, 1)`,
+`twoModeStats(side)`.
+
+```python
+remove(bad)
+isBipartite()
+twoColor()
+bipartiteLayout(side)
+```
+
+**Pitfalls.** `twoColor` splits each connected piece on its own. For a piece
+with no labels, it can't know which half is "buyers", so it gives the larger
+half 1. When you know the kinds, keep your own field.
+
+## Pair people up [Intermediate]{.level}
+
+**You have** two groups to pair off, such as mentors and mentees, or
+reviewers and papers, where each side ranks the other. **You want**
+pairings that nobody would rather break.
+
+::: ingredients
+**Ingredients:** a two-mode network with scores · `stableMatching` · `maxMatching`
+:::
+
+```python
+import random
+rng = random.Random(2)
+addNodeField("role", VARCHAR, None)
+addEdgeField("mentorScore", DOUBLE, 0.0)            # how much the mentor wants the mentee
+addEdgeField("menteeScore", DOUBLE, 0.0)            # and the other way
+mentors = [addNode(f"mentor{i}") for i in range(6)]
+mentees = [addNode(f"mentee{i}") for i in range(8)]
+for m in mentors: m.role = "mentor"
+for t in mentees: t.role = "mentee"
+for m in mentors:
+    for t in mentees:
+        if rng.random() < 0.6:                       # only pairs that could work are linked
+            e = addEdge(m, t)
+            e.mentorScore = rng.randint(1, 10)
+            e.menteeScore = rng.randint(1, 10)
+pairs = stableMatching(role, "menteeScore", "mentorScore", proposers="mentee")
+pairs.color = red
+pairs.width = 4
+bipartiteLayout(role)
+```
+
+**How it works.** `stableMatching` runs Gale and Shapley's algorithm. Each
+mentee proposes to the mentors in order of `menteeScore`, and each mentor
+keeps the best offer so far by `mentorScore`. The result is *stable*: no
+mentor and mentee would both rather be with each other than with their
+partners. Here all 6 mentors are paired. Two mentees are left over, since
+there are only 6 mentors.
+
+The side that proposes gets its best stable outcome. With
+`proposers="mentor"` the mentors get theirs; here both give the same
+pairs. `maxMatching(role)` ignores preferences and only maximises the
+number of pairs (also 6).
+
 # Diffusion
 
 ## How far does it spread, and from where? [Intermediate]{.level}

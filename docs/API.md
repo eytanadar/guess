@@ -143,14 +143,14 @@ morph("kkLayout()") or loadState("kkLayout()") (these restore the
 whole graph as it was during the search).
 The whole search is one undo step.
 
-### `bicluster(field, k=2, weight=None, seed=0, name='bicluster')`
+### `bicluster(field, k=2, weight=None, seed=0, name='bicluster_class')`
 
 bicluster(kind, k) groups both sides at once into k blocks whose
 rows and columns link mostly to each other (spectral co-clustering,
 Dhillon 2001), as biclustering does for genes and conditions.
 weight= an edge field. Nodes without links get -1. Stores the block
-in bicluster (name= another) and returns the blocks; showMatrix(order=
-bicluster) shows them.
+in bicluster_class (name= another) and returns the blocks;
+showMatrix(order=bicluster_class) shows them.
 
 ### `bigAngleLayout(length=80, iterations=300, cosine=1.0, sine=1.0, seed=0)`
 
@@ -190,10 +190,10 @@ is; ignoring direction, weights and loops):
                  share of closed walks of even length. Also stores each
                  node's own beta in the field bipartivity (name= another).
   "frustration"  Holme et al. (2003): 1 - the share of edges inside a
-                 side, for the best split found (local search, seed=).
+                 side, for the best split found (annealing, seed=).
   "szeged"       Pisanski and Randic's Sz/Sz* (2008), from the Szeged
-                 index and its revised form (all-pairs distances; up to
-                 about 3,000 nodes).
+                 index and its revised form, within each connected
+                 piece (all-pairs distances; up to about 3,000 nodes).
 Returns the value.
 
 ### `bipartize(edges=False, seed=0)`
@@ -202,7 +202,7 @@ bipartize() finds nodes whose removal leaves a two-mode network (the
 odd cycle transversal problem); bipartize(edges=true) finds edges
 instead (edge bipartization). Both are NP-complete, so these are
 heuristics: for edges, those inside a side of the best two-way split
-found by local search (seed=); for nodes, the best-connected node of
+found by annealing (seed=); for nodes, the best-connected node of
 each odd cycle, keeping only those still needed. Returns the set;
 e.g. bipartize().color = red, or remove(bipartize(true)).
 
@@ -2818,8 +2818,9 @@ modularity(field): the modularity Q of the partition given by a node
 field (e.g. modularity(dept), modularity(louvain_class)). resolution=
 weighs the expected edges as in louvainClusters(resolution=): above 1
 favours smaller communities. twoMode=kind gives Barber's bipartite
-modularity Q_B instead (only links across the sides are expected),
-e.g. modularity(twomode_class, twoMode=kind).
+modularity Q_B instead (only links across the sides are expected;
+weighted by the edge field weight if there is one), e.g.
+modularity(twomode_class, twoMode=kind).
 
 ### `mutualEdges()`
 

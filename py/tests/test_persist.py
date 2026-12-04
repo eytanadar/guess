@@ -61,3 +61,15 @@ def test_curved_edges_setting(s):
     s.run('setEdgeColorMode("mixed")')
     assert roundtrip(s).view.edge_color == "mixed"
     assert not s.run('setEdgeColorMode("rainbow")')
+
+
+def test_reload_after_save_state_keeps_the_new_graph():
+    # saveState, then load the graph again: the state's old nodes share names with the new ones
+    rec = Recorder()
+    t = Session(rec)
+    t.run("addEdge(addNode('a'), addNode('b'))\nsaveState('old')")
+    t.run("g.clear()\naddEdge(addNode('a'), addNode('b'))\naddNode('c')")
+    u = roundtrip(t)
+    assert sorted(n.name for n in u.graph._nodes_list()) == ["a", "b", "c"]
+    assert len(u.graph._edges_list()) == 1
+    assert sorted(n.name for n in u.graph.states["old"].nodes) == ["a", "b"]

@@ -162,11 +162,17 @@ def load(session, data):
         g.addNodeField(spec["name"], spec["type"], spec["default"])
     for spec in data.get("edgeFields", []):
         g.addEdgeField(spec["name"], spec["type"], spec["default"])
-    nodes = []
-    for rec in data["nodes"]:
-        n = g.addNode(rec["name"])
+    nodes, renamed = [], []
+    alive_names = {rec["name"] for rec in data["nodes"] if rec.get("alive", True)}
+    for i, rec in enumerate(data["nodes"]):
+        # a deleted node a state still holds can share its name with a live one (the graph was
+        # reloaded after saveState): load it under a stand-in name so addNode doesn't merge them
+        clash = not rec.get("alive", True) and (rec["name"] in alive_names or rec["name"] in g._nodes)
+        n = g.addNode(f"{rec['name']}\x00{i}" if clash else rec["name"])
         n._vals.update(rec["vals"])
         nodes.append(n)
+        if clash:
+            renamed.append((n, rec["name"]))
     edges = []
     for rec in data["edges"]:
         e = g.addEdge(nodes[rec["s"]], nodes[rec["t"]], rec["d"])
@@ -190,6 +196,8 @@ def load(session, data):
     gone = [e for i, (e, rec) in enumerate(zip(edges, data["edges"])) if not rec["alive"]]
     gone += [n for i, (n, rec) in enumerate(zip(nodes, data["nodes"])) if not rec["alive"]]
     g.remove(gone, keep=False)
+    for n, name in renamed:
+        object.__setattr__(n, "_name", name)
     for k, i in deleted:
         x = elem(k, i)
         g._deleted[(type(x).__name__, x._id)] = x

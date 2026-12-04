@@ -452,20 +452,41 @@ def install(session):
         print(f"{out.count(1)} nodes on side 1, {out.count(2)} on side 2 (field {f.name})")
         return f
 
-    def frustrated(nodes, nb, seed, tries=20):
-        """A two-colouring with few edges inside a colour, by local search from
-        random starts: (colours, frustrated edge index pairs)."""
+    def frustrated(nodes, nb, seed, tries=3):
+        """A two-colouring with few edges inside a colour (Holme et al.'s
+        annealing), started from the BFS colouring: (colours, frustrated pairs)."""
         rng = random.Random(seed)
         n = len(nodes)
+        start = [False] * n
+        seen = [False] * n
+        for s0 in range(n):                      # BFS colouring, ignoring conflicts
+            if seen[s0]:
+                continue
+            seen[s0] = True
+            q = deque([s0])
+            while q:
+                v = q.popleft()
+                for w in nb[v]:
+                    if not seen[w]:
+                        seen[w], start[w] = True, not start[v]
+                        q.append(w)
+        nbl = [list(x) for x in nb]
+        steps = min(2_000_000, 200 * n)
         best = None
-        for _ in range(tries):
-            col = [rng.random() < 0.5 for _ in range(n)]
+        for t in range(tries):
+            col = start[:] if t == 0 else [rng.random() < 0.5 for _ in range(n)]
+            for k in range(steps):
+                v = rng.randrange(n)
+                same = sum(col[w] == col[v] for w in nbl[v])
+                delta = len(nbl[v]) - 2 * same       # change in frustrated edges if v flips
+                temp = 1.0 * (1 - k / steps) + 1e-3
+                if delta <= 0 or rng.random() < math.exp(-delta / temp):
+                    col[v] = not col[v]
             moved = True
-            while moved:
+            while moved:                             # finish greedily
                 moved = False
-                for v in rng.sample(range(n), n):
-                    same = sum(col[w] == col[v] for w in nb[v])
-                    if same * 2 > len(nb[v]):
+                for v in range(n):
+                    if 2 * sum(col[w] == col[v] for w in nbl[v]) > len(nbl[v]):
                         col[v] = not col[v]
                         moved = True
             bad = [(a, b) for a in range(n) for b in nb[a] if a < b and col[a] == col[b]]
@@ -483,10 +504,10 @@ def install(session):
                          share of closed walks of even length. Also stores each
                          node's own beta in the field bipartivity (name= another).
           "frustration"  Holme et al. (2003): 1 - the share of edges inside a
-                         side, for the best split found (local search, seed=).
+                         side, for the best split found (annealing, seed=).
           "szeged"       Pisanski and Randic's Sz/Sz* (2008), from the Szeged
-                         index and its revised form (all-pairs distances; up to
-                         about 3,000 nodes).
+                         index and its revised form, within each connected
+                         piece (all-pairs distances; up to about 3,000 nodes).
         Returns the value."""
         nodes, _i, nb = simple()
         n = len(nodes)
@@ -523,16 +544,16 @@ def install(session):
                         if D[s, w] < 0:
                             D[s, w] = D[s, v] + 1
                             q.append(w)
-            D = np.where(D < 0, n + 1, D)        # unreachable from both ends: equidistant
             sz = szs = 0.0
             for a in range(n):
                 for b in nb[a]:
-                    if a < b:
-                        nu, nv = (D[a] < D[b]).sum(), (D[b] < D[a]).sum()
-                        n0 = n - nu - nv
+                    if a < b:                        # count only the nodes in a and b's component
+                        da, db = D[a][D[a] >= 0], D[b][D[a] >= 0]
+                        nu, nv = (da < db).sum(), (db < da).sum()
+                        n0 = len(da) - nu - nv
                         sz += nu * nv
                         szs += (nu + n0 / 2) * (nv + n0 / 2)
-            return round(sz / szs, 6) if szs else 1.0
+            return round(float(sz / szs), 6) if szs else 1.0
         raise GuessError('method should be "spectral", "frustration" or "szeged"')
 
     @cmd
@@ -541,7 +562,7 @@ def install(session):
         odd cycle transversal problem); bipartize(edges=true) finds edges
         instead (edge bipartization). Both are NP-complete, so these are
         heuristics: for edges, those inside a side of the best two-way split
-        found by local search (seed=); for nodes, the best-connected node of
+        found by annealing (seed=); for nodes, the best-connected node of
         each odd cycle, keeping only those still needed. Returns the set;
         e.g. bipartize().color = red, or remove(bipartize(true))."""
         nodes, _i, nb = simple()
@@ -677,13 +698,13 @@ def install(session):
         return out
 
     @cmd
-    def bicluster(field, k=2, weight=None, seed=0, name="bicluster"):
+    def bicluster(field, k=2, weight=None, seed=0, name="bicluster_class"):
         """bicluster(kind, k) groups both sides at once into k blocks whose
         rows and columns link mostly to each other (spectral co-clustering,
         Dhillon 2001), as biclustering does for genes and conditions.
         weight= an edge field. Nodes without links get -1. Stores the block
-        in bicluster (name= another) and returns the blocks; showMatrix(order=
-        bicluster) shows them."""
+        in bicluster_class (name= another) and returns the blocks;
+        showMatrix(order=bicluster_class) shows them."""
         R, C, M, _f, _side = two_mode(g(), field, None, weight, "bicluster")
         k = int(k)
         r, c = M.sum(1), M.sum(0)

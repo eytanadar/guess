@@ -408,6 +408,57 @@ hubs with fewer leaves out of the star treatment.
   one pair many times; `simplify()` merges them, or the repeats are drawn
   as bundles of curves.
 
+## Genes and their annotations as one network [Intermediate]{.level}
+
+**You have** a gene annotation table: genes and the GO terms, diseases or
+drugs linked to them. **You want** to treat it as the two-mode network it
+is: find the blocks of genes that share annotations, and the annotations
+that are probably missing.
+
+::: ingredients
+**Ingredients:** `yeast-go-slim.csv` · `makeFromTwoMode` · `maxBiclique` · `powerGraph` · `predictLinks(twoMode=…)`
+:::
+
+```python
+makeFromTwoMode("yeast-go-slim.csv", "gene", "term")
+twoModeStats(kind)
+block = maxBiclique(kind, by="edges")     # 68 genes x 2 terms
+block.color = red
+compressed = powerGraph(show=false)       # 79 power edges stand for 89% of the links
+predictLinks(5, twoMode=kind)             # likely missing annotations
+```
+
+**How it works.** `makeFromTwoMode` turns each row (a gene and one of its
+terms) into a link: 134 genes, 195 GO-slim terms and 1534 links, with
+`kind` set to `gene` or `term`. `twoModeStats(kind)` shows how sparse it is
+(connectance 0.059: each gene has 11.4 terms on average).
+
+- **Bicliques.** `maxBiclique(kind, by="edges")` finds the largest block of
+  genes that all share the same terms: 68 genes annotated with both
+  *organelle* and *protein-containing complex*. `by="nodes"` maximises the
+  number of nodes instead, which here gives a star (103 genes, one term).
+- **Power graphs.** `powerGraph()` (Royer et al. 2008) redraws the network
+  as power nodes (sets of genes or terms) joined by power edges, each
+  standing for every link between two sets. Here 79 power edges cover
+  1448 of the 1534 links, an 89% reduction. With `show=true` (the
+  default) the largest power nodes are outlined in the graph.
+- **Missing annotations.** In a two-mode network a gene and a term never
+  share a neighbour, so the usual link predictors score nothing.
+  `predictLinks(twoMode=kind)` counts paths of length 3 instead, gene to
+  term to gene to term (Kovács et al. 2019). The top suggestions here are
+  RAD52 and STE20 with *protein-containing complex*. Both proteins are
+  known to work in complexes, which this slim table doesn't record for them.
+
+**Variations.** `bicluster(kind, 4)` splits genes and terms into 4 blocks
+at once; `showMatrix(order=bicluster_class)` draws them.
+`project(kind, "gene", backbone="hypergeometric")` keeps only the gene pairs
+that share more terms than chance would give.
+
+**Pitfalls.** GO-slim terms are broad, so a few of them, such as
+*protein-containing complex*, attach to most genes and dominate both
+bicliques and predictions. Use specific terms (the full GO) for sharper
+blocks.
+
 # Pathways and regulation
 
 ## Open a pathway from WikiPathways or KEGG [Basic]{.level}
@@ -521,6 +572,44 @@ small map). List the shortest, and look at which edges they share:
 `feedbackEdges()` gives the fewest edges whose removal breaks every cycle.
 
 **See also.** [*Software: Find the import cycles*](GUESS-for-software.html#find-the-import-cycles-intermediate) and [*Investigations: Follow the big money round in circles*](GUESS-for-investigations.html#follow-the-big-money-round-in-circles-intermediate).
+
+## Which proteins steer a pathway? [Advanced]{.level}
+
+**You have** a directed regulatory or signalling network. **You want** the
+fewest proteins that, if you could set them, would steer the whole
+network: the candidates for control.
+
+::: ingredients
+**Ingredients:** `pheromone-pathway.csv` · `driverNodes`
+:::
+
+```python
+makeFromCSV("pheromone-pathway.csv")
+dotLayout()
+drivers = driverNodes()
+drivers.color = orange
+labelBy(name)
+```
+
+**How it works.** `driverNodes()` applies structural controllability (Liu,
+Slotine and Barabási 2011). A network can be steered from a set of driver
+nodes when every other node has its own regulator, one not shared with
+another node on the same chain of control. That's a maximum matching of
+each edge's source to its target, and the drivers are the nodes left
+unmatched. Here 6 of the 18 proteins are drivers:
+
+- CDC42 and DIG2, which nothing in this map regulates;
+- FAR1, MSG5, SST2 and STE2, four targets of the transcription factor
+  STE12. One regulator can only steer one of its targets independently, so
+  the others each need an input of their own.
+
+The share of drivers (n_D = 0.33 here) tends to be high in sparse networks
+with many hubs.
+
+**Pitfalls.** Structural controllability says the network *can* be steered
+from those nodes for almost any interaction strengths. It says nothing
+about how hard that is. The answer also depends on the direction of every
+edge, so check the map's arrows first.
 
 # Measurements on the network
 

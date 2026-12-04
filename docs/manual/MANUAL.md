@@ -1973,6 +1973,7 @@ pollinators. These commands follow the survey by Pavlopoulos et al.
 node is on. `twoColor()` makes that field when the data doesn't have one.
 
 ```python
+home = graphNames()[0]                    # the graph we're in, to come back to
 newGraph("women"); makeSample("davis")   # the Southern Women, in a tab of their own
 isBipartite()                             # true; otherwise it prints an odd cycle
 twoColor()                                # side: 1 or 2 for each node
@@ -1983,7 +1984,7 @@ colorize(twomode_class)
 project(side, 1, backbone="hypergeometric")         # only the surprising links
 use("women")
 predictLinks(5, twoMode=side)             # missing links across the two sides
-use("main")
+use(home)
 ```
 
 - *Is it two-mode?* `isBipartite()`, `oddCycle()` (the proof when it
@@ -2007,7 +2008,7 @@ use("main")
 - *Communities.* `twoModeClusters(kind)` uses LPAwb+, or `"brim"`.
   `modularity(field, twoMode=kind)` gives Barber's Q_B. `bicluster(kind, k)`
   groups both sides into k blocks (spectral co-clustering);
-  `showMatrix(order=bicluster)` shows them.
+  `showMatrix(order=bicluster_class)` shows them.
 - *Links, matchings and control.* `predictLinks(twoMode=kind)` scores only
   pairs across the sides, by paths of length 3 (`"l3"`) or `"sinh"`.
   `maxMatching(kind)` gives the largest matching, `stableMatching(kind)` the

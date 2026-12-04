@@ -1,6 +1,6 @@
 ---
 title: "GUESS for Ecology"
-subtitle: "Food webs, trophic levels and omnivory, keystones and extinction cascades, compartments, mutualistic networks and nestedness, with an extinction explorer"
+subtitle: "Food webs, trophic levels and omnivory, keystones and extinction cascades, compartments, mutualistic networks, nestedness and modules, with an extinction explorer"
 ---
 
 # Why networks?
@@ -266,12 +266,138 @@ abundances, which is how it was built. Whether real networks are more
 nested than their degrees imply is a live question in ecology, and the
 answer depends on exactly this choice.
 
+**Variations.** `nestedness(kind, rows="plant", nulls=100)` runs the
+same-degree comparison in one line. It scores 100 random networks with every
+species' number of partners kept (curveball swaps). It reports their
+mean (67.2 ± 1.0), a z-score (0.34), and p (0.46), the share of random
+networks at least as nested. Other measures are available too:
+
+- `method="temperature"`: Atmar and Patterson's temperature, from 0
+  (perfectly nested) to 100. Here it's 23.6.
+- `method="spectral"`: the network's largest eigenvalue (10.1). Higher is
+  more nested.
+- `method="wnodf", weight=…`: weighted NODF, when you have visit counts.
+
 **Pitfalls.** `rewire()` without `keep=` would happily link plants to
 plants, which a pollination network can't contain, and would score a
 misleading 36. Always constrain a null model to what's possible in the
 system.
 
 **See also.** [*SNA: The core of a two-mode network*](GUESS-for-sna.html#the-core-of-a-two-mode-network-intermediate) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
+
+## Describe a pollination web in numbers [Intermediate]{.level}
+
+**You have** a plant–pollinator network with visit counts. **You want** the
+standard descriptors that papers report and compare across studies.
+
+::: ingredients
+**Ingredients:** a weighted two-mode network · `twoModeStats` · `twoModeCentrality`
+:::
+
+```python
+import random
+addNodeField("kind", VARCHAR, None)
+addEdgeField("weight", DOUBLE, 1.0)                       # visits
+rng = random.Random(4)
+plants = [addNode(f"plant{i}") for i in range(15)]
+bees = [addNode(f"bee{i}") for i in range(25)]
+for p in plants: p.kind = "plant"
+for b in bees: b.kind = "pollinator"
+ap = [rng.paretovariate(1.2) for _ in plants]
+ab = [rng.paretovariate(1.2) for _ in bees]
+for i, p in enumerate(plants):
+    for j, b in enumerate(bees):
+        if rng.random() < min(1, 0.08 * ap[i] * ab[j]):
+            addEdge(p, b).weight = 1 + int(rng.expovariate(0.2) * ap[i])
+removeDisconnected()
+bipartiteLayout(kind)
+stats = twoModeStats(kind, rows="plant", weight=weight)
+twoModeCentrality(kind, "betweenness")
+resize(bi_betweenness)
+```
+
+**How it works.** The web is the model from the recipe before, with a visit
+count on each link that grows with the plant's abundance.
+`twoModeStats` prints a table of the usual descriptors (Dormann et al.
+2009), counting plants as U and pollinators as V:
+
+- **Connectance** is the share of possible links that occur, here 0.46
+  (173 links among 15 × 25 pairs).
+- **Generality** is a plant's mean number of pollinators (11.5).
+  **Vulnerability** is a pollinator's mean number of plants (6.9).
+- **Niche overlap** is how alike two species' partners are, within each
+  side (Horn's index: 0.42 for plants, 0.55 for pollinators).
+- **H2′** is how specialised the visits are, from 0 (everyone visits in
+  proportion to abundance) to 1 (each pollinator keeps to its own plants).
+  It's 0.33 here: a generalised web, as you'd expect from links drawn by
+  abundance alone.
+
+The table also has link density, web asymmetry, Latapy's and
+Robins–Alexander's clustering coefficients (which count shared partners,
+since a two-mode network has no triangles), NODF and the spectral radius.
+`twoModeCentrality(kind, "betweenness")` stores betweenness normalised for
+a two-mode network, where a species can only reach the other side directly.
+
+**Pitfalls.** H2′ and niche overlap depend on sampling effort: a web
+recorded for one afternoon looks more specialised than the same web
+recorded for a season. Compare webs sampled the same way.
+
+## Modules in a pollination network [Intermediate]{.level}
+
+**You have** a mutualistic network. **You want** its modules: groups of
+plants and the pollinators that mostly visit them.
+
+::: ingredients
+**Ingredients:** a two-mode network · `twoModeClusters` · `bicluster` · `showMatrix`
+:::
+
+```python
+import random
+addNodeField("kind", VARCHAR, None)
+addEdgeField("weight", DOUBLE, 1.0)
+rng = random.Random(4)
+plants = [addNode(f"plant{i}") for i in range(15)]
+bees = [addNode(f"bee{i}") for i in range(25)]
+for p in plants: p.kind = "plant"
+for b in bees: b.kind = "pollinator"
+ap = [rng.paretovariate(1.2) for _ in plants]
+ab = [rng.paretovariate(1.2) for _ in bees]
+for i, p in enumerate(plants):
+    for j, b in enumerate(bees):
+        if rng.random() < min(1, 0.08 * ap[i] * ab[j]):
+            addEdge(p, b).weight = 1 + int(rng.expovariate(0.2) * ap[i])
+removeDisconnected()
+mods = twoModeClusters(kind, weight=weight)      # LPAwb+
+colorize(twomode_class)
+bipartiteLayout(kind)
+modularity(twomode_class, twoMode=kind)          # Barber's Q_B again: 0.299
+```
+
+**How it works.** Ordinary modularity expects links between any two
+nodes, so on a two-mode network it rewards the wrong groupings. Barber's
+Q_B expects links only between the two sides. `twoModeClusters` maximises
+it with LPAwb+ (Beckett 2016), the method used in most recent pollination
+studies: labels spread back and forth between the sides, then the modules
+whose merger raises Q_B most are merged. Here it finds 5 modules
+(Q_B = 0.30). `method="brim"` runs Barber's own BRIM from random starts
+and finds 4 (0.296). The result is a field, `twomode_class`, so
+`colorize` and `encircleBy` work as usual.
+
+For a block picture, `bicluster(kind, k)` groups both sides into k blocks
+at once (spectral co-clustering), and `showMatrix(order=…)` draws the
+matrix sorted by them:
+
+```python
+bicluster(kind, 3, weight=weight)
+showMatrix(order=bicluster_class)
+```
+
+**Pitfalls.** Q_B is above 0 even for random links: this web was built from
+abundances alone and still scores 0.30. Before calling modules real,
+compare with the same-degree null model, `rewire(keep=kind)`, as in the
+nestedness recipe.
+
+**See also.** [Is a pollination network nested?](#is-a-pollination-network-nested-advanced) Networks can be nested and modular at once.
 
 # Real data
 

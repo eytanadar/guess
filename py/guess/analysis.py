@@ -382,8 +382,9 @@ def install(session):
         field (e.g. modularity(dept), modularity(louvain_class)). resolution=
         weighs the expected edges as in louvainClusters(resolution=): above 1
         favours smaller communities. twoMode=kind gives Barber's bipartite
-        modularity Q_B instead (only links across the sides are expected),
-        e.g. modularity(twomode_class, twoMode=kind)."""
+        modularity Q_B instead (only links across the sides are expected;
+        weighted by the edge field weight if there is one), e.g.
+        modularity(twomode_class, twoMode=kind)."""
         nx = _nx()
         if not isinstance(field, Field) or field.kind != NODE:
             raise GuessError("modularity needs a node field, e.g. modularity(dept)")
