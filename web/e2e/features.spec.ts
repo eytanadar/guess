@@ -1576,3 +1576,25 @@ test("Pause display holds the view while a layout runs; Resume shows the result"
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.nodes.get(0).x)).toBeCloseTo(py, 3);
   expect(await lastError(page)).toBeNull();
 });
+
+test("File → Files uploads documents for the session, lists them and removes them", async ({ page }) => {
+  await boot(page);
+  await menu(page, "File", "#files");
+  const dlg = page.locator(".files-dialog");
+  await expect(dlg.locator(".files-empty")).toBeVisible();          // bundled samples aren't listed
+  await dlg.locator("input[type=file]").setInputFiles([
+    { name: "notes one.txt", mimeType: "text/plain", buffer: Buffer.from("Graphs model language. Language graphs link words.") },
+    { name: "b.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") },
+  ]);
+  await expect(dlg.locator(".files-list li")).toHaveCount(2);
+  await expect(dlg.locator(".files-list li").first()).toContainText("b.csv");
+  await expect(dlg.locator(".files-list li").last()).toContainText("notes_one.txt");
+  await dlg.locator(".files-close").click();
+  await run(page, 'print(open("notes_one.txt").read()[:6])');
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("Graphs");
+  expect(await lastError(page)).toBeNull();
+  await menu(page, "File", "#files");
+  await dlg.locator(".files-list li", { hasText: "b.csv" }).getByRole("button", { name: "Remove" }).click();
+  await expect(dlg.locator(".files-list li")).toHaveCount(1);
+  await expect(dlg.locator(".files-list li")).toContainText("notes_one.txt");
+});
