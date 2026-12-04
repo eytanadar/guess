@@ -543,6 +543,11 @@ the graph replays them.
 **Variations.** `descendants(STE2)` is everything downstream of the
 receptor. `ancestors(CDC28)` is everything that can influence the cell-cycle
 kinase. `shortestPath(STE2, CDC28)` is the most direct route.
+`paths(STE2, CDC28, length=(1, 8), direction="out")` lists every route
+along the arrows: 13, the shortest 5 steps (STE2, STE4, STE5, FUS3, FAR1,
+CDC28). Add `via=effect == "activates"` and there are none, because the last
+step, FAR1 to CDC28, is an inhibition. Eleven all-activating routes
+reach FAR1.
 
 ## Find the feedback loops [Advanced]{.level}
 

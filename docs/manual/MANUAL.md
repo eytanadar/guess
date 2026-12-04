@@ -873,6 +873,53 @@ for e in g.edges:
         e.color = red
 ```
 
+**Neighbours, patterns and paths.** Queries and edge operators look one
+step at a time. For longer reaches and for shapes, GUESS borrows from the
+graph query languages Cypher and Gremlin:
+
+```python
+v1.neighbors(hops=3)                          # everyone within three steps of v1
+(dept == 'dept4').neighbors(via=freq > 100)   # one step, over busy links only
+m = match("(a)-[r]-(b)-(c)", a=dept == 'dept4', r=freq > 100, c=dept == 'dept9')
+m.a.color = red                               # every node that played a
+match("(a)-(b)-(c)-(a)")                      # triangles
+match("(a)-(b)-(c)", without="(a)-(c)", limit=50)   # friends of friends who aren't friends
+countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
+colorBy(dept9_ties, white, red)
+p = paths(v1, v40)                            # all shortest paths
+p.color = red
+paths(v1, dept == 'dept9', length=(2, 4), via=freq > 50, avoid=dept == 'dept1')
+paths(v1, v40, k=3)                           # the three shortest
+```
+
+- `neighbors()` works on a node, an edge or a set. `hops=None` goes as far
+  as the graph reaches. `via=` limits the steps to some edges, and
+  `direction="out"` or `"in"` follows directed edges one way.
+- `match(pattern, …)` takes a pattern drawn in ASCII, as in Cypher:
+  - Nodes go in parentheses: `(a)`, or `()` for any node.
+  - Edges join them: `-` for any direction, `->` or `<-` for directed
+    ones. Name an edge in brackets to refer to it: `-[r]-`, `-[r]->`.
+  - Commas join chains: `"(a)-(b), (a)-(c)"`. A name used twice is the
+    same node, and different names are different nodes.
+  - Each name can take a condition: a query, a node or set, or a function.
+    `without=` is a pattern that must not also be there.
+
+  The result holds one set per match. `m.a` is everything bound to `a`,
+  and `m[0].a` is the first match's `a`. The same nodes and edges matched
+  in a different order count once.
+- `countPattern(pattern, …)` stores, for every node, how many matches it
+  takes part in as the pattern's first named node (`at=` another), like
+  Cypher's `COUNT { }`.
+- `paths(source, target)` finds every shortest path between them; the two
+  ends can be nodes or sets.
+  - `length=3` or `length=(2, 4)` lists every simple path of that many
+    edges instead, and `k=5` gives the five shortest.
+  - `via=` and `avoid=` keep the paths to some edges and off some nodes,
+    and `weight=` makes it the cheapest by an edge field.
+  - Each path is a set of its nodes and edges in order, with `.length`
+    and `.cost`. `p.shortest()` keeps the shortest ones, and
+    `p.where(lambda q: …)` filters them.
+
 ## 5.3 Visibility
 
 Hidden nodes and edges stay in the graph, so they still show up in queries.
@@ -1357,7 +1404,10 @@ colorBy(freq, yellow, red, transform='log')   # transforms: 'linear', 'log', 'sq
 resize(pagerank)                        # node size (or edge width) from a field
 resize(pagerank, 5, 40, transform='log')      # ... with your own sizes and transform
 labelBy(dept)                           # labels from a field
-shapeBy(dept)                           # a shape per value
+shapeBy(dept)                           # a shape per value, the most distinct shapes first
+shapeBy(dept, order=['dept3', 'dept1']) # ... which value gets which: a list, or 'value'
+shapeBy(degree)                         # a number: more sides for more (triangle to octagon)
+legendFor(degree, encoding='shape')     # a legend for the shapes: one row per step
 polygonBy(dept, 3, 8)                   # a regular polygon per value (3 to 8 sides)
 borderBy(dept)                          # a border colour per value
 legendFor(dept)                         # a legend for the current colours

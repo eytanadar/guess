@@ -60,3 +60,10 @@ def test_only_the_last_replayable_cell_is_live(s):
     s.current_cell = 3
     s.run("x1 = 1")
     assert s.live_spots(3, "saveSession('x.guess')") is None
+
+
+def test_a_comment_does_not_hide_later_arguments(s):
+    # a # on an earlier line used to end the scan of the whole cell, so no later argument was live
+    code = "len([1])   # one\nresize(freq)\nsortBy(freq, descending=true)  # (with a paren"
+    assert ("freq", "choice") in kinds(s, code)
+    assert kinds(s, code).count(("freq", "choice")) == 2

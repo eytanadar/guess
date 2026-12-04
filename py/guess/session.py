@@ -108,7 +108,7 @@ class Session:
         self.ns["print"] = self._print
         from . import commands
         commands.install(self)
-        from . import algorithms, analysis, builders, charts, codegraphs, compat, connectors, ecology, enrichment, epidemic, extras, geo, glyphs, investigate, groups, gui, gv, elk, colalayout, ciselayout, igr, interop, layouts, persist, ranges, slides, states, structure, styles, timeline, twomode, visuals, workspaces
+        from . import algorithms, analysis, builders, charts, codegraphs, compat, connectors, ecology, enrichment, epidemic, extras, geo, glyphs, investigate, groups, gui, gv, elk, colalayout, ciselayout, igr, interop, layouts, persist, ranges, slides, states, structure, styles, patterns, timeline, twomode, visuals, workspaces
         gui.install(self)
         charts.install(self)
         from . import vlcharts
@@ -156,6 +156,7 @@ class Session:
         investigate.install(self)
         ecology.install(self)
         twomode.install(self)
+        patterns.install(self)
         extras.install(self)
         epidemic.install(self)
         timeline.install(self)
@@ -2472,8 +2473,11 @@ def _call_context(text):
                 stack.pop()
         elif c == "," and stack:
             stack[-1][1].append(i)
-        elif c == "#":
-            break
+        elif c == "#":                      # a comment: skip to the end of its line, not of the cell
+            nl = text.find("\n", i)
+            if nl < 0:
+                break
+            i = nl
         i += 1
     if not stack or text[stack[-1][0]] != "(":
         return None

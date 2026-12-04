@@ -91,6 +91,11 @@ fields are filled from the second, `aliases` records the other names, and
 `merged` counts how many records the node now stands for. It's one undo
 step.
 
+**Variations.** To look from the phones' side instead,
+`match("(a)-(ph)-(b)", a=kind == "person", ph=kind == "phone", b=kind == "person")`
+lists every pair of people who share a phone, whatever their names: 66
+pairs through 31 phones. `.ph` is the phones, ready to colour.
+
 **Pitfalls.**
 
 - **Never merge on a name alone.** A false merge invents a connection that
@@ -299,8 +304,7 @@ def phones(p): return set(x for x in p.getNeighbors() if x.kind == "phone")
 pairs = findDuplicates(label, among=(kind == "person"), threshold=0.7, show=False)
 mergeNodes([(a, b, sc) for a, b, sc in pairs if phones(a) & phones(b)])
 saveState("resolved")
-addNodeField("claims", INTEGER, 0)
-for p in (kind == "person"): p.claims = sum(1 for c in p.getNeighbors() if c.kind == "claim")
+countPattern("(p)-(c)", p=kind == "person", c=kind == "claim", name="claims")
 project(kind, "person")
 removeDisconnected()
 suspects = [rw for rw in groupStats(component, show=False) if sum(p.claims for p in rw["members"]) >= 2.5 * rw["size"]]
@@ -333,9 +337,8 @@ that workbench inside GUESS:
 
 ```python
 makeFromGDF("claims-SIMULATED.gdf")
-addNodeField("claims", INTEGER, 0)
 addNodeField("flag", VARCHAR, None)
-for p in (kind == "person"): p.claims = sum(1 for c in p.getNeighbors() if c.kind == "claim")
+countPattern("(p)-(c)", p=kind == "person", c=kind == "claim", name="claims")
 project(kind, "person")
 _ = removeDisconnected()
 forceAtlas2Layout()

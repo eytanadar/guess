@@ -20,6 +20,8 @@ Each run produces, under `web/bundle/`:
 guess-web-<version>[-offline]/          ← upload the contents of this folder
   index.html, assets/, coi-serviceworker.js, examples/
   manuals/                              the manual (index, HTML, PDF, EPUB, Word): Help → Manual
+    cookbooks/                          the cookbooks and their data: Help → Cookbooks
+    comparison/                         GUESS beside networkx, igraph, tidygraph, Cypher and Gremlin
   pyodide/                              (offline bundles only)
   .htaccess, _headers                   Apache / Netlify / Cloudflare Pages headers
   nginx.conf.example, Caddyfile.example server config templates

@@ -613,3 +613,58 @@ def test_legend_for_still_follows_after_save_and_load(tmp_path):
     before = [e["c"] for e in lg.record()["entries"]]
     run(t, "colorize(dept, yellow, blue)")
     assert lg._auto and [e["c"] for e in lg.record()["entries"]] != before
+
+
+def test_shape_by_numbers_gives_polygons_of_more_sides():
+    s = sample_session()
+    run(s, "shapeBy(degree)")
+    deg = {n: n.degree for n in s.graph._nodes_list()}
+    sides = {n: style_sides(n.style) for n in s.graph._nodes_list()}
+    assert sorted(set(sides.values())) == [3, 4, 5, 6, 7, 8]          # six steps: triangle to octagon
+    lo, hi = min(deg, key=deg.get), max(deg, key=deg.get)
+    assert sides[lo] == 3 and sides[hi] == 8
+    assert all(sides[a] <= sides[b] for a in deg for b in deg if deg[a] < deg[b])   # more is never fewer sides
+    run(s, "lg = legendFor(degree, encoding='shape')")
+    rows = s.ns["lg"]._entries
+    assert [e["s"] for e in rows] == [103, 104, 105, 106, 107, 108] and rows[0]["t"].startswith("0")
+    assert sum(len(e["ids"]) for e in rows) == len(s.graph.nodes)
+    run(s, "shapeBy(pagerank, levels=4, transform='rank')")            # equal counts
+    counts = {}
+    for n in s.graph._nodes_list():
+        counts[n.style] = counts.get(n.style, 0) + 1
+    assert len(counts) == 4 and max(counts.values()) - min(counts.values()) < 20
+    run(s, "shapeBy(dept)")                                            # categories: distinct shapes
+    big = max(set(n.dept for n in s.graph._nodes_list()),
+              key=lambda d: sum(1 for n in s.graph._nodes_list() if n.dept == d))
+    assert next(n.style for n in s.graph._nodes_list() if n.dept == big) == "circle"
+    for bad in ("shapeBy(dept, ordered=true)", "shapeBy(degree, levels=1)", "shapeBy(degree, transform='x')"):
+        assert not s.run(bad)
+
+
+def style_sides(style):
+    from guess.model import style_number
+    v = style_number(style)
+    return v - 100 if v > 100 else {11: 3, 12: 4, 13: 6, 14: 8}.get(v, 0)
+
+
+def test_shape_by_order():
+    s = sample_session()
+    run(s, "shapeBy(dept, order='value')")
+    first = {n.dept: n.style for n in s.graph._nodes_list()}
+    assert first["dept0"] == "circle" and first["dept1"] == "triangle"
+    run(s, "shapeBy(dept, order=['dept7', 'dept3'])")
+    first = {n.dept: n.style for n in s.graph._nodes_list()}
+    assert first["dept7"] == "circle" and first["dept3"] == "triangle"
+    assert not s.run("shapeBy(dept, order=['nope'])")
+    assert not s.run("shapeBy(dept, order='sideways')")
+
+
+def test_legend_with_a_field_takes_the_legend_for_options():
+    s = sample_session()
+    run(s, "shapeBy(dept, order='value')\na = Legend(dept, encoding='shape', order='value')\n"
+           "b = legendFor(dept, encoding='shape', order='value')")
+    rows = lambda lg: [(e["t"], e.get("s")) for e in lg._entries]   # noqa: E731
+    assert rows(s.ns["a"]) == rows(s.ns["b"]) and rows(s.ns["a"])[0] == ("dept0", 2)
+    assert not s.run("Legend(encoding='shape')")                       # options need a field
+    run(s, "c = Legend()\nc.add(v1, 'one person')")                    # the hand-made legend is unchanged
+    assert [e["t"] for e in s.ns["c"]._entries] == ["one person"]

@@ -391,7 +391,12 @@ through Anchorage, but by fewest hops the route goes via Los Angeles
 (7,623 km). The longest domestic route in the data is Honolulu–New York
 JFK, 8,007 km.
 
-**Variations.** `spanningTree()` gives the fewest edges that keep
+**Variations.** `paths(BRW, MIA)` lists every route with the fewest
+flights, not just one: 8, all with three flights, seven of them through
+Anchorage and one through Fairbanks. `paths(BRW, MIA, k=3, weight="km")`
+gives the three shortest by distance. After the Minneapolis route
+(7,623 km) come two with an extra stop at Nashville or Atlanta, within a
+kilometre of it. `spanningTree()` gives the fewest edges that keep
 everything connected (with `weight` as cost, the cheapest network).
 `maxFlow(a, b)` and `minCut(a, b)` give how many separate routes join two
 places, and which few routes' loss would separate them.

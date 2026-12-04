@@ -16,7 +16,7 @@ from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of,
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 
 # node shapes cycled by shapeBy: circle, square, rounded square, triangle, diamond, hexagon, octagon
-SHAPES = [2, 1, 3, 11, 12, 13, 14]
+SHAPES = [2, 11, 1, 12, 13, 3, 14]     # circle, triangle, square, diamond, hexagon, rounded, octagon: most distinct first
 # the order lineStyleBy / arrowheadBy hand out styles: the most distinct first
 LINE_BY = ["solid", "dashed", "dotted", "double", "wave", "taper", "fuzzy"]
 HEAD_BY = ["triangle", "swept", "open", "diamond", "circle", "tee"]
@@ -46,16 +46,74 @@ def install(session):
                 x.labelvisible = True
 
     @cmd
-    def shapeBy(field):
-        """shapeBy(field) gives each value of a node field its own shape (circle,
-        square, rounded square, triangle, diamond, hexagon, octagon, then
-        repeating), the most common value first."""
+    def shapeBy(field, levels=None, transform="linear", ordered=None, order="count"):
+        """shapeBy(field) gives node shapes by a field. Categories (text, or a
+        field of group numbers such as louvain_class) get the most distinct
+        shapes first: circle, triangle, square, diamond, hexagon, rounded
+        square, octagon, then repeating, the most common value first; past
+        five, shapes get hard to tell apart, so colour is the better choice.
+        Numbers get polygons with more sides for higher values: triangle,
+        square, pentagon, ... up to `levels` steps (default: one per value,
+        at most 6, i.e. up to an octagon), the values binned evenly after
+        transform= "linear", "log", "sqrt" or "rank" (equal counts).
+        ordered=true or false overrides the guess (e.g. shapeBy(kind,
+        ordered=false) for 1/2 codes). For categories, order= says which
+        value gets the first shape: "count" (the most common, default),
+        "value" (dept2 before dept10) or a list of values, e.g.
+        shapeBy(dept, order=['dept3', 'dept1']) (unlisted values follow, by
+        count). legendFor(field, encoding="shape") explains them, in the same
+        order with legendFor(..., order="value"). polygonBy(field) instead
+        reads a whole-number field as the number of sides itself."""
         f = field_arg(field, "shapeBy")
         if f.kind != NODE:
             raise GuessError("shapeBy needs a node field")
-        groups = sorted(group_by(f.elements(), f), key=len, reverse=True)
-        for i, grp in enumerate(groups):
-            grp.style = SHAPES[i % len(SHAPES)]
+        vals = [(x, f.get(x)) for x in f.elements() if f.get(x) is not None]
+        numeric = bool(vals) and all(isinstance(v, (int, float)) and not isinstance(v, bool) for _x, v in vals)
+        if ordered is None:
+            ordered = numeric and not getattr(f, "categorical", False)
+        if ordered and not numeric:
+            raise GuessError(f"shapeBy(..., ordered=true) needs numbers; {f.name} has values like {vals[0][1]!r}")
+        if not ordered:
+            groups = sorted(group_by(f.elements(), f), key=len, reverse=True)
+            if order == "value":
+                groups.sort(key=lambda grp: natural_key(f.get(grp[0])))
+            elif isinstance(order, (list, tuple)):
+                rank = {v: i for i, v in enumerate(order)}
+                unknown = [v for v in order if v not in {f.get(grp[0]) for grp in groups}]
+                if unknown:
+                    raise GuessError(f"{f.name} has no value {unknown[0]!r} (order= lists values of the field)")
+                groups.sort(key=lambda grp: rank.get(f.get(grp[0]), len(rank)))   # stable: the rest stay by count
+            elif order != "count":
+                raise GuessError('order should be "count", "value" or a list of values')
+            for i, grp in enumerate(groups):
+                grp.style = SHAPES[i % len(SHAPES)]
+            if len(groups) > len(SHAPES):
+                print(f"{len(groups)} values but {len(SHAPES)} shapes: some share a shape (colorize may suit better)")
+            return
+        distinct = sorted({v for _x, v in vals})
+        n = min(len(distinct), 6) if levels is None else int(levels)
+        if not 2 <= n <= 10:
+            raise GuessError("levels should be between 2 and 10 (a triangle up to a 12-sided polygon)")
+        tr = str(transform).lower()
+        if tr not in ("linear", "log", "sqrt", "rank"):
+            raise GuessError('transform should be "linear", "log", "sqrt" or "rank"')
+        if len(distinct) <= n:                       # few values: one shape each, in order
+            level = {v: i for i, v in enumerate(distinct)}
+            step = lambda v: level[v]  # noqa: E731
+        elif tr == "rank":                           # equal counts
+            order = sorted(v for _x, v in vals)
+            import bisect
+            step = lambda v: min(n - 1, bisect.bisect_left(order, v) * n // len(order))  # noqa: E731
+        else:
+            if tr == "log" and distinct[0] <= 0:
+                raise GuessError('transform="log" needs values above 0')
+            if tr == "sqrt" and distinct[0] < 0:
+                raise GuessError('transform="sqrt" needs values of 0 or more')
+            t = {"linear": float, "log": math.log, "sqrt": math.sqrt}[tr]
+            lo, hi = t(distinct[0]), t(distinct[-1])
+            step = lambda v: min(n - 1, int((t(v) - lo) / (hi - lo) * n))  # noqa: E731
+        for x, v in vals:
+            x.style = 100 + 3 + step(v)              # polygon with 3, 4, 5, ... sides
 
     def per_value(field, what, attr, choices):
         f = field_arg(field, what)
@@ -358,7 +416,22 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
     numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for _x, v in vals)
     name = f.name if not edge or f.name not in _node_schema(f) else f"Edge.{f.name}"
     distinct = {v for _x, v in vals}
-    if numeric and len(distinct) > 8 and enc == "size":
+    binned = False
+    if numeric and enc == "shape" and len(distinct) > len({x.style for x, _v in vals}):
+        # binned (shapeBy on numbers): one row per shape, with the range of values it stands for
+        bins = {}
+        for x, v in vals:
+            bins.setdefault(style_number(x.style), []).append((x, v))
+        rows = []
+        for members in bins.values():
+            lo_v, hi_v = min(v for _x, v in members), max(v for _x, v in members)
+            text = f"{_num(lo_v)}" if lo_v == hi_v else f"{_num(lo_v)} – {_num(hi_v)}"
+            rows.append((members[0][0], text, [x._id for x, _v in members],
+                         f"({name} >= {_num(lo_v)}) & ({name} <= {_num(hi_v)})", lo_v))
+        rows.sort(key=lambda r: r[4], reverse=bool(reverse))
+        rows = [r[:4] for r in rows]
+        binned = True
+    elif numeric and len(distinct) > 8 and enc == "size":
         ordered = sorted(vals, key=lambda p: p[1])
         lo, hi = ordered[0][1], ordered[-1][1]
         picks, k = [], 0
@@ -380,7 +453,9 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
     # by default: sizes small to large; shapes for categories by count, for numbers by value
     if order == "auto":
         order = "count" if enc == "shape" and not numeric else "value"
-    rows = _order(rows, lambda r: r[1], lambda r: len(r[2]), order, reverse)[:LEGEND_MAX]
+    if not binned:                            # binned rows are already in value order
+        rows = _order(rows, lambda r: r[1], lambda r: len(r[2]), order, reverse)
+    rows = rows[:LEGEND_MAX]
     for x, v, ids, q in rows:
         entry = {"k": ik, "c": c, "a": 255, "t": f"{title + ': ' if title else ''}{v}", "ids": ids, "ik": ik}
         if enc == "size":

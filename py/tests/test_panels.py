@@ -53,7 +53,7 @@ def test_label_shape_legend_and_styles(s, tmp_path):
     assert s.run("labelBy(dept)")
     assert ev(s, "(bob.label, bob.labelvisible)") == ("IT", True)
     assert s.run("shapeBy(dept)")
-    assert {ev(s, "bob.style"), ev(s, "jane.style")} == {2, 1}
+    assert {ev(s, "bob.style"), ev(s, "jane.style")} == {2, 11}      # circle, then triangle
     s.rec.clear()
     assert s.run("colorize(dept); legendFor(dept)")
     assert [e["t"] for e in s.view.legends[max(s.view.legends)]._entries] == ["IT", "Sales"]

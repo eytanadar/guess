@@ -873,6 +873,53 @@ for e in g.edges:
         e.color = red
 ```
 
+**Neighbours, patterns and paths.** Queries and edge operators look one
+step at a time. For longer reaches and for shapes, GUESS borrows from the
+graph query languages Cypher and Gremlin:
+
+```python
+v1.neighbors(hops=3)                          # everyone within three steps of v1
+(dept == 'dept4').neighbors(via=freq > 100)   # one step, over busy links only
+m = match("(a)-[r]-(b)-(c)", a=dept == 'dept4', r=freq > 100, c=dept == 'dept9')
+m.a.color = red                               # every node that played a
+match("(a)-(b)-(c)-(a)")                      # triangles
+match("(a)-(b)-(c)", without="(a)-(c)", limit=50)   # friends of friends who aren't friends
+countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
+colorBy(dept9_ties, white, red)
+p = paths(v1, v40)                            # all shortest paths
+p.color = red
+paths(v1, dept == 'dept9', length=(2, 4), via=freq > 50, avoid=dept == 'dept1')
+paths(v1, v40, k=3)                           # the three shortest
+```
+
+- `neighbors()` works on a node, an edge or a set. `hops=None` goes as far
+  as the graph reaches. `via=` limits the steps to some edges, and
+  `direction="out"` or `"in"` follows directed edges one way.
+- `match(pattern, …)` takes a pattern drawn in ASCII, as in Cypher:
+  - Nodes go in parentheses: `(a)`, or `()` for any node.
+  - Edges join them: `-` for any direction, `->` or `<-` for directed
+    ones. Name an edge in brackets to refer to it: `-[r]-`, `-[r]->`.
+  - Commas join chains: `"(a)-(b), (a)-(c)"`. A name used twice is the
+    same node, and different names are different nodes.
+  - Each name can take a condition: a query, a node or set, or a function.
+    `without=` is a pattern that must not also be there.
+
+  The result holds one set per match. `m.a` is everything bound to `a`,
+  and `m[0].a` is the first match's `a`. The same nodes and edges matched
+  in a different order count once.
+- `countPattern(pattern, …)` stores, for every node, how many matches it
+  takes part in as the pattern's first named node (`at=` another), like
+  Cypher's `COUNT { }`.
+- `paths(source, target)` finds every shortest path between them; the two
+  ends can be nodes or sets.
+  - `length=3` or `length=(2, 4)` lists every simple path of that many
+    edges instead, and `k=5` gives the five shortest.
+  - `via=` and `avoid=` keep the paths to some edges and off some nodes,
+    and `weight=` makes it the cheapest by an edge field.
+  - Each path is a set of its nodes and edges in order, with `.length`
+    and `.cost`. `p.shortest()` keeps the shortest ones, and
+    `p.where(lambda q: …)` filters them.
+
 ## 5.3 Visibility
 
 Hidden nodes and edges stay in the graph, so they still show up in queries.
@@ -4661,6 +4708,16 @@ core (1 in the core, 0 outside; name= another) and returns it, with
 .size (the core's size) and .fit (the correlation with the ideal
 pattern). Direction is ignored.
 
+### `countPattern(pattern, at=None, name='pattern_count', without=None, **conditions)`
+
+countPattern(pattern, name=condition, ...) counts, for every node,
+the matches of a pattern it takes part in as `at` (default: the
+pattern's first named node), and stores the count in a field
+(pattern_count; name= another), as Cypher's COUNT { } does:
+  countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
+  countPattern("(n)-(a)-(b)-(n)", name="triangles")
+Conditions and without= as in match(). Returns the field.
+
 ### `cycleCounts(maxLength=6, limit=5000000)`
 
 cycleCounts(maxLength) counts the simple cycles of each length from 3
@@ -5904,6 +5961,25 @@ away and redrawn, so you get exactly n nodes and m distinct edges
 (directed=false: undirected). Up to about a million edges in a few
 seconds.
 
+### `match(pattern, without=None, limit=10000, distinct=True, **conditions)`
+
+match(pattern, name=condition, ...) finds every place a pattern
+occurs, as in Cypher's MATCH. The pattern is ASCII art: nodes in
+parentheses, (a) or (), joined by - (any direction), -> or <-, with
+a name in brackets for an edge you want to refer to: -[r]-, -[r]->.
+Commas join chains, "(a)-(b), (a)-(c)"; a name used twice is the same
+node. Each name can take a condition, a set (dept == 'dept4', freq >
+100, v1) or a function of the element:
+  match("(a)-[r]-(b)", a=dept == 'dept4', b=dept == 'dept9', r=freq > 100)
+  match("(a)-(b)-(c)-(a)")                       triangles
+  match("(a)-(b)-(c)", without="(a)-(c)")        open triads
+without= is a pattern over the same names that must not also occur.
+Different names are different nodes. Returns the matches (each a set
+of its nodes and edges, with the names as attributes: m[0].a); m.a
+is everything bound to a, so m.a.color = red. The same nodes and
+edges matched in another order count once (distinct=false keeps
+both); at most `limit` matches.
+
 ### `maxBiclique(field, by='nodes')`
 
 maxBiclique(kind) finds a largest biclique: nodes from each side such
@@ -6125,6 +6201,24 @@ the boolean field pathfinder (name= another); showOnly(pathfinder)
 shows the backbone. Returns the kept edges. The default (r = infinity,
 any number of steps, undirected) is fast on any size; other settings
 compare all paths and handle up to 1000 nodes.
+
+### `paths(source, target=None, length=None, via=None, avoid=None, direction='both', k=None, weight=None, limit=1000)`
+
+paths(source, target) finds paths between nodes or sets of nodes, as
+Cypher's variable-length patterns and Gremlin's repeat() do:
+  paths(v1, v40)                          all shortest paths
+  paths(v1, dept == 'dept9', length=(2, 4))   every simple path of 2 to 4 edges
+  paths(v1, length=3)                     every path of 3 edges from v1
+  paths(v1, v40, k=5)                     the 5 shortest (k shortest paths)
+via= only uses those edges (freq > 50, or a function of the edge);
+avoid= keeps those nodes off the path's inside (dept == 'dept1');
+direction="out" follows directed edges forward (undirected edges
+always count); weight= an edge field read as each edge's length
+(for the shortest and k shortest). Between two sets, the shortest
+are the shortest between any pair. Returns the paths, each a set of
+its nodes and edges in order with .length (edges) and .cost; so
+paths(v1, v40).color = red, p.shortest(), p.where(lambda p: ...),
+p.length. At most `limit` paths.
 
 ### `pauseDisplay(on=True)`
 
@@ -10954,6 +11048,62 @@ plotParallel(degree, pagerank, betweenness)
 
 ```python
 plotScatterMatrix(degree, pagerank, betweenness)
+```
+
+**Everyone within a few steps**
+
+```python
+v1.neighbors(hops=3)
+(dept == 'dept4').neighbors(via=freq > 100)
+```
+
+**Find a pattern (Cypher-style MATCH)**
+
+```python
+m = match('(a)-[r]-(b)-(c)', a=dept == 'dept4', c=dept == 'dept9')
+m.a.color = red
+match('(a)-(b)-(c)', without='(a)-(c)')
+```
+
+**Count a pattern for every node**
+
+```python
+countPattern('(n)-(m)', m=dept == 'dept9', name='dept9_ties')
+```
+
+**All paths between nodes or groups**
+
+```python
+paths(v1, v40).color = red
+paths(v1, dept == 'dept9', length=(2, 4), avoid=dept == 'dept1')
+paths(v1, v40, k=3)
+```
+
+**Is it two-mode? Split it into its sides**
+
+```python
+isBipartite()
+twoColor()
+bipartivity()
+bipartize(edges=true)
+```
+
+**Two-mode network: indices, modules, backbone**
+
+```python
+twoModeStats(kind)
+twoModeClusters(kind)
+nestedness(kind, method='temperature', nulls=100)
+project(kind, 'woman', backbone='hypergeometric')
+```
+
+**Bicliques, power graphs, matchings, driver nodes**
+
+```python
+maxBiclique(kind, by='edges')
+powerGraph()
+stableMatching(kind)
+driverNodes()
 ```
 
 **UpSet plot: combinations of sets**

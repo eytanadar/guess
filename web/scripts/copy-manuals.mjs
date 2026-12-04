@@ -1,7 +1,8 @@
 // Copy the built manual (docs/manual/build: index.html and the PDF, HTML, EPUB
 // and Word files) into <site>/manuals/, which Help → Manual opens, and the
 // cookbooks (cookbooks/build: index.html and each book's HTML, PDF and EPUB)
-// into <site>/manuals/cookbooks/, which Help → Cookbooks opens.
+// into <site>/manuals/cookbooks/, which Help → Cookbooks opens, and the page
+// comparing GUESS with other tools (docs/comparison) into <site>/manuals/comparison/.
 //
 //   node scripts/copy-manuals.mjs dist          # after vite build (npm run build does this)
 //   node scripts/copy-manuals.mjs dist --build  # build the manual and cookbooks first if missing
@@ -9,7 +10,7 @@
 // The manual is built by docs/manual/build.py (pandoc + XeLaTeX). Without it the
 // site still works; the Manual menu item then shows a 404, so we warn.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,6 +71,22 @@ export function copyCookbooks(site, { build = false } = {}) {
   return n;
 }
 
+/** Copy docs/comparison/index.html into site/manuals/comparison/. The page is
+ * written as an Artifact body (no doctype or head), so wrap it into a full page. */
+export function copyComparison(site) {
+  const src = join(root, "docs", "comparison", "index.html");
+  if (!existsSync(src)) return 0;
+  const dest = join(site, "manuals", "comparison");
+  mkdirSync(dest, { recursive: true });
+  const body = readFileSync(src, "utf8");
+  writeFileSync(join(dest, "index.html"),
+    '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
+    body.replace(/<\/style>/, "</style>\n</head>\n<body>") + "\n</body>\n</html>\n");
+  console.log(`comparison: → ${dest}`);
+  return 1;
+}
+
 /** Copy the manual into site/manuals; returns the number of files copied. */
 export function copyManuals(site, { build = false } = {}) {
   if (!existsSync(join(manualBuild, "index.html"))) {
@@ -95,6 +112,7 @@ export function copyManuals(site, { build = false } = {}) {
   }
   console.log(`manuals: ${n} files → ${dest}`);
   copyCookbooks(site, { build });
+  copyComparison(site);
   return n;
 }
 

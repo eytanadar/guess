@@ -518,6 +518,15 @@ class GSet(list):
         ann = getattr(self, "annotation", None)
         return GSet((x for x in self if test(x)), annotation=f"({ann}) where …" if ann else "where …")
 
+    def neighbors(self, hops=1, via=None, direction="both", keep=False):
+        """s.neighbors(): the nodes one step from the set's nodes (and the ends of
+        its edges). hops=3 goes up to three steps (None: as far as they reach);
+        via= only steps along those edges, a set such as freq > 100 or a
+        function of the edge; direction="out" or "in" follows directed edges
+        one way (undirected edges always count); keep=true includes the
+        starting nodes. E.g. v1.neighbors(hops=3, via=freq > 100)."""
+        return neighbors_of(self, hops, via, direction, keep)
+
     def groupBy(self, field):
         return group_by(self, field)
 
@@ -547,6 +556,44 @@ class GSet(list):
                     seen.add(id(e))
                     out.append(e)
         return GSet(out, "edges")
+
+
+def neighbors_of(start, hops=1, via=None, direction="both", keep=False):
+    """The nodes within `hops` steps of start's nodes (see GSet.neighbors)."""
+    if direction not in ("both", "out", "in"):
+        raise GuessError('direction should be "both", "out" or "in"')
+    if hops is not None and (not isinstance(hops, int) or hops < 1):
+        raise GuessError("hops should be a whole number of steps, 1 or more (or None for no limit)")
+    if via is None:
+        ok = None
+    elif callable(via) and not isinstance(via, (list, tuple, GSet)):
+        ok = via
+    else:
+        allowed = {id(x) for x in _flatten([via] if isinstance(via, (Node, Edge)) else via) if isinstance(x, Edge)}
+        ok = lambda e: id(e) in allowed  # noqa: E731
+    first = GSet([start]).nodes if isinstance(start, (Node, Edge)) else GSet(start).nodes
+    seen = {id(n) for n in first}
+    frontier, out, step = list(first), [], 0
+    while frontier and (hops is None or step < hops):
+        step += 1
+        nxt = []
+        for n in frontier:
+            for e in n._inc.values():
+                if e._directed and direction != "both":
+                    if (direction == "out") != (e._n1 is n):
+                        continue
+                if ok is not None and not ok(e):
+                    continue
+                o = e._n2 if e._n1 is n else e._n1
+                if id(o) not in seen:
+                    seen.add(id(o))
+                    nxt.append(o)
+        out += nxt
+        frontier = nxt
+    ann = getattr(start, "annotation", None) or getattr(start, "_name", None)
+    return GSet((list(first) if keep else []) + out,
+                f"within {hops} step{'s' if hops != 1 else ''} of {ann}" if ann and hops else
+                f"reachable from {ann}" if ann else "neighbors")
 
 
 def _as_seq(o):
@@ -1202,6 +1249,11 @@ class Node:
     def getInEdges(self):
         return GSet(e for e in self._inc.values() if not e._directed or e._n2 is self)
 
+    def neighbors(self, hops=1, via=None, direction="both", keep=False):
+        """n.neighbors(hops=2, via=freq > 100): the nodes within that many steps,
+        along those edges only (see GSet.neighbors)."""
+        return neighbors_of(self, hops, via, direction, keep)
+
     def getNeighbors(self):
         out = GSet()
         seen = set()
@@ -1218,7 +1270,6 @@ class Node:
     def getPredecessors(self):
         return GSet(dict.fromkeys(e.opposite(self) for e in self.getInEdges()))
 
-    neighbors = getNeighbors
 
     def unweightedShortestPath(self, other):
         """The edges of a shortest path (fewest edges) to ``other``, following edge
@@ -1337,6 +1388,11 @@ class Edge:
     def __dir__(self):
         return sorted(set(self._g.edge_schema) | {
             k for k in type(self).__dict__ if not k.startswith("_")})
+
+    def neighbors(self, hops=1, via=None, direction="both", keep=False):
+        """e.neighbors(): the nodes next to the edge's two ends (keep=true
+        includes the ends); hops, via and direction as in GSet.neighbors."""
+        return neighbors_of(self, hops, via, direction, keep)
 
     def opposite(self, node):
         return self._n2 if node is self._n1 else self._n1

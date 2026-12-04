@@ -73,7 +73,7 @@ survey data, load each respondent's network as its own graph (`newGraph`, then
 
 ```python
 makeFromGDF("karate.gdf")
-alters = egoNetwork(m34).difference([m34])
+alters = m34.neighbors()
 ties = len(alters <-> alters)
 possible = len(alters) * (len(alters) - 1) / 2
 ties / possible                         # ego density
@@ -466,6 +466,49 @@ gets a mixture, or one side. Compare a few seeds.
 
 **See also.** [Communities and the split they predict](#communities-and-the-split-they-predict-basic), [Members of several groups at once](#members-of-several-groups-at-once-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
+
+## Who could be introduced? [Intermediate]{.level}
+
+**You have** a friendship network. **You want** the *open triads*: two
+friends of the same person who don't know each other yet. They are the
+introductions most likely to happen (triadic closure), and the person in the
+middle is the one who could make them.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `match` · `countPattern`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+open3 = match("(a)-(b)-(c)", without="(a)-(c)")
+len(open3)                                                      # 393
+countPattern("(a)-(b)-(c)", at="b", without="(a)-(c)", name="open_triads")
+countPattern("(n)-(a)-(b)-(n)", name="triangles")
+resize(open_triads)
+colorBy(triangles, white, red)
+labelBy(name)
+```
+
+**How it works.** `match` takes a pattern drawn in ASCII, as in the graph
+query language Cypher. `(a)-(b)-(c)` is a person `b` with two friends, and
+`without="(a)-(c)"` drops the cases where those two are already friends.
+The club has 393 open triads. `countPattern` stores a count for every node:
+
+- `open_triads` counts how often a person is the `b` in the middle. The two
+  leaders dominate: m34 is in the middle of 121 and m1 of 102.
+- `triangles` counts closed triangles, `(n)-(a)-(b)-(n)`. m1 is in 18.
+
+Together they give the local clustering coefficient: for m1, 18 closed out
+of 18 + 102 pairs of friends, or 0.15. The leaders know many people who
+don't know each other, which is what made them leaders, and why the club
+split along their two circles.
+
+**Variations.** One person's possible introductions:
+`match("(a)-(b)-(c)", a=m1, without="(a)-(c)").c` is everyone two steps
+from m1 who isn't already a friend. `predictLinks()` ranks such pairs by
+how many friends they share. Add conditions to any name in the pattern to
+ask who could connect the two factions:
+`match("(a)-(b)-(c)", a=club == "Mr Hi", c=club == "Officer", without="(a)-(c)").b`.
 
 ## Communities and the split they predict [Basic]{.level}
 

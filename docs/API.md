@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (257)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (260)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -489,6 +489,16 @@ is linked and no pair of peripheral nodes is. Sets the node field
 core (1 in the core, 0 outside; name= another) and returns it, with
 .size (the core's size) and .fit (the correlation with the ideal
 pattern). Direction is ignored.
+
+### `countPattern(pattern, at=None, name='pattern_count', without=None, **conditions)`
+
+countPattern(pattern, name=condition, ...) counts, for every node,
+the matches of a pattern it takes part in as `at` (default: the
+pattern's first named node), and stores the count in a field
+(pattern_count; name= another), as Cypher's COUNT { } does:
+  countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
+  countPattern("(n)-(a)-(b)-(n)", name="triangles")
+Conditions and without= as in match(). Returns the field.
 
 ### `cycleCounts(maxLength=6, limit=5000000)`
 
@@ -1733,6 +1743,25 @@ away and redrawn, so you get exactly n nodes and m distinct edges
 (directed=false: undirected). Up to about a million edges in a few
 seconds.
 
+### `match(pattern, without=None, limit=10000, distinct=True, **conditions)`
+
+match(pattern, name=condition, ...) finds every place a pattern
+occurs, as in Cypher's MATCH. The pattern is ASCII art: nodes in
+parentheses, (a) or (), joined by - (any direction), -> or <-, with
+a name in brackets for an edge you want to refer to: -[r]-, -[r]->.
+Commas join chains, "(a)-(b), (a)-(c)"; a name used twice is the same
+node. Each name can take a condition, a set (dept == 'dept4', freq >
+100, v1) or a function of the element:
+  match("(a)-[r]-(b)", a=dept == 'dept4', b=dept == 'dept9', r=freq > 100)
+  match("(a)-(b)-(c)-(a)")                       triangles
+  match("(a)-(b)-(c)", without="(a)-(c)")        open triads
+without= is a pattern over the same names that must not also occur.
+Different names are different nodes. Returns the matches (each a set
+of its nodes and edges, with the names as attributes: m[0].a); m.a
+is everything bound to a, so m.a.color = red. The same nodes and
+edges matched in another order count once (distinct=false keeps
+both); at most `limit` matches.
+
 ### `maxBiclique(field, by='nodes')`
 
 maxBiclique(kind) finds a largest biclique: nodes from each side such
@@ -1954,6 +1983,24 @@ the boolean field pathfinder (name= another); showOnly(pathfinder)
 shows the backbone. Returns the kept edges. The default (r = infinity,
 any number of steps, undirected) is fast on any size; other settings
 compare all paths and handle up to 1000 nodes.
+
+### `paths(source, target=None, length=None, via=None, avoid=None, direction='both', k=None, weight=None, limit=1000)`
+
+paths(source, target) finds paths between nodes or sets of nodes, as
+Cypher's variable-length patterns and Gremlin's repeat() do:
+  paths(v1, v40)                          all shortest paths
+  paths(v1, dept == 'dept9', length=(2, 4))   every simple path of 2 to 4 edges
+  paths(v1, length=3)                     every path of 3 edges from v1
+  paths(v1, v40, k=5)                     the 5 shortest (k shortest paths)
+via= only uses those edges (freq > 50, or a function of the edge);
+avoid= keeps those nodes off the path's inside (dept == 'dept1');
+direction="out" follows directed edges forward (undirected edges
+always count); weight= an edge field read as each edge's length
+(for the shortest and k shortest). Between two sets, the shortest
+are the shortest between any pair. Returns the paths, each a set of
+its nodes and edges in order with .length (edges) and .cost; so
+paths(v1, v40).color = red, p.shortest(), p.where(lambda p: ...),
+p.length. At most `limit` paths.
 
 ### `pauseDisplay(on=True)`
 
@@ -4324,10 +4371,12 @@ node, biggest nodes first, then re-places labels that still collide;
 line to labels it places away from their node. Both avoid other labels,
 nodes and edges.
 
-### `Legend(field=None, title=None)`
+### `Legend(field=None, title=None, encoding='color', order='auto', reverse=False)`
 
 A legend box on the display. ``l = Legend(); l.add(bob, "managers")``.
-Legend(field[, title]) explains the current colours by a field, as legendFor does.
+Legend(field[, title]) explains a field, exactly as legendFor does, with the
+same encoding= ("color", "size", "width", "shape"), order= and reverse=:
+Legend(dept, encoding="shape", order="value").
 
 Entries snapshot the look of the node, edge or hull at the time they are added.
 
@@ -4526,11 +4575,25 @@ removeLegends() removes every legend.
 
 removeStyle(name) deletes a saved style.
 
-### `shapeBy(field)`
+### `shapeBy(field, levels=None, transform='linear', ordered=None, order='count')`
 
-shapeBy(field) gives each value of a node field its own shape (circle,
-square, rounded square, triangle, diamond, hexagon, octagon, then
-repeating), the most common value first.
+shapeBy(field) gives node shapes by a field. Categories (text, or a
+field of group numbers such as louvain_class) get the most distinct
+shapes first: circle, triangle, square, diamond, hexagon, rounded
+square, octagon, then repeating, the most common value first; past
+five, shapes get hard to tell apart, so colour is the better choice.
+Numbers get polygons with more sides for higher values: triangle,
+square, pentagon, ... up to `levels` steps (default: one per value,
+at most 6, i.e. up to an octagon), the values binned evenly after
+transform= "linear", "log", "sqrt" or "rank" (equal counts).
+ordered=true or false overrides the guess (e.g. shapeBy(kind,
+ordered=false) for 1/2 codes). For categories, order= says which
+value gets the first shape: "count" (the most common, default),
+"value" (dept2 before dept10) or a list of values, e.g.
+shapeBy(dept, order=['dept3', 'dept1']) (unlisted values follow, by
+count). legendFor(field, encoding="shape") explains them, in the same
+order with legendFor(..., order="value"). polygonBy(field) instead
+reads a whole-number field as the number of sides itself.
 
 ### `table(seq=None, *more, sort=None, descending=None)`
 
@@ -5719,6 +5782,14 @@ labelBy(dept)
 
 ```python
 shapeBy(dept)
+legendFor(dept, encoding='shape')
+```
+
+**Shapes for a number (more sides for more)**
+
+```python
+shapeBy(degree)
+legendFor(degree, encoding='shape')
 ```
 
 **Legend for a mapping**
@@ -6783,6 +6854,62 @@ plotParallel(degree, pagerank, betweenness)
 
 ```python
 plotScatterMatrix(degree, pagerank, betweenness)
+```
+
+**Everyone within a few steps**
+
+```python
+v1.neighbors(hops=3)
+(dept == 'dept4').neighbors(via=freq > 100)
+```
+
+**Find a pattern (Cypher-style MATCH)**
+
+```python
+m = match('(a)-[r]-(b)-(c)', a=dept == 'dept4', c=dept == 'dept9')
+m.a.color = red
+match('(a)-(b)-(c)', without='(a)-(c)')
+```
+
+**Count a pattern for every node**
+
+```python
+countPattern('(n)-(m)', m=dept == 'dept9', name='dept9_ties')
+```
+
+**All paths between nodes or groups**
+
+```python
+paths(v1, v40).color = red
+paths(v1, dept == 'dept9', length=(2, 4), avoid=dept == 'dept1')
+paths(v1, v40, k=3)
+```
+
+**Is it two-mode? Split it into its sides**
+
+```python
+isBipartite()
+twoColor()
+bipartivity()
+bipartize(edges=true)
+```
+
+**Two-mode network: indices, modules, backbone**
+
+```python
+twoModeStats(kind)
+twoModeClusters(kind)
+nestedness(kind, method='temperature', nulls=100)
+project(kind, 'woman', backbone='hypergeometric')
+```
+
+**Bicliques, power graphs, matchings, driver nodes**
+
+```python
+maxBiclique(kind, by='edges')
+powerGraph()
+stableMatching(kind)
+driverNodes()
 ```
 
 **UpSet plot: combinations of sets**

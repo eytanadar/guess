@@ -178,6 +178,9 @@ Sources and licences: <a href="cookbooks/data/README.md">datasets README</a>. <a
 <ul>
 {cook}
 </ul>
+<h2>Compared with other tools</h2>
+<p class="sub"><a href="comparison/">Sixteen tasks in GUESS, networkx, igraph, tidygraph, Cypher and Gremlin</a>,
+side by side with line counts.</p>
 <footer>Built {date}. The same manual in each format, including the full command reference (Appendix D).</footer>
 </body>
 </html>
