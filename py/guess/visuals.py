@@ -850,11 +850,18 @@ def install(session):
         view.changed()
 
     def optimizeLabels(seconds=2):
-        """optimizeLabels() improves the positions of labels placed "outside"
-        (and of edge labels) by simulated annealing for a few seconds, trading
-        overlaps with labels, nodes and edges against the preferred positions;
-        the result stays until the graph is replaced, labelPlacement changes or
-        you run it again. Good before exporting a figure."""
+        """optimizeLabels() moves node labels off edges, nodes and other labels
+        where there is room nearby (right of the node is still preferred), by
+        simulated annealing for a few seconds; edge labels slide along their
+        edge. Labels at the default labelpos "right" become "outside" so they
+        can move; other positions (left, above...) stay put. The result stays
+        until the graph is replaced, labelPlacement changes or you run it
+        again. Good before exporting a figure."""
+        g = session.graph
+        if "labelpos" in g.node_schema:
+            for n in g._nodes_list():
+                if n.labelpos == "right":
+                    n.labelpos = "outside"
         session.emit({"type": "labels", "op": "optimize", "ms": int(float(seconds) * 1000)})
 
     def hideOverlappingLabels(on=True, by=None, padding=0):

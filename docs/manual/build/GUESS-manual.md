@@ -1049,6 +1049,7 @@ type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 | `aspectRatio` | the drawing's short side / long side, 0–1 | higher |
 | `edgeOrthogonality` | how close edges are to horizontal or vertical, 0–1 | higher |
 | `flow` | share of directed edges pointing the same way (down, up, left or right); only with directed edges | higher |
+| `labelClutter` | visible node labels sitting on another node, an edge or another label; only when labels show (`outside` labels take their clearest side) | lower |
 
 Each layout's `score` runs from 0 to 1: 1 means best of the layouts tried on
 every measure. Every measure counts equally except `edgeOrthogonality`,
@@ -1061,7 +1062,10 @@ and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries
 `forceAtlas2Layout`, `frLayout`, `kkLayout`, `gemLayout`, `mdsLayout`,
 `sgdLayout` and `circleLayout`. Edges count as straight lines between node
-centres.
+centres. With labels showing, `bestLayout` measures `labelClutter` with every
+layout scaled to the size of the drawing you started from, so a layout
+doesn't win just by spreading the nodes far apart (which shrinks the labels
+on screen).
 
 Each layout it tries is kept as a saved state, named after the layout. In the
 table it prints, hovering over a row previews that layout: the nodes move
@@ -4126,6 +4130,10 @@ tried is kept as a saved state named after it, so morph("kkLayout()")
 (or clicking its name in the table) goes back to it.
 tries= runs each layout that many times, the first from the current
 positions and the others from random ones, and keeps its best run.
+When labels are showing, labelClutter (labels sitting on a node,
+edge or another label) is scored too, with every layout scaled to
+the size of the drawing you started from, so spreading nodes far
+apart doesn't win by shrinking the labels in comparison.
 Columns: time (seconds) and displacement (how far the layout moved
 nodes from where they started, after allowing for shifting, scaling
 and turning; give it a weight to prefer layouts that keep your
@@ -5131,6 +5139,9 @@ nodes and edges, edges as straight lines between node centres):
                      not scored by bestLayout unless weighted)
   flow               share of directed edges pointing the same way: down, up,
                      left or right (higher; only when there are directed edges)
+  labelClutter       visible node labels sitting on another node, an edge or
+                     another label, so hard to read (lower; only when labels
+                     show; "outside" labels take their clearest side)
 bestLayout() uses these to compare layouts, and adds displacement (how
 much each layout changed the shape you started from) and time.
 
@@ -8102,11 +8113,13 @@ Entries snapshot the look of the node, edge or hull at the time they are added.
 
 ### `optimizeLabels(seconds=2)`
 
-optimizeLabels() improves the positions of labels placed "outside"
-(and of edge labels) by simulated annealing for a few seconds, trading
-overlaps with labels, nodes and edges against the preferred positions;
-the result stays until the graph is replaced, labelPlacement changes or
-you run it again. Good before exporting a figure.
+optimizeLabels() moves node labels off edges, nodes and other labels
+where there is room nearby (right of the node is still preferred), by
+simulated annealing for a few seconds; edge labels slide along their
+edge. Labels at the default labelpos "right" become "outside" so they
+can move; other positions (left, above...) stay put. The result stays
+until the graph is replaced, labelPlacement changes or you run it
+again. Good before exporting a figure.
 
 ### `overrideArrowLength(length)`
 

@@ -112,8 +112,8 @@ export class Occupancy {
   }
 
   /** Overlap cost of a label box: other labels, nodes (not its own), edges
-   *  crossed (not its own edge; a node label ignores its own edges' first
-   *  stretch, which always touches it). */
+   *  crossed (not an edge label's own edge; a node label's own edges count,
+   *  since candidates sit outside the node and an edge through one hides it). */
   cost(r: Rect, owner: number, h: number): number {
     let c = 0;
     const seenR = new Set<unknown>(), seenS = new Set<unknown>();
@@ -128,7 +128,7 @@ export class Occupancy {
         if (o > 0) c += (e.label ? W_LABEL : W_NODE) * Math.min(4, o / area);
       }
       for (const s of v.segs) {
-        if (seenS.has(s) || s[4] === owner || s[5] === owner || s[6] === owner) continue;
+        if (seenS.has(s) || s[4] === owner) continue;
         seenS.add(s);
         if (segHitsRect(s[0], s[1], s[2], s[3], r)) c += W_EDGE;
       }

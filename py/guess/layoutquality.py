@@ -15,10 +15,10 @@ from .model import GuessError
 METRICS = {"crossings": False, "crossingAngle": True, "overlaps": False, "nodeEdgeOverlaps": False,
            "stress": False, "neighborhoodPreservation": True, "nodeSpreadCV": False, "edgeLength": False,
            "edgeLengthCV": False, "angularResolution": True, "aspectRatio": True, "edgeOrthogonality": True,
-           "flow": True, "displacement": False}
+           "flow": True, "labelClutter": False, "displacement": False}
 # style (orthogonality) or context (how far from the drawing you had): measured, only scored when weighted
 UNSCORED = {"edgeOrthogonality", "displacement"}
-COUNTS = {"crossings", "overlaps", "nodeEdgeOverlaps"}
+COUNTS = {"crossings", "overlaps", "nodeEdgeOverlaps", "labelClutter"}
 DEFAULT_LAYOUTS = ["forceAtlas2Layout()", "frLayout()", "kkLayout()", "gemLayout()",
                    "mdsLayout()", "sgdLayout()", "circleLayout()"]
 STRESS_SOURCES = 100   # BFS sources sampled for stress on big graphs
@@ -178,7 +178,96 @@ def _displacement(start, P):
     return float(np.hypot(*(B - A).T).mean() / diag)
 
 
-def layout_stats(session):
+LABEL_SAMPLE = 2000    # labels checked on big graphs (the count is scaled up)
+_SIDES = {"right": (1, 0, 0, .5), "left": (0, 0, 1, .5), "above": (.5, -1, .5, 1), "below": (.5, 1, .5, 0),
+          "above-right": (1, -1, 0, 1), "below-right": (1, 1, 0, 0), "above-left": (0, -1, 1, 1), "below-left": (0, 1, 1, 0)}
+
+
+def _label_boxes(n, x, y, side):
+    """The label box of node n (top-left at x, y) at labelpos `side`, as in the renderer."""
+    from .textwidth import text_size
+    w, h = text_size(n.label, n.labelsize or 1.0)
+    fx, fy, ax, ay = _SIDES[side]
+    gap = 2 if side in ("right", "left", "above", "below") else 0
+    px = x + fx * n.width + (gap if fx == 1 else -gap if fx == 0 else 0)
+    py = y + (n.height / 2 if fy == 0 else n.height + gap if fy == 1 else -gap)
+    return [px - ax * w, py - ay * h, px + (1 - ax) * w, py + (1 - ay) * h]
+
+
+def _seg_hits(B, S):
+    """(boxes x segments) bool: segment S[j] = x0, y0, x1, y1 crosses box B[i] (Liang-Barsky)."""
+    x0, y0, x1, y1 = (S[:, k][None, :] for k in range(4))
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = np.zeros((len(B), len(S))), np.ones((len(B), len(S)))
+    ok = np.ones((len(B), len(S)), bool)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for p, q in ((-dx, x0 - B[:, 0:1]), (dx, B[:, 2:3] - x0), (-dy, y0 - B[:, 1:2]), (dy, B[:, 3:4] - y0)):
+            p = np.broadcast_to(p, t0.shape)
+            t = q / p
+            ok &= (p != 0) | (q >= 0)
+            t0 = np.where(p < 0, np.maximum(t0, t), t0)
+            t1 = np.where(p > 0, np.minimum(t1, t), t1)
+    return ok & (t0 <= t1)
+
+
+def _label_clutter(graph, scale=1.0):
+    """Visible node labels that sit on another node, an edge (their own too) or another
+    label, with positions scaled by `scale` about the middle (labels keep their size).
+    labelpos "outside" takes the clearest of the four sides; labels inside nodes are
+    skipped. None when no label is showing."""
+    nodes = [n for n in graph.nodes if n.visible]
+    if not nodes:
+        return None
+    idx = {n._id: i for i, n in enumerate(nodes)}
+    xy = np.array([[n.x, n.y] for n in nodes], float)
+    wh = np.array([[n.width, n.height] for n in nodes], float)
+    mid = (xy + wh / 2).mean(0)
+    xy = mid + (xy + wh / 2 - mid) * scale - wh / 2
+    R = np.hstack([xy, xy + wh])
+    C = xy + wh / 2
+    E = np.array([(idx[e.node1._id], idx[e.node2._id]) for e in graph.edges if e.visible
+                  and e.node1._id in idx and e.node2._id in idx and e.node1 is not e.node2], np.intp).reshape(-1, 2)
+    S = np.hstack([C[E[:, 0]], C[E[:, 1]]]) if len(E) else np.zeros((0, 4))
+    lab = [i for i, n in enumerate(nodes) if n.labelvisible and n.label and not 4 <= (n.style or 0) <= 6
+           and (n.labelpos or "right") != "inside"]
+    if not lab:
+        return None
+    rng = np.random.default_rng(0)
+    check = sorted(rng.choice(lab, LABEL_SAMPLE, replace=False).tolist()) if len(lab) > LABEL_SAMPLE else lab
+
+    def hits(i, sides):
+        """for each side, does node i's label there cover a node or an edge; and the boxes"""
+        b = np.array([_label_boxes(nodes[i], *xy[i], s) for s in sides]) + [.5, .5, -.5, -.5]   # grazing isn't covering
+        on_node = ((b[:, None, 0] < R[None, :, 2]) & (R[None, :, 0] < b[:, None, 2]) &
+                   (b[:, None, 1] < R[None, :, 3]) & (R[None, :, 1] < b[:, None, 3]))
+        on_node[:, i] = False
+        bad = on_node.any(1)
+        if len(S):
+            bad |= _seg_hits(b, S).any(1)
+        return bad, b
+
+    box, bad = {}, {}
+    for i in lab:
+        pos = nodes[i].labelpos or "right"
+        sides = ["right", "left", "above", "below"] if pos == "outside" else [pos if pos in _SIDES else "right"]
+        if i in check or pos == "outside":
+            h, b = hits(i, sides)
+            k = int(np.argmin(h))                     # the first clear side, else the first
+            box[i], bad[i] = b[k], bool(h[k])
+        else:
+            box[i] = np.array(_label_boxes(nodes[i], *xy[i], sides[0])) + [.5, .5, -.5, -.5]
+    L = np.array([box[i] for i in lab])
+    pos_of = {i: k for k, i in enumerate(lab)}
+    count = 0
+    for i in check:
+        b = box[i]
+        clash = (b[0] < L[:, 2]) & (L[:, 0] < b[2]) & (b[1] < L[:, 3]) & (L[:, 1] < b[3])
+        clash[pos_of[i]] = False
+        count += bad[i] or bool(clash.any())
+    return round(count * len(lab) / len(check))
+
+
+def layout_stats(session, label_scale=1.0):
     c, r, E, A = _drawing(session.graph)
     n = len(c)
     vec = c[E[:, 1]] - c[E[:, 0]]
@@ -208,6 +297,9 @@ def layout_stats(session):
     }
     if len(A):
         out["flow"] = round(_flow(c, A), 4)
+    clutter = _label_clutter(session.graph, label_scale)
+    if clutter is not None:
+        out["labelClutter"] = clutter
     return out
 
 
@@ -251,6 +343,9 @@ def install(session):
                              not scored by bestLayout unless weighted)
           flow               share of directed edges pointing the same way: down, up,
                              left or right (higher; only when there are directed edges)
+          labelClutter       visible node labels sitting on another node, an edge or
+                             another label, so hard to read (lower; only when labels
+                             show; "outside" labels take their clearest side)
         bestLayout() uses these to compare layouts, and adds displacement (how
         much each layout changed the shape you started from) and time."""
         return layout_stats(session)
@@ -273,6 +368,10 @@ def install(session):
         (or clicking its name in the table) goes back to it.
         tries= runs each layout that many times, the first from the current
         positions and the others from random ones, and keeps its best run.
+        When labels are showing, labelClutter (labels sitting on a node,
+        edge or another label) is scored too, with every layout scaled to
+        the size of the drawing you started from, so spreading nodes far
+        apart doesn't win by shrinking the labels in comparison.
         Columns: time (seconds) and displacement (how far the layout moved
         nodes from where they started, after allowing for shifting, scaling
         and turning; give it a weight to prefer layouts that keep your
@@ -295,6 +394,7 @@ def install(session):
         graph = session.graph
         start = _Snapshot(graph).pos.copy()
         lo, span = start.min(0), np.ptp(start, 0) + 1
+        diag0 = float(np.hypot(*np.ptp(start, 0))) if len(start) else 0.0
         starts = [start] + [lo + np.random.default_rng(t).random(start.shape) * span for t in range(1, tries)]
         rows, positions = [], {}
         session.tick = lambda force=False: None       # don't animate the candidates
@@ -314,7 +414,9 @@ def install(session):
                         took = time.perf_counter() - t0
                         P = _Snapshot(graph).pos.copy()
                         positions[label, t] = P
-                        rows.append({"layout": label, "try": t + 1, **layout_stats(session),
+                        d = float(np.hypot(*np.ptp(P, 0))) if len(P) else 0.0
+                        rows.append({"layout": label, "try": t + 1,
+                                     **layout_stats(session, diag0 / d if diag0 > 0 and d > 0 else 1.0),
                                      "displacement": round(_displacement(start, P), 4), "time": round(took, 2)})
                     except Exception as e:  # noqa: BLE001 - one failing layout shouldn't stop the search
                         rows.append({"layout": label, "try": t + 1, "error": str(e).split("\n")[0]})

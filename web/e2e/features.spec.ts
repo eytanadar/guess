@@ -139,6 +139,19 @@ test("open GEXF and CSV files", async ({ page }) => {
   await expect(page.locator(".cell").last()).toContainText("(CSV edge table)");
   await run(page, "print(len(g.nodes), (np-nq).weight)");
   await expect(page.locator(".cell").last()).toContainText("3 2.0");
+  // BibTeX and TGF open too (co-authors from the .bib)
+  const bib = "@article{a, author = {Ada Lovelace and Babbage, Charles}, title = {Notes}, year = 1843}\n"
+    + "@article{b, author = {Lovelace, Ada and Mary Somerville}, title = {More}, year = 1844}\n";
+  await page.locator("#file").setInputFiles({ name: "refs.bib", mimeType: "text/plain", buffer: Buffer.from(bib) });
+  await expect(page.locator(".cell").last()).toContainText('makeFromFile("refs.bib")');
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  await run(page, "print(len(g.nodes), len(g.edges))");
+  await expect(page.locator(".cell").last()).toContainText("3 2");
+  await page.locator("#file").setInputFiles({ name: "t.tgf", mimeType: "text/plain", buffer: Buffer.from("1 a\n2 b\n#\n1 2\n") });
+  await expect(page.locator(".cell").last()).toContainText('makeFromFile("t.tgf")');
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  await run(page, "print(len(g.nodes), len(g.edges))");
+  await expect(page.locator(".cell").last()).toContainText("2 1");
 });
 
 test("box and lasso selection, group drag, select()", async ({ page }) => {
@@ -1646,6 +1659,28 @@ test("Layout → Pull in small components is a checkmark that turns pullComponen
   await expect(item).toHaveAttribute("aria-pressed", "false");
   await run(page, "pullComponents()");                                  // typed: the menu follows
   await expect(item).toHaveAttribute("aria-pressed", "true");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("optimizeLabels moves a default label off its own edge when there is room", async ({ page }) => {
+  await boot(page);
+  await run(page, [
+    "remove(list(g.nodes))",
+    "a = addNode('a', x=0, y=0)",
+    "b = addNode('b', x=300, y=0)",
+    "addEdge(a, b)",
+    "g.nodes.label = 'Quasi'",
+    "g.nodes.labelvisible = true",
+    "center()",
+  ].join("\n"));
+  const side = () => page.evaluate(() => {
+    const p = (window as any).__guess.renderer.placements.find((q: any) => q.key.startsWith("n") && q.x < 150);
+    return p ? [p.ax, p.ay] : null;
+  });
+  await expect.poll(side).toEqual([0, 0.5]);              // right of a, on the edge to b
+  await run(page, "optimizeLabels(0.2)");
+  await expect(page.locator("#status")).toContainText(/optimizeLabels: 2 labels/, { timeout: 10000 });
+  await expect.poll(side).not.toEqual([0, 0.5]);
   expect(await lastError(page)).toBeNull();
 });
 

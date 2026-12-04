@@ -103,3 +103,20 @@ def test_best_layout_rows_link_back_to_each_layout():
         saved = s.graph.state_lookup(name)
         n = s.graph._nodes_list()[0]
         assert (n.x, n.y) == (saved.nodes[n]["x"], saved.nodes[n]["y"])      # back at that layout's positions
+
+
+def test_label_clutter_counts_labels_on_edges_nodes_and_labels():
+    s = _s()
+    assert s.run("remove(g.nodes)\n"
+                 "a = addNode('a', x=0, y=0)\nb = addNode('b', x=300, y=0)\nc = addNode('c', x=0, y=200)\n"
+                 "addEdge(a, b)\naddEdge(a, c)")
+    assert "labelClutter" not in ev(s, "layoutStats()")                  # no labels showing
+    assert s.run("g.nodes.label = 'Quasi'\ng.nodes.labelvisible = true")
+    assert ev(s, "layoutStats()['labelClutter']") == 1                   # a's label lies on its edge to b
+    assert s.run("a.labelpos = 'outside'")
+    assert ev(s, "layoutStats()['labelClutter']") == 0                   # it has room on another side
+    assert s.run("a.labelpos = 'right'\nc.x = 20; c.y = 0\nremove(g.edges)")
+    assert ev(s, "layoutStats()['labelClutter']") == 2                   # a's label covers c, both labels overlap
+    assert s.run("makeSample('karate')\ng.nodes.labelvisible = true")
+    rows = ev(s, "bestLayout(['circleLayout()', 'kkLayout()'], weights='labelClutter', apply=false)").value
+    assert all("labelClutter" in r for r in rows) and rows[0]["score"] == 1

@@ -89,7 +89,10 @@ def test_label_placement_options(s, tmp_path):
     assert s.rec.of("labels")[-1] == {"type": "labels", "op": "optimize", "ms": 1500}
     from tests.test_persist import roundtrip
     assert roundtrip(s).view.labels["placement"] == "particles"
-    run(s, "undo()")                                         # optimizeLabels changes nothing to undo
+    assert set(ev(s, "[n.labelpos for n in g.nodes]")) == {"outside"}   # default "right" labels may now move
+    run(s, "undo()")
+    assert set(ev(s, "[n.labelpos for n in g.nodes]")) == {"right"}
+    run(s, "undo()")
     run(s, "undo()")
     assert s.view.labels["placement"] == "candidates" and s.view.labels["screen"] is False
 

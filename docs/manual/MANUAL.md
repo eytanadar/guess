@@ -1049,6 +1049,7 @@ type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 | `aspectRatio` | the drawing's short side / long side, 0–1 | higher |
 | `edgeOrthogonality` | how close edges are to horizontal or vertical, 0–1 | higher |
 | `flow` | share of directed edges pointing the same way (down, up, left or right); only with directed edges | higher |
+| `labelClutter` | visible node labels sitting on another node, an edge or another label; only when labels show (`outside` labels take their clearest side) | lower |
 
 Each layout's `score` runs from 0 to 1: 1 means best of the layouts tried on
 every measure. Every measure counts equally except `edgeOrthogonality`,
@@ -1061,7 +1062,10 @@ and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries
 `forceAtlas2Layout`, `frLayout`, `kkLayout`, `gemLayout`, `mdsLayout`,
 `sgdLayout` and `circleLayout`. Edges count as straight lines between node
-centres.
+centres. With labels showing, `bestLayout` measures `labelClutter` with every
+layout scaled to the size of the drawing you started from, so a layout
+doesn't win just by spreading the nodes far apart (which shrinks the labels
+on screen).
 
 Each layout it tries is kept as a saved state, named after the layout. In the
 table it prints, hovering over a row previews that layout: the nodes move
