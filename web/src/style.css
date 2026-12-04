@@ -597,6 +597,7 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .menu-sub { position: relative; }
 .menu-sub-pop { top: -5px; left: calc(100% + 2px); }
 .menu-sub-pop.flip { left: auto; right: calc(100% + 2px); }
+.menu-sub-pop.menu-scroll { max-height: calc(100vh - 90px); overflow-y: auto; }
 .toolbar .menu-pop .menu-sub-title::after { content: "▸"; margin-left: auto; padding-left: 14px; color: var(--muted); }
 .toolbar .menu-pop .menu-sub-title[aria-expanded=true] { background: var(--selection); }
 .menu-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 4px 10px 2px 26px; }
@@ -732,6 +733,8 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .files-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
 .files-list li code { flex: 1; overflow-wrap: anywhere; }
 .files-list .files-size, .files-list .files-empty { color: var(--muted); }
+.files-list button.sample-pick { flex: 1; text-align: left; border: none; background: none; font-family: var(--mono, monospace); }
+.files-list button.sample-pick:hover { background: var(--hover, rgba(127, 127, 127, 0.15)); }
 .files-list button { font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .ask-actions button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
@@ -774,7 +777,7 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .lens-bar.off { opacity: 0.25; }
 .lens-actions { display: flex; gap: 4px; }
 .lens-actions button { font: inherit; padding: 1px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; }
-#graph[data-tool="lens"] canvas { cursor: crosshair; }
+#graph[data-tool="lens"] canvas, #graph[data-tool="hood"] canvas { cursor: crosshair; }
 
 /* the history scrubber (Edit → History…) */
 .panel-body.history-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; }

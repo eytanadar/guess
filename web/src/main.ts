@@ -130,7 +130,14 @@ const renderer = new Renderer($("#graph"), {
   clickedAt: (x, y) => send({ type: "click", x, y }),
   // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
   dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt) : null),
-  wheel: (ev) => tool === "lens" && lens.wheel(ev),
+  wheel: (ev) => {
+    if (tool === "lens") return lens.wheel(ev);
+    // over a node the wheel changes k (one step per gesture burst); elsewhere it zooms
+    if (tool !== "hood" || renderer.focused === null) return false;
+    if (ev.timeStamp - hoodWheelAt > 150) hoodStep(ev.deltaY < 0 ? 1 : -1);
+    hoodWheelAt = ev.timeStamp;
+    return true;
+  },
   dragHint: (text) => {
     status.textContent = text ?? "";
   },
@@ -151,8 +158,22 @@ function syncSelection(ids: number[]) {
 }
 
 // ---- click tools (Gephi's toolbar: neighbourhood highlight, shortest path, heat map, painter) ----
-type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster";
+type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood";
 let tool: Tool = "select";
+/** the Neighbourhood tool's k (hops), 1–4 */
+let hoodK = 1;
+const HOOD_HELP = "Neighbourhood: point at a node to fade all but what is within k hops · +/− or wheel over a node: k · click selects it · Esc: back to Select";
+function hoodShow(id: number | null) {
+  renderer.setFocus(id, hoodK);
+  status.textContent = id === null ? HOOD_HELP : `${renderer.nodes.get(id)?.name ?? ""}: neighbourhood within k = ${hoodK} (+/− or wheel)`;
+}
+function hoodStep(d: number) {
+  const k = Math.max(1, Math.min(4, hoodK + d));
+  if (k === hoodK) return;
+  hoodK = k;
+  hoodShow(renderer.focused);
+}
+let hoodWheelAt = 0;
 let pathStart: number | null = null;
 const paintColor = $<HTMLInputElement>("#paint-color");
 const PY_KEYWORDS = new Set(["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"]);
@@ -176,7 +197,7 @@ function setTool(t: Tool) {
   $("#graph").dataset.tool = t;
   status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Paint: click nodes (shift-click: with neighbours; shift-drag a box or Alt-drag a lasso: all inside)",
     lens: "Lens: point at nodes to list them · wheel resizes · Shift+wheel scrolls · click pins it, then select or filter · L or Esc: back to Select",
-    cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select" }[t];
+    cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select", hood: HOOD_HELP }[t];
   lens.setActive(t === "lens");
 }
 
@@ -277,8 +298,8 @@ requestAnimationFrame(lensLoop);
 
 iconizeToolbar();
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
-  // the active Lens button switches back to Select
-  b.addEventListener("click", () => setTool(b.dataset.tool === "lens" && tool === "lens" ? "select" : b.dataset.tool as Tool));
+  // the active Lens or Neighbourhood button switches back to Select
+  b.addEventListener("click", () => setTool((b.dataset.tool === "lens" || b.dataset.tool === "hood") && tool === b.dataset.tool ? "select" : b.dataset.tool as Tool));
 }
 // L switches between plain selection and the excentric lens (outside text fields)
 document.addEventListener("keydown", (ev) => {
@@ -288,8 +309,21 @@ document.addEventListener("keydown", (ev) => {
   ev.preventDefault();
   setTool(tool === "lens" ? "select" : "lens");
 });
+// +/− change the Neighbourhood tool's k (outside text fields)
+document.addEventListener("keydown", (ev) => {
+  const d = { "+": 1, "=": 1, "-": -1, "_": -1 }[ev.key];
+  if (tool !== "hood" || !d || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const t = ev.target as HTMLElement | null;
+  if (t?.closest(".cm-editor, input, textarea, select, [contenteditable=true], dialog")) return;
+  ev.preventDefault();
+  hoodStep(d);
+});
 
 function onGraphClick(hit: Hit, shift: boolean) {
+  if (tool === "hood") {
+    if (hit?.kind === "n") void term.submit(`select(egoNetwork(${nodeExpr(hit.id)}, ${hoodK}))`);
+    return;
+  }
   if (tool === "lens") {
     lens.click();
     return;
@@ -1136,8 +1170,12 @@ const HIDDEN_ROWS = new Set(["name", "image", "labelcolor", "strokecolor", "node
 let lastGraphHit = "";
 function onGraphHover(hit: Hit, x: number, y: number) {
   renderer.hoverExpand(hit?.kind === "e" ? hit.id : null);
-  // the lens shows the labels itself; a hover popup would cover them
-  if (tool === "lens") {
+  if (tool === "hood") {
+    const id = hit?.kind === "n" ? hit.id : null;
+    if (id !== renderer.focused) hoodShow(id);
+  }
+  // the lens shows the labels itself, the Neighbourhood tool fades the rest; a hover popup would cover them
+  if (tool === "lens" || tool === "hood") {
     hideTip();
     return;
   }
@@ -2773,6 +2811,38 @@ function filesDialog() {
   void refresh();
 }
 $("#files").addEventListener("click", filesDialog);
+
+/** File → Sample graphs → More…: every bundled .gdf, click one to open it. */
+function samplesDialog() {
+  const names = ["sample.gdf", ...Object.keys(datasetUrls).map((p) => p.split("/").pop()!).filter((n) => n.endsWith(".gdf"))]
+    .filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a.localeCompare(b));
+  const dlg = document.createElement("dialog");
+  dlg.className = "ask-dialog files-dialog";
+  dlg.innerHTML = `<h3>Sample graphs</h3>
+    <p>Every example graph that comes with GUESS (files ending in -SIMULATED are made up). Click one to open it.</p>
+    <ul class="files-list"></ul>
+    <div class="ask-actions"><button type="button" class="primary files-close">Close</button></div>`;
+  const list = dlg.querySelector<HTMLUListElement>(".files-list")!;
+  for (const n of names) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sample-pick";
+    b.textContent = n;
+    b.title = `makeFromGDF("${n}")`;
+    b.onclick = () => {
+      dlg.close();
+      void term.submit(`makeFromGDF("${n}")`);
+    };
+    li.append(b);
+    list.append(li);
+  }
+  dlg.querySelector<HTMLButtonElement>(".files-close")!.onclick = () => dlg.close();
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+$("#samples-more").addEventListener("click", samplesDialog);
 if (params.has("fresh")) void freshStart(false);
 
 async function restoreAutosave(): Promise<boolean> {

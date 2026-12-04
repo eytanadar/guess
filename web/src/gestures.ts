@@ -66,6 +66,8 @@ export const GESTURE_SECTIONS: { title: string; items: Gesture[] }[] = [
         what: "Colours every node by its distance from that node, red (near) through violet to blue (far), grey if unreachable (heatMap(node)); the distance is stored in the hops field.", img: "heat" },
       { id: "paint", title: "Paint", how: "Choose Paint, then click nodes · shift-click paints the neighbours too",
         what: "paint(node, colour) or paint(node, colour, 1)." },
+      { id: "hood", title: "Neighbourhood highlighter", how: "Choose Neighbourhood, then point at nodes · +/− or wheel over a node sets k (1–4) · click selects",
+        what: "Fades everything except the nodes within k hops of the one under the pointer (ignoring direction) and the edges reaching them; moving off nodes restores the view. Clicking runs select(egoNetwork(node, k))." },
       { id: "lens", title: "Excentric lens", how: "Choose the Lens tool (or press L), then point at nodes · wheel resizes · Shift+wheel scrolls · click pins it",
         what: "Lists the labels of the nodes under the lens beside it, joined by lines, with a bar chart by colour. Pinned, click a label to select its node (Shift: add), click bars to filter, and Select N takes them all. Esc releases it." },
     ],

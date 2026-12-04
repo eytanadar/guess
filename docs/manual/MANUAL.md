@@ -213,7 +213,10 @@ Let's start with a simple example. The sample graph that GUESS opens with
 communication network. Each node is an employee with a department (the
 `dept` field). Each edge is communication between two employees, and its
 `freq` field is the number of messages. If you've replaced the sample with
-something else, *File → Sample graph* brings it back.
+something else, *File → Sample graphs → GUESS sample* brings it back. The
+same submenu opens other classics (Les Misérables, the karate club, the
+Florentine families…), and *More…* lists every example graph that comes
+with GUESS.
 
 First, some basics. Try moving around in this space:
 
@@ -2049,6 +2052,49 @@ for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
 makeFromText("story.txt", by="sentence")
 harmonicScores(holmes, adler)             # which words lean to which character
 walkDistance(photograph)
+```
+
+**Methods from Tulip.** Ideas from the Tulip graph system, written from the
+published papers:
+
+- Layouts: `pivotMDSLayout()` (fast scaling for big graphs, Brandes and
+  Pich 2006), `tutteLayout()` (an outer cycle on a circle, every other node
+  at the average of its neighbours), `forbidLayout()` (removes overlaps but
+  keeps the layout's shape, Giovannangeli et al. 2022),
+  `polyominoLayout()` (packs components tightly, small ones into the gaps
+  of big ones), `treemapLayout(size=field)` (nested rectangles; it changes
+  node shapes and sizes, so undo to get them back) and `bubbleTreeLayout()`
+  (each subtree in a bubble around its root).
+- Tidying: `alignNodes("left")` (also right, center, top, bottom, middle)
+  and `distributeNodes("x")` work on the selected nodes, or all of them.
+- Tests: `isPlanar()`, `isOuterplanar()`, `isTree()`, `isAcyclic()`,
+  `isSimple()`, `isConnected()`, `isBiconnected()`, `isTriconnected()`, and
+  `graphTests()` for all of them in one table.
+- Measures: `strahler()` (how branched the part below each node is),
+  `dagLevel()`, `secondOrderCentrality()` (the spread of random-walk return
+  times; lower is more central), `edgeStrength()` (how embedded an edge is;
+  bridges score 0).
+- Clusters: `strengthClusters()` cuts the weakest edges at the threshold
+  with the best modularity; `convolutionClusters(field)` splits a numeric
+  field at the valleys of its smoothed histogram.
+- Charts: `plotParallel(degree, pagerank, betweenness)` (parallel
+  coordinates; drag along axes to select) and `plotScatterMatrix(...)`
+  (every pair of fields; drag a box in any cell to select).
+- Files: `makeFromBibTeX(file)` (co-authors; `mode="papers"` for papers and
+  authors), `makeFromTGF(file)`, `makeFromMatrix(file)` (a bare numeric
+  adjacency matrix), `makeFromFolder(".")` (your files as a tree).
+- Generators: `makeCompleteTree(depth, children)`, `makeRandomTree(n)`,
+  `makeRandomPlanar(n)`.
+- The **Neighbourhood** tool (next to Lens) fades everything but the nodes
+  within k steps of the node under the pointer; + and − (or the wheel over
+  a node) change k, and a click selects the neighbourhood.
+
+```python
+makeRandomPlanar(30)
+graphTests()
+tutteLayout()
+strahler()
+plotParallel(degree, pagerank, strahler_number)
 ```
 
 ## 7.8 networkx from the console

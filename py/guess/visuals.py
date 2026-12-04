@@ -276,7 +276,7 @@ class View:
         self.curvature = 0.0        # 0 = straight edges; > 0 = Gephi-style curves
         self.edge_color = "original"  # or source / target / mixed (node colours)
         self.directed = "taper"     # how directed edges show direction: taper / fade / arrow (directedEdges)
-        self.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False}
+        self.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0}
         self.styles = {}            # name -> [Gython lines] (defineStyle / applyStyle)
         self.pie = None             # pie-chart nodes (glyphs.py)
         self.drag = {}              # declarative dragging context: ring, axes
@@ -857,10 +857,26 @@ def install(session):
         you run it again. Good before exporting a figure."""
         session.emit({"type": "labels", "op": "optimize", "ms": int(float(seconds) * 1000)})
 
-    def hideOverlappingLabels(on=True):
+    def hideOverlappingLabels(on=True, by=None, padding=0):
         """hideOverlappingLabels() hides labels that would overlap a label of a
-        bigger node, rechecked as you zoom; hideOverlappingLabels(false) shows all."""
-        view.labels["cull"] = bool(on)
+        bigger node, rechecked as you zoom; hideOverlappingLabels(false) shows all.
+        by=field lets the nodes with the highest values keep their labels
+        instead (e.g. by=pagerank; the values when you run it); padding= keeps
+        that many pixels free around each label."""
+        from .model import as_field
+        pri = None
+        if by is not None:
+            f = as_field(session.graph, by)
+            if f.kind != NODE:
+                raise GuessError("hideOverlappingLabels(by=...) takes a node field")
+            pri = []
+            for n in session.graph._nodes_list():
+                v = f.get(n)
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v:
+                    pri += [n._id, float(v)]
+        if float(padding) < 0:
+            raise GuessError("padding can't be negative")
+        view.labels.update(cull=bool(on), by=pri, padding=float(padding))
         view.changed()
 
     def select(seq=None):

@@ -87,6 +87,10 @@ FIXED = {
     "makeFromSentences.method": ["textrank", "lexrank"],
     "makeFromSentences.by": ["sentence", "paragraph", "line"],
     "walkDistance.method": ["commute", "resistance"],
+    "makeFromBibTeX.mode": ["coauthor", "papers"],
+    "forbidLayout.margin": [0, 2, 5, 10, 20],
+    "alignNodes.side": ["left", "right", "center", "top", "bottom", "middle"],
+    "distributeNodes.axis": ["x", "y"],
     "makeFromURL.format": None,                       # filled from the loaders' extensions below
     "netHOPs.hulls": ["hull", "blob", "bubble"],
     "useModel.provider": ["anthropic", "openai", "ollama", "lmstudio", "custom"],
@@ -109,12 +113,13 @@ FIXED = {
 NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
-              "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields"]
+              "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
+              "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "treemapLayout.size", "hideOverlappingLabels.by"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
-              "harmonicScores.weight", "walkDistance.weight"]
+              "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight"]
 
 
 def _fields(session, kind):

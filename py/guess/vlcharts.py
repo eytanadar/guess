@@ -315,7 +315,111 @@ def install(session):
         emit(spec, f"words in {f.name}")
         return None
 
-    for fn in (nodeData, edgeData, showChart, wordCloud):
+    def _node_table(fields, call, most, cap):
+        """Rows for plotParallel/plotScatterMatrix: numeric node fields (a default
+        handful when none are given), at most `cap` nodes (a fixed random sample)."""
+        import random
+        from . import colors
+        from .model import as_field
+        g = session.graph
+        if not fields:
+            fields = [n for n, f in g.node_schema.items()
+                      if f.type in ("INTEGER", "DOUBLE") and n not in _PLUMBING and n != "strokewidth"][:most]
+        fs = [as_field(g, f, call, (NODE,)) for f in fields]
+        if len(fs) < 2:
+            raise GuessError(f"{call} needs two or more numeric node fields, as in {call}(degree, pagerank)")
+        for f in fs:
+            if f.type not in ("INTEGER", "DOUBLE"):
+                raise GuessError(f"{call}: '{f.name}' isn't a numeric field")
+        nodes = [n for n in g._nodes_list()
+                 if all(isinstance(f.get(n), (int, float)) and not isinstance(f.get(n), bool) for f in fs)]
+        total = len(nodes)
+        if total > cap:
+            keep = set(random.Random(0).sample(range(total), cap))
+            nodes = [n for i, n in enumerate(nodes) if i in keep]
+        if not nodes:
+            raise GuessError(f"{call}: no node has numbers in all of {', '.join(f.name for f in fs)}")
+        rows = [{"_node": n._id, "name": n._name, "_color": "#%06x" % colors.to_rgba_int(n.color, (150, 150, 170, 255))[0],
+                 **{f.name: f.get(n) for f in fs}} for n in nodes]
+        note = f" ({cap} of {total} nodes)" if total > cap else ""
+        return fs, rows, note
+
+
+    def plotParallel(*fields, color=None, title=None):
+        """plotParallel(degree, pagerank, betweenness) draws parallel coordinates
+        in the dock: one line per node across an axis per numeric node field,
+        each axis scaled to its own min–max (labelled in real values). Lines
+        take their node's colour, or color=field. Dragging along an axis selects
+        the nodes in that range; ranges on several axes must all hold (double-
+        click clears one). Pointing at a line highlights its node. With no
+        fields, the graph's numeric fields (up to 6). Draws at most 1000 nodes
+        (a random sample); a brush still selects every matching node."""
+        fs, rows, note = _node_table(fields, "plotParallel", 6, 1000)
+        col = {"field": "_color", "type": "nominal", "scale": None, "legend": None}
+        if color is not None:                # colour by a field instead of the nodes' own colours
+            from .model import as_field
+            cf = as_field(session.graph, color, "color=", (NODE,))
+            by = {n._id: cf.get(n) for n in session.graph._nodes_list()}
+            for r in rows:
+                v = by.get(r["_node"])
+                r[cf.name] = v if isinstance(v, (int, float, str, bool)) or v is None else str(v)
+            col = {"field": cf.name, "type": _VL_TYPE.get(cf.type, "nominal")}
+        span = {}
+        for f in fs:
+            vals = [r[f.name] for r in rows]
+            lo, hi = min(vals), max(vals)
+            span[f.name] = lo, (hi if hi > lo else lo + 1)
+        for r in rows:
+            for f in fs:
+                lo, hi = span[f.name]
+                r["_n_" + f.name] = (r[f.name] - lo) / (hi - lo)
+        tip = [{"field": "name", "type": "nominal"}] + [{"field": f.name, "type": "quantitative"} for f in fs]
+        views = []
+        for i, f in enumerate(fs):
+            lo, hi = span[f.name]
+            axis = {"mark": {"type": "tick", "orient": "horizontal", "color": "#888", "size": 8},
+                    "params": [{"name": f"axis{i}", "select": {"type": "interval", "encodings": ["y"],
+                                                               "translate": False, "zoom": False}}],
+                    "encoding": {"x": {"datum": 0, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
+                                 "y": {"field": f.name, "type": "quantitative", "scale": {"domain": [lo, hi], "nice": False, "zero": False},
+                                       "axis": {"title": f.name, "titleAngle": 0, "titleY": -10, "titleX": 0,
+                                                "titleAlign": "center", "grid": False}}}}
+            if i == len(fs) - 1:          # the last axis: no lines to its right
+                views.append({"width": 1, "height": 300, "layer": [axis]})
+                break
+            lines = {"mark": {"type": "rule", "strokeWidth": 1, "strokeOpacity": 0.6},
+                     "encoding": {"x": {"datum": 0, "type": "quantitative", "axis": None}, "x2": {"datum": 1},
+                                  "y": {"field": "_n_" + f.name, "type": "quantitative", "scale": {"domain": [0, 1]}, "axis": None},
+                                  "y2": {"field": "_n_" + fs[i + 1].name}, "color": col, "tooltip": tip}}
+            views.append({"width": max(50, 200 // (len(fs) - 1)), "height": 300, "layer": [lines, axis],
+                          "resolve": {"scale": {"y": "independent"}}})
+        spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "data": {"values": rows},
+                "hconcat": views, "spacing": 0, "bounds": "flush", "config": {"view": {"stroke": None}}}
+        emit(spec, title or "Parallel coordinates" + note)
+
+    def plotScatterMatrix(*fields, title=None):
+        """plotScatterMatrix(degree, pagerank, betweenness) shows a scatter plot
+        for every pair of numeric node fields, one dot per node in its colour.
+        Dragging a box in any cell selects the nodes in it and greys the others
+        in every cell (double-click clears). With no fields, the graph's numeric
+        fields (up to 4). Draws at most 8000 dots in all (a random sample of
+        nodes); a brush still selects every matching node."""
+        fs = fields or ()
+        n = len(fs) if fs else 4
+        fs, rows, note = _node_table(fs, "plotScatterMatrix", 4, max(100, 8000 // (n * n)))
+        names = [f.name for f in fs]
+        col = {"field": "_color", "type": "nominal", "scale": None, "legend": None}
+        spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "data": {"values": rows},
+                "repeat": {"row": names, "column": names[::-1]},
+                "spec": {"width": max(60, 180 // len(fs)), "height": max(60, 180 // len(fs)), "mark": {"type": "point", "filled": True, "size": 18},
+                         "params": [{"name": "brush", "select": {"type": "interval", "resolve": "global"}}],
+                         "encoding": {"x": {"field": {"repeat": "column"}, "type": "quantitative", "scale": {"zero": False}},
+                                      "y": {"field": {"repeat": "row"}, "type": "quantitative", "scale": {"zero": False}},
+                                      "color": {"condition": {"param": "brush", **col}, "value": "#bbb"},
+                                      "tooltip": [{"field": "name", "type": "nominal"}] + [{"field": m, "type": "quantitative"} for m in names]}}}
+        emit(spec, title or "Scatter matrix" + note)
+
+    for fn in (nodeData, edgeData, showChart, wordCloud, plotParallel, plotScatterMatrix):
         session.register_command(fn.__name__, fn)
 
 

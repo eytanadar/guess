@@ -283,6 +283,10 @@ export class Renderer {
   private sizedFor = 0;
   private probe: BitmapText | null = null;
   private cullScale = 0;
+  /** hideOverlappingLabels(by=): node label priority overrides; padding: pixels kept free around labels */
+  private cullBy: Map<string, number> | null = null;
+  private cullPad = 0;
+  private cullKey = "";
   /** selected nodes (box, lasso, shift-click, select()) */
   readonly selection = new Set<number>();
   /** box / lasso being drawn, in world coordinates */
@@ -301,7 +305,9 @@ export class Renderer {
   /** default label colour: dark on light backgrounds, light on dark ones */
   private labelColor = 0x222222;
   /** a clicked node whose neighbourhood stays bright while the rest dims */
-  private focus: { id: number; nodes: Set<number>; edges: Set<number> } | null = null;
+  private focus: { id: number; k: number; nodes: Set<number>; edges: Set<number> } | null = null;
+  /** node id → incident edge ids, for the focus BFS; null after the edges change */
+  private adj: Map<number, number[]> | null = null;
   private overlay = new Graphics();
 
   nodes = new Map<number, NodeRec>();
@@ -449,6 +455,7 @@ export class Renderer {
     this.anim = null;
     this.nodes = new Map(nodes.map((n) => [n.i, n]));
     this.edges = new Map(edges.map((e) => [e.i, e]));
+    this.adj = null;
     this.order = nodes.map((n) => n.i);
     this.hl = { nodes: new Set(), edges: new Set(), hulls: new Set() };
     this.selection.clear();
@@ -460,6 +467,7 @@ export class Renderer {
              ncols?: Columns, ecols?: Columns) {
     this.dropPreview();
     this.finishAnim();
+    this.adj = null;
     // column changes become whole records (copies of the current ones), so the rest is as before
     if (ncols) nodes = nodes.concat(fromColumns(ncols, this.nodes));
     if (ecols) edges = edges.concat(fromColumns(ecols, this.edges));
@@ -600,6 +608,7 @@ export class Renderer {
     const a = this.anim;
     if (!a) return;
     this.anim = null;
+    this.adj = null;
     for (const [id, { to }] of a.nodes) {
       if (to) this.nodes.set(id, to);
       else this.nodes.delete(id);
@@ -643,6 +652,18 @@ export class Renderer {
     this.edgeColorMode = ov.edgeColor ?? "original";
     this.raiseChanged = ov.raiseChanged ?? true;
     const outline = !!ov.labels?.outline, cull = !!ov.labels?.cull, along = !!ov.labels?.along;
+    const by = ov.labels?.by ?? null, pad = ov.labels?.padding ?? 0;
+    const ck = `${pad}:${by ? by.join(",") : ""}`;
+    if (ck !== this.cullKey) {
+      this.cullKey = ck;
+      this.cullPad = pad;
+      this.cullBy = null;
+      if (by) {
+        this.cullBy = new Map();
+        for (let i = 0; i + 1 < by.length; i += 2) this.cullBy.set(`n${by[i]}`, by[i + 1]);
+      }
+      this.labelsDirty = true;
+    }
     const method = ov.labels?.placement === "particles" ? "particles" : "candidates";
     const constant = !!ov.labels?.screen;
     const cscale = (ov.labels?.screenSize ?? 10) / 10;
@@ -814,9 +835,9 @@ export class Renderer {
     }
   }
 
-  /** Dim everything except a node and its neighbours (null clears). */
-  setFocus(id: number | null) {
-    this.focus = id === null || !this.nodes.has(id) ? null : { id, nodes: new Set(), edges: new Set() };
+  /** Dim everything except a node and what is within k hops of it, ignoring direction (null clears). */
+  setFocus(id: number | null, k = 1) {
+    this.focus = id === null || !this.nodes.has(id) ? null : { id, k, nodes: new Set(), edges: new Set() };
     this.invalidate(true);
   }
 
@@ -831,13 +852,38 @@ export class Renderer {
       this.focus = null;
       return;
     }
+    if (!this.adj) {
+      this.adj = new Map();
+      for (const e of this.edges.values())
+        for (const n of e.s === e.t ? [e.s] : [e.s, e.t]) {
+          const l = this.adj.get(n);
+          if (l) l.push(e.i);
+          else this.adj.set(n, [e.i]);
+        }
+    }
+    // breadth-first over visible edges and nodes; the edges walked are the ones kept bright
     f.nodes = new Set([f.id]);
     f.edges = new Set();
-    for (const e of this.edges.values()) {
-      if (e.s !== f.id && e.t !== f.id) continue;
-      f.edges.add(e.i);
-      f.nodes.add(e.s).add(e.t);
+    let ring = [f.id];
+    for (let d = 0; d < f.k && ring.length; d++) {
+      const next: number[] = [];
+      for (const id of ring)
+        for (const ei of this.adj.get(id) ?? []) {
+          const e = this.edges.get(ei);
+          const o = e && (e.s === id ? e.t : e.s);
+          if (!e?.v || o === undefined || !this.nodes.get(o)?.v) continue;
+          f.edges.add(ei);
+          if (!f.nodes.has(o)) { f.nodes.add(o); next.push(o); }
+        }
+      ring = next;
     }
+    // k > 1: also keep the edges among the outermost ring, so the whole neighbourhood reads as one piece
+    if (f.k > 1)
+      for (const id of ring)
+        for (const ei of this.adj.get(id) ?? []) {
+          const e = this.edges.get(ei);
+          if (e?.v && f.nodes.has(e.s) && f.nodes.has(e.t)) f.edges.add(ei);
+        }
   }
 
   /** Temporary colours (hovering a field in code shows what colouring by it
@@ -2242,7 +2288,10 @@ export class Renderer {
     }
     const s = this.scale, CELL = 96;
     const grid = new Map<number, number[][]>();
-    const keys = [...this.labelPool.keys()].sort((p, q) => (this.labelPriority.get(q) ?? 0) - (this.labelPriority.get(p) ?? 0));
+    const by = this.cullBy, pad = this.cullPad;
+    // with by=, nodes with a value outrank those without, which outrank edge labels
+    const pri = (k: string) => by ? (by.has(k) ? by.get(k)! : k[0] === "n" ? -1e300 : -Infinity) : this.labelPriority.get(k) ?? 0;
+    const keys = [...this.labelPool.keys()].sort((p, q) => pri(q) - pri(p));
     for (const key of keys) {
       const t = this.labelPool.get(key)!;
       if (zoomHidden(t)) {
@@ -2250,7 +2299,7 @@ export class Renderer {
         continue;
       }
       const w = t.width * s, h = t.height * s;
-      const x0 = t.x * s - t.anchor.x * w, y0 = t.y * s - t.anchor.y * h, x1 = x0 + w, y1 = y0 + h;
+      const x0 = t.x * s - t.anchor.x * w - pad, y0 = t.y * s - t.anchor.y * h - pad, x1 = x0 + w + 2 * pad, y1 = y0 + h + 2 * pad;
       const cx0 = Math.floor(x0 / CELL), cx1 = Math.floor(x1 / CELL), cy0 = Math.floor(y0 / CELL), cy1 = Math.floor(y1 / CELL);
       let clash = false;
       for (let cx = cx0; cx <= cx1 && !clash; cx++) {

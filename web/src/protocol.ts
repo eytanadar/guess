@@ -108,7 +108,9 @@ export interface Overlay {
   guidesNote?: string;
   /** context for semantic dragging (see main.ts dragBehaviour) */
   drag?: DragContext;
-  labels?: { outline: boolean; cull: boolean; along?: boolean; placement?: string; screen?: boolean; screenSize?: number;
+  labels?: { outline: boolean; cull: boolean; along?: boolean;
+    /** hideOverlappingLabels(by=, padding=): [node id, priority, ...] and pixels kept free */
+    by?: number[] | null; padding?: number; placement?: string; screen?: boolean; screenSize?: number;
     /** labelFont(): CSS font family (null: Helvetica) and weight */
     font?: string | null; weight?: string | null };
   /** densityMap(): w = weight by node id (null: 1 each); r = spread in graph units (null: from the

@@ -179,7 +179,9 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
   };
   body.addEventListener("contextmenu", onContext);
 
-  // selections: a brush's ranges, or a point selection's values, as a query
+  // selections: a brush's ranges, or a point selection's values, as a query;
+  // several selections (one brush per axis of plotParallel) must all hold
+  const selParts = new Map<string, string[]>();
   for (const [name, type] of sels) {
     try {
       view.addSignalListener(name, (_n: string, value: any) => {
@@ -195,7 +197,9 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
             if (vals.length) parts.push(`(${k} in (${vals.join(", ")}${vals.length === 1 ? "," : ""}))`);
           }
         }
-        hooks.brush(parts.length ? parts.join(" & ") : null);
+        selParts.set(name, parts);
+        const all = [...selParts.values()].flat();
+        hooks.brush(all.length ? all.join(" & ") : null);
       });
     } catch {
       /* not a top-level signal (e.g. inside a concatenated view) */

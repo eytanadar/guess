@@ -213,7 +213,10 @@ Let's start with a simple example. The sample graph that GUESS opens with
 communication network. Each node is an employee with a department (the
 `dept` field). Each edge is communication between two employees, and its
 `freq` field is the number of messages. If you've replaced the sample with
-something else, *File → Sample graph* brings it back.
+something else, *File → Sample graphs → GUESS sample* brings it back. The
+same submenu opens other classics (Les Misérables, the karate club, the
+Florentine families…), and *More…* lists every example graph that comes
+with GUESS.
 
 First, some basics. Try moving around in this space:
 
@@ -2049,6 +2052,49 @@ for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
 makeFromText("story.txt", by="sentence")
 harmonicScores(holmes, adler)             # which words lean to which character
 walkDistance(photograph)
+```
+
+**Methods from Tulip.** Ideas from the Tulip graph system, written from the
+published papers:
+
+- Layouts: `pivotMDSLayout()` (fast scaling for big graphs, Brandes and
+  Pich 2006), `tutteLayout()` (an outer cycle on a circle, every other node
+  at the average of its neighbours), `forbidLayout()` (removes overlaps but
+  keeps the layout's shape, Giovannangeli et al. 2022),
+  `polyominoLayout()` (packs components tightly, small ones into the gaps
+  of big ones), `treemapLayout(size=field)` (nested rectangles; it changes
+  node shapes and sizes, so undo to get them back) and `bubbleTreeLayout()`
+  (each subtree in a bubble around its root).
+- Tidying: `alignNodes("left")` (also right, center, top, bottom, middle)
+  and `distributeNodes("x")` work on the selected nodes, or all of them.
+- Tests: `isPlanar()`, `isOuterplanar()`, `isTree()`, `isAcyclic()`,
+  `isSimple()`, `isConnected()`, `isBiconnected()`, `isTriconnected()`, and
+  `graphTests()` for all of them in one table.
+- Measures: `strahler()` (how branched the part below each node is),
+  `dagLevel()`, `secondOrderCentrality()` (the spread of random-walk return
+  times; lower is more central), `edgeStrength()` (how embedded an edge is;
+  bridges score 0).
+- Clusters: `strengthClusters()` cuts the weakest edges at the threshold
+  with the best modularity; `convolutionClusters(field)` splits a numeric
+  field at the valleys of its smoothed histogram.
+- Charts: `plotParallel(degree, pagerank, betweenness)` (parallel
+  coordinates; drag along axes to select) and `plotScatterMatrix(...)`
+  (every pair of fields; drag a box in any cell to select).
+- Files: `makeFromBibTeX(file)` (co-authors; `mode="papers"` for papers and
+  authors), `makeFromTGF(file)`, `makeFromMatrix(file)` (a bare numeric
+  adjacency matrix), `makeFromFolder(".")` (your files as a tree).
+- Generators: `makeCompleteTree(depth, children)`, `makeRandomTree(n)`,
+  `makeRandomPlanar(n)`.
+- The **Neighbourhood** tool (next to Lens) fades everything but the nodes
+  within k steps of the node under the pointer; + and − (or the wheel over
+  a node) change k, and a click selects the neighbourhood.
+
+```python
+makeRandomPlanar(30)
+graphTests()
+tutteLayout()
+strahler()
+plotParallel(degree, pagerank, strahler_number)
 ```
 
 ## 7.8 networkx from the console
@@ -4037,6 +4083,14 @@ Create a node field, e.g. addNodeField("score", DOUBLE, 0).
 addUndirectedEdge(source, target) adds an undirected edge between two
 nodes (by node or name), as addEdge does.
 
+### `alignNodes(side='left', nodes=None)`
+
+alignNodes("left") lines up the selected nodes (all nodes if none are
+selected) on the leftmost left edge; side is left, right or center (the
+same x) or top, bottom or middle (the same y); center and middle use the
+middle of the nodes' bounding box. alignNodes(side, nodes) aligns those
+nodes instead.
+
 ### `averageEdgeColor(edges=None)`
 
 Color edges the average of their endpoint colors (all edges by default).
@@ -4175,6 +4229,16 @@ say which role b plays:
 Undirected edges count both ways. Each role goes into a node field
 brokerage_coordinator, ... (name= another prefix), with the total in
 brokerage. Returns a table of the nodes with any brokerage, most first.
+
+### `bubbleTreeLayout(root=None)`
+
+bubbleTreeLayout() draws each component as a Bubble Tree (Grivet et
+al. 2006) of its breadth-first spanning tree (from the best-connected
+node, or from root): every node sits at the centre of a circle (its
+bubble) holding its subtree, with its children's bubbles on a ring
+around it, leaving an opening towards its parent, so edges stay short
+and subtrees never overlap. The bubbles are outlined; any later layout
+removes them.
 
 ### `cascadesFromEvents(events, window, name='cascade', minSize=2, show=True)`
 
@@ -4358,6 +4422,18 @@ ranking and still as a network (graphlayouts'
 layout_with_constrained_stress). The field's range is spread over as
 many hops as the graph is wide; length= pixels per hop.
 
+### `convolutionClusters(field, width=None, name='convolution_class')`
+
+convolutionClusters(field) splits nodes into classes by the values of a
+numeric node field (Melancon and Sallaberry 2008): the values are
+histogrammed, the histogram is smoothed with a Gaussian of standard
+deviation width, and it is cut at the valleys (local minima) of the
+smoothed curve; nodes between two cuts share a class. The default width
+is Silverman's rule of thumb; a smaller width gives more classes. Try
+plotHistogram(field) to see the valleys. Nodes without a number get -1.
+Stores convolution_class (0 = largest; name= another field) and returns
+the classes.
+
 ### `copyNode(template, name, **extra)`
 
 Create node `name` with all field values copied from `template`.
@@ -4372,6 +4448,15 @@ is linked and no pair of peripheral nodes is. Sets the node field
 core (1 in the core, 0 outside; name= another) and returns it, with
 .size (the core's size) and .fit (the correlation with the ideal
 pattern). Direction is ignored.
+
+### `dagLevel(name='dag_level')`
+
+dagLevel() gives each node of a directed acyclic graph its level: 0 for a
+source (no incoming edges), otherwise one more than the highest level
+among the nodes with an edge into it, i.e. the length of the longest path
+reaching it. Useful as a layer for hierarchical drawings. Raises an
+error when an edge is undirected or the graph has a cycle. Stored in
+dag_level (name=...); returns the field.
 
 ### `demo(step=1)`
 
@@ -4404,6 +4489,13 @@ opacity. It follows layouts and hidden nodes. removeDensityMap().
 distance(source, target): the straight-line distance between two
 nodes' positions on screen.
 
+### `distributeNodes(axis='x', nodes=None)`
+
+distributeNodes("x") spreads the selected nodes (all nodes if none are
+selected) so their centres are evenly spaced along x between the two
+outermost ones, keeping their order; distributeNodes("y") does the same
+vertically. distributeNodes(axis, nodes) spreads those nodes instead.
+
 ### `edgeBetween(a, b)`
 
 edgeBetween("Alice", "Bob") is the set of edges joining two nodes
@@ -4424,6 +4516,16 @@ another matter.
 
 edgeData(field, ...) or edgeData(edges, field, ...): one row per edge
 (`name` is "a-b"), with `_edge`, the edge's id, for linking.
+
+### `edgeStrength(name='edge_strength')`
+
+edgeStrength() measures how embedded each edge is in its neighbourhood
+(Auber, Chiricota, Jourdan and Melancon 2003): it counts the triangles
+and squares through the edge, relative to how many there could be. Edges
+inside dense groups score high; a bridge between groups scores 0, so
+hiding or cutting weak edges reveals the groups (see strengthClusters).
+Directions are ignored. Stored in the edge field edge_strength
+(name=...); returns the field.
 
 ### `effectiveDiameter(q=0.9, samples=None)`
 
@@ -4692,6 +4794,16 @@ sectors (10). length= the least pixels per hop; the rings are spread
 further when needed so every ring has room for its nodes. Nodes not
 connected to the focus stay where they are.
 
+### `forbidLayout(margin=5)`
+
+forbidLayout() removes node overlaps while keeping the layout's shape
+(FORBID, Giovannangeli et al. 2022): it finds the smallest enlargement of
+the layout from which a stress minimisation can separate the nodes,
+moving overlapping pairs just apart (margin between them) and keeping
+the distances of the others. Nodes are treated as discs; fixed nodes
+stay put. Compared with noverlapLayout(), neighbourhoods and relative
+positions change less.
+
 ### `generalizedCore(method='degree', mode='all', weight='weight', name='gcore')`
 
 generalizedCore() gives each node its generalized core number
@@ -4737,6 +4849,12 @@ getMessages(): every message, in the order sent.
 ### `getNodeSchema()`
 
 The node fields.
+
+### `graphTests()`
+
+graphTests() prints every test (simple, connected, acyclic, tree,
+biconnected, triconnected, planar, outerplanar) as one yes/no table, with
+the counts behind them; point at a count to see those nodes or edges.
 
 ### `groupAndSortBy(*d)`
 
@@ -4846,6 +4964,24 @@ If the graph you came from has edges, says how many inferred edges
 it contains (precision) and how many of its edges were found (recall).
 A few hundred nodes and cascades take seconds.
 
+### `isAcyclic()`
+
+isAcyclic() is True when there is no cycle. With directed edges it
+follows only the directed edges (no directed cycle: a DAG; undirected
+edges are ignored, as in feedbackEdges()); with only undirected edges it
+means a forest (no cycle, self-loop or parallel edge).
+
+### `isBiconnected()`
+
+isBiconnected() is True when the graph is connected and stays connected
+after removing any one node (no cutNodes(); direction ignored). A single
+edge counts; a lone node does not.
+
+### `isConnected()`
+
+isConnected() is True when every node can reach every other, ignoring
+direction (weakly connected). An empty graph is not connected.
+
 ### `islands(weight='weight', smallest=2, largest=None, name='island')`
 
 islands(weight) finds the islands of a valued network (Zaversnik and
@@ -4857,6 +4993,35 @@ member's value above that of any neighbour outside). Islands nest; this
 keeps the largest ones with between `smallest` and `largest` members
 (default: up to a third of the nodes), so each node is in at most one.
 Stores island (0 = the largest, -1 = in none) and returns the islands.
+
+### `isOuterplanar()`
+
+isOuterplanar() is True when the graph can be drawn with no crossings
+and every node on the outer face, e.g. with all nodes on a circle and
+edges inside it: a cycle is, K4 is not.
+
+### `isPlanar()`
+
+isPlanar() is True when the graph can be drawn in the plane with no
+edges crossing (direction, self-loops and parallel edges ignored). Uses
+the Left-Right planarity test; K5 and K3,3 are not planar.
+
+### `isSimple()`
+
+isSimple() is True when the graph has no self-loops and no parallel
+edges (two edges joining the same pair; a -> b with b -> a is fine).
+
+### `isTree()`
+
+isTree() is True when the graph, ignoring direction, is connected with
+one edge fewer than nodes (so no cycles).
+
+### `isTriconnected()`
+
+isTriconnected() is True when the graph has at least 4 nodes and stays
+connected after removing any two (direction ignored): K4 is, a cycle is
+not. Tries removing each node in turn, so time grows with nodes times
+edges; fine for thousands of nodes.
 
 ### `katzCentrality(alpha=None, beta=1.0, name='katz')`
 
@@ -5047,6 +5212,13 @@ network has community structure (Newman, Networks, section 12.11.6).
 p_in can instead be a matrix of probabilities between groups. The node
 field `block` gives each node's group (0, 1, ...).
 
+### `makeCompleteTree(depth=3, children=2)`
+
+makeCompleteTree(3, 2) makes a complete (balanced) tree: a root
+with `children` children, each with `children` of its own, down to
+`depth` levels below the root; makeCompleteTree(3, 2) has 15 nodes.
+Nodes are nd0 (the root), nd1, ... level by level; drawn with treeLayout.
+
 ### `makeConfigurationModel(degrees, simple=False, seed=0, layout=True)`
 
 makeConfigurationModel([3, 2, 2, 1, ...]) replaces the graph with a
@@ -5101,6 +5273,21 @@ much denser graphs. Edges point from the new node to the old one
 (directed=false makes them undirected). The field `born` gives every
 node's and edge's arrival step, so revealUpTo(step) replays the growth.
 
+### `makeFromBibTeX(filename, mode='coauthor')`
+
+makeFromBibTeX("refs.bib") builds a co-authorship network from a
+BibTeX file: a node per author, linked when they wrote a paper
+together; the edge weight is the number of papers they share. Nodes
+get `papers` (how many papers) and `first_year` and `last_year` (from
+the entries' years). "Last, First" and "First Last" are the same
+person, and LaTeX accents ({\"u}, \'e) are turned into letters, so
+Müller, M{\"u}ller and M\"uller match. mode="papers" makes a two-mode
+network instead: papers and authors, each paper linked to its authors,
+with `kind` ("paper" or "author"), ready for bipartiteLayout(kind) or
+project(kind, "author"); papers get `title`, `year` and `type`
+(article, inproceedings, ...). @string abbreviations are applied;
+@comment and @preamble are ignored.
+
 ### `makeFromCalls(target)`
 
 makeFromCalls("package.module") builds a call graph of a module (a
@@ -5140,6 +5327,15 @@ Replace the current graph with a Graphviz DOT file (.dot, .gv): node
 and edge statements, subgraphs (cluster_* members get a `cluster` field),
 default attributes; pos, color/fillcolor, label, width/height, shape,
 penwidth and weight map to GUESS, other attributes become fields.
+
+### `makeFromFolder(path='.')`
+
+makeFromFolder() draws the current folder as a tree: a node per
+file and folder, each linked from the folder that holds it. In the
+browser the current folder holds the uploaded files (File → Files…).
+Nodes get `kind` ("file" or "folder"), `ext` (".csv", ...) and `size`
+in bytes (a folder's is the total of everything in it). Stops after
+5,000 entries; symbolic links are not followed.
 
 ### `makeFromGDF(filename)`
 
@@ -5199,6 +5395,17 @@ countries) and are placed on a map. Such networks are planar (when
 each region is one piece of land), which is why four colours always
 suffice to colour a map. Data: Natural Earth 1:50m, public domain.
 
+### `makeFromMatrix(filename, directed=None, threshold=0)`
+
+makeFromMatrix("matrix.csv") reads a square table of numbers (comma,
+tab or space separated) as an adjacency matrix: the number in row i,
+column j is the weight of the edge from node i to node j. A first row
+and/or first column of names labels the nodes (otherwise n1, n2, ...).
+Cells not above threshold (0) make no edge; the diagonal is ignored.
+A symmetric matrix gives undirected edges unless directed=true.
+(makeFromCSV also reads a matrix whose top-left cell is empty and
+whose first row and column hold the names.)
+
 ### `makeFromPajek(filename, network=None)`
 
 makeFromPajek("file.net") replaces the current graph with a Pajek
@@ -5257,6 +5464,13 @@ stopwords=[...]) are used. Nodes get `count` (occurrences), `units`
 (paragraphs etc. containing them) and `first` (the first unit, for
 story order); edges get `weight`, the number of shared units (or
 windows).
+
+### `makeFromTGF(filename)`
+
+makeFromTGF("graph.tgf") reads a Trivial Graph Format file (yEd
+writes it): one node per line ("id label"), a line with just #, then
+one edge per line ("source target label"). Edges are directed, as
+yEd reads them; the labels become node and edge labels.
 
 ### `makeFromTwoMode(filename, a=None, b=None, weight=None)`
 
@@ -5391,6 +5605,16 @@ bipartiteLayout(kind), project(kind, 1) or nestedness(kind): a null
 model for affiliation networks such as the Southern Women
 (makeSample("davis")). Drawn in two rows (layout=false skips that).
 
+### `makeRandomPlanar(n=50, seed=None, drop=0.0)`
+
+makeRandomPlanar(50) makes a random planar network: start from a
+triangle and repeatedly put a new node inside a randomly chosen
+triangle, joined to its three corners (a random Apollonian network).
+Every face is a triangle, so it has 3n - 6 edges, the most a planar
+network can have; degrees are very uneven (early nodes become hubs).
+It is drawn with no edges crossing. drop=0.3 then removes about 30%
+of the edges at random, keeping it connected. seed= repeats it.
+
 ### `makeRandomRegular(n, k, seed=0, layout=True)`
 
 makeRandomRegular(n, k) makes a random network in which every node
@@ -5398,6 +5622,14 @@ has exactly k neighbours (no self-loops or repeated edges), chosen
 uniformly among all such networks (SNAP's GenRndDegK; networkx's
 random_regular_graph). The null model with no degree variation at
 all: compare clustering or path lengths against it. n x k must be even.
+
+### `makeRandomTree(n=50, seed=None)`
+
+makeRandomTree(50) makes a random tree on n nodes, every one of the
+n^(n-2) labelled trees equally likely (decoded from a random Prüfer
+sequence). Such trees are long and thin: their height grows like
+the square root of n. seed= repeats a tree. Drawn with treeLayout
+from nd0.
 
 ### `makeRMat(n, m, a=0.57, b=0.19, c=0.19, d=0.05, seed=0, directed=True, layout=True)`
 
@@ -5627,11 +5859,38 @@ toggles it.
 
 pauseMessages() stops the messages where they are.
 
+### `pivotMDSLayout(pivots=50)`
+
+pivotMDSLayout() places nodes by PivotMDS (Brandes and Pich 2006):
+classical scaling of the hop distances to 50 well-spread pivot nodes, fast
+on large graphs; pivots= uses more or fewer. Each connected component is
+laid out on its own and the components are packed side by side.
+
 ### `playMessages(speed=None, loop=None, at=None)`
 
 playMessages() plays the messages (from where the clock is; from
 the start once they've all arrived). speed= 2 is twice as fast;
 loop=true starts over at the end; at= jumps to a time first.
+
+### `plotParallel(*fields, color=None, title=None)`
+
+plotParallel(degree, pagerank, betweenness) draws parallel coordinates
+in the dock: one line per node across an axis per numeric node field,
+each axis scaled to its own min–max (labelled in real values). Lines
+take their node's colour, or color=field. Dragging along an axis selects
+the nodes in that range; ranges on several axes must all hold (double-
+click clears one). Pointing at a line highlights its node. With no
+fields, the graph's numeric fields (up to 6). Draws at most 1000 nodes
+(a random sample); a brush still selects every matching node.
+
+### `plotScatterMatrix(*fields, title=None)`
+
+plotScatterMatrix(degree, pagerank, betweenness) shows a scatter plot
+for every pair of numeric node fields, one dot per node in its colour.
+Dragging a box in any cell selects the nodes in it and greys the others
+in every cell (double-click clears). With no fields, the graph's numeric
+fields (up to 4). Draws at most 8000 dots in all (a random sample of
+nodes); a brush still selects every matching node.
 
 ### `plotSpectrum(matrix='laplacian')`
 
@@ -5639,6 +5898,16 @@ plotSpectrum() charts the eigenvalues of the Laplacian (or
 "adjacency", "normalized") in order, one dot each: count the zeros
 to count components; a small second eigenvalue means the network
 nearly splits in two.
+
+### `polyominoLayout(spacing=None)`
+
+polyominoLayout() packs the connected components tightly around the
+largest (Freivalds et al. 2001): each component's nodes and edges are
+drawn onto a grid of cells and, biggest first, it goes to the place
+nearest the centre where its cells meet no others, so small components
+fill the gaps of larger ones. Components keep their own layout and are
+only moved. spacing= sets the least gap between components (default: the
+typical node size).
 
 ### `rankNodes(name='rank', alpha=0.0, endorsements=False)`
 
@@ -5849,6 +6118,20 @@ the fit's log-likelihood in .loglik.
 Edge direction and self-loops are ignored. Meant for networks of up to
 a few hundred nodes.
 
+### `secondOrderCentrality(weight='weight', name='second_order')`
+
+secondOrderCentrality() rates nodes by how regularly a random walker
+comes back to them (Kermarrec, Le Merrer, Sericola and Tredan 2011): each
+node gets self-loops weighing (largest degree - its degree) so the walk
+visits every node equally often in the long run, and the score is the
+standard deviation of the time between visits. LOWER means MORE central:
+a walker returns to a central node at steady intervals, to a peripheral
+one in bursts. Computed exactly from the walk's fundamental matrix,
+separately for each connected part (scores compare only within a part;
+a lone node gets 0), up to MAX_DENSE nodes per part. Directions are
+ignored; weight= names the edge weights. Stored in second_order
+(name=...); returns the field.
+
 ### `sendMessage(*path, at=0, duration=1, color=None, size=None)`
 
 sendMessage(a, b) sends a message (a small dot) from node a to node
@@ -6037,12 +6320,35 @@ densification exponent a in edges ~ nodes^a (Leskovec et al. 2005:
 a > 1, average degree grows as graphs grow, and the effective
 diameter often shrinks). Direction is ignored. Returns the rows.
 
+### `strahler(root=None, name='strahler_number')`
+
+strahler() gives each node its Strahler number, how branched the part of
+the graph hanging below it is (Horton 1945, Strahler 1952): a leaf is 1, a
+node takes its largest child's number, plus one when two children share
+that largest number. Big numbers mark the trunk, small ones twigs, so it
+is a good size or colour for exploring big trees (Auber 2002). On a
+directed acyclic graph the children are a node's successors. Any other
+graph is read as a tree: a breadth-first spanning tree of each connected
+part, rooted at root= (a node) or else at the middle of its longest
+shortest path (the centre, for a tree); edges outside that tree are
+ignored. Stored in strahler_number (name=...); returns the field.
+
 ### `straightenEdges()`
 
 straightenEdges() makes every edge straight again: no arcs (arc = 0,
 from lombardiEdges), no bends (from edge routing or bundleEdges) and no
 curves (curvedEdges(true)). Parallel edges between the same two nodes
 still curve apart, so each stays visible.
+
+### `strengthClusters(name='strength_class')`
+
+strengthClusters() finds groups by cutting weak edges (Auber, Chiricota,
+Jourdan and Melancon 2003): edges are ranked by edgeStrength, every edge
+weaker than a threshold is dropped, and the connected parts that remain
+are the clusters. The threshold is the one giving the highest
+modularity (the paper uses the MQ measure; modularity is the usual
+score elsewhere in GUESS). Stores strength_class (0 = largest; name=
+another field) and returns the clusters.
 
 ### `structuralBalance(sign='sign', name='camp')`
 
@@ -6126,6 +6432,16 @@ a greedy method otherwise), fine for planning, not a proof of
 optimality. Returns the route's nodes and edges in order; .length
 holds its total length.
 
+### `treemapLayout(size=None, root=None)`
+
+treemapLayout() draws the graph as a squarified treemap (Bruls et al.
+2000) of its breadth-first spanning tree (from the best-connected node
+of each component, or from root): every node becomes a rectangle, each
+leaf a cell with an area set by the node field size (default 1 each)
+and each inner node a header bar across the top of the box holding its
+subtree. Node widths, heights and shapes are changed; edges are left
+as they are (hide them for a plain treemap).
+
 ### `trophicLevels(name='trophic')`
 
 trophicLevels() computes each species' prey-averaged trophic level
@@ -6134,6 +6450,16 @@ web, otherwise 1 + the mean level of what it eats), `omnivory` (the
 spread of its food's levels: 0 = eats on one level) and `role`
 (basal: eats nothing here; top: nothing eats it; else intermediate).
 Prints a summary and returns the trophic field.
+
+### `tutteLayout(outer=None)`
+
+tutteLayout() draws each connected component as a Tutte barycentric
+embedding: an outer cycle is pinned evenly on a circle and every other
+node sits at the average of its neighbours (planar, 3-connected graphs
+come out with no crossings). The cycle is a long one found by depth-first
+search from the best-connected node, avoiding that node if it can;
+tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
+Components without a cycle (trees) keep their layout.
 
 ### `twoModeCore(field, k1, k2, name='twomode_core')`
 
@@ -7725,10 +8051,13 @@ hi=10) shows a colour scale (see colorScales; GradientLegend("viridis",
 field's current colours from its lowest to its highest value (after
 colorBy), and follows them.
 
-### `hideOverlappingLabels(on=True)`
+### `hideOverlappingLabels(on=True, by=None, padding=0)`
 
 hideOverlappingLabels() hides labels that would overlap a label of a
 bigger node, rechecked as you zoom; hideOverlappingLabels(false) shows all.
+by=field lets the nodes with the highest values keep their labels
+instead (e.g. by=pagerank; the values when you run it); padding= keeps
+that many pixels free around each label.
 
 ### `hoverFields(*fields, nodes=None, edges=None)`
 
@@ -10084,6 +10413,129 @@ pullComponents(False)  # off; pullComponents() turns it back on
 ```python
 walkDistance(v1)
 colorize(commute)
+```
+
+**Is it planar, a tree, a DAG...? (graph tests)**
+
+```python
+graphTests()
+isPlanar()
+```
+
+**Strahler numbers (how branched)**
+
+```python
+strahler()
+colorize(strahler_number)
+```
+
+**Levels of a DAG**
+
+```python
+dagLevel()
+colorize(dag_level)
+```
+
+**Second-order centrality (random-walk return times)**
+
+```python
+secondOrderCentrality()
+colorize(second_order)
+```
+
+**Edge strength and strength clusters**
+
+```python
+edgeStrength()
+strengthClusters()
+```
+
+**Split a field at its histogram valleys**
+
+```python
+convolutionClusters(degree)
+```
+
+**Co-author network from a BibTeX file**
+
+```python
+makeFromBibTeX('refs.bib')
+```
+
+**Read a TGF or bare adjacency-matrix file**
+
+```python
+makeFromTGF('graph.tgf')
+makeFromMatrix('matrix.txt')
+```
+
+**A folder as a tree**
+
+```python
+makeFromFolder('.')
+```
+
+**Generate trees and planar graphs**
+
+```python
+makeCompleteTree(3, 2)
+makeRandomTree(50)
+makeRandomPlanar(50)
+```
+
+**Parallel coordinates of node fields**
+
+```python
+plotParallel(degree, pagerank, betweenness)
+```
+
+**Scatter-plot matrix of node fields**
+
+```python
+plotScatterMatrix(degree, pagerank, betweenness)
+```
+
+**Remove overlaps but keep the shape (FORBID)**
+
+```python
+forbidLayout()
+```
+
+**Treemap of a tree**
+
+```python
+treemapLayout(size=totaldegree)
+```
+
+**Bubble tree**
+
+```python
+bubbleTreeLayout()
+```
+
+**Fast layout for a big graph (PivotMDS)**
+
+```python
+pivotMDSLayout()
+```
+
+**Tutte (barycentric) drawing**
+
+```python
+tutteLayout()
+```
+
+**Line up or space out the selected nodes**
+
+```python
+alignNodes('left')
+distributeNodes('x')
+```
+
+**Pack components tightly (polyomino)**
+
+```python
+polyominoLayout()
 ```
 
 **Signed network: k balanced groups**

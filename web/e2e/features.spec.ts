@@ -1648,3 +1648,53 @@ test("Layout → Pull in small components is a checkmark that turns pullComponen
   await expect(item).toHaveAttribute("aria-pressed", "true");
   expect(await lastError(page)).toBeNull();
 });
+
+test("hideOverlappingLabels: by= picks which labels win, padding= keeps space around them", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "g.nodes.labelvisible = true\nresize(degree, 5, 30)\naddNodeField(\"unscore\", DOUBLE, 0)\nfor n in g.nodes: n.unscore = -n.degree\nhideOverlappingLabels()\ncenter()");
+  await page.waitForTimeout(600);
+  // how many labels show, and how many of the 20 biggest (highest-degree) nodes keep theirs
+  const state = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const vis = (n: any) => !!r.labelPool.get(`n${n.i}`)?.visible;
+    const big = [...r.nodes.values()].sort((a: any, b: any) => b.w - a.w).slice(0, 20);
+    return { shown: [...r.nodes.values()].filter(vis).length, top: big.filter(vis).length };
+  });
+  const plain = await state();
+  await run(page, "hideOverlappingLabels(padding=12)");
+  await page.waitForTimeout(600);
+  expect((await state()).shown).toBeLessThan(plain.shown);
+  await run(page, "hideOverlappingLabels(by=unscore)");
+  await page.waitForTimeout(600);
+  const low = await state();
+  await run(page, "hideOverlappingLabels(by=degree)");
+  await page.waitForTimeout(600);
+  const high = await state();
+  expect(high.top).toBe(20);
+  expect(low.top).toBeLessThan(20);
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("File → Sample graphs opens the main samples, and More… lists every bundled .gdf", async ({ page }) => {
+  const errors = await boot(page);
+  const cells = page.locator(".cell");
+  await menu(page, "File", "Les Misérables");
+  await expect(cells.last()).toContainText('makeFromGDF("lesmis.gdf")');
+  await expect(cells.last()).toContainText(/loaded 77 nodes/);
+  await menu(page, "File", "#samples-more");
+  const picks = page.locator("dialog .sample-pick");
+  expect(await picks.count()).toBeGreaterThan(15);
+  await expect(picks.filter({ hasText: /^sample\.gdf$/ })).toHaveCount(1);
+  await picks.filter({ hasText: /^karate\.gdf$/ }).click();
+  await expect(page.locator("dialog.files-dialog")).toHaveCount(0);
+  await expect(cells.last()).toContainText(/loaded 34 nodes/);
+  await menu(page, "File", "#sample");
+  await expect(cells.last()).toContainText(/loaded 402 nodes/);
+  // File → Generate: every generator, as code to edit before running; the list scrolls if it's too tall
+  await menu(page, "File", "Small world (Watts–Strogatz)…");
+  await expect(page.locator(".cm-content").last()).toContainText("makeWattsStrogatz(100, 4, 0.1)");
+  expect(await page.locator(".menu-scroll button").count()).toBeGreaterThan(25);
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});

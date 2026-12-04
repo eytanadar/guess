@@ -200,6 +200,18 @@ def install(session):
             size = 12 + 6 * math.sqrt(len(members))
         g.addNodeField("members", INT, 0)
         meta = g.addNode(mname, color=colour, style=1 if matrix else 3, members=len(members))
+        # fields every member shares (e.g. louvain_class) carry over, so colorize(...) etc. reach the group
+        from .ai import _VISUAL
+        for fname in list(g.node_schema):
+            if fname in _VISUAL or fname in ("name", "members"):
+                continue
+            f = g.node_schema[fname]
+            vals = {repr(f.get(n)) for n in members}
+            if len(vals) == 1 and f.get(members[0]) is not None:
+                try:
+                    f.set(meta, f.get(members[0]))
+                except Exception:
+                    pass                                 # a computed or read-only field
         meta.width = meta.height = size
         meta.x, meta.y = cx - size / 2, cy - size / 2
         meta.label = f"{base} ({len(members)})"

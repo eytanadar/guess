@@ -21,10 +21,59 @@
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">File</button>
 <div class="menu-pop" role="menu" hidden>
-<button role="menuitem" id="open" title="Open a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, CSV, Excel, Cytoscape SIF, .cyjs, CX, XGMML and .cys, PSI-MI, SBML, BioPAX, KEGG, WikiPathways, RDF), a .py script, or an image — or drop files on the page">Open…<kbd>⌘O</kbd></button>
+<button role="menuitem" id="open" title="Open a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, CSV, BibTeX, TGF, Excel, Cytoscape SIF, .cyjs, CX, XGMML and .cys, PSI-MI, SBML, BioPAX, KEGG, WikiPathways, RDF), a .py script, or an image — or drop files on the page">Open…<kbd>⌘O</kbd></button>
 <button role="menuitem" id="open-url">Open from URL…</button>
 <button role="menuitem" id="paste-data" title="Paste an edge table, node table, adjacency matrix or list">Paste a table…</button>
-<button role="menuitem" id="sample">Sample graph</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Sample graphs</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" id="sample" title="the GUESS sample: 402 people in departments (makeFromGDF(&quot;sample.gdf&quot;))">GUESS sample</button>
+<button role="menuitem" data-run='makeFromGDF("lesmis.gdf")' title="characters of Les Misérables who appear together (makeFromGDF(&quot;lesmis.gdf&quot;))">Les Misérables</button>
+<button role="menuitem" data-run='makeFromGDF("karate.gdf")' title="Zachary&#x27;s karate club, which split in two (makeFromGDF(&quot;karate.gdf&quot;))">Karate club</button>
+<button role="menuitem" data-run='makeFromGDF("florentine.gdf")' title="marriages among Renaissance Florentine families (makeFromGDF(&quot;florentine.gdf&quot;))">Florentine families</button>
+<button role="menuitem" data-run='makeFromGDF("southern-women.gdf")' title="women and the social events they attended, a two-mode network (makeFromGDF(&quot;southern-women.gdf&quot;))">Southern women</button>
+<button role="menuitem" data-run='makeFromGDF("dolphins.gdf")' title="a community of bottlenose dolphins (makeFromGDF(&quot;dolphins.gdf&quot;))">Dolphins</button>
+<button role="menuitem" data-run='makeFromGDF("us-airports.gdf")' title="flights between US airports (makeFromGDF(&quot;us-airports.gdf&quot;))">US airports</button>
+<hr />
+<button role="menuitem" id="samples-more" title="every example graph that comes with GUESS">More…</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Generate</button>
+<div class="menu-pop menu-sub-pop menu-scroll" role="menu" hidden>
+<button role="menuitem" data-insert="makeErdosRenyiRandom(100, 0.05)" title="each pair linked with probability p (makeErdosRenyiRandom)">Erdős–Rényi (edge probability p)…</button>
+<button role="menuitem" data-insert="makeSimpleRandom(100, 200)" title="m edges between uniformly random pairs (makeSimpleRandom)">Random (n nodes, m edges)…</button>
+<button role="menuitem" data-insert="makeSimpleDirectedRandom(100, 200)" title="m directed edges between uniformly random pairs (makeSimpleDirectedRandom)">Random directed…</button>
+<button role="menuitem" data-insert="makeRandomRegular(100, 3)" title="every node has the same degree k (makeRandomRegular)">Random regular…</button>
+<button role="menuitem" data-insert="makeRandomBipartite(30, 40, 120)" title="n1 + n2 nodes, edges only between the two sets (makeRandomBipartite)">Random two-mode…</button>
+<button role="menuitem" data-insert="makeConfigurationModel([3] * 50 + [1] * 50)" title="random edges matching a list of degrees (makeConfigurationModel)">Given degrees (configuration model)…</button>
+<button role="menuitem" data-insert="makeExpectedDegree([10] * 10 + [2] * 90)" title="random edges with these expected degrees (makeExpectedDegree)">Expected degrees (Chung–Lu)…</button>
+<button role="menuitem" data-insert="makeGeometricRandom(200, 0.1)" title="points in a square, linked when closer than radius (makeGeometricRandom)">Random geometric…</button>
+<hr />
+<button role="menuitem" data-insert="makeWattsStrogatz(100, 4, 0.1)" title="a ring lattice with a fraction p of edges rewired (makeWattsStrogatz)">Small world (Watts–Strogatz)…</button>
+<button role="menuitem" data-insert="makeKleinbergRandom(10, 2)" title="a grid plus one long-range edge per node, likelier when near (makeKleinbergRandom)">Small world on a grid (Kleinberg)…</button>
+<hr />
+<button role="menuitem" data-insert="makeBarabasiAlbertRandom(3, 2, 100)" title="new nodes link to well-connected ones (makeBarabasiAlbertRandom)">Preferential attachment (Barabási–Albert)…</button>
+<button role="menuitem" data-insert="makeBarabasiAlbertAging(200, 2)" title="old nodes attract fewer new links (makeBarabasiAlbertAging)">Preferential attachment with aging…</button>
+<button role="menuitem" data-insert="makePowerlawCluster(200, 2, 0.3)" title="preferential attachment plus triangle closing (makePowerlawCluster)">Scale-free with triangles (Holme–Kim)…</button>
+<button role="menuitem" data-insert="makeEppsteinRandom(200, 400, 500)" title="degree-biased rewiring of a random graph (makeEppsteinRandom)">Power law by rewiring (Eppstein–Wang)…</button>
+<button role="menuitem" data-insert="makePriceModel(200, 3)" title="directed: new papers cite well-cited ones (makePriceModel)">Citation network (Price)…</button>
+<button role="menuitem" data-insert="makeCopyingModel(200)" title="directed: new nodes copy the links of existing ones (makeCopyingModel)">Copying model…</button>
+<button role="menuitem" data-insert="makeForestFire(200)" title="directed: new nodes burn through their neighbours&#x27; links (makeForestFire)">Forest fire…</button>
+<button role="menuitem" data-insert="makeGrowingNetwork(200)" title="one node at a time, with tunable attachment (makeGrowingNetwork)">Growing network…</button>
+<button role="menuitem" data-insert="makeGeoPrefAttach(200, 2, 0.2)" title="preferential attachment among nearby nodes (makeGeoPrefAttach)">Geographic preferential attachment…</button>
+<hr />
+<button role="menuitem" data-insert="makeBlockModel([30, 30, 40], 0.3, 0.02)" title="dense groups, sparse links between them (makeBlockModel)">Communities (stochastic block model)…</button>
+<button role="menuitem" data-insert="makeLFR(250)" title="power-law degrees and community sizes, mixing mu (makeLFR)">Communities benchmark (LFR)…</button>
+<button role="menuitem" data-insert="makeHierarchical(3)" title="deterministic modules within modules (makeHierarchical)">Hierarchical (Ravasz–Barabási)…</button>
+<button role="menuitem" data-insert="makeKronecker([[0.9, 0.5], [0.5, 0.1]], 8)" title="self-similar, from a small initiator matrix (makeKronecker)">Kronecker graph…</button>
+<button role="menuitem" data-insert="makeRMat(256, 1024)" title="recursive matrix model with skewed degrees (makeRMat)">R-MAT…</button>
+<button role="menuitem" data-insert="makeMAG(500, [0.5, 0.3], [[[0.9, 0.4], [0.4, 0.1]], [[0.8, 0.2], [0.2, 0.8]]])" title="links depend on nodes&#x27; binary attributes (makeMAG)">Attribute graph (MAG)…</button>
+<button role="menuitem" data-insert="makeNicheModel(30, 0.15)" title="species eat the prey within their niche (makeNicheModel)">Food web (niche model)…</button>
+<hr />
+<button role="menuitem" data-insert="makeLattice1DRandom(20, True)" title="a path, closed into a ring (makeLattice1DRandom)">Ring…</button>
+<button role="menuitem" data-insert="makeLattice2DRandom(10, False)" title="a size × size grid (makeLattice2DRandom)">Grid…</button>
+<button role="menuitem" data-insert="makeCompleteTree(3, 2)" title="a balanced tree: depth, children per node (makeCompleteTree)">Complete tree…</button>
+<button role="menuitem" data-insert="makeRandomTree(50)" title="a uniformly random tree (makeRandomTree)">Random tree…</button>
+<button role="menuitem" data-insert="makeRandomPlanar(50)" title="a random planar triangulation, drawn without crossings (makeRandomPlanar)">Random planar graph…</button>
+</div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Open from the web</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="open-ndex">Open from NDEx…</button>
@@ -35,6 +84,7 @@
 <button role="menuitem" data-insert='makeFromPDB("1ubq")' title="A protein as a residue contact network, from RCSB (makeFromPDB)">Protein structure (PDB)…</button>
 </div></div>
 <button role="menuitem" id="files" title="Upload documents (text, tables, images) for this session, see them and remove them; reloading removes them">Files…</button>
+<button role="menuitem" data-run='makeFromFolder(".")' title="your uploaded files and folders as a tree (makeFromFolder)">Files as a tree</button>
 <button role="menuitem" id="fresh-start" title="Forget everything GUESS saved in this browser (the autosaved session, command history, settings) and reload empty">Start fresh…</button>
 <hr />
 <button role="menuitem" id="save" title="Download a .guess session file (graph, fields, states, hulls, legends)">Save session<kbd>⌘S</kbd></button>
@@ -192,6 +242,8 @@
 <button role="menuitem" data-run="dagLayout()" title="a spring layout keeping each node on its level (dagLayout())">Directed graph (spring on levels)</button>
 <button role="menuitem" data-run-sel="treeLayout({first})" data-run-none="treeLayout()" title="treeLayout: a tidy tree from the selected node">Tree (from selection)</button>
 <button role="menuitem" data-run='elkLayout("mrtree")' title="Eclipse Layout Kernel tree (elkLayout(&quot;mrtree&quot;))">Tree (ELK)</button>
+<button role="menuitem" data-run-sel="bubbleTreeLayout({first})" data-run-none="bubbleTreeLayout()" title="each subtree in a bubble around its root (bubbleTreeLayout)">Bubble tree</button>
+<button role="menuitem" data-run-sel="treemapLayout(root={first})" data-run-none="treemapLayout()" title="nested rectangles; changes node shapes and sizes, undo to restore (treemapLayout)">Treemap</button>
 <button role="menuitem" data-run-sel="radialLayout({first})" data-run-none="radialLayout(g.nodes[0])" title="radialLayout: rings around a node by distance">Radial around selection</button>
 <button role="menuitem" data-run-sel="twopiLayout({first})" data-run-none="twopiLayout()" title="twopiLayout: Graphviz rings around a root">Rings around selection (twopi)</button>
 <button role="menuitem" data-run-sel="focusLayout({first})" data-run-none="focusLayout(highest(degree, 1)[0])" title="focusLayout: rings by distance from the selected node, arranged by stress so every edge reads">Focus rings around selection</button>
@@ -208,6 +260,8 @@
 <button role="menuitem" data-run="lombardiLayout()" title="circular-arc edges leaving each node at nearly equal angles (lombardiLayout())">Lombardi-style (arcs, even angles)</button>
 <button role="menuitem" data-run="motifLayout()" title="rings for cycles, stars for hubs, grids for twins (motifLayout())">By structure (motifs)</button>
 <button role="menuitem" data-run="binPackLayout()" title="binPackLayout()">Pack components</button>
+<button role="menuitem" data-run="polyominoLayout()" title="small components tucked into the gaps of big ones (polyominoLayout())">Pack components tightly (polyomino)</button>
+<button role="menuitem" data-run="tutteLayout()" title="an outer cycle on a circle, every other node at the average of its neighbours (tutteLayout())">Tutte (barycentric)</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">By a field</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -228,12 +282,14 @@
 <button role="menuitem" data-run="drlLayout()" title="igraph DrL: tens of thousands of nodes (drlLayout())">Very large graph (DrL)</button>
 <button role="menuitem" data-run="lglLayout()" title="igraph LGL (lglLayout())">Large graph, grown from a root (LGL)</button>
 <button role="menuitem" data-run="hairballLayout()" title="nodes by degree rank, a tick under each neighbour (hairballLayout())">Hairball Buster plot</button>
+<button role="menuitem" data-run="pivotMDSLayout()" title="fast multidimensional scaling from a few pivot nodes (pivotMDSLayout())">Pivot MDS</button>
 </div></div>
 <hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Adjust</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="prismLayout()" title="Graphviz PRISM (prismLayout())">Remove overlaps (keep shape)</button>
 <button role="menuitem" data-run="noverlapLayout()" title="noverlapLayout()">Remove overlaps</button>
+<button role="menuitem" data-run="forbidLayout()" title="pushes overlapping nodes apart while keeping the layout&#x27;s shape (forbidLayout())">Remove overlaps (FORBID)</button>
 <button role="menuitem" data-run="labelAdjustLayout()" title="labelAdjustLayout()">Remove label overlaps</button>
 <button role="menuitem" data-run="rotateLayout(90)" title="rotateLayout(90)">Rotate 90°</button>
 <button role="menuitem" data-run="mirrorLayout()" title="mirrorLayout()">Mirror</button>
@@ -242,6 +298,15 @@
 <button role="menuitem" data-run-ask="translateLayout({value})" data-ask-label="Shift by dx, dy" data-ask-value="100, 0" title="translateLayout(dx, dy)">Shift…</button>
 <button role="menuitem" data-run="moveLayout(0, 0)" title="the layout's top-left corner at 0, 0 (moveLayout(0, 0))">Move to the origin</button>
 <button role="menuitem" data-run="randomLayout()" title="randomLayout()">Random positions</button>
+<hr />
+<button role="menuitem" data-run="alignNodes(&quot;left&quot;)" title="the selected nodes (or all) share the leftmost x (alignNodes(&quot;left&quot;))">Align left</button>
+<button role="menuitem" data-run="alignNodes(&quot;center&quot;)" title="alignNodes(&quot;center&quot;)">Align centres (vertical line)</button>
+<button role="menuitem" data-run="alignNodes(&quot;right&quot;)" title="alignNodes(&quot;right&quot;)">Align right</button>
+<button role="menuitem" data-run="alignNodes(&quot;top&quot;)" title="alignNodes(&quot;top&quot;)">Align top</button>
+<button role="menuitem" data-run="alignNodes(&quot;middle&quot;)" title="alignNodes(&quot;middle&quot;)">Align middles (horizontal line)</button>
+<button role="menuitem" data-run="alignNodes(&quot;bottom&quot;)" title="alignNodes(&quot;bottom&quot;)">Align bottom</button>
+<button role="menuitem" data-run="distributeNodes(&quot;x&quot;)" title="even horizontal spacing (distributeNodes(&quot;x&quot;))">Distribute horizontally</button>
+<button role="menuitem" data-run="distributeNodes(&quot;y&quot;)" title="even vertical spacing (distributeNodes(&quot;y&quot;))">Distribute vertically</button>
 </div></div>
 </div>
 </div>
@@ -250,12 +315,16 @@
 <div class="menu-pop" role="menu" hidden>
 <button role="menuitem" data-run="graphStats()" title="graphStats()">Graph statistics</button>
 <button role="menuitem" data-run="report()" title="sizes, components, degrees, hubs and communities in one summary (report())">Report on the graph</button>
+<button role="menuitem" data-run="graphTests()" title="planar, tree, acyclic, simple, connected, biconnected… in one table (graphTests())">Graph tests (planar, tree, DAG…)</button>
 <hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Whole-graph measures</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="diameter()" title="the longest shortest path (diameter())">Diameter</button>
 <button role="menuitem" data-run="radius()" title="the smallest eccentricity (radius())">Radius</button>
 <button role="menuitem" data-run="averagePathLength()" title="averagePathLength()">Average path length</button>
+<button role="menuitem" data-run="strahler()&#10;colorize(strahler_number)" title="how branched the part below each node is (strahler())">Strahler numbers</button>
+<button role="menuitem" data-run="dagLevel()&#10;colorize(dag_level)" title="each node&#x27;s level in a directed acyclic graph (dagLevel())">DAG levels</button>
+<button role="menuitem" data-run="edgeStrength()&#10;colorBy(edge_strength)" title="how embedded each edge is; bridges score 0 (edgeStrength())">Edge strength</button>
 <button role="menuitem" data-run="averageClustering()" title="averageClustering()">Average clustering</button>
 <button role="menuitem" data-run="transitivity()" title="the share of connected triples that close into triangles (transitivity())">Transitivity</button>
 <button role="menuitem" data-run="assortativity()" title="do well-connected nodes link to each other? (assortativity())">Degree assortativity</button>
@@ -273,6 +342,7 @@
 <button role="menuitem" data-run="resize(eigenvector)" title="resize(eigenvector)">Size by eigenvector centrality</button>
 <button role="menuitem" data-run="resize(katzCentrality())" title="resize(katzCentrality())">Size by Katz centrality</button>
 <button role="menuitem" data-run="resize(weightedBridging())" title="nodes that link otherwise separate parts (resize(weightedBridging()))">Size by bridging</button>
+<button role="menuitem" data-run="secondOrderCentrality()&#10;colorBy(second_order, &quot;#d7263d&quot;, &quot;#fff3b0&quot;)" title="spread of random-walk return times; lower is more central (secondOrderCentrality())">Colour by second-order centrality</button>
 <button role="menuitem" data-run="colorBy(closeness, &quot;#fff3b0&quot;, &quot;#d7263d&quot;)" title="colorBy(closeness, &quot;#fff3b0&quot;, &quot;#d7263d&quot;)">Colour by closeness</button>
 <button role="menuitem" data-run-sel="resize(personalizedPagerank({sel}))" title="personalised PageRank from the selected nodes (resize(personalizedPagerank({sel})))">Size by closeness to the selection</button>
 </div></div>
@@ -289,6 +359,8 @@
 <button role="menuitem" data-run="spinglassClusters()&#10;colorize(spinglass_class)&#10;legendFor(spinglass_class)" title="simulated annealing of a spin model (spinglassClusters())">Spinglass (connected graphs)</button>
 <button role="menuitem" data-run="chineseWhispersClusters()&#10;colorize(cw_class)&#10;legendFor(cw_class)" title="chineseWhispersClusters()">Chinese Whispers</button>
 <button role="menuitem" data-run="mclClusters()&#10;colorize(mcl_class)&#10;legendFor(mcl_class)" title="mclClusters()">Markov clustering (MCL)</button>
+<button role="menuitem" data-run="strengthClusters()&#10;colorize(strength_class)&#10;legendFor(strength_class)" title="cut the weakest edges, keep the pieces (strengthClusters())">Strength clusters (cut weak edges)</button>
+<button role="menuitem" data-run-field="convolutionClusters({field})&#10;colorize(convolution_class)&#10;legendFor(convolution_class)" data-numeric title="split a numeric field at the valleys of its histogram (asks for the field)">By a field&#x27;s histogram valleys…</button>
 <button role="menuitem" data-run="optimalClusters()&#10;colorize(optimal_class)&#10;legendFor(optimal_class)" title="exact; slow beyond a few hundred nodes (optimalClusters())">Best possible modularity (small graphs)</button>
 <hr />
 <button role="menuitem" data-run-ask="fluidClusters({value})&#10;colorize(fluid_class)&#10;legendFor(fluid_class)" data-ask-label="How many communities?" data-ask-value="5" title="fluidClusters(count)">Exactly N communities (fluid; connected graphs)…</button>
@@ -366,6 +438,8 @@
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Charts</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="plotHistogram(totaldegree)" title="plotHistogram(totaldegree)">Degree histogram</button>
+<button role="menuitem" data-run="plotParallel(degree, pagerank, betweenness)" title="drag along an axis to select nodes (plotParallel(degree, pagerank, betweenness))">Parallel coordinates</button>
+<button role="menuitem" data-run="plotScatterMatrix(degree, pagerank, betweenness)" title="drag a box in any cell to select nodes (plotScatterMatrix(degree, pagerank, betweenness))">Scatter-plot matrix</button>
 <button role="menuitem" data-run="plotFrequency(degree, log=true)" title="a power law is a straight line (plotFrequency(degree, log=true))">Degree distribution (log–log)</button>
 <button role="menuitem" data-run="showMatrix()" title="showMatrix(order=field) sorts rows and columns by a field (showMatrix())">Adjacency matrix</button>
 </div></div>
@@ -400,6 +474,7 @@
       <span class="toolgroup" role="group" aria-label="Click tool">
         <button data-tool="select" aria-pressed="true" title="Click a node to highlight its neighbourhood (again, or Esc, to clear); shift-drag box, alt-drag lasso (selecting writes no code; the selection is sel in the console)">Select</button>
         <button data-tool="lens" aria-pressed="false" title="Excentric lens (L switches between Select and Lens): lists the labels of the nodes under it; wheel resizes, click pins it to select or filter (excentricLens)">◎ Lens</button>
+        <button data-tool="hood" aria-pressed="false" title="Neighbourhood: point at a node to fade everything more than k hops from it; +/− or the wheel over a node set k (1–4); click selects the neighbourhood (select(egoNetwork(node, k)))">Neighbourhood</button>
         <button data-tool="path" aria-pressed="false" title="Click two nodes to colour a shortest path between them (shortestPath)">Path</button>
         <button data-tool="heat" aria-pressed="false" title="Click a node to colour every node by its distance from it (heatMap)">Heat</button>
         <button data-tool="paint" aria-pressed="false" title="Click nodes to paint them; shift-click paints the neighbours too; shift-drag a box or Alt-drag a lasso to paint every node inside (paint)">Paint</button>

@@ -59,3 +59,14 @@ def test_link_modes_and_bundling_start_at_ports():
                 bx, by = bends[0]
                 assert abs((bx - ax) * ny - (by - ay) * nx) < 1e-6 and (bx - ax) * nx + (by - ay) * ny > 0, (cmd, e)
     assert not s.run("nodeTrixLinks('sideways')")
+
+
+def test_matrices_take_shared_fields_so_colorize_reaches_them():
+    s = _s()
+    assert s.run('makeSample("karate")\nm = nodeTrix()\ncolorize(louvain_class)'), s.rec.of("error")
+    g = s.graph
+    cls, col = g.node_schema["louvain_class"], g.node_schema["color"]
+    mats = list(s.ns["m"])
+    assert len(mats) > 1
+    assert sorted(cls.get(t) for t in mats) == sorted({cls.get(t) for t in mats})   # one community each
+    assert len({repr(col.get(t)) for t in mats}) == len(mats)                       # and its own colour

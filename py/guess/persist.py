@@ -225,7 +225,7 @@ def load(session, data):
     view.multi = v.get("multi")
     view.edge_color = v.get("edgeColor", "original")
     view.directed = v.get("directedStyle", "taper")
-    view.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False,
+    view.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0,
                    **v.get("labels", {})}
     view.styles = {str(k): list(map(str, c)) for k, c in v.get("styles", {}).items()}
     view.pie = v.get("pie")
