@@ -98,6 +98,10 @@ export interface Overlay {
   borderWidth?: number;
   /** draw a node or edge on top once its appearance changes (raiseChanged()) */
   raiseChanged?: boolean;
+  /** selectionStyle(): outline colour and width (px), the rest's opacity (1 = no fading), labels of the rest hidden */
+  selStyle?: { color?: number; width?: number; dim?: number; hideLabels?: boolean } | null;
+  /** hoverStyle(): highlight colour and outline width (px), the rest's opacity (1 = no fading), neighbours kept bright */
+  hoverStyle?: { color?: number; width?: number; dim?: number; neighbors?: boolean } | null;
   /** hoverFields(): the fields the tooltip shows at once, by kind (the rest after a moment) */
   hoverFields?: { n: string[]; e: string[] };
   /** labelled lines under the graph (hive plot axes) */

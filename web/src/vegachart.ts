@@ -149,8 +149,21 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
     tooltip: hasTooltip,
   });
   const view = res.view;
+  // no tooltips while a button is down (dragging a brush across the marks)
+  let pressed = false;
+  const down = () => { pressed = true; };
+  const up = () => { pressed = false; };
+  body.addEventListener("pointerdown", down);
+  window.addEventListener("pointerup", up);
+  const v = view as any;
+  const tip = v.tooltip();                    // the handler vega-embed installed (no argument: get it)
+  if (typeof tip === "function") {
+    v.tooltip((h: any, ev: any, item: any, value: any) => tip.call(v, h, ev, item, pressed ? undefined : value));
+    await view.runAsync();                    // a new tooltip handler resets the renderer: draw again
+  }
   let hoverToken = 0;
   view.addEventListener("mouseover", async (ev: any, item: any) => {
+    if (pressed) return;
     const link = linkOf(item?.datum);
     if (!link) return;
     const token = ++hoverToken;
@@ -168,11 +181,20 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
     hooks.click(link.expr ? await hooks.resolve(link.expr) : link.items, link.expr, ev as MouseEvent);
   });
   // right-click: Vega doesn't route contextmenu to items, so find the item under the pointer
+  let brushed: string | null = null;         // the chart's brushes as one query, while any is drawn
   const onContext = async (ev: MouseEvent) => {
     const el = ev.target as any;
     const item = el?.__data__;
     const link = linkOf(item?.datum);
-    if (!link) return;
+    if (!link) {
+      // off the marks (on a brush, an axis, the background): the brushed elements, like any selection
+      if (!brushed) return;
+      ev.preventDefault();
+      const expr = brushed;
+      const items = await hooks.resolve(expr);
+      if (items.length) hooks.context(items, expr, expr, ev);
+      return;
+    }
     ev.preventDefault();
     const items = link.expr ? await hooks.resolve(link.expr) : link.items;
     if (items.length) hooks.context(items, link.expr, link.title, ev);
@@ -189,13 +211,11 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
         for (const [k, v] of Object.entries<any>(value ?? {})) {
           if (k.startsWith("vl") || !fields.has(k) || !Array.isArray(v) || !v.length) continue;
           if (type === "interval" && v.length === 2 && v.every((x) => typeof x === "number")) {
-            // 6 significant digits, rounded outward so a brush at an end keeps the end's value
-            const round = (x: number, dir: (y: number) => number) => {
-              if (!x) return 0;
-              const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 5);
-              return Number((dir(x / p) * p).toPrecision(6));
-            };
-            const [a, b] = [round(Math.min(v[0], v[1]), Math.floor), round(Math.max(v[0], v[1]), Math.ceil)];
+            // 6 digits of the brush's span, rounded outward so a brush at an end keeps the end's value
+            const lo = Math.min(v[0], v[1]), hi = Math.max(v[0], v[1]);
+            const p = 10 ** (Math.floor(Math.log10(hi - lo || Math.abs(hi) || 1)) - 5);
+            const round = (x: number, dir: (y: number) => number) => Number((dir(x / p) * p).toPrecision(12));
+            const [a, b] = [round(lo, Math.floor), round(hi, Math.ceil)];
             parts.push(`(${k} >= ${a}) & (${k} <= ${b})`);
           } else {
             const vals = v.map(lit).filter((x): x is string => x !== null);
@@ -204,7 +224,8 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
         }
         selParts.set(name, parts);
         const all = [...selParts.values()].flat();
-        hooks.brush(all.length ? all.join(" & ") : null);
+        brushed = all.length ? all.join(" & ") : null;
+        hooks.brush(brushed);
       });
     } catch {
       /* not a top-level signal (e.g. inside a concatenated view) */
@@ -224,6 +245,8 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
     },
     destroy() {
       body.removeEventListener("contextmenu", onContext);
+      body.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
       res.finalize();
     },
   };

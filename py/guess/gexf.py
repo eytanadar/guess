@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
 from . import colors
-from .model import scatter_position, BOOL, DOUBLE, INT, STRING, GuessError, coerce
+from .model import scatter_position, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce
 
 # --------------------------------------------------------------------------
 # GEXF
@@ -32,7 +32,7 @@ from .model import scatter_position, BOOL, DOUBLE, INT, STRING, GuessError, coer
 _GEXF_TYPES = {"integer": INT, "long": INT, "short": INT, "byte": INT, "int": INT,
                "float": DOUBLE, "double": DOUBLE, "bigdecimal": DOUBLE,
                "boolean": BOOL, "string": STRING, "char": STRING, "anyuri": STRING}
-_GEXF_OUT = {INT: "integer", DOUBLE: "double", BOOL: "boolean", STRING: "string"}
+_GEXF_OUT = {INT: "integer", DOUBLE: "double", BOOL: "boolean", STRING: "string", LIST: "string"}   # lists as "a,b"
 _SHAPES_IN = {"disc": 2, "square": 1, "diamond": 1, "triangle": 1}
 
 
@@ -251,7 +251,7 @@ def _num(v, d):
 def _val(v):
     if isinstance(v, bool):
         return "true" if v else "false"
-    return str(v)
+    return ",".join(map(str, v)) if isinstance(v, list) else str(v)
 
 
 # --------------------------------------------------------------------------

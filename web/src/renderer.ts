@@ -306,6 +306,13 @@ export class Renderer {
   private labelColor = 0x222222;
   /** a clicked node whose neighbourhood stays bright while the rest dims */
   private focus: { id: number; k: number; nodes: Set<number>; edges: Set<number> } | null = null;
+  /** selectionStyle(): the selection's outline, and how much the rest fades (dim 1 = not at all) */
+  private selStyle = { color: SELECT, width: 2, dim: 1, hideLabels: false };
+  /** hoverStyle(): the highlight's colour and outline width (px), the rest's opacity while
+   *  something is highlighted, and whether a node's neighbours stay bright with it */
+  private hoverStyle = { color: HIGHLIGHT, width: 2.5, dim: 1, neighbors: true };
+  /** what stays bright while dimming for a highlight (the highlight, plus neighbours) */
+  private hlKeep: { nodes: Set<number>; edges: Set<number> } | null = null;
   /** node id → incident edge ids, for the focus BFS; null after the edges change */
   private adj: Map<number, number[]> | null = null;
   private overlay = new Graphics();
@@ -651,6 +658,18 @@ export class Renderer {
     this.directedStyle = ov.directedStyle ?? "taper";
     this.edgeColorMode = ov.edgeColor ?? "original";
     this.raiseChanged = ov.raiseChanged ?? true;
+    const ss = { color: ov.selStyle?.color ?? SELECT, width: ov.selStyle?.width ?? 2, dim: ov.selStyle?.dim ?? 1,
+                 hideLabels: !!ov.selStyle?.hideLabels };
+    if (JSON.stringify(ss) !== JSON.stringify(this.selStyle)) {
+      this.selStyle = ss;
+      this.labelsDirty = true;
+    }
+    const hs = { color: ov.hoverStyle?.color ?? HIGHLIGHT, width: ov.hoverStyle?.width ?? 2.5,
+                 dim: ov.hoverStyle?.dim ?? 1, neighbors: ov.hoverStyle?.neighbors ?? true };
+    if (JSON.stringify(hs) !== JSON.stringify(this.hoverStyle)) {
+      this.hoverStyle = hs;
+      this.updateHlKeep();
+    }
     const outline = !!ov.labels?.outline, cull = !!ov.labels?.cull, along = !!ov.labels?.along;
     const by = ov.labels?.by ?? null, pad = ov.labels?.padding ?? 0;
     const ck = `${pad}:${by ? by.join(",") : ""}`;
@@ -835,6 +854,20 @@ export class Renderer {
     }
   }
 
+  /** node id → incident edge ids, built when first needed */
+  private adjacency(): Map<number, number[]> {
+    if (!this.adj) {
+      this.adj = new Map();
+      for (const e of this.edges.values())
+        for (const n of e.s === e.t ? [e.s] : [e.s, e.t]) {
+          const l = this.adj.get(n);
+          if (l) l.push(e.i);
+          else this.adj.set(n, [e.i]);
+        }
+    }
+    return this.adj;
+  }
+
   /** Dim everything except a node and what is within k hops of it, ignoring direction (null clears). */
   setFocus(id: number | null, k = 1) {
     this.focus = id === null || !this.nodes.has(id) ? null : { id, k, nodes: new Set(), edges: new Set() };
@@ -852,15 +885,7 @@ export class Renderer {
       this.focus = null;
       return;
     }
-    if (!this.adj) {
-      this.adj = new Map();
-      for (const e of this.edges.values())
-        for (const n of e.s === e.t ? [e.s] : [e.s, e.t]) {
-          const l = this.adj.get(n);
-          if (l) l.push(e.i);
-          else this.adj.set(n, [e.i]);
-        }
-    }
+    const adj = this.adjacency();
     // breadth-first over visible edges and nodes; the edges walked are the ones kept bright
     f.nodes = new Set([f.id]);
     f.edges = new Set();
@@ -868,7 +893,7 @@ export class Renderer {
     for (let d = 0; d < f.k && ring.length; d++) {
       const next: number[] = [];
       for (const id of ring)
-        for (const ei of this.adj.get(id) ?? []) {
+        for (const ei of adj.get(id) ?? []) {
           const e = this.edges.get(ei);
           const o = e && (e.s === id ? e.t : e.s);
           if (!e?.v || o === undefined || !this.nodes.get(o)?.v) continue;
@@ -880,7 +905,7 @@ export class Renderer {
     // k > 1: also keep the edges among the outermost ring, so the whole neighbourhood reads as one piece
     if (f.k > 1)
       for (const id of ring)
-        for (const ei of this.adj.get(id) ?? []) {
+        for (const ei of adj.get(id) ?? []) {
           const e = this.edges.get(ei);
           if (e?.v && f.nodes.has(e.s) && f.nodes.has(e.t)) f.edges.add(ei);
         }
@@ -897,7 +922,55 @@ export class Renderer {
 
   highlight(nodes: Iterable<number>, edges: Iterable<number>, hulls: Iterable<number> = []) {
     this.hl = { nodes: new Set(nodes), edges: new Set(edges), hulls: new Set(hulls) };
+    this.updateHlKeep();
     this.drawOverlay();
+  }
+
+  /** hoverStyle(dim=): what stays bright while something is highlighted; redraws when that changes */
+  private updateHlKeep() {
+    const had = this.hlKeep !== null;
+    const { dim, neighbors } = this.hoverStyle;
+    if (dim >= 1 || (!this.hl.nodes.size && !this.hl.edges.size)) {
+      this.hlKeep = null;
+    } else {
+      const nodes = new Set(this.hl.nodes), edges = new Set(this.hl.edges);
+      for (const ei of this.hl.edges) {
+        const e = this.edges.get(ei);
+        if (e) { nodes.add(e.s); nodes.add(e.t); }
+      }
+      if (neighbors && this.hl.nodes.size <= 200) {
+        const adj = this.adjacency();
+        for (const id of this.hl.nodes)
+          for (const ei of adj.get(id) ?? []) {
+            const e = this.edges.get(ei);
+            if (!e) continue;
+            edges.add(ei);
+            nodes.add(e.s);
+            nodes.add(e.t);
+          }
+      }
+      this.hlKeep = { nodes, edges };
+    }
+    if (had || this.hlKeep) {
+      this.invalidate();
+      for (const [key, t] of this.labelPool) {
+        t.alpha = this.labelFade(key);
+        const h = this.haloPool.get(key);
+        if (h) h.alpha = t.alpha;
+      }
+    }
+  }
+
+  /** 1, or hoverStyle's dim for a node (an edge with edge=true) outside the highlight */
+  private hlFade(id: number, edge = false): number {
+    const k = this.hlKeep;
+    if (!k) return 1;
+    return (edge ? k.edges.has(id) : k.nodes.has(id)) ? 1 : this.hoverStyle.dim;
+  }
+
+  private labelFade(key: string): number {
+    const id = Number(key.slice(1));
+    return key[0] === "n" ? this.selFade(id) * this.hlFade(id) : this.hlFade(id, true);
   }
 
   // ---- camera ---------------------------------------------------------------
@@ -1354,7 +1427,7 @@ export class Renderer {
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
       if (!e.v || !a || !b || !a.v || !b.v) continue;
       const c = this.edgeColor(e, a, b);
-      const alpha = this.focus && !this.focus.edges.has(e.i) ? e.a * DIM_EDGE : e.a;
+      const alpha = (this.focus && !this.focus.edges.has(e.i) ? e.a * DIM_EDGE : e.a) * this.selFade(e.s, e.t) * this.hlFade(e.i, true);
       if (e !== e0 && a !== b) marks.push([e, a, b, c, alpha]);
       if (this.fast && this.fastEdge(e, a, b)) {
         const k = nf++ * EDGE_FLOATS, w = Math.max(e.w, 0.1);
@@ -1822,7 +1895,7 @@ export class Renderer {
     for (const id of this.order) {
       const n = this.nodes.get(id);
       if (!n || !n.v) continue;
-      const alpha = this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a;
+      const alpha = (this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a) * this.selFade(id) * this.hlFade(id);
       const tex = n.s === 7 && n.img ? this.textures.get(n.img) : undefined;
       const kind = this.fast && !tex && !n.mx && !(this.pieColors && n.p) ? fastShape(n.s) : -1;
       if (kind >= 0) {
@@ -2020,6 +2093,7 @@ export class Renderer {
         if (id === focus.id) priority = Infinity;
       } else {
         if (!(n.lv || textStyle) || !n.l) continue;
+        if (this.selStyle.hideLabels && this.selFade(id) < 1) continue;
         text = n.l;
       }
       const pos = textStyle ? "inside" : (n.lp || "right");
@@ -2189,6 +2263,7 @@ export class Renderer {
       t.anchor.set(p.ax, p.ay);
       t.position.set(p.x, p.y);
       t.rotation = p.rot;
+      t.alpha = this.labelFade(p.key);
       if (this.labelOutline && p.halo) {
         const h = pool(this.haloPool, this.halos, HALO_STYLE, p.key, p.text);
         if (h.style.align !== align) h.style.align = align;
@@ -2197,6 +2272,7 @@ export class Renderer {
         h.anchor.set(p.ax, p.ay);
         h.position.set(p.x, p.y);
         h.rotation = p.rot;
+        h.alpha = t.alpha;
       }
       if (p.pill) {
         let g = this.pillPool.get(p.key);
@@ -2326,6 +2402,20 @@ export class Renderer {
   setSelection(ids: Iterable<number>) {
     this.selection.clear();
     for (const id of ids) if (this.nodes.has(id)) this.selection.add(id);
+    this.selChanged();
+  }
+
+  /** selectionStyle(dim=, hideLabels=): 1 for a node (or an edge, by its ends) that keeps
+   *  its look, the fade for the rest while something is selected */
+  private selFade(a: number, b?: number): number {
+    const { dim, hideLabels } = this.selStyle;
+    if ((dim >= 1 && !hideLabels) || !this.selection.size) return 1;
+    const inside = this.selection.has(a) && (b === undefined || this.selection.has(b));
+    return inside ? 1 : Math.min(dim, 0.999);
+  }
+
+  private selChanged() {
+    if (this.selStyle.dim < 1 || this.selStyle.hideLabels) this.invalidate(true);
     this.drawOverlay();
   }
 
@@ -2333,7 +2423,7 @@ export class Renderer {
   toggleSelected(id: number): number[] {
     if (this.selection.has(id)) this.selection.delete(id);
     else this.selection.add(id);
-    this.drawOverlay();
+    this.selChanged();
     return [...this.selection];
   }
 
@@ -2351,7 +2441,7 @@ export class Renderer {
       if (!n.v) continue;
       const grow = 2.5 * px;
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
-      g.stroke({ width: 2 * px, color: SELECT, alpha: 1 });
+      g.stroke({ width: this.selStyle.width * px, color: this.selStyle.color, alpha: 1 });
     }
     const df = this.dragOverlay;
     if (df?.ring) {
@@ -2379,8 +2469,8 @@ export class Renderer {
       if (!this.hl.hulls.has(h.i)) continue;
       for (const r of this.hullOutline(h)) {
         g.poly(r.flat());
-        g.fill({ color: HIGHLIGHT, alpha: 0.12 });
-        g.stroke({ width: 3 * px, color: HIGHLIGHT, alpha: 1, join: "round" });
+        g.fill({ color: this.hoverStyle.color, alpha: 0.12 });
+        g.stroke({ width: 3 * px, color: this.hoverStyle.color, alpha: 1, join: "round" });
       }
     }
     if (!this.hl.nodes.size && !this.hl.edges.size) return;
@@ -2391,12 +2481,12 @@ export class Renderer {
       const min = 14 * px, w = Math.max(n.w + 2 * grow, min), h = Math.max(n.h + 2 * grow, min);
       const o = outlinePoints({ s: n.s, x: n.x + n.w / 2 - w / 2, y: n.y + n.h / 2 - h / 2, w, h });
       g.poly(o);
-      g.fill({ color: HIGHLIGHT, alpha: 0.08 });
+      g.fill({ color: this.hoverStyle.color, alpha: 0.08 });
       let per = 0;
       for (let k = 0; k < o.length; k += 2) per += Math.hypot(o[(k + 2) % o.length] - o[k], o[(k + 3) % o.length] - o[k + 1]);
       const d = Math.min(dash, per / 14);
       dashed(g, o, true, d, d * 0.8);
-      g.stroke({ width: 1.75 * px, color: HIGHLIGHT, alpha: 0.95 });
+      g.stroke({ width: 1.75 * px, color: this.hoverStyle.color, alpha: 0.95 });
     };
     for (const id of this.hl.edges) {
       const e = this.edges.get(id);
@@ -2405,7 +2495,7 @@ export class Renderer {
       const p = a === b ? outlinePoints({ x: a.x, y: a.y - Math.max(a.w, a.h) * 1.2, w: Math.max(a.w, a.h) * 1.2, h: Math.max(a.w, a.h) * 1.2, s: 2 })
         : this.edgePoints(e, a, b);
       dashed(g, p, a === b, dash, gap);
-      g.stroke({ width: Math.max(e.w, 2 * px), color: HIGHLIGHT, alpha: 0.9 });
+      g.stroke({ width: Math.max(e.w, 2 * px), color: this.hoverStyle.color, alpha: 0.9 });
     }
     for (const id of this.hl.nodes) {
       const n = this.nodes.get(id);
@@ -2416,7 +2506,7 @@ export class Renderer {
       const a = e && this.nodes.get(e.s), b = e && this.nodes.get(e.t);
       if (!e || !a || !b || !e.v || !a.v || !b.v) continue;
       this.edgePath(g, e, a, b);
-      g.stroke({ width: Math.max(e.w + 2 * px, 3 * px), color: HIGHLIGHT, alpha: 0.9, cap: "round" });
+      g.stroke({ width: Math.max(e.w + 2 * px, 3 * px), color: this.hoverStyle.color, alpha: 0.9, cap: "round" });
     }
     // a highlighted edge also marks its two endpoints, so it's obvious where it ends
     const ends = new Set<number>();
@@ -2432,15 +2522,15 @@ export class Renderer {
       // the node's own shape, grown so tiny nodes (under 18 screen pixels) are still easy to spot
       const grow = Math.max(6 * px, (18 * px - Math.min(n.w, n.h)) / 2);
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
-      g.fill({ color: HIGHLIGHT, alpha: 0.22 });
-      g.stroke({ width: 3 * px, color: HIGHLIGHT, alpha: 1 });
+      g.fill({ color: this.hoverStyle.color, alpha: 0.22 });
+      g.stroke({ width: 3 * px, color: this.hoverStyle.color, alpha: 1 });
     }
     for (const id of this.hl.nodes) {
       const n = this.nodes.get(id);
       if (!n || !n.v) continue;
       const grow = 3 * px;
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
-      g.stroke({ width: 2.5 * px, color: HIGHLIGHT, alpha: 1 });
+      g.stroke({ width: this.hoverStyle.width * px, color: this.hoverStyle.color, alpha: 1 });
     }
   }
 
@@ -2659,7 +2749,7 @@ export class Renderer {
           // a click: with a selecting tool, on whatever was under the pointer
           this.events.click(drag.tool ? drag.hit : null, ev.shiftKey, ev.altKey);
         }
-        this.drawOverlay();
+        this.selChanged();
       } else if (drag && !drag.moved) this.events.click(drag.hit, ev.shiftKey, ev.altKey);
       drag = null;
       dragging = false;

@@ -7,7 +7,7 @@
 """
 import random
 
-from .model import scatter_position, BOOL, DOUBLE, INT, STRING, GuessError, coerce, normalize_type
+from .model import scatter_position, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce, normalize_type
 
 
 def split_line(line):
@@ -170,7 +170,7 @@ def _set(elem, field, raw, lineno):
         raise GuessError(f"line {lineno}: {e}") from None
 
 
-_SQL = {STRING: "VARCHAR(256)", INT: "INT", DOUBLE: "DOUBLE", BOOL: "BOOLEAN"}
+_SQL = {STRING: "VARCHAR(256)", INT: "INT", DOUBLE: "DOUBLE", BOOL: "BOOLEAN", LIST: "VARCHAR(256)"}   # lists as "a,b"
 
 
 def _fmt(v):
@@ -178,7 +178,7 @@ def _fmt(v):
         return ""
     if isinstance(v, bool):
         return "true" if v else "false"
-    s = str(v)
+    s = ",".join(map(str, v)) if isinstance(v, list) else str(v)
     if any(c in s for c in ",'\"\n"):
         s = "'" + s.replace("\n", "\\n").replace("'", "") + "'"
     return s

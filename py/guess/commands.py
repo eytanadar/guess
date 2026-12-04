@@ -928,7 +928,7 @@ def install(session):
     session._bind("false", False, kind="command")
 
     # type names for addNodeField(...)
-    for tname in ("VARCHAR", "INTEGER", "INT", "DOUBLE", "FLOAT", "BOOLEAN"):
+    for tname in ("VARCHAR", "INTEGER", "INT", "DOUBLE", "FLOAT", "BOOLEAN", "LIST"):
         session.ns.setdefault(tname, tname)
 
 

@@ -5,7 +5,7 @@ const hlCount = (page: Page) => page.evaluate(() => (window as any).__guess.rend
 
 /** Drag down the plot area of a Vega-Lite view (its group's background), from fraction a to b of its height. */
 async function drag(page: Page, group: string, a: number, b: number) {
-  const box = (await page.locator(`.vega-body svg g.${group} path.background`).first().boundingBox())!;
+  const box = (await page.locator(".vega-body").last().locator(`svg g.${group} path.background`).first().boundingBox())!;   // the newest chart
   const x = box.x + Math.min(10, box.width / 2);
   await page.mouse.move(x, box.y + box.height * a);
   await page.mouse.down();
@@ -23,6 +23,15 @@ test("plotParallel draws a line per node and brushes on its axes select nodes, A
   // pointing at a line highlights its node
   await rules.nth(5).hover({ force: true });
   await expect.poll(() => hlCount(page)).toBe(1);
+  // its tooltip shows, but not while a button is down (dragging a box across the lines)
+  const tipShown = () => page.evaluate(() => !!document.querySelector("#vg-tooltip-element.visible"));
+  await expect.poll(tipShown).toBe(true);
+  const lb = (await rules.nth(5).boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(lb.x + lb.width / 2 + 1, lb.y + lb.height / 2, { steps: 2 });
+  await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2, { steps: 2 });
+  await expect.poll(tipShown).toBe(false);
+  await page.mouse.up();
   // a brush on the first axis (its lower half: low degrees)
   await drag(page, "concat_0_group", 0.5, 0.98);
   await expect(page.locator("#status")).toContainText(/selected by the chart's selection: \(degree >= /);
@@ -48,24 +57,33 @@ test("plotParallel draws a line per node and brushes on its axes select nodes, A
   const two = Number(await page.locator(".stdout").last().innerText());
   expect(two).toBeGreaterThan(0);
   expect(two).toBeLessThanOrEqual(one);
+  // right-clicking a box opens the selection menu for the brushed nodes: assign them to a variable
+  const ax = (await page.locator(".vega-body").last().locator("svg g.concat_2_group path.background").first().boundingBox())!;
+  await page.mouse.click(ax.x + ax.width / 2, ax.y + ax.height * 0.8, { button: "right" });
+  await expect(page.locator("#menu .menu-head")).toContainText(`(${two} nodes)`);
+  await page.locator("#menu button", { hasText: "Assign to variable" }).click();
+  await page.locator("dialog.ask-dialog input").fill("picked");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cell").last()).toContainText("picked =");
+  await run(page, "print(len(picked))");
+  await expect(page.locator(".stdout").last()).toHaveText(String(two));
   // each box stays on its own axis strip, narrower than the lines between axes
   const w = async (g: string) => (await page.locator(`.vega-body svg g.${g} path.background`).first().boundingBox())!.width;
   expect(await w("concat_0_group")).toBeLessThan(await w("concat_1_group"));
   if (process.env.SHOT) await page.locator(".vega-body").first().screenshot({ path: process.env.SHOT });
-  // a box dragged past an end of its axis keeps that end's nodes (bottom, then top)
-  const ax2 = (await page.locator(".vega-body svg g.concat_2_group path.background").first().boundingBox())!;
-  await page.mouse.dblclick(ax2.x + ax2.width / 2, ax2.y + ax2.height * 0.8);   // inside its box: clears it
-  await expect(page.locator("#status")).not.toContainText("pagerank >=");
-  const ax0 = (await page.locator(".vega-body svg g.concat_0_group path.background").first().boundingBox())!;
-  await page.mouse.dblclick(ax0.x + ax0.width / 2, ax0.y + ax0.height * 0.8);
-  await drag(page, "concat_0_group", 0.6, 1.1);
-  console.log("STATUS", await page.locator("#status").innerText());
-  await run(page, "print(all(n in sel for n in g.nodes if n.degree == min(g.nodes.degree)))");
-  await expect(page.locator(".stdout").last()).toHaveText("True");
-  await page.mouse.dblclick(ax0.x + ax0.width / 2, ax0.y + ax0.height * 0.8);
-  await drag(page, "concat_0_group", 0.3, -0.1);
-  await run(page, "print(all(n in sel for n in g.nodes if n.degree == max(g.nodes.degree)), len(sel) > 0)");
-  await expect(page.locator(".stdout").last()).toHaveText("True True");
+  // a box dragged past an end of its axis keeps that end's nodes (bottom, then top), on a fresh chart
+  const ends = async (a: number, b: number, which: string) => {
+    await run(page, "plotParallel(degree, pagerank, betweenness)");
+    await page.waitForTimeout(500);
+    const before = await page.locator("#status").innerText();
+    await drag(page, "concat_0_group", a, b);
+    await expect.poll(() => page.locator("#status").innerText()).not.toBe(before);
+    await expect(page.locator("#status")).toContainText("degree >=");
+    await run(page, `print(all(n in sel for n in g.nodes if n.degree == ${which}(g.nodes.degree)))`);
+    await expect(page.locator(".stdout").last()).toHaveText("True");
+  };
+  await ends(0.6, 1.1, "min");
+  await ends(0.3, -0.1, "max");
 });
 
 test("plotScatterMatrix draws every pair and a brush in a cell selects nodes", async ({ page }) => {

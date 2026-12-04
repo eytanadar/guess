@@ -133,7 +133,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                  "styles": view.styles, "pie": view.pie, "borderWidth": view.border_width,
                  "slides": getattr(view, "slides", []), "guides": view.guides, "guidesNote": view.guides_note,
                  "map": view.map, "raiseChanged": view.raise_changed, "drawings": view.drawings,
-                 "hoverFields": view.hover_fields, "multi": view.multi},
+                 "hoverFields": view.hover_fields, "multi": view.multi, "selStyle": view.sel_style, "hoverStyle": view.hover_style},
     }
     if subset:
         data["ranges"] = []
@@ -235,6 +235,8 @@ def load(session, data):
     view.drawings = [dict(x) for x in v.get("drawings", [])]
     view.guides_note = v.get("guidesNote", "")
     view.raise_changed = bool(v.get("raiseChanged", True))
+    view.sel_style = v.get("selStyle")
+    view.hover_style = v.get("hoverStyle")
     hf = v.get("hoverFields") or {}
     view.hover_fields = {"n": [str(x) for x in hf.get("n", [])], "e": [str(x) for x in hf.get("e", [])]}
     view.slides = [dict(s) for s in v.get("slides", []) if s.get("state") in g.states or s.get("camera")]

@@ -1733,3 +1733,73 @@ test("File → Sample graphs opens the main samples, and More… lists every bun
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+test("selectionStyle fades what isn't selected; onSelect runs your highlight and puts it back", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()\nselectionStyle(color=orange, width=3, dim=0.2, hideLabels=true)\n"
+    + "reds = len([n for n in g.nodes if n.color == red])\n"
+    + "def look(sel, rest):\n    sel.color = red\nonSelect(look)");
+  const box = (await page.locator("#graph canvas").boundingBox())!;
+  const at = (fx: number, fy: number) => [box.x + box.width * fx, box.y + box.height * fy] as const;
+  await page.keyboard.down("Shift");
+  await page.mouse.move(...at(0.005, 0.005));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.3, 0.5), { steps: 4 });
+  await page.mouse.move(...at(0.5, 0.995), { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  const fades = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const ids = [...r.nodes.keys()];
+    return { sel: r.selection.size, dim: ids.filter((i: number) => r.selFade(i) < 1).length, all: ids.length };
+  });
+  await expect.poll(async () => (await fades()).sel).toBeGreaterThan(0);
+  const f = await fades();
+  expect(f.dim).toBe(f.all - f.sel);                                      // everything else fades
+  await run(page, "print(len(sel), len([n for n in g.nodes if n.color == red]))");
+  const [n, red] = (await page.locator(".cell").last().locator(".cell-out").innerText()).trim().split(/\s+/);
+  expect(red).toBe(n);                                                    // onSelect painted the selection
+  await run(page, "select()\nprint(len([n for n in g.nodes if n.color == red]) == reds)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText(/^\[\]\s*True\s*$/);   // and put it back
+  expect((await fades()).dim).toBe(0);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("hoverStyle colours the highlight and fades the rest, keeping a node's neighbours", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()\nhoverStyle(color=yellow, width=4, dim=0.2)");
+  const state = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const ids = [...r.nodes.keys()];
+    return { color: r.hoverStyle.color, kept: ids.filter((i: number) => r.hlFade(i) === 1).length, all: ids.length };
+  });
+  // hover a node with neighbours, as the pointer does
+  await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const e = [...r.edges.values()].find((x: any) => x.s !== x.t);
+    r.highlight([e.s], []);
+  });
+  const s = await state();
+  expect(s.color).toBe(0xffff00);
+  expect(s.kept).toBeGreaterThanOrEqual(2);                 // the node and at least one neighbour
+  expect(s.kept).toBeLessThan(s.all);                       // the rest fade
+  await run(page, "hoverStyle(neighbors=false)");
+  await expect.poll(async () => (await state()).kept).toBe(1);
+  await page.evaluate(() => (window as any).__guess.renderer.highlight([], []));
+  expect((await state()).kept).toBe(s.all);                 // nothing highlighted: nothing faded
+  expect(await lastError(page)).toBeNull();
+});
+
+test("list fields: query by item, and hovering a printed list's items highlights who has them", async ({ page }) => {
+  await boot(page);
+  await run(page, "Node.fruit = []\nv1.fruit = ['plum', 'apple']\nv2.fruit = ['apple']\nv3.fruit = ['plum', 'kiwi']\nprint(v1.fruit)");
+  const out = page.locator(".cell").last().locator(".cell-out");
+  const hl = () => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size as number);
+  await out.locator(".grp .grp", { hasText: "plum" }).hover();
+  await expect.poll(hl).toBe(2);                                   // v1 and v3 have plums
+  await out.locator(".grp .grp", { hasText: "apple" }).hover();
+  await expect.poll(hl).toBe(2);                                   // v1 and v2 have apples
+  await run(page, "print(len(fruit == ['apple', 'plum']), len(fruit.hasAny('plum', 'apple')), len(fruit.hasAll('plum', 'apple')))");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("1 3 1");
+  expect(await lastError(page)).toBeNull();
+});

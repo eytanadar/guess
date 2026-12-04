@@ -39,10 +39,12 @@ def install(session):
                    + ", ".join(f"{_q(f.name)} {_SQL_TYPES.get(f.type, 'TEXT')}" for f in efields) + ")")
         nodes = g._nodes_list()
         edges = g._edges_list()
+        def cell(v):
+            return ",".join(map(str, v)) if isinstance(v, list) else v    # a list field: "a,b" (sqlite has no lists)
         db.executemany(f"INSERT INTO nodes VALUES ({','.join('?' * (len(nfields) + 1))})",
-                       ([n._name] + [f.get(n) for f in nfields] for n in nodes))
+                       ([n._name] + [cell(f.get(n)) for f in nfields] for n in nodes))
         db.executemany(f"INSERT INTO edges VALUES ({','.join('?' * (len(efields) + 4))})",
-                       ([e._id, e._n1._name, e._n2._name, int(e._directed)] + [f.get(e) for f in efields]
+                       ([e._id, e._n1._name, e._n2._name, int(e._directed)] + [cell(f.get(e)) for f in efields]
                         for e in edges))
         return db, nfields, efields
 

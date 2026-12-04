@@ -26,7 +26,7 @@ Commands can be called without parentheses when they take no arguments
 - [Layouts](#layouts) (36)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (46)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (49)
 - [Styles and visual mappings](#styles-and-visual-mappings) (14)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (8)
@@ -4081,6 +4081,17 @@ hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
 field both have, such as color); hoverFields() goes back to labels
 only. View → Hover fields… picks them from a list.
 
+### `hoverStyle(color=None, width=None, dim=None, neighbors=None)`
+
+hoverStyle() sets how the highlight shows when you point at a node
+or edge (in the graph, or in the console, a table or a chart):
+color= and width= (pixels) for its outline; dim= the opacity, 0-1, of
+everything else while something is highlighted (dim=true: 0.15);
+neighbors=false fades a node's own edges and neighbours too (they
+stay bright by default). Settings not given keep their values;
+hoverStyle() with none goes back to the default. Display only.
+vf.defaultNodeHighlights(false) turns the graph's hover highlight off.
+
 ### `labelFont(family=None, weight=None)`
 
 labelFont("Georgia") draws labels (and drawText) in another font:
@@ -4111,6 +4122,21 @@ A legend box on the display. ``l = Legend(); l.add(bob, "managers")``.
 Legend(field[, title]) explains the current colours by a field, as legendFor does.
 
 Entries snapshot the look of the node, edge or hull at the time they are added.
+
+### `onSelect(fn=None)`
+
+onSelect(fn) runs fn(sel, rest) each time the selection changes:
+sel the selected nodes, rest the others. Whatever it changes (colours,
+sizes, labels, visibility...) is put back before the next run and when
+the selection is cleared, so it reads as a highlight:
+    def look(sel, rest):
+        sel.color = red
+        rest.labelvisible = false
+    onSelect(look)
+A value something else changed meanwhile is left alone. onSelect() (or
+onSelect(None)) stops it and puts things back. The changes aren't undo
+steps, but a session saved while something is selected keeps them.
+For outline colours and fading, selectionStyle() is faster.
 
 ### `optimizeLabels(seconds=2)`
 
@@ -4160,6 +4186,17 @@ select(seq) selects these nodes on the display (edges select their
 endpoints) and binds them to `sel`, as a box, lasso or shift-click does;
 select() clears the selection. On the display: shift-drag draws a box,
 alt-drag a lasso, shift-click adds or removes one node.
+
+### `selectionStyle(color=None, width=None, dim=None, hideLabels=None)`
+
+selectionStyle() sets how the selection shows (display only: no
+node or edge changes). color= and width= (pixels) for the outline
+round selected nodes; dim= the opacity, 0-1, of everything not
+selected while something is (dim=true: 0.15; edges stay bright when
+both ends are selected); hideLabels=true hides the labels of nodes
+not selected. Settings not given keep their values; selectionStyle()
+with none goes back to the default (a blue outline, nothing faded).
+For anything else, onSelect() runs your own code.
 
 ### `setBackgroundImage(source, x=0, y=0)`
 
@@ -6002,6 +6039,27 @@ labelPlacement('particles')
 
 ```python
 optimizeLabels(2)
+```
+
+**Fade what isn't selected**
+
+```python
+selectionStyle(color=orange, width=3, dim=0.15)
+```
+
+**Fade the rest while pointing**
+
+```python
+hoverStyle(color=yellow, dim=0.15)
+```
+
+**Your own selection highlight**
+
+```python
+def look(sel, rest):
+    sel.color = red
+    rest.labelvisible = false
+onSelect(look)
 ```
 
 **Labels that stay readable when zooming**

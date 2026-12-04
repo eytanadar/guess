@@ -185,7 +185,8 @@ _session = None   # set by install() (custom formats render through it)
 
 def render(session, value, origin=None, fmt=None, obj=None, attr=None):
     """The output segment for value (see the module docstring)."""
-    scalar = isinstance(value, (str, int, float, bool))
+    from .model import ValueList
+    scalar = isinstance(value, (str, int, float, bool, ValueList))      # a list field's value links like one
     kind = "fieldvalue" if obj is not None and scalar else kind_of(value)
     if kind != "fieldvalue":
         obj = attr = None

@@ -289,6 +289,8 @@ class View:
         self.border_width = 0.75
         self.raise_changed = True   # a node or edge whose appearance changes is drawn on top
         self.hover_fields = {"n": [], "e": []}   # fields the hover tooltip shows at once (hoverFields)
+        self.sel_style = None       # selectionStyle(): {"color", "width", "dim", "hideLabels"}; None = the default
+        self.hover_style = None     # hoverStyle(): {"color", "width", "dim", "neighbors"}; None = the default
         self._next = 1
         self.dirty = True
         self.version = 0
@@ -356,7 +358,8 @@ class View:
                 "map": self.map, "density": self.density, "multi": self.multi, "raise_changed": self.raise_changed,
                 "drawings": [dict(d) for d in self.drawings],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
-                "hover_fields": {k: list(v) for k, v in self.hover_fields.items()}}
+                "hover_fields": {k: list(v) for k, v in self.hover_fields.items()},
+                "sel_style": self.sel_style, "hover_style": self.hover_style}
 
     def restore(self, snap):
         self.hulls = {}
@@ -390,6 +393,8 @@ class View:
             self.messages[m._id] = m
         self.raise_changed = snap.get("raise_changed", True)
         self.hover_fields = {k: list(v) for k, v in snap.get("hover_fields", {"n": [], "e": []}).items()}
+        self.sel_style = snap.get("sel_style")
+        self.hover_style = snap.get("hover_style")
         self.session.emit({"type": "slides", "slides": [{"note": s["note"]} for s in self.slides], "index": None})
         for n in self.session.graph._nodes_list():
             self.session.graph._mark(n)
@@ -415,7 +420,7 @@ class View:
                 "curvature": self.curvature, "edgeColor": self.edge_color, "directedStyle": self.directed,
                 "labels": dict(self.labels), "styles": list(self.styles),
                 "pie": [colors.to_rgba_int(c)[0] for c in self.pie["colors"]] if self.pie else None,
-                "borderWidth": self.border_width, "raiseChanged": self.raise_changed,
+                "borderWidth": self.border_width, "raiseChanged": self.raise_changed, "selStyle": self.sel_style, "hoverStyle": self.hover_style,
                 "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,
                 "density": densitymap.record(self.session, self.density),
@@ -901,6 +906,108 @@ def install(session):
         session.emit({"type": "select", "nodes": ids})
         return session.ns["sel"]
 
+    def _look(old, color, width, dim, flag, on):
+        """selectionStyle/hoverStyle settings: the old ones updated; all None = the default (None)."""
+        if all(x is None for x in (color, width, dim, on)):
+            return None
+        st = dict(old or {})
+        if color is not None:
+            st["color"] = colors.to_rgba_int(color)[0]
+        if width is not None:
+            if float(width) <= 0:
+                raise GuessError("width is the outline's width in pixels, e.g. 3")
+            st["width"] = float(width)
+        if dim is not None:
+            d = 0.15 if dim is True else 1.0 if dim is False else float(dim)
+            if not 0 <= d <= 1:
+                raise GuessError("dim is the opacity of the rest, from 0 (hidden) to 1 (no fading)")
+            st["dim"] = d
+        if on is not None:
+            st[flag] = bool(on)
+        return st
+
+    def selectionStyle(color=None, width=None, dim=None, hideLabels=None):
+        """selectionStyle() sets how the selection shows (display only: no
+        node or edge changes). color= and width= (pixels) for the outline
+        round selected nodes; dim= the opacity, 0-1, of everything not
+        selected while something is (dim=true: 0.15; edges stay bright when
+        both ends are selected); hideLabels=true hides the labels of nodes
+        not selected. Settings not given keep their values; selectionStyle()
+        with none goes back to the default (a blue outline, nothing faded).
+        For anything else, onSelect() runs your own code."""
+        view.sel_style = _look(view.sel_style, color, width, dim, "hideLabels", hideLabels)
+        view.changed()
+
+    def hoverStyle(color=None, width=None, dim=None, neighbors=None):
+        """hoverStyle() sets how the highlight shows when you point at a node
+        or edge (in the graph, or in the console, a table or a chart):
+        color= and width= (pixels) for its outline; dim= the opacity, 0-1, of
+        everything else while something is highlighted (dim=true: 0.15);
+        neighbors=false fades a node's own edges and neighbours too (they
+        stay bright by default). Settings not given keep their values;
+        hoverStyle() with none goes back to the default. Display only.
+        vf.defaultNodeHighlights(false) turns the graph's hover highlight off."""
+        view.hover_style = _look(view.hover_style, color, width, dim, "neighbors", neighbors)
+        view.changed()
+
+    hook = {"fn": None, "made": []}      # onSelect: its function, and what it changed: (element, field, before, after)
+
+    def _undo_hook():
+        """Put back what the onSelect function changed, where nothing has changed it since."""
+        for el, fname, before, after in reversed(hook["made"]):
+            try:
+                if getattr(el, fname) == after:
+                    setattr(el, fname, before)
+            except Exception:  # noqa: BLE001 - the element (or field) is gone
+                pass
+        hook["made"] = []
+
+    def _run_hook(_ids=None):
+        fn = hook["fn"]
+        had = bool(hook["made"])
+        _undo_hook()
+        g = session.graph
+        sel = session.ns.get("sel") or ()
+        if fn is None or not sel:
+            if had:
+                session.flush()
+            return
+        chosen = {n._id for n in sel}
+        elems = g._nodes_list() + g._edges_list()
+        before = [dict(e._vals) for e in elems]
+        try:
+            fn(GSet(sel, "selection"), GSet((n for n in g._nodes_list() if n._id not in chosen), "not selected"))
+        except Exception as e:  # noqa: BLE001 - the user's function: report, keep the selection
+            session.emit({"type": "error", "text": f"onSelect: {type(e).__name__}: {e}", "summary": f"onSelect: {e}"})
+        made = []
+        for el, old in zip(elems, before):
+            if el._vals != old:
+                schema = g.node_schema if isinstance(el, Node) else g.edge_schema
+                for fname in set(old) | set(el._vals):
+                    if fname in schema and old.get(fname, schema[fname].default) != el._vals.get(fname, schema[fname].default):
+                        made.append((el, fname, old.get(fname, schema[fname].default), el._vals.get(fname, schema[fname].default)))
+        hook["made"] = made
+        session.flush()
+
+    def onSelect(fn=None):
+        """onSelect(fn) runs fn(sel, rest) each time the selection changes:
+        sel the selected nodes, rest the others. Whatever it changes (colours,
+        sizes, labels, visibility...) is put back before the next run and when
+        the selection is cleared, so it reads as a highlight:
+            def look(sel, rest):
+                sel.color = red
+                rest.labelvisible = false
+            onSelect(look)
+        A value something else changed meanwhile is left alone. onSelect() (or
+        onSelect(None)) stops it and puts things back. The changes aren't undo
+        steps, but a session saved while something is selected keeps them.
+        For outline colours and fading, selectionStyle() is faster."""
+        if fn is not None and not callable(fn):
+            raise GuessError("onSelect takes a function of (sel, rest), e.g. def look(sel, rest): sel.color = red")
+        hook["fn"] = fn
+        _run_hook()
+
+    session.select_hook = _run_hook
     session.set_selection([])
 
     collecting = {"name": None}
@@ -1054,7 +1161,7 @@ def install(session):
                setDisplayBackground, getDisplayBackground, setBackgroundImage,
                removeBackgroundImage, overrideArrowLength, overrideArrowWidth, curvedEdges,
                setEdgeColorMode, directedEdges, labelOutlines, labelFont, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
-               labelPlacement, constantLabelSize, optimizeLabels, excentricLens, fisheyeLens, select):
+               labelPlacement, constantLabelSize, optimizeLabels, selectionStyle, hoverStyle, onSelect, excentricLens, fisheyeLens, select):
         reg(fn.__name__, fn)
     # Legend()/GradientLegend() are constructors: don't auto-call on a bare name
     session._bind("Legend", make_legend, kind="command")

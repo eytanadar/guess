@@ -732,6 +732,34 @@ Two sets are equal when they hold the same members, in any order, and
 `a + b` is their union, like `a | b`. A query's set is a snapshot: change
 the data and run the query again to see the new members.
 
+**List fields.** A field can hold a list of values per node or edge, such
+as the fruit each person likes. Make one with `Node.fruit = []` (or
+`addNodeField('fruit', LIST)`), then give nodes their lists:
+
+```python
+Node.fruit = []
+v1.fruit = ['plum', 'apple']
+v2.fruit = ['apple']
+v3.fruit = 'plum, kiwi'                  # text is split at the commas
+
+fruit == 'plum'                          # who has plums (and maybe more)
+fruit != 'plum'                          # who doesn't
+fruit == ['apple', 'plum']               # exactly these, in any order
+fruit.hasAny('plum', 'apple')            # plums, apples or both
+fruit in ('plum', 'apple')               # the same
+fruit.hasAll('plum', 'apple')            # both
+(fruit == 'plum') & (fruit == 'apple')   # the same
+fruit like 'ki%'                         # any item matching the pattern
+```
+
+Printing a list value links it like any other value: in `print(v1.fruit)`,
+pointing at `'plum'` highlights everyone with plums, and pointing at the
+brackets highlights everyone with exactly that list. A list value can't be
+changed in place (`v1.fruit.append('fig')` is an error, since it would
+slip past undo); assign a new one instead: `v1.fruit = v1.fruit + ['fig']`.
+Items are text, numbers or true/false. Lists are kept in saved sessions;
+exports (GDF, GraphML, GEXF) and `sql()` write them as text, `plum,apple`.
+
 Colour fields compare colours, not spellings: `color == red`,
 `color == 'red'` and `color == '#FF0000'` find the same nodes, and
 `groupBy(color)` puts every spelling of a colour in one group.
@@ -892,6 +920,9 @@ sel.color = orange
 center(sel)
 select()                       # clear it
 ```
+
+How the selection and the hover highlight look (outline colours, fading the
+rest, your own highlight code) is up to you: see section 13.6.
 
 ## 5.5 The data table
 
@@ -1653,7 +1684,11 @@ grouped by: a `count()` bar for `dept == 'dept1'`, or a bin for
 `(degree >= 4) & (degree < 6)`. Selections you add with Altair link too:
 dragging an `alt.selection_interval()` brush highlights the nodes inside it,
 and selects them when you stop. A point selection on a field (a clickable
-legend) does the same for the values chosen.
+legend) does the same for the values chosen. Drag inside a brush to move it.
+The brushed nodes are the selection like any other (`sel`): right-click
+anywhere in the chart off the marks (on a brush, an axis, the background)
+for the same menu as a selection in the graph: assign them to a variable,
+paint them, hide their labels. Tooltips wait while you drag.
 
 `showChart(chart, title)` shows a chart from inside a script or function.
 Running the same cell again redraws its chart in place. Altair charts can be
@@ -2082,8 +2117,11 @@ published papers:
   with the best modularity; `convolutionClusters(field)` splits a numeric
   field at the valleys of its smoothed histogram.
 - Charts: `plotParallel(degree, pagerank, betweenness)` (parallel
-  coordinates; drag along axes to select) and `plotScatterMatrix(...)`
-  (every pair of fields; drag a box in any cell to select).
+  coordinates: drag along an axis to draw a box, drag the box to move it;
+  only lines through every box keep their colour, and those nodes are
+  selected; double-click a box to clear it) and `plotScatterMatrix(...)`
+  (every pair of fields; drag a box in any cell to select). Right-click a
+  box for the selection menu.
 - Files: `makeFromBibTeX(file)` (co-authors; `mode="papers"` for papers and
   authors), `makeFromTGF(file)`, `makeFromMatrix(file)` (a bare numeric
   adjacency matrix), `makeFromFolder(".")` (your files as a tree).
@@ -2968,8 +3006,11 @@ slide along their edge), are placed to avoid other labels, nodes and edges:
   labels off edges best.
 - `optimizeLabels(2)` polishes the positions by simulated annealing for two
   seconds and keeps the result (until the graph is replaced or the method
-  changes). The status bar reports how much it improved. Use it before
-  exporting a figure.
+  changes). Labels at the default `right` become `outside` first, so a label
+  lying on an edge moves to a clear side when there is one (right is still
+  preferred); labels you put `left`, `above` and so on stay. The status bar
+  reports how much it improved; *View → Labels and tooltips → Place labels to
+  avoid overlaps* runs it. Use it before exporting a figure.
 - `constantLabelSize()` keeps labels the same size on screen as you zoom.
   Each label appears once there is room for it and stays as you zoom further
   in, so zooming in reveals more labels. `constantLabelSize(size=14)` sets
@@ -3189,6 +3230,49 @@ item.menuEvent = paintRed
 
 `EdgeEditorPopup` adds to the edge menu and `GraphElementPopup` to both. When
 several things are selected, the function receives the selection.
+
+## 13.6 How the selection and the hover highlight look
+
+`selectionStyle()` and `hoverStyle()` change how the selection and the
+hover highlight are drawn. They change only the display, not your nodes'
+colours or sizes. Both can be undone and are saved with the session.
+
+```python
+selectionStyle(color=orange, width=3)   # the outline round selected nodes
+selectionStyle(dim=0.15)                # fade everything not selected
+selectionStyle(hideLabels=true)         # and hide its labels
+hoverStyle(color=yellow, dim=0.15)      # fade the rest while pointing at something
+hoverStyle(neighbors=false)             # ... the hovered node's neighbours too
+selectionStyle()                        # back to the defaults
+hoverStyle()
+```
+
+`dim` is the opacity of the rest, from 0 (hidden) to 1 (no fading);
+`dim=true` means 0.15. Settings you leave out keep their values. An edge
+stays bright when both its ends are selected. By default a hovered node's
+own edges and neighbours stay bright too. The hover highlight is the same one
+you see when pointing at nodes in the console, a table or a chart, so the
+fading follows those as well.
+
+For anything else, `onSelect(fn)` runs your own function each time the
+selection changes, with the selected nodes and the rest:
+
+```python
+def look(sel, rest):
+    sel.color = red
+    sel.labelvisible = true
+    rest.labelvisible = false
+
+onSelect(look)
+```
+
+What the function changes is put back before it runs again and when the
+selection is cleared, so it behaves like a highlight. A value that something
+else changed in the meantime is left alone. `onSelect()` stops it and puts
+things back. Unlike `selectionStyle`, these are real changes to the nodes:
+they aren't undo steps, and a session saved while something is selected
+keeps them. If the function fails, the console says so and its partial
+changes are put back.
 
 \newpage
 

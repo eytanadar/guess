@@ -13,8 +13,8 @@ LINE = ["solid", "dashed", "dotted"]
 EPIDEMIC = ["SI", "SIR", "SIS", "SIRS", "SEIR", "cascade", "threshold"]
 
 FIXED = {
-    "addNodeField.type": ["VARCHAR", "INTEGER", "DOUBLE", "BOOLEAN"],
-    "addEdgeField.type": ["VARCHAR", "INTEGER", "DOUBLE", "BOOLEAN"],
+    "addNodeField.type": ["VARCHAR", "INTEGER", "DOUBLE", "BOOLEAN", "LIST"],
+    "addEdgeField.type": ["VARCHAR", "INTEGER", "DOUBLE", "BOOLEAN", "LIST"],
     "bestLayout.weights": None,                       # filled from layoutquality.METRICS below
     "bundleEdges.method": ["mingle", "fdeb"],
     "collapseMotifs.kind": ["fan", "connector", "clique"],
@@ -89,6 +89,10 @@ FIXED = {
     "walkDistance.method": ["commute", "resistance"],
     "makeFromBibTeX.mode": ["coauthor", "papers"],
     "forbidLayout.margin": [0, 2, 5, 10, 20],
+    "selectionStyle.dim": [0.05, 0.15, 0.3, 0.5, 1],
+    "selectionStyle.width": [1, 2, 3, 5],
+    "hoverStyle.dim": [0.05, 0.15, 0.3, 0.5, 1],
+    "hoverStyle.width": [1, 2.5, 4, 6],
     "alignNodes.side": ["left", "right", "center", "top", "bottom", "middle"],
     "distributeNodes.axis": ["x", "y"],
     "makeFromURL.format": None,                       # filled from the loaders' extensions below

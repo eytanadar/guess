@@ -16,12 +16,14 @@ STRING = "VARCHAR"
 INT = "INTEGER"
 DOUBLE = "DOUBLE"
 BOOL = "BOOLEAN"
+LIST = "LIST"
 
 _TYPE_ALIASES = {
     "varchar": STRING, "string": STRING, "str": STRING, "longvarchar": STRING, "text": STRING,
     "int": INT, "integer": INT, "tinyint": INT, "smallint": INT, "bigint": INT,
     "double": DOUBLE, "float": DOUBLE, "real": DOUBLE, "decimal": DOUBLE, "numeric": DOUBLE,
     "boolean": BOOL, "bool": BOOL, "bit": BOOL,
+    "list": LIST, "array": LIST,
 }
 
 
@@ -34,6 +36,8 @@ def normalize_type(t):
         return DOUBLE
     if t in (bool,):
         return BOOL
+    if t in (list, tuple):
+        return LIST
     s = str(t).strip().lower()
     s = s.split("(")[0]
     if s in _TYPE_ALIASES:
@@ -41,9 +45,45 @@ def normalize_type(t):
     raise ValueError(f"unsupported field type: {t!r}")
 
 
+class ValueList(list):
+    """A list field's value: reads like a list, but can't be changed in place
+    (that would bypass undo and the display); assign a new list instead."""
+    __slots__ = ()
+
+    def __hash__(self):
+        return hash(tuple(self))
+
+    def _frozen(self, *a, **k):
+        raise GuessError("a list field's value can't be changed in place; assign a new one, "
+                         "e.g. n.fruit = n.fruit + ['kiwi']")
+
+    append = extend = insert = remove = pop = clear = sort = reverse = __setitem__ = __delitem__ = _frozen
+    __iadd__ = __imul__ = _frozen
+
+    def __add__(self, other):
+        return list(self) + list(other)
+
+
+def _as_items(value):
+    """A list field's value: from a list, tuple, set, or text (comma-separated)."""
+    if isinstance(value, str):
+        items = [x.strip() for x in value.split(",")]
+        items = [x for x in items if x]
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        items = list(value)
+    else:
+        items = [value]
+    for x in items:
+        if not isinstance(x, (str, int, float, bool)):
+            raise TypeError("list fields hold text, numbers and true/false")
+    return ValueList(items)
+
+
 def coerce(ftype, value):
     if value is None:
         return None
+    if ftype == LIST:
+        return value if isinstance(value, ValueList) else _as_items(value)
     if ftype == STRING:
         if isinstance(value, (list, tuple)):
             return ",".join(str(x) for x in value)     # [12, 21, 12] -> "12,21,12" (pieChart reads it)
@@ -695,6 +735,8 @@ class Field:
     # queries --------------------------------------------------------------
     def _query(self, sym, other):
         _no_formatted(f"{self.name} {sym}", other)
+        if self.type == LIST and not isinstance(other, Field):
+            return self._list_query(sym, other)
         op = _OPS[sym]
         out = GSet(annotation=f"{self.name} {sym} {_fmt(other)}")
         if isinstance(other, Field):
@@ -761,6 +803,46 @@ class Field:
         from .states import field_in_state
         return field_in_state(self, state)
 
+    def _list_query(self, sym, other):
+        """A list field: == a list is the same items (any order); == one value
+        is having it; != the opposite."""
+        if sym not in ("==", "!="):
+            raise GuessError(f"{self.name} holds lists: compare with == or != "
+                             f"(or use {self.name}.hasAny(...) / {self.name}.hasAll(...))")
+        if isinstance(other, (list, tuple, set, frozenset)):
+            want = _key_set(other)
+            test = lambda v: v is not None and _key_set(v) == want   # noqa: E731
+        else:
+            test = lambda v: v is not None and other in v           # noqa: E731
+        out = GSet(annotation=f"{self.name} {sym} {_fmt(list(other) if isinstance(other, (tuple, set, frozenset)) else other)}")
+        for e in self.elements():
+            if test(self.get(e)) == (sym == "=="):
+                out.append(e)
+        return out
+
+    def _items_query(self, values, need_all):
+        if self.type != LIST:
+            raise GuessError(f"{self.name} isn't a list field (make one with {'Node' if self.kind == NODE else 'Edge'}.name = [])")
+        if len(values) == 1 and isinstance(values[0], (list, tuple, set, frozenset, GSet)):
+            values = tuple(values[0])
+        shown = ", ".join(_fmt(v) for v in values)
+        out = GSet(annotation=f"{self.name}.{'hasAll' if need_all else 'hasAny'}({shown})")
+        for e in self.elements():
+            v = self.get(e) or ()
+            if (all if need_all else any)(w in v for w in values):
+                out.append(e)
+        return out
+
+    def hasAny(self, *values):
+        """``fruit.hasAny('plum', 'apple')``: the elements whose list field has
+        at least one of these values."""
+        return self._items_query(values, False)
+
+    def hasAll(self, *values):
+        """``fruit.hasAll('plum', 'apple')``: the elements whose list field has
+        every one of these values (and maybe others)."""
+        return self._items_query(values, True)
+
     def find(self, value):
         """``dept.find('eng')``: the elements whose value is 'eng' (the same
         as ``dept == 'eng'``)."""
@@ -778,6 +860,8 @@ class Field:
         _no_formatted(f"{self.name} in", values)
         if isinstance(values, (str, Field)) or not hasattr(values, "__iter__"):
             values = [values]
+        if self.type == LIST:                  # a list field: having any of them
+            return self.hasAny(*values)
         want = [_query_value(self, v) for v in values]
         shown = ", ".join(_fmt(v) for v in values)
         out = GSet(annotation=f"{self.name} in ({shown})")
@@ -794,9 +878,17 @@ class Field:
         out = GSet(annotation=f"{self.name} like {pattern!r}")
         for e in self.elements():
             v = self.get(e)
-            if v is not None and rx.fullmatch(str(v)):
+            if self.type == LIST:              # a list field: any of its items
+                if v and any(rx.fullmatch(str(x)) for x in v):
+                    out.append(e)
+            elif v is not None and rx.fullmatch(str(v)):
                 out.append(e)
         return out
+
+
+def _key_set(values):
+    """A list's items as a set, for comparing lists in any order (1 and 1.0 alike)."""
+    return frozenset(values)
 
 
 def as_field(graph, f, what="this", kinds=(NODE, EDGE)):
@@ -985,10 +1077,14 @@ def _default_for(value):
         return "0"
     if isinstance(value, float):
         return "0.0"
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return "[]"
     return "''"
 
 
 def _infer_type(value):
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return LIST
     if isinstance(value, bool):
         return BOOL
     if isinstance(value, int):

@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
 from . import ranges
-from .model import scatter_position, NODE, BOOL, DOUBLE, INT, STRING, GuessError, coerce
+from .model import scatter_position, NODE, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce
 
 # --------------------------------------------------------------------------
 # Pajek
@@ -433,7 +433,7 @@ def _set_data(elem, field, text):
         pass
 
 
-_GML_OUT = {STRING: "string", INT: "int", DOUBLE: "double", BOOL: "boolean"}
+_GML_OUT = {STRING: "string", INT: "int", DOUBLE: "double", BOOL: "boolean", LIST: "string"}   # lists as "a,b"
 
 
 def write_graphml(graph):
@@ -468,7 +468,7 @@ def write_graphml(graph):
 def _xml_val(v):
     if isinstance(v, bool):
         return "true" if v else "false"
-    return str(v)
+    return ",".join(map(str, v)) if isinstance(v, list) else str(v)
 
 
 # --------------------------------------------------------------------------

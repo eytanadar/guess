@@ -1,7 +1,7 @@
 """Runtime helpers that compiled Gython code calls (see compiler.py)."""
 import operator
 
-from .model import Edge, Field, GSet, GuessError, Node, _like_regex, elements_of
+from .model import Edge, Field, GSet, GuessError, Node, ValueList, _like_regex, elements_of
 
 _AUG = {
     "Add": operator.add, "Sub": operator.sub, "Mult": operator.mul, "Div": operator.truediv,
@@ -249,7 +249,7 @@ def gfield(o, name):
     """``n.dept`` inside print() or an f-string: a FieldRead when it is a
     plain field value of one node or edge, otherwise just the value."""
     v = ggetattr(o, name)
-    if isinstance(o, (Node, Edge)) and isinstance(v, (str, int, float)) and not isinstance(v, bool):
+    if isinstance(o, (Node, Edge)) and isinstance(v, (str, int, float, ValueList)) and not isinstance(v, bool):
         return FieldRead(o, name, v)
     return v
 

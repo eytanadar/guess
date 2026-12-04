@@ -798,6 +798,9 @@ class Session:
         """The display's selection (box/lasso/shift-click) as the variable `sel`."""
         g = self.graph
         self.ns["sel"] = GSet((n for n in map(g.node_by_id, ids) if n is not None), "selection")
+        hook = getattr(self, "select_hook", None)
+        if hook is not None:
+            hook()                            # onSelect(): put back the last highlight, run the new one
         if self.gui.bound or self.gui.bound_charts:
             self.gui.refresh_bound()          # live labels that show the selection
         return len(self.ns["sel"])
@@ -2034,6 +2037,8 @@ def _value_seg(obj, name, value, text=None):
     from .model import NODE, EDGE
     if not isinstance(obj, (Node, Edge)) or name.startswith("_") or value is None:
         return None
+    if isinstance(value, list):
+        return _list_value_seg(obj, name, value)
     if not isinstance(value, (str, int, float, bool)):
         return None
     g = obj._g
@@ -2058,6 +2063,31 @@ def _value_seg(obj, name, value, text=None):
         shown["t"] = text
     shown = shown or (_safe_repr(value) if text is None else text)
     return {"g": [shown], "a": q, "q": q, "x": [[k, x._id] for x in members[:MAX_EXTRA]]}
+
+
+def _list_value_seg(obj, name, value):
+    """A list field's value: each item linked to the elements that have it
+    (fruit == 'plum'), the whole list to those with the same items."""
+    from .model import NODE, EDGE, LIST
+    g = obj._g
+    kind = NODE if isinstance(obj, Node) else EDGE
+    f = (g.node_schema if kind == NODE else g.edge_schema).get(name)
+    if f is None or f.type != LIST:
+        return None
+    qname = name if kind == NODE or name not in g.node_schema else f"Edge.{name}"
+    k = "n" if kind == NODE else "e"
+
+    def link(q, members, parts):
+        return {"g": parts, "a": q, "q": q, "x": [[k, x._id] for x in members[:MAX_EXTRA]]}
+    parts = ["["]
+    for i, item in enumerate(value):
+        if i:
+            parts.append(", ")
+        members = f == item
+        parts.append(link(f"{qname} == {item!r}", members, [_safe_repr(item)]) if members else _safe_repr(item))
+    parts.append("]")
+    q = f"{qname} == {list(value)!r}"
+    return link(q, f == list(value), parts)
 
 
 def _group_label(value, inner=False):
