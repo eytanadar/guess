@@ -1,0 +1,443 @@
+<title>GUESS beside networkx and igraph</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one column of tasks; each task is a pair of code panels (library | GUESS) with a line count on each. */
+:root {
+  --bg: #f6f7fb; --panel: #ffffff; --ink: #1b2233; --muted: #5d6680; --rule: #dde1ec;
+  --accent: #3f6fd8;          /* GUESS's default node colour, cornflowerblue, darkened to read as text */
+  --accent-soft: #e6edfc;
+  --edge: #b89a00;            /* GUESS's default edge colour, dandelion, darkened */
+  --code-bg: #f0f2f8; --kw: #8a3ca8; --str: #2f7d4a; --com: #8a90a3; --num: #b2532b;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151d; --panel: #1a1f2a; --ink: #e4e8f2; --muted: #9aa3b8; --rule: #2c3342;
+  --accent: #7fa4f4; --accent-soft: #1f2a44; --edge: #e8d44d;
+  --code-bg: #151a24; --kw: #d39cf0; --str: #8fd3a2; --com: #6f7790; --num: #f0a57c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151d; --panel: #1a1f2a; --ink: #e4e8f2; --muted: #9aa3b8; --rule: #2c3342;
+  --accent: #7fa4f4; --accent-soft: #1f2a44; --edge: #e8d44d;
+  --code-bg: #151a24; --kw: #d39cf0; --str: #8fd3a2; --com: #6f7790; --num: #f0a57c; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 56px }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2 }
+h1 { font-size: clamp(30px, 4.2vw, 46px); font-weight: 700; letter-spacing: -0.01em }
+h2 { font-size: 24px; font-weight: 700 }
+h3 { font-size: 19px; font-weight: 700 }
+p { margin: 0; max-width: 68ch }
+code { font-family: var(--mono); font-size: 0.9em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px }
+a { color: var(--accent) }
+
+header { display: grid; gap: 16px }
+.eyebrow { font: 600 12px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted) }
+.lede { font-size: 17px; color: var(--muted) }
+.dots { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent) }
+.seg { width: 28px; height: 2px; background: var(--edge) }
+
+/* summary table */
+.summary { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel) }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; min-width: 560px }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule) }
+tr:last-child td { border-bottom: 0 }
+th { font: 600 12px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted) }
+td.n { text-align: right; width: 92px } th.n { text-align: right }
+td.g { color: var(--accent); font-weight: 600 }
+td a { color: inherit; text-decoration: none } td a:hover { text-decoration: underline }
+.bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--rule); vertical-align: middle; margin-right: 8px }
+td.g .bar { background: var(--accent) }
+
+/* setup */
+.setup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+.setup > div { display: grid; gap: 8px; align-content: start; min-width: 0 }
+.setup h3 { font-size: 15px }
+
+/* tasks */
+.task { display: grid; gap: 14px; scroll-margin-top: 20px }
+.task-head { display: grid; gap: 6px }
+.shows { color: var(--muted) }
+.pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; overflow: hidden }
+.panel.guess { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset }
+.bar-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 6px; border-bottom: 1px solid var(--rule) }
+.tabs { display: flex; gap: 4px }
+.tabs button, .label { font: 600 13px var(--body); border: 0; background: none; color: var(--muted); padding: 5px 10px; border-radius: 6px }
+.tabs button { cursor: pointer }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink) }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.label { color: var(--accent) }
+.count { font: 500 12px var(--body); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums }
+pre { margin: 0; padding: 14px 16px; overflow-x: auto; background: var(--code-bg); font: 13px/1.6 var(--mono); tab-size: 4 }
+.note { font-size: 14px; color: var(--muted); max-width: none }
+.k { color: var(--kw) } .s { color: var(--str) } .c { color: var(--com); font-style: italic } .d { color: var(--num) }
+
+/* closing */
+.extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px }
+.extras > div { display: grid; gap: 6px; min-width: 0 }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--rule); padding-top: 16px }
+
+@media (max-width: 820px) {
+  .pair, .setup, .extras { grid-template-columns: minmax(0, 1fr) }
+}
+@media (prefers-reduced-motion: no-preference) { .tabs button { transition: background .15s } }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">GUESS · the Graph Exploration System</span>
+    <h1>Twelve tasks in networkx, igraph and GUESS</h1>
+    <p class="lede">networkx and igraph are libraries: you compute, then draw a picture. GUESS is a live view with a small
+      language on top. A query is a set, setting a field on a set sets it on every member, and the graph on screen changes
+      as each line runs. These are the same tasks written all three ways, on the same graph.</p>
+    <div class="dots"><span class="dot"></span><span class="seg"></span><span class="dot"></span>
+      <span>Each task’s code was run on the GUESS sample graph: 402 employees and the 725 links between them.</span></div>
+  </header>
+
+  <section class="summary" aria-label="Lines of code per task">
+    <table>
+      <thead><tr><th>Task</th><th class="n">networkx</th><th class="n">igraph</th><th class="n">GUESS</th></tr></thead>
+      <tbody id="summary"></tbody>
+    </table>
+  </section>
+
+  <section class="setup" aria-label="Setup each column assumes">
+    <div><h3>networkx assumes</h3><pre id="setup-nx"></pre></div>
+    <div><h3>igraph assumes</h3><pre id="setup-ig"></pre></div>
+    <div><h3>GUESS assumes</h3><pre id="setup-guess"></pre></div>
+  </section>
+
+  <div id="tasks" style="display:grid;gap:56px"></div>
+
+  <section style="display:grid;gap:20px">
+    <h2>What the line counts leave out</h2>
+    <div class="extras">
+      <div><h3>The answer is on screen</h3><p class="note">GUESS has no draw step. Each line changes the graph in place, so
+        you look, adjust and look again without rebuilding a figure.</p></div>
+      <div><h3>Output points back at the graph</h3><p class="note">Printing a set lists its members, and pointing at one lights
+        it up in the graph. Printed values link the same way: in <code>print(v1.fruit)</code>, pointing at
+        <code>'plum'</code> highlights everyone with plums.</p></div>
+      <div><h3>Every line can be undone</h3><p class="note">Each command is one step. <code>undo()</code> or Cmd/Ctrl+Z puts colours,
+        sizes, visibility and layouts back.</p></div>
+      <div><h3>Charts select nodes</h3><p class="note">Bars, points and brushes in GUESS charts are linked to the graph. Hover a bar
+        to highlight its nodes. Click or brush to select them as <code>sel</code>. Right-click to recolour them or save them
+        to a variable.</p></div>
+      <div><h3>It is still Python</h3><p class="note">GUESS code is Python 3 with a few additions: node names as variables,
+        fields as values, and edge operators (<code>-</code>, <code>-&gt;</code>, <code>?</code>). Loops, functions and
+        imports work as usual.</p></div>
+      <div><h3>Use the libraries from inside it</h3><p class="note">networkx and igraph are available in the GUESS console, and
+        their results can be written back as fields to colour, size or query. Use them when you need an algorithm GUESS
+        lacks, or a script that runs without a screen.</p></div>
+    </div>
+  </section>
+
+  <footer>Line counts skip blank lines, comment lines and the setup above. The library examples aim to be idiomatic, not
+    padded. Where igraph has a short form (keyword filters, outlined clusters), the page uses it.</footer>
+</main>
+
+<script>
+const SETUP = {
+  nx: `import networkx as nx
+import matplotlib.pyplot as plt
+# G: a Graph with node attribute "dept" and edge attribute "freq"
+pos = nx.spring_layout(G, seed=1)`,
+  ig: `import igraph as ig
+import matplotlib.pyplot as plt
+# g: a Graph with vertex attributes "name" and "dept", edge attribute "freq"
+layout = g.layout("fr")`,
+  guess: `makeFromGDF("sample.gdf")
+# nodes are variables (v1, v2, ...), fields are values (dept, freq),
+# and the graph is already laid out and on screen`,
+};
+
+const TASKS = [
+{ id: "style-a-group", title: "Find a group and style it",
+  shows: "A comparison returns the set of matching nodes. Setting a field on a set sets it on each member.",
+  nx: `d5 = {n for n, d in G.nodes(data="dept") if d == "dept5"}
+nx.draw(G, pos, node_size=40,
+        node_color=["black" if n in d5 else "cornflowerblue" for n in G])
+nx.draw_networkx_labels(G, pos, labels={n: n for n in d5})
+plt.show()`,
+  ig: `d5 = g.vs.select(dept="dept5")
+g.vs["color"] = "cornflowerblue"
+d5["color"] = "black"
+g.vs["label"] = [v["name"] if v["dept"] == "dept5" else "" for v in g.vs]
+ig.plot(g, layout=layout)`,
+  guess: `d5 = dept == 'dept5'
+d5.color = black
+d5.labelvisible = true` },
+
+{ id: "combine-conditions", title: "Combine conditions",
+  shows: "Queries combine with & and |, and a chained comparison means the range you'd expect.",
+  nx: `[n for n, d in G.nodes(data="dept")
+ if d == "dept1" and 3 < G.degree(n) <= 6]`,
+  ig: `g.vs.select(dept="dept1", _degree_gt=3, _degree_le=6)`,
+  guess: `(dept == 'dept1') & (3 < degree <= 6)`,
+  note: "igraph’s keyword filters are as short. The difference is in what comes back: GUESS prints a set whose members light up in the graph when you point at them." },
+
+{ id: "edges-between", title: "The edges between two groups",
+  shows: "Between two sets of nodes, - is the edges that join them. -> and <- follow direction, and ? is any edge.",
+  nx: `a = {n for n, d in G.nodes(data="dept") if d == "dept4"}
+b = {n for n, d in G.nodes(data="dept") if d == "dept9"}
+between = [(u, v) for u, v in G.edges
+           if (u in a and v in b) or (u in b and v in a)]
+nx.draw(G, pos, node_size=20, edge_color="lightgray")
+nx.draw_networkx_edges(G, pos, edgelist=between, edge_color="red", width=2)
+plt.show()`,
+  ig: `a = g.vs.select(dept="dept4")
+b = g.vs.select(dept="dept9")
+g.es["color"] = "lightgray"
+g.es.select(_between=(a, b))["color"] = "red"
+ig.plot(g, layout=layout)`,
+  guess: `((dept == 'dept4') - (dept == 'dept9')).color = red` },
+
+{ id: "edges-to-nodes", title: "Filter edges, then label their ends",
+  shows: ".nodes on a set of edges is their endpoints. .edges on a set of nodes is the edges touching them.",
+  nx: `busy = [(u, v) for u, v, f in G.edges(data="freq") if f >= 100]
+people = {n for e in busy for n in e}
+nx.draw(G, pos, edgelist=busy, node_size=20)
+nx.draw_networkx_labels(G, pos, labels={n: n for n in people})
+plt.show()`,
+  ig: `busy = g.es.select(freq_ge=100)
+people = {v for e in busy for v in e.tuple}
+h = g.subgraph_edges(busy, delete_vertices=False)
+h.vs["label"] = [v["name"] if v.index in people else "" for v in h.vs]
+ig.plot(h, layout=layout)`,
+  guess: `(freq < 100).visible = false
+(freq >= 100).nodes.labelvisible = true` },
+
+{ id: "encode-fields", title: "Colour by category, size by centrality, add a legend",
+  shows: "A field such as pagerank is computed the first time you use it. colorize picks distinct colours, and resize picks a scale that suits how the values spread.",
+  nx: `import matplotlib.patches as mpatches
+depts = sorted({d for _, d in G.nodes(data="dept")})
+cmap = plt.get_cmap("tab10")
+color = {d: cmap(i) for i, d in enumerate(depts)}
+pr = nx.pagerank(G)
+top = max(pr.values())
+nx.draw(G, pos,
+        node_color=[color[d] for _, d in G.nodes(data="dept")],
+        node_size=[20 + 300 * (pr[n] / top) ** 0.5 for n in G])
+plt.legend(handles=[mpatches.Patch(color=color[d], label=d) for d in depts])
+plt.show()`,
+  ig: `import matplotlib.patches as mpatches
+depts = sorted(set(g.vs["dept"]))
+pal = ig.RainbowPalette(len(depts))
+g.vs["color"] = [pal.get(depts.index(d)) for d in g.vs["dept"]]
+pr = g.pagerank()
+g.vs["size"] = [5 + 30 * (p / max(pr)) ** 0.5 for p in pr]
+fig, ax = plt.subplots()
+ig.plot(g, target=ax, layout=layout)
+ax.legend(handles=[mpatches.Patch(color=pal.get(i), label=d)
+                   for i, d in enumerate(depts)])
+plt.show()`,
+  guess: `colorize(dept)
+legendFor(dept)
+resize(pagerank)`,
+  note: "The GUESS legend is live too: click an entry to select its nodes." },
+
+{ id: "per-node-values", title: "A value per node, without a loop",
+  shows: "Fields read from a set do arithmetic element by element, and .map turns values into colours.",
+  nx: `palette = {"dept1": "red", "dept2": "blue"}
+nx.draw(G, pos,
+        node_size=[20 + 10 * G.degree(n) for n in G],
+        node_color=[palette.get(d, "lightgray") for _, d in G.nodes(data="dept")])
+plt.show()`,
+  ig: `palette = {"dept1": "red", "dept2": "blue"}
+g.vs["size"] = [4 + 2 * d for d in g.degree()]
+g.vs["color"] = [palette.get(d, "lightgray") for d in g.vs["dept"]]
+ig.plot(g, layout=layout)`,
+  guess: `g.nodes.size = 4 + 2 * g.nodes.degree
+g.nodes.color = dept.map({'dept1': red, 'dept2': blue}, default=lightgray)` },
+
+{ id: "group-stats", title: "A statistic for each group",
+  shows: "A field read from a set gives its values, with .avg, .sum, .min, .max, .median and .distinct.",
+  nx: `from collections import defaultdict
+from statistics import mean
+by_dept = defaultdict(list)
+for n, d in G.nodes(data="dept"):
+    by_dept[d].append(G.degree(n))
+{d: mean(v) for d, v in by_dept.items()}`,
+  ig: `from statistics import mean
+{d: mean(g.vs.select(dept=d).degree()) for d in set(g.vs["dept"])}`,
+  guess: `{d: (dept == d).degree.avg for d in dept.distinct}` },
+
+{ id: "shortest-path", title: "Show a shortest path",
+  shows: "shortestPath gives the path’s nodes and edges as one set, ready to colour or show on its own.",
+  nx: `path = nx.shortest_path(G, "v1", "v40")
+nx.draw(G, pos, node_size=20, edge_color="lightgray")
+nx.draw_networkx_nodes(G, pos, nodelist=path, node_color="red", node_size=40)
+nx.draw_networkx_edges(G, pos, edgelist=list(zip(path, path[1:])),
+                       edge_color="red", width=2)
+plt.show()`,
+  ig: `vs = g.get_shortest_path("v1", "v40")
+es = g.get_shortest_path("v1", "v40", output="epath")
+g.vs["color"] = "cornflowerblue"
+g.vs[vs]["color"] = "red"
+g.es["color"] = "lightgray"
+g.es[es]["color"] = "red"
+ig.plot(g, layout=layout)`,
+  guess: `shortestPath(v1, v40).color = red
+showOnly(shortestPath(v1, v40))     # hide the rest; showAll() brings it back` },
+
+{ id: "distance-map", title: "Colour by distance from one person",
+  shows: "Commands that compute something store it as a field, so you can query the result straight away.",
+  nx: `hops = nx.single_source_shortest_path_length(G, "v1")
+far = max(hops.values())
+nx.draw(G, pos, node_size=30, cmap="coolwarm_r", vmin=0, vmax=far + 1,
+        node_color=[hops.get(n, far + 1) for n in G])
+nx.draw_networkx_labels(G, pos, labels={n: n for n, h in hops.items() if h == 2})
+plt.show()`,
+  ig: `import math
+hops = g.distances(source="v1")[0]
+far = int(max(h for h in hops if h != math.inf))
+pal = ig.GradientPalette("red", "blue", far + 1)
+g.vs["color"] = [pal.get(int(h)) if h != math.inf else "gray" for h in hops]
+g.vs["label"] = [v["name"] if hops[v.index] == 2 else "" for v in g.vs]
+ig.plot(g, layout=layout)`,
+  guess: `heatMap(v1)
+(hops == 2).labelvisible = true` },
+
+{ id: "communities", title: "Find communities and outline them",
+  shows: "Clustering commands write each node’s group to a field, which colorize and encircleBy then use.",
+  nx: `import numpy as np
+from scipy.spatial import ConvexHull
+comms = nx.community.louvain_communities(G, seed=0)
+cmap = plt.get_cmap("tab20")
+color = {n: cmap(i % 20) for i, c in enumerate(comms) for n in c}
+nx.draw(G, pos, node_size=20, node_color=[color[n] for n in G])
+for i, c in enumerate(comms):
+    if len(c) < 3:
+        continue
+    pts = np.array([pos[n] for n in c])
+    hull = pts[ConvexHull(pts).vertices]
+    plt.fill(hull[:, 0], hull[:, 1], color=cmap(i % 20), alpha=0.2)
+plt.show()`,
+  ig: `comms = g.community_multilevel()
+ig.plot(comms, layout=layout, mark_groups=True)`,
+  guess: `louvainClusters()
+colorize(louvain_class)
+encircleBy(louvain_class, "hull")`,
+  note: "igraph draws the outlines itself. With networkx you build them with SciPy." },
+
+{ id: "list-fields", title: "Several values per node",
+  shows: "A list field can be queried by item, by several items, or as an exact set, and charted as an UpSet plot.",
+  nx: `from upsetplot import UpSet, from_memberships
+nx.set_node_attributes(G, {n: [] for n in G}, "fruit")
+nx.set_node_attributes(G, {"v1": ["plum", "apple"], "v2": ["apple"],
+                           "v3": ["plum", "kiwi"]}, "fruit")
+both = [n for n, f in G.nodes(data="fruit") if {"plum", "apple"} <= set(f)]
+exact = [n for n, f in G.nodes(data="fruit") if set(f) == {"apple", "plum"}]
+UpSet(from_memberships([f for _, f in G.nodes(data="fruit")])).plot()
+plt.show()`,
+  ig: `from upsetplot import UpSet, from_memberships
+g.vs["fruit"] = [[] for _ in g.vs]
+for name, f in {"v1": ["plum", "apple"], "v2": ["apple"],
+                "v3": ["plum", "kiwi"]}.items():
+    g.vs.find(name)["fruit"] = f
+both = g.vs.select(lambda v: {"plum", "apple"} <= set(v["fruit"]))
+exact = g.vs.select(lambda v: set(v["fruit"]) == {"apple", "plum"})
+UpSet(from_memberships(g.vs["fruit"])).plot()
+plt.show()`,
+  guess: `Node.fruit = []
+v1.fruit = ['plum', 'apple']
+v2.fruit = ['apple']
+v3.fruit = ['plum', 'kiwi']
+both = fruit.hasAll('plum', 'apple')
+exact = fruit == ['apple', 'plum']
+plotUpset(fruit)`,
+  note: "Clicking a bar in the GUESS UpSet plot selects that combination’s nodes." },
+
+{ id: "brush-a-chart", title: "Pick nodes from a chart",
+  shows: "GUESS charts are linked to the graph. A box dragged on a parallel-coordinates axis selects the nodes that pass through it as sel.",
+  nx: `import pandas as pd
+df = pd.DataFrame({"degree": dict(G.degree()),
+                   "pagerank": nx.pagerank(G),
+                   "betweenness": nx.betweenness_centrality(G)})
+scaled = (df - df.min()) / (df.max() - df.min())
+pd.plotting.parallel_coordinates(scaled.assign(group=""), "group")
+plt.show()
+# the chart is a picture: read off ranges, filter, draw again
+picked = set(df[(df.degree >= 5) & (df.pagerank >= 0.004)].index)
+nx.draw(G, pos, node_color=["red" if n in picked else "cornflowerblue" for n in G])
+plt.show()`,
+  ig: `import pandas as pd
+df = pd.DataFrame({"degree": g.degree(), "pagerank": g.pagerank(),
+                   "betweenness": g.betweenness()}, index=g.vs["name"])
+scaled = (df - df.min()) / (df.max() - df.min())
+pd.plotting.parallel_coordinates(scaled.assign(group=""), "group")
+plt.show()
+# the chart is a picture: read off ranges, filter, draw again
+picked = set(df[(df.degree >= 5) & (df.pagerank >= 0.004)].index)
+g.vs["color"] = ["red" if v["name"] in picked else "cornflowerblue" for v in g.vs]
+ig.plot(g, layout=layout)`,
+  guess: `plotParallel(degree, pagerank, betweenness)
+# drag a box on any axis, and move it: the nodes inside every box are sel
+sel.color = red`,
+  note: "In GUESS you can also right-click the brushed lines to recolour the nodes or save them to a variable." },
+];
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function highlight(code) {
+  // one pass over comments, strings, numbers and keywords; everything else escaped as-is
+  const re = /(#.*$)|("[^"\n]*"|'[^'\n]*')|(\b\d+(?:\.\d+)?\b)|\b(import|from|as|for|in|if|else|and|or|not|def|return|lambda|continue|true|false|True|False|None)\b/gm;
+  let out = "", last = 0, m;
+  while ((m = re.exec(code))) {
+    out += esc(code.slice(last, m.index));
+    const cls = m[1] ? "c" : m[2] ? "s" : m[3] ? "d" : "k";
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(code.slice(last));
+}
+const lines = (code) => code.split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).length;
+const plural = (n) => `${n} line${n === 1 ? "" : "s"}`;
+
+for (const k of ["nx", "ig", "guess"]) document.getElementById(`setup-${k}`).innerHTML = highlight(SETUP[k]);
+
+const tasksEl = document.getElementById("tasks");
+const max = Math.max(...TASKS.flatMap((t) => [lines(t.nx), lines(t.ig)]));
+const bar = (n) => `<span class="bar" style="width:${Math.max(4, 48 * n / max)}px"></span>`;
+document.getElementById("summary").innerHTML = TASKS.map((t) =>
+  `<tr><td><a href="#${t.id}">${esc(t.title)}</a></td>` +
+  ["nx", "ig", "guess"].map((k) => `<td class="n${k === "guess" ? " g" : ""}">${bar(lines(t[k]))}${lines(t[k])}</td>`).join("") +
+  "</tr>").join("");
+
+TASKS.forEach((t, i) => {
+  const sec = document.createElement("section");
+  sec.className = "task"; sec.id = t.id;
+  sec.innerHTML = `
+    <div class="task-head"><h2>${esc(t.title)}</h2><p class="shows">${esc(t.shows)}</p></div>
+    <div class="pair">
+      <div class="panel">
+        <div class="bar-top">
+          <div class="tabs" role="tablist" aria-label="Library">
+            <button role="tab" id="tab-${i}-nx" aria-selected="true">networkx</button>
+            <button role="tab" id="tab-${i}-ig" aria-selected="false">igraph</button>
+          </div>
+          <span class="count"></span>
+        </div>
+        <pre role="tabpanel"></pre>
+      </div>
+      <div class="panel guess">
+        <div class="bar-top"><span class="label">GUESS</span><span class="count">${plural(lines(t.guess))}</span></div>
+        <pre>${highlight(t.guess)}</pre>
+      </div>
+    </div>
+    ${t.note ? `<p class="note">${esc(t.note)}</p>` : ""}`;
+  const pre = sec.querySelector(".panel pre"), count = sec.querySelector(".panel .count");
+  const show = (k) => {
+    pre.innerHTML = highlight(t[k]); count.textContent = plural(lines(t[k]));
+    sec.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.id.endsWith(k))));
+  };
+  sec.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.id.split("-").pop())));
+  show("nx");
+  tasksEl.appendChild(sec);
+});
+</script>

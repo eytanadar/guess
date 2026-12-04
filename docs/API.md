@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (240)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (257)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -143,6 +143,15 @@ morph("kkLayout()") or loadState("kkLayout()") (these restore the
 whole graph as it was during the search).
 The whole search is one undo step.
 
+### `bicluster(field, k=2, weight=None, seed=0, name='bicluster')`
+
+bicluster(kind, k) groups both sides at once into k blocks whose
+rows and columns link mostly to each other (spectral co-clustering,
+Dhillon 2001), as biclustering does for genes and conditions.
+weight= an edge field. Nodes without links get -1. Stores the block
+in bicluster (name= another) and returns the blocks; showMatrix(order=
+bicluster) shows them.
+
 ### `bigAngleLayout(length=80, iterations=300, cosine=1.0, sine=1.0, seed=0)`
 
 bigAngleLayout() runs BIGANGLE (Huang, Eades, Hong and Lin, 2013) from
@@ -172,6 +181,30 @@ returns the communities, largest first (members strongest first).
 showOverlaps(bigclam_classes) draws them; resize(bigclam0) shows
 one community's core. Direction and weights are ignored. seed=None
 varies the result.
+
+### `bipartivity(method='spectral', seed=0, name='bipartivity')`
+
+bipartivity() measures how close the network is to two-mode (1 = it
+is; ignoring direction, weights and loops):
+  "spectral"     Estrada and Rodriguez-Velazquez's beta (2005): the
+                 share of closed walks of even length. Also stores each
+                 node's own beta in the field bipartivity (name= another).
+  "frustration"  Holme et al. (2003): 1 - the share of edges inside a
+                 side, for the best split found (local search, seed=).
+  "szeged"       Pisanski and Randic's Sz/Sz* (2008), from the Szeged
+                 index and its revised form (all-pairs distances; up to
+                 about 3,000 nodes).
+Returns the value.
+
+### `bipartize(edges=False, seed=0)`
+
+bipartize() finds nodes whose removal leaves a two-mode network (the
+odd cycle transversal problem); bipartize(edges=true) finds edges
+instead (edge bipartization). Both are NP-complete, so these are
+heuristics: for edges, those inside a side of the best two-way split
+found by local search (seed=); for nodes, the best-connected node of
+each odd cycle, keeping only those still needed. Returns the set;
+e.g. bipartize().color = red, or remove(bipartize(true)).
 
 ### `blockmodel(count=None, model='structural', restarts=10, seed=0, name='block', density=0.5)`
 
@@ -457,6 +490,13 @@ core (1 in the core, 0 outside; name= another) and returns it, with
 .size (the core's size) and .fit (the correlation with the ideal
 pattern). Direction is ignored.
 
+### `cycleCounts(maxLength=6, limit=5000000)`
+
+cycleCounts(maxLength) counts the simple cycles of each length from 3
+to maxLength (default 6), ignoring direction: {length: count}. In a
+two-mode network only even lengths occur. The search is exhaustive;
+it stops with an error after `limit` steps (try a smaller maxLength).
+
 ### `dagLevel(name='dag_level')`
 
 dagLevel() gives each node of a directed acyclic graph its level: 0 for a
@@ -503,6 +543,16 @@ distributeNodes("x") spreads the selected nodes (all nodes if none are
 selected) so their centres are evenly spaced along x between the two
 outermost ones, keeping their order; distributeNodes("y") does the same
 vertically. distributeNodes(axis, nodes) spreads those nodes instead.
+
+### `driverNodes(name='driver')`
+
+driverNodes() finds a smallest set of nodes from which a linear
+dynamic system on the network can be steered to any state (structural
+controllability, Liu, Slotine and Barabasi 2011): the nodes left
+unmatched by a maximum matching of the edges' heads to their tails.
+Edges should be directed (an undirected edge counts both ways). Marks
+them in the field driver (name= another), prints their share n_D and
+returns them.
 
 ### `edgeBetween(a, b)`
 
@@ -858,6 +908,12 @@ getMessages(): every message, in the order sent.
 
 The node fields.
 
+### `girth()`
+
+girth(): the length of the shortest cycle (0 if there is none),
+ignoring direction, self-loops and repeated edges; prints the cycle.
+In a two-mode network it is even.
+
 ### `graphTests()`
 
 graphTests() prints every test (simple, connected, acyclic, tree,
@@ -972,6 +1028,17 @@ If the graph you came from has edges, says how many inferred edges
 it contains (precision) and how many of its edges were found (recall).
 A few hundred nodes and cascades take seconds.
 
+### `internalLinks(field, side, name='internal')`
+
+internalLinks(kind, side) marks the links that the projection onto
+`side` doesn't need (Allali, Magnien and Latapy 2013): removing an
+internal link leaves project(kind, side) unchanged, because every pair
+it joins also shares another partner. Sets the edge field internal
+(true/false; name= another) and each side node's internal_degree,
+prints how many links are internal and how many absent links are
+internal pairs (adding one wouldn't change the projection either), and
+returns the internal links.
+
 ### `isAcyclic()`
 
 isAcyclic() is True when there is no cycle. With directed edges it
@@ -984,6 +1051,12 @@ means a forest (no cycle, self-loop or parallel edge).
 isBiconnected() is True when the graph is connected and stays connected
 after removing any one node (no cutNodes(); direction ignored). A single
 edge counts; a lone node does not.
+
+### `isBipartite()`
+
+isBipartite() is true when the nodes can be split in two so that every
+edge joins the two sides (no cycle of odd length), ignoring direction
+and self-loops. When false it prints an odd cycle (oddCycle() returns it).
 
 ### `isConnected()`
 
@@ -1660,6 +1733,15 @@ away and redrawn, so you get exactly n nodes and m distinct edges
 (directed=false: undirected). Up to about a million edges in a few
 seconds.
 
+### `maxBiclique(field, by='nodes')`
+
+maxBiclique(kind) finds a largest biclique: nodes from each side such
+that every one is linked to every one on the other side (both sides
+non-empty). by="nodes" maximises the number of nodes, exactly (König's
+theorem, one matching per edge); by="edges" maximises the number of
+links, by a heuristic over the common partners of pairs of nodes (the
+exact problem is NP-complete). Returns its nodes and edges.
+
 ### `mergeNodes(*nodes, name=None)`
 
 mergeNodes(a, b, ...) merges nodes that are the same entity into
@@ -1761,16 +1843,28 @@ used (Leskovec et al. do the same). Prints the best groups at the five
 lowest-conductance sizes (linked) and returns rows of size,
 conductance and, for those five, the nodes. Direction is ignored.
 
-### `nestedness(field, rows=None)`
+### `nestedness(field, rows=None, method='nodf', weight=None, nulls=0, seed=0, show=True)`
 
-nestedness(kind) measures how nested a two-mode network is (NODF,
-Almeida-Neto et al. 2008; 0 = not at all, 100 = perfectly): in a
+nestedness(kind) measures how nested a two-mode network is: in a
 nested plant-pollinator network, the specialists interact with
 subsets of the species the generalists interact with. kind is the
 field saying which side each node is on; rows= names one side
-(default: the first value). Returns (NODF, NODF of the rows, NODF of
-the columns). Compare with a randomised network (rewire()) to judge
-whether a value is high.
+(default: the first value). method:
+  "nodf"         NODF (Almeida-Neto et al. 2008; 0 = not at all,
+                 100 = perfectly). Returns (NODF, NODF of the rows,
+                 NODF of the columns).
+  "wnodf"        weighted NODF (Almeida-Neto and Ulrich 2011), with
+                 weight= an edge field
+  "temperature"  Atmar and Patterson's temperature (0 = perfectly
+                 nested, 100 = not at all); the matrix is packed by
+                 its totals, not by BINMATNEST's search, so values
+                 can differ a little from other software
+  "spectral"     the largest eigenvalue of the network (Staniczenko
+                 et al. 2013): higher is more nested
+nulls=100 also compares with 100 random networks keeping every node's
+number of partners (curveball swaps, seed=; weights shuffled over the
+new links for wnodf) and returns {"value", "null", "z", "p"}: p is
+the share of random networks at least as nested.
 
 ### `netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60, tween=0.4)`
 
@@ -1809,6 +1903,11 @@ nodeData(field, ...) or nodeData(nodes, field, ...): one row per node
 for an Altair chart, with `name`, the fields given (all data fields when
 none are) and `_node`, the node's id, which links each mark to its node.
 alt.Chart(nodeData("degree", "dept")).mark_point().encode(x="degree", y="dept")
+
+### `oddCycle()`
+
+oddCycle(): the nodes and edges of a short cycle of odd length, the
+proof that the graph isn't two-mode (an empty set if it is).
 
 ### `offspring(cases=None, show=True, name='offspring')`
 
@@ -1932,6 +2031,32 @@ nearest the centre where its cells meet no others, so small components
 fill the gaps of larger ones. Components keep their own layout and are
 only moved. spacing= sets the least gap between components (default: the
 typical node size).
+
+### `powerGraph(minEdges=4, show=True, name='powernode')`
+
+powerGraph() compresses the network into power nodes (sets of nodes)
+and power edges (Royer et al. 2008): a power edge between two power
+nodes stands for all the links between them (a biclique, or a star
+when one side is a single node), and a power node joined to itself for
+a clique. Candidates are each node's neighbours and the common
+neighbours of pairs; the power edge covering most links not yet covered
+is taken, while it covers at least minEdges. Prints the edge
+reduction, numbers the power nodes in the field powernode (name=
+another; a node keeps its first), draws them (show=false skips) and
+returns one set per power edge: its nodes and the links it covers.
+
+### `rankFromPreferences(prefs, smooth=1.0, weight=None, name='rank')`
+
+rankFromPreferences(prefs) scores every node so that preferred nodes
+score higher, and nodes linked in the network score alike (ranking on
+graph data, Agarwal 2006): it minimises the squared misses
+sum w (f(a) - f(b) - 1)^2 over the preferences plus smooth x
+sum over edges of weight x (f(u) - f(v))^2. prefs: a set of directed
+edges (each from the preferred node; edges of another graph work by
+name) or a list of (better, worse) or (better, worse, weight) pairs
+of nodes or names. Nodes without preferences get scores from their
+neighbours. Stores the score in rank (name= another), prints how many
+preferences it keeps, and returns the field.
 
 ### `rankNodes(name='rank', alpha=0.0, endorsements=False)`
 
@@ -2319,6 +2444,17 @@ watch it pass from node to node:
         sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 outbreaks() repeats it many times.
 
+### `stableMatching(field, prefer='weight', preferBack=None, proposers=None, highest=True)`
+
+stableMatching(kind) pairs the two sides so that no two nodes would
+both rather be with each other than with their partners (Gale and
+Shapley 1962; the stable marriage problem). Each node ranks its
+partners in the network by the edge field prefer= (higher first;
+highest=false for ranks, lower first); preferBack= gives the other
+side its own ranking field. proposers= names the side that proposes
+(default the field's first value); the result is the best stable
+matching for that side. Returns the matched edges.
+
 ### `State(**values)`
 
 State(t=0, timer=None): values that functions (button handlers, timer
@@ -2485,6 +2621,35 @@ search from the best-connected node, avoiding that node if it can;
 tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
 Components without a cycle (trees) keep their layout.
 
+### `twoColor(name='side')`
+
+twoColor() splits a two-mode network into its two sides: each node
+gets 1 or 2 in the field side (name= another), so every edge joins a
+1 to a 2. Each connected piece is split on its own, its larger side
+getting 1. For bipartiteLayout(side), project(side, 1),
+twoModeStats(side) and the rest. Fails, showing an odd cycle, if the
+graph isn't two-mode (see bipartize()).
+
+### `twoModeCentrality(field, measure='degree', mode='dot', name=None)`
+
+twoModeCentrality(kind, measure) stores a centrality normalised for a
+two-mode network, where a node can only reach the other side directly
+(Borgatti and Everett 1997): "degree" (partners / size of the other
+side), "closeness", "betweenness", or "clustering" (Latapy et al.
+2008: how much a node's partners are shared with nodes like it;
+mode "dot", "min" or "max"). The field is named bi_<measure> (name=
+another) and returned.
+
+### `twoModeClusters(field, method='lpawb', weight=None, seed=0, name='twomode_class')`
+
+twoModeClusters(kind) finds communities in a two-mode network by
+Barber's bipartite modularity Q_B (2007), which only expects links
+across the two sides: method "lpawb" (LPAwb+, Beckett 2016: label
+propagation, then merging modules while Q_B rises; the default) or
+"brim" (Barber's BRIM from random starts, seed=). weight= an edge
+field. Each module holds nodes of both sides. Stores the module in
+twomode_class (name= another), prints Q_B and returns the modules.
+
 ### `twoModeCore(field, k1, k2, name='twomode_core')`
 
 twoModeCore(kind, k1, k2) finds the (k1, k2)-core of a two-mode network
@@ -2493,6 +2658,25 @@ first kind (the first value of field, in sorted order) has at least k1
 neighbours and every node of the second at least k2. Ties within a kind
 are ignored. Marks members with the boolean field twomode_core and
 returns them; showOnly(twomode_core) shows the core.
+
+### `twoModeStats(field, rows=None, weight=None)`
+
+twoModeStats(kind) prints and returns the standard measures of a
+two-mode network (Dormann et al. 2009), rows= naming the side counted
+as U (default the field's first value), weight= an edge field for
+the weighted ones:
+  connectance          links / (|U| |V|)
+  linkDensity          links / (|U| + |V|)
+  generality           links / |U| (mean partners of a U node)
+  vulnerability        links / |V|
+  webAsymmetry         (|V| - |U|) / (|U| + |V|)
+  clusteringLatapy     mean Latapy et al. clustering (shared partners)
+  clusteringRA         Robins-Alexander: 4 x 4-cycles / 3-paths
+  nodf                 nestedness (see nestedness())
+  spectralRadius       largest eigenvalue, also a nestedness measure
+  nicheOverlapU/V      mean Horn overlap of partners within a side
+and, with weight=, interactionDiversity (Shannon H of the links),
+interactionEvenness (H / ln(|U| |V|)) and H2' (specialisation, 0..1).
 
 ### `useModel(provider, model=None, url=None)`
 
@@ -2628,12 +2812,14 @@ community in the louvain_class field (0 = largest; name= another) and returns th
 communities. Try colorize(louvain_class). resolution > 1 gives more,
 smaller communities; seed=None varies the result between runs.
 
-### `modularity(field, resolution=1.0)`
+### `modularity(field, resolution=1.0, twoMode=None)`
 
 modularity(field): the modularity Q of the partition given by a node
 field (e.g. modularity(dept), modularity(louvain_class)). resolution=
 weighs the expected edges as in louvainClusters(resolution=): above 1
-favours smaller communities.
+favours smaller communities. twoMode=kind gives Barber's bipartite
+modularity Q_B instead (only links across the sides are expected),
+e.g. modularity(twomode_class, twoMode=kind).
 
 ### `mutualEdges()`
 
@@ -3065,7 +3251,7 @@ node field (dept1-dept1, dept1-dept2, ...), printed as a table and
 returned as {value: {value: count}}. Direction is ignored. With many
 values only the 20 most common are printed.
 
-### `percolation(order='random', bond=False, trials=10, seed=0, show=True)`
+### `percolation(order='random', bond=False, trials=10, seed=0, show=True, alpha=None)`
 
 percolation() gives the size of the largest connected piece for every
 share of nodes present, in one pass (the Newman-Ziff algorithm, Newman,
@@ -3076,7 +3262,10 @@ S the largest piece as a share of all nodes. order: "random" (failures;
 averaged over `trials` random orders), "degree" (the hubs are the last
 to come back, i.e. the first removed by an attack), or a node field
 (highest removed first). bond=true occupies edges instead of nodes:
-phi is then the share of edges present. Charts the curve. The graph
+phi is then the share of edges present. With bond=true, alpha= makes
+edges between hubs fail first: an edge joining nodes of degrees k and
+q stays with a chance proportional to (k q)^-alpha (Hooyberghs et al.
+2010, studied on two-mode networks). Charts the curve. The graph
 isn't changed. Direction is ignored.
 
 ### `reciprocity()`
@@ -3312,7 +3501,7 @@ restarting at the given nodes reaches it: relevance to a chosen set
 (e.g. personalizedPagerank(sel) or personalizedPagerank(v1)). Stored in
 the field ppr (name= another), which is returned.
 
-### `predictLinks(count=20, method='adamic_adar', show=True, add=False, name='predicted')`
+### `predictLinks(count=20, method='adamic_adar', show=True, add=False, name='predicted', twoMode=None)`
 
 predictLinks() lists likely missing edges: pairs of nodes that aren't
 linked but share neighbours, scored by "adamic_adar" (shared neighbours,
@@ -3322,6 +3511,12 @@ pairs as (node, node, score), best first. add=true also adds them as
 edges, marked with the method's name in the edge field predicted
 (name= another; showOnly(predicted != None) shows them; undo() takes
 them away).
+In a two-mode network the two ends of a missing link share no
+neighbours, so give the side field: predictLinks(twoMode=kind) scores
+only pairs across the sides, by "l3" (paths of length 3, each counted
+1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; the default)
+or "sinh" (the odd part of the exponential of the normalised network,
+Kunegis et al. 2010).
 evaluateLinks() tests how well a method would have predicted.
 
 ### `rewire(times=None, name=None, seed=0, keep=None)`
@@ -4470,7 +4665,7 @@ The graphs in this session; the current one first.
 
 newGraph(name) starts an empty graph and switches to it.
 
-### `project(field, keep, method='count', name=None)`
+### `project(field, keep, method='count', name=None, backbone=None, alpha=0.05, samples=200, seed=0)`
 
 project(kind, "woman") turns a two-mode network (people and the
 events, groups or papers they belong to) into a one-mode network of
@@ -4485,6 +4680,16 @@ gets `shared` (how many neighbours in common) and `weight`, by method:
              small event counts more than a crowded one
 Each kept node also gets `affiliations`: its number of other-kind
 neighbours. E.g. project(kind, "event") gives the event network.
+backbone= keeps only the links whose number of shared neighbours is
+higher than chance (one-sided p < alpha, no correction for testing
+many pairs), and stores p in each edge's field p:
+  "hypergeometric"  given the two nodes' numbers of neighbours
+                    (Tumminello et al. 2011)
+  "fdsm"            against `samples` random networks keeping every
+                    node's number of neighbours exactly (curveball
+                    swaps, seed=; Zweig and Kaufmann 2011)
+  "sdsm"            against the bipartite configuration model, which
+                    keeps them on average (Neal 2014)
 
 ### `renameGraph(name)`
 

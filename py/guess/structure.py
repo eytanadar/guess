@@ -504,7 +504,7 @@ def install(session):
         return dict(census)
 
     @cmd
-    def percolation(order="random", bond=False, trials=10, seed=0, show=True):
+    def percolation(order="random", bond=False, trials=10, seed=0, show=True, alpha=None):
         """percolation() gives the size of the largest connected piece for every
         share of nodes present, in one pass (the Newman-Ziff algorithm, Newman,
         Networks, section 15.5): nodes are added back one at a time, in an
@@ -514,7 +514,10 @@ def install(session):
         averaged over `trials` random orders), "degree" (the hubs are the last
         to come back, i.e. the first removed by an attack), or a node field
         (highest removed first). bond=true occupies edges instead of nodes:
-        phi is then the share of edges present. Charts the curve. The graph
+        phi is then the share of edges present. With bond=true, alpha= makes
+        edges between hubs fail first: an edge joining nodes of degrees k and
+        q stays with a chance proportional to (k q)^-alpha (Hooyberghs et al.
+        2010, studied on two-mode networks). Charts the curve. The graph
         isn't changed. Direction is ignored."""
         import random as _random
         gr = g()
@@ -568,12 +571,18 @@ def install(session):
             items = list(range(n))
         if o == "random":
             runs = []
+            if alpha is not None and not bond:
+                raise GuessError("alpha= works with bond=true")
             for _ in range(max(1, int(trials))):
                 seq = items[:]
-                rnd.shuffle(seq)
+                if alpha is None:
+                    rnd.shuffle(seq)
+                else:   # weighted order (Efraimidis-Spirakis keys): the first k edges are a weighted sample
+                    w = {p_: (len(nbrs[p_[0]]) * len(nbrs[p_[1]])) ** -float(alpha) for p_ in seq}
+                    seq.sort(key=lambda p_: -rnd.random() ** (1 / w[p_]))
                 runs.append(one(seq))
             curve = [(runs[0][k][0], sum(r[k][1] for r in runs) / len(runs)) for k in range(len(runs[0]))]
-            label = f"random ({len(runs)} orders)"
+            label = f"random ({len(runs)} orders)" if alpha is None else f"(kq)^-{alpha} ({len(runs)} orders)"
         else:
             if bond:
                 raise GuessError('percolation(bond=true) takes order="random"')

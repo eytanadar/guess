@@ -685,7 +685,7 @@ def install(session):
         return GSet(ranked[:int(count)], f"most similar to {me._name}")
 
     @cmd
-    def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted"):
+    def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None):
         """predictLinks() lists likely missing edges: pairs of nodes that aren't
         linked but share neighbours, scored by "adamic_adar" (shared neighbours,
         rare ones counting more), "jaccard", "common" (count of shared
@@ -694,7 +694,16 @@ def install(session):
         edges, marked with the method's name in the edge field predicted
         (name= another; showOnly(predicted != None) shows them; undo() takes
         them away).
+        In a two-mode network the two ends of a missing link share no
+        neighbours, so give the side field: predictLinks(twoMode=kind) scores
+        only pairs across the sides, by "l3" (paths of length 3, each counted
+        1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; the default)
+        or "sinh" (the odd part of the exponential of the normalised network,
+        Kunegis et al. 2010).
         evaluateLinks() tests how well a method would have predicted."""
+        if twoMode is not None:
+            m = "l3" if method == "adamic_adar" else str(method).lower()
+            return predicted_tail(two_mode_scores(twoMode, m, int(count)), m, show, add, name)
         need("predictLinks")
         I = undirected()
         G = I.G
@@ -717,6 +726,28 @@ def install(session):
             scores = {(a, b): c / len(nbrs[a] | nbrs[b]) for (a, b), c in scores.items()}
         best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:int(count)]
         out = [(I.nodes[a], I.nodes[b], round(s, 4)) for (a, b), s in best]
+        return predicted_tail(out, m, show, add, name)
+
+    def two_mode_scores(field, m, count):
+        from .twomode import two_mode
+        R, C, M, _f, _s = two_mode(g(), field, None, None, "predictLinks")
+        A = (M > 0).astype(float)
+        du, dv = A.sum(1), A.sum(0)
+        iu = np.where(du > 0, 1 / np.sqrt(np.maximum(du, 1)), 0.0)
+        iv = np.where(dv > 0, 1 / np.sqrt(np.maximum(dv, 1)), 0.0)
+        if m == "l3":
+            S = A @ (iv[:, None] * A.T) @ (iu[:, None] * A)
+        elif m == "sinh":
+            U, sv, Vt = np.linalg.svd(iu[:, None] * A * iv[None, :], full_matrices=False)
+            S = (U * np.sinh(sv)) @ Vt
+        else:
+            raise GuessError('with twoMode=, method should be "l3" or "sinh"')
+        S = np.where(A > 0, -np.inf, S)
+        flat = np.argsort(-S, axis=None, kind="stable")[:count]
+        return [(R[i], C[j], round(float(S[i, j]), 4))
+                for i, j in zip(*np.unravel_index(flat, S.shape)) if np.isfinite(S[i, j]) and S[i, j] > 0]
+
+    def predicted_tail(out, m, show, add, name):
         if show:
             for a, b, s in out:
                 session.say((a, ">14"), " - ", (b, "<14"), f" {s}")

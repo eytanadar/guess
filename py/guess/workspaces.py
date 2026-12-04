@@ -10,6 +10,8 @@ settings, except reading preferences that apply to the whole session
 (constantLabelSize and directedEdges). Switching saves the current graph and loads the other; Python
 variables stay (names of nodes are rebound), and undo history starts afresh.
 """
+import numpy as np
+
 from . import persist
 from .model import Edge, GuessError, Node, elements_of
 
@@ -90,7 +92,7 @@ def install(session):
         go_back(f"now in graph '{ws['current']}' ({len(ids)} nodes); ", came_from)
 
     @cmd
-    def project(field, keep, method="count", name=None):
+    def project(field, keep, method="count", name=None, backbone=None, alpha=0.05, samples=200, seed=0):
         """project(kind, "woman") turns a two-mode network (people and the
         events, groups or papers they belong to) into a one-mode network of
         just the nodes whose `kind` is "woman": two are linked when they share
@@ -103,7 +105,17 @@ def install(session):
           "newman"   each shared neighbour adds 1/(its degree - 1), so a
                      small event counts more than a crowded one
         Each kept node also gets `affiliations`: its number of other-kind
-        neighbours. E.g. project(kind, "event") gives the event network."""
+        neighbours. E.g. project(kind, "event") gives the event network.
+        backbone= keeps only the links whose number of shared neighbours is
+        higher than chance (one-sided p < alpha, no correction for testing
+        many pairs), and stores p in each edge's field p:
+          "hypergeometric"  given the two nodes' numbers of neighbours
+                            (Tumminello et al. 2011)
+          "fdsm"            against `samples` random networks keeping every
+                            node's number of neighbours exactly (curveball
+                            swaps, seed=; Zweig and Kaufmann 2011)
+          "sdsm"            against the bipartite configuration model, which
+                            keeps them on average (Neal 2014)"""
         from .model import Field
         gr = session.graph
         f = field if isinstance(field, Field) else gr.node_schema.get(str(field))
@@ -111,6 +123,8 @@ def install(session):
             raise GuessError("project needs a node field that says which kind each node is")
         if method not in ("count", "jaccard", "newman"):
             raise GuessError('method should be "count", "jaccard" or "newman"')
+        if backbone not in (None, "hypergeometric", "fdsm", "sdsm"):
+            raise GuessError('backbone should be "hypergeometric", "fdsm" or "sdsm"')
         kept = [n for n in gr._nodes_list() if f.get(n) == keep]
         if not kept:
             raise GuessError(f"no nodes have {f.name} == {keep!r} (values: {', '.join(map(repr, f.distinct))})")
@@ -132,6 +146,36 @@ def install(session):
                     p = pairs.setdefault((a, b), [0, 0.0])
                     p[0] += 1
                     p[1] += w
+        pvalue = {}
+        if backbone:
+            from . import twomode
+            import random as _random
+            others = [o._id for o in gr._nodes_list() if o._id not in kept_ids]
+            rows = [n._id for n in kept]
+            ri, ci = {k: i for i, k in enumerate(rows)}, {k: j for j, k in enumerate(others)}
+            A = np.zeros((len(rows), len(others)), bool)
+            for k, vs in nbrs.items():
+                A[ri[k], [ci[v] for v in vs]] = True
+            deg = A.sum(1)
+            if backbone == "hypergeometric":
+                for (a, b), (count, _w) in pairs.items():
+                    pvalue[(a, b)] = twomode.hypergeom_sf(count, len(others), int(deg[ri[a]]), int(deg[ri[b]]))
+            elif backbone == "fdsm":
+                rng = _random.Random(seed)
+                hits = {k: 0 for k in pairs}
+                for _ in range(int(samples)):
+                    B = twomode.curveball(A, rng).astype(int)
+                    S = B @ B.T
+                    for (a, b), (count, _w) in pairs.items():
+                        hits[(a, b)] += S[ri[a], ri[b]] >= count
+                pvalue = {k: (1 + h) / (1 + int(samples)) for k, h in hits.items()}
+            else:
+                P = twomode.bicm(A.sum(1), A.sum(0))
+                for (a, b), (count, _w) in pairs.items():
+                    pvalue[(a, b)] = twomode.poibin_sf(P[ri[a]] * P[ri[b]], count)
+            total = len(pairs)
+            pairs = {k: v for k, v in pairs.items() if pvalue[k] < float(alpha)}
+            print(f"backbone ({backbone}): {len(pairs)} of {total} links have p < {alpha}")
         names = {n._id: n._name for n in kept}
         data = persist.serialize(session, subset=kept_ids)
         data["edges"] = []
@@ -142,6 +186,8 @@ def install(session):
         if "weight" not in g.edge_schema:
             g.addEdgeField("weight", "DOUBLE", 1.0)
         g.addNodeField("affiliations", "INTEGER", 0)
+        if backbone:
+            g.addEdgeField("p", "DOUBLE", None)
         for nid, nm in names.items():
             g.getNodeByName(nm).affiliations = len(nbrs.get(nid, ()))
         for (a, b), (count, newman) in pairs.items():
@@ -151,7 +197,8 @@ def install(session):
                 w = newman
             else:
                 w = count / len(nbrs[a] | nbrs[b])
-            g.addUndirectedEdge(names[a], names[b], shared=count, weight=w)
+            extra = {"p": round(pvalue[(a, b)], 6)} if backbone else {}
+            g.addUndirectedEdge(names[a], names[b], shared=count, weight=w, **extra)
         session.scene()
         go_back(f"now in graph '{ws['current']}': {len(kept)} nodes, {len(pairs)} edges (weight = {method}); ",
                 came_from)

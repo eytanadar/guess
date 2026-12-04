@@ -377,14 +377,21 @@ def install(session):
         return out
 
     @cmd
-    def modularity(field, resolution=1.0):
+    def modularity(field, resolution=1.0, twoMode=None):
         """modularity(field): the modularity Q of the partition given by a node
         field (e.g. modularity(dept), modularity(louvain_class)). resolution=
         weighs the expected edges as in louvainClusters(resolution=): above 1
-        favours smaller communities."""
+        favours smaller communities. twoMode=kind gives Barber's bipartite
+        modularity Q_B instead (only links across the sides are expected),
+        e.g. modularity(twomode_class, twoMode=kind)."""
         nx = _nx()
         if not isinstance(field, Field) or field.kind != NODE:
             raise GuessError("modularity needs a node field, e.g. modularity(dept)")
+        if twoMode is not None:
+            from .twomode import barber_q, two_mode
+            R, C, M, _f, _s = two_mode(g, twoMode, None, "weight" if "weight" in g.edge_schema else None,
+                                       "modularity")
+            return barber_q(M, [field.get(n) for n in R], [field.get(n) for n in C])
         G = to_networkx(g, directed=False)
         _positive_weights(G)
         groups = {}

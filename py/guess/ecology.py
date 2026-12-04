@@ -7,7 +7,7 @@ species' indegree is how many things it eats and its outdegree how many eat it.
     makeFromGloBI(["Vulpes vulpes"]) observed interactions from GloBI
     trophicLevels()                  trophic level, omnivory, basal/intermediate/top
     extinctions()                    secondary extinction cascades
-    nestedness(kind)                 NODF of a two-mode (e.g. plant-pollinator) network
+    nestedness(kind)                 NODF, WNODF, temperature or spectral radius of a two-mode network
 """
 import random
 import urllib.parse
@@ -201,32 +201,32 @@ def install(session):
         return results
 
     @cmd
-    def nestedness(field, rows=None):
-        """nestedness(kind) measures how nested a two-mode network is (NODF,
-        Almeida-Neto et al. 2008; 0 = not at all, 100 = perfectly): in a
+    def nestedness(field, rows=None, method="nodf", weight=None, nulls=0, seed=0, show=True):
+        """nestedness(kind) measures how nested a two-mode network is: in a
         nested plant-pollinator network, the specialists interact with
         subsets of the species the generalists interact with. kind is the
         field saying which side each node is on; rows= names one side
-        (default: the first value). Returns (NODF, NODF of the rows, NODF of
-        the columns). Compare with a randomised network (rewire()) to judge
-        whether a value is high."""
+        (default: the first value). method:
+          "nodf"         NODF (Almeida-Neto et al. 2008; 0 = not at all,
+                         100 = perfectly). Returns (NODF, NODF of the rows,
+                         NODF of the columns).
+          "wnodf"        weighted NODF (Almeida-Neto and Ulrich 2011), with
+                         weight= an edge field
+          "temperature"  Atmar and Patterson's temperature (0 = perfectly
+                         nested, 100 = not at all); the matrix is packed by
+                         its totals, not by BINMATNEST's search, so values
+                         can differ a little from other software
+          "spectral"     the largest eigenvalue of the network (Staniczenko
+                         et al. 2013): higher is more nested
+        nulls=100 also compares with 100 random networks keeping every node's
+        number of partners (curveball swaps, seed=; weights shuffled over the
+        new links for wnodf) and returns {"value", "null", "z", "p"}: p is
+        the share of random networks at least as nested."""
+        from .twomode import curveball, temperature, two_mode, wnodf
         gr = g()
-        f = field if isinstance(field, Field) else gr.node_schema.get(str(field))
-        if f is None:
-            raise GuessError("nestedness needs the field that says which side each node is on")
-        vals = [v for v in f.distinct if v is not None]
-        if len(vals) != 2:
-            raise GuessError(f"{f.name} should have two values (it has {len(vals)})")
-        side = rows if rows is not None else vals[0]
-        R = [n for n in gr._nodes_list() if f.get(n) == side]
-        Cn = [n for n in gr._nodes_list() if f.get(n) is not None and f.get(n) != side]
-        ci = {n: j for j, n in enumerate(Cn)}
-        M = np.zeros((len(R), len(Cn)), bool)
-        for i, n in enumerate(R):
-            for e in n._inc.values():
-                o = e._n2 if e._n1 is n else e._n1
-                if o in ci:
-                    M[i, ci[o]] = True
+        R, Cn, W, f, side = two_mode(gr, field, rows, weight, "nestedness")
+        M = W > 0
+        m = str(method).lower()
 
         def paired(mat):
             deg = mat.sum(axis=1)
@@ -241,13 +241,49 @@ def install(session):
                     elif deg[a] > deg[b] or (deg[a] == deg[b] and a < b):
                         pairs += 1          # equal (or empty) fills count as 0
             return total, pairs
-        tr, pr = paired(M)
-        tc, pc = paired(M.T)
-        nodf = 100 * (tr + tc) / (pr + pc) if pr + pc else 0.0
-        nr = 100 * tr / pr if pr else 0.0
-        nc = 100 * tc / pc if pc else 0.0
-        print(f"NODF {nodf:.1f} (rows {nr:.1f}, columns {nc:.1f}) for {len(R)} x {len(Cn)}")
-        return round(nodf, 2), round(nr, 2), round(nc, 2)
+
+        def nodf(mat):
+            tr, pr = paired(mat)
+            tc, pc = paired(mat.T)
+            return (float(100 * (tr + tc) / (pr + pc)) if pr + pc else 0.0,
+                    float(100 * tr / pr) if pr else 0.0, float(100 * tc / pc) if pc else 0.0)
+        measure = {"nodf": lambda w: nodf(w > 0)[0], "wnodf": wnodf,
+                   "temperature": temperature,
+                   "spectral": lambda w: float(np.linalg.svd((w > 0).astype(float), compute_uv=False)[0])
+                   if w.size else 0.0}.get(m)
+        if measure is None:
+            raise GuessError('method should be "nodf", "wnodf", "temperature" or "spectral"')
+        if m == "wnodf" and weight is None:
+            raise GuessError('nestedness(kind, method="wnodf") needs weight= an edge field')
+        if not nulls:
+            if m == "nodf":
+                v, nr, nc = nodf(M)
+                if show:
+                    print(f"NODF {v:.1f} (rows {nr:.1f}, columns {nc:.1f}) for {len(R)} x {len(Cn)}")
+                return round(v, 2), round(nr, 2), round(nc, 2)
+            v = float(measure(W))
+            if show:
+                print(f"{m} {v:.2f} for {len(R)} x {len(Cn)}")
+            return round(v, 4)
+        import random as _random
+        rng = _random.Random(seed)
+        obs = float(measure(W))
+        weights = W[M].tolist()
+        vals = []
+        for _ in range(int(nulls)):
+            B = curveball(M, rng)
+            Wn = np.zeros(W.shape)
+            ws = weights[:]
+            rng.shuffle(ws)
+            Wn[B] = ws
+            vals.append(float(measure(Wn)))
+        mu, sd = float(np.mean(vals)), float(np.std(vals))
+        hotter = m == "temperature"                   # lower temperature = more nested
+        p = float(1 + sum((x <= obs) if hotter else (x >= obs) for x in vals)) / (1 + len(vals))
+        z = float((obs - mu) / sd) if sd > 0 else 0.0
+        if show:
+            print(f"{m} {obs:.2f}; random networks {mu:.2f} +- {sd:.2f}; z = {z:.2f}, p = {p:.3f}")
+        return {"value": round(obs, 4), "null": round(mu, 4), "z": round(z, 3), "p": round(p, 4)}
 
     @cmd
     def makeFromGloBI(taxa, interaction="eats", limit=500, server="https://api.globalbioticinteractions.org"):

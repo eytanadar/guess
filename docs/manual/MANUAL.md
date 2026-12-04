@@ -1966,6 +1966,62 @@ step in the hierarchy, `transitiveReduction()` returns the edges that longer
 paths already imply (hide them to see the backbone), and `feedbackEdges()`
 returns edges that close cycles.
 
+**Two-mode (bipartite) networks.** Many networks join two kinds of things:
+people and the events they attend, genes and diseases, plants and their
+pollinators. These commands follow the survey by Pavlopoulos et al.
+(*GigaScience*, 2018). Most take the node field that says which side each
+node is on. `twoColor()` makes that field when the data doesn't have one.
+
+```python
+newGraph("women"); makeSample("davis")   # the Southern Women, in a tab of their own
+isBipartite()                             # true; otherwise it prints an odd cycle
+twoColor()                                # side: 1 or 2 for each node
+twoModeStats(side)                        # connectance, generality, nestedness, clustering...
+nestedness(side, method="temperature", nulls=50)   # against 50 random networks
+twoModeClusters(side)                     # LPAwb+ modules, by Barber's Q_B
+colorize(twomode_class)
+project(side, 1, backbone="hypergeometric")         # only the surprising links
+use("women")
+predictLinks(5, twoMode=side)             # missing links across the two sides
+use("main")
+```
+
+- *Is it two-mode?* `isBipartite()`, `oddCycle()` (the proof when it
+  isn't), `twoColor()`. `bipartivity()` says how close a network is to
+  two-mode. It uses Estrada's spectral β by default, or `"frustration"`
+  (Holme) or `"szeged"`. `bipartize()` finds nodes to remove (or edges,
+  `bipartize(edges=true)`) so that the rest is two-mode.
+- *Measures.* `twoModeStats(kind)` covers the ecological indices
+  (connectance, link density, generality, vulnerability, web asymmetry,
+  niche overlap), the Latapy and Robins–Alexander clustering coefficients,
+  NODF and spectral radius. With `weight=` it adds interaction diversity,
+  evenness and H2′. `twoModeCentrality(kind, measure)` stores degree,
+  closeness, betweenness or clustering, normalised for each side.
+- *Nestedness.* `nestedness(kind, method=)` gives NODF, WNODF
+  (`weight=`), temperature or spectral radius. `nulls=` compares the value
+  with random networks that keep every node's number of partners.
+- *Projections.* `project(kind, side, backbone=)` keeps only the links
+  that are more than chance: `"hypergeometric"`, `"fdsm"` (exact degrees)
+  or `"sdsm"` (degrees on average). `internalLinks(kind, side)` marks the
+  links the projection doesn't need.
+- *Communities.* `twoModeClusters(kind)` uses LPAwb+, or `"brim"`.
+  `modularity(field, twoMode=kind)` gives Barber's Q_B. `bicluster(kind, k)`
+  groups both sides into k blocks (spectral co-clustering);
+  `showMatrix(order=bicluster)` shows them.
+- *Links, matchings and control.* `predictLinks(twoMode=kind)` scores only
+  pairs across the sides, by paths of length 3 (`"l3"`) or `"sinh"`.
+  `maxMatching(kind)` gives the largest matching, `stableMatching(kind)` the
+  stable marriage (Gale–Shapley). `driverNodes()` finds the nodes that
+  steer the network (structural controllability).
+- *Bicliques and cycles.* `maxBiclique(kind)` finds the largest set of
+  nodes linked all-to-all, or `by="edges"` for the most links.
+  `powerGraph()` compresses the network into bicliques, stars and cliques.
+  `girth()` and `cycleCounts(6)` give the shortest cycle and the cycles of
+  each length.
+- *Failure and ranking.* `percolation(bond=true, alpha=1)` makes the links
+  between hubs fail first. `rankFromPreferences(prefs)` ranks nodes from
+  pairs (better, worse), smoothed along the network's links.
+
 **Methods from Pajek.** Several of Pajek's analyses, written from their papers:
 
 - `brokerage(field)`: Gould and Fernandez's brokerage roles. For each path

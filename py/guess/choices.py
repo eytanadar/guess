@@ -56,7 +56,7 @@ FIXED = {
     "showMatrix.order": None,                         # a field, or "rcm" / "seriation": see below
     "tergm.estimate": ["MLE", "MPLE"],
     "evaluateLinks.method": LINK_METHODS + ["all"],
-    "predictLinks.method": LINK_METHODS,
+    "predictLinks.method": LINK_METHODS + ["l3", "sinh"],
     "exportCSV.table": ["edges", "nodes"],
     "exportJSON.format": ["graphology", "sigma"],
     "fcoseLayout.quality": ["default", "draft", "proof"],
@@ -107,6 +107,13 @@ FIXED = {
     "plotSpectrum.matrix": ["laplacian", "normalized", "adjacency"],
     "spectrum.matrix": ["laplacian", "normalized", "adjacency"],
     "project.method": ["count", "jaccard", "newman"],
+    "project.backbone": ["hypergeometric", "fdsm", "sdsm"],
+    "nestedness.method": ["nodf", "wnodf", "temperature", "spectral"],
+    "bipartivity.method": ["spectral", "frustration", "szeged"],
+    "twoModeCentrality.measure": ["degree", "closeness", "betweenness", "clustering"],
+    "twoModeCentrality.mode": ["dot", "min", "max"],
+    "twoModeClusters.method": ["lpawb", "brim"],
+    "maxBiclique.by": ["nodes", "edges"],
     "setFormat.format": ["list", "folded", "table", "summary", "count", "plain"],
     "showAs.format": ["list", "folded", "table", "summary", "count", "plain"],
     "similarTo.method": ["jaccard", "dice", "adamic_adar", "regular", "role"],
@@ -119,12 +126,17 @@ NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.f
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
-              "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by"]
+              "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by",
+              "nestedness.field", "twoModeStats.field", "twoModeCentrality.field", "twoModeClusters.field",
+              "bicluster.field", "internalLinks.field", "stableMatching.field", "maxBiclique.field",
+              "predictLinks.twoMode", "modularity.twoMode"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
-              "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight"]
+              "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
+              "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
+              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight"]
 
 
 def _fields(session, kind):
