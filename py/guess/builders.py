@@ -65,6 +65,49 @@ def _ident(s):
     return "_" + s if s[0].isdigit() else s
 
 
+def fresh_ident(gr, col, value):
+    """A node name for value not yet used in gr (col_value, col_value_2, ... on a clash)."""
+    nm = _ident(value)
+    if nm in gr._nodes:
+        nm = _ident(f"{col}_{value}")
+        k = 2
+        while nm in gr._nodes:
+            nm, k = _ident(f"{col}_{value}_{k}"), k + 1
+    return nm
+
+
+def read_pairs(filename, a=None, b=None, weight=None):
+    """(a, b, [(a value, b value, weight)]) from a CSV or TSV with one row per
+    pair; a and b default to the first two columns (makeFromTwoMode, addTwoMode)."""
+    with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
+        sample = fh.read(4096)
+        fh.seek(0)
+        delim = "\t" if sample.count("\t") > sample.count(",") else ","
+        rows = list(csv.DictReader(fh, delimiter=delim))
+    if not rows:
+        raise GuessError(f"{filename} has no rows")
+    cols = list(rows[0])
+    a, b = a or cols[0], b or cols[1]
+    for c in (a, b) + ((weight,) if weight else ()):
+        if c not in cols:
+            raise GuessError(f"no column {c!r} (columns: {', '.join(cols)})")
+    if a == b:
+        raise GuessError("the two columns must differ")
+    pairs = []
+    for r in rows:
+        va, vb = (r.get(a) or "").strip(), (r.get(b) or "").strip()
+        if not va or not vb:
+            continue
+        w = 1.0
+        if weight:
+            try:
+                w = float(r[weight])
+            except (TypeError, ValueError):
+                w = 1.0
+        pairs.append((va, vb, w))
+    return a, b, pairs
+
+
 def _cosine(X):
     norm = np.linalg.norm(X, axis=1)
     norm[norm == 0] = 1
@@ -287,20 +330,7 @@ def install(session):
         project(kind, "author"). a= and b= name the columns (default: the
         first two); weight= names a numeric column to use as edge weight.
         Repeated rows add to the weight."""
-        with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
-            sample = fh.read(4096)
-            fh.seek(0)
-            delim = "\t" if sample.count("\t") > sample.count(",") else ","
-            rows = list(csv.DictReader(fh, delimiter=delim))
-        if not rows:
-            raise GuessError(f"{filename} has no rows")
-        cols = list(rows[0])
-        a, b = a or cols[0], b or cols[1]
-        for c in (a, b) + ((weight,) if weight else ()):
-            if c not in cols:
-                raise GuessError(f"no column {c!r} (columns: {', '.join(cols)})")
-        if a == b:
-            raise GuessError("the two columns must differ")
+        a, b, pairs = read_pairs(filename, a, b, weight)
         gr = g()
         gr.clear()
         gr.addNodeField("kind", STRING, None)
@@ -311,12 +341,7 @@ def install(session):
         def node(col, value):
             key = (col, value)
             if key not in names:
-                nm = _ident(value)
-                if nm in gr._nodes:
-                    nm = _ident(f"{col}_{value}")
-                    k = 2
-                    while nm in gr._nodes:
-                        nm, k = _ident(f"{col}_{value}_{k}"), k + 1
+                nm = fresh_ident(gr, col, value)
                 n = gr.addNode(nm)
                 n.label = str(value)
                 n.kind = col
@@ -324,17 +349,8 @@ def install(session):
             return names[key]
 
         edges = {}
-        for r in rows:
-            va, vb = (r.get(a) or "").strip(), (r.get(b) or "").strip()
-            if not va or not vb:
-                continue
+        for va, vb, w in pairs:
             na, nb = node(a, va), node(b, vb)
-            w = 1.0
-            if weight:
-                try:
-                    w = float(r[weight])
-                except (TypeError, ValueError):
-                    w = 1.0
             edges[(na, nb)] = edges.get((na, nb), 0.0) + w
         for (na, nb), w in edges.items():
             gr.addUndirectedEdge(na, nb, weight=w)

@@ -1,6 +1,6 @@
 ---
 title: "GUESS for Social Network Analysis"
-subtitle: "Ego networks, centrality and brokerage, cohesion, roles, homophily, directed and two-mode ties, with three worked case studies"
+subtitle: "Ego networks, centrality and brokerage, cohesion, roles, homophily and statistical tests, directed and two-mode ties, organisation design, with three worked case studies"
 ---
 
 # Why networks?
@@ -23,6 +23,8 @@ small networks whose results you can compare with the literature:
 | `southern-women.gdf` | Davis, Gardner and Gardner's two-mode data: 18 women and the 14 social events (`E1`–`E14`) each attended. `kind` is `woman` or `event`. |
 | `adamic-glance.gdf` | Links among 40 influential US political blogs in 2004, with each blog's `leaning`. Directed. |
 | `sample.gdf` | GUESS's own example: an organisation of 402 employees in departments (`dept`), with communication frequency (`freq`) on the ties. |
+| `school-contacts-SIMULATED.gdf` | A **simulated** day of contact in a primary school: 246 pupils in ten classes (`room`) of five grades, and their ten teachers (`role`). Edge `weight` is minutes of contact. |
+| `org-training.csv` | A made-up training plan for the sample organisation of `makeSample("org")`: who learns which skill, and for how many hours. |
 
 Network data has two shapes. In *sociocentric* (whole-network) data, every
 tie in a bounded group is recorded, as in the karate club. In *egocentric*
@@ -88,6 +90,52 @@ are effectively fewer than 10. *Constraint* (`constraint`) is high when an
 ego's contacts are few and tied to each other, which leaves the ego no
 alternatives. Both are built-in node fields, computed for every node on
 first use, so `sortBy(constraint)[:5]` gives the least constrained people.
+
+## What do each person's contacts look like? [Intermediate]{.level}
+
+**You want** the same ego numbers for everyone at once, and what kind of
+people each ego's contacts are: their own side, the other side, a mix.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `egoStats` · `efficiency` · `burt_hierarchy`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+egoStats(club, nodes=[m1, m34, m9, m20])
+egoStats(club, write=true)
+[n.label for n in g.nodes if n.ego_ei > 0]
+[(n.label, round(n.efficiency, 2), round(n.burt_hierarchy, 2)) for n in [m1, m34, m9]]
+```
+
+**How it works.** `egoStats()` is UCINET's ego-network table: one row per
+ego with the number of alters (`size`), the ties among them, their
+`density`, the pairs of alters who are not tied (`broker`, the holes the
+ego spans), the share of the network within two steps (`reach2`) and the
+new people reached per direct contact (`reach_eff`). Given a field, it adds
+the alters' *composition*: a count and share for each value, Blau's
+`heterogeneity`, the share like the ego (`same`) and the ego's E-I index,
+(alters unlike − alters like) / alters.
+
+The instructor's 16 contacts are all on his side but one (E-I −0.88); the
+officer's 17 include three of the instructor's people (−0.65). Only one
+member has more contacts across the split than on his own side: `m9`, 3 of
+5 (E-I +0.2), which is why community methods tend to put him on the wrong
+side. `m20` has three contacts but is within two steps of 91% of the club,
+ten new people per contact. `write=true` stores every column as a node
+field (`ego_size`, `ego_density`, `ego_ei`, …) to colour by or test.
+
+`efficiency` (Burt's effective size / number of contacts) is near 0.9 for
+both leaders: almost every contact brings someone new. `burt_hierarchy` is
+how much of an ego's constraint comes from a single contact: 0.30 for the
+officer against 0.17 for the instructor, so the officer leans more on one
+person.
+
+**Variations.** `egoStats(age)` with a numeric field gives the alters'
+mean and the mean absolute difference from the ego instead. `mode="out"`
+or `"in"` describes whom an ego names or who names them in directed data.
+`information` is Stephenson and Zelen's information centrality, which
+counts every path, not just the shortest.
 
 # Centrality and power
 
@@ -158,6 +206,132 @@ the Medici's power came from bridging, not from size.
 **Variations.** `scatterLayout(degree, betweenness)` with labels on puts
 each family at its degree (x) and betweenness (y). Families far above the
 diagonal are brokers.
+
+## How centralized is the network? [Intermediate]{.level}
+
+**You want** one number for how much a network revolves around a few
+people, and measures of centrality that fit particular ideas of power:
+local reach, local brokerage, the power of a group.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `centralization` · `reachCentrality` · `kBetweenness` · `groupCentrality` · `powerCentrality`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+centralization(degree), centralization(betweenness), centralization(closeness)
+reachCentrality(2)
+[(n.label, round(n.reach, 2)) for n in highest(reach, 3)]
+kBetweenness(2)
+[(n.label, round(n.kbetweenness), round(n.betweenness)) for n in highest(kbetweenness, 4)]
+groupCentrality([m1, m34])
+```
+
+**How it works.** Freeman's *centralization* compares the most central
+member with everyone else and scales the result so that a star scores 1
+and a network where everyone is equally central scores 0. The club's
+degree and betweenness centralization are both about 0.4: two leaders
+stand out, but this is far from one hub.
+
+`reachCentrality(2)` is the share of the others a member reaches within
+two steps, for things that spread only a short way. The top is not a
+leader but `m32` (97%), then `m3` and `m9` (91%): ordinary members with
+friends on both sides. `kBetweenness(2)` counts only shortest paths of up
+to two steps, the brokerage that happens between friends of friends. On
+those, the officer (86) brokers as much as the instructor (85), although
+the instructor's full betweenness is much larger (231 against 161): the
+difference comes from long chains, which rarely carry anything.
+`groupCentrality` treats a set as one actor (Everett and Borgatti): 29 of
+the 32 other members are tied to one of the two leaders (degree 0.91), and
+they sit on 68% of the shortest paths between the others.
+
+**Variations.** Bonacich's *power centrality* has a parameter β. With β > 0,
+being tied to well-connected people makes you central. With β < 0, being
+tied to people who have *no other options* gives you power, as in exchange
+networks, where a partner with alternatives can bargain. A line of five
+shows the difference:
+
+```python
+newGraph("exchange")
+for who in ["A", "B", "C", "D", "E"]:
+    addNode(who)
+for u, v in [("A", "B"), ("B", "C"), ("C", "D"), ("D", "E")]:
+    addEdge(u, v)
+powerCentrality(0.3).limit                # |beta| must stay below this, 0.58
+[(n.name, round(n.power, 2)) for n in g.nodes]
+powerCentrality(-0.3)
+[(n.name, round(n.power, 2)) for n in g.nodes]
+```
+
+With β = 0.3 the middle, C, is the most central (1.26). With β = −0.3, B
+and D lead (1.34 against 0.97 for C): each has a partner at the end of the
+line who can deal with no one else, as exchange experiments find.
+`kCloseness(2)` is closeness counting only the people within two steps.
+
+**Pitfalls.** Centralization of a field other than degree, betweenness,
+closeness or eigenvector has no known maximum, so it is scaled by the
+observed range (it says so): compare such values only within one network.
+
+## What if these people leave? [Intermediate]{.level}
+
+**You want** to know what the network loses if particular people go,
+compared with losing the same number of people at random.
+
+```python
+makeFromGDF("sample.gdf")
+immediateImpact(highest(betweenness, 3))
+immediateImpact(3, trials=20)
+```
+
+**How it works.** `immediateImpact(nodes)` (as in ORA) removes the people
+from a copy, never from your graph, and tables the whole-network measures
+before and after: density, components, the share in the largest piece,
+average distance, diameter, clustering and centralization. Removing the
+three people with the highest betweenness splits the organisation from 28
+pieces into 43, and the largest piece falls from 92% to 76% of the
+employees. Those who stay connected are further apart (6.0 steps on average
+to 6.7). Three people picked at random, averaged over 20 tries, change
+almost nothing: the largest piece keeps 91% (sd 1%). The difference is the
+cost of losing those particular people.
+
+**Variations.** `perNode=true` stores each person's change in degree and
+betweenness, to see who would take over the brokering. `keyPlayers` finds
+the set whose removal fragments the network most.
+
+## Heavy tails, and do two groups differ? [Intermediate]{.level}
+
+**You want** to know whether a few people have far more contacts than the
+rest (a "scale-free" network), and whether two groups' numbers of contacts
+are distributed alike.
+
+::: ingredients
+**Ingredients:** `school-contacts-SIMULATED.gdf` · `fitDistribution` · `ksTest`
+:::
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+fitDistribution(degree)
+ksTest(degree, grade == 4, nodes=grade == 1)
+```
+
+**How it works.** `fitDistribution` fits a power law, a lognormal and an
+exponential to the tail (the 71 people with at least 21 contacts, where
+the power-law fit starts) and compares each pair by Vuong's
+likelihood-ratio test (Clauset, Shalizi and Newman). A negative R favours
+the second of the pair. Here the power law loses to the exponential
+(p = 0.085) and can't be told from the lognormal: the school has no hubs,
+as you'd expect when contact is limited by the hours in a day. "Neither"
+means the data can't decide, which is common with a tail of a few dozen
+values.
+
+`ksTest` is the two-sample Kolmogorov–Smirnov test: D is the largest gap
+between the two cumulative distributions. Grade 4's contacts differ from
+grade 1's (D = 0.29, p = 0.02): the older pupils have more.
+
+**Variations.** The second argument can be the name of another graph in
+the session (the same field there) or a plain list of numbers, to compare
+a network with a model of it. `fitPowerLaw(degree)` gives the exponent and
+its standard error.
 
 # Brokerage and structural holes
 
@@ -273,7 +447,58 @@ number of paths they sit on.
 
 **See also.** [Find the brokers between groups](#find-the-brokers-between-groups-intermediate) and [Roles you can explain (RolX)](#roles-you-can-explain-rolx-advanced).
 
-# Cohesive subgroups
+## Strong ties and bridges [Intermediate]{.level}
+
+**You want** the weak ties that carry news between circles (Granovetter),
+and the people whose ties hold groups together or join them.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `localBridges` · `modularityVitality` · `boundarySpanners` · `simmelianTies`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+frLayout()
+lb = localBridges(3)
+lb.color = red
+[(e.node1.label, e.node2.label, e.bridge_span) for e in lb]
+modularityVitality(club).modularity
+[n.label for n in lowest(vitality, 3)], [n.label for n in highest(vitality, 3)]
+```
+
+**How it works.** A *local bridge* is a tie whose two ends have no other
+path between them shorter than k steps: without it, news between them
+would go the long way round. Every tie gets that other path's length in
+`bridge_span` (−1 when there is none). The club has 11 local bridges of
+span 3 or more. One, `m1`–`m12`, is a true bridge: `m12`'s only friend is
+the instructor. Seven of the other ten cross the line along which the club
+split.
+
+`modularityVitality(club)` (as in ORA) is how much each member adds to the
+modularity of the two sides: modularity with them minus modularity
+without them. Positive values are *hubs*, who hold their side together:
+the two leaders and `m24`. Negative values are *bridges*, whose ties
+blur the split: `m3`, `m9` and `m31`.
+
+**Variations.** `boundarySpanners(group)` finds the people who are their
+group's *only* tie to some other group, so the two lose touch without
+them:
+
+```python
+makeFromGDF("sample.gdf")
+len(boundarySpanners(dept))               # 35 people
+[(n.name, n.dept, n.spanner) for n in highest(spanner, 3)]
+```
+
+`v30` alone connects dept8 to five other departments.
+
+With directed ties, `simmelianTies()` marks the strongest ties (Krackhardt):
+returned both ways and inside a triangle of returned ties. Among the 40
+political blogs (`adamic-glance.gdf`), 426 of the 706 links are
+Simmelian. In an undirected network every tie in a triangle qualifies, so
+use it on directed data. `superFriends(5, weight=freq)` counts each
+person's partners with at least 5 messages each way.
+
 
 ## Cores, cliques and cohesive blocks [Intermediate]{.level}
 
@@ -307,6 +532,45 @@ one k-component:
 ```
 
 **See also.** [*Kitchen: Cores and cliques*](GUESS-for-core.html#cores-and-cliques-intermediate), [Core and periphery](#core-and-periphery-intermediate) and [The core of a two-mode network](#the-core-of-a-two-mode-network-intermediate).
+
+## Groups looser than cliques [Intermediate]{.level}
+
+**You want** cohesive groups that survive a missing tie or two: the
+classic relaxations of the clique that UCINET offers.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `nCliques` · `nClans` · `kPlexes` · `lambdaSets`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+len(nCliques(2, smallest=5)), len(nClans(2, smallest=5))
+[sorted(int(n.label) for n in c) for c in kPlexes(2, smallest=5)]
+[len(s) for s in lambdaSets(3)], [len(s) for s in lambdaSets(4)]
+```
+
+**How it works.** Each relaxes a different part of "everyone tied to
+everyone":
+
+- An *n-clique* (Alba) is a largest group whose members are all within n
+  steps of each other. The club has 12 2-cliques of five or more, the
+  largest of 18.
+- An *n-clan* (Mokken) is an n-clique that stays that close using only
+  paths inside the group. Eight of the 12 pass; the other four were close
+  only through outsiders.
+- A *k-plex* (Seidman and Foster) is a group in which everyone is tied to
+  all but at most k − 1 of the others. The 2-plexes of five or more are
+  the instructor's inner circle (1, 2, 3, 4, 8, 14) and his satellite group
+  (1, 5, 6, 7, 11), the same satellite a blockmodel finds in [Find
+  structurally equivalent members](#find-structurally-equivalent-members-advanced).
+- A *lambda set* (Borgatti, Everett and Shirey) is a group that no cut of
+  fewer than k ties can separate, even if its members are not tied to each
+  other. At level 3, 22 members hang together; at level 4, a core of 16
+  that includes both leaders. Each member's set is in `lambda_class`.
+
+**Pitfalls.** n-cliques and k-plexes overlap heavily, and their number
+grows fast with network size: use `smallest=` to keep the large ones, and
+read them as a map of overlapping circles, not a partition.
 
 ## Core and periphery [Intermediate]{.level}
 
@@ -683,6 +947,59 @@ thumb applied to the explanations.
 
 **See also.** [Find structurally equivalent members](#find-structurally-equivalent-members-advanced) and [Five ways to broker: Gould and Fernandez's roles](#five-ways-to-broker-gould-and-fernandezs-roles-intermediate).
 
+## Who occupies the same position? (CONCOR, REGE, clustering) [Advanced]{.level}
+
+**You want** positions found the classic UCINET ways, and a tree of how
+they nest, to choose how many to keep.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `concor` · `hierarchicalClusters` · `showMatrix` · `rege`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+frLayout()
+concor(splits=2)
+colorize(concor_class)
+hierarchicalClusters("structural", "average", 4)
+showMatrix(order="dendrogram")
+showDendrogram()
+```
+
+**How it works.** CONCOR (Breiger, Boorman and Arabie) correlates every
+pair of members' tie profiles, then correlates the correlations, again and
+again, until the members fall into two blocks; `splits=2` splits each
+block again. The four positions are the officer's followers (13), the
+instructor's followers (10), the instructor with his satellite group (1, 5,
+6, 7, 11, 17) and the officer with his closest allies (25, 26, 29, 33, 34).
+
+`hierarchicalClusters` merges the most similar members step by step and
+keeps the tree. With structural similarity and four groups it gives the two
+sides (16 and 14 members) and two pairs, 25 and 26, and the officer with
+his lieutenant 33. `showMatrix(order="dendrogram")` orders the adjacency
+matrix by the tree's leaves, so positions appear as blocks, and
+`showDendrogram()` draws the tree: cut it where the branches are long.
+
+**Variations.** Structural equivalence needs the *same* contacts. REGE
+(White and Reitz) asks only for contacts *of the same kind*: two managers
+are alike if both manage people who are alike, whoever those people are.
+It needs directed or valued ties (in the plain karate network everyone is
+regularly equivalent):
+
+```python
+newGraph("chart")
+for who in ["ceo", "ops", "sales", "ann", "bob", "cat", "dan", "eve"]:
+    addNode(who)
+for boss, staff in [("ceo", "ops"), ("ceo", "sales"), ("ops", "ann"), ("ops", "bob"), ("sales", "cat"), ("sales", "dan"), ("sales", "eve")]:
+    addDirectedEdge(boss, staff)
+[(n.name, round(n.rege, 2)) for n in rege(ann)]
+hierarchicalClusters("rege", count=3)
+```
+
+`ann` scores 1 with `cat`, `dan` and `eve` although they have a different
+boss, and clustering by REGE gives the three levels of the chart. `"hops"`
+clusters by distance instead, which finds communities rather than
+positions.
 
 # Homophily and mixing
 
@@ -806,7 +1123,104 @@ estimates come from simulation, so they move a little between seeds
 
 **See also.** [Do like link to like?](#do-like-link-to-like-basic) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
 
-# Directed ties
+## Is this pattern more than chance? [Intermediate]{.level}
+
+**You have** a pattern: ties stay within groups, teachers talk to
+teachers, some grades are busier. **You want** a p-value that doesn't
+pretend ties are independent observations.
+
+::: ingredients
+**Ingredients:** `school-contacts-SIMULATED.gdf` · `blockDensity` · `joinCounts` · `autocorrelation` · `nodeAnova` · `nodeTTest` · `permutationTest`
+:::
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+blockDensity(grade, permutations=200)
+joinCounts(role, permutations=200)
+autocorrelation(grade, permutations=200)
+nodeAnova(degree, grade, permutations=200)
+nodeTTest(degree, role, permutations=200)
+permutationTest("modularity", room, permutations=200)
+```
+
+**How it works.** Two ties of one busy pupil, or two pupils in one tight
+class, carry much the same information, so the textbook formulas give
+p-values that are far too small. These commands, like UCINET's, shuffle
+the labels among the people instead (200 times here; 1,000 by default) and
+ask how often chance does as well as the data. Each prints the null mean,
+the 95% range of the shuffled values and p.
+
+- `blockDensity(grade)` prints the density of ties within and between
+  grades: 0.30 within, 0.008 between (p = 0.01: no shuffle came close).
+- `joinCounts(role)` sets each pair of values' ties beside the number
+  expected by chance. Teachers have 12 ties among themselves where 2.9 are
+  expected, four times as many. Pupil–teacher ties are a little below
+  chance (135 against 160), but p = 0.26: no evidence either way.
+- `autocorrelation(grade)` gives Moran's I (0.87, far above its expected
+  −0.004) and Geary's C (0.07, far below 1): pupils in contact are nearly
+  always in the same grade.
+- `nodeAnova(degree, grade)` asks whether grades differ in their number of
+  contacts: F = 2.4 and r² = 0.04, p = 0.055, borderline.
+  `nodeTTest(degree, role)` finds no difference between pupils and
+  teachers (16.6 against 15.9, p = 0.66).
+- `permutationTest("modularity", room)` tests a grouping's modularity (or
+  `"assortativity"`, `"eiIndex"`) against the same values shuffled: 0.80
+  for the classes, against a null mean near 0.
+
+**Pitfalls.** The smallest p a test can show is about 1 / permutations:
+p = 0.01 from 200 shuffles means "none did as well", so use the default
+1,000 or more for a finer p in a report. `seed=` makes a run repeatable.
+Shuffling labels tests against "the same network, groups at random", not
+against a model of how ties form; for that, see the ERGM recipe above.
+
+## Does one relation predict another? (QAP) [Advanced]{.level}
+
+**You have** two or more relations among the same people: minutes of
+contact, being in the same class, being in the same grade. **You want** to
+correlate them, or regress one on the others, with honest p-values.
+
+::: ingredients
+**Ingredients:** `school-contacts-SIMULATED.gdf` · `qapCorrelation` · `qapRegression`
+:::
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+qapCorrelation(weight, (room, "same"), permutations=200)
+qapRegression(weight, [(room, "same"), (grade, "same"), (grade, "difference")], permutations=200)
+qapRegression("edges", [(room, "same"), (grade, "same")], logistic=true, permutations=100)
+```
+
+**How it works.** A *relation* has a value for every pair of people:
+an edge field (`weight`, 0 where there is no tie), `"edges"` (1 for a tie),
+another graph of the session by name, or a node field turned into pairs:
+`(room, "same")` is 1 when both are in the same class, `(grade,
+"difference")` the gap between their grades, and `"sender"` and
+`"receiver"` the value of one end, for directed ties.
+
+QAP (Krackhardt) correlates two relations, then relabels the people of one
+at random many times, which keeps every row and column of each relation
+intact and so keeps the dependence among ties. Minutes of contact
+correlate 0.49 with sharing a class (p = 0.01).
+
+`qapRegression` (MR-QAP) gives the coefficients, standardized
+coefficients and R². Over the 32,640 pairs, sharing a class adds 13.8
+minutes of contact a day; sharing only a grade adds about one; how many
+grades apart two pupils are adds nothing once those are known (p = 0.53).
+The predictors overlap (classmates are always grade-mates), which is why
+it uses Dekker, Krackhardt and Snijders' double semi-partialling by
+default. `logistic=true` models whether there is any contact at all and
+gives odds ratios: 11.8 for the same class, 10.8 for the same grade.
+
+**Variations.** `qapCorrelation("edges", "wave2")` compares this graph's
+ties with those of a graph named `wave2`, matching people by name: did
+this year's friendships predict next year's? `method="y"` permutes the
+dependent relation instead.
+
+**Pitfalls.** QAP's p-values answer "could this association arise with
+these structures, labels at random?" They don't make the regression a
+model of how ties form, and with tens of thousands of pairs even tiny
+effects are significant: judge them by the coefficients.
+
 
 ## Reciprocity, triads and status [Intermediate]{.level}
 
@@ -844,6 +1258,63 @@ rankNodes(endorsements=true).agreement    # 0.65 of the links agree with the lad
 ```
 
 **See also.** [Friends and enemies](#friends-and-enemies-intermediate) and [*Software: Draw the layers*](GUESS-for-software.html#draw-the-layers-basic).
+
+## Is the hierarchy really a hierarchy? [Intermediate]{.level}
+
+**You have** directed ties that are supposed to run one way: reporting
+lines, advice up a chain. **You want** to measure how far they depart from
+a pure hierarchy, and in what way.
+
+::: ingredients
+**Ingredients:** `krackhardt` · `cyclicity` · `transitivity` · `reciprocity`
+:::
+
+```python
+for who in ["ceo", "ops", "sales", "ann", "bob", "cat", "dan"]:
+    addNode(who)
+for boss, staff in [("ceo", "ops"), ("ceo", "sales"), ("ops", "ann"), ("ops", "bob"), ("sales", "cat"), ("sales", "dan")]:
+    addDirectedEdge(boss, staff)
+krackhardt()
+addDirectedEdge("ann", "ceo")             # straight to the top
+addDirectedEdge("bob", "cat")             # across departments
+krackhardt()
+transitivity(directed=true), cyclicity()
+```
+
+**How it works.** Krackhardt (1994) defined a pure hierarchy as an
+out-tree, every tie pointing from boss to subordinate, and scored four
+ways of departing from it, each 1 for a tree:
+
+- *connectedness*: the share of pairs joined at all;
+- *hierarchy*: of the pairs where one reaches the other, the share where
+  it doesn't go both ways (cycles lower it);
+- *efficiency*: how few ties there are beyond the n − 1 a tree needs;
+- *lubness*: the share of pairs with a single common boss above them.
+
+The chart scores 1 on all four. Two informal ties, one from a staff member
+to the CEO and one across departments, lower hierarchy to 0.83 (the CEO
+now reaches `ann`, and she reaches him) and efficiency to 0.87. Of the
+two-step paths i → j → k, none is closed forward by i → k
+(`transitivity(directed=true)`) and 38% are closed backward by k → i
+(`cyclicity()`): the new ties make loops, not shortcuts.
+
+**Variations.** On the political blogs:
+
+```python
+makeFromGDF("adamic-glance.gdf")
+krackhardt()["hierarchy"]                  # 0: everyone reaches everyone
+reciprocity(), reciprocity(method="dyad")  # 0.61 of links, 0.44 of pairs
+reciprocity(by=leaning)
+transitivity(directed=true), cyclicity()   # 0.62 and 0.49
+```
+
+Hierarchy is 0: with this many returned links, every blog can reach every
+other. The tilt towards a ranking found in the triad census shows instead
+as directed transitivity (0.62) above cyclicity (0.49). Reciprocity has two
+definitions: 61% of links are returned, but only 44% of linked pairs are
+mutual, since a mutual pair has two links. `by=leaning` gives it within
+each camp (conservatives 0.77, liberals 0.67), and `method="node"` stores
+each blog's share in `reciprocated`.
 
 # Signed ties
 
@@ -1228,7 +1699,158 @@ The side that proposes gets its best stable outcome. With
 pairs. `maxMatching(role)` ignores preferences and only maximises the
 number of pairs (also 6).
 
-# Diffusion
+# Organisation design
+
+Who talks to whom is one network of an organisation. Who does which task,
+who knows what, which task needs which skill or resource are others, and
+the interesting questions sit between them: do the people on a task have
+what it needs? CMU's ORA studies all of them together as one
+*meta-network*. These recipes use `makeSample("org")`, a small made-up
+team of 12 people, 6 tasks, 8 kinds of knowledge and 5 resources.
+
+## Build a meta-network [Intermediate]{.level}
+
+**You want** people, tasks, knowledge and resources in one network, an
+overview of how they connect, and derived networks such as "who needs
+which knowledge".
+
+::: ingredients
+**Ingredients:** `makeSample("org")` · `metaNetwork` · `metaStyle` · `metaLayout` · `metaMatrix` · `composeNetworks`
+:::
+
+```python
+makeSample("org")
+metaNetwork()
+metaStyle()
+metaLayout()
+M, agents, tasks = metaMatrix("agent", "task")
+[(a.name, int(k)) for a, k in zip(agents, M.sum(axis=1)) if k > 1]
+composeNetworks("agent", "task", "knowledge")
+composeNetworks("agent", "task", "agent", tab=true)
+```
+
+**How it works.** A meta-network in GUESS is an ordinary graph with a node
+field giving each node's class, `nodeclass` by default. `metaNetwork()`
+declares it and prints each class with its size and, for each pair of
+classes, the number of ties and their density: the blocks ORA calls the
+agent × agent, agent × task, task × knowledge … networks. `metaStyle()`
+gives each class ORA's colour and shape with a legend, and `metaLayout()`
+puts each class in a band of its own.
+
+`metaMatrix("agent", "task")` returns that block as a matrix with its row
+and column nodes, for your own arithmetic: Ann, Gus and Jon have two tasks
+each, everyone else one. `composeNetworks` multiplies blocks as ORA's
+matrix algebra does: agent × task times task × knowledge is the knowledge
+each person's tasks *need* (28 ties, relation
+`"derived:agent-task-knowledge"`), to compare with what they know.
+Agent × task × agent links people who share a task; `tab=true` opens it as
+a graph of its own (`use("main")` goes back).
+
+**Variations.** Your own data needs only the class field: load a node
+table with a `nodeclass` column, or add a table of ties with
+`addTwoMode` (next recipe but one). Values other than ORA's names work;
+pass them to the commands (`agent="person"`). An edge field `relation`
+separates several networks between the same classes, such as advice and
+friendship.
+
+## Who is overloaded, and who is irreplaceable? [Intermediate]{.level}
+
+**You want** the people the organisation leans on too hard, and those
+whose departure would take something no one else has.
+
+::: ingredients
+**Ingredients:** `makeSample("org")` · `workload` · `exclusivity` · `keyEntities` · `saveState`
+:::
+
+```python
+makeSample("org")
+workload()
+exclusivity()
+keyEntities(3)
+saveState("before")
+removeNode(Gus)
+keyEntities(3, compare="before")
+```
+
+**How it works.** `workload()` stores, for each person, the share of all
+task requirements their tasks use (`workload`), the same if they did every
+task (`potential_workload`), and ORA's *cognitive demand*, an average of
+up to ten terms (contacts, tasks, co-workers, knowledge and resources
+needed, negotiation, task dependencies) that ORA uses to spot emergent
+leaders. Gus tops it (0.25): he works on two tasks, planning and
+deployment, at opposite ends of the chain.
+
+`exclusivity()` scores single points of failure: each item a person holds
+adds exp(1 − holders), so an item no one else has counts 1 and widely
+shared ones almost nothing. Cal, Eli and Gus each hold a resource no one
+else has (the budget, the licence, the server).
+
+`keyEntities` is ORA's Key Entities report: for each class, the top nodes
+on the measures that matter for it, with "+" for a value more than one
+standard deviation above its class's mean. For knowledge and resources it
+shows who holds them, which tasks need them and which are held by only one
+person. With `compare=` a saved state, it adds the change: without Gus,
+Ivy's betweenness among the people doubles (0.15 to 0.30). She becomes
+the link Gus was.
+
+**Pitfalls.** ORA's published formulas are not always unambiguous; where
+they differ between its reports, GUESS says which reading it follows in
+each command's help (`help(workload)`, and the notes in the module
+`orgdesign`). Compare values between organisations measured the same way,
+not with numbers from ORA itself.
+
+## Can the organisation get its work done? [Advanced]{.level}
+
+**You want** to know whether the people on each task have the knowledge
+and resources it needs, where coordination is likely to fail, and what
+training would fix.
+
+::: ingredients
+**Ingredients:** `makeSample("org")` · `org-training.csv` · `congruence` · `taskCompletion` · `potentialErrors` · `situationAwareness` · `addTwoMode`
+:::
+
+```python
+makeSample("org")
+congruence()
+taskCompletion()
+potentialErrors()
+situationAwareness()
+```
+
+**How it works.** `congruence()` compares what tasks need with what their
+people have. *Needs* is the share of required knowledge that is missing,
+*waste* the share held but not needed. Here 42% of the knowledge tasks need
+is missing among the people assigned to them, and much of what people know
+is not used. *Communication congruence* (0.45) compares who talks to whom
+with who needs to: people who share a task, hand work on, or must borrow
+knowledge. Each person's own values are stored as node fields
+(`knowledge_needs`, `communication`, …).
+
+`taskCompletion()` is the blunt version: only one task in six (deployment)
+has people with all the knowledge it needs, and half have the resources.
+`potentialErrors()` lists pairs who should be talking but have no tie: ten
+pairs share a task, and two (Ben and Jon, Dee and Lou) know exactly the
+same things. `situationAwareness()` is Graham's shared situation awareness,
+from centrality, distance and mutual ties among the people, stored in
+`awareness`; ORA publishes no default weights for its terms, so GUESS uses
+1 for each.
+
+**Variations.** Plan training and measure it before it happens.
+`org-training.csv` lists five people and a skill each would learn, with
+the course hours:
+
+```python
+addTwoMode("org-training.csv", "person", "skill", classes=("agent", "knowledge"), weight="hours", relation="training")
+taskCompletion()
+congruence()
+```
+
+`addTwoMode` adds one tie per row; a name that matches a node of that
+class joins it, and others become new nodes (here a `cloud` skill no task
+needs). Knowledge task completion rises from one task in six to five: only
+testing still lacks someone who knows databases. Missing knowledge falls
+from 42% to 8%, while the new cloud skill adds to the waste.
+
 
 ## How far does it spread, and from where? [Intermediate]{.level}
 
@@ -1295,6 +1917,46 @@ the opposite of the advice for simple contagions, where a single central
 seed does well.
 
 **See also.** [How far does it spread, and from where?](#how-far-does-it-spread-and-from-where-intermediate).
+
+## How do opinions settle? [Intermediate]{.level}
+
+**You want** to model how views spread when people listen to their friends
+but don't forget their own starting point, and see where each person ends
+up.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `opinionInfluence`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+addNodeField("view", DOUBLE, 0.0)
+addNodeField("openness", DOUBLE, 1.0)
+m1.view = 1.0
+m34.view = -1.0
+(m1, m34).openness = 0.0
+opinionInfluence(view, openness, mode="both")
+[(n.label, round(n.view_settled, 2)) for n in [m1, m3, m9, m20, m32, m34]]
+[n.label for n in g.nodes if (n.view_settled > 0) != (n.club == "Mr Hi")]
+```
+
+**How it works.** In Friedkin and Johnsen's model each round every person
+takes a mix of their friends' average view and their own first view:
+x = A W x + (1 − A) x₀, where A is the *susceptibility*, 0 for the stubborn
+and 1 for those who simply average their friends. It can be one number or
+a node field, as here: the two leaders hold their views (+1 and −1) and
+everyone else starts neutral and listens. The settled views go in
+`view_settled`. The sign predicts the side each member joined for 33 of
+the 34; the exception is again `m9` (−0.19), whose friends were mostly on
+the officer's side. Members between the circles, such as `m3` (0.02) and
+`m20` (0.12), settle near the middle.
+
+**Variations.** `steps=10` runs ten rounds and plots everyone's view, to
+watch them converge. With one susceptibility for all
+(`opinionInfluence(view, 0.5, mode="both")`), the leaders are pulled
+towards the middle too, to about ±0.55. In directed data, `mode="in"`
+(the default) listens to the people one is tied from, and `weight=` makes
+heavy ties count more.
 
 # Case studies
 

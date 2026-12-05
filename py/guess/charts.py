@@ -315,6 +315,7 @@ def install(session):
                                  "or pass showDendrogram(merges, nodes)")
             merges, leaves = last["merges"], last["nodes"]
             title = title or last["title"]
+            heights = heights if heights is not None else last.get("heights")
         else:
             leaves = list(nodes) if nodes is not None else session.graph._nodes_list()
         leaves = [x for x in leaves if isinstance(x, Node)]
@@ -434,7 +435,9 @@ def install(session):
         counts 2 on the diagonal (1 if directed), as in the usual definition.
         order="rcm" (reverse Cuthill-McKee) or order="seriation" (spectral, by
         the Fiedler vector) reorder rows and columns so that ties gather near
-        the diagonal and blocks show without a field.
+        the diagonal and blocks show without a field; order="dendrogram"
+        uses the leaf order of the last hierarchy (hierarchicalClusters,
+        walktrapClusters, ...).
         numbers=true writes each cell's value, zeros included (for small
         matrices). rows= and cols= give two sets of nodes for a rectangular
         matrix, e.g. the incidence matrix of a two-mode network:
@@ -442,9 +445,16 @@ def install(session):
         Hovering a cell highlights its edge and two nodes; clicking selects
         them. Up to 600 rows and columns."""
         g = session.graph
-        perm = str(order).lower() if isinstance(order, str) and str(order).lower() in ("rcm", "seriation") else None
+        perm = str(order).lower() if isinstance(order, str) and str(order).lower() in ("rcm", "seriation", "dendrogram") else None
         f = need_field(order) if order is not None and perm is None else None
-        rank = _matrix_rank(g, perm) if perm else None
+        if perm == "dendrogram":
+            last = getattr(session, "last_dendrogram", None)
+            if not last:
+                raise GuessError('order="dendrogram" needs a hierarchy first, e.g. hierarchicalClusters()')
+            from .cohesion import leaf_order
+            rank = {last["nodes"][i]: r for r, i in enumerate(leaf_order(len(last["nodes"]), last["merges"]))}
+        else:
+            rank = _matrix_rank(g, perm) if perm else None
         import re as _re
 
         def natural(name):

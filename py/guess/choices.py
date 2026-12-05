@@ -39,6 +39,12 @@ FIXED = {
     "fisheyeLens.mode": ["polar", "cartesian"],
     "blockmodel.model": ["structural", "regular"],
     "keyPlayers.goal": ["reach", "fragment", "closeness"],
+    "reachCentrality.mode": ["out", "in", "both"],
+    "egoStats.mode": ["both", "out", "in"],
+    "kCloseness.mode": ["out", "in", "both"],
+    "opinionInfluence.mode": ["in", "out", "both"],
+    "changePoints.method": ["cusum", "shewhart"],
+    "composeNetworks.weight": ["count", "binary"],
     "localCommunity.motif": ["triangle"],
     "sampleGraph.method": ["forestfire", "randomwalk", "nodes", "edges"],
     "inferNetwork.model": ["netinf", "netrate"],
@@ -53,7 +59,7 @@ FIXED = {
     "toUndirected.combine": ["sum", "max", "min", "mean"],
     "mainPath.weights": ["spc", "splc", "spnp"],
     "mainPath.method": ["local", "global"],
-    "showMatrix.order": None,                         # a field, or "rcm" / "seriation": see below
+    "showMatrix.order": None,                         # a field, or "rcm" / "seriation" / "dendrogram": see below
     "tergm.estimate": ["MLE", "MPLE"],
     "evaluateLinks.method": LINK_METHODS + ["all"],
     "predictLinks.method": LINK_METHODS + ["l3", "sinh"],
@@ -114,6 +120,8 @@ FIXED = {
     "twoModeCentrality.mode": ["dot", "min", "max"],
     "twoModeClusters.method": ["lpawb", "brim"],
     "maxBiclique.by": ["nodes", "edges"],
+    "qapRegression.method": ["dsp", "y"],
+    "permutationTest.measure": ["eiIndex", "assortativity", "modularity"],
     "paths.direction": ["both", "out"],
     "shapeBy.transform": ["linear", "log", "sqrt", "rank"],
     "shapeBy.order": ["count", "value"],
@@ -124,19 +132,25 @@ FIXED = {
     "setFormat.format": ["list", "folded", "table", "summary", "count", "plain"],
     "showAs.format": ["list", "folded", "table", "summary", "count", "plain"],
     "similarTo.method": ["jaccard", "dice", "adamic_adar", "regular", "role"],
+    "reciprocity.method": ["arc", "dyad", "node"],
+    "hierarchicalClusters.similarity": ["structural", "rege", "hops"],
+    "hierarchicalClusters.linkage": ["average", "single", "complete"],
     "simplify.combine": ["sum", "max", "min", "mean", "first"],
     "useModel.model": None,                           # depends on the provider; left to useModel's own help
 }
 
 # parameters that name an existing field, given as text: offer the graph's fields of that kind
-NODE_FIELD = ["centralityLayout.field", "dualCircleLayout.field", "fitPowerLaw.field", "revealUpTo.field",
+NODE_FIELD = ["centralityLayout.field", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
               "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by",
               "nestedness.field", "twoModeStats.field", "twoModeCentrality.field", "twoModeClusters.field",
               "bicluster.field", "internalLinks.field", "stableMatching.field", "maxBiclique.field",
-              "predictLinks.twoMode", "modularity.twoMode"]
+              "predictLinks.twoMode", "modularity.twoMode",
+              "permutationTest.field", "nodeTTest.y", "nodeTTest.group", "nodeAnova.y", "nodeAnova.group",
+              "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
+              "metaNetwork.field"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
@@ -144,6 +158,10 @@ EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "min
               "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
               "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight"]
+# parameters naming a meta-network class (orgdesign)
+_ATKR = ("agent", "task", "knowledge", "resource")
+ORG_CLASSES = {"congruence": _ATKR, "workload": _ATKR, "exclusivity": _ATKR, "taskCompletion": _ATKR,
+               "keyEntities": _ATKR, "situationAwareness": ("agent",), "potentialErrors": ("agent", "task", "knowledge")}
 
 
 def _fields(session, kind):
@@ -178,4 +196,12 @@ def install(session):
         return [str(k) for k in getattr(session.graph, "states", {}) if not str(k).startswith("slide:")]
     for key in ("morph.state", "loadState.state"):
         session.choices.setdefault(key, state_names)
-    session.choices.setdefault("islands.weight", lambda: both[0]() + [n for n in both[1]() if n not in both[0]()])
+    # meta-network class names (orgdesign): ORA's classes and the graph's own
+    def classes():
+        from .metanet import ORA_CLASSES, class_order
+        f = session.graph.node_schema.get(getattr(session.view, "meta", None) or "nodeclass")
+        return class_order(set(ORA_CLASSES) | set(f.distinct if f is not None else ()))
+    for fn, params in ORG_CLASSES.items():
+        for p in params:
+            session.choices.setdefault(f"{fn}.{p}", classes)
+    session.choices.setdefault("islands.weight",lambda: both[0]() + [n for n in both[1]() if n not in both[0]()])

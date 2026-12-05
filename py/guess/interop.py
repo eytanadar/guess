@@ -12,6 +12,7 @@ import math
 import random
 
 from .algorithms import _nx
+from .metanet import sample_org
 from .model import BOOL, DOUBLE, EDGE, INT, STRING, Edge, GuessError, Node, coerce
 
 # fields that describe the structure itself, not attributes to copy
@@ -206,6 +207,7 @@ def _samples():
         "tutte": (lambda nx: nx.tutte_graph(), "the Tutte graph"),
         "dodecahedron": (lambda nx: nx.dodecahedral_graph(), "the dodecahedron"),
         "caveman": (lambda nx: nx.connected_caveman_graph(6, 6), "6 connected cliques of 6 (clear communities)"),
+        "org": (sample_org, "a made-up organisation (ORA meta-network): 12 agents, 6 tasks, 8 knowledge, 5 resources, `nodeclass`"),
     }
 
 
@@ -322,7 +324,7 @@ def install(session):
     @cmd
     def makeSample(name=None):
         """makeSample("karate") loads a classic network: karate, lesmis,
-        florentine, davis, petersen, kite, tutte, dodecahedron, caveman.
+        florentine, davis, petersen, kite, tutte, dodecahedron, caveman, org.
         makeSample() lists them. They come with their attributes (karate's
         `club`, lesmis' `weight`, davis' `bipartite`) and a spring layout."""
         samples = _samples()

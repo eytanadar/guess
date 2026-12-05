@@ -1,0 +1,750 @@
+"""UCINET-style cohesive subgroups, directed structure, positions, transforms
+and change over time.
+
+    nCliques(n), nClans(n)          groups within n steps of each other (Alba 1973; Mokken 1979)
+    kPlexes(k)                      groups where each misses at most k-1 others (Seidman & Foster 1978)
+    lambdaSets(k)                   groups no cut of fewer than k edges separates (Borgatti, Everett & Shirey 1990)
+    simmelianTies(), localBridges() ties inside a reciprocated triad (Krackhardt 1999); Granovetter's local bridges
+    cyclicity(), krackhardt()       2-paths that close back; Krackhardt's (1994) dimensions of hierarchy
+    concor(), rege()                CONCOR (Breiger, Boorman & Arabie 1975); REGE (White & Reitz 1983)
+    hierarchicalClusters()          single / complete / average linkage of any similarity, for showDendrogram
+    lineGraph(), transitiveClosure()   new graphs (networkx)
+    slidingWindow(time, width), tieChange(a, b)   ties in moving windows; ties formed, dissolved, kept
+
+Also: transitivity(directed=true), reciprocity(method="dyad"|"node", by=field)
+and showMatrix(order="dendrogram").
+
+networkx (BSD) supplies k_edge_components, local_bridges, line_graph,
+transitive_closure and find_cliques; the rest is written from the papers.
+"""
+import math
+
+import numpy as np
+
+from .model import BOOL, DOUBLE, EDGE, INT, GSet, GuessError, Node
+
+MAX_STEPS = 500000          # k-plex search budget
+
+
+# ---- shared helpers ------------------------------------------------------------
+
+def _adj(gr):
+    """Undirected neighbour sets (self-loops dropped)."""
+    adj = {n: set() for n in gr._nodes_list()}
+    for e in gr._edges_list():
+        if e._n1 is not e._n2:
+            adj[e._n1].add(e._n2)
+            adj[e._n2].add(e._n1)
+    return adj
+
+
+def _out(gr):
+    """Directed successor sets: undirected edges count both ways."""
+    out = {n: set() for n in gr._nodes_list()}
+    for e in gr._edges_list():
+        if e._n1 is not e._n2:
+            out[e._n1].add(e._n2)
+            if not e._directed:
+                out[e._n2].add(e._n1)
+    return out
+
+
+def _sorted(c):
+    return sorted(c, key=lambda n: n._id)
+
+
+def _groups(found, limit, what, smallest):
+    found = [_sorted(c) for c in found]
+    found.sort(key=lambda c: (-len(c), c[0]._id))
+    more = len(found) > int(limit)
+    found = found[:int(limit)]
+    note = f"{len(found)} {what} of {int(smallest)}+ nodes" + (" (limit reached)" if more else "")
+    return GSet((GSet(c, f"{what[:-1]} {i} ({len(c)})") for i, c in enumerate(found)), note)
+
+
+def _matrix(gr, nodes):
+    """Arc counts: X[i, j] = number of edges from i to j (undirected both ways)."""
+    idx = {n: i for i, n in enumerate(nodes)}
+    X = np.zeros((len(nodes), len(nodes)))
+    for e in gr._edges_list():
+        a, b = idx[e._n1], idx[e._n2]
+        if a != b:
+            X[a, b] += 1
+            if not e._directed:
+                X[b, a] += 1
+    return X
+
+
+def _corr(P):
+    with np.errstate(invalid="ignore", divide="ignore"):
+        C = np.nan_to_num(np.corrcoef(P)) if len(P) > 1 else np.ones((1, 1))
+    return np.atleast_2d(C)
+
+
+def profile_correlation(X):
+    """Structural equivalence: correlation of each node's row and column."""
+    return _corr(np.hstack([X, X.T]))
+
+
+def rege_matrix(X, iterations=3):
+    """REGE (White & Reitz 1983, as given in Wasserman & Faust 1994, 12.4): every
+    tie of i (to or from k) is matched with j's best tie (to or from m), weighted
+    by the k-m score of the last round; score = matched / maximal tie values,
+    both ways round. Starts from all ones."""
+    n = len(X)
+    M = np.ones((n, n))
+    nb = [np.flatnonzero(X[i] + X[:, i]) for i in range(n)]
+    for _ in range(int(iterations)):
+        new = np.ones((n, n))
+        for i in range(n):
+            for j in range(i + 1, n):
+                num = den = 0.0
+                for a, b in ((i, j), (j, i)):
+                    ks = nb[a]
+                    if not len(ks):
+                        continue
+                    o, t = X[a, ks], X[ks, a]
+                    match = np.minimum.outer(o, X[b]) + np.minimum.outer(t, X[:, b])
+                    most = np.maximum.outer(o, X[b]) + np.maximum.outer(t, X[:, b])
+                    val = M[ks] * match
+                    best = val.max(1)
+                    num += best.sum()
+                    den += np.where(val >= best[:, None] - 1e-12, most, np.inf).min(1).sum()
+                new[i, j] = new[j, i] = num / den if den else 1.0
+        M = new
+    return M
+
+
+def agglomerate(S, method="average"):
+    """Agglomerative clustering of a similarity matrix (Lance-Williams updates on
+    max(S) - S): merges in igraph's/scipy's convention and their heights."""
+    n = len(S)
+    D = S.max() - S
+    D = (D + D.T) / 2
+    np.fill_diagonal(D, np.inf)
+    ids, size = list(range(n)), np.ones(n)
+    merges, heights = [], []
+    for step in range(n - 1):
+        a, b = sorted(np.unravel_index(np.argmin(D), D.shape))
+        if not np.isfinite(D[a, b]):
+            break
+        merges.append((ids[a], ids[b]))
+        heights.append(float(D[a, b]))
+        if method == "single":
+            new = np.minimum(D[a], D[b])
+        elif method == "complete":
+            new = np.maximum(D[a], D[b])
+        else:
+            new = (size[a] * D[a] + size[b] * D[b]) / (size[a] + size[b])
+        D[a, :] = D[:, a] = new
+        D[b, :] = D[:, b] = np.inf
+        D[a, a] = np.inf
+        ids[a], size[a] = n + step, size[a] + size[b]
+    return merges, heights
+
+
+def leaf_order(n, merges):
+    """Leaves 0..n-1 left to right as a dendrogram draws them."""
+    kids = {n + i: m for i, m in enumerate(merges)}
+    parented = {c for m in merges for c in m}
+    out = []
+    for r in [c for c in list(range(n)) + list(kids) if c not in parented]:
+        stack = [r]
+        while stack:
+            x = stack.pop()
+            if x < n:
+                out.append(x)
+            else:
+                stack += [kids[x][1], kids[x][0]]
+    return out
+
+
+def two_paths(gr):
+    """(2-paths i -> j -> k with i != k, closed by i -> k, closed back by k -> i)."""
+    out = _out(gr)
+    inn = {n: set() for n in out}
+    for a, bs in out.items():
+        for b in bs:
+            inn[b].add(a)
+    total = trans = cyc = 0
+    for j in out:
+        for i in inn[j]:
+            for k in out[j]:
+                if k is not i:
+                    total += 1
+                    trans += k in out[i]
+                    cyc += i in out[k]
+    return total, trans, cyc
+
+
+def reciprocity_by(gr, method, by, name):
+    """reciprocity(method=, by=): see structure.reciprocity."""
+    if method not in ("arc", "dyad", "node"):
+        raise GuessError('method should be "arc", "dyad" or "node"')
+    arcs = {(e._n1, e._n2) for e in gr._edges_list() if e._directed and e._n1 is not e._n2}
+    if not arcs:
+        raise GuessError("no directed edges")
+
+    def score(arcs):
+        mutual = sum((b, a) in arcs for a, b in arcs) // 2
+        pairs = len(arcs) - mutual
+        if not arcs:
+            return None
+        return 2 * mutual / len(arcs) if method == "arc" else mutual / pairs
+
+    if method == "node":
+        if by is not None:
+            raise GuessError('by= takes method "arc" or "dyad"')
+        partners = {}
+        for a, b in arcs:
+            partners.setdefault(a, set()).add(b)
+            partners.setdefault(b, set()).add(a)
+        f = gr.addNodeField(str(getattr(name, "name", name)), DOUBLE, None)
+        for n in gr._nodes_list():
+            p = partners.get(n)
+            f.set(n, sum((n, m) in arcs and (m, n) in arcs for m in p) / len(p) if p else None)
+        return f
+    if by is None:
+        return score(arcs)
+    f = gr.node_schema.get(str(getattr(by, "name", by)))
+    if f is None:
+        raise GuessError("by= needs a node field, e.g. reciprocity(by=dept)")
+    out = {}
+    for v in f.distinct:
+        inside = {(a, b) for a, b in arcs if f.get(a) == v and f.get(b) == v}
+        if inside:
+            out[v] = score(inside)
+    return out
+
+
+# ---- commands ------------------------------------------------------------------
+
+def install(session):
+    from .algorithms import store_partition, _nx
+    from .structure import _directed, _undirected
+
+    def g():
+        return session.graph
+
+    def cmd(fn):
+        session.register_command(fn.__name__, fn)
+        return fn
+
+    def _n_cliques(n, smallest, limit, clans):
+        nx = _nx()
+        n = int(n)
+        if n < 1:
+            raise GuessError("n is at least 1 (1 gives ordinary cliques)")
+        G = _undirected(g())
+        if len(G) > 3000:
+            raise GuessError(f"{'nClans' if clans else 'nCliques'} compares every pair of nodes; "
+                             f"{len(G)} is too many (3000 at most)")
+        P = nx.Graph()
+        P.add_nodes_from(G)
+        for s, d in nx.all_pairs_shortest_path_length(G, cutoff=n):
+            P.add_edges_from((s, t) for t in d if t is not s)
+        found = [c for c in nx.find_cliques(P) if len(c) >= int(smallest)]
+        if clans:
+            found = [c for c in found if nx.is_connected(G.subgraph(c)) and nx.diameter(G.subgraph(c)) <= n]
+        return _groups(found, limit, f"{n}-{'clans' if clans else 'cliques'}", smallest)
+
+    @cmd
+    def nCliques(n=2, smallest=3, limit=1000):
+        """nCliques(n=2) finds the n-cliques (Alba 1973): the largest groups
+        whose members are all within n steps of each other, counting paths
+        through nodes outside the group too; n=1 gives ordinary cliques.
+        smallest= leaves out smaller groups; largest first, up to `limit`.
+        A path a-b-c-d has the 2-cliques {a,b,c} and {b,c,d}. Direction is
+        ignored. nClans(n) keeps only those that are close on their own."""
+        return _n_cliques(n, smallest, limit, False)
+
+    @cmd
+    def nClans(n=2, smallest=3, limit=1000):
+        """nClans(n=2) finds the n-clans (Mokken 1979): n-cliques whose members
+        are still within n steps of each other using only paths inside the
+        group, so the group doesn't lean on outsiders to be close. Largest
+        first; smallest= and limit= as in nCliques. Direction is ignored."""
+        return _n_cliques(n, smallest, limit, True)
+
+    @cmd
+    def kPlexes(k=2, smallest=None, limit=1000):
+        """kPlexes(k=2) finds the k-plexes (Seidman and Foster 1978): the largest
+        groups in which every member is tied to all but at most k-1 of the
+        others (k=1: cliques), so one or two missing ties don't break a group
+        up. smallest= is the least size kept (default 2k-1 and at least 3, so
+        every pair in a group is at most two steps apart); largest first, up
+        to `limit`. Direction is ignored. The search grows quickly with k and
+        with dense graphs: raise smallest= if it says it stopped early.
+            kPlexes(2, smallest=4)"""
+        nx = _nx()
+        k = int(k)
+        if k < 1:
+            raise GuessError("k is at least 1")
+        smallest = max(3, 2 * k - 1) if smallest is None else int(smallest)
+        if smallest <= k:
+            raise GuessError(f"smallest should be more than k ({k}): any {k} nodes form a {k}-plex")
+        adj = _adj(g())
+        core = set(nx.k_core(nx.Graph([(a, b) for a, bs in adj.items() for b in bs]), smallest - k)) \
+            if any(adj.values()) else set()
+        adj = {v: adj[v] & core for v in core}       # a member needs smallest - k ties inside
+        order = {v: i for i, v in enumerate(_sorted(core))}
+        found, steps = [], [0]
+
+        def ok(u, P):
+            s = len(P) + 1
+            if len(adj[u] & P) < s - k:
+                return False
+            return all(len(adj[w] & P) >= s - k for w in P if u not in adj[w])
+
+        def grow(P, C, X):
+            steps[0] += 1
+            if steps[0] > MAX_STEPS:
+                return
+            if not C:
+                if not X and len(P) >= smallest:
+                    found.append(P)
+                return
+            if len(P) + len(C) < smallest:
+                return
+            C = list(C)
+            while C:
+                v = C.pop(0)
+                P2 = P | {v}
+                grow(P2, [u for u in C if ok(u, P2)], [u for u in X if ok(u, P2)])
+                X = X + [v]
+
+        for v in _sorted(core):
+            near = set(adj[v]).union(*(adj[u] for u in adj[v])) - {v}   # a k-plex this big has diameter <= 2
+            grow({v}, [u for u in _sorted(near) if order[u] > order[v]],
+                 [u for u in _sorted(near) if order[u] < order[v]])
+        out = _groups(found, limit, f"{k}-plexes", smallest)
+        if steps[0] > MAX_STEPS:
+            print("stopped early (search too large): raise smallest= or lower k")
+        return out
+
+    @cmd
+    def lambdaSets(k=2, name="lambda_class"):
+        """lambdaSets(k=2) finds the lambda sets at level k (Borgatti, Everett and
+        Shirey 1990): groups of nodes that no cut of fewer than k edges
+        (anywhere in the graph) can separate, so ties between members are
+        hard to break even if the group has few ties inside. Stores each
+        node's set in lambda_class (name= another; -1 for none) and returns
+        the sets, largest first. Direction is ignored and parallel edges
+        count once. Uses networkx's k_edge_components."""
+        nx = _nx()
+        if int(k) < 1:
+            raise GuessError("k is at least 1")
+        G = _undirected(g())
+        groups = [c for c in nx.k_edge_components(G, int(k)) if len(c) > 1]
+        return store_partition(g(), groups, name, f"lambda set (k={int(k)})")
+
+    @cmd
+    def simmelianTies(name="simmelian"):
+        """simmelianTies() marks the Simmelian ties (Krackhardt 1999): ties that
+        are returned both ways and whose two ends also share a third person
+        with whom both have returned ties, i.e. ties inside a reciprocated
+        triangle, which are held to be the strongest and most stable.
+        Undirected edges count as returned. Sets the edge field simmelian
+        (name= another) and returns those edges:
+            simmelianTies().color = red"""
+        gr = g()
+        out = _out(gr)
+        mutual = {v: {u for u in out[v] if v in out[u]} for v in out}
+        f = gr.edge_schema.get(str(name)) or gr.addEdgeField(str(name), BOOL, False)
+        hit = []
+        for e in gr._edges_list():
+            a, b = e._n1, e._n2
+            yes = a is not b and b in mutual[a] and bool(mutual[a] & mutual[b])
+            f.set(e, yes)
+            if yes:
+                hit.append(e)
+        return GSet(_sorted(hit), "Simmelian ties")
+
+    @cmd
+    def localBridges(k=3, name="bridge_span"):
+        """localBridges(k=3) returns the local bridges of degree k or more
+        (Granovetter 1973): ties whose two ends have no other path between
+        them shorter than k steps, the weak ties that carry news between
+        circles (bridges(), which have no other path at all, are among them).
+        Every edge gets its span in bridge_span (name= another): the length of
+        the shortest other path between its ends (2 when the ends share a
+        neighbour, 1 for a parallel edge, -1 when there is none). Direction is
+        ignored. Uses networkx's local_bridges."""
+        nx = _nx()
+        gr = g()
+        G = _undirected(gr)
+        span = {frozenset((a, b)): (-1 if math.isinf(s) else int(s))
+                for a, b, s in nx.local_bridges(G, with_span=True)}
+        f = gr.edge_schema.get(str(name)) or gr.addEdgeField(str(name), INT, 2)
+        out = []
+        for e in gr._edges_list():
+            key = frozenset((e._n1, e._n2))
+            if e._n1 is e._n2 or G.edges[e._n1, e._n2]["count"] > 1:
+                f.set(e, 1 if e._n1 is not e._n2 else 0)
+                continue
+            s = span.get(key, 2)
+            f.set(e, s)
+            if s == -1 or s >= int(k):
+                out.append(e)
+        return GSet(_sorted(out), f"local bridges (span {int(k)}+)")
+
+    @cmd
+    def cyclicity():
+        """cyclicity(): the share of two-step paths i -> j -> k (i and k
+        different) that lead back, k -> i: high when ties go round in cycles,
+        0 in a pure hierarchy. Undirected edges count both ways. Compare
+        transitivity(directed=true), the share closed forwards by i -> k."""
+        total, _t, cyc = two_paths(g())
+        if not total:
+            raise GuessError("no two-step paths")
+        return cyc / total
+
+    @cmd
+    def krackhardt():
+        """krackhardt() scores how close the directed graph is to a pure
+        hierarchy (an out-tree, edges pointing from boss to subordinate) on
+        Krackhardt's (1994) four dimensions, each 1 for an out-tree:
+          connectedness  share of pairs joined at all (direction ignored)
+          hierarchy      1 - share of pairs reaching each other both ways
+                         among pairs where one reaches the other
+          efficiency     1 - ties beyond the n - 1 needed to stay
+                         connected, out of the most there could be
+          lubness        share of pairs with a least upper bound: a common
+                         boss that every other common boss reaches
+        Undirected edges count both ways. Returns a dict (None where a score
+        has nothing to measure). Up to 1000 nodes."""
+        nx = _nx()
+        gr = g()
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        if n < 2:
+            raise GuessError("krackhardt needs at least two nodes")
+        if n > 1000:
+            raise GuessError(f"krackhardt checks every pair of nodes; {n} is too many (1000 at most)")
+        G = _directed(gr)
+        idx = {v: i for i, v in enumerate(nodes)}
+        R = np.eye(n, dtype=bool)                    # R[a, b]: a reaches b (itself included)
+        for v in nodes:
+            R[idx[v], [idx[u] for u in nx.descendants(G, v)]] = True
+        comps = [sorted(idx[v] for v in c) for c in nx.weakly_connected_components(G)]
+        joined = sum(len(c) * (len(c) - 1) // 2 for c in comps)
+        iu = np.triu_indices(n, 1)
+        either = (R | R.T)[iu].sum()
+        both = (R & R.T)[iu].sum()
+        U = G.to_undirected()
+        most = sum((len(c) - 1) * (len(c) - 2) / 2 for c in comps)
+        extra = sum(U.subgraph([nodes[i] for i in c]).number_of_edges() - (len(c) - 1) for c in comps)
+        # u is a least upper bound of i, j exactly when u's own bosses are all the
+        # common bosses of i and j (they always include them), so compare counts
+        ac = R.sum(0)
+        nolub = 0
+        for c in comps:
+            for x, i in enumerate(c[:-1]):
+                js = c[x + 1:]
+                Cm = R[:, [i]] & R[:, js]
+                lub = (Cm & (ac[:, None] == Cm.sum(0)[None, :])).any(0)
+                nolub += int((~lub).sum())
+        res = {"connectedness": joined / (n * (n - 1) / 2),
+               "hierarchy": float(1 - both / either) if either else None,
+               "efficiency": 1 - extra / most if most else None,
+               "lubness": 1 - nolub / most if most else None}
+        for k, v in res.items():
+            print(f"{k:>14}: {'-' if v is None else f'{v:.3f}'}")
+        return res
+
+    @cmd
+    def concor(splits=1, iterations=50, name="concor_class"):
+        """concor() splits the nodes into positions by CONCOR (Breiger, Boorman
+        and Arabie 1975): correlate the nodes' tie profiles (whom each sends
+        to and receives from), then correlate the correlations again and
+        again until every entry is +1 or -1, which splits the nodes in two.
+        splits=2 splits each half again (4 positions), and so on. Stores each
+        node's position in concor_class (0 = largest; name= another) and
+        returns the positions; showMatrix(order=concor_class) shows the blocks.
+        Nodes with identical profiles always end up together."""
+        gr = g()
+        nodes = gr._nodes_list()
+        if len(nodes) < 2:
+            raise GuessError("concor needs at least two nodes")
+        X = _matrix(gr, nodes)
+        P = np.hstack([X, X.T])
+
+        def split(ix):
+            if len(ix) < 2:
+                return [ix]
+            C = _corr(P[ix])
+            for _ in range(int(iterations)):
+                C2 = _corr(C)
+                if np.abs(C2 - C).max() < 1e-10:
+                    break
+                C = C2
+            ref = next((r for r in range(len(ix)) if np.abs(C[r]).sum() > 0), 0)
+            side = C[ref] >= 0
+            if side.all() or not side.any():
+                return [ix]
+            return [[i for i, s in zip(ix, side) if s], [i for i, s in zip(ix, side) if not s]]
+
+        blocks = [list(range(len(nodes)))]
+        for _ in range(int(splits)):
+            blocks = [b for blk in blocks for b in split(blk)]
+        return store_partition(gr, [[nodes[i] for i in b] for b in blocks], name, "position")
+
+    @cmd
+    def rege(node=None, iterations=3, name="rege"):
+        """rege() scores how regularly equivalent each pair of nodes is (REGE,
+        White and Reitz 1983): two nodes are alike when they have ties of the
+        same kinds (in, out, of the same value) to nodes that are themselves
+        alike, e.g. two managers with different staff. Iterates
+        `iterations` times (3, as is usual) from all pairs alike; parallel
+        edges add to a tie's value, undirected edges count both ways.
+        rege() returns the matrix of scores (0..1) in the order of g.nodes;
+        rege(v1) stores each node's score with v1 in the field rege (name=
+        another) and returns the nodes most like v1.
+        hierarchicalClusters("rege") groups the nodes by it. Up to 300 nodes."""
+        gr = g()
+        nodes = gr._nodes_list()
+        if len(nodes) > 300:
+            raise GuessError(f"rege compares every pair of ties; {len(nodes)} nodes is too many (300 at most)")
+        M = rege_matrix(_matrix(gr, nodes), iterations)
+        if node is None:
+            return [[round(float(v), 4) for v in row] for row in M]
+        me = node if isinstance(node, Node) else gr._nodes.get(str(node))
+        if me not in nodes:
+            raise GuessError(f"no node {node!r}")
+        i = nodes.index(me)
+        f = gr.addNodeField(str(getattr(name, "name", name)), DOUBLE, 0.0)
+        for j, x in enumerate(nodes):
+            f.set(x, float(M[i, j]))
+        ranked = sorted((x for x in nodes if x is not me), key=lambda x: (-M[i, nodes.index(x)], x._id))
+        return GSet(ranked[:10], f"most regularly equivalent to {me._name}")
+
+    @cmd
+    def hierarchicalClusters(similarity="structural", linkage="average", count=4, name="hclust_class"):
+        """hierarchicalClusters() groups nodes by agglomerative clustering:
+        start with each node alone and keep merging the two most similar
+        groups. similarity: "structural" (correlation of tie profiles),
+        "rege" (regular equivalence, as rege()), "hops" (fewer steps apart
+        is more similar), or any square matrix of similarities in the order
+        of g.nodes (for distances, pass their negatives). linkage: "average"
+        (mean similarity between the groups), "single" (most similar pair:
+        long chains) or "complete" (least similar pair: tight groups).
+        Stores the `count` groups in hclust_class (0 = largest; name=
+        another) and returns them; showDendrogram() then draws the tree
+        and showMatrix(order="dendrogram") the matrix in its leaf order.
+            hierarchicalClusters("rege", "complete", 3)"""
+        gr = g()
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        if linkage not in ("average", "single", "complete"):
+            raise GuessError('linkage should be "average", "single" or "complete"')
+        if n < 2:
+            raise GuessError("hierarchicalClusters needs at least two nodes")
+        if n > 1000:
+            raise GuessError(f"hierarchicalClusters compares every pair; {n} nodes is too many (1000 at most)")
+        if isinstance(similarity, str):
+            if similarity == "structural":
+                S = profile_correlation(_matrix(gr, nodes))
+            elif similarity == "rege":
+                if n > 300:
+                    raise GuessError("rege handles up to 300 nodes")
+                S = rege_matrix(_matrix(gr, nodes))
+            elif similarity == "hops":
+                nx = _nx()
+                idx = {v: i for i, v in enumerate(nodes)}
+                D = np.full((n, n), np.nan)
+                for s, d in nx.all_pairs_shortest_path_length(_undirected(gr)):
+                    D[idx[s], [idx[t] for t in d]] = list(d.values())
+                D[np.isnan(D)] = np.nanmax(D) + 1
+                S = -D
+            else:
+                raise GuessError('similarity should be "structural", "rege", "hops" or a matrix')
+        else:
+            S = np.asarray(similarity, float)
+            if S.shape != (n, n):
+                raise GuessError(f"the similarity matrix should be {n} x {n}, one row and column per node")
+        merges, heights = agglomerate(S, linkage)
+        session.last_dendrogram = {"nodes": list(nodes), "merges": merges, "heights": heights,
+                                   "title": f"{linkage} linkage ({similarity if isinstance(similarity, str) else 'matrix'})"}
+        count = max(1, min(int(count), n))
+        parent = list(range(2 * n))
+
+        def root(x):
+            while parent[x] != x:
+                x = parent[x]
+            return x
+        for i, (a, b) in enumerate(merges[:n - count]):
+            parent[a] = parent[b] = n + i
+        groups = {}
+        for i in range(n):
+            groups.setdefault(root(i), []).append(nodes[i])
+        return store_partition(gr, list(groups.values()), name, "cluster")
+
+    @cmd
+    def lineGraph(name=None):
+        """lineGraph() opens the line graph in a new tab: a node for each edge,
+        linked when the two edges share an end (in a directed graph, when
+        one edge ends where the other starts). Edge fields become node
+        fields and each node sits midway along its edge, so
+        betweenness() there ranks the edges. Parallel edges merge. use()
+        goes back. Uses networkx's line_graph."""
+        nx = _nx()
+        from .ai import _VISUAL
+        gr = g()
+        if not gr._edges_list():
+            raise GuessError("the graph has no edges")
+        directed = any(e._directed for e in gr._edges_list())
+        G = _directed(gr) if directed else _undirected(gr)
+        keep = [k for k in gr.edge_schema if k not in _VISUAL and k not in ("name", "node1", "node2", "directed")]
+        L = nx.line_graph(G)
+        sep = "->" if directed else "-"
+
+        def label(ab):
+            return f"{ab[0]._name}{sep}{ab[1]._name}"
+        H = nx.DiGraph() if directed else nx.Graph()
+        for a, b in L.nodes():
+            d = G.edges[a, b]
+            e = d["edges"][0] if "edges" in d else d["edge"]
+            attrs = {k: e._vals.get(k) for k in keep if e._vals.get(k) is not None}
+            H.add_node(label((a, b)), x=(a.x + b.x) / 2, y=(a.y + b.y) / 2, **attrs)
+        H.add_edges_from((label(p), label(q)) for p, q in L.edges())
+        session.ns["fromNetworkX"](H, str(name) if name else "line graph")
+
+    @cmd
+    def transitiveClosure(name=None):
+        """transitiveClosure() opens a copy of the graph in a new tab with an
+        edge added from every node to every node it can reach (in an
+        undirected graph, between every pair in the same piece), marked
+        implied = true; the original edges stay. use() goes back. Uses
+        networkx's transitive_closure."""
+        nx = _nx()
+        gr = g()
+        directed = any(e._directed for e in gr._edges_list())
+        G = _directed(gr) if directed else _undirected(gr)
+        new = [(a._name, b._name) for a, b in nx.transitive_closure(G, reflexive=False).edges()
+               if a is not b and not G.has_edge(a, b)]
+        session.ns["subgraph"](gr._nodes_list(), str(name) if name else "closure")
+        g2 = g()
+        f = g2.addEdgeField("implied", BOOL, False)
+        for a, b in new:
+            f.set(g2.addEdge(g2._nodes[a], g2._nodes[b], directed), True)
+        session.scene()
+        print(f"{len(new)} edges added")
+
+    # ---- over time -------------------------------------------------------------
+    def _timing(time, cmdname):
+        """(edge -> list of (lo, hi) or None for always, dates?)."""
+        from .snaptime import _field, _reader
+        gr = g()
+        edges = gr._edges_list()
+        if time is None:
+            if not gr.ranges:
+                raise GuessError(f"{cmdname} needs an edge field of times, e.g. {cmdname}(year, ...), "
+                                 "or ranges (addRange)")
+            return {e: gr.ranges.get(e) for e in edges}, False
+        f = _field(gr, time, cmdname)
+        if f.kind != EDGE:
+            raise GuessError(f"{cmdname} needs an edge field of times ({f.name} is a node field)")
+        read, dates = _reader(f, edges)
+        out = {}
+        for e in edges:
+            t = read(f.get(e))
+            out[e] = [(t, t)] if t is not None else []
+        return out, dates
+
+    def _in(iv, lo, hi):
+        return True if iv is None else any(a < hi and b >= lo for a, b in iv)
+
+    def _key(e):
+        a, b = e._n1._name, e._n2._name
+        return (a, b) if e._directed or a <= b else (b, a)
+
+    @cmd
+    def slidingWindow(time=None, width=1, start=None, step=None, name=None):
+        """slidingWindow(year, 5, start=1990) opens a new graph (all the nodes,
+        same places) of the ties whose edge field `year` falls in the window
+        1990 <= year < 1995: parallel ties merge into one edge whose weight
+        is the sum of theirs (their number, unweighted). With no start it
+        slides the window from the first time to the last, `step` apart
+        (default: width), and returns each window's edges as a set:
+            w = slidingWindow(year, 5)
+            showOnly(w[2])
+        Dates work too (width in days, or "2w", "3mo", "1y"). With no field it
+        reads existence ranges (addRange): a tie is in a window it overlaps."""
+        from .timeline import duration, fmt_time, to_time
+        gr = g()
+        when, dates = _timing(time, "slidingWindow")
+        w = duration(width) if dates else float(width)
+        if w <= 0:
+            raise GuessError("width should be more than 0")
+
+        def label(t):
+            return fmt_time(t, bool(t % 86400)) if dates else f"{t:g}"
+        if start is not None:
+            s = to_time(start) if dates and isinstance(start, str) else float(start)
+            picked = [e for e in gr._edges_list() if _in(when[e], s, s + w)]
+            agg = {}
+            for e in picked:
+                k = _key(e)
+                if k not in agg:
+                    agg[k] = [e._directed, 0.0]
+                wt = e._vals.get("weight")
+                agg[k][1] += 1.0 if wt is None else float(wt)
+            session.ns["subgraph"](gr._nodes_list(), str(name) if name else f"window {label(s)}")
+            g2 = g()
+            g2.remove(list(g2._edges_list()))
+            if "weight" not in g2.edge_schema:
+                g2.addEdgeField("weight", DOUBLE, 1.0)
+            for (a, b), (d, wt) in agg.items():
+                g2.addEdge(g2._nodes[a], g2._nodes[b], d).weight = wt
+            session.scene()
+            print(f"{len(agg)} ties from {len(picked)} edges in {label(s)} .. {label(s + w)}")
+            return
+        times = [t for iv in when.values() if iv for p in iv for t in p if math.isfinite(t)]
+        if not times:
+            raise GuessError("no times to slide over")
+        lo, hi = min(times), max(times)
+        dt = w if step is None else (duration(step) if dates else float(step))
+        if dt <= 0 or (hi - lo) / dt > 500:
+            raise GuessError("step should be more than 0 and give at most 500 windows")
+        out, s = [], lo
+        while s <= hi:
+            out.append(GSet(_sorted(e for e, iv in when.items() if _in(iv, s, s + w)),
+                            f"window {label(s)} .. {label(s + w)}"))
+            s += dt
+        return GSet(out, f"{len(out)} windows")
+
+    @cmd
+    def tieChange(before, after, time=None, width=None):
+        """tieChange(1999, 2000) compares the ties at two moments and returns
+        {"formed": ..., "dissolved": ..., "kept": ...}, each a set of edges
+        (a tie is a pair of nodes, ordered for directed edges). The moments
+        are saved states (saveState) when both names are states, else times:
+        with no field, what exists then (ranges, addRange); with an edge field
+        of times, tieChange(1999, 2000, year) takes ties up to each time and
+        width=w only those in [t, t + w). Dissolved edges may be from a
+        saved state and no longer in the graph.
+            ch = tieChange(1999, 2000)
+            ch["formed"].color = green"""
+        from .timeline import _inside, duration, to_time
+        gr = g()
+        states = getattr(gr, "states", None) or {}
+        if time is None and before in states and after in states:
+            sides = [list(gr.state_lookup(s).edges) for s in (before, after)]
+        else:
+            when, dates = _timing(time, "tieChange")
+            w = None if width is None else (duration(width) if dates else float(width))
+
+            def at(t):
+                t = to_time(t) if dates and isinstance(t, str) else float(t)
+                if w is not None:
+                    return [e for e, iv in when.items() if _in(iv, t, t + w)]
+                if time is None:
+                    return [e for e, iv in when.items() if iv is None or _inside(iv, t)]
+                return [e for e, iv in when.items() if iv and iv[0][0] <= t]
+            sides = [at(before), at(after)]
+        ka, kb = ({_key(e): e for e in side} for side in sides)
+        res = {"formed": GSet(_sorted(kb[k] for k in kb if k not in ka), "ties formed"),
+               "dissolved": GSet(_sorted(ka[k] for k in ka if k not in kb), "ties dissolved"),
+               "kept": GSet(_sorted(kb[k] for k in kb if k in ka), "ties kept")}
+        print(", ".join(f"{len(v)} {k}" for k, v in res.items()))
+        return res

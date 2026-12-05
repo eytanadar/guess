@@ -7,6 +7,7 @@
 | `southern-women.gdf` | A. Davis, B. B. Gardner and M. R. Gardner, *Deep South* (1941). Via networkx. | nodes are women (first names) and events `E1`–`E14`; `kind` |
 | `lesmis.gdf` | D. E. Knuth, *The Stanford GraphBase* (1993): co-appearances of characters in *Les Misérables*. Via networkx. | edge `weight` = chapters together |
 | `friends.csv`, `friends-nodes.csv` | made up for the cookbooks | a small edge table with duplicates and a self-loop, and a node table |
+| `org-training.csv` | made up for the cookbooks | a training plan for `makeSample("org")`: `person`, `skill`, `hours`; one skill (`cloud`) is new |
 | `../../gdfs/sample.gdf` | GUESS's example organisation | |
 | `../../gdfs/adamic-glance.gdf` | L. Adamic and N. Glance, "The political blogosphere and the 2004 U.S. election" (2005): 40 prominent blogs, as distributed with GUESS since 2006 | directed |
 

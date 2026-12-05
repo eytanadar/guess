@@ -707,9 +707,17 @@ def install(session):
         return results
 
     @cmd
-    def reciprocity():
+    def reciprocity(method="arc", by=None, name="reciprocated"):
         """reciprocity(): the share of directed edges whose reverse edge also
-        exists (1 = every tie returned). Undirected edges are left out."""
+        exists (1 = every tie returned). Undirected edges are left out.
+        method="dyad" counts pairs instead: mutual pairs / pairs with any
+        tie (a -> b, b -> a is one mutual pair, where by edges it is two
+        returned edges). method="node" stores each node's share of its
+        partners with whom ties go both ways in the field reciprocated (name=
+        another). by=dept gives a dict of the reciprocity inside each group."""
+        if method != "arc" or by is not None:
+            from .cohesion import reciprocity_by
+            return reciprocity_by(g(), method, by, name)
         nx = _nx()
         G = _directed(g(), only_directed=True)
         if G.number_of_edges() == 0:
@@ -717,9 +725,18 @@ def install(session):
         return float(nx.reciprocity(G))
 
     @cmd
-    def transitivity():
+    def transitivity(directed=False):
         """transitivity(): the share of connected triples that close into
-        triangles (global clustering coefficient; direction ignored)."""
+        triangles (global clustering coefficient; direction ignored).
+        transitivity(directed=true): the share of two-step paths i -> j -> k
+        (i and k different) with a direct i -> k as well; undirected edges
+        count both ways (cyclicity() is the share closed by k -> i)."""
+        if directed:
+            from .cohesion import two_paths
+            total, trans, _c = two_paths(g())
+            if not total:
+                raise GuessError("no two-step paths")
+            return trans / total
         nx = _nx()
         return float(nx.transitivity(_undirected(g())))
 

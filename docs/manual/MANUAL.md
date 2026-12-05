@@ -1604,6 +1604,44 @@ showAll()
 `bearing` and length in `km` and summarises the edges' mean length and their
 overall direction.
 
+**Centralization, reach and ego networks (as in UCINET).** `centralization(field)`
+is Freeman's whole-graph centralization: 1 for a star, 0 when every node is
+equally central (degree, betweenness, closeness and eigenvector use their
+theoretical maximum; other fields the observed range). `reachCentrality(k)`
+stores `reach`, the share of nodes within k steps, and `dwreach`, the mean of
+1/distance (Borgatti 2006); `kBetweenness(k)` counts only paths of at most k
+steps. `powerCentrality(beta)` is Bonacich's power: beta > 0 rewards ties to
+well-connected nodes, beta < 0 ties to dependent ones, 0 is degree.
+`groupCentrality(nodes)` gives the group degree, closeness and betweenness of a
+set (Everett & Borgatti 1999). Three more computed fields: `information`
+(Stephenson & Zelen), and Burt's `efficiency` (effsize / contacts) and
+`burt_hierarchy` (how much of a node's constraint comes from one contact).
+
+```python
+centralization(degree)                  # 1 = a star, 0 = everyone equal
+centralization(betweenness)
+reachCentrality(2)                      # reach and dwreach
+kBetweenness(2)
+f = powerCentrality(-0.1)               # |beta| < f.limit = 1/lambda
+groupCentrality(dept == "dept0")        # {"degree": ..., "closeness": ..., "betweenness": ...}
+highest(burt_hierarchy, 5)
+```
+
+`egoStats(field)` describes each node's ego network, one row per ego: size,
+ties among the alters, density, broker (pairs of alters not tied),
+two-step reach and reach efficiency, and for the field the alters' make-up
+(counts and shares per value, Blau heterogeneity, IQV, the share like ego and
+ego's E-I index), or for a numeric field the alters' mean and the mean
+difference from ego. `nodes=` picks egos, `mode=` "out" or "in" for directed
+graphs, and `write=true` also stores the numbers as `ego_size`,
+`ego_density`, ...
+
+```python
+egoStats(dept, nodes=[v1, v2])
+egoStats(dept, write=true)
+colorize(ego_heterogeneity)
+```
+
 ## 7.4 Paths and filters
 
 ```python
@@ -1930,6 +1968,69 @@ compareGraphs("full")                     # how far the graph has moved since
 compareGraphs()                           # random, same degrees, scale-free or small-world?
 ```
 
+**Cohesive subgroups, hierarchy and positions** (as in UCINET). Cliques
+are often too strict, so there are looser groups: `nCliques(n)` (everyone
+within n steps; Alba 1973), `nClans(n)` (the same, using only paths inside
+the group; Mokken 1979), `kPlexes(k)` (each member tied to all but k-1 of
+the others; Seidman & Foster 1978) and `lambdaSets(k)` (no cut of fewer
+than k edges separates them; Borgatti, Everett & Shirey 1990).
+`simmelianTies()` marks ties inside reciprocated triangles (Krackhardt
+1999) and `localBridges(k)` the ties with no other path shorter than k
+(Granovetter's weak ties). `concor()` and `hierarchicalClusters()` find
+positions of structurally equivalent nodes; `rege()` scores regular
+equivalence (White & Reitz 1983), which `hierarchicalClusters("rege")`
+groups. `showDendrogram()` draws the last tree and
+`showMatrix(order="dendrogram")` the matrix in its order.
+
+```python
+nCliques(2)[:3]                           # the three largest 2-cliques
+kPlexes(2, smallest=4)[:3]
+lambdaSets(3)                             # also in the field lambda_class
+simmelianTies().color = red
+localBridges(4).width = 4                 # span in bridge_span
+concor(splits=2)                          # 4 positions in concor_class
+hierarchicalClusters("structural", "complete", 4)
+showDendrogram()
+showMatrix(order="dendrogram")
+```
+
+For directed networks, `krackhardt()` scores how far the graph is from a
+pure hierarchy (an out-tree, edges from boss to subordinate) on
+Krackhardt's (1994) connectedness, hierarchy, efficiency and
+least-upper-boundedness; `transitivity(directed=true)` and `cyclicity()`
+give the share of two-step paths closed forwards and backwards;
+`reciprocity(method="dyad")` counts mutual pairs instead of returned
+edges, `method="node"` scores each node and `by=field` each group.
+`lineGraph()` and `transitiveClosure()` open new graphs (use() goes back).
+
+```python
+newGraph("org")
+for boss, staff in [("ceo", "vp1"), ("ceo", "vp2"), ("vp1", "m1"), ("vp1", "m2"), ("vp2", "m3")]:
+    addDirectedEdge(addNode(boss), addNode(staff))
+krackhardt()                              # all four are 1 for an out-tree
+addDirectedEdge(m3, ceo)
+cyclicity(), reciprocity(method="dyad")
+rege(vp1)                                 # vp2 is in the same kind of position
+transitiveClosure()                       # who is over whom, directly or not
+use("main")
+```
+
+Over time, `slidingWindow(year, width)` returns the edges whose time falls
+in each window `width` wide (`start=` opens that one window as a graph,
+repeated ties merged into one with their weights summed), and
+`tieChange(a, b)` the ties formed, dissolved and kept between two saved
+states or times:
+
+```python
+addEdgeField("year", INTEGER, 2000)
+(freq > 100).year = 2001
+w = slidingWindow(year, 1)
+showOnly(w[1])
+showAll()
+ch = tieChange(2000, 2001, year, width=1)
+ch["formed"].color = green
+```
+
 `katzCentrality` stores its result in `katz` and returns that field. With a
 small `alpha` it ranks nodes almost by degree, and as `alpha` nears
 `f.limit` almost by eigenvector centrality. `kComponents(k)` sets the field
@@ -2084,6 +2185,227 @@ use(home)
 - *Failure and ranking.* `percolation(bond=true, alpha=1)` makes the links
   between hubs fail first. `rankFromPreferences(prefs)` ranks nodes from
   pairs (better, worse), smoothed along the network's links.
+
+**Statistical tests (as in UCINET).** Ties are not independent observations:
+two ties of the same busy node, or two nodes in the same tight group, carry
+much of the same information, so the usual formulas for p-values are too
+confident. These commands get their p-values by permutation instead. They
+shuffle node labels or values many times (`permutations=1000`; `seed=` makes
+the result repeatable) and ask how often chance alone does as well as the
+data. Each prints its result and returns it with the null mean, the 95% range
+of the shuffled values and p.
+
+A *relation* is a value for every pair of nodes: `"edges"` (the ties), an
+edge field such as `freq`, the name of another graph of the session (nodes
+matched by name), or a node field made dyadic: `(dept, "same")`,
+`(age, "difference")`, `(age, "sender")`, `(age, "receiver")`.
+
+```python
+qapCorrelation(freq, (dept, "same"), permutations=200)     # QAP: Krackhardt 1988
+qapRegression("edges", [freq, (dept, "same")], permutations=100)
+qapRegression("edges", [(dept, "same")], logistic=true, permutations=100)
+permutationTest("eiIndex", dept, permutations=200)         # or "assortativity", "modularity"
+addNodeField("site", VARCHAR, "north")
+(dept == "dept9").site = "south"
+nodeTTest(betweenness, site, permutations=200)
+nodeAnova(degree, dept, permutations=200)
+nodeRegression(betweenness, [degree], permutations=200)
+autocorrelation(degree, permutations=200)                  # Moran's I and Geary's C
+joinCounts(dept, permutations=100)                         # observed vs expected ties per pair of values
+blockDensity(dept, permutations=200)
+```
+
+- *QAP.* `qapCorrelation(x, y)` correlates two relations and relabels the
+  nodes of one at random, which keeps each relation's structure intact
+  (Krackhardt 1988). `qapRegression(y, [x1, x2])` (MR-QAP) gives
+  coefficients, standardized coefficients, R² and p-values. By default it
+  uses Dekker, Krackhardt and Snijders' double semi-partialling (2007), which
+  holds up when predictors are correlated. `method="y"` permutes y instead.
+  `logistic=true` fits 0/1 ties and gives odds ratios.
+- *Existing measures.* `permutationTest(measure, field)` tests `eiIndex`,
+  `assortativity` or `modularity` of a grouping against the same values
+  shuffled among the nodes.
+- *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
+  `nodeAnova(y, group)` several groups (F and r²), and
+  `nodeRegression(y, [x1, ...])` regresses a node field on others. The
+  p-values come from shuffling y among the nodes.
+- *Network autocorrelation.* `autocorrelation(field)` gives Moran's I (above
+  −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
+  alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
+  by chance, their ratio and a p-value for each pair of values.
+- *Density by groups.* `blockDensity(field)` prints the density of ties within
+  and between groups, beside the whole network's density, and tests whether
+  ties stay within groups more than chance allows.
+
+**Measures and analyses from ORA.** CMU CASOS's ORA adds measures for
+organisations and for change. These are written from ORA's published
+definitions. The ones that need ORA's agent, task, knowledge and resource
+node classes are under *Organisation design* below.
+
+```python
+opinionInfluence(degree, 0.8)                # Friedkin-Johnsen: degree_settled
+changePoints([5, 6, 5, 5, 6, 5, 9, 9, 10])   # CUSUM: the first change and every flagged point
+kCloseness(2)                                # closeness counting only nodes within 2 steps
+immediateImpact(highest(betweenness, 3))     # network measures before and after removing them
+immediateImpact(3, trials=20)                # the same for 3 random nodes, averaged
+fitDistribution(degree)                      # power law vs lognormal vs exponential
+ksTest(degree, dept == "dept1", nodes=dept == "dept0")
+highest(radiality, 5)                        # also integration, is_interlocker, is_radial
+modularityVitality(dept)                     # vitality: + hubs, - bridges
+boundarySpanners(dept)
+superFriends()
+oraStats()                                   # span of control, average and minimum speed
+home = graphNames()[0]
+newGraph("women2"); makeSample("davis")
+correspondenceAnalysis(bipartite, layout=true)   # ca1, ca2 for women and events
+use(home)
+```
+
+- *Influence.* `opinionInfluence(opinion, susceptibility)` runs Friedkin
+  and Johnsen's model: each round a node mixes the average of the nodes it
+  listens to (`mode="in"`, `"out"` or `"both"`; `weight=`) with its own
+  starting opinion, `x = A W x + (1 − A) x0`. A susceptibility of 0 keeps
+  the start and 1 gives plain averaging. It may be a node field. The
+  settled opinions go in `opinion_settled`; `steps=10` runs ten rounds and
+  plots them.
+- *Change over time.* `changePoints(series)` takes a list of numbers, of
+  (x, y) pairs, or a table such as `statsOverTime(year, show=false)` with a
+  column: `changePoints(t, "density")`. It measures the mean and spread of
+  the first values (`baseline=`) and flags later ones by CUSUM (`k=`, `h=`;
+  small, lasting shifts) or `method="shewhart"` (single jumps beyond `h`
+  standard deviations).
+- *Correspondence analysis.* `correspondenceAnalysis(side)` maps both
+  sides of a two-mode network together. Rows and columns that share ties
+  sit close. It stores `ca1` and `ca2`; `layout=true` draws them.
+- *Local closeness.* `kCloseness(k)` is closeness within k steps,
+  (r / (n − 1)) × (r / total distance) for the r nodes in reach. It takes
+  `mode=` as `reachCentrality` does.
+- *Immediate impact.* `immediateImpact(nodes)` removes the nodes from a copy,
+  never from your graph, and tables density, components, largest share,
+  average distance, diameter, clustering and degree and betweenness
+  centralization before and after. A number removes random nodes
+  `trials=` times. `perNode=true` stores each node's change in degree and
+  betweenness.
+- *Distributions.* `fitDistribution(field)` fits a power law, a lognormal
+  and an exponential above the `xmin` that `fitPowerLaw` chooses. It
+  compares them by Vuong's likelihood-ratio test (Clauset, Shalizi and
+  Newman 2009). `ksTest(field, other)` is the two-sample
+  Kolmogorov–Smirnov test against another graph (by name), a set of nodes
+  or a list of numbers.
+- *Small measures.* `radiality` and `integration` (Valente and Foreman
+  1998) are computed fields. So are `is_interlocker` and `is_radial`: nodes in
+  more, or fewer, triangles than the mean by one standard deviation.
+  `modularityVitality(group)` is the drop in modularity when each node
+  goes. ORA calls the positive ones hubs and the negative ones bridges.
+  `boundarySpanners(group)` finds nodes that are their group's only tie to
+  another group. `superFriends(min, weight=)` counts strong two-way ties.
+  `oraStats(level)` gives span of control, average and minimum speed, and,
+  with a hierarchy level field, the lateral, sequential and skip links.
+
+**Meta-networks (as in ORA).** ORA studies an organisation as one network of
+several kinds of node: agents (people), organizations, knowledge, resources,
+tasks, events, locations and beliefs. Who knows whom, who does which task and
+which task needs what knowledge are then blocks of the same network. In
+GUESS a meta-network is an ordinary graph with a node field, `nodeclass` by
+default, giving each node's class. Any values will do; ORA's names get
+ORA's look. A tie's type follows from its two ends' classes. An edge field
+`relation`, if you add one, tells apart several networks between the same
+classes (advice and friendship among agents, say).
+
+```python
+home = graphNames()[0]
+newGraph("org"); makeSample("org")       # 12 agents, 6 tasks, 8 knowledge, 5 resources
+metaNetwork()                            # classes; ties and density of each pair of classes
+metaStyle()                              # a colour and shape per class, with a legend
+metaLayout()                             # one band per class
+M, agents, tasks = metaMatrix("agent", "task")
+print(M.sum(axis=1))                     # tasks per agent
+composeNetworks("agent", "task", "knowledge")    # the knowledge each agent's tasks need
+composeNetworks("agent", "task", "agent", tab=true)   # agents who share tasks, in a new graph
+use(home)
+```
+
+- *Declaring it.* `metaNetwork(field)` names the class field. GUESS
+  remembers it, and saves it with the session, for the other commands. It
+  prints and returns the classes with their node counts and, for each pair
+  of classes (and relation), the number of ties and the density.
+- *Blocks.* `metaMatrix(rows, cols)` returns the ties between two classes as
+  a numpy matrix, with the row and column nodes. Undirected ties count both
+  ways; directed ones go from the row's node to the column's. Repeated ties
+  add up, or `weight=` adds an edge field. `relation=` keeps one relation.
+- *Composition.* `composeNetworks(a, b, c)` multiplies the a × b block by the b × c
+  block, as ORA's matrix algebra does. Each nonzero product becomes an edge
+  with relation `"derived:a-b-c"` whose weight counts the b nodes linking
+  the pair (`weight="binary"` makes it 1). Running it again replaces the
+  derived ties, `undo()` removes them, and the blocks of later commands
+  leave them out unless you ask for that relation. `tab=true` puts the a and
+  c nodes with their derived ties in a new graph.
+- *Adding data.* `addTwoMode("skills.csv", "person", "skill",
+  classes=("agent", "knowledge"))` adds a table with one row per tie to the
+  current graph. A value joins the existing node of that class with that
+  label or name; others become new nodes. `weight=` names a numeric column
+  and `relation=` labels the ties. (`makeFromTwoMode` instead starts a new
+  graph.)
+
+**Organisation design (as in ORA).** On a meta-network, ORA's organisation
+measures ask whether people have what their tasks need, who is overloaded and
+who is a single point of failure. They follow the formulas in CASOS's
+technical reports (Carley and Reminga 2004; the ORA User's Guides of 2013 and
+2020); each command's help gives them. Every command takes the class names,
+`agent="agent"`, `task=`, `knowledge=` and `resource=`, so your own class
+values work too, and `relation=` to use one relation's ties.
+
+```python
+home = graphNames()[0]
+newGraph("org2"); makeSample("org")
+congruence()                 # needs, waste, strict, communication, social-technical
+workload()                   # workload, cognitive_demand, personnel_cost, ...
+exclusivity()                # knowledge_exclusivity, knowledge_access, ...
+taskCompletion()             # completion, negotiation, under-supply
+situationAwareness()         # awareness field; dyad matrix
+potentialErrors()            # unlinked pairs who share tasks or knowledge
+saveState("before")
+removeNode(Gus)
+keyEntities(3, compare="before")   # top nodes per class, and what changed
+use(home)
+```
+
+- *Congruence.* `congruence()` stores, on agents and on tasks,
+  `knowledge_needs` (the share of needed knowledge that is missing),
+  `knowledge_waste` (the share held but not needed) and the resource
+  versions. On agents it also stores `communication` and
+  `individual_congruence` and `weighted_congruence`: how many of an agent's
+  coordination needs a tie meets. It returns the organisation's needs and
+  waste, strict knowledge and resource congruence (1 when knowledge reaches
+  tasks exactly where it is needed), communication congruence and
+  social-technical congruence.
+- *Workload.* `workload()` stores each agent's actual and potential
+  workload (knowledge, resource and both), its `cognitive_demand` (ORA's
+  emergent-leader score: the average of up to ten terms covering contacts,
+  tasks, co-workers, knowledge, resources, negotiation and task dependencies)
+  and its `personnel_cost`.
+- *Single points of failure.* `exclusivity()` stores
+  `knowledge_exclusivity`, `resource_exclusivity` and `task_exclusivity`.
+  Each item adds exp(1 − its holders), so an item nobody else has counts 1.
+  It also stores the access index, `knowledge_access` and
+  `resource_access`: 1 for a sole holder with a single contact, and for that
+  contact.
+- *Getting work done.* `taskCompletion()` returns the share of tasks whose
+  agents have all the knowledge (resources) needed, the overall mean, the
+  share that must negotiate, and the missing items per task.
+- *Awareness and errors.* `situationAwareness()` is Graham's shared
+  situation awareness, with optional `proximity=` and `similarity=`
+  relations among agents and weights `alpha=` to `mu=` (1 by default).
+  `potentialErrors(similarity=0.5)` lists unlinked agent pairs who share a
+  task or whose knowledge overlaps.
+- *Key entities.* `keyEntities(count)` prints, for each class, the top nodes
+  by the measures that matter for it. For agents that is degree,
+  betweenness, eigenvector, cognitive demand, workload and exclusivity. For
+  knowledge and resources it is holders, tasks needing it, sole holder and
+  shortfall. For tasks it is agents, needs and precedence. A `+` marks values
+  more than one standard deviation above the class mean. `compare=` a saved
+  state also shows each value's change since then.
+- Not included: echo chamberness, whose published formula is incomplete.
 
 **Methods from Pajek.** Several of Pajek's analyses, written from their papers:
 

@@ -291,6 +291,50 @@ for each account, the incoming transfers between 800 and 1,000. Most
 accounts have none or one or two. One stands out with 26 such deposits
 from 26 different senders, and three large transfers out. `egoNetwork` shows its neighbours.
 
+## When did it start? [Intermediate]{.level}
+
+**You want** the moment activity changed: when the money started moving,
+and whether an account's counterparts are new or regulars.
+
+::: ingredients
+**Ingredients:** `transfers-SIMULATED.gdf` · `slidingWindow` · `changePoints` · `tieChange`
+:::
+
+```python
+makeFromGDF("transfers-SIMULATED.gdf")
+windows = slidingWindow(day, 14)
+money = [sum(e.amount for e in w) for w in windows]
+changePoints(money)
+changePoints(money, method="shewhart")
+mule = sortBy(indegree)[-1]
+ch = tieChange(43, 57, day, width=14)
+len([e for e in ch["formed"] if e.node2 == mule]), len([e for e in ch["kept"] if e.node2 == mule])
+```
+
+**How it works.** `slidingWindow(day, 14)` cuts the 180 days into
+fortnights and returns each one's transfers as a set (with `start=` it
+opens one window as a graph of its own instead). Summing the amounts gives
+a series, and `changePoints` (as in ORA) learns the level and spread of
+its first values and flags what departs from them. The default, CUSUM,
+adds up small departures, so it catches a lasting shift: the fifth
+fortnight (index 4, days 57–70), after which the total stays above the
+start, so every later window is flagged too. `method="shewhart"` flags
+single windows more than three standard deviations out instead: 4, 5, 6
+and 8, the fortnights in which the four planted round trips move their
+large sums.
+
+`tieChange(43, 57, day, width=14)` compares the ties of one fortnight with
+the next: formed, dissolved and kept. In the fortnight the mule became
+active, all 25 of its deposits came from accounts that had never paid it
+before, and none from regulars: recruited senders, not customers.
+
+**Variations.** `changePoints(statsOverTime(day, show=false), "density")`
+watches a network measure instead of a sum. `slidingWindow(day, 30,
+step=7)` makes overlapping windows, smoother but no longer independent.
+For a network whose ties have existence ranges (`addRange`), leave out the
+field: `tieChange(2019, 2020)` compares what exists at each time, and two
+saved states (`saveState`) can be compared by name.
+
 # Case study
 
 ## Case study: from claims to a referral [Intermediate]{.level}

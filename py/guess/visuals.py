@@ -434,6 +434,7 @@ class View:
         self.hover_fields = {"n": [], "e": []}   # fields the hover tooltip shows at once (hoverFields)
         self.sel_style = None       # selectionStyle(): {"color", "width", "dim", "hideLabels"}; None = the default
         self.hover_style = None     # hoverStyle(): {"color", "width", "dim", "neighbors"}; None = the default
+        self.meta = None            # metaNetwork(): the node field holding each node's class; None = "nodeclass"
         self._next = 1
         self.dirty = True
         self.version = 0
@@ -452,6 +453,7 @@ class View:
                    or self.map or self.image or self.drawings or getattr(self, "messages", None)
                    or self.density)
         self.messages = {}
+        self.meta = None
         self.map = None
         self.density = None
         self.drawings = []
@@ -510,7 +512,7 @@ class View:
                 "hull_groups": [_copy_group(g) for g in self.hull_groups],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
                 "hover_fields": {k: list(v) for k, v in self.hover_fields.items()},
-                "sel_style": self.sel_style, "hover_style": self.hover_style}
+                "sel_style": self.sel_style, "hover_style": self.hover_style, "meta": self.meta}
 
     def restore(self, snap):
         self.hulls = {}
@@ -536,6 +538,7 @@ class View:
         self.map = snap.get("map")
         self.density = snap.get("density")
         self.multi = snap.get("multi")
+        self.meta = snap.get("meta")
         self.drawings = [dict(d) for d in snap.get("drawings", [])]
         self.hull_groups = [_copy_group(g) for g in snap.get("hull_groups", [])]
         self.messages = {}

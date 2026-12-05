@@ -159,7 +159,8 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                  "slides": getattr(view, "slides", []), "guides": view.guides, "guidesNote": view.guides_note,
                  "map": view.map, "raiseChanged": view.raise_changed, "drawings": _drawings_out(view, nidx, eidx),
                  "hullGroups": [] if subset else view.hull_groups,
-                 "hoverFields": view.hover_fields, "multi": view.multi, "selStyle": view.sel_style, "hoverStyle": view.hover_style},
+                 "hoverFields": view.hover_fields, "multi": view.multi, "selStyle": view.sel_style, "hoverStyle": view.hover_style,
+                 "meta": view.meta},
     }
     if subset:
         data["ranges"] = []
@@ -279,6 +280,7 @@ def load(session, data):
     view.guides_note = v.get("guidesNote", "")
     view.raise_changed = bool(v.get("raiseChanged", True))
     view.sel_style = v.get("selStyle")
+    view.meta = v.get("meta")
     view.hover_style = v.get("hoverStyle")
     hf = v.get("hoverFields") or {}
     view.hover_fields = {"n": [str(x) for x in hf.get("n", [])], "e": [str(x) for x in hf.get("e", [])]}

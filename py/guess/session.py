@@ -131,6 +131,16 @@ class Session:
         visuals.install(self)
         from . import messages
         messages.install(self)
+        from . import inference, egostats, cohesion   # UCINET-style tests, ego composition, cohesion
+        inference.install(self)
+        egostats.install(self)
+        cohesion.install(self)
+        from . import orastats                         # ORA-style measures, influence, change detection
+        orastats.install(self)
+        from . import metanet                          # ORA meta-networks: node classes, blocks, composition
+        metanet.install(self)
+        from . import orgdesign                        # ORA organisation-design measures on meta-networks
+        orgdesign.install(self)
         from . import ai
         ai.install(self)
         from . import nethops

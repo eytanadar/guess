@@ -567,16 +567,16 @@ class _Layouts:
 _FOREVER = 10 ** 9    # the iteration count of a continuous layout: it runs until stopped
 
 
-def _run_or_loop(lay, name, go, continuous):
+def _run_or_loop(lay, name, go, continuous, pull=True):
     """Run a layout once, or keep it running (continuous=true). go(snapshot)
     gives the generator; it's called once up front either way, so bad
-    arguments fail here and not later in a timer."""
+    arguments fail here and not later in a timer. pull: as for run()."""
     if continuous:
         go(_Snapshot(lay.session.graph))
         lay.loop(name, go)
     else:
         s = lay.snap()
-        lay.run(s, go(s))
+        lay.run(s, go(s), pull)
 
 
 def _iters(max_iter, default):
@@ -2877,7 +2877,8 @@ def install(session):
         if (width is None) != (height is None):
             raise TypeError("frLayout() or frLayout(width, height)")
         w, h = (1000, 1000) if width is None else (width, height)
-        _run_or_loop(lay, "frLayout", lambda s: _fr_gen(s, w, h, rng()), continuous)
+        # already fitted to its grid in the box: pulling components in would move them off it
+        _run_or_loop(lay, "frLayout", lambda s: _fr_gen(s, w, h, rng()), continuous, pull=False)
 
     @cmd
     def jfrLayout():
