@@ -329,6 +329,12 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .menu > button:hover { background: var(--panel); }
 .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px 8px 6px; }
 .swatches button { height: 18px; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 3px; cursor: pointer; padding: 0; }
+/* a row of choices in a menu (a shape's shape, its label's side) */
+.menu-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 3px 8px; max-width: 240px; }
+.menu-chips > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+.menu-chips button { font: inherit; font-size: 12px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; background: none; color: var(--text); cursor: pointer; }
+.menu-chips button:hover { background: var(--panel); }
+.menu-chips button[aria-pressed="true"] { background: var(--panel); border-color: var(--muted); font-weight: 600; }
 
 .legends {
   position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; flex-direction: column;

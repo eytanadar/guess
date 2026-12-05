@@ -2864,7 +2864,9 @@ A group can also be marked by a box or an ellipse (the default):
 angle, and the ellipse around it) or, with `rotate=false`, upright. Without
 a colour each shape gets one of its own, faint on a light background and
 stronger on a dark one (a colour you give is used as it is); `encircleBy` draws one shape per
-value of a field. The shape, rotation and padding can be changed later:
+value of a field, and keeps following it: after recolouring or clustering
+again, a new value gets a shape, one that has gone loses it, and the shapes
+take in their new members. The shape, rotation and padding can be changed later:
 
 ```python
 e = encircle(dept == 'dept4')                 # a turned ellipse
@@ -2937,9 +2939,18 @@ getConvexHulls().labelsize = 1.2            # every shape at once
 The list `encircleBy` or `getConvexHulls()` returns passes a setting on to
 each shape in it, so `shapes.labelshape = "pill"` changes them all.
 
-Right-click a shape or its label for **Rename…** (or *Add a label…*) and
-**Delete**. Both run as commands you can undo: `getConvexHull(7).label =
-"Core"` and `removeConvexHull(7)`, where 7 is the number the shape prints
+**On the canvas.** Click inside a shape to select its nodes (Shift adds
+them to the selection); while they are selected, dragging the shape moves
+them all. Drag a shape's label to put it somewhere else: that pins it
+(`h.labelat = (dx, dy)`, from the middle of the shape) until you choose a
+side again with `labelpos`. Right-click a shape or its label for a menu:
+a colour, **Rename…** (or *Add a label…*), **Select its nodes**, its shape,
+its label's side, **Hide** (*View → Show hidden shapes* brings hidden
+shapes back) and **Delete**. Leaving the name empty in **Rename…** removes
+the label. To draw a shape around nodes
+you have selected, right-click one of them and choose **Encircle**. Each of
+these runs as a command you can undo, such as `getConvexHull(7).label =
+"Core"` or `removeConvexHull(7)`, where 7 is the number the shape prints
 as (`<ellipse 7 'Core': 12 nodes>`).
 
 A shape printed in the console, such as `b` or the list `encircleBy`
@@ -3015,6 +3026,27 @@ clearDrawings()
 `"dashed"` or `"dotted"`; `fill=` fills a box or circle (use a colour with
 alpha for a translucent one); `anchor=` places text by its `"start"`,
 `"middle"` or `"end"`.
+
+A drawing can be pinned to a node or to a shape from `encircle`, so it moves
+with it through layouts and dragging: `drawText(n, "hub")` writes a note just
+above the node, and `on=` measures any drawing's coordinates from the middle
+of a node or shape. A drawing's settings can be changed after it is made, and
+`getDrawing(7)` finds the one numbered 7:
+
+```python
+hub = g.nodes[0]
+note = drawText(hub, "the hub")                    # follows the node
+drawLine(60, -60, 12, -12, arrow=true, on=hub)     # an arrow pointing at it
+note.text = "the busiest node"
+note.color = red
+note.move(0, -10)
+```
+
+The **Note** tool in the toolbar does this with the mouse: click to write a
+note (clicked on a node, it is pinned to that node), or drag to draw an
+arrow from the note to what it points at. With the Select tool, drag a note
+or drawing to move it, and right-click it to edit its text, colour, size or
+line style, or to delete it.
 
 ## 12.3 The display
 
@@ -8437,32 +8469,36 @@ that adding a second cue did not help, so the default uses the taper
 alone. An edge's own arrowhead or linestyle still applies: dashed, dotted
 and similar styles keep an arrowhead, since they cannot show direction.
 
-### `drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style='solid')`
+### `drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style='solid', on=None)`
 
 drawCircle(x, y, r) draws a circle centred at (x, y) with radius r
 (graph coordinates), under the graph. fill=, lineWidth= and style= as
-for drawRect.
+for drawRect; on= as for drawLine.
 
-### `drawLine(x1, y1, x2, y2, color=None, width=1.5, style='solid', arrow=False)`
+### `drawLine(x1, y1, x2, y2, color=None, width=1.5, style='solid', arrow=False, on=None)`
 
 drawLine(x1, y1, x2, y2) draws a line on the display, under the
 graph, in graph coordinates (the same as node x and y; a node's
 centre is n.x + n.width/2, n.y + n.height/2). color= (default: the
 theme's text colour), width=, style="dashed" or "dotted", arrow=true
-puts an arrowhead at (x2, y2). Returns the drawing (.remove()).
+puts an arrowhead at (x2, y2). on=node (or a shape) measures the
+points from its middle, and the line moves with it. Returns the
+drawing (.remove(), .move(dx, dy), .color = ...).
 
-### `drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style='solid')`
+### `drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style='solid', on=None)`
 
 drawRect(x, y, w, h) draws a box with its top-left corner at (x, y)
 (graph coordinates), under the graph. fill= a colour fills it
 (e.g. "255,200,0,60" for a translucent one); color= is the outline
 (default: the theme's text colour) and lineWidth=0 leaves it out.
 
-### `drawText(x, y, text, color=None, size=14, anchor='middle')`
+### `drawText(x, y=None, text=None, color=None, size=14, anchor='middle', on=None)`
 
 drawText(x, y, "text") writes text on the display at (x, y) in graph
 coordinates, above the graph. size= is in graph units (it zooms with
 the graph); anchor= "start", "middle" or "end" (horizontal).
+drawText(node, "text") pins a note just above a node (or a shape from
+encircle) that moves with it; on=node measures (x, y) from its middle.
 
 ### `edgeLabelsAlong(on=True)`
 
@@ -8506,8 +8542,11 @@ encircleBy(dept, "blob", connect=true). label=true names each shape
 after its group's value (label="Group {}" puts the value in a text).
 The other settings (rotate, padding, connect, strokecolor,
 strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
-encircle. Returns the shapes (set a setting on all of them at once:
-shapes.labelsize = 10); removeConvexHulls() removes them.
+encircle. The shapes are live: when the field changes (say after
+clustering again) they follow, a new value gets a shape and a value
+that has gone loses its one. Returns the shapes (set a setting on all
+of them at once: shapes.labelsize = 1.5); removeConvexHulls() removes
+them.
 
 ### `excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)`
 
@@ -8577,6 +8616,11 @@ getConvexHulls().labelsize = 10.
 ### `getDisplayBackground()`
 
 The display background color, or None when it follows the light/dark theme.
+
+### `getDrawing(number)`
+
+getDrawing(7): the drawing numbered 7 (as printed: <drawing 7: ...>),
+to change it: getDrawing(7).text = "hub".
 
 ### `getDrawings()`
 

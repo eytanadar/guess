@@ -9,6 +9,8 @@ export interface AskOptions {
   placeholder?: string;
   ok?: string;
   type?: "text" | "number" | "url";
+  /** OK with nothing typed gives "" (otherwise OK needs a value) */
+  allowEmpty?: boolean;
 }
 
 /** Resolves to the entered text, or null if cancelled. */
@@ -34,7 +36,7 @@ export function ask(opts: AskOptions): Promise<string | null> {
     if (opts.type === "number") input.step = "any";
     input.value = opts.value ?? "";
     input.placeholder = opts.placeholder ?? "";
-    input.required = true;
+    input.required = !opts.allowEmpty;
     label.append(input);
     const actions = document.createElement("div");
     actions.className = "ask-actions";
@@ -51,7 +53,7 @@ export function ask(opts: AskOptions): Promise<string | null> {
     document.body.append(dlg);
     let result: string | null = null;
     form.addEventListener("submit", () => {
-      result = input.value.trim() || null;
+      result = opts.allowEmpty ? input.value.trim() : input.value.trim() || null;
     });
     cancel.addEventListener("click", () => dlg.close());
     dlg.addEventListener("close", () => {

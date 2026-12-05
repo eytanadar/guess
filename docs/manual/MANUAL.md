@@ -2864,7 +2864,9 @@ A group can also be marked by a box or an ellipse (the default):
 angle, and the ellipse around it) or, with `rotate=false`, upright. Without
 a colour each shape gets one of its own, faint on a light background and
 stronger on a dark one (a colour you give is used as it is); `encircleBy` draws one shape per
-value of a field. The shape, rotation and padding can be changed later:
+value of a field, and keeps following it: after recolouring or clustering
+again, a new value gets a shape, one that has gone loses it, and the shapes
+take in their new members. The shape, rotation and padding can be changed later:
 
 ```python
 e = encircle(dept == 'dept4')                 # a turned ellipse
@@ -2937,9 +2939,18 @@ getConvexHulls().labelsize = 1.2            # every shape at once
 The list `encircleBy` or `getConvexHulls()` returns passes a setting on to
 each shape in it, so `shapes.labelshape = "pill"` changes them all.
 
-Right-click a shape or its label for **Rename…** (or *Add a label…*) and
-**Delete**. Both run as commands you can undo: `getConvexHull(7).label =
-"Core"` and `removeConvexHull(7)`, where 7 is the number the shape prints
+**On the canvas.** Click inside a shape to select its nodes (Shift adds
+them to the selection); while they are selected, dragging the shape moves
+them all. Drag a shape's label to put it somewhere else: that pins it
+(`h.labelat = (dx, dy)`, from the middle of the shape) until you choose a
+side again with `labelpos`. Right-click a shape or its label for a menu:
+a colour, **Rename…** (or *Add a label…*), **Select its nodes**, its shape,
+its label's side, **Hide** (*View → Show hidden shapes* brings hidden
+shapes back) and **Delete**. Leaving the name empty in **Rename…** removes
+the label. To draw a shape around nodes
+you have selected, right-click one of them and choose **Encircle**. Each of
+these runs as a command you can undo, such as `getConvexHull(7).label =
+"Core"` or `removeConvexHull(7)`, where 7 is the number the shape prints
 as (`<ellipse 7 'Core': 12 nodes>`).
 
 A shape printed in the console, such as `b` or the list `encircleBy`
@@ -3015,6 +3026,27 @@ clearDrawings()
 `"dashed"` or `"dotted"`; `fill=` fills a box or circle (use a colour with
 alpha for a translucent one); `anchor=` places text by its `"start"`,
 `"middle"` or `"end"`.
+
+A drawing can be pinned to a node or to a shape from `encircle`, so it moves
+with it through layouts and dragging: `drawText(n, "hub")` writes a note just
+above the node, and `on=` measures any drawing's coordinates from the middle
+of a node or shape. A drawing's settings can be changed after it is made, and
+`getDrawing(7)` finds the one numbered 7:
+
+```python
+hub = g.nodes[0]
+note = drawText(hub, "the hub")                    # follows the node
+drawLine(60, -60, 12, -12, arrow=true, on=hub)     # an arrow pointing at it
+note.text = "the busiest node"
+note.color = red
+note.move(0, -10)
+```
+
+The **Note** tool in the toolbar does this with the mouse: click to write a
+note (clicked on a node, it is pinned to that node), or drag to draw an
+arrow from the note to what it points at. With the Select tool, drag a note
+or drawing to move it, and right-click it to edit its text, colour, size or
+line style, or to delete it.
 
 ## 12.3 The display
 

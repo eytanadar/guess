@@ -90,6 +90,25 @@ def serialize(session, script=None, app=False, subset=None, workspaces=True, edg
     return data
 
 
+def _drawings_out(view, nidx):
+    """Drawings, with a node anchor as the node's index and a shape anchor as the shape's place in the list."""
+    live, hulls = view.session.graph._node_ids, list(view.hulls)
+    out = []
+    for d in view.drawings:
+        on = d.get("on")
+        if on and on[0] == "n":
+            n = live.get(on[1])
+            if n is None or id(n) not in nidx:
+                continue
+            d = {**d, "on": ["n", nidx[id(n)]]}
+        elif on and on[0] == "h":
+            if on[1] not in hulls:
+                continue
+            d = {**d, "on": ["h", hulls.index(on[1])]}
+        out.append(d)
+    return out
+
+
 def _data(session, g, nodes, edges, nidx, eidx, subset=False):
     groups = {} if subset else getattr(session, "groups", {})
 
@@ -132,7 +151,8 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                  "directedStyle": view.directed,
                  "styles": view.styles, "pie": view.pie, "borderWidth": view.border_width,
                  "slides": getattr(view, "slides", []), "guides": view.guides, "guidesNote": view.guides_note,
-                 "map": view.map, "raiseChanged": view.raise_changed, "drawings": view.drawings,
+                 "map": view.map, "raiseChanged": view.raise_changed, "drawings": _drawings_out(view, nidx),
+                 "hullGroups": [] if subset else view.hull_groups,
                  "hoverFields": view.hover_fields, "multi": view.multi, "selStyle": view.sel_style, "hoverStyle": view.hover_style},
     }
     if subset:
@@ -209,10 +229,12 @@ def load(session, data):
             if matrix:                                   # NodeTrix: [[edge, port], ...]
                 session.groups[nodes[mi]._id].update(matrix=True, ports={edges[i]._id: p for i, p in matrix[0]})
     from .visuals import ConvexHull, Legend
+    hull_ids = []
     for h in data.get("hulls", []):
         look = {k: v for k, v in h.items() if k not in ("nodes", "color")}
         hull = ConvexHull(view, view.next_id(), [nodes[i] for i in h["nodes"]], h["color"], **look)
         view.hulls[hull._id] = hull
+        hull_ids.append(hull._id)
     from .messages import Message
     for rec in data.get("messages", []):
         m = Message(view, view.next_id(), [nodes[i] for i in rec["nodes"]], [edges[i] for i in rec["edges"]],
@@ -240,7 +262,14 @@ def load(session, data):
     view.border_width = float(v.get("borderWidth", 0.75))
     view.guides = [dict(x) for x in v.get("guides", [])]
     view.map = v.get("map")
-    view.drawings = [dict(x) for x in v.get("drawings", [])]
+    view.drawings = []
+    for x in v.get("drawings", []):
+        x = dict(x)
+        on = x.get("on")
+        if on:
+            x["on"] = [on[0], nodes[on[1]]._id if on[0] == "n" else hull_ids[on[1]]]
+        view.drawings.append(x)
+    view.hull_groups = [{**g, "removed": g.get("removed", [])} for g in v.get("hullGroups", [])]
     view.guides_note = v.get("guidesNote", "")
     view.raise_changed = bool(v.get("raiseChanged", True))
     view.sel_style = v.get("selStyle")

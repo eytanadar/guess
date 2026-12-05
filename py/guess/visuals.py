@@ -58,7 +58,9 @@ _HULL_LOOK = {"shape": ("hull", _hull_shape), "rotate": (False, bool), "padding"
               "labelvisible": (True, bool), "labelcolor": (None, _stroke_color), "labelsize": (1.0, _label_size),
               "labelpos": ("auto", _one_of("labelpos", HULL_LABEL_POSITIONS)),
               "labelshape": ("none", _one_of("labelshape", HULL_LABEL_SHAPES)),
-              "labeloutline": (True, bool)}
+              "labeloutline": (True, bool),
+              # where a dragged label sits: (dx, dy) from the middle of the shape, in graph units
+              "labelat": (None, lambda v: None if v is None else (float(v[0]), float(v[1])))}
 
 
 class Hulls(list):
@@ -83,7 +85,8 @@ class ConvexHull:
     text), .labelvisible, .labelcolor (None: a darker fill), .labelsize,
     .labelpos ("auto", the default: just outside the shape, where it is
     clear of other shapes and nodes, towards the outside of the graph;
-    or "top", "bottom", "left", "right", "center"), .labelshape ("none", "pill" or "box": a background
+    or "top", "bottom", "left", "right", "center"; dragging the label pins it,
+    .labelat = (dx, dy) from the shape's middle), .labelshape ("none", "pill" or "box": a background
     behind the text) and .labeloutline (a halo). Made from a query string
     (encircle("dept == 'dept3'")) it is live: .query, re-run whenever the
     graph changes. Hovering it in the console highlights it and its nodes."""
@@ -127,6 +130,8 @@ class ConvexHull:
             object.__setattr__(self, "_auto", False)
         else:
             self._set(name, value)
+            if name == "labelpos":
+                self._look["labelat"] = None     # a chosen side replaces a dragged spot
         self._view.changed()
 
     def changed_look(self):
@@ -173,6 +178,8 @@ class ConvexHull:
                 r["lsh"] = L["labelshape"]
             if not L["labeloutline"]:
                 r["lo"] = False
+            if L["labelat"] is not None:
+                r["la"] = list(L["labelat"])
         return r
 
 
@@ -291,15 +298,90 @@ class GradientLegend(Legend):
 
 
 
+def _ink(color):
+    """A drawing's colour as (rgb, alpha); None: the theme's text colour."""
+    if color is None:
+        return None, 1.0
+    return colors.to_rgba_int(colors.normalize(color))
+
+
+def _uncolor(rgb, a):
+    return colors.Color._make((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, round(a * 255))
+
+
+def _choice(name, options):
+    def check(v):
+        if v not in options:
+            raise GuessError(f"{name} is one of {', '.join(map(repr, options))}")
+        return v
+    return check
+
+
+# a drawing's settings: name -> (record key, check); which apply depends on its kind
+_DRAWING_SET = {"x": ("x", float), "y": ("y", float), "x1": ("x1", float), "y1": ("y1", float),
+                "x2": ("x2", float), "y2": ("y2", float), "r": ("r", float), "w": ("ww", float), "h": ("hh", float),
+                "text": ("t", str), "size": ("s", float), "anchor": ("an", _choice("anchor", ("start", "middle", "end"))),
+                "width": ("w", float), "lineWidth": ("w", float),
+                "style": ("st", _choice("style", ("solid", "dashed", "dotted"))), "arrow": ("ar", bool)}
+
+
 class Drawing:
     """A line, text, box or circle drawn on the display (drawLine, drawText,
-    drawRect, drawCircle). .remove() takes it away."""
+    drawRect, drawCircle). Its settings can be changed: d.text = "hub",
+    d.color = red, d.size, d.x, d.y (and x1..y2, r, w, h, width, style,
+    arrow, fill, as it was made with); d.move(dx, dy) shifts it and
+    .remove() takes it away. getDrawing(7) finds the one numbered 7."""
 
     def __init__(self, view, did):
-        self._view, self._id = view, did
+        object.__setattr__(self, "_view", view)
+        object.__setattr__(self, "_id", did)
 
     def _rec(self):
         return next((d for d in self._view.drawings if d["i"] == self._id), None)
+
+    def _live(self):
+        d = self._rec()
+        if d is None:
+            raise GuessError(f"drawing {self._id} has been removed")
+        return d
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        d = self._live()
+        if name == "color":
+            return None if d["c"] is None else _uncolor(d["c"], d["a"])
+        if name == "fill" and "f" in d:
+            return None if d["f"] is None else _uncolor(d["f"], d["fa"])
+        key = _DRAWING_SET.get(name, (None,))[0]
+        if key not in d:
+            raise AttributeError(f"a {d['k']} drawing has no {name!r}")
+        return d[key]
+
+    def __setattr__(self, name, value):
+        d = self._live()
+        if name == "color":
+            d["c"], d["a"] = _ink(value)
+        elif name == "fill" and "f" in d:
+            d["f"], d["fa"] = (None, 0.0) if value is None else colors.to_rgba_int(colors.normalize(value))
+        else:
+            key, check = _DRAWING_SET.get(name, (None, None))
+            if key not in d:
+                have = [k for k, (rk, _) in _DRAWING_SET.items() if rk in d] + ["color"] + (["fill"] if "f" in d else [])
+                raise GuessError(f"a {d['k']} drawing has no setting {name!r} ({', '.join(have)})")
+            d[key] = check(value)
+        self._view.changed()
+
+    def move(self, dx, dy):
+        """Shift the drawing by (dx, dy) in graph units."""
+        d = self._live()
+        for k in ("x", "x1", "x2"):
+            if k in d:
+                d[k] += float(dx)
+        for k in ("y", "y1", "y2"):
+            if k in d:
+                d[k] += float(dy)
+        self._view.changed()
 
     def remove(self):
         self._view.drawings = [d for d in self._view.drawings if d["i"] != self._id]
@@ -315,9 +397,14 @@ class Drawing:
         d = self._rec()
         if d is None:
             return f"<drawing {self._id}: removed>"
+        on = f" on {d['on'][0] == 'n' and 'node' or 'shape'} {d['on'][1]}" if d.get("on") else ""
         if d["k"] == "text":
-            return f"<drawing {self._id}: text {d['t']!r}>"
-        return f"<drawing {self._id}: {d['k']}>"
+            return f"<drawing {self._id}: text {d['t']!r}{on}>"
+        return f"<drawing {self._id}: {d['k']}{on}>"
+
+
+def _copy_group(g):
+    return {**g, "look": dict(g["look"]), "queries": list(g["queries"]), "removed": list(g["removed"])}
 
 
 class View:
@@ -341,6 +428,7 @@ class View:
         self.multi = None           # multiEdges() settings (multiedges.py); None: the default fan
         self.guides_note = ""
         self.drawings = []          # drawLine/drawText/drawRect/drawCircle records (plain dicts)
+        self.hull_groups = []       # live encircleBy: {"field", "shape", "smallest", "look", "label", "queries", "removed"}
         self.border_width = 0.75
         self.raise_changed = True   # a node or edge whose appearance changes is drawn on top
         self.hover_fields = {"n": [], "e": []}   # fields the hover tooltip shows at once (hoverFields)
@@ -370,6 +458,7 @@ class View:
         self.image = None
         self.legends = {}
         self.hulls = {}
+        self.hull_groups = []
         self.guides = []
         self.guides_note = ""
         self.drag = {}
@@ -380,6 +469,12 @@ class View:
             self.session.emit({"type": "slides", "slides": [], "index": None})
         if had:
             self.changed()
+
+    def refresh_hull_groups(self):
+        """encircleBy shapes follow their field: a new value gets a shape, a value
+        that is gone (or now too small) loses its one (after each command)."""
+        if self.hull_groups and self.session.graph is not None:
+            self.session._refresh_hull_groups()
 
     def refresh_legends(self):
         """Bring legendFor legends up to date with the colours (after each command)."""
@@ -412,6 +507,7 @@ class View:
                 "guides": [dict(x) for x in self.guides], "guides_note": self.guides_note,
                 "map": self.map, "density": self.density, "multi": self.multi, "raise_changed": self.raise_changed,
                 "drawings": [dict(d) for d in self.drawings],
+                "hull_groups": [_copy_group(g) for g in self.hull_groups],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
                 "hover_fields": {k: list(v) for k, v in self.hover_fields.items()},
                 "sel_style": self.sel_style, "hover_style": self.hover_style}
@@ -441,6 +537,7 @@ class View:
         self.density = snap.get("density")
         self.multi = snap.get("multi")
         self.drawings = [dict(d) for d in snap.get("drawings", [])]
+        self.hull_groups = [_copy_group(g) for g in snap.get("hull_groups", [])]
         self.messages = {}
         for m, nodes, edges, look in snap.get("messages", []):
             m._nodes[:], m._edges[:] = nodes, edges
@@ -589,26 +686,82 @@ def install(session):
         after its group's value (label="Group {}" puts the value in a text).
         The other settings (rotate, padding, connect, strokecolor,
         strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
-        encircle. Returns the shapes (set a setting on all of them at once:
-        shapes.labelsize = 10); removeConvexHulls() removes them."""
-        from .model import NODE, as_field, group_by
+        encircle. The shapes are live: when the field changes (say after
+        clustering again) they follow, a new value gets a shape and a value
+        that has gone loses its one. Returns the shapes (set a setting on all
+        of them at once: shapes.labelsize = 1.5); removeConvexHulls() removes
+        them."""
+        from .model import NODE, as_field
         f = as_field(session.graph, field, "encircleBy")
         if f.kind != NODE:
             raise GuessError("encircleBy needs a node field")
-        groups = [grp for grp in sorted(group_by(f.elements(), f), key=len, reverse=True)
-                  if len(grp) >= int(smallest) and f.get(grp[0]) not in (None, "")]
-        pal = colors.distinctColors(max(1, min(len(groups), 24)))
         label = look.pop("label", None)
+        spec = next((g for g in view.hull_groups if g["field"] == f.name), None)
+        if spec is None:
+            spec = {"field": f.name, "shape": "ellipse", "smallest": int(smallest), "look": {}, "label": None,
+                    "queries": [], "removed": []}
+            view.hull_groups.append(spec)
+        spec["smallest"] = int(smallest)
+        if shape is not None:
+            spec["shape"] = shape
+        spec["look"].update(look)
+        if label is not None:
+            spec["label"] = label
+        spec["removed"] = []
+        hulls = _refresh_group(spec, restyle=True)
+        view.changed()
+        return Hulls(hulls)
 
-        def name(grp):
+    def _group_label(spec, v):
+        label = spec["label"]
+        if label is True:
+            return str(v)
+        if isinstance(label, str) and "{}" in label:
+            return label.format(v)
+        return label or None
+
+    def _refresh_group(spec, restyle=False):
+        """Bring one encircleBy's shapes up to date; returns them, biggest group first."""
+        from .model import as_field, group_by
+        g = session.graph
+        if spec["field"] not in g.node_schema:
+            return []
+        f = as_field(g, spec["field"], "encircleBy")
+        groups = [grp for grp in sorted(group_by(f.elements(), f), key=len, reverse=True)
+                  if len(grp) >= spec["smallest"] and f.get(grp[0]) not in (None, "")]
+        by_query = {h._query: h for h in view.hulls.values() if h._query}
+        out, keep = [], set()
+        for grp in groups:
             v = f.get(grp[0])
-            if label is True:
-                return str(v)
-            if isinstance(label, str) and "{}" in label:
-                return label.format(v)
-            return label
-        return Hulls(_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look, **({"label": name(grp)} if label else {}))
-                     for i, grp in enumerate(groups))
+            q = f"{spec['field']} == {v!r}"
+            keep.add(q)
+            if q in spec["removed"]:
+                continue
+            h = by_query.get(q)
+            if h is None or restyle:
+                n = len(spec["queries"])
+                if q not in spec["queries"]:
+                    spec["queries"].append(q)
+                pal = colors.distinctColors(24)
+                color = None if h is not None else f"{pal[n % len(pal)]},55"
+                lb = _group_label(spec, v)
+                h = _encircle(q, spec.get("shape", "ellipse"), color, True, **spec["look"], **({"label": lb} if lb else {}))
+            out.append(h)
+        for q in list(spec["queries"]):            # a value that has gone (or shrunk): its shape goes too
+            if q not in keep:
+                spec["queries"].remove(q)
+                h = by_query.get(q)
+                if h is not None:
+                    view.hulls.pop(h._id, None)
+        return out
+
+    def _refresh_hull_groups():
+        before = {(h._id, len(h._nodes)) for h in view.hulls.values()}
+        for spec in view.hull_groups:
+            _refresh_group(spec)
+        if {(h._id, len(h._nodes)) for h in view.hulls.values()} != before:
+            view.changed()
+    session._refresh_hull_groups = _refresh_hull_groups
 
     def getConvexHull(number):
         """getConvexHull(7): the shape numbered 7 (the number printed as
@@ -621,8 +774,11 @@ def install(session):
     def removeConvexHull(hull):
         """removeConvexHull(hull) removes one shape drawn by encircle;
         removeConvexHull(7) the one numbered 7 (as printed: <ellipse 7 ...>)."""
-        getConvexHull(hull)
-        view.hulls.pop(getattr(hull, "_id", hull), None)
+        h = getConvexHull(hull)
+        view.hulls.pop(h._id, None)
+        for spec in view.hull_groups:               # an encircleBy shape stays gone
+            if h._query in spec["queries"]:
+                spec["removed"].append(h._query)
         view.changed()
 
     def removeConvexHulls(seq=None):
@@ -630,9 +786,11 @@ def install(session):
         encircleBy; removeConvexHulls(shapes) removes the given ones."""
         if seq is None:
             view.hulls.clear()
+            view.hull_groups.clear()
         else:
             for h in seq:
-                view.hulls.pop(h._id, None)
+                if getattr(h, "_id", h) in view.hulls:
+                    removeConvexHull(h)
         view.changed()
 
     def getConvexHulls():
@@ -1154,62 +1312,86 @@ def install(session):
         session.emit({"type": "movie", "op": "stop"})
 
     # ---- drawings: plain lines, text and shapes in graph coordinates ----------------
-    def _ink(color):
-        if color is None:
-            return None, 1.0
-        return colors.to_rgba_int(colors.normalize(color))
-
     def _line_style(style):
         style = str(style)
         if style not in ("solid", "dashed", "dotted"):
             raise GuessError('style is "solid", "dashed" or "dotted"')
         return style
 
-    def _add_drawing(rec):
+    def _anchor(on):
+        """on= a node or shape: the drawing's coordinates are from its middle, and it moves with it."""
+        if on is None:
+            return None
+        if isinstance(on, (list, tuple, GSet)) and len(on) == 1:
+            on = on[0]
+        if isinstance(on, Node):
+            return ["n", on._id]
+        if isinstance(on, ConvexHull):
+            return ["h", on._id]
+        raise GuessError("on= is a node or a shape from encircle")
+
+    def _add_drawing(rec, on=None):
+        anchor = _anchor(on)
+        if anchor:
+            rec["on"] = anchor
         rec["i"] = view.next_id()
         view.drawings.append(rec)
         view.changed()
         return Drawing(view, rec["i"])
 
-    def drawLine(x1, y1, x2, y2, color=None, width=1.5, style="solid", arrow=False):
+    def drawLine(x1, y1, x2, y2, color=None, width=1.5, style="solid", arrow=False, on=None):
         """drawLine(x1, y1, x2, y2) draws a line on the display, under the
         graph, in graph coordinates (the same as node x and y; a node's
         centre is n.x + n.width/2, n.y + n.height/2). color= (default: the
         theme's text colour), width=, style="dashed" or "dotted", arrow=true
-        puts an arrowhead at (x2, y2). Returns the drawing (.remove())."""
+        puts an arrowhead at (x2, y2). on=node (or a shape) measures the
+        points from its middle, and the line moves with it. Returns the
+        drawing (.remove(), .move(dx, dy), .color = ...)."""
         c, a = _ink(color)
         return _add_drawing({"k": "line", "x1": float(x1), "y1": float(y1), "x2": float(x2), "y2": float(y2),
-                             "c": c, "a": a, "w": float(width), "st": _line_style(style), "ar": bool(arrow)})
+                             "c": c, "a": a, "w": float(width), "st": _line_style(style), "ar": bool(arrow)}, on)
 
-    def drawText(x, y, text, color=None, size=14, anchor="middle"):
+    def drawText(x, y=None, text=None, color=None, size=14, anchor="middle", on=None):
         """drawText(x, y, "text") writes text on the display at (x, y) in graph
         coordinates, above the graph. size= is in graph units (it zooms with
-        the graph); anchor= "start", "middle" or "end" (horizontal)."""
+        the graph); anchor= "start", "middle" or "end" (horizontal).
+        drawText(node, "text") pins a note just above a node (or a shape from
+        encircle) that moves with it; on=node measures (x, y) from its middle."""
         if anchor not in ("start", "middle", "end"):
             raise GuessError('anchor is "start", "middle" or "end"')
+        if text is None and _anchorable(x):
+            on, text = x, y
+            n = on[0] if isinstance(on, (list, tuple, GSet)) else on
+            x, y = 0.0, (-(n.height / 2) - float(size) * 0.8 if isinstance(n, Node) else 0.0)
+        if text is None or y is None:
+            raise GuessError('drawText(x, y, "text") or drawText(node, "text")')
         c, a = _ink(color)
         return _add_drawing({"k": "text", "x": float(x), "y": float(y), "t": str(text), "c": c, "a": a,
-                             "s": float(size), "an": anchor})
+                             "s": float(size), "an": anchor}, on)
 
-    def _shape(kind, geom, color, fill, lineWidth, style):
+    def _anchorable(x):
+        return isinstance(x, (Node, ConvexHull)) or (isinstance(x, (list, tuple, GSet)) and len(x) == 1
+                                                     and isinstance(x[0], (Node, ConvexHull)))
+
+    def _shape(kind, geom, color, fill, lineWidth, style, on):
         c, a = _ink(color)
         f, fa = (None, 0.0) if fill is None else colors.to_rgba_int(colors.normalize(fill))
         return _add_drawing({"k": kind, **geom, "c": c, "a": a, "f": f, "fa": fa,
-                             "w": float(lineWidth), "st": _line_style(style)})
+                             "w": float(lineWidth), "st": _line_style(style)}, on)
 
-    def drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style="solid"):
+    def drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style="solid", on=None):
         """drawRect(x, y, w, h) draws a box with its top-left corner at (x, y)
         (graph coordinates), under the graph. fill= a colour fills it
         (e.g. "255,200,0,60" for a translucent one); color= is the outline
         (default: the theme's text colour) and lineWidth=0 leaves it out."""
         return _shape("rect", {"x": float(x), "y": float(y), "ww": float(w), "hh": float(h)},
-                      color, fill, lineWidth, style)
+                      color, fill, lineWidth, style, on)
 
-    def drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style="solid"):
+    def drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style="solid", on=None):
         """drawCircle(x, y, r) draws a circle centred at (x, y) with radius r
         (graph coordinates), under the graph. fill=, lineWidth= and style= as
-        for drawRect."""
-        return _shape("circle", {"x": float(x), "y": float(y), "r": float(r)}, color, fill, lineWidth, style)
+        for drawRect; on= as for drawLine."""
+        return _shape("circle", {"x": float(x), "y": float(y), "r": float(r)}, color, fill, lineWidth, style, on)
 
     def removeDrawing(d):
         """Remove one drawing (from drawLine, drawText, drawRect or drawCircle)."""
@@ -1227,7 +1409,14 @@ def install(session):
         """The drawings on the display."""
         return [Drawing(view, d["i"]) for d in view.drawings]
 
-    for fn in (drawLine, drawText, drawRect, drawCircle, removeDrawing, clearDrawings, getDrawings):
+    def getDrawing(number):
+        """getDrawing(7): the drawing numbered 7 (as printed: <drawing 7: ...>),
+        to change it: getDrawing(7).text = "hub"."""
+        if not any(d["i"] == number for d in view.drawings):
+            raise GuessError(f"no drawing {number} (drawings: {', '.join(str(d['i']) for d in view.drawings) or 'none'})")
+        return Drawing(view, number)
+
+    for fn in (drawLine, drawText, drawRect, drawCircle, removeDrawing, clearDrawings, getDrawings, getDrawing):
         reg(fn.__name__, fn)
 
     reg("startMovie", startMovie)

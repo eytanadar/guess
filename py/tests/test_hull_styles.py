@@ -123,3 +123,53 @@ def test_setting_on_a_list_of_shapes_sets_each():
     hs = s.ns["hs"]
     assert hs and all(h.labelsize == 10 and h.padding == 12 for h in hs)
     assert not s.run("hs.nosuch = 1")
+
+
+def test_one_undo_reverses_a_setting_on_every_shape():
+    s = _s()
+    assert s.run("hs = encircleBy(dept)")
+    assert s.run("hs.labelsize = 1.5")
+    assert s.run("undo()")
+    assert all(h.labelsize == 1 for h in s.ns["hs"])
+
+
+def test_encircleBy_follows_its_field():
+    s = _s()
+    assert s.run("hs = encircleBy(dept, label=true)")
+    n = len(s.view.hulls)
+    assert s.run("g.nodes[0].dept = 'fresh'\ng.nodes[1].dept = 'fresh'")       # a new group gets a shape
+    assert len(s.view.hulls) == n + 1 and "fresh" in [h.label for h in s.view.hulls.values()]
+    assert s.run("g.nodes[1].dept = g.nodes[2].dept")                          # too small now: its shape goes
+    assert len(s.view.hulls) == n
+    assert s.run("removeConvexHull(getConvexHulls()[0])\nnoop = 1")            # a removed one stays removed
+    assert s.run("noop = 2") and len(s.view.hulls) == n - 1
+    t = roundtrip(s)
+    assert len(t.view.hulls) == n - 1 and t.view.hull_groups[0]["field"] == "dept"
+    assert s.run("removeConvexHulls()") and not s.view.hull_groups
+
+
+def test_a_dragged_label_is_pinned_until_a_side_is_chosen():
+    s = _s()
+    assert s.run("h = encircle(dept == 'dept1', label='One')\nh.labelat = (10, -20)")
+    assert s.ns["h"].record()["la"] == [10.0, -20.0]
+    t = roundtrip(s)
+    assert next(iter(t.view.hulls.values())).labelat == (10.0, -20.0)
+    assert s.run("h.labelpos = 'top'") and s.ns["h"].labelat is None and "la" not in s.ns["h"].record()
+
+
+def test_drawings_pin_to_nodes_and_can_be_changed():
+    s = _s()
+    assert s.run("a = g.nodes[0]\nd = drawText(a, 'hub')\nd.text = 'HUB'\nd.color = red\nd.size = 20\nd.move(1, 2)")
+    d = s.ns["d"]
+    rec = d._rec()
+    assert rec["on"] == ["n", s.ns["a"]._id] and rec["t"] == "HUB" and rec["s"] == 20 and rec["x"] == 1
+    assert repr(d).startswith("<drawing") and "on node" in repr(d)
+    assert s.run(f"getDrawing({d._id}).text = 'x'") and d.text == "x"
+    assert not s.run("d.fill = red")                                          # not a setting text has
+    assert "no setting 'fill'" in s.rec.of("error")[-1]["summary"]
+    assert s.run("e = drawLine(0, 0, 10, 0, arrow=true, on=encircle(dept == 'dept1'))")
+    t = roundtrip(s)
+    ons = [x.get("on") for x in t.view.drawings]
+    assert ons[0][0] == "n" and t.graph._node_ids[ons[0][1]].name == s.ns["a"].name
+    assert ons[1][0] == "h" and ons[1][1] in t.view.hulls
+    assert not s.run("getDrawing(9999)")

@@ -60,7 +60,9 @@ export type Seg =
  *  auto: a default colour, its opacity chosen for the background; sc/sa: outline colour and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
 export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "ellipse" | "blob" | "bubble"; rot?: boolean; pad?: number; auto?: boolean; join?: boolean; sc?: number; sa?: number; sw?: number;
   /** its label (encircle(..., label=)): text, colour, size, position, background shape; lo=false: no halo */
-  lb?: string; lc?: number; lz?: number; lp?: "auto" | "top" | "bottom" | "left" | "right" | "center"; lsh?: "pill" | "box"; lo?: boolean }
+  lb?: string; lc?: number; lz?: number; lp?: "auto" | "top" | "bottom" | "left" | "right" | "center"; lsh?: "pill" | "box"; lo?: boolean;
+  /** a label dragged by hand: its middle, from the middle of the shape */
+  la?: [number, number] }
 
 /** k: node, edge or hull swatch; "x" a text-only line ("… 32 more") */
 export interface LegendEntry {
@@ -141,7 +143,8 @@ export interface Overlay {
  *  c/a: colour and alpha (absent: the theme's); s: radius (absent: from the nodes) */
 export interface MessageRec { i: number; n: number[]; e: number[]; t: number; d: number; c?: number; a?: number; s?: number }
 
-export type DrawingRec = { i: number; c: number | null; a: number } & (
+/** on: pinned to a node or shape (on=): its coordinates are from that one's middle */
+export type DrawingRec = { i: number; c: number | null; a: number; on?: ["n" | "h", number] } & (
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; w: number; st: "solid" | "dashed" | "dotted"; ar: boolean }
   | { k: "text"; x: number; y: number; t: string; s: number; an: "start" | "middle" | "end" }
   | { k: "rect"; x: number; y: number; ww: number; hh: number; w: number; st: "solid" | "dashed" | "dotted"; f: number | null; fa: number }

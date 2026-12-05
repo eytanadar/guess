@@ -51,6 +51,17 @@ export interface RendererEvents {
   dragStart?(): void;
   /** a right-click on a shape around a group (or its label) with no node or edge under it */
   hullContext?(id: number, x: number, y: number): void;
+  /** a click on a shape (no node or edge under it, Select tool); return true if handled */
+  hullClick?(id: number, shift: boolean): boolean;
+  /** a shape's label dragged to (dx, dy) from the shape's middle */
+  hullLabelMoved?(id: number, dx: number, dy: number): void;
+  /** a right-click on a drawing (drawText, drawLine, ...) */
+  drawingContext?(id: number, x: number, y: number): void;
+  /** a drawing dragged by (dx, dy) graph units */
+  drawingMoved?(id: number, dx: number, dy: number): void;
+  /** the Note tool: a click (to null) or a drag from one point to another, in graph
+   *  coordinates, with the node under each end (or null) */
+  note?(from: [number, number], to: [number, number] | null, fromNode: number | null, toNode: number | null): void;
   /** a wheel turn over the graph; return true to take it (no zoom) */
   wheel?(ev: WheelEvent): boolean;
 }
@@ -231,7 +242,37 @@ export class Renderer {
   /** drawLine/drawRect/drawCircle under the graph; drawText above it */
   private drawG = new Graphics();
   private drawTexts = new Container();
-  private drawings: DrawingRec[] = [];
+  private drawingRecs: DrawingRec[] = [];
+  /** a drawing being dragged: shown shifted by (dx, dy) until its move comes back */
+  private drawingDrag: { i: number; dx: number; dy: number } | null = null;
+  /** a shape's label being dragged: its middle, in graph units */
+  private hullLabelDrag: { i: number; x: number; y: number } | null = null;
+  /** the Note tool's arrow while it is being drawn */
+  private notePreview: number[] | null = null;
+  /** The drawings where they are drawn: one pinned to a node or shape (on=) follows it. */
+  private get drawings(): DrawingRec[] {
+    const out: DrawingRec[] = [];
+    for (const d of this.drawingRecs) {
+      let ox = 0, oy = 0;
+      if (d.on) {
+        const c = this.anchorCentre(d.on);
+        if (!c) continue;            // its node or shape is hidden or gone
+        [ox, oy] = c;
+      }
+      if (this.drawingDrag?.i === d.i) { ox += this.drawingDrag.dx; oy += this.drawingDrag.dy; }
+      out.push(ox || oy ? shiftDrawing(d, ox, oy) : d);
+    }
+    return out;
+  }
+  private anchorCentre(on: ["n" | "h", number]): [number, number] | null {
+    const ids = on[0] === "n" ? [on[1]] : this.hulls.find((h) => h.i === on[1])?.nodes ?? [];
+    let x = 0, y = 0, k = 0;
+    for (const id of ids) {
+      const n = this.nodes.get(id);
+      if (n?.v) { x += n.x + n.w / 2; y += n.y + n.h / 2; k++; }
+    }
+    return k ? [x / k, y / k] : null;
+  }
   private guides: NonNullable<Overlay["guides"]> = [];
   private guidesNote = "";
   private imageLayer = new Container();
@@ -639,7 +680,9 @@ export class Renderer {
     this.userBg = ov.background;
     this.guides = ov.guides ?? [];
     this.guidesNote = ov.guidesNote ?? "";
-    this.drawings = ov.drawings ?? [];
+    this.drawingRecs = ov.drawings ?? [];
+    this.drawingDrag = null;
+    this.hullLabelDrag = null;
     this.setMessages(ov.messages ?? []);
     this.map = ov.map ?? null;
     const dens = ov.density ?? null;
@@ -1097,13 +1140,64 @@ export class Renderer {
   /** The shape (hull) under a screen point: its label first (labels sit outside the
    *  shape), then the shapes themselves, the one drawn last (on top) first. */
   hullAt(sx: number, sy: number): number | null {
+    const lb = this.hullLabelAt(sx, sy);
+    return lb ? lb.id : this.hullBodyAt(sx, sy);
+  }
+
+  /** A shape's label under a screen point: the shape's id and the label's middle (graph units). */
+  private hullLabelAt(sx: number, sy: number): { id: number; cx: number; cy: number } | null {
     const w = this.toWorld(sx, sy);
     for (const p of this.placements) {
       if (p.key[0] !== "h") continue;
       const k = this.constantSize ? this.constantScale / (this.scale || 1) : 1;
       const x0 = p.x - p.ax * p.w * k, y0 = p.y - p.ay * p.h * k;
-      if (w.x >= x0 && w.x <= x0 + p.w * k && w.y >= y0 && w.y <= y0 + p.h * k) return Number(p.key.slice(1));
+      if (w.x >= x0 && w.x <= x0 + p.w * k && w.y >= y0 && w.y <= y0 + p.h * k) {
+        return { id: Number(p.key.slice(1)), cx: x0 + (p.w * k) / 2, cy: y0 + (p.h * k) / 2 };
+      }
     }
+    return null;
+  }
+
+  /** The middle of a shape's outline box (graph units). */
+  private hullCentre(id: number): [number, number] {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const h = this.hulls.find((x) => x.i === id);
+    for (const ring of h ? this.hullOutline(h) : []) for (const [x, y] of ring) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    return x0 <= x1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : [0, 0];
+  }
+
+  /** The drawing under a screen point: text by its box, a line, box or circle by its stroke. */
+  drawingAt(sx: number, sy: number): number | null {
+    const w = this.toWorld(sx, sy), tol = 5 / (this.scale || 1);
+    const ds = this.drawings;
+    for (let i = ds.length - 1; i >= 0; i--) {
+      const d = ds[i];
+      if (d.k === "line") {
+        if (segDist(w.x, w.y, d.x1, d.y1, d.x2, d.y2) <= d.w / 2 + tol) return d.i;
+        continue;
+      }
+      const [x0, y0, x1, y1] = drawingBox(d);
+      if (w.x < x0 - tol || w.x > x1 + tol || w.y < y0 - tol || w.y > y1 + tol) continue;
+      if (d.k === "text") return d.i;
+      // a box or circle only by its outline, so a shaded region doesn't swallow panning
+      if (d.k === "rect" && !(w.x > x0 + tol && w.x < x1 - tol && w.y > y0 + tol && w.y < y1 - tol)) return d.i;
+      if (d.k === "circle" && Math.abs(Math.hypot(w.x - d.x, w.y - d.y) - d.r) <= d.w / 2 + tol) return d.i;
+    }
+    return null;
+  }
+
+  /** Over a shape whose nodes are all selected (dragging it moves them)? Only looks when something is selected. */
+  private overSelectedHull(sx: number, sy: number): boolean {
+    if (!this.selection.size || !this.hulls.length) return false;
+    const id = this.hullBodyAt(sx, sy);
+    const ids = id === null ? [] : (this.hulls.find((h) => h.i === id)?.nodes ?? []).filter((n) => this.nodes.get(n)?.v);
+    return ids.length > 0 && ids.every((n) => this.selection.has(n));
+  }
+
+  private hullBodyAt(sx: number, sy: number): number | null {
+    const w = this.toWorld(sx, sy);
     for (let i = this.hulls.length - 1; i >= 0; i--) {
       const h = this.hulls[i];
       if (this.hullOutline(h).some((ring) => inPolygon([w.x, w.y], ring))) return h.i;
@@ -1114,6 +1208,16 @@ export class Renderer {
   /** A shape's label, for the menus. */
   hullLabel(id: number): string | undefined {
     return this.hulls.find((h) => h.i === id)?.lb;
+  }
+
+  /** A shape as drawn (for the menus), or undefined. */
+  hullRec(id: number): HullRec | undefined {
+    return this.hulls.find((h) => h.i === id);
+  }
+
+  /** A drawing as recorded (for the menus), or undefined. */
+  drawingRec(id: number): DrawingRec | undefined {
+    return this.drawingRecs.find((d) => d.i === id);
   }
 
   /** The camera as [centre x, centre y, zoom] in graph coordinates. */
@@ -2326,7 +2430,11 @@ export class Renderer {
       const bw = (x1 - x0) * 0.12, bh = (y1 - y0) * 0.12;
       let x: number, y: number, ax: number, ay: number;
       const pos = h.lp ?? "auto";
-      if (pos === "auto") {
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const at = this.hullLabelDrag?.i === h.i ? [this.hullLabelDrag.x - mx, this.hullLabelDrag.y - my] : h.la;
+      if (at) {
+        [x, y, ax, ay] = [mx + at[0], my + at[1], 0.5, 0.5];
+      } else if (pos === "auto") {
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
         const others = shapes.filter((s) => s.h !== h).map((s) => s.rings);
         const near = [...this.nodes.values()].filter((n) => n.v && n.x + n.w > x0 - 4 * w && n.x < x1 + 4 * w
@@ -2601,6 +2709,12 @@ export class Renderer {
       g.moveTo(df.line[0], df.line[1]).lineTo(df.line[2], df.line[3]);
       g.stroke({ width: 2 * px, color: SELECT, alpha: 0.9 });
     }
+    if (this.notePreview) {
+      const [x1, y1, x2, y2] = this.notePreview;
+      g.moveTo(x1, y1).lineTo(x2, y2);
+      g.stroke({ width: 1.5 * px, color: SELECT, alpha: 0.9 });
+      g.circle(x2, y2, 3 * px).fill({ color: SELECT, alpha: 0.9 });
+    }
     const m = this.marquee;
     if (m && m.pts.length >= 4) {
       if (m.mode === "box") {
@@ -2731,9 +2845,14 @@ export class Renderer {
    *  the hand over the background (drag pans), + with Shift or Alt (drag
    *  draws a box or lasso). The other tools: + over the background, the
    *  pointing hand over a node they act on. */
+  private currentTool(): string {
+    return this.app.canvas.closest<HTMLElement>("[data-tool]")?.dataset.tool ?? "select";
+  }
+
   private restCursor(hit: Hit, shift: boolean, alt: boolean): string {
-    const tool = (this.app.canvas.closest<HTMLElement>("[data-tool]")?.dataset.tool) ?? "select";
+    const tool = this.currentTool();
     if (this.spaceDown) return "grab";
+    if (tool === "note") return "crosshair";
     if (this.dragSelects) return "crosshair";              // Cluster: every drag is a lasso
     if (tool === "lens") return "crosshair";
     if (tool === "path" || tool === "heat" || tool === "paint") return hit?.kind === "n" ? "pointer" : "crosshair";
@@ -2765,8 +2884,12 @@ export class Renderer {
     // a tool change (data-tool on the graph) changes the cursor too
     const graphEl = el.closest<HTMLElement>("[data-tool]") ?? el.parentElement;
     if (graphEl) new MutationObserver(() => setRestCursor(false, false)).observe(graphEl, { attributes: true, attributeFilter: ["data-tool"] });
-    let drag: { mode: "pan" | "node" | "box" | "lasso"; id?: number; hit: Hit; lx: number; ly: number; moved: boolean; add?: boolean; tool?: boolean;
-      beh?: DragBehaviour | null; frame?: DragFrame; saved?: Map<number, [number, number]>; grab?: [number, number] } | null = null;
+    let drag: { mode: "pan" | "node" | "box" | "lasso" | "note" | "drawing" | "hlabel"; id?: number; hit: Hit; lx: number; ly: number; moved: boolean; add?: boolean; tool?: boolean;
+      beh?: DragBehaviour | null; frame?: DragFrame; saved?: Map<number, [number, number]>; grab?: [number, number];
+      /** note: where it started; drawing: the grab point; hlabel: the label's middle less the grab point */
+      from?: [number, number];
+      /** pressed on this shape: a click selects its nodes */
+      hull?: number } | null = null;
     const local = (ev: PointerEvent | WheelEvent | MouseEvent) => {
       const r = el.getBoundingClientRect();
       return { sx: ev.clientX - r.left, sy: ev.clientY - r.top };
@@ -2789,6 +2912,35 @@ export class Renderer {
         this.marquee = { mode, pts: [w.x, w.y] };
         el.style.cursor = "crosshair";
         return;
+      }
+      const tool = this.currentTool();
+      if (tool === "note") {
+        const w = this.toWorld(sx, sy);
+        drag = { mode: "note", hit, lx: sx, ly: sy, moved: false, from: [w.x, w.y] };
+        el.style.cursor = "crosshair";
+        return;
+      }
+      if (!hit && tool === "select") {
+        // drawings, then shapes' labels, then the shapes themselves
+        const w = this.toWorld(sx, sy);
+        const di = this.drawingAt(sx, sy);
+        const lb = di === null ? this.hullLabelAt(sx, sy) : null;
+        if (di !== null || lb) {
+          drag = di !== null ? { mode: "drawing", id: di, hit, lx: sx, ly: sy, moved: false, from: [w.x, w.y] }
+            : { mode: "hlabel", id: lb!.id, hit, lx: sx, ly: sy, moved: false, from: [lb!.cx - w.x, lb!.cy - w.y] };
+          el.style.cursor = "move";
+          return;
+        }
+        const hu = this.hullBodyAt(sx, sy);
+        if (hu !== null) {
+          // a shape whose nodes are all selected drags them; otherwise the drag pans and a click selects them
+          const members = (this.hulls.find((h) => h.i === hu)?.nodes ?? []).filter((id) => this.nodes.get(id)?.v);
+          const owned = members.length > 0 && members.every((id) => this.selection.has(id));
+          drag = owned ? { mode: "node", id: members[0], hit, lx: sx, ly: sy, moved: false, hull: hu }
+            : { mode: "pan", hit, lx: sx, ly: sy, moved: false, hull: hu };
+          el.style.cursor = owned ? "move" : "grabbing";
+          return;
+        }
       }
       drag = hit?.kind === "n"
         ? { mode: "node", id: hit.id, hit, lx: sx, ly: sy, moved: false }
@@ -2819,6 +2971,19 @@ export class Renderer {
           if (drag.mode === "box") pts.splice(2, 2, w.x, w.y);
           else pts.push(w.x, w.y);
           this.drawOverlay();
+        } else if (drag.mode === "note" || drag.mode === "drawing" || drag.mode === "hlabel") {
+          if (!drag.moved) return;
+          const w = this.toWorld(sx, sy), [fx, fy] = drag.from!;
+          if (drag.mode === "note") {
+            this.notePreview = [fx, fy, w.x, w.y];
+            this.drawOverlay();
+          } else if (drag.mode === "drawing") {
+            this.drawingDrag = { i: drag.id!, dx: w.x - fx, dy: w.y - fy };
+            this.invalidate();
+          } else {
+            this.hullLabelDrag = { i: drag.id!, x: w.x + fx, y: w.y + fy };
+            this.invalidate(true);
+          }
         } else if (drag.mode === "pan") {
           this.world.position.set(this.world.x + dx, this.world.y + dy);
           this.needsRender = true;
@@ -2849,6 +3014,9 @@ export class Renderer {
       const hit = this.hitTest(sx, sy);
       rest = { sx, sy, hit };
       el.style.cursor = this.restCursor(hit, ev.shiftKey, ev.altKey);
+      // a drawing or a shape's label can be dragged
+      if (!hit && !ev.shiftKey && !ev.altKey && this.currentTool() === "select" && !this.dragSelects
+        && (this.drawingAt(sx, sy) !== null || this.hullLabelAt(sx, sy) || this.overSelectedHull(sx, sy))) el.style.cursor = "move";
       this.events.hover(hit, ev.clientX, ev.clientY);
     });
     const afterDrag = (ev: PointerEvent) => {
@@ -2863,6 +3031,30 @@ export class Renderer {
       el.style.cursor = this.restCursor(rest.hit, ev.shiftKey, ev.altKey);
     };
     const end = (ev: PointerEvent) => {
+      if (drag && (drag.mode === "note" || drag.mode === "drawing" || drag.mode === "hlabel")) {
+        const { sx, sy } = local(ev);
+        const w = this.toWorld(sx, sy);
+        if (drag.mode === "note") {
+          this.notePreview = null;
+          this.drawOverlay();
+          const at = this.hitTest(sx, sy);
+          this.events.note?.(drag.from!, drag.moved ? [w.x, w.y] : null,
+            drag.hit?.kind === "n" ? drag.hit.id : null, drag.moved && at?.kind === "n" ? at.id : null);
+        } else if (!drag.moved) {
+          this.events.click(null, ev.shiftKey, ev.altKey);
+        } else if (drag.mode === "drawing" && this.drawingDrag) {
+          // shown moved until the change comes back (setOverlay clears it)
+          this.events.drawingMoved?.(drag.id!, this.drawingDrag.dx, this.drawingDrag.dy);
+        } else if (drag.mode === "hlabel" && this.hullLabelDrag) {
+          const [cx, cy] = this.hullCentre(drag.id!);
+          this.events.hullLabelMoved?.(drag.id!, this.hullLabelDrag.x - cx, this.hullLabelDrag.y - cy);
+        }
+        drag = null;
+        dragging = false;
+        afterDrag(ev);
+        if (el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId);
+        return;
+      }
       if (drag?.beh) {
         this.dragOverlay = null;
         this.events.dragHint?.(null);
@@ -2900,7 +3092,9 @@ export class Renderer {
           this.events.click(drag.tool ? drag.hit : null, ev.shiftKey, ev.altKey);
         }
         this.selChanged();
-      } else if (drag && !drag.moved) this.events.click(drag.hit, ev.shiftKey, ev.altKey);
+      } else if (drag && !drag.moved) {
+        if (drag.hull === undefined || !this.events.hullClick?.(drag.hull, ev.shiftKey)) this.events.click(drag.hit, ev.shiftKey, ev.altKey);
+      }
       drag = null;
       dragging = false;
       afterDrag(ev);
@@ -2947,6 +3141,11 @@ export class Renderer {
       ev.preventDefault();
       const { sx, sy } = local(ev);
       const hit = this.hitTest(sx, sy);
+      const di = hit || !this.events.drawingContext ? null : this.drawingAt(sx, sy);
+      if (di !== null) {
+        this.events.drawingContext!(di, ev.clientX, ev.clientY);
+        return;
+      }
       const hull = hit || !this.events.hullContext ? null : this.hullAt(sx, sy);
       if (hull !== null) this.events.hullContext!(hull, ev.clientX, ev.clientY);
       else this.events.context(hit, ev.clientX, ev.clientY);
@@ -3785,6 +3984,10 @@ function drawingOutline(d: DrawingRec): number[] {
 }
 
 /** A drawing's bounds [x0, y0, x1, y1] (for fitting the view). */
+function shiftDrawing(d: DrawingRec, dx: number, dy: number): DrawingRec {
+  return d.k === "line" ? { ...d, x1: d.x1 + dx, y1: d.y1 + dy, x2: d.x2 + dx, y2: d.y2 + dy } : { ...d, x: d.x + dx, y: d.y + dy };
+}
+
 function drawingBox(d: DrawingRec): [number, number, number, number] {
   switch (d.k) {
     case "line": return [Math.min(d.x1, d.x2), Math.min(d.y1, d.y2), Math.max(d.x1, d.x2), Math.max(d.y1, d.y2)];

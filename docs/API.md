@@ -26,7 +26,7 @@ Commands can be called without parentheses when they take no arguments
 - [Layouts](#layouts) (36)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (50)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (51)
 - [Styles and visual mappings](#styles-and-visual-mappings) (14)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (8)
@@ -4176,32 +4176,36 @@ that adding a second cue did not help, so the default uses the taper
 alone. An edge's own arrowhead or linestyle still applies: dashed, dotted
 and similar styles keep an arrowhead, since they cannot show direction.
 
-### `drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style='solid')`
+### `drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style='solid', on=None)`
 
 drawCircle(x, y, r) draws a circle centred at (x, y) with radius r
 (graph coordinates), under the graph. fill=, lineWidth= and style= as
-for drawRect.
+for drawRect; on= as for drawLine.
 
-### `drawLine(x1, y1, x2, y2, color=None, width=1.5, style='solid', arrow=False)`
+### `drawLine(x1, y1, x2, y2, color=None, width=1.5, style='solid', arrow=False, on=None)`
 
 drawLine(x1, y1, x2, y2) draws a line on the display, under the
 graph, in graph coordinates (the same as node x and y; a node's
 centre is n.x + n.width/2, n.y + n.height/2). color= (default: the
 theme's text colour), width=, style="dashed" or "dotted", arrow=true
-puts an arrowhead at (x2, y2). Returns the drawing (.remove()).
+puts an arrowhead at (x2, y2). on=node (or a shape) measures the
+points from its middle, and the line moves with it. Returns the
+drawing (.remove(), .move(dx, dy), .color = ...).
 
-### `drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style='solid')`
+### `drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style='solid', on=None)`
 
 drawRect(x, y, w, h) draws a box with its top-left corner at (x, y)
 (graph coordinates), under the graph. fill= a colour fills it
 (e.g. "255,200,0,60" for a translucent one); color= is the outline
 (default: the theme's text colour) and lineWidth=0 leaves it out.
 
-### `drawText(x, y, text, color=None, size=14, anchor='middle')`
+### `drawText(x, y=None, text=None, color=None, size=14, anchor='middle', on=None)`
 
 drawText(x, y, "text") writes text on the display at (x, y) in graph
 coordinates, above the graph. size= is in graph units (it zooms with
 the graph); anchor= "start", "middle" or "end" (horizontal).
+drawText(node, "text") pins a note just above a node (or a shape from
+encircle) that moves with it; on=node measures (x, y) from its middle.
 
 ### `edgeLabelsAlong(on=True)`
 
@@ -4245,8 +4249,11 @@ encircleBy(dept, "blob", connect=true). label=true names each shape
 after its group's value (label="Group {}" puts the value in a text).
 The other settings (rotate, padding, connect, strokecolor,
 strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
-encircle. Returns the shapes (set a setting on all of them at once:
-shapes.labelsize = 10); removeConvexHulls() removes them.
+encircle. The shapes are live: when the field changes (say after
+clustering again) they follow, a new value gets a shape and a value
+that has gone loses its one. Returns the shapes (set a setting on all
+of them at once: shapes.labelsize = 1.5); removeConvexHulls() removes
+them.
 
 ### `excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)`
 
@@ -4316,6 +4323,11 @@ getConvexHulls().labelsize = 10.
 ### `getDisplayBackground()`
 
 The display background color, or None when it follows the light/dark theme.
+
+### `getDrawing(number)`
+
+getDrawing(7): the drawing numbered 7 (as printed: <drawing 7: ...>),
+to change it: getDrawing(7).text = "hub".
 
 ### `getDrawings()`
 

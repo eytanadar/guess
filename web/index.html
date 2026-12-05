@@ -182,6 +182,7 @@
 <button role="menuitem" id="hover-fields" title="Choose the fields the tooltip shows at once (hoverFields())">Hover fields…</button>
 <button role="menuitem" data-run="hideOverlappingLabels(false); optimizeLabels()" title="optimizeLabels(): move labels off edges, nodes and other labels where there is room around their node">Place labels to avoid overlaps</button>
 </div></div>
+<button role="menuitem" data-run="getConvexHulls().visible = true" title="Show every shape drawn around a group, including ones hidden from their right-click menu (getConvexHulls().visible = true)">Show hidden shapes</button>
 <button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its colour, size or label changes (raiseChanged())">Bring changed elements to the front</button>
 <hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Console</button>
@@ -484,6 +485,7 @@
         <button data-tool="path" aria-pressed="false" title="Click two nodes to colour a shortest path between them (shortestPath)">Path</button>
         <button data-tool="heat" aria-pressed="false" title="Click a node to colour every node by its distance from it (heatMap)">Heat</button>
         <button data-tool="paint" aria-pressed="false" title="Click nodes to paint them; shift-click paints the neighbours too; shift-drag a box or Alt-drag a lasso to paint every node inside (paint)">Paint</button>
+        <button data-tool="note" aria-pressed="false" title="Click to write a note (on a node, it follows the node); drag to draw an arrow (drawText, drawLine)">Note</button>
         <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso puts the nodes it catches in the next cluster; asks for the field first (labelCluster)">Cluster</button>
         <input type="color" id="paint-color" value="#e8384f" title="Colour for Path and Paint" />
       </span>

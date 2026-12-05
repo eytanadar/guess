@@ -234,8 +234,8 @@ test("Help → About GUESS shows the author and version 2.<build date>", async (
 test("the click tools are icon buttons with names for search and screen readers", async ({ page }) => {
   await boot(page);
   const tools = page.locator("header.toolbar [data-tool]");
-  await expect(tools).toHaveCount(7);
-  for (const name of ["Select", "Lens", "Neighbourhood", "Path", "Heat", "Paint", "Cluster"]) {
+  await expect(tools).toHaveCount(8);
+  for (const name of ["Select", "Lens", "Neighbourhood", "Path", "Heat", "Paint", "Note", "Cluster"]) {
     const b = page.getByRole("button", { name, exact: true });
     await expect(b.locator("svg.ticon")).toHaveCount(1);
     await expect(b).toHaveAttribute("title", new RegExp(`^${name}: `));

@@ -1950,3 +1950,83 @@ test("right-clicking a shape renames its label or deletes it", async ({ page }) 
   await run(page, "undo()\nprint(len(getConvexHulls()))");   // and back
   await expect(page.locator(".stdout").last()).toHaveText(/undid: removeConvexHull\(\d+\)\s+1\s*$/);
 });
+
+test("shapes, their labels and notes can be handled on the canvas", async ({ page }) => {
+  await boot(page);
+  await run(page, "newGraph('trio')\nfor nm, px, py in (('a', 0, 0), ('b', 300, 0), ('c', 150, 260), ('d', 600, 300)):\n"
+    + "    n = addNode(nm)\n    n.x = px\n    n.y = py\nh = encircle([a, b, c], 'hull', label='Trio')\ncenter()");
+  expect(await lastError(page)).toBeNull();
+  await page.waitForTimeout(900);
+  // a graph point on the screen
+  const screen = (wx: number, wy: number) => page.evaluate(([wx, wy]) => {
+    const r = (window as any).__guess.renderer;
+    const c = r.app.canvas.getBoundingClientRect();
+    return [c.left + wx * r.scale + r.world.x, c.top + wy * r.scale + r.world.y];
+  }, [wx, wy]);
+  const world = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const ns = ["a", "b", "c"].map((nm) => [...r.nodes.values()].find((n: any) => n.name === nm));
+    const p = (r.placements as any[]).find((q) => q.key[0] === "h");
+    return { inside: [ns.reduce((t: number, n: any) => t + n.x + n.w / 2, 0) / 3, ns.reduce((t: number, n: any) => t + n.y + n.h / 2, 0) / 3],
+             label: [p.x - p.ax * p.w + p.w / 2, p.y - p.ay * p.h + p.h / 2], ax: ns[0].x };
+  });
+  const drag = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  // a click inside the shape selects its nodes; then dragging the shape moves them
+  let w = await world();
+  let [ix, iy] = await screen(w.inside[0], w.inside[1]);
+  await page.mouse.click(ix, iy);
+  await run(page, "print(len(sel))");
+  await expect(page.locator(".stdout").last()).toHaveText("3");
+  await drag(ix, iy, 60, 0);
+  await page.mouse.click(ix + 60, iy);                        // clicked again: a background click, it clears them
+  await run(page, "print(len(sel))");
+  await expect(page.locator(".stdout").last()).toHaveText("0");
+  await expect.poll(async () => (await world()).ax).toBeGreaterThan(w.ax + 20);
+  await run(page, "print('d at', int(d.x))");                  // d is not in the shape: it stayed
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".stdout").last()).toHaveText("d at 600");
+  // dragging the label pins it
+  w = await world();
+  const [lx, ly] = await screen(w.label[0], w.label[1]);
+  await drag(lx, ly, 0, -50);
+  await expect(page.locator(".cell-code").last()).toHaveText(/getConvexHull\(\d+\)\.labelat = \(/);
+  // the menu changes its shape
+  [ix, iy] = await screen((await world()).inside[0], (await world()).inside[1]);
+  await page.mouse.click(ix, iy, { button: "right" });
+  await page.locator("#menu .menu-chips button", { hasText: "box" }).click();
+  await expect(page.locator(".cell-code").last()).toHaveText(/getConvexHull\(\d+\)\.shape = "box"/);
+  // a note: written with the Note tool, dragged, then deleted from its menu
+  await page.locator('[data-tool="note"]').click();
+  const [nx, ny] = await screen(450, -150);
+  await page.mouse.click(nx, ny);
+  await page.locator("dialog.ask-dialog[open] input").fill("look here");
+  await page.locator("dialog.ask-dialog[open] input").press("Enter");
+  await expect(page.locator(".cell-code").last()).toHaveText(/drawText\([-\d.]+, [-\d.]+, "look here"\)/);
+  await page.locator('[data-tool="select"]').click();
+  await drag(nx, ny, 40, 0);
+  await expect(page.locator(".cell-code").last()).toHaveText(/getDrawing\(\d+\)\.move\(/);
+  await page.waitForTimeout(300);
+  await page.mouse.click(nx + 40, ny, { button: "right" });
+  await expect(page.locator("#menu .menu-head")).toContainText("look here");
+  await page.locator("#menu button", { hasText: "Delete" }).click();
+  await run(page, "print(len(getDrawings()))");
+  await expect(page.locator(".stdout").last()).toHaveText("0");
+  // a selection's menu can encircle it
+  await run(page, "removeConvexHulls()\nselect([a, d])");
+  const [ax2, ay2] = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const n = [...r.nodes.values()].find((q: any) => q.name === "a");
+    const c = r.app.canvas.getBoundingClientRect();
+    return [c.left + (n.x + n.w / 2) * r.scale + r.world.x, c.top + (n.y + n.h / 2) * r.scale + r.world.y];
+  });
+  await page.mouse.click(ax2, ay2, { button: "right" });
+  await page.locator("#menu button", { hasText: "Encircle" }).click();
+  await run(page, "print(len(getConvexHulls()))");
+  await expect(page.locator(".stdout").last()).toHaveText("1");
+});

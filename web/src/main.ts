@@ -140,6 +140,18 @@ const renderer = new Renderer($("#graph"), {
   },
   dragStart: () => hideTip(),
   hullContext: (id, x, y) => openHullMenu(id, x, y),
+  hullClick: (id, shift) => {
+    if (tool !== "select") return false;
+    // clicking a shape whose nodes are already selected is a background click: it clears them
+    const ids = (renderer.hullRec(id)?.nodes ?? []).filter((n) => renderer.nodes.get(n)?.v);
+    if (!shift && ids.length && ids.every((n) => renderer.selection.has(n))) return false;
+    selectHull(id, shift);
+    return true;
+  },
+  hullLabelMoved: (id, dx, dy) => void term.submit(`getConvexHull(${id}).labelat = (${fmtNum(dx, false)}, ${fmtNum(dy, false)})`),
+  drawingContext: (id, x, y) => openDrawingMenu(id, x, y),
+  drawingMoved: (id, dx, dy) => void term.submit(`getDrawing(${id}).move(${fmtNum(dx, false)}, ${fmtNum(dy, false)})`),
+  note: (from, to, fromNode, toNode) => void writeNote(from, to, fromNode, toNode),
   dragHint: (text) => {
     status.textContent = text ?? "";
   },
@@ -160,7 +172,7 @@ function syncSelection(ids: number[]) {
 }
 
 // ---- click tools (Gephi's toolbar: neighbourhood highlight, shortest path, heat map, painter) ----
-type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood";
+type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood" | "note";
 let tool: Tool = "select";
 /** the Neighbourhood tool's k (hops), 1–4 */
 let hoodK = 1;
@@ -199,7 +211,8 @@ function setTool(t: Tool) {
   $("#graph").dataset.tool = t;
   status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Paint: click nodes (shift-click: with neighbours; shift-drag a box or Alt-drag a lasso: all inside)",
     lens: "Lens: point at nodes to list them · wheel resizes · Shift+wheel scrolls · click pins it, then select or filter · L or Esc: back to Select",
-    cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select", hood: HOOD_HELP }[t];
+    cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select", hood: HOOD_HELP,
+    note: "Note: click to write a note (on a node: pinned to it) · drag to draw an arrow, its note at the start · Esc: back to Select" }[t];
   lens.setActive(t === "lens");
 }
 
@@ -1335,20 +1348,9 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
   };
   const runOn = (code: (t: string) => string) => async () => term.submit(code(await targetExpr(items)));
 
-  const sw = document.createElement("div");
-  sw.className = "swatches";
-  for (const c of SWATCHES) {
-    const b = document.createElement("button");
-    b.title = c;
-    b.style.background = c === "dandelion" ? "#fcd870" : c === "cornflowerblue" ? "#9ceefd" : c;
-    b.onclick = async () => {
-      closeMenu();
-      await runOn((t) => `${t}.color = ${colorExpr(c)}`)();
-    };
-    sw.append(b);
-  }
-  menu.append(sw);
+  menuSwatches((c) => runOn((t) => `${t}.color = ${colorExpr(c)}`)());
   act(items.length === 1 ? "Select" : "Select these", () => selectItems(items, false));
+  if (nodes > 1) act("Encircle", runOn((t) => `encircle(${t})`));
   act("Add to selection (sel)", () => selectItems(items, true));
   if (nodes) {
     act("Show labels", runOn((t) => `${t}.labelvisible = true`));
@@ -1416,11 +1418,14 @@ function openHullMenu(id: number, x: number, y: number) {
   hideTip();
   menuExpr = null;
   menu.replaceChildren();
-  const label = renderer.hullLabel(id);
+  const rec = renderer.hullRec(id);
+  const label = rec?.lb;
+  const hull = `getConvexHull(${id})`;
   const head = document.createElement("div");
   head.className = "menu-head";
-  head.textContent = label ? `shape ${id}: ${label}` : `shape ${id}`;
+  head.textContent = `${label ? `shape ${id}: ${label}` : `shape ${id}`} (${rec?.nodes.length ?? 0} nodes)`;
   menu.append(head);
+  menuSwatches((c) => term.submit(`${hull}.color = ${colorExpr(c)}.alpha(60)`));
   const act = (text: string, fn: () => unknown) => {
     const b = document.createElement("button");
     b.textContent = text;
@@ -1431,16 +1436,145 @@ function openHullMenu(id: number, x: number, y: number) {
     menu.append(b);
   };
   act(label ? "Rename…" : "Add a label…", async () => {
-    const v = await ask({ title: label ? "Rename shape" : "Label shape", label: "Label", value: label ?? "" });
+    const v = await ask({ title: label ? "Rename shape" : "Label shape", label: "Label", value: label ?? "", allowEmpty: !!label,
+      note: label ? "Leave it empty to remove the label." : undefined });
     if (v === null || v === undefined) return;
     const text = v.trim();
-    await term.submit(`getConvexHull(${id}).label = ${text ? JSON.stringify(text) : "None"}`);
+    await term.submit(`${hull}.label = ${text ? JSON.stringify(text) : "None"}`);
+  });
+  act("Select its nodes", () => selectHull(id, false));
+  menuChips("Shape", ["hull", "ellipse", "box", "blob", "bubble"], rec?.sh ?? "hull", (v) => term.submit(`${hull}.shape = "${v}"`));
+  if (label) {
+    menuChips("Label", ["auto", "top", "bottom", "left", "right", "center"], rec?.la ? "" : rec?.lp ?? "auto",
+      (v) => term.submit(`${hull}.labelpos = "${v}"`));
+  }
+  act("Hide", async () => {
+    if (await term.submit(`${hull}.visible = false`)) status.textContent = `Shape ${id} hidden: View → Show hidden shapes brings it back`;
   });
   act("Delete", () => term.submit(`removeConvexHull(${id})`));
+  placeMenu(x, y);
+}
+
+function placeMenu(x: number, y: number) {
   menu.hidden = false;
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
   menu.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
+  menu.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+}
+
+/** A row of colour swatches in the open menu. */
+function menuSwatches(pick: (c: string) => unknown) {
+  const sw = document.createElement("div");
+  sw.className = "swatches";
+  for (const c of SWATCHES) {
+    const b = document.createElement("button");
+    b.title = c;
+    b.setAttribute("aria-label", c);
+    b.style.background = c === "dandelion" ? "#fcd870" : c === "cornflowerblue" ? "#9ceefd" : c;
+    b.onclick = async () => {
+      closeMenu();
+      await pick(c);
+    };
+    sw.append(b);
+  }
+  menu.append(sw);
+}
+
+/** A row of choices in the open menu, the current one pressed. */
+function menuChips(title: string, options: string[], current: string, pick: (v: string) => unknown) {
+  const row = document.createElement("div");
+  row.className = "menu-chips";
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", title);
+  const t = document.createElement("span");
+  t.textContent = title;
+  row.append(t);
+  for (const v of options) {
+    const b = document.createElement("button");
+    b.textContent = v;
+    b.setAttribute("aria-pressed", String(v === current));
+    b.onclick = async () => {
+      closeMenu();
+      await pick(v);
+    };
+    row.append(b);
+  }
+  menu.append(row);
+}
+
+/** Click on a shape: select its nodes (shift: add them). Dragging the shape then moves them. */
+function selectHull(id: number, add: boolean) {
+  const ids = (renderer.hullRec(id)?.nodes ?? []).filter((n) => renderer.nodes.get(n)?.v);
+  renderer.setSelection(new Set([...(add ? renderer.selection : []), ...ids]));
+  syncSelection([...renderer.selection]);
+  status.textContent = `${renderer.selection.size} selected (shape ${id}) — drag the shape to move them; sel in the console`;
+}
+
+/** Right-click on a drawing: edit its text, colour, size; delete it. */
+function openDrawingMenu(id: number, x: number, y: number) {
+  const d = renderer.drawingRec(id);
+  if (!d) return;
+  hideTip();
+  menuExpr = null;
+  menu.replaceChildren();
+  const ref = `getDrawing(${id})`;
+  const head = document.createElement("div");
+  head.className = "menu-head";
+  head.textContent = d.k === "text" ? `note ${id}: ${d.t.length > 24 ? d.t.slice(0, 23) + "…" : d.t}` : `drawing ${id}: ${d.k}`;
+  menu.append(head);
+  menuSwatches((c) => term.submit(`${ref}.color = ${colorExpr(c)}`));
+  const act = (text: string, fn: () => unknown) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = async () => {
+      closeMenu();
+      await fn();
+    };
+    menu.append(b);
+  };
+  if (d.k === "text") {
+    act("Edit text…", async () => {
+      const v = await ask({ title: "Edit note", label: "Text", value: d.t });
+      if (v) await term.submit(`${ref}.text = ${JSON.stringify(v)}`);
+    });
+    menuChips("Size", ["10", "14", "20", "28"], String(d.s), (v) => term.submit(`${ref}.size = ${v}`));
+  } else {
+    menuChips("Width", ["1", "1.5", "3", "5"], String(d.w), (v) => term.submit(`${ref}.width = ${v}`));
+    menuChips("Style", ["solid", "dashed", "dotted"], d.st, (v) => term.submit(`${ref}.style = "${v}"`));
+    if (d.k === "line") act(d.ar ? "Remove the arrowhead" : "Add an arrowhead", () => term.submit(`${ref}.arrow = ${d.ar ? "false" : "true"}`));
+  }
+  act("Delete", () => term.submit(`removeDrawing(${id})`));
+  placeMenu(x, y);
+}
+
+/** The Note tool: a click writes a note (pinned to the node under it); a drag draws an
+ *  arrow from the note to what it points at (pinned to that node, when it ends on one). */
+async function writeNote(from: [number, number], to: [number, number] | null, fromNode: number | null, toNode: number | null) {
+  const text = (await ask({ title: to ? "Arrow with a note" : "Note", label: to ? "Note (may be empty)" : "Note", value: "", allowEmpty: !!to }))?.trim();
+  if (!to) {
+    if (!text) return;
+    const t = JSON.stringify(text);
+    await term.submit(fromNode !== null ? `drawText(${nodeExpr(fromNode)}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`);
+    return;
+  }
+  if (text === undefined) return;
+  const n = toNode === null ? null : renderer.nodes.get(toNode);
+  let [x1, y1] = from, [x2, y2] = to;
+  let on = "";
+  if (n) {
+    // pinned to the node it points at, stopping at its edge
+    const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    const dx = x1 - cx, dy = y1 - cy, len = Math.hypot(dx, dy) || 1, r = Math.max(n.w, n.h) / 2 + 3;
+    [x1, y1, x2, y2] = [dx, dy, (dx / len) * r, (dy / len) * r];
+    on = `, on=${nodeExpr(toNode!)}`;
+  }
+  const f = (v: number) => fmtNum(v, false);
+  const lines = [`drawLine(${f(x1)}, ${f(y1)}, ${f(x2)}, ${f(y2)}, arrow=true${on})`];
+  // the note sits just beyond the arrow's tail
+  const len = Math.hypot(x1 - x2, y1 - y2) || 1;
+  if (text) lines.push(`drawText(${f(x1 + ((x1 - x2) / len) * 12)}, ${f(y1 + ((y1 - y2) / len) * 12)}, ${JSON.stringify(text)}${on})`);
+  await term.submit(lines.join("\n"));
 }
 
 function closeMenu() {
