@@ -2064,6 +2064,7 @@ test("a note written on an edge is pinned to it and follows it", async ({ page }
   await page.locator("dialog.ask-dialog[open] input").press("Enter");
   await expect(page.locator(".cell-code").last()).toHaveText(/drawText\(\(a - b\), "busy link"\)/);
   const noteX = () => page.evaluate(() => ((window as any).__guess.renderer.drawings as any[])[0]?.x);
+  await expect.poll(noteX).toBeDefined();                     // the note has reached the page
   const before = await noteX();
   await run(page, "b.x = 700");
   await expect.poll(noteX).toBeGreaterThan(before + 150);      // the middle of the edge moved by 200
