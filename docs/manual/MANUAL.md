@@ -220,12 +220,13 @@ with GUESS.
 
 First, some basics. Try moving around in this space:
 
-- Drag the background to pan. Scroll or pinch to zoom. Double-click the
-  background to fit the whole graph.
+- Drag the background to pan (or scroll with two fingers on a trackpad).
+  Turn the wheel or pinch to zoom. Double-click the background to fit the
+  whole graph.
 - Hover over a node or edge to see its fields. Hovering an edge also rings its
   two endpoints, so you can see where it goes.
-- Click a node to focus on it and its neighbours. Click again, or press Esc,
-  to clear. Double-click a node to zoom to it.
+- Click a node to select it and focus on it and its neighbours. Click again,
+  or press Esc, to clear the focus. Double-click a node to zoom to it.
 - Drag a node to move it.
 
 Now click in the working cell at the bottom of the console. You're talking to
@@ -2274,7 +2275,7 @@ published papers:
 - Generators: `makeCompleteTree(depth, children)`, `makeRandomTree(n)`,
   `makeRandomPlanar(n)`.
 - The **Neighbourhood** tool (next to Lens) fades everything but the nodes
-  within k steps of the node under the pointer; + and − (or the wheel over
+  within k steps of the node under the pointer; + and − (or Shift+wheel over
   a node) change k, and a click selects the neighbourhood.
 
 ```python
@@ -3241,11 +3242,11 @@ useful.
 
 | gesture | does |
 |---|---|
-| drag the background | pan |
-| wheel or pinch | zoom |
-| double-click the background | fit the graph |
+| drag the background, two-finger scroll, or the arrow keys | pan |
+| wheel, pinch, or + and − | zoom |
+| double-click the background, or 0 | fit the graph |
 | hover a node or edge | its label at once, then (after a moment) all its fields; an edge rings its two endpoints |
-| click a node | focus on it and its neighbours (click again or Esc to clear) |
+| click a node | select it, and focus on it and its neighbours (click again or Esc to clear the focus) |
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
@@ -3271,11 +3272,15 @@ can see where it is.
 
 | gesture | does |
 |---|---|
-| Shift-drag | box select |
-| Alt/Option-drag | lasso select |
+| click a node | select just it |
+| Shift-drag | box select (also starting on a node) |
+| Alt/Option-drag | lasso select (from a node with Select: drag out a new edge) |
 | Cmd/Ctrl with a box or lasso | add to the selection |
-| Shift-click a node | add it to (or remove it from) the selection |
+| Shift-click or Cmd/Ctrl-click a node | add it to (or remove it from) the selection |
+| Cmd/Ctrl+A | select every visible node |
+| Shift+arrow keys | nudge the selected nodes (one undo step) |
 | Esc, or click the background | clear the selection |
+| Esc while dragging | cancel the drag |
 | right-click | a menu for the node, the edge, or the whole selection |
 | Delete or Backspace | remove the selected nodes (also *Edit → Delete selected nodes*, or *Delete* in the right-click menu); undo brings them back |
 
@@ -3501,7 +3506,7 @@ changes are put back.
 | **Watch** on a cell | re-run it whenever the graph changes, or when you select nodes on the display (if the code uses `sel`) |
 | **Pin** on a watched cell | show its live output in a side panel, which stays in view as the console scrolls; close the panel to put it back |
 | `[n]` | fold or unfold a cell's output; hover it to highlight everything that cell changed |
-| **Hide** on a cell | shrink the cell to one muted line, without its output, to keep the console tidy; click the line (or **Show**) to bring it back |
+| **Fold** on a cell | shrink the cell to one muted line, without its output, to keep the console tidy; click the line (or **Unfold**) to bring it back |
 | `;` at the end of a line | don't print its value (`louvainClusters();`) |
 
 *View → Console → Vim keys in the code cell* switches the editor to vim bindings.

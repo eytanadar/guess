@@ -912,7 +912,7 @@ class Session:
                 if tb.tb_frame.f_code.co_filename == filename:
                     line = tb.tb_lineno
                 tb = tb.tb_next
-            summary = str(e) if isinstance(e, GuessError) else f"{type(e).__name__}: {e}"
+            summary = _plain_error(e)
             hint = self._suggest(e)
             if hint and "did you mean" not in summary.lower():
                 summary += f" — did you mean {hint}?"
@@ -1044,6 +1044,8 @@ class Session:
                     pool = []
         if not name:
             return None
+        if name in _NAME_HINTS:
+            return f"'{_NAME_HINTS[name]}'"
         if isinstance(e, AttributeError) and "'NoneType'" in str(e):
             return None                   # the object is missing, not misspelt (e.g. no such node)
         close = difflib.get_close_matches(name, [p for p in pool if not p.startswith("_") and p != name],
@@ -1528,15 +1530,19 @@ class Session:
         if elem is None:
             return None
         schema = g.node_schema if kind == "n" else g.edge_schema
-        rows = []
+        rows, same = [], []
         for name, f in schema.items():
             try:
-                rows.append([name, _short(f.get(elem))])
+                v = f.get(elem)
+                rows.append([name, _short(v)])
+                if v == f.default:
+                    same.append(name)
             except Exception as ex:  # noqa: BLE001
                 rows.append([name, f"<{type(ex).__name__}>"])
         prov = sorted(self.provenance.get((kind, ident), {}).items(), key=lambda kv: -kv[1])
         made = [[aspect, cell, self.cell_code.get(cell, "")] for aspect, cell in prov]
-        return {"title": repr(elem), "rows": rows, "prov": made}
+        # same: the fields still at their default (the tooltip leaves them out)
+        return {"title": repr(elem), "rows": rows, "prov": made, "same": same}
 
     # ---- hovering code -------------------------------------------------------------
     _PEEK_OK = None
@@ -1831,6 +1837,8 @@ class Session:
 
 
 def _short(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
     if isinstance(v, float):
         return f"{v:.4g}"
     return "" if v is None else str(v)
@@ -2421,6 +2429,26 @@ def _format_syntax_error(e):
         loc = f" (line {e.lineno})" if e.lineno else ""
         return f"Error: {e.msg}{loc}"
     return "".join(traceback.format_exception_only(type(e), e)).rstrip()
+
+
+# names people reach for that GUESS spells differently (the "did you mean" of a NameError)
+_NAME_HINTS = {"showLegend": "legendFor", "legend": "legendFor", "addLegend": "legendFor"}
+
+_PLAIN_ERRORS = (AttributeError, TypeError, ValueError, IndexError, ZeroDivisionError)
+
+
+def _plain_error(e):
+    """An exception in plain words for the error's one-line summary (the full
+    text, with its type and traceback, stays behind "details")."""
+    if isinstance(e, GuessError):
+        return str(e)
+    if type(e) is NameError and getattr(e, "name", None):
+        return f"Unknown name '{e.name}'"
+    if isinstance(e, KeyError) and e.args:
+        return f"No key {e.args[0]!r}"
+    if isinstance(e, _PLAIN_ERRORS) and str(e):
+        return str(e)
+    return f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
 
 
 def _format_exception(e):

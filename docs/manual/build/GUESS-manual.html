@@ -624,12 +624,14 @@ Florentine families…), and <em>More…</em> lists every example graph that
 comes with GUESS.</p>
 <p>First, some basics. Try moving around in this space:</p>
 <ul>
-<li>Drag the background to pan. Scroll or pinch to zoom. Double-click
-the background to fit the whole graph.</li>
+<li>Drag the background to pan (or scroll with two fingers on a
+trackpad). Turn the wheel or pinch to zoom. Double-click the background
+to fit the whole graph.</li>
 <li>Hover over a node or edge to see its fields. Hovering an edge also
 rings its two endpoints, so you can see where it goes.</li>
-<li>Click a node to focus on it and its neighbours. Click again, or
-press Esc, to clear. Double-click a node to zoom to it.</li>
+<li>Click a node to select it and focus on it and its neighbours. Click
+again, or press Esc, to clear the focus. Double-click a node to zoom to
+it.</li>
 <li>Drag a node to move it.</li>
 </ul>
 <p>Now click in the working cell at the bottom of the console. You’re
@@ -3364,7 +3366,7 @@ files as a tree).</li>
 <code>makeRandomTree(n)</code>, <code>makeRandomPlanar(n)</code>.</li>
 <li>The <strong>Neighbourhood</strong> tool (next to Lens) fades
 everything but the nodes within k steps of the node under the pointer; +
-and − (or the wheel over a node) change k, and a click selects the
+and − (or Shift+wheel over a node) change k, and a click selects the
 neighbourhood.</li>
 </ul>
 <div class="sourceCode" id="cb79"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb79-1"><a href="#cb79-1" aria-hidden="true" tabindex="-1"></a>makeRandomPlanar(<span class="dv">30</span>)</span>
@@ -4387,15 +4389,15 @@ first time a gesture becomes useful.</p>
 </thead>
 <tbody>
 <tr>
-<td>drag the background</td>
+<td>drag the background, two-finger scroll, or the arrow keys</td>
 <td>pan</td>
 </tr>
 <tr>
-<td>wheel or pinch</td>
+<td>wheel, pinch, or + and −</td>
 <td>zoom</td>
 </tr>
 <tr>
-<td>double-click the background</td>
+<td>double-click the background, or 0</td>
 <td>fit the graph</td>
 </tr>
 <tr>
@@ -4405,7 +4407,8 @@ rings its two endpoints</td>
 </tr>
 <tr>
 <td>click a node</td>
-<td>focus on it and its neighbours (click again or Esc to clear)</td>
+<td>select it, and focus on it and its neighbours (click again or Esc to
+clear the focus)</td>
 </tr>
 <tr>
 <td>double-click a node or edge</td>
@@ -4452,24 +4455,40 @@ so you can see where it is.</p>
 </thead>
 <tbody>
 <tr>
+<td>click a node</td>
+<td>select just it</td>
+</tr>
+<tr>
 <td>Shift-drag</td>
-<td>box select</td>
+<td>box select (also starting on a node)</td>
 </tr>
 <tr>
 <td>Alt/Option-drag</td>
-<td>lasso select</td>
+<td>lasso select (from a node with Select: drag out a new edge)</td>
 </tr>
 <tr>
 <td>Cmd/Ctrl with a box or lasso</td>
 <td>add to the selection</td>
 </tr>
 <tr>
-<td>Shift-click a node</td>
+<td>Shift-click or Cmd/Ctrl-click a node</td>
 <td>add it to (or remove it from) the selection</td>
+</tr>
+<tr>
+<td>Cmd/Ctrl+A</td>
+<td>select every visible node</td>
+</tr>
+<tr>
+<td>Shift+arrow keys</td>
+<td>nudge the selected nodes (one undo step)</td>
 </tr>
 <tr>
 <td>Esc, or click the background</td>
 <td>clear the selection</td>
+</tr>
+<tr>
+<td>Esc while dragging</td>
+<td>cancel the drag</td>
 </tr>
 <tr>
 <td>right-click</td>
@@ -4776,9 +4795,9 @@ console scrolls; close the panel to put it back</td>
 that cell changed</td>
 </tr>
 <tr>
-<td><strong>Hide</strong> on a cell</td>
+<td><strong>Fold</strong> on a cell</td>
 <td>shrink the cell to one muted line, without its output, to keep the
-console tidy; click the line (or <strong>Show</strong>) to bring it
+console tidy; click the line (or <strong>Unfold</strong>) to bring it
 back</td>
 </tr>
 <tr>

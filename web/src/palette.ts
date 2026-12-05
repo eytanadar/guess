@@ -36,7 +36,11 @@ export class Palette {
     this.input.type = "text";
     this.input.placeholder = "Search commands, examples, nodes, values, actions…";
     this.input.setAttribute("aria-label", "Search");
+    this.input.setAttribute("role", "combobox");
+    this.input.setAttribute("aria-expanded", "true");
+    this.input.setAttribute("aria-controls", "palette-list");
     this.list.className = "palette-list";
+    this.list.id = "palette-list";
     this.list.setAttribute("role", "listbox");
     const hint = document.createElement("div");
     hint.className = "palette-hint";
@@ -80,10 +84,13 @@ export class Palette {
     this.active = 0;
     this.input.focus();
     this.input.select();
+    this.loading = true;
     this.render();
     this.items = await this.source();
+    this.loading = false;
     if (!this.root.hidden) this.render();
   }
+  private loading = false;
 
   close() {
     if (this.root.hidden) return;
@@ -93,7 +100,7 @@ export class Palette {
 
   private choose(item?: PaletteItem) {
     if (!item) return;
-    this.root.hidden = true;
+    this.close();   // focus back where it was; an item that moves it (into the console) still can
     item.run();
   }
 
@@ -118,6 +125,8 @@ export class Palette {
       const row = document.createElement("div");
       row.className = "palette-item" + (k === this.active ? " active" : "");
       row.setAttribute("role", "option");
+      row.id = `palette-opt-${k}`;
+      row.setAttribute("aria-selected", String(k === this.active));
       const kind = document.createElement("span");
       kind.className = `palette-kind k-${it.kind}`;
       kind.textContent = KIND_LABEL[it.kind];
@@ -133,8 +142,11 @@ export class Palette {
       }
       row.addEventListener("pointerenter", () => {
         this.active = k;
-        for (const r of this.list.children) r.classList.remove("active");
-        row.classList.add("active");
+        for (const r of this.list.children) {
+          r.classList.toggle("active", r === row);
+          r.setAttribute("aria-selected", String(r === row));
+        }
+        this.input.setAttribute("aria-activedescendant", row.id);
       });
       row.addEventListener("click", () => this.choose(it));
       this.list.append(row);
@@ -142,9 +154,11 @@ export class Palette {
     if (!this.shown.length) {
       const none = document.createElement("div");
       none.className = "palette-empty";
-      none.textContent = "No matches";
+      none.textContent = this.loading ? "Loading…" : "No matches";
       this.list.append(none);
     }
+    if (this.shown.length) this.input.setAttribute("aria-activedescendant", `palette-opt-${this.active}`);
+    else this.input.removeAttribute("aria-activedescendant");
     this.list.children[this.active]?.scrollIntoView({ block: "nearest" });
   }
 }

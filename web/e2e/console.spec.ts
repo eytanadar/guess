@@ -204,16 +204,17 @@ test("the code box suggests demo() on a first visit, then commands that fit the 
   expect(karate.join(" ")).not.toContain("dept");
 });
 
-test("cells hide to one line and show again", async ({ page }) => {
+test("cells fold to one line and unfold again", async ({ page }) => {
   await boot(page);
   await run(page, "dept == 'dept1'");
   const cell = page.locator(".cell").last();
   await cell.hover();
+  await expect(cell.locator(".cell-hide")).toHaveText("Fold");
   await cell.locator(".cell-hide").click();
   await expect(cell).toHaveClass(/minimized/);
   await expect(cell.locator(".cell-out")).toBeHidden();
   await expect(cell.locator(".cell-edit")).toBeHidden();
-  await expect(cell.locator(".cell-hide")).toHaveText("Show");
+  await expect(cell.locator(".cell-hide")).toHaveText("Unfold");
   // clicking its line shows it again
   await cell.locator(".cell-code").click();
   await expect(cell).not.toHaveClass(/minimized/);

@@ -241,6 +241,8 @@ export interface Info {
   rows: [string, string][];
   /** which console cells last changed it: [aspect, cell, code] (newest first) */
   prov?: [string, number, string][];
+  /** the fields still at their default */
+  same?: string[];
 }
 
 export type FromWorker =

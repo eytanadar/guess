@@ -617,9 +617,13 @@ def install(session):
             if kind != "categorical":
                 # numbers: a gradient over the values (diverging around 0 when they cross it)
                 pal = "RdBu_r" if kind == "diverging" else "viridis"
-                colorBy(field, palette=pal, transform=t, midpoint=0 if kind == "diverging" else None)
-                print(f"colorize({field.name}): numbers, so a {pal} gradient ({t}); "
-                      f"colorize({field.name}, transform=...) or a palette changes it")
+                from . import scales
+                # viridis without its darkest quarter: that end vanishes on a dark background
+                sc = pal if kind == "diverging" else scales.ColorScale(
+                    "viridis", "sequential", "d3", scales.SCALES["viridis"][2].split()[8:])
+                colorBy(field, palette=sc, transform=t, midpoint=0 if kind == "diverging" else None)
+                print(f"colorize({field.name}): numbers, so a {pal} gradient ({t}); legendFor({field.name}) "
+                      f"explains it; colorize({field.name}, transform=...) or a palette changes it")
                 return
             groups = sorted(group_by(field.elements(), field), key=len, reverse=True)
             for grp, c in zip(groups, colors.distinctColors(len(groups))):

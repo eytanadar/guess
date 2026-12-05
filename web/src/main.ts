@@ -36,6 +36,9 @@ const datasetUrls = import.meta.glob(
 const pyFiles = import.meta.glob("../../py/guess/*.py", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+/** term.submit option for commands from the canvas, toolbar and menus: leave focus where it is
+ *  (focusing the console would swallow Esc, Delete and L meant for the graph) */
+const QUIET = { focus: false };
 
 // ?load=<url> opens a graph or session file; &app=1 hides the console (applet-style deployment)
 const params = new URLSearchParams(location.search);
@@ -73,6 +76,17 @@ let themeReady: () => void = () => {};
 /** an app's theme (not saved as the viewer's own choice) */
 let themeChoice: ((t: "auto" | "light" | "dark") => void) | null = null;
 const status = $("#status");
+// the status line is often truncated: its title shows it whole
+new MutationObserver(() => (status.title = status.textContent ?? "")).observe(status, { childList: true, characterData: true, subtree: true });
+// checkable menu items keep their state in aria-pressed (set in many places): mirror it to aria-checked
+{
+  const CHECKABLE = "[role=menuitemcheckbox], [role=menuitemradio]";
+  const mirror = (el: Element) => el.setAttribute("aria-checked", el.getAttribute("aria-pressed") === "true" ? "true" : "false");
+  document.querySelectorAll(CHECKABLE).forEach(mirror);
+  new MutationObserver((ms) => ms.forEach((m) => (m.target as Element).matches(CHECKABLE) && mirror(m.target as Element)))
+    .observe(document.body, { attributes: true, attributeFilter: ["aria-pressed"], subtree: true });
+}
+const hoverStatus = $("#hover-status");
 const tip = $("#tip");
 const menu = $("#menu");
 
@@ -125,16 +139,17 @@ const renderer = new Renderer($("#graph"), {
     if (tool === "cluster") return clusterTool.selected(ids, !!add);
     syncSelection(ids);
     // Paint: a box or lasso paints everything it caught (one command, so one undo)
-    if (tool === "paint" && ids.length) void term.submit(`sel.color = ${colorExpr(paintColor.value)}`);
+    if (tool === "paint" && ids.length) void term.submit(`sel.color = ${colorExpr(paintColor.value)}`, QUIET);
   },
   clickedAt: (x, y) => send({ type: "click", x, y }),
   // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
   dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt) : null),
   wheel: (ev) => {
     if (tool === "lens") return lens.wheel(ev);
-    // over a node the wheel changes k (one step per gesture burst); elsewhere it zooms
-    if (tool !== "hood" || renderer.focused === null) return false;
-    if (ev.timeStamp - hoodWheelAt > 150) hoodStep(ev.deltaY < 0 ? 1 : -1);
+    // Shift+wheel over a node changes k (one step per gesture burst); otherwise it zooms.
+    // Shift turns a mouse wheel's deltaY into deltaX on some systems.
+    if (tool !== "hood" || renderer.focused === null || !ev.shiftKey) return false;
+    if (ev.timeStamp - hoodWheelAt > 150) hoodStep((ev.deltaY || ev.deltaX) < 0 ? 1 : -1);
     hoodWheelAt = ev.timeStamp;
     return true;
   },
@@ -148,9 +163,9 @@ const renderer = new Renderer($("#graph"), {
     selectHull(id, shift);
     return true;
   },
-  hullLabelMoved: (id, dx, dy) => void term.submit(`getConvexHull(${id}).labelat = (${fmtNum(dx, false)}, ${fmtNum(dy, false)})`),
+  hullLabelMoved: (id, dx, dy) => void term.submit(`getConvexHull(${id}).labelat = (${fmtNum(dx, false)}, ${fmtNum(dy, false)})`, QUIET),
   drawingContext: (id, x, y) => openDrawingMenu(id, x, y),
-  drawingMoved: (id, dx, dy) => void term.submit(`getDrawing(${id}).move(${fmtNum(dx, false)}, ${fmtNum(dy, false)})`),
+  drawingMoved: (id, dx, dy) => void term.submit(`getDrawing(${id}).move(${fmtNum(dx, false)}, ${fmtNum(dy, false)})`, QUIET),
   note: (from, to, fromNode, toNode) => void writeNote(from, to, fromNode, toNode),
   dragHint: (text) => {
     status.textContent = text ?? "";
@@ -158,7 +173,7 @@ const renderer = new Renderer($("#graph"), {
   // double-clicking a collapsed group expands it
   dblclick: (hit) => {
     if (hit?.kind !== "n" || !renderer.nodes.get(hit.id)?.m) return false;
-    void term.submit(`expand(${nodeExpr(hit.id)})`);
+    void term.submit(`expand(${nodeExpr(hit.id)})`, QUIET);
     return true;
   },
 });
@@ -176,10 +191,10 @@ type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood" |
 let tool: Tool = "select";
 /** the Neighbourhood tool's k (hops), 1–4 */
 let hoodK = 1;
-const HOOD_HELP = "Neighbourhood: point at a node to fade all but what is within k hops · +/− or wheel over a node: k · click selects it · Esc: back to Select";
+const HOOD_HELP = "Neighbourhood: point at a node to fade all but what is within k hops · +/− or Shift+wheel over a node: k · click selects it · Esc: back to Select";
 function hoodShow(id: number | null) {
   renderer.setFocus(id, hoodK);
-  status.textContent = id === null ? HOOD_HELP : `${renderer.nodes.get(id)?.name ?? ""}: neighbourhood within k = ${hoodK} (+/− or wheel)`;
+  status.textContent = id === null ? HOOD_HELP : `${renderer.nodes.get(id)?.name ?? ""}: neighbourhood within k = ${hoodK} (+/− or Shift+wheel)`;
 }
 function hoodStep(d: number) {
   const k = Math.max(1, Math.min(4, hoodK + d));
@@ -220,7 +235,7 @@ function setTool(t: Tool) {
 const clusterTool = new ClusterTool($("#graph"), renderer, {
   info: (field) => request<ClusterInfo>((id) => ({ type: "clusterInfo", id, field })),
   run: (code) => term.submit(code, { hidden: true }),
-  submit: (code) => void term.submit(code),
+  submit: (code) => void term.submit(code, QUIET),
   nodeName: (id) => renderer.nodes.get(id)?.name,
   hover: (ids) => highlightItems(ids ? ids.map((i) => ["n", i] as Item) : null),
   center: (ids) => renderer.center(ids),
@@ -304,7 +319,7 @@ function fisheyeTrue(pos: number[]): number[] {
 }
 // the View menu item and the toolbar toggle both run the command, so it shows in the console
 for (const b of document.querySelectorAll("#fisheye, #fisheye-tool"))
-  b.addEventListener("click", () => void term.submit(`fisheyeLens(${fisheye.isActive() ? "false" : "true"})`));
+  b.addEventListener("click", () => void term.submit(`fisheyeLens(${fisheye.isActive() ? "false" : "true"})`, QUIET));
 const lensLoop = () => {
   lens.tick();
   requestAnimationFrame(lensLoop);
@@ -336,7 +351,7 @@ document.addEventListener("keydown", (ev) => {
 
 function onGraphClick(hit: Hit, shift: boolean) {
   if (tool === "hood") {
-    if (hit?.kind === "n") void term.submit(`select(egoNetwork(${nodeExpr(hit.id)}, ${hoodK}))`);
+    if (hit?.kind === "n") void term.submit(`select(egoNetwork(${nodeExpr(hit.id)}, ${hoodK}))`, QUIET);
     return;
   }
   if (tool === "lens") {
@@ -360,12 +375,12 @@ function onGraphClick(hit: Hit, shift: boolean) {
         pathStart = null;
         renderer.setFocus(null);
         status.textContent = "Path: click the first node";
-        term.submit(`shortestPath(${nodeExpr(from)}, ${nodeExpr(hit.id)}).color = ${c}`);
+        term.submit(`shortestPath(${nodeExpr(from)}, ${nodeExpr(hit.id)}).color = ${c}`, QUIET);
       }
     } else if (tool === "heat") {
-      term.submit(`heatMap(${nodeExpr(hit.id)})`);
+      term.submit(`heatMap(${nodeExpr(hit.id)})`, QUIET);
     } else {
-      term.submit(`paint(${nodeExpr(hit.id)}, ${c}${shift ? ", 1" : ""})`);
+      term.submit(`paint(${nodeExpr(hit.id)}, ${c}${shift ? ", 1" : ""})`, QUIET);
     }
     return;
   }
@@ -381,6 +396,11 @@ function onGraphClick(hit: Hit, shift: boolean) {
   if (shift && hit?.kind === "n") {
     syncSelection(renderer.toggleSelected(hit.id));
     return;
+  }
+  // a plain click on a node selects just it (and focuses it, below)
+  if (hit?.kind === "n" && !(renderer.selection.size === 1 && renderer.selection.has(hit.id))) {
+    renderer.setSelection([hit.id]);
+    syncSelection([hit.id]);
   }
   if (!hit && renderer.selection.size) {
     renderer.setSelection([]);
@@ -669,7 +689,7 @@ function onUi(m: Extract<FromWorker, { type: "ui" }>) {
     case "layoutLoop":
       layoutLooping = m.on;
       $("#layout-loop").setAttribute("aria-pressed", String(m.on));
-      status.textContent = m.on ? `${m.label} running continuously (Esc stops it)` : "Ready";
+      status.textContent = m.on ? `${m.label} running continuously (Esc stops it)` : "";
       break;
     case "timer": {
       clearTimer(m.id);
@@ -695,6 +715,7 @@ function clearTimer(id: string) {
 }
 
 const term = new Console($("#console"), {
+  aiReady: async () => (await keyStatus()) !== "no key set",
   ask: (req, ctx, signal) => askForCode({
     ask: (args) => request((id) => ({ type: "ai", id, args: { do: "ask", ...args } })),
     check: (code) => request((id) => ({ type: "ai", id, args: { do: "check", code } })),
@@ -802,7 +823,7 @@ const tour = new Tour(dock, {
 
 // ---- AI assistants (connectAssistant; mcp/guess-mcp.mjs) ----------------------------
 const assistantStatus = $("#assistant-status");
-assistantStatus.addEventListener("click", () => void term.submit("disconnectAssistant()"));
+assistantStatus.addEventListener("click", () => void term.submit("disconnectAssistant()", QUIET));
 const assistantLink = new AssistantLink({
   run: (code) => term.submitRead(code, "assistant"),
   summary: () => request<string>((id) => ({ type: "query", id, what: "summary" })),
@@ -932,7 +953,7 @@ function handle(m: FromWorker) {
       status.textContent = m.text;
       break;
     case "ready":
-      status.textContent = "Ready";
+      status.textContent = "";
       $("#stop").toggleAttribute("disabled", !m.interruptible);
       onReady();
       break;
@@ -1167,7 +1188,11 @@ async function describeTip(kind: "n" | "e", ident: number, x: number, y: number)
   if (token !== tipToken) return;
   // the hoverFields() ones stay on top, in their order; the rest follow
   const chosen = new Set(hoverFields[kind]);
-  const lines = [...quickLines, ...rows.filter(([k]) => !chosen.has(k)).map(([k, v]) => `${k}: ${v}`)];
+  const same = new Set(info.same ?? []);
+  const rest = rows.filter(([k]) => !chosen.has(k));
+  const changed = rest.filter(([k]) => !same.has(k));
+  const lines = [...quickLines, ...changed.map(([k, v]) => `${k}: ${v}`)];
+  if (rest.length > changed.length) lines.push(`+${rest.length - changed.length} more at their defaults`);
   // where its look came from: the cells that last changed it (newest first)
   const byCell = new Map<number, { aspects: string[]; code: string }>();
   for (const [aspect, cell, code] of info.prov ?? []) {
@@ -1175,7 +1200,7 @@ async function describeTip(kind: "n" | "e", ident: number, x: number, y: number)
     b.aspects.push(aspect);
     byCell.set(cell, b);
   }
-  if (byCell.size) lines.push("──");
+  if (byCell.size) lines.push("changed by:");
   for (const [cell, b] of [...byCell].slice(0, 6)) lines.push(`${b.aspects.join(", ")} ← [${cell}] ${b.code}`);
   showTip(title, lines, tipAt.x, tipAt.y);
 }
@@ -1200,7 +1225,7 @@ function onGraphHover(hit: Hit, x: number, y: number) {
     if (lastGraphHit) {
       highlightItems(null);
       hideTip();
-      status.textContent = "";
+      hoverStatus.textContent = "";
     }
     lastGraphHit = "";
     return;
@@ -1220,7 +1245,7 @@ function onGraphHover(hit: Hit, x: number, y: number) {
     highlightLegendRows(it);
   }
   const name = hit.kind === "n" ? renderer.nodes.get(hit.id)?.name : edgeName(hit.id);
-  status.textContent = name ?? "";
+  hoverStatus.textContent = name ?? "";
   describeTip(hit.kind, hit.id, x, y);
 }
 
@@ -1346,7 +1371,7 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     };
     menu.append(b);
   };
-  const runOn = (code: (t: string) => string) => async () => term.submit(code(await targetExpr(items)));
+  const runOn = (code: (t: string) => string) => async () => term.submit(code(await targetExpr(items)), QUIET);
 
   menuSwatches((c) => runOn((t) => `${t}.color = ${colorExpr(c)}`)());
   act(items.length === 1 ? "Select" : "Select these", () => selectItems(items, false));
@@ -1405,11 +1430,7 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     }
     await runOn((t) => `${name.trim()} = ${t}`)();
   });
-
-  menu.hidden = false;
-  const r = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
-  menu.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
+  placeMenu(x, y);
 }
 
 /** Right-click on a shape around a group (encircle): rename its label, or delete it.
@@ -1425,7 +1446,8 @@ function openHullMenu(id: number, x: number, y: number) {
   head.className = "menu-head";
   head.textContent = `${label ? `shape ${id}: ${label}` : `shape ${id}`} (${rec?.nodes.length ?? 0} nodes)`;
   menu.append(head);
-  menuSwatches((c) => term.submit(`${hull}.color = ${colorExpr(c)}.alpha(60)`));
+  const run = (code: string) => term.submit(code, QUIET);
+  menuSwatches((c) => run(`${hull}.color = ${colorExpr(c)}.alpha(60)`));
   const act = (text: string, fn: () => unknown) => {
     const b = document.createElement("button");
     b.textContent = text;
@@ -1440,28 +1462,44 @@ function openHullMenu(id: number, x: number, y: number) {
       note: label ? "Leave it empty to remove the label." : undefined });
     if (v === null || v === undefined) return;
     const text = v.trim();
-    await term.submit(`${hull}.label = ${text ? JSON.stringify(text) : "None"}`);
+    await run(`${hull}.label = ${text ? JSON.stringify(text) : "None"}`);
   });
   act("Select its nodes", () => selectHull(id, false));
-  menuChips("Shape", ["hull", "ellipse", "box", "blob", "bubble"], rec?.sh ?? "hull", (v) => term.submit(`${hull}.shape = "${v}"`));
+  menuChips("Shape", ["hull", "ellipse", "box", "blob", "bubble"], rec?.sh ?? "hull", (v) => run(`${hull}.shape = "${v}"`));
   if (label) {
     menuChips("Label", ["auto", "top", "bottom", "left", "right", "center"], rec?.la ? "" : rec?.lp ?? "auto",
-      (v) => term.submit(`${hull}.labelpos = "${v}"`));
+      (v) => run(`${hull}.labelpos = "${v}"`));
   }
   act("Hide", async () => {
-    if (await term.submit(`${hull}.visible = false`)) status.textContent = `Shape ${id} hidden: View → Show hidden shapes brings it back`;
+    if (await run(`${hull}.visible = false`)) status.textContent = `Shape ${id} hidden: View → Show hidden shapes brings it back`;
   });
-  act("Delete", () => term.submit(`removeConvexHull(${id})`));
+  act("Delete", () => run(`removeConvexHull(${id})`));
   placeMenu(x, y);
 }
 
+let menuReturnFocus: Element | null = null;
+/** Show the menu at (x, y), its commands as menuitems, and focus the first command. */
 function placeMenu(x: number, y: number) {
+  if (menu.hidden) menuReturnFocus = document.activeElement;
   menu.hidden = false;
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
   menu.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
-  menu.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  const cmds = menuCommands();
+  for (const b of cmds) b.setAttribute("role", "menuitem");
+  cmds[0]?.focus({ preventScroll: true });
 }
+/** The menu's commands (not its swatches or chips), in order. */
+const menuCommands = () => [...menu.querySelectorAll<HTMLButtonElement>(":scope > button")];
+// ↑ ↓ Home End move between the commands (as in the menubar); Esc closes (the document handler below)
+menu.addEventListener("keydown", (ev) => {
+  const list = menuCommands();
+  const j = list.indexOf(document.activeElement as HTMLButtonElement);
+  const k = { ArrowDown: j + 1, ArrowUp: (j < 0 ? 0 : j) - 1 + list.length, Home: 0, End: list.length - 1 }[ev.key];
+  if (k === undefined || !list.length) return;
+  ev.preventDefault();
+  list[k % list.length].focus();
+});
 
 /** A row of colour swatches in the open menu. */
 function menuSwatches(pick: (c: string) => unknown) {
@@ -1523,7 +1561,8 @@ function openDrawingMenu(id: number, x: number, y: number) {
   head.className = "menu-head";
   head.textContent = d.k === "text" ? `note ${id}: ${d.t.length > 24 ? d.t.slice(0, 23) + "…" : d.t}` : `drawing ${id}: ${d.k}`;
   menu.append(head);
-  menuSwatches((c) => term.submit(`${ref}.color = ${colorExpr(c)}`));
+  const run = (code: string) => term.submit(code, QUIET);
+  menuSwatches((c) => run(`${ref}.color = ${colorExpr(c)}`));
   const act = (text: string, fn: () => unknown) => {
     const b = document.createElement("button");
     b.textContent = text;
@@ -1536,15 +1575,15 @@ function openDrawingMenu(id: number, x: number, y: number) {
   if (d.k === "text") {
     act("Edit text…", async () => {
       const v = await ask({ title: "Edit note", label: "Text", value: d.t });
-      if (v) await term.submit(`${ref}.text = ${JSON.stringify(v)}`);
+      if (v) await run(`${ref}.text = ${JSON.stringify(v)}`);
     });
-    menuChips("Size", ["10", "14", "20", "28"], String(d.s), (v) => term.submit(`${ref}.size = ${v}`));
+    menuChips("Size", ["10", "14", "20", "28"], String(d.s), (v) => run(`${ref}.size = ${v}`));
   } else {
-    menuChips("Width", ["1", "1.5", "3", "5"], String(d.w), (v) => term.submit(`${ref}.width = ${v}`));
-    menuChips("Style", ["solid", "dashed", "dotted"], d.st, (v) => term.submit(`${ref}.style = "${v}"`));
-    if (d.k === "line") act(d.ar ? "Remove the arrowhead" : "Add an arrowhead", () => term.submit(`${ref}.arrow = ${d.ar ? "false" : "true"}`));
+    menuChips("Width", ["1", "1.5", "3", "5"], String(d.w), (v) => run(`${ref}.width = ${v}`));
+    menuChips("Style", ["solid", "dashed", "dotted"], d.st, (v) => run(`${ref}.style = "${v}"`));
+    if (d.k === "line") act(d.ar ? "Remove the arrowhead" : "Add an arrowhead", () => run(`${ref}.arrow = ${d.ar ? "false" : "true"}`));
   }
-  act("Delete", () => term.submit(`removeDrawing(${id})`));
+  act("Delete", () => run(`removeDrawing(${id})`));
   placeMenu(x, y);
 }
 
@@ -1555,7 +1594,7 @@ async function writeNote(from: [number, number], to: [number, number] | null, fr
   if (!to) {
     if (!text) return;
     const t = JSON.stringify(text);
-    await term.submit(fromNode !== null ? `drawText(${nodeExpr(fromNode)}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`);
+    await term.submit(fromNode !== null ? `drawText(${nodeExpr(fromNode)}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`, QUIET);
     return;
   }
   if (text === undefined) return;
@@ -1574,11 +1613,19 @@ async function writeNote(from: [number, number], to: [number, number] | null, fr
   // the note sits just beyond the arrow's tail
   const len = Math.hypot(x1 - x2, y1 - y2) || 1;
   if (text) lines.push(`drawText(${f(x1 + ((x1 - x2) / len) * 12)}, ${f(y1 + ((y1 - y2) / len) * 12)}, ${JSON.stringify(text)}${on})`);
-  await term.submit(lines.join("\n"));
+  await term.submit(lines.join("\n"), QUIET);
 }
 
 function closeMenu() {
+  if (menu.hidden) return;
   menu.hidden = true;
+  // back to where focus was (or the page, so the graph's keys work), unless it already moved on
+  if (!document.activeElement || document.activeElement === document.body || menu.contains(document.activeElement)) {
+    const back = menuReturnFocus as HTMLElement | null;
+    if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
+  menuReturnFocus = null;
 }
 
 document.addEventListener("pointerdown", (ev) => {
@@ -1586,9 +1633,13 @@ document.addEventListener("pointerdown", (ev) => {
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape") return;
-  closeMenu();
+  if (!menu.hidden) {
+    closeMenu();
+    return;
+  }
+  if (renderer.cancelDrag()) return;
   if (!$("#console").contains(ev.target as Node)) {
-    if (layoutLooping) { void term.submit("stopLayout()"); return; }
+    if (layoutLooping) { void term.submit("stopLayout()", QUIET); return; }
     if (tool === "lens" && lens.release()) return;
     if (tool !== "select") setTool("select");
     else if (renderer.focused !== null) renderer.setFocus(null);
@@ -1618,7 +1669,7 @@ async function openFile(file: File) {
   const data = new Uint8Array(await file.arrayBuffer());
   await request((id) => ({ type: "writeFile", id, name, data }));
   const loader = LOADERS.find(([re]) => re.test(name));
-  if (loader) await term.submit(`${loader[1]}(${JSON.stringify(name)})`);
+  if (loader) await term.submit(`${loader[1]}(${JSON.stringify(name)})`, QUIET);
   else term.note(`Saved ${name} — use it by name, e.g. setBackgroundImage("${name}") or bob.image = "${name}"`);
 }
 
@@ -1686,7 +1737,7 @@ function renderLegends(legends: LegendRec[]) {
     close.textContent = "×";
     close.title = `Remove this legend (removeLegend(${lg.i}))`;
     close.setAttribute("aria-label", "Remove legend");
-    close.addEventListener("click", () => void term.submit(`removeLegend(${lg.i})`));
+    close.addEventListener("click", () => void term.submit(`removeLegend(${lg.i})`, QUIET));
     // fold to one line (and back), kept across re-renders
     const folded = foldedLegends.has(lg.i);
     const fold = document.createElement("button");
@@ -1827,18 +1878,18 @@ function renderLegends(legends: LegendRec[]) {
   }
 }
 
-$("#sample").addEventListener("click", () => term.submit(`makeFromGDF("sample.gdf")`));
-$("#save").addEventListener("click", () => term.submit(`saveSession("session.guess")`));
-$("#curved").addEventListener("click", () => term.submit(`curvedEdges(${renderer.curvature > 0 ? "false" : "true"})`));
+$("#sample").addEventListener("click", () => term.submit(`makeFromGDF("sample.gdf")`, QUIET));
+$("#save").addEventListener("click", () => term.submit(`saveSession("session.guess")`, QUIET));
+$("#curved").addEventListener("click", () => term.submit(`curvedEdges(${renderer.curvature > 0 ? "false" : "true"})`, QUIET));
 // a layout that keeps running between cells (forceAtlas2Layout(continuous=true), ...)
 let layoutLooping = false;
 let holdFrame = 0;
 let holdActive = false;
 let holdLatest: number[] = [];
 $("#pull-components").addEventListener("click", () =>
-  void term.submit(`pullComponents(${$("#pull-components").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
-$("#layout-loop").addEventListener("click", () => term.submit(layoutLooping ? "stopLayout()" : "forceAtlas2Layout(continuous=true)"));
-$("#center").addEventListener("click", () => term.submit("center()"));
+  void term.submit(`pullComponents(${$("#pull-components").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
+$("#layout-loop").addEventListener("click", () => term.submit(layoutLooping ? "stopLayout()" : "forceAtlas2Layout(continuous=true)", QUIET));
+$("#center").addEventListener("click", () => term.submit("center()", QUIET));
 // ---- light / dark theme: dark by default; Automatic follows the system (View menu) -----
 {
   type Theme = "auto" | "light" | "dark";
@@ -1905,15 +1956,24 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
     sp.classList.toggle("flip", sub.getBoundingClientRect().right + sp.offsetWidth > window.innerWidth - 8);
     if (focusFirst) sp.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
   };
+  let returnFocus: Element | null = null;
   const close = () => {
     if (!openRoot) return;
     closeSubs(openRoot);
-    pop(openRoot).hidden = true;
+    const p = pop(openRoot);
+    const hadFocus = p.contains(document.activeElement);
+    p.hidden = true;
     title(openRoot).setAttribute("aria-expanded", "false");
     openRoot = null;
+    // focus was on an item that is now hidden: give it back to where it was
+    if (hadFocus) {
+      if (returnFocus instanceof HTMLElement && returnFocus.isConnected && returnFocus !== document.body) returnFocus.focus();
+      else (document.activeElement as HTMLElement | null)?.blur();
+    }
   };
   const open = (r: HTMLElement, focusFirst = false) => {
     if (openRoot !== r) close();
+    if (!openRoot) returnFocus = document.activeElement;
     openRoot = r;
     pop(r).hidden = false;
     title(r).setAttribute("aria-expanded", "true");
@@ -1922,7 +1982,13 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
   wireMenuRoot = (r: HTMLElement) => {
     if (r.dataset.wired) return;
     r.dataset.wired = "1";
-    title(r).addEventListener("click", () => (openRoot === r ? close() : open(r)));
+    // Enter/Space (a click with detail 0) opens on the first item, as ↓ does
+    title(r).addEventListener("click", (ev) => (openRoot === r ? close() : open(r, ev.detail === 0)));
+    // Tab (or anything else) taking focus out of the menu closes it
+    r.addEventListener("focusout", (ev) => {
+      const to = ev.relatedTarget as Node | null;
+      if (openRoot === r && to && !r.contains(to)) close();
+    });
     title(r).addEventListener("pointerenter", () => {
       if (openRoot && openRoot !== r) open(r);
     });
@@ -1967,12 +2033,14 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
         t.focus();
         return;
       }
-      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Home" || ev.key === "End") {
         ev.preventDefault();
         // move within the current level (the menu, or the open submenu)
         const level = list.filter((b) => b.closest(".menu-sub-pop") === (inSub ?? null) || (!inSub && !b.closest(".menu-sub-pop")));
         const j = level.indexOf(active);
-        level[(j + (ev.key === "ArrowDown" ? 1 : level.length - 1)) % level.length]?.focus();
+        if (ev.key === "Home") level[0]?.focus();
+        else if (ev.key === "End") level[level.length - 1]?.focus();
+        else level[(j + (ev.key === "ArrowDown" ? 1 : level.length - 1)) % level.length]?.focus();
       } else if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
         const roots = visibleRoots();
         const next = roots[(roots.indexOf(r) + (ev.key === "ArrowRight" ? 1 : roots.length - 1)) % roots.length];
@@ -1980,6 +2048,9 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
       } else if (ev.key === "Escape") {
         ev.stopPropagation();
         close();
+        title(r).focus();
+      } else if (ev.key === "Tab") {
+        close();   // and Tab goes on from the menu's title
         title(r).focus();
       }
     });
@@ -1994,14 +2065,17 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
   }
   // menu items that run a Gython command
   // data-insert: put code in the cell to edit before running (a title to change, a search)
+  // (their "…" means "more to fill in": the code to edit, which the tooltip says)
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-insert]")) {
+    b.title = `${b.title ? b.title + ". " : ""}Puts the code in the console to edit`;
     b.addEventListener("click", () => {
       document.body.classList.remove("console-hidden");
-      term.insert(b.dataset.insert!);
+      term.insert(b.dataset.insert!, true);
+      status.textContent = "Edit the values, then Shift+Enter to run";
     });
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-run]")) {
-    b.addEventListener("click", () => void term.submit(b.dataset.run!));
+    b.addEventListener("click", () => void term.submit(b.dataset.run!, QUIET));
   }
   // data-run-sel: a command on the selection, which is spelled out ({sel}: every
   // selected node, {first}: the first) so the cell can be replayed; data-run-none
@@ -2010,7 +2084,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
     b.addEventListener("click", () => {
       const all = selectionExpr();
       if (!all) {
-        if (b.dataset.runNone) void term.submit(b.dataset.runNone);
+        if (b.dataset.runNone) void term.submit(b.dataset.runNone, QUIET);
         else status.textContent = "Nothing selected: shift-drag a box or Alt-drag a lasso first";
         return;
       }
@@ -2021,7 +2095,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
         return;
       }
       void term.submit(code.replaceAll("{sel}", all).replaceAll("{first}", nodeExpr(picked[0]))
-        .replaceAll("{second}", picked.length > 1 ? nodeExpr(picked[1]) : ""));
+        .replaceAll("{second}", picked.length > 1 ? nodeExpr(picked[1]) : ""), QUIET);
     });
   }
   const DRAWN = new Set(["x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style",
@@ -2052,14 +2126,14 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
         if (!f2) return;
         code = code.replaceAll("{field2}", f2);
       }
-      void term.submit(code);
+      void term.submit(code, QUIET);
     });
   }
   // data-run-ask: a command with a typed value ({value})
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-run-ask]")) {
     b.addEventListener("click", async () => {
       const v = await ask({ title: (b.textContent ?? "").replace("…", ""), label: b.dataset.askLabel ?? "Value", value: b.dataset.askValue ?? "" });
-      if (v?.trim()) void term.submit(b.dataset.runAsk!.replaceAll("{value}", v.trim()));
+      if (v?.trim()) void term.submit(b.dataset.runAsk!.replaceAll("{value}", v.trim()), QUIET);
     });
   }
 }
@@ -2089,7 +2163,7 @@ document.addEventListener("keydown", (ev) => {
     term.openFind();
   }
 });
-$("#label-outlines").addEventListener("click", () => term.submit(`labelOutlines(${$("#label-outlines").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
+$("#label-outlines").addEventListener("click", () => term.submit(`labelOutlines(${$("#label-outlines").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
 // Layout → Pick the best layout…: choose which layouts bestLayout() tries.
 // BEST_DEFAULT must match DEFAULT_LAYOUTS in py/guess/layoutquality.py (a test checks).
 const BEST_DEFAULT = ["forceAtlas2Layout()", "frLayout()", "kkLayout()", "gemLayout()", "mdsLayout()", "sgdLayout()", "circleLayout()"];
@@ -2106,11 +2180,11 @@ $("#best-layout").addEventListener("click", async () => {
   const chosen = picked?.layouts ?? [];
   if (!chosen.length) return;
   const same = chosen.length === BEST_DEFAULT.length && BEST_DEFAULT.every((l) => chosen.includes(l));
-  void term.submit(same ? "bestLayout()" : `bestLayout([${chosen.map((l) => JSON.stringify(l)).join(", ")}])`);
+  void term.submit(same ? "bestLayout()" : `bestLayout([${chosen.map((l) => JSON.stringify(l)).join(", ")}])`, QUIET);
 });
 $("#pause-display").addEventListener("click", () =>
-  void term.submit(`pauseDisplay(${$("#pause-display").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
-$("#resume-display").addEventListener("click", () => void term.submit("pauseDisplay(false)"));
+  void term.submit(`pauseDisplay(${$("#pause-display").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
+$("#resume-display").addEventListener("click", () => void term.submit("pauseDisplay(false)", QUIET));
 $("#hover-fields").addEventListener("click", async () => {
   const [n, e] = await Promise.all([loadFields("n"), loadFields("e")]);
   const skip = (f: FieldInfo) => HIDDEN_ROWS.has(f.name) || f.name === "label";
@@ -2126,10 +2200,10 @@ $("#hover-fields").addEventListener("click", async () => {
   if (!picked) return;
   const list = (xs: string[]) => `[${xs.map((x) => JSON.stringify(x)).join(", ")}]`;
   term.submit(!picked.n.length && !picked.e.length ? "hoverFields()"
-    : `hoverFields(nodes=${list(picked.n)}, edges=${list(picked.e)})`);
+    : `hoverFields(nodes=${list(picked.n)}, edges=${list(picked.e)})`, QUIET);
 });
-$("#raise-changed").addEventListener("click", () => term.submit(`raiseChanged(${$("#raise-changed").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
-$("#label-cull").addEventListener("click", () => term.submit(`hideOverlappingLabels(${$("#label-cull").getAttribute("aria-pressed") === "true" ? "false" : "true"})`));
+$("#raise-changed").addEventListener("click", () => term.submit(`raiseChanged(${$("#raise-changed").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
+$("#label-cull").addEventListener("click", () => term.submit(`hideOverlappingLabels(${$("#label-cull").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
 document.addEventListener("keydown", (ev) => {
   if (!(ev.metaKey || ev.ctrlKey) || ev.altKey || ev.shiftKey) return;
   const k = ev.key.toLowerCase();
@@ -2152,7 +2226,7 @@ async function deleteSelection() {
     status.textContent = "Nothing selected: shift-drag a box or Alt-drag a lasso first";
     return;
   }
-  if (await term.submit(`remove(${selectionExpr()})`)) {
+  if (await term.submit(`remove(${selectionExpr()})`, QUIET)) {
     renderer.setSelection([]);
     syncSelection([]);
   }
@@ -2172,8 +2246,8 @@ document.addEventListener("keydown", (ev) => {
   ev.preventDefault();
   void deleteSelection();
 });
-$("#undo").addEventListener("click", () => term.submit("undo()"));
-$("#redo").addEventListener("click", () => term.submit("redo()"));
+$("#undo").addEventListener("click", () => term.submit("undo()", QUIET));
+$("#redo").addEventListener("click", () => term.submit("redo()", QUIET));
 // Cmd/Ctrl+Z (and Shift+Cmd/Ctrl+Z or Ctrl+Y) undo commands when the code cell isn't focused
 document.addEventListener("keydown", (ev) => {
   const mod = ev.metaKey || ev.ctrlKey;
@@ -2183,7 +2257,7 @@ document.addEventListener("keydown", (ev) => {
   const k = ev.key.toLowerCase();
   if (k === "z" || k === "y") {
     ev.preventDefault();
-    term.submit(k === "y" || ev.shiftKey ? "redo()" : "undo()");
+    term.submit(k === "y" || ev.shiftKey ? "redo()" : "undo()", QUIET);
   }
 });
 $("#stop").addEventListener("click", () => {
@@ -2295,7 +2369,7 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
                  hint: t ? `release to connect ${n.name} — ${t.name}` : "drag to another node to connect" };
       },
       drop() {
-        if (target !== null) void term.submit(`addEdge(${expr}, ${nodeExpr(target)})`);
+        if (target !== null) void term.submit(`addEdge(${expr}, ${nodeExpr(target)})`, QUIET);
       },
     };
   }
@@ -2317,7 +2391,7 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
         if (ax.xedit) lines.push(`${expr}.${ax.x} = ${fmtNum(vx, ax.xint)}`);
         if (ax.yedit) lines.push(`${expr}.${ax.y} = ${fmtNum(vy, ax.yint)}`);
         lines.push(`${expr}.x = ${fmtNum(f.x, false)}; ${expr}.y = ${fmtNum(f.y, false)}`);
-        void term.submit(lines.join("\n"));
+        void term.submit(lines.join("\n"), QUIET);
       },
     };
   }
@@ -2344,7 +2418,7 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
                  hint: `${n.name}: position ${slot + 1} of ${total}` };
       },
       drop() {
-        void term.submit(`ringMove(${expr}, ${slot})`);
+        void term.submit(`ringMove(${expr}, ${slot})`, QUIET);
       },
     };
   }
@@ -2432,7 +2506,7 @@ function renderSlides() {
 }
 function gotoSlide(k: number) {
   if (k < 0 || k >= slideList.length) return;
-  void term.submit(`showSlide(${k})`);
+  void term.submit(`showSlide(${k})`, QUIET);
 }
 const presenting = () => !$("#present").hidden;
 function setPresenting(on: boolean) {
@@ -2447,11 +2521,11 @@ $("#slide-next").addEventListener("click", () => gotoSlide(slideIndex === null ?
 $("#slide-add").addEventListener("click", () => {
   const note = $<HTMLInputElement>("#slide-new-note").value.trim();
   const cam = renderer.getView().map((v) => Math.round(v * 1000) / 1000);
-  void term.submit(`addSlide(${JSON.stringify(note)}, camera=[${cam.join(", ")}]${slideIndex !== null ? `, at=${slideIndex + 1}` : ""})`);
+  void term.submit(`addSlide(${JSON.stringify(note)}, camera=[${cam.join(", ")}]${slideIndex !== null ? `, at=${slideIndex + 1}` : ""})`, QUIET);
   $<HTMLInputElement>("#slide-new-note").value = "";
 });
 $("#slide-remove").addEventListener("click", () => {
-  if (slideIndex !== null) void term.submit(`removeSlide(${slideIndex})`);
+  if (slideIndex !== null) void term.submit(`removeSlide(${slideIndex})`, QUIET);
 });
 document.addEventListener("keydown", (ev) => {
   if (!presenting() || ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -2467,13 +2541,9 @@ document.addEventListener("keydown", (ev) => {
 });
 
 // ---- getting data in: URL, pasted tables, NDEx, Wikidata ---------------------------------
-$("#open-url").addEventListener("click", async () => {
-  const url = await ask({ title: "Open from URL", note: "A GDF, GEXF, GraphML, Pajek, DL or CSV file, or a .guess session. The server must allow cross-origin requests.", label: "URL", placeholder: "https://…", type: "url", ok: "Open" });
-  if (url) void term.submit(`makeFromURL(${JSON.stringify(url)})`);
-});
 $("#open-ndex").addEventListener("click", async () => {
   const id = await ask({ title: "Open from NDEx", note: "The UUID of a public network on www.ndexbio.org (it is in the network's address).", label: "UUID", placeholder: "e.g. 9c38ce6e-…", ok: "Open" });
-  if (id) void term.submit(`makeFromNDEx(${JSON.stringify(id.trim())})`);
+  if (id) void term.submit(`makeFromNDEx(${JSON.stringify(id.trim())})`, QUIET);
 });
 $("#paste-data").addEventListener("click", () => {
   const dlg = $<HTMLDialogElement>("#paste-dialog");
@@ -2490,7 +2560,7 @@ $("#paste-load").addEventListener("click", async () => {
   dlg.close();
   if (!text.trim()) return;
   await request((id) => ({ type: "writeFile", id, name: "pasted.csv", data: new TextEncoder().encode(text) }));
-  await term.submit(`makeFromCSV("pasted.csv")`);
+  await term.submit(`makeFromCSV("pasted.csv")`, QUIET);
 });
 $("#paste-cancel").addEventListener("click", () => $<HTMLDialogElement>("#paste-dialog").close());
 
@@ -2508,7 +2578,7 @@ function renderGraphTabs(names: string[], current: string) {
     b.textContent = name;
     b.title = name === current ? "Current graph (renameGraph(...) to rename)" : `Switch to ${name}`;
     b.onclick = () => {
-      if (name !== current) void term.submit(`use(${JSON.stringify(name)})`);
+      if (name !== current) void term.submit(`use(${JSON.stringify(name)})`, QUIET);
     };
     tab.append(b);
     if (name !== current) {
@@ -2516,7 +2586,7 @@ function renderGraphTabs(names: string[], current: string) {
       x.className = "graph-tab-close";
       x.textContent = "✕";
       x.title = `Close ${name}`;
-      x.onclick = () => void term.submit(`closeGraph(${JSON.stringify(name)})`);
+      x.onclick = () => void term.submit(`closeGraph(${JSON.stringify(name)})`, QUIET);
       tab.append(x);
     }
     bar.append(tab);
@@ -2885,18 +2955,18 @@ async function onReady() {
 }
 
 function showWelcome() {
-  term.note("GUESS — write Gython in the cell below and press Shift+Enter. New here? demo() takes you on a tour. " +
-    "Or click an example to try it:");
+  term.note("GUESS — write Gython (Python for graphs) in the cell below and press Shift+Enter. " +
+    "New here? demo() takes you on a tour, help() opens the help. Or click an example to try it:");
   term.examples([
     "demo()",
     "(freq > 100).color = red",
     "colorize(dept)",
     "groupBy(dept)",
-    "v1 ? g.nodes",
+    "sortBy(degree)[-5:]",
     "gemLayout()",
     "plotSizesPie(dept)",
     'for n in (dept == "dept3"):\n    n.labelvisible = true',
-    "help",
+    "help()",
   ]);
 }
 

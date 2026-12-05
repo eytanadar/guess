@@ -270,6 +270,8 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await run(page, "a1 = 1\ncolorize(dpet)");
   await expect(cells.last().locator(".error-summary")).toContainText("did you mean 'dept'");
   await expect(cells.last().locator(".code-line.err-line")).toHaveText("colorize(dpet)");
+  // a failed command comes back to the working cell, to fix in place
+  await expect(page.locator(input)).toContainText("colorize(dpet)");
   // palette: search a value and select it
   await page.locator(".toolbar .brand").click();
   await page.keyboard.press("ControlOrMeta+k");
@@ -915,8 +917,13 @@ test("the hover tooltip shows the label at once and every field after a moment",
   await expect(tip).toBeVisible();
   await expect(tip.locator(".tip-title")).toHaveText("v73");
   expect(await tip.locator("div:not(.tip-title)").count()).toBe(0);    // the label only, at first
-  await expect(tip).toContainText("dept:");                           // then everything
+  await expect(tip).toContainText("dept:");                           // then everything changed
   await expect(tip).toContainText("degree:");
+  await expect(tip).toContainText(/\+\d+ more at their defaults/);    // not the fields still at their default
+  expect(await tip.innerText()).not.toContain("labelpos:");
+  // the hovered node's name goes beside the status line, which keeps its text
+  await expect(page.locator("#hover-status")).toHaveText("v73");
+  await expect(page.locator("#status")).not.toHaveText("v73");
   // the dialog picks the instant fields
   await menu(page, "View", "Hover fields…");
   await page.locator(".pick-fields input[data-field=dept]").first().check();

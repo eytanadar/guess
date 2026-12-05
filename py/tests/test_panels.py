@@ -35,6 +35,25 @@ def test_errors_have_summary_line_and_suggestion(s):
     assert e["line"] == 1 and e["summary"].startswith("Syntax error")
 
 
+def test_errors_in_plain_words(s):
+    cases = {"foo + 1": "Unknown name 'foo'", "showLegend(dept)": "Unknown name 'showLegend' — did you mean 'legendFor'?",
+             "addLegend": "did you mean 'legendFor'", "1/0": "division by zero", "{}['a']": "No key 'a'",
+             "int('x')": "invalid literal"}
+    for code, says in cases.items():
+        s.rec.clear()
+        s.run(code)
+        (e,) = errors(s)
+        assert says in e["summary"] and "Error" not in e["summary"], e["summary"]
+        assert "Error" in e["text"]          # the type and traceback stay behind "details"
+
+
+def test_describe_marks_defaults_and_shows_booleans(s):
+    d = s.describe("n", s.graph.nodes[0]._id)
+    rows = dict(d["rows"])
+    assert rows["visible"] == "true" and rows["fixed"] == "false"
+    assert "fixed" in d["same"] and "x" not in d["same"]
+
+
 def test_table_and_field_data(s):
     t = s.panel_data("table", "n")
     names = [f["name"] for f in t["fields"]]

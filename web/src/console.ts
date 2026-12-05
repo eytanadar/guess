@@ -52,6 +52,8 @@ export interface ConsoleHost {
   liveSpots?(code: string, cell: number): Promise<LiveSpot[] | null>;
   /** Undo the last cell and run `code` in its place, as the same cell. */
   replace?(code: string, cell: number): Promise<boolean>;
+  /** Whether a language model is set up (the footer hint mentions Option/Alt+Enter then). */
+  aiReady?(): Promise<boolean>;
   /** Option/Alt+Enter: ask the language model for code for this request. */
   ask?(request: string, context: { recent: string[]; error: string | null }, signal: AbortSignal):
     Promise<{ code: string; model: string; problems: string[] }>;
@@ -151,7 +153,14 @@ export class Console {
     gutter.title = "Run (Shift+Enter)";
     gutter.onclick = () => this.runEditor();
     const hint = el("div", "cell-hint");
-    hint.textContent = `Shift+Enter to run · ${/Mac|iPhone|iPad/.test(navigator.platform) ? "Option" : "Alt"}+Enter asks the AI · Tab completes · ↑ on the first line for history · Esc interrupts`;
+    const setHint = (ai: boolean) => {
+      hint.textContent = `Shift+Enter runs${ai ? ` · ${/Mac|iPhone|iPad/.test(navigator.platform) ? "Option" : "Alt"}+Enter asks the AI` : ""} · Tab completes · ↑ history · Esc stops`;
+    };
+    setHint(false);
+    // the AI part only once a language model is set up (checked again on each focus)
+    const checkAi = () => void this.host.aiReady?.().then(setHint, () => setHint(false));
+    checkAi();
+    this.inputBox.addEventListener("focusin", checkAi);
     const editorBox = el("div", "cell-editor");
     this.inputBox.append(gutter, editorBox, hint);
     root.append(this.out, this.inputBox);
@@ -556,10 +565,12 @@ export class Console {
     this.findCount.textContent = q ? `${n} match${n === 1 ? "" : "es"}` : "";
   }
 
-  /** Put code in the working cell: replace it if empty, else add on a new line. */
-  insert(code: string) {
+  /** Put code in the working cell: replace it if empty, else add on a new line.
+   *  With replace, a draft there is replaced instead and kept in the history (↑ brings it back). */
+  insert(code: string, replace = false) {
     const cur = this.code();
-    if (!cur.trim()) this.setCode(code);
+    if (replace && cur.trim()) this.remember(cur);
+    if (!cur.trim() || replace) this.setCode(code);
     else this.setCode(cur.replace(/\s+$/, "") + "\n" + code);
     this.focus();
   }
@@ -749,8 +760,8 @@ export class Console {
 
   // ---- executed cells ----------------------------------------------------------------
   /** Run code as a new cell (also used by menus and toolbar buttons). Cells run in order. */
-  submit(code: string, opts: { hidden?: boolean } = {}): Promise<boolean> {
-    const run = this.queue.then(() => this.execute(code, opts.hidden ?? false));
+  submit(code: string, opts: { hidden?: boolean; focus?: boolean } = {}): Promise<boolean> {
+    const run = this.queue.then(() => this.execute(code, opts.hidden ?? false, undefined, opts.focus ?? true));
     this.queue = run.catch(() => false);
     return run;
   }
@@ -770,7 +781,7 @@ export class Console {
   /** A hidden cell (a node drag) is a normal command — history(), undo, logs and
    * exports include it — but stays out of sight unless "Show hidden commands" is on,
    * or it fails. */
-  private async execute(code: string, hidden = false, badge?: string): Promise<boolean> {
+  private async execute(code: string, hidden = false, badge?: string, focus = true): Promise<boolean> {
     this.endLive();
     const cell = this.newCell(redactKeys(code), hidden);   // a key in setApiKey("…") is never shown or kept
     if (badge) {
@@ -807,13 +818,15 @@ export class Console {
       if (!cell.out.childElementCount) cell.root.classList.add("empty");
       this.lastCellText = cell.out.innerText;
       if (!hidden) this.lastError = ok ? null : this.lastCellText.slice(0, 600);
+      // a failed command comes back to the working cell (unless something is typed there), to fix in place
+      if (!ok && !hidden && badge !== "assistant" && !this.code().trim()) this.setCode(code);
       this.runsThisVisit++;
       if (/\bdemo\(/.test(code)) this.newcomer = false;
       if (!hidden && !badge) await this.startLive(cell, code);
       this.nextHint();
       if (this.watched.size) await this.runWatched();
       else this.host.afterRun?.();
-      if (!hidden) this.focus();
+      if (!hidden && focus) this.focus();
     }
   }
 
@@ -865,9 +878,9 @@ export class Console {
     const hide = el("button", "cell-hide");
     const setHidden = (h: boolean) => {
       root.classList.toggle("minimized", h);
-      hide.textContent = h ? "Show" : "Hide";
-      hide.title = h ? "Show this cell again" : "Hide this cell: shrink it to one line (click the line to show it)";
-      src.title = h ? "Hidden: click to show" : "Double-click to edit";
+      hide.textContent = h ? "Unfold" : "Fold";
+      hide.title = h ? "Unfold this cell" : "Fold this cell: shrink it to one line (click the line to unfold it)";
+      src.title = h ? "Folded: click to unfold" : "Double-click to edit";
     };
     hide.onclick = () => setHidden(!root.classList.contains("minimized"));
     setHidden(false);
@@ -906,6 +919,16 @@ export class Console {
     if (!spots?.length || this.out.lastElementChild !== cell.root) return;
     this.live = { cell, code, spots };
     this.markLive();
+    // the first time ever: say what the underlines are (once per browser)
+    try {
+      if (localStorage.getItem("guess.liveHint")) return;
+      localStorage.setItem("guess.liveHint", "1");
+    } catch {
+      return;
+    }
+    const d = el("div", "note live-hint");
+    d.textContent = "Click or drag the underlined values to adjust them.";
+    cell.root.append(d);     // beside the output, not in it (exports and the cell's text leave it out)
   }
 
   private markLive() {

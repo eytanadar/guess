@@ -74,6 +74,7 @@ test("the tooltip and cell numbers say which code changed an element", async ({ 
   await run(page, "v1.size = 30");
   await run(page, "v1");
   await page.locator(".result .obj.node").last().hover();
+  await expect(page.locator("#tip")).toContainText("changed by:");
   await expect(page.locator("#tip")).toContainText("size ← [");
   await expect(page.locator("#tip")).toContainText("colorize(dept)");
   await page.locator(".cell-num").nth(-3).hover();

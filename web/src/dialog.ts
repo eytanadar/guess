@@ -1,5 +1,16 @@
 // A modal dialog asking for one value (instead of the browser's prompt()).
 
+/** When the dialog closes: remove it, give focus back to where it was, then call done. */
+function onClose(dlg: HTMLDialogElement, done: () => void) {
+  const back = document.activeElement as HTMLElement | null;
+  dlg.addEventListener("close", () => {
+    dlg.remove();
+    if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
+    done();
+  });
+}
+
 export interface AskOptions {
   title: string;
   label?: string;
@@ -56,10 +67,7 @@ export function ask(opts: AskOptions): Promise<string | null> {
       result = opts.allowEmpty ? input.value.trim() : input.value.trim() || null;
     });
     cancel.addEventListener("click", () => dlg.close());
-    dlg.addEventListener("close", () => {
-      dlg.remove();
-      resolve(result);
-    });
+    onClose(dlg, () => resolve(result));
     dlg.showModal();
     input.focus();
     input.select();
@@ -106,10 +114,7 @@ export function choose(opts: { title: string; note?: string; choices: { label: s
     dlg.append(form);
     document.body.append(dlg);
     cancel.addEventListener("click", () => dlg.close());
-    dlg.addEventListener("close", () => {
-      dlg.remove();
-      resolve(result);
-    });
+    onClose(dlg, () => resolve(result));
     dlg.showModal();
     buttons[buttons.length - 1]?.focus();
   });
@@ -190,10 +195,7 @@ export function pickFields(opts: {
       for (const b of boxes) if (b.box.checked) result[b.key].push(b.name);
     });
     cancel.addEventListener("click", () => dlg.close());
-    dlg.addEventListener("close", () => {
-      dlg.remove();
-      resolve(result);
-    });
+    onClose(dlg, () => resolve(result));
     dlg.showModal();
     ok.focus();
   });

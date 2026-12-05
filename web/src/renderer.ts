@@ -381,6 +381,8 @@ export class Renderer {
   private fitted: { nodes: number[]; edges: number[]; at: number } | null = null;
   /** nodes under the pointer in a drag: position patches (a running layout) leave them alone */
   private holding = new Set<number>();
+  /** Esc: drop the pointer drag in progress, putting back what it moved; false when there was none */
+  cancelDrag: () => boolean = () => false;
   private hulls: HullRec[] = [];
   private arrowLen: number | null = null;
   private arrowWidth: number | null = null;
@@ -504,7 +506,17 @@ export class Renderer {
     this.previewFrom = null;
   }
 
+  /** GUESS's classic default colours (pale cyan nodes, pale yellow edges) suit a dark
+   *  background; on a light one they are drawn in darker versions, swapped back for a dark one.
+   *  shortcut: matches the colour, not "is the default", so a node set to exactly that colour swaps too */
+  private themeDefaults(nodes: Iterable<NodeRec>, edges: Iterable<EdgeRec>) {
+    const [nf, nt, ef, et] = this.bgDark ? [0x2b8cbe, 0x9ceefd, 0xb8860b, 0xfcd870] : [0x9ceefd, 0x2b8cbe, 0xfcd870, 0xb8860b];
+    for (const n of nodes) if (n.c === nf) n.c = nt;
+    for (const e of edges) if (e.c === ef) e.c = et;
+  }
+
   setScene(nodes: NodeRec[], edges: EdgeRec[]) {
+    this.themeDefaults(nodes, edges);
     this.previewFrom = null;
     this.optimized.clear();          // a new graph: optimizeLabels() positions no longer apply
     this.anim = null;
@@ -526,6 +538,7 @@ export class Renderer {
     // column changes become whole records (copies of the current ones), so the rest is as before
     if (ncols) nodes = nodes.concat(fromColumns(ncols, this.nodes));
     if (ecols) edges = edges.concat(fromColumns(ecols, this.edges));
+    this.themeDefaults(nodes, edges);
     if (pos?.length) {
       if (morph && morph.duration > 0) {
         // fold position-only changes into full records so they animate too
@@ -809,6 +822,7 @@ export class Renderer {
     const lum = 0.2126 * ((bg >> 16) & 255) + 0.7152 * ((bg >> 8) & 255) + 0.0722 * (bg & 255);
     this.labelColor = lum < 128 ? 0xe6e5e1 : 0x222222;
     this.bgDark = lum < 128;
+    this.themeDefaults(this.nodes.values(), this.edges.values());
     for (const h of this.haloPool.values()) h.tint = bg;
     this.invalidate(true);
   }
@@ -2814,6 +2828,14 @@ export class Renderer {
       }
       return { kind: "n", id: n.i };
     }
+    // tiny nodes: the nearest centre within 6 screen px still counts (before the edges that end there)
+    let near = -1, nearD = 6 / this.scale;
+    for (const n of this.nodes.values()) {
+      if (!n.v) continue;
+      const d = Math.hypot(x - n.x - n.w / 2, y - n.y - n.h / 2);
+      if (d < nearD) { nearD = d; near = n.i; }
+    }
+    if (near >= 0) return { kind: "n", id: near };
     let best: Hit = null;
     let bestD = Infinity;
     const tolMin = 4 / this.scale;
@@ -2856,7 +2878,7 @@ export class Renderer {
     if (this.dragSelects) return "crosshair";              // Cluster: every drag is a lasso
     if (tool === "lens") return "crosshair";
     if (tool === "path" || tool === "heat" || tool === "paint") return hit?.kind === "n" ? "pointer" : "crosshair";
-    if (hit) return "default";
+    if (hit && !shift) return "default";
     return shift || alt ? "crosshair" : "grab";
   }
 
@@ -2877,6 +2899,38 @@ export class Renderer {
       }
       if (ev.key === "Shift" || ev.key === "Alt" || ev.code === "Space") setRestCursor(ev.shiftKey, ev.altKey);
     });
+    // the view from the keyboard: +/− zoom, 0 fits, arrows pan, Shift+arrows nudge the selection, Cmd/Ctrl+A selects all
+    // (a handler that took the key first, like the Neighbourhood tool's +/−, prevents its default)
+    window.addEventListener("keydown", (ev) => {
+      if (ev.defaultPrevented || ev.altKey || typing(ev.target)
+        || (ev.target as HTMLElement | null)?.closest?.("[role=menu], [role=menubar], [role=tablist], [role=listbox], [role=dialog]")) return;
+      const mod = ev.metaKey || ev.ctrlKey;
+      if (mod) {
+        if (ev.key.toLowerCase() !== "a" || ev.shiftKey) return;
+        ev.preventDefault();
+        this.setSelection([...this.nodes.values()].filter((n) => n.v).map((n) => n.i));
+        this.events.selected([...this.selection]);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[ev.key];
+      if (ev.key === "+" || ev.key === "=") zoomAt(r.width / 2, r.height / 2, 1.25);
+      else if (ev.key === "-" || ev.key === "_") zoomAt(r.width / 2, r.height / 2, 0.8);
+      else if (ev.key === "0") this.center();
+      else if (arrow && ev.shiftKey) {
+        if (!this.selection.size) return;
+        for (const id of this.selection) {
+          const n = this.nodes.get(id);
+          if (n) this.events.moved(id, n.x + (arrow[0] * 10) / this.scale, n.y + (arrow[1] * 10) / this.scale);
+        }
+      } else if (arrow) {
+        this.tween = null;
+        this.fitted = null;
+        this.world.position.set(this.world.x - arrow[0] * 60, this.world.y - arrow[1] * 60);
+        this.drawOverlay();
+      } else return;
+      ev.preventDefault();
+    });
     window.addEventListener("keyup", (ev) => {
       if (ev.code === "Space" && this.spaceDown) this.spaceDown = false;
       if (ev.key === "Shift" || ev.key === "Alt" || ev.code === "Space") setRestCursor(ev.shiftKey, ev.altKey);
@@ -2894,17 +2948,90 @@ export class Renderer {
       const r = el.getBoundingClientRect();
       return { sx: ev.clientX - r.left, sy: ev.clientY - r.top };
     };
+    const zoomAt = (sx: number, sy: number, factor: number) => {
+      this.tween = null;
+      this.fitted = null;
+      const before = this.toWorld(sx, sy);
+      const s = Math.min(Math.max(this.scale * factor, 0.005), 200);
+      this.world.scale.set(s);
+      this.world.position.set(sx - before.x * s, sy - before.y * s);
+      this.drawOverlay();
+    };
+    // the press that started the drag (moved: total distance from it, so slow drags count), and the click count for double-clicks
+    const press = { sx: 0, sy: 0, pid: -1, clicks: 0 };
+    // pointer events carry no click count (detail is 0); the mouse events that follow them do
+    el.addEventListener("mousedown", (ev) => (press.clicks = ev.detail));
+    // pointers down (touch): two of them pinch-zoom and pan around their midpoint
+    const pointers = new Map<number, { sx: number; sy: number }>();
+    let pinch: { d: number; mx: number; my: number } | null = null;
+    const pinchAt = () => {
+      const [a, b] = [...pointers.values()];
+      return { d: Math.hypot(a.sx - b.sx, a.sy - b.sy), mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2 };
+    };
+    const ext = (ev: PointerEvent) => ev.shiftKey || ev.metaKey || ev.ctrlKey;
+    // the second click of a double-click is the dblclick's: it does not toggle again
+    const click = (hit: Hit, ev: PointerEvent) => {
+      if (press.clicks < 2) this.events.click(hit, ext(ev), ev.altKey);
+    };
+    const savedPos = (id: number) => {
+      const m = new Map<number, [number, number]>();
+      for (const i of this.selection.has(id) ? this.selection : [id]) {
+        const n = this.nodes.get(i);
+        if (n) m.set(i, [n.x, n.y]);
+      }
+      return m;
+    };
+    this.cancelDrag = () => {
+      if (!drag && !pinch) return false;
+      if (drag?.saved && (drag.beh || drag.moved)) {
+        this.restoreDrag(drag.saved);
+        if (!drag.beh) {
+          this.holding.clear();
+          this.events.held?.([...drag.saved].flatMap(([i, [x, y]]) => [i, x, y]), true);
+        }
+      }
+      if (drag?.beh) this.events.dragHint?.(null);
+      this.dragOverlay = null;
+      this.marquee = null;
+      this.notePreview = null;
+      this.drawingDrag = null;
+      this.hullLabelDrag = null;
+      this.invalidate(true);
+      this.drawOverlay();
+      drag = null;
+      pinch = null;
+      dragging = false;
+      return true;
+    };
     el.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0) return;
-      dragging = true;
       const { sx, sy } = local(ev);
+      if (ev.isPrimary) {
+        pointers.clear();
+        pinch = null;
+      }
+      pointers.set(ev.pointerId, { sx, sy });
+      if (pointers.size > 1) {
+        // a second finger pinches, unless the first is already moving something other than the view
+        if (pointers.size === 2 && (!drag || drag.mode === "pan" || !drag.moved)) {
+          this.cancelDrag();
+          pinch = pinchAt();
+          dragging = true;
+          el.setPointerCapture(ev.pointerId);
+        }
+        return;
+      }
+      Object.assign(press, { sx, sy, pid: ev.pointerId, clicks: 1 });
+      dragging = true;
       const hit = this.hitTest(sx, sy);
       this.tween = null;
       this.fitted = null;
       el.setPointerCapture(ev.pointerId);
       // with a selecting tool on, a drag draws its lasso even when it starts on a node
       const toolDrag = this.dragSelects !== null && !this.spaceDown;
-      if (toolDrag || (hit?.kind !== "n" && (ev.shiftKey || ev.altKey))) {
+      // Alt-drag from a node that has a drag (connect an edge) does that; elsewhere Shift/Alt draw a box/lasso, on nodes too
+      const altBeh = ev.altKey && !ev.shiftKey && hit?.kind === "n" && !toolDrag ? this.events.dragBehaviour?.(hit.id, true) ?? null : null;
+      if (toolDrag || (!altBeh && (ev.shiftKey || ev.altKey))) {
         // shift-drag: box, alt-drag: lasso (add Cmd/Ctrl to extend the selection)
         const w = this.toWorld(sx, sy);
         const mode = ev.altKey ? "lasso" : ev.shiftKey ? "box" : this.dragSelects!;
@@ -2936,17 +3063,17 @@ export class Renderer {
           // a shape whose nodes are all selected drags them; otherwise the drag pans and a click selects them
           const members = (this.hulls.find((h) => h.i === hu)?.nodes ?? []).filter((id) => this.nodes.get(id)?.v);
           const owned = members.length > 0 && members.every((id) => this.selection.has(id));
-          drag = owned ? { mode: "node", id: members[0], hit, lx: sx, ly: sy, moved: false, hull: hu }
+          drag = owned ? { mode: "node", id: members[0], hit, lx: sx, ly: sy, moved: false, hull: hu, saved: savedPos(members[0]) }
             : { mode: "pan", hit, lx: sx, ly: sy, moved: false, hull: hu };
           el.style.cursor = owned ? "move" : "grabbing";
           return;
         }
       }
       drag = hit?.kind === "n"
-        ? { mode: "node", id: hit.id, hit, lx: sx, ly: sy, moved: false }
+        ? { mode: "node", id: hit.id, hit, lx: sx, ly: sy, moved: false, saved: savedPos(hit.id) }
         : { mode: "pan", hit, lx: sx, ly: sy, moved: false };
-      if (drag.mode === "node" && !(this.selection.has(hit!.id) && this.selection.size > 1)) {
-        const beh = this.events.dragBehaviour?.(hit!.id, ev.altKey) ?? null;
+      if (drag.mode === "node" && (altBeh || !(this.selection.has(hit!.id) && this.selection.size > 1))) {
+        const beh = altBeh ?? this.events.dragBehaviour?.(hit!.id, false) ?? null;
         if (beh) {
           const n = this.nodes.get(hit!.id)!;
           const w = this.toWorld(sx, sy);
@@ -2959,11 +3086,22 @@ export class Renderer {
     });
     el.addEventListener("pointermove", (ev) => {
       const { sx, sy } = local(ev);
+      const p = pointers.get(ev.pointerId);
+      if (p) Object.assign(p, { sx, sy });
+      if (pinch) {
+        if (pointers.size < 2) return;
+        const q = pinchAt();
+        this.world.position.set(this.world.x + q.mx - pinch.mx, this.world.y + q.my - pinch.my);
+        zoomAt(q.mx, q.my, pinch.d > 0 && q.d > 0 ? q.d / pinch.d : 1);
+        pinch = q;
+        return;
+      }
       if (drag) {
+        if (ev.pointerId !== press.pid) return;
         const dx = sx - drag.lx, dy = sy - drag.ly;
         drag.lx = sx; drag.ly = sy;
         const was = drag.moved;
-        drag.moved ||= Math.abs(dx) + Math.abs(dy) > 2;
+        drag.moved ||= Math.hypot(sx - press.sx, sy - press.sy) > 3;
         if (drag.moved && !was && drag.mode === "node") this.events.dragStart?.();
         if (drag.mode === "box" || drag.mode === "lasso") {
           const w = this.toWorld(sx, sy);
@@ -2995,14 +3133,14 @@ export class Renderer {
           this.showDragFrame(drag.id!, f, drag.saved!);
           this.events.dragHint?.(f.hint ?? null);
         } else {
-          // dragging a selected node moves the whole selection
-          const ids = this.selection.has(drag.id!) ? this.selection : [drag.id!];
+          // dragging a selected node moves the whole selection (saved at the press), from where each started
+          if (!drag.moved) return;
           const pos: number[] = [];
-          for (const id of ids) {
+          for (const [id, [x0, y0]] of drag.saved!) {
             const n = this.nodes.get(id);
             if (!n) continue;
-            n.x += dx / this.scale;
-            n.y += dy / this.scale;
+            n.x = x0 + (sx - press.sx) / this.scale;
+            n.y = y0 + (sy - press.sy) / this.scale;
             pos.push(n.i, n.x, n.y);
             this.holding.add(n.i);
           }
@@ -3011,6 +3149,17 @@ export class Renderer {
         }
         return;
       }
+      // hover hit tests: at most one per frame
+      const first = !hoverEv;
+      hoverEv = ev;
+      if (first) requestAnimationFrame(hoverNow);
+    });
+    let hoverEv: PointerEvent | null = null;
+    const hoverNow = () => {
+      const ev = hoverEv;
+      hoverEv = null;
+      if (!ev || drag) return;
+      const { sx, sy } = local(ev);
       const hit = this.hitTest(sx, sy);
       rest = { sx, sy, hit };
       el.style.cursor = this.restCursor(hit, ev.shiftKey, ev.altKey);
@@ -3018,7 +3167,7 @@ export class Renderer {
       if (!hit && !ev.shiftKey && !ev.altKey && this.currentTool() === "select" && !this.dragSelects
         && (this.drawingAt(sx, sy) !== null || this.hullLabelAt(sx, sy) || this.overSelectedHull(sx, sy))) el.style.cursor = "move";
       this.events.hover(hit, ev.clientX, ev.clientY);
-    });
+    };
     const afterDrag = (ev: PointerEvent) => {
       const { sx, sy } = local(ev);
       const r = el.getBoundingClientRect();
@@ -3031,6 +3180,16 @@ export class Renderer {
       el.style.cursor = this.restCursor(rest.hit, ev.shiftKey, ev.altKey);
     };
     const end = (ev: PointerEvent) => {
+      pointers.delete(ev.pointerId);
+      if (pinch || ev.pointerId !== press.pid) {
+        // a pinch ends when a finger lifts; a finger that started nothing ends nothing
+        if (pinch && pointers.size < 2) {
+          pinch = null;
+          dragging = false;
+        }
+        if (el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId);
+        return;
+      }
       if (drag && (drag.mode === "note" || drag.mode === "drawing" || drag.mode === "hlabel")) {
         const { sx, sy } = local(ev);
         const w = this.toWorld(sx, sy);
@@ -3041,7 +3200,7 @@ export class Renderer {
           this.events.note?.(drag.from!, drag.moved ? [w.x, w.y] : null,
             drag.hit?.kind === "n" ? drag.hit.id : null, drag.moved && at?.kind === "n" ? at.id : null);
         } else if (!drag.moved) {
-          this.events.click(null, ev.shiftKey, ev.altKey);
+          click(null, ev);
         } else if (drag.mode === "drawing" && this.drawingDrag) {
           // shown moved until the change comes back (setOverlay clears it)
           this.events.drawingMoved?.(drag.id!, this.drawingDrag.dx, this.drawingDrag.dy);
@@ -3060,7 +3219,7 @@ export class Renderer {
         this.events.dragHint?.(null);
         if (drag.moved && drag.frame) drag.beh.drop(drag.frame);
         else this.restoreDrag(drag.saved!);
-        if (!drag.moved) this.events.click(drag.hit, ev.shiftKey, ev.altKey);
+        if (!drag.moved) click(drag.hit, ev);
         this.drawOverlay();
         drag = null;
         dragging = false;
@@ -3069,9 +3228,8 @@ export class Renderer {
         return;
       }
       if (drag?.mode === "node" && drag.moved) {
-        const ids = this.selection.has(drag.id!) ? [...this.selection] : [drag.id!];
         const pos: number[] = [];
-        for (const id of ids) {
+        for (const id of drag.saved!.keys()) {
           const n = this.nodes.get(id);
           if (n) pos.push(n.i, n.x, n.y);
         }
@@ -3088,12 +3246,12 @@ export class Renderer {
           for (const id of inside) this.selection.add(id);
           this.events.selected([...this.selection], drag.add);
         } else {
-          // a click: with a selecting tool, on whatever was under the pointer
-          this.events.click(drag.tool ? drag.hit : null, ev.shiftKey, ev.altKey);
+          // a click (Shift or Alt held, or a selecting tool): on whatever was under the pointer
+          click(drag.hit, ev);
         }
         this.selChanged();
       } else if (drag && !drag.moved) {
-        if (drag.hull === undefined || !this.events.hullClick?.(drag.hull, ev.shiftKey)) this.events.click(drag.hit, ev.shiftKey, ev.altKey);
+        if (press.clicks < 2 && (drag.hull === undefined || !this.events.hullClick?.(drag.hull, ext(ev)))) click(drag.hit, ev);
       }
       drag = null;
       dragging = false;
@@ -3103,21 +3261,23 @@ export class Renderer {
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
     el.addEventListener("pointerleave", () => {
+      hoverEv = null;
       if (!drag) rest = null;
       if (!drag) this.events.hover(null, 0, 0);
     });
     el.addEventListener("wheel", (ev) => {
       ev.preventDefault();
       if (this.events.wheel?.(ev)) return;
-      this.tween = null;
-      this.fitted = null;
+      // a trackpad's two-finger scroll (sideways, or fractional pixel steps) pans; pinches (ctrlKey) and wheel notches zoom
+      if (!ev.ctrlKey && (ev.deltaX !== 0 || (ev.deltaMode === 0 && !Number.isInteger(ev.deltaY)))) {
+        this.tween = null;
+        this.fitted = null;
+        this.world.position.set(this.world.x - ev.deltaX, this.world.y - ev.deltaY);
+        this.drawOverlay();
+        return;
+      }
       const { sx, sy } = local(ev);
-      const before = this.toWorld(sx, sy);
-      const factor = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015));
-      const s = Math.min(Math.max(this.scale * factor, 0.005), 200);
-      this.world.scale.set(s);
-      this.world.position.set(sx - before.x * s, sy - before.y * s);
-      this.drawOverlay();
+      zoomAt(sx, sy, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015)));
     }, { passive: false });
     el.addEventListener("dblclick", (ev) => {
       const { sx, sy } = local(ev);
@@ -3139,6 +3299,9 @@ export class Renderer {
     });
     el.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
+      // no menu mid-drag; a Mac Ctrl+click opens it (on press) and is no click afterwards
+      if (drag?.moved || pinch) return;
+      this.cancelDrag();
       const { sx, sy } = local(ev);
       const hit = this.hitTest(sx, sy);
       const di = hit || !this.events.drawingContext ? null : this.drawingAt(sx, sy);
