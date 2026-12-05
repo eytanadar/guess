@@ -4012,7 +4012,11 @@ names each shape after its group’s value, and
 <span id="cb112-2"><a href="#cb112-2" aria-hidden="true" tabindex="-1"></a>c.labelshape <span class="op">=</span> <span class="st">&quot;pill&quot;</span></span>
 <span id="cb112-3"><a href="#cb112-3" aria-hidden="true" tabindex="-1"></a>c.labelpos <span class="op">=</span> <span class="st">&quot;bottom&quot;</span></span>
 <span id="cb112-4"><a href="#cb112-4" aria-hidden="true" tabindex="-1"></a>encircleBy(dept, label<span class="op">=</span>true)                  <span class="co"># each shape named after its department</span></span>
-<span id="cb112-5"><a href="#cb112-5" aria-hidden="true" tabindex="-1"></a>encircleBy(dept, label<span class="op">=</span><span class="st">&quot;Dept </span><span class="sc">{}</span><span class="st">&quot;</span>, labelsize<span class="op">=</span><span class="fl">1.5</span>)</span></code></pre></div>
+<span id="cb112-5"><a href="#cb112-5" aria-hidden="true" tabindex="-1"></a>encircleBy(dept, label<span class="op">=</span><span class="st">&quot;Dept </span><span class="sc">{}</span><span class="st">&quot;</span>, labelsize<span class="op">=</span><span class="fl">1.5</span>)</span>
+<span id="cb112-6"><a href="#cb112-6" aria-hidden="true" tabindex="-1"></a>getConvexHulls().labelsize <span class="op">=</span> <span class="fl">1.2</span>            <span class="co"># every shape at once</span></span></code></pre></div>
+<p>The list <code>encircleBy</code> or <code>getConvexHulls()</code>
+returns passes a setting on to each shape in it, so
+<code>shapes.labelshape = &quot;pill&quot;</code> changes them all.</p>
 <p>Right-click a shape or its label for <strong>Rename…</strong> (or
 <em>Add a label…</em>) and <strong>Delete</strong>. Both run as commands
 you can undo: <code>getConvexHull(7).label = &quot;Core&quot;</code> and
@@ -9667,8 +9671,8 @@ encircleBy(dept, “box”), encircleBy(dept, “blob”, connect=true).
 label=true names each shape after its group’s value (label=“Group {}”
 puts the value in a text). The other settings (rotate, padding, connect,
 strokecolor, strokewidth, visible, labelpos, labelsize, labelshape, …)
-are as in encircle. Returns the shapes; removeConvexHulls() removes
-them.</p>
+are as in encircle. Returns the shapes (set a setting on all of them at
+once: shapes.labelsize = 10); removeConvexHulls() removes them.</p>
 <h3 id="excentriclensontrue-radiusnone-autosizenone-maxlabelsnone"><code>excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)</code></h3>
 <p>excentricLens() turns on the lens tool (the toolbar’s Lens): a circle
 that follows the pointer and lists the labels of the nodes under it
@@ -9717,7 +9721,8 @@ where it is dropped). fisheyeLens(false) turns it off.</p>
 &lt;ellipse 7 …&gt;), to change it: getConvexHull(7).label = “Core”.</p>
 <h3 id="getconvexhulls"><code>getConvexHulls()</code></h3>
 <p>getConvexHulls(): every shape drawn by encircle and encircleBy that
-is currently shown.</p>
+is currently shown. Set a setting on all of them at once:
+getConvexHulls().labelsize = 10.</p>
 <h3 id="getdisplaybackground"><code>getDisplayBackground()</code></h3>
 <p>The display background color, or None when it follows the light/dark
 theme.</p>

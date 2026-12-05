@@ -4245,7 +4245,8 @@ encircleBy(dept, "blob", connect=true). label=true names each shape
 after its group's value (label="Group {}" puts the value in a text).
 The other settings (rotate, padding, connect, strokecolor,
 strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
-encircle. Returns the shapes; removeConvexHulls() removes them.
+encircle. Returns the shapes (set a setting on all of them at once:
+shapes.labelsize = 10); removeConvexHulls() removes them.
 
 ### `excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)`
 
@@ -4309,7 +4310,8 @@ getConvexHull(7): the shape numbered 7 (the number printed as
 ### `getConvexHulls()`
 
 getConvexHulls(): every shape drawn by encircle and encircleBy that
-is currently shown.
+is currently shown. Set a setting on all of them at once:
+getConvexHulls().labelsize = 10.
 
 ### `getDisplayBackground()`
 

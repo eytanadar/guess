@@ -115,3 +115,11 @@ def test_a_hull_by_its_number_as_the_right_click_menu_uses():
     assert s.run(f"removeConvexHull({n})") and not s.view.hulls
     assert s.run("undo()") and n in s.view.hulls
     assert not s.run("removeConvexHull(999)") and not s.run("getConvexHull(999)")
+
+
+def test_setting_on_a_list_of_shapes_sets_each():
+    s = _s()
+    assert s.run("hs = encircleBy(dept, label=true)\nhs.labelsize = 10\ngetConvexHulls().padding = 12")
+    hs = s.ns["hs"]
+    assert hs and all(h.labelsize == 10 and h.padding == 12 for h in hs)
+    assert not s.run("hs.nosuch = 1")

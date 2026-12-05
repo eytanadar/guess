@@ -61,6 +61,15 @@ _HULL_LOOK = {"shape": ("hull", _hull_shape), "rotate": (False, bool), "padding"
               "labeloutline": (True, bool)}
 
 
+class Hulls(list):
+    """Several shapes (from encircleBy or getConvexHulls); a setting set on
+    the list is set on each: getConvexHulls().labelsize = 10."""
+
+    def __setattr__(self, name, value):
+        for h in self:
+            setattr(h, name, value)
+
+
 class ConvexHull:
     """A shaded shape around a group of nodes: its convex hull (the default),
     a box or an ellipse, either upright or turned to fit the group (rotate),
@@ -580,7 +589,8 @@ def install(session):
         after its group's value (label="Group {}" puts the value in a text).
         The other settings (rotate, padding, connect, strokecolor,
         strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
-        encircle. Returns the shapes; removeConvexHulls() removes them."""
+        encircle. Returns the shapes (set a setting on all of them at once:
+        shapes.labelsize = 10); removeConvexHulls() removes them."""
         from .model import NODE, as_field, group_by
         f = as_field(session.graph, field, "encircleBy")
         if f.kind != NODE:
@@ -597,8 +607,8 @@ def install(session):
             if isinstance(label, str) and "{}" in label:
                 return label.format(v)
             return label
-        return [_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look, **({"label": name(grp)} if label else {}))
-                for i, grp in enumerate(groups)]
+        return Hulls(_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look, **({"label": name(grp)} if label else {}))
+                     for i, grp in enumerate(groups))
 
     def getConvexHull(number):
         """getConvexHull(7): the shape numbered 7 (the number printed as
@@ -627,8 +637,9 @@ def install(session):
 
     def getConvexHulls():
         """getConvexHulls(): every shape drawn by encircle and encircleBy that
-        is currently shown."""
-        return list(view.hulls.values())
+        is currently shown. Set a setting on all of them at once:
+        getConvexHulls().labelsize = 10."""
+        return Hulls(view.hulls.values())
 
     def _is_field(x):
         from .model import Field

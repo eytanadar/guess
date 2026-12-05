@@ -2931,7 +2931,11 @@ c.labelshape = "pill"
 c.labelpos = "bottom"
 encircleBy(dept, label=true)                  # each shape named after its department
 encircleBy(dept, label="Dept {}", labelsize=1.5)
+getConvexHulls().labelsize = 1.2            # every shape at once
 ```
+
+The list `encircleBy` or `getConvexHulls()` returns passes a setting on to
+each shape in it, so `shapes.labelshape = "pill"` changes them all.
 
 Right-click a shape or its label for **Rename…** (or *Add a label…*) and
 **Delete**. Both run as commands you can undo: `getConvexHull(7).label =
