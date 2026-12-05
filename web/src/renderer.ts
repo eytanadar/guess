@@ -61,7 +61,7 @@ export interface RendererEvents {
   drawingMoved?(id: number, dx: number, dy: number): void;
   /** the Note tool: a click (to null) or a drag from one point to another, in graph
    *  coordinates, with the node under each end (or null) */
-  note?(from: [number, number], to: [number, number] | null, fromNode: number | null, toNode: number | null): void;
+  note?(from: [number, number], to: [number, number] | null, fromHit: Hit, toHit: Hit): void;
   /** a wheel turn over the graph; return true to take it (no zoom) */
   wheel?(ev: WheelEvent): boolean;
 }
@@ -264,8 +264,11 @@ export class Renderer {
     }
     return out;
   }
-  private anchorCentre(on: ["n" | "h", number]): [number, number] | null {
-    const ids = on[0] === "n" ? [on[1]] : this.hulls.find((h) => h.i === on[1])?.nodes ?? [];
+  private anchorCentre(on: ["n" | "e" | "h", number]): [number, number] | null {
+    // an edge: the middle of its ends (shortcut: of the straight line, not of a curve's arc)
+    const e = on[0] === "e" ? this.edges.get(on[1]) : undefined;
+    if (on[0] === "e" && (!e || !e.v)) return null;
+    const ids = e ? [e.s, e.t] : on[0] === "n" ? [on[1]] : this.hulls.find((h) => h.i === on[1])?.nodes ?? [];
     let x = 0, y = 0, k = 0;
     for (const id of ids) {
       const n = this.nodes.get(id);
@@ -3198,7 +3201,7 @@ export class Renderer {
           this.drawOverlay();
           const at = this.hitTest(sx, sy);
           this.events.note?.(drag.from!, drag.moved ? [w.x, w.y] : null,
-            drag.hit?.kind === "n" ? drag.hit.id : null, drag.moved && at?.kind === "n" ? at.id : null);
+            drag.hit, drag.moved ? at : null);
         } else if (!drag.moved) {
           click(null, ev);
         } else if (drag.mode === "drawing" && this.drawingDrag) {

@@ -3028,10 +3028,11 @@ clearDrawings()
 alpha for a translucent one); `anchor=` places text by its `"start"`,
 `"middle"` or `"end"`.
 
-A drawing can be pinned to a node or to a shape from `encircle`, so it moves
-with it through layouts and dragging: `drawText(n, "hub")` writes a note just
-above the node, and `on=` measures any drawing's coordinates from the middle
-of a node or shape. A drawing's settings can be changed after it is made, and
+A drawing can be pinned to a node, an edge or a shape from `encircle`, so it
+moves with it through layouts and dragging: `drawText(n, "hub")` writes a note
+just above the node (`drawText(a - b, "busy")` just above the middle of an
+edge), and `on=` measures any drawing's coordinates from the middle of a node,
+edge or shape. A drawing's settings can be changed after it is made, and
 `getDrawing(7)` finds the one numbered 7:
 
 ```python
@@ -3044,8 +3045,9 @@ note.move(0, -10)
 ```
 
 The **Note** tool in the toolbar does this with the mouse: click to write a
-note (clicked on a node, it is pinned to that node), or drag to draw an
-arrow from the note to what it points at. With the Select tool, drag a note
+note (clicked on a node or an edge, it is pinned to it), or drag to draw an
+arrow from the note to what it points at (pinned to the node or edge it ends
+on). With the Select tool, drag a note
 or drawing to move it, and right-click it to edit its text, colour, size or
 line style, or to delete it.
 

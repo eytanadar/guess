@@ -4109,12 +4109,13 @@ the drawing, and <code>.remove()</code> takes it away;
 colour with alpha for a translucent one); <code>anchor=</code> places
 text by its <code>&quot;start&quot;</code>, <code>&quot;middle&quot;</code> or
 <code>&quot;end&quot;</code>.</p>
-<p>A drawing can be pinned to a node or to a shape from
+<p>A drawing can be pinned to a node, an edge or a shape from
 <code>encircle</code>, so it moves with it through layouts and dragging:
-<code>drawText(n, &quot;hub&quot;)</code> writes a note just above the node, and
-<code>on=</code> measures any drawing’s coordinates from the middle of a
-node or shape. A drawing’s settings can be changed after it is made, and
-<code>getDrawing(7)</code> finds the one numbered 7:</p>
+<code>drawText(n, &quot;hub&quot;)</code> writes a note just above the node
+(<code>drawText(a - b, &quot;busy&quot;)</code> just above the middle of an edge),
+and <code>on=</code> measures any drawing’s coordinates from the middle
+of a node, edge or shape. A drawing’s settings can be changed after it
+is made, and <code>getDrawing(7)</code> finds the one numbered 7:</p>
 <div class="sourceCode" id="cb117"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb117-1"><a href="#cb117-1" aria-hidden="true" tabindex="-1"></a>hub <span class="op">=</span> g.nodes[<span class="dv">0</span>]</span>
 <span id="cb117-2"><a href="#cb117-2" aria-hidden="true" tabindex="-1"></a>note <span class="op">=</span> drawText(hub, <span class="st">&quot;the hub&quot;</span>)                    <span class="co"># follows the node</span></span>
 <span id="cb117-3"><a href="#cb117-3" aria-hidden="true" tabindex="-1"></a>drawLine(<span class="dv">60</span>, <span class="op">-</span><span class="dv">60</span>, <span class="dv">12</span>, <span class="op">-</span><span class="dv">12</span>, arrow<span class="op">=</span>true, on<span class="op">=</span>hub)     <span class="co"># an arrow pointing at it</span></span>
@@ -4122,10 +4123,11 @@ node or shape. A drawing’s settings can be changed after it is made, and
 <span id="cb117-5"><a href="#cb117-5" aria-hidden="true" tabindex="-1"></a>note.color <span class="op">=</span> red</span>
 <span id="cb117-6"><a href="#cb117-6" aria-hidden="true" tabindex="-1"></a>note.move(<span class="dv">0</span>, <span class="op">-</span><span class="dv">10</span>)</span></code></pre></div>
 <p>The <strong>Note</strong> tool in the toolbar does this with the
-mouse: click to write a note (clicked on a node, it is pinned to that
-node), or drag to draw an arrow from the note to what it points at. With
-the Select tool, drag a note or drawing to move it, and right-click it
-to edit its text, colour, size or line style, or to delete it.</p>
+mouse: click to write a note (clicked on a node or an edge, it is pinned
+to it), or drag to draw an arrow from the note to what it points at
+(pinned to the node or edge it ends on). With the Select tool, drag a
+note or drawing to move it, and right-click it to edit its text, colour,
+size or line style, or to delete it.</p>
 <h2 id="the-display">12.3 The display</h2>
 <ul>
 <li><p><strong>Theme</strong>: GUESS starts in <em>Dark</em>. <em>View →

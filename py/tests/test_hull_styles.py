@@ -173,3 +173,14 @@ def test_drawings_pin_to_nodes_and_can_be_changed():
     assert ons[0][0] == "n" and t.graph._node_ids[ons[0][1]].name == s.ns["a"].name
     assert ons[1][0] == "h" and ons[1][1] in t.view.hulls
     assert not s.run("getDrawing(9999)")
+
+
+def test_a_note_on_an_edge_is_pinned_to_it():
+    s = _s()
+    assert s.run("ed = g.edges[0]\nd = drawText(ed, 'busy link')")
+    rec = s.ns["d"]._rec()
+    assert rec["on"] == ["e", s.ns["ed"]._id] and rec["y"] < 0 and "on edge" in repr(s.ns["d"])
+    t = roundtrip(s)
+    (on,) = [x["on"] for x in t.view.drawings]
+    e = t.graph._edges[on[1]]
+    assert on[0] == "e" and {e._n1._name, e._n2._name} == {s.ns["ed"]._n1._name, s.ns["ed"]._n2._name}

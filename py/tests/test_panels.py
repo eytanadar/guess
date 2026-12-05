@@ -146,3 +146,46 @@ def test_node_styles_by_name(s):
     s.rec.clear()
     assert not s.run("bob.style = 'trianlge'")
     assert "did you mean 'triangle'" in s.rec.of("error")[0]["summary"]
+
+
+def test_describe_shows_one_degree_for_undirected_graphs():
+    from tests.test_linked_output import _s
+    s = _s()
+    n = s.graph._nodes_list()[0]
+    names = [r[0] for r in s.describe("n", n._id)["rows"]]
+    assert "degree" in names and not {"indegree", "outdegree", "totaldegree"} & set(names)
+    assert s.run("addDirectedEdge(g.nodes[0], g.nodes[1])")
+    names = [r[0] for r in s.describe("n", n._id)["rows"]]
+    assert {"indegree", "outdegree", "degree"} <= set(names) and "totaldegree" not in names   # degree is totaldegree
+
+
+def test_describe_lists_data_then_calculated_then_look():
+    from tests.test_linked_output import _s
+    from tests.test_persist import roundtrip
+    s = _s()
+    assert s.run("louvainClusters()\nn0 = g.nodes[0]\nn0.betweenness\naddNodeField('note', str, '')")
+    n = s.ns["n0"]
+    names = [r[0] for r in s.describe("n", n._id)["rows"]]
+    at = names.index
+    assert at("dept") < at("note") < at("degree") and at("louvain_class") < at("color")
+    assert at("dept") < at("louvain_class") and at("betweenness") < at("color")
+    t = roundtrip(s)
+    assert t.graph.node_schema["louvain_class"].derived and not t.graph.node_schema["note"].derived
+
+
+def test_the_directed_edge_count_follows_every_change():
+    from tests.test_linked_output import _s
+    from tests.test_persist import roundtrip
+    s = _s()
+    g = s.graph
+    count = lambda gr: sum(e._directed for e in gr._edges.values())      # noqa: E731
+    assert s.run("e1 = addDirectedEdge(g.nodes[0], g.nodes[1])\ne2 = addDirectedEdge(g.nodes[2], g.nodes[3])")
+    assert g._n_directed == count(g) == 2
+    assert s.run("remove(e1)") and g._n_directed == count(g) == 1
+    assert s.run("undo()") and g._n_directed == count(g) == 2          # restored
+    assert s.run("remove(g.nodes[0])") and g._n_directed == count(g)    # with a node's edges
+    assert s.run("undo()\nundo()") and g._n_directed == count(g) == 0
+    assert s.run("addDirectedEdge(g.nodes[0], g.nodes[1])")
+    t = roundtrip(s)
+    assert t.graph._n_directed == count(t.graph) == 1
+    assert s.run("newGraph('empty')") and s.graph._n_directed == count(s.graph) == 0

@@ -90,9 +90,10 @@ def serialize(session, script=None, app=False, subset=None, workspaces=True, edg
     return data
 
 
-def _drawings_out(view, nidx):
-    """Drawings, with a node anchor as the node's index and a shape anchor as the shape's place in the list."""
+def _drawings_out(view, nidx, eidx):
+    """Drawings, with a node or edge anchor as its index and a shape anchor as the shape's place in the list."""
     live, hulls = view.session.graph._node_ids, list(view.hulls)
+    edges = view.session.graph._edges
     out = []
     for d in view.drawings:
         on = d.get("on")
@@ -101,6 +102,11 @@ def _drawings_out(view, nidx):
             if n is None or id(n) not in nidx:
                 continue
             d = {**d, "on": ["n", nidx[id(n)]]}
+        elif on and on[0] == "e":
+            e = edges.get(on[1])
+            if e is None or id(e) not in eidx:
+                continue
+            d = {**d, "on": ["e", eidx[id(e)]]}
         elif on and on[0] == "h":
             if on[1] not in hulls:
                 continue
@@ -113,7 +119,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
     groups = {} if subset else getattr(session, "groups", {})
 
     def fields(schema):
-        return [{"name": f.name, "type": f.type, "default": _jsonable(f.default)}
+        return [{"name": f.name, "type": f.type, "default": _jsonable(f.default), **({"derived": True} if f.derived else {})}
                 for f in schema.values() if not f.builtin and f.compute is None]
 
     view = session.view
@@ -151,7 +157,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                  "directedStyle": view.directed,
                  "styles": view.styles, "pie": view.pie, "borderWidth": view.border_width,
                  "slides": getattr(view, "slides", []), "guides": view.guides, "guidesNote": view.guides_note,
-                 "map": view.map, "raiseChanged": view.raise_changed, "drawings": _drawings_out(view, nidx),
+                 "map": view.map, "raiseChanged": view.raise_changed, "drawings": _drawings_out(view, nidx, eidx),
                  "hullGroups": [] if subset else view.hull_groups,
                  "hoverFields": view.hover_fields, "multi": view.multi, "selStyle": view.sel_style, "hoverStyle": view.hover_style},
     }
@@ -179,9 +185,9 @@ def load(session, data):
     view.messages.clear()
     view.legends.clear()
     for spec in data.get("nodeFields", []):
-        g.addNodeField(spec["name"], spec["type"], spec["default"])
+        g.addNodeField(spec["name"], spec["type"], spec["default"]).derived = bool(spec.get("derived"))
     for spec in data.get("edgeFields", []):
-        g.addEdgeField(spec["name"], spec["type"], spec["default"])
+        g.addEdgeField(spec["name"], spec["type"], spec["default"]).derived = bool(spec.get("derived"))
     nodes, renamed = [], []
     alive_names = {rec["name"] for rec in data["nodes"] if rec.get("alive", True)}
     for i, rec in enumerate(data["nodes"]):
@@ -267,7 +273,7 @@ def load(session, data):
         x = dict(x)
         on = x.get("on")
         if on:
-            x["on"] = [on[0], nodes[on[1]]._id if on[0] == "n" else hull_ids[on[1]]]
+            x["on"] = [on[0], {"n": nodes, "e": edges}[on[0]][on[1]]._id if on[0] in "ne" else hull_ids[on[1]]]
         view.drawings.append(x)
     view.hull_groups = [{**g, "removed": g.get("removed", [])} for g in v.get("hullGroups", [])]
     view.guides_note = v.get("guidesNote", "")

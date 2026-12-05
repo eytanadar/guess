@@ -144,7 +144,7 @@ export interface Overlay {
 export interface MessageRec { i: number; n: number[]; e: number[]; t: number; d: number; c?: number; a?: number; s?: number }
 
 /** on: pinned to a node or shape (on=): its coordinates are from that one's middle */
-export type DrawingRec = { i: number; c: number | null; a: number; on?: ["n" | "h", number] } & (
+export type DrawingRec = { i: number; c: number | null; a: number; on?: ["n" | "e" | "h", number] } & (
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; w: number; st: "solid" | "dashed" | "dotted"; ar: boolean }
   | { k: "text"; x: number; y: number; t: string; s: number; an: "start" | "middle" | "end" }
   | { k: "rect"; x: number; y: number; ww: number; hh: number; w: number; st: "solid" | "dashed" | "dotted"; f: number | null; fa: number }

@@ -491,6 +491,7 @@ class Session:
         self.running_cell, self.chart_seq = cell, 0
         quiet, self.quiet_next = self.quiet_next, False
         before = self._undo_snapshot()
+        fields_before = (set(g.node_schema), set(g.edge_schema), g.source)
         top = self.undo_stack[-1] if self.undo_stack else None
         ns_before = dict(self.ns) if cell is not None and not quiet else None
         g.journal = Journal()
@@ -505,6 +506,7 @@ class Session:
             j, g.journal = g.journal, None
             if not self._history_op and not quiet:
                 self._record_undo(source, j, before, cell)
+            self._mark_derived(g, fields_before, source)
             if not quiet:
                 new_top = self.undo_stack[-1] if self.undo_stack else None
                 self._live = None if cell is None or self._history_op or self.graph is not g else {
@@ -517,6 +519,16 @@ class Session:
                                      or self.graph is not g):
                 self._refresh_live()
         return ok
+
+    def _mark_derived(self, g, fields_before, source):
+        """Fields a command made in this run are calculated (tooltips list them after the data).
+        Not when the run loaded a graph (its fields are data), nor ones added by name in the code."""
+        if self.graph is not g or g.source != fields_before[2]:
+            return
+        for schema, old in ((g.node_schema, fields_before[0]), (g.edge_schema, fields_before[1])):
+            for name in set(schema) - old:
+                if not re.search(rf"""add(Node|Edge)Field\(\s*['"]{re.escape(name)}['"]""", source):
+                    schema[name].derived = True
 
     def _run(self, source, interactive, filename):
         old_out, old_err = sys.stdout, sys.stderr
@@ -1539,6 +1551,18 @@ class Session:
                     same.append(name)
             except Exception as ex:  # noqa: BLE001
                 rows.append([name, f"<{type(ex).__name__}>"])
+        # degree is totaldegree; an undirected graph's in and out degrees are the degree too: show it once
+        if kind == "n":
+            drop = {"totaldegree"} if g._n_directed else {"indegree", "outdegree", "totaldegree"}
+            rows = [r for r in rows if r[0] not in drop]
+            same = [x for x in same if x not in drop]
+        # the data first, then what was calculated, then how it is drawn
+        def rank(row):
+            f = schema.get(row[0])
+            if f is None or (f.visual or f.builtin) and f.compute is None:
+                return 2
+            return 1 if f.compute is not None or f.lazy_at is not None or f.derived else 0
+        rows.sort(key=rank)
         prov = sorted(self.provenance.get((kind, ident), {}).items(), key=lambda kv: -kv[1])
         made = [[aspect, cell, self.cell_code.get(cell, "")] for aspect, cell in prov]
         # same: the fields still at their default (the tooltip leaves them out)

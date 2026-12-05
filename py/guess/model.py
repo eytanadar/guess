@@ -662,6 +662,8 @@ class Field:
         # them once. None for ordinary fields and computed ones a user has
         # assigned to (their values are the user's from then on).
         self.lazy_at = None
+        # made by a command (louvainClusters' louvain_class), not loaded or added by hand
+        self.derived = False
 
     __hash__ = object.__hash__
 
@@ -1500,6 +1502,7 @@ class Graph:
         self._nodes = {}          # name -> Node (insertion order)
         self._node_ids = {}       # id -> Node
         self._edges = {}          # id -> Edge (insertion order)
+        self._n_directed = 0      # how many of them are directed (kept by addEdge, removeEdge and add)
         self._deleted = {}        # (kind, id) -> removed element, for add()
         self._next_node_id = 0
         self._next_edge_id = 0
@@ -1707,6 +1710,7 @@ class Graph:
         e = Edge(self, self._next_edge_id, n1, n2, directed)
         self._next_edge_id += 1
         self._edges[e._id] = e
+        self._n_directed += e._directed
         n1._inc[e._id] = e
         n2._inc[e._id] = e
         self._version += 1
@@ -1726,6 +1730,7 @@ class Graph:
     def removeEdge(self, e):
         if self._edges.pop(e._id, None) is None:
             return False
+        self._n_directed -= e._directed
         e._n1._inc.pop(e._id, None)
         e._n2._inc.pop(e._id, None)
         self._version += 1
@@ -1799,6 +1804,7 @@ class Graph:
             if (isinstance(x, Edge) and x._id not in self._edges and x._g is self
                     and self._nodes.get(x._n1._name) is x._n1 and self._nodes.get(x._n2._name) is x._n2):
                 self._edges[x._id] = x
+                self._n_directed += x._directed
                 x._n1._inc[x._id] = x
                 x._n2._inc[x._id] = x
                 self._version += 1

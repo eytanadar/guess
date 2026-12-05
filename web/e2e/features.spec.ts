@@ -906,7 +906,7 @@ test("changed nodes and edges are drawn on top unless raiseChanged(false)", asyn
 
 test("the hover tooltip shows the label at once and every field after a moment", async ({ page }) => {
   await boot(page);
-  await run(page, "center()");
+  await run(page, "v73.width = 14\nv73.height = 14\ncenter()");
   const tip = page.locator("#tip");
   const hover = async (name: string) => {
     await page.mouse.move(5, 5);
@@ -921,6 +921,14 @@ test("the hover tooltip shows the label at once and every field after a moment",
   await expect(tip).toContainText("degree:");
   await expect(tip).toContainText(/\+\d+ more at their defaults/);    // not the fields still at their default
   expect(await tip.innerText()).not.toContain("labelpos:");
+  const tipRows = await tip.locator("div:not(.tip-title)").allInnerTexts();
+  expect(tipRows[0]).toMatch(/^label: /);                             // the label first
+  const pos = tipRows.findIndex((t) => /^x, y: [-\d.]+, [-\d.]+$/.test(t));    // x and y on one line,
+  expect(pos).toBeGreaterThan(0);
+  expect(tipRows[pos + 1] ?? "").toMatch(/^(\+\d+ more at their defaults|changed by:|)$/);   // the last field
+  expect(tipRows.some((t) => /^y: /.test(t))).toBe(false);
+  expect(tipRows.some((t) => /^(width|height): /.test(t))).toBe(false);   // equal: one "size" line
+  expect(tipRows).toContain("size: 14");
   // the hovered node's name goes beside the status line, which keeps its text
   await expect(page.locator("#hover-status")).toHaveText("v73");
   await expect(page.locator("#status")).not.toHaveText("v73");
@@ -2036,4 +2044,27 @@ test("shapes, their labels and notes can be handled on the canvas", async ({ pag
   await page.locator("#menu button", { hasText: "Encircle" }).click();
   await run(page, "print(len(getConvexHulls()))");
   await expect(page.locator(".stdout").last()).toHaveText("1");
+});
+
+test("a note written on an edge is pinned to it and follows it", async ({ page }) => {
+  await boot(page);
+  await run(page, "newGraph('pair')\nfor nm, px in (('a', 0), ('b', 300)):\n    n = addNode(nm)\n    n.x = px\n    n.y = 0\naddEdge(a, b)\ncenter()");
+  expect(await lastError(page)).toBeNull();
+  await page.waitForTimeout(900);
+  const mid = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const ns = [...r.nodes.values()] as any[];
+    const c = r.app.canvas.getBoundingClientRect();
+    const wx = ns.reduce((t, n) => t + n.x + n.w / 2, 0) / 2, wy = ns.reduce((t, n) => t + n.y + n.h / 2, 0) / 2;
+    return [c.left + wx * r.scale + r.world.x, c.top + wy * r.scale + r.world.y];
+  });
+  await page.locator('[data-tool="note"]').click();
+  await page.mouse.click(mid[0], mid[1]);
+  await page.locator("dialog.ask-dialog[open] input").fill("busy link");
+  await page.locator("dialog.ask-dialog[open] input").press("Enter");
+  await expect(page.locator(".cell-code").last()).toHaveText(/drawText\(\(a - b\), "busy link"\)/);
+  const noteX = () => page.evaluate(() => ((window as any).__guess.renderer.drawings as any[])[0]?.x);
+  const before = await noteX();
+  await run(page, "b.x = 700");
+  await expect.poll(noteX).toBeGreaterThan(before + 150);      // the middle of the edge moved by 200
 });

@@ -4204,8 +4204,9 @@ drawRect(x, y, w, h) draws a box with its top-left corner at (x, y)
 drawText(x, y, "text") writes text on the display at (x, y) in graph
 coordinates, above the graph. size= is in graph units (it zooms with
 the graph); anchor= "start", "middle" or "end" (horizontal).
-drawText(node, "text") pins a note just above a node (or a shape from
-encircle) that moves with it; on=node measures (x, y) from its middle.
+drawText(node, "text") pins a note just above a node (or the middle of
+an edge, or a shape from encircle) that moves with it; on=node
+measures (x, y) from its middle.
 
 ### `edgeLabelsAlong(on=True)`
 

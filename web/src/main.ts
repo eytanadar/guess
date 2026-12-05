@@ -166,7 +166,7 @@ const renderer = new Renderer($("#graph"), {
   hullLabelMoved: (id, dx, dy) => void term.submit(`getConvexHull(${id}).labelat = (${fmtNum(dx, false)}, ${fmtNum(dy, false)})`, QUIET),
   drawingContext: (id, x, y) => openDrawingMenu(id, x, y),
   drawingMoved: (id, dx, dy) => void term.submit(`getDrawing(${id}).move(${fmtNum(dx, false)}, ${fmtNum(dy, false)})`, QUIET),
-  note: (from, to, fromNode, toNode) => void writeNote(from, to, fromNode, toNode),
+  note: (from, to, fromHit, toHit) => void writeNote(from, to, fromHit, toHit),
   dragHint: (text) => {
     status.textContent = text ?? "";
   },
@@ -1190,8 +1190,9 @@ async function describeTip(kind: "n" | "e", ident: number, x: number, y: number)
   const chosen = new Set(hoverFields[kind]);
   const same = new Set(info.same ?? []);
   const rest = rows.filter(([k]) => !chosen.has(k));
-  const changed = rest.filter(([k]) => !same.has(k));
-  const lines = [...quickLines, ...changed.map(([k, v]) => `${k}: ${v}`)];
+  // the label always (first), then what differs from the defaults
+  const changed = rest.filter(([k]) => k === "label" || !same.has(k)).sort(([a], [b]) => Number(b === "label") - Number(a === "label"));
+  const lines = [...quickLines, ...tipLines(changed)];
   if (rest.length > changed.length) lines.push(`+${rest.length - changed.length} more at their defaults`);
   // where its look came from: the cells that last changed it (newest first)
   const byCell = new Map<number, { aspects: string[]; code: string }>();
@@ -1203,6 +1204,19 @@ async function describeTip(kind: "n" | "e", ident: number, x: number, y: number)
   if (byCell.size) lines.push("changed by:");
   for (const [cell, b] of [...byCell].slice(0, 6)) lines.push(`${b.aspects.join(", ")} ← [${cell}] ${b.code}`);
   showTip(title, lines, tipAt.x, tipAt.y);
+}
+
+/** Tooltip rows as lines: equal width and height as one "size", and the position last, on one
+ *  line ("x, y: 10, 20"): rarely what you hover for. */
+function tipLines(rows: [string, string][]): string[] {
+  const x = rows.find(([k]) => k === "x"), y = rows.find(([k]) => k === "y");
+  const w = rows.find(([k]) => k === "width"), h = rows.find(([k]) => k === "height");
+  const square = !!w && !!h && w[1] === h[1];      // width = height: one "size" line where width was
+  const lines = rows.filter(([k]) => k !== "x" && k !== "y" && !(square && k === "height"))
+    .map(([k, v]) => (square && k === "width" ? `size: ${v}` : `${k}: ${v}`));
+  if (x && y) lines.push(`x, y: ${x[1]}, ${y[1]}`);
+  else if (x || y) lines.push(`${(x ?? y)![0]}: ${(x ?? y)![1]}`);
+  return lines;
 }
 
 const HIDDEN_ROWS = new Set(["name", "image", "labelcolor", "strokecolor", "node1", "node2", "source", "destination"]);
@@ -1589,24 +1603,34 @@ function openDrawingMenu(id: number, x: number, y: number) {
 
 /** The Note tool: a click writes a note (pinned to the node under it); a drag draws an
  *  arrow from the note to what it points at (pinned to that node, when it ends on one). */
-async function writeNote(from: [number, number], to: [number, number] | null, fromNode: number | null, toNode: number | null) {
+async function writeNote(from: [number, number], to: [number, number] | null, fromHit: Hit, toHit: Hit) {
   const text = (await ask({ title: to ? "Arrow with a note" : "Note", label: to ? "Note (may be empty)" : "Note", value: "", allowEmpty: !!to }))?.trim();
   if (!to) {
     if (!text) return;
     const t = JSON.stringify(text);
-    await term.submit(fromNode !== null ? `drawText(${nodeExpr(fromNode)}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`, QUIET);
+    const on = fromHit ? spellItems([[fromHit.kind, fromHit.id]]) : null;   // on a node or edge: pinned to it
+    await term.submit(on ? `drawText(${on}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`, QUIET);
     return;
   }
   if (text === undefined) return;
-  const n = toNode === null ? null : renderer.nodes.get(toNode);
+  const n = toHit?.kind === "n" ? renderer.nodes.get(toHit.id) : null;
+  const e = toHit?.kind === "e" ? renderer.edges.get(toHit.id) : null;
   let [x1, y1] = from, [x2, y2] = to;
   let on = "";
-  if (n) {
+  if (e) {
+    // pinned to the edge it points at: measured from the middle of its ends, which it follows
+    const a = renderer.nodes.get(e.s), b = renderer.nodes.get(e.t);
+    if (a && b) {
+      const cx = (a.x + a.w / 2 + b.x + b.w / 2) / 2, cy = (a.y + a.h / 2 + b.y + b.h / 2) / 2;
+      [x1, y1, x2, y2] = [x1 - cx, y1 - cy, x2 - cx, y2 - cy];
+      on = `, on=${spellItems([["e", toHit!.id]])}`;
+    }
+  } else if (n) {
     // pinned to the node it points at, stopping at its edge
     const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
     const dx = x1 - cx, dy = y1 - cy, len = Math.hypot(dx, dy) || 1, r = Math.max(n.w, n.h) / 2 + 3;
     [x1, y1, x2, y2] = [dx, dy, (dx / len) * r, (dy / len) * r];
-    on = `, on=${nodeExpr(toNode!)}`;
+    on = `, on=${nodeExpr(toHit!.id)}`;
   }
   const f = (v: number) => fmtNum(v, false);
   const lines = [`drawLine(${f(x1)}, ${f(y1)}, ${f(x2)}, ${f(y2)}, arrow=true${on})`];

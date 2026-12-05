@@ -397,7 +397,7 @@ class Drawing:
         d = self._rec()
         if d is None:
             return f"<drawing {self._id}: removed>"
-        on = f" on {d['on'][0] == 'n' and 'node' or 'shape'} {d['on'][1]}" if d.get("on") else ""
+        on = f" on {dict(n='node', e='edge', h='shape')[d['on'][0]]} {d['on'][1]}" if d.get("on") else ""
         if d["k"] == "text":
             return f"<drawing {self._id}: text {d['t']!r}{on}>"
         return f"<drawing {self._id}: {d['k']}{on}>"
@@ -1319,16 +1319,18 @@ def install(session):
         return style
 
     def _anchor(on):
-        """on= a node or shape: the drawing's coordinates are from its middle, and it moves with it."""
+        """on= a node, edge or shape: the drawing's coordinates are from its middle, and it moves with it."""
         if on is None:
             return None
         if isinstance(on, (list, tuple, GSet)) and len(on) == 1:
             on = on[0]
         if isinstance(on, Node):
             return ["n", on._id]
+        if isinstance(on, Edge):
+            return ["e", on._id]
         if isinstance(on, ConvexHull):
             return ["h", on._id]
-        raise GuessError("on= is a node or a shape from encircle")
+        raise GuessError("on= is a node, an edge or a shape from encircle")
 
     def _add_drawing(rec, on=None):
         anchor = _anchor(on)
@@ -1355,14 +1357,16 @@ def install(session):
         """drawText(x, y, "text") writes text on the display at (x, y) in graph
         coordinates, above the graph. size= is in graph units (it zooms with
         the graph); anchor= "start", "middle" or "end" (horizontal).
-        drawText(node, "text") pins a note just above a node (or a shape from
-        encircle) that moves with it; on=node measures (x, y) from its middle."""
+        drawText(node, "text") pins a note just above a node (or the middle of
+        an edge, or a shape from encircle) that moves with it; on=node
+        measures (x, y) from its middle."""
         if anchor not in ("start", "middle", "end"):
             raise GuessError('anchor is "start", "middle" or "end"')
         if text is None and _anchorable(x):
             on, text = x, y
             n = on[0] if isinstance(on, (list, tuple, GSet)) else on
-            x, y = 0.0, (-(n.height / 2) - float(size) * 0.8 if isinstance(n, Node) else 0.0)
+            x, y = 0.0, (-(n.height / 2) - float(size) * 0.8 if isinstance(n, Node)
+                         else -float(size) * 0.8 if isinstance(n, Edge) else 0.0)
         if text is None or y is None:
             raise GuessError('drawText(x, y, "text") or drawText(node, "text")')
         c, a = _ink(color)
@@ -1370,8 +1374,8 @@ def install(session):
                              "s": float(size), "an": anchor}, on)
 
     def _anchorable(x):
-        return isinstance(x, (Node, ConvexHull)) or (isinstance(x, (list, tuple, GSet)) and len(x) == 1
-                                                     and isinstance(x[0], (Node, ConvexHull)))
+        return isinstance(x, (Node, Edge, ConvexHull)) or (isinstance(x, (list, tuple, GSet)) and len(x) == 1
+                                                           and isinstance(x[0], (Node, Edge, ConvexHull)))
 
     def _shape(kind, geom, color, fill, lineWidth, style, on):
         c, a = _ink(color)
