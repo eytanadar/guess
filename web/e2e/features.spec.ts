@@ -1842,7 +1842,7 @@ test("Open from the web: Bluesky and a URL ask first, the others put code in the
   }
 });
 
-test("a hull can carry a label: above the shape by default, styled like node labels", async ({ page }) => {
+test("a hull can carry a label, styled like node labels", async ({ page }) => {
   await boot(page);
   await run(page, "hs = encircleBy(dept, label=true, smallest=25)\nhs[1].labelshape = 'pill'\nhs[2].labelpos = 'center'\n"
     + "hs[2].labelshape = 'box'\nhs[3].labelsize = 2\ncenter()");
@@ -1869,4 +1869,84 @@ test("a hull can carry a label: above the shape by default, styled like node lab
   // undo takes the labels away with the shapes; a saved session keeps them
   await run(page, "h = getConvexHulls()[0]\nh.label = 'renamed'");
   await expect.poll(async () => (await placed()).some((l) => l.text === "renamed")).toBe(true);
+});
+
+test("hull labels find an empty spot outside their shape, clear of the other shapes", async ({ page }) => {
+  await boot(page);
+  await run(page, "hs = encircleBy(dept, label=true, smallest=25)\ncenter()");
+  // how much of each hull label lies on another shape, and on its own
+  const measure = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const inside = ([x, y]: number[], poly: number[][]) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    let onOthers = 0, onOwn = 0, n = 0;
+    for (const p of (r.placements as any[]).filter((p) => p.key[0] === "h")) {
+      const x0 = p.x - p.ax * p.w, y0 = p.y - p.ay * p.h;
+      const pts = [[x0 + p.w / 2, y0 + p.h / 2], [x0, y0], [x0 + p.w, y0], [x0, y0 + p.h], [x0 + p.w, y0 + p.h]];
+      for (const h of r.hulls as any[]) {
+        const rings = r.hullOutline(h) as number[][][];
+        const hits = pts.filter((q) => rings.some((ring) => inside(q, ring))).length;
+        if (`h${h.i}` === p.key) onOwn += hits; else onOthers += hits;
+      }
+      n++;
+    }
+    return { onOthers, onOwn, n };
+  });
+  await expect.poll(async () => (await measure()).n).toBeGreaterThanOrEqual(4);
+  const auto = await measure();
+  if (process.env.SHOT) {
+    await page.waitForTimeout(900);                          // the fit animates: let it settle
+    await page.locator("#graph").screenshot({ path: process.env.SHOT });
+  }
+  await run(page, "for h in hs: h.labelpos = 'top'");
+  await page.waitForTimeout(300);
+  const top = await measure();
+  expect(auto.onOthers).toBeLessThan(top.onOthers);          // the empty spots beat always-above
+  expect(auto.onOwn).toBe(0);                                // and never cover their own group
+});
+
+test("right-clicking a shape renames its label or deletes it", async ({ page }) => {
+  await boot(page);
+  await run(page, "newGraph('trio')\nfor nm, px, py in (('a', 0, 0), ('b', 300, 0), ('c', 150, 260)):\n"
+    + "    n = addNode(nm)\n    n.x = px\n    n.y = py\nh = encircle([a, b, c], 'hull', label='Trio')\ncenter()");
+  expect(await lastError(page)).toBeNull();
+  await page.waitForTimeout(900);                              // let the camera settle
+  // a point on the label, and one inside the shape away from the nodes
+  const at = (which: "label" | "inside") => page.evaluate((which) => {
+    const r = (window as any).__guess.renderer;
+    const c = r.app.canvas.getBoundingClientRect();
+    let wx: number, wy: number;
+    if (which === "label") {
+      const p = (r.placements as any[]).find((q) => q.key[0] === "h");
+      wx = p.x - p.ax * p.w + p.w / 2; wy = p.y - p.ay * p.h + p.h / 2;
+    } else {
+      const ns = ["a", "b", "c"].map((nm) => [...r.nodes.values()].find((n: any) => n.name === nm));
+      wx = ns.reduce((t: number, n: any) => t + n.x + n.w / 2, 0) / 3; wy = ns.reduce((t: number, n: any) => t + n.y + n.h / 2, 0) / 3;
+    }
+    return [c.left + wx * r.scale + r.world.x, c.top + wy * r.scale + r.world.y];
+  }, which);
+  const [lx, ly] = await at("label");
+  await page.mouse.click(lx, ly, { button: "right" });
+  await expect(page.locator("#menu .menu-head")).toContainText("Trio");
+  await page.locator("#menu button", { hasText: "Rename…" }).click();
+  await expect(page.locator("dialog.ask-dialog[open] input")).toHaveValue("Trio");
+  await page.locator("dialog.ask-dialog[open] input").fill('The "three"');
+  await page.locator("dialog.ask-dialog[open] input").press("Enter");
+  await expect(page.locator(".cell-code").last()).toHaveText(/getConvexHull\(\d+\)\.label = "The \\"three\\""/);
+  await run(page, "print(h.label)");
+  await expect(page.locator(".stdout").last()).toHaveText('The "three"');
+  const [ix, iy] = await at("inside");
+  await page.mouse.click(ix, iy, { button: "right" });
+  await page.locator("#menu button", { hasText: "Delete" }).click();
+  await expect(page.locator(".cell-code").last()).toHaveText(/removeConvexHull\(\d+\)/);
+  await run(page, "print(len(getConvexHulls()))");
+  await expect(page.locator(".stdout").last()).toHaveText("0");
+  await run(page, "undo()\nprint(len(getConvexHulls()))");   // and back
+  await expect(page.locator(".stdout").last()).toHaveText(/undid: removeConvexHull\(\d+\)\s+1\s*$/);
 });

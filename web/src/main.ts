@@ -139,6 +139,7 @@ const renderer = new Renderer($("#graph"), {
     return true;
   },
   dragStart: () => hideTip(),
+  hullContext: (id, x, y) => openHullMenu(id, x, y),
   dragHint: (text) => {
     status.textContent = text ?? "";
   },
@@ -1403,6 +1404,39 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     await runOn((t) => `${name.trim()} = ${t}`)();
   });
 
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
+  menu.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
+}
+
+/** Right-click on a shape around a group (encircle): rename its label, or delete it.
+ *  Both run as cells, so they show in the history and undo. */
+function openHullMenu(id: number, x: number, y: number) {
+  hideTip();
+  menuExpr = null;
+  menu.replaceChildren();
+  const label = renderer.hullLabel(id);
+  const head = document.createElement("div");
+  head.className = "menu-head";
+  head.textContent = label ? `shape ${id}: ${label}` : `shape ${id}`;
+  menu.append(head);
+  const act = (text: string, fn: () => unknown) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = async () => {
+      closeMenu();
+      await fn();
+    };
+    menu.append(b);
+  };
+  act(label ? "Rename…" : "Add a label…", async () => {
+    const v = await ask({ title: label ? "Rename shape" : "Label shape", label: "Label", value: label ?? "" });
+    if (v === null || v === undefined) return;
+    const text = v.trim();
+    await term.submit(`getConvexHull(${id}).label = ${text ? JSON.stringify(text) : "None"}`);
+  });
+  act("Delete", () => term.submit(`removeConvexHull(${id})`));
   menu.hidden = false;
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;

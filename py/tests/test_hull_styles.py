@@ -76,3 +76,42 @@ def test_default_colours_let_the_page_pick_their_opacity():
     assert s.run("a.color = blue")                       # the user's colour: used as given
     assert "auto" not in s.ns["a"].record()
     assert s.run("undo()") and s.ns["a"].record().get("auto")
+
+
+def test_a_hull_label_reaches_the_renderer_and_survives_undo_and_saving():
+    s = _s()
+    assert s.run("h = encircle(dept == 'dept1', label='Sales', labelpos='bottom', labelshape='box', "
+                 "labelsize=1.5, labelcolor=red, labeloutline=false)")
+    r = s.ns["h"].record()
+    assert (r["lb"], r["lp"], r["lsh"], r["lz"], r["lc"], r["lo"]) == ("Sales", "bottom", "box", 1.5, 0xFF0000, False)
+    assert repr(s.ns["h"]) == "<turned ellipse %d 'Sales': %d nodes>" % (s.ns["h"]._id, len(s.ns["h"]._nodes))
+    assert s.run("h.labelvisible = false")
+    assert "lb" not in s.ns["h"].record()                     # hidden: nothing to draw
+    assert s.run("undo()") and s.ns["h"].record()["lb"] == "Sales"
+    (h2,) = roundtrip(s).view.hulls.values()
+    assert (h2.label, h2.labelpos, h2.labelshape, h2.labelsize) == ("Sales", "bottom", "box", 1.5)
+    for bad in ("h.labelpos = 'sideways'", "h.labelshape = 'star'", "h.labelsize = 0"):
+        assert not s.run(bad)
+    # a default label is drawn above the shape, with a halo and no background
+    assert s.run("h2 = encircle(dept == 'dept2', label='Ops')")
+    r2 = s.ns["h2"].record()
+    assert r2["lb"] == "Ops" and not {"lp", "lsh", "lz", "lc", "lo"} & set(r2)
+
+
+def test_encircle_by_names_each_shape_after_its_group():
+    s = _s()
+    assert s.run("hs = encircleBy(dept, label=true)")
+    assert all(h.label == h._nodes[0].dept for h in s.ns["hs"])
+    assert s.run("hs = encircleBy(dept, label='Dept {}')")             # the same shapes, relabelled
+    assert all(h.label == "Dept " + h._nodes[0].dept for h in s.ns["hs"])
+
+
+def test_a_hull_by_its_number_as_the_right_click_menu_uses():
+    s = _s()
+    assert s.run("h = encircle(dept == 'dept1')")
+    n = s.ns["h"]._id
+    assert s.run(f"getConvexHull({n}).label = 'Ops'") and s.ns["h"].label == "Ops"
+    assert s.run(f"getConvexHull({n}).label = None") and "lb" not in s.ns["h"].record()
+    assert s.run(f"removeConvexHull({n})") and not s.view.hulls
+    assert s.run("undo()") and n in s.view.hulls
+    assert not s.run("removeConvexHull(999)") and not s.run("getConvexHull(999)")

@@ -49,6 +49,8 @@ export interface RendererEvents {
   dragHint?(text: string | null): void;
   /** a node started moving under the pointer (not on a plain click): hide what hovering showed */
   dragStart?(): void;
+  /** a right-click on a shape around a group (or its label) with no node or edge under it */
+  hullContext?(id: number, x: number, y: number): void;
   /** a wheel turn over the graph; return true to take it (no zoom) */
   wheel?(ev: WheelEvent): boolean;
 }
@@ -649,8 +651,19 @@ export class Renderer {
     this.pieColors = ov.pie ?? null;
     this.borderWidth = ov.borderWidth ?? 0.75;
     this.applyBackground();
-    if (JSON.stringify(ov.hulls) !== JSON.stringify(this.hulls)) this.labelsDirty = true;   // their labels move with them
+    const hullsChanged = JSON.stringify(ov.hulls) !== JSON.stringify(this.hulls);
+    if (hullsChanged) this.labelsDirty = true;   // their labels move with them
     this.hulls = ov.hulls;
+    // shapes made in the same cell as center() arrive after it: fit them (and their labels) too,
+    // unless the camera has been moved since
+    const f = this.fitted;
+    if (hullsChanged && f && !f.nodes.length && !f.edges.length && performance.now() - f.at < 2000) {
+      requestAnimationFrame(() => {
+        if (this.fitted !== f) return;
+        this.center([], [], !!this.tween);
+        this.fitted = f;
+      });
+    }
     this.arrowLen = ov.arrow.length;
     this.arrowWidth = ov.arrow.width;
     this.curvature = ov.curvature ?? 0;
@@ -1046,6 +1059,14 @@ export class Renderer {
         const [a, b, c, e] = drawingBox(d);
         x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, e);
       }
+      // shapes around groups reach past their nodes, and their labels sit outside them
+      for (const h of this.hulls) for (const ring of this.hullOutline(h)) for (const [px, py] of ring) {
+        x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+      }
+      for (const p of this.hullLabelPlacements()) {
+        const lx = p.x - p.ax * p.w, ly = p.y - p.ay * p.h;
+        x0 = Math.min(x0, lx); y0 = Math.min(y0, ly); x1 = Math.max(x1, lx + p.w); y1 = Math.max(y1, ly + p.h);
+      }
     }
     const W = this.app.screen.width, H = this.app.screen.height;
     const pad = 40;
@@ -1071,6 +1092,28 @@ export class Renderer {
     }
     const left = a ? a.m.duration - (performance.now() - a.t0) : 0;
     this.tween = { from: [this.world.x, this.world.y, this.scale], to, t0: performance.now(), ms: Math.max(450, left) };
+  }
+
+  /** The shape (hull) under a screen point: its label first (labels sit outside the
+   *  shape), then the shapes themselves, the one drawn last (on top) first. */
+  hullAt(sx: number, sy: number): number | null {
+    const w = this.toWorld(sx, sy);
+    for (const p of this.placements) {
+      if (p.key[0] !== "h") continue;
+      const k = this.constantSize ? this.constantScale / (this.scale || 1) : 1;
+      const x0 = p.x - p.ax * p.w * k, y0 = p.y - p.ay * p.h * k;
+      if (w.x >= x0 && w.x <= x0 + p.w * k && w.y >= y0 && w.y <= y0 + p.h * k) return Number(p.key.slice(1));
+    }
+    for (let i = this.hulls.length - 1; i >= 0; i--) {
+      const h = this.hulls[i];
+      if (this.hullOutline(h).some((ring) => inPolygon([w.x, w.y], ring))) return h.i;
+    }
+    return null;
+  }
+
+  /** A shape's label, for the menus. */
+  hullLabel(id: number): string | undefined {
+    return this.hulls.find((h) => h.i === id)?.lb;
   }
 
   /** The camera as [centre x, centre y, zoom] in graph coordinates. */
@@ -2245,48 +2288,98 @@ export class Renderer {
     return { before, after: Math.min(before, after), labels: items.length };
   }
 
-  /** encircle(..., label=): each shape's label. "top" (the default) puts it just
-   *  above the shape, centred over its topmost part, so it names the group
-   *  without covering its nodes; "bottom", "left" and "right" likewise; "center"
-   *  on the middle of the group's nodes. Hull labels come first: nothing hides them. */
+  /** encircle(..., label=): each shape's label. "auto" (the default) tries spots all
+   *  round the shape, just outside it, and takes the emptiest: clear of other shapes,
+   *  nodes and the labels placed so far, towards the outer edge of the graph, above
+   *  when it's a tie. "top", "bottom", "left" and "right" fix the side (centred over
+   *  the shape's own extreme, not its box); "center" sits on the middle of its nodes.
+   *  Bigger groups choose first; hull labels go in before node labels, so nothing hides them. */
   private hullLabelPlacements(): LabelPlacement[] {
     const out: LabelPlacement[] = [];
-    for (const h of this.hulls) {
-      if (!h.lb) continue;
-      const pts = this.hullOutline(h).flat();
-      if (!pts.length) continue;
+    const shapes = this.hulls.map((h) => ({ h, rings: this.hullOutline(h) }))
+      .filter((s) => s.rings.length && s.rings.some((r) => r.length));
+    if (!shapes.some((s) => s.h.lb)) return out;
+    // the middle of the whole drawing: "outward" points away from it
+    let gx = 0, gy = 0, gn = 0;
+    for (const n of this.nodes.values()) if (n.v) { gx += n.x + n.w / 2; gy += n.y + n.h / 2; gn++; }
+    if (gn) { gx /= gn; gy /= gn; }
+    const placed: Rect[] = [];
+    const overlaps = (a: Rect, b: Rect) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const order = shapes.filter((s) => s.h.lb).sort((a, b) => b.h.nodes.length - a.h.nodes.length);
+    for (const { h, rings } of order) {
+      const pts = rings.flat();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const [x, y] of pts) {
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
       }
+      const shaped = !!h.lsh;
+      const scale = LABEL_SCALE * 1.6 * (h.lz ?? 1);   // a group's name: a little larger than node labels
+      const [tw, th] = this.measure(h.lb!);
+      const w = tw * scale, hh = th * scale;
+      const gap = (shaped ? 4 : 2.5) * (scale / LABEL_SCALE);
+      const rect = (x: number, y: number, ax: number, ay: number): Rect => [x - ax * w, y - ay * hh, x - ax * w + w, y - ay * hh + hh];
       // the middle of the outline's points near one side (a band 12% deep): over the shape's own top, not its box's
       const mean = (keep: (p: [number, number]) => boolean, k: 0 | 1, all: number) => {
         const vs = pts.filter(keep).map((p) => p[k]);
         return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : all;
       };
       const bw = (x1 - x0) * 0.12, bh = (y1 - y0) * 0.12;
-      const shaped = !!h.lsh;
-      const scale = LABEL_SCALE * 1.3 * (h.lz ?? 1);
-      const [tw, th] = this.measure(h.lb);
-      const gap = (shaped ? 4 : 2.5) * (scale / LABEL_SCALE);
       let x: number, y: number, ax: number, ay: number;
-      switch (h.lp ?? "top") {
-        case "bottom": [x, y, ax, ay] = [mean((p) => p[1] >= y1 - bh, 0, (x0 + x1) / 2), y1 + gap, 0.5, 0]; break;
-        case "left": [x, y, ax, ay] = [x0 - gap, mean((p) => p[0] <= x0 + bw, 1, (y0 + y1) / 2), 1, 0.5]; break;
-        case "right": [x, y, ax, ay] = [x1 + gap, mean((p) => p[0] >= x1 - bw, 1, (y0 + y1) / 2), 0, 0.5]; break;
-        case "center": {
-          const ns = h.nodes.map((id) => this.nodes.get(id)).filter((n): n is NodeRec => !!n && n.v);
-          const cx = ns.length ? ns.reduce((a, n) => a + n.x + n.w / 2, 0) / ns.length : (x0 + x1) / 2;
-          const cy = ns.length ? ns.reduce((a, n) => a + n.y + n.h / 2, 0) / ns.length : (y0 + y1) / 2;
-          [x, y, ax, ay] = [cx, cy, 0.5, 0.5];
-          break;
+      const pos = h.lp ?? "auto";
+      if (pos === "auto") {
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        const others = shapes.filter((s) => s.h !== h).map((s) => s.rings);
+        const near = [...this.nodes.values()].filter((n) => n.v && n.x + n.w > x0 - 4 * w && n.x < x1 + 4 * w
+          && n.y + n.h > y0 - 4 * hh && n.y < y1 + 4 * hh);
+        const spread = Math.hypot(x1 - x0, y1 - y0) || 1;
+        let best: [number, number, number, number] | null = null, bestCost = Infinity;
+        for (let k = 0; k < 24; k++) {
+          const t = (2 * Math.PI * k) / 24, dx = Math.cos(t), dy = Math.sin(t);
+          // the shape's outermost point that way, and the label just beyond it
+          let sx = cx, sy = cy, far = -Infinity;
+          for (const [px, py] of pts) {
+            const d = (px - cx) * dx + (py - cy) * dy;
+            if (d > far) { far = d; sx = px; sy = py; }
+          }
+          const lax = 0.5 - 0.5 * dx, lay = 0.5 - 0.5 * dy;
+          const lx = sx + dx * gap, ly = sy + dy * gap;
+          const r = rect(lx, ly, lax, lay);
+          const samples: [number, number][] = [];
+          for (const fx of [0, 0.5, 1]) for (const fy of [0, 0.5, 1]) samples.push([r[0] + fx * (r[2] - r[0]), r[1] + fy * (r[3] - r[1])]);
+          let cost = 0;
+          for (const p of samples) {
+            if (others.some((rs) => rs.some((ring) => inPolygon(p, ring)))) cost += 10;   // on another shape
+            if (rings.some((ring) => inPolygon(p, ring))) cost += 4;                      // on its own shape
+          }
+          for (const n of near) if (overlaps(r, [n.x, n.y, n.x + n.w, n.y + n.h])) cost += 3;   // over a node
+          for (const q of placed) if (overlaps(r, q)) cost += 40;                         // over another group's name
+          // towards the outer edge of the drawing; above, when it's a tie
+          const ox = (lx - gx) / spread, oy = (ly - gy) / spread;
+          cost -= 2 * Math.hypot(ox, oy);
+          cost += 0.3 * (dy + 1);
+          if (cost < bestCost) { bestCost = cost; best = [lx, ly, lax, lay]; }
         }
-        default: [x, y, ax, ay] = [mean((p) => p[1] <= y0 + bh, 0, (x0 + x1) / 2), y0 - gap, 0.5, 1];
+        [x, y, ax, ay] = best!;
+      } else {
+        switch (pos) {
+          case "bottom": [x, y, ax, ay] = [mean((p) => p[1] >= y1 - bh, 0, (x0 + x1) / 2), y1 + gap, 0.5, 0]; break;
+          case "left": [x, y, ax, ay] = [x0 - gap, mean((p) => p[0] <= x0 + bw, 1, (y0 + y1) / 2), 1, 0.5]; break;
+          case "right": [x, y, ax, ay] = [x1 + gap, mean((p) => p[0] >= x1 - bw, 1, (y0 + y1) / 2), 0, 0.5]; break;
+          case "center": {
+            const ns = h.nodes.map((id) => this.nodes.get(id)).filter((n): n is NodeRec => !!n && n.v);
+            const cx = ns.length ? ns.reduce((a, n) => a + n.x + n.w / 2, 0) / ns.length : (x0 + x1) / 2;
+            const cy = ns.length ? ns.reduce((a, n) => a + n.y + n.h / 2, 0) / ns.length : (y0 + y1) / 2;
+            [x, y, ax, ay] = [cx, cy, 0.5, 0.5];
+            break;
+          }
+          default: [x, y, ax, ay] = [mean((p) => p[1] <= y0 + bh, 0, (x0 + x1) / 2), y0 - gap, 0.5, 1];
+        }
       }
+      placed.push(rect(x, y, ax, ay));
       const ink = h.sc ?? darken(h.c);
-      out.push({ key: `h${h.i}`, text: h.lb, x, y, ax, ay, scale, color: h.lc ?? (this.bgDark ? this.labelColor : ink), rot: 0,
+      out.push({ key: `h${h.i}`, text: h.lb!, x, y, ax, ay, scale, color: h.lc ?? (this.bgDark ? this.labelColor : ink), rot: 0,
                  pill: shaped, box: h.lsh === "box", frame: shaped ? ink : undefined,
-                 halo: h.lo !== false, haloAlways: true, priority: Infinity, w: tw * scale, h: th * scale });
+                 halo: h.lo !== false, haloAlways: true, priority: Infinity, w, h: hh });
     }
     return out;
   }
@@ -2853,7 +2946,10 @@ export class Renderer {
     el.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
       const { sx, sy } = local(ev);
-      this.events.context(this.hitTest(sx, sy), ev.clientX, ev.clientY);
+      const hit = this.hitTest(sx, sy);
+      const hull = hit || !this.events.hullContext ? null : this.hullAt(sx, sy);
+      if (hull !== null) this.events.hullContext!(hull, ev.clientX, ev.clientY);
+      else this.events.context(hit, ev.clientX, ev.clientY);
     });
   }
 

@@ -2913,6 +2913,31 @@ b.color = "100,149,237,60"
 b.strokewidth = 0
 ```
 
+A shape can carry a **label**, such as its group's name. By default
+(`labelpos="auto"`) it goes just outside the shape, in the emptiest spot:
+clear of the other shapes, of nodes and of the other labels, towards the
+outer edge of the drawing. It has a halo to stay readable, and `center()`
+leaves room for it. The label settings match node labels: `labelpos`
+(`"auto"`, or a fixed `"top"`, `"bottom"`, `"left"`, `"right"` or
+`"center"`), `labelsize`, `labelcolor` (by default
+a darker shade of the fill), `labelshape` (`"pill"` or `"box"` puts a
+background behind the text), `labeloutline` (the halo) and
+`labelvisible`. `encircleBy(field, label=true)` names each shape after its
+group's value, and `label="Dept {}"` puts the value into a text:
+
+```python
+c = encircle(dept == 'dept3', label="Department 3")
+c.labelshape = "pill"
+c.labelpos = "bottom"
+encircleBy(dept, label=true)                  # each shape named after its department
+encircleBy(dept, label="Dept {}", labelsize=1.5)
+```
+
+Right-click a shape or its label for **Rename…** (or *Add a label…*) and
+**Delete**. Both run as commands you can undo: `getConvexHull(7).label =
+"Core"` and `removeConvexHull(7)`, where 7 is the number the shape prints
+as (`<ellipse 7 'Core': 12 nodes>`).
+
 A shape printed in the console, such as `b` or the list `encircleBy`
 returns, is linked like a set: hovering it highlights the shape and its
 nodes, and clicking it selects the nodes.

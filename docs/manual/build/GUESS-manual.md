@@ -2913,6 +2913,31 @@ b.color = "100,149,237,60"
 b.strokewidth = 0
 ```
 
+A shape can carry a **label**, such as its group's name. By default
+(`labelpos="auto"`) it goes just outside the shape, in the emptiest spot:
+clear of the other shapes, of nodes and of the other labels, towards the
+outer edge of the drawing. It has a halo to stay readable, and `center()`
+leaves room for it. The label settings match node labels: `labelpos`
+(`"auto"`, or a fixed `"top"`, `"bottom"`, `"left"`, `"right"` or
+`"center"`), `labelsize`, `labelcolor` (by default
+a darker shade of the fill), `labelshape` (`"pill"` or `"box"` puts a
+background behind the text), `labeloutline` (the halo) and
+`labelvisible`. `encircleBy(field, label=true)` names each shape after its
+group's value, and `label="Dept {}"` puts the value into a text:
+
+```python
+c = encircle(dept == 'dept3', label="Department 3")
+c.labelshape = "pill"
+c.labelpos = "bottom"
+encircleBy(dept, label=true)                  # each shape named after its department
+encircleBy(dept, label="Dept {}", labelsize=1.5)
+```
+
+Right-click a shape or its label for **Rename…** (or *Add a label…*) and
+**Delete**. Both run as commands you can undo: `getConvexHull(7).label =
+"Core"` and `removeConvexHull(7)`, where 7 is the number the shape prints
+as (`<ellipse 7 'Core': 12 nodes>`).
+
 A shape printed in the console, such as `b` or the list `encircleBy`
 returns, is linked like a set: hovering it highlights the shape and its
 nodes, and clicking it selects the nodes.
@@ -8454,6 +8479,10 @@ method: (dept == 'dept3').encircle("blob").
 Settings: rotate=false keeps a box or ellipse upright; padding= is the
 room left around the nodes; strokecolor= (default a darker fill) and
 strokewidth= (0: none) style the outline; visible=false hides it.
+label="Core" names it, shown just outside the shape in an empty spot
+(towards the outer edge of the graph, clear of other shapes); labelpos=,
+labelsize=, labelcolor=, labelshape= ("pill", "box") and
+labeloutline= style the label as for node labels.
 Without a color, each group gets its own (light) colour.
 A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
 shape: its nodes are whatever the query matches as the graph changes.
@@ -8469,8 +8498,10 @@ them all.
 encircleBy(field) draws one shape around each group of nodes that
 share a value of a node field (with at least `smallest` members), each
 in its own colour: encircleBy(louvain_class), encircleBy(dept, "box"),
-encircleBy(dept, "blob", connect=true). The other settings (rotate,
-padding, connect, strokecolor, strokewidth, visible) are as in
+encircleBy(dept, "blob", connect=true). label=true names each shape
+after its group's value (label="Group {}" puts the value in a text).
+The other settings (rotate, padding, connect, strokecolor,
+strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
 encircle. Returns the shapes; removeConvexHulls() removes them.
 
 ### `excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)`
@@ -8526,6 +8557,11 @@ nodes by the local magnification. focus=a node or (x, y) fixes the
 focus there; otherwise it follows the pointer. Display only: x and y,
 layouts and the selection don't change (a node dragged under the lens
 lands where it is dropped). fisheyeLens(false) turns it off.
+
+### `getConvexHull(number)`
+
+getConvexHull(7): the shape numbered 7 (the number printed as
+<ellipse 7 ...>), to change it: getConvexHull(7).label = "Core".
 
 ### `getConvexHulls()`
 
@@ -8658,7 +8694,8 @@ Remove the background image set with setBackgroundImage.
 
 ### `removeConvexHull(hull)`
 
-removeConvexHull(hull) removes one shape drawn by encircle.
+removeConvexHull(hull) removes one shape drawn by encircle;
+removeConvexHull(7) the one numbered 7 (as printed: <ellipse 7 ...>).
 
 ### `removeConvexHulls(seq=None)`
 
@@ -11122,6 +11159,13 @@ countPattern('(n)-(m)', m=dept == 'dept9', name='dept9_ties')
 paths(v1, v40).color = red
 paths(v1, dept == 'dept9', length=(2, 4), avoid=dept == 'dept1')
 paths(v1, v40, k=3)
+```
+
+**Name a group's shape (hull label)**
+
+```python
+encircleBy(dept, label=true)
+h = encircle(dept == 'dept3', label='Dept 3', labelshape='pill')
 ```
 
 **Is it two-mode? Split it into its sides**

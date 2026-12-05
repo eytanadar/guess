@@ -26,7 +26,7 @@ Commands can be called without parentheses when they take no arguments
 - [Layouts](#layouts) (36)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (49)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (50)
 - [Styles and visual mappings](#styles-and-visual-mappings) (14)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (8)
@@ -4222,6 +4222,10 @@ method: (dept == 'dept3').encircle("blob").
 Settings: rotate=false keeps a box or ellipse upright; padding= is the
 room left around the nodes; strokecolor= (default a darker fill) and
 strokewidth= (0: none) style the outline; visible=false hides it.
+label="Core" names it, shown just outside the shape in an empty spot
+(towards the outer edge of the graph, clear of other shapes); labelpos=,
+labelsize=, labelcolor=, labelshape= ("pill", "box") and
+labeloutline= style the label as for node labels.
 Without a color, each group gets its own (light) colour.
 A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
 shape: its nodes are whatever the query matches as the graph changes.
@@ -4237,8 +4241,10 @@ them all.
 encircleBy(field) draws one shape around each group of nodes that
 share a value of a node field (with at least `smallest` members), each
 in its own colour: encircleBy(louvain_class), encircleBy(dept, "box"),
-encircleBy(dept, "blob", connect=true). The other settings (rotate,
-padding, connect, strokecolor, strokewidth, visible) are as in
+encircleBy(dept, "blob", connect=true). label=true names each shape
+after its group's value (label="Group {}" puts the value in a text).
+The other settings (rotate, padding, connect, strokecolor,
+strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
 encircle. Returns the shapes; removeConvexHulls() removes them.
 
 ### `excentricLens(on=True, radius=None, autoSize=None, maxLabels=None)`
@@ -4294,6 +4300,11 @@ nodes by the local magnification. focus=a node or (x, y) fixes the
 focus there; otherwise it follows the pointer. Display only: x and y,
 layouts and the selection don't change (a node dragged under the lens
 lands where it is dropped). fisheyeLens(false) turns it off.
+
+### `getConvexHull(number)`
+
+getConvexHull(7): the shape numbered 7 (the number printed as
+<ellipse 7 ...>), to change it: getConvexHull(7).label = "Core".
 
 ### `getConvexHulls()`
 
@@ -4426,7 +4437,8 @@ Remove the background image set with setBackgroundImage.
 
 ### `removeConvexHull(hull)`
 
-removeConvexHull(hull) removes one shape drawn by encircle.
+removeConvexHull(hull) removes one shape drawn by encircle;
+removeConvexHull(7) the one numbered 7 (as printed: <ellipse 7 ...>).
 
 ### `removeConvexHulls(seq=None)`
 
@@ -6890,6 +6902,13 @@ countPattern('(n)-(m)', m=dept == 'dept9', name='dept9_ties')
 paths(v1, v40).color = red
 paths(v1, dept == 'dept9', length=(2, 4), avoid=dept == 'dept1')
 paths(v1, v40, k=3)
+```
+
+**Name a group's shape (hull label)**
+
+```python
+encircleBy(dept, label=true)
+h = encircle(dept == 'dept3', label='Dept 3', labelshape='pill')
 ```
 
 **Is it two-mode? Split it into its sides**

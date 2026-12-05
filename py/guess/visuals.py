@@ -29,7 +29,7 @@ def _stroke_color(v):
     return None if v is None else colors.normalize(v)
 
 
-HULL_LABEL_POSITIONS = ("top", "bottom", "left", "right", "center")
+HULL_LABEL_POSITIONS = ("auto", "top", "bottom", "left", "right", "center")
 HULL_LABEL_SHAPES = ("none", "pill", "box")
 
 
@@ -56,7 +56,7 @@ _HULL_LOOK = {"shape": ("hull", _hull_shape), "rotate": (False, bool), "padding"
               # its label, with the controls node and edge labels have
               "label": (None, lambda v: None if v is None or v is False else str(v)),
               "labelvisible": (True, bool), "labelcolor": (None, _stroke_color), "labelsize": (1.0, _label_size),
-              "labelpos": ("top", _one_of("labelpos", HULL_LABEL_POSITIONS)),
+              "labelpos": ("auto", _one_of("labelpos", HULL_LABEL_POSITIONS)),
               "labelshape": ("none", _one_of("labelshape", HULL_LABEL_SHAPES)),
               "labeloutline": (True, bool)}
 
@@ -72,8 +72,9 @@ class ConvexHull:
     outline), .shape, .rotate, .padding, .connect and .visible can be
     changed, and removeConvexHull(h) takes it away. Its label: .label (the
     text), .labelvisible, .labelcolor (None: a darker fill), .labelsize,
-    .labelpos ("top", the default: just above the shape; "bottom", "left",
-    "right", "center"), .labelshape ("none", "pill" or "box": a background
+    .labelpos ("auto", the default: just outside the shape, where it is
+    clear of other shapes and nodes, towards the outside of the graph;
+    or "top", "bottom", "left", "right", "center"), .labelshape ("none", "pill" or "box": a background
     behind the text) and .labeloutline (a halo). Made from a query string
     (encircle("dept == 'dept3'")) it is live: .query, re-run whenever the
     graph changes. Hovering it in the console highlights it and its nodes."""
@@ -157,7 +158,7 @@ class ConvexHull:
                 r["lc"] = colors.to_rgba_int(L["labelcolor"])[0]
             if L["labelsize"] != 1:
                 r["lz"] = L["labelsize"]
-            if L["labelpos"] != "top":
+            if L["labelpos"] != "auto":
                 r["lp"] = L["labelpos"]
             if L["labelshape"] != "none":
                 r["lsh"] = L["labelshape"]
@@ -520,7 +521,8 @@ def install(session):
         Settings: rotate=false keeps a box or ellipse upright; padding= is the
         room left around the nodes; strokecolor= (default a darker fill) and
         strokewidth= (0: none) style the outline; visible=false hides it.
-        label="Core" names it, shown just above the shape; labelpos=,
+        label="Core" names it, shown just outside the shape in an empty spot
+        (towards the outer edge of the graph, clear of other shapes); labelpos=,
         labelsize=, labelcolor=, labelshape= ("pill", "box") and
         labeloutline= style the label as for node labels.
         Without a color, each group gets its own (light) colour.
@@ -598,9 +600,19 @@ def install(session):
         return [_encircle(grp, shape, f"{pal[i % len(pal)]},55", True, **look, **({"label": name(grp)} if label else {}))
                 for i, grp in enumerate(groups)]
 
+    def getConvexHull(number):
+        """getConvexHull(7): the shape numbered 7 (the number printed as
+        <ellipse 7 ...>), to change it: getConvexHull(7).label = "Core"."""
+        h = view.hulls.get(getattr(number, "_id", number))
+        if h is None:
+            raise GuessError(f"no shape {number} (shapes: {', '.join(map(str, view.hulls)) or 'none'})")
+        return h
+
     def removeConvexHull(hull):
-        """removeConvexHull(hull) removes one shape drawn by encircle."""
-        view.hulls.pop(hull._id, None)
+        """removeConvexHull(hull) removes one shape drawn by encircle;
+        removeConvexHull(7) the one numbered 7 (as printed: <ellipse 7 ...>)."""
+        getConvexHull(hull)
+        view.hulls.pop(getattr(hull, "_id", hull), None)
         view.changed()
 
     def removeConvexHulls(seq=None):
@@ -1219,7 +1231,7 @@ def install(session):
                          "of the current view inside the file. For vector output use exportSVG.")
         reg(f.__name__, f)
 
-    for fn in (encircle, encircleBy, removeConvexHull, removeConvexHulls, getConvexHulls,
+    for fn in (encircle, encircleBy, removeConvexHull, removeConvexHulls, getConvexHulls, getConvexHull,
                setDisplayBackground, getDisplayBackground, setBackgroundImage,
                removeBackgroundImage, overrideArrowLength, overrideArrowWidth, curvedEdges,
                setEdgeColorMode, directedEdges, labelOutlines, labelFont, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
