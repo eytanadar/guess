@@ -1,5 +1,8 @@
 # GUESS for the web
 
+**Running version at [cond.org/guess](https://www.cond.org/guess/)**
+
+
 A browser reimplementation of [GUESS](http://www.cond.org/chi2006-final2.pdf) (Adar, CHI 2006):
 graph exploration driven by **Gython**, Python 3 extended with graph operators.
 Everything runs client-side; Python runs in a Web Worker via Pyodide.
