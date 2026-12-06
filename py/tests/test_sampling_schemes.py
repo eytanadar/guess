@@ -80,3 +80,17 @@ def test_show_motifs_draws_every_pattern_with_its_count():
     assert s.run("use(graphNames()[1])")
     rows = _val(s, "showMotifs(5)")
     assert len(rows) == 21                                           # connected 5-node graphs
+
+
+def test_folder_tree_leaves_out_the_apps_own_datasets(tmp_path, monkeypatch):
+    (tmp_path / "karate.gdf").write_text("x")            # stands for a dataset the app ships
+    s = _s()
+    s.bundled_files = ({"karate.gdf"}, str(tmp_path))       # as the browser's worker sets it
+    monkeypatch.chdir(tmp_path)
+    assert not s.run('makeFromFolder(".")')
+    assert "no uploaded files yet" in s.errs[-1]
+    (tmp_path / "mine.csv").write_text("a,b")
+    assert s.run('makeFromFolder(".")')
+    assert sorted(n.label for n in s.graph._nodes_list() if n.kind == "file") == ["mine.csv"]
+    assert s.run('makeFromFolder(".", bundled=true)')
+    assert sorted(n.label for n in s.graph._nodes_list() if n.kind == "file") == ["karate.gdf", "mine.csv"]

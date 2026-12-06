@@ -155,6 +155,14 @@ test("setTimeLimit stops a runaway command by itself", async ({ page }) => {
   await expect(page.locator(".cell").last()).toContainText("free again");
 });
 
+test("Files as a tree shows uploads, not the app's own datasets", async ({ page }) => {
+  await boot(page);
+  await run(page, 'makeFromFolder(".")');
+  expect(await lastError(page)).toContain("no uploaded files yet");
+  await run(page, 'makeFromFolder(".", bundled=true)\nprint("files", sum(1 for n in g.nodes if n.kind == "file") > 20)');
+  await expect(page.locator(".cell").last()).toContainText("files True");
+});
+
 test("the cookbooks' datasets are there by name, fetched on first use", async ({ page }) => {
   await boot(page);
   const cells = page.locator(".cell");

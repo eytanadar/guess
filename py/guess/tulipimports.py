@@ -377,16 +377,27 @@ def install(session):
         print(f"loaded {len(ids)} nodes, {edges} edges from {os.path.basename(str(filename))} (TGF)")
 
     @cmd
-    def makeFromFolder(path="."):
+    def makeFromFolder(path=".", bundled=False):
         """makeFromFolder() draws the current folder as a tree: a node per
         file and folder, each linked from the folder that holds it. In the
-        browser the current folder holds the uploaded files (File → Files…).
+        browser the current folder holds the files you uploaded (File →
+        Files…); bundled=true also shows the datasets that come with GUESS.
         Nodes get `kind` ("file" or "folder"), `ext` (".csv", ...) and `size`
         in bytes (a folder's is the total of everything in it). Stops after
         5,000 entries; symbolic links are not followed."""
         root = os.path.abspath(str(path))
         if not os.path.isdir(root):
             raise GuessError(f"no folder named {path!r}")
+        # the browser's /data also holds the app's own datasets: leave them out, as Files… does
+        own, where = getattr(session, "bundled_files", (set(), None))
+        hide = set() if bundled or where is None else own
+
+        def listed(here):
+            return sorted((d for d in os.scandir(here) if not (here == where and d.name in hide)),
+                          key=lambda d: d.name)
+        if root == where and hide and not listed(root):
+            raise GuessError("no uploaded files yet: File → Files… uploads some "
+                             "(makeFromFolder(\".\", bundled=true) shows the datasets that come with GUESS)")
         gr = fresh()
         gr.addNodeField("kind", STRING, None)
         gr.addNodeField("ext", STRING, None)
@@ -397,7 +408,7 @@ def install(session):
         while stack and not full:
             here, parent = stack.pop()
             try:
-                entries = sorted(os.scandir(here), key=lambda d: d.name)
+                entries = listed(here)
             except OSError:
                 continue
             for d in entries:

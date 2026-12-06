@@ -79,6 +79,7 @@ sys.path.insert(0, "/guess_py")
 os.chdir("/data")
 from guess import Session
 session = Session(lambda m: __js_emit(json.dumps(m)))
+session.bundled_files = (set(json.loads(${JSON.stringify(JSON.stringify([...bundled]))})), "/data")
 `);
   session = py.globals.get("session");
   post({ type: "ready", interruptible });

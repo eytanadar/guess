@@ -1697,11 +1697,12 @@ and edge statements, subgraphs (cluster_* members get a `cluster` field),
 default attributes; pos, color/fillcolor, label, width/height, shape,
 penwidth and weight map to GUESS, other attributes become fields.
 
-### `makeFromFolder(path='.')`
+### `makeFromFolder(path='.', bundled=False)`
 
 makeFromFolder() draws the current folder as a tree: a node per
 file and folder, each linked from the folder that holds it. In the
-browser the current folder holds the uploaded files (File → Files…).
+browser the current folder holds the files you uploaded (File →
+Files…); bundled=true also shows the datasets that come with GUESS.
 Nodes get `kind` ("file" or "folder"), `ext` (".csv", ...) and `size`
 in bytes (a folder's is the total of everything in it). Stops after
 5,000 entries; symbolic links are not followed.
