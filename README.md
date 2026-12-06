@@ -41,6 +41,8 @@ visual-analytics app built with GUESS's panels, sliders and menus. In the app:
 | Software and Systems | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-software.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-software.pdf) |
 | Investigations | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-investigations.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-investigations.pdf) |
 | Ecology | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-ecology.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-ecology.pdf) |
+| Epidemiology | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-epidemiology.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-epidemiology.pdf) |
+| Sports | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-sports.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-sports.pdf) |
 
 Sources and build instructions: [cookbooks/README.md](cookbooks/README.md).
 
