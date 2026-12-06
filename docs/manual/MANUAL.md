@@ -2523,9 +2523,13 @@ Leskovec et al.; BSD licence), ported to Python:
   conductance (the share of the group's ties that leave it) is kept; the
   chart shows conductance at every size. `motif="triangle"` keeps triangles
   together instead of edges.
-- `motifCensus(size=3 or 4)`: counts every connected pattern of three or
-  four nodes and compares it with degree-preserving rewirings (z-scores).
-  Pointing at a count highlights the nodes in those patterns.
+- `motifCensus(size=3 to 6)`: counts every connected pattern of three to six
+  nodes (directed: three or four) and compares it with degree-preserving
+  rewirings (z-scores). Pointing at a count highlights the nodes in those
+  patterns. `showMotifs(size)` draws the same census as a grid in a new tab:
+  every possible pattern as a small graph, labelled with its count (and its
+  z-score and colour with `trials=`), in a fixed order so grids of different
+  networks line up.
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
   that are closest to everyone (`"closeness"`) (Borgatti's key player problem).

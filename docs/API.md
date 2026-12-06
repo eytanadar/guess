@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (303)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (304)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -2151,17 +2151,17 @@ Direction is ignored; weight= an edge field. Stored in vitality
 ### `motifCensus(size=3, trials=20, seed=0, directed=None)`
 
 motifCensus() counts every connected pattern of 3 nodes (size=4: of
-4 nodes) in the network, as induced subgraphs, and compares each count
-with `trials` randomised copies that keep every node's degree (edge
-swaps): z = (count - random mean) / random sd. A large positive z
-marks a motif, a pattern far more common than chance (Milo et al.
-2002). Counting by igraph's RAND-ESU. Motif ids are igraph's
-isomorphism classes; undirected patterns are named (open triad,
-triangle; for 4 nodes star, path, tailed triangle, cycle, diamond,
-clique). directed=None follows the graph; directed classes get no
-names (see Graph.Isoclass in igraph). Pointing at a count shows the
-nodes taking part in that pattern when there are at most 200,000
-patterns. Returns a row per pattern.
+4 nodes; up to 6 in undirected networks) in the network, as induced
+subgraphs, and compares each count with `trials` randomised copies that
+keep every node's degree (edge swaps): z = (count - random mean) /
+random sd. A large positive z marks a motif, a pattern far more common
+than chance (Milo et al. 2002). Counting by igraph's RAND-ESU. Motif
+ids are igraph's isomorphism classes; undirected patterns are named
+(open triad, triangle; for 4 nodes star, path, tailed triangle, cycle,
+diamond, clique). directed=None follows the graph. showMotifs() draws
+every pattern with its count. Pointing at a count shows the nodes
+taking part in that pattern when there are at most 200,000 patterns.
+Returns a row per pattern.
 
 ### `motifClusters(motif='triangle', count=2, name='motif_class')`
 
@@ -2886,6 +2886,19 @@ showChart(chart, title=None) shows an Altair chart in the dock (a cell
 whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
+
+### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None)`
+
+showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
+undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
+each labelled with how often it occurs in the network as an induced
+subgraph (igraph's RAND-ESU), and its name when it has one. trials=20
+adds each count's z-score against that many degree-keeping rewirings
+(as motifCensus does), and colours the patterns by it: red far more
+common than chance, blue far rarer. Patterns are in igraph's
+isomorphism-class order, so grids of different networks line up. The
+nodes of each pattern carry `motif` (its id), `count` and `z`. use()
+goes back. Returns the rows, as motifCensus does.
 
 ### `showSource(obj, show=True)`
 

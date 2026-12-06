@@ -642,3 +642,14 @@ test("the numbers in a mixing matrix point at the edges they count", async ({ pa
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.edges.size)).toBe(n);
   await table.screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/mixing.png" });
 });
+
+test("showMotifs draws every pattern in a grid, labelled with its count", async ({ page }) => {
+  await boot(page);
+  await expect.poll(async () => {        // motif counting needs igraph, which loads in the background
+    await run(page, "try:\n    import igraph\n    print('igraph ready')\nexcept ImportError:\n    print('still loading')");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60000, intervals: [1000] }).toContain("igraph ready");
+  await run(page, 'makeSample("karate")\nr = showMotifs(3)\nprint(len(g.nodes), sorted(x["count"] for x in r))');
+  await expect(page.locator(".cell").last()).toContainText("6 [45, 393]");
+  await expect(page.locator("#graph-tabs .graph-tab.current")).toContainText("3-node motifs");
+});
