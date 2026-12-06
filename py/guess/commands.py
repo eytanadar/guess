@@ -905,10 +905,12 @@ def install(session):
 
     # ---- help -------------------------------------------------------------------
     @cmd
-    def help(obj=None):
+    def help(obj=None, console=False):
         """help() opens the help browser (searchable commands and examples; also
-        F1 or Cmd/Ctrl+K for the command palette); help(command) prints that
-        command's documentation and shows it in the browser."""
+        F1 or Cmd/Ctrl+K for the command palette); help(command) shows that
+        command's documentation in it. console=true also prints it here.
+        Outside the app (a Python kernel), it's printed."""
+        import sys
         if obj is None:
             session.emit({"type": "help", "topic": None})
             print("Help is open beside the graph: search commands and examples, or "
@@ -916,6 +918,8 @@ def install(session):
             return
         if callable(obj) and getattr(obj, "__name__", None) in session.system:
             session.emit({"type": "help", "topic": obj.__name__})
+            if sys.platform == "emscripten" and not console:   # the app: the side panel shows it
+                return
         if isinstance(obj, Field):
             print(f"{obj.kind} field '{obj.name}' ({obj.type}), default {obj.default!r}")
             if (obj.kind, obj.name) in g.lazy_fields:

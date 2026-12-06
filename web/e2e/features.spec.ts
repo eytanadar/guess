@@ -261,6 +261,9 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await expect(page.locator(".console-in .cm-content")).toContainText("louvainClusters()");
   await run(page, "help(resize)");
   await expect(page.locator(".help-doc")).toContainText("proportion");
+  await expect(cells.last()).not.toContainText("proportion");        // the panel shows it, the console doesn't
+  await run(page, "help(resize, console=true)");
+  await expect(cells.last()).toContainText("proportion");
   // show source: the button prints the command's code (the browser ships the real .py files)
   await page.locator("#side-help").getByRole("button", { name: "Show source" }).click();
   const code = page.locator("dialog.code-dialog");
@@ -273,7 +276,7 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await expect(page.locator(".help-doc")).toContainText("from the current positions, measures each with layoutStats()");
   await expect(page.locator(".help-doc .help-param-name")).toContainText(["layouts=", "weights=", "apply=false", "tries="]);
   await run(page, "help(sampleGraph)");
-  await expect(page.locator(".help-doc .help-code").first()).toContainText('"randomwalk"');   // the option list stays a block
+  await expect(page.locator(".help-doc .help-defs").first()).toContainText('"randomwalk"');   // the option list is a list
   // parameter hints
   await page.locator(".console-in .cm-content").click();
   await page.keyboard.press("ControlOrMeta+a");

@@ -1178,11 +1178,12 @@ ignored; weight= names the edge weights. Nodes in parts of the graph
 with no seed get no score (None). Stored in hscore (name=...);
 returns the field.
 
-### `help(obj=None)`
+### `help(obj=None, console=False)`
 
 help() opens the help browser (searchable commands and examples; also
-F1 or Cmd/Ctrl+K for the command palette); help(command) prints that
-command's documentation and shows it in the browser.
+F1 or Cmd/Ctrl+K for the command palette); help(command) shows that
+command's documentation in it. console=true also prints it here.
+Outside the app (a Python kernel), it's printed.
 
 ### `hideDisconnected()`
 
