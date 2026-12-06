@@ -323,7 +323,9 @@ def install(session):
         common than chance, blue far rarer. Patterns are in igraph's
         isomorphism-class order, so grids of different networks line up. The
         nodes of each pattern carry `motif` (its id), `count` and `z`. use()
-        goes back. Returns the rows, as motifCensus does."""
+        goes back. Returns the rows, as motifCensus does, each with the
+        drawn pattern in "pattern": showMotifs(4) >> table lists them, and
+        pointing at a row highlights its pattern (clicking shows it)."""
         I, ig, size, rows = census(size, trials, seed, directed, "showMotifs")
         came = session.workspaces["current"]
         session.ns["newGraph"](str(name) if name else f"{size}-node motifs of {came}")
@@ -346,8 +348,8 @@ def install(session):
                 n.motif, n.count, n.z = row["motif"], row["count"], row["z"]
                 n.labelvisible = False
                 nodes.append(n)
-            for a, b in P.get_edgelist():
-                gr.addEdge(nodes[a], nodes[b], I.directed)
+            drawn = [gr.addEdge(nodes[a], nodes[b], I.directed) for a, b in P.get_edgelist()]
+            row["pattern"] = GSet(nodes + drawn, f"motif {row['motif']}")   # hover a table row: highlight it
             label = f"{row['count']:,}" + (f"  z {row['z']:.1f}" if row["z"] is not None else "")
             draw(cx, cy + r0 + 24, label, size=13)
             if row["name"]:

@@ -652,4 +652,14 @@ test("showMotifs draws every pattern in a grid, labelled with its count", async 
   await run(page, 'makeSample("karate")\nr = showMotifs(3)\nprint(len(g.nodes), sorted(x["count"] for x in r))');
   await expect(page.locator(".cell").last()).toContainText("6 [45, 393]");
   await expect(page.locator("#graph-tabs .graph-tab.current")).toContainText("3-node motifs");
+  // as a table: pointing at a row highlights that pattern, clicking its pattern selects (and shows) it
+  await run(page, 'use("main")\nshowMotifs(4, trials=5) >> table');
+  const row = page.locator(".out-tbl tbody tr").first();
+  const hl = () => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size);
+  await row.locator("td").nth(2).hover();
+  await expect.poll(hl).toBe(4);
+  // a click on the pattern (not its fold arrow) selects all four nodes and shows them
+  await row.locator("td").last().locator(".grp").first()
+    .evaluate((g) => g.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.selection.size)).toBe(4);
 });

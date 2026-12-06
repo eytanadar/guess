@@ -2898,7 +2898,9 @@ adds each count's z-score against that many degree-keeping rewirings
 common than chance, blue far rarer. Patterns are in igraph's
 isomorphism-class order, so grids of different networks line up. The
 nodes of each pattern carry `motif` (its id), `count` and `z`. use()
-goes back. Returns the rows, as motifCensus does.
+goes back. Returns the rows, as motifCensus does, each with the
+drawn pattern in "pattern": showMotifs(4) >> table lists them, and
+pointing at a row highlights its pattern (clicking shows it).
 
 ### `showSource(obj, show=True)`
 
