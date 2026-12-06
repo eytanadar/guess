@@ -3,6 +3,10 @@ HTML, PDF and EPUB in cookbooks/build/, plus an index page linking them all.
 
     py/.venv/bin/python cookbooks/tools/build.py               # every volume, every format
     py/.venv/bin/python cookbooks/tools/build.py sna html      # some volumes / formats
+    py/.venv/bin/python cookbooks/tools/build.py --force       # rebuild even what's up to date
+
+A book is rebuilt only when its cookbook.md, its figures or the shared styles
+are newer than the output.
 
 Uses the manual's stylesheet and LaTeX header (docs/manual/tools). Check the
 recipes first with tools/check_recipes.py; make the figures with
@@ -59,11 +63,21 @@ FORMATS = {
 }
 
 
-def build(vol, fmts):
+def newest_input(vol):
+    """The latest change to what a book is built from: its text, figures and the shared styles."""
+    files = [BOOKS / vol / "cookbook.md", *(BOOKS / vol / "img").glob("*"), *HERE.glob("*.css"),
+             *MANUAL_TOOLS.glob("*.css"), *MANUAL_TOOLS.glob("*.tex"), *MANUAL_TOOLS.glob("*.html")]
+    return max(f.stat().st_mtime for f in files if f.is_file())
+
+
+def build(vol, fmts, force=False):
     src = BOOKS / vol / "cookbook.md"
     OUT.mkdir(exist_ok=True)
+    changed = newest_input(vol)
     for fmt in fmts:
         out = OUT / f"GUESS-for-{vol}.{fmt}"
+        if not force and out.exists() and out.stat().st_mtime >= changed:
+            continue
         extra = font_args() if fmt == "pdf" else []
         cmd = ["pandoc", str(src), "-o", str(out), "--resource-path", f"{BOOKS / vol}:{ROOT}",
                *COMMON, *FORMATS[fmt], *extra]
@@ -133,7 +147,7 @@ def main(args):
     vols = [a for a in args if a in volumes()] or volumes()
     fmts = [a for a in args if a in FORMATS] or list(FORMATS)
     for v in vols:
-        build(v, fmts)
+        build(v, fmts, force="--force" in args)
     write_index()
 
 

@@ -143,6 +143,11 @@ There are several ways in:
   ![The command palette (Cmd/Ctrl+K), searching for "lay".](img/palette.png){width=85%}
 
 - `help(colorize)` in the console prints the documentation of a command.
+- `showSource(betweenness)` opens the Python code behind a command or a computed
+  field in a window, highlighted, with its file and line, a note when igraph or networkx
+  does the work, and a **Copy** button for starting your own version
+  (`show=false` prints it in the console instead). In the help browser, a command's
+  **Show source** button does the same.
   `help()` alone opens the help panel.
 - Hovering over a command name in the console shows its documentation. Typing
   `colorize(` shows its signature, and **Tab** completes names. Inside a call
@@ -1549,6 +1554,11 @@ other field:
 | `indegree`, `outdegree`, `totaldegree` | degree |
 | `degrank` | degree as a fraction of the total degree |
 | `strength` | weighted degree (sum of edge weights) |
+| `instrength`, `outstrength` | weights of the edges arriving at / leaving a node (undirected edges count both ways) |
+| `wbetweenness`, `wcloseness` | betweenness and closeness where an edge's length is 1/weight, so strong ties are short (passing and communication networks); weight 0 or less is no tie, parallel edges add up |
+| `stress` | how many shortest paths between other nodes pass through a node (Shimbel) |
+| `subgraph_centrality` | Estrada's subgraph centrality: closed walks through a node, short ones counting more |
+| `laplacian_centrality` | Laplacian centrality (Qi et al. 2012): the share of the Laplacian energy lost when the node is removed (weighted) |
 | `pagerank` | PageRank |
 | `hub`, `authority` (`hits`) | HITS scores |
 | `eigenvector` | eigenvector centrality |
@@ -1585,7 +1595,8 @@ change edge weights), each is recalculated the next time it's read, once,
 however many edits came before. If you assign to one yourself
 (`v1.pagerank = 0`) it keeps your values until `recompute(pagerank)`.
 
-Whole-graph measures are commands: `density()`, `diameter()`,
+Whole-graph measures are commands: `density()` (linked ordered pairs over
+n(n−1) when edges are directed), `diameter()`,
 `averagePathLength()`, `averageClustering()`, `transitivity()`,
 `assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges),
 `triadCensus()`, and `graphStats()` for a summary. `distance(v1, v2)` is the distance between two nodes on the screen.
@@ -1593,7 +1604,7 @@ Whole-graph measures are commands: `density()`, `diameter()`,
 A few more commands measure and store:
 
 ```python
-weightedBridging()                 # wbetweenness and wbridging, heavy edges as short ones
+weightedBridging()                 # wbridging: bridging with heavy edges as short ones
 cliques(4)                         # every maximal clique of 4 or more
 mds(3)                             # mds1, mds2, mds3: coordinates from graph distances
 showOnly(kBrace(2))                # edges whose ends share 2+ neighbours, after pruning
@@ -1607,7 +1618,8 @@ overall direction.
 **Centralization, reach and ego networks (as in UCINET).** `centralization(field)`
 is Freeman's whole-graph centralization: 1 for a star, 0 when every node is
 equally central (degree, betweenness, closeness and eigenvector use their
-theoretical maximum; other fields the observed range). `reachCentrality(k)`
+theoretical maximum, `strength`, `instrength` and `outstrength` the star with
+the same total weight; other fields the observed range). `reachCentrality(k)`
 stores `reach`, the share of nodes within k steps, and `dwreach`, the mean of
 1/distance (Borgatti 2006); `kBetweenness(k)` counts only paths of at most k
 steps. `powerCentrality(beta)` is Bonacich's power: beta > 0 rewards ties to
@@ -1625,6 +1637,19 @@ kBetweenness(2)
 f = powerCentrality(-0.1)               # |beta| < f.limit = 1/lambda
 groupCentrality(dept == "dept0")        # {"degree": ..., "closeness": ..., "betweenness": ...}
 highest(burt_hierarchy, 5)
+```
+
+**Event sequences (passes, messages).** When each edge is an event with a
+sequence id and an order, a pass log with `possession` and `seq` say,
+`flowCentrality(possession)` stores in `flow` each node's share of the chains
+it takes part in (Duch et al. 2010; `outcome=shot` counts only the chains
+with a shot), and `passMotifs(possession, seq)` counts the patterns of three
+consecutive passes, ABAB, ABAC, ABCA, ABCB and ABCD (Gyarmati et al. 2014).
+A pass whose passer is not the previous receiver breaks the run.
+
+```{.python .norun}
+flowCentrality(possession, outcome=shot)
+passMotifs(possession, seq)             # {"ABAB": ..., "ABAC": ..., ...}
 ```
 
 `egoStats(field)` describes each node's ego network, one row per ego: size,
@@ -5264,6 +5289,9 @@ first step of that level (basic, intermediate, advanced).
 
 The share of all possible node pairs that are linked: linked pairs
 divided by n(n-1)/2 (parallel edges count once, self-loops not at all).
+Direction counts: when any edge is directed, linked ordered pairs
+divided by n(n-1), an undirected edge linking both ways (so a -> b
+alone is 1/2 of the pair, a -> b plus b -> a all of it).
 
 ### `densityMap(weight=None, radius=None, levels=4, palette='Blues', heat=True, lines=True, opacity=0.6)`
 
@@ -5613,6 +5641,19 @@ log=true, fit=true) draws the fit.
 ### `floatRange(a, b, inc)`
 
 Like range() but for floats.
+
+### `flowCentrality(chain, outcome=None, success=True, name='flow')`
+
+flowCentrality(chain) stores in flow each node's share of the chains
+(edges grouped by the edge field chain, e.g. possession) it takes part
+in as passer or receiver (Duch, Waitzman & Amaral 2010), and returns
+the field. outcome= an edge field counts only the chains in which some
+edge's outcome matches success: true (default) means any true-ish
+value, a list any of its values, anything else that value.
+    flowCentrality(possession)
+    flowCentrality(possession, outcome=shot)              # chains ending in a shot
+    flowCentrality(possession, outcome=result, success=["goal", "saved"])
+name= another field.
 
 ### `focusLayout(node, group=None, shrink=10, length=50)`
 
@@ -6817,7 +6858,8 @@ nodeAnova(y, group) asks whether the node field y differs between
 the groups of a field (one-way analysis of variance), e.g.
 nodeAnova(betweenness, dept). The F statistic's p-value comes from
 shuffling y among the nodes. Returns the group means, the share of
-variance the groups explain (r2) and {"F", "nullMean", "range95",
+variance the groups explain (r2, also as eta2, the name in
+sport and psychology papers) and {"F", "nullMean", "range95",
 "p", "permutations"}.
 
 ### `nodeData(*args)`
@@ -6908,6 +6950,20 @@ reached in `risk` (name=...), charts the final sizes (hover a bar to see
 where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
+
+### `passMotifs(chain, order, length=3, show=True)`
+
+passMotifs(chain, order) counts the patterns of `length` consecutive
+edges (3 by default) inside each chain: the edges of a chain (grouped
+by the edge field chain, e.g. possession) are put in order of the edge
+field order (e.g. seq), and every run of length edges is labelled by
+who appears first: A passes to B, then for three passes B -> A -> B is
+ABAB, B -> A -> C ABAC, B -> C -> A ABCA, B -> C -> B ABCB and
+B -> C -> D ABCD (Gyarmati, Kwak & Rodriguez 2014). An edge whose
+source is not the previous edge's target breaks the run (the ball was
+lost or the log has a gap), so no pattern spans it. Prints the counts
+and shares (show=false: quietly) and returns {pattern: count}.
+    passMotifs(possession, seq)
 
 ### `pathEdges(path)`
 
@@ -7381,6 +7437,16 @@ showChart(chart, title=None) shows an Altair chart in the dock (a cell
 whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
+
+### `showSource(obj, show=True)`
+
+showSource(command) shows the Python code of a GUESS command, and
+showSource(field) the code that computes a computed field such as
+showSource(pagerank) or showSource(betweenness), with the file and line it
+comes from, in a window with a Copy button (to start your own version).
+A short wrapper is followed into the helpers it calls. Many measures
+hand the work to igraph or networkx when they can: the code shows where,
+and a note says which library ran. show=false prints the code instead.
 
 ### `signedClusters(count=2, sign='sign', alpha=0.5, restarts=20, seed=0, name='signed_class')`
 
@@ -8123,9 +8189,11 @@ FilterFromFile). Says how many listed names matched no node.
 
 weightedBridging() is bridging centrality for weighted networks: a
 strong tie (big weight) counts as a short one (distance 1/weight), so
-shortest paths prefer strong ties. Stores the weighted betweenness in
-`wbetweenness` and weighted betweenness x bridging_coef in `wbridging`
-(or name=...). Edges with weight 0 or less are left out.
+shortest paths prefer strong ties. Stores weighted betweenness (raw,
+direction ignored) x bridging_coef in `wbridging` (or name=...). Edges
+with weight 0 or less are left out. The weighted betweenness on its
+own is the computed field `wbetweenness` (normalised, following
+direction).
 
 ## More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities
 
@@ -8595,7 +8663,11 @@ through one node; 0: every node equally central (a cycle).
     centralization(betweenness)
     centralization(closeness)
     centralization(eigenvector)
-indegree and outdegree use the directed maximum (n-1)^2. For any other
+indegree and outdegree use the directed maximum (n-1)^2. Weighted
+degree is measured against the same total weight T on a star:
+instrength and outstrength against (n-1) x T (one node receives, or
+sends, everything; (n-2) x T as for strength when no edge is
+directed), strength against (n-2) x T. For any other
 numeric field there is no known maximum, so it divides by
 (n - 1) x (max - min), the observed range (says so when it does).
 
@@ -12938,7 +13010,7 @@ Built-in edge fields:
 | `arc` | DOUBLE | 0.0 |
 
 Computed node fields (calculated the first time they are used, by name or
-as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
+as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `instrength`, `outstrength`, `wbetweenness`, `wcloseness`, `stress`, `subgraph_centrality`, `laplacian_centrality`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
 
 ## Gython syntax
 
