@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (293)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (295)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -644,6 +644,9 @@ first step of that level (basic, intermediate, advanced).
 
 The share of all possible node pairs that are linked: linked pairs
 divided by n(n-1)/2 (parallel edges count once, self-loops not at all).
+Direction counts: when any edge is directed, linked ordered pairs
+divided by n(n-1), an undirected edge linking both ways (so a -> b
+alone is 1/2 of the pair, a -> b plus b -> a all of it).
 
 ### `densityMap(weight=None, radius=None, levels=4, palette='Blues', heat=True, lines=True, opacity=0.6)`
 
@@ -993,6 +996,19 @@ log=true, fit=true) draws the fit.
 ### `floatRange(a, b, inc)`
 
 Like range() but for floats.
+
+### `flowCentrality(chain, outcome=None, success=True, name='flow')`
+
+flowCentrality(chain) stores in flow each node's share of the chains
+(edges grouped by the edge field chain, e.g. possession) it takes part
+in as passer or receiver (Duch, Waitzman & Amaral 2010), and returns
+the field. outcome= an edge field counts only the chains in which some
+edge's outcome matches success: true (default) means any true-ish
+value, a list any of its values, anything else that value.
+    flowCentrality(possession)
+    flowCentrality(possession, outcome=shot)              # chains ending in a shot
+    flowCentrality(possession, outcome=result, success=["goal", "saved"])
+name= another field.
 
 ### `focusLayout(node, group=None, shrink=10, length=50)`
 
@@ -2197,7 +2213,8 @@ nodeAnova(y, group) asks whether the node field y differs between
 the groups of a field (one-way analysis of variance), e.g.
 nodeAnova(betweenness, dept). The F statistic's p-value comes from
 shuffling y among the nodes. Returns the group means, the share of
-variance the groups explain (r2) and {"F", "nullMean", "range95",
+variance the groups explain (r2, also as eta2, the name in
+sport and psychology papers) and {"F", "nullMean", "range95",
 "p", "permutations"}.
 
 ### `nodeData(*args)`
@@ -2288,6 +2305,20 @@ reached in `risk` (name=...), charts the final sizes (hover a bar to see
 where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
+
+### `passMotifs(chain, order, length=3, show=True)`
+
+passMotifs(chain, order) counts the patterns of `length` consecutive
+edges (3 by default) inside each chain: the edges of a chain (grouped
+by the edge field chain, e.g. possession) are put in order of the edge
+field order (e.g. seq), and every run of length edges is labelled by
+who appears first: A passes to B, then for three passes B -> A -> B is
+ABAB, B -> A -> C ABAC, B -> C -> A ABCA, B -> C -> B ABCB and
+B -> C -> D ABCD (Gyarmati, Kwak & Rodriguez 2014). An edge whose
+source is not the previous edge's target breaks the run (the ball was
+lost or the log has a gap), so no pattern spans it. Prints the counts
+and shares (show=false: quietly) and returns {pattern: count}.
+    passMotifs(possession, seq)
 
 ### `pathEdges(path)`
 
@@ -3503,9 +3534,11 @@ FilterFromFile). Says how many listed names matched no node.
 
 weightedBridging() is bridging centrality for weighted networks: a
 strong tie (big weight) counts as a short one (distance 1/weight), so
-shortest paths prefer strong ties. Stores the weighted betweenness in
-`wbetweenness` and weighted betweenness x bridging_coef in `wbridging`
-(or name=...). Edges with weight 0 or less are left out.
+shortest paths prefer strong ties. Stores weighted betweenness (raw,
+direction ignored) x bridging_coef in `wbridging` (or name=...). Edges
+with weight 0 or less are left out. The weighted betweenness on its
+own is the computed field `wbetweenness` (normalised, following
+direction).
 
 ## More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities
 
@@ -3975,7 +4008,11 @@ through one node; 0: every node equally central (a cycle).
     centralization(betweenness)
     centralization(closeness)
     centralization(eigenvector)
-indegree and outdegree use the directed maximum (n-1)^2. For any other
+indegree and outdegree use the directed maximum (n-1)^2. Weighted
+degree is measured against the same total weight T on a star:
+instrength and outstrength against (n-1) x T (one node receives, or
+sends, everything; (n-2) x T as for strength when no edge is
+directed), strength against (n-2) x T. For any other
 numeric field there is no known maximum, so it divides by
 (n - 1) x (max - min), the observed range (says so when it does).
 
@@ -8318,7 +8355,7 @@ Built-in edge fields:
 | `arc` | DOUBLE | 0.0 |
 
 Computed node fields (calculated the first time they are used, by name or
-as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
+as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `instrength`, `outstrength`, `wbetweenness`, `wcloseness`, `stress`, `subgraph_centrality`, `laplacian_centrality`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
 
 ## Gython syntax
 

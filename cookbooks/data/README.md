@@ -95,3 +95,13 @@ None of these files states a licence; they are widely redistributed for research
 | file | source | notes |
 |---|---|---|
 | `1ubq.pdb` | RCSB Protein Data Bank entry 1UBQ: S. Vijay-Kumar, C. E. Bugg and W. J. Cook, "Structure of ubiquitin refined at 1.8 Å resolution", *J. Mol. Biol.* 194, 531–544 (1987). PDB data are CC0 | human ubiquitin, 76 residues; open with `makeFromPDB("1ubq.pdb")` |
+
+## Sports
+
+| file | source | notes |
+|---|---|---|
+| `france-passes.csv`, `france-players.csv` | Wyscout soccer-logs: L. Pappalardo et al., "A public data set of spatio-temporal match events in soccer competitions", *Scientific Data* 6:236 (2019), CC BY 4.0, figshare doi:10.6084/m9.figshare.c.4415000 | France's accurate passes at the 2018 World Cup (7 matches). Changed: Wyscout doesn't record receivers, so the receiver is the next France player on the ball in the same possession; possessions are cut at opponent events other than duels. Players' average positions are from their events. |
+| `premier-league-2017-18.csv` | the same dataset, CC BY 4.0 | the 380 results of the 2017/18 Premier League |
+| `pitch.svg` | drawn for the cookbooks | a 105 × 68 m pitch at 10 px per metre |
+
+Regenerate with `make_sports.py` (downloads about 80 MB from figshare).

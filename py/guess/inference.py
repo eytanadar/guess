@@ -401,7 +401,8 @@ def install(session):
         the groups of a field (one-way analysis of variance), e.g.
         nodeAnova(betweenness, dept). The F statistic's p-value comes from
         shuffling y among the nodes. Returns the group means, the share of
-        variance the groups explain (r2) and {"F", "nullMean", "range95",
+        variance the groups explain (r2, also as eta2, the name in
+        sport and psychology papers) and {"F", "nullMean", "range95",
         "p", "permutations"}."""
         k = count(permutations)
         fs, yv, keys, lab = groups_of(y, group, "nodeAnova")
@@ -419,6 +420,7 @@ def install(session):
         tss = ((yv - yv.mean()) ** 2).sum()
         out = {"means": {kk: round(float(m), 4) for kk, m in zip(keys, means)},
                "r2": round(float((sizes * (means - yv.mean()) ** 2).sum() / tss) if tss else 0.0, 4)}
+        out["eta2"] = out["r2"]
         out.update(_result("F", stat(yv), [stat(yv[p]) for p in perms(n, k, seed)], k, greater=True))
         print(f"{fs[0].name} by {fs[1].name}: F = {out['F']}, r2 = {out['r2']}, p = {out['p']} ({k} permutations)")
         return out

@@ -106,7 +106,7 @@ def test_weighted_bridging_uses_inverse_weights(s):
     for a, b, d in G.edges(data=True):
         H.add_edge(a, b, dist=1 / d["weight"])
     btw = nx.betweenness_centrality(H, weight="dist", normalized=False)
-    assert ev(s, "n0.wbetweenness") == pytest.approx(btw[0])
+    assert ev(s, "n0.wbetweenness") == pytest.approx(btw[0] / (33 * 32 / 2))     # the computed field, normalised
     assert ev(s, "n0.wbridging") == pytest.approx(btw[0] * ev(s, "n0.bridging_coef"))
     assert "highest weighted bridging" in said
     run(s, "undo()")

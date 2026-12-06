@@ -7,7 +7,11 @@ editing the graph):
     pagerank, hub, authority, eigenvector     link analysis (numpy; no scipy)
     closeness, harmonic, eccentricity         hop distances, ignoring direction
     clustering, triangles, coreness           local structure
-    strength                                  weighted degree (sum of weights)
+    strength, instrength, outstrength         weighted degree (sum of weights; in/out follow direction)
+    wbetweenness, wcloseness                  betweenness, closeness with length 1/weight (strong ties short)
+    stress                                    shortest paths through the node (Shimbel)
+    subgraph_centrality                       Estrada: closed walks through the node
+    laplacian_centrality                      Laplacian centrality (Qi et al.): energy lost without it
     component, strongcomponent                component index (0 = largest)
 
 Commands: louvainClusters, modularity, diameter, radius, averagePathLength,
@@ -22,7 +26,7 @@ import numpy as np
 from . import colors, igr
 from .algorithms import _betweenness_edges, _betweenness_nodes, _nx, to_networkx
 from .provenance import describe, sparkline
-from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of, linked_pairs
+from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, density_of, elements_of
 
 # --------------------------------------------------------------------------
 # arrays
@@ -215,6 +219,100 @@ def _strength(graph):
     return out
 
 
+def _dir_strength(graph, incoming):
+    """In- or out-strength: weights of the edges arriving at / leaving each
+    node; an undirected edge counts both ways (as getInEdges/getOutEdges)."""
+    out = {n: 0.0 for n in graph._nodes_list()}
+    for e in graph._edges_list():
+        w = _weight(e)
+        out[e._n2 if incoming else e._n1] += w
+        if not e._directed and e._n1 is not e._n2:
+            out[e._n1 if incoming else e._n2] += w
+    return out
+
+
+def _distance_graph(graph):
+    """networkx graph whose edge attribute dist is 1/weight, so strong ties are
+    short (passing and communication networks). Parallel edges add up; edges
+    with weight <= 0 are no tie."""
+    nx = _nx()
+    edges = graph._edges_list()
+    directed = any(e._directed for e in edges)
+    G = nx.DiGraph() if directed else nx.Graph()
+    G.add_nodes_from(graph._nodes_list())
+    for e in edges:
+        w = _weight(e)
+        if w <= 0 or e._n1 is e._n2:
+            continue
+        for a, b in [(e._n1, e._n2)] + ([(e._n2, e._n1)] if directed and not e._directed else []):
+            G.add_edge(a, b, w=G.get_edge_data(a, b, {}).get("w", 0.0) + w)
+    for _a, _b, d in G.edges(data=True):
+        d["dist"] = 1.0 / d["w"]
+    return G
+
+
+def _wbetweenness(graph):
+    return _nx().betweenness_centrality(_distance_graph(graph), weight="dist")
+
+
+def _wcloseness(graph):
+    return _nx().closeness_centrality(_distance_graph(graph), distance="dist")
+
+
+def _stress(graph):
+    """Shimbel's stress: how many shortest paths (hops, following direction)
+    between other nodes pass through each node; each unordered pair counted
+    once in an undirected graph."""
+    G = to_networkx(graph)
+    stress = dict.fromkeys(G, 0)
+    for s in G:
+        sigma, dist, order, preds = {s: 1}, {s: 0}, [s], {s: []}
+        for v in order:                      # BFS; order grows while we walk it
+            for w in G.successors(v) if G.is_directed() else G.neighbors(v):
+                if w not in dist:
+                    dist[w], sigma[w], preds[w] = dist[v] + 1, 0, []
+                    order.append(w)
+                if dist[w] == dist[v] + 1:
+                    sigma[w] += sigma[v]
+                    preds[w].append(v)
+        below = dict.fromkeys(order, 0)      # shortest paths from v to the nodes after it
+        for w in reversed(order):
+            for v in preds[w]:
+                below[v] += 1 + below[w]
+            if w is not s:
+                stress[w] += sigma[w] * below[w]
+    half = 1 if G.is_directed() else 2
+    return {v: x // half for v, x in stress.items()}, INT
+
+
+def _subgraph_centrality(graph):
+    nx = _nx()
+    G = to_networkx(graph, directed=False)
+    G.remove_edges_from(list(nx.selfloop_edges(G)))
+    return nx.subgraph_centrality(G)
+
+
+def _laplacian(graph):
+    """Laplacian centrality (Qi et al. 2012): the share of the graph's
+    Laplacian energy, sum of d_i^2 + sum over ordered pairs of w_ij^2, lost
+    when the node is removed. Weighted (parallel edges add up), direction
+    ignored. numpy only, as networkx's version needs scipy."""
+    nodes = graph._nodes_list()
+    idx = {n: i for i, n in enumerate(nodes)}
+    W = np.zeros((len(nodes), len(nodes)))
+    for e in graph._edges_list():
+        if e._n1 is not e._n2:
+            a, b = idx[e._n1], idx[e._n2]
+            W[a, b] += _weight(e)
+            W[b, a] = W[a, b]
+    d, W2 = W.sum(1), W ** 2
+    energy = (d ** 2).sum() + W2.sum()
+    # energy without node v: its neighbours lose w_iv from their degree, and its pairs vanish
+    rest = (d ** 2).sum() - 2 * (W @ d) + W2.sum(0) - d ** 2 + W2.sum() - 2 * W2.sum(0)
+    drop = (energy - rest) / energy if energy else np.zeros(len(nodes))
+    return dict(zip(nodes, drop.tolist()))
+
+
 def _components(graph, strong=False):
     if igr.module():
         return igr.components(graph, strong), INT
@@ -284,6 +382,13 @@ LAZY = {
     "triangles": _triangles,
     "coreness": _coreness,
     "strength": _strength,
+    "instrength": lambda g: _dir_strength(g, True),
+    "outstrength": lambda g: _dir_strength(g, False),
+    "wbetweenness": _wbetweenness,
+    "wcloseness": _wcloseness,
+    "stress": _stress,
+    "subgraph_centrality": _subgraph_centrality,
+    "laplacian_centrality": _laplacian,
     "component": _components,
     "strongcomponent": lambda g: _components(g, strong=True),
     "betweenness": _betweenness_nodes,
@@ -449,7 +554,7 @@ def install(session):
         lines = [
             f"nodes            {nn}",
             f"edges            {ne}" + (f" ({directed} directed)" if directed else ""),
-            f"density          {(linked_pairs(g._edges_list()) / (nn * (nn - 1) / 2) if nn > 1 else 0):.4f}",
+            f"density          {density_of(g._edges_list(), nn):.4f}",
             f"average degree   {(2 * ne / nn if nn else 0):.3f}",
             f"degrees          {sparkline([len(n._inc) for n in g._nodes_list()])} (0 to {max((len(n._inc) for n in g._nodes_list()), default=0)})",
             f"components       {ncomp} (largest {giant} nodes)",

@@ -183,6 +183,8 @@ class Session:
         morelayouts.install(self)
         webexport.install(self)
         mathtools.install(self)
+        from . import sequences                        # event logs: flow centrality, pass motifs
+        sequences.install(self)
         layoutquality.install(self)
         bigangle.install(self)
         roles.install(self)
@@ -477,9 +479,17 @@ class Session:
     def on_field_added(self, field):
         if field.kind == EDGE and field.name in self.graph.node_schema:
             return  # node field wins; use Edge.<name>
-        if self._builtin_name(field.name) or keyword.iskeyword(field.name):
+        name, ns = field.name, "Node" if field.kind == NODE else "Edge"
+        cur = self.system.get(name)
+        hidden = ("the command " + name + "()" if cur is not None and cur[1] == "command"
+                  else "Python's " + name + "()" if self._builtin_name(name) else None)
+        if hidden:
+            # bare `match` / `round` means the command/builtin, so a data column of that name would be silently out of reach
+            self.emit({"type": "text", "text": f"note: the field {name} is hidden by {hidden}: use {ns}.{name} "
+                                               f"(or {ns[0].lower()}.{name}, g.{ns.lower()}s.{name}), or rename the column\n"})
+        if self._builtin_name(name) or keyword.iskeyword(name):
             return  # a field called type, id or class: use Node.type, n.type, Node.class_
-        self._bind(field.name, field, kind="field")
+        self._bind(name, field, kind="field")
 
     def _restore_system(self):
         for name, (obj, _kind) in self.system.items():

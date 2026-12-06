@@ -161,7 +161,11 @@ def install(session):
             centralization(betweenness)
             centralization(closeness)
             centralization(eigenvector)
-        indegree and outdegree use the directed maximum (n-1)^2. For any other
+        indegree and outdegree use the directed maximum (n-1)^2. Weighted
+        degree is measured against the same total weight T on a star:
+        instrength and outstrength against (n-1) x T (one node receives, or
+        sends, everything; (n-2) x T as for strength when no edge is
+        directed), strength against (n-2) x T. For any other
         numeric field there is no known maximum, so it divides by
         (n - 1) x (max - min), the observed range (says so when it does)."""
         gr = g()
@@ -180,13 +184,17 @@ def install(session):
                 # raw betweenness: the star centre lies on all (n-1)(n-2)/2 pairs (twice that directed)
                 "betweenness": (n - 1) ** 2 * (n - 2) / (1 if directed else 2),
                 "closeness": (n - 1) * (n - 2) / (2 * n - 3),
-                "eigenvector": (n - 1 - math.sqrt(n - 1)) / math.sqrt(2)}.get(f.name)
+                "eigenvector": (n - 1 - math.sqrt(n - 1)) / math.sqrt(2),
+                # T = total edge weight: sum(x) for in/out strength, sum(x)/2 for strength (each edge counts twice)
+                "instrength": (n - 1 if directed else (n - 2) / 2) * x.sum(),
+                "outstrength": (n - 1 if directed else (n - 2) / 2) * x.sum(),
+                "strength": (n - 2) / 2 * x.sum()}.get(f.name)
         spread = float((x.max() - x).sum())
         if star is None:
             rng = float(x.max() - x.min())
             print(f"{f.name} has no known maximum: divided by (n - 1) x its observed range")
             return spread / ((n - 1) * rng) if rng > 0 else 0.0
-        return spread / star
+        return spread / star if star else 0.0
 
     @cmd
     def reachCentrality(k=2, mode="out", name="reach"):

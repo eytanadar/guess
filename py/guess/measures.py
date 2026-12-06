@@ -250,9 +250,11 @@ def install(session):
     def weightedBridging(weight="weight", name="wbridging"):
         """weightedBridging() is bridging centrality for weighted networks: a
         strong tie (big weight) counts as a short one (distance 1/weight), so
-        shortest paths prefer strong ties. Stores the weighted betweenness in
-        `wbetweenness` and weighted betweenness x bridging_coef in `wbridging`
-        (or name=...). Edges with weight 0 or less are left out."""
+        shortest paths prefer strong ties. Stores weighted betweenness (raw,
+        direction ignored) x bridging_coef in `wbridging` (or name=...). Edges
+        with weight 0 or less are left out. The weighted betweenness on its
+        own is the computed field `wbetweenness` (normalised, following
+        direction)."""
         nx = _nx()
         g = gr()
         wf = None if weight == "weight" else field_of(weight, (EDGE,), "weightedBridging")
@@ -273,10 +275,8 @@ def install(session):
             G.add_edge(e._n1, e._n2, dist=d)
         btw = nx.betweenness_centrality(G, weight="dist", normalized=False)
         bc = _bridging_coef(g)
-        fb = g.addNodeField("wbetweenness", DOUBLE, 0.0)
         fw = g.addNodeField(str(name), DOUBLE, 0.0)
         for v in g._nodes_list():
-            fb.set(v, float(btw.get(v, 0.0)))
             fw.set(v, float(btw.get(v, 0.0)) * bc[v])
         top = max(g._nodes_list(), key=lambda v: fw.get(v), default=None)
         if top is not None:

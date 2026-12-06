@@ -526,10 +526,12 @@ def install(session):
     @cmd
     def density():
         """The share of all possible node pairs that are linked: linked pairs
-        divided by n(n-1)/2 (parallel edges count once, self-loops not at all)."""
-        from .model import linked_pairs
-        n = len(g._nodes)
-        return 0.0 if n < 2 else linked_pairs(g._edges_list()) / (n * (n - 1) / 2)
+        divided by n(n-1)/2 (parallel edges count once, self-loops not at all).
+        Direction counts: when any edge is directed, linked ordered pairs
+        divided by n(n-1), an undirected edge linking both ways (so a -> b
+        alone is 1/2 of the pair, a -> b plus b -> a all of it)."""
+        from .model import density_of
+        return density_of(g._edges_list(), len(g._nodes))
 
     # ---- grouping --------------------------------------------------------------
     def _seq_field(d, what):

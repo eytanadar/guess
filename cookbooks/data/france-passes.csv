@@ -1,0 +1,2468 @@
+game,opponent,stage,half,minute,possession,seq,Source,Target,end,x1,y1,x2,y2
+1,Australia,group,1,0,1,1,C. Tolisso,B. Pavard,lost,41.0,59.8,33.6,67.3
+1,Australia,group,1,0,2,1,C. Tolisso,R. Varane,lost,43.1,56.4,34.6,44.9
+1,Australia,group,1,0,3,1,C. Tolisso,B. Pavard,shot,32.6,54.4,12.6,59.8
+1,Australia,group,1,0,3,2,B. Pavard,H. Lloris,shot,12.6,59.8,9.5,42.2
+1,Australia,group,1,0,3,3,H. Lloris,P. Pogba,shot,9.5,42.2,32.6,40.1
+1,Australia,group,1,0,3,4,H. Lloris,R. Varane,shot,10.5,30.6,31.5,57.1
+1,Australia,group,1,0,3,5,R. Varane,B. Pavard,shot,31.5,57.1,36.8,65.3
+1,Australia,group,1,0,3,6,B. Pavard,H. Lloris,shot,36.8,65.3,13.7,36.7
+1,Australia,group,1,0,3,7,H. Lloris,S. Umtiti,shot,13.7,36.7,27.3,18.4
+1,Australia,group,1,1,3,8,S. Umtiti,P. Pogba,shot,38.9,14.3,43.1,7.5
+1,Australia,group,1,1,3,9,P. Pogba,S. Umtiti,shot,43.1,7.5,38.9,17.7
+1,Australia,group,1,1,3,10,S. Umtiti,R. Varane,shot,38.9,17.7,43.1,51.7
+1,Australia,group,1,1,3,11,R. Varane,B. Pavard,shot,43.1,51.7,59.9,66.0
+1,Australia,group,1,1,3,12,B. Pavard,A. Griezmann,shot,59.9,66.0,66.2,67.3
+1,Australia,group,1,1,3,13,A. Griezmann,B. Pavard,shot,66.2,67.3,57.8,66.6
+1,Australia,group,1,1,3,14,B. Pavard,C. Tolisso,shot,57.8,66.6,58.8,60.5
+1,Australia,group,1,1,3,15,C. Tolisso,N. Kanté,shot,45.1,61.2,55.7,55.1
+1,Australia,group,1,1,3,16,N. Kanté,B. Pavard,shot,55.7,55.1,62.0,66.6
+1,Australia,group,1,1,3,17,B. Pavard,K. Mbappé,shot,62.0,66.6,99.8,47.6
+1,Australia,group,1,2,4,1,P. Pogba,L. Hernández,lost,95.5,8.2,95.5,7.5
+1,Australia,group,1,2,4,2,L. Hernández,O. Dembélé,lost,87.2,4.1,77.7,2.7
+1,Australia,group,1,2,4,3,O. Dembélé,R. Varane,lost,77.7,2.7,65.1,34.7
+1,Australia,group,1,2,4,4,R. Varane,C. Tolisso,lost,65.1,34.7,65.1,24.5
+1,Australia,group,1,2,4,5,C. Tolisso,S. Umtiti,lost,65.1,24.5,60.9,10.9
+1,Australia,group,1,2,4,6,S. Umtiti,K. Mbappé,lost,60.9,10.9,84.0,15.6
+1,Australia,group,1,2,5,1,R. Varane,B. Pavard,lost,46.2,41.5,63.0,66.0
+1,Australia,group,1,2,5,2,B. Pavard,C. Tolisso,lost,63.0,66.0,63.0,51.7
+1,Australia,group,1,2,5,3,C. Tolisso,L. Hernández,lost,63.0,51.7,76.7,4.8
+1,Australia,group,1,2,5,4,L. Hernández,O. Dembélé,lost,76.7,4.8,64.0,19.7
+1,Australia,group,1,2,5,5,O. Dembélé,C. Tolisso,lost,64.0,19.7,66.2,38.1
+1,Australia,group,1,2,5,6,C. Tolisso,B. Pavard,lost,66.2,38.1,79.8,67.3
+1,Australia,group,1,2,5,7,B. Pavard,C. Tolisso,lost,69.3,61.2,59.9,47.6
+1,Australia,group,1,3,5,8,C. Tolisso,N. Kanté,lost,59.9,47.6,55.7,29.9
+1,Australia,group,1,3,5,9,N. Kanté,S. Umtiti,lost,55.7,29.9,60.9,10.9
+1,Australia,group,1,3,5,10,S. Umtiti,K. Mbappé,lost,60.9,10.9,81.9,25.2
+1,Australia,group,1,4,6,1,C. Tolisso,B. Pavard,lost,37.8,66.6,46.2,63.9
+1,Australia,group,1,5,7,1,O. Dembélé,S. Umtiti,lost,30.5,32.0,34.6,33.3
+1,Australia,group,1,5,7,2,S. Umtiti,K. Mbappé,lost,14.7,29.2,47.2,24.5
+1,Australia,group,1,5,7,3,K. Mbappé,O. Dembélé,lost,47.2,24.5,73.5,2.0
+1,Australia,group,1,5,8,1,P. Pogba,A. Griezmann,shot,83.0,22.4,81.9,34.0
+1,Australia,group,1,5,9,1,S. Umtiti,P. Pogba,lost,44.1,16.3,46.2,15.6
+1,Australia,group,1,6,9,2,P. Pogba,N. Kanté,lost,46.2,15.6,39.9,29.9
+1,Australia,group,1,6,9,3,N. Kanté,B. Pavard,lost,39.9,29.9,48.3,61.2
+1,Australia,group,1,6,9,4,B. Pavard,A. Griezmann,lost,48.3,61.2,55.7,66.0
+1,Australia,group,1,6,10,1,R. Varane,S. Umtiti,lost,39.9,52.4,48.3,16.3
+1,Australia,group,1,6,10,2,S. Umtiti,L. Hernández,lost,48.3,16.3,78.8,2.7
+1,Australia,group,1,6,10,3,L. Hernández,P. Pogba,lost,78.8,2.7,65.1,9.5
+1,Australia,group,1,6,10,4,P. Pogba,R. Varane,lost,65.1,9.5,38.9,36.7
+1,Australia,group,1,6,10,5,R. Varane,S. Umtiti,lost,38.9,36.7,44.1,8.2
+1,Australia,group,1,6,11,1,N. Kanté,R. Varane,lost,55.7,25.2,51.5,42.2
+1,Australia,group,1,6,11,2,R. Varane,B. Pavard,lost,51.5,42.2,64.0,65.3
+1,Australia,group,1,6,11,3,B. Pavard,C. Tolisso,lost,64.0,65.3,64.0,53.7
+1,Australia,group,1,6,11,4,C. Tolisso,P. Pogba,lost,64.0,53.7,70.4,37.4
+1,Australia,group,1,6,11,5,P. Pogba,L. Hernández,lost,70.4,37.4,81.9,9.5
+1,Australia,group,1,8,12,1,B. Pavard,R. Varane,lost,27.3,40.8,26.2,31.3
+1,Australia,group,1,8,12,2,R. Varane,H. Lloris,lost,26.2,31.3,10.5,38.8
+1,Australia,group,1,8,12,3,H. Lloris,B. Pavard,lost,10.5,38.8,30.5,66.6
+1,Australia,group,1,9,12,4,R. Varane,S. Umtiti,lost,13.7,47.6,26.2,13.6
+1,Australia,group,1,9,12,5,S. Umtiti,L. Hernández,lost,26.2,13.6,39.9,4.8
+1,Australia,group,1,9,12,6,L. Hernández,P. Pogba,lost,37.8,2.7,37.8,10.9
+1,Australia,group,1,9,12,7,P. Pogba,L. Hernández,lost,37.8,10.9,37.8,2.7
+1,Australia,group,1,9,12,8,L. Hernández,S. Umtiti,lost,37.8,2.7,29.4,12.9
+1,Australia,group,1,9,12,9,S. Umtiti,N. Kanté,lost,29.4,12.9,34.6,35.4
+1,Australia,group,1,9,12,10,N. Kanté,R. Varane,lost,34.6,35.4,52.5,56.4
+1,Australia,group,1,9,12,11,R. Varane,A. Griezmann,lost,52.5,56.4,77.7,51.0
+1,Australia,group,1,10,13,1,R. Varane,B. Pavard,lost,23.1,53.7,26.2,62.6
+1,Australia,group,1,10,13,2,B. Pavard,N. Kanté,lost,26.2,62.6,27.3,57.8
+1,Australia,group,1,10,13,3,N. Kanté,B. Pavard,lost,27.3,57.8,33.6,65.3
+1,Australia,group,1,10,13,4,B. Pavard,O. Dembélé,lost,33.6,65.3,55.7,48.3
+1,Australia,group,1,12,14,1,S. Umtiti,N. Kanté,lost,7.4,12.2,21.0,29.2
+1,Australia,group,1,12,14,2,N. Kanté,C. Tolisso,lost,21.0,29.2,39.9,46.2
+1,Australia,group,1,12,14,3,C. Tolisso,P. Pogba,lost,39.9,46.2,46.2,18.4
+1,Australia,group,1,12,14,4,P. Pogba,L. Hernández,lost,46.2,18.4,74.5,10.9
+1,Australia,group,1,13,15,1,B. Pavard,P. Pogba,lost,67.2,67.3,70.4,65.3
+1,Australia,group,1,13,15,2,P. Pogba,C. Tolisso,lost,68.2,63.2,72.5,63.9
+1,Australia,group,1,14,16,1,S. Umtiti,P. Pogba,lost,57.8,15.6,66.2,19.0
+1,Australia,group,1,17,17,1,R. Varane,S. Umtiti,lost,33.6,52.4,39.9,19.0
+1,Australia,group,1,18,17,2,S. Umtiti,O. Dembélé,lost,39.9,19.0,68.2,23.8
+1,Australia,group,1,18,18,1,H. Lloris,R. Varane,lost,4.2,22.4,23.1,54.4
+1,Australia,group,1,18,18,2,R. Varane,B. Pavard,lost,23.1,54.4,46.2,66.6
+1,Australia,group,1,19,19,1,B. Pavard,H. Lloris,lost,16.8,54.4,3.2,37.4
+1,Australia,group,1,19,19,2,H. Lloris,C. Tolisso,lost,3.2,37.4,28.4,65.3
+1,Australia,group,1,19,20,1,C. Tolisso,R. Varane,lost,44.1,55.8,37.8,59.8
+1,Australia,group,1,19,20,2,R. Varane,C. Tolisso,lost,37.8,59.8,46.2,55.1
+1,Australia,group,1,19,20,3,C. Tolisso,S. Umtiti,lost,46.2,55.1,43.1,13.6
+1,Australia,group,1,19,20,4,S. Umtiti,P. Pogba,lost,43.1,13.6,56.7,14.3
+1,Australia,group,1,20,20,5,P. Pogba,L. Hernández,lost,56.7,14.3,67.2,2.0
+1,Australia,group,1,20,20,6,L. Hernández,O. Dembélé,lost,67.2,2.0,84.0,2.7
+1,Australia,group,1,20,20,7,O. Dembélé,L. Hernández,lost,84.0,2.7,77.7,4.1
+1,Australia,group,1,20,20,8,L. Hernández,O. Dembélé,lost,77.7,4.1,79.8,5.4
+1,Australia,group,1,20,21,1,R. Varane,S. Umtiti,lost,49.4,14.3,42.0,8.8
+1,Australia,group,1,20,21,2,S. Umtiti,H. Lloris,lost,42.0,8.8,21.0,29.2
+1,Australia,group,1,20,21,3,H. Lloris,B. Pavard,lost,21.0,29.2,59.9,66.0
+1,Australia,group,1,20,21,4,B. Pavard,A. Griezmann,lost,59.9,66.0,83.0,64.6
+1,Australia,group,1,22,22,1,S. Umtiti,L. Hernández,lost,25.2,9.5,28.4,2.7
+1,Australia,group,1,23,23,1,H. Lloris,R. Varane,lost,17.9,23.1,29.4,53.0
+1,Australia,group,1,23,23,2,R. Varane,B. Pavard,lost,29.4,53.0,46.2,64.6
+1,Australia,group,1,23,23,3,B. Pavard,C. Tolisso,lost,46.2,64.6,50.4,55.8
+1,Australia,group,1,23,23,4,C. Tolisso,S. Umtiti,lost,50.4,55.8,44.1,16.3
+1,Australia,group,1,23,23,5,S. Umtiti,P. Pogba,lost,44.1,16.3,51.5,10.2
+1,Australia,group,1,23,23,6,P. Pogba,S. Umtiti,lost,51.5,10.2,44.1,20.4
+1,Australia,group,1,23,23,7,S. Umtiti,C. Tolisso,lost,44.1,20.4,58.8,52.4
+1,Australia,group,1,23,23,8,C. Tolisso,B. Pavard,lost,58.8,52.4,73.5,66.0
+1,Australia,group,1,23,23,9,B. Pavard,A. Griezmann,lost,73.5,66.0,76.7,59.8
+1,Australia,group,1,23,24,1,N. Kanté,O. Dembélé,lost,57.8,60.5,70.4,40.1
+1,Australia,group,1,24,25,1,N. Kanté,B. Pavard,lost,59.9,59.2,60.9,66.6
+1,Australia,group,1,24,25,2,B. Pavard,C. Tolisso,lost,60.9,66.6,63.0,51.0
+1,Australia,group,1,24,25,3,C. Tolisso,P. Pogba,lost,63.0,51.0,66.2,34.7
+1,Australia,group,1,24,25,4,P. Pogba,B. Pavard,lost,66.2,34.7,92.4,53.0
+1,Australia,group,1,24,26,1,R. Varane,N. Kanté,lost,43.1,51.0,59.9,59.2
+1,Australia,group,1,24,26,2,N. Kanté,C. Tolisso,lost,59.9,59.2,42.0,64.6
+1,Australia,group,1,24,27,1,S. Umtiti,P. Pogba,lost,33.6,32.0,57.8,13.6
+1,Australia,group,1,24,27,2,P. Pogba,L. Hernández,lost,57.8,13.6,70.4,2.0
+1,Australia,group,1,25,27,3,L. Hernández,O. Dembélé,lost,70.4,2.0,73.5,7.5
+1,Australia,group,1,25,27,4,O. Dembélé,P. Pogba,lost,73.5,7.5,59.9,5.4
+1,Australia,group,1,25,27,5,P. Pogba,S. Umtiti,lost,59.9,5.4,50.4,17.0
+1,Australia,group,1,25,27,6,S. Umtiti,C. Tolisso,lost,50.4,17.0,58.8,49.6
+1,Australia,group,1,25,27,7,C. Tolisso,K. Mbappé,lost,58.8,49.6,67.2,38.1
+1,Australia,group,1,25,27,8,K. Mbappé,P. Pogba,lost,67.2,38.1,63.0,16.3
+1,Australia,group,1,25,27,9,P. Pogba,O. Dembélé,lost,63.0,16.3,79.8,19.7
+1,Australia,group,1,25,27,10,O. Dembélé,K. Mbappé,lost,79.8,19.7,85.0,21.8
+1,Australia,group,1,25,28,1,S. Umtiti,R. Varane,lost,25.2,5.4,23.1,46.2
+1,Australia,group,1,25,28,2,R. Varane,N. Kanté,lost,23.1,46.2,33.6,26.5
+1,Australia,group,1,25,28,3,N. Kanté,L. Hernández,lost,33.6,26.5,50.4,3.4
+1,Australia,group,1,25,28,4,L. Hernández,P. Pogba,lost,50.4,3.4,56.7,12.2
+1,Australia,group,1,25,28,5,P. Pogba,S. Umtiti,lost,56.7,12.2,43.1,12.2
+1,Australia,group,1,25,28,6,S. Umtiti,N. Kanté,lost,43.1,12.2,38.9,34.0
+1,Australia,group,1,25,28,7,N. Kanté,R. Varane,lost,38.9,34.0,47.2,57.1
+1,Australia,group,1,25,28,8,R. Varane,A. Griezmann,lost,47.2,57.1,80.9,66.6
+1,Australia,group,1,26,29,1,R. Varane,H. Lloris,lost,29.4,51.0,4.2,36.7
+1,Australia,group,1,28,30,1,K. Mbappé,B. Pavard,lost,50.4,64.6,44.1,66.0
+1,Australia,group,1,28,30,2,B. Pavard,N. Kanté,lost,44.1,66.0,47.2,58.5
+1,Australia,group,1,28,30,3,N. Kanté,B. Pavard,lost,47.2,58.5,45.1,65.3
+1,Australia,group,1,28,30,4,B. Pavard,R. Varane,lost,45.1,65.3,33.6,46.2
+1,Australia,group,1,28,30,5,R. Varane,S. Umtiti,lost,33.6,46.2,39.9,13.6
+1,Australia,group,1,28,30,6,S. Umtiti,P. Pogba,lost,39.9,13.6,48.3,10.9
+1,Australia,group,1,28,30,7,P. Pogba,S. Umtiti,lost,48.3,10.9,43.1,12.9
+1,Australia,group,1,28,30,8,S. Umtiti,A. Griezmann,lost,43.1,12.9,93.5,6.8
+1,Australia,group,1,28,30,9,A. Griezmann,L. Hernández,lost,93.5,6.8,90.3,8.8
+1,Australia,group,1,29,31,1,N. Kanté,A. Griezmann,lost,21.0,23.1,38.9,3.4
+1,Australia,group,1,29,31,2,A. Griezmann,C. Tolisso,lost,38.9,3.4,45.1,40.8
+1,Australia,group,1,29,31,3,C. Tolisso,P. Pogba,lost,45.1,40.8,44.1,26.5
+1,Australia,group,1,29,31,4,P. Pogba,B. Pavard,lost,44.1,26.5,48.3,60.5
+1,Australia,group,1,29,31,5,B. Pavard,K. Mbappé,lost,72.5,61.2,78.8,59.8
+1,Australia,group,1,30,32,1,C. Tolisso,A. Griezmann,lost,68.2,45.6,91.4,34.7
+1,Australia,group,1,30,33,1,P. Pogba,C. Tolisso,lost,75.6,15.6,72.5,42.2
+1,Australia,group,1,30,33,2,C. Tolisso,B. Pavard,lost,72.5,42.2,90.3,66.6
+1,Australia,group,1,30,33,3,B. Pavard,R. Varane,lost,90.3,66.6,74.5,61.9
+1,Australia,group,1,30,33,4,R. Varane,B. Pavard,lost,74.5,61.9,81.9,66.6
+1,Australia,group,1,30,33,5,B. Pavard,K. Mbappé,lost,81.9,66.6,95.5,63.9
+1,Australia,group,1,31,33,6,N. Kanté,K. Mbappé,lost,96.6,62.6,97.7,63.2
+1,Australia,group,1,31,34,1,R. Varane,B. Pavard,lost,57.8,60.5,60.9,67.3
+1,Australia,group,1,31,34,2,B. Pavard,C. Tolisso,lost,60.9,67.3,67.2,55.8
+1,Australia,group,1,31,34,3,N. Kanté,A. Griezmann,lost,59.9,52.4,68.2,42.2
+1,Australia,group,1,31,34,4,A. Griezmann,C. Tolisso,lost,68.2,42.2,76.7,49.0
+1,Australia,group,1,31,35,1,N. Kanté,P. Pogba,lost,48.3,9.5,44.1,12.2
+1,Australia,group,1,32,35,2,P. Pogba,C. Tolisso,lost,44.1,12.9,43.1,24.5
+1,Australia,group,1,32,35,3,C. Tolisso,R. Varane,lost,43.1,24.5,41.0,44.2
+1,Australia,group,1,32,35,4,R. Varane,B. Pavard,lost,41.0,44.2,51.5,64.6
+1,Australia,group,1,32,35,5,B. Pavard,A. Griezmann,lost,51.5,64.6,59.9,57.8
+1,Australia,group,1,32,35,6,A. Griezmann,N. Kanté,lost,59.9,57.8,48.3,34.7
+1,Australia,group,1,32,35,7,N. Kanté,P. Pogba,lost,48.3,34.7,62.0,25.2
+1,Australia,group,1,32,35,8,P. Pogba,C. Tolisso,lost,62.0,25.2,59.9,39.4
+1,Australia,group,1,32,35,9,C. Tolisso,B. Pavard,lost,59.9,39.4,83.0,63.9
+1,Australia,group,1,32,35,10,B. Pavard,C. Tolisso,lost,83.0,63.9,75.6,51.0
+1,Australia,group,1,32,35,11,C. Tolisso,P. Pogba,lost,75.6,51.0,78.8,40.8
+1,Australia,group,1,32,35,12,O. Dembélé,L. Hernández,lost,86.1,30.6,94.5,22.4
+1,Australia,group,1,33,36,1,P. Pogba,R. Varane,lost,56.7,30.6,42.0,36.7
+1,Australia,group,1,34,37,1,R. Varane,H. Lloris,lost,29.4,34.0,10.5,38.1
+1,Australia,group,1,34,37,2,H. Lloris,B. Pavard,lost,10.5,38.1,38.9,55.8
+1,Australia,group,1,34,37,3,B. Pavard,C. Tolisso,lost,38.9,55.8,46.2,54.4
+1,Australia,group,1,34,37,4,C. Tolisso,N. Kanté,lost,46.2,54.4,42.0,19.0
+1,Australia,group,1,34,37,5,N. Kanté,S. Umtiti,lost,42.0,19.0,49.4,12.2
+1,Australia,group,1,34,37,6,S. Umtiti,L. Hernández,lost,49.4,12.2,62.0,2.7
+1,Australia,group,1,34,37,7,L. Hernández,P. Pogba,lost,62.0,2.7,57.8,15.0
+1,Australia,group,1,34,37,8,P. Pogba,N. Kanté,lost,57.8,15.0,48.3,24.5
+1,Australia,group,1,34,37,9,N. Kanté,C. Tolisso,lost,48.3,24.5,54.6,40.1
+1,Australia,group,1,34,37,10,C. Tolisso,A. Griezmann,lost,54.6,40.1,72.5,40.1
+1,Australia,group,1,34,37,11,K. Mbappé,C. Tolisso,lost,75.6,38.1,73.5,47.6
+1,Australia,group,1,34,37,12,C. Tolisso,B. Pavard,lost,73.5,47.6,84.0,64.6
+1,Australia,group,1,34,37,13,B. Pavard,C. Tolisso,lost,84.0,64.6,76.7,57.8
+1,Australia,group,1,34,37,14,C. Tolisso,B. Pavard,lost,76.7,57.8,80.9,61.9
+1,Australia,group,1,35,37,15,B. Pavard,N. Kanté,lost,80.9,61.9,71.4,51.7
+1,Australia,group,1,35,37,16,N. Kanté,C. Tolisso,lost,71.4,51.7,66.2,55.8
+1,Australia,group,1,35,37,17,C. Tolisso,R. Varane,lost,66.2,55.8,59.9,51.7
+1,Australia,group,1,35,38,1,C. Tolisso,K. Mbappé,lost,73.5,15.6,79.8,13.6
+1,Australia,group,1,35,39,1,C. Tolisso,S. Umtiti,lost,73.5,2.7,55.7,15.0
+1,Australia,group,1,35,39,2,S. Umtiti,R. Varane,lost,55.7,15.0,59.9,46.9
+1,Australia,group,1,35,39,3,R. Varane,B. Pavard,lost,72.5,49.6,77.7,65.3
+1,Australia,group,1,36,39,4,B. Pavard,R. Varane,lost,77.7,65.3,64.0,52.4
+1,Australia,group,1,36,39,5,R. Varane,S. Umtiti,lost,64.0,52.4,51.5,22.4
+1,Australia,group,1,36,39,6,S. Umtiti,R. Varane,lost,51.5,22.4,53.6,51.7
+1,Australia,group,1,36,39,7,R. Varane,B. Pavard,lost,53.6,51.7,83.0,67.3
+1,Australia,group,1,37,40,1,R. Varane,B. Pavard,lost,32.6,45.6,46.2,58.5
+1,Australia,group,1,37,40,2,B. Pavard,O. Dembélé,lost,46.2,58.5,60.9,57.8
+1,Australia,group,1,39,41,1,L. Hernández,N. Kanté,lost,11.6,3.4,16.8,12.9
+1,Australia,group,1,39,41,2,N. Kanté,R. Varane,lost,29.4,32.0,30.5,49.0
+1,Australia,group,1,39,41,3,R. Varane,P. Pogba,lost,30.5,49.0,59.9,56.4
+1,Australia,group,1,39,41,4,P. Pogba,L. Hernández,lost,59.9,56.4,80.9,5.4
+1,Australia,group,1,39,41,5,L. Hernández,C. Tolisso,lost,80.9,5.4,76.7,12.2
+1,Australia,group,1,39,41,6,C. Tolisso,N. Kanté,lost,76.7,12.2,72.5,22.4
+1,Australia,group,1,39,41,7,N. Kanté,C. Tolisso,lost,72.5,22.4,70.4,6.8
+1,Australia,group,1,39,41,8,C. Tolisso,P. Pogba,lost,70.4,6.8,76.7,38.8
+1,Australia,group,1,41,42,1,O. Dembélé,N. Kanté,lost,46.2,53.7,37.8,44.9
+1,Australia,group,1,41,42,2,N. Kanté,L. Hernández,lost,37.8,44.9,41.0,5.4
+1,Australia,group,1,41,42,3,L. Hernández,C. Tolisso,lost,73.5,6.1,75.6,19.7
+1,Australia,group,1,41,42,4,C. Tolisso,A. Griezmann,lost,75.6,19.7,87.2,27.2
+1,Australia,group,1,41,42,5,A. Griezmann,C. Tolisso,lost,87.2,27.2,80.9,36.7
+1,Australia,group,1,41,43,1,S. Umtiti,N. Kanté,lost,29.4,40.8,42.0,46.9
+1,Australia,group,1,41,43,2,N. Kanté,C. Tolisso,lost,42.0,46.9,49.4,37.4
+1,Australia,group,1,41,43,3,C. Tolisso,L. Hernández,lost,49.4,37.4,60.9,8.8
+1,Australia,group,1,41,43,4,L. Hernández,K. Mbappé,lost,60.9,8.8,63.0,2.7
+1,Australia,group,1,41,43,5,K. Mbappé,C. Tolisso,lost,63.0,2.7,57.8,13.6
+1,Australia,group,1,41,43,6,C. Tolisso,L. Hernández,lost,57.8,13.6,59.9,3.4
+1,Australia,group,1,42,43,7,L. Hernández,C. Tolisso,lost,59.9,3.4,57.8,10.9
+1,Australia,group,1,42,43,8,C. Tolisso,N. Kanté,lost,57.8,10.9,56.7,22.4
+1,Australia,group,1,42,43,9,N. Kanté,S. Umtiti,lost,56.7,22.4,45.1,21.8
+1,Australia,group,1,42,43,10,S. Umtiti,R. Varane,lost,45.1,21.8,51.5,53.7
+1,Australia,group,1,42,43,11,R. Varane,B. Pavard,lost,51.5,53.7,77.7,67.3
+1,Australia,group,1,42,43,12,B. Pavard,O. Dembélé,lost,77.7,67.3,97.7,59.2
+1,Australia,group,1,42,44,1,S. Umtiti,H. Lloris,lost,36.8,51.7,8.4,34.0
+1,Australia,group,1,42,44,2,H. Lloris,R. Varane,lost,8.4,34.0,29.4,36.0
+1,Australia,group,1,42,44,3,R. Varane,S. Umtiti,lost,29.4,36.0,28.4,51.0
+1,Australia,group,1,42,44,4,S. Umtiti,N. Kanté,lost,28.4,51.0,46.2,59.8
+1,Australia,group,1,42,44,5,N. Kanté,P. Pogba,lost,46.2,59.8,50.4,56.4
+1,Australia,group,1,42,44,6,P. Pogba,L. Hernández,lost,50.4,56.4,69.3,2.7
+1,Australia,group,1,42,44,7,L. Hernández,C. Tolisso,lost,69.3,2.7,66.2,23.8
+1,Australia,group,1,42,44,8,C. Tolisso,N. Kanté,lost,66.2,23.8,67.2,51.7
+1,Australia,group,1,42,44,9,N. Kanté,P. Pogba,lost,67.2,51.7,72.5,38.1
+1,Australia,group,1,43,45,1,R. Varane,N. Kanté,lost,56.7,44.9,71.4,55.8
+1,Australia,group,1,43,45,2,N. Kanté,B. Pavard,lost,71.4,55.8,73.5,59.2
+1,Australia,group,1,43,46,1,H. Lloris,S. Umtiti,lost,12.6,49.6,36.8,18.4
+1,Australia,group,1,43,46,2,S. Umtiti,C. Tolisso,lost,36.8,18.4,46.2,12.2
+1,Australia,group,1,43,46,3,C. Tolisso,L. Hernández,lost,62.0,6.8,72.5,2.7
+1,Australia,group,1,43,47,1,S. Umtiti,R. Varane,lost,46.2,29.2,41.0,47.6
+1,Australia,group,1,43,47,2,R. Varane,B. Pavard,lost,41.0,47.6,77.7,65.3
+1,Australia,group,1,43,47,3,B. Pavard,O. Dembélé,lost,77.7,65.3,95.5,65.3
+1,Australia,group,1,44,48,1,C. Tolisso,A. Griezmann,lost,56.7,19.0,55.7,13.6
+1,Australia,group,1,45,49,1,S. Umtiti,R. Varane,lost,35.7,17.7,35.7,45.6
+1,Australia,group,1,45,49,2,R. Varane,O. Dembélé,lost,55.7,55.1,63.0,63.9
+1,Australia,group,1,45,49,3,O. Dembélé,P. Pogba,lost,63.0,63.9,63.0,49.0
+1,Australia,group,2,45,50,1,A. Griezmann,R. Varane,lost,52.5,33.3,31.5,34.0
+1,Australia,group,2,45,50,2,R. Varane,B. Pavard,lost,31.5,34.0,38.9,59.8
+1,Australia,group,2,45,50,3,B. Pavard,C. Tolisso,lost,38.9,59.8,50.4,53.7
+1,Australia,group,2,45,51,1,C. Tolisso,B. Pavard,lost,48.3,56.4,64.0,64.6
+1,Australia,group,2,45,52,1,B. Pavard,C. Tolisso,lost,62.0,65.3,57.8,64.6
+1,Australia,group,2,45,52,2,C. Tolisso,N. Kanté,lost,57.8,64.6,45.1,42.2
+1,Australia,group,2,45,52,3,N. Kanté,S. Umtiti,lost,45.1,42.2,54.6,12.9
+1,Australia,group,2,45,52,4,S. Umtiti,L. Hernández,lost,54.6,12.9,62.0,2.0
+1,Australia,group,2,45,52,5,L. Hernández,K. Mbappé,lost,62.0,2.0,71.4,0.7
+1,Australia,group,2,45,52,6,S. Umtiti,N. Kanté,lost,57.8,6.1,59.9,12.9
+1,Australia,group,2,45,52,7,N. Kanté,S. Umtiti,lost,59.9,12.9,54.6,8.2
+1,Australia,group,2,45,52,8,S. Umtiti,C. Tolisso,lost,54.6,8.2,57.8,35.4
+1,Australia,group,2,46,53,1,P. Pogba,K. Mbappé,lost,73.5,5.4,78.8,1.4
+1,Australia,group,2,47,53,2,N. Kanté,P. Pogba,lost,80.9,7.5,77.7,12.2
+1,Australia,group,2,47,53,3,P. Pogba,C. Tolisso,lost,77.7,18.4,76.7,30.6
+1,Australia,group,2,47,53,4,C. Tolisso,B. Pavard,lost,76.7,30.6,79.8,60.5
+1,Australia,group,2,47,53,5,B. Pavard,C. Tolisso,lost,79.8,60.5,72.5,52.4
+1,Australia,group,2,47,53,6,C. Tolisso,N. Kanté,lost,72.5,52.4,74.5,28.6
+1,Australia,group,2,47,53,7,N. Kanté,P. Pogba,lost,74.5,28.6,79.8,19.0
+1,Australia,group,2,47,53,8,P. Pogba,L. Hernández,lost,79.8,19.0,95.5,5.4
+1,Australia,group,2,49,54,1,L. Hernández,K. Mbappé,lost,58.8,4.1,72.5,2.7
+1,Australia,group,2,49,54,2,K. Mbappé,P. Pogba,lost,72.5,2.7,66.2,10.2
+1,Australia,group,2,49,54,3,P. Pogba,L. Hernández,lost,66.2,10.2,63.0,2.7
+1,Australia,group,2,49,55,1,P. Pogba,R. Varane,lost,65.1,7.5,45.1,57.1
+1,Australia,group,2,49,55,2,R. Varane,B. Pavard,lost,45.1,57.1,60.9,66.0
+1,Australia,group,2,49,55,3,R. Varane,S. Umtiti,lost,44.1,56.4,42.0,27.9
+1,Australia,group,2,49,55,4,S. Umtiti,P. Pogba,lost,42.0,27.9,67.2,8.8
+1,Australia,group,2,49,55,5,P. Pogba,L. Hernández,lost,67.2,8.8,78.8,1.4
+1,Australia,group,2,49,56,1,B. Pavard,H. Lloris,lost,26.2,40.1,4.2,29.9
+1,Australia,group,2,50,56,2,H. Lloris,S. Umtiti,lost,4.2,29.9,26.2,6.1
+1,Australia,group,2,50,56,3,S. Umtiti,N. Kanté,lost,26.2,6.1,35.7,26.5
+1,Australia,group,2,50,56,4,N. Kanté,C. Tolisso,lost,35.7,26.5,45.1,38.1
+1,Australia,group,2,50,56,5,C. Tolisso,O. Dembélé,lost,45.1,38.1,71.4,57.1
+1,Australia,group,2,51,57,1,L. Hernández,H. Lloris,lost,25.2,20.4,8.4,31.3
+1,Australia,group,2,51,57,2,H. Lloris,B. Pavard,lost,8.4,31.3,44.1,58.5
+1,Australia,group,2,51,57,3,B. Pavard,O. Dembélé,lost,44.1,58.5,60.9,60.5
+1,Australia,group,2,52,58,1,C. Tolisso,B. Pavard,lost,39.9,59.8,62.0,66.6
+1,Australia,group,2,53,59,1,C. Tolisso,B. Pavard,lost,77.7,62.6,79.8,66.0
+1,Australia,group,2,53,60,1,R. Varane,B. Pavard,lost,29.4,50.3,34.6,63.2
+1,Australia,group,2,53,60,2,B. Pavard,N. Kanté,lost,34.6,63.2,39.9,57.1
+1,Australia,group,2,53,60,3,N. Kanté,P. Pogba,lost,44.1,57.8,58.8,41.5
+1,Australia,group,2,53,60,4,P. Pogba,A. Griezmann,lost,58.8,41.5,89.2,27.9
+1,Australia,group,2,58,61,1,N. Kanté,A. Griezmann,shot,42.0,26.5,57.8,19.0
+1,Australia,group,2,58,61,2,A. Griezmann,K. Mbappé,shot,57.8,19.0,86.1,18.4
+1,Australia,group,2,58,61,3,K. Mbappé,O. Dembélé,shot,96.6,22.4,93.5,26.5
+1,Australia,group,2,62,62,1,A. Griezmann,S. Umtiti,lost,52.5,33.3,37.8,20.4
+1,Australia,group,2,62,62,2,S. Umtiti,P. Pogba,lost,37.8,20.4,48.3,15.0
+1,Australia,group,2,62,62,3,P. Pogba,L. Hernández,lost,48.3,15.0,59.9,0.7
+1,Australia,group,2,62,62,4,L. Hernández,S. Umtiti,lost,59.9,0.7,42.0,12.9
+1,Australia,group,2,62,62,5,S. Umtiti,R. Varane,lost,42.0,12.9,42.0,48.3
+1,Australia,group,2,63,63,1,N. Kanté,C. Tolisso,lost,11.6,60.5,21.0,55.8
+1,Australia,group,2,63,63,2,C. Tolisso,A. Griezmann,lost,21.0,55.8,25.2,44.2
+1,Australia,group,2,64,64,1,R. Varane,B. Pavard,lost,12.6,54.4,31.5,61.2
+1,Australia,group,2,64,64,2,B. Pavard,C. Tolisso,lost,31.5,61.2,46.2,53.0
+1,Australia,group,2,64,64,3,C. Tolisso,P. Pogba,lost,46.2,53.0,48.3,26.5
+1,Australia,group,2,64,64,4,P. Pogba,L. Hernández,lost,57.8,12.9,63.0,0.7
+1,Australia,group,2,65,64,5,L. Hernández,P. Pogba,lost,63.0,0.7,58.8,6.1
+1,Australia,group,2,65,64,6,P. Pogba,N. Kanté,lost,58.8,6.1,53.6,23.8
+1,Australia,group,2,65,64,7,N. Kanté,C. Tolisso,lost,53.6,23.8,57.8,46.9
+1,Australia,group,2,65,64,8,C. Tolisso,B. Pavard,lost,57.8,46.9,70.4,65.3
+1,Australia,group,2,65,64,9,B. Pavard,C. Tolisso,lost,70.4,65.3,72.5,57.1
+1,Australia,group,2,65,65,1,S. Umtiti,R. Varane,lost,19.9,40.8,21.0,42.8
+1,Australia,group,2,66,66,1,R. Varane,B. Pavard,lost,28.4,49.0,41.0,63.9
+1,Australia,group,2,66,66,2,B. Pavard,N. Kanté,lost,41.0,63.9,44.1,45.6
+1,Australia,group,2,66,66,3,N. Kanté,L. Hernández,lost,44.1,45.6,65.1,1.4
+1,Australia,group,2,67,66,4,L. Hernández,A. Griezmann,lost,65.1,1.4,63.0,8.2
+1,Australia,group,2,67,66,5,A. Griezmann,P. Pogba,lost,63.0,8.2,58.8,14.3
+1,Australia,group,2,67,66,6,P. Pogba,R. Varane,lost,58.8,14.3,53.6,50.3
+1,Australia,group,2,67,66,7,R. Varane,B. Pavard,lost,71.4,59.8,79.8,65.3
+1,Australia,group,2,67,67,1,O. Dembélé,C. Tolisso,lost,88.2,60.5,73.5,60.5
+1,Australia,group,2,67,67,2,C. Tolisso,P. Pogba,lost,73.5,60.5,75.6,38.8
+1,Australia,group,2,67,68,1,R. Varane,P. Pogba,lost,37.8,55.1,43.1,21.1
+1,Australia,group,2,67,68,2,P. Pogba,L. Hernández,lost,58.8,14.3,74.5,0.7
+1,Australia,group,2,68,69,1,N. Kanté,L. Hernández,lost,83.0,4.1,85.0,0.7
+1,Australia,group,2,68,69,2,L. Hernández,K. Mbappé,lost,85.0,0.7,85.0,6.1
+1,Australia,group,2,68,69,3,K. Mbappé,N. Kanté,lost,85.0,6.1,87.2,2.0
+1,Australia,group,2,68,69,4,N. Kanté,C. Tolisso,lost,87.2,2.0,68.2,22.4
+1,Australia,group,2,68,69,5,C. Tolisso,R. Varane,lost,68.2,22.4,72.5,50.3
+1,Australia,group,2,68,69,6,R. Varane,B. Pavard,lost,72.5,50.3,80.9,63.9
+1,Australia,group,2,68,69,7,B. Pavard,O. Dembélé,lost,80.9,63.9,101.9,59.8
+1,Australia,group,2,68,70,1,R. Varane,H. Lloris,lost,28.4,30.6,12.6,23.8
+1,Australia,group,2,68,70,2,H. Lloris,S. Umtiti,lost,12.6,23.8,30.5,14.3
+1,Australia,group,2,68,70,3,S. Umtiti,P. Pogba,lost,30.5,14.3,46.2,9.5
+1,Australia,group,2,68,70,4,P. Pogba,L. Hernández,lost,46.2,9.5,72.5,1.4
+1,Australia,group,2,69,71,1,C. Tolisso,N. Fekir,lost,63.0,19.7,70.4,24.5
+1,Australia,group,2,70,72,1,N. Kanté,B. Pavard,lost,62.0,51.7,58.8,60.5
+1,Australia,group,2,70,72,2,B. Pavard,R. Varane,lost,58.8,60.5,44.1,46.2
+1,Australia,group,2,70,72,3,R. Varane,P. Pogba,lost,44.1,46.2,57.8,13.6
+1,Australia,group,2,70,72,4,P. Pogba,K. Mbappé,lost,57.8,13.6,65.1,15.0
+1,Australia,group,2,70,72,5,K. Mbappé,P. Pogba,lost,65.1,15.0,60.9,9.5
+1,Australia,group,2,71,73,1,S. Umtiti,P. Pogba,shot,47.2,10.9,60.9,8.2
+1,Australia,group,2,71,73,2,P. Pogba,N. Fekir,shot,60.9,8.2,91.4,21.1
+1,Australia,group,2,72,74,1,C. Tolisso,N. Fekir,lost,92.4,65.3,90.3,46.9
+1,Australia,group,2,72,74,2,N. Fekir,C. Tolisso,lost,89.2,50.3,91.4,61.2
+1,Australia,group,2,72,74,3,C. Tolisso,N. Fekir,lost,91.4,61.2,85.0,61.9
+1,Australia,group,2,73,75,1,N. Kanté,B. Pavard,lost,11.6,57.8,12.6,56.4
+1,Australia,group,2,73,75,2,B. Pavard,C. Tolisso,lost,6.3,59.2,21.0,59.8
+1,Australia,group,2,73,75,3,C. Tolisso,P. Pogba,lost,21.0,59.8,30.5,32.0
+1,Australia,group,2,74,76,1,N. Kanté,P. Pogba,lost,13.7,4.1,33.6,15.0
+1,Australia,group,2,74,76,2,P. Pogba,N. Fekir,lost,33.6,15.0,56.7,4.1
+1,Australia,group,2,75,77,1,N. Kanté,P. Pogba,lost,44.1,19.0,46.2,10.2
+1,Australia,group,2,75,78,1,S. Umtiti,N. Kanté,lost,41.0,19.0,51.5,8.8
+1,Australia,group,2,75,78,2,N. Kanté,L. Hernández,lost,51.5,8.8,59.9,1.4
+1,Australia,group,2,75,78,3,L. Hernández,N. Kanté,lost,59.9,1.4,49.4,8.2
+1,Australia,group,2,75,78,4,N. Kanté,C. Tolisso,lost,49.4,8.2,50.4,15.0
+1,Australia,group,2,77,79,1,C. Tolisso,O. Giroud,lost,22.1,21.1,50.4,8.2
+1,Australia,group,2,77,80,1,P. Pogba,B. Matuidi,lost,35.7,18.4,43.1,17.0
+1,Australia,group,2,77,80,2,B. Matuidi,L. Hernández,lost,43.1,17.0,46.2,7.5
+1,Australia,group,2,77,80,3,L. Hernández,S. Umtiti,lost,46.2,7.5,38.9,21.8
+1,Australia,group,2,77,80,4,S. Umtiti,P. Pogba,lost,38.9,21.8,47.2,36.0
+1,Australia,group,2,78,80,5,P. Pogba,N. Fekir,lost,47.2,36.0,53.6,50.3
+1,Australia,group,2,78,80,6,N. Fekir,B. Pavard,lost,53.6,50.3,58.8,61.2
+1,Australia,group,2,78,80,7,B. Pavard,R. Varane,lost,58.8,61.2,46.2,55.8
+1,Australia,group,2,78,80,8,R. Varane,P. Pogba,lost,46.2,55.8,49.4,49.0
+1,Australia,group,2,78,80,9,P. Pogba,R. Varane,lost,49.4,49.0,53.6,55.8
+1,Australia,group,2,78,80,10,R. Varane,O. Giroud,lost,53.6,55.8,83.0,48.3
+1,Australia,group,2,78,81,1,R. Varane,B. Pavard,lost,55.7,55.8,64.0,63.2
+1,Australia,group,2,78,82,1,R. Varane,S. Umtiti,lost,30.5,54.4,31.5,38.1
+1,Australia,group,2,78,82,2,S. Umtiti,L. Hernández,lost,41.0,30.6,59.9,3.4
+1,Australia,group,2,78,82,3,L. Hernández,B. Matuidi,lost,59.9,3.4,55.7,10.9
+1,Australia,group,2,78,82,4,B. Matuidi,K. Mbappé,lost,55.7,10.9,63.0,8.2
+1,Australia,group,2,79,82,5,K. Mbappé,L. Hernández,lost,63.0,8.2,71.4,1.4
+1,Australia,group,2,79,82,6,L. Hernández,B. Matuidi,lost,71.4,1.4,73.5,9.5
+1,Australia,group,2,79,82,7,B. Matuidi,P. Pogba,lost,73.5,9.5,70.4,34.0
+1,Australia,group,2,79,82,8,P. Pogba,B. Pavard,lost,70.4,34.0,76.7,55.8
+1,Australia,group,2,79,82,9,B. Pavard,N. Fekir,lost,76.7,55.8,84.0,52.4
+1,Australia,group,2,79,83,1,R. Varane,S. Umtiti,lost,39.9,60.5,47.2,39.4
+1,Australia,group,2,79,83,2,S. Umtiti,N. Kanté,lost,47.2,39.4,57.8,13.6
+1,Australia,group,2,79,83,3,N. Kanté,L. Hernández,lost,57.8,13.6,71.4,3.4
+1,Australia,group,2,79,83,4,L. Hernández,K. Mbappé,lost,71.4,3.4,69.3,11.6
+1,Australia,group,2,79,83,5,O. Giroud,K. Mbappé,lost,83.0,17.0,86.1,15.6
+1,Australia,group,2,79,84,1,N. Kanté,S. Umtiti,shot,55.7,10.9,55.7,22.4
+1,Australia,group,2,79,84,2,S. Umtiti,P. Pogba,shot,55.7,22.4,69.3,23.1
+1,Australia,group,2,79,84,3,P. Pogba,K. Mbappé,shot,69.3,23.1,74.5,24.5
+1,Australia,group,2,79,84,4,K. Mbappé,P. Pogba,shot,74.5,24.5,74.5,30.6
+1,Australia,group,2,79,84,5,P. Pogba,O. Giroud,shot,74.5,30.6,84.0,29.2
+1,Australia,group,2,79,84,6,O. Giroud,P. Pogba,shot,84.0,29.2,90.3,37.4
+1,Australia,group,2,81,85,1,N. Kanté,N. Fekir,lost,45.1,19.0,45.1,21.1
+1,Australia,group,2,81,85,2,N. Kanté,B. Matuidi,lost,47.2,17.7,65.1,5.4
+1,Australia,group,2,81,85,3,B. Matuidi,K. Mbappé,lost,65.1,5.4,88.2,2.7
+1,Australia,group,2,81,85,4,K. Mbappé,N. Kanté,lost,88.2,0.7,70.4,2.0
+1,Australia,group,2,81,85,5,N. Kanté,L. Hernández,lost,70.4,2.0,58.8,8.8
+1,Australia,group,2,81,85,6,L. Hernández,N. Kanté,lost,58.8,8.8,68.2,2.0
+1,Australia,group,2,81,85,7,N. Kanté,K. Mbappé,lost,68.2,2.0,78.8,0.7
+1,Australia,group,2,81,85,8,K. Mbappé,N. Kanté,lost,77.7,1.4,60.9,2.0
+1,Australia,group,2,81,85,9,N. Kanté,L. Hernández,lost,60.9,2.0,46.2,8.2
+1,Australia,group,2,81,85,10,L. Hernández,R. Varane,lost,46.2,8.2,47.2,44.2
+1,Australia,group,2,82,85,11,R. Varane,S. Umtiti,lost,47.2,44.2,30.5,23.8
+1,Australia,group,2,82,85,12,S. Umtiti,L. Hernández,lost,30.5,23.8,43.1,2.7
+1,Australia,group,2,82,85,13,L. Hernández,B. Matuidi,lost,43.1,2.7,57.8,1.4
+1,Australia,group,2,82,85,14,B. Matuidi,K. Mbappé,lost,57.8,1.4,66.2,14.3
+1,Australia,group,2,82,85,15,K. Mbappé,N. Fekir,lost,60.9,12.9,73.5,14.3
+1,Australia,group,2,82,86,1,N. Fekir,P. Pogba,lost,65.1,23.8,65.1,29.9
+1,Australia,group,2,82,86,2,P. Pogba,B. Matuidi,lost,65.1,29.9,76.7,23.1
+1,Australia,group,2,82,86,3,B. Matuidi,K. Mbappé,lost,76.7,23.1,85.0,17.7
+1,Australia,group,2,84,87,1,P. Pogba,K. Mbappé,lost,46.2,34.7,62.0,33.3
+1,Australia,group,2,85,88,1,S. Umtiti,B. Matuidi,lost,36.8,23.1,44.1,16.3
+1,Australia,group,2,85,88,2,B. Matuidi,L. Hernández,lost,44.1,16.3,63.0,1.4
+1,Australia,group,2,85,89,1,R. Varane,N. Fekir,lost,44.1,34.0,66.2,59.2
+1,Australia,group,2,85,89,2,N. Fekir,B. Pavard,lost,66.2,59.2,50.4,59.2
+1,Australia,group,2,85,89,3,B. Pavard,R. Varane,lost,50.4,59.2,37.8,37.4
+1,Australia,group,2,85,89,4,R. Varane,S. Umtiti,lost,37.8,37.4,43.1,13.6
+1,Australia,group,2,85,89,5,S. Umtiti,L. Hernández,lost,43.1,13.6,60.9,2.0
+1,Australia,group,2,85,89,6,L. Hernández,S. Umtiti,lost,60.9,2.0,44.1,12.9
+1,Australia,group,2,85,89,7,S. Umtiti,N. Kanté,lost,44.1,12.9,45.1,19.0
+1,Australia,group,2,85,89,8,N. Kanté,S. Umtiti,lost,45.1,19.0,44.1,12.9
+1,Australia,group,2,85,89,9,S. Umtiti,O. Giroud,lost,44.1,12.9,64.0,10.9
+1,Australia,group,2,85,89,10,O. Giroud,L. Hernández,lost,64.0,10.9,62.0,2.0
+1,Australia,group,2,87,90,1,N. Fekir,P. Pogba,lost,101.9,59.2,91.4,66.0
+1,Australia,group,2,88,91,1,R. Varane,S. Umtiti,lost,39.9,63.2,45.1,29.2
+1,Australia,group,2,88,91,2,S. Umtiti,R. Varane,lost,45.1,29.2,42.0,54.4
+1,Australia,group,2,88,91,3,R. Varane,N. Fekir,lost,42.0,54.4,76.7,63.9
+1,Australia,group,2,88,92,1,N. Kanté,B. Matuidi,lost,66.2,17.7,73.5,9.5
+1,Australia,group,2,88,92,2,B. Matuidi,K. Mbappé,lost,73.5,9.5,75.6,16.3
+1,Australia,group,2,88,92,3,K. Mbappé,B. Matuidi,lost,75.6,16.3,96.6,9.5
+1,Australia,group,2,88,93,1,N. Kanté,K. Mbappé,lost,70.4,1.4,101.9,10.9
+1,Australia,group,2,89,93,2,K. Mbappé,N. Fekir,lost,97.7,9.5,84.0,44.9
+1,Australia,group,2,89,93,3,N. Fekir,P. Pogba,lost,84.0,44.9,81.9,32.6
+1,Australia,group,2,91,94,1,B. Pavard,R. Varane,lost,32.6,64.6,47.2,58.5
+1,Australia,group,2,91,94,2,R. Varane,N. Fekir,lost,47.2,58.5,68.2,64.6
+1,Australia,group,2,91,94,3,N. Fekir,R. Varane,lost,75.6,64.6,84.0,65.3
+1,Australia,group,2,92,95,1,N. Fekir,B. Pavard,lost,95.5,64.6,88.2,66.0
+1,Australia,group,2,93,96,1,K. Mbappé,B. Matuidi,lost,27.3,25.8,29.4,27.9
+1,Australia,group,2,94,97,1,P. Pogba,L. Hernández,lost,23.1,23.8,36.8,3.4
+1,Australia,group,2,94,98,1,B. Pavard,P. Pogba,lost,13.7,49.6,23.1,58.5
+2,Peru,group,1,0,99,1,A. Griezmann,R. Varane,lost,52.5,34.0,24.2,41.5
+2,Peru,group,1,0,99,2,R. Varane,O. Giroud,lost,24.2,41.5,69.3,45.6
+2,Peru,group,1,0,100,1,R. Varane,S. Umtiti,lost,27.3,56.4,28.4,19.7
+2,Peru,group,1,0,100,2,S. Umtiti,R. Varane,lost,28.4,19.7,33.6,54.4
+2,Peru,group,1,0,100,3,R. Varane,K. Mbappé,lost,33.6,54.4,64.0,61.9
+2,Peru,group,1,0,100,4,K. Mbappé,B. Pavard,lost,64.0,61.9,33.6,63.9
+2,Peru,group,1,0,100,5,B. Pavard,N. Kanté,lost,33.6,63.9,47.2,47.6
+2,Peru,group,1,0,100,6,N. Kanté,R. Varane,lost,47.2,47.6,27.3,50.3
+2,Peru,group,1,0,100,7,R. Varane,O. Giroud,lost,27.3,50.3,72.5,45.6
+2,Peru,group,1,1,101,1,A. Griezmann,O. Giroud,lost,33.6,22.4,42.0,25.8
+2,Peru,group,1,2,102,1,N. Kanté,P. Pogba,lost,7.4,17.0,27.3,2.0
+2,Peru,group,1,3,103,1,B. Pavard,K. Mbappé,lost,9.5,59.2,6.3,61.2
+2,Peru,group,1,3,104,1,B. Pavard,N. Kanté,lost,25.2,63.9,26.2,52.4
+2,Peru,group,1,3,104,2,N. Kanté,B. Pavard,lost,46.2,44.2,32.6,62.6
+2,Peru,group,1,3,104,3,B. Pavard,K. Mbappé,lost,32.6,62.6,57.8,62.6
+2,Peru,group,1,3,104,4,K. Mbappé,B. Pavard,lost,57.8,62.6,32.6,61.2
+2,Peru,group,1,3,104,5,B. Pavard,N. Kanté,lost,32.6,61.2,38.9,45.6
+2,Peru,group,1,4,105,1,R. Varane,P. Pogba,lost,35.7,12.9,59.9,12.9
+2,Peru,group,1,4,106,1,N. Kanté,A. Griezmann,lost,35.7,57.8,45.1,51.7
+2,Peru,group,1,4,106,2,A. Griezmann,K. Mbappé,lost,38.9,61.2,44.1,63.9
+2,Peru,group,1,5,106,3,K. Mbappé,B. Pavard,lost,44.1,63.9,38.9,64.6
+2,Peru,group,1,5,106,4,R. Varane,S. Umtiti,lost,23.1,52.4,24.2,17.7
+2,Peru,group,1,5,106,5,S. Umtiti,L. Hernández,lost,24.2,17.7,37.8,2.7
+2,Peru,group,1,5,106,6,L. Hernández,O. Giroud,lost,37.8,2.7,75.6,15.6
+2,Peru,group,1,5,107,1,R. Varane,P. Pogba,lost,44.1,19.7,47.2,15.6
+2,Peru,group,1,6,108,1,R. Varane,B. Pavard,lost,26.2,50.3,30.5,63.9
+2,Peru,group,1,6,108,2,B. Pavard,N. Kanté,lost,30.5,63.9,43.1,48.3
+2,Peru,group,1,6,108,3,N. Kanté,R. Varane,lost,43.1,48.3,24.2,52.4
+2,Peru,group,1,6,108,4,R. Varane,B. Pavard,lost,41.0,45.6,41.0,61.9
+2,Peru,group,1,6,108,5,B. Pavard,K. Mbappé,lost,41.0,61.9,59.9,61.9
+2,Peru,group,1,6,108,6,K. Mbappé,B. Pavard,lost,59.9,61.9,35.7,63.9
+2,Peru,group,1,6,108,7,B. Pavard,R. Varane,lost,35.7,63.9,26.2,49.6
+2,Peru,group,1,6,108,8,R. Varane,L. Hernández,lost,26.2,49.6,57.8,1.4
+2,Peru,group,1,7,109,1,P. Pogba,B. Matuidi,lost,33.6,44.9,33.6,17.0
+2,Peru,group,1,7,110,1,B. Matuidi,P. Pogba,lost,69.3,0.7,58.8,1.4
+2,Peru,group,1,7,110,2,P. Pogba,L. Hernández,lost,60.9,6.1,34.6,6.1
+2,Peru,group,1,7,110,3,L. Hernández,S. Umtiti,lost,34.6,6.1,31.5,16.3
+2,Peru,group,1,7,110,4,S. Umtiti,R. Varane,lost,31.5,16.3,44.1,44.2
+2,Peru,group,1,7,110,5,R. Varane,B. Pavard,lost,44.1,44.2,65.1,59.8
+2,Peru,group,1,7,110,6,B. Pavard,N. Kanté,lost,65.1,59.8,57.8,44.9
+2,Peru,group,1,7,110,7,N. Kanté,B. Pavard,lost,57.8,44.9,62.0,61.9
+2,Peru,group,1,7,110,8,B. Pavard,N. Kanté,lost,62.0,61.9,60.9,47.6
+2,Peru,group,1,7,110,9,N. Kanté,R. Varane,lost,60.9,47.6,38.9,51.0
+2,Peru,group,1,7,110,10,R. Varane,O. Giroud,lost,38.9,51.0,79.8,38.8
+2,Peru,group,1,7,110,11,O. Giroud,B. Matuidi,lost,79.8,40.1,68.2,37.4
+2,Peru,group,1,7,110,12,B. Matuidi,K. Mbappé,lost,68.2,37.4,76.7,50.3
+2,Peru,group,1,8,110,13,K. Mbappé,N. Kanté,lost,76.7,50.3,66.2,45.6
+2,Peru,group,1,8,110,14,N. Kanté,B. Pavard,lost,66.2,45.6,69.3,59.2
+2,Peru,group,1,8,110,15,B. Pavard,K. Mbappé,lost,69.3,59.2,74.5,47.6
+2,Peru,group,1,9,111,1,H. Lloris,P. Pogba,lost,9.5,46.2,31.5,23.1
+2,Peru,group,1,9,112,1,N. Kanté,B. Pavard,lost,56.7,29.2,62.0,53.7
+2,Peru,group,1,9,112,2,B. Pavard,K. Mbappé,lost,62.0,53.7,74.5,58.5
+2,Peru,group,1,9,112,3,K. Mbappé,B. Pavard,lost,74.5,58.5,63.0,55.1
+2,Peru,group,1,9,112,4,B. Pavard,K. Mbappé,lost,63.0,55.1,75.6,59.2
+2,Peru,group,1,9,112,5,K. Mbappé,B. Pavard,lost,75.6,59.2,77.7,57.8
+2,Peru,group,1,11,113,1,N. Kanté,P. Pogba,shot,85.0,61.2,74.5,41.5
+2,Peru,group,1,11,114,1,S. Umtiti,L. Hernández,lost,17.9,2.0,34.6,4.8
+2,Peru,group,1,11,114,2,L. Hernández,P. Pogba,lost,34.6,4.8,34.6,12.2
+2,Peru,group,1,12,114,3,P. Pogba,B. Pavard,lost,34.6,12.2,27.3,51.0
+2,Peru,group,1,12,114,4,B. Pavard,K. Mbappé,lost,27.3,51.0,43.1,53.7
+2,Peru,group,1,12,114,5,K. Mbappé,N. Kanté,lost,51.5,54.4,52.5,51.7
+2,Peru,group,1,12,114,6,N. Kanté,K. Mbappé,lost,52.5,51.7,62.0,60.5
+2,Peru,group,1,12,114,7,K. Mbappé,P. Pogba,lost,62.0,60.5,55.7,34.0
+2,Peru,group,1,12,114,8,P. Pogba,B. Matuidi,lost,55.7,34.0,70.4,19.7
+2,Peru,group,1,14,115,1,R. Varane,P. Pogba,lost,26.2,45.6,42.0,37.4
+2,Peru,group,1,14,116,1,N. Kanté,K. Mbappé,lost,56.7,46.9,73.5,56.4
+2,Peru,group,1,14,116,2,K. Mbappé,O. Giroud,lost,77.7,44.9,94.5,46.9
+2,Peru,group,1,15,116,3,O. Giroud,K. Mbappé,lost,94.5,46.9,92.4,40.8
+2,Peru,group,1,15,117,1,R. Varane,S. Umtiti,shot,43.1,63.2,32.6,32.6
+2,Peru,group,1,15,117,2,S. Umtiti,P. Pogba,shot,32.6,32.6,53.6,17.7
+2,Peru,group,1,15,117,3,P. Pogba,B. Matuidi,shot,53.6,17.7,58.8,19.7
+2,Peru,group,1,15,117,4,B. Matuidi,P. Pogba,shot,58.8,19.7,47.2,21.1
+2,Peru,group,1,15,117,5,P. Pogba,R. Varane,shot,47.2,21.1,41.0,46.9
+2,Peru,group,1,15,117,6,R. Varane,O. Giroud,shot,62.0,44.2,93.5,41.5
+2,Peru,group,1,16,118,1,H. Lloris,R. Varane,lost,10.5,34.0,23.1,51.0
+2,Peru,group,1,17,118,2,R. Varane,B. Pavard,lost,39.9,49.6,35.7,61.9
+2,Peru,group,1,17,118,3,B. Pavard,P. Pogba,lost,35.7,61.9,34.6,46.2
+2,Peru,group,1,17,118,4,P. Pogba,R. Varane,lost,34.6,46.2,24.2,57.1
+2,Peru,group,1,17,118,5,R. Varane,H. Lloris,lost,24.2,57.1,13.7,37.4
+2,Peru,group,1,17,118,6,H. Lloris,O. Giroud,lost,13.7,37.4,69.3,26.5
+2,Peru,group,1,17,119,1,R. Varane,A. Griezmann,lost,41.0,54.4,101.9,49.6
+2,Peru,group,1,19,120,1,S. Umtiti,N. Kanté,lost,27.3,12.9,30.5,33.3
+2,Peru,group,1,19,120,2,N. Kanté,K. Mbappé,lost,46.2,37.4,71.4,44.2
+2,Peru,group,1,19,120,3,K. Mbappé,B. Pavard,lost,71.4,44.2,67.2,59.8
+2,Peru,group,1,20,120,4,B. Pavard,N. Kanté,lost,67.2,59.8,54.6,45.6
+2,Peru,group,1,20,120,5,N. Kanté,P. Pogba,lost,54.6,45.6,64.0,42.2
+2,Peru,group,1,23,121,1,S. Umtiti,L. Hernández,lost,33.6,10.9,45.1,2.0
+2,Peru,group,1,24,121,2,L. Hernández,S. Umtiti,lost,45.1,2.0,27.3,4.8
+2,Peru,group,1,24,122,1,N. Kanté,B. Matuidi,lost,11.6,30.6,30.5,11.6
+2,Peru,group,1,25,123,1,N. Kanté,B. Pavard,lost,38.9,44.9,56.7,63.2
+2,Peru,group,1,25,124,1,R. Varane,P. Pogba,lost,24.2,57.1,36.8,48.3
+2,Peru,group,1,25,124,2,P. Pogba,K. Mbappé,lost,50.4,47.6,70.4,63.2
+2,Peru,group,1,25,124,3,K. Mbappé,B. Pavard,lost,70.4,63.2,41.0,61.2
+2,Peru,group,1,25,124,4,B. Pavard,P. Pogba,lost,41.0,61.2,46.2,45.6
+2,Peru,group,1,26,124,5,P. Pogba,N. Kanté,lost,46.2,45.6,75.6,61.9
+2,Peru,group,1,26,124,6,N. Kanté,K. Mbappé,lost,75.6,61.9,65.1,43.5
+2,Peru,group,1,26,125,1,P. Pogba,L. Hernández,lost,35.7,27.9,70.4,1.4
+2,Peru,group,1,26,125,2,L. Hernández,B. Matuidi,lost,70.4,1.4,50.4,6.8
+2,Peru,group,1,26,125,3,B. Matuidi,P. Pogba,lost,50.4,6.8,58.8,17.7
+2,Peru,group,1,26,125,4,P. Pogba,N. Kanté,lost,58.8,17.7,50.4,37.4
+2,Peru,group,1,27,125,5,N. Kanté,B. Pavard,lost,50.4,37.4,64.0,63.2
+2,Peru,group,1,28,126,1,S. Umtiti,A. Griezmann,lost,19.9,17.0,36.8,21.8
+2,Peru,group,1,28,126,2,A. Griezmann,N. Kanté,lost,36.8,21.8,27.3,10.9
+2,Peru,group,1,28,126,3,N. Kanté,B. Pavard,lost,36.8,15.0,34.6,57.1
+2,Peru,group,1,28,126,4,B. Pavard,K. Mbappé,lost,55.7,59.8,67.2,58.5
+2,Peru,group,1,28,126,5,K. Mbappé,N. Kanté,lost,67.2,58.5,60.9,51.7
+2,Peru,group,1,28,126,6,N. Kanté,B. Pavard,lost,60.9,51.7,72.5,61.9
+2,Peru,group,1,30,127,1,A. Griezmann,P. Pogba,lost,24.2,33.3,29.4,36.0
+2,Peru,group,1,30,127,2,P. Pogba,B. Matuidi,lost,29.4,36.0,36.8,6.8
+2,Peru,group,1,30,127,3,B. Matuidi,A. Griezmann,lost,36.8,6.8,62.0,6.8
+2,Peru,group,1,30,127,4,A. Griezmann,B. Matuidi,lost,62.0,6.8,48.3,8.2
+2,Peru,group,1,30,127,5,B. Matuidi,P. Pogba,lost,48.3,8.2,58.8,12.9
+2,Peru,group,1,30,127,6,P. Pogba,S. Umtiti,lost,58.8,12.9,36.8,16.3
+2,Peru,group,1,30,127,7,S. Umtiti,N. Kanté,lost,36.8,16.3,65.1,60.5
+2,Peru,group,1,30,127,8,N. Kanté,B. Pavard,lost,65.1,60.5,45.1,52.4
+2,Peru,group,1,30,127,9,B. Pavard,H. Lloris,lost,45.1,52.4,21.0,48.3
+2,Peru,group,1,30,127,10,H. Lloris,S. Umtiti,lost,21.0,48.3,42.0,19.0
+2,Peru,group,1,30,127,11,S. Umtiti,P. Pogba,lost,42.0,19.0,52.5,25.2
+2,Peru,group,1,31,128,1,S. Umtiti,L. Hernández,lost,24.2,4.8,33.6,4.1
+2,Peru,group,1,31,128,2,L. Hernández,N. Kanté,lost,32.6,12.2,27.3,18.4
+2,Peru,group,1,31,128,3,N. Kanté,R. Varane,lost,27.3,18.4,24.2,40.1
+2,Peru,group,1,31,128,4,R. Varane,B. Pavard,lost,24.2,40.1,53.6,47.6
+2,Peru,group,1,31,128,5,B. Pavard,K. Mbappé,lost,53.6,47.6,60.9,61.9
+2,Peru,group,1,32,129,1,N. Kanté,P. Pogba,lost,75.6,51.7,66.2,52.4
+2,Peru,group,1,32,129,2,P. Pogba,N. Kanté,lost,66.2,52.4,78.8,45.6
+2,Peru,group,1,32,130,1,N. Kanté,B. Matuidi,shot,70.4,52.4,76.7,21.1
+2,Peru,group,1,32,130,2,B. Matuidi,L. Hernández,shot,76.7,21.1,80.9,15.6
+2,Peru,group,1,32,130,3,L. Hernández,P. Pogba,shot,80.9,15.6,79.8,15.6
+2,Peru,group,1,32,130,4,P. Pogba,K. Mbappé,shot,72.5,21.1,92.4,29.2
+2,Peru,group,1,33,131,1,N. Kanté,A. Griezmann,lost,57.8,47.6,70.4,45.6
+2,Peru,group,1,33,131,2,A. Griezmann,O. Giroud,lost,77.7,42.2,83.0,38.8
+2,Peru,group,1,33,132,1,P. Pogba,O. Giroud,shot,80.9,23.1,95.5,18.4
+2,Peru,group,1,37,133,1,N. Kanté,A. Griezmann,lost,28.4,52.4,37.8,41.5
+2,Peru,group,1,37,133,2,A. Griezmann,S. Umtiti,lost,37.8,41.5,21.0,17.0
+2,Peru,group,1,37,133,3,S. Umtiti,L. Hernández,lost,21.0,17.0,41.0,4.8
+2,Peru,group,1,37,133,4,L. Hernández,B. Matuidi,lost,59.9,5.4,70.4,2.7
+2,Peru,group,1,37,133,5,B. Matuidi,P. Pogba,lost,70.4,2.7,55.7,10.2
+2,Peru,group,1,37,133,6,P. Pogba,B. Matuidi,lost,55.7,10.2,70.4,6.1
+2,Peru,group,1,37,133,7,B. Matuidi,P. Pogba,lost,70.4,6.1,56.7,11.6
+2,Peru,group,1,37,133,8,P. Pogba,A. Griezmann,lost,56.7,11.6,62.0,13.6
+2,Peru,group,1,37,133,9,A. Griezmann,B. Matuidi,lost,62.0,13.6,68.2,2.0
+2,Peru,group,1,37,133,10,B. Matuidi,A. Griezmann,lost,68.2,2.0,75.6,10.9
+2,Peru,group,1,38,134,1,P. Pogba,K. Mbappé,lost,41.0,50.3,77.7,61.2
+2,Peru,group,1,38,134,2,K. Mbappé,A. Griezmann,lost,77.7,61.2,78.8,44.9
+2,Peru,group,1,41,135,1,B. Matuidi,P. Pogba,shot,46.2,2.7,45.1,14.3
+2,Peru,group,1,41,135,2,P. Pogba,N. Kanté,shot,45.1,14.3,57.8,20.4
+2,Peru,group,1,41,135,3,N. Kanté,B. Matuidi,shot,57.8,20.4,79.8,3.4
+2,Peru,group,1,41,135,4,B. Matuidi,A. Griezmann,shot,79.8,3.4,79.8,19.0
+2,Peru,group,1,41,135,5,A. Griezmann,P. Pogba,shot,79.8,19.0,58.8,19.7
+2,Peru,group,1,41,135,6,P. Pogba,B. Matuidi,shot,58.8,19.7,71.4,3.4
+2,Peru,group,1,41,135,7,B. Matuidi,P. Pogba,shot,71.4,3.4,64.0,11.6
+2,Peru,group,1,41,135,8,P. Pogba,S. Umtiti,shot,64.0,11.6,51.5,11.6
+2,Peru,group,1,41,135,9,S. Umtiti,N. Kanté,shot,51.5,11.6,66.2,18.4
+2,Peru,group,1,41,135,10,N. Kanté,R. Varane,shot,66.2,18.4,62.0,46.2
+2,Peru,group,1,42,135,11,R. Varane,K. Mbappé,shot,62.0,46.2,75.6,47.6
+2,Peru,group,1,42,135,12,K. Mbappé,B. Pavard,shot,75.6,47.6,72.5,59.8
+2,Peru,group,1,42,135,13,B. Pavard,R. Varane,shot,72.5,59.8,50.4,54.4
+2,Peru,group,1,42,135,14,R. Varane,P. Pogba,shot,50.4,54.4,54.6,20.4
+2,Peru,group,1,42,135,15,P. Pogba,A. Griezmann,shot,54.6,20.4,56.7,31.3
+2,Peru,group,1,42,135,16,A. Griezmann,P. Pogba,shot,56.7,31.3,54.6,25.2
+2,Peru,group,1,42,135,17,P. Pogba,N. Kanté,shot,54.6,25.2,66.2,41.5
+2,Peru,group,1,42,135,18,N. Kanté,B. Pavard,shot,66.2,41.5,59.9,57.1
+2,Peru,group,1,42,135,19,B. Pavard,N. Kanté,shot,59.9,57.1,70.4,46.9
+2,Peru,group,1,42,135,20,N. Kanté,K. Mbappé,shot,70.4,46.9,89.2,59.2
+2,Peru,group,1,42,135,21,K. Mbappé,N. Kanté,shot,78.8,55.8,77.7,46.2
+2,Peru,group,1,42,135,22,N. Kanté,A. Griezmann,shot,77.7,46.2,84.0,32.0
+2,Peru,group,1,42,135,23,A. Griezmann,L. Hernández,shot,84.0,32.0,94.5,19.0
+2,Peru,group,1,43,136,1,S. Umtiti,A. Griezmann,lost,31.5,21.1,57.8,39.4
+2,Peru,group,1,43,136,2,A. Griezmann,K. Mbappé,lost,73.5,40.1,102.9,49.0
+2,Peru,group,1,44,137,1,H. Lloris,O. Giroud,lost,12.6,23.1,72.5,33.3
+2,Peru,group,1,44,138,1,S. Umtiti,L. Hernández,lost,32.6,9.5,43.1,1.4
+2,Peru,group,1,44,138,2,L. Hernández,P. Pogba,lost,43.1,1.4,41.0,11.6
+2,Peru,group,1,44,138,3,P. Pogba,B. Matuidi,lost,41.0,11.6,64.0,4.1
+2,Peru,group,1,45,139,1,L. Hernández,A. Griezmann,lost,30.5,9.5,47.2,17.0
+2,Peru,group,1,45,140,1,K. Mbappé,A. Griezmann,lost,46.2,59.2,65.1,46.9
+2,Peru,group,1,45,140,2,A. Griezmann,N. Kanté,lost,65.1,46.9,45.1,44.9
+2,Peru,group,1,45,140,3,N. Kanté,L. Hernández,lost,45.1,44.9,36.8,5.4
+2,Peru,group,1,45,140,4,L. Hernández,S. Umtiti,lost,36.8,5.4,27.3,16.3
+2,Peru,group,1,45,140,5,S. Umtiti,P. Pogba,lost,27.3,16.3,45.1,19.0
+2,Peru,group,1,45,140,6,P. Pogba,O. Giroud,lost,45.1,19.0,73.5,15.0
+2,Peru,group,1,45,140,7,O. Giroud,A. Griezmann,lost,79.8,18.4,93.5,17.7
+2,Peru,group,1,46,141,1,B. Matuidi,A. Griezmann,lost,41.0,21.1,55.7,12.9
+2,Peru,group,1,46,141,2,A. Griezmann,P. Pogba,lost,56.7,12.9,60.9,17.7
+2,Peru,group,1,46,141,3,P. Pogba,S. Umtiti,lost,60.9,17.7,38.9,22.4
+2,Peru,group,1,46,141,4,S. Umtiti,B. Pavard,lost,38.9,22.4,50.4,53.0
+2,Peru,group,1,46,141,5,B. Pavard,R. Varane,lost,50.4,53.0,26.2,44.2
+2,Peru,group,1,46,141,6,R. Varane,B. Pavard,lost,26.2,44.2,31.5,61.2
+2,Peru,group,1,46,141,7,B. Pavard,H. Lloris,lost,31.5,61.2,17.9,36.0
+2,Peru,group,1,46,141,8,H. Lloris,L. Hernández,lost,17.9,36.0,44.1,2.7
+2,Peru,group,1,46,141,9,A. Griezmann,O. Giroud,lost,63.0,4.1,84.0,20.4
+2,Peru,group,2,45,142,1,P. Pogba,N. Kanté,lost,39.9,45.6,38.9,55.8
+2,Peru,group,2,45,142,2,N. Kanté,A. Griezmann,lost,38.9,55.8,57.8,44.9
+2,Peru,group,2,45,142,3,A. Griezmann,K. Mbappé,lost,57.8,44.9,69.3,53.0
+2,Peru,group,2,45,142,4,K. Mbappé,B. Matuidi,lost,78.8,50.3,88.2,8.2
+2,Peru,group,2,48,143,1,L. Hernández,A. Griezmann,lost,57.8,14.3,75.6,14.3
+2,Peru,group,2,48,144,1,B. Matuidi,O. Giroud,lost,68.2,6.1,77.7,17.7
+2,Peru,group,2,48,144,2,O. Giroud,B. Matuidi,lost,77.7,17.7,75.6,4.1
+2,Peru,group,2,49,144,3,P. Pogba,L. Hernández,lost,72.5,17.0,81.9,5.4
+2,Peru,group,2,49,144,4,L. Hernández,N. Kanté,lost,81.9,5.4,60.9,10.2
+2,Peru,group,2,49,144,5,N. Kanté,B. Pavard,lost,60.9,10.2,66.2,59.2
+2,Peru,group,2,50,145,1,L. Hernández,B. Matuidi,lost,29.4,6.8,34.6,14.3
+2,Peru,group,2,50,145,2,B. Matuidi,L. Hernández,lost,34.6,14.3,28.4,5.4
+2,Peru,group,2,50,145,3,L. Hernández,P. Pogba,lost,28.4,5.4,42.0,10.9
+2,Peru,group,2,50,145,4,P. Pogba,B. Matuidi,lost,42.0,10.9,27.3,6.8
+2,Peru,group,2,50,145,5,B. Matuidi,N. Kanté,lost,27.3,6.8,33.6,23.1
+2,Peru,group,2,51,146,1,N. Kanté,K. Mbappé,lost,54.6,52.4,65.1,57.1
+2,Peru,group,2,51,147,1,B. Pavard,K. Mbappé,lost,63.0,63.9,74.5,65.3
+2,Peru,group,2,51,147,2,K. Mbappé,N. Kanté,lost,74.5,65.3,65.1,53.7
+2,Peru,group,2,51,147,3,N. Kanté,A. Griezmann,lost,65.1,53.7,84.0,57.1
+2,Peru,group,2,53,148,1,B. Matuidi,O. Giroud,lost,76.7,4.8,70.4,8.8
+2,Peru,group,2,54,149,1,L. Hernández,P. Pogba,lost,80.9,7.5,66.2,8.8
+2,Peru,group,2,54,150,1,P. Pogba,B. Matuidi,lost,86.1,7.5,91.4,9.5
+2,Peru,group,2,54,150,2,B. Matuidi,L. Hernández,lost,91.4,9.5,100.8,6.1
+2,Peru,group,2,55,151,1,N. Kanté,L. Hernández,lost,60.9,19.0,78.8,8.8
+2,Peru,group,2,55,151,2,L. Hernández,P. Pogba,lost,87.2,12.9,95.5,6.1
+2,Peru,group,2,55,151,3,P. Pogba,K. Mbappé,lost,100.8,8.8,104.0,10.2
+2,Peru,group,2,56,152,1,O. Giroud,P. Pogba,lost,70.4,51.0,58.8,46.2
+2,Peru,group,2,56,152,2,P. Pogba,L. Hernández,lost,58.8,46.2,60.9,22.4
+2,Peru,group,2,56,152,3,L. Hernández,B. Matuidi,lost,60.9,22.4,72.5,9.5
+2,Peru,group,2,56,152,4,B. Matuidi,K. Mbappé,lost,72.5,9.5,84.0,5.4
+2,Peru,group,2,56,152,5,K. Mbappé,B. Matuidi,lost,99.8,8.2,99.8,19.0
+2,Peru,group,2,57,153,1,L. Hernández,B. Matuidi,lost,13.7,21.1,43.1,21.1
+2,Peru,group,2,58,154,1,H. Lloris,O. Giroud,lost,10.5,23.8,63.0,10.2
+2,Peru,group,2,58,155,1,B. Pavard,N. Kanté,lost,31.5,48.3,31.5,44.9
+2,Peru,group,2,58,155,2,N. Kanté,P. Pogba,lost,31.5,44.9,47.2,36.0
+2,Peru,group,2,59,156,1,R. Varane,H. Lloris,lost,19.9,51.0,11.6,42.2
+2,Peru,group,2,60,157,1,L. Hernández,K. Mbappé,lost,7.4,29.2,15.8,64.6
+2,Peru,group,2,61,158,1,A. Griezmann,P. Pogba,lost,74.5,42.2,59.9,34.7
+2,Peru,group,2,62,159,1,H. Lloris,O. Giroud,lost,12.6,30.6,69.3,5.4
+2,Peru,group,2,62,160,1,O. Giroud,P. Pogba,lost,73.5,8.2,50.4,16.3
+2,Peru,group,2,62,160,2,L. Hernández,P. Pogba,lost,46.2,5.4,39.9,19.7
+2,Peru,group,2,62,160,3,P. Pogba,R. Varane,lost,39.9,19.7,41.0,44.2
+2,Peru,group,2,62,160,4,R. Varane,B. Pavard,lost,41.0,44.2,36.8,63.2
+2,Peru,group,2,62,160,5,B. Pavard,P. Pogba,lost,65.1,54.4,53.6,31.3
+2,Peru,group,2,62,160,6,P. Pogba,O. Giroud,lost,53.6,31.3,84.0,18.4
+2,Peru,group,2,62,160,7,O. Giroud,K. Mbappé,lost,84.0,18.4,93.5,51.7
+2,Peru,group,2,63,161,1,A. Griezmann,K. Mbappé,lost,69.3,48.3,71.4,63.9
+2,Peru,group,2,63,161,2,K. Mbappé,A. Griezmann,lost,71.4,63.9,55.7,60.5
+2,Peru,group,2,63,161,3,A. Griezmann,L. Hernández,lost,55.7,60.5,54.6,22.4
+2,Peru,group,2,63,161,4,L. Hernández,B. Matuidi,lost,54.6,22.4,56.7,9.5
+2,Peru,group,2,63,161,5,B. Matuidi,S. Umtiti,lost,56.7,9.5,31.5,26.5
+2,Peru,group,2,63,161,6,S. Umtiti,P. Pogba,lost,31.5,26.5,51.5,24.5
+2,Peru,group,2,63,161,7,P. Pogba,R. Varane,lost,51.5,24.5,44.1,48.3
+2,Peru,group,2,64,162,1,S. Umtiti,A. Griezmann,lost,22.1,20.4,27.3,29.2
+2,Peru,group,2,64,162,2,A. Griezmann,N. Kanté,lost,27.3,29.2,24.2,24.5
+2,Peru,group,2,64,162,3,N. Kanté,P. Pogba,lost,24.2,24.5,42.0,23.1
+2,Peru,group,2,66,163,1,B. Matuidi,A. Griezmann,lost,35.7,16.3,38.9,25.8
+2,Peru,group,2,66,163,2,A. Griezmann,B. Matuidi,lost,38.9,25.8,36.8,8.8
+2,Peru,group,2,69,164,1,P. Pogba,B. Matuidi,lost,56.7,10.2,72.5,4.1
+2,Peru,group,2,69,164,2,P. Pogba,O. Giroud,lost,67.2,6.1,75.6,10.9
+2,Peru,group,2,70,165,1,O. Giroud,P. Pogba,lost,86.1,9.5,71.4,18.4
+2,Peru,group,2,70,165,2,P. Pogba,B. Matuidi,lost,71.4,18.4,97.7,9.5
+2,Peru,group,2,70,166,1,N. Kanté,K. Mbappé,lost,67.2,61.9,74.5,55.1
+2,Peru,group,2,70,166,2,K. Mbappé,A. Griezmann,lost,74.5,55.1,80.9,47.6
+2,Peru,group,2,70,166,3,A. Griezmann,P. Pogba,lost,80.9,47.6,68.2,41.5
+2,Peru,group,2,70,166,4,P. Pogba,L. Hernández,lost,68.2,41.5,79.8,17.7
+2,Peru,group,2,70,166,5,L. Hernández,B. Matuidi,lost,79.8,17.7,97.7,11.6
+2,Peru,group,2,71,167,1,S. Umtiti,H. Lloris,lost,23.1,21.1,5.2,30.6
+2,Peru,group,2,71,167,2,H. Lloris,K. Mbappé,lost,5.2,30.6,41.0,59.8
+2,Peru,group,2,72,168,1,P. Pogba,B. Pavard,lost,27.3,46.2,21.0,51.0
+2,Peru,group,2,72,168,2,B. Pavard,H. Lloris,lost,21.0,51.0,7.4,29.9
+2,Peru,group,2,72,169,1,A. Griezmann,P. Pogba,lost,35.7,23.1,28.4,21.1
+2,Peru,group,2,74,170,1,P. Pogba,N. Kanté,lost,64.0,19.0,47.2,32.6
+2,Peru,group,2,74,170,2,N. Kanté,B. Matuidi,lost,47.2,32.6,64.0,10.9
+2,Peru,group,2,74,170,3,B. Matuidi,L. Hernández,lost,64.0,10.9,56.7,3.4
+2,Peru,group,2,75,171,1,N. Kanté,S. Umtiti,lost,63.0,13.6,47.2,19.0
+2,Peru,group,2,75,171,2,S. Umtiti,R. Varane,lost,47.2,19.0,38.9,32.0
+2,Peru,group,2,75,171,3,R. Varane,B. Pavard,lost,47.2,50.3,47.2,63.9
+2,Peru,group,2,75,171,4,B. Pavard,H. Lloris,lost,47.2,63.9,13.7,48.3
+2,Peru,group,2,76,171,5,H. Lloris,B. Matuidi,lost,13.7,48.3,69.3,32.0
+2,Peru,group,2,78,172,1,L. Hernández,P. Pogba,lost,60.9,8.2,54.6,27.9
+2,Peru,group,2,78,172,2,P. Pogba,R. Varane,lost,54.6,27.9,54.6,25.8
+2,Peru,group,2,78,172,3,R. Varane,B. Pavard,lost,41.0,53.0,69.3,65.3
+2,Peru,group,2,78,173,1,B. Pavard,O. Dembélé,lost,41.0,64.6,65.1,61.2
+2,Peru,group,2,78,173,2,O. Dembélé,B. Pavard,lost,65.1,61.2,49.4,63.9
+2,Peru,group,2,78,173,3,B. Pavard,N. Kanté,lost,49.4,63.9,57.8,53.7
+2,Peru,group,2,78,173,4,N. Kanté,R. Varane,lost,57.8,53.7,30.5,55.1
+2,Peru,group,2,78,173,5,R. Varane,H. Lloris,lost,30.5,55.1,9.5,47.6
+2,Peru,group,2,78,173,6,H. Lloris,S. Umtiti,lost,9.5,47.6,29.4,19.7
+2,Peru,group,2,78,173,7,S. Umtiti,P. Pogba,lost,29.4,19.7,39.9,25.8
+2,Peru,group,2,78,173,8,P. Pogba,R. Varane,lost,39.9,25.8,28.4,58.5
+2,Peru,group,2,78,173,9,R. Varane,O. Dembélé,lost,28.4,58.5,44.1,59.2
+2,Peru,group,2,78,173,10,O. Dembélé,B. Pavard,lost,44.1,59.2,39.9,65.3
+2,Peru,group,2,78,173,11,B. Pavard,O. Giroud,lost,39.9,65.3,67.2,60.5
+2,Peru,group,2,78,173,12,O. Giroud,O. Dembélé,lost,67.2,60.5,69.3,57.1
+2,Peru,group,2,79,174,1,B. Pavard,O. Dembélé,lost,26.2,53.0,47.2,66.6
+2,Peru,group,2,79,174,2,O. Dembélé,N. Fekir,lost,47.2,66.6,58.8,57.1
+2,Peru,group,2,81,175,1,O. Giroud,O. Dembélé,shot,94.5,40.8,90.3,38.8
+2,Peru,group,2,84,176,1,O. Giroud,N. Fekir,lost,27.3,21.8,36.8,17.0
+2,Peru,group,2,85,177,1,R. Varane,P. Pogba,lost,19.9,48.3,31.5,45.6
+2,Peru,group,2,87,178,1,N. Kanté,B. Pavard,lost,19.9,59.2,8.4,63.2
+2,Peru,group,2,90,179,1,B. Matuidi,N. Fekir,lost,36.8,27.2,59.9,48.3
+2,Peru,group,2,90,179,2,N. Fekir,O. Dembélé,lost,59.9,48.3,95.5,59.2
+2,Peru,group,2,93,180,1,O. Dembélé,N. Kanté,lost,55.7,58.5,41.0,60.5
+2,Peru,group,2,93,180,2,N. Kanté,B. Pavard,lost,41.0,60.5,42.0,64.6
+2,Peru,group,2,93,180,3,B. Pavard,O. Dembélé,lost,42.0,64.6,64.0,65.3
+2,Peru,group,2,93,180,4,O. Dembélé,N. Fekir,lost,64.0,65.3,57.8,53.7
+2,Peru,group,2,93,180,5,N. Fekir,O. Dembélé,lost,57.8,53.7,75.6,61.2
+2,Peru,group,2,93,181,1,N. Kanté,B. Matuidi,shot,51.5,34.7,67.2,7.5
+2,Peru,group,2,93,181,2,B. Matuidi,O. Giroud,shot,67.2,7.5,75.6,20.4
+3,Denmark,group,1,0,182,1,A. Griezmann,S. N'Zonzi,lost,53.6,34.0,35.7,28.6
+3,Denmark,group,1,0,182,2,S. N'Zonzi,R. Varane,lost,35.7,28.6,34.6,47.6
+3,Denmark,group,1,0,182,3,R. Varane,D. Sidibé,lost,34.6,47.6,34.6,65.3
+3,Denmark,group,1,0,182,4,D. Sidibé,R. Varane,lost,34.6,65.3,31.5,48.3
+3,Denmark,group,1,0,182,5,R. Varane,P. Kimpembe,lost,31.5,48.3,32.6,27.2
+3,Denmark,group,1,0,182,6,P. Kimpembe,R. Varane,lost,32.6,27.2,34.6,45.6
+3,Denmark,group,1,0,182,7,R. Varane,D. Sidibé,lost,44.1,53.7,47.2,66.6
+3,Denmark,group,1,0,182,8,D. Sidibé,R. Varane,lost,47.2,66.6,31.5,51.0
+3,Denmark,group,1,0,182,9,R. Varane,P. Kimpembe,lost,31.5,51.0,33.6,29.9
+3,Denmark,group,1,0,182,10,P. Kimpembe,S. N'Zonzi,lost,33.6,29.9,45.1,26.5
+3,Denmark,group,1,0,182,11,S. N'Zonzi,P. Kimpembe,lost,45.1,26.5,45.1,15.6
+3,Denmark,group,1,0,182,12,P. Kimpembe,L. Hernández,lost,45.1,15.6,70.4,3.4
+3,Denmark,group,1,0,182,13,L. Hernández,T. Lemar,lost,70.4,3.4,74.5,24.5
+3,Denmark,group,1,0,182,14,T. Lemar,N. Kanté,lost,74.5,24.5,65.1,44.9
+3,Denmark,group,1,0,182,15,N. Kanté,D. Sidibé,lost,65.1,44.9,71.4,66.6
+3,Denmark,group,1,0,182,16,D. Sidibé,O. Dembélé,lost,71.4,66.6,73.5,62.6
+3,Denmark,group,1,0,182,17,O. Dembélé,D. Sidibé,lost,73.5,62.6,67.2,66.0
+3,Denmark,group,1,0,182,18,D. Sidibé,N. Kanté,lost,67.2,66.0,66.2,56.4
+3,Denmark,group,1,0,182,19,N. Kanté,R. Varane,lost,66.2,56.4,47.2,49.0
+3,Denmark,group,1,0,182,20,R. Varane,P. Kimpembe,lost,47.2,49.0,49.4,32.6
+3,Denmark,group,1,0,182,21,P. Kimpembe,S. N'Zonzi,lost,49.4,32.6,57.8,33.3
+3,Denmark,group,1,0,182,22,S. N'Zonzi,P. Kimpembe,lost,57.8,33.3,62.0,14.3
+3,Denmark,group,1,1,182,23,P. Kimpembe,L. Hernández,lost,62.0,14.3,71.4,2.7
+3,Denmark,group,1,1,182,24,L. Hernández,P. Kimpembe,lost,71.4,2.7,45.1,4.8
+3,Denmark,group,1,1,182,25,P. Kimpembe,S. Mandanda,lost,45.1,4.8,27.3,28.6
+3,Denmark,group,1,1,182,26,S. Mandanda,R. Varane,lost,27.3,28.6,39.9,53.7
+3,Denmark,group,1,1,182,27,R. Varane,N. Kanté,lost,39.9,53.7,51.5,57.1
+3,Denmark,group,1,1,182,28,N. Kanté,O. Dembélé,lost,51.5,57.1,71.4,66.6
+3,Denmark,group,1,1,182,29,O. Dembélé,N. Kanté,lost,71.4,66.6,66.2,61.2
+3,Denmark,group,1,1,182,30,N. Kanté,D. Sidibé,lost,66.2,61.2,59.9,66.0
+3,Denmark,group,1,1,182,31,D. Sidibé,A. Griezmann,lost,59.9,66.0,73.5,66.0
+3,Denmark,group,1,1,182,32,A. Griezmann,O. Dembélé,lost,73.5,66.0,73.5,66.0
+3,Denmark,group,1,1,183,1,N. Kanté,O. Dembélé,lost,67.2,61.2,71.4,63.2
+3,Denmark,group,1,1,183,2,O. Dembélé,A. Griezmann,lost,73.5,66.0,72.5,66.0
+3,Denmark,group,1,1,183,3,A. Griezmann,D. Sidibé,lost,72.5,66.0,93.5,66.0
+3,Denmark,group,1,2,184,1,N. Kanté,T. Lemar,lost,30.5,44.2,34.6,25.2
+3,Denmark,group,1,3,185,1,P. Kimpembe,L. Hernández,lost,4.2,20.4,6.3,4.1
+3,Denmark,group,1,4,186,1,O. Giroud,A. Griezmann,lost,65.1,9.5,65.1,12.2
+3,Denmark,group,1,4,187,1,D. Sidibé,S. Mandanda,lost,28.4,44.2,9.5,35.4
+3,Denmark,group,1,4,188,1,D. Sidibé,O. Dembélé,lost,66.2,66.0,71.4,66.6
+3,Denmark,group,1,4,188,2,O. Dembélé,D. Sidibé,lost,71.4,66.6,62.0,66.6
+3,Denmark,group,1,4,188,3,D. Sidibé,A. Griezmann,lost,62.0,66.6,72.5,66.0
+3,Denmark,group,1,5,188,4,A. Griezmann,R. Varane,lost,72.5,66.0,56.7,65.3
+3,Denmark,group,1,6,189,1,D. Sidibé,O. Dembélé,lost,34.6,66.0,48.3,66.0
+3,Denmark,group,1,6,189,2,O. Dembélé,D. Sidibé,lost,48.3,66.0,31.5,66.6
+3,Denmark,group,1,6,189,3,D. Sidibé,R. Varane,lost,31.5,66.6,32.6,49.0
+3,Denmark,group,1,6,189,4,R. Varane,P. Kimpembe,lost,32.6,49.0,34.6,22.4
+3,Denmark,group,1,6,189,5,P. Kimpembe,L. Hernández,lost,34.6,22.4,69.3,3.4
+3,Denmark,group,1,6,189,6,T. Lemar,L. Hernández,lost,92.4,4.8,89.2,2.7
+3,Denmark,group,1,7,190,1,P. Kimpembe,S. Mandanda,lost,31.5,4.1,14.7,29.9
+3,Denmark,group,1,7,190,2,S. Mandanda,R. Varane,lost,14.7,29.9,33.6,51.0
+3,Denmark,group,1,7,190,3,R. Varane,D. Sidibé,lost,33.6,51.0,37.8,66.0
+3,Denmark,group,1,7,190,4,D. Sidibé,R. Varane,lost,37.8,66.0,35.7,53.0
+3,Denmark,group,1,7,190,5,R. Varane,O. Dembélé,lost,35.7,53.0,65.1,60.5
+3,Denmark,group,1,7,190,6,O. Dembélé,A. Griezmann,lost,65.1,60.5,95.5,58.5
+3,Denmark,group,1,9,191,1,P. Kimpembe,S. N'Zonzi,lost,28.4,20.4,32.6,27.9
+3,Denmark,group,1,9,191,2,S. N'Zonzi,P. Kimpembe,lost,32.6,27.9,35.7,24.5
+3,Denmark,group,1,9,191,3,P. Kimpembe,R. Varane,lost,35.7,24.5,33.6,49.6
+3,Denmark,group,1,9,191,4,R. Varane,O. Dembélé,lost,33.6,49.6,60.9,49.6
+3,Denmark,group,1,9,191,5,O. Dembélé,L. Hernández,lost,60.9,49.6,63.0,4.1
+3,Denmark,group,1,10,192,1,P. Kimpembe,R. Varane,lost,43.1,21.1,43.1,46.9
+3,Denmark,group,1,10,192,2,R. Varane,D. Sidibé,lost,43.1,46.9,51.5,66.6
+3,Denmark,group,1,11,193,1,D. Sidibé,A. Griezmann,lost,63.0,65.3,71.4,51.0
+3,Denmark,group,1,11,194,1,D. Sidibé,S. Mandanda,lost,31.5,58.5,8.4,36.0
+3,Denmark,group,1,11,194,2,S. Mandanda,O. Giroud,lost,8.4,36.0,65.1,53.0
+3,Denmark,group,1,12,195,1,S. Mandanda,N. Kanté,lost,13.7,46.2,35.7,46.2
+3,Denmark,group,1,12,195,2,N. Kanté,D. Sidibé,lost,35.7,46.2,39.9,66.0
+3,Denmark,group,1,12,195,3,D. Sidibé,N. Kanté,lost,39.9,66.0,43.1,47.6
+3,Denmark,group,1,12,195,4,N. Kanté,T. Lemar,lost,43.1,47.6,53.6,40.8
+3,Denmark,group,1,12,195,5,T. Lemar,N. Kanté,lost,53.6,40.8,45.1,49.6
+3,Denmark,group,1,12,195,6,N. Kanté,D. Sidibé,lost,45.1,49.6,43.1,66.0
+3,Denmark,group,1,12,195,7,D. Sidibé,R. Varane,lost,43.1,66.0,32.6,46.2
+3,Denmark,group,1,12,195,8,R. Varane,P. Kimpembe,lost,32.6,46.2,32.6,25.2
+3,Denmark,group,1,12,195,9,P. Kimpembe,L. Hernández,lost,48.3,18.4,74.5,7.5
+3,Denmark,group,1,12,195,10,L. Hernández,A. Griezmann,lost,74.5,7.5,73.5,19.0
+3,Denmark,group,1,12,195,11,A. Griezmann,S. N'Zonzi,lost,73.5,19.0,64.0,8.2
+3,Denmark,group,1,12,195,12,S. N'Zonzi,A. Griezmann,lost,64.0,8.2,72.5,7.5
+3,Denmark,group,1,12,195,13,A. Griezmann,S. N'Zonzi,lost,72.5,7.5,63.0,6.8
+3,Denmark,group,1,12,195,14,S. N'Zonzi,A. Griezmann,lost,63.0,6.8,73.5,4.1
+3,Denmark,group,1,12,196,1,T. Lemar,L. Hernández,lost,79.8,8.8,86.1,3.4
+3,Denmark,group,1,12,196,2,A. Griezmann,S. N'Zonzi,lost,79.8,10.9,72.5,5.4
+3,Denmark,group,1,12,196,3,S. N'Zonzi,T. Lemar,lost,72.5,5.4,73.5,23.1
+3,Denmark,group,1,12,196,4,T. Lemar,R. Varane,lost,73.5,23.1,57.8,38.8
+3,Denmark,group,1,12,196,5,R. Varane,D. Sidibé,lost,57.8,38.8,71.4,66.6
+3,Denmark,group,1,13,196,6,D. Sidibé,O. Dembélé,lost,71.4,66.6,77.7,66.0
+3,Denmark,group,1,13,196,7,O. Dembélé,D. Sidibé,lost,74.5,66.6,70.4,65.3
+3,Denmark,group,1,13,196,8,D. Sidibé,O. Dembélé,lost,71.4,66.6,69.3,66.6
+3,Denmark,group,1,13,197,1,R. Varane,P. Kimpembe,lost,32.6,49.0,41.0,29.9
+3,Denmark,group,1,13,197,2,P. Kimpembe,S. N'Zonzi,lost,41.0,29.9,60.9,20.4
+3,Denmark,group,1,13,197,3,S. N'Zonzi,L. Hernández,lost,60.9,20.4,72.5,3.4
+3,Denmark,group,1,13,197,4,L. Hernández,S. N'Zonzi,lost,72.5,3.4,71.4,16.3
+3,Denmark,group,1,13,197,5,S. N'Zonzi,T. Lemar,lost,71.4,16.3,64.0,27.9
+3,Denmark,group,1,13,197,6,T. Lemar,R. Varane,lost,64.0,27.9,53.6,44.9
+3,Denmark,group,1,13,197,7,R. Varane,D. Sidibé,lost,69.3,61.9,77.7,63.9
+3,Denmark,group,1,14,198,1,R. Varane,D. Sidibé,shot,70.4,62.6,76.7,66.6
+3,Denmark,group,1,14,198,2,D. Sidibé,O. Dembélé,shot,76.7,66.6,75.6,63.2
+3,Denmark,group,1,14,198,3,O. Dembélé,R. Varane,shot,75.6,63.2,71.4,65.3
+3,Denmark,group,1,14,198,4,R. Varane,A. Griezmann,shot,71.4,65.3,74.5,53.7
+3,Denmark,group,1,14,198,5,A. Griezmann,T. Lemar,shot,74.5,53.7,77.7,49.6
+3,Denmark,group,1,14,198,6,T. Lemar,S. N'Zonzi,shot,77.7,49.6,71.4,38.8
+3,Denmark,group,1,14,198,7,S. N'Zonzi,L. Hernández,shot,71.4,38.8,93.5,9.5
+3,Denmark,group,1,14,198,8,L. Hernández,O. Giroud,shot,93.5,9.5,93.5,23.8
+3,Denmark,group,1,14,198,9,O. Giroud,L. Hernández,shot,93.5,23.8,95.5,20.4
+3,Denmark,group,1,14,198,10,L. Hernández,O. Giroud,shot,95.5,21.8,92.4,25.2
+3,Denmark,group,1,16,199,1,R. Varane,D. Sidibé,lost,24.2,59.2,31.5,66.0
+3,Denmark,group,1,16,199,2,D. Sidibé,O. Giroud,lost,31.5,66.0,43.1,63.2
+3,Denmark,group,1,16,199,3,O. Giroud,R. Varane,lost,43.1,63.2,30.5,53.0
+3,Denmark,group,1,16,199,4,R. Varane,D. Sidibé,lost,30.5,53.0,45.1,66.0
+3,Denmark,group,1,16,200,1,D. Sidibé,N. Kanté,lost,45.1,66.0,48.3,51.7
+3,Denmark,group,1,16,200,2,N. Kanté,L. Hernández,lost,48.3,51.7,68.2,4.1
+3,Denmark,group,1,16,200,3,L. Hernández,T. Lemar,lost,68.2,4.1,71.4,19.7
+3,Denmark,group,1,16,200,4,T. Lemar,S. N'Zonzi,lost,71.4,19.7,72.5,18.4
+3,Denmark,group,1,16,200,5,S. N'Zonzi,L. Hernández,lost,72.5,18.4,73.5,4.1
+3,Denmark,group,1,16,200,6,L. Hernández,P. Kimpembe,lost,73.5,4.1,60.9,25.8
+3,Denmark,group,1,16,200,7,P. Kimpembe,R. Varane,lost,60.9,25.8,64.0,48.3
+3,Denmark,group,1,17,200,8,R. Varane,A. Griezmann,lost,64.0,48.3,73.5,45.6
+3,Denmark,group,1,17,200,9,A. Griezmann,T. Lemar,lost,73.5,45.6,64.0,25.8
+3,Denmark,group,1,17,200,10,T. Lemar,A. Griezmann,lost,64.0,25.8,65.1,25.2
+3,Denmark,group,1,17,200,11,A. Griezmann,T. Lemar,lost,65.1,25.2,74.5,17.0
+3,Denmark,group,1,17,200,12,T. Lemar,L. Hernández,lost,74.5,17.0,83.0,6.1
+3,Denmark,group,1,17,200,13,L. Hernández,T. Lemar,lost,83.0,6.1,76.7,8.8
+3,Denmark,group,1,17,200,14,T. Lemar,A. Griezmann,lost,76.7,8.8,92.4,10.2
+3,Denmark,group,1,17,201,1,P. Kimpembe,S. Mandanda,lost,8.4,12.2,8.4,38.1
+3,Denmark,group,1,17,201,2,S. Mandanda,D. Sidibé,lost,8.4,38.1,41.0,64.6
+3,Denmark,group,1,17,201,3,D. Sidibé,O. Dembélé,lost,71.4,66.6,78.8,55.1
+3,Denmark,group,1,17,201,4,O. Dembélé,D. Sidibé,lost,78.8,55.1,102.9,59.2
+3,Denmark,group,1,18,202,1,N. Kanté,A. Griezmann,lost,71.4,49.6,71.4,53.0
+3,Denmark,group,1,18,202,2,A. Griezmann,O. Dembélé,lost,71.4,53.0,75.6,55.1
+3,Denmark,group,1,18,202,3,O. Dembélé,D. Sidibé,lost,75.6,55.1,79.8,66.6
+3,Denmark,group,1,18,202,4,D. Sidibé,A. Griezmann,lost,79.8,66.6,100.8,48.3
+3,Denmark,group,1,19,203,1,R. Varane,N. Kanté,lost,33.6,53.7,42.0,46.9
+3,Denmark,group,1,19,203,2,N. Kanté,A. Griezmann,lost,42.0,46.9,49.4,43.5
+3,Denmark,group,1,19,203,3,A. Griezmann,R. Varane,lost,49.4,43.5,45.1,61.2
+3,Denmark,group,1,19,203,4,R. Varane,N. Kanté,lost,45.1,61.2,45.1,53.7
+3,Denmark,group,1,19,203,5,N. Kanté,R. Varane,lost,45.1,53.7,44.1,63.9
+3,Denmark,group,1,19,203,6,R. Varane,O. Giroud,lost,44.1,63.9,77.7,45.6
+3,Denmark,group,1,20,204,1,S. N'Zonzi,L. Hernández,lost,34.6,9.5,29.4,4.8
+3,Denmark,group,1,20,204,2,L. Hernández,A. Griezmann,lost,29.4,4.8,35.7,20.4
+3,Denmark,group,1,20,204,3,A. Griezmann,S. N'Zonzi,lost,35.7,20.4,33.6,8.2
+3,Denmark,group,1,20,204,4,S. N'Zonzi,L. Hernández,lost,33.6,8.2,30.5,8.2
+3,Denmark,group,1,20,204,5,L. Hernández,P. Kimpembe,lost,30.5,8.2,11.6,10.9
+3,Denmark,group,1,20,204,6,P. Kimpembe,S. Mandanda,lost,11.6,10.9,8.4,31.3
+3,Denmark,group,1,20,204,7,S. Mandanda,O. Giroud,lost,8.4,31.3,63.0,28.6
+3,Denmark,group,1,20,205,1,O. Dembélé,A. Griezmann,lost,64.0,42.8,69.3,40.8
+3,Denmark,group,1,22,206,1,A. Griezmann,S. N'Zonzi,lost,37.8,4.1,38.9,12.9
+3,Denmark,group,1,22,207,1,A. Griezmann,S. N'Zonzi,lost,39.9,17.0,45.1,10.9
+3,Denmark,group,1,22,207,2,S. N'Zonzi,O. Giroud,lost,38.9,6.8,49.4,5.4
+3,Denmark,group,1,22,207,3,O. Giroud,L. Hernández,lost,48.3,6.8,51.5,4.8
+3,Denmark,group,1,23,208,1,P. Kimpembe,R. Varane,lost,36.8,24.5,33.6,44.9
+3,Denmark,group,1,23,208,2,R. Varane,D. Sidibé,lost,33.6,44.9,47.2,66.0
+3,Denmark,group,1,23,208,3,D. Sidibé,O. Dembélé,lost,47.2,66.0,63.0,66.6
+3,Denmark,group,1,23,208,4,O. Dembélé,D. Sidibé,lost,63.0,66.6,37.8,66.0
+3,Denmark,group,1,23,208,5,D. Sidibé,R. Varane,lost,37.8,66.0,32.6,47.6
+3,Denmark,group,1,23,208,6,R. Varane,P. Kimpembe,lost,32.6,47.6,30.5,28.6
+3,Denmark,group,1,23,208,7,P. Kimpembe,L. Hernández,lost,54.6,21.8,73.5,3.4
+3,Denmark,group,1,23,208,8,L. Hernández,A. Griezmann,lost,73.5,3.4,70.4,8.2
+3,Denmark,group,1,23,208,9,A. Griezmann,T. Lemar,lost,70.4,8.2,62.0,4.8
+3,Denmark,group,1,23,208,10,T. Lemar,R. Varane,lost,62.0,4.8,46.2,36.0
+3,Denmark,group,1,23,208,11,R. Varane,N. Kanté,lost,46.2,36.0,63.0,51.0
+3,Denmark,group,1,23,208,12,N. Kanté,D. Sidibé,lost,63.0,51.0,65.1,66.0
+3,Denmark,group,1,23,208,13,D. Sidibé,N. Kanté,lost,65.1,66.0,65.1,55.1
+3,Denmark,group,1,23,208,14,N. Kanté,O. Dembélé,lost,64.0,56.4,72.5,53.7
+3,Denmark,group,1,23,208,15,O. Dembélé,O. Giroud,lost,72.5,53.7,78.8,56.4
+3,Denmark,group,1,24,208,16,O. Giroud,D. Sidibé,lost,78.8,56.4,90.3,57.1
+3,Denmark,group,1,24,209,1,R. Varane,S. Mandanda,lost,44.1,64.6,14.7,40.1
+3,Denmark,group,1,24,209,2,S. Mandanda,R. Varane,lost,14.7,40.1,33.6,65.3
+3,Denmark,group,1,24,209,3,R. Varane,N. Kanté,lost,33.6,65.3,48.3,66.0
+3,Denmark,group,1,24,209,4,N. Kanté,S. N'Zonzi,lost,48.3,66.0,60.9,60.5
+3,Denmark,group,1,24,209,5,S. N'Zonzi,N. Kanté,lost,60.9,60.5,60.9,66.0
+3,Denmark,group,1,24,209,6,N. Kanté,S. N'Zonzi,lost,60.9,66.0,63.0,55.8
+3,Denmark,group,1,24,209,7,S. N'Zonzi,T. Lemar,lost,63.0,55.8,67.2,23.1
+3,Denmark,group,1,24,209,8,T. Lemar,L. Hernández,lost,67.2,23.1,71.4,10.2
+3,Denmark,group,1,24,209,9,L. Hernández,P. Kimpembe,lost,71.4,10.2,49.4,22.4
+3,Denmark,group,1,24,209,10,P. Kimpembe,N. Kanté,lost,49.4,22.4,57.8,43.5
+3,Denmark,group,1,24,209,11,N. Kanté,O. Dembélé,lost,76.7,51.7,71.4,52.4
+3,Denmark,group,1,25,209,12,O. Dembélé,L. Hernández,lost,71.4,52.4,97.7,12.2
+3,Denmark,group,1,25,210,1,R. Varane,S. N'Zonzi,lost,65.1,27.9,74.5,12.9
+3,Denmark,group,1,25,210,2,S. N'Zonzi,L. Hernández,lost,74.5,12.9,75.6,12.9
+3,Denmark,group,1,25,210,3,L. Hernández,S. N'Zonzi,lost,75.6,12.9,73.5,18.4
+3,Denmark,group,1,25,210,4,S. N'Zonzi,A. Griezmann,lost,73.5,18.4,73.5,25.2
+3,Denmark,group,1,25,210,5,A. Griezmann,T. Lemar,lost,73.5,25.2,78.8,15.6
+3,Denmark,group,1,27,211,1,L. Hernández,N. Kanté,lost,62.0,26.5,48.3,39.4
+3,Denmark,group,1,28,212,1,S. Mandanda,R. Varane,lost,14.7,38.1,35.7,48.3
+3,Denmark,group,1,28,212,2,R. Varane,P. Kimpembe,lost,35.7,48.3,36.8,25.2
+3,Denmark,group,1,28,212,3,P. Kimpembe,S. N'Zonzi,lost,36.8,25.2,47.2,25.2
+3,Denmark,group,1,28,212,4,S. N'Zonzi,P. Kimpembe,lost,47.2,25.2,39.9,25.8
+3,Denmark,group,1,28,212,5,P. Kimpembe,N. Kanté,lost,39.9,25.8,57.8,40.8
+3,Denmark,group,1,28,212,6,N. Kanté,A. Griezmann,lost,57.8,40.8,74.5,39.4
+3,Denmark,group,1,28,212,7,A. Griezmann,T. Lemar,lost,74.5,39.4,74.5,22.4
+3,Denmark,group,1,28,212,8,A. Griezmann,T. Lemar,lost,76.7,21.8,95.5,7.5
+3,Denmark,group,1,28,212,9,T. Lemar,A. Griezmann,lost,95.5,7.5,86.1,13.6
+3,Denmark,group,1,28,213,1,L. Hernández,O. Dembélé,lost,21.0,5.4,48.3,49.0
+3,Denmark,group,1,29,213,2,T. Lemar,O. Dembélé,lost,57.8,46.2,66.2,63.9
+3,Denmark,group,1,29,213,3,O. Dembélé,T. Lemar,lost,73.5,51.7,83.0,40.8
+3,Denmark,group,1,29,213,4,T. Lemar,O. Giroud,lost,83.0,40.8,91.4,43.5
+3,Denmark,group,1,29,214,1,N. Kanté,D. Sidibé,lost,67.2,65.3,77.7,66.0
+3,Denmark,group,1,29,215,1,R. Varane,P. Kimpembe,lost,32.6,50.3,47.2,26.5
+3,Denmark,group,1,29,215,2,P. Kimpembe,S. N'Zonzi,lost,47.2,26.5,56.7,35.4
+3,Denmark,group,1,29,215,3,S. N'Zonzi,R. Varane,lost,56.7,35.4,42.0,55.1
+3,Denmark,group,1,29,215,4,R. Varane,N. Kanté,lost,42.0,55.1,64.0,62.6
+3,Denmark,group,1,29,215,5,N. Kanté,D. Sidibé,lost,64.0,62.6,69.3,66.6
+3,Denmark,group,1,29,215,6,D. Sidibé,N. Kanté,lost,69.3,66.6,64.0,60.5
+3,Denmark,group,1,29,215,7,N. Kanté,O. Dembélé,lost,64.0,60.5,72.5,62.6
+3,Denmark,group,1,30,216,1,N. Kanté,A. Griezmann,lost,36.8,57.8,34.6,47.6
+3,Denmark,group,1,30,216,2,A. Griezmann,L. Hernández,lost,34.6,47.6,30.5,30.6
+3,Denmark,group,1,30,216,3,L. Hernández,T. Lemar,lost,51.5,10.9,73.5,10.2
+3,Denmark,group,1,31,217,1,A. Griezmann,D. Sidibé,lost,74.5,28.6,58.8,45.6
+3,Denmark,group,1,31,217,2,D. Sidibé,O. Dembélé,lost,58.8,45.6,69.3,66.6
+3,Denmark,group,1,32,218,1,S. N'Zonzi,O. Giroud,lost,46.2,48.3,66.2,51.7
+3,Denmark,group,1,32,219,1,L. Hernández,S. N'Zonzi,lost,30.5,18.4,33.6,25.8
+3,Denmark,group,1,32,220,1,D. Sidibé,O. Dembélé,shot,43.1,66.0,68.2,64.6
+3,Denmark,group,1,32,220,2,O. Dembélé,O. Giroud,shot,68.2,64.6,88.2,65.3
+3,Denmark,group,1,32,220,3,O. Giroud,D. Sidibé,shot,88.2,65.3,81.9,66.6
+3,Denmark,group,1,32,220,4,D. Sidibé,O. Dembélé,shot,81.9,66.6,78.8,52.4
+3,Denmark,group,1,33,221,1,S. Mandanda,P. Kimpembe,lost,10.5,38.8,21.0,27.2
+3,Denmark,group,1,34,221,2,P. Kimpembe,N. Kanté,lost,34.6,25.8,36.8,20.4
+3,Denmark,group,1,34,221,3,N. Kanté,L. Hernández,lost,36.8,20.4,60.9,4.1
+3,Denmark,group,1,34,222,1,N. Kanté,A. Griezmann,lost,71.4,19.7,73.5,24.5
+3,Denmark,group,1,34,222,2,A. Griezmann,N. Kanté,lost,73.5,24.5,72.5,23.8
+3,Denmark,group,1,34,222,3,N. Kanté,S. N'Zonzi,lost,72.5,23.8,71.4,30.6
+3,Denmark,group,1,34,222,4,S. N'Zonzi,N. Kanté,lost,71.4,30.6,65.1,25.8
+3,Denmark,group,1,34,222,5,N. Kanté,R. Varane,lost,65.1,25.8,54.6,39.4
+3,Denmark,group,1,34,222,6,R. Varane,D. Sidibé,lost,54.6,39.4,64.0,67.3
+3,Denmark,group,1,34,222,7,D. Sidibé,R. Varane,lost,64.0,67.3,59.9,50.3
+3,Denmark,group,1,34,222,8,R. Varane,O. Dembélé,lost,59.9,50.3,73.5,55.1
+3,Denmark,group,1,34,222,9,O. Dembélé,L. Hernández,lost,68.2,37.4,91.4,4.1
+3,Denmark,group,1,35,223,1,S. Mandanda,R. Varane,lost,30.5,34.7,45.1,47.6
+3,Denmark,group,1,35,223,2,R. Varane,D. Sidibé,lost,45.1,47.6,60.9,66.0
+3,Denmark,group,1,35,223,3,D. Sidibé,S. N'Zonzi,lost,60.9,66.0,55.7,41.5
+3,Denmark,group,1,35,223,4,S. N'Zonzi,P. Kimpembe,lost,55.7,41.5,50.4,22.4
+3,Denmark,group,1,35,223,5,P. Kimpembe,N. Kanté,lost,50.4,22.4,67.2,15.0
+3,Denmark,group,1,35,223,6,N. Kanté,L. Hernández,lost,67.2,15.0,75.6,4.8
+3,Denmark,group,1,35,223,7,L. Hernández,T. Lemar,lost,75.6,4.8,74.5,19.0
+3,Denmark,group,1,35,223,8,T. Lemar,N. Kanté,lost,74.5,19.0,73.5,25.8
+3,Denmark,group,1,35,223,9,N. Kanté,O. Giroud,lost,73.5,25.8,80.9,32.0
+3,Denmark,group,1,35,224,1,S. N'Zonzi,O. Dembélé,lost,46.2,43.5,47.2,40.1
+3,Denmark,group,1,35,224,2,O. Dembélé,T. Lemar,lost,47.2,40.1,49.4,25.2
+3,Denmark,group,1,35,224,3,T. Lemar,S. N'Zonzi,lost,62.0,26.5,59.9,46.9
+3,Denmark,group,1,35,224,4,S. N'Zonzi,D. Sidibé,lost,59.9,46.9,72.5,66.0
+3,Denmark,group,1,36,224,5,D. Sidibé,O. Dembélé,lost,72.5,66.0,70.4,57.8
+3,Denmark,group,1,36,224,6,O. Dembélé,S. N'Zonzi,lost,70.4,57.8,66.2,51.7
+3,Denmark,group,1,36,224,7,S. N'Zonzi,O. Dembélé,lost,66.2,51.7,71.4,59.8
+3,Denmark,group,1,36,224,8,O. Dembélé,O. Giroud,lost,71.4,59.8,83.0,50.3
+3,Denmark,group,1,36,225,1,R. Varane,P. Kimpembe,lost,48.3,66.0,32.6,44.9
+3,Denmark,group,1,36,225,2,P. Kimpembe,N. Kanté,lost,32.6,44.9,48.3,24.5
+3,Denmark,group,1,36,225,3,N. Kanté,L. Hernández,lost,48.3,24.5,67.2,4.8
+3,Denmark,group,1,36,225,4,L. Hernández,N. Kanté,lost,67.2,4.8,63.0,21.1
+3,Denmark,group,1,36,226,1,N. Kanté,T. Lemar,lost,73.5,10.2,83.0,8.8
+3,Denmark,group,1,36,226,2,T. Lemar,N. Kanté,lost,83.0,8.8,73.5,19.0
+3,Denmark,group,1,36,226,3,N. Kanté,R. Varane,lost,73.5,19.0,64.0,42.2
+3,Denmark,group,1,37,226,4,R. Varane,D. Sidibé,lost,74.5,58.5,80.9,66.6
+3,Denmark,group,1,37,226,5,D. Sidibé,R. Varane,lost,80.9,66.6,68.2,53.0
+3,Denmark,group,1,37,226,6,R. Varane,P. Kimpembe,lost,68.2,53.0,59.9,38.1
+3,Denmark,group,1,37,226,7,P. Kimpembe,N. Kanté,lost,59.9,38.1,66.2,26.5
+3,Denmark,group,1,37,226,8,N. Kanté,S. N'Zonzi,lost,75.6,37.4,73.5,49.0
+3,Denmark,group,1,37,226,9,S. N'Zonzi,D. Sidibé,lost,73.5,49.0,76.7,66.0
+3,Denmark,group,1,37,226,10,D. Sidibé,A. Griezmann,lost,76.7,66.0,72.5,66.6
+3,Denmark,group,1,37,226,11,D. Sidibé,A. Griezmann,lost,72.5,66.6,72.5,64.6
+3,Denmark,group,1,37,226,12,A. Griezmann,O. Dembélé,lost,72.5,64.6,76.7,66.6
+3,Denmark,group,1,37,226,13,O. Dembélé,A. Griezmann,lost,76.7,66.6,85.0,66.0
+3,Denmark,group,1,37,226,14,A. Griezmann,D. Sidibé,lost,85.0,66.0,79.8,53.7
+3,Denmark,group,1,37,227,1,P. Kimpembe,S. N'Zonzi,lost,42.0,19.7,58.8,23.8
+3,Denmark,group,1,37,227,2,S. N'Zonzi,L. Hernández,lost,58.8,23.8,67.2,3.4
+3,Denmark,group,1,37,227,3,L. Hernández,P. Kimpembe,lost,67.2,3.4,42.0,25.8
+3,Denmark,group,1,37,227,4,P. Kimpembe,R. Varane,lost,42.0,25.8,42.0,43.5
+3,Denmark,group,1,37,227,5,R. Varane,N. Kanté,lost,42.0,43.5,60.9,55.1
+3,Denmark,group,1,37,227,6,N. Kanté,A. Griezmann,lost,60.9,55.1,62.0,44.2
+3,Denmark,group,1,38,228,1,T. Lemar,D. Sidibé,shot,46.2,46.2,50.4,62.6
+3,Denmark,group,1,38,228,2,D. Sidibé,O. Dembélé,shot,50.4,62.6,71.4,51.0
+3,Denmark,group,1,38,228,3,O. Dembélé,A. Griezmann,shot,71.4,51.0,87.2,51.0
+3,Denmark,group,1,40,229,1,S. Mandanda,R. Varane,lost,8.4,30.6,26.2,55.1
+3,Denmark,group,1,40,229,2,R. Varane,D. Sidibé,lost,26.2,55.1,36.8,66.6
+3,Denmark,group,1,40,229,3,D. Sidibé,O. Dembélé,lost,51.5,67.3,101.9,51.0
+3,Denmark,group,1,41,230,1,S. Mandanda,R. Varane,lost,12.6,46.9,32.6,57.1
+3,Denmark,group,1,41,230,2,R. Varane,N. Kanté,lost,32.6,57.1,34.6,49.6
+3,Denmark,group,1,41,230,3,N. Kanté,D. Sidibé,lost,47.2,53.0,48.3,66.6
+3,Denmark,group,1,41,230,4,D. Sidibé,R. Varane,lost,48.3,66.6,36.8,49.6
+3,Denmark,group,1,41,230,5,R. Varane,P. Kimpembe,lost,36.8,49.6,38.9,26.5
+3,Denmark,group,1,41,230,6,P. Kimpembe,L. Hernández,lost,66.2,23.8,73.5,4.1
+3,Denmark,group,1,41,230,7,L. Hernández,P. Kimpembe,lost,73.5,4.1,63.0,21.8
+3,Denmark,group,1,41,230,8,P. Kimpembe,R. Varane,lost,63.0,21.8,63.0,48.3
+3,Denmark,group,1,41,230,9,R. Varane,D. Sidibé,lost,63.0,48.3,63.0,66.0
+3,Denmark,group,1,42,231,1,D. Sidibé,O. Dembélé,lost,42.0,65.3,58.8,66.0
+3,Denmark,group,1,42,232,1,N. Kanté,S. N'Zonzi,lost,62.0,51.7,57.8,36.7
+3,Denmark,group,1,42,232,2,S. N'Zonzi,T. Lemar,lost,57.8,36.7,73.5,29.2
+3,Denmark,group,1,42,232,3,T. Lemar,L. Hernández,lost,73.5,29.2,79.8,11.6
+3,Denmark,group,1,42,232,4,L. Hernández,A. Griezmann,lost,79.8,11.6,90.3,8.8
+3,Denmark,group,1,42,232,5,A. Griezmann,T. Lemar,lost,90.3,8.8,74.5,14.3
+3,Denmark,group,1,42,232,6,T. Lemar,S. N'Zonzi,lost,74.5,14.3,72.5,20.4
+3,Denmark,group,1,42,232,7,S. N'Zonzi,A. Griezmann,lost,72.5,20.4,72.5,17.7
+3,Denmark,group,1,42,232,8,A. Griezmann,S. N'Zonzi,lost,72.5,17.7,73.5,17.0
+3,Denmark,group,1,42,232,9,S. N'Zonzi,L. Hernández,lost,73.5,17.0,72.5,8.2
+3,Denmark,group,1,42,232,10,L. Hernández,P. Kimpembe,lost,72.5,8.2,59.9,28.6
+3,Denmark,group,1,42,232,11,P. Kimpembe,R. Varane,lost,59.9,28.6,55.7,45.6
+3,Denmark,group,1,42,232,12,R. Varane,D. Sidibé,lost,55.7,45.6,70.4,66.0
+3,Denmark,group,1,42,232,13,D. Sidibé,N. Kanté,lost,70.4,66.0,68.2,51.0
+3,Denmark,group,1,42,232,14,N. Kanté,R. Varane,lost,68.2,51.0,63.0,51.0
+3,Denmark,group,1,42,232,15,R. Varane,D. Sidibé,lost,63.0,51.0,71.4,66.6
+3,Denmark,group,1,42,232,16,D. Sidibé,N. Kanté,lost,71.4,66.6,66.2,60.5
+3,Denmark,group,1,42,232,17,N. Kanté,R. Varane,lost,66.2,60.5,57.8,49.6
+3,Denmark,group,1,43,232,18,R. Varane,T. Lemar,lost,57.8,49.6,65.1,28.6
+3,Denmark,group,1,44,233,1,S. Mandanda,R. Varane,shot,14.7,38.8,30.5,53.7
+3,Denmark,group,1,44,233,2,R. Varane,N. Kanté,shot,30.5,53.7,42.0,46.2
+3,Denmark,group,1,44,233,3,N. Kanté,A. Griezmann,shot,42.0,46.2,46.2,46.2
+3,Denmark,group,1,44,233,4,A. Griezmann,N. Kanté,shot,46.2,46.2,39.9,46.2
+3,Denmark,group,1,44,233,5,N. Kanté,P. Kimpembe,shot,39.9,46.2,35.7,24.5
+3,Denmark,group,1,44,233,6,P. Kimpembe,L. Hernández,shot,35.7,24.5,59.9,6.1
+3,Denmark,group,1,44,233,7,L. Hernández,P. Kimpembe,shot,59.9,6.1,41.0,24.5
+3,Denmark,group,1,44,233,8,P. Kimpembe,R. Varane,shot,41.0,24.5,39.9,49.6
+3,Denmark,group,1,44,233,9,R. Varane,O. Dembélé,shot,64.0,55.8,72.5,67.3
+3,Denmark,group,1,44,233,10,O. Dembélé,S. N'Zonzi,shot,72.5,67.3,74.5,42.2
+3,Denmark,group,1,44,233,11,S. N'Zonzi,N. Kanté,shot,74.5,50.3,69.3,52.4
+3,Denmark,group,1,44,233,12,N. Kanté,A. Griezmann,shot,69.3,52.4,73.5,49.6
+3,Denmark,group,1,44,233,13,A. Griezmann,D. Sidibé,shot,73.5,49.6,69.3,66.6
+3,Denmark,group,1,44,233,14,D. Sidibé,O. Dembélé,shot,69.3,66.6,77.7,66.6
+3,Denmark,group,1,44,233,15,O. Dembélé,S. N'Zonzi,shot,77.7,66.6,81.9,61.9
+3,Denmark,group,1,44,233,16,S. N'Zonzi,O. Dembélé,shot,81.9,61.9,75.6,52.4
+3,Denmark,group,1,45,234,1,A. Griezmann,O. Dembélé,lost,38.9,36.7,55.7,40.1
+3,Denmark,group,1,45,234,2,O. Dembélé,N. Kanté,lost,71.4,53.7,72.5,44.9
+3,Denmark,group,1,45,234,3,N. Kanté,L. Hernández,lost,72.5,44.9,67.2,4.1
+3,Denmark,group,1,45,234,4,L. Hernández,T. Lemar,lost,67.2,4.1,75.6,4.1
+3,Denmark,group,1,45,234,5,T. Lemar,A. Griezmann,lost,83.0,17.0,85.0,17.7
+3,Denmark,group,2,46,235,1,R. Varane,D. Sidibé,lost,41.0,38.1,31.5,58.5
+3,Denmark,group,2,46,235,2,D. Sidibé,S. Mandanda,lost,31.5,58.5,12.6,40.8
+3,Denmark,group,2,46,235,3,S. Mandanda,P. Kimpembe,lost,12.6,40.8,33.6,15.0
+3,Denmark,group,2,46,235,4,P. Kimpembe,N. Kanté,lost,33.6,15.0,36.8,37.4
+3,Denmark,group,2,46,235,5,N. Kanté,D. Sidibé,lost,36.8,37.4,42.0,61.9
+3,Denmark,group,2,46,235,6,D. Sidibé,N. Kanté,lost,42.0,61.9,36.8,40.1
+3,Denmark,group,2,46,235,7,N. Kanté,P. Kimpembe,lost,36.8,40.1,47.2,20.4
+3,Denmark,group,2,46,235,8,P. Kimpembe,S. N'Zonzi,lost,47.2,20.4,57.8,17.0
+3,Denmark,group,2,46,235,9,S. N'Zonzi,L. Hernández,lost,57.8,17.0,58.8,2.7
+3,Denmark,group,2,46,235,10,L. Hernández,P. Kimpembe,lost,58.8,2.7,41.0,15.0
+3,Denmark,group,2,46,235,11,P. Kimpembe,N. Kanté,lost,41.0,15.0,47.2,35.4
+3,Denmark,group,2,46,235,12,N. Kanté,O. Dembélé,lost,47.2,35.4,69.3,44.2
+3,Denmark,group,2,46,236,1,D. Sidibé,O. Dembélé,lost,56.7,57.1,62.0,40.1
+3,Denmark,group,2,46,236,2,O. Dembélé,T. Lemar,lost,62.0,40.1,67.2,1.4
+3,Denmark,group,2,46,236,3,T. Lemar,L. Hernández,lost,67.2,1.4,64.0,1.4
+3,Denmark,group,2,46,236,4,L. Hernández,T. Lemar,lost,64.0,1.4,72.5,1.4
+3,Denmark,group,2,47,236,5,T. Lemar,L. Hernández,lost,72.5,1.4,71.4,2.0
+3,Denmark,group,2,47,236,6,L. Hernández,N. Kanté,lost,71.4,2.0,71.4,17.7
+3,Denmark,group,2,47,237,1,S. N'Zonzi,A. Griezmann,lost,67.2,12.2,74.5,4.1
+3,Denmark,group,2,47,237,2,A. Griezmann,O. Giroud,lost,74.5,4.1,96.6,32.6
+3,Denmark,group,2,47,238,1,R. Varane,O. Dembélé,lost,22.1,36.0,36.8,38.8
+3,Denmark,group,2,48,238,2,O. Dembélé,A. Griezmann,lost,53.6,33.3,67.2,27.9
+3,Denmark,group,2,48,239,1,N. Kanté,O. Dembélé,lost,38.9,44.9,60.9,49.0
+3,Denmark,group,2,48,239,2,O. Dembélé,A. Griezmann,lost,60.9,49.0,74.5,45.6
+3,Denmark,group,2,50,240,1,P. Kimpembe,B. Mendy,lost,33.6,19.7,45.1,1.4
+3,Denmark,group,2,50,240,2,B. Mendy,P. Kimpembe,lost,45.1,1.4,37.8,22.4
+3,Denmark,group,2,50,240,3,P. Kimpembe,S. N'Zonzi,lost,37.8,22.4,46.2,18.4
+3,Denmark,group,2,50,240,4,S. N'Zonzi,T. Lemar,lost,46.2,18.4,62.0,20.4
+3,Denmark,group,2,50,241,1,N. Kanté,D. Sidibé,lost,69.3,42.2,73.5,63.2
+3,Denmark,group,2,50,241,2,D. Sidibé,A. Griezmann,lost,73.5,63.2,78.8,39.4
+3,Denmark,group,2,50,242,1,P. Kimpembe,R. Varane,shot,38.9,36.0,49.4,44.9
+3,Denmark,group,2,50,242,2,R. Varane,D. Sidibé,shot,49.4,44.9,73.5,59.8
+3,Denmark,group,2,50,242,3,D. Sidibé,A. Griezmann,shot,73.5,59.8,76.7,38.8
+3,Denmark,group,2,51,243,1,B. Mendy,T. Lemar,lost,34.6,2.7,33.6,1.4
+3,Denmark,group,2,51,243,2,T. Lemar,P. Kimpembe,lost,33.6,1.4,23.1,10.9
+3,Denmark,group,2,51,243,3,P. Kimpembe,N. Kanté,lost,23.1,10.9,32.6,15.0
+3,Denmark,group,2,51,243,4,N. Kanté,O. Dembélé,lost,32.6,15.0,39.9,38.1
+3,Denmark,group,2,51,243,5,O. Dembélé,T. Lemar,lost,73.5,36.7,73.5,18.4
+3,Denmark,group,2,51,243,6,T. Lemar,B. Mendy,lost,73.5,7.5,79.8,1.4
+3,Denmark,group,2,51,243,7,B. Mendy,A. Griezmann,lost,79.8,1.4,91.4,29.9
+3,Denmark,group,2,53,244,1,S. Mandanda,O. Giroud,lost,13.7,32.6,70.4,40.1
+3,Denmark,group,2,54,245,1,R. Varane,D. Sidibé,shot,32.6,38.8,36.8,63.2
+3,Denmark,group,2,54,245,2,D. Sidibé,R. Varane,shot,36.8,63.2,32.6,37.4
+3,Denmark,group,2,54,245,3,R. Varane,N. Kanté,shot,32.6,37.4,44.1,12.9
+3,Denmark,group,2,54,245,4,N. Kanté,B. Mendy,shot,44.1,12.9,70.4,1.4
+3,Denmark,group,2,54,245,5,B. Mendy,O. Dembélé,shot,70.4,1.4,76.7,2.7
+3,Denmark,group,2,54,245,6,O. Dembélé,O. Giroud,shot,76.7,2.7,73.5,25.8
+3,Denmark,group,2,54,246,1,B. Mendy,O. Dembélé,lost,56.7,0.7,67.2,0.7
+3,Denmark,group,2,54,246,2,O. Dembélé,N. Kanté,lost,67.2,0.7,63.0,15.6
+3,Denmark,group,2,54,246,3,N. Kanté,S. N'Zonzi,lost,63.0,15.6,60.9,23.8
+3,Denmark,group,2,54,246,4,S. N'Zonzi,D. Sidibé,lost,60.9,23.8,67.2,57.1
+3,Denmark,group,2,54,246,5,D. Sidibé,T. Lemar,lost,77.7,50.3,75.6,39.4
+3,Denmark,group,2,54,246,6,T. Lemar,P. Kimpembe,lost,75.6,39.4,66.2,20.4
+3,Denmark,group,2,54,246,7,P. Kimpembe,B. Mendy,lost,66.2,20.4,73.5,2.0
+3,Denmark,group,2,54,246,8,B. Mendy,O. Dembélé,lost,73.5,2.0,76.7,12.9
+3,Denmark,group,2,55,246,9,O. Dembélé,N. Kanté,lost,76.7,12.9,69.3,15.0
+3,Denmark,group,2,55,246,10,N. Kanté,S. N'Zonzi,lost,69.3,15.0,75.6,25.2
+3,Denmark,group,2,55,246,11,S. N'Zonzi,O. Dembélé,lost,75.6,25.2,76.7,12.2
+3,Denmark,group,2,56,247,1,P. Kimpembe,R. Varane,lost,43.1,21.1,47.2,32.0
+3,Denmark,group,2,56,247,2,R. Varane,S. N'Zonzi,lost,47.2,32.0,56.7,36.0
+3,Denmark,group,2,56,247,3,S. N'Zonzi,R. Varane,lost,56.7,36.0,49.4,33.3
+3,Denmark,group,2,56,247,4,R. Varane,N. Kanté,lost,49.4,33.3,57.8,2.7
+3,Denmark,group,2,56,247,5,N. Kanté,B. Mendy,lost,57.8,2.7,74.5,1.4
+3,Denmark,group,2,56,247,6,B. Mendy,N. Kanté,lost,74.5,1.4,63.0,10.2
+3,Denmark,group,2,56,247,7,N. Kanté,P. Kimpembe,lost,63.0,10.2,54.6,17.7
+3,Denmark,group,2,57,248,1,B. Mendy,S. Mandanda,lost,12.6,16.3,13.7,32.0
+3,Denmark,group,2,57,248,2,S. Mandanda,O. Giroud,lost,13.7,32.0,70.4,20.4
+3,Denmark,group,2,57,249,1,N. Kanté,S. N'Zonzi,lost,57.8,33.3,62.0,38.8
+3,Denmark,group,2,57,250,1,D. Sidibé,S. Mandanda,lost,39.9,63.2,22.1,46.9
+3,Denmark,group,2,58,251,1,P. Kimpembe,D. Sidibé,lost,7.4,30.6,14.7,55.8
+3,Denmark,group,2,58,252,1,P. Kimpembe,T. Lemar,lost,30.5,12.2,56.7,2.0
+3,Denmark,group,2,58,252,2,T. Lemar,B. Mendy,lost,56.7,2.0,56.7,3.4
+3,Denmark,group,2,58,252,3,B. Mendy,S. N'Zonzi,lost,56.7,3.4,58.8,8.8
+3,Denmark,group,2,58,252,4,S. N'Zonzi,B. Mendy,lost,58.8,8.8,60.9,2.0
+3,Denmark,group,2,58,252,5,B. Mendy,T. Lemar,lost,60.9,2.0,73.5,2.0
+3,Denmark,group,2,58,252,6,T. Lemar,B. Mendy,lost,73.5,2.0,77.7,0.7
+3,Denmark,group,2,62,253,1,A. Griezmann,O. Dembélé,lost,25.2,13.6,49.4,2.0
+3,Denmark,group,2,62,254,1,S. N'Zonzi,N. Kanté,lost,42.0,14.3,48.3,31.3
+3,Denmark,group,2,62,254,2,N. Kanté,D. Sidibé,lost,48.3,31.3,64.0,47.6
+3,Denmark,group,2,62,254,3,D. Sidibé,T. Lemar,lost,64.0,47.6,67.2,36.0
+3,Denmark,group,2,63,255,1,S. Mandanda,R. Varane,lost,14.7,36.0,22.1,41.5
+3,Denmark,group,2,63,255,2,R. Varane,D. Sidibé,lost,33.6,46.2,42.0,63.2
+3,Denmark,group,2,63,255,3,D. Sidibé,R. Varane,lost,42.0,63.2,32.6,43.5
+3,Denmark,group,2,63,255,4,R. Varane,D. Sidibé,lost,32.6,43.5,42.0,57.8
+3,Denmark,group,2,63,255,5,D. Sidibé,R. Varane,lost,42.0,57.8,37.8,40.1
+3,Denmark,group,2,63,255,6,R. Varane,P. Kimpembe,lost,37.8,40.1,37.8,15.0
+3,Denmark,group,2,63,255,7,P. Kimpembe,B. Mendy,lost,37.8,15.0,67.2,1.4
+3,Denmark,group,2,63,255,8,B. Mendy,P. Kimpembe,lost,67.2,1.4,45.1,15.0
+3,Denmark,group,2,63,255,9,P. Kimpembe,R. Varane,lost,45.1,15.0,49.4,37.4
+3,Denmark,group,2,64,255,10,R. Varane,D. Sidibé,lost,49.4,37.4,50.4,57.8
+3,Denmark,group,2,64,255,11,D. Sidibé,N. Kanté,lost,50.4,57.8,59.9,53.0
+3,Denmark,group,2,64,255,12,N. Kanté,D. Sidibé,lost,59.9,53.0,48.3,54.4
+3,Denmark,group,2,64,255,13,D. Sidibé,O. Giroud,lost,48.3,54.4,71.4,47.6
+3,Denmark,group,2,64,255,14,O. Giroud,N. Kanté,lost,73.5,45.6,72.5,50.3
+3,Denmark,group,2,64,255,15,N. Kanté,D. Sidibé,lost,72.5,50.3,75.6,62.6
+3,Denmark,group,2,66,256,1,T. Lemar,O. Giroud,lost,19.9,2.0,38.9,4.8
+3,Denmark,group,2,67,257,1,S. Mandanda,R. Varane,lost,12.6,31.3,29.4,49.0
+3,Denmark,group,2,67,257,2,R. Varane,D. Sidibé,lost,29.4,49.0,34.6,56.4
+3,Denmark,group,2,67,257,3,D. Sidibé,R. Varane,lost,34.6,56.4,30.5,40.1
+3,Denmark,group,2,67,257,4,R. Varane,S. N'Zonzi,lost,30.5,40.1,29.4,26.5
+3,Denmark,group,2,67,257,5,S. N'Zonzi,P. Kimpembe,lost,29.4,26.5,33.6,10.9
+3,Denmark,group,2,67,257,6,P. Kimpembe,B. Mendy,lost,33.6,10.9,63.0,0.7
+3,Denmark,group,2,67,257,7,B. Mendy,T. Lemar,lost,63.0,0.7,71.4,7.5
+3,Denmark,group,2,67,257,8,T. Lemar,B. Mendy,lost,71.4,7.5,101.9,6.8
+3,Denmark,group,2,67,257,9,B. Mendy,A. Griezmann,lost,101.9,6.8,95.5,33.3
+3,Denmark,group,2,69,258,1,P. Kimpembe,S. N'Zonzi,shot,30.5,26.5,47.2,32.6
+3,Denmark,group,2,69,258,2,S. N'Zonzi,N. Fekir,shot,47.2,32.6,56.7,34.7
+3,Denmark,group,2,69,258,3,N. Fekir,S. N'Zonzi,shot,56.7,34.7,53.6,32.6
+3,Denmark,group,2,69,258,4,S. N'Zonzi,N. Kanté,shot,53.6,32.6,63.0,46.2
+3,Denmark,group,2,69,258,5,N. Kanté,D. Sidibé,shot,63.0,46.2,65.1,62.6
+3,Denmark,group,2,69,258,6,D. Sidibé,N. Fekir,shot,65.1,62.6,77.7,57.1
+3,Denmark,group,2,69,258,7,N. Fekir,O. Dembélé,shot,77.7,57.1,79.8,63.9
+3,Denmark,group,2,69,258,8,O. Dembélé,D. Sidibé,shot,79.8,63.9,74.5,38.1
+3,Denmark,group,2,69,258,9,D. Sidibé,P. Kimpembe,shot,74.5,38.1,57.8,29.9
+3,Denmark,group,2,69,258,10,P. Kimpembe,S. N'Zonzi,shot,57.8,29.9,65.1,19.0
+3,Denmark,group,2,69,258,11,S. N'Zonzi,T. Lemar,shot,65.1,19.0,72.5,1.4
+3,Denmark,group,2,69,258,12,T. Lemar,N. Fekir,shot,72.5,1.4,85.0,15.0
+3,Denmark,group,2,70,259,1,R. Varane,S. N'Zonzi,lost,21.0,27.2,31.5,19.7
+3,Denmark,group,2,70,260,1,D. Sidibé,N. Fekir,lost,32.6,42.8,39.9,42.8
+3,Denmark,group,2,72,261,1,P. Kimpembe,B. Mendy,lost,31.5,11.6,37.8,13.6
+3,Denmark,group,2,72,261,2,B. Mendy,N. Kanté,lost,37.8,13.6,37.8,39.4
+3,Denmark,group,2,72,261,3,N. Kanté,D. Sidibé,lost,70.4,41.5,66.2,63.9
+3,Denmark,group,2,72,261,4,D. Sidibé,N. Kanté,lost,66.2,63.9,64.0,49.6
+3,Denmark,group,2,72,261,5,N. Kanté,D. Sidibé,lost,64.0,49.6,63.0,61.9
+3,Denmark,group,2,72,261,6,D. Sidibé,N. Kanté,lost,63.0,61.9,60.9,49.0
+3,Denmark,group,2,72,261,7,N. Kanté,S. N'Zonzi,lost,60.9,49.0,72.5,44.2
+3,Denmark,group,2,72,262,1,R. Varane,P. Kimpembe,lost,30.5,49.0,33.6,31.3
+3,Denmark,group,2,72,262,2,P. Kimpembe,N. Kanté,lost,33.6,31.3,47.2,37.4
+3,Denmark,group,2,72,262,3,N. Kanté,S. N'Zonzi,lost,47.2,37.4,54.6,17.0
+3,Denmark,group,2,72,262,4,S. N'Zonzi,B. Mendy,lost,54.6,17.0,72.5,1.4
+3,Denmark,group,2,72,262,5,B. Mendy,T. Lemar,lost,72.5,1.4,72.5,13.6
+3,Denmark,group,2,72,262,6,T. Lemar,N. Kanté,lost,72.5,13.6,72.5,22.4
+3,Denmark,group,2,73,262,7,N. Kanté,D. Sidibé,lost,70.4,42.2,72.5,49.6
+3,Denmark,group,2,73,262,8,D. Sidibé,O. Dembélé,lost,72.5,49.6,84.0,63.2
+3,Denmark,group,2,73,263,1,S. N'Zonzi,T. Lemar,shot,69.3,17.0,72.5,9.5
+3,Denmark,group,2,73,263,2,T. Lemar,N. Fekir,shot,72.5,9.5,77.7,3.4
+3,Denmark,group,2,73,263,3,N. Fekir,T. Lemar,shot,77.7,3.4,72.5,4.8
+3,Denmark,group,2,73,263,4,T. Lemar,B. Mendy,shot,72.5,4.8,84.0,2.0
+3,Denmark,group,2,73,263,5,B. Mendy,O. Giroud,shot,84.0,2.0,91.4,27.2
+3,Denmark,group,2,75,264,1,N. Kanté,S. Mandanda,lost,21.0,24.5,21.0,27.9
+3,Denmark,group,2,75,264,2,S. Mandanda,O. Giroud,lost,3.2,48.3,43.1,42.2
+3,Denmark,group,2,75,264,3,O. Giroud,O. Dembélé,lost,42.0,39.4,35.7,23.8
+3,Denmark,group,2,75,264,4,O. Dembélé,T. Lemar,lost,35.7,23.8,33.6,23.8
+3,Denmark,group,2,77,265,1,R. Varane,S. Mandanda,shot,6.3,61.9,6.3,33.3
+3,Denmark,group,2,77,265,2,S. Mandanda,P. Kimpembe,shot,6.3,33.3,26.2,13.6
+3,Denmark,group,2,78,265,3,P. Kimpembe,B. Mendy,shot,26.2,13.6,50.4,1.4
+3,Denmark,group,2,78,265,4,B. Mendy,T. Lemar,shot,50.4,1.4,57.8,10.9
+3,Denmark,group,2,78,265,5,T. Lemar,N. Kanté,shot,63.0,23.1,66.2,40.8
+3,Denmark,group,2,78,265,6,N. Kanté,K. Mbappé,shot,66.2,40.8,72.5,49.0
+3,Denmark,group,2,78,265,7,K. Mbappé,D. Sidibé,shot,72.5,49.0,77.7,58.5
+3,Denmark,group,2,78,265,8,D. Sidibé,N. Kanté,shot,77.7,58.5,75.6,40.1
+3,Denmark,group,2,78,265,9,N. Kanté,O. Giroud,shot,75.6,40.1,87.2,42.8
+3,Denmark,group,2,78,265,10,D. Sidibé,O. Giroud,shot,83.0,51.0,87.2,40.8
+3,Denmark,group,2,80,266,1,P. Kimpembe,R. Varane,lost,32.6,17.0,26.2,21.8
+3,Denmark,group,2,80,266,2,R. Varane,B. Mendy,lost,26.2,21.8,31.5,4.1
+3,Denmark,group,2,81,267,1,P. Kimpembe,S. N'Zonzi,shot,55.7,6.8,51.5,19.7
+3,Denmark,group,2,81,267,2,S. N'Zonzi,D. Sidibé,shot,51.5,19.7,58.8,47.6
+3,Denmark,group,2,81,267,3,D. Sidibé,K. Mbappé,shot,58.8,47.6,72.5,63.9
+3,Denmark,group,2,81,267,4,K. Mbappé,N. Fekir,shot,77.7,55.8,72.5,51.0
+3,Denmark,group,2,81,267,5,N. Fekir,D. Sidibé,shot,72.5,51.0,74.5,44.9
+3,Denmark,group,2,81,267,6,D. Sidibé,K. Mbappé,shot,74.5,44.9,89.2,56.4
+3,Denmark,group,2,81,267,7,K. Mbappé,D. Sidibé,shot,89.2,56.4,97.7,61.2
+3,Denmark,group,2,81,267,8,D. Sidibé,K. Mbappé,shot,97.7,61.2,80.9,48.3
+3,Denmark,group,2,81,267,9,K. Mbappé,N. Fekir,shot,80.9,48.3,79.8,38.1
+3,Denmark,group,2,82,268,1,P. Kimpembe,R. Varane,lost,47.2,4.1,56.7,37.4
+3,Denmark,group,2,82,268,2,R. Varane,D. Sidibé,lost,56.7,37.4,65.1,49.0
+3,Denmark,group,2,82,268,3,D. Sidibé,N. Fekir,lost,65.1,49.0,71.4,51.7
+3,Denmark,group,2,82,268,4,N. Fekir,D. Sidibé,lost,71.4,51.7,64.0,58.5
+3,Denmark,group,2,82,268,5,D. Sidibé,R. Varane,lost,64.0,58.5,48.3,44.2
+3,Denmark,group,2,82,268,6,R. Varane,P. Kimpembe,lost,48.3,44.2,50.4,25.8
+3,Denmark,group,2,82,268,7,P. Kimpembe,B. Mendy,lost,68.2,14.3,85.0,2.0
+3,Denmark,group,2,82,269,1,D. Sidibé,N. Fekir,lost,84.0,57.8,83.0,47.6
+3,Denmark,group,2,82,269,2,N. Fekir,K. Mbappé,lost,83.0,47.6,84.0,42.2
+3,Denmark,group,2,82,270,1,D. Sidibé,K. Mbappé,lost,90.3,49.0,83.0,39.4
+3,Denmark,group,2,82,270,2,K. Mbappé,S. N'Zonzi,lost,83.0,39.4,77.7,29.2
+3,Denmark,group,2,82,270,3,S. N'Zonzi,T. Lemar,lost,77.7,29.2,79.8,20.4
+3,Denmark,group,2,82,270,4,T. Lemar,S. N'Zonzi,lost,79.8,20.4,72.5,24.5
+3,Denmark,group,2,82,270,5,S. N'Zonzi,N. Kanté,lost,72.5,24.5,76.7,44.2
+3,Denmark,group,2,83,270,6,N. Kanté,D. Sidibé,lost,76.7,44.2,92.4,61.2
+3,Denmark,group,2,83,271,1,N. Fekir,K. Mbappé,lost,80.9,39.4,85.0,34.0
+3,Denmark,group,2,83,272,1,R. Varane,P. Kimpembe,lost,44.1,45.6,50.4,26.5
+3,Denmark,group,2,83,272,2,P. Kimpembe,B. Mendy,lost,50.4,26.5,73.5,0.7
+3,Denmark,group,2,83,272,3,B. Mendy,T. Lemar,lost,73.5,0.7,74.5,6.1
+3,Denmark,group,2,83,272,4,T. Lemar,B. Mendy,lost,74.5,6.1,83.0,1.4
+3,Denmark,group,2,83,272,5,B. Mendy,O. Giroud,lost,83.0,1.4,94.5,21.1
+3,Denmark,group,2,84,273,1,S. N'Zonzi,N. Kanté,lost,55.7,16.3,66.2,44.2
+3,Denmark,group,2,84,273,2,N. Kanté,D. Sidibé,lost,66.2,44.2,72.5,63.2
+3,Denmark,group,2,84,273,3,D. Sidibé,N. Kanté,lost,72.5,63.2,67.2,46.9
+3,Denmark,group,2,84,274,1,S. N'Zonzi,N. Fekir,lost,21.0,62.6,35.7,59.2
+3,Denmark,group,2,84,274,2,N. Fekir,B. Mendy,lost,33.6,36.0,44.1,2.7
+3,Denmark,group,2,85,274,3,B. Mendy,T. Lemar,lost,72.5,2.0,70.4,13.6
+3,Denmark,group,2,85,274,4,T. Lemar,K. Mbappé,lost,70.4,13.6,73.5,18.4
+3,Denmark,group,2,85,274,5,K. Mbappé,T. Lemar,lost,73.5,18.4,76.7,12.9
+3,Denmark,group,2,85,275,1,S. Mandanda,R. Varane,lost,5.2,19.7,27.3,42.2
+3,Denmark,group,2,85,275,2,R. Varane,D. Sidibé,lost,27.3,42.2,32.6,55.1
+3,Denmark,group,2,86,275,3,D. Sidibé,B. Mendy,lost,59.9,48.3,67.2,2.0
+3,Denmark,group,2,86,275,4,B. Mendy,T. Lemar,lost,67.2,2.0,71.4,11.6
+3,Denmark,group,2,86,275,5,T. Lemar,N. Fekir,lost,71.4,11.6,62.0,8.8
+3,Denmark,group,2,86,275,6,N. Fekir,S. N'Zonzi,lost,62.0,8.8,71.4,19.0
+3,Denmark,group,2,86,275,7,S. N'Zonzi,D. Sidibé,lost,71.4,19.0,89.2,58.5
+3,Denmark,group,2,86,276,1,N. Kanté,R. Varane,lost,72.5,41.5,58.8,36.0
+3,Denmark,group,2,86,276,2,R. Varane,N. Kanté,lost,58.8,36.0,71.4,42.8
+3,Denmark,group,2,86,276,3,N. Kanté,N. Fekir,lost,71.4,42.8,71.4,44.2
+3,Denmark,group,2,86,276,4,N. Fekir,K. Mbappé,lost,71.4,44.2,77.7,39.4
+3,Denmark,group,2,86,276,5,K. Mbappé,O. Giroud,lost,77.7,39.4,84.0,40.1
+3,Denmark,group,2,86,276,6,O. Giroud,D. Sidibé,lost,83.0,38.1,88.2,58.5
+3,Denmark,group,2,86,276,7,D. Sidibé,N. Fekir,lost,88.2,58.5,98.7,58.5
+3,Denmark,group,2,86,276,8,N. Fekir,D. Sidibé,lost,90.3,64.6,79.8,55.1
+3,Denmark,group,2,86,276,9,D. Sidibé,N. Kanté,lost,79.8,55.1,73.5,52.4
+3,Denmark,group,2,86,276,10,N. Kanté,R. Varane,lost,73.5,52.4,72.5,33.3
+3,Denmark,group,2,86,276,11,R. Varane,B. Mendy,lost,72.5,33.3,79.8,2.0
+3,Denmark,group,2,87,277,1,P. Kimpembe,T. Lemar,lost,59.9,3.4,67.2,1.4
+3,Denmark,group,2,87,277,2,T. Lemar,B. Mendy,lost,67.2,1.4,78.8,1.4
+3,Denmark,group,2,87,277,3,B. Mendy,T. Lemar,lost,78.8,1.4,72.5,2.0
+3,Denmark,group,2,87,277,4,T. Lemar,S. N'Zonzi,lost,72.5,2.0,69.3,12.9
+3,Denmark,group,2,87,277,5,S. N'Zonzi,T. Lemar,lost,69.3,12.9,74.5,4.8
+3,Denmark,group,2,87,277,6,T. Lemar,B. Mendy,lost,74.5,4.8,88.2,2.0
+3,Denmark,group,2,87,278,1,D. Sidibé,R. Varane,lost,59.9,61.2,38.9,40.1
+3,Denmark,group,2,88,278,2,R. Varane,P. Kimpembe,lost,38.9,40.1,47.2,27.2
+3,Denmark,group,2,88,278,3,P. Kimpembe,B. Mendy,lost,66.2,14.3,81.9,2.0
+3,Denmark,group,2,88,278,4,B. Mendy,P. Kimpembe,lost,81.9,2.0,67.2,3.4
+3,Denmark,group,2,88,278,5,P. Kimpembe,T. Lemar,lost,67.2,3.4,72.5,3.4
+3,Denmark,group,2,88,278,6,T. Lemar,P. Kimpembe,lost,72.5,3.4,65.1,9.5
+3,Denmark,group,2,88,278,7,P. Kimpembe,N. Kanté,lost,65.1,9.5,67.2,25.8
+3,Denmark,group,2,88,278,8,N. Kanté,P. Kimpembe,lost,67.2,25.8,66.2,18.4
+3,Denmark,group,2,88,278,9,P. Kimpembe,N. Fekir,lost,66.2,18.4,69.3,11.6
+3,Denmark,group,2,88,278,10,N. Fekir,B. Mendy,lost,69.3,11.6,80.9,1.4
+3,Denmark,group,2,88,278,11,B. Mendy,T. Lemar,lost,80.9,1.4,72.5,8.8
+3,Denmark,group,2,88,278,12,T. Lemar,N. Kanté,lost,72.5,8.8,73.5,21.1
+3,Denmark,group,2,88,278,13,N. Kanté,P. Kimpembe,lost,73.5,21.1,66.2,15.0
+3,Denmark,group,2,88,278,14,P. Kimpembe,R. Varane,lost,66.2,15.0,63.0,34.0
+3,Denmark,group,2,88,278,15,R. Varane,D. Sidibé,lost,63.0,34.0,71.4,41.5
+3,Denmark,group,2,88,278,16,D. Sidibé,K. Mbappé,lost,71.4,41.5,81.9,45.6
+3,Denmark,group,2,88,278,17,K. Mbappé,S. N'Zonzi,lost,81.9,45.6,77.7,40.1
+3,Denmark,group,2,88,278,18,S. N'Zonzi,D. Sidibé,lost,77.7,40.1,86.1,61.2
+3,Denmark,group,2,88,278,19,D. Sidibé,K. Mbappé,lost,86.1,61.2,93.5,45.6
+3,Denmark,group,2,89,279,1,P. Kimpembe,S. Mandanda,lost,26.2,12.9,5.2,21.1
+3,Denmark,group,2,89,279,2,S. Mandanda,P. Kimpembe,lost,5.2,21.1,13.7,8.8
+3,Denmark,group,2,89,279,3,P. Kimpembe,R. Varane,lost,30.5,13.6,30.5,37.4
+3,Denmark,group,2,90,279,4,R. Varane,D. Sidibé,lost,30.5,37.4,41.0,57.1
+3,Denmark,group,2,90,279,5,D. Sidibé,K. Mbappé,lost,41.0,57.1,74.5,63.9
+3,Denmark,group,2,91,280,1,R. Varane,P. Kimpembe,lost,72.5,44.9,64.0,31.3
+3,Denmark,group,2,92,280,2,P. Kimpembe,B. Mendy,lost,69.3,17.0,84.0,2.0
+3,Denmark,group,2,92,281,1,P. Kimpembe,R. Varane,lost,50.4,21.1,57.8,36.0
+3,Denmark,group,2,92,281,2,R. Varane,D. Sidibé,lost,57.8,36.0,71.4,62.6
+3,Denmark,group,2,92,281,3,D. Sidibé,K. Mbappé,lost,71.4,62.6,73.5,42.8
+3,Denmark,group,2,92,281,4,K. Mbappé,S. N'Zonzi,lost,74.5,40.1,70.4,17.7
+3,Denmark,group,2,92,281,5,S. N'Zonzi,B. Mendy,lost,70.4,17.7,78.8,2.7
+3,Denmark,group,2,92,281,6,B. Mendy,S. N'Zonzi,lost,78.8,2.7,79.8,6.8
+3,Denmark,group,2,92,281,7,S. N'Zonzi,B. Mendy,lost,79.8,6.8,87.2,1.4
+3,Denmark,group,2,92,282,1,T. Lemar,P. Kimpembe,lost,67.2,2.0,66.2,22.4
+3,Denmark,group,2,92,282,2,P. Kimpembe,R. Varane,lost,66.2,22.4,68.2,44.2
+3,Denmark,group,2,92,282,3,R. Varane,D. Sidibé,lost,68.2,44.2,71.4,51.7
+4,Argentina,round of 16,1,0,283,1,A. Griezmann,R. Varane,lost,52.5,34.0,34.6,46.9
+4,Argentina,round of 16,1,0,283,2,R. Varane,O. Giroud,lost,34.6,46.9,73.5,50.3
+4,Argentina,round of 16,1,0,284,1,P. Pogba,K. Mbappé,lost,32.6,48.3,35.7,59.2
+4,Argentina,round of 16,1,0,284,2,K. Mbappé,B. Pavard,lost,35.7,59.2,24.2,56.4
+4,Argentina,round of 16,1,0,284,3,B. Pavard,H. Lloris,lost,24.2,56.4,8.4,32.0
+4,Argentina,round of 16,1,0,284,4,H. Lloris,S. Umtiti,lost,8.4,32.0,18.9,19.0
+4,Argentina,round of 16,1,1,284,5,S. Umtiti,R. Varane,lost,18.9,19.0,30.5,49.6
+4,Argentina,round of 16,1,1,284,6,R. Varane,B. Pavard,lost,30.5,49.6,37.8,65.3
+4,Argentina,round of 16,1,1,284,7,B. Pavard,K. Mbappé,lost,37.8,65.3,55.7,57.1
+4,Argentina,round of 16,1,1,284,8,K. Mbappé,P. Pogba,lost,46.2,54.4,39.9,49.0
+4,Argentina,round of 16,1,1,285,1,N. Kanté,K. Mbappé,lost,49.4,35.4,53.6,42.8
+4,Argentina,round of 16,1,4,286,1,R. Varane,N. Kanté,lost,12.6,39.4,21.0,24.5
+4,Argentina,round of 16,1,4,286,2,N. Kanté,A. Griezmann,lost,21.0,24.5,24.2,33.3
+4,Argentina,round of 16,1,4,287,1,B. Pavard,R. Varane,lost,27.3,46.2,22.1,44.9
+4,Argentina,round of 16,1,4,287,2,R. Varane,N. Kanté,lost,22.1,44.9,24.2,32.6
+4,Argentina,round of 16,1,4,287,3,N. Kanté,S. Umtiti,lost,24.2,32.6,23.1,12.2
+4,Argentina,round of 16,1,4,287,4,S. Umtiti,B. Matuidi,lost,23.1,12.2,29.4,14.3
+4,Argentina,round of 16,1,4,287,5,B. Matuidi,N. Kanté,lost,29.4,14.3,29.4,26.5
+4,Argentina,round of 16,1,4,287,6,N. Kanté,P. Pogba,lost,29.4,26.5,36.8,31.3
+4,Argentina,round of 16,1,4,287,7,P. Pogba,N. Kanté,lost,36.8,31.3,33.6,25.8
+4,Argentina,round of 16,1,4,287,8,N. Kanté,R. Varane,lost,33.6,25.8,35.7,49.6
+4,Argentina,round of 16,1,4,287,9,R. Varane,O. Giroud,lost,43.1,51.0,71.4,43.5
+4,Argentina,round of 16,1,4,287,10,O. Giroud,K. Mbappé,lost,71.4,43.5,73.5,35.4
+4,Argentina,round of 16,1,5,288,1,R. Varane,O. Giroud,lost,29.4,53.0,51.5,49.0
+4,Argentina,round of 16,1,5,289,1,R. Varane,P. Pogba,lost,43.1,55.8,49.4,62.6
+4,Argentina,round of 16,1,6,290,1,H. Lloris,O. Giroud,lost,14.7,20.4,69.3,19.7
+4,Argentina,round of 16,1,6,291,1,O. Giroud,K. Mbappé,lost,70.4,21.1,71.4,40.8
+4,Argentina,round of 16,1,8,292,1,S. Umtiti,A. Griezmann,lost,37.8,49.6,36.8,52.4
+4,Argentina,round of 16,1,8,292,2,S. Umtiti,A. Griezmann,lost,68.2,54.4,59.9,42.8
+4,Argentina,round of 16,1,8,292,3,A. Griezmann,L. Hernández,lost,59.9,42.8,65.1,5.4
+4,Argentina,round of 16,1,10,293,1,L. Hernández,B. Matuidi,lost,28.4,3.4,28.4,0.7
+4,Argentina,round of 16,1,14,294,1,R. Varane,K. Mbappé,lost,15.8,46.2,24.2,60.5
+4,Argentina,round of 16,1,14,295,1,P. Pogba,A. Griezmann,lost,26.2,51.0,41.0,61.2
+4,Argentina,round of 16,1,15,296,1,L. Hernández,A. Griezmann,lost,33.6,0.7,33.6,11.6
+4,Argentina,round of 16,1,15,296,2,S. Umtiti,H. Lloris,lost,24.2,15.0,9.5,32.6
+4,Argentina,round of 16,1,15,296,3,H. Lloris,O. Giroud,lost,9.5,32.6,60.9,24.5
+4,Argentina,round of 16,1,18,297,1,S. Umtiti,P. Pogba,lost,5.2,23.1,22.1,15.6
+4,Argentina,round of 16,1,23,298,1,B. Matuidi,K. Mbappé,lost,29.4,2.0,39.9,2.0
+4,Argentina,round of 16,1,25,299,1,H. Lloris,N. Kanté,lost,12.6,29.9,30.5,34.7
+4,Argentina,round of 16,1,25,299,2,N. Kanté,A. Griezmann,lost,30.5,34.7,59.9,46.2
+4,Argentina,round of 16,1,25,300,1,B. Pavard,P. Pogba,lost,15.8,52.4,32.6,47.6
+4,Argentina,round of 16,1,25,300,2,P. Pogba,A. Griezmann,lost,32.6,47.6,96.6,58.5
+4,Argentina,round of 16,1,27,301,1,S. Umtiti,N. Kanté,lost,23.1,4.1,24.2,21.8
+4,Argentina,round of 16,1,27,301,2,N. Kanté,R. Varane,lost,24.2,21.8,30.5,44.9
+4,Argentina,round of 16,1,27,301,3,R. Varane,K. Mbappé,lost,30.5,44.9,52.5,43.5
+4,Argentina,round of 16,1,27,302,1,P. Pogba,B. Pavard,lost,38.9,53.0,68.2,63.2
+4,Argentina,round of 16,1,27,302,2,B. Pavard,K. Mbappé,lost,68.2,63.2,63.0,32.0
+4,Argentina,round of 16,1,27,302,3,K. Mbappé,B. Matuidi,lost,63.0,32.0,54.6,27.9
+4,Argentina,round of 16,1,27,302,4,B. Matuidi,N. Kanté,lost,54.6,27.9,53.6,46.9
+4,Argentina,round of 16,1,27,302,5,N. Kanté,P. Pogba,lost,53.6,46.9,59.9,52.4
+4,Argentina,round of 16,1,27,302,6,P. Pogba,N. Kanté,lost,59.9,52.4,58.8,41.5
+4,Argentina,round of 16,1,27,302,7,N. Kanté,K. Mbappé,lost,58.8,41.5,74.5,46.2
+4,Argentina,round of 16,1,28,302,8,K. Mbappé,B. Pavard,lost,74.5,46.2,92.4,59.2
+4,Argentina,round of 16,1,28,303,1,S. Umtiti,R. Varane,lost,56.7,4.1,46.2,29.9
+4,Argentina,round of 16,1,28,303,2,R. Varane,N. Kanté,lost,46.2,29.9,55.7,34.0
+4,Argentina,round of 16,1,28,303,3,N. Kanté,P. Pogba,lost,55.7,34.0,44.1,51.7
+4,Argentina,round of 16,1,28,303,4,P. Pogba,N. Kanté,lost,44.1,51.7,55.7,34.0
+4,Argentina,round of 16,1,29,304,1,H. Lloris,N. Kanté,lost,12.6,23.1,28.4,26.5
+4,Argentina,round of 16,1,29,304,2,N. Kanté,S. Umtiti,lost,28.4,26.5,29.4,13.6
+4,Argentina,round of 16,1,29,304,3,S. Umtiti,N. Kanté,lost,29.4,13.6,30.5,21.8
+4,Argentina,round of 16,1,29,304,4,N. Kanté,S. Umtiti,lost,30.5,21.8,31.5,8.2
+4,Argentina,round of 16,1,29,304,5,S. Umtiti,B. Matuidi,lost,31.5,8.2,36.8,5.4
+4,Argentina,round of 16,1,29,305,1,K. Mbappé,A. Griezmann,lost,58.8,40.8,60.9,28.6
+4,Argentina,round of 16,1,30,306,1,S. Umtiti,P. Pogba,lost,15.8,23.8,15.8,35.4
+4,Argentina,round of 16,1,30,306,2,P. Pogba,N. Kanté,lost,15.8,35.4,26.2,22.4
+4,Argentina,round of 16,1,30,306,3,N. Kanté,B. Matuidi,lost,26.2,22.4,24.2,12.2
+4,Argentina,round of 16,1,30,306,4,B. Matuidi,A. Griezmann,lost,24.2,12.2,34.6,10.9
+4,Argentina,round of 16,1,30,306,5,A. Griezmann,P. Pogba,lost,34.6,10.9,49.4,31.3
+4,Argentina,round of 16,1,30,306,6,P. Pogba,K. Mbappé,lost,73.5,36.7,95.5,42.8
+4,Argentina,round of 16,1,30,306,7,B. Matuidi,S. Umtiti,lost,55.7,11.6,36.8,8.2
+4,Argentina,round of 16,1,30,306,8,S. Umtiti,L. Hernández,lost,36.8,8.2,42.0,4.1
+4,Argentina,round of 16,1,30,306,9,L. Hernández,S. Umtiti,lost,42.0,4.1,32.6,10.9
+4,Argentina,round of 16,1,30,306,10,S. Umtiti,N. Kanté,lost,32.6,10.9,30.5,20.4
+4,Argentina,round of 16,1,30,306,11,N. Kanté,H. Lloris,lost,30.5,20.4,10.5,29.9
+4,Argentina,round of 16,1,30,306,12,H. Lloris,O. Giroud,lost,10.5,29.9,64.0,25.8
+4,Argentina,round of 16,1,31,307,1,N. Kanté,P. Pogba,lost,31.5,37.4,34.6,40.8
+4,Argentina,round of 16,1,32,308,1,B. Matuidi,N. Kanté,lost,38.9,18.4,33.6,29.9
+4,Argentina,round of 16,1,32,308,2,N. Kanté,S. Umtiti,lost,33.6,29.9,31.5,21.8
+4,Argentina,round of 16,1,32,308,3,S. Umtiti,N. Kanté,lost,31.5,21.8,37.8,29.2
+4,Argentina,round of 16,1,32,308,4,N. Kanté,S. Umtiti,lost,37.8,29.2,33.6,15.6
+4,Argentina,round of 16,1,32,308,5,S. Umtiti,O. Giroud,lost,46.2,13.6,64.0,12.2
+4,Argentina,round of 16,1,32,308,6,O. Giroud,L. Hernández,lost,64.0,12.2,62.0,2.0
+4,Argentina,round of 16,1,32,308,7,L. Hernández,S. Umtiti,lost,62.0,2.0,44.1,2.7
+4,Argentina,round of 16,1,32,308,8,S. Umtiti,B. Matuidi,lost,44.1,2.7,96.6,6.1
+4,Argentina,round of 16,1,33,309,1,R. Varane,H. Lloris,lost,9.5,60.5,8.4,40.8
+4,Argentina,round of 16,1,33,309,2,H. Lloris,N. Kanté,lost,8.4,40.8,18.9,36.7
+4,Argentina,round of 16,1,33,309,3,N. Kanté,L. Hernández,lost,18.9,36.7,42.0,0.7
+4,Argentina,round of 16,1,34,309,4,N. Kanté,P. Pogba,lost,53.6,9.5,50.4,29.2
+4,Argentina,round of 16,1,34,309,5,P. Pogba,O. Giroud,lost,50.4,29.2,94.5,14.3
+4,Argentina,round of 16,1,34,309,6,O. Giroud,A. Griezmann,lost,94.5,14.3,92.4,19.0
+4,Argentina,round of 16,1,34,310,1,N. Kanté,O. Giroud,lost,78.8,2.0,97.7,15.0
+4,Argentina,round of 16,1,36,311,1,A. Griezmann,P. Pogba,lost,11.6,49.0,27.3,58.5
+4,Argentina,round of 16,1,36,312,1,B. Matuidi,N. Kanté,lost,32.6,4.1,34.6,10.9
+4,Argentina,round of 16,1,37,312,2,N. Kanté,O. Giroud,lost,34.6,10.9,57.8,9.5
+4,Argentina,round of 16,1,37,313,1,H. Lloris,B. Pavard,lost,11.6,37.4,31.5,52.4
+4,Argentina,round of 16,1,37,313,2,B. Pavard,K. Mbappé,lost,47.2,55.8,56.7,63.2
+4,Argentina,round of 16,1,37,314,1,A. Griezmann,B. Matuidi,lost,58.8,4.8,57.8,2.0
+4,Argentina,round of 16,1,37,314,2,B. Matuidi,P. Pogba,lost,57.8,2.0,60.9,6.8
+4,Argentina,round of 16,1,38,314,3,P. Pogba,B. Matuidi,lost,60.9,6.8,63.0,0.7
+4,Argentina,round of 16,1,38,314,4,B. Matuidi,L. Hernández,lost,63.0,0.7,71.4,1.4
+4,Argentina,round of 16,1,38,314,5,L. Hernández,B. Matuidi,lost,71.4,1.4,67.2,4.8
+4,Argentina,round of 16,1,38,314,6,B. Matuidi,P. Pogba,lost,67.2,4.8,57.8,13.6
+4,Argentina,round of 16,1,38,314,7,P. Pogba,R. Varane,lost,57.8,13.6,55.7,46.9
+4,Argentina,round of 16,1,38,314,8,R. Varane,K. Mbappé,lost,55.7,46.9,72.5,42.2
+4,Argentina,round of 16,1,38,314,9,K. Mbappé,B. Pavard,lost,72.5,42.2,72.5,61.2
+4,Argentina,round of 16,1,38,314,10,B. Pavard,P. Pogba,lost,72.5,61.2,68.2,44.9
+4,Argentina,round of 16,1,38,314,11,P. Pogba,N. Kanté,lost,68.2,44.9,55.7,35.4
+4,Argentina,round of 16,1,38,314,12,N. Kanté,B. Matuidi,lost,55.7,35.4,65.1,27.9
+4,Argentina,round of 16,1,38,314,13,B. Matuidi,N. Kanté,lost,65.1,27.9,57.8,37.4
+4,Argentina,round of 16,1,38,314,14,N. Kanté,P. Pogba,lost,57.8,37.4,66.2,49.6
+4,Argentina,round of 16,1,38,314,15,P. Pogba,B. Pavard,lost,66.2,49.6,70.4,61.9
+4,Argentina,round of 16,1,38,314,16,B. Pavard,R. Varane,lost,70.4,61.9,55.7,42.8
+4,Argentina,round of 16,1,38,314,17,R. Varane,S. Umtiti,lost,55.7,42.8,54.6,23.8
+4,Argentina,round of 16,1,38,314,18,S. Umtiti,R. Varane,lost,54.6,23.8,50.4,49.0
+4,Argentina,round of 16,1,38,314,19,R. Varane,P. Pogba,lost,50.4,49.0,68.2,62.6
+4,Argentina,round of 16,1,38,314,20,P. Pogba,B. Pavard,lost,68.2,62.6,75.6,65.3
+4,Argentina,round of 16,1,38,314,21,B. Pavard,A. Griezmann,lost,75.6,65.3,91.4,62.6
+4,Argentina,round of 16,1,38,314,22,A. Griezmann,B. Pavard,lost,91.4,62.6,96.6,51.7
+4,Argentina,round of 16,1,38,314,23,B. Pavard,O. Giroud,lost,96.6,51.7,100.8,36.0
+4,Argentina,round of 16,1,41,315,1,N. Kanté,B. Matuidi,lost,36.8,30.6,46.2,25.2
+4,Argentina,round of 16,1,41,315,2,B. Matuidi,P. Pogba,lost,46.2,25.2,58.8,48.3
+4,Argentina,round of 16,1,42,315,3,P. Pogba,B. Pavard,lost,58.8,48.3,66.2,53.0
+4,Argentina,round of 16,1,42,315,4,B. Pavard,P. Pogba,lost,66.2,53.0,60.9,40.1
+4,Argentina,round of 16,1,42,315,5,P. Pogba,S. Umtiti,lost,60.9,40.1,48.3,8.8
+4,Argentina,round of 16,1,42,315,6,S. Umtiti,N. Kanté,lost,48.3,8.8,54.6,42.2
+4,Argentina,round of 16,1,42,315,7,N. Kanté,B. Pavard,lost,54.6,42.2,65.1,57.8
+4,Argentina,round of 16,1,42,315,8,B. Pavard,R. Varane,lost,65.1,57.8,44.1,43.5
+4,Argentina,round of 16,1,42,315,9,R. Varane,N. Kanté,lost,47.2,42.2,56.7,38.1
+4,Argentina,round of 16,1,42,316,1,P. Pogba,K. Mbappé,lost,64.0,50.3,75.6,59.2
+4,Argentina,round of 16,1,42,316,2,K. Mbappé,O. Giroud,lost,81.9,50.3,83.0,40.8
+4,Argentina,round of 16,1,43,317,1,S. Umtiti,N. Kanté,lost,31.5,19.0,44.1,17.0
+4,Argentina,round of 16,1,43,317,2,N. Kanté,L. Hernández,lost,44.1,17.0,36.8,0.7
+4,Argentina,round of 16,1,43,317,3,L. Hernández,S. Umtiti,lost,36.8,0.7,28.4,15.6
+4,Argentina,round of 16,1,43,317,4,S. Umtiti,R. Varane,lost,28.4,15.6,36.8,47.6
+4,Argentina,round of 16,1,43,317,5,R. Varane,P. Pogba,lost,36.8,47.6,39.9,37.4
+4,Argentina,round of 16,1,43,317,6,P. Pogba,R. Varane,lost,39.9,37.4,37.8,53.0
+4,Argentina,round of 16,1,43,318,1,B. Pavard,K. Mbappé,lost,68.2,59.8,69.3,51.0
+4,Argentina,round of 16,1,44,319,1,S. Umtiti,A. Griezmann,lost,15.8,21.8,24.2,22.4
+4,Argentina,round of 16,1,44,319,2,A. Griezmann,P. Pogba,lost,24.2,22.4,25.2,29.2
+4,Argentina,round of 16,1,45,320,1,H. Lloris,R. Varane,lost,12.6,31.3,21.0,44.2
+4,Argentina,round of 16,1,45,320,2,R. Varane,S. Umtiti,lost,21.0,44.2,28.4,23.8
+4,Argentina,round of 16,1,45,320,3,S. Umtiti,R. Varane,lost,28.4,23.8,34.6,46.9
+4,Argentina,round of 16,1,45,320,4,R. Varane,B. Pavard,lost,34.6,46.9,39.9,49.0
+4,Argentina,round of 16,1,45,320,5,B. Pavard,R. Varane,lost,39.9,49.0,31.5,40.8
+4,Argentina,round of 16,1,45,320,6,R. Varane,S. Umtiti,lost,31.5,40.8,48.3,8.8
+4,Argentina,round of 16,1,46,320,7,S. Umtiti,N. Kanté,lost,48.3,8.8,55.7,23.1
+4,Argentina,round of 16,1,46,321,1,R. Varane,K. Mbappé,lost,34.6,47.6,59.9,65.3
+4,Argentina,round of 16,2,48,322,1,N. Kanté,P. Pogba,lost,37.8,36.7,50.4,59.8
+4,Argentina,round of 16,2,48,322,2,P. Pogba,K. Mbappé,lost,50.4,59.8,67.2,66.6
+4,Argentina,round of 16,2,50,323,1,N. Kanté,R. Varane,lost,70.4,62.6,66.2,55.1
+4,Argentina,round of 16,2,50,323,2,R. Varane,S. Umtiti,lost,66.2,55.1,72.5,32.6
+4,Argentina,round of 16,2,50,323,3,S. Umtiti,L. Hernández,lost,72.5,32.6,93.5,2.7
+4,Argentina,round of 16,2,50,324,1,N. Kanté,R. Varane,lost,32.6,24.5,36.8,48.3
+4,Argentina,round of 16,2,50,324,2,R. Varane,B. Pavard,lost,36.8,48.3,52.5,64.6
+4,Argentina,round of 16,2,50,324,3,B. Pavard,R. Varane,lost,52.5,64.6,43.1,52.4
+4,Argentina,round of 16,2,50,324,4,R. Varane,B. Matuidi,lost,43.1,52.4,50.4,29.9
+4,Argentina,round of 16,2,50,324,5,B. Matuidi,S. Umtiti,lost,50.4,29.9,42.0,15.0
+4,Argentina,round of 16,2,50,324,6,S. Umtiti,B. Matuidi,lost,42.0,15.0,49.4,23.1
+4,Argentina,round of 16,2,50,324,7,B. Matuidi,N. Kanté,lost,49.4,23.1,70.4,31.3
+4,Argentina,round of 16,2,50,324,8,N. Kanté,A. Griezmann,lost,70.4,31.3,75.6,32.0
+4,Argentina,round of 16,2,50,324,9,A. Griezmann,L. Hernández,lost,75.6,32.0,83.0,4.8
+4,Argentina,round of 16,2,51,324,10,N. Kanté,R. Varane,lost,68.2,10.2,59.9,36.7
+4,Argentina,round of 16,2,51,324,11,R. Varane,K. Mbappé,lost,67.2,49.6,77.7,65.3
+4,Argentina,round of 16,2,51,324,12,K. Mbappé,P. Pogba,lost,77.7,65.3,74.5,44.9
+4,Argentina,round of 16,2,52,325,1,N. Kanté,B. Matuidi,lost,48.3,11.6,63.0,3.4
+4,Argentina,round of 16,2,52,325,2,B. Matuidi,O. Giroud,lost,63.0,3.4,74.5,21.1
+4,Argentina,round of 16,2,54,326,1,S. Umtiti,N. Kanté,lost,18.9,12.9,28.4,45.6
+4,Argentina,round of 16,2,54,326,2,N. Kanté,R. Varane,lost,28.4,45.6,47.2,58.5
+4,Argentina,round of 16,2,54,326,3,R. Varane,K. Mbappé,lost,47.2,58.5,69.3,63.9
+4,Argentina,round of 16,2,54,326,4,B. Pavard,R. Varane,lost,59.9,66.6,42.0,62.6
+4,Argentina,round of 16,2,55,326,5,R. Varane,S. Umtiti,lost,42.0,62.6,47.2,30.6
+4,Argentina,round of 16,2,55,326,6,S. Umtiti,O. Giroud,lost,68.2,30.6,76.7,36.0
+4,Argentina,round of 16,2,55,327,1,H. Lloris,R. Varane,lost,10.5,28.6,32.6,52.4
+4,Argentina,round of 16,2,56,327,2,R. Varane,K. Mbappé,lost,32.6,52.4,52.5,66.6
+4,Argentina,round of 16,2,56,327,3,K. Mbappé,N. Kanté,lost,52.5,66.6,39.9,61.2
+4,Argentina,round of 16,2,56,327,4,N. Kanté,B. Pavard,lost,39.9,61.2,36.8,64.6
+4,Argentina,round of 16,2,56,327,5,B. Pavard,H. Lloris,lost,36.8,64.6,11.6,31.3
+4,Argentina,round of 16,2,56,327,6,H. Lloris,O. Giroud,lost,11.6,31.3,72.5,27.9
+4,Argentina,round of 16,2,56,327,7,N. Kanté,S. Umtiti,lost,41.0,10.2,35.7,16.3
+4,Argentina,round of 16,2,56,327,8,S. Umtiti,N. Kanté,lost,35.7,16.3,38.9,19.0
+4,Argentina,round of 16,2,56,327,9,N. Kanté,S. Umtiti,lost,38.9,19.0,33.6,12.9
+4,Argentina,round of 16,2,56,327,10,S. Umtiti,H. Lloris,lost,33.6,12.9,10.5,30.6
+4,Argentina,round of 16,2,56,327,11,H. Lloris,R. Varane,lost,10.5,30.6,32.6,57.8
+4,Argentina,round of 16,2,56,327,12,R. Varane,N. Kanté,lost,32.6,57.8,45.1,37.4
+4,Argentina,round of 16,2,56,327,13,N. Kanté,B. Matuidi,lost,55.7,32.0,66.2,16.3
+4,Argentina,round of 16,2,56,327,14,B. Matuidi,L. Hernández,lost,66.2,16.3,99.8,12.2
+4,Argentina,round of 16,2,59,328,1,R. Varane,K. Mbappé,lost,5.2,54.4,32.6,68.0
+4,Argentina,round of 16,2,60,329,1,S. Umtiti,R. Varane,lost,57.8,32.0,52.5,47.6
+4,Argentina,round of 16,2,60,329,2,R. Varane,B. Pavard,lost,52.5,47.6,63.0,67.3
+4,Argentina,round of 16,2,60,329,3,B. Pavard,P. Pogba,lost,63.0,67.3,58.8,63.9
+4,Argentina,round of 16,2,60,329,4,P. Pogba,B. Pavard,lost,58.8,63.9,74.5,67.3
+4,Argentina,round of 16,2,60,329,5,B. Pavard,K. Mbappé,lost,74.5,67.3,74.5,68.0
+4,Argentina,round of 16,2,60,329,6,K. Mbappé,P. Pogba,lost,74.5,68.0,71.4,61.2
+4,Argentina,round of 16,2,62,330,1,N. Kanté,R. Varane,shot,21.0,23.8,31.5,55.8
+4,Argentina,round of 16,2,62,330,2,R. Varane,P. Pogba,shot,45.1,57.8,44.1,41.5
+4,Argentina,round of 16,2,62,330,3,P. Pogba,R. Varane,shot,44.1,41.5,44.1,63.2
+4,Argentina,round of 16,2,62,330,4,R. Varane,B. Pavard,shot,44.1,63.2,62.0,66.0
+4,Argentina,round of 16,2,62,330,5,B. Pavard,R. Varane,shot,62.0,66.0,38.9,58.5
+4,Argentina,round of 16,2,62,330,6,R. Varane,S. Umtiti,shot,38.9,58.5,35.7,19.7
+4,Argentina,round of 16,2,62,330,7,S. Umtiti,P. Pogba,shot,64.0,16.3,71.4,32.6
+4,Argentina,round of 16,2,63,330,8,P. Pogba,L. Hernández,shot,71.4,32.6,94.5,3.4
+4,Argentina,round of 16,2,63,330,9,L. Hernández,B. Matuidi,shot,94.5,3.4,95.5,32.6
+4,Argentina,round of 16,2,67,331,1,S. Umtiti,H. Lloris,goal,11.6,10.9,7.4,29.2
+4,Argentina,round of 16,2,67,331,2,H. Lloris,N. Kanté,goal,7.4,29.2,29.4,26.5
+4,Argentina,round of 16,2,67,331,3,N. Kanté,A. Griezmann,goal,29.4,26.5,48.3,29.2
+4,Argentina,round of 16,2,67,331,4,A. Griezmann,B. Matuidi,goal,48.3,29.2,67.2,23.8
+4,Argentina,round of 16,2,67,331,5,B. Matuidi,O. Giroud,goal,67.2,23.8,78.8,39.4
+4,Argentina,round of 16,2,67,331,6,O. Giroud,K. Mbappé,goal,78.8,39.4,92.4,44.2
+4,Argentina,round of 16,2,69,332,1,R. Varane,L. Hernández,shot,9.5,34.7,9.5,18.4
+4,Argentina,round of 16,2,69,332,2,L. Hernández,S. Umtiti,shot,9.5,18.4,4.2,21.8
+4,Argentina,round of 16,2,69,332,3,S. Umtiti,O. Giroud,shot,4.2,21.8,33.6,31.3
+4,Argentina,round of 16,2,69,332,4,K. Mbappé,P. Pogba,shot,34.6,43.5,39.9,43.5
+4,Argentina,round of 16,2,69,332,5,P. Pogba,O. Giroud,shot,78.8,49.6,95.5,23.1
+4,Argentina,round of 16,2,70,333,1,P. Pogba,B. Matuidi,lost,47.2,58.5,56.7,55.8
+4,Argentina,round of 16,2,70,333,2,B. Matuidi,K. Mbappé,lost,56.7,55.8,51.5,65.3
+4,Argentina,round of 16,2,70,333,3,K. Mbappé,B. Matuidi,lost,51.5,65.3,64.0,66.0
+4,Argentina,round of 16,2,70,333,4,B. Matuidi,K. Mbappé,lost,64.0,66.0,54.6,65.3
+4,Argentina,round of 16,2,70,333,5,K. Mbappé,A. Griezmann,lost,54.6,65.3,62.0,29.9
+4,Argentina,round of 16,2,70,333,6,A. Griezmann,S. Umtiti,lost,62.0,29.9,50.4,17.0
+4,Argentina,round of 16,2,70,333,7,S. Umtiti,B. Matuidi,lost,50.4,17.0,72.5,34.7
+4,Argentina,round of 16,2,70,333,8,B. Matuidi,P. Pogba,lost,72.5,34.7,70.4,42.2
+4,Argentina,round of 16,2,70,333,9,P. Pogba,A. Griezmann,lost,70.4,42.2,72.5,32.6
+4,Argentina,round of 16,2,70,333,10,A. Griezmann,P. Pogba,lost,72.5,32.6,70.4,42.8
+4,Argentina,round of 16,2,70,333,11,P. Pogba,N. Kanté,lost,70.4,42.8,59.9,32.0
+4,Argentina,round of 16,2,70,333,12,N. Kanté,L. Hernández,lost,59.9,32.0,62.0,11.6
+4,Argentina,round of 16,2,70,333,13,L. Hernández,S. Umtiti,lost,62.0,11.6,39.9,15.6
+4,Argentina,round of 16,2,70,333,14,S. Umtiti,H. Lloris,lost,39.9,15.6,13.7,32.6
+4,Argentina,round of 16,2,70,333,15,H. Lloris,O. Giroud,lost,13.7,32.6,67.2,47.6
+4,Argentina,round of 16,2,71,333,16,O. Giroud,A. Griezmann,lost,63.0,46.9,69.3,36.0
+4,Argentina,round of 16,2,71,334,1,S. Umtiti,L. Hernández,lost,53.6,17.7,54.6,15.6
+4,Argentina,round of 16,2,72,335,1,N. Kanté,K. Mbappé,lost,71.4,56.4,86.1,25.8
+4,Argentina,round of 16,2,73,336,1,K. Mbappé,B. Matuidi,lost,51.5,40.1,56.7,22.4
+4,Argentina,round of 16,2,73,336,2,B. Matuidi,A. Griezmann,lost,56.7,22.4,68.2,14.3
+4,Argentina,round of 16,2,73,336,3,A. Griezmann,B. Matuidi,lost,68.2,14.3,58.8,19.7
+4,Argentina,round of 16,2,73,336,4,B. Matuidi,K. Mbappé,lost,58.8,19.7,70.4,28.6
+4,Argentina,round of 16,2,73,337,1,S. Umtiti,B. Matuidi,lost,29.4,20.4,38.9,5.4
+4,Argentina,round of 16,2,73,337,2,B. Matuidi,N. Kanté,lost,38.9,5.4,33.6,20.4
+4,Argentina,round of 16,2,73,337,3,N. Kanté,R. Varane,lost,33.6,20.4,32.6,45.6
+4,Argentina,round of 16,2,73,337,4,R. Varane,N. Kanté,lost,32.6,45.6,32.6,29.9
+4,Argentina,round of 16,2,73,337,5,N. Kanté,S. Umtiti,lost,32.6,29.9,32.6,16.3
+4,Argentina,round of 16,2,73,337,6,S. Umtiti,B. Matuidi,lost,32.6,16.3,47.2,23.8
+4,Argentina,round of 16,2,73,337,7,B. Matuidi,P. Pogba,lost,47.2,23.8,43.1,34.0
+4,Argentina,round of 16,2,74,338,1,H. Lloris,S. Umtiti,lost,9.5,34.0,14.7,20.4
+4,Argentina,round of 16,2,74,338,2,S. Umtiti,A. Griezmann,lost,14.7,20.4,39.9,12.9
+4,Argentina,round of 16,2,74,338,3,L. Hernández,A. Griezmann,lost,29.4,6.1,36.8,4.8
+4,Argentina,round of 16,2,75,339,1,N. Kanté,P. Pogba,lost,57.8,18.4,57.8,39.4
+4,Argentina,round of 16,2,76,340,1,R. Varane,K. Mbappé,lost,10.5,44.9,35.7,58.5
+4,Argentina,round of 16,2,76,340,2,K. Mbappé,A. Griezmann,lost,35.7,58.5,46.2,63.9
+4,Argentina,round of 16,2,76,340,3,A. Griezmann,B. Pavard,lost,71.4,66.6,38.9,67.3
+4,Argentina,round of 16,2,76,340,4,B. Pavard,H. Lloris,lost,38.9,67.3,14.7,52.4
+4,Argentina,round of 16,2,76,340,5,H. Lloris,P. Pogba,lost,14.7,52.4,50.4,66.0
+4,Argentina,round of 16,2,76,340,6,P. Pogba,B. Pavard,lost,50.4,66.0,48.3,67.3
+4,Argentina,round of 16,2,77,341,1,C. Tolisso,N. Kanté,lost,81.9,8.8,75.6,9.5
+4,Argentina,round of 16,2,77,341,2,N. Kanté,C. Tolisso,lost,75.6,9.5,78.8,4.1
+4,Argentina,round of 16,2,77,341,3,C. Tolisso,N. Kanté,lost,78.8,4.1,71.4,9.5
+4,Argentina,round of 16,2,77,341,4,N. Kanté,L. Hernández,lost,71.4,9.5,66.2,11.6
+4,Argentina,round of 16,2,77,341,5,L. Hernández,N. Kanté,lost,66.2,11.6,67.2,3.4
+4,Argentina,round of 16,2,77,341,6,N. Kanté,S. Umtiti,lost,67.2,3.4,46.2,23.8
+4,Argentina,round of 16,2,79,342,1,C. Tolisso,N. Kanté,lost,19.9,4.8,27.3,16.3
+4,Argentina,round of 16,2,79,342,2,N. Kanté,C. Tolisso,lost,27.3,16.3,30.5,3.4
+4,Argentina,round of 16,2,80,343,1,H. Lloris,O. Giroud,lost,13.7,27.2,74.5,20.4
+4,Argentina,round of 16,2,81,344,1,P. Pogba,K. Mbappé,lost,32.6,46.2,36.8,54.4
+4,Argentina,round of 16,2,81,344,2,K. Mbappé,A. Griezmann,lost,36.8,54.4,34.6,40.1
+4,Argentina,round of 16,2,81,344,3,A. Griezmann,C. Tolisso,lost,34.6,40.1,33.6,33.3
+4,Argentina,round of 16,2,81,344,4,C. Tolisso,N. Kanté,lost,33.6,33.3,31.5,38.8
+4,Argentina,round of 16,2,81,344,5,N. Kanté,S. Umtiti,lost,31.5,38.8,29.4,22.4
+4,Argentina,round of 16,2,81,344,6,S. Umtiti,N. Kanté,lost,29.4,22.4,29.4,32.6
+4,Argentina,round of 16,2,81,344,7,N. Kanté,C. Tolisso,lost,29.4,32.6,34.6,30.6
+4,Argentina,round of 16,2,81,344,8,C. Tolisso,S. Umtiti,lost,34.6,30.6,28.4,17.0
+4,Argentina,round of 16,2,81,344,9,S. Umtiti,N. Kanté,lost,28.4,17.0,29.4,25.2
+4,Argentina,round of 16,2,81,344,10,N. Kanté,L. Hernández,lost,29.4,25.2,36.8,4.1
+4,Argentina,round of 16,2,81,344,11,L. Hernández,C. Tolisso,lost,36.8,4.1,56.7,15.6
+4,Argentina,round of 16,2,83,345,1,B. Pavard,O. Giroud,lost,12.6,63.2,47.2,59.8
+4,Argentina,round of 16,2,84,346,1,P. Pogba,N. Fekir,lost,36.8,47.6,38.9,40.1
+4,Argentina,round of 16,2,84,347,1,P. Pogba,K. Mbappé,lost,36.8,68.0,48.3,61.2
+4,Argentina,round of 16,2,84,347,2,K. Mbappé,P. Pogba,lost,48.3,61.2,43.1,65.3
+4,Argentina,round of 16,2,84,347,3,P. Pogba,N. Fekir,lost,43.1,65.3,71.4,66.0
+4,Argentina,round of 16,2,85,348,1,N. Kanté,O. Giroud,lost,33.6,35.4,46.2,31.3
+4,Argentina,round of 16,2,85,348,2,O. Giroud,C. Tolisso,lost,46.2,31.3,33.6,26.5
+4,Argentina,round of 16,2,87,349,1,P. Pogba,B. Pavard,lost,50.4,59.2,30.5,61.9
+4,Argentina,round of 16,2,87,349,2,B. Pavard,H. Lloris,lost,30.5,61.9,10.5,38.1
+4,Argentina,round of 16,2,87,349,3,H. Lloris,O. Giroud,lost,10.5,38.1,68.2,44.2
+4,Argentina,round of 16,2,88,350,1,N. Fekir,F. Thauvin,lost,11.6,65.3,23.1,67.3
+4,Argentina,round of 16,2,88,350,2,F. Thauvin,B. Pavard,lost,23.1,67.3,8.4,64.6
+4,Argentina,round of 16,2,88,351,1,P. Pogba,O. Giroud,lost,34.6,61.9,50.4,60.5
+4,Argentina,round of 16,2,92,352,1,H. Lloris,P. Pogba,lost,9.5,35.4,51.5,38.8
+4,Argentina,round of 16,2,92,353,1,C. Tolisso,P. Pogba,lost,39.9,32.0,49.4,37.4
+4,Argentina,round of 16,2,92,353,2,N. Fekir,P. Pogba,lost,55.7,36.0,62.0,25.2
+5,Uruguay,quarter-final,1,0,354,1,R. Varane,B. Pavard,lost,33.6,60.5,36.8,66.0
+5,Uruguay,quarter-final,1,0,354,2,B. Pavard,K. Mbappé,lost,36.8,66.0,46.2,63.9
+5,Uruguay,quarter-final,1,0,355,1,A. Griezmann,N. Kanté,lost,63.0,45.6,49.4,51.0
+5,Uruguay,quarter-final,1,0,355,2,N. Kanté,O. Giroud,lost,49.4,51.0,68.2,62.6
+5,Uruguay,quarter-final,1,0,355,3,O. Giroud,B. Pavard,lost,68.2,62.6,60.9,65.3
+5,Uruguay,quarter-final,1,0,355,4,B. Pavard,N. Kanté,lost,60.9,65.3,56.7,59.2
+5,Uruguay,quarter-final,1,0,355,5,N. Kanté,S. Umtiti,lost,45.1,63.2,43.1,21.8
+5,Uruguay,quarter-final,1,0,355,6,S. Umtiti,L. Hernández,lost,43.1,21.8,60.9,7.5
+5,Uruguay,quarter-final,1,0,355,7,L. Hernández,C. Tolisso,lost,60.9,7.5,55.7,5.4
+5,Uruguay,quarter-final,1,0,355,8,C. Tolisso,S. Umtiti,lost,55.7,5.4,43.1,12.9
+5,Uruguay,quarter-final,1,0,355,9,S. Umtiti,L. Hernández,lost,43.1,12.9,77.7,5.4
+5,Uruguay,quarter-final,1,1,355,10,L. Hernández,N. Kanté,lost,69.3,9.5,59.9,21.1
+5,Uruguay,quarter-final,1,1,355,11,N. Kanté,R. Varane,lost,59.9,21.1,49.4,51.0
+5,Uruguay,quarter-final,1,1,355,12,R. Varane,B. Pavard,lost,49.4,51.0,65.1,65.3
+5,Uruguay,quarter-final,1,1,355,13,B. Pavard,P. Pogba,lost,65.1,65.3,67.2,55.1
+5,Uruguay,quarter-final,1,1,355,14,P. Pogba,O. Giroud,lost,67.2,55.1,77.7,42.2
+5,Uruguay,quarter-final,1,1,356,1,N. Kanté,L. Hernández,lost,64.0,25.8,64.0,11.6
+5,Uruguay,quarter-final,1,1,356,2,L. Hernández,A. Griezmann,lost,64.0,11.6,73.5,7.5
+5,Uruguay,quarter-final,1,1,356,3,A. Griezmann,C. Tolisso,lost,73.5,7.5,87.2,19.7
+5,Uruguay,quarter-final,1,1,356,4,C. Tolisso,L. Hernández,lost,73.5,10.2,81.9,3.4
+5,Uruguay,quarter-final,1,1,356,5,L. Hernández,N. Kanté,lost,81.9,3.4,70.4,4.8
+5,Uruguay,quarter-final,1,1,356,6,L. Hernández,N. Kanté,lost,70.4,4.8,67.2,11.6
+5,Uruguay,quarter-final,1,2,357,1,N. Kanté,C. Tolisso,lost,37.8,12.2,42.0,6.8
+5,Uruguay,quarter-final,1,2,357,2,C. Tolisso,L. Hernández,lost,42.0,6.8,65.1,4.8
+5,Uruguay,quarter-final,1,5,358,1,P. Pogba,A. Griezmann,lost,28.4,55.8,33.6,58.5
+5,Uruguay,quarter-final,1,5,359,1,N. Kanté,B. Pavard,lost,15.8,48.3,14.7,53.7
+5,Uruguay,quarter-final,1,5,359,2,B. Pavard,A. Griezmann,lost,14.7,53.7,33.6,50.3
+5,Uruguay,quarter-final,1,5,360,1,N. Kanté,C. Tolisso,lost,29.4,49.0,32.6,39.4
+5,Uruguay,quarter-final,1,5,361,1,P. Pogba,K. Mbappé,lost,35.7,53.7,53.6,61.9
+5,Uruguay,quarter-final,1,5,361,2,A. Griezmann,L. Hernández,lost,64.0,50.3,65.1,10.9
+5,Uruguay,quarter-final,1,6,361,3,L. Hernández,O. Giroud,lost,78.8,17.0,93.5,31.3
+5,Uruguay,quarter-final,1,6,362,1,P. Pogba,B. Pavard,lost,69.3,44.2,71.4,59.8
+5,Uruguay,quarter-final,1,6,362,2,B. Pavard,K. Mbappé,lost,71.4,59.8,84.0,61.9
+5,Uruguay,quarter-final,1,6,362,3,K. Mbappé,B. Pavard,lost,84.0,61.9,74.5,61.9
+5,Uruguay,quarter-final,1,6,362,4,B. Pavard,A. Griezmann,lost,74.5,61.9,74.5,51.7
+5,Uruguay,quarter-final,1,6,362,5,A. Griezmann,O. Giroud,lost,74.5,51.7,88.2,46.9
+5,Uruguay,quarter-final,1,6,362,6,O. Giroud,K. Mbappé,lost,87.2,49.6,98.7,59.8
+5,Uruguay,quarter-final,1,6,363,1,C. Tolisso,A. Griezmann,lost,73.5,11.6,93.5,12.9
+5,Uruguay,quarter-final,1,6,363,2,A. Griezmann,C. Tolisso,lost,95.5,8.2,83.0,6.1
+5,Uruguay,quarter-final,1,6,363,3,C. Tolisso,N. Kanté,lost,83.0,6.1,74.5,19.7
+5,Uruguay,quarter-final,1,6,363,4,N. Kanté,B. Pavard,lost,74.5,19.7,71.4,60.5
+5,Uruguay,quarter-final,1,6,363,5,B. Pavard,K. Mbappé,lost,71.4,60.5,75.6,59.8
+5,Uruguay,quarter-final,1,6,363,6,K. Mbappé,R. Varane,lost,75.6,59.8,69.3,46.9
+5,Uruguay,quarter-final,1,6,363,7,R. Varane,C. Tolisso,lost,69.3,46.9,72.5,35.4
+5,Uruguay,quarter-final,1,7,363,8,C. Tolisso,N. Kanté,lost,72.5,35.4,66.2,54.4
+5,Uruguay,quarter-final,1,7,363,9,N. Kanté,B. Pavard,lost,66.2,54.4,74.5,66.6
+5,Uruguay,quarter-final,1,7,363,10,B. Pavard,K. Mbappé,lost,74.5,66.6,81.9,57.1
+5,Uruguay,quarter-final,1,7,363,11,P. Pogba,B. Pavard,lost,77.7,61.2,83.0,65.3
+5,Uruguay,quarter-final,1,9,364,1,L. Hernández,N. Kanté,lost,58.8,10.9,60.9,15.6
+5,Uruguay,quarter-final,1,9,364,2,N. Kanté,S. Umtiti,lost,60.9,15.6,46.2,23.1
+5,Uruguay,quarter-final,1,9,364,3,S. Umtiti,L. Hernández,lost,46.2,23.1,71.4,8.8
+5,Uruguay,quarter-final,1,9,364,4,L. Hernández,A. Griezmann,lost,71.4,8.8,78.8,4.8
+5,Uruguay,quarter-final,1,9,364,5,A. Griezmann,L. Hernández,lost,78.8,4.8,68.2,8.8
+5,Uruguay,quarter-final,1,9,364,6,L. Hernández,A. Griezmann,lost,68.2,8.8,81.9,4.8
+5,Uruguay,quarter-final,1,9,364,7,A. Griezmann,L. Hernández,lost,81.9,4.8,74.5,6.1
+5,Uruguay,quarter-final,1,11,365,1,B. Pavard,K. Mbappé,lost,42.0,62.6,51.5,65.3
+5,Uruguay,quarter-final,1,11,366,1,K. Mbappé,R. Varane,lost,76.7,60.5,57.8,54.4
+5,Uruguay,quarter-final,1,11,366,2,R. Varane,B. Pavard,lost,57.8,54.4,71.4,60.5
+5,Uruguay,quarter-final,1,11,366,3,B. Pavard,K. Mbappé,lost,71.4,60.5,76.7,59.8
+5,Uruguay,quarter-final,1,11,366,4,K. Mbappé,P. Pogba,lost,76.7,59.8,83.0,66.6
+5,Uruguay,quarter-final,1,14,367,1,H. Lloris,B. Pavard,shot,4.2,34.7,48.3,65.3
+5,Uruguay,quarter-final,1,14,367,2,B. Pavard,K. Mbappé,shot,48.3,65.3,67.2,61.2
+5,Uruguay,quarter-final,1,14,367,3,K. Mbappé,P. Pogba,shot,64.0,67.3,55.7,61.9
+5,Uruguay,quarter-final,1,14,367,4,P. Pogba,L. Hernández,shot,55.7,61.9,70.4,9.5
+5,Uruguay,quarter-final,1,14,367,5,L. Hernández,C. Tolisso,shot,70.4,9.5,74.5,23.1
+5,Uruguay,quarter-final,1,14,367,6,C. Tolisso,B. Pavard,shot,74.5,23.1,96.6,64.6
+5,Uruguay,quarter-final,1,14,367,7,B. Pavard,O. Giroud,shot,96.6,64.6,94.5,25.2
+5,Uruguay,quarter-final,1,14,367,8,O. Giroud,K. Mbappé,shot,94.5,25.2,98.7,38.1
+5,Uruguay,quarter-final,1,15,368,1,S. Umtiti,O. Giroud,lost,31.5,20.4,50.4,15.0
+5,Uruguay,quarter-final,1,16,369,1,S. Umtiti,C. Tolisso,lost,3.2,17.7,10.5,14.3
+5,Uruguay,quarter-final,1,16,369,2,C. Tolisso,L. Hernández,lost,10.5,14.3,9.5,5.4
+5,Uruguay,quarter-final,1,17,370,1,C. Tolisso,L. Hernández,lost,64.0,4.1,56.7,2.7
+5,Uruguay,quarter-final,1,17,371,1,K. Mbappé,A. Griezmann,shot,73.5,61.9,79.8,63.9
+5,Uruguay,quarter-final,1,17,371,2,A. Griezmann,K. Mbappé,shot,79.8,63.9,70.4,62.6
+5,Uruguay,quarter-final,1,17,371,3,K. Mbappé,R. Varane,shot,70.4,62.6,64.0,51.0
+5,Uruguay,quarter-final,1,17,371,4,R. Varane,L. Hernández,shot,64.0,51.0,67.2,9.5
+5,Uruguay,quarter-final,1,17,371,5,L. Hernández,C. Tolisso,shot,67.2,9.5,75.6,7.5
+5,Uruguay,quarter-final,1,18,371,6,C. Tolisso,L. Hernández,shot,75.6,7.5,80.9,4.1
+5,Uruguay,quarter-final,1,18,371,7,L. Hernández,O. Giroud,shot,80.9,4.1,83.0,10.9
+5,Uruguay,quarter-final,1,18,371,8,O. Giroud,C. Tolisso,shot,83.0,10.9,72.5,19.0
+5,Uruguay,quarter-final,1,18,371,9,C. Tolisso,P. Pogba,shot,72.5,19.0,75.6,35.4
+5,Uruguay,quarter-final,1,19,372,1,N. Kanté,R. Varane,lost,36.8,34.0,36.8,48.3
+5,Uruguay,quarter-final,1,19,372,2,R. Varane,B. Pavard,lost,36.8,48.3,39.9,63.2
+5,Uruguay,quarter-final,1,19,373,1,O. Giroud,C. Tolisso,lost,70.4,34.7,56.7,11.6
+5,Uruguay,quarter-final,1,19,373,2,C. Tolisso,N. Kanté,lost,56.7,11.6,57.8,19.0
+5,Uruguay,quarter-final,1,19,373,3,N. Kanté,C. Tolisso,lost,57.8,19.0,63.0,10.2
+5,Uruguay,quarter-final,1,19,373,4,C. Tolisso,N. Kanté,lost,63.0,10.2,53.6,16.3
+5,Uruguay,quarter-final,1,19,373,5,N. Kanté,B. Pavard,lost,53.6,16.3,69.3,63.9
+5,Uruguay,quarter-final,1,19,373,6,B. Pavard,P. Pogba,lost,69.3,63.9,66.2,57.1
+5,Uruguay,quarter-final,1,19,373,7,P. Pogba,K. Mbappé,lost,66.2,57.1,70.4,53.7
+5,Uruguay,quarter-final,1,19,373,8,K. Mbappé,P. Pogba,lost,70.4,53.7,66.2,51.0
+5,Uruguay,quarter-final,1,19,373,9,P. Pogba,A. Griezmann,lost,66.2,51.0,76.7,48.3
+5,Uruguay,quarter-final,1,19,373,10,A. Griezmann,K. Mbappé,lost,76.7,48.3,79.8,53.0
+5,Uruguay,quarter-final,1,19,373,11,K. Mbappé,A. Griezmann,lost,79.8,53.0,79.8,52.4
+5,Uruguay,quarter-final,1,20,374,1,K. Mbappé,P. Pogba,lost,43.1,63.9,43.1,58.5
+5,Uruguay,quarter-final,1,20,374,2,K. Mbappé,O. Giroud,lost,56.7,60.5,74.5,49.0
+5,Uruguay,quarter-final,1,20,374,3,O. Giroud,L. Hernández,lost,74.5,49.0,70.4,12.9
+5,Uruguay,quarter-final,1,20,374,4,L. Hernández,C. Tolisso,lost,70.4,12.9,69.3,17.0
+5,Uruguay,quarter-final,1,20,374,5,C. Tolisso,P. Pogba,lost,69.3,17.0,75.6,37.4
+5,Uruguay,quarter-final,1,20,374,6,P. Pogba,K. Mbappé,lost,77.7,38.8,84.0,38.1
+5,Uruguay,quarter-final,1,20,375,1,R. Varane,B. Pavard,lost,60.9,59.2,75.6,66.0
+5,Uruguay,quarter-final,1,20,375,2,B. Pavard,P. Pogba,lost,75.6,66.0,76.7,57.1
+5,Uruguay,quarter-final,1,20,375,3,P. Pogba,B. Pavard,lost,76.7,57.1,104.0,62.6
+5,Uruguay,quarter-final,1,22,376,1,H. Lloris,S. Umtiti,lost,12.6,23.1,31.5,12.2
+5,Uruguay,quarter-final,1,22,376,2,S. Umtiti,L. Hernández,lost,31.5,12.2,41.0,4.8
+5,Uruguay,quarter-final,1,22,376,3,L. Hernández,C. Tolisso,lost,41.0,4.8,41.0,13.6
+5,Uruguay,quarter-final,1,22,376,4,C. Tolisso,L. Hernández,lost,41.0,13.6,39.9,2.7
+5,Uruguay,quarter-final,1,22,376,5,L. Hernández,S. Umtiti,lost,39.9,2.7,28.4,7.5
+5,Uruguay,quarter-final,1,23,377,1,P. Pogba,B. Pavard,lost,54.6,61.2,45.1,65.3
+5,Uruguay,quarter-final,1,23,377,2,B. Pavard,R. Varane,lost,45.1,65.3,41.0,57.1
+5,Uruguay,quarter-final,1,24,377,3,R. Varane,O. Giroud,lost,41.0,57.1,76.7,68.0
+5,Uruguay,quarter-final,1,24,377,4,O. Giroud,P. Pogba,lost,71.4,67.3,72.5,54.4
+5,Uruguay,quarter-final,1,24,378,1,S. Umtiti,R. Varane,lost,42.0,14.3,43.1,51.7
+5,Uruguay,quarter-final,1,24,378,2,R. Varane,B. Pavard,lost,43.1,51.7,62.0,57.1
+5,Uruguay,quarter-final,1,24,378,3,B. Pavard,O. Giroud,lost,62.0,57.1,89.2,63.9
+5,Uruguay,quarter-final,1,24,378,4,B. Pavard,R. Varane,lost,71.4,63.2,62.0,59.8
+5,Uruguay,quarter-final,1,25,378,5,R. Varane,K. Mbappé,lost,62.0,59.8,71.4,61.9
+5,Uruguay,quarter-final,1,25,378,6,K. Mbappé,B. Pavard,lost,71.4,61.9,75.6,63.2
+5,Uruguay,quarter-final,1,25,378,7,B. Pavard,N. Kanté,lost,75.6,63.2,70.4,53.0
+5,Uruguay,quarter-final,1,25,378,8,N. Kanté,P. Pogba,lost,70.4,53.0,66.2,63.9
+5,Uruguay,quarter-final,1,25,378,9,P. Pogba,L. Hernández,lost,66.2,63.9,71.4,8.2
+5,Uruguay,quarter-final,1,25,379,1,L. Hernández,S. Umtiti,lost,63.0,4.1,46.2,6.8
+5,Uruguay,quarter-final,1,25,379,2,S. Umtiti,N. Kanté,lost,46.2,7.5,53.6,10.9
+5,Uruguay,quarter-final,1,25,379,3,N. Kanté,C. Tolisso,lost,75.6,16.3,73.5,29.2
+5,Uruguay,quarter-final,1,25,379,4,C. Tolisso,A. Griezmann,lost,73.5,29.2,80.9,51.0
+5,Uruguay,quarter-final,1,25,379,5,A. Griezmann,K. Mbappé,lost,80.9,51.0,97.7,53.0
+5,Uruguay,quarter-final,1,26,380,1,K. Mbappé,A. Griezmann,lost,99.8,55.1,91.4,64.6
+5,Uruguay,quarter-final,1,26,381,1,N. Kanté,L. Hernández,lost,63.0,34.7,79.8,5.4
+5,Uruguay,quarter-final,1,26,381,2,L. Hernández,C. Tolisso,lost,79.8,5.4,95.5,8.2
+5,Uruguay,quarter-final,1,27,382,1,O. Giroud,A. Griezmann,lost,55.7,19.7,59.9,19.0
+5,Uruguay,quarter-final,1,27,382,2,A. Griezmann,B. Pavard,lost,58.8,23.1,62.0,53.0
+5,Uruguay,quarter-final,1,28,382,3,B. Pavard,P. Pogba,lost,62.0,53.0,80.9,63.9
+5,Uruguay,quarter-final,1,28,383,1,B. Pavard,K. Mbappé,lost,15.8,61.9,25.2,62.6
+5,Uruguay,quarter-final,1,28,383,2,K. Mbappé,R. Varane,lost,25.2,62.6,17.9,51.0
+5,Uruguay,quarter-final,1,28,383,3,R. Varane,C. Tolisso,lost,17.9,51.0,39.9,18.4
+5,Uruguay,quarter-final,1,29,383,4,C. Tolisso,N. Kanté,lost,39.9,18.4,39.9,37.4
+5,Uruguay,quarter-final,1,29,383,5,N. Kanté,P. Pogba,lost,39.9,37.4,58.8,50.3
+5,Uruguay,quarter-final,1,29,383,6,P. Pogba,A. Griezmann,lost,58.8,50.3,63.0,57.8
+5,Uruguay,quarter-final,1,29,383,7,A. Griezmann,B. Pavard,lost,63.0,57.8,63.0,61.9
+5,Uruguay,quarter-final,1,29,383,8,B. Pavard,A. Griezmann,lost,63.0,61.9,64.0,61.9
+5,Uruguay,quarter-final,1,29,383,9,A. Griezmann,K. Mbappé,lost,64.0,61.9,72.5,57.1
+5,Uruguay,quarter-final,1,29,383,10,K. Mbappé,P. Pogba,lost,72.5,57.1,64.0,56.4
+5,Uruguay,quarter-final,1,29,383,11,P. Pogba,A. Griezmann,lost,64.0,56.4,73.5,63.9
+5,Uruguay,quarter-final,1,29,383,12,A. Griezmann,P. Pogba,lost,73.5,63.9,66.2,53.7
+5,Uruguay,quarter-final,1,29,383,13,P. Pogba,N. Kanté,lost,66.2,53.7,60.9,49.6
+5,Uruguay,quarter-final,1,29,383,14,N. Kanté,P. Pogba,lost,60.9,49.6,64.0,58.5
+5,Uruguay,quarter-final,1,29,383,15,P. Pogba,A. Griezmann,lost,64.0,58.5,72.5,53.7
+5,Uruguay,quarter-final,1,29,383,16,A. Griezmann,N. Kanté,lost,72.5,53.7,65.1,48.3
+5,Uruguay,quarter-final,1,29,383,17,N. Kanté,B. Pavard,lost,65.1,48.3,87.2,64.6
+5,Uruguay,quarter-final,1,30,384,1,N. Kanté,P. Pogba,lost,50.4,21.1,60.9,24.5
+5,Uruguay,quarter-final,1,30,384,2,A. Griezmann,K. Mbappé,lost,64.0,40.8,65.1,45.6
+5,Uruguay,quarter-final,1,31,385,1,C. Tolisso,P. Pogba,lost,63.0,18.4,60.9,28.6
+5,Uruguay,quarter-final,1,31,386,1,H. Lloris,O. Giroud,lost,16.8,18.4,60.9,18.4
+5,Uruguay,quarter-final,1,32,386,2,A. Griezmann,C. Tolisso,lost,73.5,22.4,67.2,5.4
+5,Uruguay,quarter-final,1,32,386,3,C. Tolisso,L. Hernández,lost,67.2,5.4,55.7,5.4
+5,Uruguay,quarter-final,1,33,387,1,R. Varane,O. Giroud,lost,37.8,51.7,54.6,61.9
+5,Uruguay,quarter-final,1,33,387,2,O. Giroud,B. Pavard,lost,54.6,61.9,42.0,63.2
+5,Uruguay,quarter-final,1,33,387,3,B. Pavard,P. Pogba,lost,42.0,63.2,56.7,59.8
+5,Uruguay,quarter-final,1,34,387,4,P. Pogba,K. Mbappé,lost,56.7,59.8,104.0,55.1
+5,Uruguay,quarter-final,1,35,388,1,C. Tolisso,N. Kanté,lost,46.2,33.3,36.8,39.4
+5,Uruguay,quarter-final,1,35,388,2,N. Kanté,R. Varane,lost,36.8,39.4,33.6,55.1
+5,Uruguay,quarter-final,1,35,388,3,R. Varane,B. Pavard,lost,33.6,55.1,60.9,63.2
+5,Uruguay,quarter-final,1,35,388,4,B. Pavard,O. Giroud,lost,60.9,63.2,83.0,46.2
+5,Uruguay,quarter-final,1,35,389,1,L. Hernández,A. Griezmann,lost,43.1,13.6,37.8,32.0
+5,Uruguay,quarter-final,1,35,389,2,A. Griezmann,B. Pavard,lost,37.8,32.0,45.1,57.1
+5,Uruguay,quarter-final,1,35,389,3,B. Pavard,K. Mbappé,lost,45.1,57.1,51.5,58.5
+5,Uruguay,quarter-final,1,35,389,4,K. Mbappé,P. Pogba,lost,51.5,58.5,46.2,50.3
+5,Uruguay,quarter-final,1,35,389,5,P. Pogba,B. Pavard,lost,46.2,50.3,43.1,60.5
+5,Uruguay,quarter-final,1,35,389,6,B. Pavard,R. Varane,lost,43.1,60.5,36.8,51.7
+5,Uruguay,quarter-final,1,35,389,7,R. Varane,N. Kanté,lost,36.8,51.7,49.4,33.3
+5,Uruguay,quarter-final,1,35,389,8,N. Kanté,L. Hernández,lost,49.4,33.3,71.4,6.8
+5,Uruguay,quarter-final,1,36,389,9,L. Hernández,C. Tolisso,lost,71.4,6.8,68.2,15.0
+5,Uruguay,quarter-final,1,36,389,10,C. Tolisso,N. Kanté,lost,68.2,15.0,63.0,26.5
+5,Uruguay,quarter-final,1,36,389,11,N. Kanté,S. Umtiti,lost,63.0,26.5,50.4,14.3
+5,Uruguay,quarter-final,1,36,389,12,S. Umtiti,C. Tolisso,lost,50.4,14.3,67.2,17.0
+5,Uruguay,quarter-final,1,36,389,13,C. Tolisso,A. Griezmann,lost,67.2,17.0,72.5,27.9
+5,Uruguay,quarter-final,1,36,389,14,A. Griezmann,L. Hernández,lost,72.5,27.9,81.9,9.5
+5,Uruguay,quarter-final,1,36,389,15,L. Hernández,A. Griezmann,lost,81.9,9.5,83.0,23.8
+5,Uruguay,quarter-final,1,36,390,1,R. Varane,H. Lloris,lost,17.9,6.1,11.6,29.2
+5,Uruguay,quarter-final,1,36,390,2,H. Lloris,B. Pavard,lost,11.6,29.2,30.5,58.5
+5,Uruguay,quarter-final,1,36,390,3,B. Pavard,P. Pogba,lost,48.3,61.2,46.2,49.0
+5,Uruguay,quarter-final,1,36,390,4,P. Pogba,N. Kanté,lost,46.2,49.0,49.4,34.7
+5,Uruguay,quarter-final,1,36,390,5,N. Kanté,S. Umtiti,lost,49.4,34.7,36.8,17.7
+5,Uruguay,quarter-final,1,36,390,6,S. Umtiti,R. Varane,lost,36.8,17.7,41.0,44.2
+5,Uruguay,quarter-final,1,37,390,7,R. Varane,P. Pogba,lost,41.0,44.2,58.8,53.0
+5,Uruguay,quarter-final,1,37,390,8,P. Pogba,B. Pavard,lost,58.8,53.0,68.2,57.1
+5,Uruguay,quarter-final,1,37,390,9,B. Pavard,N. Kanté,lost,68.2,57.1,73.5,25.2
+5,Uruguay,quarter-final,1,37,390,10,N. Kanté,L. Hernández,lost,73.5,25.2,97.7,5.4
+5,Uruguay,quarter-final,1,37,390,11,L. Hernández,C. Tolisso,lost,97.7,5.4,81.9,7.5
+5,Uruguay,quarter-final,1,37,390,12,C. Tolisso,P. Pogba,lost,81.9,7.5,75.6,23.1
+5,Uruguay,quarter-final,1,37,390,13,P. Pogba,A. Griezmann,lost,75.6,23.1,79.8,25.8
+5,Uruguay,quarter-final,1,37,390,14,A. Griezmann,P. Pogba,lost,79.8,25.8,76.7,29.9
+5,Uruguay,quarter-final,1,37,390,15,P. Pogba,A. Griezmann,lost,76.7,29.9,81.9,27.2
+5,Uruguay,quarter-final,1,37,390,16,A. Griezmann,P. Pogba,lost,81.9,27.2,78.8,39.4
+5,Uruguay,quarter-final,1,37,390,17,P. Pogba,K. Mbappé,lost,78.8,39.4,92.4,54.4
+5,Uruguay,quarter-final,1,37,391,1,R. Varane,P. Pogba,lost,65.1,55.1,75.6,58.5
+5,Uruguay,quarter-final,1,37,391,2,P. Pogba,B. Pavard,lost,75.6,58.5,87.2,62.6
+5,Uruguay,quarter-final,1,37,391,3,B. Pavard,K. Mbappé,lost,87.2,62.6,88.2,56.4
+5,Uruguay,quarter-final,1,41,392,1,H. Lloris,B. Pavard,lost,11.6,32.6,37.8,61.9
+5,Uruguay,quarter-final,1,41,392,2,B. Pavard,A. Griezmann,lost,37.8,61.9,46.2,66.6
+5,Uruguay,quarter-final,1,41,392,3,A. Griezmann,B. Pavard,lost,46.2,66.6,36.8,66.0
+5,Uruguay,quarter-final,1,42,392,4,B. Pavard,N. Kanté,lost,38.9,57.8,37.8,27.9
+5,Uruguay,quarter-final,1,42,392,5,N. Kanté,L. Hernández,lost,37.8,27.9,64.0,5.4
+5,Uruguay,quarter-final,1,42,392,6,L. Hernández,C. Tolisso,lost,64.0,5.4,52.5,9.5
+5,Uruguay,quarter-final,1,42,392,7,C. Tolisso,N. Kanté,lost,52.5,9.5,46.2,11.6
+5,Uruguay,quarter-final,1,42,392,8,N. Kanté,C. Tolisso,lost,46.2,11.6,59.9,15.0
+5,Uruguay,quarter-final,1,44,393,1,A. Griezmann,L. Hernández,lost,64.0,3.4,55.7,2.7
+5,Uruguay,quarter-final,1,47,394,1,N. Kanté,A. Griezmann,lost,29.4,33.3,31.5,34.7
+5,Uruguay,quarter-final,2,45,395,1,A. Griezmann,R. Varane,lost,51.5,33.3,29.4,44.2
+5,Uruguay,quarter-final,2,45,396,1,A. Griezmann,P. Pogba,lost,39.9,44.9,33.6,53.7
+5,Uruguay,quarter-final,2,45,396,2,P. Pogba,O. Giroud,lost,33.6,53.7,57.8,53.7
+5,Uruguay,quarter-final,2,45,396,3,O. Giroud,A. Griezmann,lost,57.8,53.7,73.5,31.3
+5,Uruguay,quarter-final,2,45,397,1,B. Pavard,P. Pogba,lost,33.6,45.6,45.1,38.8
+5,Uruguay,quarter-final,2,45,397,2,P. Pogba,A. Griezmann,lost,45.1,38.8,72.5,30.6
+5,Uruguay,quarter-final,2,45,398,1,L. Hernández,N. Kanté,lost,32.6,4.8,35.7,10.2
+5,Uruguay,quarter-final,2,45,398,2,N. Kanté,C. Tolisso,lost,35.7,10.2,48.3,7.5
+5,Uruguay,quarter-final,2,45,398,3,C. Tolisso,P. Pogba,lost,48.3,7.5,47.2,29.9
+5,Uruguay,quarter-final,2,45,398,4,P. Pogba,B. Pavard,lost,47.2,29.9,63.0,57.1
+5,Uruguay,quarter-final,2,46,398,5,B. Pavard,K. Mbappé,lost,63.0,57.1,73.5,55.8
+5,Uruguay,quarter-final,2,46,398,6,K. Mbappé,B. Pavard,lost,73.5,59.2,75.6,61.2
+5,Uruguay,quarter-final,2,47,399,1,R. Varane,C. Tolisso,lost,18.9,27.9,30.5,16.3
+5,Uruguay,quarter-final,2,48,400,1,N. Kanté,C. Tolisso,lost,30.5,30.6,47.2,27.2
+5,Uruguay,quarter-final,2,48,400,2,C. Tolisso,P. Pogba,lost,47.2,27.2,46.2,39.4
+5,Uruguay,quarter-final,2,48,400,3,P. Pogba,B. Pavard,lost,46.2,39.4,48.3,58.5
+5,Uruguay,quarter-final,2,48,400,4,B. Pavard,P. Pogba,lost,48.3,58.5,47.2,49.6
+5,Uruguay,quarter-final,2,48,400,5,P. Pogba,B. Pavard,lost,47.2,49.6,48.3,60.5
+5,Uruguay,quarter-final,2,48,400,6,B. Pavard,P. Pogba,lost,48.3,60.5,38.9,52.4
+5,Uruguay,quarter-final,2,48,400,7,P. Pogba,B. Pavard,lost,36.8,53.7,31.5,62.6
+5,Uruguay,quarter-final,2,48,400,8,B. Pavard,H. Lloris,lost,31.5,62.6,10.5,47.6
+5,Uruguay,quarter-final,2,48,400,9,H. Lloris,A. Griezmann,lost,10.5,47.6,57.8,39.4
+5,Uruguay,quarter-final,2,49,401,1,N. Kanté,B. Pavard,lost,45.1,38.1,43.1,59.8
+5,Uruguay,quarter-final,2,49,402,1,B. Pavard,K. Mbappé,lost,77.7,63.2,81.9,63.2
+5,Uruguay,quarter-final,2,50,403,1,C. Tolisso,O. Giroud,lost,93.5,4.8,97.7,7.5
+5,Uruguay,quarter-final,2,51,404,1,R. Varane,H. Lloris,lost,37.8,10.2,8.4,33.3
+5,Uruguay,quarter-final,2,51,405,1,N. Kanté,C. Tolisso,lost,45.1,26.5,48.3,11.6
+5,Uruguay,quarter-final,2,51,405,2,C. Tolisso,S. Umtiti,lost,48.3,11.6,34.6,23.8
+5,Uruguay,quarter-final,2,51,405,3,S. Umtiti,B. Pavard,lost,34.6,23.8,36.8,57.1
+5,Uruguay,quarter-final,2,51,405,4,B. Pavard,P. Pogba,lost,36.8,57.1,45.1,52.4
+5,Uruguay,quarter-final,2,51,405,5,P. Pogba,O. Giroud,lost,45.1,52.4,76.7,44.2
+5,Uruguay,quarter-final,2,51,406,1,A. Griezmann,L. Hernández,lost,75.6,35.4,83.0,12.9
+5,Uruguay,quarter-final,2,51,406,2,L. Hernández,K. Mbappé,lost,83.0,12.9,98.7,15.0
+5,Uruguay,quarter-final,2,53,407,1,P. Pogba,C. Tolisso,lost,42.0,20.4,62.0,4.1
+5,Uruguay,quarter-final,2,53,407,2,C. Tolisso,L. Hernández,lost,62.0,4.1,45.1,2.7
+5,Uruguay,quarter-final,2,53,407,3,L. Hernández,N. Kanté,lost,45.1,2.7,43.1,9.5
+5,Uruguay,quarter-final,2,53,407,4,N. Kanté,C. Tolisso,lost,43.1,9.5,52.5,7.5
+5,Uruguay,quarter-final,2,53,407,5,C. Tolisso,R. Varane,lost,52.5,7.5,39.9,62.6
+5,Uruguay,quarter-final,2,53,407,6,R. Varane,B. Pavard,lost,39.9,62.6,60.9,64.6
+5,Uruguay,quarter-final,2,53,407,7,B. Pavard,K. Mbappé,lost,60.9,64.6,60.9,58.5
+5,Uruguay,quarter-final,2,53,407,8,K. Mbappé,A. Griezmann,lost,60.9,58.5,67.2,62.6
+5,Uruguay,quarter-final,2,54,408,1,N. Kanté,L. Hernández,lost,8.4,16.3,9.5,4.8
+5,Uruguay,quarter-final,2,55,409,1,B. Pavard,P. Pogba,lost,49.4,62.6,68.2,64.6
+5,Uruguay,quarter-final,2,56,409,2,O. Giroud,N. Kanté,lost,71.4,62.6,72.5,64.6
+5,Uruguay,quarter-final,2,56,410,1,B. Pavard,A. Griezmann,lost,62.0,61.9,71.4,57.1
+5,Uruguay,quarter-final,2,56,410,2,A. Griezmann,K. Mbappé,lost,71.4,57.1,72.5,59.8
+5,Uruguay,quarter-final,2,60,411,1,R. Varane,H. Lloris,lost,28.4,57.1,5.2,44.9
+5,Uruguay,quarter-final,2,60,411,2,H. Lloris,O. Giroud,lost,5.2,44.9,57.8,37.4
+5,Uruguay,quarter-final,2,60,412,1,P. Pogba,C. Tolisso,goal,77.7,38.1,74.5,25.8
+5,Uruguay,quarter-final,2,60,412,2,C. Tolisso,A. Griezmann,goal,74.5,25.8,79.8,16.3
+5,Uruguay,quarter-final,2,64,413,1,P. Pogba,A. Griezmann,lost,31.5,64.6,32.6,59.8
+5,Uruguay,quarter-final,2,64,413,2,A. Griezmann,B. Pavard,lost,32.6,59.8,24.2,60.5
+5,Uruguay,quarter-final,2,64,413,3,B. Pavard,H. Lloris,lost,24.2,60.5,7.4,35.4
+5,Uruguay,quarter-final,2,64,413,4,H. Lloris,N. Kanté,lost,7.4,35.4,27.3,63.2
+5,Uruguay,quarter-final,2,64,413,5,N. Kanté,O. Giroud,lost,27.3,63.2,54.6,55.8
+5,Uruguay,quarter-final,2,64,413,6,O. Giroud,A. Griezmann,lost,54.6,55.8,59.9,63.2
+5,Uruguay,quarter-final,2,64,413,7,A. Griezmann,K. Mbappé,lost,59.9,63.2,64.0,64.6
+5,Uruguay,quarter-final,2,64,413,8,K. Mbappé,B. Pavard,lost,65.1,64.6,63.0,59.8
+5,Uruguay,quarter-final,2,65,414,1,L. Hernández,C. Tolisso,lost,25.2,12.9,31.5,7.5
+5,Uruguay,quarter-final,2,66,414,2,C. Tolisso,N. Kanté,lost,31.5,7.5,30.5,14.3
+5,Uruguay,quarter-final,2,66,414,3,N. Kanté,C. Tolisso,lost,30.5,14.3,35.7,10.2
+5,Uruguay,quarter-final,2,66,415,1,C. Tolisso,O. Giroud,lost,45.1,3.4,55.7,17.7
+5,Uruguay,quarter-final,2,66,415,2,O. Giroud,A. Griezmann,lost,55.7,17.7,46.2,19.7
+5,Uruguay,quarter-final,2,66,415,3,A. Griezmann,P. Pogba,lost,46.2,19.7,56.7,41.5
+5,Uruguay,quarter-final,2,66,415,4,P. Pogba,B. Pavard,lost,56.7,41.5,71.4,57.1
+5,Uruguay,quarter-final,2,66,415,5,B. Pavard,K. Mbappé,lost,71.4,57.1,74.5,48.3
+5,Uruguay,quarter-final,2,66,415,6,K. Mbappé,P. Pogba,lost,74.5,48.3,77.7,46.2
+5,Uruguay,quarter-final,2,66,415,7,P. Pogba,A. Griezmann,lost,68.2,57.8,71.4,49.0
+5,Uruguay,quarter-final,2,66,415,8,A. Griezmann,B. Pavard,lost,71.4,49.0,74.5,63.2
+5,Uruguay,quarter-final,2,66,415,9,B. Pavard,P. Pogba,lost,74.5,63.2,69.3,55.1
+5,Uruguay,quarter-final,2,69,416,1,R. Varane,P. Pogba,lost,27.3,34.7,33.6,37.4
+5,Uruguay,quarter-final,2,69,417,1,A. Griezmann,B. Pavard,lost,65.1,62.6,41.0,60.5
+5,Uruguay,quarter-final,2,69,417,2,B. Pavard,P. Pogba,lost,41.0,60.5,43.1,56.4
+5,Uruguay,quarter-final,2,69,417,3,P. Pogba,B. Pavard,lost,43.1,56.4,44.1,64.6
+5,Uruguay,quarter-final,2,69,417,4,B. Pavard,K. Mbappé,lost,44.1,64.6,67.2,63.2
+5,Uruguay,quarter-final,2,69,418,1,B. Pavard,P. Pogba,lost,70.4,65.3,63.0,60.5
+5,Uruguay,quarter-final,2,69,418,2,P. Pogba,B. Pavard,lost,63.0,60.5,69.3,64.6
+5,Uruguay,quarter-final,2,69,418,3,B. Pavard,P. Pogba,lost,69.3,64.6,60.9,57.8
+5,Uruguay,quarter-final,2,69,418,4,P. Pogba,L. Hernández,lost,60.9,57.8,53.6,5.4
+5,Uruguay,quarter-final,2,71,419,1,S. Umtiti,C. Tolisso,shot,24.2,22.4,31.5,8.8
+5,Uruguay,quarter-final,2,71,419,2,C. Tolisso,L. Hernández,shot,31.5,8.8,26.2,9.5
+5,Uruguay,quarter-final,2,71,419,3,L. Hernández,S. Umtiti,shot,26.2,9.5,19.9,19.0
+5,Uruguay,quarter-final,2,71,419,4,S. Umtiti,H. Lloris,shot,19.9,19.0,7.4,31.3
+5,Uruguay,quarter-final,2,71,419,5,H. Lloris,B. Pavard,shot,7.4,31.3,38.9,62.6
+5,Uruguay,quarter-final,2,71,419,6,B. Pavard,P. Pogba,shot,32.6,62.6,30.5,51.0
+5,Uruguay,quarter-final,2,71,419,7,P. Pogba,N. Kanté,shot,30.5,51.0,29.4,40.1
+5,Uruguay,quarter-final,2,71,419,8,N. Kanté,L. Hernández,shot,29.4,40.1,43.1,4.1
+5,Uruguay,quarter-final,2,71,419,9,L. Hernández,C. Tolisso,shot,39.9,6.8,48.3,17.0
+5,Uruguay,quarter-final,2,71,419,10,C. Tolisso,O. Giroud,shot,48.3,17.0,69.3,27.9
+5,Uruguay,quarter-final,2,71,419,11,O. Giroud,A. Griezmann,shot,69.3,27.9,55.7,32.6
+5,Uruguay,quarter-final,2,72,419,12,A. Griezmann,B. Pavard,shot,55.7,32.6,74.5,61.9
+5,Uruguay,quarter-final,2,72,419,13,B. Pavard,K. Mbappé,shot,74.5,61.9,88.2,64.6
+5,Uruguay,quarter-final,2,72,419,14,K. Mbappé,B. Pavard,shot,88.2,64.6,79.8,57.8
+5,Uruguay,quarter-final,2,72,419,15,B. Pavard,A. Griezmann,shot,79.8,57.8,76.7,61.2
+5,Uruguay,quarter-final,2,72,419,16,A. Griezmann,P. Pogba,shot,69.3,59.8,70.4,44.9
+5,Uruguay,quarter-final,2,72,419,17,P. Pogba,C. Tolisso,shot,70.4,44.9,84.0,27.9
+5,Uruguay,quarter-final,2,73,420,1,L. Hernández,S. Umtiti,lost,25.2,12.2,22.1,15.6
+5,Uruguay,quarter-final,2,73,420,2,S. Umtiti,H. Lloris,lost,22.1,15.6,2.1,26.5
+5,Uruguay,quarter-final,2,73,421,1,N. Kanté,A. Griezmann,lost,18.9,18.4,25.2,19.7
+5,Uruguay,quarter-final,2,74,422,1,P. Pogba,B. Pavard,lost,25.2,42.2,26.2,63.2
+5,Uruguay,quarter-final,2,74,422,2,B. Pavard,K. Mbappé,lost,26.2,63.2,44.1,49.0
+5,Uruguay,quarter-final,2,74,422,3,C. Tolisso,A. Griezmann,lost,51.5,25.2,50.4,30.6
+5,Uruguay,quarter-final,2,74,422,4,A. Griezmann,L. Hernández,lost,50.4,30.6,57.8,5.4
+5,Uruguay,quarter-final,2,74,422,5,L. Hernández,N. Kanté,lost,57.8,5.4,54.6,12.9
+5,Uruguay,quarter-final,2,74,422,6,N. Kanté,C. Tolisso,lost,54.6,12.9,64.0,10.9
+5,Uruguay,quarter-final,2,74,422,7,C. Tolisso,A. Griezmann,lost,64.0,10.9,58.8,21.1
+5,Uruguay,quarter-final,2,74,422,8,A. Griezmann,L. Hernández,lost,58.8,21.1,57.8,5.4
+5,Uruguay,quarter-final,2,74,422,9,L. Hernández,S. Umtiti,lost,57.8,5.4,42.0,16.3
+5,Uruguay,quarter-final,2,74,422,10,S. Umtiti,P. Pogba,lost,42.0,16.3,50.4,33.3
+5,Uruguay,quarter-final,2,74,422,11,P. Pogba,B. Pavard,lost,50.4,33.3,66.2,61.9
+5,Uruguay,quarter-final,2,74,422,12,B. Pavard,P. Pogba,lost,66.2,61.9,62.0,47.6
+5,Uruguay,quarter-final,2,74,422,13,P. Pogba,A. Griezmann,lost,62.0,47.6,69.3,51.7
+5,Uruguay,quarter-final,2,74,422,14,A. Griezmann,B. Pavard,lost,69.3,51.7,58.8,61.2
+5,Uruguay,quarter-final,2,75,422,15,B. Pavard,P. Pogba,lost,58.8,61.2,58.8,50.3
+5,Uruguay,quarter-final,2,75,422,16,P. Pogba,O. Giroud,lost,58.8,50.3,73.5,53.0
+5,Uruguay,quarter-final,2,75,422,17,O. Giroud,A. Griezmann,lost,73.5,53.0,93.5,61.9
+5,Uruguay,quarter-final,2,75,422,18,A. Griezmann,B. Pavard,lost,93.5,61.9,78.8,61.9
+5,Uruguay,quarter-final,2,75,422,19,B. Pavard,P. Pogba,lost,78.8,61.9,69.3,57.1
+5,Uruguay,quarter-final,2,75,422,20,P. Pogba,B. Pavard,lost,69.3,57.1,72.5,63.2
+5,Uruguay,quarter-final,2,75,422,21,B. Pavard,A. Griezmann,lost,72.5,63.2,81.9,64.6
+5,Uruguay,quarter-final,2,75,422,22,A. Griezmann,C. Tolisso,lost,81.9,64.6,75.6,29.2
+5,Uruguay,quarter-final,2,75,422,23,C. Tolisso,L. Hernández,lost,75.6,29.2,96.6,5.4
+5,Uruguay,quarter-final,2,75,423,1,L. Hernández,K. Mbappé,shot,83.0,23.1,86.1,38.1
+5,Uruguay,quarter-final,2,76,424,1,N. Kanté,L. Hernández,lost,24.2,7.5,27.3,1.4
+5,Uruguay,quarter-final,2,76,424,2,L. Hernández,C. Tolisso,lost,27.3,1.4,22.1,5.4
+5,Uruguay,quarter-final,2,76,424,3,C. Tolisso,N. Kanté,lost,22.1,5.4,31.5,9.5
+5,Uruguay,quarter-final,2,76,425,1,N. Kanté,C. Tolisso,lost,25.2,17.0,32.6,11.6
+5,Uruguay,quarter-final,2,77,426,1,C. Tolisso,P. Pogba,lost,14.7,33.3,12.6,63.2
+5,Uruguay,quarter-final,2,77,427,1,N. Kanté,A. Griezmann,lost,28.4,47.6,32.6,53.7
+5,Uruguay,quarter-final,2,79,428,1,B. Pavard,S. N'Zonzi,lost,45.1,57.1,47.2,52.4
+5,Uruguay,quarter-final,2,79,428,2,S. N'Zonzi,B. Pavard,lost,47.2,52.4,47.2,61.9
+5,Uruguay,quarter-final,2,79,428,3,B. Pavard,P. Pogba,lost,47.2,61.9,71.4,63.9
+5,Uruguay,quarter-final,2,80,429,1,K. Mbappé,A. Griezmann,lost,43.1,44.9,60.9,61.9
+5,Uruguay,quarter-final,2,80,429,2,A. Griezmann,P. Pogba,lost,59.9,59.8,56.7,45.6
+5,Uruguay,quarter-final,2,80,429,3,P. Pogba,L. Hernández,lost,56.7,45.6,44.1,7.5
+5,Uruguay,quarter-final,2,80,429,4,L. Hernández,S. N'Zonzi,lost,44.1,7.5,50.4,19.0
+5,Uruguay,quarter-final,2,80,429,5,S. N'Zonzi,S. Umtiti,lost,50.4,19.0,32.6,12.9
+5,Uruguay,quarter-final,2,80,429,6,S. Umtiti,H. Lloris,lost,32.6,12.9,10.5,31.3
+5,Uruguay,quarter-final,2,80,429,7,H. Lloris,B. Pavard,lost,10.5,31.3,38.9,62.6
+5,Uruguay,quarter-final,2,81,430,1,L. Hernández,N. Kanté,lost,22.1,16.3,29.4,14.3
+5,Uruguay,quarter-final,2,81,431,1,S. Umtiti,N. Kanté,lost,17.9,27.2,30.5,15.6
+5,Uruguay,quarter-final,2,81,431,2,N. Kanté,O. Giroud,lost,30.5,15.6,64.0,0.7
+5,Uruguay,quarter-final,2,82,432,1,B. Pavard,P. Pogba,lost,35.7,61.2,39.9,55.1
+5,Uruguay,quarter-final,2,82,432,2,P. Pogba,S. N'Zonzi,lost,39.9,55.1,46.2,52.4
+5,Uruguay,quarter-final,2,82,432,3,S. N'Zonzi,B. Pavard,lost,46.2,52.4,47.2,61.2
+5,Uruguay,quarter-final,2,82,432,4,B. Pavard,O. Giroud,lost,47.2,61.2,58.8,57.8
+5,Uruguay,quarter-final,2,82,432,5,O. Giroud,B. Pavard,lost,58.8,57.8,48.3,62.6
+5,Uruguay,quarter-final,2,82,432,6,B. Pavard,P. Pogba,lost,48.3,62.6,50.4,55.8
+5,Uruguay,quarter-final,2,82,432,7,P. Pogba,O. Giroud,lost,50.4,55.8,65.1,58.5
+5,Uruguay,quarter-final,2,82,433,1,B. Pavard,H. Lloris,lost,54.6,58.5,18.9,42.2
+5,Uruguay,quarter-final,2,82,433,2,H. Lloris,O. Giroud,lost,18.9,42.2,66.2,44.9
+5,Uruguay,quarter-final,2,84,434,1,S. N'Zonzi,P. Pogba,lost,28.4,46.2,42.0,61.9
+5,Uruguay,quarter-final,2,84,434,2,P. Pogba,S. N'Zonzi,lost,42.0,61.9,35.7,59.8
+5,Uruguay,quarter-final,2,84,434,3,S. N'Zonzi,A. Griezmann,lost,35.7,59.8,34.6,46.2
+5,Uruguay,quarter-final,2,84,434,4,A. Griezmann,L. Hernández,lost,34.6,46.2,45.1,4.8
+5,Uruguay,quarter-final,2,84,434,5,L. Hernández,N. Kanté,lost,45.1,4.8,47.2,13.6
+5,Uruguay,quarter-final,2,84,434,6,N. Kanté,S. Umtiti,lost,47.2,13.6,41.0,19.7
+5,Uruguay,quarter-final,2,84,434,7,S. Umtiti,S. N'Zonzi,lost,41.0,19.7,48.3,32.6
+5,Uruguay,quarter-final,2,84,434,8,S. N'Zonzi,A. Griezmann,lost,48.3,32.6,55.7,32.6
+5,Uruguay,quarter-final,2,84,434,9,A. Griezmann,R. Varane,lost,55.7,32.6,43.1,49.0
+5,Uruguay,quarter-final,2,84,434,10,R. Varane,B. Pavard,lost,43.1,49.0,48.3,59.8
+5,Uruguay,quarter-final,2,84,434,11,B. Pavard,P. Pogba,lost,48.3,59.8,62.0,65.3
+5,Uruguay,quarter-final,2,84,434,12,P. Pogba,B. Pavard,lost,62.0,65.3,50.4,60.5
+5,Uruguay,quarter-final,2,84,434,13,B. Pavard,S. N'Zonzi,lost,50.4,60.5,55.7,50.3
+5,Uruguay,quarter-final,2,84,434,14,S. N'Zonzi,R. Varane,lost,55.7,50.3,36.8,46.2
+5,Uruguay,quarter-final,2,84,434,15,R. Varane,N. Kanté,lost,36.8,46.2,57.8,23.8
+5,Uruguay,quarter-final,2,84,434,16,N. Kanté,L. Hernández,lost,57.8,23.8,53.6,6.1
+5,Uruguay,quarter-final,2,84,434,17,L. Hernández,S. N'Zonzi,lost,53.6,6.1,46.2,32.0
+5,Uruguay,quarter-final,2,84,434,18,S. N'Zonzi,S. Umtiti,lost,46.2,32.0,32.6,15.0
+5,Uruguay,quarter-final,2,84,434,19,S. Umtiti,H. Lloris,lost,32.6,15.0,10.5,21.1
+5,Uruguay,quarter-final,2,84,434,20,H. Lloris,P. Pogba,lost,10.5,21.1,41.0,58.5
+5,Uruguay,quarter-final,2,85,434,21,P. Pogba,R. Varane,lost,41.0,58.5,31.5,48.3
+5,Uruguay,quarter-final,2,85,434,22,R. Varane,N. Kanté,lost,31.5,48.3,54.6,33.3
+5,Uruguay,quarter-final,2,85,434,23,N. Kanté,A. Griezmann,lost,54.6,33.3,58.8,23.1
+5,Uruguay,quarter-final,2,85,434,24,A. Griezmann,L. Hernández,lost,58.8,23.1,67.2,3.4
+5,Uruguay,quarter-final,2,85,434,25,L. Hernández,O. Giroud,lost,67.2,3.4,76.7,4.1
+5,Uruguay,quarter-final,2,85,434,26,O. Giroud,A. Griezmann,lost,76.7,4.1,68.2,15.6
+5,Uruguay,quarter-final,2,85,434,27,A. Griezmann,S. N'Zonzi,lost,68.2,15.6,56.7,35.4
+5,Uruguay,quarter-final,2,85,434,28,S. N'Zonzi,P. Pogba,lost,56.7,35.4,73.5,50.3
+5,Uruguay,quarter-final,2,85,434,29,P. Pogba,B. Pavard,lost,69.3,55.1,89.2,60.5
+5,Uruguay,quarter-final,2,85,434,30,B. Pavard,S. N'Zonzi,lost,89.2,60.5,69.3,50.3
+5,Uruguay,quarter-final,2,85,434,31,S. N'Zonzi,A. Griezmann,lost,69.3,50.3,71.4,29.2
+5,Uruguay,quarter-final,2,85,434,32,A. Griezmann,N. Kanté,lost,71.4,29.2,77.7,6.1
+5,Uruguay,quarter-final,2,85,434,33,N. Kanté,L. Hernández,lost,77.7,6.1,73.5,15.6
+5,Uruguay,quarter-final,2,85,434,34,L. Hernández,A. Griezmann,lost,73.5,15.6,75.6,7.5
+5,Uruguay,quarter-final,2,85,434,35,A. Griezmann,N. Kanté,lost,75.6,7.5,83.0,0.7
+5,Uruguay,quarter-final,2,86,434,36,N. Kanté,S. N'Zonzi,lost,74.5,8.2,67.2,11.6
+5,Uruguay,quarter-final,2,86,434,37,S. N'Zonzi,B. Pavard,lost,67.2,11.6,65.1,53.7
+5,Uruguay,quarter-final,2,86,434,38,B. Pavard,P. Pogba,lost,65.1,53.7,67.2,48.3
+5,Uruguay,quarter-final,2,87,435,1,N. Kanté,P. Pogba,lost,55.7,44.2,59.9,49.0
+5,Uruguay,quarter-final,2,87,435,2,P. Pogba,A. Griezmann,lost,59.9,49.0,72.5,44.9
+5,Uruguay,quarter-final,2,87,435,3,A. Griezmann,O. Dembélé,lost,72.5,44.9,67.2,55.8
+5,Uruguay,quarter-final,2,87,435,4,O. Dembélé,P. Pogba,lost,67.2,55.8,73.5,36.7
+5,Uruguay,quarter-final,2,90,436,1,S. N'Zonzi,L. Hernández,lost,15.8,23.1,21.0,12.9
+5,Uruguay,quarter-final,2,90,437,1,P. Pogba,O. Dembélé,lost,7.4,27.9,23.1,13.6
+5,Uruguay,quarter-final,2,90,438,1,S. N'Zonzi,O. Dembélé,lost,16.8,19.0,30.5,15.6
+5,Uruguay,quarter-final,2,90,438,2,O. Dembélé,L. Hernández,lost,30.5,15.6,27.3,14.3
+5,Uruguay,quarter-final,2,91,439,1,S. N'Zonzi,R. Varane,lost,36.8,57.8,15.8,46.9
+5,Uruguay,quarter-final,2,91,439,2,R. Varane,H. Lloris,lost,15.8,46.9,7.4,34.0
+5,Uruguay,quarter-final,2,91,439,3,H. Lloris,P. Pogba,lost,7.4,34.0,57.8,63.2
+5,Uruguay,quarter-final,2,92,440,1,N. Fekir,P. Pogba,lost,59.9,61.2,63.0,65.3
+5,Uruguay,quarter-final,2,92,440,2,P. Pogba,N. Fekir,lost,63.0,65.3,79.8,64.6
+5,Uruguay,quarter-final,2,92,441,1,R. Varane,S. N'Zonzi,lost,14.7,40.1,28.4,32.6
+5,Uruguay,quarter-final,2,93,441,2,R. Varane,O. Dembélé,lost,22.1,44.9,45.1,10.9
+5,Uruguay,quarter-final,2,94,442,1,H. Lloris,P. Pogba,lost,11.6,32.0,34.6,29.2
+6,Belgium,semi-final,1,0,443,1,A. Griezmann,R. Varane,lost,52.5,33.3,33.6,49.0
+6,Belgium,semi-final,1,0,443,2,R. Varane,B. Pavard,lost,33.6,49.0,34.6,59.8
+6,Belgium,semi-final,1,0,443,3,B. Pavard,K. Mbappé,lost,34.6,59.8,59.9,59.8
+6,Belgium,semi-final,1,0,443,4,K. Mbappé,A. Griezmann,lost,88.2,63.2,94.5,38.8
+6,Belgium,semi-final,1,0,444,1,B. Pavard,B. Matuidi,lost,64.0,58.5,75.6,40.1
+6,Belgium,semi-final,1,0,445,1,R. Varane,S. Umtiti,lost,39.9,55.1,37.8,29.2
+6,Belgium,semi-final,1,0,445,2,S. Umtiti,L. Hernández,lost,48.3,19.7,56.7,5.4
+6,Belgium,semi-final,1,0,445,3,L. Hernández,S. Umtiti,lost,56.7,5.4,35.7,19.0
+6,Belgium,semi-final,1,0,445,4,S. Umtiti,R. Varane,lost,35.7,19.0,33.6,46.2
+6,Belgium,semi-final,1,1,445,5,R. Varane,B. Pavard,lost,49.4,49.0,59.9,63.2
+6,Belgium,semi-final,1,1,445,6,B. Pavard,P. Pogba,lost,59.9,63.2,60.9,51.7
+6,Belgium,semi-final,1,1,445,7,P. Pogba,B. Pavard,lost,60.9,51.7,58.8,57.1
+6,Belgium,semi-final,1,1,445,8,B. Pavard,R. Varane,lost,58.8,57.1,29.4,59.8
+6,Belgium,semi-final,1,1,445,9,R. Varane,N. Kanté,lost,46.2,49.0,46.2,36.7
+6,Belgium,semi-final,1,1,445,10,N. Kanté,R. Varane,lost,46.2,36.7,55.7,50.3
+6,Belgium,semi-final,1,1,445,11,R. Varane,B. Pavard,lost,55.7,50.3,64.0,63.2
+6,Belgium,semi-final,1,1,445,12,B. Pavard,K. Mbappé,lost,64.0,63.2,67.2,62.6
+6,Belgium,semi-final,1,1,445,13,K. Mbappé,R. Varane,lost,67.2,62.6,37.8,57.1
+6,Belgium,semi-final,1,1,445,14,R. Varane,N. Kanté,lost,37.8,57.1,41.0,36.7
+6,Belgium,semi-final,1,1,445,15,N. Kanté,S. Umtiti,lost,41.0,36.7,43.1,23.1
+6,Belgium,semi-final,1,1,445,16,S. Umtiti,N. Kanté,lost,43.1,23.1,39.9,36.7
+6,Belgium,semi-final,1,1,445,17,N. Kanté,R. Varane,lost,39.9,36.7,34.6,52.4
+6,Belgium,semi-final,1,1,445,18,R. Varane,N. Kanté,lost,34.6,52.4,31.5,49.0
+6,Belgium,semi-final,1,1,445,19,N. Kanté,B. Pavard,lost,31.5,49.0,43.1,61.9
+6,Belgium,semi-final,1,1,445,20,B. Pavard,R. Varane,lost,43.1,61.9,29.4,55.1
+6,Belgium,semi-final,1,1,445,21,R. Varane,H. Lloris,lost,29.4,55.1,13.7,36.0
+6,Belgium,semi-final,1,1,445,22,H. Lloris,R. Varane,lost,13.7,36.0,28.4,56.4
+6,Belgium,semi-final,1,2,445,23,R. Varane,B. Pavard,lost,28.4,56.4,42.0,65.3
+6,Belgium,semi-final,1,2,445,24,B. Pavard,O. Giroud,lost,42.0,65.3,65.1,44.9
+6,Belgium,semi-final,1,2,446,1,N. Kanté,L. Hernández,lost,33.6,49.0,37.8,6.8
+6,Belgium,semi-final,1,2,446,2,L. Hernández,N. Kanté,lost,37.8,6.8,37.8,23.8
+6,Belgium,semi-final,1,2,446,3,N. Kanté,S. Umtiti,lost,37.8,23.8,34.6,19.7
+6,Belgium,semi-final,1,2,446,4,S. Umtiti,R. Varane,lost,34.6,19.7,33.6,43.5
+6,Belgium,semi-final,1,2,446,5,R. Varane,N. Kanté,lost,50.4,51.7,35.7,36.7
+6,Belgium,semi-final,1,2,446,6,N. Kanté,B. Pavard,lost,35.7,36.7,73.5,65.3
+6,Belgium,semi-final,1,9,447,1,S. Umtiti,H. Lloris,lost,18.9,11.6,6.3,24.5
+6,Belgium,semi-final,1,9,447,2,H. Lloris,R. Varane,lost,6.3,24.5,17.9,53.0
+6,Belgium,semi-final,1,9,447,3,R. Varane,O. Giroud,lost,32.6,59.2,73.5,49.6
+6,Belgium,semi-final,1,9,448,1,B. Pavard,B. Matuidi,lost,34.6,59.8,58.8,45.6
+6,Belgium,semi-final,1,9,448,2,B. Matuidi,A. Griezmann,lost,58.8,45.6,62.0,49.0
+6,Belgium,semi-final,1,9,448,3,A. Griezmann,L. Hernández,lost,74.5,29.2,85.0,3.4
+6,Belgium,semi-final,1,9,448,4,L. Hernández,A. Griezmann,lost,85.0,3.4,94.5,26.5
+6,Belgium,semi-final,1,10,449,1,B. Matuidi,N. Kanté,lost,70.4,21.1,60.9,34.7
+6,Belgium,semi-final,1,10,449,2,N. Kanté,P. Pogba,lost,60.9,34.7,72.5,16.3
+6,Belgium,semi-final,1,10,449,3,P. Pogba,K. Mbappé,lost,72.5,16.3,94.5,19.7
+6,Belgium,semi-final,1,10,449,4,K. Mbappé,O. Giroud,lost,94.5,19.7,96.6,40.8
+6,Belgium,semi-final,1,11,450,1,O. Giroud,B. Pavard,lost,39.9,51.0,33.6,53.7
+6,Belgium,semi-final,1,11,450,2,B. Pavard,S. Umtiti,lost,33.6,53.7,29.4,36.0
+6,Belgium,semi-final,1,11,450,3,S. Umtiti,B. Matuidi,lost,29.4,36.0,35.7,28.6
+6,Belgium,semi-final,1,12,451,1,N. Kanté,A. Griezmann,lost,28.4,16.3,37.8,12.2
+6,Belgium,semi-final,1,12,451,2,A. Griezmann,P. Pogba,lost,37.8,12.2,37.8,27.2
+6,Belgium,semi-final,1,13,452,1,R. Varane,B. Pavard,lost,33.6,44.2,37.8,61.2
+6,Belgium,semi-final,1,13,452,2,B. Pavard,K. Mbappé,lost,37.8,61.2,50.4,62.6
+6,Belgium,semi-final,1,13,452,3,K. Mbappé,P. Pogba,lost,50.4,62.6,50.4,53.0
+6,Belgium,semi-final,1,13,452,4,P. Pogba,B. Pavard,lost,50.4,53.0,33.6,56.4
+6,Belgium,semi-final,1,14,452,5,B. Pavard,S. Umtiti,lost,33.6,56.4,31.5,19.7
+6,Belgium,semi-final,1,14,452,6,S. Umtiti,B. Matuidi,lost,55.7,23.1,72.5,15.0
+6,Belgium,semi-final,1,14,452,7,B. Matuidi,L. Hernández,lost,72.5,15.0,66.2,4.8
+6,Belgium,semi-final,1,14,452,8,L. Hernández,A. Griezmann,lost,66.2,4.8,72.5,12.2
+6,Belgium,semi-final,1,14,452,9,A. Griezmann,N. Kanté,lost,72.5,12.2,55.7,12.9
+6,Belgium,semi-final,1,14,452,10,N. Kanté,B. Matuidi,lost,55.7,12.9,67.2,10.9
+6,Belgium,semi-final,1,14,452,11,B. Matuidi,O. Giroud,lost,77.7,13.6,77.7,16.3
+6,Belgium,semi-final,1,14,453,1,R. Varane,L. Hernández,lost,25.2,32.6,30.5,10.9
+6,Belgium,semi-final,1,14,453,2,L. Hernández,S. Umtiti,lost,30.5,10.9,25.2,20.4
+6,Belgium,semi-final,1,14,453,3,S. Umtiti,B. Matuidi,lost,25.2,20.4,39.9,5.4
+6,Belgium,semi-final,1,14,453,4,B. Matuidi,P. Pogba,lost,39.9,5.4,30.5,8.2
+6,Belgium,semi-final,1,14,453,5,P. Pogba,R. Varane,lost,27.3,3.4,10.5,43.5
+6,Belgium,semi-final,1,14,453,6,R. Varane,H. Lloris,lost,10.5,43.5,6.3,34.7
+6,Belgium,semi-final,1,14,453,7,H. Lloris,B. Pavard,lost,6.3,34.7,43.1,57.1
+6,Belgium,semi-final,1,15,454,1,O. Giroud,B. Matuidi,lost,95.5,2.0,98.7,23.8
+6,Belgium,semi-final,1,16,455,1,N. Kanté,R. Varane,lost,37.8,42.2,32.6,50.3
+6,Belgium,semi-final,1,16,455,2,R. Varane,S. Umtiti,lost,32.6,50.3,42.0,23.1
+6,Belgium,semi-final,1,17,455,3,S. Umtiti,B. Matuidi,lost,42.0,23.1,60.9,17.7
+6,Belgium,semi-final,1,17,455,4,B. Matuidi,O. Giroud,lost,60.9,17.7,71.4,15.0
+6,Belgium,semi-final,1,17,455,5,O. Giroud,L. Hernández,lost,71.4,15.0,64.0,8.8
+6,Belgium,semi-final,1,17,455,6,L. Hernández,A. Griezmann,lost,64.0,8.8,64.0,15.0
+6,Belgium,semi-final,1,17,455,7,A. Griezmann,P. Pogba,lost,64.0,15.0,60.9,34.7
+6,Belgium,semi-final,1,17,455,8,P. Pogba,B. Pavard,lost,60.9,34.7,69.3,61.2
+6,Belgium,semi-final,1,17,455,9,B. Pavard,K. Mbappé,lost,69.3,61.2,80.9,61.9
+6,Belgium,semi-final,1,19,456,1,B. Pavard,P. Pogba,lost,42.0,63.9,46.2,52.4
+6,Belgium,semi-final,1,22,457,1,S. Umtiti,N. Kanté,shot,30.5,8.8,35.7,13.6
+6,Belgium,semi-final,1,22,457,2,N. Kanté,S. Umtiti,shot,35.7,13.6,31.5,13.6
+6,Belgium,semi-final,1,22,457,3,S. Umtiti,R. Varane,shot,31.5,13.6,32.6,49.6
+6,Belgium,semi-final,1,22,457,4,R. Varane,B. Pavard,shot,32.6,49.6,42.0,63.2
+6,Belgium,semi-final,1,22,457,5,B. Pavard,K. Mbappé,shot,42.0,63.2,65.1,62.6
+6,Belgium,semi-final,1,22,457,6,K. Mbappé,O. Giroud,shot,65.1,62.6,71.4,47.6
+6,Belgium,semi-final,1,22,457,7,O. Giroud,B. Pavard,shot,71.4,47.6,43.1,58.5
+6,Belgium,semi-final,1,22,457,8,B. Pavard,P. Pogba,shot,43.1,58.5,49.4,46.2
+6,Belgium,semi-final,1,22,457,9,P. Pogba,B. Pavard,shot,49.4,46.2,35.7,58.5
+6,Belgium,semi-final,1,22,457,10,B. Pavard,K. Mbappé,shot,35.7,58.5,62.0,64.6
+6,Belgium,semi-final,1,22,457,11,K. Mbappé,B. Pavard,shot,62.0,64.6,35.7,59.8
+6,Belgium,semi-final,1,22,457,12,B. Pavard,N. Kanté,shot,35.7,59.8,48.3,47.6
+6,Belgium,semi-final,1,22,457,13,N. Kanté,R. Varane,shot,48.3,47.6,29.4,55.1
+6,Belgium,semi-final,1,22,457,14,R. Varane,S. Umtiti,shot,29.4,55.1,32.6,24.5
+6,Belgium,semi-final,1,22,457,15,S. Umtiti,O. Giroud,shot,49.4,23.8,91.4,40.8
+6,Belgium,semi-final,1,23,458,1,H. Lloris,O. Giroud,lost,17.9,38.1,72.5,22.4
+6,Belgium,semi-final,1,23,458,2,N. Kanté,K. Mbappé,lost,67.2,30.6,72.5,60.5
+6,Belgium,semi-final,1,23,458,3,K. Mbappé,B. Pavard,lost,72.5,60.5,72.5,63.2
+6,Belgium,semi-final,1,23,458,4,B. Pavard,K. Mbappé,lost,72.5,63.2,67.2,55.8
+6,Belgium,semi-final,1,23,458,5,K. Mbappé,N. Kanté,lost,67.2,55.8,58.8,49.6
+6,Belgium,semi-final,1,23,458,6,N. Kanté,R. Varane,lost,58.8,49.6,50.4,38.1
+6,Belgium,semi-final,1,23,458,7,R. Varane,S. Umtiti,lost,50.4,38.1,53.6,22.4
+6,Belgium,semi-final,1,23,458,8,S. Umtiti,R. Varane,lost,53.6,22.4,54.6,40.1
+6,Belgium,semi-final,1,23,458,9,R. Varane,B. Pavard,lost,54.6,40.1,62.0,62.6
+6,Belgium,semi-final,1,24,458,10,B. Pavard,P. Pogba,lost,62.0,62.6,62.0,46.2
+6,Belgium,semi-final,1,24,458,11,P. Pogba,N. Kanté,lost,63.0,43.5,58.8,38.8
+6,Belgium,semi-final,1,24,458,12,N. Kanté,B. Matuidi,lost,70.4,31.3,73.5,21.1
+6,Belgium,semi-final,1,24,458,13,B. Matuidi,O. Giroud,lost,73.5,21.1,78.8,23.8
+6,Belgium,semi-final,1,24,458,14,O. Giroud,L. Hernández,lost,78.8,23.8,88.2,12.9
+6,Belgium,semi-final,1,25,459,1,A. Griezmann,L. Hernández,lost,79.8,8.2,78.8,3.4
+6,Belgium,semi-final,1,25,459,2,L. Hernández,B. Matuidi,lost,78.8,3.4,91.4,12.9
+6,Belgium,semi-final,1,27,460,1,B. Pavard,K. Mbappé,lost,30.5,49.6,42.0,55.8
+6,Belgium,semi-final,1,27,461,1,B. Pavard,O. Giroud,lost,10.5,44.9,26.2,50.3
+6,Belgium,semi-final,1,28,462,1,S. Umtiti,L. Hernández,lost,39.9,12.2,47.2,5.4
+6,Belgium,semi-final,1,28,462,2,L. Hernández,N. Kanté,lost,47.2,5.4,42.0,19.0
+6,Belgium,semi-final,1,28,462,3,N. Kanté,S. Umtiti,lost,42.0,19.0,33.6,19.0
+6,Belgium,semi-final,1,28,462,4,S. Umtiti,R. Varane,lost,33.6,19.0,39.9,49.6
+6,Belgium,semi-final,1,28,462,5,R. Varane,B. Pavard,lost,39.9,49.6,63.0,64.6
+6,Belgium,semi-final,1,28,462,6,B. Pavard,K. Mbappé,lost,63.0,64.6,64.0,52.4
+6,Belgium,semi-final,1,28,462,7,K. Mbappé,R. Varane,lost,64.0,52.4,47.2,51.7
+6,Belgium,semi-final,1,28,462,8,R. Varane,L. Hernández,lost,63.0,49.6,62.0,2.7
+6,Belgium,semi-final,1,28,463,1,B. Matuidi,P. Pogba,lost,62.0,8.8,56.7,36.0
+6,Belgium,semi-final,1,28,463,2,P. Pogba,B. Pavard,lost,56.7,36.0,54.6,49.6
+6,Belgium,semi-final,1,28,463,3,B. Pavard,O. Giroud,lost,69.3,55.1,84.0,13.6
+6,Belgium,semi-final,1,29,464,1,S. Umtiti,N. Kanté,lost,42.0,16.3,68.2,29.2
+6,Belgium,semi-final,1,29,464,2,N. Kanté,K. Mbappé,lost,68.2,29.2,69.3,40.8
+6,Belgium,semi-final,1,30,465,1,B. Pavard,O. Giroud,shot,73.5,58.5,92.4,38.8
+6,Belgium,semi-final,1,31,466,1,L. Hernández,S. Umtiti,lost,38.9,1.4,32.6,12.2
+6,Belgium,semi-final,1,31,466,2,S. Umtiti,L. Hernández,lost,32.6,12.2,44.1,2.0
+6,Belgium,semi-final,1,31,467,1,O. Giroud,A. Griezmann,lost,74.5,12.9,92.4,18.4
+6,Belgium,semi-final,1,31,467,2,A. Griezmann,O. Giroud,lost,92.4,18.4,94.5,24.5
+6,Belgium,semi-final,1,31,468,1,B. Matuidi,A. Griezmann,lost,97.7,1.4,85.0,6.8
+6,Belgium,semi-final,1,32,468,2,A. Griezmann,L. Hernández,lost,85.0,6.8,73.5,4.8
+6,Belgium,semi-final,1,32,468,3,L. Hernández,A. Griezmann,lost,73.5,4.8,84.0,10.2
+6,Belgium,semi-final,1,32,468,4,A. Griezmann,L. Hernández,lost,84.0,10.2,92.4,6.1
+6,Belgium,semi-final,1,33,469,1,A. Griezmann,K. Mbappé,shot,62.0,27.2,96.6,49.6
+6,Belgium,semi-final,1,33,469,2,K. Mbappé,O. Giroud,shot,96.6,49.6,94.5,24.5
+6,Belgium,semi-final,1,34,470,1,L. Hernández,N. Kanté,lost,71.4,10.2,59.9,17.0
+6,Belgium,semi-final,1,34,470,2,N. Kanté,R. Varane,lost,59.9,17.0,46.2,42.2
+6,Belgium,semi-final,1,34,470,3,R. Varane,A. Griezmann,lost,67.2,53.7,76.7,41.5
+6,Belgium,semi-final,1,35,471,1,S. Umtiti,N. Kanté,shot,24.2,22.4,22.1,29.9
+6,Belgium,semi-final,1,35,471,2,N. Kanté,B. Matuidi,shot,22.1,29.9,26.2,12.9
+6,Belgium,semi-final,1,35,471,3,B. Matuidi,A. Griezmann,shot,26.2,12.9,31.5,17.7
+6,Belgium,semi-final,1,38,472,1,N. Kanté,A. Griezmann,shot,39.9,13.6,33.6,24.5
+6,Belgium,semi-final,1,38,472,2,A. Griezmann,O. Giroud,shot,33.6,24.5,42.0,47.6
+6,Belgium,semi-final,1,38,472,3,O. Giroud,P. Pogba,shot,42.0,47.6,64.0,56.4
+6,Belgium,semi-final,1,38,472,4,P. Pogba,K. Mbappé,shot,64.0,56.4,73.5,63.9
+6,Belgium,semi-final,1,38,472,5,K. Mbappé,A. Griezmann,shot,83.0,55.1,84.0,39.4
+6,Belgium,semi-final,1,38,473,1,B. Pavard,K. Mbappé,shot,74.5,61.2,81.9,64.6
+6,Belgium,semi-final,1,38,473,2,K. Mbappé,B. Pavard,shot,85.0,53.7,99.8,46.9
+6,Belgium,semi-final,1,39,474,1,B. Pavard,P. Pogba,lost,69.3,51.0,90.3,57.1
+6,Belgium,semi-final,1,39,474,2,P. Pogba,B. Pavard,lost,90.3,57.1,73.5,53.7
+6,Belgium,semi-final,1,39,475,1,L. Hernández,K. Mbappé,lost,63.0,17.0,77.7,11.6
+6,Belgium,semi-final,1,40,476,1,N. Kanté,A. Griezmann,shot,49.4,19.7,45.1,27.9
+6,Belgium,semi-final,1,40,476,2,A. Griezmann,P. Pogba,shot,45.1,27.9,63.0,47.6
+6,Belgium,semi-final,1,40,476,3,P. Pogba,B. Matuidi,shot,63.0,47.6,70.4,8.8
+6,Belgium,semi-final,1,41,476,4,B. Matuidi,L. Hernández,shot,70.4,8.8,79.8,4.1
+6,Belgium,semi-final,1,41,476,5,L. Hernández,N. Kanté,shot,79.8,4.1,68.2,11.6
+6,Belgium,semi-final,1,41,476,6,N. Kanté,P. Pogba,shot,68.2,11.6,67.2,36.0
+6,Belgium,semi-final,1,41,476,7,P. Pogba,B. Matuidi,shot,67.2,36.0,93.5,19.7
+6,Belgium,semi-final,1,42,477,1,O. Giroud,B. Matuidi,lost,33.6,19.0,32.6,4.8
+6,Belgium,semi-final,1,42,477,2,B. Matuidi,L. Hernández,lost,32.6,4.8,30.5,2.7
+6,Belgium,semi-final,1,42,478,1,N. Kanté,R. Varane,lost,29.4,10.9,32.6,49.6
+6,Belgium,semi-final,1,42,478,2,R. Varane,K. Mbappé,lost,32.6,49.6,62.0,63.2
+6,Belgium,semi-final,1,42,479,1,R. Varane,S. Umtiti,lost,32.6,52.4,35.7,24.5
+6,Belgium,semi-final,1,42,479,2,S. Umtiti,A. Griezmann,lost,58.8,23.8,64.0,38.8
+6,Belgium,semi-final,1,42,479,3,A. Griezmann,K. Mbappé,lost,64.0,38.8,89.2,50.3
+6,Belgium,semi-final,1,42,480,1,N. Kanté,A. Griezmann,lost,73.5,49.0,79.8,46.9
+6,Belgium,semi-final,1,42,480,2,A. Griezmann,P. Pogba,lost,74.5,40.8,80.9,44.9
+6,Belgium,semi-final,2,45,481,1,B. Matuidi,N. Kanté,lost,4.2,8.8,15.8,10.2
+6,Belgium,semi-final,2,45,481,2,N. Kanté,A. Griezmann,lost,15.8,10.2,25.2,25.2
+6,Belgium,semi-final,2,45,481,3,A. Griezmann,B. Pavard,lost,25.2,25.2,34.6,57.1
+6,Belgium,semi-final,2,45,481,4,B. Pavard,P. Pogba,lost,60.9,59.8,63.0,53.0
+6,Belgium,semi-final,2,46,481,5,P. Pogba,K. Mbappé,lost,63.0,53.0,73.5,65.3
+6,Belgium,semi-final,2,47,482,1,S. Umtiti,L. Hernández,lost,15.8,10.9,36.8,5.4
+6,Belgium,semi-final,2,47,482,2,L. Hernández,S. Umtiti,lost,36.8,5.4,25.2,12.2
+6,Belgium,semi-final,2,47,482,3,S. Umtiti,R. Varane,lost,25.2,12.2,26.2,45.6
+6,Belgium,semi-final,2,47,482,4,R. Varane,B. Pavard,lost,36.8,52.4,37.8,62.6
+6,Belgium,semi-final,2,47,482,5,B. Pavard,K. Mbappé,lost,37.8,62.6,59.9,65.3
+6,Belgium,semi-final,2,49,483,1,S. Umtiti,B. Matuidi,shot,24.2,10.9,31.5,12.9
+6,Belgium,semi-final,2,49,483,2,B. Matuidi,S. Umtiti,shot,31.5,12.9,23.1,12.9
+6,Belgium,semi-final,2,49,483,3,S. Umtiti,H. Lloris,shot,23.1,12.9,8.4,27.9
+6,Belgium,semi-final,2,49,483,4,H. Lloris,R. Varane,shot,8.4,27.9,33.6,53.0
+6,Belgium,semi-final,2,49,483,5,R. Varane,N. Kanté,shot,33.6,53.0,35.7,40.8
+6,Belgium,semi-final,2,49,483,6,N. Kanté,S. Umtiti,shot,35.7,40.8,33.6,20.4
+6,Belgium,semi-final,2,49,483,7,S. Umtiti,L. Hernández,shot,33.6,20.4,65.1,4.1
+6,Belgium,semi-final,2,49,483,8,L. Hernández,B. Matuidi,shot,65.1,4.1,91.4,17.7
+6,Belgium,semi-final,2,50,483,9,B. Matuidi,O. Giroud,shot,91.4,17.7,94.5,27.2
+6,Belgium,semi-final,2,52,484,1,A. Griezmann,B. Matuidi,lost,35.7,46.9,48.3,32.0
+6,Belgium,semi-final,2,52,485,1,N. Kanté,L. Hernández,lost,65.1,19.7,75.6,4.8
+6,Belgium,semi-final,2,52,485,2,L. Hernández,A. Griezmann,lost,75.6,4.8,83.0,3.4
+6,Belgium,semi-final,2,52,485,3,A. Griezmann,B. Matuidi,lost,83.0,3.4,86.1,12.9
+6,Belgium,semi-final,2,54,486,1,B. Matuidi,A. Griezmann,lost,33.6,10.2,39.9,10.2
+6,Belgium,semi-final,2,54,486,2,A. Griezmann,N. Kanté,lost,39.9,10.2,29.4,17.0
+6,Belgium,semi-final,2,54,486,3,N. Kanté,B. Pavard,lost,29.4,17.0,31.5,58.5
+6,Belgium,semi-final,2,54,486,4,B. Pavard,P. Pogba,lost,47.2,58.5,57.8,59.2
+6,Belgium,semi-final,2,54,486,5,P. Pogba,B. Pavard,lost,57.8,59.2,44.1,56.4
+6,Belgium,semi-final,2,54,486,6,B. Pavard,P. Pogba,lost,44.1,56.4,48.3,55.1
+6,Belgium,semi-final,2,54,486,7,P. Pogba,R. Varane,lost,48.3,55.1,31.5,46.9
+6,Belgium,semi-final,2,54,486,8,R. Varane,P. Pogba,lost,31.5,46.9,45.1,56.4
+6,Belgium,semi-final,2,54,486,9,P. Pogba,N. Kanté,lost,45.1,56.4,64.0,49.6
+6,Belgium,semi-final,2,54,486,10,N. Kanté,B. Pavard,lost,64.0,49.6,64.0,62.6
+6,Belgium,semi-final,2,55,487,1,R. Varane,K. Mbappé,shot,28.4,47.6,38.9,57.8
+6,Belgium,semi-final,2,55,487,2,K. Mbappé,P. Pogba,shot,38.9,57.8,58.8,50.3
+6,Belgium,semi-final,2,55,487,3,P. Pogba,K. Mbappé,shot,58.8,50.3,68.2,63.9
+6,Belgium,semi-final,2,55,487,4,K. Mbappé,B. Matuidi,shot,77.7,59.2,83.0,21.1
+6,Belgium,semi-final,2,55,488,1,L. Hernández,B. Matuidi,shot,84.0,9.5,94.5,20.4
+6,Belgium,semi-final,2,55,488,2,B. Matuidi,K. Mbappé,shot,94.5,20.4,92.4,20.4
+6,Belgium,semi-final,2,55,488,3,K. Mbappé,O. Giroud,shot,92.4,20.4,94.5,27.2
+6,Belgium,semi-final,2,56,489,1,N. Kanté,P. Pogba,lost,73.5,9.5,68.2,18.4
+6,Belgium,semi-final,2,56,489,2,P. Pogba,R. Varane,lost,68.2,18.4,50.4,31.3
+6,Belgium,semi-final,2,56,489,3,R. Varane,B. Pavard,lost,62.0,42.8,87.2,62.6
+6,Belgium,semi-final,2,56,489,4,B. Pavard,K. Mbappé,lost,87.2,62.6,93.5,65.3
+6,Belgium,semi-final,2,58,490,1,S. Umtiti,O. Giroud,lost,45.1,42.2,70.4,44.9
+6,Belgium,semi-final,2,58,490,2,O. Giroud,A. Griezmann,lost,70.4,44.9,64.0,53.0
+6,Belgium,semi-final,2,58,490,3,A. Griezmann,K. Mbappé,lost,84.0,66.0,71.4,61.9
+6,Belgium,semi-final,2,58,490,4,K. Mbappé,A. Griezmann,lost,71.4,61.9,78.8,61.9
+6,Belgium,semi-final,2,58,490,5,A. Griezmann,B. Pavard,lost,78.8,61.9,65.1,63.9
+6,Belgium,semi-final,2,58,490,6,B. Pavard,K. Mbappé,lost,65.1,63.9,78.8,61.2
+6,Belgium,semi-final,2,58,490,7,K. Mbappé,B. Pavard,lost,78.8,61.2,74.5,66.6
+6,Belgium,semi-final,2,58,490,8,B. Pavard,N. Kanté,lost,74.5,66.6,63.0,55.8
+6,Belgium,semi-final,2,58,490,9,N. Kanté,L. Hernández,lost,63.0,55.8,62.0,10.2
+6,Belgium,semi-final,2,58,490,10,L. Hernández,N. Kanté,lost,79.8,6.1,70.4,20.4
+6,Belgium,semi-final,2,58,490,11,N. Kanté,S. Umtiti,lost,70.4,20.4,42.0,12.9
+6,Belgium,semi-final,2,58,490,12,S. Umtiti,N. Kanté,lost,42.0,12.9,62.0,19.7
+6,Belgium,semi-final,2,58,490,13,N. Kanté,L. Hernández,lost,62.0,19.7,64.0,7.5
+6,Belgium,semi-final,2,60,491,1,N. Kanté,L. Hernández,lost,32.6,31.3,33.6,16.3
+6,Belgium,semi-final,2,60,491,2,L. Hernández,B. Matuidi,lost,33.6,16.3,45.1,20.4
+6,Belgium,semi-final,2,62,492,1,S. Umtiti,K. Mbappé,lost,6.3,24.5,36.8,11.6
+6,Belgium,semi-final,2,65,493,1,R. Varane,P. Pogba,lost,28.4,34.0,38.9,38.8
+6,Belgium,semi-final,2,65,493,2,P. Pogba,B. Pavard,lost,38.9,38.8,33.6,60.5
+6,Belgium,semi-final,2,65,493,3,B. Pavard,K. Mbappé,lost,33.6,60.5,52.5,57.8
+6,Belgium,semi-final,2,65,493,4,K. Mbappé,B. Pavard,lost,52.5,57.8,62.0,63.2
+6,Belgium,semi-final,2,65,494,1,L. Hernández,A. Griezmann,lost,68.2,10.2,67.2,8.8
+6,Belgium,semi-final,2,66,494,2,A. Griezmann,B. Matuidi,lost,67.2,8.8,67.2,19.7
+6,Belgium,semi-final,2,66,494,3,B. Matuidi,S. Umtiti,lost,67.2,19.7,49.4,26.5
+6,Belgium,semi-final,2,66,494,4,S. Umtiti,R. Varane,lost,44.1,27.9,37.8,51.0
+6,Belgium,semi-final,2,66,494,5,R. Varane,H. Lloris,lost,37.8,51.0,17.9,29.2
+6,Belgium,semi-final,2,66,494,6,H. Lloris,B. Matuidi,lost,17.9,29.2,73.5,12.9
+6,Belgium,semi-final,2,66,495,1,P. Pogba,K. Mbappé,shot,33.6,47.6,37.8,59.8
+6,Belgium,semi-final,2,66,495,2,K. Mbappé,A. Griezmann,shot,70.4,62.6,91.4,16.3
+6,Belgium,semi-final,2,66,495,3,A. Griezmann,O. Giroud,shot,91.4,16.3,86.1,27.2
+6,Belgium,semi-final,2,68,496,1,B. Matuidi,A. Griezmann,lost,9.5,17.0,18.9,8.8
+6,Belgium,semi-final,2,72,497,1,P. Pogba,S. Umtiti,lost,31.5,42.2,33.6,27.2
+6,Belgium,semi-final,2,73,498,1,L. Hernández,A. Griezmann,lost,11.6,18.4,32.6,26.5
+6,Belgium,semi-final,2,77,499,1,L. Hernández,N. Kanté,lost,32.6,13.6,36.8,26.5
+6,Belgium,semi-final,2,77,499,2,N. Kanté,P. Pogba,lost,36.8,26.5,37.8,41.5
+6,Belgium,semi-final,2,77,499,3,P. Pogba,K. Mbappé,lost,37.8,41.5,67.2,63.9
+6,Belgium,semi-final,2,77,499,4,K. Mbappé,B. Pavard,lost,67.2,63.9,76.7,66.0
+6,Belgium,semi-final,2,77,499,5,B. Pavard,K. Mbappé,lost,76.7,66.0,64.0,61.2
+6,Belgium,semi-final,2,77,499,6,K. Mbappé,B. Pavard,lost,64.0,61.2,71.4,66.6
+6,Belgium,semi-final,2,77,499,7,B. Pavard,K. Mbappé,lost,71.4,66.6,78.8,59.8
+6,Belgium,semi-final,2,80,500,1,H. Lloris,O. Giroud,lost,10.5,17.7,63.0,15.0
+6,Belgium,semi-final,2,80,500,2,O. Giroud,N. Kanté,lost,47.2,18.4,45.1,15.0
+6,Belgium,semi-final,2,80,500,3,N. Kanté,B. Matuidi,lost,45.1,15.0,50.4,6.8
+6,Belgium,semi-final,2,80,500,4,B. Matuidi,O. Giroud,lost,50.4,6.8,53.6,15.6
+6,Belgium,semi-final,2,80,501,1,A. Griezmann,P. Pogba,lost,38.9,49.0,37.8,61.9
+6,Belgium,semi-final,2,80,501,2,P. Pogba,K. Mbappé,lost,37.8,61.9,51.5,66.6
+6,Belgium,semi-final,2,80,501,3,K. Mbappé,A. Griezmann,lost,51.5,66.6,48.3,55.8
+6,Belgium,semi-final,2,80,501,4,A. Griezmann,P. Pogba,lost,48.3,55.8,36.8,58.5
+6,Belgium,semi-final,2,83,502,1,H. Lloris,O. Giroud,lost,11.6,27.2,68.2,12.2
+6,Belgium,semi-final,2,84,503,1,S. N'Zonzi,N. Kanté,lost,51.5,27.2,49.4,19.7
+6,Belgium,semi-final,2,86,504,1,K. Mbappé,N. Kanté,lost,27.3,59.2,31.5,57.1
+6,Belgium,semi-final,2,86,504,2,N. Kanté,K. Mbappé,lost,31.5,57.1,32.6,66.6
+6,Belgium,semi-final,2,89,505,1,B. Pavard,A. Griezmann,lost,35.7,63.2,85.0,66.0
+6,Belgium,semi-final,2,90,505,2,A. Griezmann,S. N'Zonzi,lost,85.0,66.0,70.4,59.8
+6,Belgium,semi-final,2,90,505,3,S. N'Zonzi,P. Pogba,lost,70.4,59.8,72.5,47.6
+6,Belgium,semi-final,2,90,505,4,P. Pogba,N. Kanté,lost,72.5,47.6,63.0,45.6
+6,Belgium,semi-final,2,90,505,5,N. Kanté,C. Tolisso,lost,63.0,45.6,66.2,23.1
+6,Belgium,semi-final,2,90,505,6,C. Tolisso,L. Hernández,lost,66.2,23.1,76.7,6.1
+6,Belgium,semi-final,2,92,506,1,N. Kanté,P. Pogba,shot,66.2,3.4,85.0,16.3
+6,Belgium,semi-final,2,92,506,2,P. Pogba,A. Griezmann,shot,85.0,16.3,89.2,39.4
+6,Belgium,semi-final,2,92,507,1,K. Mbappé,C. Tolisso,lost,80.9,27.9,86.1,17.0
+6,Belgium,semi-final,2,92,507,2,C. Tolisso,K. Mbappé,lost,86.1,17.0,87.2,32.6
+6,Belgium,semi-final,2,93,508,1,R. Varane,A. Griezmann,lost,12.6,41.5,9.5,46.9
+6,Belgium,semi-final,2,93,508,2,R. Varane,K. Mbappé,lost,14.7,44.2,60.9,67.3
+6,Belgium,semi-final,2,94,509,1,B. Pavard,R. Varane,lost,50.4,62.6,36.8,52.4
+6,Belgium,semi-final,2,94,510,1,A. Griezmann,K. Mbappé,shot,68.2,60.5,71.4,65.3
+6,Belgium,semi-final,2,95,510,2,P. Pogba,A. Griezmann,shot,71.4,55.8,75.6,58.5
+6,Belgium,semi-final,2,95,510,3,A. Griezmann,P. Pogba,shot,75.6,58.5,67.2,59.8
+6,Belgium,semi-final,2,95,510,4,P. Pogba,C. Tolisso,shot,77.7,44.9,91.4,23.8
+7,Croatia,final,1,0,511,1,N. Kanté,P. Pogba,lost,41.0,53.0,49.4,54.4
+7,Croatia,final,1,1,512,1,A. Griezmann,K. Mbappé,lost,49.4,53.0,60.9,63.9
+7,Croatia,final,1,1,512,2,R. Varane,H. Lloris,lost,23.1,59.2,6.3,33.3
+7,Croatia,final,1,1,512,3,H. Lloris,S. Umtiti,lost,6.3,33.3,18.9,25.8
+7,Croatia,final,1,1,513,1,S. Umtiti,B. Matuidi,lost,30.5,19.7,47.2,17.7
+7,Croatia,final,1,1,513,2,B. Matuidi,S. Umtiti,lost,47.2,17.7,33.6,10.9
+7,Croatia,final,1,1,513,3,S. Umtiti,O. Giroud,lost,33.6,10.9,49.4,16.3
+7,Croatia,final,1,1,513,4,O. Giroud,R. Varane,lost,49.4,16.3,32.6,39.4
+7,Croatia,final,1,1,513,5,R. Varane,P. Pogba,lost,32.6,39.4,43.1,56.4
+7,Croatia,final,1,4,514,1,B. Matuidi,N. Kanté,lost,13.7,2.0,8.4,7.5
+7,Croatia,final,1,4,514,2,N. Kanté,L. Hernández,lost,8.4,7.5,9.5,0.0
+7,Croatia,final,1,4,514,3,L. Hernández,N. Kanté,lost,9.5,0.0,9.5,8.2
+7,Croatia,final,1,4,514,4,N. Kanté,O. Giroud,lost,9.5,8.2,47.2,15.0
+7,Croatia,final,1,4,515,1,N. Kanté,S. Umtiti,lost,22.1,1.4,12.6,5.4
+7,Croatia,final,1,5,516,1,R. Varane,P. Pogba,lost,25.2,53.0,32.6,42.8
+7,Croatia,final,1,5,516,2,P. Pogba,S. Umtiti,lost,32.6,42.8,25.2,17.7
+7,Croatia,final,1,5,517,1,N. Kanté,S. Umtiti,lost,43.1,10.2,34.6,5.4
+7,Croatia,final,1,5,517,2,S. Umtiti,N. Kanté,lost,34.6,5.4,44.1,10.9
+7,Croatia,final,1,5,517,3,N. Kanté,P. Pogba,lost,44.1,10.9,46.2,30.6
+7,Croatia,final,1,5,517,4,P. Pogba,B. Pavard,lost,46.2,30.6,50.4,58.5
+7,Croatia,final,1,5,517,5,B. Pavard,R. Varane,lost,50.4,58.5,35.7,45.6
+7,Croatia,final,1,6,517,6,R. Varane,S. Umtiti,lost,35.7,45.6,33.6,17.0
+7,Croatia,final,1,6,517,7,S. Umtiti,N. Kanté,lost,33.6,17.0,47.2,2.0
+7,Croatia,final,1,9,518,1,H. Lloris,N. Kanté,lost,8.4,21.1,29.4,17.7
+7,Croatia,final,1,11,519,1,O. Giroud,P. Pogba,lost,71.4,31.3,63.0,36.7
+7,Croatia,final,1,11,519,2,P. Pogba,B. Matuidi,lost,63.0,36.7,66.2,21.1
+7,Croatia,final,1,11,520,1,P. Pogba,S. Umtiti,lost,66.2,2.7,55.7,6.8
+7,Croatia,final,1,11,520,2,S. Umtiti,R. Varane,lost,55.7,6.8,50.4,35.4
+7,Croatia,final,1,11,520,3,R. Varane,B. Pavard,lost,50.4,35.4,62.0,55.1
+7,Croatia,final,1,11,520,4,B. Pavard,R. Varane,lost,62.0,55.1,39.9,47.6
+7,Croatia,final,1,12,520,5,R. Varane,B. Pavard,lost,39.9,47.6,44.1,55.1
+7,Croatia,final,1,12,520,6,B. Pavard,H. Lloris,lost,44.1,55.1,12.6,25.8
+7,Croatia,final,1,12,520,7,H. Lloris,B. Matuidi,lost,12.6,25.8,68.2,12.9
+7,Croatia,final,1,12,521,1,B. Matuidi,L. Hernández,lost,45.1,15.0,46.2,0.7
+7,Croatia,final,1,12,521,2,L. Hernández,A. Griezmann,lost,46.2,0.7,64.0,7.5
+7,Croatia,final,1,12,521,3,A. Griezmann,B. Matuidi,lost,64.0,7.5,34.6,5.4
+7,Croatia,final,1,12,521,4,B. Matuidi,S. Umtiti,lost,34.6,5.4,35.7,15.0
+7,Croatia,final,1,12,521,5,S. Umtiti,R. Varane,lost,35.7,15.0,43.1,43.5
+7,Croatia,final,1,12,521,6,R. Varane,K. Mbappé,lost,43.1,43.5,66.2,65.3
+7,Croatia,final,1,12,522,1,R. Varane,S. Umtiti,lost,34.6,53.0,31.5,22.4
+7,Croatia,final,1,12,522,2,S. Umtiti,O. Giroud,lost,34.6,20.4,85.0,40.8
+7,Croatia,final,1,15,523,1,L. Hernández,N. Kanté,lost,30.5,1.4,27.3,9.5
+7,Croatia,final,1,15,523,2,N. Kanté,B. Matuidi,lost,27.3,9.5,34.6,3.4
+7,Croatia,final,1,15,523,3,B. Matuidi,P. Pogba,lost,34.6,3.4,42.0,19.7
+7,Croatia,final,1,15,523,4,P. Pogba,K. Mbappé,lost,42.0,19.7,46.2,55.1
+7,Croatia,final,1,15,524,1,K. Mbappé,R. Varane,lost,33.6,50.3,26.2,44.2
+7,Croatia,final,1,16,524,2,R. Varane,N. Kanté,lost,26.2,44.2,36.8,17.7
+7,Croatia,final,1,16,524,3,N. Kanté,B. Matuidi,lost,36.8,17.7,46.2,19.0
+7,Croatia,final,1,16,524,4,B. Matuidi,N. Kanté,lost,46.2,19.0,37.8,15.6
+7,Croatia,final,1,16,525,1,O. Giroud,R. Varane,lost,77.7,62.6,47.2,45.6
+7,Croatia,final,1,16,525,2,R. Varane,L. Hernández,lost,47.2,45.6,65.1,4.1
+7,Croatia,final,1,16,525,3,L. Hernández,O. Giroud,lost,65.1,4.1,86.1,37.4
+7,Croatia,final,1,16,526,1,R. Varane,A. Griezmann,lost,67.2,52.4,77.7,46.9
+7,Croatia,final,1,19,527,1,L. Hernández,N. Kanté,lost,16.8,10.2,33.6,6.1
+7,Croatia,final,1,19,527,2,N. Kanté,B. Matuidi,lost,33.6,6.1,32.6,0.7
+7,Croatia,final,1,19,527,3,B. Matuidi,O. Giroud,lost,32.6,0.7,42.0,10.2
+7,Croatia,final,1,21,528,1,S. Umtiti,H. Lloris,lost,36.8,1.4,28.4,15.6
+7,Croatia,final,1,21,528,2,H. Lloris,A. Griezmann,lost,28.4,15.6,76.7,4.8
+7,Croatia,final,1,22,529,1,B. Matuidi,P. Pogba,lost,47.2,8.2,50.4,25.2
+7,Croatia,final,1,22,529,2,P. Pogba,K. Mbappé,lost,50.4,25.2,79.8,46.2
+7,Croatia,final,1,24,530,1,A. Griezmann,L. Hernández,lost,75.6,10.9,71.4,2.0
+7,Croatia,final,1,24,531,1,B. Matuidi,A. Griezmann,lost,67.2,6.1,73.5,15.6
+7,Croatia,final,1,25,532,1,S. Umtiti,O. Giroud,lost,34.6,12.2,70.4,9.5
+7,Croatia,final,1,26,533,1,A. Griezmann,B. Pavard,lost,58.8,15.0,41.0,55.1
+7,Croatia,final,1,26,533,2,B. Pavard,K. Mbappé,lost,41.0,55.1,60.9,63.9
+7,Croatia,final,1,26,533,3,K. Mbappé,B. Pavard,lost,60.9,63.9,66.2,55.1
+7,Croatia,final,1,29,534,1,R. Varane,H. Lloris,lost,64.0,36.7,14.7,36.7
+7,Croatia,final,1,29,534,2,H. Lloris,B. Pavard,lost,14.7,36.7,67.2,62.6
+7,Croatia,final,1,39,535,1,H. Lloris,O. Giroud,lost,12.6,41.5,67.2,46.2
+7,Croatia,final,1,46,536,1,B. Matuidi,R. Varane,lost,46.2,31.3,34.6,29.2
+7,Croatia,final,1,46,536,2,R. Varane,A. Griezmann,lost,34.6,29.2,43.1,19.7
+7,Croatia,final,1,46,536,3,A. Griezmann,B. Matuidi,lost,43.1,19.7,35.7,27.2
+7,Croatia,final,1,46,536,4,B. Matuidi,S. Umtiti,lost,35.7,27.2,29.4,22.4
+7,Croatia,final,1,46,536,5,S. Umtiti,P. Pogba,lost,29.4,22.4,55.7,38.8
+7,Croatia,final,1,46,537,1,H. Lloris,O. Giroud,lost,13.7,26.5,83.0,36.0
+7,Croatia,final,1,47,538,1,O. Giroud,L. Hernández,lost,67.2,6.8,63.0,12.2
+7,Croatia,final,2,45,539,1,A. Griezmann,R. Varane,lost,52.5,34.7,24.2,40.1
+7,Croatia,final,2,45,539,2,R. Varane,O. Giroud,lost,24.2,40.1,69.3,57.1
+7,Croatia,final,2,45,540,1,B. Pavard,K. Mbappé,lost,62.0,64.6,73.5,61.9
+7,Croatia,final,2,45,540,2,K. Mbappé,A. Griezmann,lost,73.5,61.9,72.5,58.5
+7,Croatia,final,2,45,540,3,A. Griezmann,P. Pogba,lost,72.5,58.5,63.0,52.4
+7,Croatia,final,2,45,541,1,S. Umtiti,A. Griezmann,lost,58.8,17.7,72.5,34.7
+7,Croatia,final,2,45,541,2,A. Griezmann,B. Matuidi,lost,72.5,34.7,73.5,25.2
+7,Croatia,final,2,45,542,1,H. Lloris,P. Pogba,shot,6.3,36.0,33.6,57.8
+7,Croatia,final,2,45,542,2,P. Pogba,B. Pavard,shot,33.6,57.8,37.8,65.3
+7,Croatia,final,2,45,542,3,B. Pavard,P. Pogba,shot,37.8,65.3,37.8,54.4
+7,Croatia,final,2,46,542,4,P. Pogba,B. Pavard,shot,37.8,54.4,43.1,66.6
+7,Croatia,final,2,46,542,5,B. Pavard,O. Giroud,shot,43.1,66.6,88.2,49.0
+7,Croatia,final,2,46,542,6,O. Giroud,A. Griezmann,shot,88.2,49.0,79.8,41.5
+7,Croatia,final,2,48,543,1,O. Giroud,A. Griezmann,lost,62.0,42.2,56.7,31.3
+7,Croatia,final,2,48,543,2,A. Griezmann,L. Hernández,lost,56.7,31.3,62.0,6.1
+7,Croatia,final,2,48,543,3,L. Hernández,A. Griezmann,lost,62.0,6.1,63.0,15.6
+7,Croatia,final,2,48,544,1,R. Varane,H. Lloris,lost,26.2,35.4,25.2,29.2
+7,Croatia,final,2,48,545,1,S. Umtiti,P. Pogba,lost,44.1,22.4,59.9,36.0
+7,Croatia,final,2,48,545,2,P. Pogba,K. Mbappé,lost,59.9,36.0,69.3,54.4
+7,Croatia,final,2,48,546,1,P. Pogba,B. Pavard,lost,23.1,47.6,15.8,59.2
+7,Croatia,final,2,49,547,1,L. Hernández,B. Matuidi,lost,11.6,19.0,30.5,10.2
+7,Croatia,final,2,50,548,1,O. Giroud,P. Pogba,lost,64.0,53.0,65.1,45.6
+7,Croatia,final,2,51,549,1,B. Matuidi,N. Kanté,lost,24.2,8.2,28.4,19.0
+7,Croatia,final,2,51,550,1,O. Giroud,P. Pogba,shot,35.7,35.4,31.5,45.6
+7,Croatia,final,2,51,550,2,P. Pogba,K. Mbappé,shot,35.7,55.1,79.8,65.3
+7,Croatia,final,2,54,551,1,P. Pogba,O. Giroud,lost,56.7,50.3,72.5,43.5
+7,Croatia,final,2,54,552,1,A. Griezmann,B. Matuidi,lost,79.8,24.5,86.1,18.4
+7,Croatia,final,2,56,553,1,O. Giroud,A. Griezmann,lost,74.5,5.4,79.8,8.8
+7,Croatia,final,2,56,554,1,S. Umtiti,P. Pogba,lost,33.6,24.5,49.4,38.1
+7,Croatia,final,2,56,554,2,P. Pogba,B. Pavard,lost,49.4,38.1,63.0,64.6
+7,Croatia,final,2,56,554,3,B. Pavard,K. Mbappé,lost,63.0,64.6,70.4,64.6
+7,Croatia,final,2,57,555,1,H. Lloris,O. Giroud,lost,11.6,20.4,69.3,33.3
+7,Croatia,final,2,58,556,1,O. Giroud,S. N'Zonzi,lost,28.4,5.4,24.2,10.2
+7,Croatia,final,2,58,556,2,S. N'Zonzi,A. Griezmann,lost,24.2,10.2,39.9,8.2
+7,Croatia,final,2,58,556,3,A. Griezmann,P. Pogba,lost,39.9,8.2,32.6,18.4
+7,Croatia,final,2,58,556,4,P. Pogba,K. Mbappé,lost,32.6,18.4,90.3,54.4
+7,Croatia,final,2,58,557,1,K. Mbappé,A. Griezmann,shot,97.7,50.3,92.4,41.5
+7,Croatia,final,2,58,557,2,A. Griezmann,P. Pogba,shot,92.4,41.5,86.1,36.7
+7,Croatia,final,2,60,558,1,B. Pavard,P. Pogba,shot,37.8,63.9,49.4,42.2
+7,Croatia,final,2,60,558,2,P. Pogba,B. Matuidi,shot,49.4,42.2,60.9,15.0
+7,Croatia,final,2,60,558,3,B. Matuidi,S. N'Zonzi,shot,60.9,15.0,44.1,18.4
+7,Croatia,final,2,60,558,4,S. N'Zonzi,L. Hernández,shot,44.1,18.4,60.9,4.8
+7,Croatia,final,2,60,558,5,L. Hernández,P. Pogba,shot,60.9,4.8,57.8,19.7
+7,Croatia,final,2,60,558,6,P. Pogba,B. Matuidi,shot,57.8,19.7,87.2,6.1
+7,Croatia,final,2,60,558,7,B. Matuidi,K. Mbappé,shot,87.2,6.1,98.7,34.7
+7,Croatia,final,2,61,559,1,O. Giroud,B. Pavard,lost,91.4,65.3,86.1,64.6
+7,Croatia,final,2,61,559,2,B. Pavard,O. Giroud,lost,86.1,64.6,96.6,64.6
+7,Croatia,final,2,64,560,1,B. Matuidi,A. Griezmann,goal,58.8,24.5,68.2,40.1
+7,Croatia,final,2,64,560,2,A. Griezmann,S. N'Zonzi,goal,65.1,45.6,47.2,38.1
+7,Croatia,final,2,64,560,3,S. N'Zonzi,P. Pogba,goal,47.2,38.1,58.8,25.8
+7,Croatia,final,2,64,560,4,P. Pogba,L. Hernández,goal,58.8,25.8,66.2,11.6
+7,Croatia,final,2,64,560,5,L. Hernández,B. Matuidi,goal,66.2,11.6,72.5,6.1
+7,Croatia,final,2,64,560,6,B. Matuidi,P. Pogba,goal,72.5,6.1,45.1,8.2
+7,Croatia,final,2,64,560,7,P. Pogba,S. N'Zonzi,goal,45.1,8.2,43.1,18.4
+7,Croatia,final,2,64,560,8,S. N'Zonzi,P. Pogba,goal,43.1,18.4,45.1,14.3
+7,Croatia,final,2,64,560,9,P. Pogba,L. Hernández,goal,45.1,14.3,57.8,6.8
+7,Croatia,final,2,64,560,10,L. Hernández,K. Mbappé,goal,81.9,8.8,78.8,38.1
+7,Croatia,final,2,66,561,1,P. Pogba,A. Griezmann,lost,25.2,46.9,28.4,40.8
+7,Croatia,final,2,66,561,2,A. Griezmann,S. N'Zonzi,lost,28.4,40.8,26.2,36.7
+7,Croatia,final,2,66,561,3,S. N'Zonzi,B. Matuidi,lost,26.2,36.7,30.5,18.4
+7,Croatia,final,2,66,561,4,B. Matuidi,L. Hernández,lost,30.5,16.3,24.2,14.3
+7,Croatia,final,2,66,561,5,L. Hernández,S. N'Zonzi,lost,24.2,14.3,25.2,23.1
+7,Croatia,final,2,66,561,6,S. N'Zonzi,B. Matuidi,lost,38.9,23.1,31.5,9.5
+7,Croatia,final,2,66,561,7,B. Matuidi,L. Hernández,lost,31.5,9.5,23.1,11.6
+7,Croatia,final,2,66,561,8,L. Hernández,B. Matuidi,lost,23.1,11.6,25.2,7.5
+7,Croatia,final,2,66,562,1,S. Umtiti,P. Pogba,lost,18.9,25.8,26.2,32.6
+7,Croatia,final,2,67,562,2,P. Pogba,K. Mbappé,lost,34.6,49.6,54.6,62.6
+7,Croatia,final,2,67,562,3,K. Mbappé,P. Pogba,lost,54.6,62.6,42.0,56.4
+7,Croatia,final,2,67,562,4,P. Pogba,S. N'Zonzi,lost,42.0,56.4,38.9,38.8
+7,Croatia,final,2,67,562,5,S. N'Zonzi,S. Umtiti,lost,38.9,38.8,31.5,27.9
+7,Croatia,final,2,67,562,6,S. Umtiti,S. N'Zonzi,lost,31.5,27.9,46.2,38.8
+7,Croatia,final,2,67,562,7,S. N'Zonzi,R. Varane,lost,46.2,38.8,33.6,53.7
+7,Croatia,final,2,67,562,8,R. Varane,B. Pavard,lost,33.6,53.7,47.2,66.0
+7,Croatia,final,2,67,562,9,B. Pavard,R. Varane,lost,47.2,66.0,29.4,57.8
+7,Croatia,final,2,67,562,10,R. Varane,S. N'Zonzi,lost,29.4,57.8,44.1,48.3
+7,Croatia,final,2,67,562,11,S. N'Zonzi,P. Pogba,lost,44.1,48.3,54.6,57.8
+7,Croatia,final,2,67,562,12,P. Pogba,S. N'Zonzi,lost,54.6,57.8,62.0,44.9
+7,Croatia,final,2,68,563,1,L. Hernández,S. Umtiti,lost,58.8,12.9,27.3,25.2
+7,Croatia,final,2,68,563,2,S. Umtiti,H. Lloris,lost,27.3,25.2,6.3,31.3
+7,Croatia,final,2,71,564,1,H. Lloris,A. Griezmann,lost,23.1,23.8,76.7,16.3
+7,Croatia,final,2,73,565,1,C. Tolisso,L. Hernández,lost,44.1,15.0,33.6,4.8
+7,Croatia,final,2,73,566,1,P. Pogba,K. Mbappé,lost,64.0,46.2,74.5,65.3
+7,Croatia,final,2,73,566,2,K. Mbappé,B. Pavard,lost,74.5,65.3,57.8,63.9
+7,Croatia,final,2,74,566,3,B. Pavard,S. N'Zonzi,lost,57.8,63.9,46.2,55.8
+7,Croatia,final,2,74,566,4,S. N'Zonzi,A. Griezmann,lost,46.2,55.8,76.7,53.0
+7,Croatia,final,2,74,566,5,C. Tolisso,O. Giroud,lost,74.5,35.4,74.5,20.4
+7,Croatia,final,2,74,567,1,O. Giroud,A. Griezmann,lost,25.2,44.9,22.1,41.5
+7,Croatia,final,2,74,567,2,A. Griezmann,O. Giroud,lost,22.1,41.5,23.1,47.6
+7,Croatia,final,2,74,567,3,O. Giroud,A. Griezmann,lost,23.1,47.6,31.5,44.2
+7,Croatia,final,2,75,568,1,O. Giroud,A. Griezmann,lost,65.1,51.7,67.2,46.9
+7,Croatia,final,2,75,568,2,A. Griezmann,C. Tolisso,lost,67.2,46.9,60.9,34.0
+7,Croatia,final,2,75,568,3,C. Tolisso,A. Griezmann,lost,69.3,26.5,98.7,13.6
+7,Croatia,final,2,78,569,1,K. Mbappé,R. Varane,lost,15.8,65.3,8.4,56.4
+7,Croatia,final,2,78,570,1,R. Varane,K. Mbappé,lost,13.7,42.8,30.5,63.2
+7,Croatia,final,2,81,571,1,P. Pogba,K. Mbappé,lost,11.6,43.5,39.9,42.8
+7,Croatia,final,2,84,572,1,P. Pogba,N. Fekir,lost,34.6,59.8,38.9,65.3
+7,Croatia,final,2,85,573,1,P. Pogba,N. Fekir,lost,44.1,59.8,65.1,66.0
+7,Croatia,final,2,86,574,1,A. Griezmann,N. Fekir,shot,80.9,65.3,80.9,58.5
+7,Croatia,final,2,88,575,1,A. Griezmann,N. Fekir,lost,63.0,61.2,69.3,66.0
+7,Croatia,final,2,88,575,2,N. Fekir,S. N'Zonzi,lost,69.3,66.0,77.7,59.2
+7,Croatia,final,2,88,575,3,S. N'Zonzi,N. Fekir,lost,77.7,59.2,90.3,66.6
+7,Croatia,final,2,90,576,1,S. Umtiti,C. Tolisso,lost,28.4,22.4,34.6,7.5
+7,Croatia,final,2,90,576,2,C. Tolisso,S. N'Zonzi,lost,34.6,7.5,31.5,20.4
+7,Croatia,final,2,90,576,3,S. N'Zonzi,A. Griezmann,lost,31.5,20.4,41.0,19.7
+7,Croatia,final,2,90,576,4,A. Griezmann,C. Tolisso,lost,41.0,19.7,59.9,4.1
+7,Croatia,final,2,91,577,1,K. Mbappé,P. Pogba,lost,75.6,47.6,94.5,49.6
+7,Croatia,final,2,91,578,1,C. Tolisso,A. Griezmann,lost,36.8,4.1,48.3,4.1
+7,Croatia,final,2,92,579,1,S. N'Zonzi,A. Griezmann,lost,31.5,42.2,32.6,37.4

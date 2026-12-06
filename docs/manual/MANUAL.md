@@ -1549,6 +1549,11 @@ other field:
 | `indegree`, `outdegree`, `totaldegree` | degree |
 | `degrank` | degree as a fraction of the total degree |
 | `strength` | weighted degree (sum of edge weights) |
+| `instrength`, `outstrength` | weights of the edges arriving at / leaving a node (undirected edges count both ways) |
+| `wbetweenness`, `wcloseness` | betweenness and closeness where an edge's length is 1/weight, so strong ties are short (passing and communication networks); weight 0 or less is no tie, parallel edges add up |
+| `stress` | how many shortest paths between other nodes pass through a node (Shimbel) |
+| `subgraph_centrality` | Estrada's subgraph centrality: closed walks through a node, short ones counting more |
+| `laplacian_centrality` | Laplacian centrality (Qi et al. 2012): the share of the Laplacian energy lost when the node is removed (weighted) |
 | `pagerank` | PageRank |
 | `hub`, `authority` (`hits`) | HITS scores |
 | `eigenvector` | eigenvector centrality |
@@ -1585,7 +1590,8 @@ change edge weights), each is recalculated the next time it's read, once,
 however many edits came before. If you assign to one yourself
 (`v1.pagerank = 0`) it keeps your values until `recompute(pagerank)`.
 
-Whole-graph measures are commands: `density()`, `diameter()`,
+Whole-graph measures are commands: `density()` (linked ordered pairs over
+n(n−1) when edges are directed), `diameter()`,
 `averagePathLength()`, `averageClustering()`, `transitivity()`,
 `assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges),
 `triadCensus()`, and `graphStats()` for a summary. `distance(v1, v2)` is the distance between two nodes on the screen.
@@ -1593,7 +1599,7 @@ Whole-graph measures are commands: `density()`, `diameter()`,
 A few more commands measure and store:
 
 ```python
-weightedBridging()                 # wbetweenness and wbridging, heavy edges as short ones
+weightedBridging()                 # wbridging: bridging with heavy edges as short ones
 cliques(4)                         # every maximal clique of 4 or more
 mds(3)                             # mds1, mds2, mds3: coordinates from graph distances
 showOnly(kBrace(2))                # edges whose ends share 2+ neighbours, after pruning
@@ -1607,7 +1613,8 @@ overall direction.
 **Centralization, reach and ego networks (as in UCINET).** `centralization(field)`
 is Freeman's whole-graph centralization: 1 for a star, 0 when every node is
 equally central (degree, betweenness, closeness and eigenvector use their
-theoretical maximum; other fields the observed range). `reachCentrality(k)`
+theoretical maximum, `strength`, `instrength` and `outstrength` the star with
+the same total weight; other fields the observed range). `reachCentrality(k)`
 stores `reach`, the share of nodes within k steps, and `dwreach`, the mean of
 1/distance (Borgatti 2006); `kBetweenness(k)` counts only paths of at most k
 steps. `powerCentrality(beta)` is Bonacich's power: beta > 0 rewards ties to
@@ -1625,6 +1632,19 @@ kBetweenness(2)
 f = powerCentrality(-0.1)               # |beta| < f.limit = 1/lambda
 groupCentrality(dept == "dept0")        # {"degree": ..., "closeness": ..., "betweenness": ...}
 highest(burt_hierarchy, 5)
+```
+
+**Event sequences (passes, messages).** When each edge is an event with a
+sequence id and an order, a pass log with `possession` and `seq` say,
+`flowCentrality(possession)` stores in `flow` each node's share of the chains
+it takes part in (Duch et al. 2010; `outcome=shot` counts only the chains
+with a shot), and `passMotifs(possession, seq)` counts the patterns of three
+consecutive passes, ABAB, ABAC, ABCA, ABCB and ABCD (Gyarmati et al. 2014).
+A pass whose passer is not the previous receiver breaks the run.
+
+```{.python .norun}
+flowCentrality(possession, outcome=shot)
+passMotifs(possession, seq)             # {"ABAB": ..., "ABAC": ..., ...}
 ```
 
 `egoStats(field)` describes each node's ego network, one row per ego: size,

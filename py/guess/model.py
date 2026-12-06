@@ -618,6 +618,19 @@ def linked_pairs(edges):
     return len({frozenset((e._n1._id, e._n2._id)) for e in edges if e._n1 is not e._n2})
 
 
+def density_of(edges, n):
+    """Linked pairs over possible pairs, n(n-1)/2. If any edge is directed,
+    linked ordered pairs over n(n-1) instead, an undirected edge linking both
+    ways. Parallel edges count once, self-loops not at all."""
+    edges = [e for e in edges if e._n1 is not e._n2]
+    if n < 2:
+        return 0.0
+    if not any(e._directed for e in edges):
+        return linked_pairs(edges) / (n * (n - 1) / 2)
+    arcs = {(e._n1._id, e._n2._id) for e in edges} | {(e._n2._id, e._n1._id) for e in edges if not e._directed}
+    return len(arcs) / (n * (n - 1))
+
+
 def elements_of(obj):
     """Yield the graph elements contained in obj (node, edge, or nested seqs)."""
     if isinstance(obj, (Node, Edge)):
