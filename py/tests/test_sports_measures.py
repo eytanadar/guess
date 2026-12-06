@@ -130,3 +130,32 @@ def test_node_anova_reports_eta2():
     s.run("addNodeField('grp', VARCHAR, 'x')\na.grp = 'y'\nb.grp = 'y'")
     out = val(s, "nodeAnova(degree, grp, permutations=10)")
     assert out["eta2"] == out["r2"]
+
+
+def test_show_source_sends_code_of_commands_and_computed_fields():
+    from guess import Session
+    out, errs, shown = [], [], []
+
+    def emit(m):
+        if m.get("type") == "text":
+            out.append(m.get("text", ""))
+        elif m.get("type") == "error":
+            errs.append(m.get("text"))
+        elif m.get("type") == "source":
+            shown.append(m)
+    s = Session(emit)
+    s.run('makeSample("karate")')
+    assert s.run("showSource(hub)")
+    codes = [p["code"] for p in shown[-1]["parts"]]
+    assert '"hub": lambda g: _hits(g)[0],' in codes[0] and codes[1].startswith("def _hits(graph):")   # wrapper followed
+    assert shown[-1]["title"] == "showSource(hub)"
+    assert s.run("showSource(kCore)")
+    assert shown[-1]["parts"][0]["code"].startswith("@cmd\ndef kCore(k):") and "igraph" in shown[-1]["note"]
+    out.clear()
+    assert s.run("showSource(kCore, show=false)")
+    assert "def kCore(k):" in "".join(out) and len(shown) == 2
+    assert not s.run("showSource(club)")
+    assert "field of the data" in errs[-1]
+    out.clear()
+    s.run("help(pagerank)")
+    assert "showSource(pagerank)" in "".join(out)

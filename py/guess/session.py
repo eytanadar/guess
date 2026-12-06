@@ -560,6 +560,7 @@ class Session:
                                            interactive=interactive, filename=filename, names=names,
                                            imports=imports)
             self._take_over(imports)
+            self._code_names = names          # switching graphs mid-run prepares them again
             self._prepare_fields(names)
             if "alt" not in self.ns and _ALT_USE.search(source):
                 from . import vlcharts

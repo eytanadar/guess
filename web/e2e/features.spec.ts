@@ -261,6 +261,13 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await expect(page.locator(".console-in .cm-content")).toContainText("louvainClusters()");
   await run(page, "help(resize)");
   await expect(page.locator(".help-doc")).toContainText("proportion");
+  // show source: the button prints the command's code (the browser ships the real .py files)
+  await page.locator("#side-help").getByRole("button", { name: "Show source" }).click();
+  const code = page.locator("dialog.code-dialog");
+  await expect(code).toContainText("def resize(");
+  await expect(code.locator(".help-code span.tok-keyword").first()).toBeVisible();   // highlighted
+  await code.getByRole("button", { name: "Close" }).click();
+  await expect(code).toHaveCount(0);
   // parameter hints
   await page.locator(".console-in .cm-content").click();
   await page.keyboard.press("ControlOrMeta+a");

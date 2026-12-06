@@ -143,6 +143,11 @@ There are several ways in:
   ![The command palette (Cmd/Ctrl+K), searching for "lay".](img/palette.png){width=85%}
 
 - `help(colorize)` in the console prints the documentation of a command.
+- `showSource(betweenness)` opens the Python code behind a command or a computed
+  field in a window, highlighted, with its file and line, a note when igraph or networkx
+  does the work, and a **Copy** button for starting your own version
+  (`show=false` prints it in the console instead). In the help browser, a command's
+  **Show source** button does the same.
   `help()` alone opens the help panel.
 - Hovering over a command name in the console shows its documentation. Typing
   `colorize(` shows its signature, and **Tab** completes names. Inside a call

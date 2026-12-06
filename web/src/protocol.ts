@@ -270,6 +270,7 @@ export type FromWorker =
       /** the summary with the nodes and edges it names linked; gid: the graph they belong to */
       segs?: Seg[]; gid?: number }
   | { type: "help"; topic: string | null }
+  | { type: "source"; title: string; parts: { where: string; code: string }[]; note: string }
   | { type: "slides"; slides: { note: string }[]; index: number | null }
   /** move the camera: [centre x, centre y, zoom] in graph coordinates */
   | { type: "camera"; camera: number[]; ms: number }

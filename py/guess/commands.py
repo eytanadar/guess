@@ -918,6 +918,8 @@ def install(session):
             session.emit({"type": "help", "topic": obj.__name__})
         if isinstance(obj, Field):
             print(f"{obj.kind} field '{obj.name}' ({obj.type}), default {obj.default!r}")
+            if (obj.kind, obj.name) in g.lazy_fields:
+                print(f"computed by GUESS: showSource({obj.name}) shows how")
             return
         try:
             sig = str(inspect.signature(obj))
@@ -928,6 +930,70 @@ def install(session):
         doc = inspect.getdoc(obj)
         if doc:
             print(doc)
+
+    _PLUMBING = {"_nx", "to_networkx", "_arrays", "_csr", "_weight"}   # helpers every measure uses
+
+    @cmd
+    def showSource(obj, show=True):
+        """showSource(command) shows the Python code of a GUESS command, and
+        showSource(field) the code that computes a computed field such as
+        showSource(pagerank) or showSource(betweenness), with the file and line it
+        comes from, in a window with a Copy button (to start your own version).
+        A short wrapper is followed into the helpers it calls. Many measures
+        hand the work to igraph or networkx when they can: the code shows where,
+        and a note says which library ran. show=false prints the code instead."""
+        target = obj.name if isinstance(obj, Field) else obj
+        fn = None
+        if isinstance(target, str):
+            for kind in (NODE, EDGE):
+                fn = fn or g.lazy_fields.get((kind, target))
+            fn = fn or session.ns.get(target)
+            if fn is None:
+                raise GuessError(f"no command or computed field named {target!r}")
+            if isinstance(fn, Field):
+                raise GuessError(f"{target} is a field of the data, not computed by GUESS: it has no code")
+        else:
+            fn = target
+        fn = inspect.unwrap(fn)
+        if not callable(fn):
+            raise GuessError(f"showSource() needs a command or a field, not {type(fn).__name__}")
+        name = getattr(target, "__name__", target)
+        parts, seen, todo = [], [], [fn]
+        while todo and len(seen) < 4:
+            f = todo.pop(0)
+            if f in seen:
+                continue
+            seen.append(f)
+            try:
+                lines, start = inspect.getsourcelines(f)
+                path = inspect.getsourcefile(f) or "?"
+            except (OSError, TypeError):
+                parts.append({"where": f"{getattr(f, '__name__', f)}: no Python source (built in or compiled)", "code": ""})
+                continue
+            code = inspect.cleandoc("".join(lines)) if lines[0][:1].isspace() else "".join(lines).rstrip()
+            parts.append({"where": f"guess/{os.path.basename(path)}, line {start}", "code": code})
+            if len(lines) <= 6:      # a wrapper such as lambda g: _hits(g)[0]: show what it calls
+                mod = getattr(f, "__globals__", {})
+                todo += [mod[n] for n in f.__code__.co_names if n not in _PLUMBING
+                         and inspect.isfunction(mod.get(n)) and mod[n].__module__ == f.__module__]
+        text = "\n".join(p["code"] for p in parts)
+        libs = []
+        if "igr." in text:
+            from . import igr
+            libs.append("igraph (loaded now)" if igr.module() else "igraph when it's loaded (not loaded now)")
+        if "nx." in text or "networkx" in text:
+            libs.append("networkx")
+        note = f"The work may be done by {' or '.join(libs)}: see the calls in the code." if libs else ""
+        if show:
+            session.emit({"type": "source", "title": f"showSource({name})", "parts": parts, "note": note})
+            print(f"source of {name}: {parts[0]['where']}"
+                  + (f" and {len(parts) - 1} helper{'s' * (len(parts) > 2)}" if len(parts) > 1 else "")
+                  + " (in the window; showSource(..., show=false) prints it here)")
+        else:
+            for p in parts:
+                print(f"# {p['where']}\n{p['code']}")
+            if note:
+                print(f"# {note}")
 
     # Java-style booleans used throughout the original GUESS scripts
     session._bind("true", True, kind="command")

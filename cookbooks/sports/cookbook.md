@@ -5,10 +5,10 @@ subtitle: "Passing networks on the pitch, who makes and receives the play, link 
 
 # Why networks?
 
-A team sport is cooperation under opposition. Eleven players have to
-keep the ball and move it forward, and what makes a team more than its
-players is how they connect. The network view asks questions that
-individual statistics can't:
+A team sport is cooperation under opposition. Players have to keep the
+ball and move it forward, and what makes a team more than its players
+is how they connect. The network view asks questions that individual
+statistics can't:
 
 - Who does the team play through? Who receives the ball most?
 - Who links the defence to the attack?
@@ -17,26 +17,29 @@ individual statistics can't:
 - Which short passing patterns does the team repeat?
 - Given who beat whom, which team is best?
 
-This book assumes the Kitchen. Its main dataset is a **simulated**
-tournament: every completed pass one team made in seven matches, from
-the group stage to the final. The method follows Clemente, Martins and
-Mendes, *Social Network Analysis Applied to Team Sports Analysis*
-(Springer, 2016):
+This book assumes the Kitchen. It follows the method of Clemente,
+Martins and Mendes, *Social Network Analysis Applied to Team Sports
+Analysis* (Springer, 2016), on real data: every accurate pass France
+made on the way to winning the 2018 World Cup, seven matches from the
+group stage to the final. The data are Wyscout's match events, released
+by Pappalardo and colleagues (*Scientific Data*, 2019) under CC BY 4.0.
 
-- **Nodes are tactical positions, not players.** `GK`, `RB`, `RCB` and
-  so on, each with a `role`: GK goalkeeper, ED external defender, CD
-  central defender, CM central midfielder, EM external midfielder, FW
-  forward. A substitute takes over a position, so substitutions don't
-  add nodes.
+- **Nodes are players**, with a `role` (Goalkeeper, Defender,
+  Midfielder, Forward) and their average position on the pitch.
+  Clemente and colleagues code tactical positions instead, so that a
+  substitute takes over a node; the data has no positions finer than
+  the role, so here substitutes are nodes of their own.
 - **Edges run from passer to receiver.** Each row of the pass log is one
-  pass, and the log keeps the *possession* (attacking unit) the pass
-  belongs to and how that possession ended (`goal`, `shot` or `lost`).
-- **Weight is the number of passes.** Merging a log's repeated pairs
+  pass, with the match, half and minute, the *possession* (attacking
+  unit) it belongs to, its order in it (`seq`), and how the possession
+  ended (`goal`, `shot` or `lost`).
+- **Weight is the number of passes.** Merging the log's repeated pairs
   gives a weighted directed network, the book's *weighted digraph*.
 
-Real event data, such as the open data some providers publish, has the
-same shape once you keep the completed passes: one row per pass, with
-the passer, the receiver and the time.
+Wyscout doesn't record who received a pass. The receiver is the next
+France player on the ball, the usual convention for this data, so a
+pass followed by the passer's own dribble counts towards whoever
+touched it next.
 
 # Passing networks
 
@@ -58,61 +61,63 @@ for e in highest(weight, 5): print(e.node1.name, "->", e.node2.name, int(e.weigh
 
 **How it works.** `makeFromCSV(edges, nodes)` reads the pass log as an
 edge table (its `Source` and `Target` columns are the passer and the
-receiver) and the positions as a node table. The log's other columns
-(`game`, `half`, `minute`, `possession`, `seq`, `end`) become edge
-fields, one value per pass. `simplify()` then merges the 2,248 passes
-between the same two positions, in the same direction, into 107 links
-whose `weight` is how many passes they carry. The busiest link is
-between the two central midfielders (`LCM` → `RCM`, 146 passes, and 135
-back), and the next ones are the defenders feeding them.
+receiver) and the players as a node table. The log's other columns
+(`game`, `half`, `minute`, `possession`, `seq`, `end` and the pass's
+start and end points) become edge fields, one value per pass.
+`simplify()` then merges the 2,467 passes between the same two players,
+in the same direction, into 253 links whose `weight` is how many passes
+they carry. The busiest link is Varane → Pavard (59 passes): the
+centre-back feeding the right-back, who passes on to Mbappé (54) and
+exchanges with Pogba (44 and 43).
 
 **Pitfalls.**
 
 - `simplify()` keeps the first pass's values of the other fields
   (`game`, `minute` and so on), which then mean nothing. Filter the log
   first (*One match, one half*), then merge.
-- Don't call a field `match` or `round`: a GUESS command (`match`, for
-  pattern search) or a Python built-in of that name hides it. That's why
-  this log's column is `game`.
+- GUESS warns when a column's name is hidden by a command (`match`) or
+  a Python built-in (`round`). Rename such columns, or reach them as
+  `Edge.match`.
 
 ## Draw it on the pitch [Basic]{.level}
 
-**You want** the classic passing-network picture: each position where it
-plays, sized by how much of the ball it gets, with the strongest links
-thickest.
+**You want** the classic passing-network picture: each player where
+they play, sized by how much of the ball they get, with the strongest
+links thickest.
 
 ::: ingredients
-**Ingredients:** `setBackgroundImage` · `resize` · `colorize` · `visible`
+**Ingredients:** `setBackgroundImage` · `instrength` · `resize` · `visible`
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
 setBackgroundImage("pitch.svg")
-addNodeField("received", INTEGER, 0)
-for n in g.nodes: n.received = int(sum(e.weight for e in n.getInEdges()))
-resize(received, 14, 44)
+resize(instrength, 12, 44)
 colorize(role)
 resize(weight, 0.5, 9)
-(weight < 25).visible = False
+g.edges.color = "60,60,60,110"
+(games < 4).visible = False
+(weight < 12).visible = False
 g.nodes.labelvisible = True
 legendFor(role)
 center()
 ```
 
-![The tournament's passing network on the pitch, attacking left to right: links of fewer than 25 passes hidden](img/sports-pitch.png)
+![France's passing network at the 2018 World Cup, attacking left to right: players in at least four matches, links of 12 or more passes](img/sports-pitch.png)
 
-**How it works.** The positions table gives each position an `x` and
-`y`: its average place on the pitch, 10 pixels to the metre, so it lines
-up with `pitch.svg`, a 1050 × 680 pitch drawing behind the graph.
-Don't run a layout: here the positions *are* the data. The node size
-counts passes received (the sum of the weights of a node's incoming
-links), and `resize(weight)` sets the edge widths. Hiding the links of
-fewer than 25 passes leaves the team's skeleton: the ball goes from the
-centre-backs to the two central midfielders, who pass to each other and
-out to the wings. The forwards and the goalkeeper are small. The ball
-rarely goes back to the goalkeeper, and the forwards get it only at the
-end of a move.
+**How it works.** The players table gives each player an `x` and `y`:
+the average place of their events on the pitch, 10 pixels to the metre,
+so they line up with `pitch.svg`, a 1050 × 680 pitch drawing behind the
+graph. Don't run a layout: here the positions *are* the data.
+`instrength` is the passes a player received (the weights of their
+incoming links) and sizes the nodes; `resize(weight)` sets the edge
+widths, and translucent grey links let the pitch show through. Hiding the players of fewer than four matches and the links of
+fewer than 12 passes leaves the team's skeleton. The play builds down
+the right: Varane to Pavard to Mbappé, with Pogba and Kanté in the
+middle and Griezmann between the lines. The left (Hernández, Matuidi)
+is quieter, and Giroud, the centre-forward, receives far more than he
+passes on.
 
 **Pitfalls.** A threshold changes the story. Pick it with the data in
 view (`table(g.edges, sort=weight)`) and say what it is in the caption.
@@ -132,16 +137,18 @@ _ = remove(game != 7)
 print(g.edges[0].opponent, g.edges[0].stage, len(g.edges), "passes")
 _ = remove(half != 2)
 simplify()
-print(len(g.edges), "links in the second half, density", round(density(), 2))
+_ = remove(degree == 0)
+print(len(g.nodes), "players,", len(g.edges), "links, density", round(density(), 2))
 ```
 
 **How it works.** `game != 7` is the set of passes from the other
 matches, and `remove` deletes them. What's left is the final against
-Carrow: 280 passes. Removing the first half leaves 145 passes, which
-`simplify()` merges into 67 links: density 0.61, so 61 % of the 110
-possible passer-receiver pairs were used. The tournament as a whole used
-107 (0.97). One half is a small sample. Most pairs that never connected
-in it would have connected in a longer one.
+Croatia: 184 passes, France's fewest of the tournament (they won 4–2).
+Removing the first half and merging leaves 66 links among the players
+who passed or received in the second half; `remove(degree == 0)` drops
+the rest of the squad so they don't count as players who could have
+connected. `density()` on a directed network is the share of the
+n(n−1) possible passer-receiver pairs that were used.
 
 **Variations.**
 
@@ -153,10 +160,10 @@ in it would have connected in a longer one.
 
 ## Who makes the passes, and who receives them? [Basic]{.level}
 
-**You want** each position's share of the passing, both ways.
+**You want** each player's share of the passing, both ways.
 
 ::: ingredients
-**Ingredients:** `getOutEdges` · `getInEdges` · `table`
+**Ingredients:** `outstrength` · `instrength` · `table`
 :::
 
 ```python
@@ -165,64 +172,57 @@ simplify()
 total = sum(e.weight for e in g.edges)
 addNodeField("made", DOUBLE, 0)
 addNodeField("received", DOUBLE, 0)
-for n in g.nodes:
-    n.made = round(100 * sum(e.weight for e in n.getOutEdges()) / total, 1)
-    n.received = round(100 * sum(e.weight for e in n.getInEdges()) / total, 1)
-g.nodes >> table(role, made, received, outdegree, indegree, sort=received)
+g.nodes.made = lambda n: round(100 * n.outstrength / total, 1)
+g.nodes.received = lambda n: round(100 * n.instrength / total, 1)
+highest(instrength, 12) >> table(role, made, received, outdegree, indegree)
 ```
 
 **How it works.** Clemente and colleagues call these *degree
-centrality* (passes made: the weights of the outgoing links) and
-*degree prestige* (passes received: the incoming ones). Here they're
-percentages of the team's passes. The central midfielders lead both,
-with about 17 % of the passes received each. The goalkeeper receives
-under 1 %, and the forwards receive (5–6 %) much more than they pass on
-(under 2 %): they're where the moves end. `outdegree` and `indegree`
-count links, not passes. In a dense passing network almost every
-position passes to almost every other, so those barely vary; the
-weights carry the information.
+centrality* (passes made: `outstrength`, the weights of the outgoing
+links) and *degree prestige* (passes received: `instrength`). Here
+they're percentages of the team's passes. Kanté makes the most (13.2 %)
+and Pogba receives the most (10.4 %), with Pavard, Griezmann and Varane
+close behind. The forwards receive more than they pass (Giroud 5.6 %
+received, 2.9 % made): moves end with them. Varane and Umtiti, the
+centre-backs, are the opposite, starting moves more than finishing
+them. `outdegree` and `indegree` count *links*, how many teammates a
+player passes to, which says something different: N'Zonzi, a
+substitute, reaches 15 teammates with a small share of the passes.
 
-**Pitfalls.** Shares depend on the team's style. A possession team's
-centre-backs have big numbers because they recycle the ball, not
-because they create anything. Compare positions within a team, or the
-same position across matches.
+**Pitfalls.** Players who played less pass less. Divide by minutes
+played when comparing a substitute with a starter, and compare roles
+within a team, or the same player across matches.
 
 ## Who links the play? [Intermediate]{.level}
 
-**You want** the positions the ball passes *through*: betweenness and
+**You want** the players the ball passes *through*: betweenness and
 closeness, with the passing weights taken into account.
 
 ::: ingredients
-**Ingredients:** `betweenness` · `toNetworkX` · `setField`
+**Ingredients:** `betweenness` · `wbetweenness` · `wcloseness` · `stress`
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
-import networkx as nx
-G = toNetworkX()
-for a, b, d in G.edges(data=True):
-    d["distance"] = 1 / d["weight"]
-setField(nx.betweenness_centrality(G, weight="distance"), "link_play")
-setField(nx.closeness_centrality(G, distance="distance"), "near")
-g.nodes >> table(role, betweenness, link_play, near, sort=link_play)
+highest(wbetweenness, 10) >> table(role, betweenness, wbetweenness, wcloseness, stress)
 ```
 
-**How it works.** Plain `betweenness` counts shortest paths in steps,
-and in a network where nearly every pair is linked directly almost no
-shortest path goes through anyone: the values are tiny and much the
-same. Weighted versions treat a link as *short* when it carries many
-passes, `distance = 1 / weight`, so the routes the ball actually takes
-count. networkx computes them on `toNetworkX()`'s copy, and `setField`
-brings them back as fields. Now the central midfielders stand out as
-the team's link players (`link_play`), followed by the centre-backs,
-and `near` (closeness on the same distances) puts the midfield at the
-centre of the team.
+**How it works.** `betweenness` counts shortest paths in steps, so a
+link of one pass is as short as a link of fifty, and a rarely used link
+to a substitute can make them look central. `wbetweenness` and
+`wcloseness` treat a link as *short* when it carries many passes (its
+length is 1 / weight), so the routes the ball actually takes count.
+On those, Varane, Kanté and Pogba are France's link players, with
+Pavard and Griezmann next. Fekir, a substitute with 1 % of the passes,
+is third on plain betweenness, ahead of Pavard, and falls to eighth on
+the weighted one; Pogba, third on the weighted, is near the bottom on
+the plain. `stress` is the book's *stress centrality*: the number of shortest
+paths through a player, not the share.
 
 **Pitfalls.** There are several conventions for the distance (1 /
 weight, max weight − weight, −log of the share of a player's passes).
 They agree on the leaders and disagree in the middle of the table.
-Report which you used.
 
 ## Where does the ball end up? [Intermediate]{.level}
 
@@ -230,30 +230,32 @@ Report which you used.
 not just receiving often.
 
 ::: ingredients
-**Ingredients:** `pagerank` · `eigenvector` · `highest`
+**Ingredients:** `pagerank` · `proximity_prestige` · `subgraph_centrality` · `laplacian_centrality`
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
-for n in highest(pagerank, 11): print(n.name, n.role, round(n.pagerank, 3), round(n.proximity_prestige, 2))
+highest(pagerank, 8) >> table(role, pagerank, proximity_prestige, subgraph_centrality, laplacian_centrality)
 ```
 
 **How it works.** PageRank follows the ball: each pass is a vote for
 the receiver, weighted by the passes on the link, and a vote counts for
-more when it comes from a position that is itself voted for. Peña and
-Touchette (2012) used it to rank players in a World Cup. GUESS's
-`pagerank` uses the `weight` field. The central midfielders lead, then
-the external midfielders and the centre-backs. `proximity_prestige` is
-the book's other prestige measure: how close, in steps, everyone who
-can reach a position is. In a network this dense it's near 1 for
-everyone, which is why weighted measures matter in sport.
+more when it comes from a player who is voted for. Peña and Touchette
+(2012) used it to rank players at a World Cup. Pogba and Kanté lead,
+then Pavard and Griezmann. The table adds the book's other measures:
+`proximity_prestige` (how close, in steps, everyone who can reach a
+player is), `subgraph_centrality` (how many closed walks pass through a
+player, short ones counting most: a player inside tight passing
+triangles scores high) and `laplacian_centrality` (how much of the
+network's weighted connectedness disappears without the player). They
+mostly agree on the top of the table, which is a good sign.
 
-## Do positions differ? [Intermediate]{.level}
+## Do roles differ? [Intermediate]{.level}
 
-**You want** to test whether a position's centrality really differs
-from another's, using every match as a replication, as the book's case
-study does with an analysis of variance.
+**You want** to test whether one role's centrality really differs from
+another's, using every match as a replication, as the book's case study
+does with an analysis of variance.
 
 ::: ingredients
 **Ingredients:** `newGraph` · `addNode` · `addDirectedEdge` · `nodeAnova`
@@ -264,76 +266,68 @@ makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 passes = [(e.game, e.node1.name, e.node2.name) for e in g.edges]
 roles = {n.name: n.role for n in g.nodes}
 newGraph("by game")
-addNodeField("position", VARCHAR, None)
+addNodeField("player", VARCHAR, None)
 addNodeField("group", VARCHAR, None)
 for k, a, b in passes:
     for p in (a, b):
-        addNode(f"{p}@{k}", position=p, group=roles[p])
+        addNode(f"{p}@{k}", player=p, group=roles[p])
     addDirectedEdge(f"{a}@{k}", f"{b}@{k}")
 simplify()
-addNodeField("received", DOUBLE, 0)
-for n in g.nodes: n.received = sum(e.weight for e in n.getInEdges())
-print(len(g.nodes), "position-matches")
-r = nodeAnova(received, group, seed=1)
+print(len(g.nodes), "player-matches")
+r = nodeAnova(instrength, group, seed=1)
 for k, v in sorted(r["means"].items(), key=lambda kv: -kv[1]): print(k, v)
 ```
 
-**How it works.** One match gives one value per position: 11 numbers
-for 6 roles, too few to test anything. The trick is a graph with a node
-per position *per match* (`RB@3` is the right-back in game 3), built
-from the pass log with `addNode` and `addDirectedEdge`. Each match is
-its own component, so a node's passes received are its passes in that
-match. `nodeAnova(received, group)` asks whether the roles differ more
-than chance: F is large (p < 0.001 from 1,000 shuffles), and the roles
-explain about three quarters of the variance (`r2`). The means rank
-central midfielders first (about 55 passes received a match) and the
-goalkeeper last (about 3), as in Clemente and colleagues' Argentina
-case study.
+**How it works.** One value per player for the tournament is too few to
+test roles. The trick is a graph with a node per player *per match*
+(`B. Pavard@3` is Pavard in game 3), built from the pass log with
+`addNode` and `addDirectedEdge`. Each match is its own component, so a
+node's `instrength` is its passes received in that match.
+`nodeAnova(instrength, group)` asks whether the roles differ more than
+chance would make them: they do (p = 0.02 from 1,000 shuffles), but
+roles explain only 10 % of the variance (`eta2`). Defenders receive
+most per match (31), then midfielders (26) and forwards (24), and the
+goalkeepers least (9). Clemente and colleagues, coding eleven tactical
+positions, found much larger effects: a "midfielder" lumps a holding
+player such as Kanté with an attacking one, and the role hides who
+plays where.
 
-**Pitfalls.** The two players in a role aren't independent of each
-other, and neither are a team's matches. The permutation p-value
-assumes the position-matches are exchangeable. Treat it as a guide, not
-a verdict, and look at the effect size.
-
-**Variations.** Do the same for weighted betweenness, computed per
-component on the stacked graph, or for `pagerank`.
+**Pitfalls.** A player's matches aren't independent of each other, and
+substitutes' short matches pull their role's mean down. The permutation
+p-value assumes the player-matches are exchangeable; treat it as a
+guide, and look at the effect size.
 
 ## Who is in the moves that end in a shot? [Intermediate]{.level}
 
-**You want** a measure tied to outcomes: how often each position takes
+**You want** a measure tied to outcomes: how often each player takes
 part in a possession that ends in a shot.
 
 ::: ingredients
-**Ingredients:** `groupBy` · edge fields · `addNodeField`
+**Ingredients:** `flowCentrality` · edge fields
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
-chains = groupBy(g.edges, possession)
-shooting = [c for c in chains if c[0].end != "lost"]
-print(len(chains), "possessions,", len(shooting), "ended in a shot")
-addNodeField("flow", DOUBLE, 0)
-addNodeField("involved", DOUBLE, 0)
-for n in g.nodes:
-    takes_part = lambda c: any(n in (e.node1, e.node2) for e in c)
-    n.flow = round(sum(1 for c in shooting if takes_part(c)) / len(shooting), 2)
-    n.involved = round(sum(1 for c in chains if takes_part(c)) / len(chains), 2)
-g.nodes >> table(role, flow, involved, sort=flow)
+flowCentrality(possession, end, ["shot", "goal"])
+flowCentrality(possession, name="involved")
+highest(flow, 8) >> table(role, flow, involved)
 ```
 
-**How it works.** `groupBy(g.edges, possession)` cuts the log into
-attacking units, one list of passes each. Duch, Waitzman and Amaral
-(2010) scored players by the share of the team's shooting possessions
-they took part in, their *flow centrality*. `flow` is that share, and
-`involved` the share of all possessions. A position whose `flow` is
-well above its `involved` turns up more in the moves that go somewhere.
-Here that's the forwards and external midfielders: they're in about
-twice the share of shooting moves as of moves overall. The centre-backs
-are in many possessions, but not more often in the dangerous ones.
+**How it works.** Duch, Waitzman and Amaral (2010) scored players by
+the share of a team's shooting possessions they took part in, their
+*flow centrality*. `flowCentrality(possession, end, ["shot", "goal"])`
+groups the passes by possession and counts, for each player, the share
+of the possessions ending in a shot or goal in which they passed or
+received. Without an outcome it counts all possessions, which gives
+`involved`. A player whose `flow` is well above their `involved` turns
+up more in the moves that go somewhere: Mbappé and Giroud (in about
+half the shooting moves, a quarter to a third of all moves), and Pogba.
+Kanté is in four in ten of every kind: he keeps the ball moving
+rather than making the final pass.
 
-**Pitfalls.** A pass log doesn't hold the shot itself or the dribble
-before it, so the last passer and the shooter may be the same person.
-Event data with shots and carries gives a fuller chain.
+**Pitfalls.** Only possessions with at least one pass are in the log.
+A goal from a second ball (Pavard's against Argentina came after a
+clearance) or a penalty has no passes, so it counts for nobody here.
 
 # The team
 
@@ -356,52 +350,56 @@ for k in range(1, 8):
         shots = len({e.possession for e in g.edges if e.end != "lost"})
         passes = len(g.edges)
         simplify()
+        _ = remove(degree == 0)
         rows.append({"game": k, "against": first.opponent, "stage": first.stage, "passes": passes,
                      "links": len(g.edges), "density": round(density(), 2),
                      "clustering": round(averageClustering(), 2), "diameter": diameter(),
-                     "centralization": round(centralization(outdegree), 2), "shots": shots})
+                     "centralization": round(centralization(instrength), 2), "shots": shots})
 rows >> table
 ```
 
 **How it works.** `with scratch():` keeps one match, measures it and
 then restores the whole log for the next. The measures are the book's
-macro level: *total links* (how many of the 110 passer-receiver pairs
-were used), *density* (the same as a share), *clustering* (how often a
-position's partners pass to each other) and *diameter* (the most passes
-the ball needs between any two positions). Patient matches, such as the
-second group game, have the most passes and links. The round of 16 and
-the final, where the team played more directly, have fewer passes,
-fewer links and a lower density.
+macro level: *total links* (how many passer-receiver pairs were used),
+*density* (the same, as a share of the possible pairs among the
+players who took part), *clustering* (how often a player's partners
+pass to each other), *diameter* (the most passes the ball needs between
+any two players) and the centralization of passes received (1: one
+player receives everything). France's passing varied a lot: 575 passes
+in the goalless group match against Denmark, 184 in the final.
 
-**Pitfalls.** Total links and density measure the same thing on a
-fixed set of 11 nodes; report one. And none of these numbers say who
-won.
+**Pitfalls.** Total links and density measure the same thing when the
+players are the same; report one. A substitute adds a node, which
+changes density without any change in style. And none of these numbers
+say who won.
 
 ## Star or web? [Basic]{.level}
 
 **You want** one number for how much the team relies on a few players.
 
 ::: ingredients
-**Ingredients:** `centralization` · `pagerank`
+**Ingredients:** `centralization` · `instrength`
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
-print("out-degree", round(centralization(outdegree), 2))
-print("in-degree", round(centralization(indegree), 2))
-print("pagerank", round(centralization(pagerank), 2))
+_ = remove(games < 4)
+print("links received", round(centralization(indegree), 2))
+print("passes received", round(centralization(instrength), 2))
+print("passes made", round(centralization(outstrength), 2))
 ```
 
 **How it works.** Freeman's centralization is 1 for a star, where all
 the passing goes through one node, and 0 when every node is equally
-central. Over the tournament the team is a web on links (in-degree
-0.03: everyone receives from almost everyone) and moderately
-centralised on PageRank (0.43), because the weights favour the two
-central midfielders. Fewell and colleagues (2012) found the opposite
-in basketball: some NBA teams inbound to the point guard most of the
-time, a clear star. On counted links, a team that uses every pair
-looks equal however lopsided the volumes are, so use a weighted measure.
+central. On the 15 players of at least four matches, France is a web
+on links (0.16: almost everyone passes to almost everyone) and barely
+centralised on passes (0.06 received, 0.08 made): no one player gets
+much more of the ball than the rest. Fewell and colleagues (2012) found the opposite in
+basketball: some NBA teams inbound to the point guard most of the time,
+a clear star. For weighted measures GUESS divides by the star's
+maximum, (n − 1) × the total passes, so the numbers compare across
+matches and teams.
 
 # Patterns
 
@@ -411,26 +409,12 @@ looks equal however lopsided the volumes are, so use a weighted measure.
 forth between two players, or the ball moving on to someone new each time.
 
 ::: ingredients
-**Ingredients:** `groupBy` · `sorted` · edge fields
+**Ingredients:** `passMotifs` · edge fields
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
-
-def pattern(three):
-    letters = {}
-    for p in [three[0].node1] + [e.node2 for e in three]:
-        letters.setdefault(p, "ABCD"[len(letters)])
-    return "".join(letters[p] for p in [three[0].node1] + [e.node2 for e in three])
-
-counts = {}
-for chain in groupBy(g.edges, possession):
-    chain = sorted(chain, key=lambda e: e.seq)
-    for i in range(len(chain) - 2):
-        m = pattern(chain[i:i + 3])
-        counts[m] = counts.get(m, 0) + 1
-total = sum(counts.values())
-for m, c in sorted(counts.items(), key=lambda kv: -kv[1]): print(m, c, f"{100 * c / total:.0f}%")
+counts = passMotifs(possession, seq)
 ```
 
 **How it works.** Gyarmati, Kwak and Rodriguez (2014) described a
@@ -438,17 +422,15 @@ team's style by its *flow motifs*: every run of three consecutive
 passes in a possession, written by who touches the ball. ABAB is a
 give-and-go repeated, ABAC a one-two and then on, ABCA a triangle back
 to the start, ABCB a return to the second player, ABCD four different
-players. `pattern` gives each player a letter in the order they first
-touch the ball. ABCD is the most common pattern here, then ABCB and
-ABCA. A team that kept the ball in tight triangles would show more
-ABCA, and one that played one-twos more ABAB and ABAC.
+players. `passMotifs(possession, seq)` sorts each possession's passes by
+`seq`, labels each run of three by first appearance, and breaks a run
+where a pass doesn't start with the previous receiver. France's most
+common pattern is ABCD (about 60 %), then ABCB and ABAC; repeated
+give-and-gos (ABAB) are rare. Pointing at a count highlights the passes
+that make it up.
 
 **Pitfalls.** Motif counts need a baseline. Compare teams, or matches,
-or the counts in a randomised log, before calling a pattern a style.
-
-**Variations.** `temporalMotifs` counts three-event motifs in any
-timed network, here with an edge field that orders the passes (such as
-`possession * 100 + seq`).
+or the counts in a shuffled log, before calling a pattern a style.
 
 ## Ranking teams from results [Intermediate]{.level}
 
@@ -475,19 +457,24 @@ for r in csv.DictReader(open("premier-league-2017-18.csv")):
         addDirectedEdge(loser, winner, weight=abs(hg - ag))
 simplify()
 rankNodes(endorsements=True)
-for n in highest(points, 20): print(n.name, n.points, round(n.pagerank, 3), round(n.rank, 2))
+highest(points, 20) >> table(points, pagerank, rank)
 ```
 
-**How it works.** Each win becomes an edge from the loser to the
-winner, weighted by the goal margin: a loss is a vote for the team that
-beat you. `pagerank` passes those votes on, so a win over a team that
-wins a lot is worth more: Radicchi (2011) ranked a century of tennis
-players this way. `rankNodes(endorsements=True)` fits SpringRank
-instead, a ladder on which most edges point upwards. In a double round
-robin like this one everyone plays everyone, so points are already
-fair, and the three rankings mostly agree; they part where a team's
-points come from beating weak teams. Network rankings earn their keep
-when schedules are unbalanced: college leagues, tennis, international
+**How it works.** The 2017/18 Premier League, from the same Wyscout
+release. Each win becomes an edge from the loser to the winner, weighted
+by the goal margin: a loss is a vote for the team that beat you.
+`pagerank` passes those votes on, so a win over a team that wins a lot
+is worth more; Radicchi (2011) ranked a century of tennis players this
+way. `rankNodes(endorsements=True)` fits SpringRank instead, a ladder on
+which most edges point upwards. Manchester City (100 points) top all
+three. Below them the network disagrees with the points: Liverpool
+(75) rank above Tottenham (77) on both, for their heavy wins over good
+sides, and Chelsea's PageRank is low for 70 points, which came mostly
+from beating the bottom half. Burnley, seventh, have one of the lowest
+PageRanks, and West Bromwich, last, rank above them, lifted by wins at
+Manchester United and over Tottenham. In a double round robin everyone plays
+everyone, so points are fair; network rankings earn their keep when
+schedules are unbalanced: college leagues, tennis, international
 friendlies.
 
 **Pitfalls.** Draws make no edge here, so a team that draws a lot has
@@ -496,11 +483,12 @@ draw if draws matter in your sport.
 
 # Case study
 
-## Case study: did patient play create chances? [Intermediate]{.level}
+## Case study: did France need the ball? [Intermediate]{.level}
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 import numpy as np
+goals = [2, 1, 0, 4, 2, 1, 4]                 # France's goals in its seven matches
 passes, links, shots = [], [], []
 for k in range(1, 8):
     with scratch():
@@ -509,19 +497,24 @@ for k in range(1, 8):
         shots.append(len({e.possession for e in g.edges if e.end != "lost"}))
         simplify()
         links.append(len(g.edges))
-print("links and shots", round(np.corrcoef(links, shots)[0, 1], 2))
+print("passes", passes)
+print("passes and goals", round(np.corrcoef(passes, goals)[0, 1], 2))
+print("links and goals", round(np.corrcoef(links, goals)[0, 1], 2))
 print("passes and shots", round(np.corrcoef(passes, shots)[0, 1], 2))
 ```
 
-Clemente and colleagues' case study of Argentina at the 2014 World Cup
-found that matches with more links had *fewer* shots (r = −0.76 over 7
-matches): patient circulation, not volume of attempts. This simulated
-team was built the other way round. Its direct matches end more
-possessions early, often in a shot, and its patient matches pass more
-before losing the ball. The correlation over its 7 matches is again
-negative. With 7 matches, though, a correlation of that size can come
-from chance, and the book says so: one team's tournament suggests a
-hypothesis, and a league season of many teams tests it.
+Clemente and colleagues' case study of Argentina at 2014's World Cup
+found that matches with more links had *fewer* shots (r = −0.76 over
+seven matches) and read it as patient circulation against direct play.
+France in 2018 were the direct team. Their goalless draw with Denmark
+was their busiest passing match, and they scored four in the two
+matches with the fewest passes: against Argentina, on the counter
+through Mbappé, and in the final, with 184. Passes and goals correlate
+negatively, while passes and shot-ending possessions barely correlate
+at all. With seven matches, though, any of these could be chance; the
+book says so too. One team's tournament suggests a hypothesis, and a
+league season of many teams tests it: the Wyscout release holds five
+of them.
 
 # Capstone
 
@@ -532,11 +525,11 @@ an analyst does after a match: pick the match and the half, hide the
 minor links, click a player to see their passing, and read the team's
 numbers as they change. This recipe builds a small board:
 
-- the passing network on the pitch, positions sized by passes received;
+- the passing network on the pitch, players sized by passes received;
 - drop-downs for the match (or the whole tournament) and the half;
 - a slider for the fewest passes a link needs to be drawn;
-- click a position to show only its passes, with its numbers in the status bar;
-- a summary line: passes, links, density and centralization.
+- click a player to show only their passes, with their numbers in the status bar;
+- a summary line: passes, players, links and centralization.
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
@@ -546,14 +539,13 @@ for e in g.edges:
     games.setdefault(e.game, f"{e.game}: {e.opponent} ({e.stage})")
 passes = [(e.game, e.half, e.node1, e.node2) for e in g.edges]
 _ = remove(g.edges)
-addNodeField("received", INTEGER, 0)
 colorize(role)
 legendFor(role)
 g.nodes.labelvisible = True
 state = State(focus=None)
 
 def rebuild(*_):
-    remove(g.edges)
+    _ = remove(g.edges)
     pick = game_box.value
     k = None if pick == "all matches" else int(pick.split(":")[0])
     h = {"both halves": None, "first half": 1, "second half": 2}[half_box.value]
@@ -562,17 +554,17 @@ def rebuild(*_):
         if (k is None or gm == k) and (h is None or hf == h):
             counts[(a, b)] = counts.get((a, b), 0) + 1
     for (a, b), w in counts.items():
-        addDirectedEdge(a, b, weight=w)
-    for n in g.nodes:
-        n.received = int(sum(e.weight for e in n.getInEdges()))
-    resize(received, 14, 44)
+        addDirectedEdge(a, b, weight=w, color="60,60,60,110")
+    resize(instrength, 12, 44)
     resize(weight, 0.5, 9)
     redraw()
-    total = sum(counts.values())
-    summary.text = (f"{total} passes, {len(g.edges)} links, density {density():.2f}, "
-                    f"centralization {centralization(pagerank):.2f}")
+    played = [n for n in g.nodes if n.degree]
+    summary.text = (f"{sum(counts.values())} passes among {len(played)} players, {len(g.edges)} links, "
+                    f"centralization {centralization(instrength):.2f}")
 
 def redraw(*_):
+    for n in g.nodes:
+        n.visible = n.degree > 0
     for e in g.edges:
         e.visible = e.weight >= cutoff.value and (state.focus is None or state.focus in (e.node1, e.node2))
 
@@ -580,12 +572,11 @@ def focus(n):
     state.focus = None if state.focus is n else n
     redraw()
     if state.focus:
-        made = int(sum(e.weight for e in n.getOutEdges()))
-        StatusBar.setStatus(f"{n.name} ({n.role}): made {made}, received {n.received}")
+        StatusBar.setStatus(f"{n.name} ({n.role}): made {int(n.outstrength)}, received {int(n.instrength)}")
 
 game_box = Dropdown(["all matches"] + [games[k] for k in sorted(games)], label="match", onChange=rebuild)
 half_box = Dropdown(["both halves", "first half", "second half"], label="half", onChange=rebuild)
-cutoff = Slider(1, 40, 5, label="fewest passes per link", onChange=redraw)
+cutoff = Slider(1, 30, 3, label="fewest passes per link", onChange=redraw)
 summary = Label("")
 ui.dock(Panel("Match analysis", game_box, half_box, cutoff, summary, position="bottom"))
 graphevents.clickNode = focus
@@ -593,7 +584,7 @@ rebuild()
 center()
 ```
 
-![The match-analysis board: the final, second half](img/app-sports.png)
+![The match-analysis board, over the whole tournament](img/app-sports.png)
 
 **How it works.**
 
@@ -601,18 +592,19 @@ center()
   passer and receiver. `rebuild()` removes the drawn links and adds one
   weighted link per pair for the selected match and half, so the graph
   always shows exactly the selection.
-- **Drawing.** Positions keep the places from the positions table, on
-  `pitch.svg`. `resize` sizes nodes by passes received and links by
-  weight, and `redraw()` hides links under the slider's cutoff.
+- **Drawing.** Players keep the places from the players table, on
+  `pitch.svg`. `resize` sizes them by passes received and links by
+  weight, and `redraw()` hides players with no passes in the selection
+  and links under the slider's cutoff.
 - **Clicking.** `graphevents.clickNode = focus` shows only the clicked
-  position's links, and clicking it again shows them all.
+  player's links, and clicking again shows them all.
 - **The numbers.** The `Label` summarises the selection with the
   team-level measures of *Team shape, match by match*.
 
 **Variations.**
 
-- Add a drop-down to colour positions by `pagerank` or by the weighted
-  betweenness of *Who links the play?*.
-- Load two teams' logs and switch between them, or show the opponent's
-  network in a second tab with `newGraph`.
+- Add a drop-down to colour players by `pagerank` or `wbetweenness`.
+- Load the opponent's passes from the Wyscout release
+  (`make_sports.py` shows how) and show their network in a second tab
+  with `newGraph`.
 - `exportApp()` shares the board as a page.

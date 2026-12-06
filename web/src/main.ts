@@ -8,7 +8,7 @@ import { ClusterTool, type ClusterInfo } from "./cluster";
 import { Tour } from "./tour";
 import { AssistantLink } from "./assistant";
 import { AppChrome, regionHandles, type AppManifest } from "./app";
-import { ask, choose, pickFields } from "./dialog";
+import { ask, choose, pickFields, showCode } from "./dialog";
 import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
@@ -28,7 +28,7 @@ import sampleGdf from "../../gdfs/sample.gdf?raw";
 // the cookbooks' datasets (and the other example graphs), deployed beside the app
 // and fetched only when a recipe opens one: makeFromGDF("karate.gdf") just works
 const datasetUrls = import.meta.glob(
-  ["../../cookbooks/data/*.{gdf,csv,txt,md,mitab,gpml,pdb}", "../../gdfs/*.gdf", "!../../gdfs/sample.gdf"],
+  ["../../cookbooks/data/*.{gdf,csv,txt,md,mitab,gpml,pdb,svg}", "../../gdfs/*.gdf", "!../../gdfs/sample.gdf"],
   { query: "?url", import: "default", eager: true },
 ) as Record<string, string>;
 
@@ -981,6 +981,9 @@ function handle(m: FromWorker) {
       break;
     case "help":
       void openSide("help", m.topic);
+      break;
+    case "source":
+      showCode(m);
       break;
     case "graphs":
       renderGraphTabs(m.names, m.current);

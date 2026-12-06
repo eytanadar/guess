@@ -737,6 +737,10 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 /* modal ask dialog */
 .ask-dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); width: min(440px, calc(100vw - 32px)); padding: 14px 16px; }
 .ask-dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
+.code-dialog { width: min(860px, calc(100vw - 32px)); }
+.code-dialog-body { max-height: 65vh; overflow: auto; margin-bottom: 8px; }
+.code-dialog-body .help-code { white-space: pre; font-size: 12.5px; padding: 8px 10px; }
+.code-dialog-where { font-size: 11.5px; color: var(--muted); margin: 8px 0 2px; font-family: var(--mono); }
 .ask-dialog h3 { margin: 0 0 6px; font-size: 15px; }
 .pick-fields { width: min(520px, calc(100vw - 32px)); }
 .pick-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }

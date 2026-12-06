@@ -233,7 +233,10 @@ export class HelpPanel {
     const act = el("div", "help-actions");
     const ins = el("button", "", "Insert");
     ins.onclick = () => this.host.insert(`${c.name}(`);
-    act.append(ins);
+    const src = el("button", "", "Show source");
+    src.title = "Print this command's Python code in the console";
+    src.onclick = () => this.host.run(`showSource(${c.name})`);
+    act.append(ins, src);
     this.body.append(act);
     const related = idx.examples.filter((e) => new RegExp(`\\b${c.name}\\b`).test(e.code));
     if (related.length) {

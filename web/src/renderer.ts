@@ -395,6 +395,7 @@ export class Renderer {
   private edgeColorMode: "original" | "source" | "target" | "mixed" = "original";
   private textures = new Map<string, Texture>();
   private bgKey = "";
+  private bgRect: [number, number, number, number] | null = null;
   private anim: Anim | null = null;
   /** perpendicular offset (in multiples of CURVE_SPACING) for parallel edges */
   private curveOffset = new Map<number, number>();
@@ -782,6 +783,7 @@ export class Renderer {
     if (key !== this.bgKey) {
       this.bgKey = key;
       for (const c of this.backdrop.removeChildren()) c.destroy();
+      this.bgRect = null;
       if (ov.image) {
         const { url, x, y } = ov.image;
         loadTexture(url).then((tex) => {
@@ -789,6 +791,10 @@ export class Renderer {
           const sp = new Sprite(tex);
           sp.position.set(x, y);
           this.backdrop.addChild(sp);
+          this.bgRect = [x, y, x + tex.width, y + tex.height];
+          // the image arrives after a center() that fitted everything: fit again, with it
+          const f = this.fitted;
+          if (f && !f.nodes.length && !f.edges.length && performance.now() - f.at < 3000) this.center([], [], false);
           this.needsRender = true;
         }).catch((e) => console.warn("background image failed", e));
       }
@@ -1115,6 +1121,10 @@ export class Renderer {
         y0 = Math.min(y0, gd.y2 - 20); y1 = Math.max(y1, gd.y2 + 20);
       }
       if (this.guidesNote && this.guides.length) y1 += 50;
+      if (this.bgRect) {
+        x0 = Math.min(x0, this.bgRect[0]); y0 = Math.min(y0, this.bgRect[1]);
+        x1 = Math.max(x1, this.bgRect[2]); y1 = Math.max(y1, this.bgRect[3]);
+      }
       for (const d of this.drawings) {
         const [a, b, c, e] = drawingBox(d);
         x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, e);

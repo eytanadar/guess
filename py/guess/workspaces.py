@@ -49,6 +49,7 @@ def install(session):
         session.undo_stack.clear()
         session.redo_stack.clear()
         session._history_op = True     # switching isn't an undo step
+        session._prepare_fields(getattr(session, "_code_names", ()))   # pagerank etc. in the rest of the cell
         announce()
 
     session._switch_graph = switch_to

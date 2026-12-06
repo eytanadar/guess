@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (295)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (296)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -2792,6 +2792,16 @@ showChart(chart, title=None) shows an Altair chart in the dock (a cell
 whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
+
+### `showSource(obj, show=True)`
+
+showSource(command) shows the Python code of a GUESS command, and
+showSource(field) the code that computes a computed field such as
+showSource(pagerank) or showSource(betweenness), with the file and line it
+comes from, in a window with a Copy button (to start your own version).
+A short wrapper is followed into the helpers it calls. Many measures
+hand the work to igraph or networkx when they can: the code shows where,
+and a note says which library ran. show=false prints the code instead.
 
 ### `signedClusters(count=2, sign='sign', alpha=0.5, restarts=20, seed=0, name='signed_class')`
 

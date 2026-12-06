@@ -1,4 +1,5 @@
 // A modal dialog asking for one value (instead of the browser's prompt()).
+import { codeBlock } from "./help";
 
 /** When the dialog closes: remove it, give focus back to where it was, then call done. */
 function onClose(dlg: HTMLDialogElement, done: () => void) {
@@ -199,4 +200,54 @@ export function pickFields(opts: {
     dlg.showModal();
     ok.focus();
   });
+}
+
+/** Code to read (showSource): highlighted like the console, with a Copy button. */
+export function showCode(opts: { title: string; parts: { where: string; code: string }[]; note?: string }) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "ask-dialog code-dialog";
+  const h = document.createElement("h3");
+  h.textContent = opts.title;
+  const body = document.createElement("div");
+  body.className = "code-dialog-body";
+  for (const p of opts.parts) {
+    const where = document.createElement("div");
+    where.className = "code-dialog-where";
+    where.textContent = p.where;
+    body.append(where);
+    if (p.code) body.append(codeBlock(p.code));
+  }
+  dlg.append(h, body);
+  if (opts.note) {
+    const n = document.createElement("p");
+    n.textContent = opts.note;
+    dlg.append(n);
+  }
+  const actions = document.createElement("div");
+  actions.className = "ask-actions";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = "Copy";
+  copy.title = "Copy the code, to paste into the console and change";
+  copy.onclick = async () => {
+    const text = opts.parts.filter((p) => p.code).map((p) => `# ${p.where}\n${p.code}`).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Copy failed";
+    }
+    setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+  };
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "primary";
+  close.textContent = "Close";
+  close.onclick = () => dlg.close();
+  actions.append(copy, close);
+  dlg.append(actions);
+  document.body.append(dlg);
+  onClose(dlg, () => {});
+  dlg.showModal();
+  close.focus();
 }
