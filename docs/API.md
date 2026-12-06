@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (296)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (303)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -640,6 +640,19 @@ and a small app. Each step explains an idea and runs its code as a
 normal console cell. demo(9) starts at step 9; demo("advanced") at the
 first step of that level (basic, intermediate, advanced).
 
+### `densification(time, steps=20, show=True)`
+
+densification(year) asks whether a growing network gets denser: as
+it grows, edges e(t) ~ nodes(t)^a (Leskovec, Kleinberg & Faloutsos
+2005). `time` is an edge field (a number or date); the network at time t
+is the edges up to t and the nodes they touch, measured at `steps` times;
+repeated ties between the same two nodes count once.
+a = 1: mean degree stays the same as it grows (sparse, as most models
+assume); a > 1: it densifies (1.1-1.7 in citation, patent and
+collaboration networks); a = 2: a fixed share of all pairs (dense, as
+graphon models imply). Returns {"a", "points"} and, when show, draws
+the log-log line with its fit.
+
 ### `density()`
 
 The share of all possible node pairs that are linked: linked pairs
@@ -777,11 +790,14 @@ ergm("edges + nodematch(dept) + gwesp(0.5)") fits an exponential random
 graph model to the graph: how likely each tie is given the rest of the
 network and the nodes' fields. A positive estimate means networks with
 more of that statistic are more likely (homophily for nodematch,
-closure for gwesp). Terms: edges, mutual, triangle, ttriple, ctriple,
+closure for gwesp). Terms: edges, mutual, sender, receiver, triangle, ttriple, ctriple,
 kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay),
 gwidegree(decay), gwodegree(decay), degree(k), isolates,
 nodematch(field), nodecov(field), nodeicov(field), nodeocov(field),
 absdiff(field), nodefactor(field), named as in statnet's ergm.
+sender and receiver give each node (but the first) its own out-tie
+and in-tie effect, so "edges + sender + receiver + mutual" is Holland
+& Leinhardt's p1 model (directed networks, up to 200 nodes).
 estimate="MPLE" (pseudo-likelihood, fast; the exact MLE when no term
 depends on other ties) or "MLE" (MCMC, the default when one does).
 samples, interval and burnin tune the MCMC. The network is directed
@@ -799,6 +815,21 @@ partners (ESP) and geodesic distances, statistics the model wasn't
 fitted to. Each row gives the observed count, the simulated mean and
 middle 95%, and a p-value: small p (and observed outside the range)
 marks where the model misses. Returns the table.
+
+### `estimateGraphon(k=None, show=True)`
+
+estimateGraphon() estimates the graphon behind the graph by a
+simplified sort-and-smooth (Chan & Airoldi 2014): the nodes are put in
+order of degree (lowest first), the ordered adjacency matrix is cut
+into k x k equal blocks (k defaults to sqrt(n)/2, at least 2), and each
+block's density estimates W there. That works when nodes with
+different u have different expected degrees (W's row averages
+differ), the method's assumption. Returns the k x k matrix and stores
+each node's block in the node field `graphon_block`; show=true draws
+it as a matrix chart. As Crane (2018, chapter 6) stresses, graphon
+models imply dense graphs (a positive share of all pairs tied), which
+real large networks rarely are: use it for dense networks or for
+teaching. Edge direction, weights and repeats are ignored.
 
 ### `exclusivity(agent='agent', task='task', knowledge='knowledge', resource='resource', relation=None, count=10)`
 
@@ -970,6 +1001,19 @@ R0 = beta / gamma, plots observed vs fitted, and returns them
 (.beta .gamma .sigma .R0 .I0 .N .rmse .fitted). Note the rates are
 per day of a continuous model, not spread()'s chances per contact
 per step. A few seconds for a few hundred days (SNAP's sir.cpp).
+
+### `fitHollywood(edges=None)`
+
+fitHollywood() estimates the Hollywood model's alpha and theta by
+maximum likelihood (Crane 2018, eq. 9.13), treating the graph's edges
+as a sequence of interactions: every edge counts once, parallel edges
+included, a self-loop adds 2 to its node's degree, and only nodes with
+an edge count. The likelihood depends only on the number of nodes, of
+edges and of nodes of each degree. Returns a result with alpha, theta,
+loglik, vertices, edges and exponent (1 + alpha, the implied power-law
+degree exponent); fit.predictNew(m) gives the expected number of new
+nodes in the next m edges. edges= fits only those edges, e.g.
+fitHollywood(arrival <= 100).
 
 ### `fitNodesToLabels(seq=None, padding=4)`
 
@@ -1825,6 +1869,17 @@ fewer neighbours.) `born` gives each node's and edge's arrival step,
 so revealUpTo(step) replays the growth. Each step compares the new node
 with all earlier ones: 10,000 nodes take a few seconds.
 
+### `makeGraphon(n, W, seed=0, layout=True)`
+
+makeGraphon(200, W) replaces the graph with a W-random graph (Crane
+2018, chapter 6): each node i gets a latent u_i drawn uniformly from
+(0, 1), kept in the node field `latent_u`, and each pair i < j is
+joined with probability W(u_i, u_j). W is a function of two numbers,
+e.g. lambda x, y: x * y; a k x k matrix of probabilities, a step
+function on k equal blocks of (0, 1); or "ranked" (W = u v). Undirected,
+no self-loops. Graphon models give dense graphs (edges grow like n^2).
+estimateGraphon() estimates W back. layout=false skips the layout.
+
 ### `makeGrowingNetwork(n, m=2, gamma=1.0, a=1.0, extra=0.0, remove=0.0, seed=0, layout=True)`
 
 makeGrowingNetwork(n, m, gamma, a) grows an undirected network one node
@@ -1855,6 +1910,23 @@ plotScatter(degree, clustering). Fields: `module` (which 5-node module,
 0, 1, ...) and `level` (0 for outer nodes, 1 for a module's hub, 2 for
 the hub of 25, ..., levels for the main hub nd0). Drawn as the paper's
 nested squares. levels runs from 1 to 6 (15,625 nodes).
+
+### `makeHollywood(edges, alpha=0.5, theta=1.0, seed=0, layout=True)`
+
+makeHollywood(500, alpha=0.5, theta=1) replaces the graph with a
+network grown one edge (one interaction: a call, an email, a film) at a
+time by the Hollywood process (Crane & Dempsey 2018; Crane 2018,
+section 9.7). Each end of a new edge, sender then receiver, is an
+existing node i with probability proportional to degree_i - alpha, or a
+new node with probability proportional to theta + alpha * (nodes so
+far). Edges point from sender to receiver; repeated pairs stay as
+parallel edges and a node may meet itself. alpha (0 <= alpha < 1) sets
+the power-law degree tail, exponent 1 + alpha (sparse when alpha >
+1/2); theta (> -alpha) makes new nodes more common early on. The edge
+field `arrival` (1, 2, ...) is each edge's place in the sequence, so it can
+be replayed. fitHollywood() estimates alpha and theta back. (The
+book's finite-population regime, alpha < 0, isn't supported.)
+layout=false skips the layout.
 
 ### `makeKronecker(initiator, k=None, seed=0, directed=None, isolates=True, layout=True)`
 
@@ -2684,7 +2756,7 @@ largest first (.explain, .memberships, .features); colorize(rolx).
 Unlike roleClusters (GraphWave, hard clusters), roles are soft and
 described. Direction counts only for in/out degree.
 
-### `sampleGraph(n, method='forestfire', seed=0, name=None)`
+### `sampleGraph(n, method='forestfire', seed=0, name=None, seeds=None)`
 
 sampleGraph(100) opens a sample of about 100 nodes of the current
 graph in a new tab (keeping fields, positions and look; use() goes
@@ -2703,6 +2775,19 @@ degree, clustering and components. Methods (Leskovec & Faloutsos 2006):
                 (sparser than the original)
   "edges"       random edges and their ends, until about n nodes
                 (keeps only the chosen edges; favours hubs)
+and the schemes of survey and measurement studies (Crane 2018, ch. 3):
+  "snowball"    from `seeds` random people, ask each for their
+                contacts, then ask those, wave by wave, until about
+                n nodes; the last wave isn't asked, so ties among
+                its members are missing
+  "ego"         random egos, each with their contacts and the ties
+                among those (the ego networks a survey collects)
+  "traceroute"  shortest paths from `seeds` random sources to random
+                targets (as traceroute maps the Internet), keeping
+                only the edges on the paths; it makes even a random
+                graph's degrees look heavy-tailed
+seeds: the number of starting points for snowball and traceroute
+(default 1 and 3).
 
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
@@ -2757,6 +2842,15 @@ page (remember=true keeps it in this browser) and is blanked out
 wherever the code is shown or kept. With no key, it opens Edit →
 Settings to type it there instead. On the dev server, a key in .env
 (ANTHROPIC_API_KEY, OPENAI_API_KEY) is used without setting one.
+
+### `setTimeLimit(seconds=0)`
+
+setTimeLimit(30) stops any console run that takes longer than 30
+seconds, as if you had pressed Stop; setTimeLimit(0) (or no argument)
+removes the limit. Layouts stop where they are and keep their
+positions. Calls into compiled code (igraph, numpy, Graphviz) only
+notice the stop when they return. For one command, use
+`with timeLimit(10):` instead. This session only.
 
 ### `settings()`
 
@@ -3045,6 +3139,16 @@ that were). Each transition counts; node fields are read at the start
 of each. states: the saved states in time order (default: all, in the
 order saved). Terms and estimate= as in ergm. Returns the fit;
 simulateERGM(fit) draws the next step from the current graph.
+
+### `timeLimit(seconds)`
+
+with timeLimit(10): forceLayout() runs the block for at most 10
+seconds, then carries on after it: a layout keeps the positions it
+reached, a simulation or an ERGM fit stops where it is. Works in
+scripts too. Long-running commands notice the limit when they report
+progress, so a single call into compiled code (igraph, numpy,
+Graphviz) runs to its end first. setTimeLimit(s) limits every
+console run instead.
 
 ### `toDirected()`
 

@@ -1958,6 +1958,227 @@ towards the middle too, to about ±0.55. In directed data, `mode="in"`
 (the default) listens to the people one is tied from, and `weight=` makes
 heavy ties count more.
 
+# Samples and models
+
+Most networks are samples: of a population (who answered the survey),
+of interactions (the emails in the archive), or of routes (what
+traceroute saw). Crane's *Probabilistic Foundations of Statistical
+Network Analysis* (2018) argues that the sampling scheme and the model
+should be chosen together. The recipes here show why, and fit models
+built for the way network data arrives.
+
+## How you sample changes what you see [Intermediate]{.level}
+
+**You want** to know how much a sampled network can be trusted, by
+sampling a network you know in different ways.
+
+::: ingredients
+**Ingredients:** `makeSimpleRandom` · `sampleGraph` · `use`
+:::
+
+```python
+makeSimpleRandom(2000, 6000)
+home = graphNames()[0]
+rows = []
+for m in ["nodes", "edges", "snowball", "ego", "traceroute"]:
+    use(home)
+    _ = sampleGraph(300, m, seed=1)
+    ds = [n.degree for n in g.nodes]
+    rows.append({"method": m, "nodes": len(ds), "edges": len(g.edges), "mean degree": round(sum(ds) / len(ds), 2),
+                 "max degree": max(ds), "degree 1": f"{100 * sum(d == 1 for d in ds) / len(ds):.0f}%"})
+use(home)
+rows >> table
+```
+
+**How it works.** The network is a random graph: 2,000 nodes, 6,000
+edges, mean degree 6, and only 1.4 % of nodes with a single tie.
+`sampleGraph(300, method)` takes about 300 nodes five ways, each in its
+own tab:
+
+- `"nodes"`: random people and the ties among them, as a roster survey
+  of a subset sees.
+- `"edges"`: random ties and their ends, as a sample of calls or emails sees.
+- `"snowball"`: from one person, their contacts, then their contacts'
+  contacts; the last wave isn't asked, so its ties are missing.
+- `"ego"`: random people, each with their contacts and the ties among them.
+- `"traceroute"`: shortest paths from three sources to random targets,
+  as traceroute maps the Internet.
+
+No scheme recovers a mean degree of 6, and every one finds a network
+full of people with one tie (31–88 %, against 1.4 %). Traceroute is the
+famous case: its sample is almost a tree (309 edges among 301 nodes),
+with hubs near the sources, and Lakhina and colleagues (2003) showed
+that it makes even a random graph's degrees look heavy-tailed.
+
+**Pitfalls.** Statistics of a sample estimate the whole only when the
+model allows for how the sample was taken. A degree distribution from
+traceroute or an edge sample is a property of the sampling as much as
+of the network.
+
+## Is the network getting denser? [Intermediate]{.level}
+
+**You want** to know whether a growing network keeps the same mean
+degree (sparse) or gets denser as it grows, which decides which models
+can describe it.
+
+::: ingredients
+**Ingredients:** `newGraph` · `addUndirectedEdge` · `densification`
+:::
+
+```python
+import csv
+published = {r["Id"]: int(r["year"]) for r in csv.DictReader(open("vis-papers-nodes.csv"))}
+authors = {}
+for r in csv.DictReader(open("vis-paper-authors.csv")):
+    authors.setdefault(r["paper"], []).append(r["author"])
+newGraph("coauthors")
+addEdgeField("year", INTEGER, 0)
+for paper, names in authors.items():
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            addUndirectedEdge(addNode(a), addNode(b), year=published[paper])
+r = densification(year)
+```
+
+**How it works.** The co-authorships of the graph-drawing and network
+visualisation papers from the Text book, one edge per pair of authors
+per paper, dated by the paper's year. `densification(year)` measures
+the network at 20 times as it grows (the edges so far, counting a
+repeated collaboration once, and the authors they touch) and fits
+edges ~ nodes^a on log scales (Leskovec, Kleinberg and Faloutsos 2005).
+Here a = 1.22: each new author arrives with more co-authors than the
+last, within the 1.1–1.7 range found for citation and collaboration
+networks. a = 1 would mean a constant mean degree, and a = 2 a fixed
+share of all pairs, the dense regime that graphon models imply.
+
+**Pitfalls.** A sample that grows (more papers found by a search) also
+"densifies". The exponent describes the data as collected, and the
+search behind this dataset favoured well-cited papers.
+
+## Interactions as a sequence [Advanced]{.level}
+
+**You want** a model for a network that arrives one interaction at a
+time (calls, emails, co-authorships), and a forecast of how many new
+people the next interactions will bring.
+
+::: ingredients
+**Ingredients:** `addDirectedEdge` · `fitHollywood` · `predictNew`
+:::
+
+```python
+import csv
+published = {r["Id"]: int(r["year"]) for r in csv.DictReader(open("vis-papers-nodes.csv"))}
+authors = {}
+for r in csv.DictReader(open("vis-paper-authors.csv")):
+    authors.setdefault(r["paper"], []).append(r["author"])
+newGraph("coauthors")
+addEdgeField("year", INTEGER, 0)
+for paper in sorted(authors, key=lambda p: published[p]):
+    names = authors[paper]
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            addDirectedEdge(addNode(a), addNode(b), year=published[paper])
+fit = fitHollywood()
+early = fitHollywood(year <= 2015)
+later = len(year > 2015)
+print(round(early.predictNew(later)), "new authors expected after 2015;",
+      len(g.nodes) - early["vertices"], "arrived")
+```
+
+**How it works.** Crane and Dempsey's *Hollywood model* treats a network
+as a sequence of interactions: each end of the next one is someone seen
+before, in proportion to their degree − α, or someone new, in
+proportion to θ + α × the people so far. α sets the tail of the degree
+distribution (a power law with exponent 1 + α) and how fast new people
+keep coming. `fitHollywood()` finds the α and θ that make the observed
+degrees most likely. On these co-authorships α is 0: degrees have no
+power-law tail, and new authors arrive at a rate set by θ alone (947).
+`fit.predictNew(m)` forecasts the new people in the next m
+interactions. Fitted to the papers up to 2015, it expects 313 new
+authors in the 3,995 co-authorships after 2015; 1,092 arrived.
+
+**Pitfalls.**
+
+- The model assumes the order of interactions doesn't matter (edge
+  exchangeability). A field that grows, as this one did after 2015,
+  breaks that, and the forecast falls short by a factor of three. Check
+  a forecast against held-out time before trusting it.
+- A paper with five authors isn't ten separate pairs. Crane argues for
+  keeping such multiway interactions whole (a hyperedge per paper);
+  splitting them inflates repeat ties among the same people.
+
+## Senders, receivers and reciprocity (p1) [Advanced]{.level}
+
+**You want** to separate three reasons for a directed tie: some people
+send many ties, some receive many, and ties tend to be returned.
+
+::: ingredients
+**Ingredients:** `ergm` · `sender` · `receiver` · `mutual`
+:::
+
+```python
+makeFromGDF("adamic-glance.gdf")
+fit = ergm("edges + sender + receiver + mutual", estimate="MPLE")
+print({k: round(v, 2) for k, v in fit.coef.items() if not k.startswith(("sender", "receiver"))})
+for v, k in sorted(((v, k) for k, v in fit.coef.items() if k.startswith("receiver")), reverse=True)[:3]:
+    print(k, round(v, 2))
+```
+
+**How it works.** Holland and Leinhardt's p1 model gives each node a
+*sender* effect (how readily it sends ties) and a *receiver* effect (how
+readily it gets them), plus one *mutual* effect for returned ties. In
+`ergm`, `sender` and `receiver` add a coefficient for every node but
+the first. On the 40 political blogs, the mutual effect is 2.1: even
+allowing for who links a lot and who is linked to a lot, a link is
+about e^2.1 ≈ 8 times as likely to be returned. The blogs most readily
+linked to are Andrew Sullivan, Talking Points Memo and the Washington
+Monthly.
+
+**Pitfalls.** With `mutual` the model isn't dyad-independent, so MPLE is
+an approximation. The exact fit uses MCMC, which with 80 coefficients
+needs a longer chain than the default:
+`ergm("edges + sender + receiver + mutual", samples=2000, burnin=20000, interval=200)`
+gives edges −2.23 and mutual 1.99 here. Without `mutual`, MPLE is the
+exact maximum likelihood.
+
+## Block models and graphons [Advanced]{.level}
+
+**You want** to see the structure a dense network's ties come from:
+which kinds of nodes link to which, as a smooth or blocky surface.
+
+::: ingredients
+**Ingredients:** `makeGraphon` · `estimateGraphon` · `sbmClusters` · `compareClusters`
+:::
+
+```python
+makeGraphon(400, [[0.5, 0.1, 0.05], [0.1, 0.3, 0.02], [0.05, 0.02, 0.15]], seed=1)
+addNodeField("truth", INTEGER, 0)
+g.nodes.truth = lambda n: int(n.latent_u * 3)
+est = estimateGraphon(k=3)
+_ = sbmClusters(3)
+print(round(compareClusters(truth, graphon_block), 2), round(compareClusters(truth, sbm_class), 2))
+```
+
+**How it works.** A *graphon* W(u, v) is a recipe for a random network:
+each node draws a position u between 0 and 1, and each pair is linked
+with probability W(u, v). `makeGraphon` takes W as a function or, here,
+a step function: three groups with link probabilities 0.5, 0.3 and
+0.15 inside and less between, which makes it a stochastic block model.
+It stores each node's position in `latent_u`, so the true group is
+`int(latent_u * 3)`. `estimateGraphon(k)` estimates W back by sorting
+the nodes by degree and taking the density of each block of the sorted
+adjacency matrix (Chan and Airoldi's sort-and-smooth, simplified). It
+draws the estimate as a matrix: 0.51, 0.30 and 0.13 on the diagonal,
+close to the truth. Its blocks agree with the true groups at 0.85
+(normalised mutual information). `sbmClusters(3)`, which fits the block
+model directly, recovers them exactly (1.0).
+
+**Pitfalls.** Sorting by degree works only when the groups differ in
+degree; groups of equal degree but different partners need a block
+model. And graphon models make dense networks, where degree grows with
+size. Crane's book is a long argument that most real networks are
+sparse, so fit them to dense data, or use them to teach.
+
 # Case studies
 
 ## Case study: the karate club split [Intermediate]{.level}

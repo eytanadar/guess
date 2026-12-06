@@ -23,7 +23,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from .model import GuessError
+from .model import GuessError, check_time
 
 MAX_NODES = 3000
 
@@ -260,16 +260,17 @@ def parse(formula, graph, nodes, directed, values=None):
                     raise GuessError(f"can't read the term {ast.unparse(t)!r}")
         else:
             raise GuessError(f"can't read the term {ast.unparse(t)!r} (terms are joined with +)")
-        terms.append(_term(name, args, values, n, directed))
+        terms.append(_term(name, args, values, nodes, directed))
     return terms
 
 
-TERMS = ("edges, mutual, triangle, ttriple, ctriple, kstar(k), istar(k), ostar(k), gwesp(decay), "
+TERMS = ("edges, mutual, sender, receiver, triangle, ttriple, ctriple, kstar(k), istar(k), ostar(k), gwesp(decay), "
          "gwdegree(decay), gwidegree(decay), gwodegree(decay), degree(k), isolates, nodematch(field), "
          "nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), nodefactor(field)")
 
 
-def _term(name, args, values, n, directed):
+def _term(name, args, values, nodes, directed):
+    n = len(nodes)
     def need(count, what):
         if len(args) != count:
             raise GuessError(f"{name} takes {what}")
@@ -290,6 +291,22 @@ def _term(name, args, values, n, directed):
         need(0, "no arguments")
         only("directed")
         return Mutual(["mutual"])
+    if name in ("sender", "receiver"):
+        # Holland & Leinhardt's p1: one out-tie (sender) or in-tie (receiver) effect per node,
+        # the first node dropped for identifiability
+        need(0, "no arguments")
+        only("directed")
+        if n > 200:
+            # shortcut: dense n x n x (n-1) change statistics; switch to a sparse design if bigger p1 fits are needed
+            raise GuessError(f"{name} handles up to 200 nodes (this graph has {n})")
+        M = np.zeros((n, n, n - 1))
+        idx = np.arange(1, n)
+        if name == "sender":
+            M[idx, :, idx - 1] = 1
+        else:
+            M[:, idx, idx - 1] = 1
+        labels = [str(getattr(v, "name", v)) for v in nodes[1:]]
+        return Dyadic([f"{name}.{lab}" for lab in labels], M)
     if name == "triangle":
         need(0, "no arguments")
         return Triangle(["triangle"])
@@ -441,6 +458,8 @@ def simulate(problem, theta, steps, rng, start=None, every=0):
     pick = rng.random(steps)
     dyads = rng.integers(N, size=steps)
     for s in range(steps):
+        if s % 20000 == 0:
+            check_time()
         e = len(ties)
         if pick[s] < 0.5 and e:
             i, j = ties[int(u[s] * e) % e]
@@ -504,6 +523,7 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20):
     G = sample_stats(problems, theta, samples, interval, burnin, rng)
     inside = 0
     for it in range(1, maxit + 1):
+        check_time()
         sd = G.std(0)
         if np.any(sd == 0):
             raise GuessError("the simulated networks don't vary in some statistic: the model may be "
@@ -720,11 +740,14 @@ def install(session):
         graph model to the graph: how likely each tie is given the rest of the
         network and the nodes' fields. A positive estimate means networks with
         more of that statistic are more likely (homophily for nodematch,
-        closure for gwesp). Terms: edges, mutual, triangle, ttriple, ctriple,
+        closure for gwesp). Terms: edges, mutual, sender, receiver, triangle, ttriple, ctriple,
         kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay),
         gwidegree(decay), gwodegree(decay), degree(k), isolates,
         nodematch(field), nodecov(field), nodeicov(field), nodeocov(field),
         absdiff(field), nodefactor(field), named as in statnet's ergm.
+        sender and receiver give each node (but the first) its own out-tie
+        and in-tie effect, so "edges + sender + receiver + mutual" is Holland
+        & Leinhardt's p1 model (directed networks, up to 200 nodes).
         estimate="MPLE" (pseudo-likelihood, fast; the exact MLE when no term
         depends on other ties) or "MLE" (MCMC, the default when one does).
         samples, interval and burnin tune the MCMC. The network is directed

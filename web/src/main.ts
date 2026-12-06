@@ -714,6 +714,21 @@ function clearTimer(id: string) {
   }
 }
 
+/** setTimeLimit(seconds): press Stop for the user when a console run takes longer (0 = no limit) */
+let timeLimit = 0;
+async function timed(work: () => Promise<boolean>): Promise<boolean> {
+  if (interruptBuf) new Uint8Array(interruptBuf)[0] = 0;
+  let expired = false;
+  const timer = timeLimit && interruptBuf
+    ? setTimeout(() => { expired = true; new Uint8Array(interruptBuf)[0] = 2; }, timeLimit * 1000) : 0;
+  try {
+    return await work();
+  } finally {
+    clearTimeout(timer);
+    if (expired) term.note(`Stopped after ${timeLimit} s (setTimeLimit(${timeLimit}); setTimeLimit(0) removes the limit).`);
+  }
+}
+
 const term = new Console($("#console"), {
   aiReady: async () => (await keyStatus()) !== "no key set",
   ask: (req, ctx, signal) => askForCode({
@@ -721,8 +736,7 @@ const term = new Console($("#console"), {
     check: (code) => request((id) => ({ type: "ai", id, args: { do: "check", code } })),
   }, req, ctx, signal),
   run: async (code, cell, quiet) => {
-    if (interruptBuf) new Uint8Array(interruptBuf)[0] = 0;
-    const ok = await request<boolean>((id) => ({ type: "run", id, code, cell, quiet }));
+    const ok = await timed(() => request<boolean>((id) => ({ type: "run", id, code, cell, quiet })));
     scheduleAutosave();
     afterRun();
     return ok;
@@ -730,8 +744,7 @@ const term = new Console($("#console"), {
   completions: (text) => request((id) => ({ type: "completions", id, text })),
   liveSpots: (code, cell) => request((id) => ({ type: "liveSpots", id, cell, code })),
   replace: async (code, cell) => {
-    if (interruptBuf) new Uint8Array(interruptBuf)[0] = 0;
-    const ok = await request<boolean>((id) => ({ type: "replace", id, code, cell }));
+    const ok = await timed(() => request<boolean>((id) => ({ type: "replace", id, code, cell })));
     scheduleAutosave();
     afterRun();
     return ok;
@@ -984,6 +997,10 @@ function handle(m: FromWorker) {
       break;
     case "source":
       showCode(m);
+      break;
+    case "timeLimit":
+      timeLimit = m.seconds;
+      if (m.seconds && !interruptBuf) term.note("A time limit needs interrupts, which this page can't use (it isn't cross-origin isolated).");
       break;
     case "graphs":
       renderGraphTabs(m.names, m.current);

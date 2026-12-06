@@ -24,7 +24,8 @@ import traceback
 
 from . import colors, compiler, multiedges, runtime
 from . import colors as colors_mod
-from .model import (EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal, Node)
+from .model import (DEADLINE, EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal,
+                    Node, TimeLimitReached, check_time)
 from .visuals import ConvexHull
 from .groups import matrix_record
 from .messages import Message
@@ -185,6 +186,8 @@ class Session:
         mathtools.install(self)
         from . import sequences                        # event logs: flow centrality, pass motifs
         sequences.install(self)
+        from . import exchangeable                     # Hollywood model, graphons (Crane 2018)
+        exchangeable.install(self)
         layoutquality.install(self)
         bigangle.install(self)
         roles.install(self)
@@ -565,6 +568,9 @@ class Session:
             if "alt" not in self.ns and _ALT_USE.search(source):
                 from . import vlcharts
                 vlcharts.ensure_alt(self)
+            if self._run_depth <= 1:         # the outer run sets the clock; nested runs share it
+                limit = getattr(self, "time_limit", 0)
+                DEADLINE[0] = (time.monotonic() + limit, limit) if limit else None
             exec(code, self.ns)
             if self.log_lines is not None and interactive:
                 self.log_lines.append(ai_redact(source))
@@ -576,6 +582,8 @@ class Session:
             self.emit(self._error_message(e, _format_exception(e), filename))
         finally:
             sys.stdout, sys.stderr = old_out, old_err
+            if self._run_depth <= 1:
+                DEADLINE[0] = None
             self._restore_system()
             if self._run_depth <= 1:
                 try:
@@ -937,6 +945,8 @@ class Session:
             line = e.lineno
             col, end, plain = _syntax_where(e, source)
             summary = f"{'Syntax error' if type(e) is SyntaxError else 'Error'}: {plain}"
+        elif isinstance(e, TimeLimitReached):
+            summary = f"Stopped: {e}"
         elif isinstance(e, KeyboardInterrupt):
             summary = "Interrupted"
         else:
@@ -1500,6 +1510,7 @@ class Session:
         Long-running commands (iterative layouts, animations) call this so the
         display updates while they run.
         """
+        check_time()                     # setTimeLimit / timeLimit: long loops all tick
         if self.display_paused:
             return
         now = time.monotonic()
@@ -2499,6 +2510,8 @@ def _plain_error(e):
 def _format_exception(e):
     if isinstance(e, GuessError):
         return f"Error: {e}"
+    if isinstance(e, TimeLimitReached):
+        return f"Stopped: {e} (setTimeLimit(0) removes the limit)"
     if isinstance(e, KeyboardInterrupt):
         return "Interrupted"
     tb = e.__traceback__

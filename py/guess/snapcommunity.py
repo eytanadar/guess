@@ -237,28 +237,17 @@ def install(session):
         return GSet(members, f"local community of {', '.join(nodes[s]._name for s in start[:3])}"
                              f"{'…' if len(start) > 3 else ''}")
 
-    @cmd
-    def motifCensus(size=3, trials=20, seed=0, directed=None):
-        """motifCensus() counts every connected pattern of 3 nodes (size=4: of
-        4 nodes) in the network, as induced subgraphs, and compares each count
-        with `trials` randomised copies that keep every node's degree (edge
-        swaps): z = (count - random mean) / random sd. A large positive z
-        marks a motif, a pattern far more common than chance (Milo et al.
-        2002). Counting by igraph's RAND-ESU. Motif ids are igraph's
-        isomorphism classes; undirected patterns are named (open triad,
-        triangle; for 4 nodes star, path, tailed triangle, cycle, diamond,
-        clique). directed=None follows the graph; directed classes get no
-        names (see Graph.Isoclass in igraph). Pointing at a count shows the
-        nodes taking part in that pattern when there are at most 200,000
-        patterns. Returns a row per pattern."""
+    def census(size, trials, seed, directed, what):
+        """Counts of every connected size-node pattern (igraph isoclasses), and
+        the counts in `trials` degree-keeping rewirings."""
         from .igr import IG, need
-        ig = need("motifCensus")
+        ig = need(what)
         size = int(size)
-        if size not in (3, 4):
-            raise GuessError("motifCensus counts patterns of size 3 or 4")
         I = IG(g(), directed=directed)
+        if size not in ((3, 4) if I.directed else (3, 4, 5, 6)):
+            raise GuessError(f"{what} counts patterns of 3 to 6 nodes (directed: 3 or 4)")
         if len(I.nodes) < size:
-            raise GuessError(f"motifCensus(size={size}) needs at least {size} nodes")
+            raise GuessError(f"{what}(size={size}) needs at least {size} nodes")
         counts = I.G.motifs_randesu(size=size)
         rand = []
         rng = random.Random(seed)
@@ -272,9 +261,34 @@ def install(session):
         finally:
             ig.set_random_number_generator(random)
         classes = [c for c, x in enumerate(counts) if not (isinstance(x, float) and math.isnan(x))]
+        rows = []
+        for c in classes:
+            vals = [r[c] for r in rand]
+            mean = float(np.mean(vals)) if vals else None
+            sd = float(np.std(vals)) if vals else None
+            rows.append({"motif": c, "name": "" if I.directed else MOTIF_NAMES.get(size, {}).get(c, ""),
+                         "count": int(counts[c]), "random": mean, "sd": sd,
+                         "z": (counts[c] - mean) / sd if sd else None})
+        return I, ig, size, rows
+
+    @cmd
+    def motifCensus(size=3, trials=20, seed=0, directed=None):
+        """motifCensus() counts every connected pattern of 3 nodes (size=4: of
+        4 nodes; up to 6 in undirected networks) in the network, as induced
+        subgraphs, and compares each count with `trials` randomised copies that
+        keep every node's degree (edge swaps): z = (count - random mean) /
+        random sd. A large positive z marks a motif, a pattern far more common
+        than chance (Milo et al. 2002). Counting by igraph's RAND-ESU. Motif
+        ids are igraph's isomorphism classes; undirected patterns are named
+        (open triad, triangle; for 4 nodes star, path, tailed triangle, cycle,
+        diamond, clique). directed=None follows the graph. showMotifs() draws
+        every pattern with its count. Pointing at a count shows the nodes
+        taking part in that pattern when there are at most 200,000 patterns.
+        Returns a row per pattern."""
+        I, _ig, size, rows = census(size, trials, seed, directed, "motifCensus")
         # which nodes take part in each class (only if enumerating them is cheap)
         part = None
-        if sum(counts[c] for c in classes) <= LINK_LIMIT:
+        if sum(r["count"] for r in rows) <= LINK_LIMIT:
             nbrs = [set() for _ in I.nodes]
             for a, b in I.G.get_edgelist():
                 nbrs[a].add(b)
@@ -282,26 +296,66 @@ def install(session):
             part = defaultdict(set)
             for sub in esu(nbrs, size):
                 part[I.G.isoclass(sub)].update(sub)
-        rows = []
-        for c in classes:
-            vals = [r[c] for r in rand]
-            mean = float(np.mean(vals)) if vals else None
-            sd = float(np.std(vals)) if vals else None
-            z = (counts[c] - mean) / sd if sd else None
-            who = [I.nodes[i] for i in sorted(part.get(c, ()))] if part is not None else []
-            rows.append({"motif": c, "name": "" if I.directed else MOTIF_NAMES[size].get(c, ""),
-                         "count": int(counts[c]), "random": mean, "sd": sd, "z": z,
-                         "_links": {"count": who} if who else {}})
+        for r in rows:
+            who = [I.nodes[i] for i in sorted(part.get(r["motif"], ()))] if part is not None else []
+            r["_links"] = {"count": who} if who else {}
         shown = [r for r in rows if r["count"] or (r["random"] or 0) > 0]
         fmt = lambda x, f: "—" if x is None else format(x, f)
         session.say_table(["motif", "name", "count", "random", "sd", "z"],
                           [[r["motif"], r["name"], (str(r["count"]), r["_links"]["count"]) if r["_links"] else r["count"],
                             fmt(r["random"], ".1f"), fmt(r["sd"], ".1f"), fmt(r["z"], ".2f")] for r in shown],
-                          ann=f"{'directed' if I.directed else 'undirected'} {size}-node motifs vs {len(rand)} rewirings")
+                          ann=f"{'directed' if I.directed else 'undirected'} {size}-node motifs vs "
+                              f"{int(trials)} rewirings")
         if part is None:
             print("  (too many patterns to link counts to their nodes)")
         if I.directed:
-            print("  motif ids are igraph isoclasses: Graph.Isoclass(size, id, directed=True) draws one")
+            print("  motif ids are igraph isoclasses: showMotifs() draws them")
+        return rows
+
+    @cmd
+    def showMotifs(size=3, trials=0, seed=0, directed=None, name=None):
+        """showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
+        undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
+        each labelled with how often it occurs in the network as an induced
+        subgraph (igraph's RAND-ESU), and its name when it has one. trials=20
+        adds each count's z-score against that many degree-keeping rewirings
+        (as motifCensus does), and colours the patterns by it: red far more
+        common than chance, blue far rarer. Patterns are in igraph's
+        isomorphism-class order, so grids of different networks line up. The
+        nodes of each pattern carry `motif` (its id), `count` and `z`. use()
+        goes back. Returns the rows, as motifCensus does."""
+        I, ig, size, rows = census(size, trials, seed, directed, "showMotifs")
+        came = session.workspaces["current"]
+        session.ns["newGraph"](str(name) if name else f"{size}-node motifs of {came}")
+        gr = session.graph
+        gr.addNodeField("motif", "INTEGER", None)
+        gr.addNodeField("count", "INTEGER", None)
+        gr.addNodeField("z", "DOUBLE", None)
+        cols = max(1, min(len(rows), round(math.sqrt(len(rows) * 1.6))))
+        cell, r0 = 150.0, 36.0
+        draw = session.ns["drawText"]
+        for k, row in enumerate(rows):
+            cx, cy = (k % cols) * cell, (k // cols) * (cell + 20)
+            P = ig.Graph.Isoclass(size, row["motif"], directed=I.directed)
+            nodes = []
+            for i in range(size):
+                a = -math.pi / 2 + 2 * math.pi * i / size
+                n = gr.addNode(f"m{row['motif']}.{i}")
+                n.x, n.y = cx + r0 * math.cos(a) - 5, cy + r0 * math.sin(a) - 5
+                n.width = n.height = 10.0
+                n.motif, n.count, n.z = row["motif"], row["count"], row["z"]
+                n.labelvisible = False
+                nodes.append(n)
+            for a, b in P.get_edgelist():
+                gr.addEdge(nodes[a], nodes[b], I.directed)
+            label = f"{row['count']:,}" + (f"  z {row['z']:.1f}" if row["z"] is not None else "")
+            draw(cx, cy + r0 + 24, label, size=13)
+            if row["name"]:
+                draw(cx, cy + r0 + 40, row["name"], size=10)
+        if trials:
+            session.ns["colorize"](session.graph.node_schema["z"], "blue", "220,220,220", "red")
+        session.ns["center"]()
+        session._go_back(f"now in graph '{session.workspaces['current']}' ({len(rows)} patterns of {came}); ", came)
         return rows
 
     @cmd

@@ -5,7 +5,7 @@ import os
 import random
 
 from . import colors, formats, gdf, gexf
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, as_field, elements_of, group_by, natural_key, sort_by
+from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, group_by, natural_key, sort_by
 
 
 def install(session):
@@ -994,6 +994,53 @@ def install(session):
                 print(f"# {p['where']}\n{p['code']}")
             if note:
                 print(f"# {note}")
+
+    @cmd
+    def setTimeLimit(seconds=0):
+        """setTimeLimit(30) stops any console run that takes longer than 30
+        seconds, as if you had pressed Stop; setTimeLimit(0) (or no argument)
+        removes the limit. Layouts stop where they are and keep their
+        positions. Calls into compiled code (igraph, numpy, Graphviz) only
+        notice the stop when they return. For one command, use
+        `with timeLimit(10):` instead. This session only."""
+        s = float(seconds or 0)
+        if s < 0:
+            raise GuessError("setTimeLimit: seconds can't be negative")
+        session.time_limit = s
+        session.emit({"type": "timeLimit", "seconds": s})
+        print(f"console runs stop after {s:g} s" if s else "no time limit")
+
+    class _TimeLimit:
+        def __init__(self, seconds):
+            self.seconds = float(seconds)
+
+        def __enter__(self):
+            import time
+            self.outer = DEADLINE[0]
+            self.mine = (time.monotonic() + self.seconds, self.seconds)
+            if self.outer is None or self.mine[0] < self.outer[0]:
+                DEADLINE[0] = self.mine
+            return self
+
+        def __exit__(self, kind, err, tb):
+            DEADLINE[0] = self.outer
+            if isinstance(err, TimeLimitReached) and getattr(err, "limit", None) is self.mine:
+                print(f"stopped after {self.seconds:g} s (timeLimit); carrying on")
+                return True
+            return False
+
+    @cmd
+    def timeLimit(seconds):
+        """with timeLimit(10): forceLayout() runs the block for at most 10
+        seconds, then carries on after it: a layout keeps the positions it
+        reached, a simulation or an ERGM fit stops where it is. Works in
+        scripts too. Long-running commands notice the limit when they report
+        progress, so a single call into compiled code (igraph, numpy,
+        Graphviz) runs to its end first. setTimeLimit(s) limits every
+        console run instead."""
+        if float(seconds) <= 0:
+            raise GuessError("timeLimit: seconds should be more than 0")
+        return _TimeLimit(seconds)
 
     # Java-style booleans used throughout the original GUESS scripts
     session._bind("true", True, kind="command")

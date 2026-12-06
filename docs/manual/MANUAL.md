@@ -1050,6 +1050,14 @@ A layout command moves the nodes. Layouts animate while they run, and the
 *Stop* button or **Esc** stops them where they are. They're all under the
 *Layout* menu too, and every layout is one step for undo.
 
+To stop without being there, set a time limit. `with timeLimit(10): forceAtlas2Layout()`
+runs the layout for at most 10 seconds and carries on with the rest of the
+script, keeping the positions it reached; it works the same for simulations and
+ERGM fits, and in scripts. `setTimeLimit(30)` stops every console run that
+takes longer than 30 seconds, as if you had pressed *Stop*, and
+`setTimeLimit(0)` removes it. A single call into compiled code (igraph, numpy,
+Graphviz) runs to its end before either notices.
+
 The spring layouts (`forceAtlas2Layout`, `frLayout`, `springLayout`,
 `weightedSpringLayout`, `physicsLayout`) can also keep running while you
 work, as in Gephi: add `continuous=true`, or tick *Layout → Run continuously
@@ -1916,6 +1924,32 @@ modularity(block, resolution=1.5)        # resolution as in louvainClusters
 makeFromGDF("sample.gdf")
 ```
 
+**Exchangeable models** (Crane, *Probabilistic Foundations of Statistical
+Network Analysis*, 2018). `makeHollywood(edges, alpha, theta)` grows a
+network one interaction at a time: each end of a new edge is an old node in
+proportion to degree - alpha, or a new one in proportion to theta + alpha
+times the nodes so far. Edges are directed, repeats stay as parallel edges,
+and the edge field `arrival` replays the sequence; the degrees get a power-law
+tail with exponent 1 + alpha (0 <= alpha < 1; the finite-population
+alpha < 0 isn't supported). `fitHollywood()` estimates alpha and theta from
+the edges by maximum likelihood, and `fit.predictNew(m)` gives the expected
+number of new nodes in the next m edges. `makeGraphon(n, W)` makes a
+W-random graph: each node draws `latent_u` uniformly from (0, 1) and each
+pair is tied with probability W(u, v), W a function, a k x k matrix (equal
+blocks) or `"ranked"` (u v). `estimateGraphon(k)` estimates W back by sorting
+the nodes by degree and taking block densities (Chan & Airoldi's
+sort-and-smooth, simplified), storing `graphon_block`. Graphon models make
+dense graphs, so use it on dense networks or for teaching:
+
+```python
+makeHollywood(2000, alpha=0.6, theta=2)
+f = fitHollywood()                        # alpha near 0.6
+f.predictNew(100)                         # new nodes expected in 100 more edges
+makeGraphon(300, [[0.6, 0.1], [0.1, 0.2]])
+estimateGraphon(k=2)                      # roughly the matrix back
+makeFromGDF("sample.gdf")
+```
+
 ## 7.7 Structure, mixing and comparing partitions
 
 These commands return sets you can colour, hide or show, or a single number:
@@ -1950,7 +1984,10 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 `kstar(k)`, `istar(k)`, `ostar(k)`, `gwesp(decay)`, `gwdegree(decay)`,
 `gwidegree`, `gwodegree`, `degree(k)`, `isolates`, `nodematch(field)`,
 `nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)` and
-`nodefactor(field)`. When no term depends on other ties the fit is an exact
+`nodefactor(field)`. `sender` and `receiver` give every node but the first
+its own out-tie and in-tie effect, so `"edges + sender + receiver + mutual"`
+is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes;
+coefficients `sender.<node>`, `receiver.<node>`). When no term depends on other ties the fit is an exact
 logistic regression; otherwise it's by MCMC maximum likelihood
 (`estimate="MPLE"` for the faster pseudo-likelihood). `ergmGOF(fit)`
 compares networks simulated from the model with the real one on degrees,
@@ -2507,7 +2544,12 @@ Leskovec et al.; BSD licence), ported to Python:
   states: births, deaths, merges and splits, with a stable id in
   `community_track`.
 - `makeForestFire(n)`: the forest fire model of growing networks;
-  `sampleGraph(n, method=)` opens a sample of a large graph in a new tab;
+  `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
+  (forest fire, random walk, nodes, edges, and the survey schemes
+  `"snowball"`, `"ego"` and `"traceroute"`, which show how the way a network
+  is sampled shapes what it seems to be, after Crane 2018, ch. 3);
+  `densification(year)` fits edges ~ nodes^a as a timestamped network grows
+  (a = 1: constant mean degree, a > 1: densifying, a = 2: dense);
   `inferNetwork(cascades)` infers who infected whom from infection times
   alone (NetInf, or `model="netrate"` for transmission rates), in a new tab.
 - `kronFit()` and `magFit()` fit a Kronecker graph or a Multiplicative

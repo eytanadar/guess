@@ -46,7 +46,7 @@ FIXED = {
     "changePoints.method": ["cusum", "shewhart"],
     "composeNetworks.weight": ["count", "binary"],
     "localCommunity.motif": ["triangle"],
-    "sampleGraph.method": ["forestfire", "randomwalk", "nodes", "edges"],
+    "sampleGraph.method": ["forestfire", "randomwalk", "nodes", "edges", "snowball", "ego", "traceroute"],
     "inferNetwork.model": ["netinf", "netrate"],
     "inferNetwork.delay": ["exponential", "powerlaw", "rayleigh"],
     "signedTriads.test": ["auto", "balance", "status"],

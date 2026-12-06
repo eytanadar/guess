@@ -48,7 +48,7 @@ def test_every_term_agrees_with_itself(directed):
         A = A + A.T
     common = "edges + nodematch(c) + nodecov(x) + absdiff(x) + nodefactor(c) + triangle"
     extra = (" + mutual + ttriple + ctriple + istar(2) + ostar(3) + gwidegree(0.7) + gwodegree(0.3)"
-             " + nodeicov(x) + nodeocov(x)") if directed else \
+             " + nodeicov(x) + nodeocov(x) + sender + receiver") if directed else \
         " + kstar(2) + kstar(3) + gwesp(0.5) + gwesp(1.2) + gwdegree(0.4) + degree(2) + isolates"
     p = Problem(A, np.ones_like(A, bool), parse(common + extra, _G(n, rng), list(range(n)), directed), directed)
     D = p.change_all(A)

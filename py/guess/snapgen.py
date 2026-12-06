@@ -25,7 +25,7 @@ import random
 import numpy as np
 
 from . import persist
-from .model import DOUBLE, INT, Field, GuessError, Node, scatter_position
+from .model import DOUBLE, EDGE, INT, Field, GuessError, Node, as_field, scatter_position
 
 EPS = 1e-64           # SNAP's probability of an infection with no known parent
 
@@ -249,7 +249,7 @@ def install(session):
                 "components": nx.number_connected_components(G)}
 
     @cmd
-    def sampleGraph(n, method="forestfire", seed=0, name=None):
+    def sampleGraph(n, method="forestfire", seed=0, name=None, seeds=None):
         """sampleGraph(100) opens a sample of about 100 nodes of the current
         graph in a new tab (keeping fields, positions and look; use() goes
         back) and shows how it compares with the whole: nodes, edges, mean
@@ -266,21 +266,38 @@ def install(session):
           "nodes"       n nodes chosen at random and the edges among them
                         (sparser than the original)
           "edges"       random edges and their ends, until about n nodes
-                        (keeps only the chosen edges; favours hubs)"""
+                        (keeps only the chosen edges; favours hubs)
+        and the schemes of survey and measurement studies (Crane 2018, ch. 3):
+          "snowball"    from `seeds` random people, ask each for their
+                        contacts, then ask those, wave by wave, until about
+                        n nodes; the last wave isn't asked, so ties among
+                        its members are missing
+          "ego"         random egos, each with their contacts and the ties
+                        among those (the ego networks a survey collects)
+          "traceroute"  shortest paths from `seeds` random sources to random
+                        targets (as traceroute maps the Internet), keeping
+                        only the edges on the paths; it makes even a random
+                        graph's degrees look heavy-tailed
+        seeds: the number of starting points for snowball and traceroute
+        (default 1 and 3)."""
         gr = session.graph
         nodes = gr._nodes_list()
         n = int(n)
         if not 0 < n <= len(nodes):
             raise GuessError(f"sampleGraph: n should be between 1 and the number of nodes ({len(nodes)})")
-        if method not in ("forestfire", "randomwalk", "nodes", "edges"):
-            raise GuessError('sampleGraph: method should be "forestfire", "randomwalk", "nodes" or "edges"')
+        methods = ("forestfire", "randomwalk", "nodes", "edges", "snowball", "ego", "traceroute")
+        if method not in methods:
+            raise GuessError(f"sampleGraph: method should be one of {', '.join(map(repr, methods))}")
         rnd = random.Random(seed)
         all_edges = [e for e in gr._edges_list()]
         nbrs = {v._id: [] for v in nodes}
+        via = {v._id: {} for v in nodes}         # neighbour -> an edge id joining them
         for e in all_edges:
             if e._n1 is not e._n2:
                 nbrs[e._n1._id].append(e._n2._id)
                 nbrs[e._n2._id].append(e._n1._id)
+                via[e._n1._id].setdefault(e._n2._id, e._id)
+                via[e._n2._id].setdefault(e._n1._id, e._id)
         ids = [v._id for v in nodes]
         eids = None
         if method == "nodes":
@@ -316,6 +333,52 @@ def install(session):
                             picked.add(u)
                             nxt.append(u)
                     burning = nxt
+        elif method == "snowball":
+            picked, asked = set(), set()
+            while len(picked) < n:
+                wave = rnd.sample([i for i in ids if i not in picked], min(int(seeds or 1), n - len(picked)))
+                picked.update(wave)
+                while wave and len(picked) < n:
+                    asked.update(wave)
+                    nxt = sorted({u for v in wave for u in nbrs[v]} - picked)
+                    rnd.shuffle(nxt)
+                    nxt = nxt[:n - len(picked)]          # the last wave is cut at random
+                    picked.update(nxt)
+                    wave = nxt
+            eids = {e._id for e in all_edges if e._n1._id in picked and e._n2._id in picked
+                    and (e._n1._id in asked or e._n2._id in asked)}
+        elif method == "ego":
+            picked, eids = set(), set()
+            egos = ids[:]
+            rnd.shuffle(egos)
+            for ego in egos:
+                if len(picked) >= n:
+                    break
+                net = {ego, *nbrs[ego]}
+                picked |= net
+                eids.update(e._id for e in all_edges if e._n1._id in net and e._n2._id in net)
+        elif method == "traceroute":
+            from collections import deque
+            picked, eids = set(), set()
+            sources = rnd.sample(ids, min(int(seeds or 3), len(ids)))
+            for _ in range(50 * n):
+                if len(picked) >= n:
+                    break
+                s, t = rnd.choice(sources), rnd.choice(ids)
+                prev, q = {s: None}, deque([s])
+                while q and t not in prev:             # BFS: one shortest path, as a route table gives
+                    v = q.popleft()
+                    for u in nbrs[v]:
+                        if u not in prev:
+                            prev[u] = v
+                            q.append(u)
+                if t not in prev:
+                    continue
+                picked.add(t)
+                while prev[t] is not None:
+                    eids.add(via[prev[t]][t])
+                    t = prev[t]
+                    picked.add(t)
         else:
             picked = set()
             while len(picked) < n:
@@ -342,6 +405,47 @@ def install(session):
         from .outformats import Formatted, to_format
         rows = [{"measure": k, "original": before[k], "sample": after[k]} for k in before]
         return Formatted(rows, to_format(session, "table"))
+
+    @cmd
+    def densification(time, steps=20, show=True):
+        """densification(year) asks whether a growing network gets denser: as
+        it grows, edges e(t) ~ nodes(t)^a (Leskovec, Kleinberg & Faloutsos
+        2005). `time` is an edge field (a number or date); the network at time t
+        is the edges up to t and the nodes they touch, measured at `steps` times;
+        repeated ties between the same two nodes count once.
+        a = 1: mean degree stays the same as it grows (sparse, as most models
+        assume); a > 1: it densifies (1.1-1.7 in citation, patent and
+        collaboration networks); a = 2: a fixed share of all pairs (dense, as
+        graphon models imply). Returns {"a", "points"} and, when show, draws
+        the log-log line with its fit."""
+        import numpy as np
+        f = as_field(session.graph, time, "densification's time", (EDGE,))
+        timed = sorted(((f.get(e), e) for e in session.graph._edges_list() if f.get(e) not in (None, "")),
+                       key=lambda p: p[0])
+        if len(timed) < 3:
+            raise GuessError(f"densification: too few edges with a {f.name}")
+        times = sorted({tv for tv, _e in timed})
+        marks = [times[round(i * (len(times) - 1) / max(1, int(steps) - 1))] for i in range(int(steps))]
+        points, seen, pairs, k = [], set(), set(), 0
+        for m in sorted(set(marks)):
+            while k < len(timed) and timed[k][0] <= m:
+                e = timed[k][1]
+                seen.update((e._n1._id, e._n2._id))
+                pairs.add(frozenset((e._n1._id, e._n2._id)))   # a repeated tie is no new edge
+                k += 1
+            points.append((len(seen), len(pairs)))
+        x, y = np.log([p[0] for p in points]), np.log([p[1] for p in points])
+        if len(set(x.tolist())) < 2:
+            raise GuessError("densification: the network doesn't grow over these times")
+        a, c = np.polyfit(x, y, 1)
+        a = round(float(a), 3)
+        print(f"edges grow as nodes^{a} ({'densifying' if a > 1.05 else 'constant mean degree' if a > 0.95 else 'sparsifying'};"
+              f" {points[0][0]} -> {points[-1][0]} nodes, {points[0][1]} -> {points[-1][1]} edges)")
+        if show:
+            fit = [(nn, float(np.exp(c)) * nn ** a) for nn, _ in points]
+            session.ns["plotLine"]({"network": points, f"fit: nodes^{a}": fit}, title="Densification",
+                                   xlabel="nodes", ylabel="edges", log=True, dots=True, dashed=[f"fit: nodes^{a}"])
+        return {"a": a, "points": points}
 
     # ---- network inference ---------------------------------------------------------
     def node_key(x):

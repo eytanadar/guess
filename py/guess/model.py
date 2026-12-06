@@ -4,6 +4,7 @@ Mirrors the semantics of com/hp/hpl/guess/{Graph,Node,Edge,Field}.java, with
 field storage held in plain Python dicts instead of HSQLDB.
 """
 import operator
+import time as _time
 import re
 
 from . import colors
@@ -112,6 +113,23 @@ def coerce(ftype, value):
 
 class GuessError(Exception):
     """User-facing error raised by GUESS operations."""
+
+
+class TimeLimitReached(KeyboardInterrupt):
+    """A run went past setTimeLimit() or timeLimit(): stops it like the Stop button."""
+
+
+DEADLINE = [None]       # time.monotonic() after which long loops stop (setTimeLimit / timeLimit)
+
+
+def check_time():
+    """Long loops call this: past the deadline, stop as Stop would (layouts keep their positions)."""
+    d = DEADLINE[0]
+    if d is not None and _time.monotonic() > d[0]:
+        DEADLINE[0] = None
+        err = TimeLimitReached(f"time limit of {d[1]:g} s")
+        err.limit = d                    # which limit fired: a timeLimit() block catches only its own
+        raise err
 
 
 # --------------------------------------------------------------------------

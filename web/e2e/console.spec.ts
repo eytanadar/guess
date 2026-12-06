@@ -143,6 +143,18 @@ test("Stop interrupts a runaway command", async ({ page }) => {
   await expect(page.locator(".cell.running")).toHaveCount(0);
 });
 
+test("setTimeLimit stops a runaway command by itself", async ({ page }) => {
+  await boot(page);
+  await run(page, "setTimeLimit(1)");
+  await type(page, "while True: pass");             // plain Python: only the app's timer can stop it
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".cell.running")).toHaveCount(0, { timeout: 20000 });
+  await expect(page.locator(".console-out")).toContainText("Stopped after 1 s");
+  await run(page, "setTimeLimit(0)");
+  await run(page, "print('free again')");
+  await expect(page.locator(".cell").last()).toContainText("free again");
+});
+
 test("the cookbooks' datasets are there by name, fetched on first use", async ({ page }) => {
   await boot(page);
   const cells = page.locator(".cell");
