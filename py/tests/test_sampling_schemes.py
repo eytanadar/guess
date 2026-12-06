@@ -75,7 +75,8 @@ def test_show_motifs_draws_every_pattern_with_its_count():
     assert counts == {"open triad (path)": 393, "triangle": 45}       # sum C(d,2) - 3 triangles = 528 - 135
     assert s.workspaces["current"].startswith("3-node motifs of")
     assert len(s.graph._nodes_list()) == 6 and len(s.graph._edges_list()) == 5   # a path (2 edges) and a triangle (3)
-    texts = [d for d in s.view.drawings if d.get("type") == "text"]
-    assert {"393", "45"} <= {d["text"] for d in texts}
-    rows = _val(s, 'use(graphNames()[1])\nshowMotifs(5)')
+    texts = [d for d in s.view.drawings if d.get("k") == "text"]
+    assert {"393", "45"} <= {d["t"] for d in texts}
+    assert s.run("use(graphNames()[1])")
+    rows = _val(s, "showMotifs(5)")
     assert len(rows) == 21                                           # connected 5-node graphs
