@@ -20,6 +20,108 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") 
   return e;
 };
 
+export interface DocBlock { kind: "p" | "param" | "pre" | "defs"; text: string; name?: string; items?: [string, string][] }
+
+/** A docstring as paragraphs. Docstrings are wrapped at about 75 columns, so a
+ *  paragraph's lines are joined to rewrap at the width they're shown at. A new
+ *  paragraph starts at a blank line, a bullet, or a parameter's description
+ *  ("weights= ...", "apply=false ...": a name from the signature followed by =);
+ *  indented lines (option lists, examples) are kept as preformatted blocks. */
+export function docBlocks(doc: string, sig = ""): DocBlock[] {
+  const params = new Set([...(sig.match(/\(([\s\S]*)\)/)?.[1] ?? "").matchAll(/(?:^|,)\s*\**(\w+)/g)].map((m) => m[1]));
+  const out: DocBlock[] = [];
+  let cur: DocBlock | null = null;
+  const pre: string[] = [];
+  const flushPre = () => {
+    if (!pre.length) return;
+    const cut = Math.min(...pre.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length));
+    const lines = pre.map((l) => l.slice(cut));
+    const text = lines.join("\n").replace(/\s+$/, "");
+    pre.length = 0;
+    // an option list: `"name"   what it does` lines, with deeper-indented continuations
+    const heads = lines.filter((l) => l.trim() && !/^\s/.test(l));
+    if (heads.length > 1 && heads.every((l) => /^\S.*?\s{2,}\S/.test(l))) {
+      const items: [string, string][] = [];
+      for (const l of lines) {
+        if (!l.trim()) continue;
+        const m = l.match(/^(\S.*?)\s{2,}(\S.*)$/);
+        if (m && !/^\s/.test(l)) items.push([m[1], m[2]]);
+        else if (items.length) items[items.length - 1][1] += " " + l.trim();
+      }
+      out.push({ kind: "defs", text, items });
+    } else {
+      out.push({ kind: "pre", text });
+    }
+  };
+  for (const line of doc.split("\n")) {
+    if (!line.trim()) {
+      if (pre.length) pre.push("");
+      cur = null;
+      continue;
+    }
+    if (/^\s/.test(line)) {
+      cur = null;
+      pre.push(line);
+      continue;
+    }
+    flushPre();
+    const param = line.match(/^(\w+)=/);
+    const last = out[out.length - 1];
+    if (param && params.has(param[1]) && !(cur && cur.name === param[1])) {
+      cur = { kind: "param", name: param[1], text: line };
+      out.push(cur);
+    } else if (!cur && param && last?.kind === "param" && last.name === param[1]) {
+      cur = last;                                       // the same parameter, after an example
+      cur.text += " " + line;
+    } else if (cur?.kind === "param" && /[.!?)]$/.test(cur.text) && /^[A-Z]/.test(line)) {
+      cur = { kind: "p", text: line };                  // a parameter's text ends with its sentence
+      out.push(cur);
+    } else if (cur && !/^[-*\u2022] /.test(line)) {
+      cur.text += " " + line;
+    } else {
+      cur = { kind: "p", text: line };
+      out.push(cur);
+    }
+  }
+  flushPre();
+  return out;
+}
+
+/** A docstring as plain text with its paragraphs (for tooltips and the editor's hints). */
+export function reflowDoc(doc: string, sig = ""): string {
+  return docBlocks(doc, sig).map((b) => b.text).join("\n\n");
+}
+
+/** Text with `code` spans and a leading "name=value" set as code. */
+function docText(cls: string, b: DocBlock): HTMLElement {
+  const p = el("p", cls);
+  let text = b.text;
+  if (b.kind === "param") {
+    const lead = text.match(/^\w+=(?:true|false|None|-?[\d.]+|"[^"\s]*")?/)![0];
+    p.append(el("code", "help-param-name", lead));
+    text = text.slice(lead.length);
+  }
+  text.split(/(`[^`]+`)/).forEach((s, i) => p.append(i % 2 ? el("code", "", s.slice(1, -1)) : document.createTextNode(s)));
+  return p;
+}
+
+/** A docstring laid out: paragraphs, parameters and code blocks. */
+export function docDom(doc: string, sig = ""): HTMLElement {
+  const d = el("div", "help-doc");
+  for (const b of docBlocks(doc, sig)) {
+    if (b.kind === "defs") {
+      const list = el("div", "help-defs");
+      for (const [term, text] of b.items!) {
+        list.append(el("code", "help-def-term", term), docText("help-def-text", { kind: "p", text }));
+      }
+      d.append(list);
+    } else {
+      d.append(b.kind === "pre" ? codeBlock(b.text) : docText(b.kind === "param" ? "help-param" : "help-p", b));
+    }
+  }
+  return d;
+}
+
 /** Syntax-highlighted code (same classes as the console). */
 export function codeBlock(code: string): HTMLElement {
   const pre = el("pre", "help-code");
@@ -229,7 +331,7 @@ export class HelpPanel {
     }
     this.body.append(el("div", "help-group-name", c.group));
     this.body.append(codeBlock(c.sig));
-    this.body.append(el("div", "help-doc", c.doc || "(no description)"));
+    this.body.append(c.doc ? docDom(c.doc, c.sig) : el("div", "help-doc", "(no description)"));
     const act = el("div", "help-actions");
     const ins = el("button", "", "Insert");
     ins.onclick = () => this.host.insert(`${c.name}(`);

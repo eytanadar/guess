@@ -13,7 +13,7 @@ import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { makeZip, uniqueName } from "./zip";
-import { HelpPanel, type HelpIndex } from "./help";
+import { HelpPanel, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
 import { DataTable, type QueryResult, type TableData } from "./table";
 import { TimelineBar, type TimelineInfo } from "./timeline";
@@ -756,7 +756,14 @@ const term = new Console($("#console"), {
     }
     const [sig, ...rest] = (term.docs[name] || name).split("\n");
     tipToken++;
-    showTip(sig, rest, ev.clientX, ev.clientY);
+    showTip(sig, reflowDoc(rest.join("\n"), sig).split("\n").map((l) => l || "\u00a0"), ev.clientX, ev.clientY);
+    docTip = true;
+    if (tip.scrollHeight > tip.clientHeight + 2) {      // too long for the window: the wheel scrolls it
+      const more = document.createElement("span");
+      more.className = "tip-more";
+      more.textContent = " scroll for more";
+      tip.firstElementChild?.append(more);
+    }
   },
   interrupt: () => {
     if (interruptBuf) new Uint8Array(interruptBuf)[0] = 2; // SIGINT
@@ -1140,7 +1147,12 @@ function handle(m: FromWorker) {
 // ---- hover / tooltips -----------------------------------------------------------
 let tipToken = 0;
 
+/** a command's docs are in the tooltip: the wheel scrolls them while the pointer stays on the name */
+let docTip = false;
+
 function showTip(title: string, lines: string[], x: number, y: number) {
+  docTip = false;
+  tip.scrollTop = 0;
   tip.replaceChildren();
   const h = document.createElement("div");
   h.className = "tip-title";
@@ -1161,7 +1173,15 @@ function showTip(title: string, lines: string[], x: number, y: number) {
 function hideTip() {
   tipToken++;
   tip.hidden = true;
+  docTip = false;
 }
+
+$("#console").addEventListener("wheel", (ev) => {
+  if (!docTip || tip.hidden || !(ev.target as HTMLElement).closest(".fn")) return;
+  if (tip.scrollHeight <= tip.clientHeight) return;
+  ev.preventDefault();                                   // scroll the docs, not the console under them
+  tip.scrollTop += ev.deltaY;
+}, { passive: false, capture: true });
 
 /** hoverFields(): the fields a node's (edge's) tooltip shows at once; the rest
  *  follow after FULL_TIP_MS of keeping the pointer on it */

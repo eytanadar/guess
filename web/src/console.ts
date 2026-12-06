@@ -3,6 +3,7 @@
 // are linked to graph elements; an executed cell can be pulled back into the
 // working cell to edit and run again.
 import { redactKeys } from "./llm";
+import { reflowDoc } from "./help";
 import { Compartment, EditorState, Prec, StateField, type Extension } from "@codemirror/state";
 import {
   EditorView, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
@@ -1567,7 +1568,7 @@ function docDom(doc: string) {
   const h = el("div", "cm-doc-sig");
   h.textContent = sig;
   d.append(h);
-  const body = rest.join("\n").trim();
+  const body = reflowDoc(rest.join("\n").trim(), sig);
   if (body) {
     const p = el("div", "cm-doc-body");
     p.textContent = body;

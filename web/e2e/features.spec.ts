@@ -268,6 +268,12 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await expect(code.locator(".help-code span.tok-keyword").first()).toBeVisible();   // highlighted
   await code.getByRole("button", { name: "Close" }).click();
   await expect(code).toHaveCount(0);
+  // docstrings rewrap to the panel: a paragraph's hard line breaks are joined, lists keep theirs
+  await run(page, "help(bestLayout)");
+  await expect(page.locator(".help-doc")).toContainText("from the current positions, measures each with layoutStats()");
+  await expect(page.locator(".help-doc .help-param-name")).toContainText(["layouts=", "weights=", "apply=false", "tries="]);
+  await run(page, "help(sampleGraph)");
+  await expect(page.locator(".help-doc .help-code").first()).toContainText('"randomwalk"');   // the option list stays a block
   // parameter hints
   await page.locator(".console-in .cm-content").click();
   await page.keyboard.press("ControlOrMeta+a");

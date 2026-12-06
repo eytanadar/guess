@@ -163,6 +163,18 @@ test("Files as a tree shows uploads, not the app's own datasets", async ({ page 
   await expect(page.locator(".cell").last()).toContainText("files True");
 });
 
+test("a long command description scrolls with the wheel inside its tooltip", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 420 });
+  await boot(page);
+  await run(page, "f_ = sampleGraph");
+  await page.locator(".cell").last().locator(".fn", { hasText: "sampleGraph" }).hover();
+  const tipEl = page.locator("#tip");
+  await expect(tipEl).toBeVisible();
+  await expect(tipEl).toContainText("scroll for more");
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => tipEl.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+});
+
 test("the cookbooks' datasets are there by name, fetched on first use", async ({ page }) => {
   await boot(page);
   const cells = page.locator(".cell");

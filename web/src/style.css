@@ -327,6 +327,8 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
   white-space: pre-wrap; word-break: break-word;
 }
 .tip-title { font-weight: 700; margin-bottom: 2px; }
+.tip { max-height: min(70vh, 640px); overflow: hidden; }
+.tip-more { font-weight: 400; opacity: 0.6; font-size: 10.5px; }
 
 .menu {
   position: fixed; z-index: 30; min-width: 180px; padding: 4px;
@@ -480,7 +482,15 @@ body.app .view-col { flex: 1 1 auto; }
 .help-related { display: flex; flex-wrap: wrap; gap: 0 4px; }
 .help-back { margin-bottom: 8px; }
 .help-group-name { color: var(--muted); font-size: 11.5px; margin-bottom: 4px; }
-.help-doc { white-space: pre-wrap; line-height: 1.5; margin: 6px 0; }
+.help-doc { line-height: 1.5; margin: 6px 0; }
+.help-doc p { margin: 0 0 8px; }
+.help-doc code { font-family: var(--mono); font-size: 0.92em; }
+.help-param { padding-left: 10px; border-left: 2px solid var(--border); }
+.help-param-name { font-weight: 600; }
+.help-defs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 0 0 8px 10px; }
+.help-def-term { font-weight: 600; white-space: nowrap; }
+.help-doc .help-def-text { margin: 0; }
+.help-doc .help-code { white-space: pre; }
 .help-actions { display: flex; gap: 6px; }
 .help-code { font-family: var(--mono); font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; margin: 4px 0; white-space: pre-wrap; overflow-x: auto; }
 .help-example { margin: 6px 0 10px; }
