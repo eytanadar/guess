@@ -2293,6 +2293,42 @@ colorize(failed)
 harden(2000)                              # then robustness(["degree"]) again
 ```
 
+**Communication between regions (brain networks).** `communication(measure)`
+gives a *communication matrix*: for every pair of nodes, connected or
+not, how well a signal could travel from one to the other under a model
+(Seguin, Sporns and Zalesky 2023). The measures run from routing to
+diffusion: `"spe"` (shortest path efficiency), `"spl"` and `"hops"`;
+`"navigation"` (greedy routing towards the target's position in space,
+`position=[x, y, z]` fields; it prints the share of pairs it reaches);
+`"search"` (search information: the bits a random walker needs to stay on
+the shortest path); `"transitivity"` (path transitivity); `"mfpt"` and
+`"diffusion"` (random-walk passage times); and `"communicability"`
+(every walk, short ones counting most). Path measures turn weights into
+lengths: 1/weight by default, `length="log"`, or an edge field of
+physical lengths. The result `m` has `m.row(v, name)` and `m.column(v,
+name)` (one node's values into a node field), `m.at(a, b)`, `m.mean()`
+and `m.show()` (or `showMatrix(matrix=m)`); `qapCorrelation` and
+`qapRegression` take it as a relation. `readMatrix("fc.csv")` reads a
+square table (e.g. functional connectivity) the same way, and
+`bestCommunication(fc)` ranks the measures by how well they predict it
+(`pairs="unconnected"` for pairs with no edge). `lesion(nodes)` compares
+communication with and without some nodes and stores each survivor's
+change in `lesion_effect`. Two brain-network staples go with them:
+`moduleRoles(modules)` (Guimerà–Amaral `module_z`,
+`module_participation` and `module_role`: provincial or connector hub,
+connector, peripheral) and `smallWorld()` (clustering and path length
+against degree-preserving random graphs, and σ).
+
+```python
+m = communication("search")               # bits needed to follow shortest paths
+m.row(v1, "si_from_v1")                   # what v1 sends out
+nav = communication("navigation", position=[x, y])
+lesion([v1])                              # who loses most without v1?
+louvainClusters()
+moduleRoles(louvain_class)
+smallWorld()
+```
+
 How sure is a ranking? `centralityRange(measure)` recomputes a computed
 measure many times, each time with a random share of the edges dropped (as
 if they had been missed when the data was collected). It adds the fields
@@ -5090,6 +5126,17 @@ Each method keeps its own field (louvain_class, ...); click a
 method's name in the table to colour by it. apply=true also copies
 the winner into best_class (name= another).
 
+### `bestCommunication(target, measures=None, weight='weight', length=None, position=None, pairs='all', weights=None)`
+
+bestCommunication(fc) asks which model of communication best
+explains a relation between nodes, e.g. functional connectivity
+read with readMatrix: it computes each communication matrix and
+ranks them by the Spearman correlation with the target over pairs
+of nodes (the sign is flipped for measures where less means more,
+such as path length, so higher is always better). pairs="unconnected"
+uses only pairs with no direct edge, where the models differ most
+(Goni et al. 2014). Click a measure to compute its matrix as m.
+
 ### `bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True)`
 
 bestLayout() tries several layouts from the current positions, measures
@@ -5535,6 +5582,35 @@ as Pajek's Networks menu does:
                   the product is symmetric
 Edges are matched with their direction (undirected ones either way).
 The result opens in a new tab; use(name) goes back.
+
+### `communication(measure='spe', weight='weight', length=None, position=None, show=True)`
+
+communication(measure) computes a communication matrix: for every
+pair of nodes, how well a signal could travel from one to the other
+under a model of how signals move (Seguin, Sporns and Zalesky 2023).
+Returns a matrix m: m.row(v) puts v's values to every node in a node
+field (colorize it: where would stimulating v reach?), m.column(v)
+those into v, m.at(a, b) one value, m.mean() the average, m.show()
+draws it; qapCorrelation(m, fc) compares it with another relation.
+Measures, from routing to diffusion:
+  "spe"   shortest path efficiency, 1/length (the default); "spl"
+          the length itself; "hops" the fewest steps
+  "navigation"  greedy routing: each node passes the signal to its
+          neighbour nearest the target in space (fields x, y and
+          z if there is one; position=[...] others). Prints the
+          share of pairs it reaches and how its paths compare
+          with the shortest; failed pairs are None
+  "search"  search information: the bits a random walk would need
+          to follow the shortest path (lower = easier to find)
+  "transitivity"  path transitivity: how many local detours
+          surround the shortest path
+  "mfpt"  mean first passage time of a random walk (steps);
+          "diffusion" its inverse
+  "communicability"  all walks, shorter ones counting more
+weight= the edge field of connection strengths (more = stronger;
+None counts each edge as 1). Path measures need lengths: 1/weight
+by default, length="log" for -log(weight/max), or an edge field of
+physical lengths (e.g. fiber_length). Direction is ignored.
 
 ### `compareGraphs(*states, models=True, seed=0)`
 
@@ -6585,6 +6661,19 @@ nodes and edges, edges as straight lines between node centres):
 bestLayout() uses these to compare layouts, and adds displacement (how
 much each layout changed the shape you started from) and time.
 
+### `lesion(nodes, measure='communicability', weight='weight', length=None, name='lesion_effect')`
+
+lesion(nodes) asks what losing some nodes would do to communication
+between the rest (Grayson et al. 2016, where removing a monkey's
+amygdala in silico predicted the change in its brain activity): it
+computes a communication matrix with and without them, prints the
+overall change, and stores in the node field lesion_effect each
+surviving node's change in its mean communication with the others
+(as a share: -0.2 = 20% less; name= another). measure= as in
+communication; for lengths and times the sign is flipped, so
+negative always means worse. The graph isn't changed. Returns the
+matrix of changes.
+
 ### `localCommunity(seeds, alpha=0.15, motif=None, name='local')`
 
 localCommunity(v1) finds the best-separated group of nodes around one
@@ -7231,6 +7320,20 @@ whose ties cross groups (removing it makes the groups clearer).
 Direction is ignored; weight= an edge field. Stored in vitality
 (name= another) and returned, with .modularity.
 
+### `moduleRoles(modules, weight=None)`
+
+moduleRoles(community) gives each node's role in a network of
+modules (Guimera and Amaral 2005), as used to find the hubs of
+brain networks: module_z, how much more connected the node is
+within its own module than its module-mates (a z-score), and
+module_participation, how evenly its links spread over modules (0
+= all in its own). The field module_role names the role:
+"provincial hub" (z >= 2.5, most links at home), "connector hub"
+(z >= 2.5, links spread over modules), "connector" (not a hub, but
+P > 0.62) or "peripheral". modules: a node field of module labels
+(from a clustering, e.g. louvainClusters()). weight= an edge field
+to count link strengths.
+
 ### `motifCensus(size=3, trials=20, seed=0, directed=None)`
 
 motifCensus() counts every connected pattern of 3 nodes (size=4: of
@@ -7657,7 +7760,8 @@ returns one set per power edge: its nodes and the links it covers.
 qapCorrelation(x, y) is the correlation between two relations over
 all pairs of nodes, e.g. qapCorrelation(freq, (dept, "same")): do
 frequent ties join people of the same department? A relation is
-"edges", an edge field, another graph's name, or a node field made
+"edges", an edge field, another graph's name, a matrix
+(communication(...), readMatrix(...)), or a node field made
 dyadic: (field, "same"), (field, "difference"), (field, "sender") or
 (field, "receiver"). The p-value comes from relabelling the nodes of
 y at random (QAP, Krackhardt 1988), which keeps each relation's
@@ -7704,6 +7808,15 @@ citations or votes, where pointing to someone ranks them up. Sets the
 node field rank (higher = above; name= another) and returns it, with
 .agreement: the share of edges that agree with the ladder. alpha > 0
 pulls ranks toward 0 (useful when the network is in pieces).
+
+### `readMatrix(filename, label=None)`
+
+readMatrix("fc.csv") reads a square table of numbers (comma, tab
+or space separated), e.g. functional connectivity, as a matrix over
+the graph's nodes: rows and columns match the nodes by name when the
+first row is a header of names, else in the graph's node order.
+Returns a matrix like communication() does (m.row(v), m.show(),
+qapCorrelation(m, ...)).
 
 ### `readPartition(filename, name=None)`
 
@@ -8100,6 +8213,17 @@ ORA does not publish default weights: they are 1.
 ### `skitter(field)`
 
 Nodes around a circle ordered by field; radius shrinks with outdegree.
+
+### `smallWorld(trials=10, seed=0)`
+
+smallWorld() compares the network with random ones of the same
+degrees (degree-preserving rewiring, averaged over trials): its
+clustering C and characteristic path length L against theirs, and
+the small-world index sigma = (C/C_random) / (L/L_random)
+(Humphries and Gurney 2008); above 1, and clearly so, means
+clustered like a lattice yet as short as a random graph. Unweighted;
+L is measured within the largest connected piece. Returns {"C",
+"L", "C_random", "L_random", "sigma"}.
 
 ### `sortBy(*d, descending=False)`
 
@@ -11368,7 +11492,7 @@ step). cut=k colours the k groups left when the last merges are undone,
 and field="name" also stores each node's group (0 = largest) in a node
 field. Pointing at a branch highlights its nodes; clicking selects them.
 
-### `showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None)`
+### `showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None, matrix=None)`
 
 showMatrix() draws the adjacency matrix: a row and a column per
 node, and a dark cell where an edge joins them (darker for a bigger
@@ -11388,7 +11512,9 @@ matrices). rows= and cols= give two sets of nodes for a rectangular
 matrix, e.g. the incidence matrix of a two-mode network:
 showMatrix(rows=(kind == 'group'), cols=(kind == 'person'), numbers=true).
 Hovering a cell highlights its edge and two nodes; clicking selects
-them. Up to 600 rows and columns.
+them. Up to 600 rows and columns. matrix= draws a matrix of values
+for every pair instead of the edges (communication(...),
+readMatrix(...); m.show() does the same).
 
 ## Interface building (panels, widgets, timers, events)
 
