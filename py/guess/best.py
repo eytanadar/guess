@@ -30,18 +30,21 @@ def weights_for(what, weights, higher, unscored=()):
 def rank(rows, weights, higher, counts=()):
     """Give each row a 0-1 'score' (1 = best on every weighted measure), min-max across
     the rows. higher[m] is True when more is better; counts are compared on a log scale.
-    A measure missing from any row isn't scored."""
+    A row without a measure others have counts as worst on it; a measure fewer than
+    two rows have isn't scored."""
     ok = [r for r in rows if "error" not in r]
     weights = {m: w for m, w in weights.items()
-               if w and ok and all(r.get(m) is not None for r in ok)}
+               if w and sum(r.get(m) is not None for r in ok) >= min(2, len(ok))}
     total = sum(weights.values()) or 1
     for r in ok:
         bad = 0.0
         for m, w in weights.items():
             f = math.log1p if m in counts else float      # counts: 50 vs 500 matters more than 50000 vs 50450
-            vals = [f(x[m]) for x in ok]
+            vals = [f(x[m]) for x in ok if x.get(m) is not None]
             lo, hi = min(vals), max(vals)
-            if hi > lo:
+            if r.get(m) is None:
+                bad += w
+            elif hi > lo:
                 frac = (f(r[m]) - lo) / (hi - lo)
                 bad += w * (1 - frac if higher[m] else frac)
         r["score"] = round(1 - bad / total, 3)
@@ -161,7 +164,8 @@ def partition_stats(n, pairs, w, lab):
     inside = np.bincount(lab[a][same], w[same], len(k))
     q = float((inside / W - (vol / (2 * W)) ** 2).sum())
     den = np.minimum(vol, 2 * W - vol)
-    cond = np.where(den > 0, (vol - 2 * inside) / np.where(den > 0, den, 1), 0.0)
+    # a cluster holding all the edges has no outside: it found nothing, so it counts as worst (1)
+    cond = np.where(den > 0, (vol - 2 * inside) / np.where(den > 0, den, 1), np.where(vol > 0, 1.0, 0.0))
     return {"modularity": q, "conductance": float((cond * k).sum() / n),
             "coverage": float(inside.sum() / W), "singletons": float(k[k == 1].sum() / n)}
 
@@ -171,7 +175,7 @@ def labels_of(result, nodes):
     nodes in no cluster are their own."""
     idx = {v: i for i, v in enumerate(nodes)}
     lab = np.full(len(nodes), -1, np.intp)
-    groups = list(result) if isinstance(result, (list, tuple, set, frozenset)) or hasattr(result, "__iter__") else []
+    groups = list(result) if hasattr(result, "__iter__") and not isinstance(result, (str, bytes)) else []
     c = 0
     for grp in groups:
         if not hasattr(grp, "__iter__") or isinstance(grp, (str, bytes)):
@@ -589,7 +593,7 @@ def install(session):
           modularity     the best (Louvain) modularity
           aic            Akaike information criterion, for the models with a
                          likelihood (not scored unless weighted; then the
-                         models without one aren't ranked by it)
+                         models without one rank last on it)
         The block models' blocks are found, not counted as parameters, which
         flatters their aic. weights= as in bestLayout. Returns a table, best
         first; click a model's name to draw one of its graphs in a new tab
@@ -615,8 +619,8 @@ def install(session):
                 check_time()
                 sims.append(graph_stats(n, sampler(rng), rng))
             row = {"model": name, **{m: _r(v) for m, v in gaps(obs, sims).items()},
-                   "aic": None if P is None else round(2 * k - 2 * loglik(P, A), 1),
-                   "parameters": k, "time": round(time.perf_counter() - t0, 2)}
+                   "aic": None if P is None else round(float(2 * k - 2 * loglik(P, A)), 1),
+                   "parameters": int(k), "time": round(time.perf_counter() - t0, 2)}
             if code is not None:
                 row["_run"] = {"model": f"newGraph({name + ' model'!r})\n{code}"}
             rows.append(row)
@@ -643,27 +647,28 @@ def install(session):
                          (its own size, as pathfinder)
         The ranked methods keep the top keep= share of the edges (0.2), so
         they're compared at the same size. Measures (higher is better):
-          edges        share of edges kept (lower; not scored unless weighted)
+          edges        share of edges kept (lower: a backbone should be small)
           weight       share of the total weight kept
           nodes        share of linked nodes still linked
           giant        share of nodes in the largest component
           strength     how well node strengths keep their order (Spearman)
           communities  how alike Louvain communities are before and after (NMI)
-        Without the weight field, threshold is left out and weight isn't
-        scored. weights= as in bestLayout. Each backbone is kept as the edge
+        When the edges' weights are all the same, threshold is left out and
+        weight isn't scored. weights= as in bestLayout. Each backbone is kept as the edge
         field backbone_<method> (click a method's name to show only it);
         apply=true copies the winner into backbone (name= another) and shows
         only its edges (showAll() brings the rest back)."""
         from .model import BOOL as BOOLEAN
         gr = g()
         wname = None if weight is None else str(getattr(weight, "name", weight))
-        weighted = wname is not None and wname in gr.edge_schema
+        weighted = wname is not None and wname in gr.edge_schema and len(
+            {e._vals.get(wname) for e in gr._edges_list()}) > 1      # every graph has a weight field: do they differ?
         which = ([x for x in BACKBONES if weighted or x != "threshold"] if methods is None
                  else [methods] if isinstance(methods, str) else list(methods))
         keep = float(keep)
         if not 0 < keep <= 1:
             raise GuessError("bestBackbone: keep= is a share of the edges, between 0 and 1")
-        wts = weights_for("bestBackbone", weights, BACKBONE_MEASURES, {"edges"} | (set() if weighted else {"weight"}))
+        wts = weights_for("bestBackbone", weights, BACKBONE_MEASURES, set() if weighted else {"weight"})
         nodes, pairs, w, members = _undirected(gr, wname if weighted else None)
         n, m = len(nodes), len(pairs)
         if m < 3:

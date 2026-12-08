@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (304)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (308)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -134,6 +134,70 @@ groups in a hairball come apart. Every edge stays drawn; the edge
 field backbone says which ones shaped the layout, e.g.
 (backbone == false).color = '200,200,200,60'.
 
+### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone')`
+
+bestBackbone() extracts several backbones (the edges that matter
+most) and ranks them by what they preserve. Direction is ignored and
+parallel edges are added up. Methods:
+  disparity      edges carrying an unusual share of a node's strength
+                 (Serrano et al. 2009)
+  noise          weight beyond what the ends' strengths predict, in
+                 standard deviations (after Coscia & Neffke 2017)
+  threshold      the heaviest edges
+  strongest      each edge's best rank among either end's edges
+                 (as keepStrongest)
+  quadrilateral  edges embedded in many 4-cycles (Nocaj et al. 2015;
+                 ignores weights; as backboneLayout)
+  spanning       a maximum spanning tree (its own size)
+  pathfinder     PFNET(r=inf), the union of maximum spanning trees
+                 (its own size, as pathfinder)
+The ranked methods keep the top keep= share of the edges (0.2), so
+they're compared at the same size. Measures (higher is better):
+  edges        share of edges kept (lower: a backbone should be small)
+  weight       share of the total weight kept
+  nodes        share of linked nodes still linked
+  giant        share of nodes in the largest component
+  strength     how well node strengths keep their order (Spearman)
+  communities  how alike Louvain communities are before and after (NMI)
+When the edges' weights are all the same, threshold is left out and
+weight isn't scored. weights= as in bestLayout. Each backbone is kept as the edge
+field backbone_<method> (click a method's name to show only it);
+apply=true copies the winner into backbone (name= another) and shows
+only its edges (showAll() brings the rest back).
+
+### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class')`
+
+bestClusters() runs several community-detection methods and ranks
+their partitions, returning a table best first (score 1 = best on
+every measure, 0 = worst). By default it tries louvainClusters,
+leidenClusters, infomapClusters, walktrapClusters,
+fastGreedyClusters, labelPropagationClusters and
+eigenvectorClusters.
+methods= your own list, as commands:
+bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=4)"]).
+Measures (undirected, with edge weights):
+  modularity   edges inside clusters beyond chance (higher)
+  conductance  share of each cluster's edges that leave it, mean over
+               nodes (lower)
+  coverage     share of the edge weight inside clusters (higher; not
+               scored unless weighted: one big cluster covers everything)
+  singletons   share of nodes alone in a cluster (lower)
+  stability    how alike runs with other seeds are (NMI; higher);
+               a method without a seed= option counts as 1
+  agreement    how alike it is to the other methods (mean NMI; higher)
+  truth        NMI with known groups, with truth=field (higher)
+Modularity favours methods that maximise modularity, so the default
+balances it against conductance, singletons, stability and agreement.
+With truth=, only truth is scored unless you give weights.
+weights= as in bestLayout: {"modularity": 2, "agreement": 0}, or a
+measure's name to rank by that alone.
+seeds= runs per method for stability (1 skips it). each= stops a
+method after that many seconds (only methods that report progress
+notice it).
+Each method keeps its own field (louvain_class, ...); click a
+method's name in the table to colour by it. apply=true also copies
+the winner into best_class (name= another).
+
 ### `bestLayout(layouts=None, weights=None, apply=True, tries=1)`
 
 bestLayout() tries several layouts from the current positions, measures
@@ -165,6 +229,52 @@ Each layout is kept as a state named after it, so you can look:
 morph("kkLayout()") or loadState("kkLayout()") (these restore the
 whole graph as it was during the search).
 The whole search is one undo step.
+
+### `bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0)`
+
+bestLinks() compares link-prediction methods: for each of `folds`
+rounds it hides a share of the edges (hide=0.1), scores the unlinked
+pairs from what's left with every method, and measures how well the
+hidden edges come out on top, as evaluateLinks does:
+  auc        how often a hidden edge outscores a pair that was never
+             linked (0.5 is chance; higher)
+  precision  of the top-scored pairs, as many as were hidden, the
+             share that are hidden edges (higher)
+Both are means over the folds (aucSpread and precisionSpread give
+their standard deviation). methods= a list of predictLinks methods
+(default: "adamic_adar", "jaccard", "common", "resource"). weights=
+as in bestLayout. Returns a table, best first; it then lists the
+winner's top `count` predictions (predictLinks); add=true adds
+them as edges. Click a method's name to list its predictions. The
+graph isn't changed unless add=true.
+
+### `bestModel(models=None, samples=5, weights=None, seed=0)`
+
+bestModel() fits several random-graph models to the graph,
+draws `samples` graphs from each and ranks the models by how well
+their graphs match this one (direction ignored; up to 2000 nodes):
+  random         every pair joined with the same probability (Erdos-Renyi)
+  same degrees   expected degrees as in the graph (Chung-Lu)
+  blocks         stochastic block model, blocks from Louvain
+  degree blocks  degree-corrected block model (Karrer & Newman 2011)
+  scale-free     preferential attachment (Barabasi-Albert)
+  small-world    a rewired ring (Watts-Strogatz), rewiring chosen to
+                 match the clustering
+Measures, each a gap between the models' graphs and this one (0 =
+matches; lower is better):
+  degree         degree distributions (Kolmogorov-Smirnov distance)
+  clustering     mean clustering coefficient
+  paths          mean shortest-path length (relative)
+  assortativity  degree assortativity
+  giant          share of nodes in the largest component
+  modularity     the best (Louvain) modularity
+  aic            Akaike information criterion, for the models with a
+                 likelihood (not scored unless weighted; then the
+                 models without one rank last on it)
+The block models' blocks are found, not counted as parameters, which
+flatters their aic. weights= as in bestLayout. Returns a table, best
+first; click a model's name to draw one of its graphs in a new tab
+(the degree-corrected model has no generator).
 
 ### `bicluster(field, k=2, weight=None, seed=0, name='bicluster_class')`
 

@@ -306,19 +306,8 @@ def layout_stats(session, label_scale=1.0):
 
 def score(rows, weights):
     """Give each row a 0-1 'score' (1 = best on every weighted metric), min-max across the rows."""
-    ok = [r for r in rows if "error" not in r]
-    weights = {m: w for m, w in weights.items() if w and ok and all(m in x for x in ok)}
-    total = sum(weights.values()) or 1
-    for r in ok:
-        bad = 0.0
-        for m, w in weights.items():
-            f = math.log1p if m in COUNTS else float      # counts: 50 vs 500 matters more than 50000 vs 50450
-            vals = [f(x[m]) for x in ok]
-            lo, hi = min(vals), max(vals)
-            if hi > lo:
-                frac = (f(r[m]) - lo) / (hi - lo)
-                bad += w * (1 - frac if METRICS[m] else frac)
-        r["score"] = round(1 - bad / total, 3)
+    from .best import rank
+    rank(rows, weights, METRICS, COUNTS)
 
 
 def install(session):
@@ -384,13 +373,8 @@ def install(session):
         cands = DEFAULT_LAYOUTS if layouts is None else [layouts] if isinstance(layouts, str) else list(layouts)
         if not cands:
             raise GuessError("bestLayout needs at least one layout")
-        if isinstance(weights, str):                  # one measure alone
-            w = {m: 0 for m in METRICS} | {weights: 1}
-        else:                                         # adjustments to the defaults
-            w = {m: int(m not in UNSCORED) for m in METRICS} | dict(weights or {})
-        bad = set(w) - set(METRICS)
-        if bad:
-            raise GuessError(f"bestLayout: no measure {', '.join(sorted(bad))} (measures: {', '.join(METRICS)})")
+        from .best import weights_for
+        w = weights_for("bestLayout", weights, METRICS, UNSCORED)
         tries = max(1, int(tries))
         graph = session.graph
         start = _Snapshot(graph).pos.copy()

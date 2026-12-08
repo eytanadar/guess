@@ -500,6 +500,51 @@ use it on directed data. `superFriends(5, weight=freq)` counts each
 person's partners with at least 5 messages each way.
 
 
+## Keep only the ties that matter (backbones) [Intermediate]{.level}
+
+**You have** a dense weighted network: here, which characters of *Les
+Misérables* share scenes, and how often. **You want** a sparser version
+that keeps its structure.
+
+::: ingredients
+**Ingredients:** `lesmis.gdf` · `bestBackbone`
+:::
+
+```python
+makeFromGDF("lesmis.gdf")
+bestBackbone()
+frLayout()
+```
+
+**How it works.** `bestBackbone()` extracts seven backbones. Some keep the
+top 20% of ties by their own score:
+
+- the disparity filter;
+- a noise-corrected score;
+- the heaviest ties;
+- each tie's rank among its ends' ties.
+
+Others take whatever size their rule gives:
+
+- quadrilateral embeddedness;
+- a maximum spanning tree;
+- Pathfinder.
+
+Each backbone is scored on how small it is, and on how much it keeps: the
+weight, the characters, the main component, the order of who is most
+connected, and the communities.
+
+Pathfinder wins (0.84). It keeps 46% of the ties and 58% of the weight,
+leaves no character cut off, and keeps the communities close (NMI 0.86).
+The 20% backbones are smaller but cut off half the cast.
+
+**What you get.** The winner's ties are shown, and stored in the edge field
+`backbone`; `showAll()` brings back the rest. Each method's backbone is
+kept as `backbone_<method>`. Click a method's name to see it.
+
+**Variations.** `bestBackbone(keep=0.1)` sets the size of the ranked
+backbones. `weights={"edges": 3}` cares most about size.
+
 ## Cores, cliques and cohesive blocks [Intermediate]{.level}
 
 **You want** the tight-knit groups inside a network.
@@ -774,6 +819,16 @@ how many friends they share. Add conditions to any name in the pattern to
 ask who could connect the two factions:
 `match("(a)-(b)-(c)", a=club == "Mr Hi", c=club == "Officer", without="(a)-(c)").b`.
 
+Which way of ranking introductions should you trust? `bestLinks()` hides
+10% of the ties three times and checks how well each scorer finds them
+again:
+
+- Resource allocation finds hidden ties best: a hidden tie outscores a
+  pair that never existed 69% of the time.
+- Jaccard is close to chance (57%).
+
+It then lists the winner's top 20 pairs.
+
 ## Communities and the split they predict [Basic]{.level}
 
 ```python
@@ -805,6 +860,58 @@ side) is 0.035, and it puts 31 of 32 members on the side they joined (only m9 is
 so they get no group (`motif_class == -1`).
 
 **See also.** [Case study: the karate club split](#case-study-the-karate-club-split-intermediate), [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+
+## Which community method should I trust? [Intermediate]{.level}
+
+**You have** a network and a dozen community-detection methods that give
+different answers. **You want** to know which answer holds up.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `bestClusters`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+frLayout()
+bestClusters()
+bestClusters(truth=club)
+shapeBy(club)
+colorize(best_class)
+```
+
+**How it works.** `bestClusters()` runs seven methods and ranks their
+partitions on five measures:
+
+- *modularity*: edges inside groups beyond chance.
+- *conductance*: the share of each group's ties that leave it.
+- *singletons*: members left alone in a group.
+- *stability*: whether a method gives the same answer with other random
+  seeds.
+- *agreement*: how much it agrees with the other methods.
+
+On the club, Infomap, fast greedy and label propagation all find the same
+three groups and tie at the top (score 0.8). Their modularity is 0.435, and
+only 15% of each group's ties leave it (conductance 0.148).
+
+Leiden finds the *most* modular partition (0.445), but it has four groups,
+and a quarter of their ties cross between them. Modularity alone would have
+picked it. That is why the other measures count too.
+
+**Do the groups match the split?** With `truth=club`, the side each member
+joined is the only thing scored. The three-group answers agree best
+(NMI 0.69), against 0.56–0.60 for the four- and five-group ones.
+
+**What you get.** Every method keeps its own field. Click a method's name
+in the table to colour by it. The winner is also copied into `best_class`.
+
+**Variations.**
+
+- `bestClusters(["louvainClusters(resolution=0.5)", "sbmClusters(count=2)"])`
+  compares settings instead of methods.
+- `weights="modularity"` ranks by modularity alone.
+- `seeds=1` skips the stability reruns on a big network.
+
+**See also.** [Communities and the split they predict](#communities-and-the-split-they-predict-basic).
 
 # Roles and positions
 
@@ -2140,6 +2247,44 @@ needs a longer chain than the default:
 `ergm("edges + sender + receiver + mutual", samples=2000, burnin=20000, interval=200)`
 gives edges −2.23 and mutual 1.99 here. Without `mutual`, MPLE is the
 exact maximum likelihood.
+
+## Which random graph does it look like? [Intermediate]{.level}
+
+**You want** to know what kind of network you have: is it random, driven
+by degrees, made of blocks, scale-free, or a small world?
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `bestModel`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+bestModel()
+bestModel(weights="aic")
+```
+
+**How it works.** `bestModel()` fits six models and draws five graphs from
+each. It then measures how far those graphs are from the club on six
+statistics: degrees, clustering, path length, assortativity, the largest
+component and modularity.
+
+Preferential attachment (scale-free) comes closest overall (0.83). Its
+degrees and path lengths are near the club's. No model reproduces the
+club's clustering, though: the best gap is 0.07, from the small world,
+which gets the path lengths badly wrong.
+
+**What the likelihood says.** `weights="aic"` ranks by the Akaike
+information criterion instead. That counts how well each model explains the
+actual ties, and charges for the model's parameters. It prefers the
+degree-corrected block model (AIC 307, against 454 for a uniform random
+graph).
+
+The two answers measure different things. One asks which model *makes*
+graphs that look like this one; the other asks which model *explains* the
+ties that are there.
+
+**What you get.** Click a model's name to draw one of its graphs in a new
+tab.
 
 ## Block models and graphons [Advanced]{.level}
 

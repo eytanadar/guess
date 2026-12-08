@@ -1381,6 +1381,26 @@ compareClusters(louvain_class, community) # 1: the planted groups found exactly
 makeFromGDF("sample.gdf")
 ```
 
+**Which method?** `bestClusters()` runs several methods (Louvain, Leiden,
+Infomap, Walktrap, fast greedy, label propagation and leading eigenvector)
+and ranks their partitions, as `bestLayout` ranks layouts. It scores
+`modularity` (higher), `conductance` (the share of each cluster's edges that
+leave it; lower), `singletons` (lower), `stability` (how alike runs with
+other seeds are; higher) and `agreement` (how alike each method is to the
+others; higher). `coverage` is reported, not scored. With
+`truth=field` it ranks by agreement with groups you know (`truth`, NMI)
+instead. Each method keeps its own field; clicking its name in the table
+colours by it, and the winner is copied into `best_class`. `methods=`
+takes your own list, `weights=` works as in `bestLayout`, and `each=`
+stops a method after that many seconds.
+
+```python
+makeLFR(250, mu=0.3)
+bestClusters(truth=community)             # which method recovers the planted groups?
+bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=6)"], weights="modularity")
+makeFromGDF("sample.gdf")
+```
+
 More algorithms, each storing its result in a field named after it:
 
 | command | finds |
@@ -1877,6 +1897,22 @@ with random networks of the same size:
 ```python
 makeErdosRenyiRandom(400, 0.009)
 averageClustering()
+```
+
+`bestModel()` does the comparison for you. It fits six models to the
+graph: random, same degrees (Chung-Lu), a block model and a
+degree-corrected block model (blocks from Louvain), scale-free and
+small-world. It draws `samples=5` graphs from each and ranks the models by
+how far those graphs are from yours. The gaps it measures are the degree
+distribution (Kolmogorov-Smirnov), clustering, mean path length,
+assortativity, the largest component and modularity; lower is better. Models with a
+likelihood also get an `aic`, which is reported but not scored. Clicking a
+model's name draws one of its graphs in a new tab. Direction is
+ignored, and it handles up to 2000 nodes.
+
+```python
+bestModel()                               # which random graph looks most like this one?
+bestModel(["random", "same degrees", "blocks"], weights="degree")
 ```
 
 ![Four generators, each graph's largest component laid out with forceAtlas2Layout(), coloured by degree (by block for the block model).](img/randomgraphs.png){width=85%}
@@ -2485,6 +2521,15 @@ use(home)
 - `pathfinder(weight)`: the Pathfinder network (PFNET), the backbone used for
   co-citation and co-word maps. An edge stays only if no path joins its ends
   more closely; `r=` and `q=` as in Pajek.
+- `bestBackbone(weight=)`: tries several backbones and ranks them by what
+  they keep. The methods are the disparity filter, a noise-corrected score,
+  the heaviest edges, each edge's rank at its ends, quadrilateral
+  embeddedness, a maximum spanning tree and Pathfinder. The ranked methods
+  keep the top `keep=0.2` share of the edges. The measures are the share
+  of edges kept (lower), and the share of weight, nodes, the largest
+  component, node-strength order and Louvain communities kept (higher).
+  Each backbone is kept as the edge field `backbone_<method>`, and the
+  winner's edges are shown (`showAll()` brings the rest back).
 - `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
   strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
   is the (k1, k2)-core of a two-mode network.
@@ -2737,6 +2782,7 @@ compareClusters(leiden_class, dept)
 similarTo(v1)                              # nodes whose neighbours overlap v1's
 predictLinks(5)                            # likely missing edges
 evaluateLinks("all")                       # how well each method finds hidden edges
+bestLinks()                                # the same over 3 folds, ranked; lists the winner's predictions
 findPattern([("a", "b"), ("b", "c"), ("c", "a")])   # every triangle
 minCut(v1, v14)                            # fewest edges separating two nodes
 personalizedPagerank(v1)                   # relevance to v1, in the field ppr

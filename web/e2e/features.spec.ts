@@ -2085,3 +2085,22 @@ test("a note written on an edge is pinned to it and follows it", async ({ page }
   await run(page, "b.x = 700");
   await expect.poll(noteX).toBeGreaterThan(before + 150);      // the middle of the edge moved by 200
 });
+
+test("best* tables: clicking a method runs its link", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await boot(page);
+  await run(page, 'makeSample("karate")');
+  await run(page, 'bestClusters(["louvainClusters()", "walktrapClusters()"], seeds=1)');
+  const clusters = page.locator(".cell").last().locator("table");
+  await clusters.locator(".run-link", { hasText: "walktrapClusters()" }).click();
+  await expect(page.locator(".cell").last()).toContainText("colorize(walktrap_class)");
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  await run(page, "bestBackbone()");
+  await page.locator(".cell").last().locator("table .run-link", { hasText: "spanning" }).click();
+  await expect(page.locator(".cell").last()).toContainText("showOnly(backbone_spanning == true)");
+  await run(page, "print(len([e for e in g.edges if e.visible]))");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("33");
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});

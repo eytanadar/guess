@@ -808,6 +808,7 @@ def install(session):
         isn't changed. method as in predictLinks, or "all" to compare them."""
         methods = METHODS if str(method).lower() == "all" else (str(method).lower(),)
         results, k, total = holdout(gr(), methods, hide, seed)
+        results = {m: {"precision": r["precision"], "auc": r["auc"]} for m, r in results.items()}
         if show:
             print(f"hid {k} of {total} edges")
             from .outformats import run_link

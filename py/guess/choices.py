@@ -150,14 +150,14 @@ NODE_FIELD = ["centralityLayout.field", "centralization.field","dualCircleLayout
               "predictLinks.twoMode", "modularity.twoMode",
               "permutationTest.field", "nodeTTest.y", "nodeTTest.group", "nodeAnova.y", "nodeAnova.group",
               "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
-              "metaNetwork.field"]
+              "metaNetwork.field", "bestClusters.truth"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
               "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
-              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight"]
+              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight"]
 # parameters naming a meta-network class (orgdesign)
 _ATKR = ("agent", "task", "knowledge", "resource")
 ORG_CLASSES = {"congruence": _ATKR, "workload": _ATKR, "exclusivity": _ATKR, "taskCompletion": _ATKR,
@@ -185,6 +185,12 @@ def install(session):
             vals = list(dict.fromkeys(ext for ext, _ in _LOADERS + LOADERS))
         if vals is not None:
             session.choices.setdefault(key, vals)
+    from . import best
+    for key, vals in {"bestClusters.weights": best.CLUSTER_MEASURES, "bestLinks.weights": best.LINK_MEASURES,
+                      "bestModel.weights": best.MODEL_MEASURES, "bestBackbone.weights": best.BACKBONE_MEASURES,
+                      "bestModel.models": best.MODELS, "bestBackbone.methods": best.BACKBONES,
+                      "bestLinks.methods": LINK_METHODS}.items():
+        session.choices.setdefault(key, list(vals))
     for key in NODE_FIELD:
         session.choices.setdefault(key, _fields(session, NODE))
     for key in EDGE_FIELD:

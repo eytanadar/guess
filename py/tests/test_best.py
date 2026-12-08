@@ -1,0 +1,80 @@
+import pytest
+
+from tests.test_small_batch import _s, ev
+
+
+def planted():
+    s = _s()
+    assert s.run("makeBlockModel([30, 30, 30], 0.3, 0.01, seed=2)"), s.rec.of("error")
+    return s
+
+
+def test_best_clusters_finds_planted_groups():
+    s = planted()
+    rows = ev(s, "bestClusters(truth=block)").value
+    assert rows[0]["truth"] > 0.9 and rows[0]["score"] == 1
+    assert ev(s, "compareClusters(best_class, block)") > 0.9            # the winner was applied
+    assert all(r["_run"]["method"].startswith("colorize(") for r in rows)
+    rows = ev(s, "bestClusters(['louvainClusters()', 'nope()'], seeds=1)").value
+    assert "error" in rows[-1] and "stability" not in rows[0]
+    assert not s.run("bestClusters(weights={'beauty': 1})")
+
+
+def test_one_big_cluster_scores_worst_conductance():
+    import numpy as np
+    from guess.best import partition_stats
+    pairs = np.array([[0, 1], [1, 2], [2, 3], [3, 0]])
+    st = partition_stats(4, pairs, np.ones(4), np.zeros(4, int))
+    assert st["conductance"] == 1 and st["modularity"] == 0
+
+
+def test_best_links_ranks_methods_and_lists_predictions():
+    s = _s()
+    assert s.run("makeSample('karate')")
+    m = ev(s, "len(g.edges)")
+    rows = ev(s, "bestLinks(count=5)").value
+    assert sorted(r["method"] for r in rows) == ["adamic_adar", "common", "jaccard", "resource"]
+    assert rows[0]["score"] == 1 and rows[0]["auc"] > 0.6 and "aucSpread" in rows[0]
+    assert ev(s, "len(g.edges)") == m                                  # compared only
+    assert s.run("bestLinks(['common'], count=3, add=true)") and ev(s, "len(g.edges)") == m + 3
+    assert not s.run("bestLinks(['magic'])")
+
+
+def test_best_model_prefers_blocks_for_a_block_graph():
+    s = planted()
+    rows = ev(s, "bestModel(samples=2)").value
+    order = [r["model"] for r in rows]
+    assert order.index("blocks") < order.index("random") and order.index("degree blocks") < order.index("random")
+    blocks = next(r for r in rows if r["model"] == "blocks")
+    assert blocks["aic"] < next(r for r in rows if r["model"] == "random")["aic"]
+    assert s.run(blocks["_run"]["model"]) and ev(s, "len(g.nodes)") == 90  # click: one of its graphs, in a new tab
+    assert s.run("use('main')")
+    rows = ev(s, "bestModel(samples=1, weights='aic')").value     # no likelihood: last on aic
+    assert rows[0]["aic"] is not None and next(r for r in rows if r["model"] == "scale-free")["score"] == 0
+    assert not s.run("bestModel(['magic'])")
+
+
+def test_best_backbone_keeps_fields_and_shows_the_winner():
+    s = _s()
+    assert s.run("makeSample('karate')")
+    assert s.run("addEdgeField('w', 'DOUBLE', 1.0)\nfor i, e in enumerate(g.edges): e.w = 1 + i % 7"), s.rec.of("error")
+    rows = ev(s, "bestBackbone(weight=w)").value
+    methods = {r["method"] for r in rows}
+    assert {"disparity", "noise", "threshold", "spanning", "pathfinder"} <= methods
+    assert ev(s, "len([e for e in g.edges if e.backbone_spanning])") == 33          # a tree on 34 nodes
+    shown = ev(s, "len([e for e in g.edges if e.visible])")
+    assert shown == ev(s, "len([e for e in g.edges if e.backbone])") < ev(s, "len(g.edges)")
+    rows = ev(planted(), "bestBackbone()").value               # no weight field: no threshold
+    assert "threshold" not in {r["method"] for r in rows}
+
+
+def test_each_caps_one_candidate():
+    from guess.best import run
+    from guess.model import GuessError, check_time
+    s = _s()
+
+    def slow():
+        while True:
+            check_time()
+    with pytest.raises(GuessError, match="stopped after"):
+        run(s, slow, each=0.05)
