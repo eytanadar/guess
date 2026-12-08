@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (308)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (310)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -198,7 +198,7 @@ Each method keeps its own field (louvain_class, ...); click a
 method's name in the table to colour by it. apply=true also copies
 the winner into best_class (name= another).
 
-### `bestLayout(layouts=None, weights=None, apply=True, tries=1)`
+### `bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True)`
 
 bestLayout() tries several layouts from the current positions, measures
 each with layoutStats(), and keeps the best one, returning a table of
@@ -228,6 +228,18 @@ drawing's shape) are reported but not scored.
 Each layout is kept as a state named after it, so you can look:
 morph("kkLayout()") or loadState("kkLayout()") (these restore the
 whole graph as it was during the search).
+Runs are remembered: running the same layout again from the same
+positions, on a graph whose nodes, edges and data haven't changed
+(colours don't count), reuses the result, so changing weights= or
+adding layouts to the list only runs what's new. Running bestLayout
+again on the drawing the last search left starts from where that
+search started, so the layouts are compared from the same place. cache=false runs
+everything again (for a layout with seed=None, say).
+gallery=true opens pictures of every layout tried, side by side, best
+first (stateGallery); click one to go back to it.
+To compare settings, give a grid: bestLayout(grid(bigAngleLayout,
+cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
+setting.
 The whole search is one undo step.
 
 ### `bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0)`
@@ -1242,6 +1254,18 @@ In a two-mode network it is even.
 graphTests() prints every test (simple, connected, acyclic, tree,
 biconnected, triconnected, planar, outerplanar) as one yes/no table, with
 the counts behind them; point at a count to see those nodes or edges.
+
+### `grid(command, **params)`
+
+grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
+for every combination of the values, as console code:
+["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
+...], ready for bestLayout, bestClusters or a for loop:
+bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
+A single value is kept fixed (iterations=500); command can be code
+with arguments already: grid("forceAtlas2Layout(linLog=true)",
+scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
+for each parameter that varies.
 
 ### `groupAndSortBy(*d)`
 
@@ -3155,6 +3179,14 @@ matching for that side. Returns the matched edges.
 State(t=0, timer=None): values that functions (button handlers, timer
 steps) share and change, read and set as attributes: sim.t += 1. Any
 attribute can be added later (sim.best = v1).
+
+### `stateGallery(states=None, captions=None, title='Saved states')`
+
+stateGallery() opens a gallery of pictures of saved states, as the
+display draws them, side by side; click one to go back to it
+(morph). states= the names (all saved states by default);
+captions= a line under each picture, a list or {state: text}.
+bestLayout(gallery=true) opens one of the layouts it tried.
 
 ### `statsOverTime(time=None, steps=10, measures=('nodes', 'edges', 'density', 'giant', 'diameter', 'clustering'), states=None, show=True)`
 

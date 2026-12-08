@@ -133,3 +133,23 @@ def test_best_layout_keeps_only_the_winners_ring():
     assert "ring" in s.view.drag
     assert s.run("bestLayout(['kkLayout()'], apply=false)")         # compare only: as it was, ring included
     assert "ring" in s.view.drag
+
+
+def test_best_layout_reuses_runs_until_the_graph_changes():
+    s = _s()
+    s.rec.text = lambda: "".join(m.get("text", "") for m in s.rec.msgs if m["type"] == "text")
+    assert s.run("makeSample('karate')")
+    cands = "['kkLayout()', 'frLayout()']"
+    first = {r["layout"]: r for r in ev(s, f"bestLayout({cands}, apply=false)").value}
+    assert s.run(f"bestLayout({cands}, weights='stress', apply=false)")
+    assert "reused 2 of 2 runs" in s.rec.text()
+    again = {r["layout"]: r for r in ev(s, f"bestLayout({cands}, apply=false)").value}
+    assert all(again[k]["crossings"] == first[k]["crossings"] and again[k]["stress"] == first[k]["stress"] for k in first)
+    assert s.run("g.nodes[0].color = red") and s.run(f"bestLayout({cands}, apply=false)")
+    assert s.rec.text().count("reused 2 of 2 runs") == 3                    # colours don't matter
+    assert s.run("addEdge(g.nodes[0], g.nodes[5])") and s.run(f"bestLayout({cands}, apply=false)")
+    assert s.rec.text().count("reused") == 3                                 # an edge does
+    assert s.run(f"bestLayout({cands}, apply=false, cache=false)") and s.rec.text().count("reused") == 3
+    # applied: the drawing moved to the winner, and a rerun still starts where the search did
+    assert s.run(f"bestLayout({cands})") and s.run(f"bestLayout({cands}, weights='crossings')")
+    assert s.rec.text().count("reused 2 of 2 runs") == 5

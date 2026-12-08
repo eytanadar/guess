@@ -78,3 +78,20 @@ def test_each_caps_one_candidate():
             check_time()
     with pytest.raises(GuessError, match="stopped after"):
         run(s, slow, each=0.05)
+
+
+def test_grid_lists_every_combination_and_tables_show_the_settings():
+    s = _s()
+    assert s.run("makeSample('karate')")
+    assert ev(s, "grid(bigAngleLayout, cosine=[0, 1], sine=[0, 3], iterations=100)") == [
+        "bigAngleLayout(cosine=0, sine=0, iterations=100)", "bigAngleLayout(cosine=0, sine=3, iterations=100)",
+        "bigAngleLayout(cosine=1, sine=0, iterations=100)", "bigAngleLayout(cosine=1, sine=3, iterations=100)"]
+    assert ev(s, "grid('forceAtlas2Layout(linLog=true)', scaling=[1, 2])")[1] == "forceAtlas2Layout(linLog=true, scaling=2)"
+    rows = ev(s, "bestLayout(grid(bigAngleLayout, cosine=[0, 3], sine=1), gallery=true)").value
+    assert list(rows[0])[:3] == ["layout", "score", "cosine"] and "sine" not in rows[0]    # only what varies
+    assert {r["cosine"] for r in rows} == {0, 3}
+    msg = s.rec.of("gallery")[-1]
+    assert [i["state"] for i in msg["items"]] == [r["layout"] for r in rows]                 # best first
+    rows = ev(s, "bestClusters([f'fluidClusters({k})' for k in (2, 3)], seeds=1)").value    # positional, named
+    assert sorted(r["count"] for r in rows) == [2, 3]
+    assert not s.run("stateGallery(['nope'])")

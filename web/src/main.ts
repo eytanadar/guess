@@ -8,7 +8,7 @@ import { ClusterTool, type ClusterInfo } from "./cluster";
 import { Tour } from "./tour";
 import { AssistantLink } from "./assistant";
 import { AppChrome, regionHandles, type AppManifest } from "./app";
-import { ask, choose, pickFields, showCode } from "./dialog";
+import { ask, choose, pickFields, showCode, showGallery } from "./dialog";
 import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
@@ -797,6 +797,18 @@ async function previewState(state: string | null, keep = false) {
   if (token === previewToken && pos.length) renderer.previewLayout(pos);
 }
 
+/** stateGallery(): a picture of each saved state, drawn by the display itself. */
+async function openGallery(title: string, items: { state: string; caption: string }[]) {
+  const layouts = await Promise.all(items.map((it) =>
+    request<number[]>((id) => ({ type: "query", id, what: "statePos", kind: it.state }))));
+  const imgs = await renderer.snapshots(layouts);
+  showGallery({
+    title,
+    items: items.map((it, i) => ({ img: imgs[i], label: it.state, caption: it.caption })),
+    pick: (i) => void term.submit(`morph(${JSON.stringify(items[i].state)})\ncenter()`),
+  });
+}
+
 // a selection drawn on an Altair chart: the graph shows what it covers while it
 // changes, and selects it once it settles
 let brushTimer = 0;
@@ -1004,6 +1016,9 @@ function handle(m: FromWorker) {
       break;
     case "source":
       showCode(m);
+      break;
+    case "gallery":
+      void openGallery(m.title, m.items);
       break;
     case "timeLimit":
       timeLimit = m.seconds;

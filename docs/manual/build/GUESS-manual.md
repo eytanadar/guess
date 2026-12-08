@@ -142,7 +142,8 @@ There are several ways in:
 
   ![The command palette (Cmd/Ctrl+K), searching for "lay".](img/palette.png){width=85%}
 
-- `help(colorize)` in the console prints the documentation of a command.
+- `help(colorize)` in the console shows a command's documentation in the help panel
+  (`help(colorize, console=true)` also prints it in the console).
 - `showSource(betweenness)` opens the Python code behind a command or a computed
   field in a window, highlighted, with its file and line, a note when igraph or networkx
   does the work, and a **Copy** button for starting your own version
@@ -1198,6 +1199,66 @@ was during the search, so do this before changing colours or other values.
 Layouts with randomness can do better or worse from another start, and
 `tries=` gives each several.
 
+**Comparing settings (grid search).** The `best*` commands take any list
+of calls, so they can also compare one method's settings. `grid` writes
+the list for you, with a call for every combination of values:
+
+```python
+grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])   # nine calls, as code
+bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3]), gallery=true)
+```
+
+The table gets a column for each setting that varies (`cosine`, `sine`),
+so you can sort by it. `gallery=true` also opens a picture of every layout
+tried, best first, drawn the way the display draws it: compare them by eye,
+and click one to go back to it. A single value stays fixed
+(`grid(bigAngleLayout, sine=[0, 3], iterations=500)`), the command can
+already have arguments (`grid("forceAtlas2Layout(linLog=true)", scaling=[1, 2, 5])`),
+and grids add up like lists. A plain list comprehension works the same way,
+and positional arguments get their parameter's name: in a table of
+`fluidClusters(3)`, `fluidClusters(4)`, ... the column is `count`.
+
+```python
+bestLayout(grid(bigAngleLayout, sine=[0, 3]) + grid(forceAtlas2Layout, scaling=[1, 5]) + ["kkLayout()"],
+           weights={"crossings": 2}, tries=2)
+bestClusters(grid(leidenClusters, resolution=[0.5, 1, 2, 4]))
+```
+
+**Charting the results.** The table is the command's value, a list of
+rows, so you can chart a score against a setting:
+
+```python
+res = bestLayout(grid(bigAngleLayout, cosine=[0, 1, 2, 3], sine=[0, 3]), apply=false)
+plotLine({f"sine={s}": sorted((r["cosine"], r["crossings"]) for r in res.value if r["sine"] == s)
+          for s in (0, 3)}, title="BigAngle settings", xlabel="cosine", ylabel="crossings", dots=true)
+```
+
+**Your own measure.** When the thing to compare isn't a layout, clustering,
+link predictor, model or backbone, write the loop yourself. Run each
+setting, measure what matters to you, and collect a row per setting:
+
+```python
+rows = []
+for r in [0.5, 1, 2, 4]:
+    leidenClusters(resolution=r)
+    rows.append({"resolution": r, "groups": len(leiden_class.distinct),
+                 "modularity": round(modularity(leiden_class), 3),
+                 "matches dept": round(compareClusters(leiden_class, dept), 3)})
+rows >> table
+```
+
+To look at drawings from your own loop, save each as a state and open
+them with `stateGallery`, captioned with whatever you measured:
+
+```python
+caps = []
+for s in [0, 1, 3]:
+    bigAngleLayout(sine=s)
+    saveState(f"sine {s}")
+    caps.append(f"{layoutStats()['crossings']} crossings")
+stateGallery([f"sine {s}" for s in [0, 1, 3]], captions=caps)
+```
+
 ```python
 makeSimpleDirectedRandom(30, 45)
 remove(feedbackEdges())                   # make it acyclic (section 7.7)
@@ -1377,6 +1438,26 @@ showDendrogram([(0, 1), (2, 3), (4, 5)], nodes=list(g.nodes)[:4] + [v1, v2], cut
 makeLFR(250, mu=0.2)
 louvainClusters()
 compareClusters(louvain_class, community) # 1: the planted groups found exactly
+makeFromGDF("sample.gdf")
+```
+
+**Which method?** `bestClusters()` runs several methods (Louvain, Leiden,
+Infomap, Walktrap, fast greedy, label propagation and leading eigenvector)
+and ranks their partitions, as `bestLayout` ranks layouts. It scores
+`modularity` (higher), `conductance` (the share of each cluster's edges that
+leave it; lower), `singletons` (lower), `stability` (how alike runs with
+other seeds are; higher) and `agreement` (how alike each method is to the
+others; higher). `coverage` is reported, not scored. With
+`truth=field` it ranks by agreement with groups you know (`truth`, NMI)
+instead. Each method keeps its own field; clicking its name in the table
+colours by it, and the winner is copied into `best_class`. `methods=`
+takes your own list, `weights=` works as in `bestLayout`, and `each=`
+stops a method after that many seconds.
+
+```python
+makeLFR(250, mu=0.3)
+bestClusters(truth=community)             # which method recovers the planted groups?
+bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=6)"], weights="modularity")
 makeFromGDF("sample.gdf")
 ```
 
@@ -1876,6 +1957,22 @@ with random networks of the same size:
 ```python
 makeErdosRenyiRandom(400, 0.009)
 averageClustering()
+```
+
+`bestModel()` does the comparison for you. It fits six models to the
+graph: random, same degrees (Chung-Lu), a block model and a
+degree-corrected block model (blocks from Louvain), scale-free and
+small-world. It draws `samples=5` graphs from each and ranks the models by
+how far those graphs are from yours. The gaps it measures are the degree
+distribution (Kolmogorov-Smirnov), clustering, mean path length,
+assortativity, the largest component and modularity; lower is better. Models with a
+likelihood also get an `aic`, which is reported but not scored. Clicking a
+model's name draws one of its graphs in a new tab. Direction is
+ignored, and it handles up to 2000 nodes.
+
+```python
+bestModel()                               # which random graph looks most like this one?
+bestModel(["random", "same degrees", "blocks"], weights="degree")
 ```
 
 ![Four generators, each graph's largest component laid out with forceAtlas2Layout(), coloured by degree (by block for the block model).](img/randomgraphs.png){width=85%}
@@ -2484,6 +2581,15 @@ use(home)
 - `pathfinder(weight)`: the Pathfinder network (PFNET), the backbone used for
   co-citation and co-word maps. An edge stays only if no path joins its ends
   more closely; `r=` and `q=` as in Pajek.
+- `bestBackbone(weight=)`: tries several backbones and ranks them by what
+  they keep. The methods are the disparity filter, a noise-corrected score,
+  the heaviest edges, each edge's rank at its ends, quadrilateral
+  embeddedness, a maximum spanning tree and Pathfinder. The ranked methods
+  keep the top `keep=0.2` share of the edges. The measures are the share
+  of edges kept (lower), and the share of weight, nodes, the largest
+  component, node-strength order and Louvain communities kept (higher).
+  Each backbone is kept as the edge field `backbone_<method>`, and the
+  winner's edges are shown (`showAll()` brings the rest back).
 - `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
   strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
   is the (k1, k2)-core of a two-mode network.
@@ -2736,6 +2842,7 @@ compareClusters(leiden_class, dept)
 similarTo(v1)                              # nodes whose neighbours overlap v1's
 predictLinks(5)                            # likely missing edges
 evaluateLinks("all")                       # how well each method finds hidden edges
+bestLinks()                                # the same over 3 folds, ranked; lists the winner's predictions
 findPattern([("a", "b"), ("b", "c"), ("c", "a")])   # every triangle
 minCut(v1, v14)                            # fewest edges separating two nodes
 personalizedPagerank(v1)                   # relevance to v1, in the field ppr
@@ -4825,7 +4932,71 @@ groups in a hairball come apart. Every edge stays drawn; the edge
 field backbone says which ones shaped the layout, e.g.
 (backbone == false).color = '200,200,200,60'.
 
-### `bestLayout(layouts=None, weights=None, apply=True, tries=1)`
+### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone')`
+
+bestBackbone() extracts several backbones (the edges that matter
+most) and ranks them by what they preserve. Direction is ignored and
+parallel edges are added up. Methods:
+  disparity      edges carrying an unusual share of a node's strength
+                 (Serrano et al. 2009)
+  noise          weight beyond what the ends' strengths predict, in
+                 standard deviations (after Coscia & Neffke 2017)
+  threshold      the heaviest edges
+  strongest      each edge's best rank among either end's edges
+                 (as keepStrongest)
+  quadrilateral  edges embedded in many 4-cycles (Nocaj et al. 2015;
+                 ignores weights; as backboneLayout)
+  spanning       a maximum spanning tree (its own size)
+  pathfinder     PFNET(r=inf), the union of maximum spanning trees
+                 (its own size, as pathfinder)
+The ranked methods keep the top keep= share of the edges (0.2), so
+they're compared at the same size. Measures (higher is better):
+  edges        share of edges kept (lower: a backbone should be small)
+  weight       share of the total weight kept
+  nodes        share of linked nodes still linked
+  giant        share of nodes in the largest component
+  strength     how well node strengths keep their order (Spearman)
+  communities  how alike Louvain communities are before and after (NMI)
+When the edges' weights are all the same, threshold is left out and
+weight isn't scored. weights= as in bestLayout. Each backbone is kept as the edge
+field backbone_<method> (click a method's name to show only it);
+apply=true copies the winner into backbone (name= another) and shows
+only its edges (showAll() brings the rest back).
+
+### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class')`
+
+bestClusters() runs several community-detection methods and ranks
+their partitions, returning a table best first (score 1 = best on
+every measure, 0 = worst). By default it tries louvainClusters,
+leidenClusters, infomapClusters, walktrapClusters,
+fastGreedyClusters, labelPropagationClusters and
+eigenvectorClusters.
+methods= your own list, as commands:
+bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=4)"]).
+Measures (undirected, with edge weights):
+  modularity   edges inside clusters beyond chance (higher)
+  conductance  share of each cluster's edges that leave it, mean over
+               nodes (lower)
+  coverage     share of the edge weight inside clusters (higher; not
+               scored unless weighted: one big cluster covers everything)
+  singletons   share of nodes alone in a cluster (lower)
+  stability    how alike runs with other seeds are (NMI; higher);
+               a method without a seed= option counts as 1
+  agreement    how alike it is to the other methods (mean NMI; higher)
+  truth        NMI with known groups, with truth=field (higher)
+Modularity favours methods that maximise modularity, so the default
+balances it against conductance, singletons, stability and agreement.
+With truth=, only truth is scored unless you give weights.
+weights= as in bestLayout: {"modularity": 2, "agreement": 0}, or a
+measure's name to rank by that alone.
+seeds= runs per method for stability (1 skips it). each= stops a
+method after that many seconds (only methods that report progress
+notice it).
+Each method keeps its own field (louvain_class, ...); click a
+method's name in the table to colour by it. apply=true also copies
+the winner into best_class (name= another).
+
+### `bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False)`
 
 bestLayout() tries several layouts from the current positions, measures
 each with layoutStats(), and keeps the best one, returning a table of
@@ -4855,7 +5026,58 @@ drawing's shape) are reported but not scored.
 Each layout is kept as a state named after it, so you can look:
 morph("kkLayout()") or loadState("kkLayout()") (these restore the
 whole graph as it was during the search).
+gallery=true opens pictures of every layout tried, side by side, best
+first (stateGallery); click one to go back to it.
+To compare settings, give a grid: bestLayout(grid(bigAngleLayout,
+cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
+setting.
 The whole search is one undo step.
+
+### `bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0)`
+
+bestLinks() compares link-prediction methods: for each of `folds`
+rounds it hides a share of the edges (hide=0.1), scores the unlinked
+pairs from what's left with every method, and measures how well the
+hidden edges come out on top, as evaluateLinks does:
+  auc        how often a hidden edge outscores a pair that was never
+             linked (0.5 is chance; higher)
+  precision  of the top-scored pairs, as many as were hidden, the
+             share that are hidden edges (higher)
+Both are means over the folds (aucSpread and precisionSpread give
+their standard deviation). methods= a list of predictLinks methods
+(default: "adamic_adar", "jaccard", "common", "resource"). weights=
+as in bestLayout. Returns a table, best first; it then lists the
+winner's top `count` predictions (predictLinks); add=true adds
+them as edges. Click a method's name to list its predictions. The
+graph isn't changed unless add=true.
+
+### `bestModel(models=None, samples=5, weights=None, seed=0)`
+
+bestModel() fits several random-graph models to the graph,
+draws `samples` graphs from each and ranks the models by how well
+their graphs match this one (direction ignored; up to 2000 nodes):
+  random         every pair joined with the same probability (Erdos-Renyi)
+  same degrees   expected degrees as in the graph (Chung-Lu)
+  blocks         stochastic block model, blocks from Louvain
+  degree blocks  degree-corrected block model (Karrer & Newman 2011)
+  scale-free     preferential attachment (Barabasi-Albert)
+  small-world    a rewired ring (Watts-Strogatz), rewiring chosen to
+                 match the clustering
+Measures, each a gap between the models' graphs and this one (0 =
+matches; lower is better):
+  degree         degree distributions (Kolmogorov-Smirnov distance)
+  clustering     mean clustering coefficient
+  paths          mean shortest-path length (relative)
+  assortativity  degree assortativity
+  giant          share of nodes in the largest component
+  modularity     the best (Louvain) modularity
+  aic            Akaike information criterion, for the models with a
+                 likelihood (not scored unless weighted; then the
+                 models without one rank last on it)
+The block models' blocks are found, not counted as parameters, which
+flatters their aic. weights= as in bestLayout. Returns a table, best
+first; click a model's name to draw one of its graphs in a new tab
+(the degree-corrected model has no generator).
 
 ### `bicluster(field, k=2, weight=None, seed=0, name='bicluster_class')`
 
@@ -5824,6 +6046,18 @@ graphTests() prints every test (simple, connected, acyclic, tree,
 biconnected, triconnected, planar, outerplanar) as one yes/no table, with
 the counts behind them; point at a count to see those nodes or edges.
 
+### `grid(command, **params)`
+
+grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
+for every combination of the values, as console code:
+["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
+...], ready for bestLayout, bestClusters or a for loop:
+bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
+A single value is kept fixed (iterations=500); command can be code
+with arguments already: grid("forceAtlas2Layout(linLog=true)",
+scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
+for each parameter that varies.
+
 ### `groupAndSortBy(*d)`
 
 Like groupBy, with the groups ordered by value.
@@ -5869,11 +6103,12 @@ ignored; weight= names the edge weights. Nodes in parts of the graph
 with no seed get no score (None). Stored in hscore (name=...);
 returns the field.
 
-### `help(obj=None)`
+### `help(obj=None, console=False)`
 
 help() opens the help browser (searchable commands and examples; also
-F1 or Cmd/Ctrl+K for the command palette); help(command) prints that
-command's documentation and shows it in the browser.
+F1 or Cmd/Ctrl+K for the command palette); help(command) shows that
+command's documentation in it. console=true also prints it here.
+Outside the app (a Python kernel), it's printed.
 
 ### `hideDisconnected()`
 
@@ -6388,11 +6623,12 @@ and edge statements, subgraphs (cluster_* members get a `cluster` field),
 default attributes; pos, color/fillcolor, label, width/height, shape,
 penwidth and weight map to GUESS, other attributes become fields.
 
-### `makeFromFolder(path='.')`
+### `makeFromFolder(path='.', bundled=False)`
 
 makeFromFolder() draws the current folder as a tree: a node per
 file and folder, each linked from the folder that holds it. In the
-browser the current folder holds the uploaded files (File → Files…).
+browser the current folder holds the files you uploaded (File →
+Files…); bundled=true also shows the datasets that come with GUESS.
 Nodes get `kind` ("file" or "folder"), `ext` (".csv", ...) and `size`
 in bytes (a folder's is the total of everything in it). Stops after
 5,000 entries; symbolic links are not followed.
@@ -7734,6 +7970,14 @@ matching for that side. Returns the matched edges.
 State(t=0, timer=None): values that functions (button handlers, timer
 steps) share and change, read and set as attributes: sim.t += 1. Any
 attribute can be added later (sim.best = v1).
+
+### `stateGallery(states=None, captions=None, title='Saved states')`
+
+stateGallery() opens a gallery of pictures of saved states, as the
+display draws them, side by side; click one to go back to it
+(morph). states= the names (all saved states by default);
+captions= a line under each picture, a list or {state: text}.
+bestLayout(gallery=true) opens one of the layouts it tried.
 
 ### `statsOverTime(time=None, steps=10, measures=('nodes', 'edges', 'density', 'giant', 'diameter', 'clustering'), states=None, show=True)`
 

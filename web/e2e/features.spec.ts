@@ -2104,3 +2104,31 @@ test("best* tables: clicking a method runs its link", async ({ page }) => {
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+test("bestLayout(gallery=true) shows a picture of each layout tried", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await boot(page);
+  await run(page, 'makeSample("karate")');
+  await run(page, "res = bestLayout(grid(bigAngleLayout, cosine=[0, 3], sine=[0, 3]))\nres");
+  await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
+  const view = await page.evaluate(() => (window as any).__guess.renderer.getView());
+  await run(page, "stateGallery([r['layout'] for r in res.value], title='Layouts tried')");
+  const table = page.locator(".cell").nth(-2).locator("table");
+  await expect(table.locator("th", { hasText: "cosine" })).toHaveCount(1);       // a column per setting
+  const cards = page.locator(".gallery-dialog .gallery-card");
+  await expect(cards).toHaveCount(4, { timeout: 20000 });
+  const srcs = await cards.locator("img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).src));
+  expect(srcs.every((s) => s.startsWith("data:image/png") && s.length > 2000)).toBe(true);
+  expect(new Set(srcs).size).toBe(4);                                             // four different drawings
+  await page.screenshot({ path: "test-results/gallery.png" });
+  const after = await page.evaluate(() => (window as any).__guess.renderer.getView());
+  expect(after.map((v: number) => Math.round(v))).toEqual(view.map((v: number) => Math.round(v)));   // the view is put back
+  const label = await cards.nth(1).locator(".gallery-label").innerText();
+  await cards.nth(1).click();
+  await expect(page.locator(".gallery-dialog")).toHaveCount(1);
+  await expect(page.locator(".gallery-dialog")).not.toBeVisible();
+  await expect(page.locator(".cell").last()).toContainText(`morph("${label}")`);
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});

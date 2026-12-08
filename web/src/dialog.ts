@@ -251,3 +251,47 @@ export function showCode(opts: { title: string; parts: { where: string; code: st
   dlg.showModal();
   close.focus();
 }
+
+/** Pictures side by side with a caption each; clicking one calls pick(i) and closes. */
+export function showGallery(opts: { title: string; items: { img: string; label: string; caption: string }[]; pick: (i: number) => void }) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "ask-dialog gallery-dialog";
+  const h = document.createElement("h3");
+  h.textContent = opts.title;
+  const body = document.createElement("div");
+  body.className = "gallery-grid";
+  opts.items.forEach((it, i) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "gallery-card";
+    card.title = `Go back to ${it.label}`;
+    const img = document.createElement("img");
+    img.src = it.img;
+    img.alt = it.label;
+    const name = document.createElement("div");
+    name.className = "gallery-label";
+    name.textContent = it.label;
+    card.append(img, name);
+    if (it.caption) {
+      const cap = document.createElement("div");
+      cap.className = "gallery-caption";
+      cap.textContent = it.caption;
+      card.append(cap);
+    }
+    card.onclick = () => { dlg.close(); opts.pick(i); };
+    body.append(card);
+  });
+  const actions = document.createElement("div");
+  actions.className = "ask-actions";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "primary";
+  close.textContent = "Close";
+  close.onclick = () => dlg.close();
+  actions.append(close);
+  dlg.append(h, body, actions);
+  document.body.append(dlg);
+  onClose(dlg, () => {});
+  dlg.showModal();
+  close.focus();
+}

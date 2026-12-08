@@ -838,6 +838,42 @@ lombardiLayout()                          # returns how even the angles were, be
 Layouts are seeded, so the same network and starting positions give the
 same picture every time.
 
+## Try settings side by side [Intermediate]{.level}
+
+**You want** to know which layout, and which of its settings, draws your
+network best, without trying them one at a time.
+
+```python
+makeFromGDF("lesmis.gdf")
+bestLayout(grid(forceAtlas2Layout, scaling=[1, 5], linLog=[false, true]) + grid(bigAngleLayout, sine=[1, 3]),
+           gallery=true)
+```
+
+**How it works.** `grid` writes one call for every combination of the
+values: four ForceAtlas2 settings here, plus two BigAngle ones.
+`bestLayout` runs each call, measures the drawing (crossings, overlaps,
+crossing angles, and more), and ranks the six calls. The table has a column
+for each setting, so you can sort by `scaling` or `linLog`.
+
+`bestLayout` keeps BigAngle with `sine=3` (score 0.81). Every ForceAtlas2
+drawing has fewer crossings (885–938, against 1,084), but BigAngle has no
+overlapping nodes and crosses at wider angles. With `scaling=1`, plain
+ForceAtlas2 piles 173 pairs of characters on top of each other.
+
+Numbers don't settle it. `gallery=true` opens a picture of each drawing,
+best first, and clicking one brings it back.
+
+**Variations.**
+
+- `weights="crossings"` ranks by crossings alone.
+- `tries=3` runs each setting from three starting positions, so a lucky
+  start doesn't win.
+- The same pattern compares clustering settings:
+  `bestClusters(grid(leidenClusters, resolution=[0.5, 1, 2]))`.
+
+The manual's *Comparing settings (grid search)* covers charting a score
+against a setting, and writing your own measure.
+
 ## Pin nodes while the rest moves [Basic]{.level}
 
 ```python

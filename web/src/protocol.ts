@@ -271,6 +271,7 @@ export type FromWorker =
       segs?: Seg[]; gid?: number }
   | { type: "help"; topic: string | null }
   | { type: "source"; title: string; parts: { where: string; code: string }[]; note: string }
+  | { type: "gallery"; title: string; items: { state: string; caption: string }[] }
   | { type: "timeLimit"; seconds: number }
   | { type: "slides"; slides: { note: string }[]; index: number | null }
   /** move the camera: [centre x, centre y, zoom] in graph coordinates */

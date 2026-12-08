@@ -23,6 +23,24 @@ COUNTS = {"crossings", "overlaps", "nodeEdgeOverlaps", "labelClutter"}
 DEFAULT_LAYOUTS = ["forceAtlas2Layout()", "frLayout()", "kkLayout()", "gemLayout()",
                    "mdsLayout()", "sgdLayout()", "circleLayout()"]
 STRESS_SOURCES = 100   # BFS sources sampled for stress on big graphs
+# fields no layout reads: changing them keeps bestLayout's cached runs
+_STYLE_ONLY = {"x", "y", "color", "strokecolor", "strokewidth", "labelcolor", "style", "image",
+               "linestyle", "arrowhead"}
+CACHE_SIZE = 256        # layout runs bestLayout remembers per session
+
+
+def _data_key(graph):
+    """A digest of everything a layout could read except positions: the nodes and edges,
+    their sizes, flags and data fields (not colours and line styles)."""
+    import hashlib
+    h = hashlib.sha1()
+    for group in (graph._nodes_list(), graph._edges_list()):
+        for x in group:
+            ends = (x._n1._id, x._n2._id, x._directed) if hasattr(x, "_n1") else ()
+            vals = sorted(((k, v) for k, v in x._vals.items() if k not in _STYLE_ONLY), key=lambda kv: kv[0])
+            h.update(repr((x._id, ends, vals)).encode())
+        h.update(b"|")
+    return h.hexdigest()
 
 
 def _drawing(graph):
@@ -340,7 +358,7 @@ def install(session):
         much each layout changed the shape you started from) and time."""
         return layout_stats(session)
 
-    def bestLayout(layouts=None, weights=None, apply=True, tries=1):
+    def bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True):
         """bestLayout() tries several layouts from the current positions, measures
         each with layoutStats(), and keeps the best one, returning a table of
         every layout's statistics and score (1 = best on every measure, 0 =
@@ -369,6 +387,18 @@ def install(session):
         Each layout is kept as a state named after it, so you can look:
         morph("kkLayout()") or loadState("kkLayout()") (these restore the
         whole graph as it was during the search).
+        Runs are remembered: running the same layout again from the same
+        positions, on a graph whose nodes, edges and data haven't changed
+        (colours don't count), reuses the result, so changing weights= or
+        adding layouts to the list only runs what's new. Running bestLayout
+        again on the drawing the last search left starts from where that
+        search started, so the layouts are compared from the same place. cache=false runs
+        everything again (for a layout with seed=None, say).
+        gallery=true opens pictures of every layout tried, side by side, best
+        first (stateGallery); click one to go back to it.
+        To compare settings, give a grid: bestLayout(grid(bigAngleLayout,
+        cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
+        setting.
         The whole search is one undo step."""
         cands = DEFAULT_LAYOUTS if layouts is None else [layouts] if isinstance(layouts, str) else list(layouts)
         if not cands:
@@ -377,7 +407,11 @@ def install(session):
         w = weights_for("bestLayout", weights, METRICS, UNSCORED)
         tries = max(1, int(tries))
         graph = session.graph
-        start = _Snapshot(graph).pos.copy()
+        start = here = _Snapshot(graph).pos.copy()
+        data = _data_key(graph)
+        last = getattr(session, "_last_search", None)
+        if cache and last and last[0] == id(graph) and last[1] == data and last[2] == start.tobytes():
+            start = last[3]                           # still as the last search left it: start where it started
         lo, span = start.min(0), np.ptp(start, 0) + 1
         diag0 = float(np.hypot(*np.ptp(start, 0))) if len(start) else 0.0
         starts = [start] + [lo + np.random.default_rng(t).random(start.shape) * span for t in range(1, tries)]
@@ -389,6 +423,8 @@ def install(session):
         def extras():
             return copy.deepcopy(getattr(view, "drag", {})), list(getattr(view, "guides", []) or [])
         start_extras, looks = extras(), {}
+        memo = session.__dict__.setdefault("_layout_cache", {})
+        reused = 0
         session.tick = lambda force=False: None       # don't animate the candidates
         session.tick_due = lambda: False
         try:
@@ -396,15 +432,27 @@ def install(session):
                 label = cmd if isinstance(cmd, str) else getattr(cmd, "__name__", repr(cmd))
                 for t, s0 in enumerate(starts):
                     _Snapshot(graph).write(s0)
+                    key = (id(graph), data, label if isinstance(cmd, str) else id(cmd), s0.tobytes())
                     try:
-                        t0 = time.perf_counter()
-                        with contextlib.redirect_stdout(io.StringIO()):   # candidates' own notes would bury the table
-                            if isinstance(cmd, str):
-                                eval(cmd if "(" in cmd else cmd + "()", session.ns)  # noqa: S307 - the user's own console code
-                            else:
-                                cmd()
-                        took = time.perf_counter() - t0
-                        P = _Snapshot(graph).pos.copy()
+                        hit = memo.get(key) if cache else None
+                        if hit is not None:
+                            P, look, took = hit
+                            _Snapshot(graph).write(P)
+                            view.drag, view.guides = copy.deepcopy(look)
+                            reused += 1
+                        else:
+                            t0 = time.perf_counter()
+                            with contextlib.redirect_stdout(io.StringIO()):   # candidates' own notes would bury the table
+                                if isinstance(cmd, str):
+                                    eval(cmd if "(" in cmd else cmd + "()", session.ns)  # noqa: S307 - the user's own console code
+                                else:
+                                    cmd()
+                            took = time.perf_counter() - t0
+                            P = _Snapshot(graph).pos.copy()
+                            memo.pop(key, None)
+                            memo[key] = (P, extras(), took)
+                            while len(memo) > CACHE_SIZE:
+                                memo.pop(next(iter(memo)))   # oldest first
                         positions[label, t] = P
                         looks[label, t] = extras()
                         d = float(np.hypot(*np.ptp(P, 0))) if len(P) else 0.0
@@ -434,8 +482,9 @@ def install(session):
                 session.ns["saveState"](r["layout"])
         ok = [r for r in rows if "error" not in r]
         best = max(ok, key=lambda r: r["score"], default=None)
-        _Snapshot(graph).write(positions[best["layout"], best.get("try", 1) - 1] if apply and best else start)
+        _Snapshot(graph).write(positions[best["layout"], best.get("try", 1) - 1] if apply and best else here)
         view.drag, view.guides = looks[best["layout"], best.get("try", 1) - 1] if apply and best else start_extras
+        session._last_search = (id(graph), _data_key(graph), _Snapshot(graph).pos.tobytes(), start)
         view.changed()
         session.flush()
         if apply and best:
@@ -444,12 +493,20 @@ def install(session):
             else:
                 session.emit({"type": "center", "nodes": [], "edges": []})
         rows.sort(key=lambda r: -r.get("score", -1))
-        rows = [{"layout": r["layout"], "score": r["score"], **r} if "score" in r else r for r in rows]
+        from .best import param_columns
+        rows = param_columns(session, rows, "layout")
         for r in rows:
             if "score" in r:                          # each candidate was saved as a state: clicking morphs to it
                 r["_run"] = {"layout": f"morph({r['layout']!r})\ncenter()"}
+        if reused:
+            print(f"reused {reused} of {len(cands) * tries} runs from earlier searches (same layout, starting positions "
+                  "and graph; cache=false runs them again)")
         if any("_run" in r for r in rows):
             print("click a layout's name to see it again (each is saved as a state: morph(name))")
+        if gallery and any("score" in r for r in rows):
+            session.ns["stateGallery"]([r["layout"] for r in rows if "score" in r],
+                                       captions=[f"score {r['score']}" for r in rows if "score" in r],
+                                       title="Layouts tried, best first")
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 

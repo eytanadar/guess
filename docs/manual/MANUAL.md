@@ -1199,6 +1199,75 @@ was during the search, so do this before changing colours or other values.
 Layouts with randomness can do better or worse from another start, and
 `tries=` gives each several.
 
+`bestLayout` remembers its runs. Running the same layout from the same
+positions, on a graph whose nodes, edges and data haven't changed
+(colours and line styles don't count), reuses the result instead of
+running the layout again. Running `bestLayout` again on the drawing the
+last search left starts from where that search started. So changing
+`weights=`, or adding a few layouts or grid values, takes a moment and runs
+only what's new. `cache=false` runs everything again: use it for a layout
+whose code asks for a different result each time (`seed=None`).
+
+**Comparing settings (grid search).** The `best*` commands take any list
+of calls, so they can also compare one method's settings. `grid` writes
+the list for you, with a call for every combination of values:
+
+```python
+grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])   # nine calls, as code
+bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3]), gallery=true)
+```
+
+The table gets a column for each setting that varies (`cosine`, `sine`),
+so you can sort by it. `gallery=true` also opens a picture of every layout
+tried, best first, drawn the way the display draws it: compare them by eye,
+and click one to go back to it. A single value stays fixed
+(`grid(bigAngleLayout, sine=[0, 3], iterations=500)`), the command can
+already have arguments (`grid("forceAtlas2Layout(linLog=true)", scaling=[1, 2, 5])`),
+and grids add up like lists. A plain list comprehension works the same way,
+and positional arguments get their parameter's name: in a table of
+`fluidClusters(3)`, `fluidClusters(4)`, ... the column is `count`.
+
+```python
+bestLayout(grid(bigAngleLayout, sine=[0, 3]) + grid(forceAtlas2Layout, scaling=[1, 5]) + ["kkLayout()"],
+           weights={"crossings": 2}, tries=2)
+bestClusters(grid(leidenClusters, resolution=[0.5, 1, 2, 4]))
+```
+
+**Charting the results.** The table is the command's value, a list of
+rows, so you can chart a score against a setting:
+
+```python
+res = bestLayout(grid(bigAngleLayout, cosine=[0, 1, 2, 3], sine=[0, 3]), apply=false)
+plotLine({f"sine={s}": sorted((r["cosine"], r["crossings"]) for r in res.value if r["sine"] == s)
+          for s in (0, 3)}, title="BigAngle settings", xlabel="cosine", ylabel="crossings", dots=true)
+```
+
+**Your own measure.** When the thing to compare isn't a layout, clustering,
+link predictor, model or backbone, write the loop yourself. Run each
+setting, measure what matters to you, and collect a row per setting:
+
+```python
+rows = []
+for r in [0.5, 1, 2, 4]:
+    leidenClusters(resolution=r)
+    rows.append({"resolution": r, "groups": len(leiden_class.distinct),
+                 "modularity": round(modularity(leiden_class), 3),
+                 "matches dept": round(compareClusters(leiden_class, dept), 3)})
+rows >> table
+```
+
+To look at drawings from your own loop, save each as a state and open
+them with `stateGallery`, captioned with whatever you measured:
+
+```python
+caps = []
+for s in [0, 1, 3]:
+    bigAngleLayout(sine=s)
+    saveState(f"sine {s}")
+    caps.append(f"{layoutStats()['crossings']} crossings")
+stateGallery([f"sine {s}" for s in [0, 1, 3]], captions=caps)
+```
+
 ```python
 makeSimpleDirectedRandom(30, 45)
 remove(feedbackEdges())                   # make it acyclic (section 7.7)

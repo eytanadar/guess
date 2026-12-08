@@ -493,6 +493,49 @@ export class Renderer {
     }
   }
 
+  /** Pictures of the graph with the nodes at each of `layouts` ([id, x, y, ...]),
+   *  fitted, as the display draws them, at most `width` px wide; the display goes
+   *  back to where it was afterwards. */
+  async snapshots(layouts: number[][], width = 480): Promise<string[]> {
+    await this.settled(5000);                  // a camera move still running would be restored half-way
+    this.finishAnim();
+    const back = new Map([...this.nodes.values()].map((n) => [n.i, [n.x, n.y] as [number, number]]));
+    const view = this.getView();
+    const place = (at: (id: number) => [number, number] | undefined) => {
+      const recs: NodeRec[] = [];
+      for (const n of this.nodes.values()) {
+        const p = at(n.i);
+        if (p) recs.push({ ...n, x: p[0], y: p[1] });
+      }
+      this.startAnim(recs, [], [], [], Renderer.PREVIEW);
+      this.finishAnim();                       // at once: no tween
+    };
+    const out: string[] = [];
+    try {
+      for (const pos of layouts) {
+        const at = new Map<number, [number, number]>();
+        for (let k = 0; k < pos.length; k += 3) at.set(pos[k], [pos[k + 1], pos[k + 2]]);
+        place((id) => at.get(id));
+        this.center([], [], false);
+        await this.settled(3000);
+        const url = await this.exportImage("png");
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const k = Math.min(1, width / img.width);
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+        out.push(c.toDataURL("image/png"));
+      }
+    } finally {
+      place((id) => back.get(id));
+      this.setView(view, 0);
+    }
+    return out;
+  }
+
   /** Keep what the preview shows (the state is being loaded for real). */
   keepPreview() {
     this.previewFrom = null;

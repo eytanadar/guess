@@ -89,10 +89,67 @@ def label_of(code):
     return code if isinstance(code, str) else getattr(code, "__name__", repr(code))
 
 
+def call_params(session, code):
+    """{parameter: value} of console code that is one call, e.g. bigAngleLayout(cosine=1, sine=3);
+    positional arguments get their parameter's name. {} for anything else."""
+    import ast
+    try:
+        call = ast.parse(code.strip(), mode="eval").body
+    except (SyntaxError, AttributeError, ValueError):
+        return {}
+    if not isinstance(call, ast.Call):
+        return {}
+
+    def value(node):
+        try:
+            return ast.literal_eval(node)
+        except (ValueError, SyntaxError, TypeError):
+            return ast.unparse(node)
+    names = [p for p in _command(session, ast.unparse(call.func)) if p not in ("self",)]
+    out = {(names[i] if i < len(names) else f"arg{i + 1}"): value(a) for i, a in enumerate(call.args)}
+    out.update({k.arg: value(k.value) for k in call.keywords if k.arg})
+    return out
+
+
+def param_columns(session, rows, key):
+    """Rows whose key is a call get a column for each parameter that differs between
+    them (so a grid search can be sorted or charted by its settings)."""
+    params = [call_params(session, r[key]) if isinstance(r.get(key), str) else {} for r in rows]
+    names = list(dict.fromkeys(k for p in params for k in p))
+    vary = [k for k in names if len({repr(p.get(k)) for p in params}) > 1]
+    out = []
+    for r, p in zip(rows, params):
+        cols = {(k if k not in r else f"{k}="): p.get(k) for k in vary}
+        head = {key: r[key], **({"score": r["score"]} if "score" in r else {})}
+        out.append({**head, **cols, **r})
+    return out
+
+
+def grid(command, **params):
+    """Console code for a call with every combination of the parameters' values."""
+    import itertools
+    name = command if isinstance(command, str) else getattr(command, "__name__", None)
+    if not name:
+        raise GuessError("grid(command, name=[values], ...): command is a command, e.g. grid(bigAngleLayout, sine=[0, 1, 3])")
+
+    def lit(v):
+        if hasattr(v, "name") and not isinstance(v, (str, int, float, bool)):    # a field: its name
+            return str(v.name)
+        return repr(v)
+    vals = [list(v) if isinstance(v, (list, tuple, range)) else [v] for v in params.values()]
+    out = []
+    for combo in itertools.product(*vals):
+        code = name
+        for k, v in zip(params, combo):
+            code = _with_arg(code, f"{k}={lit(v)}")
+        out.append(code if code.endswith(")") else code + "()")
+    return out
+
+
 def table(session, rows, key):
-    """Best first, with key and score as the first columns."""
+    """Best first, with key, score and any varying parameters as the first columns."""
     rows.sort(key=lambda r: -r.get("score", -1))
-    rows = [{key: r[key], "score": r["score"], **r} if "score" in r else r for r in rows]
+    rows = param_columns(session, rows, key)
     from .outformats import Formatted, to_format
     return Formatted(rows, to_format(session, "table"))
 
@@ -426,6 +483,43 @@ def install(session):
 
     def g():
         return session.graph
+
+    @cmd
+    def grid(command, **params):
+        """grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
+        for every combination of the values, as console code:
+        ["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
+        ...], ready for bestLayout, bestClusters or a for loop:
+        bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
+        A single value is kept fixed (iterations=500); command can be code
+        with arguments already: grid("forceAtlas2Layout(linLog=true)",
+        scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
+        for each parameter that varies."""
+        return globals()["grid"](command, **params)
+
+    @cmd
+    def stateGallery(states=None, captions=None, title="Saved states"):
+        """stateGallery() opens a gallery of pictures of saved states, as the
+        display draws them, side by side; click one to go back to it
+        (morph). states= the names (all saved states by default);
+        captions= a line under each picture, a list or {state: text}.
+        bestLayout(gallery=true) opens one of the layouts it tried."""
+        import sys
+        gr = g()
+        names = [str(k) for k in gr.states if not str(k).startswith("slide:")] if states is None else \
+            [states] if isinstance(states, str) else [str(x) for x in states]
+        missing = [x for x in names if x not in {str(k) for k in gr.states}]
+        if missing:
+            raise GuessError(f"stateGallery: no saved state {', '.join(repr(x) for x in missing)} (saveState(name) saves one)")
+        if not names:
+            raise GuessError("stateGallery: no saved states yet (saveState(name), or bestLayout())")
+        caps = captions or {}
+        if isinstance(caps, (list, tuple)):
+            caps = dict(zip(names, caps))
+        session.emit({"type": "gallery", "title": str(title),
+                      "items": [{"state": x, "caption": str(caps.get(x, ""))} for x in names]})
+        if sys.platform != "emscripten":
+            print(f"{len(names)} states: the gallery shows in the GUESS app")
 
     @cmd
     def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class"):
