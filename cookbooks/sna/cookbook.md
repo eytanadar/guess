@@ -2286,6 +2286,34 @@ ties that are there.
 **What you get.** Click a model's name to draw one of its graphs in a new
 tab.
 
+**Fitting a model's settings.** No model gets the club's clustering. So
+try preferential attachment with a second step that closes triangles,
+`makePowerlawCluster(n, m, p)`. After each new link, with probability `p`,
+the newcomer also links to a neighbour of the node it just joined. Let
+`bestModel` try the settings:
+
+```python
+bestModel(["scale-free", "degree blocks"] + paramGrid(makePowerlawCluster, n=34, m=[2, 3], p=[0, 0.25, 0.5, 0.75, 1]))
+```
+
+Each call runs five times on a scratch graph, so the club is never
+replaced. The table has an `m` column and a `p` column, so you can see the
+effect of each setting:
+
+- With `p=0`, plain preferential attachment, the clustering gap is 0.39.
+- With `p=0.5`, the gap falls to 0.18, and that setting wins overall (0.81).
+- With `p=0.75`, clustering matches almost exactly (a gap of 0.004), but
+  path lengths drift further off.
+- Three links per newcomer (`m=3`) makes the degrees too high at every `p`.
+
+The fit tells you what a model can't do as well as what it can. Even the
+best setting misses the club's assortativity by 0.24: the karate club's
+hubs avoid each other more than any of these models' hubs do.
+
+This is a search by simulation, not a likelihood fit. Its result is only as
+good as the statistics you weight: `weights="clustering"` fits clustering
+alone.
+
 ## Block models and graphons [Advanced]{.level}
 
 **You want** to see the structure a dense network's ties come from:

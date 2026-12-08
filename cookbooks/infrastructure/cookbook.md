@@ -361,11 +361,77 @@ removed hubs first: close to the grid's 27% and 6%, though no node has more
 than 10 links. Short links and local hubs are enough.
 
 **Pitfalls.** Connectivity isn't capacity. A network can stay connected
-while its remaining hubs are overloaded, so simulate load (or use
-`maxFlow`) when capacity matters. In this data, "connected" also counts
+while its remaining hubs are overloaded, so simulate load
+(`overloadCascade`, in the next recipe, or `maxFlow`) when capacity matters. In this data, "connected" also counts
 a weekly flight the same as a shuttle.
 
 **See also.** [Find the weak points](#find-the-weak-points-basic), [*Epidemiology: The epidemic threshold*](GUESS-for-epidemiology.html#the-epidemic-threshold-intermediate) and [*Ecology: Extinction cascades*](GUESS-for-ecology.html#extinction-cascades-intermediate).
+
+## Break it, then harden it [Advanced]{.level}
+
+**You want** the smallest set of stations whose loss breaks the grid
+into small pieces, to see how failures spread when load shifts, and to
+make the network harder to break.
+
+::: ingredients
+**Ingredients:** `power-grid-region.gdf` · `bestAttack` · `dismantle` · `overloadCascade` · `harden`
+:::
+
+```python
+makeFromFile("power-grid-region.gdf")
+bestAttack()                              # which attack breaks it fastest?
+dismantle("corehd", reinsert=true)        # fewest stations, with reinsertion
+colorize(attack_order)
+```
+
+**How it works.** `dismantle(method)` removes stations until no connected
+piece holds more than 10% of them (`target=`), and stores the order in
+`attack_order`; the graph is left alone. `bestAttack()` runs the standard
+attacks and ranks them by AUC, the area under the largest-piece curve
+(lower breaks it sooner), and by how many stations they took. On this grid
+of 400 stations, adaptive betweenness wins (41 stations, AUC 0.050),
+collective influence needs 37, the plain degree attack 43, and random
+failures 239. `reinsert=true` then puts back every removed station the
+attack didn't need: CoreHD's 46 drop to 26, 6.5% of the grid.
+
+`percolation(theory=true)` adds the curve theory predicts and prints the
+critical point: 0.34 by Molloy–Reed and 0.31 by the non-backtracking
+matrix. Below about a third of the stations working, no large piece is
+expected.
+
+**Cascades.** Removing stations isn't the only danger: when one fails, its
+load moves onto the others. `overloadCascade` gives each station a load
+(its betweenness) and room for `1 + alpha` times that:
+
+```python
+overloadCascade(1, alpha=0.2)             # the busiest station fails
+colorize(failed)                          # the step each station failed at
+```
+
+With 20% spare capacity, losing the single busiest station overloads 87
+more in the next step and 98 in all, leaving a largest piece of 27%. Even
+with double the capacity (`alpha=1`), 74 stations fail, in three waves.
+
+**Hardening.** `harden(swaps)` rewires the grid while keeping every
+station's number of lines, keeping a swap only when it makes the network
+more robust to a hub attack:
+
+```python
+harden(3000)
+robustness(["degree"])
+```
+
+R, the mean largest-piece share over a degree attack, rises from 0.069 to
+0.232. The largest piece now halves only after 23% of the stations are
+removed hubs first, against 6% before. `undo()` puts the original lines
+back.
+
+**Pitfalls.** Real lines can't be moved freely: `harden` shows how far the
+wiring is from a robust one, not a build plan. Betweenness counts every
+shortest path equally; real power flows follow physics, so treat the
+cascade sizes as relative, not as forecasts.
+
+**See also.** [Failures versus attacks](#failures-versus-attacks-intermediate).
 
 # Routes
 

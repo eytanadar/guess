@@ -397,7 +397,7 @@ def install(session):
         everything again (for a layout with seed=None, say).
         gallery=true opens pictures of every layout tried, side by side, best
         first (stateGallery); click one to go back to it.
-        To compare settings, give a grid: bestLayout(grid(bigAngleLayout,
+        To compare settings, give a grid: bestLayout(paramGrid(bigAngleLayout,
         cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
         setting.
         The whole search is one undo step."""

@@ -2110,7 +2110,7 @@ test("bestLayout(gallery=true) shows a picture of each layout tried", async ({ p
   page.on("pageerror", (e) => errors.push(e.message));
   await boot(page);
   await run(page, 'makeSample("karate")');
-  await run(page, "res = bestLayout(grid(bigAngleLayout, cosine=[0, 3], sine=[0, 3]))\nres");
+  await run(page, "res = bestLayout(paramGrid(bigAngleLayout, cosine=[0, 3], sine=[0, 3]))\nres");
   await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
   const view = await page.evaluate(() => (window as any).__guess.renderer.getView());
   await run(page, "stateGallery([r['layout'] for r in res.value], title='Layouts tried')");

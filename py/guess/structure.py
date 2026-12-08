@@ -504,7 +504,7 @@ def install(session):
         return dict(census)
 
     @cmd
-    def percolation(order="random", bond=False, trials=10, seed=0, show=True, alpha=None):
+    def percolation(order="random", bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None):
         """percolation() gives the size of the largest connected piece for every
         share of nodes present, in one pass (the Newman-Ziff algorithm, Newman,
         Networks, section 15.5): nodes are added back one at a time, in an
@@ -517,8 +517,17 @@ def install(session):
         phi is then the share of edges present. With bond=true, alpha= makes
         edges between hubs fail first: an edge joining nodes of degrees k and
         q stays with a chance proportional to (k q)^-alpha (Hooyberghs et al.
-        2010, studied on two-mode networks). Charts the curve. The graph
-        isn't changed. Direction is ignored."""
+        2010, studied on two-mode networks). order="product" with bond=true
+        is explosive percolation: of two random candidate edges, the one
+        joining the smaller pieces goes in first (Achlioptas et al. 2009); the
+        giant piece then appears late and suddenly. core=k measures the
+        k-core instead of the largest piece (k-core percolation, a sudden
+        collapse for k >= 3). theory=true (random order) adds the curve
+        message passing predicts (Karrer, Newman and Zdeborova 2014), dashed,
+        and prints the critical point two ways: Molloy-Reed <k>/(<k^2>-<k>)
+        and 1/lambda of the non-backtracking matrix (better on real networks).
+        Charts the curve. The graph isn't changed. Direction is ignored."""
+        from . import attacks
         import random as _random
         gr = g()
         nodes = gr._nodes_list()
@@ -569,7 +578,23 @@ def install(session):
                 raise GuessError("percolation(bond=true) needs edges")
         else:
             items = list(range(n))
-        if o == "random":
+        if core is not None and bond:
+            raise GuessError("core= works with site percolation (bond=false)")
+        adj = [sorted(set(x)) for x in nbrs] if (core is not None or theory) else None
+
+        def kcore(seq):     # seq: occupation order; the k-core share as nodes come back
+            share = attacks.kcore_sweep(n, adj, seq[::-1], int(core))
+            return [(1 - r / n, s_) for r, s_ in enumerate(share)][::-1]
+        if core is not None:
+            one = kcore     # noqa: F811 - same shape of curve, the k-core instead of the largest piece
+        if o == "product":
+            if not bond:
+                raise GuessError('order="product" (explosive percolation) needs bond=true')
+            runs = [attacks.explosive(n, items, rnd) for _ in range(max(1, int(trials)))]
+            m = len(items)
+            curve = [(k / m, sum(r[k] for r in runs) / len(runs)) for k in range(m + 1)]
+            label = f"product rule ({len(runs)} orders)"
+        elif o == "random":
             runs = []
             if alpha is not None and not bond:
                 raise GuessError("alpha= works with bond=true")
@@ -597,114 +622,21 @@ def install(session):
             curve = one(seq)
             label = f"{o} (highest removed first)"
         curve = [(round(p, 6), round(s_, 6)) for p, s_ in curve]
+        series = {label: curve}
+        if theory:
+            if o != "random" or alpha is not None or core is not None:
+                raise GuessError("theory=true predicts random, uncorrelated percolation: order=\"random\", no alpha or core")
+            series["theory (message passing)"] = [(round(p, 6), round(s_, 6)) for p, s_ in
+                                                  attacks.message_passing(n, adj, [j / 40 for j in range(41)], bond)]
+            mr, nb = attacks.molloy_reed(adj), attacks.nonbacktracking_threshold(adj)
+            print(f"critical point: Molloy-Reed {mr:.3f}" if mr else "critical point: Molloy-Reed none",
+                  f"; non-backtracking {nb:.3f}" if nb else "; non-backtracking none", sep="")
         if show:
-            session.ns["plotLine"]({label: curve}, title=f"{'Bond' if bond else 'Site'} percolation",
+            session.ns["plotLine"](series, title=f"{'Bond' if bond else 'Site'} percolation" + (f" ({int(core)}-core)" if core is not None else ""),
                                    xlabel="share of edges present" if bond else "share of nodes present",
-                                   ylabel="largest piece / n")
+                                   ylabel=f"{int(core)}-core / n" if core is not None else "largest piece / n",
+                                   dashed=["theory (message passing)"] if theory else None)
         return curve
-
-    @cmd
-    def robustness(orders=("random", "degree"), trials=5, seed=0, show=True):
-        """robustness() asks how the network falls apart as nodes fail: for
-        each way of removing nodes it gives the share of nodes still in the
-        largest connected piece after removing each share of them, and plots
-        the curves. orders: "random" (failures; averaged over `trials`
-        random orders), "degree" or "betweenness" (attacks on the biggest
-        hubs or bridges first, ranked once at the start), "adaptive" (the
-        current highest-degree node each time), or a node field (highest
-        first). The graph isn't changed. Returns {order: [(removed share,
-        largest-piece share), ...]} and prints the share removed at which the
-        largest piece drops below half. Many real networks shrug off random
-        failures but break quickly under attack."""
-        import random as _random
-        gr = g()
-        nodes = gr._nodes_list()
-        n = len(nodes)
-        if n < 2:
-            raise GuessError("robustness needs at least two nodes")
-        idx = {x._id: i for i, x in enumerate(nodes)}
-        adj = [[] for _ in range(n)]
-        for e in gr._edges_list():
-            a, b = idx[e._n1._id], idx[e._n2._id]
-            if a != b:
-                adj[a].append(b)
-                adj[b].append(a)
-
-        def curve(order):
-            # add nodes back in reverse removal order, tracking the largest piece
-            parent, size = list(range(n)), [1] * n
-            alive = [False] * n
-
-            def find(x):
-                while parent[x] != x:
-                    parent[x] = parent[parent[x]]
-                    x = parent[x]
-                return x
-            largest, sizes = 0, [0] * (n + 1)      # sizes[k]: largest piece with k nodes present
-            for k, v in enumerate(reversed(order), start=1):
-                alive[v] = True
-                for w in adj[v]:
-                    if alive[w]:
-                        a, b = find(v), find(w)
-                        if a != b:
-                            if size[a] < size[b]:
-                                a, b = b, a
-                            parent[b] = a
-                            size[a] += size[b]
-                largest = max(largest, size[find(v)])
-                sizes[k] = largest
-            return [(i / n, sizes[n - i] / n) for i in range(n + 1)]
-
-        def adaptive_order():
-            deg = [len(a) for a in adj]
-            gone = [False] * n
-            out = []
-            for _ in range(n):
-                v = max((i for i in range(n) if not gone[i]), key=lambda i: (deg[i], -i))
-                gone[v] = True
-                out.append(v)
-                for w in adj[v]:
-                    if not gone[w]:
-                        deg[w] -= 1
-            return out
-
-        if isinstance(orders, (str, Field)):
-            orders = [orders]
-        results = {}
-        for o in orders:
-            name = o.name if isinstance(o, Field) else str(o)
-            if name == "random":
-                rng = _random.Random(seed)
-                runs = []
-                for _ in range(max(1, int(trials))):
-                    order = list(range(n))
-                    rng.shuffle(order)
-                    runs.append(curve(order))
-                pts = [(runs[0][i][0], sum(r[i][1] for r in runs) / len(runs)) for i in range(n + 1)]
-            elif name == "adaptive":
-                pts = curve(adaptive_order())
-            else:
-                f = o if isinstance(o, Field) else gr.node_schema.get(name)
-                if f is None and (NODE, name) in gr.lazy_fields:
-                    f = gr._lazy_field(NODE, name)       # betweenness etc.: computed on first use
-                if f is None:
-                    raise GuessError(f"unknown order {name!r}: use random, degree, betweenness, adaptive or a node field")
-                vals = [f.get(x) for x in nodes]
-                pts = curve(sorted(range(n), key=lambda i: (-(vals[i] if isinstance(vals[i], (int, float)) else 0), i)))
-            results[name] = pts
-        palette = [0x2c7bb6, 0xd7191c, 0x1a9641, 0x8e5fbf, 0xfdae61]
-        step = max(1, n // 200)
-        series = [{"name": k, "color": palette[i % len(palette)],
-                   "points": [[round(x, 4), round(y, 4)] for x, y in v[::step] + [v[-1]]]}
-                  for i, (k, v) in enumerate(results.items())]
-        if show:
-            for k, v in results.items():
-                half = next((x for x, y in v if y < 0.5), 1.0)
-                print(f"{k:>12}: largest piece below half after removing {half:.0%} of nodes")
-            session.chart_out({"type": "chart", "id": "chart:line:robustness", "kind": "line",
-                          "title": "Robustness", "xlabel": "share of nodes removed",
-                          "ylabel": "share in the largest piece", "items": [], "series": series})
-        return results
 
     @cmd
     def reciprocity(method="arc", by=None, name="reciprocated"):

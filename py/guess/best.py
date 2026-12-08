@@ -62,6 +62,53 @@ def quiet(session):
         del session.tick, session.tick_due
 
 
+@contextlib.contextmanager
+def scratch(session):
+    """Let a generator fill the graph without touching it: the graph gets empty nodes
+    and edges (built-in fields kept, no undo journal, nothing sent to the display), and
+    everything comes back afterwards. Yields the graph to read."""
+    gr, view = session.graph, session.view
+    saved = dict(gr.__dict__)
+    looks = (getattr(view, "drag", None), getattr(view, "guides", None))
+    blank = {}
+    for k, v in saved.items():
+        if k in ("node_schema", "edge_schema"):
+            blank[k] = {name: f for name, f in v.items() if f.builtin}
+        elif k == "lazy_fields":
+            blank[k] = dict(v)
+        elif isinstance(v, (dict, set, list)):
+            blank[k] = type(v)()
+        else:
+            blank[k] = v
+    blank["journal"] = None
+    blank["_version"] = saved["_version"] + 1_000_000   # computed-field caches never mistake it for the real graph
+    own_emit = "emit" in session.__dict__
+    emit = session.emit
+    session.emit = lambda msg: None
+    gr.__dict__.clear()
+    gr.__dict__.update(blank)
+    try:
+        yield gr
+    finally:
+        gr.__dict__.clear()
+        gr.__dict__.update(saved)
+        if own_emit:
+            session.emit = emit
+        else:
+            del session.emit
+        view.drag, view.guides = looks
+
+
+def sample_code(session, code, k):
+    """A generator call for sample k: seed=k unless it gives one, and no layout."""
+    params = _command(session, code)
+    if "seed" in params and "seed=" not in code:
+        code = _with_arg(code, f"seed={k}")
+    if "layout" in params and "layout=" not in code:
+        code = _with_arg(code, "layout=false")
+    return code
+
+
 def run(session, code, each=None):
     """Run one candidate (console code or a callable); returns (result, seconds).
     each= caps it in seconds (only code that checks the time limit notices)."""
@@ -114,9 +161,10 @@ def call_params(session, code):
 def param_columns(session, rows, key):
     """Rows whose key is a call get a column for each parameter that differs between
     them (so a grid search can be sorted or charted by its settings)."""
-    params = [call_params(session, r[key]) if isinstance(r.get(key), str) else {} for r in rows]
+    params = [call_params(session, r[key]) if isinstance(r.get(key), str) and "error" not in r else {} for r in rows]
     names = list(dict.fromkeys(k for p in params for k in p))
-    vary = [k for k in names if len({repr(p.get(k)) for p in params}) > 1]
+    # a column for a setting with more than one value (rows without it, such as built-in models, stay blank)
+    vary = [k for k in names if len({repr(p[k]) for p in params if k in p}) > 1]
     out = []
     for r, p in zip(rows, params):
         cols = {(k if k not in r else f"{k}="): p.get(k) for k in vary}
@@ -125,12 +173,12 @@ def param_columns(session, rows, key):
     return out
 
 
-def grid(command, **params):
+def paramGrid(command, **params):
     """Console code for a call with every combination of the parameters' values."""
     import itertools
     name = command if isinstance(command, str) else getattr(command, "__name__", None)
     if not name:
-        raise GuessError("grid(command, name=[values], ...): command is a command, e.g. grid(bigAngleLayout, sine=[0, 1, 3])")
+        raise GuessError("paramGrid(command, name=[values], ...): command is a command, e.g. paramGrid(bigAngleLayout, sine=[0, 1, 3])")
 
     def lit(v):
         if hasattr(v, "name") and not isinstance(v, (str, int, float, bool)):    # a field: its name
@@ -311,7 +359,8 @@ def graph_stats(n, pairs, rng):
         total += sum(d.values())
         count += len(d) - 1
     try:
-        assort = nx.degree_assortativity_coefficient(G) if len(pairs) else 0.0
+        with np.errstate(invalid="ignore", divide="ignore"):    # all degrees equal: undefined, counted as 0
+            assort = nx.degree_assortativity_coefficient(G) if len(pairs) else 0.0
     except (ValueError, ZeroDivisionError):
         assort = 0.0
     giant = max((len(c) for c in nx.connected_components(G)), default=0)
@@ -485,17 +534,17 @@ def install(session):
         return session.graph
 
     @cmd
-    def grid(command, **params):
-        """grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
+    def paramGrid(command, **params):
+        """paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
         for every combination of the values, as console code:
         ["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
         ...], ready for bestLayout, bestClusters or a for loop:
-        bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
+        bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
         A single value is kept fixed (iterations=500); command can be code
-        with arguments already: grid("forceAtlas2Layout(linLog=true)",
+        with arguments already: paramGrid("forceAtlas2Layout(linLog=true)",
         scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
         for each parameter that varies."""
-        return globals()["grid"](command, **params)
+        return globals()["paramGrid"](command, **params)
 
     @cmd
     def stateGallery(states=None, captions=None, title="Saved states"):
@@ -666,7 +715,7 @@ def install(session):
         return out
 
     @cmd
-    def bestModel(models=None, samples=5, weights=None, seed=0):
+    def bestModel(models=None, samples=5, weights=None, seed=0, each=None):
         """bestModel() fits several random-graph models to the graph,
         draws `samples` graphs from each and ranks the models by how well
         their graphs match this one (direction ignored; up to 2000 nodes):
@@ -689,24 +738,61 @@ def install(session):
                          likelihood (not scored unless weighted; then the
                          models without one rank last on it)
         The block models' blocks are found, not counted as parameters, which
-        flatters their aic. weights= as in bestLayout. Returns a table, best
+        flatters their aic.
+        models= can also hold generator calls, to fit a model's parameters
+        by trying them: bestModel(paramGrid(makeWattsStrogatz, n=34, k=[2, 4, 6],
+        p=[0.01, 0.1, 0.3])) runs each call `samples` times (with seed=0,
+        1, ... when it takes a seed, and without a layout) on a scratch graph,
+        so yours isn't touched, and ranks them with the built-in models
+        you list; the table has a column per parameter that varies. This is a
+        search by simulation, not a likelihood fit. each= stops one call
+        after that many seconds. weights= as in bestLayout. Returns a table, best
         first; click a model's name to draw one of its graphs in a new tab
         (the degree-corrected model has no generator)."""
         which = MODELS if models is None else [models] if isinstance(models, str) else list(models)
+        built_in = [x for x in which if x in MODELS]
+        calls = [x for x in which if x not in MODELS]
+        bad = [x for x in calls if isinstance(x, str) and "(" not in x and not callable(session.ns.get(x))]
+        if bad:
+            raise GuessError(f"bestModel: no model {bad[0]!r} (models: {', '.join(repr(x) for x in MODELS)}, "
+                             "or generator calls such as 'makeWattsStrogatz(34, 4, 0.1)')")
         wts = weights_for("bestModel", weights, MODEL_MEASURES, {"aic"})
         nodes, pairs, _w, _ = _undirected(g(), None)
         n = len(nodes)
         if n < 4 or not len(pairs):
             raise GuessError("bestModel needs a graph with at least 4 nodes and some edges")
-        if n > MAX_MODEL_NODES:
-            raise GuessError(f"bestModel handles up to {MAX_MODEL_NODES} nodes (this graph has {n})")
+        if built_in and n > MAX_MODEL_NODES:
+            raise GuessError(f"bestModel's built-in models handle up to {MAX_MODEL_NODES} nodes (this graph has {n}); "
+                             "generator calls work on bigger graphs")
         from .model import check_time
         rng = np.random.default_rng(seed)
         obs = graph_stats(n, pairs, rng)
-        A = np.zeros((n, n))
-        A[pairs[:, 0], pairs[:, 1]] = 1
         rows = []
-        for name, (sampler, k, P, code) in fit_models(n, pairs, which).items():
+        for call in calls:
+            label = label_of(call)
+            t0 = time.perf_counter()
+            sims = []
+            try:
+                for k in range(max(1, int(samples))):
+                    check_time()
+                    code = sample_code(session, call, int(seed) + k) if isinstance(call, str) else call
+                    with quiet(session), scratch(session) as gr:
+                        run(session, code, each)
+                        ns_, ps_, _w2, _ = _undirected(gr, None)
+                    if len(ns_) < 2:
+                        raise GuessError("made fewer than 2 nodes")
+                    sims.append(graph_stats(len(ns_), ps_, rng))
+            except (GuessError, TypeError, ValueError, NameError) as e:
+                rows.append({"model": label, "error": str(e).split("\n")[0]})
+                continue
+            rows.append({"model": label, **{m: _r(v) for m, v in gaps(obs, sims).items()}, "aic": None,
+                         "nodes": int(np.mean([len(s["deg"]) for s in sims])),
+                         "time": round(time.perf_counter() - t0, 2),
+                         **({"_run": {"model": f"newGraph({label!r})\n{label}"}} if isinstance(call, str) else {})})
+        A = np.zeros((n, n)) if built_in else None
+        if A is not None:
+            A[pairs[:, 0], pairs[:, 1]] = 1
+        for name, (sampler, k, P, code) in fit_models(n, pairs, built_in).items():
             t0 = time.perf_counter()
             sims = []
             for _ in range(max(1, int(samples))):

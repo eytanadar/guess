@@ -131,6 +131,13 @@ def install(session):
             x, kind = x[0], str(x[1]).lower()
             if kind not in KINDS:
                 raise GuessError(f"{what}: the kind should be one of {', '.join(map(repr, KINDS))}")
+        if hasattr(x, "values") and hasattr(x, "nodes") and hasattr(x, "label"):   # a node matrix (communication, readMatrix)
+            pos = {v: i for i, v in enumerate(x.nodes)}
+            if any(v not in pos for v in nodes):
+                raise GuessError(f"{what}: the matrix {x.label!r} lacks some of the graph's nodes")
+            ix = [pos[v] for v in nodes]
+            M = np.nan_to_num(np.asarray(x.values, float)[np.ix_(ix, ix)], nan=0.0, posinf=0.0, neginf=0.0)
+            return M, x.label, False
         if isinstance(x, str) and x == "edges":
             for e in gr._edges_list():
                 a, b = idx[e._n1], idx[e._n2]
@@ -199,7 +206,8 @@ def install(session):
         """qapCorrelation(x, y) is the correlation between two relations over
         all pairs of nodes, e.g. qapCorrelation(freq, (dept, "same")): do
         frequent ties join people of the same department? A relation is
-        "edges", an edge field, another graph's name, or a node field made
+        "edges", an edge field, another graph's name, a matrix
+        (communication(...), readMatrix(...)), or a node field made
         dyadic: (field, "same"), (field, "difference"), (field, "sender") or
         (field, "receiver"). The p-value comes from relabelling the nodes of
         y at random (QAP, Krackhardt 1988), which keeps each relation's

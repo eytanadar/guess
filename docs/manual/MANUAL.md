@@ -1209,35 +1209,35 @@ only what's new. `cache=false` runs everything again: use it for a layout
 whose code asks for a different result each time (`seed=None`).
 
 **Comparing settings (grid search).** The `best*` commands take any list
-of calls, so they can also compare one method's settings. `grid` writes
+of calls, so they can also compare one method's settings. `paramGrid` writes
 the list for you, with a call for every combination of values:
 
 ```python
-grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])   # nine calls, as code
-bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3]), gallery=true)
+paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])   # nine calls, as code
+bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3]), gallery=true)
 ```
 
 The table gets a column for each setting that varies (`cosine`, `sine`),
 so you can sort by it. `gallery=true` also opens a picture of every layout
 tried, best first, drawn the way the display draws it: compare them by eye,
 and click one to go back to it. A single value stays fixed
-(`grid(bigAngleLayout, sine=[0, 3], iterations=500)`), the command can
-already have arguments (`grid("forceAtlas2Layout(linLog=true)", scaling=[1, 2, 5])`),
+(`paramGrid(bigAngleLayout, sine=[0, 3], iterations=500)`), the command can
+already have arguments (`paramGrid("forceAtlas2Layout(linLog=true)", scaling=[1, 2, 5])`),
 and grids add up like lists. A plain list comprehension works the same way,
 and positional arguments get their parameter's name: in a table of
 `fluidClusters(3)`, `fluidClusters(4)`, ... the column is `count`.
 
 ```python
-bestLayout(grid(bigAngleLayout, sine=[0, 3]) + grid(forceAtlas2Layout, scaling=[1, 5]) + ["kkLayout()"],
+bestLayout(paramGrid(bigAngleLayout, sine=[0, 3]) + paramGrid(forceAtlas2Layout, scaling=[1, 5]) + ["kkLayout()"],
            weights={"crossings": 2}, tries=2)
-bestClusters(grid(leidenClusters, resolution=[0.5, 1, 2, 4]))
+bestClusters(paramGrid(leidenClusters, resolution=[0.5, 1, 2, 4]))
 ```
 
 **Charting the results.** The table is the command's value, a list of
 rows, so you can chart a score against a setting:
 
 ```python
-res = bestLayout(grid(bigAngleLayout, cosine=[0, 1, 2, 3], sine=[0, 3]), apply=false)
+res = bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 2, 3], sine=[0, 3]), apply=false)
 plotLine({f"sine={s}": sorted((r["cosine"], r["crossings"]) for r in res.value if r["sine"] == s)
           for s in (0, 3)}, title="BigAngle settings", xlabel="cosine", ylabel="crossings", dots=true)
 ```
@@ -1984,6 +1984,24 @@ bestModel()                               # which random graph looks most like t
 bestModel(["random", "same degrees", "blocks"], weights="degree")
 ```
 
+`bestModel` also takes generator calls, which fits a model's settings by
+trying them. Each call runs `samples=` times on a scratch graph, so your
+graph is never replaced. It gets `seed=0, 1, ...` when the generator takes
+a seed, and no layout. The calls are ranked with any built-in models you
+list, by the same gaps. With `paramGrid`, the table has a column for each
+setting:
+
+```python
+bestModel(paramGrid(makeWattsStrogatz, n=34, k=[2, 4, 6], p=[0.01, 0.1, 0.3]), weights="clustering")
+bestModel(["scale-free"] + paramGrid(makePowerlawCluster, n=34, m=[2, 3], p=[0, 0.5, 1]))
+```
+
+This is a search by simulation, not a likelihood fit, and it is only as good
+as the statistics you weight. It costs `samples` generated graphs per
+setting, so keep grids small, or set `each=` to stop a slow call. For
+models with a likelihood, `kronFit`, `magFit`, `fitHollywood` and `ergm`
+estimate the parameters directly.
+
 ![Four generators, each graph's largest component laid out with forceAtlas2Layout(), coloured by degree (by block for the block model).](img/randomgraphs.png){width=85%}
 
 To compare with a random network that has *the same degrees*, use the
@@ -2219,6 +2237,96 @@ percolation()                             # random failure: share present agains
 percolation("degree")                     # attack: hubs removed first
 spread([v1], model="SIS", beta=0.3, gamma=0.2, steps=50)
 spread([v1], model="SEIR", sigma=0.3)
+```
+
+**Attacks and dismantling.** How many nodes must an attacker remove to
+break a network into small pieces? `dismantle(method, target=0.1)` removes
+nodes until no connected piece holds more than `target` of them, and says
+how many that took. It doesn't change the graph: the order of removal goes
+in the node field `attack_order` (`colorize(attack_order)`), and it returns
+the nodes, their count and share, and the AUC (the area under the
+largest-piece curve; lower means a faster break-up). The methods are
+`"degree"`, `"betweenness"` and `"pagerank"` (ranked once); their
+`"adaptive ..."` forms (ranked again as nodes go); `"ci"`, collective
+influence (Morone and Makse 2015; `collectiveInfluence()` stores the
+scores); `"corehd"` (the highest degree in the 2-core, then trees cut at
+their centres; fast and among the best); `"random"` failures; or any node
+field. `reinsert=true` then puts back the removed nodes the attack didn't
+need, which lowers the count for every method. `bestAttack()` runs them
+all and ranks them by AUC and count; it takes `paramGrid` like the other
+best* commands.
+
+`robustness(orders)` charts the whole curve for each order and prints the
+robustness R (the mean largest-piece share over all removals; 0.5 at best)
+and where the largest piece drops below half. `second=true` adds the
+second-largest piece, which peaks where the network breaks apart;
+`measure="efficiency"` charts global efficiency instead; `edges=true`
+attacks links (by edge betweenness, at random, or by an edge field).
+
+```python
+dismantle("corehd", reinsert=true)        # how few nodes break it up
+bestAttack()                              # compare the attacks
+robustness(["random", "adaptive degree", "ci"], second=true)
+robustness(["random", "betweenness"], edges=true)
+```
+
+`percolation(theory=true)` adds the curve message passing predicts
+(dashed) and prints the critical point by Molloy–Reed (`<k>/(<k²>-<k>)`, for
+random networks) and by the non-backtracking matrix (`1/λ`, better on real
+ones). `percolation(core=3)` follows the 3-core instead of the largest piece
+(k-core percolation collapses suddenly); `percolation(order="product",
+bond=true)` is explosive percolation, where the giant piece arrives late and
+all at once. `bootstrapPercolation(k)` charts how much ends up active when a
+share of nodes starts active and any node with k active neighbours joins.
+
+Cascades and hardening: `overloadCascade(seeds, alpha)` is the Motter–Lai
+model of blackouts. Each node's load is its betweenness and it can carry
+`1 + alpha` times that; the seeds fail, loads shift, and overloaded nodes
+fail in turn. The field `failed` holds the step each node failed at.
+`harden(swaps)` rewires the network, keeping every degree, so it survives a
+hub attack better (Schneider et al. 2011): it prints R before and after,
+and `undo()` takes it back.
+
+```python
+overloadCascade(1, alpha=0.2)             # fail the busiest node
+colorize(failed)
+harden(2000)                              # then robustness(["degree"]) again
+```
+
+**Communication between regions (brain networks).** `communication(measure)`
+gives a *communication matrix*: for every pair of nodes, connected or
+not, how well a signal could travel from one to the other under a model
+(Seguin, Sporns and Zalesky 2023). The measures run from routing to
+diffusion: `"spe"` (shortest path efficiency), `"spl"` and `"hops"`;
+`"navigation"` (greedy routing towards the target's position in space,
+`position=[x, y, z]` fields; it prints the share of pairs it reaches);
+`"search"` (search information: the bits a random walker needs to stay on
+the shortest path); `"transitivity"` (path transitivity); `"mfpt"` and
+`"diffusion"` (random-walk passage times); and `"communicability"`
+(every walk, short ones counting most). Path measures turn weights into
+lengths: 1/weight by default, `length="log"`, or an edge field of
+physical lengths. The result `m` has `m.row(v, name)` and `m.column(v,
+name)` (one node's values into a node field), `m.at(a, b)`, `m.mean()`
+and `m.show()` (or `showMatrix(matrix=m)`); `qapCorrelation` and
+`qapRegression` take it as a relation. `readMatrix("fc.csv")` reads a
+square table (e.g. functional connectivity) the same way, and
+`bestCommunication(fc)` ranks the measures by how well they predict it
+(`pairs="unconnected"` for pairs with no edge). `lesion(nodes)` compares
+communication with and without some nodes and stores each survivor's
+change in `lesion_effect`. Two brain-network staples go with them:
+`moduleRoles(modules)` (Guimerà–Amaral `module_z`,
+`module_participation` and `module_role`: provincial or connector hub,
+connector, peripheral) and `smallWorld()` (clustering and path length
+against degree-preserving random graphs, and σ).
+
+```python
+m = communication("search")               # bits needed to follow shortest paths
+m.row(v1, "si_from_v1")                   # what v1 sends out
+nav = communication("navigation", position=[x, y])
+lesion([v1])                              # who loses most without v1?
+louvainClusters()
+moduleRoles(louvain_class)
+smallWorld()
 ```
 
 How sure is a ranking? `centralityRange(measure)` recomputes a computed

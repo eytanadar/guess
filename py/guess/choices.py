@@ -109,7 +109,8 @@ FIXED = {
     "orderedLayout.axis": ["x", "y"],
     "outbreaks.model": EPIDEMIC,
     "spread.model": EPIDEMIC,
-    "percolation.order": ["random", "degree"],
+    "percolation.order": ["random", "degree", "product"], "robustness.measure": ["largest", "efficiency"],
+    "bestCommunication.pairs": ["all", "unconnected"],
     "plotSpectrum.matrix": ["laplacian", "normalized", "adjacency"],
     "spectrum.matrix": ["laplacian", "normalized", "adjacency"],
     "project.method": ["count", "jaccard", "newman"],
@@ -157,7 +158,8 @@ EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "min
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
               "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
-              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight"]
+              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight",
+              "communication.weight", "bestCommunication.weight", "lesion.weight"]
 # parameters naming a meta-network class (orgdesign)
 _ATKR = ("agent", "task", "knowledge", "resource")
 ORG_CLASSES = {"congruence": _ATKR, "workload": _ATKR, "exclusivity": _ATKR, "taskCompletion": _ATKR,
@@ -185,11 +187,14 @@ def install(session):
             vals = list(dict.fromkeys(ext for ext, _ in _LOADERS + LOADERS))
         if vals is not None:
             session.choices.setdefault(key, vals)
-    from . import best
+    from . import attacks, best, communication
     for key, vals in {"bestClusters.weights": best.CLUSTER_MEASURES, "bestLinks.weights": best.LINK_MEASURES,
                       "bestModel.weights": best.MODEL_MEASURES, "bestBackbone.weights": best.BACKBONE_MEASURES,
                       "bestModel.models": best.MODELS, "bestBackbone.methods": best.BACKBONES,
-                      "bestLinks.methods": LINK_METHODS}.items():
+                      "bestLinks.methods": LINK_METHODS, "dismantle.method": attacks.METHODS,
+                      "robustness.orders": attacks.METHODS, "bestAttack.weights": attacks.ATTACK_MEASURES,
+                      "communication.measure": communication.MEASURES, "bestCommunication.measures": communication.MEASURES,
+                      "lesion.measure": ["communicability", "spe", "spl", "hops", "search", "transitivity"]}.items():
         session.choices.setdefault(key, list(vals))
     for key in NODE_FIELD:
         session.choices.setdefault(key, _fields(session, NODE))

@@ -9,14 +9,14 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (310)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (323)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
 - [More measures: Katz, prestige, bridging, cliques, MDS, k-brace; field tools and generators](#more-measures-katz-prestige-bridging-cliques-mds-k-brace;-field-tools-and-generators) (13)
 - [More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities](#more-clustering-chinese-whispers-mcl-dbscan-mcode-overlapping-communities) (8)
 - [Comparing layers (multiplex), edge curvature, how sure a centrality ranking is](#comparing-layers-multiplex-edge-curvature-how-sure-a-centrality-ranking-is) (2)
-- [Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions](#structure-bridges-cut-nodes-backbones-directed-graphs-mixing-comparing-partitions) (17)
+- [Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions](#structure-bridges-cut-nodes-backbones-directed-graphs-mixing-comparing-partitions) (16)
 - [Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows](#cohesive-subgroups-krackhardt-hierarchy-concor/rege-positions-line-graphs-sliding-windows) (15)
 - [Centralization, reach, power and group centrality; ego-network composition (UCINET)](#centralization-reach-power-and-group-centrality;-ego-network-composition-ucinet) (6)
 - [networkx bridge and sample graphs](#networkx-bridge-and-sample-graphs) (4)
@@ -134,6 +134,19 @@ groups in a hairball come apart. Every edge stays drawn; the edge
 field backbone says which ones shaped the layout, e.g.
 (backbone == false).color = '200,200,200,60'.
 
+### `bestAttack(methods=None, target=0.1, reinsert=False, weights=None)`
+
+bestAttack() runs several dismantling attacks (dismantle) and ranks
+them by how fast they break the network: auc (area under the
+largest-piece curve up to the target; lower) and removed (the share
+of nodes it took; lower). By default: degree, adaptive degree,
+betweenness, adaptive betweenness, collective influence (l=1 and 2),
+CoreHD and random failures. methods= your own list, as dismantle
+calls (paramGrid(dismantle, method=["ci", "corehd"], reinsert=[false,
+true])). Each attack's order is kept in the field attack_1,
+attack_2, ...; click a method's name to colour by it. weights= as
+in bestLayout. The graph isn't changed.
+
 ### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone')`
 
 bestBackbone() extracts several backbones (the edges that matter
@@ -198,6 +211,17 @@ Each method keeps its own field (louvain_class, ...); click a
 method's name in the table to colour by it. apply=true also copies
 the winner into best_class (name= another).
 
+### `bestCommunication(target, measures=None, weight='weight', length=None, position=None, pairs='all', weights=None)`
+
+bestCommunication(fc) asks which model of communication best
+explains a relation between nodes, e.g. functional connectivity
+read with readMatrix: it computes each communication matrix and
+ranks them by the Spearman correlation with the target over pairs
+of nodes (the sign is flipped for measures where less means more,
+such as path length, so higher is always better). pairs="unconnected"
+uses only pairs with no direct edge, where the models differ most
+(Goni et al. 2014). Click a measure to compute its matrix as m.
+
 ### `bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True)`
 
 bestLayout() tries several layouts from the current positions, measures
@@ -237,7 +261,7 @@ search started, so the layouts are compared from the same place. cache=false run
 everything again (for a layout with seed=None, say).
 gallery=true opens pictures of every layout tried, side by side, best
 first (stateGallery); click one to go back to it.
-To compare settings, give a grid: bestLayout(grid(bigAngleLayout,
+To compare settings, give a grid: bestLayout(paramGrid(bigAngleLayout,
 cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
 setting.
 The whole search is one undo step.
@@ -260,7 +284,7 @@ winner's top `count` predictions (predictLinks); add=true adds
 them as edges. Click a method's name to list its predictions. The
 graph isn't changed unless add=true.
 
-### `bestModel(models=None, samples=5, weights=None, seed=0)`
+### `bestModel(models=None, samples=5, weights=None, seed=0, each=None)`
 
 bestModel() fits several random-graph models to the graph,
 draws `samples` graphs from each and ranks the models by how well
@@ -284,7 +308,15 @@ matches; lower is better):
                  likelihood (not scored unless weighted; then the
                  models without one rank last on it)
 The block models' blocks are found, not counted as parameters, which
-flatters their aic. weights= as in bestLayout. Returns a table, best
+flatters their aic.
+models= can also hold generator calls, to fit a model's parameters
+by trying them: bestModel(paramGrid(makeWattsStrogatz, n=34, k=[2, 4, 6],
+p=[0.01, 0.1, 0.3])) runs each call `samples` times (with seed=0,
+1, ... when it takes a seed, and without a layout) on a scratch graph,
+so yours isn't touched, and ranks them with the built-in models
+you list; the table has a column per parameter that varies. This is a
+search by simulation, not a likelihood fit. each= stops one call
+after that many seconds. weights= as in bestLayout. Returns a table, best
 first; click a model's name to draw one of its graphs in a new tab
 (the degree-corrected model has no generator).
 
@@ -399,6 +431,16 @@ no choice of model), this fits the model you choose and reports how
 well it fits. Time: about 0.1-2 s per restart at 400 nodes and 3
 clusters, growing with nodes squared and with count; up to 1500 nodes.
 Self-ties and edge weights are ignored (binary blockmodeling).
+
+### `bootstrapPercolation(k=2, trials=10, seed=0, show=True)`
+
+bootstrapPercolation(k) asks how much of the network ends up active
+when a random share f of the nodes starts active and any node with
+at least k active neighbours becomes active too, until nothing
+changes. Returns [(f, final active share)] for f from 0 to 1 and
+charts it: for k >= 2 the jump to (nearly) everything is sudden, a
+discontinuous transition (Artime et al. 2024, Fig. 1d). Averaged
+over trials. The graph isn't changed.
 
 ### `boundarySpanners(field, name='spanner')`
 
@@ -554,6 +596,15 @@ one meta-node (labelled with the kind and its size), which simplifies
 the drawing without losing anything: expand(node) or expandAll() bring
 the members back. Returns the meta-nodes.
 
+### `collectiveInfluence(l=2, name='ci')`
+
+collectiveInfluence() stores each node's collective influence (Morone
+and Makse 2015) in the field ci: (k - 1) times the sum of (k - 1) over
+the nodes exactly l steps away (l=2). High CI marks the nodes whose
+removal breaks the network apart soonest, including ones that are
+not hubs but sit next to many; dismantle("ci") removes them one at a
+time, recomputing as it goes. Returns the field.
+
 ### `colorBy(field, start=None, end=None, middle=None, palette=None, transform='linear', midpoint=None)`
 
 colorBy(field, start, end) colours elements along a gradient in
@@ -616,6 +667,35 @@ as Pajek's Networks menu does:
                   the product is symmetric
 Edges are matched with their direction (undirected ones either way).
 The result opens in a new tab; use(name) goes back.
+
+### `communication(measure='spe', weight='weight', length=None, position=None, show=True)`
+
+communication(measure) computes a communication matrix: for every
+pair of nodes, how well a signal could travel from one to the other
+under a model of how signals move (Seguin, Sporns and Zalesky 2023).
+Returns a matrix m: m.row(v) puts v's values to every node in a node
+field (colorize it: where would stimulating v reach?), m.column(v)
+those into v, m.at(a, b) one value, m.mean() the average, m.show()
+draws it; qapCorrelation(m, fc) compares it with another relation.
+Measures, from routing to diffusion:
+  "spe"   shortest path efficiency, 1/length (the default); "spl"
+          the length itself; "hops" the fewest steps
+  "navigation"  greedy routing: each node passes the signal to its
+          neighbour nearest the target in space (fields x, y and
+          z if there is one; position=[...] others). Prints the
+          share of pairs it reaches and how its paths compare
+          with the shortest; failed pairs are None
+  "search"  search information: the bits a random walk would need
+          to follow the shortest path (lower = easier to find)
+  "transitivity"  path transitivity: how many local detours
+          surround the shortest path
+  "mfpt"  mean first passage time of a random walk (steps);
+          "diffusion" its inverse
+  "communicability"  all walks, shorter ones counting more
+weight= the edge field of connection strengths (more = stronger;
+None counts each edge as 1). Path measures need lengths: 1/weight
+by default, length="log" for -log(weight/max), or an edge field of
+physical lengths (e.g. fiber_length). Direction is ignored.
 
 ### `compareGraphs(*states, models=True, seed=0)`
 
@@ -795,6 +875,34 @@ a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
 palette= any colour scale (colorScales()); heat=false draws only the
 lines, lines=false only the heat; opacity= the heat's strongest
 opacity. It follows layouts and hidden nodes. removeDensityMap().
+
+### `dismantle(method='ci', target=0.1, reinsert=False, l=2, seed=0, name='attack_order', show=True)`
+
+dismantle() removes nodes, as an attacker would, until the largest
+connected piece holds at most target= of the nodes (0.1), and says
+how many it took. The graph isn't changed. method= the attack:
+  "degree", "betweenness", "pagerank"   highest first, ranked once
+  "adaptive degree", "adaptive betweenness", "adaptive pagerank"
+                 ranked again as nodes go (betweenness and PageRank
+                 every 1% of the nodes)
+  "ci"           collective influence (Morone and Makse 2015), l=2
+                 steps out, recomputed as nodes go
+  "corehd"       the highest degree in the 2-core until there is no
+                 core, then trees cut at their centres (Zdeborova
+                 et al. 2016); fast and among the best
+  "random"       failures, for comparison
+  or a node field (highest first).
+reinsert=true then puts back the removed nodes the attack didn't
+need, those that join the smallest pieces first (Braunstein et al.
+2016): it lowers the count for every method.
+Stores the order of removal in the node field attack_order (1 =
+first; colorize(attack_order) shows it; name= another), charts the
+largest piece against the share removed, and returns {"nodes":
+removed nodes in order, "removed": how many, "share": as a share of
+all nodes, "auc": area under the curve up to the target (lower
+means a faster break-up; the measure in Artime et al. 2024),
+"curve": [(share removed, largest piece share)]}. Direction is
+ignored. bestAttack() compares the methods.
 
 ### `distance(source, target)`
 
@@ -1255,18 +1363,6 @@ graphTests() prints every test (simple, connected, acyclic, tree,
 biconnected, triconnected, planar, outerplanar) as one yes/no table, with
 the counts behind them; point at a count to see those nodes or edges.
 
-### `grid(command, **params)`
-
-grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
-for every combination of the values, as console code:
-["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
-...], ready for bestLayout, bestClusters or a for loop:
-bestLayout(grid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
-A single value is kept fixed (iterations=500); command can be code
-with arguments already: grid("forceAtlas2Layout(linLog=true)",
-scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
-for each parameter that varies.
-
 ### `groupAndSortBy(*d)`
 
 Like groupBy, with the groups ordered by value.
@@ -1298,6 +1394,18 @@ node pairs that are linked; parallel edges count once), boundary edges (to the r
 group's most connected member. Prints the largest `count` groups and
 returns a row per group, largest first; a dense, isolated group of
 entities that should be unrelated is a classic red flag.
+
+### `harden(swaps=1000, seed=0, show=True)`
+
+harden() rewires the network to survive attacks on its hubs better,
+keeping every node's degree (Schneider et al. 2011): it picks two
+edges a-b and c-d at random, tries a-d and c-b instead, and keeps
+the swap if the robustness R against a degree attack goes up. Tries
+`swaps` swaps; the result tends towards an "onion": hubs linked to
+each other, rings of lower degree around them. Prints R before and
+after and returns {"before", "after", "accepted"}. Changes the
+graph's edges (undo() takes it back); swapped edges lose their field
+values. Direction is ignored.
 
 ### `harmonicScores(positive, negative, weight='weight', name='hscore')`
 
@@ -1637,6 +1745,19 @@ nodes and edges, edges as straight lines between node centres):
                      show; "outside" labels take their clearest side)
 bestLayout() uses these to compare layouts, and adds displacement (how
 much each layout changed the shape you started from) and time.
+
+### `lesion(nodes, measure='communicability', weight='weight', length=None, name='lesion_effect')`
+
+lesion(nodes) asks what losing some nodes would do to communication
+between the rest (Grayson et al. 2016, where removing a monkey's
+amygdala in silico predicted the change in its brain activity): it
+computes a communication matrix with and without them, prints the
+overall change, and stores in the node field lesion_effect each
+surviving node's change in its mean communication with the others
+(as a share: -0.2 = 20% less; name= another). measure= as in
+communication; for lengths and times the sign is flipped, so
+negative always means worse. The graph isn't changed. Returns the
+matrix of changes.
 
 ### `localCommunity(seeds, alpha=0.15, motif=None, name='local')`
 
@@ -2284,6 +2405,20 @@ whose ties cross groups (removing it makes the groups clearer).
 Direction is ignored; weight= an edge field. Stored in vitality
 (name= another) and returned, with .modularity.
 
+### `moduleRoles(modules, weight=None)`
+
+moduleRoles(community) gives each node's role in a network of
+modules (Guimera and Amaral 2005), as used to find the hubs of
+brain networks: module_z, how much more connected the node is
+within its own module than its module-mates (a z-score), and
+module_participation, how evenly its links spread over modules (0
+= all in its own). The field module_role names the role:
+"provincial hub" (z >= 2.5, most links at home), "connector hub"
+(z >= 2.5, links spread over modules), "connector" (not a hub, but
+P > 0.62) or "peripheral". modules: a node field of module labels
+(from a clustering, e.g. louvainClusters()). weight= an edge field
+to count link strengths.
+
 ### `motifCensus(size=3, trials=20, seed=0, directed=None)`
 
 motifCensus() counts every connected pattern of 3 nodes (size=4: of
@@ -2514,6 +2649,33 @@ where those outbreaks started), and returns them
 (.mean, .median, .large = share of runs reaching more than `large` of
 the nodes).
 
+### `overloadCascade(seeds=1, alpha=0.2, name='failed', show=True)`
+
+overloadCascade(seeds, alpha) runs a Motter-Lai cascade (2002), the
+model of blackouts in power grids: each node's load is its
+betweenness (how many shortest paths pass through it) and it can carry
+(1 + alpha) times its starting load. The seed nodes fail; loads are
+recomputed on what's left, and every node now over its capacity fails
+too, until none is. seeds: nodes, or a number to fail that many of
+the most loaded. Stores the step at which each node failed in the
+field failed (0 = the seeds; name= another), prints each step and
+returns {"failed": count, "share": of all nodes, "steps": , "largest":
+largest piece share left, "history": [(step, failed so far, largest
+share)]}. The graph isn't changed. Recomputing betweenness each step
+costs about n x m: up to a few thousand nodes.
+
+### `paramGrid(command, **params)`
+
+paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
+for every combination of the values, as console code:
+["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
+...], ready for bestLayout, bestClusters or a for loop:
+bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
+A single value is kept fixed (iterations=500); command can be code
+with arguments already: paramGrid("forceAtlas2Layout(linLog=true)",
+scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
+for each parameter that varies.
+
 ### `passMotifs(chain, order, length=3, show=True)`
 
 passMotifs(chain, order) counts the patterns of `length` consecutive
@@ -2683,7 +2845,8 @@ returns one set per power edge: its nodes and the links it covers.
 qapCorrelation(x, y) is the correlation between two relations over
 all pairs of nodes, e.g. qapCorrelation(freq, (dept, "same")): do
 frequent ties join people of the same department? A relation is
-"edges", an edge field, another graph's name, or a node field made
+"edges", an edge field, another graph's name, a matrix
+(communication(...), readMatrix(...)), or a node field made
 dyadic: (field, "same"), (field, "difference"), (field, "sender") or
 (field, "receiver"). The p-value comes from relabelling the nodes of
 y at random (QAP, Krackhardt 1988), which keeps each relation's
@@ -2730,6 +2893,15 @@ citations or votes, where pointing to someone ranks them up. Sets the
 node field rank (higher = above; name= another) and returns it, with
 .agreement: the share of edges that agree with the ladder. alpha > 0
 pulls ranks toward 0 (useful when the network is in pieces).
+
+### `readMatrix(filename, label=None)`
+
+readMatrix("fc.csv") reads a square table of numbers (comma, tab
+or space separated), e.g. functional connectivity, as a matrix over
+the graph's nodes: rows and columns match the nodes by name when the
+first row is a header of names, else in the graph's node order.
+Returns a matrix like communication() does (m.row(v), m.show(),
+qapCorrelation(m, ...)).
 
 ### `readPartition(filename, name=None)`
 
@@ -2850,6 +3022,29 @@ divides it by the same coefficient in degree-preserving random
 networks (averaged over `trials`): above 1 = a rich club (hubs prefer
 each other, as in airline or scientific elites), below 1 = hubs avoid
 each other. Prints a table and returns {k: value}.
+
+### `robustness(orders=('random', 'degree'), trials=5, seed=0, show=True, target=0.5, edges=False, measure='largest', second=False)`
+
+robustness() asks how the network falls apart as nodes fail: for
+each way of removing nodes it gives the share of nodes still in the
+largest connected piece after removing each share of them, and plots
+the curves. orders: "random" (failures; averaged over `trials`
+random orders), "degree", "betweenness" or "pagerank" (attacks,
+ranked once at the start), "adaptive" or "adaptive degree", "adaptive
+betweenness", "adaptive pagerank" (ranked again as nodes go), "ci",
+"corehd" (as in dismantle), or a node field (highest first). The
+graph isn't changed. Returns {order: [(removed share, largest-piece
+share), ...]} and prints, for each order, the robustness R (the
+mean largest-piece share over all removals, Schneider et al. 2011;
+0.5 at best, lower is more fragile) and the share removed at which
+the largest piece drops below target= (half). Many real networks
+shrug off random failures but break quickly under attack.
+second=true also charts the second-largest piece, dashed: it peaks
+where the network breaks apart. measure="efficiency" charts global
+efficiency (mean 1/distance over pairs, as a share of its starting
+value) instead of the largest piece, at 40 points. edges=true attacks links instead: orders
+"random", "betweenness", "adaptive betweenness" (edge betweenness)
+or an edge field, against the share of links removed.
 
 ### `roleClusters(count=4, seed=0, name='role_class')`
 
@@ -3103,6 +3298,17 @@ ORA does not publish default weights: they are 1.
 ### `skitter(field)`
 
 Nodes around a circle ordered by field; radius shrinks with outdegree.
+
+### `smallWorld(trials=10, seed=0)`
+
+smallWorld() compares the network with random ones of the same
+degrees (degree-preserving rewiring, averaged over trials): its
+clustering C and characteristic path length L against theirs, and
+the small-world index sigma = (C/C_random) / (L/L_random)
+(Humphries and Gurney 2008); above 1, and clearly so, means
+clustered like a lattice yet as short as a random graph. Unweighted;
+L is measured within the largest connected piece. Returns {"C",
+"L", "C_random", "L_random", "sigma"}.
 
 ### `sortBy(*d, descending=False)`
 
@@ -4030,7 +4236,7 @@ node field (dept1-dept1, dept1-dept2, ...), printed as a table and
 returned as {value: {value: count}}. Direction is ignored. With many
 values only the 20 most common are printed.
 
-### `percolation(order='random', bond=False, trials=10, seed=0, show=True, alpha=None)`
+### `percolation(order='random', bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None)`
 
 percolation() gives the size of the largest connected piece for every
 share of nodes present, in one pass (the Newman-Ziff algorithm, Newman,
@@ -4044,8 +4250,16 @@ to come back, i.e. the first removed by an attack), or a node field
 phi is then the share of edges present. With bond=true, alpha= makes
 edges between hubs fail first: an edge joining nodes of degrees k and
 q stays with a chance proportional to (k q)^-alpha (Hooyberghs et al.
-2010, studied on two-mode networks). Charts the curve. The graph
-isn't changed. Direction is ignored.
+2010, studied on two-mode networks). order="product" with bond=true
+is explosive percolation: of two random candidate edges, the one
+joining the smaller pieces goes in first (Achlioptas et al. 2009); the
+giant piece then appears late and suddenly. core=k measures the
+k-core instead of the largest piece (k-core percolation, a sudden
+collapse for k >= 3). theory=true (random order) adds the curve
+message passing predicts (Karrer, Newman and Zdeborova 2014), dashed,
+and prints the critical point two ways: Molloy-Reed <k>/(<k^2>-<k>)
+and 1/lambda of the non-backtracking matrix (better on real networks).
+Charts the curve. The graph isn't changed. Direction is ignored.
 
 ### `reciprocity(method='arc', by=None, name='reciprocated')`
 
@@ -4056,20 +4270,6 @@ tie (a -> b, b -> a is one mutual pair, where by edges it is two
 returned edges). method="node" stores each node's share of its
 partners with whom ties go both ways in the field reciprocated (name=
 another). by=dept gives a dict of the reciprocity inside each group.
-
-### `robustness(orders=('random', 'degree'), trials=5, seed=0, show=True)`
-
-robustness() asks how the network falls apart as nodes fail: for
-each way of removing nodes it gives the share of nodes still in the
-largest connected piece after removing each share of them, and plots
-the curves. orders: "random" (failures; averaged over `trials`
-random orders), "degree" or "betweenness" (attacks on the biggest
-hubs or bridges first, ranked once at the start), "adaptive" (the
-current highest-degree node each time), or a node field (highest
-first). The graph isn't changed. Returns {order: [(removed share,
-largest-piece share), ...]} and prints the share removed at which the
-largest piece drops below half. Many real networks shrug off random
-failures but break quickly under attack.
 
 ### `spanningTree(maximum=False, weight='weight')`
 
@@ -6377,7 +6577,7 @@ step). cut=k colours the k groups left when the last merges are undone,
 and field="name" also stores each node's group (0 = largest) in a node
 field. Pointing at a branch highlights its nodes; clicking selects them.
 
-### `showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None)`
+### `showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None, matrix=None)`
 
 showMatrix() draws the adjacency matrix: a row and a column per
 node, and a dark cell where an edge joins them (darker for a bigger
@@ -6397,7 +6597,9 @@ matrices). rows= and cols= give two sets of nodes for a rectangular
 matrix, e.g. the incidence matrix of a two-mode network:
 showMatrix(rows=(kind == 'group'), cols=(kind == 'person'), numbers=true).
 Hovering a cell highlights its edge and two nodes; clicking selects
-them. Up to 600 rows and columns.
+them. Up to 600 rows and columns. matrix= draws a matrix of values
+for every pair instead of the edges (communication(...),
+readMatrix(...); m.show() does the same).
 
 ## Interface building (panels, widgets, timers, events)
 

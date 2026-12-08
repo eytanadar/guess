@@ -424,7 +424,7 @@ def install(session):
         return emit("distrib", f"Distribution of {f.name}", f"rank-ordered {what(f)}", f.name, items, logY=bool(log))
 
 
-    def showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None):
+    def showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None, matrix=None):
         """showMatrix() draws the adjacency matrix: a row and a column per
         node, and a dark cell where an edge joins them (darker for a bigger
         `weight` field value, when given). order=field sorts the rows and
@@ -443,7 +443,9 @@ def install(session):
         matrix, e.g. the incidence matrix of a two-mode network:
         showMatrix(rows=(kind == 'group'), cols=(kind == 'person'), numbers=true).
         Hovering a cell highlights its edge and two nodes; clicking selects
-        them. Up to 600 rows and columns."""
+        them. Up to 600 rows and columns. matrix= draws a matrix of values
+        for every pair instead of the edges (communication(...),
+        readMatrix(...); m.show() does the same)."""
         g = session.graph
         perm = str(order).lower() if isinstance(order, str) and str(order).lower() in ("rcm", "seriation", "dendrogram") else None
         f = need_field(order) if order is not None and perm is None else None
@@ -497,7 +499,22 @@ def install(session):
                 acc[(r, c)][0] += v
             else:
                 acc[(r, c)] = [v, eid]
-        for e in g.edges:
+        if matrix is not None:      # a communication or other node matrix: a cell for every pair
+            import math as _math
+            eid = {}
+            for e in g.edges:
+                eid.setdefault((e._n1._id, e._n2._id), e._id)
+                eid.setdefault((e._n2._id, e._n1._id), e._id)
+            pos = {v._id: i for i, v in enumerate(matrix.nodes)}
+            for n1 in rpool:
+                for n2 in cpool:
+                    i, j = pos.get(n1._id), pos.get(n2._id)
+                    if i is None or j is None or i == j:
+                        continue
+                    x = float(matrix.values[i, j])
+                    if _math.isfinite(x) and x != 0:
+                        acc[(rat[n1._id], cat[n2._id])] = [x, eid.get((n1._id, n2._id), -1)]
+        for e in (g.edges if matrix is None else ()):
             if not e.visible:
                 continue
             v = w.get(e) if w is not None else 1
@@ -519,7 +536,7 @@ def install(session):
         if rect:
             extra.update(clabels=[shown(n) for n in cpool], cids=[n._id for n in cpool], cgroups=cgroups)
         return emit("matrix", name, "", "", [], labels=[shown(n) for n in rpool], ids=[n._id for n in rpool],
-                    cells=cells, groups=groups, weighted=w is not None, numbers=bool(numbers), **extra)
+                    cells=cells, groups=groups, weighted=w is not None or matrix is not None, numbers=bool(numbers), **extra)
 
     def liveCharts(on=True):
         """liveCharts() makes every chart live, now and from now on: each is

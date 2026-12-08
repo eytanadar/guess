@@ -845,11 +845,11 @@ network best, without trying them one at a time.
 
 ```python
 makeFromGDF("lesmis.gdf")
-bestLayout(grid(forceAtlas2Layout, scaling=[1, 5], linLog=[false, true]) + grid(bigAngleLayout, sine=[1, 3]),
+bestLayout(paramGrid(forceAtlas2Layout, scaling=[1, 5], linLog=[false, true]) + paramGrid(bigAngleLayout, sine=[1, 3]),
            gallery=true)
 ```
 
-**How it works.** `grid` writes one call for every combination of the
+**How it works.** `paramGrid` writes one call for every combination of the
 values: four ForceAtlas2 settings here, plus two BigAngle ones.
 `bestLayout` runs each call, measures the drawing (crossings, overlaps,
 crossing angles, and more), and ranks the six calls. The table has a column
@@ -869,7 +869,7 @@ best first, and clicking one brings it back.
 - `tries=3` runs each setting from three starting positions, so a lucky
   start doesn't win.
 - The same pattern compares clustering settings:
-  `bestClusters(grid(leidenClusters, resolution=[0.5, 1, 2]))`.
+  `bestClusters(paramGrid(leidenClusters, resolution=[0.5, 1, 2]))`.
 
 The manual's *Comparing settings (grid search)* covers charting a score
 against a setting, and writing your own measure.

@@ -83,11 +83,11 @@ def test_each_caps_one_candidate():
 def test_grid_lists_every_combination_and_tables_show_the_settings():
     s = _s()
     assert s.run("makeSample('karate')")
-    assert ev(s, "grid(bigAngleLayout, cosine=[0, 1], sine=[0, 3], iterations=100)") == [
+    assert ev(s, "paramGrid(bigAngleLayout, cosine=[0, 1], sine=[0, 3], iterations=100)") == [
         "bigAngleLayout(cosine=0, sine=0, iterations=100)", "bigAngleLayout(cosine=0, sine=3, iterations=100)",
         "bigAngleLayout(cosine=1, sine=0, iterations=100)", "bigAngleLayout(cosine=1, sine=3, iterations=100)"]
-    assert ev(s, "grid('forceAtlas2Layout(linLog=true)', scaling=[1, 2])")[1] == "forceAtlas2Layout(linLog=true, scaling=2)"
-    rows = ev(s, "bestLayout(grid(bigAngleLayout, cosine=[0, 3], sine=1), gallery=true)").value
+    assert ev(s, "paramGrid('forceAtlas2Layout(linLog=true)', scaling=[1, 2])")[1] == "forceAtlas2Layout(linLog=true, scaling=2)"
+    rows = ev(s, "bestLayout(paramGrid(bigAngleLayout, cosine=[0, 3], sine=1), gallery=true)").value
     assert list(rows[0])[:3] == ["layout", "score", "cosine"] and "sine" not in rows[0]    # only what varies
     assert {r["cosine"] for r in rows} == {0, 3}
     msg = s.rec.of("gallery")[-1]
@@ -95,3 +95,22 @@ def test_grid_lists_every_combination_and_tables_show_the_settings():
     rows = ev(s, "bestClusters([f'fluidClusters({k})' for k in (2, 3)], seeds=1)").value    # positional, named
     assert sorted(r["count"] for r in rows) == [2, 3]
     assert not s.run("stateGallery(['nope'])")
+
+
+def test_best_model_fits_a_generators_parameters_without_touching_the_graph():
+    s = _s()
+    assert s.run("makeSample('karate')\nkarate_pos = [(n.x, n.y) for n in g.nodes]")
+    fields, undo = ev(s, "sorted(g.node_schema)"), len(s.undo_stack)
+    rows = ev(s, "bestModel(['random'] + paramGrid(makeWattsStrogatz, n=34, k=[2, 4], p=[0.01, 0.3]) "
+                 "+ ['makeWattsStrogatz(34, 40, 0.1)'], samples=2, weights='clustering')").value
+    calls = [r for r in rows if r["model"].startswith("makeWattsStrogatz(n=")]
+    assert len(calls) == 4 and {r["k"] for r in calls} == {2, 4} and "n" not in calls[0]     # only what varies
+    assert all(r["nodes"] == 34 for r in calls)
+    assert "error" in next(r for r in rows if r["model"] == "makeWattsStrogatz(34, 40, 0.1)")    # k >= n
+    assert next(r for r in rows if r["model"] == "random")["k"] is None
+    # the graph, its positions and fields, and the undo history are as they were
+    assert ev(s, "(len(g.nodes), len(g.edges))") == (34, 78)
+    assert ev(s, "[(n.x, n.y) for n in g.nodes] == karate_pos") and ev(s, "sorted(g.node_schema)") == fields
+    assert len(s.undo_stack) == undo
+    assert s.run(calls[0]["_run"]["model"]) and ev(s, "len(g.nodes)") == 34      # click: one of its graphs, in a new tab
+    assert not s.run("bestModel(['nope'])")

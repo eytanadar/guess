@@ -1178,14 +1178,14 @@ the same picture every time.</p>
 settings, draws your network best, without trying them one at a
 time.</p>
 <div class="sourceCode" id="cb38"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;lesmis.gdf&quot;</span>)</span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>bestLayout(grid(forceAtlas2Layout, scaling<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">5</span>], linLog<span class="op">=</span>[false, true]) <span class="op">+</span> grid(bigAngleLayout, sine<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">3</span>]),</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>bestLayout(paramGrid(forceAtlas2Layout, scaling<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">5</span>], linLog<span class="op">=</span>[false, true]) <span class="op">+</span> paramGrid(bigAngleLayout, sine<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">3</span>]),</span>
 <span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>           gallery<span class="op">=</span>true)</span></code></pre></div>
-<p><strong>How it works.</strong> <code>grid</code> writes one call for
-every combination of the values: four ForceAtlas2 settings here, plus
-two BigAngle ones. <code>bestLayout</code> runs each call, measures the
-drawing (crossings, overlaps, crossing angles, and more), and ranks the
-six calls. The table has a column for each setting, so you can sort by
-<code>scaling</code> or <code>linLog</code>.</p>
+<p><strong>How it works.</strong> <code>paramGrid</code> writes one call
+for every combination of the values: four ForceAtlas2 settings here,
+plus two BigAngle ones. <code>bestLayout</code> runs each call, measures
+the drawing (crossings, overlaps, crossing angles, and more), and ranks
+the six calls. The table has a column for each setting, so you can sort
+by <code>scaling</code> or <code>linLog</code>.</p>
 <p><code>bestLayout</code> keeps BigAngle with <code>sine=3</code>
 (score 0.81). Every ForceAtlas2 drawing has fewer crossings (885–938,
 against 1,084), but BigAngle has no overlapping nodes and crosses at
@@ -1199,7 +1199,7 @@ each drawing, best first, and clicking one brings it back.</p>
 <li><code>tries=3</code> runs each setting from three starting
 positions, so a lucky start doesn’t win.</li>
 <li>The same pattern compares clustering settings:
-<code>bestClusters(grid(leidenClusters, resolution=[0.5, 1, 2]))</code>.</li>
+<code>bestClusters(paramGrid(leidenClusters, resolution=[0.5, 1, 2]))</code>.</li>
 </ul>
 <p>The manual’s <em>Comparing settings (grid search)</em> covers
 charting a score against a setting, and writing your own measure.</p>
