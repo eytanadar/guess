@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>GUESS for Brain Networks</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">
+:root {
+--text: #1d1f23;
+--muted: #5b616b;
+--bg: #ffffff;
+--code-bg: #f4f5f7;
+--border: #dfe2e6;
+--link: #1f4e8c;
+color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+:root {
+--text: #e4e6ea;
+--muted: #a0a6b0;
+--bg: #17181b;
+--code-bg: #23252a;
+--border: #3a3d44;
+--link: #8ab4f8;
+}
+}
+html { background: var(--bg); }
+body {
+color: var(--text);
+background: var(--bg);
+font: 17px/1.6 Charter, "Iowan Old Style", Georgia, serif;
+max-width: 46rem;
+margin: 0 auto;
+padding: 2rem 16px 4rem;
+}
+h1, h2, h3, h4, .title, .subtitle, nav#TOC { font-family: "Avenir Next", "Helvetica Neue", system-ui, sans-serif; }
+h1 { font-size: 1.7rem; margin-top: 3rem; border-bottom: 1px solid var(--border); padding-bottom: .3rem; }
+h2 { font-size: 1.3rem; margin-top: 2.2rem; }
+h3 { font-size: 1.05rem; }
+header#title-block-header { margin-bottom: 2rem; }
+.title { font-size: 2.6rem; margin-bottom: 0; border: 0; }
+.subtitle { color: var(--muted); font-size: 1.2rem; margin-top: .2rem; }
+.author, .date { color: var(--muted); margin: .2rem 0; }
+a { color: var(--link); }
+code, pre { font-family: Menlo, "SF Mono", Consolas, monospace; font-size: .86em; }
+:not(pre) > code { background: var(--code-bg); padding: .1em .3em; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; }
+table { border-collapse: collapse; margin: 1rem 0; font-size: .92em; display: block; overflow-x: auto; }
+th, td { border-bottom: 1px solid var(--border); padding: .35rem .7rem; text-align: left; vertical-align: top; }
+th { font-family: "Avenir Next", "Helvetica Neue", system-ui, sans-serif; }
+figure { margin: 1.5rem 0; }
+figure img, img { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
+figcaption { color: var(--muted); font-size: .9em; margin-top: .4rem; }
+nav#TOC ul { list-style: none; padding-left: 1rem; }
+nav#TOC > ul { padding-left: 0; }
+nav#TOC a { text-decoration: none; }
+
+div.sourceCode { background: transparent !important; }
+@media (prefers-color-scheme: dark) {
+div.sourceCode code span.kw, div.sourceCode code span.cf { color: #c792ea; }
+div.sourceCode code span.fu { color: #82aaff; }
+div.sourceCode code span.dv, div.sourceCode code span.bn, div.sourceCode code span.fl,
+div.sourceCode code span.cn, div.sourceCode code span.ot { color: #f9a77a; }
+div.sourceCode code span.st, div.sourceCode code span.ch, div.sourceCode code span.ss,
+div.sourceCode code span.vs { color: #b5dc8c; }
+div.sourceCode code span.co, div.sourceCode code span.do, div.sourceCode code span.an,
+div.sourceCode code span.cv, div.sourceCode code span.in, div.sourceCode code span.wa,
+div.sourceCode code span.pp { color: #a3a9b3; }
+div.sourceCode code span.op, div.sourceCode code span.sc { color: #89ddff; }
+div.sourceCode code span.dt, div.sourceCode code span.at { color: #ffcb6b; }
+div.sourceCode code span.va { color: #e4e6ea; }
+div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
+}
+</style>
+  <style type="text/css">
+h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+div.ingredients { font-size: .92em; color: var(--muted); }
+div.ingredients code { color: var(--text); }
+div.pitfall { border-left: 3px solid #d7191c; }
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">GUESS for Brain Networks</h1>
+<p class="subtitle">The connectome as a network: hubs, modules and small
+worlds, how signals might travel (shortest paths, navigation,
+diffusion), which model explains brain activity, stimulation and
+lesions, with a stimulation explorer</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#why-networks" id="toc-why-networks"><span class="toc-section-number">1</span> Why networks?</a></li>
+<li><a href="#the-connectome" id="toc-the-connectome"><span class="toc-section-number">2</span> The connectome</a>
+<ul>
+<li><a href="#load-and-draw-the-connectome-basic" id="toc-load-and-draw-the-connectome-basic"><span class="toc-section-number">2.1</span> Load and draw the connectome <span class="level">Basic</span></a></li>
+<li><a href="#hubs-and-modules-intermediate" id="toc-hubs-and-modules-intermediate"><span class="toc-section-number">2.2</span> Hubs and modules <span class="level">Intermediate</span></a></li>
+<li><a href="#is-it-a-small-world-basic" id="toc-is-it-a-small-world-basic"><span class="toc-section-number">2.3</span> Is it a small world? <span class="level">Basic</span></a></li>
+</ul></li>
+<li><a href="#how-signals-travel" id="toc-how-signals-travel"><span class="toc-section-number">3</span> How signals travel</a>
+<ul>
+<li><a href="#shortest-paths-and-what-short-means-intermediate" id="toc-shortest-paths-and-what-short-means-intermediate"><span class="toc-section-number">3.1</span> Shortest paths, and what “short”
+means <span class="level">Intermediate</span></a></li>
+<li><a href="#navigation-routing-without-a-map-intermediate" id="toc-navigation-routing-without-a-map-intermediate"><span class="toc-section-number">3.2</span> Navigation: routing without a map
+<span class="level">Intermediate</span></a></li>
+<li><a href="#diffusion-random-walks-and-communicability-intermediate" id="toc-diffusion-random-walks-and-communicability-intermediate"><span class="toc-section-number">3.3</span> Diffusion: random walks and
+communicability <span class="level">Intermediate</span></a></li>
+<li><a href="#which-model-explains-brain-activity-advanced" id="toc-which-model-explains-brain-activity-advanced"><span class="toc-section-number">3.4</span> Which model explains brain
+activity? <span class="level">Advanced</span></a></li>
+<li><a href="#where-does-a-stimulus-go-intermediate" id="toc-where-does-a-stimulus-go-intermediate"><span class="toc-section-number">3.5</span> Where does a stimulus go? <span class="level">Intermediate</span></a></li>
+<li><a href="#what-does-a-lesion-break-intermediate" id="toc-what-does-a-lesion-break-intermediate"><span class="toc-section-number">3.6</span> What does a lesion break? <span class="level">Intermediate</span></a></li>
+</ul></li>
+<li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">4</span> Capstone</a>
+<ul>
+<li><a href="#capstone-a-stimulation-explorer-advanced" id="toc-capstone-a-stimulation-explorer-advanced"><span class="toc-section-number">4.1</span> Capstone: a stimulation explorer
+<span class="level">Advanced</span></a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 data-number="1" id="why-networks"><span class="header-section-number">1</span> Why networks?</h1>
+<p>Brain regions talk to each other through bundles of axons, the white
+matter. Map those bundles for a whole brain and you have a
+<em>connectome</em>: a network with regions as nodes and fibre bundles
+as edges. Network neuroscience asks what that wiring does:</p>
+<ul>
+<li>Which regions are hubs, and do the hubs form a club?</li>
+<li>Does the brain split into modules, and which regions join them
+up?</li>
+<li>How might a signal get from one region to another that it isn’t
+wired to?</li>
+<li>Which model of that signalling best explains the activity we
+measure?</li>
+<li>Where would stimulating a region reach, and what does losing one
+break?</li>
+</ul>
+<p>This book follows the review of Seguin, Sporns and Zalesky, <em>Brain
+network communication: concepts, models and applications</em> (Nature
+Reviews Neuroscience 24, 2023). Its central idea is the
+<em>communication matrix</em>: for a model of how signals travel, a
+value for every pair of regions, connected or not, saying how well one
+could reach the other. The models range from <em>routing</em>, where
+signals take efficient paths and someone must know the map, to
+<em>diffusion</em>, where signals spread with only local knowledge and
+waste effort on the way.</p>
+<p>The data are one healthy adult from the Human Connectome Project, as
+processed by Barjuan, Soriano and Serrano (<em>NeuroImage</em>, 2024; CC
+BY 4.0) from diffusion MRI with tractography:</p>
+<ul>
+<li><strong>Nodes are 128 grey-matter regions</strong> of the Lausanne
+parcellation, with <code>hemisphere</code>, <code>region</code> (the
+anatomical area, split into numbered parcels such as
+<code>lh_precuneus_1</code>), <code>lobe</code>, and the region’s centre
+in millimetres (<code>cx</code> left to right, <code>cy</code> back to
+front, <code>cz</code> bottom to top). <code>x</code> and <code>y</code>
+draw the brain seen from above, front at the top.</li>
+<li><strong>Edges are white-matter connections</strong>, with
+<code>weight</code> (fibre density, how strong) and
+<code>fiber_length</code> (millimetres, how far).</li>
+<li>Tractography finds some fibres between almost half of all pairs,
+mostly a handful each. The file keeps the strongest 1,200 connections
+(15% of pairs), plus whatever is needed so no region is cut off, the
+usual clean-up before analysis.</li>
+</ul>
+<p>One more file, <code>human-connectome-fc-SIMULATED.csv</code>, stands
+in for <em>functional connectivity</em>: how strongly each pair of
+regions’ activity rises and falls together. It is
+<strong>simulated</strong>, from a noisy model of firing rates running
+on the full connectome, because this data set has no fMRI. Read its
+results as a demonstration of the method, not as findings about the
+brain.</p>
+<h1 data-number="2" id="the-connectome"><span class="header-section-number">2</span> The connectome</h1>
+<h2 data-number="2.1" id="load-and-draw-the-connectome-basic"><span class="header-section-number">2.1</span> Load and draw the connectome
+<span class="level">Basic</span></h2>
+<p><strong>You want</strong> to see the network: regions in place,
+coloured by lobe, sized by how strongly they are wired, with the strong
+connections on top.</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>makeFromFile</code> ·
+<code>colorize</code> · <code>resize</code> · <code>strength</code></p>
+</div>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>colorize(lobe)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>legendFor(lobe)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>resize(strength, <span class="dv">8</span>, <span class="dv">40</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>resize(weight, <span class="fl">0.3</span>, <span class="dv">6</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;90,90,90,90&quot;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>(weight <span class="op">&lt;</span> <span class="fl">0.0035</span>).visible <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>center()</span></code></pre></div>
+<p><strong>How it works.</strong> The file’s <code>x</code> and
+<code>y</code> place each region where it sits in the head, seen from
+above, so don’t run a layout: the positions are data.
+<code>strength</code> is the sum of a region’s edge weights (here, its
+total fibre density); <code>resize</code> turns it into node size, and
+the edge weights into widths. Hiding connections below 0.0035 leaves the
+strongest 300.</p>
+<p>Two things stand out. The strongest region is not cortex: the caudate
+and putamen (<code>Left_Caudate</code>, 46 connections;
+<code>Right_Caudate</code>, 48) are the most strongly wired, and the
+strongest single connection joins the left caudate to the left putamen,
+10 mm apart. And of the 1,200 connections only 180 cross between the
+hemispheres; the rest stay on one side. The mean connection is 41 mm
+long.</p>
+<p><strong>Pitfalls.</strong></p>
+<ul>
+<li>Tractography favours short, straight, thick bundles, so deep regions
+packed with fibres (the basal ganglia) look like super-hubs. Treat their
+strength as partly a property of the method.</li>
+<li><code>x</code> and <code>y</code> are drawing positions. Running a
+layout moves them, but <code>cx</code>, <code>cy</code> and
+<code>cz</code> keep the anatomy. In Gython, don’t name a loop variable
+<code>x</code> or <code>y</code>: they are fields of this graph.</li>
+</ul>
+<p><strong>See also.</strong> <a href="GUESS-for-biology.html"><em>GUESS
+for Biology: The C. elegans nervous system</em></a>.</p>
+<h2 data-number="2.2" id="hubs-and-modules-intermediate"><span class="header-section-number">2.2</span> Hubs and modules <span class="level">Intermediate</span></h2>
+<p><strong>You want</strong> the brain’s modules, and to know which
+regions are hubs inside one module and which link several.</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>louvainClusters</code> ·
+<code>moduleRoles</code> · <code>compareClusters</code></p>
+</div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>colorize(louvain_class)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(compareClusters(louvain_class, lobe))</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>moduleRoles(louvain_class)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>table(module_role <span class="op">!=</span> <span class="st">&quot;peripheral&quot;</span>, sort<span class="op">=</span>module_participation)</span></code></pre></div>
+<p><strong>How it works.</strong> <code>louvainClusters()</code> finds 5
+modules (modularity 0.57). They are mostly one hemisphere each, and
+within it front versus back: a frontal-parietal module spanning both
+sides, and four of the form “left (or right) temporal and occipital” or
+“left (or right) frontal and insula”. Their agreement with the lobes
+(<code>compareClusters</code>, 0 = none, 1 = the same) is 0.37: modules
+cut across lobes.</p>
+<p><code>moduleRoles</code> gives each region the two numbers of Guimerà
+and Amaral’s roles: <code>module_z</code>, how much more connected it is
+within its own module than its module-mates are (a z-score), and
+<code>module_participation</code>, how evenly its links spread across
+modules (0 = all at home). Regions with z ≥ 2.5 are hubs: <em>provincial
+hubs</em> keep their links at home, <em>connector hubs</em> spread them.
+Here 2 regions are connector hubs, the left and right hippocampus, and
+36 are <em>connectors</em>, non-hubs with participation above 0.62,
+including the thalamus and pallidum on both sides (participation 0.71 to
+0.74). The other 90 are peripheral.</p>
+<p><strong>Pitfalls.</strong> Modules depend on the run and the
+threshold: run <code>louvainClusters</code> with a few seeds, or
+<code>bestClusters()</code>, before reading much into the borders. Roles
+inherit those borders.</p>
+<p><strong>See also.</strong> <a href="GUESS-for-sna.html#which-community-method-should-i-trust-intermediate"><em>GUESS
+for Social Network Analysis: Which community method should I
+trust?</em></a></p>
+<h2 data-number="2.3" id="is-it-a-small-world-basic"><span class="header-section-number">2.3</span> Is it a small world? <span class="level">Basic</span></h2>
+<p><strong>You want</strong> the classic test: is the brain clustered
+like a lattice yet as short as a random network? And do its hubs form a
+rich club?</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>smallWorld</code> ·
+<code>richClub</code></p>
+</div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>sw <span class="op">=</span> smallWorld()</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>rc <span class="op">=</span> richClub()</span></code></pre></div>
+<p><strong>How it works.</strong> <code>smallWorld()</code> compares the
+network with random ones that keep every region’s degree (rewired 10
+times). The connectome’s clustering is 0.50 against 0.20 for the random
+versions, while its characteristic path length is 2.16 steps against
+1.92. The small-world index σ = (C/C_random) / (L/L_random) is 2.28:
+well above 1, so a small world, as nearly every connectome is.</p>
+<p><code>richClub()</code> measures how densely the regions of degree
+above k link to each other, divided by the same in degree-preserving
+random networks. The ratio rises above 1 for the best-connected regions,
+reaching about 1.2 at degree 25: the hubs are more interconnected than
+their degrees alone would make them. Above degree 45 too few regions
+remain to say.</p>
+<p><strong>Pitfalls.</strong> Both tests ignore weights and depend on
+the threshold: a denser connectome is shorter and less clustered. State
+the density (here 15%) with the numbers.</p>
+<h1 data-number="3" id="how-signals-travel"><span class="header-section-number">3</span> How signals travel</h1>
+<h2 data-number="3.1" id="shortest-paths-and-what-short-means-intermediate"><span class="header-section-number">3.1</span> Shortest paths, and what
+“short” means <span class="level">Intermediate</span></h2>
+<p><strong>You want</strong> the routing view: if signals took the best
+path between two regions, how good would it be? And what does “best”
+mean for a weighted connectome?</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>communication</code> ·
+<code>m.row</code> · <code>fiber_length</code></p>
+</div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>spe <span class="op">=</span> communication(<span class="st">&quot;spe&quot;</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>spl <span class="op">=</span> communication(<span class="st">&quot;spl&quot;</span>, length<span class="op">=</span>fiber_length)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>hops <span class="op">=</span> communication(<span class="st">&quot;hops&quot;</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>spl.row(lh_precuneus_1, <span class="st">&quot;mm_from_precuneus&quot;</span>)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>colorize(mm_from_precuneus)</span></code></pre></div>
+<p><strong>How it works.</strong> <code>communication(measure)</code>
+computes a communication matrix: a value for every ordered pair of the
+128 regions (16,256 pairs), and prints its mean. A path measure needs
+each connection’s <em>length</em>, the cost of crossing it:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th><code>length=</code></th>
+<th>a connection’s length</th>
+<th>means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(none)</td>
+<td>1 / weight</td>
+<td>strong connections are short</td>
+</tr>
+<tr>
+<td><code>&quot;log&quot;</code></td>
+<td>−log(weight / largest weight)</td>
+<td>the same, gentler on weak links</td>
+</tr>
+<tr>
+<td>an edge field, e.g. <code>fiber_length</code></td>
+<td>millimetres</td>
+<td>physical distance</td>
+</tr>
+</tbody>
+</table>
+<p><code>&quot;spe&quot;</code> is the efficiency (1 / length) of the shortest
+path; <code>&quot;spl&quot;</code> the length itself; <code>&quot;hops&quot;</code> the
+fewest steps, ignoring weights (2.16 on average: most regions are two
+steps apart). The matrix <code>m</code> can put one row into a node
+field: <code>spl.row(v, name)</code> holds the shortest distance, along
+fibres, from the precuneus to every region, ready for
+<code>colorize</code>. <code>m.at(a, b)</code> gives one value and
+<code>m.mean()</code> the average.</p>
+<p><strong>Pitfalls.</strong> Shortest paths assume someone knows the
+whole map: each region would need to know which of its neighbours lies
+on the best route to every target. That is the review’s main objection
+to them as a model of the brain. They remain the benchmark the other
+models are measured against.</p>
+<h2 data-number="3.2" id="navigation-routing-without-a-map-intermediate"><span class="header-section-number">3.2</span> Navigation: routing without a
+map <span class="level">Intermediate</span></h2>
+<p><strong>You want</strong> a routing model with only local knowledge:
+each region passes the signal to its neighbour that is closest, in
+space, to the target.</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong>
+<code>communication(&quot;navigation&quot;)</code> · <code>position=</code></p>
+</div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>nav <span class="op">=</span> communication(<span class="st">&quot;navigation&quot;</span>, position<span class="op">=</span>[cx, cy, cz], length<span class="op">=</span>fiber_length)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>navw <span class="op">=</span> communication(<span class="st">&quot;navigation&quot;</span>, position<span class="op">=</span>[cx, cy, cz])</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>lost <span class="op">=</span> [(a.name, b.name) <span class="cf">for</span> a <span class="kw">in</span> g.nodes <span class="cf">for</span> b <span class="kw">in</span> g.nodes <span class="cf">if</span> a <span class="kw">is</span> <span class="kw">not</span> b <span class="kw">and</span> nav.at(a, b) <span class="kw">is</span> <span class="va">None</span>]</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(lost), lost[:<span class="dv">3</span>])</span></code></pre></div>
+<p><strong>How it works.</strong> Navigation is greedy routing: from the
+source, step to whichever neighbour is nearest the target in the head
+(the centres <code>cx</code>, <code>cy</code>, <code>cz</code>), and
+repeat. It needs to know only where the target is, not the whole map. It
+can fail, by going round in a loop; then the pair gets
+<code>None</code>. It prints the <em>success ratio</em>, the share of
+pairs it reaches, and the <em>efficiency ratio</em>, how its paths
+compare with the shortest (1 = as good).</p>
+<p>Navigation reaches 99.7% of pairs. With physical lengths
+(<code>length=fiber_length</code>) its paths are 67% as efficient as the
+shortest: following the geometry costs a third more millimetres.
+Measured against strength-based lengths (1/weight, <code>navw</code>)
+the same paths score 28%, because steering by space ignores which
+connections are strong. The 51 failures all end at one region,
+<code>rh_postcentral_1</code>, which greedy steps approach from the
+wrong side and can’t enter.</p>
+<p><strong>Pitfalls.</strong> Navigation needs real positions:
+<code>position=</code> names the fields. With the drawing’s
+<code>x</code> and <code>y</code> you would navigate the picture, not
+the brain.</p>
+<h2 data-number="3.3" id="diffusion-random-walks-and-communicability-intermediate"><span class="header-section-number">3.3</span> Diffusion: random walks and
+communicability <span class="level">Intermediate</span></h2>
+<p><strong>You want</strong> the other end of the spectrum: signals that
+spread without any map, and measures of how well the wiring steers
+them.</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>communication</code> ·
+<code>m.show</code></p>
+</div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>mfpt <span class="op">=</span> communication(<span class="st">&quot;mfpt&quot;</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>si <span class="op">=</span> communication(<span class="st">&quot;search&quot;</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>pt <span class="op">=</span> communication(<span class="st">&quot;transitivity&quot;</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>cmy <span class="op">=</span> communication(<span class="st">&quot;communicability&quot;</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>cmy.show(order<span class="op">=</span>lobe)</span></code></pre></div>
+<p><strong>How it works.</strong> Four diffusion-flavoured measures:</p>
+<ul>
+<li><code>&quot;mfpt&quot;</code>, the <em>mean first passage time</em>: how many
+steps a random walker, choosing each next connection in proportion to
+its weight, takes on average to first reach the target (252 here).
+<code>&quot;diffusion&quot;</code> is its inverse, the diffusion efficiency.</li>
+<li><code>&quot;search&quot;</code>, <em>search information</em>: how many bits of
+guidance a random walker would need to follow the shortest path exactly
+(14.3 on average). Low means the wiring alone tends to steer walkers
+along it.</li>
+<li><code>&quot;transitivity&quot;</code>, <em>path transitivity</em>: how many
+local detours surround the shortest path (0.72 on average), so a signal
+that strays can rejoin it.</li>
+<li><code>&quot;communicability&quot;</code>: all walks between two regions, the
+short ones counting more (each walk of length k weighted by 1/k!). It
+models <em>broadcasting</em>, every region passing the signal to all its
+neighbours at once.</li>
+</ul>
+<p><code>m.show(order=lobe)</code> draws the matrix with the regions
+grouped by lobe: the blocks on the diagonal show that regions of the
+same lobe and side communicate best, and the off-diagonal blocks which
+lobes talk to which.</p>
+<p><strong>Pitfalls.</strong> Communicability normalises each connection
+by its two regions’ strengths (Crofts and Higham), so a weak region’s
+few links still count. Compare matrices from the same preprocessing
+only.</p>
+<h2 data-number="3.4" id="which-model-explains-brain-activity-advanced"><span class="header-section-number">3.4</span> Which model explains brain
+activity? <span class="level">Advanced</span></h2>
+<p><strong>You want</strong> to compare the models the way the field
+does: how well does each communication matrix predict functional
+connectivity, the co-fluctuation of regions’ activity?</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>readMatrix</code> ·
+<code>bestCommunication</code> · <code>qapCorrelation</code></p>
+</div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>fc <span class="op">=</span> readMatrix(<span class="st">&quot;human-connectome-fc-SIMULATED.csv&quot;</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>bestCommunication(fc, position<span class="op">=</span>[cx, cy, cz])</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>bestCommunication(fc, pairs<span class="op">=</span><span class="st">&quot;unconnected&quot;</span>, position<span class="op">=</span>[cx, cy, cz])</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>cmy <span class="op">=</span> communication(<span class="st">&quot;communicability&quot;</span>, show<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> qapCorrelation(cmy, fc, permutations<span class="op">=</span><span class="dv">200</span>)</span></code></pre></div>
+<p><strong>How it works.</strong> <code>readMatrix</code> reads a square
+table, matching its header of region names to the nodes.
+<code>bestCommunication(fc)</code> computes every communication matrix
+and ranks them by the Spearman correlation with the target over all
+pairs of regions. For lengths and times the sign is flipped, so higher
+is always better. On all pairs, shortest path efficiency leads (0.33),
+with path transitivity, navigation and communicability close behind
+(0.32 to 0.33).</p>
+<p>The direct connections dominate that comparison, and every model
+agrees about them. <code>pairs=&quot;unconnected&quot;</code> keeps only the pairs
+with no direct connection, which is where the models differ (Goñi et
+al., 2014). There, diffusion efficiency comes first (0.19), shortest
+paths next (0.18), and fewest steps last (0.09).</p>
+<p><code>qapCorrelation(cmy, fc)</code> tests one model properly: QAP
+shuffles the region labels of one matrix to build the null, which keeps
+each matrix’s structure. Communicability correlates with the simulated
+FC at r = 0.51 (Pearson), far above anything the shuffles produce (p =
+0.01 with 200 permutations, the smallest possible).</p>
+<p><strong>Pitfalls.</strong></p>
+<ul>
+<li>This FC is simulated on the connectome itself, so any model that
+follows the wiring will do well. With real fMRI, expect lower
+correlations (0.2 to 0.5) and, in published comparisons, diffusion
+measures such as search information and communicability beating shortest
+paths.</li>
+<li>Correlations over all pairs treat neighbouring pairs as independent
+data points, which they aren’t: use QAP for a p-value, not the textbook
+test.</li>
+</ul>
+<h2 data-number="3.5" id="where-does-a-stimulus-go-intermediate"><span class="header-section-number">3.5</span> Where does a stimulus go? <span class="level">Intermediate</span></h2>
+<p><strong>You want</strong> to compare candidate sites for stimulating
+a deep target: regions the same number of steps away, which might reach
+it very differently.</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>m.column</code> ·
+<code>communication(&quot;search&quot;)</code> ·
+<code>communication(&quot;hops&quot;)</code></p>
+</div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>target <span class="op">=</span> lh_precuneus_1</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>hops <span class="op">=</span> communication(<span class="st">&quot;hops&quot;</span>, show<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>si <span class="op">=</span> communication(<span class="st">&quot;search&quot;</span>, show<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>si.column(target, <span class="st">&quot;si_to_target&quot;</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>two <span class="op">=</span> [v <span class="cf">for</span> v <span class="kw">in</span> g.nodes <span class="cf">if</span> hops.at(v, target) <span class="op">==</span> <span class="dv">2</span>]</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> v <span class="kw">in</span> <span class="bu">sorted</span>(two, key<span class="op">=</span><span class="kw">lambda</span> v: v.si_to_target)[:<span class="dv">3</span>]: <span class="bu">print</span>(v.name, <span class="bu">round</span>(v.si_to_target, <span class="dv">1</span>))</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> v <span class="kw">in</span> <span class="bu">sorted</span>(two, key<span class="op">=</span><span class="kw">lambda</span> v: v.si_to_target)[<span class="op">-</span><span class="dv">3</span>:]: <span class="bu">print</span>(v.name, <span class="bu">round</span>(v.si_to_target, <span class="dv">1</span>))</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>colorize(si_to_target)</span></code></pre></div>
+<p><strong>How it works.</strong> A row of a communication matrix is
+what a region sends out (where a stimulus there would go); a column is
+what a region receives. <code>si.column(target)</code> stores, for every
+region, the search information of its shortest path <em>to</em> the
+precuneus. 75 regions are exactly two steps from it, so shortest paths
+alone can’t tell them apart. Search information can: from the left
+precentral gyrus a random walker needs 5.4 bits to stay on the shortest
+path, from the right lingual gyrus 24.2. The first is a far better site
+for reaching the precuneus by spreading activity; the second would
+scatter its signal. This is Figure 4 of the review: in the patients of
+Seguin et al. (2023), search information and communicability predicted
+the response to direct electrical stimulation better than shortest-path
+efficiency.</p>
+<p><strong>Pitfalls.</strong> Search information is asymmetric: the bits
+from a to b differ from b to a, because each region’s choices depend on
+its own connections. Use <code>column</code> for “into the target” and
+<code>row</code> for “out of the site”.</p>
+<h2 data-number="3.6" id="what-does-a-lesion-break-intermediate"><span class="header-section-number">3.6</span> What does a lesion break? <span class="level">Intermediate</span></h2>
+<p><strong>You want</strong> to simulate damage: remove a region, as a
+stroke or a pharmacological shutdown would, and see which surviving
+regions lose the most communication.</p>
+<div class="ingredients">
+<p><strong>Ingredients:</strong> <code>lesion</code> ·
+<code>colorize</code></p>
+</div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> lesion([v <span class="cf">for</span> v <span class="kw">in</span> g.nodes <span class="cf">if</span> v.region <span class="op">==</span> <span class="st">&quot;Hippocampus&quot;</span>])</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>colorize(lesion_effect)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> v <span class="kw">in</span> lowest(lesion_effect, <span class="dv">3</span>): <span class="bu">print</span>(v.name, <span class="bu">round</span>(v.lesion_effect, <span class="dv">2</span>))</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> lesion([v <span class="cf">for</span> v <span class="kw">in</span> g.nodes <span class="cf">if</span> v.region <span class="op">==</span> <span class="st">&quot;Amygdala&quot;</span>], measure<span class="op">=</span><span class="st">&quot;spe&quot;</span>)</span></code></pre></div>
+<p><strong>How it works.</strong> <code>lesion(regions)</code> computes
+a communication matrix with and without the regions and leaves the graph
+alone. It prints the change across all surviving pairs and stores, for
+each surviving region, the change in its total communication with the
+others (<code>lesion_effect</code>: −0.2 means 20% less). Losing both
+hippocampi lowers communicability by 1.9% overall, but the left
+parahippocampal gyrus loses 49% of its communicability with the rest,
+the right parahippocampal 31%, and the entorhinal cortices about 12%:
+the neighbours that relied on the hippocampus as their route out. This
+is how Grayson et al. (2016) explained the far-reaching changes in a
+monkey’s brain activity after its amygdala was silenced.</p>
+<p><code>measure=</code> picks the model. Walk times (<code>mfpt</code>,
+<code>diffusion</code>) are left out: removing regions shortens every
+random walk, so they would “improve” after any lesion.</p>
+<p><strong>Pitfalls.</strong> The connectome is one person’s, and
+lesions reroute signals in a way a static model can’t: read the numbers
+as where to look, not as predicted deficits.</p>
+<p><strong>See also.</strong> <a href="GUESS-for-infrastructure.html#break-it-then-harden-it-advanced"><em>GUESS
+for Infrastructure: Break it, then harden it</em></a> for attacks on
+many regions at once (<code>dismantle</code>,
+<code>robustness</code>).</p>
+<h1 data-number="4" id="capstone"><span class="header-section-number">4</span> Capstone</h1>
+<h2 data-number="4.1" id="capstone-a-stimulation-explorer-advanced"><span class="header-section-number">4.1</span> Capstone: a stimulation
+explorer <span class="level">Advanced</span></h2>
+<p><strong>The problem.</strong> A researcher planning a stimulation
+study wants to click a region and see where a stimulus there would
+reach, under the model of their choice, with the most-reached regions
+named.</p>
+<ul>
+<li>the connectome seen from above, coloured by communication from the
+clicked region;</li>
+<li>a drop-down for the model: communicability, shortest path
+efficiency, diffusion efficiency or path transitivity;</li>
+<li>the clicked region drawn large, the top three receivers in the
+status bar.</li>
+</ul>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>resize(weight, <span class="fl">0.3</span>, <span class="dv">4</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;90,90,90,60&quot;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>(weight <span class="op">&lt;</span> <span class="fl">0.0035</span>).visible <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>state <span class="op">=</span> State(site<span class="op">=</span><span class="va">None</span>, m<span class="op">=</span><span class="va">None</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pick_model(<span class="op">*</span>_):</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    state.m <span class="op">=</span> communication(model_box.value, show<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    show_site()</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> show_site():</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> state.site <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> state.site</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    state.m.row(v, <span class="st">&quot;reach&quot;</span>)</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    colorize(reach)</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    g.nodes.width <span class="op">=</span> <span class="dv">10</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    v.width <span class="op">=</span> <span class="dv">30</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> <span class="bu">sorted</span>([n <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n <span class="kw">is</span> <span class="kw">not</span> v], key<span class="op">=</span><span class="kw">lambda</span> n: <span class="op">-</span>n.reach)[:<span class="dv">3</span>]</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    StatusBar.setStatus(<span class="ss">f&quot;</span><span class="sc">{</span>v<span class="sc">.</span>name<span class="sc">}</span><span class="ss">: reaches &quot;</span> <span class="op">+</span> <span class="st">&quot;, &quot;</span>.join(n.name <span class="cf">for</span> n <span class="kw">in</span> top) <span class="op">+</span> <span class="ss">f&quot; most (</span><span class="sc">{</span>model_box<span class="sc">.</span>value<span class="sc">}</span><span class="ss">)&quot;</span>)</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> clicked(n):</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>    state.site <span class="op">=</span> n</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>    show_site()</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>model_box <span class="op">=</span> Dropdown([<span class="st">&quot;communicability&quot;</span>, <span class="st">&quot;spe&quot;</span>, <span class="st">&quot;diffusion&quot;</span>, <span class="st">&quot;transitivity&quot;</span>], label<span class="op">=</span><span class="st">&quot;model&quot;</span>, onChange<span class="op">=</span>pick_model)</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>ui.dock(Panel(<span class="st">&quot;Stimulation&quot;</span>, model_box, Label(<span class="st">&quot;click a region to stimulate it&quot;</span>), position<span class="op">=</span><span class="st">&quot;bottom&quot;</span>))</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>graphevents.clickNode <span class="op">=</span> clicked</span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>pick_model()</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>clicked(lh_precuneus_1)</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>center()</span></code></pre></div>
+<p><strong>How it works.</strong></p>
+<ul>
+<li><strong>One matrix per model.</strong> <code>pick_model</code>
+computes the chosen communication matrix once (a fraction of a second at
+128 regions); clicking only reads a row of it.</li>
+<li><strong>The row is the stimulus.</strong>
+<code>state.m.row(v, &quot;reach&quot;)</code> stores how well <code>v</code>
+reaches every region in the field <code>reach</code>, which
+<code>colorize</code> turns into colour. All four models are “higher is
+better”, so the brightest regions are the most reached.</li>
+<li><strong>Clicking.</strong> <code>graphevents.clickNode</code> calls
+<code>clicked</code> with the region; the status bar names the top three
+receivers.</li>
+</ul>
+<p><strong>Variations.</strong></p>
+<ul>
+<li>Add <code>&quot;search&quot;</code> with the colours reversed (fewer bits is
+better).</li>
+<li>Read a real functional matrix with <code>readMatrix</code> and
+colour by the clicked region’s row of it next to the model’s, to see
+where they disagree.</li>
+<li><code>exportApp()</code> shares the explorer as a page.</li>
+</ul>
+<!-- a Copy button on every code block (included after the body of the HTML manual and cookbooks) -->
+<style>
+div.sourceCode, pre { position: relative; }
+.copy-code {
+position: absolute; top: 6px; right: 6px; z-index: 2;
+font: 12px/1 system-ui, sans-serif; padding: 4px 8px; border-radius: 5px; cursor: pointer;
+color: var(--muted, #5b616b); background: var(--bg, #fff); border: 1px solid var(--border, #dfe2e6);
+opacity: 0; transition: opacity .15s;
+}
+div.sourceCode:hover .copy-code, pre:hover > .copy-code, .copy-code:focus-visible, .copy-code.done { opacity: 1; }
+@media (hover: none) { .copy-code { opacity: .85; } }
+.copy-code.done { color: #1a7f37; border-color: #1a7f37; }
+@media print { .copy-code { display: none; } }
+</style>
+<script>
+(() => {
+  const copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // pages opened from disk, or browsers without the clipboard API
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-1000px;opacity:0";
+      document.body.append(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      ta.remove();
+      return ok;
+    }
+  };
+  const blocks = [...document.querySelectorAll("div.sourceCode")];
+  // plain <pre> blocks that pandoc didn't highlight
+  for (const pre of document.querySelectorAll("pre")) if (!pre.closest("div.sourceCode")) blocks.push(pre);
+  for (const block of blocks) {
+    const code = block.querySelector("code") || block;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-code";
+    btn.textContent = "Copy";
+    btn.setAttribute("aria-label", "Copy this code");
+    btn.addEventListener("click", async () => {
+      // innerText of highlighted code keeps the lines but not pandoc's line anchors
+      const text = [...code.querySelectorAll(":scope > span")].length
+        ? [...code.querySelectorAll(":scope > span")].map((s) => s.textContent).join("\n")
+        : code.textContent;
+      const ok = await copy(text.replace(/\n+$/, "") + "\n");
+      btn.textContent = ok ? "Copied" : "Press Ctrl+C";
+      btn.classList.toggle("done", ok);
+      if (!ok) {
+        const r = document.createRange();
+        r.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+      }
+      setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1500);
+    });
+    block.append(btn);
+  }
+})();
+</script>
+</body>
+</html>
