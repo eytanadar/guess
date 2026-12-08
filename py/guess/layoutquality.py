@@ -27,6 +27,7 @@ STRESS_SOURCES = 100   # BFS sources sampled for stress on big graphs
 _STYLE_ONLY = {"x", "y", "color", "strokecolor", "strokewidth", "labelcolor", "style", "image",
                "linestyle", "arrowhead"}
 CACHE_SIZE = 256        # layout runs bestLayout remembers per session
+CACHE_BYTES = 64 << 20  # and at most this much of positions (a browser tab has little memory)
 
 
 def _data_key(graph):
@@ -451,7 +452,7 @@ def install(session):
                             P = _Snapshot(graph).pos.copy()
                             memo.pop(key, None)
                             memo[key] = (P, extras(), took)
-                            while len(memo) > CACHE_SIZE:
+                            while len(memo) > CACHE_SIZE or (len(memo) > 1 and sum(v[0].nbytes for v in memo.values()) > CACHE_BYTES):
                                 memo.pop(next(iter(memo)))   # oldest first
                         positions[label, t] = P
                         looks[label, t] = extras()
