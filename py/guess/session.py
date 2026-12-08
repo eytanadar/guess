@@ -1285,6 +1285,8 @@ class Session:
         import builtins
         from .outformats import Formatted, render
         from .runtime import FieldRead
+        if file is None:
+            args = [_name_links(a, self.graph) for a in args]
         if (file is not None or end != "\n" or not isinstance(sep, str)
                 or not any(_linkable(a) or isinstance(a, (Formatted, FieldRead)) for a in args)):
             args = [a.value if isinstance(a, FieldRead) else a for a in args]
@@ -1329,7 +1331,8 @@ class Session:
         if is_altair(value):
             self.system["showChart"][0](value)
             return
-        self.emit({"type": "out", "segs": [render(self, value, origin=origin, fmt=fmt)], "gid": self.graph_gen})
+        shown = _name_links(value, self.graph) if fmt is None else value
+        self.emit({"type": "out", "segs": [render(self, shown, origin=origin, fmt=fmt)], "gid": self.graph_gen})
 
     def display_attr(self, obj, name):
         """Show obj.name; a node's or edge's field value (v4.dept) is linked to
@@ -2373,6 +2376,23 @@ def _flatten(seq, depth=0):
             yield from _flatten(x, depth + 1)
         else:
             yield x
+
+
+def _name_links(value, graph, depth=0):
+    """value with every plain string that is exactly a node's name made a linked
+    string, also inside lists, tuples, sets and dicts, so that printing
+    [(a.name, b.name)] links the nodes like printing [(a, b)] does."""
+    if type(value) is str:
+        n = graph._nodes.get(value) if graph is not None else None
+        return LinkedStr(value, [{"n": n._id, "t": value}]) if n is not None else value
+    if depth > 4 or not graph._nodes:
+        return value
+    t = type(value)
+    if t in (list, tuple, set, frozenset) and len(value) <= MAX_ITEMS * 10:
+        return t(_name_links(x, graph, depth + 1) for x in value)
+    if t is dict and len(value) <= MAX_ITEMS * 10:
+        return {_name_links(k, graph, depth + 1): _name_links(v, graph, depth + 1) for k, v in value.items()}
+    return value
 
 
 def _contains_elements(seq, depth=0):

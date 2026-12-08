@@ -249,6 +249,19 @@ def test_field_values_in_print_and_fstrings_are_linked():
     assert s.run("print(v4.dept, end='\\n')")
 
 
+def test_node_names_kept_as_strings_still_link():
+    s = _s()
+    # names pulled out in a comprehension are plain strings: print and display link them back to their nodes
+    s.run("pairs = [(v1.name, v2.name)]")
+    segs = last_out(s, "print(len(pairs), pairs)")
+    assert ids(segs) == [("n", s.ns["v1"]._id), ("n", s.ns["v2"]._id)]
+    assert ids(last_out(s, "pairs")) == [("n", s.ns["v1"]._id), ("n", s.ns["v2"]._id)]
+    assert ids(last_out(s, "print({'from': v1.name}, 'v2')")) == [("n", s.ns["v1"]._id), ("n", s.ns["v2"]._id)]
+    s.rec.clear()
+    assert s.run("print('nobody', 3)") and not s.rec.of("out")      # not a name: plain print
+    assert s.run("print(type(pairs[0][0]).__name__)") and "str" in [t["text"] for t in s.rec.of("text")]
+
+
 def test_color_table_for_code_swatches():
     s = _s()
     t = s.color_table()
