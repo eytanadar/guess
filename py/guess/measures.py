@@ -226,6 +226,54 @@ def link_scores(nbrs, method):
     return scores
 
 
+def holdout(g, methods, hide, seed):
+    """Hide a share of g's edges, score the unlinked pairs from the rest with each
+    method: ({method: {"precision", "auc", "time"}}, edges hidden, edges)."""
+    import time
+    nodes = g._nodes_list()
+    idx = {v: i for i, v in enumerate(nodes)}
+    pairs = sorted({(min(idx[e._n1], idx[e._n2]), max(idx[e._n1], idx[e._n2]))
+                    for e in g._edges_list() if e._n1 is not e._n2})
+    hide = float(hide)
+    if not 0 < hide < 1:
+        raise GuessError("evaluateLinks: hide should be between 0 and 1, e.g. 0.1")
+    k = max(1, int(round(hide * len(pairs))))
+    if len(pairs) < 10 or k >= len(pairs):
+        raise GuessError("evaluateLinks needs a graph with at least 10 edges")
+    rng = random.Random(seed)
+    hidden = set(rng.sample(pairs, k))
+    nbrs = [set() for _ in nodes]
+    for a, b in pairs:
+        if (a, b) not in hidden:
+            nbrs[a].add(b)
+            nbrs[b].add(a)
+    everything = set(pairs)
+    results = {}
+    n = len(nodes)
+    for m in methods:
+        t0 = time.perf_counter()
+        scores = link_scores(nbrs, m)
+        ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
+        precision = sum(1 for p, _s in ranked if p in hidden) / k
+        # AUC by sampling: a hidden edge against a pair that was never linked
+        wins, trials = 0.0, 0
+        hid = sorted(hidden)
+        for _ in range(min(10000, max(1000, 20 * k))):
+            h = hid[rng.randrange(len(hid))]
+            for _try in range(1000):
+                a, b = rng.randrange(n), rng.randrange(n)
+                if a != b and (min(a, b), max(a, b)) not in everything:
+                    break
+            else:
+                break                     # (almost) complete graph: no non-edges to compare
+            sh, sn = scores.get(h, 0.0), scores.get((min(a, b), max(a, b)), 0.0)
+            wins += 1.0 if sh > sn else 0.5 if sh == sn else 0.0
+            trials += 1
+        results[m] = {"precision": precision, "auc": wins / trials if trials else None,
+                      "time": time.perf_counter() - t0}
+    return results, k, len(pairs)
+
+
 # --------------------------------------------------------------------------
 # commands
 # --------------------------------------------------------------------------
@@ -758,49 +806,10 @@ def install(session):
         hidden, how many are hidden edges) and AUC (how often a hidden edge
         outscores a pair that was never linked; 0.5 is chance). The graph
         isn't changed. method as in predictLinks, or "all" to compare them."""
-        g = gr()
-        nodes = g._nodes_list()
-        idx = {v: i for i, v in enumerate(nodes)}
-        pairs = sorted({(min(idx[e._n1], idx[e._n2]), max(idx[e._n1], idx[e._n2]))
-                        for e in g._edges_list() if e._n1 is not e._n2})
-        hide = float(hide)
-        if not 0 < hide < 1:
-            raise GuessError("evaluateLinks: hide should be between 0 and 1, e.g. 0.1")
-        k = max(1, int(round(hide * len(pairs))))
-        if len(pairs) < 10 or k >= len(pairs):
-            raise GuessError("evaluateLinks needs a graph with at least 10 edges")
-        rng = random.Random(seed)
-        hidden = set(rng.sample(pairs, k))
-        nbrs = [set() for _ in nodes]
-        for a, b in pairs:
-            if (a, b) not in hidden:
-                nbrs[a].add(b)
-                nbrs[b].add(a)
-        everything = set(pairs)
         methods = METHODS if str(method).lower() == "all" else (str(method).lower(),)
-        results = {}
-        n = len(nodes)
-        for m in methods:
-            scores = link_scores(nbrs, m)
-            ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
-            precision = sum(1 for p, _s in ranked if p in hidden) / k
-            # AUC by sampling: a hidden edge against a pair that was never linked
-            wins, trials = 0.0, 0
-            hid = sorted(hidden)
-            for _ in range(min(10000, max(1000, 20 * k))):
-                h = hid[rng.randrange(len(hid))]
-                for _try in range(1000):
-                    a, b = rng.randrange(n), rng.randrange(n)
-                    if a != b and (min(a, b), max(a, b)) not in everything:
-                        break
-                else:
-                    break                     # (almost) complete graph: no non-edges to compare
-                sh, sn = scores.get(h, 0.0), scores.get((min(a, b), max(a, b)), 0.0)
-                wins += 1.0 if sh > sn else 0.5 if sh == sn else 0.0
-                trials += 1
-            results[m] = {"precision": precision, "auc": wins / trials if trials else None}
+        results, k, total = holdout(gr(), methods, hide, seed)
         if show:
-            print(f"hid {k} of {len(pairs)} edges")
+            print(f"hid {k} of {total} edges")
             from .outformats import run_link
             for m, r in results.items():
                 auc = "n/a" if r["auc"] is None else f"{r['auc']:.3f}"
@@ -809,4 +818,4 @@ def install(session):
         return results if len(methods) > 1 else results[methods[0]]
 
 
-__all__ = ["install", "LAZY", "link_scores", "METHODS"]
+__all__ = ["install", "LAZY", "link_scores", "METHODS", "holdout"]
