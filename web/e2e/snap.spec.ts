@@ -18,7 +18,7 @@ const CMDS = [
   "graphTests()", "isPlanar()", "strahler()", "secondOrderCentrality()", "edgeStrength()", "strengthClusters()",
   "convolutionClusters(degree)", "plotParallel(degree, pagerank, betweenness)", "plotScatterMatrix(degree, pagerank)",
   "makeRandomPlanar(30)\ntutteLayout()\ndagLevel() if isAcyclic() else None", "makeRandomTree(30)\ntreemapLayout()",
-  "makeCompleteTree(3, 2)", "makeFromFolder('.')",
+  "makeCompleteTree(3, 2)", "makeFromFolder('.', bundled=true)",
   "open('t.txt', 'w').write('Graphs model language. Language graphs link words. Walks rank graphs.')\nmakeFromSentences('t.txt')",
 ];
 test("every SNAP-derived command runs in the browser build (32-bit numpy)", async ({ page }) => {
