@@ -1,0 +1,727 @@
+"""Try alternatives and rank them by measures: the shared scoring used by
+bestLayout, and bestClusters, bestLinks, bestModel and bestBackbone."""
+import contextlib
+import inspect
+import io
+import math
+import re
+import time
+
+import numpy as np
+
+from .model import DEADLINE, GuessError, TimeLimitReached
+from .structure import compare_partitions
+
+
+# ---- shared --------------------------------------------------------------------------
+
+def weights_for(what, weights, higher, unscored=()):
+    """weights= as given (a dict of adjustments, or one measure's name) -> {measure: weight}."""
+    if isinstance(weights, str):
+        w = {m: 0 for m in higher} | {weights: 1}
+    else:
+        w = {m: int(m not in unscored) for m in higher} | dict(weights or {})
+    bad = set(w) - set(higher)
+    if bad:
+        raise GuessError(f"{what}: no measure {', '.join(sorted(bad))} (measures: {', '.join(higher)})")
+    return w
+
+
+def rank(rows, weights, higher, counts=()):
+    """Give each row a 0-1 'score' (1 = best on every weighted measure), min-max across
+    the rows. higher[m] is True when more is better; counts are compared on a log scale.
+    A measure missing from any row isn't scored."""
+    ok = [r for r in rows if "error" not in r]
+    weights = {m: w for m, w in weights.items()
+               if w and ok and all(r.get(m) is not None for r in ok)}
+    total = sum(weights.values()) or 1
+    for r in ok:
+        bad = 0.0
+        for m, w in weights.items():
+            f = math.log1p if m in counts else float      # counts: 50 vs 500 matters more than 50000 vs 50450
+            vals = [f(x[m]) for x in ok]
+            lo, hi = min(vals), max(vals)
+            if hi > lo:
+                frac = (f(r[m]) - lo) / (hi - lo)
+                bad += w * (1 - frac if higher[m] else frac)
+        r["score"] = round(1 - bad / total, 3)
+
+
+@contextlib.contextmanager
+def quiet(session):
+    """Candidates run without animating or printing their own notes (they'd bury the table)."""
+    session.tick = lambda force=False: None
+    session.tick_due = lambda: False
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            yield
+    finally:
+        del session.tick, session.tick_due
+
+
+def run(session, code, each=None):
+    """Run one candidate (console code or a callable); returns (result, seconds).
+    each= caps it in seconds (only code that checks the time limit notices)."""
+    outer, mine = DEADLINE[0], None
+    if each:
+        mine = (time.monotonic() + float(each), float(each))
+        if outer is None or mine[0] < outer[0]:
+            DEADLINE[0] = mine
+    t0 = time.perf_counter()
+    try:
+        if isinstance(code, str):
+            out = eval(code if "(" in code else code + "()", session.ns)  # noqa: S307 - the user's own console code
+        else:
+            out = code()
+    except TimeLimitReached as err:
+        if mine is not None and getattr(err, "limit", None) is mine:
+            raise GuessError(f"stopped after {float(each):g} s (each=)") from None
+        raise
+    finally:
+        DEADLINE[0] = outer
+    return out, time.perf_counter() - t0
+
+
+def label_of(code):
+    return code if isinstance(code, str) else getattr(code, "__name__", repr(code))
+
+
+def table(session, rows, key):
+    """Best first, with key and score as the first columns."""
+    rows.sort(key=lambda r: -r.get("score", -1))
+    rows = [{key: r[key], "score": r["score"], **r} if "score" in r else r for r in rows]
+    from .outformats import Formatted, to_format
+    return Formatted(rows, to_format(session, "table"))
+
+
+def _r(x, d=4):
+    return None if x is None else round(float(x), d)
+
+
+def _ranks(x):
+    return np.argsort(np.argsort(x, kind="stable"), kind="stable").astype(float)
+
+
+def _spearman(a, b):
+    a, b = _ranks(np.asarray(a, float)), _ranks(np.asarray(b, float))
+    if a.std() == 0 or b.std() == 0:
+        return 1.0 if a.std() == b.std() else 0.0
+    return float(np.corrcoef(a, b)[0, 1])
+
+
+def _undirected(graph, weight="weight"):
+    """(nodes, pairs as an (m, 2) index array a < b, summed weights, edges per pair):
+    direction ignored, self-loops dropped, parallel edges merged."""
+    nodes = graph._nodes_list()
+    idx = {v: i for i, v in enumerate(nodes)}
+    acc, members = {}, {}
+    for e in graph._edges_list():
+        a, b = idx[e._n1], idx[e._n2]
+        if a == b:
+            continue
+        k = (min(a, b), max(a, b))
+        w = 1.0
+        if weight is not None:
+            try:
+                w = float(e._vals.get(weight, 1.0))
+            except (TypeError, ValueError):
+                w = 1.0
+            w = w if math.isfinite(w) and w > 0 else 0.0
+        acc[k] = acc.get(k, 0.0) + w
+        members.setdefault(k, []).append(e)
+    keys = sorted(acc)
+    pairs = np.array(keys, np.intp).reshape(-1, 2)
+    return nodes, pairs, np.array([acc[k] for k in keys], float), [members[k] for k in keys]
+
+
+def _louvain(n, pairs, w=None, seed=0):
+    from .algorithms import _nx
+    nx = _nx()
+    G = nx.Graph()
+    G.add_nodes_from(range(n))
+    G.add_weighted_edges_from((int(a), int(b), float(x)) for (a, b), x in
+                              zip(pairs, np.ones(len(pairs)) if w is None else w))
+    comms = nx.community.louvain_communities(G, weight="weight", seed=seed) if len(pairs) else [{i} for i in range(n)]
+    lab = np.zeros(n, np.intp)
+    for c, members in enumerate(comms):
+        lab[list(members)] = c
+    q = nx.community.modularity(G, comms, weight="weight") if len(pairs) else 0.0
+    return lab, float(q)
+
+
+# ---- partitions ----------------------------------------------------------------------
+
+def partition_stats(n, pairs, w, lab):
+    """modularity, conductance (mean over clusters, by size), coverage, singletons."""
+    W = w.sum()
+    a, b = pairs[:, 0], pairs[:, 1]
+    k = np.bincount(lab, minlength=lab.max() + 1)
+    vol = np.bincount(lab[a], w, len(k)) + np.bincount(lab[b], w, len(k))
+    same = lab[a] == lab[b]
+    inside = np.bincount(lab[a][same], w[same], len(k))
+    q = float((inside / W - (vol / (2 * W)) ** 2).sum())
+    den = np.minimum(vol, 2 * W - vol)
+    cond = np.where(den > 0, (vol - 2 * inside) / np.where(den > 0, den, 1), 0.0)
+    return {"modularity": q, "conductance": float((cond * k).sum() / n),
+            "coverage": float(inside.sum() / W), "singletons": float(k[k == 1].sum() / n)}
+
+
+def labels_of(result, nodes):
+    """A clustering command's result (a set of sets of nodes) as one label per node;
+    nodes in no cluster are their own."""
+    idx = {v: i for i, v in enumerate(nodes)}
+    lab = np.full(len(nodes), -1, np.intp)
+    groups = list(result) if isinstance(result, (list, tuple, set, frozenset)) or hasattr(result, "__iter__") else []
+    c = 0
+    for grp in groups:
+        if not hasattr(grp, "__iter__") or isinstance(grp, (str, bytes)):
+            raise GuessError("didn't return clusters (a set of sets of nodes)")
+        hit = False
+        for v in grp:
+            i = idx.get(v)
+            if i is not None and lab[i] < 0:
+                lab[i], hit = c, True
+        c += hit
+    if not c:
+        raise GuessError("didn't return clusters (a set of sets of nodes)")
+    free = lab < 0
+    lab[free] = c + np.arange(free.sum())
+    return np.unique(lab, return_inverse=True)[1]
+
+
+def _with_arg(code, arg):
+    """Console code for a call with one more keyword argument."""
+    code = code.strip()
+    if not code.endswith(")"):
+        return f"{code}({arg})"
+    head = code[:-1].rstrip()
+    return f"{head}{'' if head.endswith('(') else ', '}{arg})"
+
+
+def _command(session, code):
+    fn = session.ns.get(code.split("(")[0].strip()) if isinstance(code, str) else code
+    try:
+        return inspect.signature(fn).parameters if fn is not None else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _field_name(session, code):
+    """The node field a clustering command stored its result in: name= if given, else its default."""
+    if isinstance(code, str):
+        m = re.search(r"\bname\s*=\s*['\"]([^'\"]+)['\"]", code)
+        if m:
+            return m.group(1)
+    p = _command(session, code).get("name")
+    return p.default if p is not None and isinstance(p.default, str) else None
+
+
+CLUSTER_MEASURES = {"modularity": True, "conductance": False, "coverage": True, "singletons": False,
+                    "stability": True, "agreement": True, "truth": True}
+DEFAULT_CLUSTERS = ["louvainClusters()", "leidenClusters()", "infomapClusters()", "walktrapClusters()",
+                    "fastGreedyClusters()", "labelPropagationClusters()", "eigenvectorClusters()"]
+
+
+# ---- links ---------------------------------------------------------------------------
+
+LINK_MEASURES = {"auc": True, "precision": True}
+
+
+# ---- models --------------------------------------------------------------------------
+
+MODEL_MEASURES = {"degree": False, "clustering": False, "paths": False, "assortativity": False,
+                  "giant": False, "modularity": False, "aic": False}
+MODELS = ["random", "same degrees", "blocks", "degree blocks", "scale-free", "small-world"]
+MAX_MODEL_NODES = 2000
+
+
+def graph_stats(n, pairs, rng):
+    """Statistics a model should reproduce."""
+    from .algorithms import _nx
+    nx = _nx()
+    G = nx.Graph()
+    G.add_nodes_from(range(n))
+    G.add_edges_from(map(tuple, pairs.tolist()))
+    deg = np.bincount(pairs.ravel(), minlength=n)
+    srcs = rng.choice(n, min(n, 50), replace=False)
+    total = count = 0
+    for s in srcs:
+        d = nx.single_source_shortest_path_length(G, int(s))
+        total += sum(d.values())
+        count += len(d) - 1
+    try:
+        assort = nx.degree_assortativity_coefficient(G) if len(pairs) else 0.0
+    except (ValueError, ZeroDivisionError):
+        assort = 0.0
+    giant = max((len(c) for c in nx.connected_components(G)), default=0)
+    return {"deg": deg, "clustering": nx.average_clustering(G), "paths": total / count if count else 0.0,
+            "assortativity": 0.0 if not math.isfinite(assort) else assort,
+            "giant": giant / n if n else 0.0, "modularity": _louvain(n, pairs)[1]}
+
+
+def _ks(a, b):
+    v = np.union1d(a, b)
+    fa = np.searchsorted(np.sort(a), v, side="right") / len(a)
+    fb = np.searchsorted(np.sort(b), v, side="right") / len(b)
+    return float(np.abs(fa - fb).max())
+
+
+def gaps(obs, sims):
+    """How far a model's samples are from the graph, per statistic (0 = matches)."""
+    mean = lambda k: float(np.mean([s[k] for s in sims]))  # noqa: E731
+    return {"degree": float(np.mean([_ks(obs["deg"], s["deg"]) for s in sims])),
+            "clustering": abs(mean("clustering") - obs["clustering"]),
+            "paths": abs(mean("paths") - obs["paths"]) / obs["paths"] if obs["paths"] else 0.0,
+            "assortativity": abs(mean("assortativity") - obs["assortativity"]),
+            "giant": abs(mean("giant") - obs["giant"]),
+            "modularity": abs(mean("modularity") - obs["modularity"])}
+
+
+def sample_p(P, rng):
+    """Edges of a graph whose pairs i < j are joined independently with probability P[i, j]."""
+    iu = np.triu_indices(len(P), 1)
+    hit = rng.random(len(iu[0])) < P[iu]
+    return np.column_stack([iu[0][hit], iu[1][hit]])
+
+
+def loglik(P, A):
+    iu = np.triu_indices(len(P), 1)
+    p, a = np.clip(P[iu], 1e-12, 1 - 1e-12), A[iu]
+    return float((a * np.log(p) + (1 - a) * np.log1p(-p)).sum())
+
+
+def fit_models(n, pairs, which):
+    """{model: (sampler(rng) -> pairs, parameters, P or None, console code or None)}."""
+    from .algorithms import _nx
+    nx = _nx()
+    m = len(pairs)
+    deg = np.bincount(pairs.ravel(), minlength=n).astype(float)
+    out = {}
+    lab = None
+    for name in which:
+        if name == "random":
+            p = m / (n * (n - 1) / 2)
+            P = np.full((n, n), p)
+            out[name] = (lambda rng, P=P: sample_p(P, rng), 1, P, f"makeSimpleRandom({n}, {m})")
+        elif name == "same degrees":
+            P = np.minimum(1.0, np.outer(deg, deg) / (2 * m))
+            out[name] = (lambda rng, P=P: sample_p(P, rng), n, P,
+                         f"makeExpectedDegree({[int(d) for d in deg]})")
+        elif name in ("blocks", "degree blocks"):
+            if lab is None:
+                lab = _louvain(n, pairs)[0]
+            B = lab.max() + 1
+            E = np.zeros((B, B))
+            np.add.at(E, (lab[pairs[:, 0]], lab[pairs[:, 1]]), 1)
+            E = E + E.T                                   # diagonal: twice the edges inside
+            size = np.bincount(lab, minlength=B).astype(float)
+            k = B * (B + 1) // 2
+            if name == "blocks":
+                pairs_rs = np.outer(size, size)
+                pairs_rs[np.diag_indices(B)] = size * (size - 1)        # E's diagonal counts twice too
+                M = np.where(pairs_rs > 0, E / np.where(pairs_rs > 0, pairs_rs, 1), 0.0)
+                P = M[lab][:, lab]
+                code = f"makeBlockModel({[int(s) for s in size]}, {np.round(M, 5).tolist()})"
+            else:
+                kk = np.outer(*(2 * [np.bincount(lab, deg, B)]))
+                M = np.where(kk > 0, E / np.where(kk > 0, kk, 1), 0.0)
+                P = np.minimum(1.0, np.outer(deg, deg) * M[lab][:, lab])
+                k += n - B                                # each node's share of its block's degree
+                code = None
+            out[name] = (lambda rng, P=P: sample_p(P, rng), k, P, code)
+        elif name == "scale-free":
+            per = max(1, min(n - 1, round(m / n)))
+
+            def ba(rng, per=per):
+                G = nx.barabasi_albert_graph(n, per, seed=int(rng.integers(1 << 30)))
+                return np.array(list(G.edges()), np.intp).reshape(-1, 2)
+            out[name] = (ba, 1, None, f"makeBarabasiAlbertRandom({per}, {per}, {n - per})")
+        elif name == "small-world":
+            k = max(2, min(n - 1 - (n - 1) % 2, 2 * round(m / n)))
+            target = nx.average_clustering(nx.Graph(list(map(tuple, pairs.tolist()))))
+            best = min((0.0, 0.01, 0.03, 0.1, 0.3, 1.0), key=lambda p: abs(
+                nx.average_clustering(nx.watts_strogatz_graph(n, k, p, seed=0)) - target))
+
+            def ws(rng, k=k, p=best):
+                G = nx.watts_strogatz_graph(n, k, p, seed=int(rng.integers(1 << 30)))
+                return np.array(list(G.edges()), np.intp).reshape(-1, 2)
+            out[name] = (ws, 2, None, f"makeWattsStrogatz({n}, {k}, {best})")
+        else:
+            raise GuessError(f"bestModel: no model {name!r} (models: {', '.join(repr(x) for x in MODELS)})")
+    return out
+
+
+# ---- backbones -----------------------------------------------------------------------
+
+BACKBONE_MEASURES = {"edges": False, "weight": True, "nodes": True, "giant": True,
+                     "strength": True, "communities": True}
+BACKBONES = ["disparity", "noise", "threshold", "strongest", "quadrilateral", "spanning", "pathfinder"]
+
+
+def backbone_mask(method, n, pairs, w, keep):
+    """Which of the pairs a backbone keeps. Ranked methods keep the top `keep` share."""
+    from .stresslayouts import backbone as quad, union_of_max_spanning_trees
+    m = len(pairs)
+    a, b = pairs[:, 0], pairs[:, 1]
+    s = np.bincount(a, w, n) + np.bincount(b, w, n)
+    k = np.bincount(pairs.ravel(), minlength=n)
+    if method == "quadrilateral":
+        return quad(n, pairs, keep)
+    if method == "pathfinder":                 # PFNET(r=inf, q=n-1): the union of maximum spanning trees
+        return union_of_max_spanning_trees(n, pairs, w)
+    if method == "spanning":
+        order = np.lexsort((np.arange(m), -w))
+        parent = list(range(n))
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+        mask = np.zeros(m, bool)
+        for e in order:
+            ra, rb = find(a[e]), find(b[e])
+            if ra != rb:
+                parent[rb] = ra
+                mask[e] = True
+        return mask
+    if method == "threshold":
+        score = w.copy()
+    elif method == "disparity":                # Serrano et al. 2009: the edge's p-value at its stronger end
+        def alpha(x):
+            p = w / np.maximum(s[x], 1e-300)
+            return np.where(k[x] > 1, (1 - p) ** (k[x] - 1), 1.0)
+        score = -np.minimum(alpha(a), alpha(b))
+    elif method == "noise":                    # after Coscia & Neffke 2017: (w - expected) / sd, binomial null
+        T = s.sum() / 2
+        p = s[a] * s[b] / (4 * T * T)
+        score = (w - T * p) / np.sqrt(np.maximum(T * p * (1 - p), 1e-12))
+    elif method == "strongest":                # its best rank among either end's edges (as keepStrongest)
+        best = np.full(m, m, float)
+        for side in (a, b):
+            order = np.lexsort((-w, side))
+            pos = np.empty(m, float)
+            starts = np.searchsorted(side[order], side[order])
+            pos[order] = np.arange(m) - starts
+            best = np.minimum(best, pos)
+        score = -best + w / (w.max() + 1) * 0.5   # ties by weight
+    else:
+        raise GuessError(f"bestBackbone: no method {method!r} (methods: {', '.join(BACKBONES)})")
+    count = max(1, min(m, math.ceil(keep * m)))
+    mask = np.zeros(m, bool)
+    mask[np.lexsort((np.arange(m), -score))[:count]] = True
+    return mask
+
+
+# ---- commands ------------------------------------------------------------------------
+
+def install(session):
+    def cmd(fn):
+        session.register_command(fn.__name__, fn)
+        return fn
+
+    def g():
+        return session.graph
+
+    @cmd
+    def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class"):
+        """bestClusters() runs several community-detection methods and ranks
+        their partitions, returning a table best first (score 1 = best on
+        every measure, 0 = worst). By default it tries louvainClusters,
+        leidenClusters, infomapClusters, walktrapClusters,
+        fastGreedyClusters, labelPropagationClusters and
+        eigenvectorClusters.
+        methods= your own list, as commands:
+        bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=4)"]).
+        Measures (undirected, with edge weights):
+          modularity   edges inside clusters beyond chance (higher)
+          conductance  share of each cluster's edges that leave it, mean over
+                       nodes (lower)
+          coverage     share of the edge weight inside clusters (higher; not
+                       scored unless weighted: one big cluster covers everything)
+          singletons   share of nodes alone in a cluster (lower)
+          stability    how alike runs with other seeds are (NMI; higher);
+                       a method without a seed= option counts as 1
+          agreement    how alike it is to the other methods (mean NMI; higher)
+          truth        NMI with known groups, with truth=field (higher)
+        Modularity favours methods that maximise modularity, so the default
+        balances it against conductance, singletons, stability and agreement.
+        With truth=, only truth is scored unless you give weights.
+        weights= as in bestLayout: {"modularity": 2, "agreement": 0}, or a
+        measure's name to rank by that alone.
+        seeds= runs per method for stability (1 skips it). each= stops a
+        method after that many seconds (only methods that report progress
+        notice it).
+        Each method keeps its own field (louvain_class, ...); click a
+        method's name in the table to colour by it. apply=true also copies
+        the winner into best_class (name= another)."""
+        cands = DEFAULT_CLUSTERS if methods is None else [methods] if isinstance(methods, str) else list(methods)
+        if not cands:
+            raise GuessError("bestClusters needs at least one method")
+        gr = g()
+        nodes, pairs, w, _ = _undirected(gr)
+        if not len(pairs) or not w.sum():
+            raise GuessError("bestClusters needs a graph with edges")
+        n = len(nodes)
+        truth_lab = None
+        if truth is not None:
+            f = gr.node_schema.get(str(getattr(truth, "name", truth)))
+            if f is None:
+                raise GuessError(f"bestClusters: truth= should be a node field, got {truth!r}")
+            truth_lab = np.unique(np.array([str(f.get(v)) for v in nodes]), return_inverse=True)[1]
+        if weights is None and truth is not None:
+            weights = "truth"
+        wts = weights_for("bestClusters", weights, CLUSTER_MEASURES, {"coverage"})
+        seeds = max(1, int(seeds))
+        rows, labs = [], {}
+        with quiet(session):
+            for code in cands:
+                label = label_of(code)
+                try:
+                    has_seed = "seed" in _command(session, code) and not (isinstance(code, str) and "seed=" in code)
+                    reruns = []
+                    for k in range(1, seeds if has_seed and isinstance(code, str) else 1):
+                        reruns.append(labels_of(run(session, _with_arg(code, f"seed={k}"), each)[0], nodes))
+                    res, took = run(session, code, each)              # last, so its field holds this run
+                    lab = labels_of(res, nodes)
+                    row = {"method": label, "clusters": int(lab.max() + 1),
+                           "largest": _r(np.bincount(lab).max() / n, 3),
+                           **{k: _r(v) for k, v in partition_stats(n, pairs, w, lab).items()}}
+                    if seeds > 1:
+                        row["stability"] = _r(np.mean([compare_partitions(lab, x) for x in reruns]) if reruns else 1.0)
+                    if truth_lab is not None:
+                        row["truth"] = _r(compare_partitions(lab, truth_lab))
+                    row["time"] = round(took, 2)
+                    fname = _field_name(session, code)
+                    if fname in gr.node_schema:
+                        row["_run"] = {"method": f"colorize({fname})"}
+                    labs[label] = lab
+                    rows.append(row)
+                except GuessError as e:
+                    rows.append({"method": label, "error": str(e).split("\n")[0]})
+                except Exception as e:  # noqa: BLE001 - one failing method shouldn't stop the search
+                    rows.append({"method": label, "error": f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"})
+        for r in rows:
+            if r["method"] in labs and len(labs) > 1:
+                r["agreement"] = _r(np.mean([compare_partitions(labs[r["method"]], v)
+                                             for k, v in labs.items() if k != r["method"]]))
+        rank(rows, wts, CLUSTER_MEASURES)
+        best = max((r for r in rows if "score" in r), key=lambda r: r["score"], default=None)
+        if best is None:
+            raise GuessError("bestClusters: every method failed:\n" + "\n".join(f"  {r['method']}: {r['error']}" for r in rows))
+        if apply:
+            from .model import INT
+            f = gr.addNodeField(str(getattr(name, "name", name)), INT, -1)
+            f.categorical = True
+            for v, c in zip(nodes, labs[best["method"]]):
+                f.set(v, int(c))
+            print(f"best: {best['method']} ({best['clusters']} clusters) -> {f.name}; colorize({f.name}) shows it")
+        if any("_run" in r for r in rows):
+            print("click a method's name to colour by its clusters")
+        return table(session, rows, "method")
+
+    @cmd
+    def bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0):
+        """bestLinks() compares link-prediction methods: for each of `folds`
+        rounds it hides a share of the edges (hide=0.1), scores the unlinked
+        pairs from what's left with every method, and measures how well the
+        hidden edges come out on top, as evaluateLinks does:
+          auc        how often a hidden edge outscores a pair that was never
+                     linked (0.5 is chance; higher)
+          precision  of the top-scored pairs, as many as were hidden, the
+                     share that are hidden edges (higher)
+        Both are means over the folds (aucSpread and precisionSpread give
+        their standard deviation). methods= a list of predictLinks methods
+        (default: "adamic_adar", "jaccard", "common", "resource"). weights=
+        as in bestLayout. Returns a table, best first; it then lists the
+        winner's top `count` predictions (predictLinks); add=true adds
+        them as edges. Click a method's name to list its predictions. The
+        graph isn't changed unless add=true."""
+        from .measures import METHODS, holdout
+        ms = list(METHODS) if methods is None else [methods] if isinstance(methods, str) else list(methods)
+        ms = [str(m).lower() for m in ms]
+        bad = [m for m in ms if m not in METHODS]
+        if bad or not ms:
+            raise GuessError(f"bestLinks: methods are {', '.join(repr(m) for m in METHODS)}")
+        wts = weights_for("bestLinks", weights, LINK_MEASURES)
+        folds = max(1, int(folds))
+        per = {m: {"auc": [], "precision": [], "time": 0.0} for m in ms}
+        for f in range(folds):
+            res = holdout(g(), ms, hide, int(seed) + f)[0]
+            for m, r in res.items():
+                per[m]["auc"].append(r["auc"])
+                per[m]["precision"].append(r["precision"])
+                per[m]["time"] += r["time"]
+        rows = []
+        for m, v in per.items():
+            aucs = [x for x in v["auc"] if x is not None]
+            rows.append({"method": m, "auc": _r(np.mean(aucs)) if aucs else None,
+                         "precision": _r(np.mean(v["precision"])),
+                         **({"aucSpread": _r(np.std(aucs)), "precisionSpread": _r(np.std(v["precision"]))} if folds > 1 else {}),
+                         "time": round(v["time"] / folds, 3),
+                         "_run": {"method": f"predictLinks({count}, method={m!r})"}})
+        rank(rows, wts, LINK_MEASURES)
+        out = table(session, rows, "method")
+        best = max(rows, key=lambda r: r["score"])
+        print(f"best: {best['method']} (AUC {best['auc']}, precision {best['precision']}); its top {int(count)}:")
+        session.ns["predictLinks"](int(count), method=best["method"], add=bool(add))
+        return out
+
+    @cmd
+    def bestModel(models=None, samples=5, weights=None, seed=0):
+        """bestModel() fits several random-graph models to the graph,
+        draws `samples` graphs from each and ranks the models by how well
+        their graphs match this one (direction ignored; up to 2000 nodes):
+          random         every pair joined with the same probability (Erdos-Renyi)
+          same degrees   expected degrees as in the graph (Chung-Lu)
+          blocks         stochastic block model, blocks from Louvain
+          degree blocks  degree-corrected block model (Karrer & Newman 2011)
+          scale-free     preferential attachment (Barabasi-Albert)
+          small-world    a rewired ring (Watts-Strogatz), rewiring chosen to
+                         match the clustering
+        Measures, each a gap between the models' graphs and this one (0 =
+        matches; lower is better):
+          degree         degree distributions (Kolmogorov-Smirnov distance)
+          clustering     mean clustering coefficient
+          paths          mean shortest-path length (relative)
+          assortativity  degree assortativity
+          giant          share of nodes in the largest component
+          modularity     the best (Louvain) modularity
+          aic            Akaike information criterion, for the models with a
+                         likelihood (not scored unless weighted; then the
+                         models without one aren't ranked by it)
+        The block models' blocks are found, not counted as parameters, which
+        flatters their aic. weights= as in bestLayout. Returns a table, best
+        first; click a model's name to draw one of its graphs in a new tab
+        (the degree-corrected model has no generator)."""
+        which = MODELS if models is None else [models] if isinstance(models, str) else list(models)
+        wts = weights_for("bestModel", weights, MODEL_MEASURES, {"aic"})
+        nodes, pairs, _w, _ = _undirected(g(), None)
+        n = len(nodes)
+        if n < 4 or not len(pairs):
+            raise GuessError("bestModel needs a graph with at least 4 nodes and some edges")
+        if n > MAX_MODEL_NODES:
+            raise GuessError(f"bestModel handles up to {MAX_MODEL_NODES} nodes (this graph has {n})")
+        from .model import check_time
+        rng = np.random.default_rng(seed)
+        obs = graph_stats(n, pairs, rng)
+        A = np.zeros((n, n))
+        A[pairs[:, 0], pairs[:, 1]] = 1
+        rows = []
+        for name, (sampler, k, P, code) in fit_models(n, pairs, which).items():
+            t0 = time.perf_counter()
+            sims = []
+            for _ in range(max(1, int(samples))):
+                check_time()
+                sims.append(graph_stats(n, sampler(rng), rng))
+            row = {"model": name, **{m: _r(v) for m, v in gaps(obs, sims).items()},
+                   "aic": None if P is None else round(2 * k - 2 * loglik(P, A), 1),
+                   "parameters": k, "time": round(time.perf_counter() - t0, 2)}
+            if code is not None:
+                row["_run"] = {"model": f"newGraph({name + ' model'!r})\n{code}"}
+            rows.append(row)
+        rank(rows, wts, MODEL_MEASURES)
+        print("click a model's name to draw one of its graphs in a new tab")
+        return table(session, rows, "model")
+
+    @cmd
+    def bestBackbone(methods=None, keep=0.2, weight="weight", weights=None, apply=True, name="backbone"):
+        """bestBackbone() extracts several backbones (the edges that matter
+        most) and ranks them by what they preserve. Direction is ignored and
+        parallel edges are added up. Methods:
+          disparity      edges carrying an unusual share of a node's strength
+                         (Serrano et al. 2009)
+          noise          weight beyond what the ends' strengths predict, in
+                         standard deviations (after Coscia & Neffke 2017)
+          threshold      the heaviest edges
+          strongest      each edge's best rank among either end's edges
+                         (as keepStrongest)
+          quadrilateral  edges embedded in many 4-cycles (Nocaj et al. 2015;
+                         ignores weights; as backboneLayout)
+          spanning       a maximum spanning tree (its own size)
+          pathfinder     PFNET(r=inf), the union of maximum spanning trees
+                         (its own size, as pathfinder)
+        The ranked methods keep the top keep= share of the edges (0.2), so
+        they're compared at the same size. Measures (higher is better):
+          edges        share of edges kept (lower; not scored unless weighted)
+          weight       share of the total weight kept
+          nodes        share of linked nodes still linked
+          giant        share of nodes in the largest component
+          strength     how well node strengths keep their order (Spearman)
+          communities  how alike Louvain communities are before and after (NMI)
+        Without the weight field, threshold is left out and weight isn't
+        scored. weights= as in bestLayout. Each backbone is kept as the edge
+        field backbone_<method> (click a method's name to show only it);
+        apply=true copies the winner into backbone (name= another) and shows
+        only its edges (showAll() brings the rest back)."""
+        from .model import BOOL as BOOLEAN
+        gr = g()
+        wname = None if weight is None else str(getattr(weight, "name", weight))
+        weighted = wname is not None and wname in gr.edge_schema
+        which = ([x for x in BACKBONES if weighted or x != "threshold"] if methods is None
+                 else [methods] if isinstance(methods, str) else list(methods))
+        keep = float(keep)
+        if not 0 < keep <= 1:
+            raise GuessError("bestBackbone: keep= is a share of the edges, between 0 and 1")
+        wts = weights_for("bestBackbone", weights, BACKBONE_MEASURES, {"edges"} | (set() if weighted else {"weight"}))
+        nodes, pairs, w, members = _undirected(gr, wname if weighted else None)
+        n, m = len(nodes), len(pairs)
+        if m < 3:
+            raise GuessError("bestBackbone needs a graph with a few edges")
+        s0 = np.bincount(pairs[:, 0], w, n) + np.bincount(pairs[:, 1], w, n)
+        linked = s0 > 0
+        comm0 = _louvain(n, pairs, w)[0]
+        rows, masks = [], {}
+        from .model import check_time
+        for meth in which:
+            check_time()
+            t0 = time.perf_counter()
+            try:
+                mask = backbone_mask(str(meth), n, pairs, w, keep)
+            except GuessError as e:
+                rows.append({"method": str(meth), "error": str(e)})
+                continue
+            P, W = pairs[mask], w[mask]
+            s = np.bincount(P[:, 0], W, n) + np.bincount(P[:, 1], W, n)
+            deg = np.bincount(P.ravel(), minlength=n)
+            parent = np.arange(n)
+
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+            for a, b in P:
+                ra, rb = find(a), find(b)
+                if ra != rb:
+                    parent[rb] = ra
+            roots = np.array([find(i) for i in range(n)])
+            comm = _louvain(n, P, W)[0]
+            f = gr.addEdgeField(f"{name}_{meth}", BOOLEAN, False)
+            for keepit, es in zip(mask, members):
+                for e in es:
+                    f.set(e, bool(keepit))
+            masks[str(meth)] = mask
+            rows.append({"method": str(meth), "edges": _r(mask.mean(), 3), "weight": _r(W.sum() / w.sum(), 3),
+                         "nodes": _r((deg[linked] > 0).mean(), 3),
+                         "giant": _r(np.bincount(roots[linked]).max() / linked.sum(), 3),
+                         "strength": _r(_spearman(s0[linked], s[linked]), 3),
+                         "communities": _r(compare_partitions(comm0[linked], comm[linked]), 3),
+                         "time": round(time.perf_counter() - t0, 3),
+                         "_run": {"method": f"showOnly({f.name} == true)"}})
+        rank(rows, wts, BACKBONE_MEASURES)
+        best = max((r for r in rows if "score" in r), key=lambda r: r["score"], default=None)
+        if apply and best is not None:
+            f = gr.addEdgeField(str(getattr(name, "name", name)), BOOLEAN, False)
+            for keepit, es in zip(masks[best["method"]], members):
+                for e in es:
+                    f.set(e, bool(keepit))
+            with contextlib.redirect_stdout(io.StringIO()):
+                session.ns["showOnly"]([e for keepit, es in zip(masks[best["method"]], members) if keepit for e in es])
+            print(f"best: {best['method']} ({int(masks[best['method']].sum())} of {m} links) -> {f.name}; "
+                  "showAll() brings the rest back")
+        print("click a method's name to show only its backbone")
+        return table(session, rows, "method")
+
+
+__all__ = ["install", "rank", "weights_for", "quiet", "run", "table"]
