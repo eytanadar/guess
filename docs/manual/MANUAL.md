@@ -368,6 +368,7 @@ There are three ways to get a graph into GUESS:
 | `.graphml`, `.xml` | GraphML | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
+| `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
 | `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labelled hulls) | `makeFromMermaid("f.mmd")` |
 | `.net` | Pajek | `makeFromPajek("f.net")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
@@ -3104,11 +3105,11 @@ matrixGroup(dept == 'dept3')   # one group
 | `exportPDF("g.pdf")`, `exportPS(...)`, `exportEPS(...)` | an image of the view in a PDF / PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
-| `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept |
+| `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
 | `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
 | `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
-| `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format) |
+| `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format); `makeFromJSON` reads both back |
 | `exportKML("g.kml")`, `exportSHP("g.zip")` | for Google Earth, and point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields |
 | `saveSession("s.guess")` | everything: graph, fields, states, styles, legends, hulls, view, slides |
 | `saveHistory("work.py")` | every command you ran, as a script |

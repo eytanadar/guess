@@ -1,0 +1,26 @@
+flowchart LR
+    web["Web app"]
+    gw{{"API gateway"}}
+    mobile["Mobile app"]
+    auth("Auth")
+    orders("Orders")
+    search("Search")
+    pay("Payments")
+    db[("Orders DB")]
+    idx[("Search index")]
+    bank[/"Bank API"/]
+    users[("Users DB")]
+    web --> gw
+    mobile --> gw
+    gw --> auth
+    gw --> orders
+    gw --> search
+    orders --> pay
+    orders --> db
+    search --> idx
+    pay --> bank
+    auth --> users
+    classDef c0 fill:#ececff,stroke:#9370db,color:#000000
+    class web,mobile,db,idx,bank,users c0
+    classDef c1 fill:#ffaaaa,stroke:#c82828,color:#000000
+    class gw,auth,orders,search,pay c1

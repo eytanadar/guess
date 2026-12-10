@@ -42,7 +42,7 @@ def test_every_extension_opens(s, tmp_path):
     assert s.run("makeSample('karate')")
     for ext, cmd in [(".gdf", "exportGDF"), (".gexf", "exportGEXF"), (".graphml", "exportGraphML"),
                      (".gml", "exportGML"), (".dot", "exportDOT"), (".net", "exportPajek"), (".cyjs", "exportCYJS"),
-                     (".mmd", "exportMermaid")]:
+                     (".mmd", "exportMermaid"), (".json", "exportJSON")]:
         p = tmp_path / f"out{ext}"
         assert s.run(f"{cmd}({str(p)!r})"), (ext, s.rec.of("error"))
         files[ext] = p.read_bytes()

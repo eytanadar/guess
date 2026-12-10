@@ -55,7 +55,7 @@ _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "ma
             (".dl", "makeFromDL"), (".csv", "makeFromCSV"), (".tsv", "makeFromCSV"),
             (".ttl", "makeFromRDF"), (".nt", "makeFromRDF"), (".n3", "makeFromRDF"), (".rdf", "makeFromRDF"),
             (".owl", "makeFromRDF"),
-            (".sif", "makeFromSIF"), (".nnf", "makeFromNNF"), (".cyjs", "makeFromCYJS"),
+            (".sif", "makeFromSIF"), (".nnf", "makeFromNNF"), (".cyjs", "makeFromCYJS"), (".json", "makeFromJSON"),
             (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"),
             (".cx", "makeFromCX"), (".cx2", "makeFromCX"), (".xgmml", "makeFromXGMML"),
             (".guess", "makeFromSession"), (".py", "execfile"),
@@ -85,6 +85,8 @@ def detect_format(text, ext, forced=False):
             else ".cx" if head.startswith("[") and any(k in text[:3000].lower() for k in (
                 '"cxversion"', '"numberverification"', '"metadata"', '"attributedeclarations"'))
             else ".cyjs" if head.startswith(("{", "[")) and ('"elements"' in text[:5000] or '"group"' in text[:3000])
+            else ".json" if head.startswith("{") and '"nodes"' in text[:20000] and (
+                '"key"' in text[:20000] or '"id"' in text[:20000])
             else ".rdf" if "<rdf:rdf" in head
             else ".ttl" if re.match(r"(#[^\n]*\n\s*)*(@prefix|@base|prefix\s)", head)
             else ".gdf" if head.startswith("nodedef") else ".net" if head.startswith("*vertices")

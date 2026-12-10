@@ -8,6 +8,7 @@ ExportToEarth and SHPExporter, without extra packages.
     makeFromRDF("foaf.ttl")                 Turtle, N-Triples or RDF/XML
     makeFromBluesky("alice.bsky.social")    who an account follows
     exportJSON("graph.json")                graphology / sigma.js (format="sigma": the older sigma JSON)
+    makeFromJSON("graph.json")              reads either back
     exportKML("graph.kml")                  Google Earth: nodes as placemarks, edges as lines
     exportSHP("graph.zip")                  shapefiles: points and lines, with fields
 """
@@ -816,6 +817,72 @@ def _bsky(method, **params):
         raise
 
 
+def read_json(graph, text):
+    """Read graphology JSON (sigma.js 2+, what exportJSON writes) or the older
+    sigma.js JSON ({nodes: [{id, label, x, y, size, color, attributes}], edges}).
+    y is flipped back (sigma's y points up), size is a radius; hidden elements
+    stay hidden; other attributes become fields. Returns (nodes, edges)."""
+    from .cyformats import Net, build
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise GuessError(f"not graphology / sigma.js JSON: {e.msg} at line {e.lineno}") from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("nodes"), list):
+        raise GuessError("not graphology / sigma.js JSON (no nodes list)")
+    kind = (doc.get("options") or {}).get("type", "mixed")
+
+    def css(c):
+        """Gephi writes rgb(10,20,30): GUESS reads "10,20,30" """
+        m = re.fullmatch(r"\s*rgba?\(([^)]*)\)\s*", c) if isinstance(c, str) else None
+        return ",".join(p.strip() for p in m.group(1).split(",")[:3]) if m else c
+
+    net, hidden_n, hidden_e = Net(), [], []
+
+    def split(rec, own):
+        """(the visual keys, the rest as fields) from a record and its attributes"""
+        a = dict(rec.get("attributes") or {})
+        a.update({k: v for k, v in rec.items() if k not in own and k != "attributes"})
+        return a
+
+    for r in doc["nodes"]:
+        if not isinstance(r, dict):
+            continue
+        i = str(r.get("key", r.get("id")))
+        a = split(r, {"key", "id"})
+        size = a.pop("size", None)
+        rec = {"id": i, "want": i, "label": a.pop("label", None), "color": css(a.pop("color", None)),
+               "x": a.pop("x", None), "y": a.pop("y", None), "attrs": a}
+        if isinstance(rec["y"], (int, float)):
+            rec["y"] = -rec["y"]
+        if isinstance(size, (int, float)) and size > 0:
+            rec["w"] = rec["h"] = 2 * size
+        hidden_n.append(bool(a.pop("hidden", False)))
+        for k in ("type", "forceLabel", "highlighted", "zIndex"):
+            a.pop(k, None)                       # sigma's rendering switches
+        net.nodes.append(rec)
+    ids = {r["id"] for r in net.nodes}
+    for r in doc.get("edges") or []:
+        if not isinstance(r, dict) or str(r.get("source")) not in ids or str(r.get("target")) not in ids:
+            continue
+        a = split(r, {"key", "id", "source", "target", "undirected", "type"})
+        directed = (r.get("type") == "arrow" or a.get("type") == "arrow" if "options" not in doc
+                    else kind == "directed" or (kind == "mixed" and not r.get("undirected")))
+        a.pop("type", None)
+        hidden_e.append(bool(a.pop("hidden", False)))
+        net.edges.append({"s": str(r["source"]), "t": str(r["target"]), "directed": directed,
+                          "color": css(a.pop("color", None)), "width": a.pop("size", None),
+                          "label": a.pop("label", None), "attrs": a})
+    nn, ne = build(graph, net)
+    # build adds nodes and edges in order: mark the hidden ones
+    for n, h in zip(graph._nodes_list(), hidden_n):
+        if h:
+            n.visible = False
+    for e, h in zip(graph._edges_list(), hidden_e):
+        if h:
+            e.visible = False
+    return nn, ne
+
+
 # --------------------------------------------------------------------------
 # commands
 # --------------------------------------------------------------------------
@@ -836,6 +903,20 @@ def install(session):
         data = to_json(session.graph, format)
         _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False))
         print(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
+
+    @cmd
+    def makeFromJSON(filename):
+        """makeFromJSON("graph.json") replaces the graph with graphology JSON
+        (sigma.js 2 and later; what exportJSON writes) or the older sigma.js
+        JSON that Gephi's JSON Exporter makes: positions, sizes, colours,
+        labels, hidden elements, directed or undirected edges, weights, and
+        every other attribute as a field."""
+        with open(filename, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        session.graph.clear()
+        nn, ne = read_json(session.graph, text)
+        session.scene()
+        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (graphology / sigma.js JSON)")
 
     @cmd
     def exportKML(filename="graph.kml", lat=None, lon=None):

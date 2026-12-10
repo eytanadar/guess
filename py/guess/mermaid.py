@@ -322,7 +322,8 @@ def write_mermaid(graph, direction="LR", clusters="cluster"):
         for i, (val, members) in enumerate(groups.items()):
             if val is None or val == "":
                 continue
-            out.append(f"    subgraph sg{i} [{_label(val)}]")
+            title = f"{clusters} {val}" if isinstance(val, (int, float)) else val     # "louvain_class 3", not "3"
+            out.append(f"    subgraph sg{i} [{_label(title)}]")
             out += [f"        {node(n)}" for n in members]
             out.append("    end")
         out += [f"    {node(n)}" for n in groups.get(None, []) + groups.get("", [])]

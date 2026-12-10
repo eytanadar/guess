@@ -3,7 +3,7 @@
 // cookbooks (cookbooks/build: index.html and each book's HTML, PDF and EPUB)
 // into <site>/manuals/cookbooks/, which Help → Cookbooks opens, and the page
 // comparing GUESS with other tools (docs/comparison) into <site>/manuals/comparison/,
-// and the examples (docs/manual/build/embed and tikz) into <site>/manuals/embed/ and tikz/.
+// and the examples (docs/manual/build/embed, tikz, mermaid) into <site>/manuals/.
 //
 //   node scripts/copy-manuals.mjs dist          # after vite build (npm run build does this)
 //   node scripts/copy-manuals.mjs dist --build  # build the manual and cookbooks first if missing
@@ -118,8 +118,8 @@ export function copyManuals(site, { build = false } = {}) {
     n++;
   }
   console.log(`manuals: ${n} files → ${dest}`);
-  // the examples (docs/embed/make.py, docs/tikz/make.py) → manuals/embed/, manuals/tikz/
-  for (const ex of ["embed", "tikz"]) {
+  // the examples (docs/embed, docs/tikz, docs/mermaid make.py) → manuals/embed/, tikz/, mermaid/
+  for (const ex of ["embed", "tikz", "mermaid"]) {
     const from = join(manualBuild, ex);
     if (!existsSync(from)) continue;
     mkdirSync(join(dest, ex), { recursive: true });

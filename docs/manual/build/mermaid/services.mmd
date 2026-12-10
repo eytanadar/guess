@@ -1,0 +1,11 @@
+flowchart LR
+    web[Web app] --> gw{{API gateway}}
+    mobile[Mobile app] --> gw
+    gw --> auth(Auth)
+    gw --> orders(Orders)
+    gw --> search(Search)
+    orders --> pay(Payments)
+    orders --> db[(Orders DB)]
+    search --> idx[(Search index)]
+    pay --> bank[/Bank API/]
+    auth --> users[(Users DB)]

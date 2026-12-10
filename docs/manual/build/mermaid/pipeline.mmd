@@ -1,0 +1,13 @@
+flowchart LR
+    Collect(("Collect"))
+    Clean(("Clean"))
+    Model{"Model"}
+    Report(("Report"))
+    Collect --> Clean
+    Clean --> Model
+    Model --> Report
+    Report -.->|"revise"| Clean
+    classDef c0 fill:#e1ebfa,stroke:#466eaa
+    class Collect,Clean,Model c0
+    classDef c1 fill:#ffe0b2,stroke:#466eaa
+    class Report c1

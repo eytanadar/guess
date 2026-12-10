@@ -1,0 +1,52 @@
+flowchart LR
+    subgraph sg0 ["louvain_class 0"]
+        Acciaiuoli(("Acciaiuoli"))
+        Medici{"Medici"}
+        Barbadori(("Barbadori"))
+        Ridolfi(("Ridolfi"))
+        Tornabuoni(("Tornabuoni"))
+    end
+    subgraph sg1 ["louvain_class 1"]
+        Castellani(("Castellani"))
+        Peruzzi(("Peruzzi"))
+        Strozzi(("Strozzi"))
+        Bischeri(("Bischeri"))
+    end
+    subgraph sg2 ["louvain_class 2"]
+        Albizzi(("Albizzi"))
+        Guadagni(("Guadagni"))
+        Ginori(("Ginori"))
+        Lamberteschi(("Lamberteschi"))
+    end
+    subgraph sg3 ["louvain_class 3"]
+        Salviati(("Salviati"))
+        Pazzi(("Pazzi"))
+    end
+    Acciaiuoli --- Medici
+    Medici --- Barbadori
+    Medici --- Ridolfi
+    Medici --- Tornabuoni
+    Medici --- Albizzi
+    Medici --- Salviati
+    Castellani --- Peruzzi
+    Castellani --- Strozzi
+    Castellani --- Barbadori
+    Peruzzi --- Strozzi
+    Peruzzi --- Bischeri
+    Strozzi --- Ridolfi
+    Strozzi --- Bischeri
+    Ridolfi --- Tornabuoni
+    Tornabuoni --- Guadagni
+    Albizzi --- Ginori
+    Albizzi --- Guadagni
+    Salviati --- Pazzi
+    Bischeri --- Guadagni
+    Guadagni --- Lamberteschi
+    classDef c0 fill:#c95293
+    class Acciaiuoli,Medici,Barbadori,Ridolfi,Tornabuoni c0
+    classDef c1 fill:#7cab5b
+    class Castellani,Peruzzi,Strozzi,Bischeri c1
+    classDef c2 fill:#cb7441
+    class Albizzi,Guadagni,Ginori,Lamberteschi c2
+    classDef c3 fill:#8479cd
+    class Salviati,Pazzi c3

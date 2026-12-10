@@ -41,7 +41,7 @@ Commands can be called without parentheses when they take no arguments
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
 - [Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions](#cytoscape-formats-sif-nnf-cytoscape.js-json-cx/cx2-xgmml-.cys-sessions) (7)
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
-- [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (7)
+- [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
 - [States and morphing](#states-and-morphing) (13)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
 - [Charts](#charts) (10)
@@ -6447,6 +6447,14 @@ undirected by default (directed=false) unless a Type column says
 otherwise, and directed=true makes edges without a Type directed. makeFromCSV("data.xlsx") does the same.
 source=, target=, interaction=, weight= and header= choose the edge
 sheet's columns as in makeFromCSV.
+
+### `makeFromJSON(filename)`
+
+makeFromJSON("graph.json") replaces the graph with graphology JSON
+(sigma.js 2 and later; what exportJSON writes) or the older sigma.js
+JSON that Gephi's JSON Exporter makes: positions, sizes, colours,
+labels, hidden elements, directed or undirected edges, weights, and
+every other attribute as a field.
 
 ### `makeFromRDF(filename, format=None, types=True)`
 

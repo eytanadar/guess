@@ -57,6 +57,10 @@ def test_round_trip(tmp_path):
     s2, n = _graph(tmp_path, text)
     assert len(n) == len(s.graph._nodes_list()) and n["Store"].shape == "cylinder"
     assert len(s2.graph._edges_list()) == len(s.graph._edges_list())
+    # numeric groups are titled with their field
+    assert s.run("louvainClusters(seed=1)")
+    assert s.run(f"exportMermaid({str(out)!r}, clusters='louvain_class')")
+    assert 'subgraph sg0 ["louvain_class ' in out.read_text()
 
 
 def test_refuses_other_diagrams_and_detects_content():
