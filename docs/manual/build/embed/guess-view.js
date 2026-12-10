@@ -34,6 +34,8 @@ button { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .sl b { font-weight: 500; color: var(--muted); white-space: nowrap; } .sl span { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .legend + .sliders:not(:empty) { margin-top: 8px; }
 .info a { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); }
+.info .x { position: absolute; top: 4px; right: 4px; border: 0; background: none; padding: 2px 8px; font-size: 16px; line-height: 1; color: var(--muted); }
+.ctl[aria-pressed=true] { opacity: .6; }
 .foot { position: absolute; right: 12px; bottom: 10px; font-size: 11px; color: var(--muted); pointer-events: none; }
 `;
 const hex = (c, a = 1) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
@@ -129,6 +131,28 @@ function mount(host, root, D) {
     else ctx.rect(n.x, n.y, n.w, n.h);
   }
   const centre = n => [n.x + n.w / 2, n.y + n.h / 2];
+  // a hull: the convex hull of its shown members' corners, pushed out by its padding
+  function drawHull(h, px) {
+    let pts = [];
+    for (const i of h.nodes) { const n = byId.get(i); if (n && shown(n)) pts.push([n.x, n.y], [n.x + n.w, n.y], [n.x, n.y + n.h], [n.x + n.w, n.y + n.h]); }
+    if (!pts.length) return;
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of pts.reverse()) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    pts = lo.slice(0, -1).concat(up.slice(0, -1));
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, pad = h.pad ?? 6;
+    pts = pts.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; return [x + (x - cx) / d * pad, y + (y - cy) / d * pad]; });
+    ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.lineJoin = "round"; ctx.fillStyle = hex(h.c, h.a); ctx.fill();
+    ctx.strokeStyle = h.sc != null ? hex(h.sc, h.sa ?? 1) : hex(h.c, Math.min(1, h.a * 2)); ctx.lineWidth = 1.2 * px; ctx.stroke();
+    if (h.lb) {
+      const top = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
+      ctx.fillStyle = h.lc != null ? hex(h.lc) : hex(h.c, 1); ctx.font = `600 ${12 * px}px system-ui, sans-serif`;
+      ctx.textAlign = "center"; ctx.fillText(h.lb, top[0], top[1] - 4 * px); ctx.textAlign = "start";
+    }
+  }
   function lit() {
     const t = focus ?? hover;
     if (t == null) return marked;
@@ -144,6 +168,7 @@ function mount(host, root, D) {
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
     const L = lit(), px = 1 / view.k;
+    for (const h of D.hulls || []) drawHull(h, px);
     for (const e of D.edges) {
       if (!edgeShown(e)) continue;
       const a = byId.get(e.s), b = byId.get(e.t);
@@ -168,7 +193,11 @@ function mount(host, root, D) {
       ctx.beginPath(); ctx.moveTo(ax, ay);
       if (e.b && e.b.length) for (let i = 0; i < e.b.length; i += 2) ctx.lineTo(e.b[i], e.b[i + 1]);
       if (a === b) { const r = Math.max(a.w, a.h) * .6; ctx.moveTo(ax + r, a.y - r * .6); ctx.arc(ax, a.y - r * .6, r, 0, Math.PI * 2); }
-      else if (D.curvature > 0 && !(e.b && e.b.length)) {
+      else if (e.k && !(e.b && e.b.length)) {
+        // a circular-ish arc leaving each end at angle k from the chord (the app's arc field)
+        const t = Math.tan(Math.min(Math.abs(e.k), 1.4)) / 2 * (e.k < 0 ? 1 : -1);
+        ctx.quadraticCurveTo((ax + bx) / 2 + (by - ay) * t, (ay + by) / 2 - (bx - ax) * t, bx, by);
+      } else if (D.curvature > 0 && !(e.b && e.b.length)) {
         const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
         ctx.quadraticCurveTo(mx + dy * D.curvature * .5, my - dx * D.curvature * .5, bx, by);
       } else ctx.lineTo(bx, by);
@@ -216,20 +245,24 @@ function mount(host, root, D) {
     }
     return null;
   }
-  function fieldRows(f) {
-    return Object.entries(f || {}).filter(([, v]) => v !== null && v !== "").map(([k, v]) =>
+  function fieldRows(f, title) {
+    return Object.entries(f || {}).filter(([k, v]) => v !== null && v !== "" && !(k === "name" && String(v) === String(title))).map(([k, v]) =>
       `<div class="row"><b>${esc(k)}</b><span>${esc(typeof v === "number" && !Number.isInteger(v) ? v.toPrecision(4) : v)}</span></div>`).join("");
   }
   function showInfo(n) {
     if (!n) { info.style.display = "none"; return; }
     const nb = [...new Set((adj.get(n.i) || []).filter(edgeShown).map(e => e.s === n.i ? e.t : e.s))].map(i => byId.get(i)).filter(Boolean);
     nb.sort((a, b) => String(a.l).localeCompare(String(b.l)));
-    info.innerHTML = `<div class="t"><span class="sw" style="background:${hex(n.c)}"></span>${esc(n.l || n.name)}</div>${fieldRows(n.f)}` +
+    info.innerHTML = `<button class="x" aria-label="Close" title="Close (Esc)">\u00d7</button>` +
+      `<div class="t" style="padding-right:20px"><span class="sw" style="background:${hex(n.c)}"></span>${esc(n.l || n.name)}</div>${fieldRows(n.f, n.l || n.name)}` +
       `<div class="t" style="margin-top:8px">${nb.length} neighbour${nb.length === 1 ? "" : "s"}</div>` +
       nb.slice(0, 200).map(m => `<div><a data-i="${m.i}">${esc(m.l || m.name)}</a></div>`).join("") + (nb.length > 200 ? `<div>\u2026 ${nb.length - 200} more</div>` : "");
     info.style.display = "block";
   }
-  info.addEventListener("click", ev => { const a = ev.target.closest("a[data-i]"); if (a) select(byId.get(Number(a.dataset.i)), true); });
+  info.addEventListener("click", ev => {
+    if (ev.target.closest(".x")) return select(null);
+    const a = ev.target.closest("a[data-i]"); if (a) select(byId.get(Number(a.dataset.i)), true);
+  });
   const about = n => n ? { name: n.name, label: n.l, fields: n.f || {} } : null;
   const tell = (type, n) => host.dispatchEvent(new CustomEvent(type, { detail: about(n) }));
   function select(n, zoom) {
@@ -268,7 +301,7 @@ function mount(host, root, D) {
     const n = hit(mx, my);
     if ((n ? n.i : null) !== hover) { hover = n ? n.i : null; draw(); tell("nodehover", n); }
     if (n) {
-      tip.innerHTML = `<div class="t">${esc(n.l || n.name)}</div>${fieldRows(n.f)}`;
+      tip.innerHTML = `<div class="t">${esc(n.l || n.name)}</div>${fieldRows(n.f, n.l || n.name)}`;
       tip.style.display = "block";
       const r = tip.getBoundingClientRect();
       tip.style.left = Math.max(4, Math.min(mx + 14, W - r.width - 8)) + "px";
@@ -322,7 +355,8 @@ function mount(host, root, D) {
     const s = D.sliders[ev.target.dataset.i]; cut[s.field] = +ev.target.value;
     ev.target.nextElementSibling.textContent = fmt(s, ev.target.value); draw();
   });
-  if (rows.length || (D.sliders || []).length) side.style.display = "block";
+  const hasSide = rows.length || (D.sliders || []).length;
+  if (hasSide) side.style.display = "block";
 
   // saved states: animate positions, sizes, colours and visibility from one to the next
   const S = D.states || [], st = $(".states");
@@ -370,6 +404,18 @@ function mount(host, root, D) {
     showState(0, 0);
   }
 
+  // the Controls button folds the legend, sliders and player out of the way
+  const ctl = $(".ctl");
+  function controls(show) {
+    ctl.setAttribute("aria-pressed", String(!show));
+    if (hasSide) side.style.display = show ? "block" : "none";
+    if (S.length) st.style.display = show ? "flex" : "none";
+  }
+  if (hasSide || S.length) {
+    ctl.style.display = "";
+    ctl.onclick = () => controls(ctl.getAttribute("aria-pressed") === "true");
+    if (host.hasAttribute("collapsed")) controls(false);
+  }
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", draw);
   let first = true;
   host._ro?.disconnect();
@@ -384,6 +430,7 @@ function mount(host, root, D) {
     },
     showState: (i, ms) => showState(typeof i === "number" ? i : S.findIndex(s => s.name === String(i)), ms),
     fit: (ms = 600) => fit(null, ms),
+    controls: show => controls(show !== false),
     zoomTo: (names, ms = 600) => { const ns = nodesOf(names); if (ns.length) fit(ns, ms); },
     camera: () => { const k = view.k; return { x: (W / 2 - view.x) / k, y: (H / 2 - view.y) / k, zoom: k }; },
     setCamera: (c, ms = 600) => {
@@ -394,7 +441,7 @@ function mount(host, root, D) {
 }
 
 const TEMPLATE = `<style>${CSS}</style><canvas part="canvas" role="img" aria-label="Network diagram"></canvas>` +
-  `<div class="bar"><h1></h1><input type="search" placeholder="Find a node\u2026" aria-label="Find a node" list="names"><datalist id="names"></datalist><button class="fit" title="Show the whole graph">Fit</button></div>` +
+  `<div class="bar"><h1></h1><input type="search" placeholder="Find a node\u2026" aria-label="Find a node" list="names"><datalist id="names"></datalist><button class="fit" title="Show the whole graph">Fit</button><button class="ctl" title="Hide or show the legend and controls" aria-pressed="false" style="display:none">Controls</button></div>` +
   `<div class="tip" role="tooltip"></div><div class="info" aria-live="polite"></div>` +
   `<div class="side"><div class="legend"></div><div class="sliders"></div></div><div class="states"></div>` +
   `<div class="foot">Drag to pan \u00b7 wheel or pinch to zoom \u00b7 click a node</div>`;
@@ -423,6 +470,8 @@ class GuessGraph extends HTMLElement {
   select(name) { this._api?.select(name); }
   highlight(names) { this._api?.highlight(names); }
   showState(i, ms) { this._api?.showState(i, ms); }
+  /** Show (true) or fold away (false) the legend, sliders and state player. */
+  showControls(show) { this._api?.controls(show); }
   /** Show the whole graph (animated over ms). */
   fit(ms) { this._api?.fit(ms); }
   /** Centre and zoom on one node or several (names or labels). */

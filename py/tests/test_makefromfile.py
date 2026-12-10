@@ -41,11 +41,13 @@ def test_every_extension_opens(s, tmp_path):
     # GUESS's own exporters for the common formats
     assert s.run("makeSample('karate')")
     for ext, cmd in [(".gdf", "exportGDF"), (".gexf", "exportGEXF"), (".graphml", "exportGraphML"),
-                     (".gml", "exportGML"), (".dot", "exportDOT"), (".net", "exportPajek"), (".cyjs", "exportCYJS")]:
+                     (".gml", "exportGML"), (".dot", "exportDOT"), (".net", "exportPajek"), (".cyjs", "exportCYJS"),
+                     (".mmd", "exportMermaid")]:
         p = tmp_path / f"out{ext}"
         assert s.run(f"{cmd}({str(p)!r})"), (ext, s.rec.of("error"))
         files[ext] = p.read_bytes()
     files[".paj"], files[".gv"], files[".xml"] = files[".net"], files[".dot"], files[".graphml"]
+    files[".mermaid"] = files[".mmd"]
     files[".csv"] = b"Source,Target\na,b\nb,c\n"
     files[".tsv"] = b"Source\tTarget\na\tb\nb\tc\n"
     files[".sif"] = SIF.encode()

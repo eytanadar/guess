@@ -73,6 +73,7 @@ FIXED = {
     "neatoLayout.model": ["shortpath", "circuit", "subset"],
     "geoLayout.projection": ["mercator", "equirectangular", "albers"],
     "geoLayout.map": ["auto", "world", "usa"],
+    "exportMermaid.direction": ["LR", "TB", "BT", "RL"],
     "graphvizLayout.engine": ["dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage", "patchwork"],
     "dotLayout.rankdir": ["TB", "LR", "BT", "RL"],
     "prismLayout.method": ["prism", "voronoi", "scale", "compress", "vpsc", "ortho"],
@@ -142,7 +143,7 @@ FIXED = {
 
 # parameters that name an existing field, given as text: offer the graph's fields of that kind
 NODE_FIELD = ["centralityLayout.field", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
-              "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters",
+              "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters", "exportMermaid.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
               "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by",

@@ -1306,7 +1306,7 @@ def sniff(text, ext):
     if ext in (".owl", ".rdf", ".xml", "", ".") and "biopax-level3.owl" in text[:20000]:
         return ".biopax"
     named = (".gexf", ".graphml", ".gml", ".rdf", ".owl", ".ttl", ".nt", ".n3", ".csv", ".tsv", ".gdf",
-             ".net", ".paj", ".dot", ".gv", ".dl", ".guess", ".py")
+             ".net", ".paj", ".dot", ".gv", ".mmd", ".mermaid", ".dl", ".guess", ".py")
     if ext in named:
         return None
     if low.startswith("<"):

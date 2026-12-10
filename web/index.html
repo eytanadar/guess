@@ -110,6 +110,7 @@
 <button role="menuitem" data-run='exportCYJS("graph.cyjs")' title="Cytoscape.js JSON, which Cytoscape imports (exportCYJS)">Cytoscape (.cyjs)</button>
 <button role="menuitem" data-run='exportGML("graph.gml")'>GML</button>
 <button role="menuitem" data-run='exportDOT("graph.dot")'>Graphviz DOT</button>
+<button role="menuitem" data-run='exportMermaid("graph.mmd")' title="A Mermaid flowchart for Markdown (exportMermaid)">Mermaid flowchart</button>
 <button role="menuitem" data-run='exportCSV("edges.csv"); exportCSV("nodes.csv", "nodes")'>CSV tables</button>
 <button role="menuitem" data-run='exportJSON("graph.json")' title="graphology JSON for sigma.js and other web libraries (exportJSON)">JSON for sigma.js</button>
 <button role="menuitem" data-run='exportKML("graph.kml")' title="Placemarks and lines for Google Earth, from latitude and longitude fields (exportKML)">KML for Google Earth</button>
@@ -476,7 +477,7 @@
 </div>
 </div>
 </nav>
-      <input id="file" type="file" accept=".guess,.gdf,.bib,.tgf,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
+      <input id="file" type="file" accept=".guess,.gdf,.bib,.tgf,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.mmd,.mermaid,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
       <span class="toolgroup" role="group" aria-label="Click tool">
         <button data-tool="select" aria-pressed="true" title="Click a node to highlight it; shift-drag a box or Alt-drag a lasso to select (sel)">Select</button>
         <button data-tool="lens" aria-pressed="false" title="Excentric lens: lists the labels under the pointer; L toggles it (excentricLens)">◎ Lens</button>

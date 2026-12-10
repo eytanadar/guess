@@ -12,7 +12,7 @@ const COOKBOOK_DIR = join(import.meta.dirname, "..", "cookbooks", "build");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".pdf": "application/pdf", ".epub": "application/epub+zip",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ".js": "text/javascript; charset=utf-8", ".json": "application/json",
+  ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".tex": "text/plain; charset=utf-8",
 };
 const manuals = (): Plugin => ({
   name: "guess-manuals",

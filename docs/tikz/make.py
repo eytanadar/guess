@@ -1,0 +1,144 @@
+"""Build the TikZ example: three figures written by exportTikZ and a short LaTeX
+document that includes them (example.tex and example.pdf), into
+docs/manual/build/tikz/.
+
+    py/.venv/bin/python docs/tikz/make.py
+
+docs/manual/build.py runs this too (the PDF needs pdflatex), and
+web/scripts/copy-manuals.mjs deploys the folder beside the manual (manuals/tikz/).
+"""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OUT = ROOT / "docs" / "manual" / "build" / "tikz"
+DATA = ROOT / "cookbooks" / "data"
+sys.path.insert(0, str(ROOT / "py"))
+
+# Each figure: the Gython that draws it. The same code is quoted in example.tex.
+FIGURES = {
+    "lesmis": f"""makeFromGDF({str(DATA / "lesmis.gdf")!r})
+louvainClusters(seed=1)
+colorize(louvain_class)
+resize(totaldegree, 4, 18)
+g.edges.color = "200,200,200"
+(totaldegree >= 15).labelvisible = true
+exportTikZ("lesmis.tex", width=9)""",
+    "florentine": f"""makeFromGDF({str(DATA / "florentine.gdf")!r})
+g.nodes.labelvisible = true
+g.nodes.color = "70,110,170"
+Medici.style = "diamond"
+Medici.color = "200,60,60"
+Medici.size = 16
+bridges().linestyle = "dashed"
+exportTikZ("florentine.tex", width=10)""",
+    "pipeline": """remove(g.nodes)
+for i, step in enumerate(["Collect", "Clean", "Model", "Report"]):
+    addNode(step, x=i * 120, y=0, width=70, height=28, style=6,
+                labelvisible=true, color="225,235,250", strokecolor="70,110,170")
+for a, b in [(Collect, Clean), (Clean, Model), (Model, Report)]:
+    addDirectedEdge(a, b, color="70,110,170", width=2)
+back = addDirectedEdge(Report, Clean, color="200,60,60", width=1.5)
+back.arc = 40
+back.linestyle = "dashed"
+back.label = "revise"
+back.labelvisible = true
+exportTikZ("pipeline.tex", width=11)""",
+}
+
+DOC = r"""\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\usepackage{listings, float}
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, upquote=true, frame=single, framerule=0.3pt,
+        rulecolor=\color{black!25}, backgroundcolor=\color{black!3}, xleftmargin=4pt, xrightmargin=4pt}
+\usepackage[colorlinks, urlcolor=blue!60!black]{hyperref}
+\title{Network figures for \LaTeX{} with GUESS}
+\author{exportTikZ examples}
+\date{}
+\begin{document}
+\maketitle
+
+\texttt{exportTikZ("fig.tex")} writes the graph as a TikZ picture: one \verb|\node| per
+node and one \verb|\draw| per edge, with positions, sizes, shapes, colours, labels, arrows,
+dashes and curved edges taken from the GUESS fields. The figure is plain text, so it can be
+edited by hand, kept under version control, and its labels are set in the document's own
+font. Every figure below was made by the GUESS code printed with it.
+
+To use a figure, add this to the preamble:
+\begin{lstlisting}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\end{lstlisting}
+and \verb|\input{fig.tex}| where it should appear, usually inside a \texttt{figure}.
+
+\begin{figure}[H]
+  \centering
+  \input{lesmis.tex}
+  \begin{lstlisting}[language=Python]
+%(lesmis)s
+\end{lstlisting}
+  \caption{Who meets whom in \emph{Les Mis\'erables}: communities as colours,
+  size by the number of characters each one meets.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \input{florentine.tex}
+  \begin{lstlisting}[language=Python]
+%(florentine)s
+\end{lstlisting}
+  \caption{Marriage ties between Florentine families. The Medici are a diamond; the
+  dashed ties are bridges, whose removal would cut a family off.}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \input{pipeline.tex}
+  \begin{lstlisting}[language=Python]
+%(pipeline)s
+\end{lstlisting}
+  \caption{A small directed graph built in code: labels inside the nodes, arrowheads,
+  and a curved, dashed, labelled edge (\texttt{arc} and \texttt{linestyle}).}
+\end{figure}
+
+The width is set with \texttt{exportTikZ("fig.tex", width=12)} (in centimetres). Screen-only
+effects (bundled edges, hulls) are not part of the TikZ output; use the SVG export for those.
+\end{document}
+"""
+
+
+def main():
+    from guess import Session
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, code in FIGURES.items():
+        errors = []
+        s = Session(lambda m: errors.append(m) if m.get("type") == "error" else None)
+        out = str(OUT / f"{name}.tex")
+        if not s.run(code.replace(f'"{name}.tex"', repr(out))) or errors:
+            sys.exit(f"tikz example {name} failed: {errors}")
+    # the document quotes each figure's code, with the data paths shortened to file names
+    shown = {k: v.replace(str(DATA) + "/", "") for k, v in FIGURES.items()}
+    (OUT / "example.tex").write_text(DOC % shown)
+    if shutil.which("pdflatex"):
+        r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "example.tex"],
+                           cwd=OUT, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("tikz example: pdflatex failed\n" + r.stdout[-2000:])
+        for f in OUT.glob("example.*"):
+            if f.suffix in (".aux", ".log", ".out"):
+                f.unlink()
+        print(f"  {OUT.relative_to(ROOT)}/ (example.tex, example.pdf and the figures)")
+    else:
+        print(f"  {OUT.relative_to(ROOT)}/ (no pdflatex: example.tex and the figures only)")
+
+
+if __name__ == "__main__":
+    main()

@@ -368,6 +368,7 @@ There are three ways to get a graph into GUESS:
 | `.graphml`, `.xml` | GraphML | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
+| `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labelled hulls) | `makeFromMermaid("f.mmd")` |
 | `.net` | Pajek | `makeFromPajek("f.net")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
@@ -3103,7 +3104,8 @@ matrixGroup(dept == 'dept3')   # one group
 | `exportPDF("g.pdf")`, `exportPS(...)`, `exportEPS(...)` | an image of the view in a PDF / PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
-| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those |
+| `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept |
+| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
 | `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
 | `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format) |
@@ -3177,6 +3179,11 @@ loadState("before")
 exportHTML("lesion.html", states=["before", "after"], sliders=["degree"])
 ```
 
+Hulls (`encircle(..., "hull")`, with their labels), curved edges (`arc`,
+`curvedEdges`) and bundled edges are drawn as in GUESS; a **Controls** button
+folds the legend and player out of the way, and clicking a node opens its
+fields and neighbours (× or Esc closes them).
+
 The page only replays what was saved; it can't run a layout or a command. The
 slider values come from the graph as it is when you export, not from each state.
 
@@ -3203,6 +3210,7 @@ the page until the reader clicks the graph. The page's own script can drive it:
 | `el.camera` | where the camera is: `{x, y, zoom}`, the graph point at the centre and the zoom |
 | `el.setCamera({zoom: 2})` | moves the camera; `x`, `y` and `zoom` left out stay as they are |
 | `el.showState(2)` or `el.showState("after")` | plays a saved state |
+| `el.showControls(false)` | folds the legend, sliders and player away (the **Controls** button does the same; `<guess-graph collapsed>` starts folded) |
 
 Camera moves take 600 ms; pass the time as a last argument (0 jumps). The element
 also fires `nodehover` and `nodeselect` events, whose `event.detail` has the node's

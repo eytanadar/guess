@@ -22,6 +22,8 @@ makeFromGDF(%(data)r)
 louvainClusters(seed=1)
 colorize(louvain_class)
 resize(totaldegree, 6, 28)
+barricade = encircle(louvain_class == Enjolras.louvain_class, "hull")
+barricade.label = "At the barricade"
 (totaldegree >= 15).labelvisible = true
 lg = Legend()
 for c in sorted(set(louvain_class.values()), key=lambda c: -len(louvain_class == c)):

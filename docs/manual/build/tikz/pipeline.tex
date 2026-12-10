@@ -1,0 +1,17 @@
+% GUESS exportTikZ. Preamble: \usepackage{tikz}
+% \usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\begin{tikzpicture}
+\definecolor{ge1ebfa}{RGB}{225,235,250}
+\definecolor{g466eaa}{RGB}{70,110,170}
+\definecolor{gc83c3c}{RGB}{200,60,60}
+  \node[rectangle, rounded corners=1pt, inner sep=0pt, minimum width=1.791cm, minimum height=0.716cm, fill=ge1ebfa, draw=g466eaa, line width=0.75pt] (n0) at (0.895,0.358) {\footnotesize Collect};
+  \node[rectangle, rounded corners=1pt, inner sep=0pt, minimum width=1.791cm, minimum height=0.716cm, fill=ge1ebfa, draw=g466eaa, line width=0.75pt] (n1) at (3.965,0.358) {\footnotesize Clean};
+  \node[rectangle, rounded corners=1pt, inner sep=0pt, minimum width=1.791cm, minimum height=0.716cm, fill=ge1ebfa, draw=g466eaa, line width=0.75pt] (n2) at (7.035,0.358) {\footnotesize Model};
+  \node[rectangle, rounded corners=1pt, inner sep=0pt, minimum width=1.791cm, minimum height=0.716cm, fill=ge1ebfa, draw=g466eaa, line width=0.75pt] (n3) at (10.105,0.358) {\footnotesize Report};
+  \begin{scope}[on background layer]
+  \draw[draw=g466eaa, line width=1.456pt, -{Stealth}] (n0) -- (n1);
+  \draw[draw=g466eaa, line width=1.456pt, -{Stealth}] (n1) -- (n2);
+  \draw[draw=g466eaa, line width=1.456pt, -{Stealth}] (n2) -- (n3);
+  \draw[draw=gc83c3c, line width=1.092pt, -{Stealth}, dashed] (n3) to[bend left=40] node[midway, sloped, above, font=\scriptsize] {revise} (n1);
+  \end{scope}
+\end{tikzpicture}

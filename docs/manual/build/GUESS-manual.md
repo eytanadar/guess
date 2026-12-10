@@ -368,6 +368,7 @@ There are three ways to get a graph into GUESS:
 | `.graphml`, `.xml` | GraphML | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
+| `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labelled hulls) | `makeFromMermaid("f.mmd")` |
 | `.net` | Pajek | `makeFromPajek("f.net")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
@@ -3103,7 +3104,8 @@ matrixGroup(dept == 'dept3')   # one group
 | `exportPDF("g.pdf")`, `exportPS(...)`, `exportEPS(...)` | an image of the view in a PDF / PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
-| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those |
+| `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept |
+| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
 | `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
 | `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format) |
@@ -3177,6 +3179,11 @@ loadState("before")
 exportHTML("lesion.html", states=["before", "after"], sliders=["degree"])
 ```
 
+Hulls (`encircle(..., "hull")`, with their labels), curved edges (`arc`,
+`curvedEdges`) and bundled edges are drawn as in GUESS; a **Controls** button
+folds the legend and player out of the way, and clicking a node opens its
+fields and neighbours (× or Esc closes them).
+
 The page only replays what was saved; it can't run a layout or a command. The
 slider values come from the graph as it is when you export, not from each state.
 
@@ -3203,6 +3210,7 @@ the page until the reader clicks the graph. The page's own script can drive it:
 | `el.camera` | where the camera is: `{x, y, zoom}`, the graph point at the centre and the zoom |
 | `el.setCamera({zoom: 2})` | moves the camera; `x`, `y` and `zoom` left out stay as they are |
 | `el.showState(2)` or `el.showState("after")` | plays a saved state |
+| `el.showControls(false)` | folds the legend, sliders and player away (the **Controls** button does the same; `<guess-graph collapsed>` starts folded) |
 
 Camera moves take 600 ms; pass the time as a last argument (0 jumps). The element
 also fires `nodehover` and `nodeselect` events, whose `event.detail` has the node's
@@ -6101,6 +6109,17 @@ it): fields, positions, colours and sizes. Offered as a download.
 
 Write the graph as GraphML (offered as a download in the browser).
 
+### `exportMermaid(filename='graph.mmd', direction='LR', clusters='cluster')`
+
+exportMermaid("graph.mmd") writes the graph as a Mermaid flowchart, to
+paste into Markdown (GitHub, GitLab, Notion, Obsidian) or the Mermaid
+live editor: node labels and shapes, directed (-->) and undirected (---)
+links with labels, dotted and thick lines, and colours as classDef
+classes. direction= is TB, BT, LR or RL; nodes are grouped into
+subgraphs by the field named by clusters= (default `cluster`). Mermaid
+lays the chart out itself, so positions are not kept. Hidden elements
+are left out. Offered as a download.
+
 ### `exportPajek(filename=None, partitions=None, vectors=None)`
 
 exportPajek("graph.net") writes the graph for Pajek: vertices with
@@ -6121,8 +6140,8 @@ numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
 exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
 `width` cm wide, from the node and edge fields: positions, sizes, shapes,
 colours, visible labels, line styles, arrows and arcs (hidden elements are
-left out). Include it with \input{fig.tex} after \usepackage{tikz} and
-\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}. Screen-only effects
+left out). Include it with `\input{fig.tex}` after `\usepackage{tikz}` and
+`\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
 (bundled edges, hulls) are not drawn; use the SVG export for those.
 Offered as a download.
 
@@ -7022,6 +7041,15 @@ Cells not above threshold (0) make no edge; the diagonal is ignored.
 A symmetric matrix gives undirected edges unless directed=true.
 (makeFromCSV also reads a matrix whose top-left cell is empty and
 whose first row and column hold the names.)
+
+### `makeFromMermaid(filename, layout=True)`
+
+makeFromMermaid("chart.mmd") replaces the current graph with a Mermaid
+flowchart (flowchart/graph TD, LR, ...): node shapes and labels, every link
+form (-->, ---, -.->, ==>, --o, <-->, with labels), chains and & groups,
+subgraphs (a `cluster` field, drawn as labelled hulls), style, classDef
+and class colours. Mermaid has no positions, so the chart is laid out in
+layers in its own direction (layout=false scatters the nodes instead).
 
 ### `makeFromPajek(filename, network=None)`
 
@@ -11127,7 +11155,10 @@ skips the script when you already have it). In the page:
 The element does everything exportHTML's page does (title=, states=,
 sliders=, hidden=, fields= work the same way), and several can share a
 page. From the page's own script: el.select("bob"), el.highlight(["bob",
-"alice"]) (null clears), el.showState(2), el.fit().
+"alice"]) (null clears), el.zoomTo(["bob", "alice"]) (centre and zoom on
+them), el.fit(), el.camera / el.setCamera({x, y, zoom}), el.showState(2);
+the element fires "nodeselect" and "nodehover" events (event.detail has
+the node's name, label and fields, or is null).
 
 ### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None)`
 

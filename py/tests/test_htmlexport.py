@@ -67,3 +67,14 @@ def test_viewer_script_is_ascii():
     # pages without <meta charset> would garble it
     from guess.htmlexport import SCRIPT
     assert SCRIPT.isascii()
+
+
+def test_export_html_hulls_and_arcs(s, tmp_path):
+    assert s.run("h = encircle([bob, alice], 'hull', lavender.alpha(90))\nh.label = 'pair'\ng.edges[0].arc = 30")
+    f = tmp_path / "g.html"
+    assert s.run(f"exportHTML({str(f)!r})")
+    d = _data(f.read_text())
+    ids = {n["name"]: n["i"] for n in d["nodes"]}
+    assert d["hulls"][0]["nodes"] == [ids["bob"], ids["alice"]] and d["hulls"][0]["lb"] == "pair"
+    assert any(abs(e.get("k", 0)) > 0.5 for e in d["edges"])
+    assert "strokewidth" not in d["nodes"][0]["f"]                     # drawing plumbing stays out of the tooltip

@@ -1,0 +1,87 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\usepackage{listings, float}
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, upquote=true, frame=single, framerule=0.3pt,
+        rulecolor=\color{black!25}, backgroundcolor=\color{black!3}, xleftmargin=4pt, xrightmargin=4pt}
+\usepackage[colorlinks, urlcolor=blue!60!black]{hyperref}
+\title{Network figures for \LaTeX{} with GUESS}
+\author{exportTikZ examples}
+\date{}
+\begin{document}
+\maketitle
+
+\texttt{exportTikZ("fig.tex")} writes the graph as a TikZ picture: one \verb|\node| per
+node and one \verb|\draw| per edge, with positions, sizes, shapes, colours, labels, arrows,
+dashes and curved edges taken from the GUESS fields. The figure is plain text, so it can be
+edited by hand, kept under version control, and its labels are set in the document's own
+font. Every figure below was made by the GUESS code printed with it.
+
+To use a figure, add this to the preamble:
+\begin{lstlisting}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\end{lstlisting}
+and \verb|\input{fig.tex}| where it should appear, usually inside a \texttt{figure}.
+
+\begin{figure}[H]
+  \centering
+  \input{lesmis.tex}
+  \begin{lstlisting}[language=Python]
+makeFromGDF('lesmis.gdf')
+louvainClusters(seed=1)
+colorize(louvain_class)
+resize(totaldegree, 4, 18)
+g.edges.color = "200,200,200"
+(totaldegree >= 15).labelvisible = true
+exportTikZ("lesmis.tex", width=9)
+\end{lstlisting}
+  \caption{Who meets whom in \emph{Les Mis\'erables}: communities as colours,
+  size by the number of characters each one meets.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \input{florentine.tex}
+  \begin{lstlisting}[language=Python]
+makeFromGDF('florentine.gdf')
+g.nodes.labelvisible = true
+g.nodes.color = "70,110,170"
+Medici.style = "diamond"
+Medici.color = "200,60,60"
+Medici.size = 16
+bridges().linestyle = "dashed"
+exportTikZ("florentine.tex", width=10)
+\end{lstlisting}
+  \caption{Marriage ties between Florentine families. The Medici are a diamond; the
+  dashed ties are bridges, whose removal would cut a family off.}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+  \centering
+  \input{pipeline.tex}
+  \begin{lstlisting}[language=Python]
+remove(g.nodes)
+for i, step in enumerate(["Collect", "Clean", "Model", "Report"]):
+    addNode(step, x=i * 120, y=0, width=70, height=28, style=6,
+                labelvisible=true, color="225,235,250", strokecolor="70,110,170")
+for a, b in [(Collect, Clean), (Clean, Model), (Model, Report)]:
+    addDirectedEdge(a, b, color="70,110,170", width=2)
+back = addDirectedEdge(Report, Clean, color="200,60,60", width=1.5)
+back.arc = 40
+back.linestyle = "dashed"
+back.label = "revise"
+back.labelvisible = true
+exportTikZ("pipeline.tex", width=11)
+\end{lstlisting}
+  \caption{A small directed graph built in code: labels inside the nodes, arrowheads,
+  and a curved, dashed, labelled edge (\texttt{arc} and \texttt{linestyle}).}
+\end{figure}
+
+The width is set with \texttt{exportTikZ("fig.tex", width=12)} (in centimetres). Screen-only
+effects (bundled edges, hulls) are not part of the TikZ output; use the SVG export for those.
+\end{document}

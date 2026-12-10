@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (324)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (326)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1120,6 +1120,17 @@ it): fields, positions, colours and sizes. Offered as a download.
 
 Write the graph as GraphML (offered as a download in the browser).
 
+### `exportMermaid(filename='graph.mmd', direction='LR', clusters='cluster')`
+
+exportMermaid("graph.mmd") writes the graph as a Mermaid flowchart, to
+paste into Markdown (GitHub, GitLab, Notion, Obsidian) or the Mermaid
+live editor: node labels and shapes, directed (-->) and undirected (---)
+links with labels, dotted and thick lines, and colours as classDef
+classes. direction= is TB, BT, LR or RL; nodes are grouped into
+subgraphs by the field named by clusters= (default `cluster`). Mermaid
+lays the chart out itself, so positions are not kept. Hidden elements
+are left out. Offered as a download.
+
 ### `exportPajek(filename=None, partitions=None, vectors=None)`
 
 exportPajek("graph.net") writes the graph for Pajek: vertices with
@@ -1140,8 +1151,8 @@ numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
 exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
 `width` cm wide, from the node and edge fields: positions, sizes, shapes,
 colours, visible labels, line styles, arrows and arcs (hidden elements are
-left out). Include it with \input{fig.tex} after \usepackage{tikz} and
-\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}. Screen-only effects
+left out). Include it with `\input{fig.tex}` after `\usepackage{tikz}` and
+`\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
 (bundled edges, hulls) are not drawn; use the SVG export for those.
 Offered as a download.
 
@@ -2041,6 +2052,15 @@ Cells not above threshold (0) make no edge; the diagonal is ignored.
 A symmetric matrix gives undirected edges unless directed=true.
 (makeFromCSV also reads a matrix whose top-left cell is empty and
 whose first row and column hold the names.)
+
+### `makeFromMermaid(filename, layout=True)`
+
+makeFromMermaid("chart.mmd") replaces the current graph with a Mermaid
+flowchart (flowchart/graph TD, LR, ...): node shapes and labels, every link
+form (-->, ---, -.->, ==>, --o, <-->, with labels), chains and & groups,
+subgraphs (a `cluster` field, drawn as labelled hulls), style, classDef
+and class colours. Mermaid has no positions, so the chart is laid out in
+layers in its own direction (layout=false scatters the nodes instead).
 
 ### `makeFromPajek(filename, network=None)`
 
@@ -6146,7 +6166,10 @@ skips the script when you already have it). In the page:
 The element does everything exportHTML's page does (title=, states=,
 sliders=, hidden=, fields= work the same way), and several can share a
 page. From the page's own script: el.select("bob"), el.highlight(["bob",
-"alice"]) (null clears), el.showState(2), el.fit().
+"alice"]) (null clears), el.zoomTo(["bob", "alice"]) (centre and zoom on
+them), el.fit(), el.camera / el.setCamera({x, y, zoom}), el.showState(2);
+the element fires "nodeselect" and "nodehover" events (event.detail has
+the node's name, label and fields, or is null).
 
 ### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None)`
 

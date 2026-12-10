@@ -5,8 +5,8 @@ EPUB and Word, with pandoc.
     python3 docs/manual/build.py pdf html     # some
 
 Output goes to docs/manual/build/, with an index.html that links the formats
-(the deploy scripts copy it all to manuals/ on the site), and the embedding
-example in build/embed/ (docs/embed/make.py). The colour table (Appendix A) comes from
+(the deploy scripts copy it all to manuals/ on the site), and the examples
+in build/embed/ and build/tikz/ (docs/embed/make.py, docs/tikz/make.py). The colour table (Appendix A) comes from
 py/guess/colors.py and the command reference (Appendix D) from docs/API.md
 (regenerate that with py/tools/gen_api_docs.py), so both follow the code.
 
@@ -107,6 +107,27 @@ LABELS = {
 }
 
 
+def examples_section():
+    """The examples built beside the manual (docs/embed, docs/tikz), shown live on the index page."""
+    parts = []
+    if (OUT / "embed" / "lesmis.json").exists():
+        parts.append("""<div class="ex"><a href="embed/">A graph in your own web page</a>
+<div class="note">exportEmbed writes the graph as JSON plus guess-view.js; this one is live: hover, click a
+legend entry, drag the sliders, press Play. The <a href="embed/">full example</a> adds names in the text
+that light up the graph and a camera that follows the story.</div>
+<guess-graph src="embed/lesmis.json"></guess-graph>
+<script src="embed/guess-view.js"></script></div>""")
+    if (OUT / "tikz" / "example.pdf").exists():
+        figs = " · ".join(f'<a href="tikz/{f}.tex">{f}.tex</a>' for f in ("lesmis", "florentine", "pipeline"))
+        parts.append(f"""<div class="ex"><a href="tikz/example.pdf">Network figures for LaTeX</a>
+<span class="meta"><a href="tikz/example.tex">example.tex</a> · {figs}</span>
+<div class="note">exportTikZ writes the graph as a TikZ picture to \\input into a paper.</div>
+<iframe class="pdf" src="tikz/example.pdf" title="exportTikZ example (PDF)"></iframe></div>""")
+    if not parts:
+        return ""
+    return "<h2>Examples</h2>\n" + "\n".join(parts)
+
+
 def write_index():
     """build/index.html: links to whichever formats have been built."""
     import datetime
@@ -138,6 +159,7 @@ def write_index():
     cook = "".join(f'<li><a href="cookbooks/GUESS-for-{v}.html">{t}</a> <span class="meta">'
                    f'<a href="cookbooks/GUESS-for-{v}.pdf">PDF</a> · <a href="cookbooks/GUESS-for-{v}.epub">EPUB</a></span>'
                    f'<div class="note">{s}</div>{data_links(v)}</li>' for v, t, s in books)
+    examples = examples_section()
     (OUT / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <head>
@@ -163,6 +185,9 @@ def write_index():
   .data {{ font-size: .85rem; color: var(--muted); margin-top: .25rem; }}
   .data a {{ font-weight: 400; font-size: .85rem; }}
   footer {{ color: var(--muted); font-size: .85rem; margin-top: 2rem; }}
+  guess-graph {{ height: 440px; border: 1px solid var(--border); border-radius: 10px; margin: .8rem 0; }}
+  .pdf {{ width: 100%; height: 560px; border: 1px solid var(--border); border-radius: 10px; margin: .8rem 0; }}
+  .ex {{ padding: .9rem 0; border-top: 1px solid var(--border); }}
 </style>
 </head>
 <body>
@@ -179,10 +204,7 @@ Sources and licences: <a href="cookbooks/data/README.md">datasets README</a>. <a
 <ul>
 {cook}
 </ul>
-<h2>Embedding a graph in your own page</h2>
-<p class="sub"><a href="embed/">Who's who in <i>Les Misérables</i></a>: a GUESS graph inside an
-ordinary web page, with names in the text that light up the graph, a camera that follows
-the story, and saved states played back (exportEmbed and guess-view.js).</p>
+{examples}
 <h2>Compared with other tools</h2>
 <p class="sub"><a href="comparison/">Sixteen tasks in GUESS, networkx, igraph, tidygraph, Cypher and Gremlin</a>,
 side by side with line counts.</p>
@@ -205,6 +227,7 @@ def main(which):
         subprocess.run(cmd, check=True, cwd=HERE)
     import runpy
     runpy.run_path(str(HERE.parent / "embed" / "make.py"), run_name="__main__")   # build/embed/
+    runpy.run_path(str(HERE.parent / "tikz" / "make.py"), run_name="__main__")    # build/tikz/
     write_index()
 
 

@@ -51,7 +51,7 @@ def http(url, method="GET", body=None, headers=None):
 
 
 _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "makeFromGraphML"),
-            (".xml", "makeFromGraphML"), (".gml", "makeFromGML"), (".dot", "makeFromDOT"), (".gv", "makeFromDOT"), (".net", "makeFromPajek"), (".paj", "makeFromPajek"),
+            (".xml", "makeFromGraphML"), (".gml", "makeFromGML"), (".dot", "makeFromDOT"), (".gv", "makeFromDOT"), (".mmd", "makeFromMermaid"), (".mermaid", "makeFromMermaid"), (".net", "makeFromPajek"), (".paj", "makeFromPajek"),
             (".dl", "makeFromDL"), (".csv", "makeFromCSV"), (".tsv", "makeFromCSV"),
             (".ttl", "makeFromRDF"), (".nt", "makeFromRDF"), (".n3", "makeFromRDF"), (".rdf", "makeFromRDF"),
             (".owl", "makeFromRDF"),
@@ -90,6 +90,7 @@ def detect_format(text, ext, forced=False):
             else ".gdf" if head.startswith("nodedef") else ".net" if head.startswith("*vertices")
             else ".gml" if re.match(r"(#[^\n]*\n\s*)*(creator\s|version\s|graph\s*\[)", head)
             else ".dot" if re.match(r"(strict\s+)?(di)?graph\b[^{]*\{", head)
+            else ".mmd" if re.match(r"(%%[^\n]*\n\s*)*(---\n.*?\n---\s*)?(flowchart|graph)\s+(tb|td|bt|lr|rl)\b", head, re.S)
             else ".guess" if '"guess-session"' in text[:400]
             else ".sif" if ext in ("", ".txt", ".tab", ".dat") and _looks_like_sif(text)
             else ext if ext in dict(_LOADERS) else ".csv")

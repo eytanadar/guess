@@ -130,6 +130,35 @@ def install(session):
         _load(filename, dot.read_dot, "DOT")
 
     @cmd
+    def makeFromMermaid(filename, layout=True):
+        """makeFromMermaid("chart.mmd") replaces the current graph with a Mermaid
+        flowchart (flowchart/graph TD, LR, ...): node shapes and labels, every link
+        form (-->, ---, -.->, ==>, --o, <-->, with labels), chains and & groups,
+        subgraphs (a `cluster` field, drawn as labelled hulls), style, classDef
+        and class colours. Mermaid has no positions, so the chart is laid out in
+        layers in its own direction (layout=false scatters the nodes instead)."""
+        from . import mermaid
+        from .model import scatter_position
+        with open(filename, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        g.clear()
+        nn, ne, direction, groups = mermaid.read_mermaid(g, text)
+        nodes = g._nodes_list()
+        for n in nodes:
+            n.x, n.y = scatter_position(n._name)
+        if layout and nodes:
+            session.ns["sugiyamaLayout"]()
+            if direction != "TB" and direction != "TD":
+                # the layered layout runs top to bottom; turn it to the chart's direction
+                for n in nodes:
+                    x, y = n.x, n.y
+                    n.x, n.y = {"BT": (x, -y), "LR": (y, x), "RL": (-y, x)}[direction]
+        for title, members in groups.items():
+            session.ns["encircle"](members, "hull").label = title
+        session.scene()
+        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Mermaid {direction})")
+
+    @cmd
     def makeFromDL(filename):
         """Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist1)."""
         _load(filename, formats.read_dl, "DL")
@@ -241,12 +270,25 @@ def install(session):
         """exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
         `width` cm wide, from the node and edge fields: positions, sizes, shapes,
         colours, visible labels, line styles, arrows and arcs (hidden elements are
-        left out). Include it with \\input{fig.tex} after \\usepackage{tikz} and
-        \\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}. Screen-only effects
+        left out). Include it with `\\input{fig.tex}` after `\\usepackage{tikz}` and
+        `\\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
         (bundled edges, hulls) are not drawn; use the SVG export for those.
         Offered as a download."""
         from . import tikz
         _offer(filename, tikz.write_tikz(g, width=float(width)))
+
+    @cmd
+    def exportMermaid(filename="graph.mmd", direction="LR", clusters="cluster"):
+        """exportMermaid("graph.mmd") writes the graph as a Mermaid flowchart, to
+        paste into Markdown (GitHub, GitLab, Notion, Obsidian) or the Mermaid
+        live editor: node labels and shapes, directed (-->) and undirected (---)
+        links with labels, dotted and thick lines, and colours as classDef
+        classes. direction= is TB, BT, LR or RL; nodes are grouped into
+        subgraphs by the field named by clusters= (default `cluster`). Mermaid
+        lays the chart out itself, so positions are not kept. Hidden elements
+        are left out. Offered as a download."""
+        from . import mermaid
+        _offer(filename, mermaid.write_mermaid(g, direction=direction, clusters=clusters))
 
     @cmd
     def exportGraphML(filename):
