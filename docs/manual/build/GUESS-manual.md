@@ -3103,7 +3103,9 @@ matrixGroup(dept == 'dept3')   # one group
 | `exportPDF("g.pdf")`, `exportPS(...)`, `exportEPS(...)` | an image of the view in a PDF / PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
+| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
+| `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
 | `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format) |
 | `exportKML("g.kml")`, `exportSHP("g.zip")` | for Google Earth, and point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields |
 | `saveSession("s.guess")` | everything: graph, fields, states, styles, legends, hulls, view, slides |
@@ -3153,6 +3155,70 @@ fields out; `hidden=true` includes hidden nodes and edges.
 
 ```python
 exportHTML("organisation.html", title="Who works with whom")
+```
+
+The page needs no Python, but it can still do more than show one picture:
+
+- **Legend entries** hide and show their colour when clicked (make a legend
+  first, for example with `Legend()` and `add`).
+- **Sliders:** `sliders=["degree", "weight"]` adds a slider for each number
+  field that hides the nodes or edges below it.
+- **States, played back:** save states as you go and the page animates between
+  them, moving nodes and changing colours, sizes and which elements are
+  visible. There are Previous and Next buttons, Play and a slider.
+  `states=true` uses every saved state.
+
+```python
+saveState("before")
+v1.color = red
+v2.visible = false
+saveState("after")
+loadState("before")
+exportHTML("lesion.html", states=["before", "after"], sliders=["degree"])
+```
+
+The page only replays what was saved; it can't run a layout or a command. The
+slider values come from the graph as it is when you export, not from each state.
+
+**In your own page.** `exportEmbed("graph.json")` writes the same viewer as
+`guess-view.js`, plus the data as JSON, for pages with text around the graph
+or several graphs:
+
+```html
+<script src="guess-view.js"></script>
+<guess-graph src="graph.json" style="height:500px"></guess-graph>
+```
+
+The page must come from a web server: browsers don't fetch the JSON for a page
+opened from disk. `exportEmbed` takes the same `title=`, `states=`, `sliders=`,
+`hidden=` and `fields=` options. In an embedded graph the mouse wheel scrolls
+the page until the reader clicks the graph. The page's own script can drive it:
+
+| call | does |
+|---|---|
+| `el.select("bob")` | selects a node, as a click does, and flies to it and its neighbours |
+| `el.highlight(["bob", "alice"])` | lights up these nodes and dims the rest (`null` clears) |
+| `el.zoomTo(["bob", "alice"])` | centres and zooms on one node or several, animated |
+| `el.fit()` | shows the whole graph |
+| `el.camera` | where the camera is: `{x, y, zoom}`, the graph point at the centre and the zoom |
+| `el.setCamera({zoom: 2})` | moves the camera; `x`, `y` and `zoom` left out stay as they are |
+| `el.showState(2)` or `el.showState("after")` | plays a saved state |
+
+Camera moves take 600 ms; pass the time as a last argument (0 jumps). The element
+also fires `nodehover` and `nodeselect` events, whose `event.detail` has the node's
+`name`, `label` and `fields` (or is `null`). The manual's web site has a worked
+example, *Who's who in Les Misérables* (`embed/`), built by `docs/embed/make.py`.
+For example, to highlight a node when the reader hovers over its name in the text:
+
+```html
+<span data-node="bob">Bob</span> ...
+<script>
+  const g = document.querySelector("guess-graph");
+  document.querySelectorAll("[data-node]").forEach(s => {
+    s.onmouseenter = () => g.highlight(s.dataset.node);
+    s.onmouseleave = () => g.highlight(null);
+  });
+</script>
 ```
 
 `history()` lists every command you've run this session. `log("work.py")`
@@ -6049,6 +6115,16 @@ A text field is numbered 1, 2, ... in sorted order. Offered as a download.
 exportPartition(cluster) writes a node field as a Pajek partition
 (cluster.clu), in the vertex order exportPajek uses. A text field is
 numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
+
+### `exportTikZ(filename='graph.tex', width=8)`
+
+exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
+`width` cm wide, from the node and edge fields: positions, sizes, shapes,
+colours, visible labels, line styles, arrows and arcs (hidden elements are
+left out). Include it with \input{fig.tex} after \usepackage{tikz} and
+\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}. Screen-only effects
+(bundled edges, hulls) are not drawn; use the SVG export for those.
+Offered as a download.
 
 ### `exportVector(field, filename=None)`
 
@@ -11041,15 +11117,32 @@ returns the rows as a list of {variable: value} dicts.
 
 ## Standalone web pages (exportHTML)
 
-### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True)`
+### `exportEmbed(filename='graph.json', title=None, hidden=False, fields=True, states=None, sliders=None, script=True)`
+
+exportEmbed("graph.json") writes the graph for embedding in your own
+web page: the data as JSON and, next to it, guess-view.js (script=false
+skips the script when you already have it). In the page:
+    <script src="guess-view.js"></script>
+    <guess-graph src="graph.json" style="height:500px"></guess-graph>
+The element does everything exportHTML's page does (title=, states=,
+sliders=, hidden=, fields= work the same way), and several can share a
+page. From the page's own script: el.select("bob"), el.highlight(["bob",
+"alice"]) (null clears), el.showState(2), el.fit().
+
+### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None)`
 
 exportHTML("graph.html") writes the graph as one self-contained web
 page: open it in any browser, from disk or a web server, with nothing
 else to install. It shows the graph as drawn here (colours, sizes,
 shapes, labels, legends, images) and lets the reader pan and zoom,
-search by name, hover for a node's fields and click to see its
-neighbours. hidden=true includes hidden nodes and edges; fields=false
-leaves the data fields out (a smaller, more private page).
+search by name, hover for a node's fields, click to see its neighbours
+and click a legend entry to hide or show that colour.
+states=[1999, 2000] (or states=true for every saved state) adds a player
+that animates between states saved with saveState: positions, sizes,
+colours and which elements are visible. sliders=["degree", "weight"]
+adds a slider per number field that hides nodes or edges below it.
+hidden=true includes hidden nodes and edges; fields=false leaves the
+data fields out (a smaller, more private page).
 
 ## Live graph streams (Gephi streaming protocol)
 

@@ -182,7 +182,10 @@ def install(session):
         The element does everything exportHTML's page does (title=, states=,
         sliders=, hidden=, fields= work the same way), and several can share a
         page. From the page's own script: el.select("bob"), el.highlight(["bob",
-        "alice"]) (null clears), el.showState(2), el.fit()."""
+        "alice"]) (null clears), el.zoomTo(["bob", "alice"]) (centre and zoom on
+        them), el.fit(), el.camera / el.setCamera({x, y, zoom}), el.showState(2);
+        the element fires "nodeselect" and "nodehover" events (event.detail has
+        the node's name, label and fields, or is null)."""
         filename = str(filename)
         _write_and_offer(session, filename, _blob(_data(title, hidden, fields, states, sliders)))
         if script:
@@ -234,14 +237,15 @@ button { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .tip { pointer-events: none; max-width: 320px; display: none; z-index: 2; }
 .info { right: 12px; top: 60px; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 140px); overflow: auto; display: none; }
 .side { left: 12px; bottom: 12px; max-height: 45%; max-width: 45%; overflow: auto; display: none; }
-.states { left: 50%; bottom: 12px; transform: translateX(-50%); display: none; align-items: center; gap: 6px; white-space: nowrap; }
-.states input { width: min(240px, 30vw); }
+.states { left: 12px; right: 12px; bottom: 12px; display: none; align-items: center; gap: 6px; white-space: nowrap; }
+.states input { flex: 1; min-width: 60px; }
+.states span { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .t { font-weight: 600; margin-bottom: 4px; }
 .row { display: flex; gap: 6px; } .row b { font-weight: 500; color: var(--muted); }
 .sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 .le { cursor: pointer; user-select: none; } .le.off { opacity: .4; text-decoration: line-through; }
 .sl { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; margin-top: 4px; }
-.sl b { font-weight: 500; color: var(--muted); } .sl span { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.sl b { font-weight: 500; color: var(--muted); white-space: nowrap; } .sl span { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .legend + .sliders:not(:empty) { margin-top: 8px; }
 .info a { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); }
 .foot { position: absolute; right: 12px; bottom: 10px; font-size: 11px; color: var(--muted); pointer-events: none; }
@@ -290,15 +294,34 @@ function mount(host, root, D) {
     dpr = window.devicePixelRatio || 1; W = host.clientWidth; H = host.clientHeight;
     cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); draw();
   }
-  function fit(list) {
+  /** The view that shows these nodes (all shown nodes when none are given). */
+  function frame(list) {
     const ns = list && list.length ? list : D.nodes.filter(shown);
-    if (!ns.length || !W) return;
+    if (!ns.length || !W) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const n of ns) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h); }
-    const pad = Math.min(60, W / 8, H / 8), k = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad) / Math.max(y1 - y0, 1), list && list.length < 3 ? 4 : 50);
-    view = { k, x: W / 2 - k * (x0 + x1) / 2, y: H / 2 - k * (y0 + y1) / 2 };
-    draw();
+    // keep clear of the search bar at the top and the state player at the bottom
+    const pad = Math.min(40, W / 10, H / 10), top = Math.min(56, H / 6), bot = (D.states || []).length ? Math.min(64, H / 6) : 0;
+    const k = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad - top - bot) / Math.max(y1 - y0, 1), list && list.length < 3 ? 4 : 50);
+    return { k, x: W / 2 - k * (x0 + x1) / 2, y: (H + top - bot) / 2 - k * (y0 + y1) / 2 };
   }
+  // camera moves glide: the graph point at the centre moves in a line while the zoom changes geometrically
+  let camAnim = 0;
+  function moveTo(target, ms = 0) {
+    cancelAnimationFrame(camAnim);
+    if (!target) return;
+    if (!(ms > 0) || !W) { view = target; draw(); return; }
+    const from = { ...view }, t0 = performance.now();
+    const c0 = [(W / 2 - from.x) / from.k, (H / 2 - from.y) / from.k], c1 = [(W / 2 - target.x) / target.k, (H / 2 - target.y) / target.k];
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), u = t * t * (3 - 2 * t);
+      const k = from.k * Math.pow(target.k / from.k, u), cx = lerp(c0[0], c1[0], u), cy = lerp(c0[1], c1[1], u);
+      view = { k, x: W / 2 - k * cx, y: H / 2 - k * cy }; draw();
+      if (t < 1) camAnim = requestAnimationFrame(step);
+    };
+    camAnim = requestAnimationFrame(step);
+  }
+  const fit = (list, ms = 0) => moveTo(frame(list), ms);
   const sx = x => x * view.k + view.x, sy = y => y * view.k + view.y;
   function poly(n) {
     const { x, y, w, h } = n, cx = x + w / 2, cy = y + h / 2, s = n.s;
@@ -421,16 +444,20 @@ function mount(host, root, D) {
     info.style.display = "block";
   }
   info.addEventListener("click", ev => { const a = ev.target.closest("a[data-i]"); if (a) select(byId.get(Number(a.dataset.i)), true); });
+  const about = n => n ? { name: n.name, label: n.l, fields: n.f || {} } : null;
+  const tell = (type, n) => host.dispatchEvent(new CustomEvent(type, { detail: about(n) }));
   function select(n, zoom) {
+    const was = focus;
     focus = n ? n.i : null; showInfo(n);
-    if (n && zoom) { const nb = [n, ...(adj.get(n.i) || []).filter(edgeShown).map(e => byId.get(e.s === n.i ? e.t : e.s))]; fit(nb); } else draw();
+    if (n && zoom) { const nb = [n, ...(adj.get(n.i) || []).filter(edgeShown).map(e => byId.get(e.s === n.i ? e.t : e.s))]; fit(nb, 500); } else draw();
+    if (focus !== was) tell("nodeselect", n);
   }
   // pan, zoom, hover, click (coordinates relative to the element)
   const at = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   let drag = null, moved = false;
   const pointers = new Map();
   cv.addEventListener("pointerdown", ev => {
-    host.focus({ preventScroll: true });
+    host.focus({ preventScroll: true }); cancelAnimationFrame(camAnim);
     cv.setPointerCapture(ev.pointerId); pointers.set(ev.pointerId, at(ev)); const [x, y] = at(ev);
     drag = { x, y, vx: view.x, vy: view.y }; moved = false;
   });
@@ -453,7 +480,7 @@ function mount(host, root, D) {
       return;
     }
     const n = hit(mx, my);
-    if ((n ? n.i : null) !== hover) { hover = n ? n.i : null; draw(); }
+    if ((n ? n.i : null) !== hover) { hover = n ? n.i : null; draw(); tell("nodehover", n); }
     if (n) {
       tip.innerHTML = `<div class="t">${esc(n.l || n.name)}</div>${fieldRows(n.f)}`;
       tip.style.display = "block";
@@ -467,8 +494,9 @@ function mount(host, root, D) {
     if (!moved && drag) select(hit(...at(ev)), false);
     drag = null;
   });
-  cv.addEventListener("pointerleave", () => { if (hover != null) { hover = null; draw(); } tip.style.display = "none"; });
+  cv.addEventListener("pointerleave", () => { if (hover != null) { hover = null; draw(); tell("nodehover", null); } tip.style.display = "none"; });
   function zoomAt(mx, my, f) {
+    cancelAnimationFrame(camAnim);
     const k = Math.max(1e-4, Math.min(1e4, view.k * f));
     view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k; draw();
   }
@@ -478,8 +506,8 @@ function mount(host, root, D) {
     ev.preventDefault(); const [mx, my] = at(ev); zoomAt(mx, my, Math.exp(-ev.deltaY * (ev.ctrlKey ? .01 : .0015)));
   }, { passive: false });
   if (!full) $(".foot").textContent = "Drag to pan \u00b7 click, then wheel to zoom \u00b7 click a node";
-  cv.addEventListener("dblclick", () => fit());
-  $(".fit").onclick = () => { select(null); fit(); };
+  cv.addEventListener("dblclick", () => fit(null, 400));
+  $(".fit").onclick = () => { select(null); fit(null, 400); };
   if (host._onkey) host.removeEventListener("keydown", host._onkey);
   host._onkey = ev => { if (ev.key === "Escape") select(null); };
   host.addEventListener("keydown", host._onkey);
@@ -487,6 +515,7 @@ function mount(host, root, D) {
   const names = $("datalist"), q = $("input[type=search]");
   const labelOf = n => String(n.l || n.name);
   if (D.nodes.length <= 5000) names.innerHTML = D.nodes.map(n => `<option value="${esc(labelOf(n))}">`).join("");
+  const nodesOf = names => (names == null ? [] : Array.isArray(names) ? names : [names]).map(x => byId.get(x) || find(x)).filter(Boolean);
   const find = t => { t = String(t).trim().toLowerCase(); return t ? D.nodes.find(m => labelOf(m).toLowerCase() === t || String(m.name).toLowerCase() === t) || D.nodes.find(m => labelOf(m).toLowerCase().includes(t)) : null; };
   q.addEventListener("change", () => { const n = find(q.value); if (n) select(n, true); });
 
@@ -541,6 +570,7 @@ function mount(host, root, D) {
     st.innerHTML = `<button class="prev" aria-label="Previous state">\u25c0</button><button class="play">Play</button><button class="next" aria-label="Next state">\u25b6</button>` +
       `<input type="range" min="0" max="${S.length - 1}" step="1" value="0" aria-label="State"><span></span>`;
     st.style.display = "flex";
+    side.style.bottom = "62px"; $(".foot").style.display = "none";      // the player takes the bottom row
     st.querySelector(".prev").onclick = () => { stop(); showState(at_ - 1); };
     st.querySelector(".next").onclick = () => { stop(); showState(at_ + 1); };
     st.querySelector("input").oninput = ev => { stop(); showState(+ev.target.value, 250); };
@@ -567,7 +597,13 @@ function mount(host, root, D) {
       draw();
     },
     showState: (i, ms) => showState(typeof i === "number" ? i : S.findIndex(s => s.name === String(i)), ms),
-    fit: () => fit(),
+    fit: (ms = 600) => fit(null, ms),
+    zoomTo: (names, ms = 600) => { const ns = nodesOf(names); if (ns.length) fit(ns, ms); },
+    camera: () => { const k = view.k; return { x: (W / 2 - view.x) / k, y: (H / 2 - view.y) / k, zoom: k }; },
+    setCamera: (c, ms = 600) => {
+      const k = c.zoom ?? view.k, x = c.x ?? (W / 2 - view.x) / view.k, y = c.y ?? (H / 2 - view.y) / view.k;
+      moveTo({ k, x: W / 2 - k * x, y: H / 2 - k * y }, ms);
+    },
   };
 }
 
@@ -601,7 +637,14 @@ class GuessGraph extends HTMLElement {
   select(name) { this._api?.select(name); }
   highlight(names) { this._api?.highlight(names); }
   showState(i, ms) { this._api?.showState(i, ms); }
-  fit() { this._api?.fit(); }
+  /** Show the whole graph (animated over ms). */
+  fit(ms) { this._api?.fit(ms); }
+  /** Centre and zoom on one node or several (names or labels). */
+  zoomTo(names, ms) { this._api?.zoomTo(names, ms); }
+  /** {x, y, zoom}: the graph point at the centre and screen pixels per graph unit. */
+  get camera() { return this._api?.camera() ?? null; }
+  /** Move the camera; any of x, y, zoom left out stays as it is. */
+  setCamera(c, ms) { this._api?.setCamera(c || {}, ms); }
 }
 customElements.define("guess-graph", GuessGraph);
 })();

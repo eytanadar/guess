@@ -64,7 +64,39 @@ test("exportEmbed: <guess-graph src> in another page", async ({ page, context })
   });
   await p.goto("http://embed.test/index.html");
   await expect(p.locator("guess-graph h1")).toHaveText("Embedded");
+  const picked = p.evaluate(() => new Promise((ok) =>
+    document.querySelector("guess-graph")!.addEventListener("nodeselect", (e: any) => ok(e.detail.name), { once: true })));
   await p.evaluate(() => (document.querySelector("guess-graph") as any).select("v1"));
   await expect(p.locator("guess-graph .info")).toBeVisible();
+  expect(await picked).toBe("v1");
+
+  // the camera: zoomTo centres on a node, setCamera moves and zooms, 0 ms jumps
+  const cam = () => p.evaluate(() => (document.querySelector("guess-graph") as any).camera);
+  const v1 = await p.evaluate(() => (document.querySelector("guess-graph") as any).data.nodes.find((n: any) => n.name === "v1"));
+  await p.evaluate(() => (document.querySelector("guess-graph") as any).zoomTo("v1", 0));
+  let c = await cam();
+  expect(c.x).toBeCloseTo(v1.x + v1.w / 2, 0);
+  await p.evaluate(() => (document.querySelector("guess-graph") as any).setCamera({ x: 10, y: 20, zoom: 3 }, 0));
+  c = await cam();
+  expect([c.x, c.y, c.zoom].map((v) => Math.round(v))).toEqual([10, 20, 3]);
+  await p.evaluate(() => (document.querySelector("guess-graph") as any).setCamera({ zoom: 6 }));
+  await expect.poll(async () => (await cam()).zoom).toBeCloseTo(6);
+  c = await cam();
+  expect([Math.round(c.x), Math.round(c.y)]).toEqual([10, 20]);
+  expect(errors).toEqual([]);
+});
+
+test("the manual's embedding example runs", async ({ page }) => {
+  // docs/embed/make.py builds it into docs/manual/build/embed; the dev server serves it
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/manuals/embed/");
+  await expect(page.locator("guess-graph h1")).toHaveText("Les Misérables");
+  await page.locator(".who[data-node=Javert]").first().hover();
+  await expect.poll(() => page.evaluate(() => (document.querySelector("guess-graph") as any).data.nodes.length)).toBe(77);
+  await page.locator("#play").scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => (document.querySelector("guess-graph") as any).camera.zoom);
+  await page.locator("#in").click();
+  await expect.poll(() => page.evaluate(() => (document.querySelector("guess-graph") as any).camera.zoom)).toBeGreaterThan(before * 1.5);
   expect(errors).toEqual([]);
 });

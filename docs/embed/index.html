@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embedding GUESS: Les Misérables</title>
+<style>
+  :root { --text: #1d1f23; --muted: #5b616b; --bg: #fff; --soft: #f4f5f7; --border: #dfe2e6; --link: #1f4e8c; --hl: #c2185b; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #e4e6ea; --muted: #a0a6b0; --bg: #17181b; --soft: #212328; --border: #3a3d44; --link: #8ab4f8; --hl: #ff8ab4; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 "Iowan Old Style", Georgia, serif; }
+  header { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.25rem 0; }
+  h1 { font: 700 2.1rem/1.2 "Avenir Next", "Helvetica Neue", system-ui, sans-serif; margin: 0; }
+  h2 { font: 600 1.25rem/1.3 "Avenir Next", "Helvetica Neue", system-ui, sans-serif; margin: 0 0 .5rem; }
+  .sub { color: var(--muted); margin: .3rem 0 0; }
+  main { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem 4rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 2rem; }
+  .story section { min-height: 70vh; padding: 2rem 0; border-bottom: 1px solid var(--border); opacity: .45; transition: opacity .3s; }
+  .story section.active { opacity: 1; }
+  .story section:last-child { border-bottom: 0; min-height: auto; }
+  .stage { position: sticky; top: 1rem; height: calc(100vh - 2rem); display: flex; flex-direction: column; gap: .6rem; padding-top: 1rem; }
+  guess-graph { flex: 1; height: auto; border: 1px solid var(--border); border-radius: 10px; }
+  .card { font: 14px/1.45 system-ui, sans-serif; background: var(--soft); border-radius: 10px; padding: .6rem .8rem; min-height: 3.6rem; }
+  .card b { font-size: 15px; }
+  .card .muted { color: var(--muted); }
+  .who { color: var(--hl); font-weight: 600; cursor: pointer; border-bottom: 1px dotted currentColor; }
+  button { font: 14px system-ui, sans-serif; color: var(--text); background: var(--soft); border: 1px solid var(--border); border-radius: 8px; padding: .35rem .7rem; cursor: pointer; margin: .15rem .2rem .15rem 0; }
+  button:hover { border-color: var(--hl); }
+  code, pre { font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  pre { background: var(--soft); padding: .8rem; border-radius: 8px; overflow-x: auto; }
+  .readout { font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+  a { color: var(--link); }
+  @media (max-width: 52rem) {
+    main { grid-template-columns: 1fr; }
+    .stage { order: -1; height: 55vh; top: 0; background: var(--bg); z-index: 1; padding: .5rem 0; }
+    .card { display: none; }
+    .story section { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Who's who in <i>Les Misérables</i></h1>
+  <p class="sub">An example of a GUESS graph embedded in a web page: no Python, just
+  <code>guess-view.js</code>, the JSON that <code>exportEmbed</code> writes and a few lines of script.</p>
+</header>
+<main>
+  <div class="story">
+    <section data-state="0">
+      <h2>The whole cast</h2>
+      <p>Each dot is a character; two are linked when they appear in the same
+      chapter, more often for thicker links. The colours are communities found by
+      <code>louvainClusters()</code>, and dot size is how many others a character meets.</p>
+      <p>Names in the text are linked to the graph: hover over
+      <span class="who" data-node="Javert">Javert</span> or
+      <span class="who" data-node="Cosette">Cosette</span> to light them up, and click one
+      to fly to it. Scroll on, and the graph follows the story.</p>
+    </section>
+    <section data-focus="Valjean" data-state="0">
+      <h2>Valjean at the centre</h2>
+      <p><span class="who" data-node="Valjean">Jean Valjean</span> meets 36 other characters,
+      more than anyone else. The camera centres on him with <code>el.zoomTo("Valjean")</code>.</p>
+    </section>
+    <section data-focus="Enjolras,Combeferre,Courfeyrac,Prouvaire,Feuilly,Bahorel,Bossuet,Joly,Grantaire,Mabeuf,Gavroche,Marius" data-state="0">
+      <h2>The students at the barricade</h2>
+      <p><span class="who" data-node="Enjolras">Enjolras</span> and the Friends of the ABC form
+      the tightest knot in the book: nearly everyone here has met everyone else.
+      <code>el.zoomTo([...])</code> frames a whole group, and
+      <code>el.highlight([...])</code> dims everyone else.</p>
+    </section>
+    <section data-focus="Thenardier,MmeThenardier,Eponine,Anzelma,Gueulemer,Babet,Claquesous,Montparnasse,Brujon,Boulatruelle" data-state="0">
+      <h2>The Thénardiers and their gang</h2>
+      <p><span class="who" data-node="Thenardier">Thénardier</span> links the innkeeper's family
+      to the Patron-Minette gang. Click any of them in the graph to see their neighbours.</p>
+    </section>
+    <section data-focus="Fantine,Tholomyes,Listolier,Fameuil,Blacheville,Favourite,Dahlia,Zephine" data-state="0">
+      <h2>Fantine's Paris</h2>
+      <p>A small world of its own: <span class="who" data-node="Fantine">Fantine</span>,
+      <span class="who" data-node="Tholomyes">Tholomyès</span> and their friends, joined to
+      the rest of the book almost only through Fantine.</p>
+    </section>
+    <section data-state="1">
+      <h2>Take Valjean out</h2>
+      <p>The graph holds three saved states, made with <code>saveState</code> in GUESS.
+      This one hides Valjean, and <code>el.showState(1)</code> animates the change.
+      Several minor characters lose their only connection to the story.</p>
+    </section>
+    <section data-state="2">
+      <h2>…and the five busiest</h2>
+      <p>Without its five best-connected characters the book falls apart into
+      separate stories. The player under the graph steps through the same states.</p>
+    </section>
+    <section data-state="0" id="play">
+      <h2>Your turn</h2>
+      <p>Everything in the graph works on its own: search, drag to pan, scroll to zoom
+      once you've clicked it, click a legend entry to hide a community, and use the
+      sliders to hide the characters (or links) below a threshold.</p>
+      <p>The camera is yours too:</p>
+      <p><button id="in">Zoom in</button><button id="out">Zoom out</button><button id="save">Save this view</button><button id="back" disabled>Back to saved view</button><button id="all">Whole cast</button></p>
+      <p class="readout" id="cam"></p>
+      <h2>How this page is made</h2>
+      <p>In GUESS:</p>
+<pre>louvainClusters()
+colorize(louvain_class)
+saveState("Everyone")
+Valjean.visible = false
+saveState("Without Valjean")
+loadState("Everyone")
+exportEmbed("lesmis.json", states=true,
+            sliders=["totaldegree", "weight"])</pre>
+      <p>In the page:</p>
+<pre>&lt;script src="guess-view.js"&gt;&lt;/script&gt;
+&lt;guess-graph src="lesmis.json"&gt;&lt;/guess-graph&gt;
+&lt;script&gt;
+  const g = document.querySelector("guess-graph");
+  g.zoomTo(["Enjolras", "Combeferre"]);
+  g.highlight("Valjean");
+  g.showState("Without Valjean");
+  g.setCamera({ zoom: g.camera.zoom * 2 });
+  g.addEventListener("nodeselect", e =&gt; console.log(e.detail));
+&lt;/script&gt;</pre>
+      <p>See <i>A page anyone can open</i> in the <a href="../GUESS-manual.html">GUESS manual</a>.</p>
+    </section>
+  </div>
+  <div class="stage">
+    <guess-graph src="lesmis.json"></guess-graph>
+    <div class="card" id="card" aria-live="polite"><span class="muted">Hover over or click a character.</span></div>
+  </div>
+</main>
+<script src="guess-view.js"></script>
+<script>
+const g = document.querySelector("guess-graph");
+const names = s => (s || "").split(",").filter(Boolean);
+let active = null, card = document.getElementById("card");
+
+// the character card follows the graph's events
+function community(name) {
+  const n = g.data.nodes.find(m => m.name === name);
+  const e = g.data.legends.flatMap(l => l.entries).find(x => x.c === n.c);
+  return e ? e.t : "";
+}
+function showCard(d, verb) {
+  if (!d) { card.innerHTML = '<span class="muted">Hover over or click a character.</span>'; return; }
+  card.innerHTML = `<b>${d.name}</b> <span class="muted">${verb}</span><br>` +
+    `Meets ${d.fields.totaldegree} characters · ${community(d.name)}`;
+}
+let picked = null;
+g.addEventListener("nodehover", e => showCard(e.detail || picked, e.detail ? "" : "(selected)"));
+g.addEventListener("nodeselect", e => { picked = e.detail; showCard(picked, "(selected)"); });
+
+// names in the text: hover to highlight, click to fly there
+document.querySelectorAll(".who").forEach(w => {
+  w.addEventListener("mouseenter", () => g.highlight(names(w.dataset.node)));
+  w.addEventListener("mouseleave", () => g.highlight(active ? names(active.dataset.focus) : null));
+  w.addEventListener("click", () => g.select(w.dataset.node));
+});
+
+// scrollytelling: the section in the middle of the window moves the camera and picks the state
+function enter(sec) {
+  if (sec === active) return;
+  active = sec;
+  document.querySelectorAll(".story section").forEach(s => s.classList.toggle("active", s === sec));
+  const focus = names(sec.dataset.focus);
+  g.select(null);
+  g.showState(Number(sec.dataset.state || 0));
+  g.highlight(focus.length ? focus : null);
+  if (focus.length) g.zoomTo(focus, 900); else g.fit(900);
+}
+g.addEventListener("load", () => {
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && enter(e.target)),
+                                      { rootMargin: "-45% 0px -45% 0px" });
+  document.querySelectorAll(".story section").forEach(s => io.observe(s));
+});
+
+// the camera playground
+let saved = null;
+const cam = document.getElementById("cam");
+document.getElementById("in").onclick = () => g.setCamera({ zoom: g.camera.zoom * 1.6 });
+document.getElementById("out").onclick = () => g.setCamera({ zoom: g.camera.zoom / 1.6 });
+document.getElementById("all").onclick = () => g.fit();
+document.getElementById("save").onclick = () => { saved = g.camera; document.getElementById("back").disabled = false; };
+document.getElementById("back").onclick = () => saved && g.setCamera(saved, 900);
+setInterval(() => {
+  const c = g.camera;
+  if (c) cam.textContent = `camera: x ${c.x.toFixed(0)}, y ${c.y.toFixed(0)}, zoom ${c.zoom.toFixed(2)}`;
+}, 200);
+</script>
+</body>
+</html>

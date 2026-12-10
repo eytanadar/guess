@@ -3193,9 +3193,22 @@ The page must come from a web server: browsers don't fetch the JSON for a page
 opened from disk. `exportEmbed` takes the same `title=`, `states=`, `sliders=`,
 `hidden=` and `fields=` options. In an embedded graph the mouse wheel scrolls
 the page until the reader clicks the graph. The page's own script can drive it:
-`el.select("bob")`, `el.highlight(["bob", "alice"])` (`null` clears),
-`el.showState(2)` and `el.fit()`. For example, to highlight a node when the
-reader hovers over its name in the text:
+
+| call | does |
+|---|---|
+| `el.select("bob")` | selects a node, as a click does, and flies to it and its neighbours |
+| `el.highlight(["bob", "alice"])` | lights up these nodes and dims the rest (`null` clears) |
+| `el.zoomTo(["bob", "alice"])` | centres and zooms on one node or several, animated |
+| `el.fit()` | shows the whole graph |
+| `el.camera` | where the camera is: `{x, y, zoom}`, the graph point at the centre and the zoom |
+| `el.setCamera({zoom: 2})` | moves the camera; `x`, `y` and `zoom` left out stay as they are |
+| `el.showState(2)` or `el.showState("after")` | plays a saved state |
+
+Camera moves take 600 ms; pass the time as a last argument (0 jumps). The element
+also fires `nodehover` and `nodeselect` events, whose `event.detail` has the node's
+`name`, `label` and `fields` (or is `null`). The manual's web site has a worked
+example, *Who's who in Les Misérables* (`embed/`), built by `docs/embed/make.py`.
+For example, to highlight a node when the reader hovers over its name in the text:
 
 ```html
 <span data-node="bob">Bob</span> ...

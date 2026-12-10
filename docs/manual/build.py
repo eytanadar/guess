@@ -5,7 +5,8 @@ EPUB and Word, with pandoc.
     python3 docs/manual/build.py pdf html     # some
 
 Output goes to docs/manual/build/, with an index.html that links the formats
-(the deploy scripts copy it all to manuals/ on the site). The colour table (Appendix A) comes from
+(the deploy scripts copy it all to manuals/ on the site), and the embedding
+example in build/embed/ (docs/embed/make.py). The colour table (Appendix A) comes from
 py/guess/colors.py and the command reference (Appendix D) from docs/API.md
 (regenerate that with py/tools/gen_api_docs.py), so both follow the code.
 
@@ -178,6 +179,10 @@ Sources and licences: <a href="cookbooks/data/README.md">datasets README</a>. <a
 <ul>
 {cook}
 </ul>
+<h2>Embedding a graph in your own page</h2>
+<p class="sub"><a href="embed/">Who's who in <i>Les Misérables</i></a>: a GUESS graph inside an
+ordinary web page, with names in the text that light up the graph, a camera that follows
+the story, and saved states played back (exportEmbed and guess-view.js).</p>
 <h2>Compared with other tools</h2>
 <p class="sub"><a href="comparison/">Sixteen tasks in GUESS, networkx, igraph, tidygraph, Cypher and Gremlin</a>,
 side by side with line counts.</p>
@@ -198,6 +203,8 @@ def main(which):
         cmd = ["pandoc", str(full), "-o", str(out), *COMMON, *FORMATS[fmt], *extra]
         print(f"  {out.relative_to(ROOT)}")
         subprocess.run(cmd, check=True, cwd=HERE)
+    import runpy
+    runpy.run_path(str(HERE.parent / "embed" / "make.py"), run_name="__main__")   # build/embed/
     write_index()
 
 

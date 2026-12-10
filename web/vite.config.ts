@@ -12,6 +12,7 @@ const COOKBOOK_DIR = join(import.meta.dirname, "..", "cookbooks", "build");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".pdf": "application/pdf", ".epub": "application/epub+zip",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".js": "text/javascript; charset=utf-8", ".json": "application/json",
 };
 const manuals = (): Plugin => ({
   name: "guess-manuals",
@@ -44,7 +45,7 @@ const manuals = (): Plugin => ({
         dir = COOKBOOK_DIR;
         path = path.slice("/cookbooks".length) || "/";
       }
-      const rel = normalize(path === "/" ? "/index.html" : path).replace(/^([/\\]|\.\.)+/, "");
+      const rel = normalize(path.endsWith("/") ? path + "index.html" : path).replace(/^([/\\]|\.\.)+/, "");
       const file = join(dir, rel);
       if (!file.startsWith(dir) || !existsSync(file) || !statSync(file).isFile()) return next();
       res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
