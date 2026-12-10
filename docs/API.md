@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (323)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (324)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1134,6 +1134,16 @@ A text field is numbered 1, 2, ... in sorted order. Offered as a download.
 exportPartition(cluster) writes a node field as a Pajek partition
 (cluster.clu), in the vertex order exportPajek uses. A text field is
 numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
+
+### `exportTikZ(filename='graph.tex', width=8)`
+
+exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
+`width` cm wide, from the node and edge fields: positions, sizes, shapes,
+colours, visible labels, line styles, arrows and arcs (hidden elements are
+left out). Include it with \input{fig.tex} after \usepackage{tikz} and
+\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}. Screen-only effects
+(bundled edges, hulls) are not drawn; use the SVG export for those.
+Offered as a download.
 
 ### `exportVector(field, filename=None)`
 

@@ -237,6 +237,18 @@ def install(session):
         session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
 
     @cmd
+    def exportTikZ(filename="graph.tex", width=8):
+        """exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
+        `width` cm wide, from the node and edge fields: positions, sizes, shapes,
+        colours, visible labels, line styles, arrows and arcs (hidden elements are
+        left out). Include it with \\input{fig.tex} after \\usepackage{tikz} and
+        \\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}. Screen-only effects
+        (bundled edges, hulls) are not drawn; use the SVG export for those.
+        Offered as a download."""
+        from . import tikz
+        _offer(filename, tikz.write_tikz(g, width=float(width)))
+
+    @cmd
     def exportGraphML(filename):
         """Write the graph as GraphML (offered as a download in the browser)."""
         text = formats.write_graphml(g)
