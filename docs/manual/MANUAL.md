@@ -3105,6 +3105,7 @@ matrixGroup(dept == 'dept3')   # one group
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
 | `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
+| `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
 | `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format) |
 | `exportKML("g.kml")`, `exportSHP("g.zip")` | for Google Earth, and point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields |
 | `saveSession("s.guess")` | everything: graph, fields, states, styles, legends, hulls, view, slides |
@@ -3154,6 +3155,57 @@ fields out; `hidden=true` includes hidden nodes and edges.
 
 ```python
 exportHTML("organisation.html", title="Who works with whom")
+```
+
+The page needs no Python, but it can still do more than show one picture:
+
+- **Legend entries** hide and show their colour when clicked (make a legend
+  first, for example with `Legend()` and `add`).
+- **Sliders:** `sliders=["degree", "weight"]` adds a slider for each number
+  field that hides the nodes or edges below it.
+- **States, played back:** save states as you go and the page animates between
+  them, moving nodes and changing colours, sizes and which elements are
+  visible. There are Previous and Next buttons, Play and a slider.
+  `states=true` uses every saved state.
+
+```python
+saveState("before")
+v1.color = red
+v2.visible = false
+saveState("after")
+loadState("before")
+exportHTML("lesion.html", states=["before", "after"], sliders=["degree"])
+```
+
+The page only replays what was saved; it can't run a layout or a command. The
+slider values come from the graph as it is when you export, not from each state.
+
+**In your own page.** `exportEmbed("graph.json")` writes the same viewer as
+`guess-view.js`, plus the data as JSON, for pages with text around the graph
+or several graphs:
+
+```html
+<script src="guess-view.js"></script>
+<guess-graph src="graph.json" style="height:500px"></guess-graph>
+```
+
+The page must come from a web server: browsers don't fetch the JSON for a page
+opened from disk. `exportEmbed` takes the same `title=`, `states=`, `sliders=`,
+`hidden=` and `fields=` options. In an embedded graph the mouse wheel scrolls
+the page until the reader clicks the graph. The page's own script can drive it:
+`el.select("bob")`, `el.highlight(["bob", "alice"])` (`null` clears),
+`el.showState(2)` and `el.fit()`. For example, to highlight a node when the
+reader hovers over its name in the text:
+
+```html
+<span data-node="bob">Bob</span> ...
+<script>
+  const g = document.querySelector("guess-graph");
+  document.querySelectorAll("[data-node]").forEach(s => {
+    s.onmouseenter = () => g.highlight(s.dataset.node);
+    s.onmouseleave = () => g.highlight(null);
+  });
+</script>
 ```
 
 `history()` lists every command you've run this session. `log("work.py")`

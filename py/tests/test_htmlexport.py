@@ -33,3 +33,37 @@ def test_export_html_hidden_and_fields(s, tmp_path):
     assert all(n["name"] != "bob" for n in d["nodes"]) and all(not n["f"] for n in d["nodes"])
     assert s.run(f"exportHTML({str(f)!r}, hidden=true)")
     assert any(n["name"] == "bob" for n in _data(f.read_text())["nodes"])
+
+
+def test_export_html_states_and_sliders(s, tmp_path):
+    assert s.run("saveState('a')\nbob.x = bob.x + 100\nbob.color = red\nbob.visible = false\nsaveState('b')\nloadState('a')")
+    f = tmp_path / "g.html"
+    assert s.run(f"exportHTML({str(f)!r}, states=['a', 'b'], sliders=['degree'], fields=false)")
+    text = f.read_text()
+    assert "customElements.define(\"guess-graph\"" in text
+    d = _data(text)
+    i = next(k for k, n in enumerate(d["nodes"]) if n["name"] == "bob")
+    a, b = (st["n"][i] for st in d["states"])
+    assert [st["name"] for st in d["states"]] == ["a", "b"]
+    assert b[0] == a[0] + 100 and b[4] == 0xFF0000 and a[6] == 1 and b[6] == 0
+    assert len(d["states"][0]["e"]) == len(d["edges"])
+    sl = d["sliders"][0]
+    assert sl["field"] == "degree" and sl["kind"] == "n" and sl["int"] and sl["min"] <= sl["max"]
+    assert all(set(n["f"]) == {"degree"} for n in d["nodes"])      # fields=false keeps only slider fields
+    assert not s.run(f"exportHTML({str(f)!r}, sliders=['name'])")      # not a number field
+    assert not s.run(f"exportHTML({str(f)!r}, states=['nope'])")
+
+
+def test_export_embed_writes_data_and_script(s, tmp_path):
+    f = tmp_path / "org.json"
+    assert s.run(f"exportEmbed({str(f)!r}, title='Org')")
+    d = json.loads(f.read_text())
+    assert d["title"] == "Org" and d["nodes"]
+    assert (tmp_path / "guess-view.js").read_text().startswith("/* guess-view.js")
+    assert [m["name"] for m in s.rec.of("download")[-2:]] == ["org.json", "guess-view.js"]
+
+
+def test_viewer_script_is_ascii():
+    # pages without <meta charset> would garble it
+    from guess.htmlexport import SCRIPT
+    assert SCRIPT.isascii()

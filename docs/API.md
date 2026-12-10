@@ -36,7 +36,7 @@ Commands can be called without parentheses when they take no arguments
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
 - [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (10)
-- [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (1)
+- [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (2)
 - [Live graph streams (Gephi streaming protocol)](#live-graph-streams-gephi-streaming-protocol) (2)
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
 - [Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions](#cytoscape-formats-sif-nnf-cytoscape.js-json-cx/cx2-xgmml-.cys-sessions) (7)
@@ -6136,15 +6136,32 @@ returns the rows as a list of {variable: value} dicts.
 
 ## Standalone web pages (exportHTML)
 
-### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True)`
+### `exportEmbed(filename='graph.json', title=None, hidden=False, fields=True, states=None, sliders=None, script=True)`
+
+exportEmbed("graph.json") writes the graph for embedding in your own
+web page: the data as JSON and, next to it, guess-view.js (script=false
+skips the script when you already have it). In the page:
+    <script src="guess-view.js"></script>
+    <guess-graph src="graph.json" style="height:500px"></guess-graph>
+The element does everything exportHTML's page does (title=, states=,
+sliders=, hidden=, fields= work the same way), and several can share a
+page. From the page's own script: el.select("bob"), el.highlight(["bob",
+"alice"]) (null clears), el.showState(2), el.fit().
+
+### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None)`
 
 exportHTML("graph.html") writes the graph as one self-contained web
 page: open it in any browser, from disk or a web server, with nothing
 else to install. It shows the graph as drawn here (colours, sizes,
 shapes, labels, legends, images) and lets the reader pan and zoom,
-search by name, hover for a node's fields and click to see its
-neighbours. hidden=true includes hidden nodes and edges; fields=false
-leaves the data fields out (a smaller, more private page).
+search by name, hover for a node's fields, click to see its neighbours
+and click a legend entry to hide or show that colour.
+states=[1999, 2000] (or states=true for every saved state) adds a player
+that animates between states saved with saveState: positions, sizes,
+colours and which elements are visible. sliders=["degree", "weight"]
+adds a slider per number field that hides nodes or edges below it.
+hidden=true includes hidden nodes and edges; fields=false leaves the
+data fields out (a smaller, more private page).
 
 ## Live graph streams (Gephi streaming protocol)
 
