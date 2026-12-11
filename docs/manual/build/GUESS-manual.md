@@ -1278,7 +1278,7 @@ the live graph on the left, the saved state on the right, each drawn as it
 was saved. Pointing at a node or edge on either side highlights the same one
 on the other, and clicking one on the right selects it in the live graph.
 Each side has a menu to switch it to another state (so two saved states can
-be compared too); `sideBySide(false)`, or the ✕, closes it. View → Panels →
+be compared too); `sideBySide(false)`, or the close button at its top right, closes it. View → Panels →
 *Side by side with a saved state* does the same with the latest state.
 
 ```python
@@ -1288,6 +1288,8 @@ colorize(louvain_class)
 frLayout()
 sideBySide("before")         # the drawing before, beside the one now
 ```
+
+![sideBySide("before"): the live graph after louvainClusters, colorize and frLayout on the left, the saved state on the right. Pointing at v73 rings it on both sides.](img/sidebyside.png)
 
 ```python
 makeSimpleDirectedRandom(30, 45)
@@ -1856,6 +1858,10 @@ panel=true)` puts the motif patterns in the same kind of panel.
 louvainClusters()
 clusterView(order=pagerank, relayout=true, live=true)
 ```
+
+![chordLayout(dept) with its edges bundled through each department's arc (left), and plotChord(dept): the eleven largest departments and "(other)" (middle).](img/chord.png)
+
+![clusterView(relayout=true) after louvainClusters(): a tile per community. Pointing at community 1 highlights its nodes in the graph.](img/clusterview.png)
 
 **Log scales.** Heavy-tailed values such as degree are easier to read on
 log axes. `plotFrequency(degree, log=true)` draws p(k) on log–log axes,
@@ -3989,6 +3995,8 @@ each with a short description. Type in *Search settings* to keep only the
 settings whose name or description matches. Nothing changes until you
 press *Save*; *Cancel* leaves everything as it was.
 
+![Edit → Settings: groups on the left, settings on the right, and a search box.](img/settings.png){width=75%}
+
 | Group | Setting | What it does |
 |---|---|---|
 | Appearance → Theme | Colour theme | *Dark* (the default), *Light*, or *Automatic* to follow the system |
@@ -4036,7 +4044,9 @@ useful.
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
-| View → Hover lines (text ↔ graph) | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
+| View → Hover lines | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
+
+![Hover lines: pointing at the list sortBy(degree)[-8:] joins it to its eight nodes, bundled where they leave the text.](img/hoverlines.png)
 
 ![Hovering an edge rings both endpoints.](../../web/public/help/hover-edge.png){width=60%}
 

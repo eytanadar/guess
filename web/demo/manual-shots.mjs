@@ -516,12 +516,18 @@ const SHOTS = {
     await shotWindow("clusterview");
   },
   sidebyside: async () => {
-    await run("saveState('before')\nlouvainClusters(seed=1)\ncolorize(louvain_class)\nforceAtlas2Layout(linLog=true)", 1500);
+    await run("saveState('before')\nlouvainClusters(seed=1)\ncolorize(louvain_class)\nfrLayout()", 1500);
     await settle();
-    await run("sideBySide('before')", 1500);
-    const b = await page.locator("#graph").boundingBox();
-    await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);   // a node, linked on both sides (if one is there)
-    await sleep(600);
+    await run("center()\nsideBySide('before')", 1500);
+    // point at the busiest node: it and its edges light up on both sides
+    await page.evaluate(() => {
+      const r = window.__guess.renderer;
+      const deg = new Map();
+      for (const e of r.edges.values()) for (const n of [e.s, e.t]) deg.set(n, (deg.get(n) ?? 0) + 1);
+      const hub = [...deg].sort((a, b) => b[1] - a[1])[0][0];
+      r.events.hover({ kind: "n", id: hub }, 0, 0);
+    });
+    await sleep(700);
     await shotWindow("sidebyside");
   },
   hoverlines: async () => {

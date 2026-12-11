@@ -142,3 +142,25 @@ test("the chart dock is as wide as you drag it, and stays so", async ({ page }) 
   await expect(dock).toBeVisible({ timeout: 60_000 });
   expect(Math.abs((await dock.boundingBox())!.width - w1)).toBeLessThan(3);   // remembered
 });
+
+test("a chart panel's ⤓ saves the chart as SVG (styles inlined), PNG or PDF", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "plotHistogram(degree)");
+  const panel = page.locator(".panel", { has: page.locator("svg.chart") }).last();
+  const save = async (label: string) => {
+    await panel.locator(".panel-export").click();
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.locator(".panel-export-menu button", { hasText: label }).click()]);
+    return { name: dl.suggestedFilename(), body: await (await import("node:fs/promises")).readFile((await dl.path())!) };
+  };
+  const svg = await save("SVG");
+  expect(svg.name).toMatch(/\.svg$/);
+  const text = svg.body.toString();
+  expect(text).toContain('xmlns="http://www.w3.org/2000/svg"');
+  expect(text).toMatch(/style="fill:rgb/);                       // the page's CSS, written in
+  const png = await save("PNG");
+  expect(png.name).toMatch(/\.png$/);
+  expect(png.body.subarray(1, 4).toString()).toBe("PNG");
+  const pdf = await save("PDF");
+  expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(errors).toEqual([]);
+});

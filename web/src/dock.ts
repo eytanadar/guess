@@ -1,5 +1,6 @@
 // Dock area: user widget panels (from the Python `ui` API) and linked charts.
 import type { ChartMsg, PanelRec, TilesMsg, WidgetRec } from "./protocol";
+import { toPDF } from "./rasterexport";
 import type { VegaChart, VegaMsg } from "./vegachart";
 
 export type Item = ["n" | "e" | "h", number];
@@ -125,6 +126,67 @@ export function markdown(text: string): DocumentFragment {
 
 const SVG = "http://www.w3.org/2000/svg";
 const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
+
+// styles a chart takes from the page's CSS, written into an exported copy so it looks the same anywhere
+const CHART_STYLE = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-linecap",
+  "opacity", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "display", "visibility"];
+
+/** A chart (an SVG in the dock) as a file: the SVG with its styles inlined, or a PNG or PDF of it. */
+export async function chartFile(svg: SVGSVGElement, fmt: "svg" | "png" | "pdf"): Promise<Blob> {
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  const from = [svg, ...svg.querySelectorAll("*")], to = [copy, ...copy.querySelectorAll("*")];
+  from.forEach((el, k) => {
+    const cs = getComputedStyle(el);
+    to[k].setAttribute("style", CHART_STYLE.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(";"));
+    to[k].classList.remove("hot", "linked");
+  });
+  // the panel's background behind it (the first ancestor that has one)
+  let bg = "#ffffff";
+  for (let el: Element | null = svg; el; el = el.parentElement) {
+    const c = getComputedStyle(el).backgroundColor;
+    if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) { bg = c; break; }
+  }
+  // the frame: the chart's own, grown to take in whatever spills over it (tilted axis labels)
+  const box = svg.getBoundingClientRect();
+  const own = svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal : { x: 0, y: 0, width: box.width, height: box.height };
+  const k = box.width / own.width || 1;                 // screen pixels per drawing unit
+  const bb = svg.getBBox(), pad = 4 / k;
+  const x0 = Math.min(own.x, bb.x - pad), y0 = Math.min(own.y, bb.y - pad);
+  const x1 = Math.max(own.x + own.width, bb.x + bb.width + pad), y1 = Math.max(own.y + own.height, bb.y + bb.height + pad);
+  const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k);
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("width", String(w));
+  copy.setAttribute("height", String(h));
+  copy.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+  copy.removeAttribute("preserveAspectRatio");
+  const vb = copy.viewBox.baseVal;
+  const back = document.createElementNS(SVG, "rect");
+  for (const [k, v] of [["x", vb.x], ["y", vb.y], ["width", vb.width], ["height", vb.height]] as const) back.setAttribute(k, String(v));
+  back.setAttribute("fill", bg);
+  copy.insertBefore(back, copy.firstChild);
+  const text = new XMLSerializer().serializeToString(copy);
+  if (fmt === "svg") return new Blob([text], { type: "image/svg+xml" });
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+  await img.decode();
+  const scale = fmt === "png" ? 3 : 2;
+  const cv = document.createElement("canvas");
+  cv.width = w * scale;
+  cv.height = h * scale;
+  const cx = cv.getContext("2d")!;
+  cx.scale(scale, scale);
+  cx.drawImage(img, 0, 0, w, h);
+  if (fmt === "pdf") return toPDF(cv.toDataURL("image/jpeg", 0.95));
+  return new Promise((ok) => cv.toBlob((b) => ok(b!), "image/png"));
+}
+
+function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 
 export class Dock {
   private panels = new Map<string, HTMLElement>();
@@ -469,7 +531,44 @@ export class Dock {
   chart(c: ChartMsg) {
     const body = this.frame(c.id, c.title, "right");
     this.liveButton(c.id, !!c.canLive, !!c.live);
+    this.exportButton(c.id, c.title);
     this.drawChart(c, body, c.id);
+  }
+
+  /** ⤓ in a chart's header: save the chart as SVG, PNG or PDF. */
+  private exportButton(id: string, title: string) {
+    const head = this.panels.get(id)?.querySelector("header");
+    if (!head || head.querySelector(".panel-export")) return;
+    const b = document.createElement("button");
+    b.className = "panel-export";
+    b.textContent = "⤓";
+    b.title = "Save this chart as an image: SVG, PNG or PDF";
+    b.setAttribute("aria-haspopup", "menu");
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      document.querySelector(".panel-export-menu")?.remove();
+      const menu = document.createElement("div");
+      menu.className = "panel-export-menu";
+      menu.setAttribute("role", "menu");
+      for (const fmt of ["svg", "png", "pdf"] as const) {
+        const item = document.createElement("button");
+        item.setAttribute("role", "menuitem");
+        item.textContent = { svg: "SVG (vector)", png: "PNG image", pdf: "PDF" }[fmt];
+        item.onclick = async () => {
+          menu.remove();
+          const svg = this.panels.get(id)?.querySelector<SVGSVGElement>("svg.chart");
+          if (svg) download(await chartFile(svg, fmt), `${title.replace(/[^\w.-]+/g, "_").replace(/^_|_$/g, "") || "chart"}.${fmt}`);
+        };
+        menu.append(item);
+      }
+      const r = b.getBoundingClientRect();
+      menu.style.left = `${Math.max(4, r.right - 140)}px`;
+      menu.style.top = `${r.bottom + 2}px`;
+      document.body.append(menu);
+      (menu.firstElementChild as HTMLElement).focus();
+      setTimeout(() => document.addEventListener("click", () => menu.remove(), { once: true }));
+    };
+    (head.querySelector(".panel-live") ?? head.querySelector(".panel-fold"))?.before(b);
   }
 
   /** The cluster viewer: a scrolling grid of small drawings, each scaled to fit its tile.
