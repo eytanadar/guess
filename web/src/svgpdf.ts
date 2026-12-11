@@ -1,10 +1,67 @@
-// A vector PDF of an SVG chart on the page: shapes become PDF paths, text PDF text
-// (Helvetica or Courier, stretched to the width the browser measured), so the PDF
-// stays sharp at any zoom and its text can be selected. Covers what the charts draw:
+// A vector PDF of an SVG chart on the page: shapes become PDF paths, text PDF text,
+// so the PDF stays sharp at any zoom and its text can be selected. Text is set in its
+// own font, embedded (only the glyphs used), when the browser lets us read the font
+// file (queryLocalFonts: Chrome and Edge, once font access is allowed); otherwise in
+// Helvetica or Courier. Either way it is stretched to the width the browser measured. Covers what the charts draw:
 // rect, circle, ellipse, line, polyline, polygon, path (all commands, arcs too) and
 // text, with fill, stroke, dashes, opacity, transforms and rectangular/path clips.
 // shortcut: gradients are filled with their stops' average colour; upgrade to PDF
 // axial shadings if a chart needs a visible gradient in print.
+
+/** Shown when a font couldn't be embedded (main puts it in the status bar). */
+export const FONT_NOTE_EVENT = "guess-font-note";
+
+type Font = any;                                   // a fontkit font (fontkit ships no types)
+interface Embedded { font: Font; subset: any; cff: boolean; widths: Map<number, number>; uni: Map<number, string>; ref: string }
+
+const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif", "ui-sans-serif",
+  "ui-monospace", "ui-rounded", "-apple-system", "blinkmacsystemfont", "math", "emoji", "fangsong"]);
+const WEIGHTS: [RegExp, number][] = [[/thin|hairline/, 100], [/(extra|ultra)light/, 200], [/light/, 300], [/medium/, 500],
+  [/(semi|demi)bold/, 600], [/(extra|ultra)bold/, 800], [/black|heavy/, 900], [/bold/, 700]];
+const styleWeight = (style: string) => WEIGHTS.find(([re]) => re.test(style.toLowerCase().replace(/[\s-]/g, "")))?.[1] ?? 400;
+
+interface LocalFont { family: string; style: string; postscriptName: string; blob(): Promise<Blob> }
+let localList: Promise<LocalFont[]> | null = null;
+const fontCache = new Map<string, Promise<Font | null>>();
+
+/** The fonts the browser will hand over, or [] (no API, or font access not allowed). */
+function localFonts(): Promise<LocalFont[]> {
+  const q = (window as unknown as { queryLocalFonts?: () => Promise<LocalFont[]> }).queryLocalFonts;
+  if (!q) return Promise.resolve([]);
+  if (!localList) localList = q.call(window).catch(() => { localList = null; return []; });   // refused: ask again next time
+  return localList;
+}
+
+/** The font a CSS font-family list resolves to, at a weight and slant, as a fontkit font; null if
+ *  none of the named fonts can be read (generic names like sans-serif are skipped). */
+async function loadFont(families: string, weight: number, italic: boolean): Promise<Font | null> {
+  const names = families.split(",").map((f) => f.trim().replace(/^["']|["']$/g, "")).filter((f) => f && !GENERIC.has(f.toLowerCase()));
+  if (!names.length) return null;
+  const key = `${names.join(",")}|${weight}|${italic}`;
+  if (!fontCache.has(key)) {
+    const p = (async () => {
+      const all = await localFonts();
+      for (const name of names) {
+        const faces = all.filter((f) => f.family.toLowerCase() === name.toLowerCase());
+        if (!faces.length) continue;
+        const score = (f: LocalFont) => Math.abs(styleWeight(f.style) - weight) + (/italic|oblique/i.test(f.style) === italic ? 0 : 1000);
+        const face = faces.reduce((a, b) => (score(b) < score(a) ? b : a));
+        const { create } = await import("fontkit");
+        let font = create(new Uint8Array(await (await face.blob()).arrayBuffer()), face.postscriptName);
+        if (font.variationAxes?.wght) {                  // a variable font: the weight asked for
+          try { font = font.getVariation({ wght: weight }); } catch { /* an axis it can't apply: its default */ }
+        }
+        return font;
+      }
+      return null;
+    })().catch((err) => { console.warn(`PDF: couldn't read the font ${names[0]}:`, err, (err as Error)?.stack); return null; });
+    fontCache.set(key, p);
+    p.then((f) => { if (!f) fontCache.delete(key); });  // not found or refused: try again next export
+  }
+  return fontCache.get(key)!;
+}
+
+const fontKey = (cs: CSSStyleDeclaration) => `${cs.fontFamily}|${Number(cs.fontWeight) || (cs.fontWeight === "bold" ? 700 : 400)}|${cs.fontStyle !== "normal"}`;
 
 type M = [number, number, number, number, number, number];   // a b c d e f, as in PDF
 
@@ -162,8 +219,19 @@ function encode(s: string): number[] {
 
 /** A one-page vector PDF of the chart `root`, framed as the export is: the drawing units
  *  [x0, x1] x [y0, y1] at k points per unit, on a background colour. */
-export function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: number; x1: number; y1: number; k: number }, bg: string): Blob {
+export async function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: number; x1: number; y1: number; k: number }, bg: string): Promise<Blob> {
   const { x0, y0, x1, y1, k } = frame;
+  // the fonts the text uses, read before the (synchronous) walk
+  const fonts = new Map<string, Font | null>();
+  for (const t of root.querySelectorAll("text")) {
+    const cs = getComputedStyle(t), key = fontKey(cs);
+    if (!fonts.has(key)) {
+      fonts.set(key, null);
+      fonts.set(key, await loadFont(cs.fontFamily, Number(key.split("|")[1]), cs.fontStyle !== "normal"));
+    }
+  }
+  const embedded = new Map<Font, Embedded>();
+  const missing = new Set<string>();
   const W = (x1 - x0) * k, H = (y1 - y0) * k;
   const G: M = [k, 0, 0, -k, -k * x0, H + k * y0];             // drawing units -> PDF points (y up)
   const rootInv = fromDOM(root.getScreenCTM()!.inverse());
@@ -232,22 +300,52 @@ export function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: number; x
     let box: DOMRect;
     try { box = t.getExtentOfChar(0); } catch { return; }
     const size = parseFloat(cs.fontSize) || 10;
+    const width = t.getComputedTextLength();
+    const base = box.y + box.height * 0.8;             // the first glyph's baseline: about four fifths down its box
+    const T = mul(E, [1, 0, 0, -1, box.x, base]);
+    const colourOps = `${gs(a * Number(cs.fillOpacity || 1) * fill[3], 1)} ${n(fill[0])} ${n(fill[1])} ${n(fill[2])} rg`;
+    const font = fonts.get(fontKey(cs));
+    if (font) {
+      const run = font.layout(str);
+      if (run.glyphs.every((g: { id: number; codePoints: number[] }, i: number) => g.id !== 0 || /\s/.test(str[i] ?? ""))) {
+        let e = embedded.get(font);
+        if (!e) {
+          e = { font, subset: font.createSubset(), cff: !!font["CFF "], widths: new Map(), uni: new Map(), ref: `/E${embedded.size + 1}` };
+          embedded.set(font, e);
+        }
+        let natural = 0, hex = "";
+        run.glyphs.forEach((g: { id: number; codePoints: number[] }, i: number) => {
+          const cid = e!.subset.includeGlyph(g.id);
+          const w = (g.id === 0 ? run.positions[i].xAdvance : font.getGlyph(g.id).advanceWidth) * 1000 / font.unitsPerEm;
+          e!.widths.set(cid, w);
+          if (g.codePoints.length) e!.uni.set(cid, String.fromCodePoint(...g.codePoints));
+          natural += (w * size) / 1000;
+          hex += cid.toString(16).padStart(4, "0");
+        });
+        const tz = natural > 0 ? (100 * width) / natural : 100;
+        ops.push(`q ${colourOps} BT ${e.ref} ${n(size)} Tf ${n(tz)} Tz ${mat(T)} Tm <${hex}> Tj ET Q`);
+        return;
+      }
+    }
+    const named = cs.fontFamily.split(",").map((f) => f.trim().replace(/^["']|["']$/g, "")).find((f) => !GENERIC.has(f.toLowerCase()));
+    if (named) missing.add(named);
     const mono = /mono|courier|menlo|consolas|monaco/i.test(cs.fontFamily);
     const bold = Number(cs.fontWeight) >= 600 || cs.fontWeight === "bold";
-    const font = `/F${(mono ? 2 : 0) + (bold ? 1 : 0) + 1}`;
+    const std = `/F${(mono ? 2 : 0) + (bold ? 1 : 0) + 1}`;
     const codes = encode(str);
     const natural = codes.reduce((s, c) => s + (mono ? 600 : (HELV[c - 32] ?? 556)), 0) * size / 1000;
-    const width = t.getComputedTextLength();
     const tz = natural > 0 ? (100 * width) / natural : 100;
-    // the first glyph's box: its left edge, and the baseline about four fifths of the way down
-    const base = box.y + box.height * 0.8;
-    const T = mul(E, [1, 0, 0, -1, box.x, base]);
     const s = codes.map((c) => (c === 40 || c === 41 || c === 92 ? "\\" + String.fromCharCode(c) : c < 32 || c > 126 ? "\\" + c.toString(8).padStart(3, "0") : String.fromCharCode(c))).join("");
-    ops.push(`q ${gs(a * Number(cs.fillOpacity || 1) * fill[3], 1)} ${n(fill[0])} ${n(fill[1])} ${n(fill[2])} rg BT ${font} ${n(size)} Tf ${n(tz)} Tz ${mat(T)} Tm (${s}) Tj ET Q`);
+    ops.push(`q ${colourOps} BT ${std} ${n(size)} Tf ${n(tz)} Tz ${mat(T)} Tm (${s}) Tj ET Q`);
   };
 
   walk(root, 1);
-  return build(W, H, ops.join("\n"), states);
+  if (missing.size) {
+    const list = [...missing].map((f) => `"${f}"`).join(", ");
+    const how = "queryLocalFonts" in window ? "allow font access in Settings → Labels" : "use Chrome or Edge, which can read installed fonts";
+    window.dispatchEvent(new CustomEvent(FONT_NOTE_EVENT, { detail: `PDF: ${list} couldn't be read, so that text is in Helvetica/Courier (${how})` }));
+  }
+  return build(W, H, ops.join("\n"), states, [...embedded.values()]);
 }
 
 function invert(m: M): M {
@@ -255,28 +353,68 @@ function invert(m: M): M {
   return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det];
 }
 
-function build(W: number, H: number, content: string, states: Map<string, string>): Blob {
+/** The PDF objects for an embedded font (a Type0 font over the subset), numbered from `first`;
+ *  the Type0 font is the first of them. */
+function fontObjects(e: Embedded, first: number, tag: string): (string | Uint8Array)[] {
+  const f = e.font, k = 1000 / f.unitsPerEm, enc = new TextEncoder();
+  const ps = `${tag}+${String(f.postscriptName || "Font").replace(/[^A-Za-z0-9-]/g, "")}`;
+  const data: Uint8Array = e.subset.encode();
+  const bb = f.bbox ?? { minX: 0, minY: -200, maxX: 1000, maxY: 900 };
+  const flags = (f.post?.isFixedPitch ? 1 : 0) | 32 | (f.italicAngle ? 64 : 0);
+  const cids = [...e.widths.keys()].sort((a, b) => a - b);
+  const W = cids.map((c) => `${c} [${n(e.widths.get(c)!)}]`).join(" ");
+  const hex4 = (s: string) => [...s].map((ch) => {
+    const c = ch.codePointAt(0)!;
+    return c > 0xffff ? [0xd800 + ((c - 0x10000) >> 10), 0xdc00 + ((c - 0x10000) & 0x3ff)] : [c];
+  }).flat().map((u) => u.toString(16).padStart(4, "0")).join("");
+  const map = [...e.uni].map(([cid, s]) => `<${cid.toString(16).padStart(4, "0")}> <${hex4(s)}>`);
+  const chunks: string[] = [];
+  for (let i = 0; i < map.length; i += 100) chunks.push(`${map.slice(i, i + 100).length} beginbfchar\n${map.slice(i, i + 100).join("\n")}\nendbfchar`);
+  const cmap = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${chunks.join("\n")}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
+  const [type0, cid, desc, file, tou] = [first, first + 1, first + 2, first + 3, first + 4];
+  const stream = (dict: string, body: Uint8Array) => {
+    const head = enc.encode(`<< ${dict} /Length ${body.length} >>\nstream\n`), tail = enc.encode("\nendstream");
+    const out = new Uint8Array(head.length + body.length + tail.length);
+    out.set(head); out.set(body, head.length); out.set(tail, head.length + body.length);
+    return out;
+  };
+  void type0;
+  return [
+    `<< /Type /Font /Subtype /Type0 /BaseFont /${ps} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tou} 0 R >>`,
+    `<< /Type /Font /Subtype /${e.cff ? "CIDFontType0" : "CIDFontType2"} /BaseFont /${ps} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /DW 1000 /W [${W}]${e.cff ? "" : " /CIDToGIDMap /Identity"} >>`,
+    `<< /Type /FontDescriptor /FontName /${ps} /Flags ${flags} /FontBBox [${[bb.minX, bb.minY, bb.maxX, bb.maxY].map((v: number) => n(v * k)).join(" ")}] /ItalicAngle ${n(f.italicAngle || 0)} /Ascent ${n(f.ascent * k)} /Descent ${n(f.descent * k)} /CapHeight ${n((f.capHeight || f.ascent) * k)} /StemV 80 /${e.cff ? "FontFile3" : "FontFile2"} ${file} 0 R >>`,
+    e.cff ? stream("/Subtype /CIDFontType0C", data) : stream(`/Length1 ${data.length}`, data),
+    stream("", enc.encode(cmap)),
+  ];
+}
+
+function build(W: number, H: number, content: string, states: Map<string, string>, embedded: Embedded[]): Blob {
   const enc = new TextEncoder();
   const fonts = ["Helvetica", "Helvetica-Bold", "Courier", "Courier-Bold"];
   const gsDict = [...states].map(([key, name]) => {
     const [f, s] = key.split("/");
     return `${name} << /Type /ExtGState /ca ${f} /CA ${s} >>`;
   }).join(" ");
-  const objs = [
+  const firstEmb = 5 + fonts.length;                 // each embedded font takes five objects from here
+  const fontDict = [...fonts.map((_, i) => `/F${i + 1} ${5 + i} 0 R`), ...embedded.map((e, i) => `${e.ref} ${firstEmb + 5 * i} 0 R`)].join(" ");
+  const objs: (string | Uint8Array)[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents 4 0 R /Resources << /Font << ${fonts.map((_, i) => `/F${i + 1} ${5 + i} 0 R`).join(" ")} >> /ExtGState << ${gsDict} >> >> >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents 4 0 R /Resources << /Font << ${fontDict} >> /ExtGState << ${gsDict} >> >> >>`,
     `<< /Length ${enc.encode(content).length} >>\nstream\n${content}\nendstream`,
     ...fonts.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`),
+    ...embedded.flatMap((e, i) => fontObjects(e, firstEmb + 5 * i, `GUESS${String.fromCharCode(65 + (i % 26))}`)),
   ];
-  let out = "%PDF-1.4\n";
+  const parts: Uint8Array[] = [enc.encode("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")];
+  let pos = parts[0].length;
   const offsets: number[] = [];
   objs.forEach((o, i) => {
-    offsets.push(enc.encode(out).length);
-    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    offsets.push(pos);
+    for (const p of [enc.encode(`${i + 1} 0 obj\n`), typeof o === "string" ? enc.encode(o) : o, enc.encode("\nendobj\n")]) {
+      parts.push(p);
+      pos += p.length;
+    }
   });
-  const start = enc.encode(out).length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
-  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
-  return new Blob([enc.encode(out)], { type: "application/pdf" });
+  parts.push(enc.encode(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF\n`));
+  return new Blob(parts as Uint8Array<ArrayBuffer>[], { type: "application/pdf" });
 }

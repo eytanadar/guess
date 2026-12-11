@@ -14,7 +14,7 @@ import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
-import { svgToPDF } from "./svgpdf";
+import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
 import { makeZip, uniqueName } from "./zip";
 import { HelpPanel, loadRecipes, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
@@ -2383,9 +2383,11 @@ async function renderExport(format: ExportFormat): Promise<Blob> {
   return (await fetch(await renderer.exportImage(format))).blob();
 }
 
+window.addEventListener(FONT_NOTE_EVENT, (ev) => { status.textContent = (ev as CustomEvent<string>).detail; });
+
 /** The graph as a vector PDF: its SVG export, laid out offscreen and converted.
  *  shortcut: a density overlay (an <image>) is left out; embed images if anyone needs it. */
-function graphPDF(text: string): Blob {
+async function graphPDF(text: string): Promise<Blob> {
   const holder = document.createElement("div");
   holder.style.cssText = "position:fixed;left:-100000px;top:0";
   holder.innerHTML = text;
@@ -2393,7 +2395,7 @@ function graphPDF(text: string): Blob {
   try {
     const svg = holder.querySelector("svg")!;
     const vb = svg.viewBox.baseVal, k = Number(svg.getAttribute("width")) / vb.width || 1;
-    return svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k }, getComputedStyle(svg.querySelector("rect")!).fill);
+    return await svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k }, getComputedStyle(svg.querySelector("rect")!).fill);
   } finally {
     holder.remove();
   }
