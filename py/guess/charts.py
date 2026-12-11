@@ -19,6 +19,11 @@ class Chart:
         """Remove the chart."""
         self._session.emit({"type": "ui", "op": "close", "id": self._id})
 
+    def save(self, filename="chart.png"):
+        """Save the chart as an image: .svg, .png or .pdf (vector), e.g.
+        plotHistogram(degree).save("degree.pdf")."""
+        self._session.ns["exportChart"](self, filename)
+
     def __repr__(self):
         return f"<chart {self._id}: {self.title}>"
 
@@ -603,7 +608,40 @@ def install(session):
                 session.emit({"type": "liveState", "id": cid, "live": False})
             session.live_charts.clear()
 
-    for fn in (plotHistogram, plotFrequency, plotLine, plotScatter, showDendrogram, showMatrix, plotSizes, plotSizesPie, plotChord, plotDistrib, liveCharts):
+    def exportChart(chart=None, filename="chart.png"):
+        """exportChart(chart, "name.pdf") saves a chart as an image: .svg
+        (vector, colours and fonts written in), .png (three times screen
+        resolution) or .pdf (vector). chart is what a chart command returned
+        (c = plotHistogram(degree)), a chart's title, or None for the newest
+        chart. Like exportPNG, the file is downloaded, or added to the zip
+        after startImages(), so a loop can save one per step:
+            startImages("charts.zip")
+            for f in [degree, pagerank, betweenness]:
+                plotHistogram(f).save(f.name + ".svg")
+            stopImages()
+        The same as the ⤓ button on the chart's panel."""
+        import os
+        shown = session.__dict__.get("shown_charts", {})
+        if chart is None:
+            if not shown:
+                raise GuessError("no chart to save yet: make one first, e.g. plotHistogram(degree)")
+            cid = next(reversed(shown))
+        elif isinstance(chart, Chart):
+            cid = chart._id
+        else:
+            key = getattr(chart, "_id", None) or str(chart)
+            cid = key if key in shown else next((c for c, t in reversed(shown.items()) if t == key), None)
+            if cid is None:
+                titles = ", ".join(repr(t) for t in list(shown.values())[-5:]) or "none yet"
+                raise GuessError(f"no chart called {key!r}; the latest: {titles}")
+        name = os.path.basename(str(filename)) or "chart.png"
+        fmt = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if fmt not in ("svg", "png", "pdf"):
+            raise GuessError(f'exportChart saves .svg, .png or .pdf, not "{name}"')
+        session.flush()
+        session.emit({"type": "exportChart", "id": cid, "format": fmt, "name": name})
+
+    for fn in (plotHistogram, plotFrequency, plotLine, plotScatter, showDendrogram, showMatrix, plotSizes, plotSizesPie, plotChord, plotDistrib, liveCharts, exportChart):
         session.register_command(fn.__name__, fn)
 
 

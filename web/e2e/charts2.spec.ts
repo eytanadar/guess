@@ -162,5 +162,10 @@ test("a chart panel's ⤓ saves the chart as SVG (styles inlined), PNG or PDF", 
   expect(png.body.subarray(1, 4).toString()).toBe("PNG");
   const pdf = await save("PDF");
   expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(pdf.body.toString("latin1")).not.toContain("/Subtype /Image");   // vector: shapes and text
+  expect(pdf.body.toString("latin1")).toMatch(/\(179\) Tj/);              // the axis label as text
+  // from code: chart.save / exportChart download the same way
+  const [dl] = await Promise.all([page.waitForEvent("download"), run(page, 'plotHistogram(degree).save("deg.pdf")')]);
+  expect(dl.suggestedFilename()).toBe("deg.pdf");
   expect(errors).toEqual([]);
 });

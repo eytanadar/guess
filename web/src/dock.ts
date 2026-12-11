@@ -1,6 +1,6 @@
 // Dock area: user widget panels (from the Python `ui` API) and linked charts.
 import type { ChartMsg, PanelRec, TilesMsg, WidgetRec } from "./protocol";
-import { toPDF } from "./rasterexport";
+import { svgToPDF } from "./svgpdf";
 import type { VegaChart, VegaMsg } from "./vegachart";
 
 export type Item = ["n" | "e" | "h", number];
@@ -164,19 +164,19 @@ export async function chartFile(svg: SVGSVGElement, fmt: "svg" | "png" | "pdf"):
   for (const [k, v] of [["x", vb.x], ["y", vb.y], ["width", vb.width], ["height", vb.height]] as const) back.setAttribute(k, String(v));
   back.setAttribute("fill", bg);
   copy.insertBefore(back, copy.firstChild);
+  if (fmt === "pdf") return svgToPDF(svg, { x0, y0, x1, y1, k }, bg);   // vector, from the chart on the page
   const text = new XMLSerializer().serializeToString(copy);
   if (fmt === "svg") return new Blob([text], { type: "image/svg+xml" });
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
   await img.decode();
-  const scale = fmt === "png" ? 3 : 2;
+  const scale = 3;
   const cv = document.createElement("canvas");
   cv.width = w * scale;
   cv.height = h * scale;
   const cx = cv.getContext("2d")!;
   cx.scale(scale, scale);
   cx.drawImage(img, 0, 0, w, h);
-  if (fmt === "pdf") return toPDF(cv.toDataURL("image/jpeg", 0.95));
   return new Promise((ok) => cv.toBlob((b) => ok(b!), "image/png"));
 }
 
@@ -197,6 +197,7 @@ export class Dock {
   private onClose = new Map<string, () => void>();
   /** Altair charts by panel id */
   private vegas = new Map<string, VegaChart>();
+  private vegaReady = new Map<string, Promise<void>>();
 
   constructor(private bottom: HTMLElement, private right: HTMLElement, private host: DockHost,
               private left: HTMLElement | null = null) {}
@@ -535,6 +536,16 @@ export class Dock {
     this.drawChart(c, body, c.id);
   }
 
+  /** A chart panel's drawing (a built-in chart, or an Altair chart's SVG) as a file; null if there's none. */
+  async exportChart(id: string, fmt: "svg" | "png" | "pdf"): Promise<Blob | null> {
+    await this.vegaReady.get(id);                          // an Altair chart draws asynchronously
+    const panel = this.panels.get(id);
+    const svg = panel?.querySelector<SVGSVGElement>("svg.chart, .vega-body svg.marks");
+    if (!panel || !svg) return null;
+    panel.classList.remove("folded");                      // measuring needs it drawn
+    return chartFile(svg, fmt);
+  }
+
   /** ⤓ in a chart's header: save the chart as SVG, PNG or PDF. */
   private exportButton(id: string, title: string) {
     const head = this.panels.get(id)?.querySelector("header");
@@ -556,8 +567,8 @@ export class Dock {
         item.textContent = { svg: "SVG (vector)", png: "PNG image", pdf: "PDF" }[fmt];
         item.onclick = async () => {
           menu.remove();
-          const svg = this.panels.get(id)?.querySelector<SVGSVGElement>("svg.chart");
-          if (svg) download(await chartFile(svg, fmt), `${title.replace(/[^\w.-]+/g, "_").replace(/^_|_$/g, "") || "chart"}.${fmt}`);
+          const blob = await this.exportChart(id, fmt);
+          if (blob) download(blob, `${title.replace(/[^\w.-]+/g, "_").replace(/^_|_$/g, "") || "chart"}.${fmt}`);
         };
         menu.append(item);
       }
@@ -1429,7 +1440,10 @@ export class Dock {
   async vega(m: VegaMsg) {
     const body = this.frame(m.id, m.title, "right");
     this.liveButton(m.id, !!m.canLive, !!m.live);
-    await this.drawVega(m, body, m.id);
+    this.exportButton(m.id, m.title);
+    const done = this.drawVega(m, body, m.id);
+    this.vegaReady.set(m.id, done);
+    await done;
   }
 
   private async drawVega(m: VegaMsg, body: HTMLElement, key: string) {

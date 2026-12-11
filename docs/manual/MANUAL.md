@@ -1833,10 +1833,19 @@ plotChord(dept)              # links between departments as a chord diagram
 ```
 
 **Saving a chart.** The ⤓ button in a chart's title bar saves it as an
-SVG (vector, with its colours and fonts written in, for editing or for a
-paper), a PNG (at three times screen resolution) or a PDF, named after the
-chart. Charts made with Altair (`showChart`) have their own ⋯ menu with
-PNG and SVG.
+SVG (with its colours and fonts written in, for editing or for a paper), a
+PNG (at three times screen resolution) or a PDF, named after the chart.
+The SVG and PDF are vector drawings, sharp at any size, with text you can
+select. From code, call `.save()` on what a chart command returns, or
+`exportChart` with a chart's title (or nothing, for the newest chart):
+
+```python
+plotHistogram(degree).save("degree.pdf")
+exportChart("Histogram of degree", "degree.svg")
+```
+
+As with `exportPNG`, the file is downloaded, or added to the zip after
+`startImages()`. Altair charts (`showChart`) get the same button.
 
 **Chord diagrams.** `plotChord(field)` draws the links between the groups
 of a node field: each group an arc, each ribbon the links between two

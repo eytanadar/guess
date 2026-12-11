@@ -44,7 +44,7 @@ Commands can be called without parentheses when they take no arguments
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
 - [States and morphing](#states-and-morphing) (14)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
-- [Charts](#charts) (11)
+- [Charts](#charts) (12)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (27)
 - [Sessions and apps](#sessions-and-apps) (3)
 - [SQL](#sql) (1)
@@ -6612,6 +6612,20 @@ Nodes and edges whose range equals the given range.
 Nodes and edges whose range overlaps the given range.
 
 ## Charts
+
+### `exportChart(chart=None, filename='chart.png')`
+
+exportChart(chart, "name.pdf") saves a chart as an image: .svg
+(vector, colours and fonts written in), .png (three times screen
+resolution) or .pdf (vector). chart is what a chart command returned
+(c = plotHistogram(degree)), a chart's title, or None for the newest
+chart. Like exportPNG, the file is downloaded, or added to the zip
+after startImages(), so a loop can save one per step:
+    startImages("charts.zip")
+    for f in [degree, pagerank, betweenness]:
+        plotHistogram(f).save(f.name + ".svg")
+    stopImages()
+The same as the ⤓ button on the chart's panel.
 
 ### `liveCharts(on=True)`
 

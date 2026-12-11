@@ -1104,6 +1104,13 @@ function handle(m: FromWorker) {
         await saveExport(m.name, await renderExport(m.format));
       });
       break;
+    case "exportChart":
+      void hold(async () => {
+        const blob = await dock.exportChart(m.id, m.format);
+        if (blob) await saveExport(m.name, blob);
+        else status.textContent = `exportChart: the chart isn't shown any more (closed?), so ${m.name} wasn't saved`;
+      });
+      break;
     case "images":
       if (m.op === "start") startImages(m.name);
       else void hold(stopImages);

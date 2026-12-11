@@ -382,6 +382,10 @@ class Session:
             cap.append(msg)
             return
         cid = msg["id"]
+        if msg.get("type") in ("chart", "vega"):           # for exportChart: the charts shown, newest last
+            shown = self.__dict__.setdefault("shown_charts", {})
+            shown.pop(cid, None)
+            shown[cid] = msg.get("title") or cid
         if self._recipe is not None and self._refreshing is None:
             self.chart_recipes.pop(cid, None)
             self.chart_recipes[cid] = self._recipe
