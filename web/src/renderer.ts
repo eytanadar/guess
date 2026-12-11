@@ -863,6 +863,11 @@ export class Renderer {
     return this.dark;
   }
 
+  /** The display background set with setDisplayBackground, as #rrggbb (null: the theme's). */
+  get background(): string | null {
+    return this.userBg === null ? null : `#${this.userBg.toString(16).padStart(6, "0")}`;
+  }
+
   setTheme(dark: boolean) {
     this.dark = dark;
     this.applyBackground();
@@ -1399,6 +1404,12 @@ export class Renderer {
       if (r.length < 4) continue;
       g.poly(r, true).stroke({ width: 1, color: stroke, pixelLine: true });
     }
+  }
+
+  /** The label font set with labelFont (null family: the default). */
+  get labelFont(): { family: string | null; weight: string } {
+    const [weight, family] = (this.fontWanted || `normal|${DEFAULT_FONT}`).split("|");
+    return { family: family === DEFAULT_FONT ? null : family, weight };
   }
 
   /** labelFont(): load the font (if the page knows it), then rebuild every label in it. */

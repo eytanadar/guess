@@ -33,15 +33,24 @@ function check(on: boolean, label: string, hint?: string) {
   return [l, box] as const;
 }
 
-/** A checkbox that stands for a menu's checkbox item: shows its state, and clicking
- *  the item on Save applies the change (so the menu's own code keeps the setting). */
-function menuCheck(id: string, label: string, hint?: string) {
-  const item = document.getElementById(id);
-  const [l, box] = check(item?.getAttribute("aria-pressed") === "true", label, hint);
-  const save = () => {
-    if (item && box.checked !== (item.getAttribute("aria-pressed") === "true")) item.click();
-  };
-  return [l, save] as const;
+type Theme = "auto" | "light" | "dark";
+
+/** What the app gives the settings to work on (main.ts sets it). */
+export interface SettingsHost {
+  theme(): Theme;
+  setTheme(t: Theme): void;
+  /** the display background (#rrggbb), or null for the theme's */
+  background(): string | null;
+  setBackground(c: string | null): void;
+  labelFont(): { family: string | null; weight: string };
+  /** labelFont(family, weight): null family goes back to the default */
+  setLabelFont(family: string | null, weight: string): void;
+  console: { vim: boolean; setVim(on: boolean): void; liveValues: boolean; setLiveValues(on: boolean): void;
+             showMoves: boolean; setShowMoves(on: boolean): void };
+}
+let host: SettingsHost | null = null;
+export function setSettingsHost(h: SettingsHost) {
+  host = h;
 }
 
 interface Section {
@@ -142,11 +151,97 @@ const themeSection: Section = {
   build() {
     const root = el("section", "settings-section");
     const pick = el("select") as HTMLSelectElement;
-    const items = [...document.querySelectorAll<HTMLElement>("[data-theme-choice]")];
-    for (const b of items) pick.append(Object.assign(el("option", "", b.textContent ?? "") as HTMLOptionElement, { value: b.dataset.themeChoice! }));
-    pick.value = items.find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.themeChoice ?? "dark";
-    root.append(row("Colour theme", pick, "Light, dark, or Automatic to follow the system (also View → Theme)."));
-    return { root, save: () => items.find((b) => b.dataset.themeChoice === pick.value && b.getAttribute("aria-pressed") !== "true")?.click() };
+    for (const [v, t] of [["auto", "Automatic (follow the system)"], ["light", "Light"], ["dark", "Dark"]]) {
+      pick.append(Object.assign(el("option", "", t) as HTMLOptionElement, { value: v }));
+    }
+    pick.value = host?.theme() ?? "dark";
+    const bg0 = host?.background() ?? null;
+    const [ownRow, own] = check(bg0 !== null, "Own background colour",
+      "Draw the graph on this colour instead of the theme's (setDisplayBackground). Only the graph changes: its labels and default colours suit the background; the panels keep the theme.");
+    const colour = Object.assign(el("input") as HTMLInputElement, { type: "color", value: bg0 ?? "#1b1b1f" });
+    const colourRow = row("Background", colour);
+    const sync = () => {
+      colour.disabled = !own.checked;
+    };
+    own.addEventListener("change", sync);
+    colour.addEventListener("input", sync);
+    sync();
+    root.append(row("Colour theme", pick, "Light, dark, or Automatic to follow the system."), ownRow, colourRow);
+    return {
+      root,
+      save: () => {
+        host?.setTheme(pick.value as Theme);
+        const bg = own.checked ? colour.value : null;
+        if (bg !== bg0) host?.setBackground(bg);
+      },
+    };
+  },
+};
+
+/** Every font family installed here, via the Local Font Access API (Chrome and
+ *  Edge; it asks the user's permission once). null where the browser lacks it. */
+async function installedFonts(): Promise<string[] | null> {
+  const q = (window as unknown as { queryLocalFonts?: () => Promise<{ family: string }[]> }).queryLocalFonts;
+  if (!q) return null;
+  const fonts = await q();
+  return [...new Set(fonts.map((f) => f.family))].sort((a, b) => a.localeCompare(b));
+}
+
+const labelSection: Section = {
+  group: "Appearance",
+  title: "Labels",
+  build() {
+    const cur = host?.labelFont() ?? { family: null, weight: "normal" };
+    const root = el("section", "settings-section");
+    const family = Object.assign(el("input") as HTMLInputElement, { value: cur.family ?? "", placeholder: "Helvetica (the default)" });
+    const list = el("datalist");
+    list.id = "settings-fonts";
+    family.setAttribute("list", list.id);
+    const find = el("button", "", "List installed fonts") as HTMLButtonElement;
+    find.type = "button";
+    const canList = "queryLocalFonts" in window;
+    find.disabled = !canList;
+    find.title = canList ? "Ask the browser for every font on this computer (it asks your permission once)"
+                         : "This browser can't list installed fonts (Chrome and Edge can); type a font's name, or run listFonts()";
+    const found = el("span", "settings-result");
+    const box = el("span", "settings-inline");
+    box.append(family, find, list);
+    const weight = el("select") as HTMLSelectElement;
+    for (const w of ["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"]) {
+      weight.append(Object.assign(el("option", "", w) as HTMLOptionElement, { value: w }));
+    }
+    weight.value = cur.weight;
+    const preview = el("div", "settings-font-preview", "v128 Valjean · Les Misérables · 0123456789");
+    const show = () => {
+      preview.style.fontFamily = family.value.trim() ? `"${family.value.trim().split(",")[0].replace(/["']/g, "")}", ${family.value.includes(",") ? family.value.split(",").slice(1).join(",") : "sans-serif"}` : "Helvetica, Arial, sans-serif";
+      preview.style.fontWeight = weight.value;
+    };
+    family.addEventListener("input", show);
+    weight.addEventListener("change", show);
+    show();
+    find.addEventListener("click", async () => {
+      find.disabled = true;
+      try {
+        const names = await installedFonts();
+        list.replaceChildren(...(names ?? []).map((n) => Object.assign(el("option") as HTMLOptionElement, { value: n })));
+        found.textContent = names ? `${names.length} fonts: type in the font box to pick one` : "";
+        family.focus();
+      } catch (e) {
+        found.textContent = `The browser didn't allow it (${e instanceof Error ? e.name : String(e)}); type a font's name instead.`;
+      } finally {
+        find.disabled = !canList;
+      }
+    });
+    const fontRow = row("Font", box, "Any font installed on this computer; fallbacks after commas (\"Avenir, Helvetica, sans-serif\"). Empty: the default. (labelFont)");
+    fontRow.append(found);
+    root.append(fontRow, row("Weight", weight), preview);
+    return {
+      root,
+      save: () => {
+        const f = family.value.trim() || null;
+        if (f !== cur.family || weight.value !== cur.weight) host?.setLabelFont(f, weight.value);
+      },
+    };
   },
 };
 
@@ -181,18 +276,26 @@ const consoleSection: Section = {
   title: "Code cell",
   build() {
     const root = el("section", "settings-section");
-    const rows = [
-      menuCheck("vim-keys", "Vim keys", "Vim key bindings in the code cell."),
-      menuCheck("live-values", "Editable values in the last command",
-        "Click a number, colour, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place."),
-      menuCheck("show-moves", "Show hidden commands", "Show the cells for node moves and cluster lassos (they are recorded either way)."),
-    ];
-    root.append(...rows.map(([l]) => l));
-    return { root, save: () => rows.forEach(([, save]) => save()) };
+    const c = host?.console;
+    const [vimRow, vim] = check(!!c?.vim, "Vim keys", "Vim key bindings in the code cell.");
+    const [liveRow, live] = check(c?.liveValues ?? true, "Editable values in the last command",
+      "Click a number, colour, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place.");
+    const [movesRow, moves] = check(!!c?.showMoves, "Show hidden commands",
+      "Show the cells for node moves and cluster lassos (they are recorded either way).");
+    root.append(vimRow, liveRow, movesRow);
+    return {
+      root,
+      save: () => {
+        if (!c) return;
+        if (vim.checked !== c.vim) c.setVim(vim.checked);
+        if (live.checked !== c.liveValues) c.setLiveValues(live.checked);
+        if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
+      },
+    };
   },
 };
 
-const SECTIONS: Section[] = [themeSection, tetherSection, consoleSection, modelSection];
+const SECTIONS: Section[] = [themeSection, labelSection, tetherSection, consoleSection, modelSection];
 
 /** Open the settings dialog; resolves when it closes (true if saved). */
 export function openSettings(): Promise<boolean> {
@@ -214,6 +317,7 @@ export function openSettings(): Promise<boolean> {
     // the tree: each group, its sections under it; clicking scrolls to the section
     const groups = new Map<string, HTMLElement>();
     const links: { a: HTMLButtonElement; box: HTMLElement }[] = [];
+    let clicked: HTMLElement | null = null;   // a section near the end can't scroll to the top: it stays current
     const built = SECTIONS.map((sec, k) => {
       const b = sec.build();
       const box = el("div", "settings-block");
@@ -231,7 +335,11 @@ export function openSettings(): Promise<boolean> {
       }
       const a = el("button", "settings-link", sec.title) as HTMLButtonElement;
       a.type = "button";
-      a.addEventListener("click", () => box.scrollIntoView({ block: "start", behavior: "smooth" }));
+      a.addEventListener("click", () => {
+        clicked = box;
+        box.scrollIntoView({ block: "start", behavior: "smooth" });
+        spy();
+      });
       g.append(a);
       links.push({ a, box });
       return b;
@@ -241,9 +349,13 @@ export function openSettings(): Promise<boolean> {
       const top = main.getBoundingClientRect().top;
       let cur = links.find((l) => !l.box.hidden) ?? null;
       for (const l of links) if (!l.box.hidden && l.box.getBoundingClientRect().top - top < 40) cur = l;
+      const atEnd = main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
+      const pick = links.find((l) => l.box === clicked && !l.box.hidden);
+      if (pick && (atEnd || links.indexOf(pick) > links.indexOf(cur!))) cur = pick;
       for (const l of links) l.a.classList.toggle("current", l === cur);
     };
     main.addEventListener("scroll", spy);
+    main.addEventListener("wheel", () => (clicked = null), { passive: true });   // scrolling by hand: the view decides again
 
     // search: keep the settings whose name or description matches (a section's title keeps all of it)
     const none = el("p", "settings-none", "No settings match.");

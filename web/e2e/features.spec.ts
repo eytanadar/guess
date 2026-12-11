@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { boot, clickNode, input, lastError, menu, nodePoint, run, type } from "./helpers";
+import { boot, clickNode, input, lastError, menu, nodePoint, run, type, setting } from "./helpers";
 
 test("layouts run without errors", async ({ page }) => {
   await boot(page);
@@ -237,14 +237,14 @@ test("undo / redo, clickable printed nodes, theme toggle", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg).toBe("rgb(24, 24, 26)");
-  await menu(page, "View", "[data-theme-choice=light]");
+  await setting(page, "Colour theme", "light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.evaluate(() => localStorage.getItem("guess.theme"))).toBe("light");
-  await menu(page, "View", "[data-theme-choice=auto]");
+  await setting(page, "Colour theme", "auto");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
   await page.reload();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
-  await menu(page, "View", "[data-theme-choice=dark]");
+  await setting(page, "Colour theme", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => localStorage.getItem("guess.theme"))).toBeNull();
   expect(errors).toEqual([]);
@@ -448,9 +448,9 @@ test("dragging: hidden moves, ring, edges, scatter", async ({ page }) => {
   await run(page, "print(nd0.y > 1)\nhistory()");
   await expect(cells.last()).toContainText("True");
   await expect(cells.last()).toContainText("nd0.x = ");
-  await menu(page, "View", "#show-moves");
+  await setting(page, "Show hidden commands", true);
   await expect(moved).toBeVisible();
-  await menu(page, "View", "#show-moves");
+  await setting(page, "Show hidden commands", false);
   await expect(moved).toBeHidden();
   // 2. alt-drag from a node to another: a new edge
   await drag(await screen("nd1"), await screen("nd2"), true);
@@ -1239,11 +1239,11 @@ test("settings choose a language model; keys stay out of the console", async ({ 
   await expect(dlg).toBeVisible();
   await dlg.locator(".settings-row", { hasText: "Provider" }).locator("select").selectOption("ollama");
   await expect(dlg.locator(".settings-row", { hasText: "Address" }).locator("input")).toHaveValue("http://localhost:11434/v1");
-  await dlg.getByRole("button", { name: "List" }).click();
-  await expect(dlg.locator(".settings-result")).toContainText("2 models");
+  await dlg.getByRole("button", { name: "List", exact: true }).click();
+  await expect(dlg.locator(".settings-block", { hasText: "Language model" }).locator(".settings-result")).toContainText("2 models");
   await dlg.getByPlaceholder("model name").fill("tiny");
   await dlg.getByRole("button", { name: "Test" }).click();
-  await expect(dlg.locator(".settings-result")).toHaveText("✓ OK");
+  await expect(dlg.locator(".settings-block", { hasText: "Language model" }).locator(".settings-result")).toHaveText("✓ OK");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toBeHidden();
   // the .env check answers (true/false only), and Gython sets keys without showing them
@@ -1265,11 +1265,24 @@ test("settings choose a language model; keys stay out of the console", async ({ 
   await expect(dlg.locator(".settings-link:visible")).toHaveText(["Code cell"]);
   await dlg.locator(".settings-search").fill("zzzz");
   await expect(dlg.locator(".settings-none")).toBeVisible();
-  // a menu setting changed here changes the menu's state too
-  await dlg.locator(".settings-search").fill("");
-  await dlg.locator(".settings-check", { hasText: "Vim keys" }).locator("input").check();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  // console options live here now; saved, they apply and are remembered
+  await setting(page, "Vim keys", true);
+  expect(await page.evaluate(() => localStorage.getItem("guess.vim"))).toBe("1");
+  // an own background colour sets the graph's background, and the theme to suit it
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  await dlg.locator(".settings-check", { hasText: "Own background" }).locator("input").check();
+  await dlg.locator(".settings-row", { hasText: "Background" }).locator("input[type=color]").fill("#f4ecd8");
   await dlg.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("#vim-keys")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".cell").last()).toContainText('setDisplayBackground("#f4ecd8")');
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.background)).toBe("#f4ecd8");
+  // only the graph changes: its labels suit the light background, the app stays dark
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.labelColor)).toBe(0x222222);
+  await run(page, "setDisplayBackground(black)");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.labelColor)).toBe(0xe6e5e1);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await run(page, "setDisplayBackground(None)");
   expect(await lastError(page)).toBeNull();
 });
 
@@ -2303,5 +2316,38 @@ test("hover lines join console text to the graph, both ways, when turned on", as
   await page.locator(".result .grp").first().hover({ position: { x: 3, y: 5 } });
   await expect(page.locator("svg.tethers path")).toHaveCount(5);
   expect(await level()).not.toContain(false);             // unbundled
+  expect(errors).toEqual([]);
+});
+
+test("listFonts measures which fonts the browser can draw labels in", async ({ page }) => {
+  await boot(page);
+  await run(page, 'print(listFonts("Georgia", "NoSuchFontAtAll"))');
+  await expect(page.locator(".stdout").last()).toHaveText("['Georgia']");
+});
+
+test("Settings → Labels: list installed fonts (with permission), preview, and labelFont on save", async ({ page }) => {
+  // the Local Font Access API, faked: the real one asks permission and differs per machine
+  await page.addInitScript(() => {
+    (window as any).queryLocalFonts = async () => [{ family: "Georgia" }, { family: "Georgia" }, { family: "Menlo" }];
+  });
+  const errors = await boot(page);
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  const dlg = page.locator(".settings-dialog");
+  await dlg.getByRole("button", { name: "List installed fonts" }).click();
+  await expect(dlg.locator(".settings-result", { hasText: "fonts" })).toHaveText(/^2 fonts/);   // one per family
+  await expect(dlg.locator("#settings-fonts option")).toHaveCount(2);
+  const font = dlg.locator(".settings-row", { hasText: "Font" }).locator("input");
+  await font.fill("Georgia");
+  await dlg.locator(".settings-row", { hasText: "Weight" }).locator("select").selectOption("bold");
+  await expect(dlg.locator(".settings-font-preview")).toHaveCSS("font-weight", "700");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".cell").last()).toContainText('labelFont("Georgia", weight="bold")');
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.labelFont.family)).toBe("Georgia");
+  // reopened, it shows the font; emptied, it goes back to the default
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  await expect(font).toHaveValue("Georgia");
+  await font.fill("");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".cell").last()).toContainText("labelFont()");
   expect(errors).toEqual([]);
 });

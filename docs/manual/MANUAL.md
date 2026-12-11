@@ -183,7 +183,7 @@ you press Shift+Enter, and **Cmd/Ctrl+Z** brings your request back.
 **Esc** cancels a request that is still waiting. Cells that run a
 suggestion unchanged are marked *AI*.
 
-Choose the model in **Edit → Settings…** (Cmd/Ctrl+,). It can be Claude
+Choose the model in **Edit → Settings… → Assistant → Language model** (Cmd/Ctrl+,; section 12.5). It can be Claude
 (Anthropic), OpenAI, any other server that speaks the OpenAI chat
 protocol, or a model on your own computer through Ollama or LM Studio.
 *List* asks the provider for its models, and *Test* sends a tiny request.
@@ -3790,10 +3790,12 @@ line style, or to delete it.
 
 ## 12.3 The display
 
-- **Theme**: GUESS starts in *Dark*. *View → Theme* switches to *Light* or
-  *Automatic* (follows your system), and remembers the choice.
-  The graph's background follows the theme, unless you set one with
-  `setDisplayBackground(black)`. `setDisplayBackground(None)` follows the
+- **Theme**: GUESS starts in *Dark*. *Edit → Settings → Appearance → Theme*
+  switches to *Light* or *Automatic* (follows your system), and remembers the
+  choice. The graph's background follows the theme, unless you set one there
+  (*Own background colour*) or with `setDisplayBackground(black)`. That
+  changes only the graph: its labels and default colours switch to suit a
+  light or dark background, while the console and toolbar keep the theme. `setDisplayBackground(None)` follows the
   theme again.
 - **Edges**: *View → Edges → Curved edges* or `curvedEdges(true)`.
   Directed edges bow clockwise from source to target, as in Gephi, so a→b
@@ -3839,7 +3841,12 @@ line style, or to delete it.
   sans-serif")`); `weight="bold"` or a number from 100 to 900. Any font
   installed on the computer works; `serif`, `sans-serif` and `monospace`
   always do. SVG exports use the same font. `labelFont()` goes back to
-  Helvetica.
+  Helvetica. `listFonts()` lists the common fonts this computer has (a
+  browser can't list every installed font, so it checks a list by
+  measuring); `listFonts("Lato", "Fira Code")` checks those. In Chrome and Edge,
+  *Edit → Settings → Appearance → Labels → List installed fonts* lists every
+  font on the computer (the browser asks your permission once), with a
+  preview; saving runs `labelFont`.
 - **Big graphs**: plain nodes (circles, ellipses, boxes, rounded boxes) and
   straight edges, solid or the default taper of a directed edge, are drawn by
   the graphics card, so a hundred thousand of them redraw in a few hundredths
@@ -3969,6 +3976,43 @@ On the sample graph with every label shown, placing them `outside` cuts
 label overlaps by about two thirds and edges crossing labels by about the
 same; particles all but removes the edge crossings.
 
+## 12.5 Settings
+
+**Edit → Settings…** (Cmd/Ctrl+,) holds your own preferences: the ones
+that belong to you and this browser rather than to a graph. They are
+remembered between visits and are not saved in sessions. The groups are
+listed on the left (click one to go to it); the settings are on the right,
+each with a short description. Type in *Search settings* to keep only the
+settings whose name or description matches. Nothing changes until you
+press *Save*; *Cancel* leaves everything as it was.
+
+| Group | Setting | What it does |
+|---|---|---|
+| Appearance → Theme | Colour theme | *Dark* (the default), *Light*, or *Automatic* to follow the system |
+| | Own background colour | draws the graph on a colour of your choice; saving runs `setDisplayBackground(...)` (undoable, saved with the session). Only the graph changes: labels and default colours suit a light or dark background, while the console and toolbar keep the theme |
+| Appearance → Labels | Font, Weight | the label font, with a live preview; saving runs `labelFont(...)`. In Chrome and Edge, *List installed fonts* offers every font on the computer (the browser asks permission once) |
+| Appearance → Hover lines | Show hover lines | lines joining names in the console output to their nodes and edges while you point at either (also *View → Hover lines*) |
+| | Bundle lines, Line, Width, Colour | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; colour |
+| Console → Code cell | Vim keys | vim bindings in the code cell |
+| | Editable values in the last command | click a value in the last command to change it (section 14) |
+| | Show hidden commands | show the cells for node moves and cluster lassos |
+| Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
+
+What belongs to a graph, such as its background, label font, curved edges
+or label outlines, is set with commands and saved with the session; the
+settings that run a command (background, font) show it in the console.
+`labelFont`'s font name, like other values in the last command, is
+clickable: it lists the fonts found on this computer, each shown in its own
+font.
+
+```python
+setDisplayBackground("#f4ecd8")   # cream: labels turn dark, the app keeps its theme
+labelFont("Georgia")              # then click "Georgia" to pick another font
+listFonts()                       # the common fonts this computer has
+setDisplayBackground(None)        # back to the theme's background
+labelFont()
+```
+
 \newpage
 
 # 13. Direct manipulation
@@ -3989,7 +4033,7 @@ useful.
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
-| View → Hover lines (text ↔ graph) | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Display sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
+| View → Hover lines (text ↔ graph) | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
 
 ![Hovering an edge rings both endpoints.](../../web/public/help/hover-edge.png){width=60%}
 
@@ -4056,7 +4100,7 @@ selected. Each drag is recorded as an ordinary command, such as
 `v12.x = 310.5; v12.y = -42`. It is one undo step, and `history()`,
 `saveHistory()`, `log()` and notebook export include it, so a saved
 script puts the nodes back where you left them. To keep the console readable,
-these commands are hidden. *View → Console → Show hidden commands* shows
+these commands are hidden. *Edit → Settings → Console → Show hidden commands* shows
 them (node moves and cluster lassos).
 
 After some commands, a drag also *means* something. GUESS knows
@@ -4110,7 +4154,7 @@ pressed tool is drawn in the accent colour.
   changed in one go and fits the view if a layout asked to. On a
   20,000-node graph this makes a layout about 10% faster, and keeps the page
   responsive while it runs.
-- **Fisheye lens** (the toolbar's Fisheye button, *View → Fisheye lens*, or
+- **Fisheye lens** (the toolbar's Fisheye button, or
   `fisheyeLens()`): a graphical
   fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
   Nodes near the pointer spread apart and those farther away crowd together;
@@ -4249,7 +4293,7 @@ changes are put back.
 | **Fold** on a cell | shrink the cell to one muted line, without its output, to keep the console tidy; click the line (or **Unfold**) to bring it back |
 | `;` at the end of a line | don't print its value (`louvainClusters();`) |
 
-*View → Console → Vim keys in the code cell* switches the editor to vim bindings.
+*Edit → Settings → Console → Vim keys* switches the editor to vim bindings.
 
 **Changing values in the last command.** The values in the most recent
 command are underlined. Click one to change it, and the command is undone and
@@ -4271,7 +4315,7 @@ run again in place, as the same cell, with one step in the undo history:
 Only the last command can change this way, and only until something else runs
 (a command, a node drag). Commands that do something undo can't take back,
 such as saving, exporting, loading a graph or starting a timer, aren't
-underlined. *View → Console → Editable values in the last command* turns this
+underlined. *Edit → Settings → Console → Editable values in the last command* turns this
 off.
 
 ![Clicking 100 in the last command opens a slider over freq's range. Each move re-runs the cell in place.](img/livecell.png){width=75%}

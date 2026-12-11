@@ -217,4 +217,14 @@ def install(session):
     for fn, params in ORG_CLASSES.items():
         for p in params:
             session.choices.setdefault(f"{fn}.{p}", classes)
+    # labelFont: the common fonts found here (measured once; see fontcheck) and the generic names
+    fonts = []
+
+    def font_names():
+        if not fonts:
+            from .fontcheck import GENERIC, available_fonts
+            fonts.extend(available_fonts() + list(GENERIC))
+        return fonts
+    session.choices.setdefault("labelFont.family", font_names)
+    session.choices.setdefault("labelFont.weight", ["normal", "bold", "100", "300", "500", "700", "900"])
     session.choices.setdefault("islands.weight",lambda: both[0]() + [n for n in both[1]() if n not in both[0]()])

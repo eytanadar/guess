@@ -15,6 +15,8 @@ export interface LiveSpot {
   integer?: boolean;
   /** the quote a picked colour is written with when it has no name */
   quote?: string;
+  /** options are font names: each is shown in its own font */
+  font?: boolean;
 }
 
 export interface WidgetHelp {
@@ -139,6 +141,10 @@ function choiceWidget(root: HTMLElement, spot: LiveSpot, pick: (text: string) =>
     b.type = "button";
     b.setAttribute("role", "option");
     b.textContent = o;
+    if (spot.font) {
+      const bare = o.slice(1, -1);   // o is quoted already: "Georgia"; generic names must not be
+      b.style.fontFamily = `${["serif", "sans-serif", "monospace"].includes(bare) ? bare : o}, var(--mono)`;
+    }
     if (o === spot.text) {
       b.classList.add("current");
       b.setAttribute("aria-selected", "true");

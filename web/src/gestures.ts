@@ -43,7 +43,7 @@ export const GESTURE_SECTIONS: { title: string; items: Gesture[] }[] = [
     title: "Dragging with meaning",
     items: [
       { id: "move", title: "Move nodes", how: "Drag a node · drag any node of a selection to move them all",
-        what: "Moves it (or the whole selection). Each drag is one undo step, recorded as a command (v12.x = …; v12.y = …) that history() and saved logs include; View → Console → Show hidden commands shows them." },
+        what: "Moves it (or the whole selection). Each drag is one undo step, recorded as a command (v12.x = …; v12.y = …) that history() and saved logs include; Edit → Settings → Console → Show hidden commands shows them." },
       { id: "ring", title: "Reorder a circle", when: "after circleLayout()",
         how: "Drag a node around the circle",
         what: "The node stays on the ring and the others make room; dropping it runs ringMove(node, position).", img: "ring" },

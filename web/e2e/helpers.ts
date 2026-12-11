@@ -74,3 +74,14 @@ export async function nodePoint(page: Page, name: string): Promise<number[]> {
   }, name, { timeout: 15000 });
   return (await at.jsonValue()) as number[];
 }
+
+/** Change one option in Edit → Settings and save: a checkbox (true/false) or a select's value. */
+export async function setting(page: Page, label: string, value: boolean | string) {
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  const dlg = page.locator(".settings-dialog");
+  const item = dlg.locator(".settings-item", { has: page.locator(".settings-name", { hasText: label }) }).first();
+  if (typeof value === "boolean") await item.locator("input[type=checkbox]").setChecked(value);
+  else await item.locator("select").selectOption(value);
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await dlg.waitFor({ state: "detached" });
+}

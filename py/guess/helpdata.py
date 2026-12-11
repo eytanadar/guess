@@ -99,6 +99,7 @@ EXAMPLES = [
         ("Edges between named nodes", "edgeBetween('v1', 'v19').color = red\npathEdges(['v1', 'v19', 'v40']).width = 4\na, b = g.edges[0]", "edge between path names lookup ends unpack"),
         ("A Run/Pause button", "sim = State(t=0)\ndef step():\n    sim.t += 1\n    return sim.t < 20\nui.dock(Panel('Run', PlayButton(step)))", "play pause animation timer button state step simulation"),
         ("Label font", "labelFont(\"Georgia, serif\", weight=\"bold\")\nlabelFont()", "font typeface family bold weight text labels"),
+        ("Fonts you can use", "listFonts()", "font list installed available typeface"),
         ("Where the nodes crowd (density map)", "densityMap()\ndensityMap(pagerank, palette=\"Reds\", heat=false)\nremoveDensityMap()", "density heatmap heat map contours kde crowd weight"),
         ("Shade a group", "encircle(dept == 'dept1', 'hull', lavender.alpha(90))", "hull region"),
         ("Ellipse or box around a group", "encircle(dept == 'dept1')\nencircle(dept == 'dept2', 'box')", "encircle ellipse box rotate group outline"),

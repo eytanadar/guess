@@ -28,7 +28,7 @@ Commands can be called without parentheses when they take no arguments
 - [Layouts](#layouts) (37)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (51)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (52)
 - [Styles and visual mappings](#styles-and-visual-mappings) (14)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (8)
@@ -5669,6 +5669,15 @@ Legend(dept, encoding="shape", order="value").
 
 Entries snapshot the look of the node, edge or hull at the time they are added.
 
+### `listFonts(*names)`
+
+listFonts() lists the fonts on this computer that labelFont can use,
+from a list of common ones (system, web-safe and popular free fonts):
+a browser can't list every installed font, so each is checked by
+measuring sample text against the generic fallbacks. listFonts("Fira
+Code", "Lato") checks just these. The generic names serif,
+sans-serif and monospace always work and are not listed.
+
 ### `onSelect(fn=None)`
 
 onSelect(fn) runs fn(sel, rest) each time the selection changes:
@@ -5752,8 +5761,10 @@ top-left corner at (x, y) in graph coordinates.
 
 ### `setDisplayBackground(color)`
 
-Set the display's background color; setDisplayBackground(None) goes back
-to the theme's (white, or dark in dark mode).
+Set the display's background color. Only the graph changes: labels
+and default colours switch to suit a light or dark background, while
+the console and toolbar keep the app's theme. setDisplayBackground(None)
+goes back to the theme's (white, or dark in dark mode).
 
 ### `setEdgeColorMode(mode='original')`
 
@@ -7228,6 +7239,12 @@ ui.dock(Panel('Run', PlayButton(step)))
 ```python
 labelFont("Georgia, serif", weight="bold")
 labelFont()
+```
+
+**Fonts you can use**
+
+```python
+listFonts()
 ```
 
 **Where the nodes crowd (density map)**

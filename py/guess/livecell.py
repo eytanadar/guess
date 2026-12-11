@@ -280,7 +280,10 @@ def _string(session, code, toks, i, a, b):
     if cp and cp[1]:
         opts = session._choices(cp[0], cp[1])
         if opts:
-            return _choice(a, b, text, [lit(o) for o in opts])
+            spot = _choice(a, b, text, [lit(o) for o in opts])
+            if (cp[0], cp[1]) == ("labelFont", "family"):
+                spot["font"] = True               # the list shows each name in its own font
+            return spot
     prop = _assigned_prop(toks, i)
     pc = _prop_choices()
     if prop in pc:

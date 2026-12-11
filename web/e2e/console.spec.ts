@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { boot, input, lastError, menu, run, type } from "./helpers";
+import { boot, input, lastError, menu, run, type, setting } from "./helpers";
 
 test("loads the sample graph and runs paper examples", async ({ page }) => {
   const errors = await boot(page);
@@ -334,15 +334,15 @@ test("the last cell's values change through widgets, replacing the cell in place
   await expect(cells.last()).toContainText("undid: multiEdges(style='lanes')");
   await run(page, "undo()");
   await expect(cells.last()).toContainText("undid: (freq <= 100).width = 7");
-  // only the last cell is live; View → Editable values turns it off
+  // only the last cell is live; Settings → Console → Editable values turns it off
   await expect(page.locator(".cell.live")).toHaveCount(0);
   await run(page, "(freq > 10).width = 4");
   await expect(code().locator(".live-val")).toHaveCount(3);
-  await menu(page, "View", "#live-values");
+  await setting(page, "Editable values", false);
   await expect(code().locator(".live-val")).toHaveCount(0);
   await run(page, "(freq > 10).width = 5");
   await expect(code().locator(".live-val")).toHaveCount(0);
-  await menu(page, "View", "#live-values");
+  await setting(page, "Editable values", true);
   await run(page, 'similarTo(v1, method="jaccard")');              // registered in choices.py
   await code().locator(".live-val", { hasText: '"jaccard"' }).click();
   await pop.getByRole("option", { name: '"dice"' }).click();
@@ -359,4 +359,17 @@ test("syntax errors say where and what, and mark the spot in the code", async ({
   await expect(cells.last().locator(".error-summary")).toContainText("Line 2, column 17: Syntax error: a 'for' line must end with ':'");
   await expect(cells.last().locator(".code-line").nth(1).locator(".err-gap")).toHaveCount(1);
   await page.locator("#console").screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/syntax.png" });
+});
+
+test("labelFont's font name is clickable: a list of the fonts here, each in its own font", async ({ page }) => {
+  await boot(page);
+  await run(page, 'labelFont("Georgia")');
+  const code = page.locator(".cell").last().locator(".cell-code");
+  await code.locator(".live-val", { hasText: '"Georgia"' }).click();
+  const serif = page.getByRole("option", { name: '"serif"', exact: true });
+  await expect(serif).toHaveCSS("font-family", /^serif/);
+  await expect(page.getByRole("option", { name: '"Georgia"' })).toHaveAttribute("aria-selected", "true");
+  await serif.click();
+  await expect(code).toHaveText('labelFont("serif")');
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.labelFont.family)).toBe("serif");
 });

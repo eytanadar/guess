@@ -82,7 +82,6 @@ test("the toolbar's Fisheye button turns the lens on and off, in step with the V
   await expect(btn.locator("svg.ticon")).toBeVisible();
   await btn.click();
   await expect(btn).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#fisheye")).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => (window as any).__guess.fisheye.isActive())).toBe(true);
   await expect(page.locator(".cell").last()).toContainText("fisheyeLens(true)");
   await page.locator("header.toolbar").screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/toolbar.png" });

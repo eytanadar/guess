@@ -147,7 +147,7 @@
             <button role="menuitem" data-run-sel="showOnly({sel})">Show only the selection</button>
             <button role="menuitem" data-run="showAll()">Show all</button>
             <hr />
-            <button role="menuitem" id="open-settings" title="The language model and other preferences">Settings…<kbd>⌘,</kbd></button>
+            <button role="menuitem" id="open-settings" title="Theme and background, hover lines, the console and the language model">Settings…<kbd>⌘,</kbd></button>
           </div>
         </div>
 <div class="menu-root">
@@ -188,21 +188,8 @@
 <button role="menuitem" data-run="getConvexHulls().visible = true" title="Show every shape drawn around a group, including ones hidden from their right-click menu (getConvexHulls().visible = true)">Show hidden shapes</button>
 <button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its colour, size or label changes (raiseChanged())">Bring changed elements to the front</button>
 <button role="menuitemcheckbox" id="pause-display" aria-pressed="false" title="Stop redrawing the graph while you work on a large one; layouts run faster (pauseDisplay())">Pause display</button>
-<button role="menuitemcheckbox" id="fisheye" aria-pressed="false" title="Graphical fisheye (Sarkar &amp; Brown): spreads out the nodes near the pointer, display only (fisheyeLens())">Fisheye lens</button>
 <hr />
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Console</button>
-<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="find-output">Find in console output<kbd>⇧⌘F</kbd></button>
-<button role="menuitemcheckbox" id="vim-keys" aria-pressed="false">Vim keys in the code cell</button>
-<button role="menuitemcheckbox" id="live-values" aria-pressed="true" title="Click a value in the last command (a number, colour, choice or operator) to change it with a slider, colour picker or list; the command is undone and re-run in place">Editable values in the last command</button>
-<button role="menuitemcheckbox" id="show-moves" aria-pressed="false" title="Show the cells the console hides: node moves and cluster lassos (they are recorded as commands for undo, history and logs either way)">Show hidden commands</button>
-</div></div>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Theme</button>
-<div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitemradio" data-theme-choice="auto" aria-pressed="false">Automatic</button>
-<button role="menuitemradio" data-theme-choice="light" aria-pressed="false">Light</button>
-<button role="menuitemradio" data-theme-choice="dark" aria-pressed="true">Dark</button>
-</div></div>
 </div>
 </div>
 <div class="menu-root">
@@ -461,7 +448,6 @@
 <button role="menuitem" data-run="demo()" title="A guided tour, from selecting nodes to a small app (demo())">Take the tour</button>
 <button role="menuitemcheckbox" id="btn-help" aria-pressed="false" title="Searchable commands and examples">Help and examples<kbd>F1</kbd></button>
 <button role="menuitem" id="btn-gestures" title="Selecting, dragging with meaning, click tools and panels, with pictures">Mouse and gestures</button>
-<button role="menuitem" id="btn-palette" title="Search commands, examples, nodes and values">Search everything…<kbd>⌘K</kbd></button>
 <button role="menuitem" data-run="history()">Commands run so far</button>
 <hr />
 <button role="menuitem" id="btn-manual" title="The GUESS manual as a web page, PDF, EPUB or Word (opens in a new tab)">Manual</button>

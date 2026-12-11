@@ -20,7 +20,7 @@ import { Palette, type PaletteItem } from "./palette";
 import { DataTable, type QueryResult, type TableData } from "./table";
 import { TimelineBar, type TimelineInfo } from "./timeline";
 import { MessageBar } from "./msgbar";
-import { openSettings } from "./settings";
+import { openSettings, setSettingsHost } from "./settings";
 import { askForCode } from "./aiask";
 import { keyStatus, provider as llmProvider, setSettings as setLLMSettings, getSettings as getLLMSettings } from "./llm";
 import { ExcentricLens, FisheyeLens } from "./lens";
@@ -1995,7 +1995,7 @@ $("#pull-components").addEventListener("click", () =>
   void term.submit(`pullComponents(${$("#pull-components").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
 $("#layout-loop").addEventListener("click", () => term.submit(layoutLooping ? "stopLayout()" : "forceAtlas2Layout(continuous=true)", QUIET));
 $("#center").addEventListener("click", () => term.submit("center()", QUIET));
-// ---- light / dark theme: dark by default; Automatic follows the system (View menu) -----
+// ---- light / dark theme: dark by default; Automatic follows the system (Edit → Settings) -----
 {
   type Theme = "auto" | "light" | "dark";
   const KEY = "guess.theme";
@@ -2007,15 +2007,18 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
   } catch {
     /* storage unavailable */
   }
+  // the theme styles the app; a display background (setDisplayBackground) changes only the
+  // graph, whose labels and default colours suit that background's lightness (renderer)
   const apply = () => {
     if (theme === "auto") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
     renderer.setTheme(theme === "dark" || (theme === "auto" && system.matches));
-    for (const b of document.querySelectorAll<HTMLElement>("[data-theme-choice]")) b.setAttribute("aria-pressed", String(b.dataset.themeChoice === theme));
   };
-  for (const b of document.querySelectorAll<HTMLElement>("[data-theme-choice]")) {
-    b.addEventListener("click", () => {
-      theme = b.dataset.themeChoice as Theme;
+  system.addEventListener("change", apply);
+  setSettingsHost({
+    theme: () => theme,
+    setTheme: (t) => {
+      theme = t;
       try {
         if (theme === "dark") localStorage.removeItem(KEY);
         else localStorage.setItem(KEY, theme);
@@ -2023,9 +2026,13 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
         /* storage unavailable */
       }
       apply();
-    });
-  }
-  system.addEventListener("change", apply);
+    },
+    background: () => renderer.background,
+    setBackground: (c) => void term.submit(`setDisplayBackground(${c ? `"${c}"` : "None"})`, QUIET),
+    labelFont: () => renderer.labelFont,
+    setLabelFont: (f, w) => void term.submit(f ? `labelFont(${JSON.stringify(f)}${w !== "normal" ? `, weight=${/^\d+$/.test(w) ? w : JSON.stringify(w)}` : ""})` : "labelFont()", QUIET),
+    console: term,
+  });
   themeReady = apply;
   themeChoice = (t) => {
     theme = t;
@@ -2243,25 +2250,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
   }
 }
 $("#find-output").addEventListener("click", () => term.openFind());
-$("#vim-keys").setAttribute("aria-pressed", String(term.vim));
-$("#vim-keys").addEventListener("click", () => {
-  const on = !term.vim;
-  term.setVim(on);
-  $("#vim-keys").setAttribute("aria-pressed", String(on));
-});
-$("#live-values").setAttribute("aria-pressed", String(term.liveValues));
-$("#live-values").addEventListener("click", () => {
-  const on = !term.liveValues;
-  term.setLiveValues(on);
-  $("#live-values").setAttribute("aria-pressed", String(on));
-});
 term.setShowMoves(term.showMoves);
-$("#show-moves").setAttribute("aria-pressed", String(term.showMoves));
-$("#show-moves").addEventListener("click", () => {
-  const on = !term.showMoves;
-  term.setShowMoves(on);
-  $("#show-moves").setAttribute("aria-pressed", String(on));
-});
 document.addEventListener("keydown", (ev) => {
   if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === "f") {
     ev.preventDefault();
@@ -3024,7 +3013,6 @@ const palette = new Palette(async () => {
   } catch { /* busy */ }
   return items;
 });
-$("#btn-palette").addEventListener("click", () => void palette.open());
 $("#search").addEventListener("click", () => void palette.open());
 document.addEventListener("keydown", (ev) => {
   if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === "k") {

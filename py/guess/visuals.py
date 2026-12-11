@@ -867,8 +867,10 @@ def install(session):
     make_gradient.__doc__ = GradientLegend.__doc__
 
     def setDisplayBackground(color):
-        """Set the display's background color; setDisplayBackground(None) goes back
-        to the theme's (white, or dark in dark mode)."""
+        """Set the display's background color. Only the graph changes: labels
+        and default colours switch to suit a light or dark background, while
+        the console and toolbar keep the app's theme. setDisplayBackground(None)
+        goes back to the theme's (white, or dark in dark mode)."""
         view.background = None if color is None else colors.normalize(color)
         view.changed()
 
@@ -971,6 +973,16 @@ def install(session):
         view.labels["font"] = family
         view.labels["weight"] = weight
         view.changed()
+
+    def listFonts(*names):
+        """listFonts() lists the fonts on this computer that labelFont can use,
+        from a list of common ones (system, web-safe and popular free fonts):
+        a browser can't list every installed font, so each is checked by
+        measuring sample text against the generic fallbacks. listFonts("Fira
+        Code", "Lato") checks just these. The generic names serif,
+        sans-serif and monospace always work and are not listed."""
+        from .fontcheck import available_fonts
+        return available_fonts([str(n) for n in names] or None)
 
     def raiseChanged(on=True):
         """raiseChanged() (the default) draws a node or edge on top of the others
@@ -1441,7 +1453,7 @@ def install(session):
     for fn in (encircle, encircleBy, removeConvexHull, removeConvexHulls, getConvexHulls, getConvexHull,
                setDisplayBackground, getDisplayBackground, setBackgroundImage,
                removeBackgroundImage, overrideArrowLength, overrideArrowWidth, curvedEdges,
-               setEdgeColorMode, directedEdges, labelOutlines, labelFont, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
+               setEdgeColorMode, directedEdges, labelOutlines, labelFont, listFonts, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
                labelPlacement, constantLabelSize, optimizeLabels, selectionStyle, hoverStyle, onSelect, excentricLens, fisheyeLens, select):
         reg(fn.__name__, fn)
     # Legend()/GradientLegend() are constructors: don't auto-call on a bare name
