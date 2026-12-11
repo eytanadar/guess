@@ -9,7 +9,7 @@ export interface HelpExample { group: string; title: string; code: string; tags:
 export interface HelpIndex { commands: HelpCommand[]; groups: string[]; examples: HelpExample[] }
 /** A cookbook recipe (cookbooks/tools/build.py writes recipes.json beside the books). */
 export interface Recipe { book: string; id: string; title: string; chapter: string; level: string; code: string }
-interface RecipeIndex { books: { book: string; title: string }[]; recipes: Recipe[] }
+interface RecipeIndex { books: { book: string; title: string; subtitle?: string }[]; recipes: Recipe[] }
 
 const COOKBOOKS = "manuals/cookbooks/";
 let recipeIndex: Promise<RecipeIndex> | null = null;
@@ -21,10 +21,19 @@ export function loadRecipes(): Promise<RecipeIndex> {
   return recipeIndex;
 }
 
-/** A recipe's place in its book. */
-export function recipeUrl(r: Recipe): string {
-  return new URL(`${COOKBOOKS}GUESS-for-${r.book}.html#${r.id}`, location.href).href;
+/** A book's page, or a recipe's place in it. */
+export function bookUrl(book: string, anchor = ""): string {
+  return new URL(`${COOKBOOKS}GUESS-for-${book}.html${anchor ? "#" + anchor : ""}`, location.href).href;
 }
+export const recipeUrl = (r: Recipe) => bookUrl(r.book, r.id);
+
+/** Styles for the Run/Insert bars added to a book shown in the panel. */
+const BOOK_CSS = `html { font-size: 14px; }
+body { padding: 10px 12px !important; font-size: 15px !important; }
+.guess-run { display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin: -6px 0 12px; font: 12px system-ui, sans-serif; }
+.guess-run button { font: inherit; padding: 3px 10px; border: 1px solid #b9c0c9; border-radius: 6px; background: #fff; color: #1d1f23; cursor: pointer; }
+.guess-run button.go { background: #1f4e8c; border-color: #1f4e8c; color: #fff; }
+.guess-run .ran { color: #2e7d32; }`;
 
 /** Recipes matching a search, best first. */
 export function searchRecipes(q: string, recipes: Recipe[], limit = 8): Recipe[] {
@@ -188,6 +197,7 @@ export class HelpPanel {
   private current: string | null = null;
   private tabs = el("div", "help-tabs");
   private recipes: RecipeIndex = { books: [], recipes: [] };
+  private lastBook: string | null = null;
 
   constructor(readonly root: HTMLElement, private host: HelpHost, private load: () => Promise<HelpIndex>) {
     root.classList.add("help");
@@ -206,12 +216,12 @@ export class HelpPanel {
     });
     // two kinds of help: the language (commands, examples) and the mouse (gestures)
     this.tabs.setAttribute("role", "tablist");
-    for (const [id, label] of [["commands", "Commands & examples"], ["gestures", "Mouse & gestures"]]) {
+    for (const [id, label] of [["commands", "Commands & examples"], ["gestures", "Mouse & gestures"], ["cookbooks", "Cookbooks"]]) {
       const b = el("button", "", label);
       b.dataset.tab = id;
       b.setAttribute("role", "tab");
       b.onclick = () => {
-        this.current = id === "gestures" ? "gestures" : null;
+        this.current = id === "commands" ? null : id === "gestures" ? "gestures" : "cookbook";
         this.search.value = "";
         this.render();
       };
@@ -235,14 +245,17 @@ export class HelpPanel {
 
   private render() {
     const gestures = !!this.current?.startsWith("gestures");
-    for (const b of this.tabs.querySelectorAll<HTMLElement>("button")) {
-      b.setAttribute("aria-selected", String((b.dataset.tab === "gestures") === gestures));
-    }
+    const cookbook = !!this.current?.startsWith("cookbook");
+    const tab = gestures ? "gestures" : cookbook ? "cookbooks" : "commands";
+    for (const b of this.tabs.querySelectorAll<HTMLElement>("button")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+    this.search.hidden = cookbook;
+    this.root.classList.toggle("help-book-mode", cookbook);
     this.search.placeholder = gestures ? "Search gestures…" : "Search commands and examples…";
     const idx = this.index;
     this.body.replaceChildren();
     if (!idx) return;
     if (this.current === "gestures" || this.current?.startsWith("gestures:")) return this.renderGestures(this.current.split(":")[1]);
+    if (cookbook) return this.renderCookbook(this.current!.split(":")[1]);
     if (this.current) return this.renderCommand(this.current);
     const q = this.search.value.trim();
     if (q) return this.renderSearch(q);
@@ -317,8 +330,118 @@ export class HelpPanel {
       a.href = recipeUrl(r);
       a.target = "_blank";
       a.rel = "noopener";
+      a.title = "Open in the panel (Cmd/Ctrl+click: a new tab)";
+      a.onclick = (ev) => {
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+        ev.preventDefault();
+        this.current = `cookbook:${r.book}#${r.id}`;
+        this.render();
+      };
       a.append(el("span", "", r.title), el("span", "help-cmd-doc", `${books.get(r.book) ?? r.book} · ${r.chapter}${r.level ? " · " + r.level : ""}`));
       this.body.append(a);
+    }
+  }
+
+  /** A cookbook in the panel ("book#anchor"), with Run and Insert on each code block;
+   *  "list" (or, the first time, nothing) lists the books. */
+  private renderCookbook(target = "") {
+    const books = this.recipes.books;
+    if (!books.length) {
+      this.body.append(el("p", "help-intro", "The cookbooks aren't built here (cookbooks/tools/build.py)."));
+      return;
+    }
+    const [want, anchor] = target.split("#");
+    const book = books.some((b) => b.book === want) ? want : target === "list" ? null : this.lastBook;
+    if (!book) return this.renderBookList();
+    this.lastBook = book;
+    const bar = el("div", "help-book-bar");
+    const pick = el("select") as HTMLSelectElement;
+    pick.setAttribute("aria-label", "Cookbook");
+    const all = el("option", "", "All cookbooks…") as HTMLOptionElement;
+    all.value = "list";
+    pick.append(all);
+    for (const b of books) {
+      const o = el("option", "", b.title) as HTMLOptionElement;
+      o.value = b.book;
+      o.selected = b.book === book;
+      pick.append(o);
+    }
+    pick.onchange = () => {
+      this.current = `cookbook:${pick.value}`;
+      this.render();
+    };
+    const frame = el("iframe", "help-book") as HTMLIFrameElement;
+    frame.title = books.find((b) => b.book === book)!.title;
+    frame.src = bookUrl(book, anchor);
+    frame.addEventListener("load", () => this.addRunButtons(frame));
+    const open = el("a", "help-book-open", "Open in a tab ↗") as HTMLAnchorElement;
+    open.target = "_blank";
+    open.rel = "noopener";
+    open.href = frame.src;
+    open.onclick = () => (open.href = frame.contentWindow?.location.href ?? open.href);   // where the reader is
+    bar.append(pick, open);
+    this.body.append(bar, frame);
+  }
+
+  /** The cookbooks, each opening in the panel. */
+  private renderBookList() {
+    this.body.append(el("p", "help-intro", "Short, runnable recipes, one book per field. Each code block has Run and Insert. Start with the Kitchen."));
+    const counts = new Map<string, number>();
+    for (const r of this.recipes.recipes) counts.set(r.book, (counts.get(r.book) ?? 0) + 1);
+    for (const b of this.recipes.books) {
+      const item = el("button", "help-cmd help-recipe");
+      item.dataset.book = b.book;
+      item.append(el("span", "", b.title), el("span", "help-cmd-doc", `${b.subtitle ? b.subtitle + " · " : ""}${counts.get(b.book) ?? 0} recipes`));
+      item.onclick = () => {
+        this.current = `cookbook:${b.book}`;
+        this.render();
+      };
+      this.body.append(item);
+    }
+  }
+
+  /** Run and Insert under each Python block. Run also runs the recipe's earlier
+   *  blocks that haven't been run yet: a recipe's blocks build on each other. */
+  private addRunButtons(frame: HTMLIFrameElement) {
+    const doc = frame.contentDocument;
+    if (!doc?.head) return;
+    const style = doc.createElement("style");
+    style.textContent = BOOK_CSS;
+    doc.head.append(style);
+    const ran = new WeakSet<Element>();
+    const code = (pre: Element) => (pre.textContent ?? "").trimEnd();
+    let recipe: { pre: Element; mark: HTMLElement }[] = [];
+    for (const node of doc.querySelectorAll("h1, h2, div.sourceCode")) {
+      if (node.tagName !== "DIV") {
+        recipe = [];
+        continue;
+      }
+      const pre = node.querySelector("pre.python");
+      if (!pre) continue;
+      const bar = doc.createElement("div");
+      bar.className = "guess-run";
+      const mark = doc.createElement("span");
+      mark.className = "ran";
+      const before = recipe.slice();
+      recipe.push({ pre, mark });
+      const run = doc.createElement("button");
+      run.className = "go";
+      run.textContent = "▶ Run";
+      run.title = before.length ? "Run in GUESS (with this recipe's earlier blocks, if not run yet)" : "Run in GUESS";
+      run.onclick = () => {
+        const todo = [...before.filter((b) => !ran.has(b.pre)), { pre, mark }];
+        for (const b of todo) {
+          ran.add(b.pre);
+          b.mark.textContent = "✓ ran";
+        }
+        this.host.run(todo.map((b) => code(b.pre)).join("\n"));
+      };
+      const ins = doc.createElement("button");
+      ins.textContent = "Insert";
+      ins.title = "Put this code in the working cell";
+      ins.onclick = () => this.host.insert(code(pre));
+      bar.append(mark, ins, run);
+      node.after(bar);
     }
   }
 

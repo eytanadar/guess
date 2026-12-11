@@ -1,6 +1,8 @@
 # Plan: "Launch" and "Output" buttons in the cookbooks
 
-Status: parked (2026-12-10). Nothing built yet.
+Status: parked (2026-12-10). Built since, inside the app: Help → Cookbooks shows a book in the
+side panel with Run/Insert on each Python block (`web/src/help.ts`, `renderCookbook`). The
+standalone books (outside the app) still have no buttons; the steps below are for those.
 
 ## Goal
 

@@ -49,6 +49,9 @@ const manuals = (): Plugin => ({
       const file = join(dir, rel);
       if (!file.startsWith(dir) || !existsSync(file) || !statSync(file).isFile()) return next();
       res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
+      // the app is cross-origin isolated: pages it frames (a cookbook in Help) must opt in too
+      res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+      res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
       createReadStream(file).pipe(res);
     });
   },

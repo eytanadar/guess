@@ -5077,7 +5077,8 @@ drag nodes or change the graph and it carries on from there.
 
 frLayout() runs Fruchterman-Rheingold (as in Pajek) starting from the
 current positions and fits the result into a 1000 x 1000 grid with cells
-the size of the largest node; frLayout(width, height) uses that area.
+the size of the largest node, larger for big graphs (side ~ 4 x node size
+x sqrt(nodes)); frLayout(width, height) uses that area.
 continuous=true keeps it running between cells (stopLayout() or Esc ends it):
 drag nodes or change the graph and it carries on from there.
 
@@ -5125,8 +5126,9 @@ jSpringLayout(iterations=n) runs exactly n iterations.
 ### `kkLayout(width=None, height=None)`
 
 kkLayout() runs Kamada-Kawai on each connected component, starting from
-a circle, then fits the result into 1000 x 1000; kkLayout(width, height)
-uses that area instead.
+a circle, then fits the result into 1000 x 1000, larger for big graphs
+(side ~ 4 x node size x sqrt(nodes)); kkLayout(width, height) uses that
+area instead.
 
 ### `labelAdjustLayout(margin=2)`
 
@@ -5179,7 +5181,8 @@ radialLayout(node, edges) restricts the tree to the given edges.
 
 ### `randomLayout(width=None, height=None)`
 
-randomLayout() places nodes at random in a 1000 x 1000 area;
+randomLayout() places nodes at random in a 1000 x 1000 area, larger
+for big graphs (room for each node: side ~ 4 x node size x sqrt(nodes));
 randomLayout(width, height) uses a width x height area.
 
 ### `rescaleLayout(*d)`

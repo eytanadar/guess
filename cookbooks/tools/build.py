@@ -108,7 +108,8 @@ def recipe_index(vol):
 
 def write_recipes():
     """recipes.json: every recipe of every built book (Help's search links to them)."""
-    books = [{"book": v, "title": meta(v).get("title", v)} for v in volumes() if (OUT / f"GUESS-for-{v}.html").exists()]
+    books = [{"book": v, "title": meta(v).get("title", v), "subtitle": meta(v).get("subtitle", "")}
+             for v in volumes() if (OUT / f"GUESS-for-{v}.html").exists()]
     recipes = [r for b in books for r in recipe_index(b["book"])]
     (OUT / "recipes.json").write_text(json.dumps({"books": books, "recipes": recipes}, ensure_ascii=False))
     print(f"  {(OUT / 'recipes.json').relative_to(ROOT)} ({len(recipes)} recipes)")

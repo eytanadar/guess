@@ -308,9 +308,19 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
     await page.keyboard.press("ControlOrMeta+k");
     await page.keyboard.type("Find the brokers between groups");
     await expect(page.locator(".palette-item.active")).toContainText("recipe");
-    const [book] = await Promise.all([page.context().waitForEvent("page"), page.keyboard.press("Enter")]);
-    await expect(book).toHaveURL(/GUESS-for-sna\.html#find-the-brokers-between-groups/);
-    await book.close();
+    await page.keyboard.press("Enter");
+    // it opens in the Help panel, at the recipe, with Run and Insert on each code block
+    const frame = page.locator("#side-help iframe.help-book");
+    await expect(frame).toHaveAttribute("src", /GUESS-for-sna\.html#find-the-brokers-between-groups-intermediate$/);
+    const book = page.frameLocator("#side-help iframe.help-book");
+    const recipe = book.locator("h2#find-the-brokers-between-groups-intermediate ~ .guess-run").first();
+    await expect(recipe.getByRole("button", { name: "Insert" })).toBeVisible();
+    await recipe.getByRole("button", { name: "Insert" }).click();
+    await expect(page.locator(".console-in .cm-content")).toContainText("(");
+    await recipe.getByRole("button", { name: "Run" }).click();
+    await expect(recipe.locator(".ran")).toHaveText("✓ ran");
+    await expect(page.locator("#status")).not.toContainText(/error/i);
+    await page.keyboard.press("F1");
   }
   // table: opens, filters, edits
   await menu(page, "View", "#btn-table");
@@ -2146,5 +2156,25 @@ test("bestLayout(gallery=true) shows a picture of each layout tried", async ({ p
   await expect(page.locator(".gallery-dialog")).not.toBeVisible();
   await expect(page.locator(".cell").last()).toContainText(`morph("${label}")`);
   expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("cookbooks in Help: the list first, and ?cookbook= links", async ({ page }) => {
+  test.skip(!existsSync("../cookbooks/build/recipes.json"), "cookbooks not built");
+  const errors = await boot(page);
+  await page.keyboard.press("F1");
+  await page.locator("#side-help button[data-tab=cookbooks]").click();
+  await expect(page.locator("#side-help [data-book]")).not.toHaveCount(0);           // a list, not a book
+  await expect(page.locator("#side-help iframe.help-book")).toHaveCount(0);
+  await page.locator("#side-help [data-book=sna]").click();
+  await expect(page.locator("#side-help iframe.help-book")).toHaveAttribute("src", /GUESS-for-sna\.html$/);
+  await page.locator("#side-help .help-book-bar select").selectOption("list");     // and back
+  await expect(page.locator("#side-help [data-book=sna]")).toBeVisible();
+  // a link straight to a recipe
+  await boot(page, "/?cookbook=sna&recipe=the-medici-power-from-position-intermediate");
+  await expect(page.locator("#side-help iframe.help-book")).toHaveAttribute("src", /GUESS-for-sna\.html#the-medici-power-from-position-intermediate$/);
+  await expect(page.frameLocator("#side-help iframe.help-book").locator(".guess-run").first()).toBeVisible();
+  await boot(page, "/?cookbook");
+  await expect(page.locator("#side-help [data-book=core]")).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -4719,6 +4719,11 @@ nginx, Caddy, Netlify and GitHub Pages.
 To open a graph straight away, link to `index.html?load=mygraph.gdf`, with the
 file next to `index.html`. Add `&app=1` to hide the console.
 
+To open GUESS with a cookbook in Help, ready to run, link to
+`index.html?cookbook=sna` (the book's name, as in `GUESS-for-sna.html`); add
+`&recipe=` and a recipe's anchor from the book's address to open it at that
+recipe. `index.html?cookbook` lists all the cookbooks.
+
 ## 16.5 Working with an AI assistant
 
 An AI assistant that speaks the Model Context Protocol (Claude Desktop,

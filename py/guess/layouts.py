@@ -25,6 +25,17 @@ import numpy as np
 from .model import DOUBLE, INT, NODE, Edge, Field, GuessError, Node, elements_of
 
 BOX = 1000.0          # GUESS initialised every layout with Dimension(1000, 1000)
+
+
+def auto_box(snap, room=8.0):
+    """The side of a square with room for the graph, from its node sizes: each node
+    gets about `room` times its diameter (mean of the larger side) each way, so the
+    side grows with sqrt(n) and with node size. room=8 makes frLayout's ideal edge
+    length (0.46 x side / sqrt(n)) about 3.7 node diameters at any graph size."""
+    if not snap.n:
+        return BOX
+    d = max(float(snap.size.max(axis=1).mean()), 1.0)
+    return round(room * d * max(snap.n, 2) ** 0.5)
 _EXACT_N = 1200       # above this, pairwise repulsion uses the grid approximation
 _BLOCK = 2_000_000    # max elements in one temporary pairwise block
 _KK_FAST = 1000       # Kamada-Kawai on larger components uses sampled stress majorization
@@ -2810,12 +2821,13 @@ def install(session):
 
     @cmd
     def randomLayout(width=None, height=None):
-        """randomLayout() places nodes at random in a 1000 x 1000 area;
+        """randomLayout() places nodes at random in a square sized for the graph
+        (side about 8 x node size x sqrt(nodes): 10 nodes of size 10, 253);
         randomLayout(width, height) uses a width x height area."""
         if (width is None) != (height is None):
             raise TypeError("randomLayout() or randomLayout(width, height)")
-        w, h = (1000, 1000) if width is None else (width, height)
         s = lay.snap()
+        w, h = (auto_box(s),) * 2 if width is None else (width, height)
         lay.apply(s, _random_positions(s, w, h, rng()))
 
     @cmd
@@ -2870,13 +2882,14 @@ def install(session):
     @cmd
     def frLayout(width=None, height=None, continuous=False):
         """frLayout() runs Fruchterman-Rheingold (as in Pajek) starting from the
-        current positions and fits the result into a 1000 x 1000 grid with cells
-        the size of the largest node; frLayout(width, height) uses that area.
+        current positions and fits the result into a square grid sized for the
+        graph (side about 8 x node size x sqrt(nodes)) with cells the size of the
+        largest node; frLayout(width, height) uses that area.
         continuous=true keeps it running between cells (stopLayout() or Esc ends it):
         drag nodes or change the graph and it carries on from there."""
         if (width is None) != (height is None):
             raise TypeError("frLayout() or frLayout(width, height)")
-        w, h = (1000, 1000) if width is None else (width, height)
+        w, h = (auto_box(lay.snap()),) * 2 if width is None else (width, height)
         # already fitted to its grid in the box: pulling components in would move them off it
         _run_or_loop(lay, "frLayout", lambda s: _fr_gen(s, w, h, rng()), continuous, pull=False)
 
@@ -2890,12 +2903,13 @@ def install(session):
     @cmd
     def kkLayout(width=None, height=None):
         """kkLayout() runs Kamada-Kawai on each connected component, starting from
-        a circle, then fits the result into 1000 x 1000; kkLayout(width, height)
+        a circle, then fits the result into a square sized for the
+        graph (side about 8 x node size x sqrt(nodes)); kkLayout(width, height)
         uses that area instead."""
         if (width is None) != (height is None):
             raise TypeError("kkLayout() or kkLayout(width, height)")
-        w, h = (1000, 1000) if width is None else (width, height)
         s = lay.snap()
+        w, h = (auto_box(s),) * 2 if width is None else (width, height)
         lay.run(s, _guess_kk_gen(s, w, h))
 
     def _hop_matrix(s):

@@ -995,3 +995,10 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 
 .help-recipe { display: block; text-decoration: none; color: inherit; }
 .help-recipe > span:first-child { font-weight: 600; }
+.help-tabs button + button { margin-left: -1px; }
+.help.help-book-mode { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 8px; }
+.help-book-mode .help-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.help-book-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.help-book-bar select { flex: 1; min-width: 0; }
+.help-book-open { font-size: 12px; white-space: nowrap; color: var(--link-node); }
+.help-book { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
