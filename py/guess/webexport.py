@@ -33,7 +33,7 @@ from .model import BOOL, DOUBLE, INT, STRING, Field, GuessError
 # fields every node and edge has that say how it's drawn, not what it is
 _PLUMBING = {"name", "x", "y", "visible", "color", "strokecolor", "labelcolor", "fixed", "style", "width",
              "height", "label", "image", "labelvisible", "labelpos", "labelsize", "node1", "node2",
-             "directed", "source", "destination", "weight"}
+             "directed", "source", "destination", "weight", "strokewidth", "degree", "linestyle", "arrowhead", "arc"}
 
 
 def _offer_bytes(session, filename, data):
@@ -82,6 +82,8 @@ def _get(f, e):
 def to_json(g, format="graphology"):  # noqa: A002
     """The graph as graphology's serialised form (or the older sigma JSON)."""
     nf, ef = _data_fields(g.node_schema), _data_fields(g.edge_schema)
+    if not any(e._directed for e in g._edges_list()):
+        nf = [f for f in nf if f.name not in ("indegree", "outdegree")]       # both equal totaldegree
 
     def node_attrs(n):
         a = {"label": n.label if n.label is not None else n._name, "x": n.x, "y": -n.y,

@@ -6,7 +6,7 @@ EPUB and Word, with pandoc.
 
 Output goes to docs/manual/build/, with an index.html that links the formats
 (the deploy scripts copy it all to manuals/ on the site), and the examples
-in build/embed/, build/tikz/ and build/mermaid/ (docs/*/make.py). The colour table (Appendix A) comes from
+in build/embed/, tikz/, mermaid/ and sigma/ (docs/*/make.py). The colour table (Appendix A) comes from
 py/guess/colors.py and the command reference (Appendix D) from docs/API.md
 (regenerate that with py/tools/gen_api_docs.py), so both follow the code.
 
@@ -130,6 +130,12 @@ that light up the graph and a camera that follows the story.</div>
 block, and makeFromMermaid reads them back: here a chart is read, its single points of failure found and
 written back in red.</div>
 <iframe class="pdf" src="mermaid/example.html" title="exportMermaid example"></iframe></div>""")
+    if (OUT / "sigma" / "index.html").exists():
+        parts.append("""<div class="ex"><a href="sigma/">GUESS graphs in sigma.js</a>
+<span class="meta"><a href="sigma/lesmis.json">lesmis.json</a></span>
+<div class="note">exportJSON writes graphology JSON for sigma.js (graph.import), with positions, colours, sizes
+and every field; makeFromJSON reads it, or Gephi's sigma JSON, back.</div>
+<iframe class="pdf" src="sigma/" title="sigma.js example"></iframe></div>""")
     if not parts:
         return ""
     return "<h2>Examples</h2>\n" + "\n".join(parts)
@@ -236,6 +242,7 @@ def main(which):
     runpy.run_path(str(HERE.parent / "embed" / "make.py"), run_name="__main__")   # build/embed/
     runpy.run_path(str(HERE.parent / "tikz" / "make.py"), run_name="__main__")    # build/tikz/
     runpy.run_path(str(HERE.parent / "mermaid" / "make.py"), run_name="__main__")  # build/mermaid/
+    runpy.run_path(str(HERE.parent / "sigma" / "make.py"), run_name="__main__")    # build/sigma/
     write_index()
 
 

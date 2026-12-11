@@ -799,6 +799,12 @@ formats:</p>
 <td><code>makeFromDOT(&quot;f.dot&quot;)</code></td>
 </tr>
 <tr>
+<td><code>.json</code></td>
+<td>graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON
+that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart</td>
+<td><code>makeFromJSON(&quot;f.json&quot;)</code></td>
+</tr>
+<tr>
 <td><code>.mmd</code>, <code>.mermaid</code></td>
 <td>Mermaid flowchart (laid out in layers in its own direction;
 subgraphs become a <code>cluster</code> field and labelled hulls)</td>
@@ -4300,7 +4306,9 @@ site</td>
 <tr>
 <td><code>exportJSON(&quot;g.json&quot;)</code></td>
 <td>graphology JSON for sigma.js and other web libraries
-(<code>format=&quot;sigma&quot;</code> for the older sigma format)</td>
+(<code>format=&quot;sigma&quot;</code> for the older sigma format);
+<code>makeFromJSON</code> reads both back. Worked example: <em>GUESS
+graphs in sigma.js</em> on the manual’s web site</td>
 </tr>
 <tr>
 <td><code>exportKML(&quot;g.kml&quot;)</code>,
@@ -12241,6 +12249,12 @@ directed=true makes edges without a Type directed.
 makeFromCSV(“data.xlsx”) does the same. source=, target=, interaction=,
 weight= and header= choose the edge sheet’s columns as in
 makeFromCSV.</p>
+<h3 id="makefromjsonfilename"><code>makeFromJSON(filename)</code></h3>
+<p>makeFromJSON(“graph.json”) replaces the graph with graphology JSON
+(sigma.js 2 and later; what exportJSON writes) or the older sigma.js
+JSON that Gephi’s JSON Exporter makes: positions, sizes, colours,
+labels, hidden elements, directed or undirected edges, weights, and
+every other attribute as a field.</p>
 <h3 id="makefromrdffilename-formatnone-typestrue"><code>makeFromRDF(filename, format=None, types=True)</code></h3>
 <p>makeFromRDF(“data.ttl”) replaces the graph with RDF data (Turtle,
 N-Triples or RDF/XML, by extension or content; format=“turtle”, “nt” or

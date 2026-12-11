@@ -1,0 +1,3478 @@
+{
+ "attributes": {
+  "name": "graph"
+ },
+ "options": {
+  "type": "undirected",
+  "multi": false,
+  "allowSelfLoops": true
+ },
+ "nodes": [
+  {
+   "key": "Napoleon",
+   "attributes": {
+    "label": "Napoleon",
+    "x": 217.42518626595154,
+    "y": -679.5549970730474,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "Myriel",
+   "attributes": {
+    "label": "Myriel",
+    "x": 343.83563624740907,
+    "y": -576.4523853455804,
+    "size": 2.914285714285714,
+    "color": "#7190d0",
+    "totaldegree": 10,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "MlleBaptistine",
+   "attributes": {
+    "label": "MlleBaptistine",
+    "x": 389.4883042681627,
+    "y": -554.9278693029142,
+    "size": 1.8142857142857143,
+    "color": "#7190d0",
+    "totaldegree": 3,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "MmeMagloire",
+   "attributes": {
+    "label": "MmeMagloire",
+    "x": 392.5599164616096,
+    "y": -574.1069940676897,
+    "size": 1.8142857142857143,
+    "color": "#7190d0",
+    "totaldegree": 3,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "CountessDeLo",
+   "attributes": {
+    "label": "CountessDeLo",
+    "x": 178.03943810770534,
+    "y": -573.7869342331969,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "Geborand",
+   "attributes": {
+    "label": "Geborand",
+    "x": 195.78643003803575,
+    "y": -649.2368833361811,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "Champtercier",
+   "attributes": {
+    "label": "Champtercier",
+    "x": 247.2389374335186,
+    "y": -705.9099170525502,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "Cravatte",
+   "attributes": {
+    "label": "Cravatte",
+    "x": 181.3022796354598,
+    "y": -613.7576089579613,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "Count",
+   "attributes": {
+    "label": "Count",
+    "x": 243.70983932871115,
+    "y": -596.4297427027626,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "OldMan",
+   "attributes": {
+    "label": "OldMan",
+    "x": 185.92449050136634,
+    "y": -532.5978825172899,
+    "size": 1.5,
+    "color": "#7190d0",
+    "totaldegree": 1,
+    "louvain_class": 3
+   }
+  },
+  {
+   "key": "Valjean",
+   "attributes": {
+    "label": "Valjean",
+    "x": 513.0534321904796,
+    "y": -523.176063666523,
+    "size": 7.0,
+    "color": "#a058c4",
+    "totaldegree": 36,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Labarre",
+   "attributes": {
+    "label": "Labarre",
+    "x": 510.6515893955928,
+    "y": -704.693966883093,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Marguerite",
+   "attributes": {
+    "label": "Marguerite",
+    "x": 640.0221255903599,
+    "y": -624.2393245727326,
+    "size": 1.657142857142857,
+    "color": "#ca5c42",
+    "totaldegree": 2,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "MmeDeR",
+   "attributes": {
+    "label": "MmeDeR",
+    "x": 345.8506825340536,
+    "y": -446.58706020047345,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Isabeau",
+   "attributes": {
+    "label": "Isabeau",
+    "x": 462.8533189691923,
+    "y": -681.4033240781025,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Gervais",
+   "attributes": {
+    "label": "Gervais",
+    "x": 394.88382367610365,
+    "y": -652.8516271520114,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Listolier",
+   "attributes": {
+    "label": "Listolier",
+    "x": 602.7600560646786,
+    "y": -686.8942013139432,
+    "size": 2.442857142857143,
+    "color": "#ca5c42",
+    "totaldegree": 7,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Tholomyes",
+   "attributes": {
+    "label": "Tholomyes",
+    "x": 580.2080828556759,
+    "y": -633.9001016595427,
+    "size": 2.757142857142857,
+    "color": "#ca5c42",
+    "totaldegree": 9,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Fameuil",
+   "attributes": {
+    "label": "Fameuil",
+    "x": 584.4693734137574,
+    "y": -686.5052038053183,
+    "size": 2.442857142857143,
+    "color": "#ca5c42",
+    "totaldegree": 7,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Blacheville",
+   "attributes": {
+    "label": "Blacheville",
+    "x": 598.6884626980823,
+    "y": -667.5537326710664,
+    "size": 2.442857142857143,
+    "color": "#ca5c42",
+    "totaldegree": 7,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Favourite",
+   "attributes": {
+    "label": "Favourite",
+    "x": 580.7484635922863,
+    "y": -667.5293418461922,
+    "size": 2.442857142857143,
+    "color": "#ca5c42",
+    "totaldegree": 7,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Dahlia",
+   "attributes": {
+    "label": "Dahlia",
+    "x": 614.4110889304361,
+    "y": -672.8829353942056,
+    "size": 2.442857142857143,
+    "color": "#ca5c42",
+    "totaldegree": 7,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Zephine",
+   "attributes": {
+    "label": "Zephine",
+    "x": 617.5087449329221,
+    "y": -657.4909383474809,
+    "size": 2.442857142857143,
+    "color": "#ca5c42",
+    "totaldegree": 7,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Fantine",
+   "attributes": {
+    "label": "Fantine",
+    "x": 568.0445145034629,
+    "y": -589.6006402322888,
+    "size": 3.7,
+    "color": "#ca5c42",
+    "totaldegree": 15,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "MmeThenardier",
+   "attributes": {
+    "label": "MmeThenardier",
+    "x": 475.3694150879622,
+    "y": -492.60601158737336,
+    "size": 3.071428571428571,
+    "color": "#b89b3e",
+    "totaldegree": 11,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Thenardier",
+   "attributes": {
+    "label": "Thenardier",
+    "x": 481.72519043207825,
+    "y": -464.97378609691054,
+    "size": 3.857142857142857,
+    "color": "#b89b3e",
+    "totaldegree": 16,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Cosette",
+   "attributes": {
+    "label": "Cosette",
+    "x": 513.0086538711349,
+    "y": -503.4275232543259,
+    "size": 3.071428571428571,
+    "color": "#a058c4",
+    "totaldegree": 11,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Javert",
+   "attributes": {
+    "label": "Javert",
+    "x": 528.8828540319541,
+    "y": -488.75464321722376,
+    "size": 4.014285714285714,
+    "color": "#a058c4",
+    "totaldegree": 17,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Fauchelevent",
+   "attributes": {
+    "label": "Fauchelevent",
+    "x": 592.6611339037889,
+    "y": -546.7607267910251,
+    "size": 1.9714285714285715,
+    "color": "#a058c4",
+    "totaldegree": 4,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Bamatabois",
+   "attributes": {
+    "label": "Bamatabois",
+    "x": 592.0395356147993,
+    "y": -526.7053800574505,
+    "size": 2.6,
+    "color": "#c85589",
+    "totaldegree": 8,
+    "louvain_class": 5
+   }
+  },
+  {
+   "key": "Perpetue",
+   "attributes": {
+    "label": "Perpetue",
+    "x": 708.1085167174961,
+    "y": -546.5342923309573,
+    "size": 1.657142857142857,
+    "color": "#ca5c42",
+    "totaldegree": 2,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Simplice",
+   "attributes": {
+    "label": "Simplice",
+    "x": 613.5692282611383,
+    "y": -517.4045086797986,
+    "size": 1.9714285714285715,
+    "color": "#ca5c42",
+    "totaldegree": 4,
+    "louvain_class": 2
+   }
+  },
+  {
+   "key": "Scaufflaire",
+   "attributes": {
+    "label": "Scaufflaire",
+    "x": 424.6051005272561,
+    "y": -680.6869359447908,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Woman1",
+   "attributes": {
+    "label": "Woman1",
+    "x": 603.7085225035054,
+    "y": -468.7853154358236,
+    "size": 1.657142857142857,
+    "color": "#a058c4",
+    "totaldegree": 2,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Judge",
+   "attributes": {
+    "label": "Judge",
+    "x": 607.5041388339984,
+    "y": -550.4580859819828,
+    "size": 2.2857142857142856,
+    "color": "#c85589",
+    "totaldegree": 6,
+    "louvain_class": 5
+   }
+  },
+  {
+   "key": "Champmathieu",
+   "attributes": {
+    "label": "Champmathieu",
+    "x": 588.0657781974141,
+    "y": -567.0772122911118,
+    "size": 2.2857142857142856,
+    "color": "#c85589",
+    "totaldegree": 6,
+    "louvain_class": 5
+   }
+  },
+  {
+   "key": "Brevet",
+   "attributes": {
+    "label": "Brevet",
+    "x": 634.8368068704222,
+    "y": -533.0993294942864,
+    "size": 2.2857142857142856,
+    "color": "#c85589",
+    "totaldegree": 6,
+    "louvain_class": 5
+   }
+  },
+  {
+   "key": "Chenildieu",
+   "attributes": {
+    "label": "Chenildieu",
+    "x": 633.0906722907101,
+    "y": -557.5284461370181,
+    "size": 2.2857142857142856,
+    "color": "#c85589",
+    "totaldegree": 6,
+    "louvain_class": 5
+   }
+  },
+  {
+   "key": "Cochepaille",
+   "attributes": {
+    "label": "Cochepaille",
+    "x": 617.5232910533766,
+    "y": -577.6859788292809,
+    "size": 2.2857142857142856,
+    "color": "#c85589",
+    "totaldegree": 6,
+    "louvain_class": 5
+   }
+  },
+  {
+   "key": "Pontmercy",
+   "attributes": {
+    "label": "Pontmercy",
+    "x": 633.4361720560532,
+    "y": -413.7969467137144,
+    "size": 1.8142857142857143,
+    "color": "#a058c4",
+    "totaldegree": 3,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Boulatruelle",
+   "attributes": {
+    "label": "Boulatruelle",
+    "x": 303.4420588485174,
+    "y": -458.7565885287985,
+    "size": 1.5,
+    "color": "#b89b3e",
+    "totaldegree": 1,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Eponine",
+   "attributes": {
+    "label": "Eponine",
+    "x": 469.32984183410485,
+    "y": -415.51482574344516,
+    "size": 3.071428571428571,
+    "color": "#b89b3e",
+    "totaldegree": 11,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Anzelma",
+   "attributes": {
+    "label": "Anzelma",
+    "x": 399.703529281532,
+    "y": -414.70252346057924,
+    "size": 1.8142857142857143,
+    "color": "#b89b3e",
+    "totaldegree": 3,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Woman2",
+   "attributes": {
+    "label": "Woman2",
+    "x": 498.1543745576082,
+    "y": -581.0405933048324,
+    "size": 1.8142857142857143,
+    "color": "#a058c4",
+    "totaldegree": 3,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "MotherInnocent",
+   "attributes": {
+    "label": "MotherInnocent",
+    "x": 666.4440498475777,
+    "y": -564.1254750960293,
+    "size": 1.657142857142857,
+    "color": "#a058c4",
+    "totaldegree": 2,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Gribier",
+   "attributes": {
+    "label": "Gribier",
+    "x": 728.1596280448333,
+    "y": -591.2459277101718,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "MmeBurgon",
+   "attributes": {
+    "label": "MmeBurgon",
+    "x": 567.5004602691199,
+    "y": -194.9190257747817,
+    "size": 1.657142857142857,
+    "color": "#5ea85a",
+    "totaldegree": 2,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Jondrette",
+   "attributes": {
+    "label": "Jondrette",
+    "x": 601.8058202548042,
+    "y": -50.0,
+    "size": 1.5,
+    "color": "#5ea85a",
+    "totaldegree": 1,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Gavroche",
+   "attributes": {
+    "label": "Gavroche",
+    "x": 523.8312007587097,
+    "y": -353.8244593081712,
+    "size": 4.8,
+    "color": "#5ea85a",
+    "totaldegree": 22,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Gillenormand",
+   "attributes": {
+    "label": "Gillenormand",
+    "x": 493.8410003357403,
+    "y": -501.2908987648238,
+    "size": 2.442857142857143,
+    "color": "#a058c4",
+    "totaldegree": 7,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Magnon",
+   "attributes": {
+    "label": "Magnon",
+    "x": 362.01000434829604,
+    "y": -489.3308425700337,
+    "size": 1.657142857142857,
+    "color": "#a058c4",
+    "totaldegree": 2,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "MlleGillenormand",
+   "attributes": {
+    "label": "MlleGillenormand",
+    "x": 533.0769948058318,
+    "y": -527.1630876054261,
+    "size": 2.442857142857143,
+    "color": "#a058c4",
+    "totaldegree": 7,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "MmePontmercy",
+   "attributes": {
+    "label": "MmePontmercy",
+    "x": 700.356925852761,
+    "y": -451.5122793660361,
+    "size": 1.657142857142857,
+    "color": "#a058c4",
+    "totaldegree": 2,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "MlleVaubois",
+   "attributes": {
+    "label": "MlleVaubois",
+    "x": 483.0388770398522,
+    "y": -716.43550369417,
+    "size": 1.5,
+    "color": "#a058c4",
+    "totaldegree": 1,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "LtGillenormand",
+   "attributes": {
+    "label": "LtGillenormand",
+    "x": 480.65405307540243,
+    "y": -554.7952403034592,
+    "size": 1.9714285714285715,
+    "color": "#a058c4",
+    "totaldegree": 4,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Marius",
+   "attributes": {
+    "label": "Marius",
+    "x": 522.8359714278079,
+    "y": -456.5778221818258,
+    "size": 4.328571428571428,
+    "color": "#a058c4",
+    "totaldegree": 19,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "BaronessT",
+   "attributes": {
+    "label": "BaronessT",
+    "x": 425.20205540525836,
+    "y": -556.2138877206647,
+    "size": 1.657142857142857,
+    "color": "#a058c4",
+    "totaldegree": 2,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Mabeuf",
+   "attributes": {
+    "label": "Mabeuf",
+    "x": 503.2799868704008,
+    "y": -320.0714610228997,
+    "size": 3.071428571428571,
+    "color": "#5ea85a",
+    "totaldegree": 11,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Enjolras",
+   "attributes": {
+    "label": "Enjolras",
+    "x": 539.2763468678603,
+    "y": -404.32784774422794,
+    "size": 3.7,
+    "color": "#5ea85a",
+    "totaldegree": 15,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Combeferre",
+   "attributes": {
+    "label": "Combeferre",
+    "x": 538.694348016625,
+    "y": -374.92129025126906,
+    "size": 3.071428571428571,
+    "color": "#5ea85a",
+    "totaldegree": 11,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Prouvaire",
+   "attributes": {
+    "label": "Prouvaire",
+    "x": 562.7045983999049,
+    "y": -332.9884240465433,
+    "size": 2.757142857142857,
+    "color": "#5ea85a",
+    "totaldegree": 9,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Feuilly",
+   "attributes": {
+    "label": "Feuilly",
+    "x": 565.8972811236304,
+    "y": -365.79709487987395,
+    "size": 3.071428571428571,
+    "color": "#5ea85a",
+    "totaldegree": 11,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Courfeyrac",
+   "attributes": {
+    "label": "Courfeyrac",
+    "x": 534.1236951703972,
+    "y": -385.743584134833,
+    "size": 3.3857142857142857,
+    "color": "#5ea85a",
+    "totaldegree": 13,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Bahorel",
+   "attributes": {
+    "label": "Bahorel",
+    "x": 542.0767794330408,
+    "y": -344.27277312806234,
+    "size": 3.2285714285714286,
+    "color": "#5ea85a",
+    "totaldegree": 12,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Bossuet",
+   "attributes": {
+    "label": "Bossuet",
+    "x": 553.9858779780151,
+    "y": -386.37875148223026,
+    "size": 3.3857142857142857,
+    "color": "#5ea85a",
+    "totaldegree": 13,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Joly",
+   "attributes": {
+    "label": "Joly",
+    "x": 552.3891318328403,
+    "y": -359.86018560533165,
+    "size": 3.2285714285714286,
+    "color": "#5ea85a",
+    "totaldegree": 12,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Grantaire",
+   "attributes": {
+    "label": "Grantaire",
+    "x": 585.799465208195,
+    "y": -340.9628868274052,
+    "size": 2.914285714285714,
+    "color": "#5ea85a",
+    "totaldegree": 10,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "MotherPlutarch",
+   "attributes": {
+    "label": "MotherPlutarch",
+    "x": 460.2612450943294,
+    "y": -225.72938995010304,
+    "size": 1.5,
+    "color": "#5ea85a",
+    "totaldegree": 1,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Gueulemer",
+   "attributes": {
+    "label": "Gueulemer",
+    "x": 452.00134577025267,
+    "y": -429.1864006937132,
+    "size": 2.914285714285714,
+    "color": "#b89b3e",
+    "totaldegree": 10,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Babet",
+   "attributes": {
+    "label": "Babet",
+    "x": 476.55207381345184,
+    "y": -432.3114430659989,
+    "size": 2.914285714285714,
+    "color": "#b89b3e",
+    "totaldegree": 10,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Claquesous",
+   "attributes": {
+    "label": "Claquesous",
+    "x": 457.2423034254083,
+    "y": -446.4176396939356,
+    "size": 2.914285714285714,
+    "color": "#b89b3e",
+    "totaldegree": 10,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Montparnasse",
+   "attributes": {
+    "label": "Montparnasse",
+    "x": 469.7366100095066,
+    "y": -399.1260074358225,
+    "size": 2.757142857142857,
+    "color": "#b89b3e",
+    "totaldegree": 9,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "Toussaint",
+   "attributes": {
+    "label": "Toussaint",
+    "x": 446.2695971076222,
+    "y": -532.4832165990539,
+    "size": 1.8142857142857143,
+    "color": "#a058c4",
+    "totaldegree": 3,
+    "louvain_class": 0
+   }
+  },
+  {
+   "key": "Child1",
+   "attributes": {
+    "label": "Child1",
+    "x": 535.9751817076362,
+    "y": -228.96649612976557,
+    "size": 1.657142857142857,
+    "color": "#5ea85a",
+    "totaldegree": 2,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Child2",
+   "attributes": {
+    "label": "Child2",
+    "x": 507.4240638878407,
+    "y": -231.01594288222765,
+    "size": 1.657142857142857,
+    "color": "#5ea85a",
+    "totaldegree": 2,
+    "louvain_class": 1
+   }
+  },
+  {
+   "key": "Brujon",
+   "attributes": {
+    "label": "Brujon",
+    "x": 439.1992339576594,
+    "y": -392.4317643016407,
+    "size": 2.442857142857143,
+    "color": "#b89b3e",
+    "totaldegree": 7,
+    "louvain_class": 4
+   }
+  },
+  {
+   "key": "MmeHucheloup",
+   "attributes": {
+    "label": "MmeHucheloup",
+    "x": 580.1247604495251,
+    "y": -301.2036197365926,
+    "size": 2.442857142857143,
+    "color": "#5ea85a",
+    "totaldegree": 7,
+    "louvain_class": 1
+   }
+  }
+ ],
+ "edges": [
+  {
+   "key": "0",
+   "source": "Napoleon",
+   "target": "Myriel",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "1",
+   "source": "Myriel",
+   "target": "MlleBaptistine",
+   "attributes": {
+    "weight": 8.0,
+    "size": 1.9010124928263092,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "2",
+   "source": "Myriel",
+   "target": "MmeMagloire",
+   "attributes": {
+    "weight": 10.0,
+    "size": 2.156821851883026,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "3",
+   "source": "Myriel",
+   "target": "CountessDeLo",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "4",
+   "source": "Myriel",
+   "target": "Geborand",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "5",
+   "source": "Myriel",
+   "target": "Champtercier",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "6",
+   "source": "Myriel",
+   "target": "Cravatte",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "7",
+   "source": "Myriel",
+   "target": "Count",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "8",
+   "source": "Myriel",
+   "target": "OldMan",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "9",
+   "source": "Myriel",
+   "target": "Valjean",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "10",
+   "source": "MlleBaptistine",
+   "target": "MmeMagloire",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "11",
+   "source": "MlleBaptistine",
+   "target": "Valjean",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "12",
+   "source": "MmeMagloire",
+   "target": "Valjean",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "13",
+   "source": "Valjean",
+   "target": "Labarre",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "14",
+   "source": "Valjean",
+   "target": "Marguerite",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "15",
+   "source": "Valjean",
+   "target": "MmeDeR",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "16",
+   "source": "Valjean",
+   "target": "Isabeau",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "17",
+   "source": "Valjean",
+   "target": "Gervais",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "18",
+   "source": "Valjean",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 9.0,
+    "size": 2.032478351327005,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "19",
+   "source": "Valjean",
+   "target": "MmeThenardier",
+   "attributes": {
+    "weight": 7.0,
+    "size": 1.7610391279372606,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "20",
+   "source": "Valjean",
+   "target": "Thenardier",
+   "attributes": {
+    "weight": 12.0,
+    "size": 2.3880911903342583,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "21",
+   "source": "Valjean",
+   "target": "Cosette",
+   "attributes": {
+    "weight": 31.0,
+    "size": 4.0,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "22",
+   "source": "Valjean",
+   "target": "Javert",
+   "attributes": {
+    "weight": 17.0,
+    "size": 2.893045880083324,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "23",
+   "source": "Valjean",
+   "target": "Fauchelevent",
+   "attributes": {
+    "weight": 8.0,
+    "size": 1.9010124928263092,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "24",
+   "source": "Valjean",
+   "target": "Bamatabois",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "25",
+   "source": "Valjean",
+   "target": "Simplice",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "26",
+   "source": "Valjean",
+   "target": "Scaufflaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "27",
+   "source": "Valjean",
+   "target": "Woman1",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "28",
+   "source": "Valjean",
+   "target": "Judge",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "29",
+   "source": "Valjean",
+   "target": "Champmathieu",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "30",
+   "source": "Valjean",
+   "target": "Brevet",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "31",
+   "source": "Valjean",
+   "target": "Chenildieu",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "32",
+   "source": "Valjean",
+   "target": "Cochepaille",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "33",
+   "source": "Valjean",
+   "target": "Woman2",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "34",
+   "source": "Valjean",
+   "target": "MotherInnocent",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "35",
+   "source": "Valjean",
+   "target": "Gavroche",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "36",
+   "source": "Valjean",
+   "target": "Gillenormand",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "37",
+   "source": "Valjean",
+   "target": "MlleGillenormand",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "38",
+   "source": "Valjean",
+   "target": "Marius",
+   "attributes": {
+    "weight": 19.0,
+    "size": 3.073719957635616,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "39",
+   "source": "Valjean",
+   "target": "Enjolras",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "40",
+   "source": "Valjean",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "41",
+   "source": "Valjean",
+   "target": "Gueulemer",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "42",
+   "source": "Valjean",
+   "target": "Babet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "43",
+   "source": "Valjean",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "44",
+   "source": "Valjean",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "45",
+   "source": "Valjean",
+   "target": "Toussaint",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "46",
+   "source": "Marguerite",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "47",
+   "source": "Listolier",
+   "target": "Tholomyes",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "48",
+   "source": "Listolier",
+   "target": "Fameuil",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "49",
+   "source": "Listolier",
+   "target": "Blacheville",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "50",
+   "source": "Listolier",
+   "target": "Favourite",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "51",
+   "source": "Listolier",
+   "target": "Dahlia",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "52",
+   "source": "Listolier",
+   "target": "Zephine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "53",
+   "source": "Listolier",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "54",
+   "source": "Tholomyes",
+   "target": "Fameuil",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "55",
+   "source": "Tholomyes",
+   "target": "Blacheville",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "56",
+   "source": "Tholomyes",
+   "target": "Favourite",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "57",
+   "source": "Tholomyes",
+   "target": "Dahlia",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "58",
+   "source": "Tholomyes",
+   "target": "Zephine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "59",
+   "source": "Tholomyes",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "60",
+   "source": "Tholomyes",
+   "target": "Cosette",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "61",
+   "source": "Tholomyes",
+   "target": "Marius",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "62",
+   "source": "Fameuil",
+   "target": "Blacheville",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "63",
+   "source": "Fameuil",
+   "target": "Favourite",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "64",
+   "source": "Fameuil",
+   "target": "Dahlia",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "65",
+   "source": "Fameuil",
+   "target": "Zephine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "66",
+   "source": "Fameuil",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "67",
+   "source": "Blacheville",
+   "target": "Favourite",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "68",
+   "source": "Blacheville",
+   "target": "Dahlia",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "69",
+   "source": "Blacheville",
+   "target": "Zephine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "70",
+   "source": "Blacheville",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "71",
+   "source": "Favourite",
+   "target": "Dahlia",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "72",
+   "source": "Favourite",
+   "target": "Zephine",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "73",
+   "source": "Favourite",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "74",
+   "source": "Dahlia",
+   "target": "Zephine",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "75",
+   "source": "Dahlia",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "76",
+   "source": "Zephine",
+   "target": "Fantine",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "77",
+   "source": "Fantine",
+   "target": "MmeThenardier",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "78",
+   "source": "Fantine",
+   "target": "Thenardier",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "79",
+   "source": "Fantine",
+   "target": "Javert",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "80",
+   "source": "Fantine",
+   "target": "Bamatabois",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "81",
+   "source": "Fantine",
+   "target": "Perpetue",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "82",
+   "source": "Fantine",
+   "target": "Simplice",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "83",
+   "source": "MmeThenardier",
+   "target": "Thenardier",
+   "attributes": {
+    "weight": 13.0,
+    "size": 2.496475461460515,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "84",
+   "source": "MmeThenardier",
+   "target": "Cosette",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "85",
+   "source": "MmeThenardier",
+   "target": "Javert",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "86",
+   "source": "MmeThenardier",
+   "target": "Eponine",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "87",
+   "source": "MmeThenardier",
+   "target": "Anzelma",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "88",
+   "source": "MmeThenardier",
+   "target": "Magnon",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "89",
+   "source": "MmeThenardier",
+   "target": "Gueulemer",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "90",
+   "source": "MmeThenardier",
+   "target": "Babet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "91",
+   "source": "MmeThenardier",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "92",
+   "source": "Thenardier",
+   "target": "Cosette",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "93",
+   "source": "Thenardier",
+   "target": "Javert",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "94",
+   "source": "Thenardier",
+   "target": "Pontmercy",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "95",
+   "source": "Thenardier",
+   "target": "Boulatruelle",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "96",
+   "source": "Thenardier",
+   "target": "Eponine",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "97",
+   "source": "Thenardier",
+   "target": "Anzelma",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "98",
+   "source": "Thenardier",
+   "target": "Gavroche",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "99",
+   "source": "Thenardier",
+   "target": "Marius",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "100",
+   "source": "Thenardier",
+   "target": "Gueulemer",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "101",
+   "source": "Thenardier",
+   "target": "Babet",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "102",
+   "source": "Thenardier",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "103",
+   "source": "Thenardier",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "104",
+   "source": "Thenardier",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "105",
+   "source": "Cosette",
+   "target": "Javert",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "106",
+   "source": "Cosette",
+   "target": "Woman2",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "107",
+   "source": "Cosette",
+   "target": "Gillenormand",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "108",
+   "source": "Cosette",
+   "target": "MlleGillenormand",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "109",
+   "source": "Cosette",
+   "target": "LtGillenormand",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "110",
+   "source": "Cosette",
+   "target": "Marius",
+   "attributes": {
+    "weight": 21.0,
+    "size": 3.245109847255063,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "111",
+   "source": "Cosette",
+   "target": "Toussaint",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "112",
+   "source": "Javert",
+   "target": "Fauchelevent",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "113",
+   "source": "Javert",
+   "target": "Bamatabois",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "114",
+   "source": "Javert",
+   "target": "Simplice",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "115",
+   "source": "Javert",
+   "target": "Woman1",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "116",
+   "source": "Javert",
+   "target": "Woman2",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "117",
+   "source": "Javert",
+   "target": "Gavroche",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "118",
+   "source": "Javert",
+   "target": "Enjolras",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "119",
+   "source": "Javert",
+   "target": "Gueulemer",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "120",
+   "source": "Javert",
+   "target": "Babet",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "121",
+   "source": "Javert",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "122",
+   "source": "Javert",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "123",
+   "source": "Javert",
+   "target": "Toussaint",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "124",
+   "source": "Fauchelevent",
+   "target": "MotherInnocent",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "125",
+   "source": "Fauchelevent",
+   "target": "Gribier",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "126",
+   "source": "Bamatabois",
+   "target": "Judge",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "127",
+   "source": "Bamatabois",
+   "target": "Champmathieu",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "128",
+   "source": "Bamatabois",
+   "target": "Brevet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "129",
+   "source": "Bamatabois",
+   "target": "Chenildieu",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "130",
+   "source": "Bamatabois",
+   "target": "Cochepaille",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "131",
+   "source": "Perpetue",
+   "target": "Simplice",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "132",
+   "source": "Judge",
+   "target": "Champmathieu",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "133",
+   "source": "Judge",
+   "target": "Brevet",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "134",
+   "source": "Judge",
+   "target": "Chenildieu",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "135",
+   "source": "Judge",
+   "target": "Cochepaille",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "136",
+   "source": "Champmathieu",
+   "target": "Brevet",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "137",
+   "source": "Champmathieu",
+   "target": "Chenildieu",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "138",
+   "source": "Champmathieu",
+   "target": "Cochepaille",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "139",
+   "source": "Brevet",
+   "target": "Chenildieu",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "140",
+   "source": "Brevet",
+   "target": "Cochepaille",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "141",
+   "source": "Chenildieu",
+   "target": "Cochepaille",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "142",
+   "source": "Pontmercy",
+   "target": "MmePontmercy",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "143",
+   "source": "Pontmercy",
+   "target": "Marius",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "144",
+   "source": "Eponine",
+   "target": "Anzelma",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "145",
+   "source": "Eponine",
+   "target": "Marius",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "146",
+   "source": "Eponine",
+   "target": "Mabeuf",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "147",
+   "source": "Eponine",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "148",
+   "source": "Eponine",
+   "target": "Gueulemer",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "149",
+   "source": "Eponine",
+   "target": "Babet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "150",
+   "source": "Eponine",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "151",
+   "source": "Eponine",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "152",
+   "source": "Eponine",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "153",
+   "source": "MmeBurgon",
+   "target": "Jondrette",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "154",
+   "source": "MmeBurgon",
+   "target": "Gavroche",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "155",
+   "source": "Gavroche",
+   "target": "Marius",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "156",
+   "source": "Gavroche",
+   "target": "Mabeuf",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "157",
+   "source": "Gavroche",
+   "target": "Enjolras",
+   "attributes": {
+    "weight": 7.0,
+    "size": 1.7610391279372606,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "158",
+   "source": "Gavroche",
+   "target": "Combeferre",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "159",
+   "source": "Gavroche",
+   "target": "Prouvaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "160",
+   "source": "Gavroche",
+   "target": "Feuilly",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "161",
+   "source": "Gavroche",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 7.0,
+    "size": 1.7610391279372606,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "162",
+   "source": "Gavroche",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "163",
+   "source": "Gavroche",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "164",
+   "source": "Gavroche",
+   "target": "Joly",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "165",
+   "source": "Gavroche",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "166",
+   "source": "Gavroche",
+   "target": "Gueulemer",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "167",
+   "source": "Gavroche",
+   "target": "Babet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "168",
+   "source": "Gavroche",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "169",
+   "source": "Gavroche",
+   "target": "Child1",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "170",
+   "source": "Gavroche",
+   "target": "Child2",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "171",
+   "source": "Gavroche",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "172",
+   "source": "Gavroche",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "173",
+   "source": "Gillenormand",
+   "target": "Magnon",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "174",
+   "source": "Gillenormand",
+   "target": "MlleGillenormand",
+   "attributes": {
+    "weight": 9.0,
+    "size": 2.032478351327005,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "175",
+   "source": "Gillenormand",
+   "target": "LtGillenormand",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "176",
+   "source": "Gillenormand",
+   "target": "Marius",
+   "attributes": {
+    "weight": 12.0,
+    "size": 2.3880911903342583,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "177",
+   "source": "Gillenormand",
+   "target": "BaronessT",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "178",
+   "source": "MlleGillenormand",
+   "target": "MmePontmercy",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "179",
+   "source": "MlleGillenormand",
+   "target": "MlleVaubois",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "180",
+   "source": "MlleGillenormand",
+   "target": "LtGillenormand",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "181",
+   "source": "MlleGillenormand",
+   "target": "Marius",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "182",
+   "source": "LtGillenormand",
+   "target": "Marius",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "183",
+   "source": "Marius",
+   "target": "BaronessT",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "184",
+   "source": "Marius",
+   "target": "Mabeuf",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "185",
+   "source": "Marius",
+   "target": "Enjolras",
+   "attributes": {
+    "weight": 7.0,
+    "size": 1.7610391279372606,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "186",
+   "source": "Marius",
+   "target": "Combeferre",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "187",
+   "source": "Marius",
+   "target": "Feuilly",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "188",
+   "source": "Marius",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 9.0,
+    "size": 2.032478351327005,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "189",
+   "source": "Marius",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "190",
+   "source": "Marius",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "191",
+   "source": "Marius",
+   "target": "Joly",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "192",
+   "source": "Mabeuf",
+   "target": "Enjolras",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "193",
+   "source": "Mabeuf",
+   "target": "Combeferre",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "194",
+   "source": "Mabeuf",
+   "target": "Feuilly",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "195",
+   "source": "Mabeuf",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "196",
+   "source": "Mabeuf",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "197",
+   "source": "Mabeuf",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "198",
+   "source": "Mabeuf",
+   "target": "Joly",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "199",
+   "source": "Mabeuf",
+   "target": "MotherPlutarch",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "200",
+   "source": "Enjolras",
+   "target": "Combeferre",
+   "attributes": {
+    "weight": 15.0,
+    "size": 2.7013923908929427,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "201",
+   "source": "Enjolras",
+   "target": "Prouvaire",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "202",
+   "source": "Enjolras",
+   "target": "Feuilly",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "203",
+   "source": "Enjolras",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 17.0,
+    "size": 2.893045880083324,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "204",
+   "source": "Enjolras",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "205",
+   "source": "Enjolras",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 10.0,
+    "size": 2.156821851883026,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "206",
+   "source": "Enjolras",
+   "target": "Joly",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "207",
+   "source": "Enjolras",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "208",
+   "source": "Enjolras",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "209",
+   "source": "Enjolras",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "210",
+   "source": "Combeferre",
+   "target": "Prouvaire",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "211",
+   "source": "Combeferre",
+   "target": "Feuilly",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "212",
+   "source": "Combeferre",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 13.0,
+    "size": 2.496475461460515,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "213",
+   "source": "Combeferre",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "214",
+   "source": "Combeferre",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 9.0,
+    "size": 2.032478351327005,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "215",
+   "source": "Combeferre",
+   "target": "Joly",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "216",
+   "source": "Combeferre",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "217",
+   "source": "Prouvaire",
+   "target": "Feuilly",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "218",
+   "source": "Prouvaire",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "219",
+   "source": "Prouvaire",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "220",
+   "source": "Prouvaire",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "221",
+   "source": "Prouvaire",
+   "target": "Joly",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "222",
+   "source": "Prouvaire",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "223",
+   "source": "Feuilly",
+   "target": "Courfeyrac",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "224",
+   "source": "Feuilly",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "225",
+   "source": "Feuilly",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "226",
+   "source": "Feuilly",
+   "target": "Joly",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "227",
+   "source": "Feuilly",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "228",
+   "source": "Courfeyrac",
+   "target": "Bahorel",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "229",
+   "source": "Courfeyrac",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 12.0,
+    "size": 2.3880911903342583,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "230",
+   "source": "Courfeyrac",
+   "target": "Joly",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "231",
+   "source": "Courfeyrac",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "232",
+   "source": "Courfeyrac",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "233",
+   "source": "Bahorel",
+   "target": "Bossuet",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "234",
+   "source": "Bahorel",
+   "target": "Joly",
+   "attributes": {
+    "weight": 5.0,
+    "size": 1.4471237081434918,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "235",
+   "source": "Bahorel",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "236",
+   "source": "Bahorel",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "237",
+   "source": "Bossuet",
+   "target": "Joly",
+   "attributes": {
+    "weight": 7.0,
+    "size": 1.7610391279372606,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "238",
+   "source": "Bossuet",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "239",
+   "source": "Bossuet",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "240",
+   "source": "Joly",
+   "target": "Grantaire",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "241",
+   "source": "Joly",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "242",
+   "source": "Grantaire",
+   "target": "MmeHucheloup",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "243",
+   "source": "Gueulemer",
+   "target": "Babet",
+   "attributes": {
+    "weight": 6.0,
+    "size": 1.6106558256428847,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "244",
+   "source": "Gueulemer",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "245",
+   "source": "Gueulemer",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "246",
+   "source": "Gueulemer",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "247",
+   "source": "Babet",
+   "target": "Claquesous",
+   "attributes": {
+    "weight": 4.0,
+    "size": 1.2662391756635025,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "248",
+   "source": "Babet",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "249",
+   "source": "Babet",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "250",
+   "source": "Claquesous",
+   "target": "Montparnasse",
+   "attributes": {
+    "weight": 2.0,
+    "size": 0.8173866585814032,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "251",
+   "source": "Claquesous",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "252",
+   "source": "Montparnasse",
+   "target": "Brujon",
+   "attributes": {
+    "weight": 1.0,
+    "size": 0.5,
+    "color": "#cdcdd7"
+   }
+  },
+  {
+   "key": "253",
+   "source": "Child1",
+   "target": "Child2",
+   "attributes": {
+    "weight": 3.0,
+    "size": 1.060926007335378,
+    "color": "#cdcdd7"
+   }
+  }
+ ]
+}
