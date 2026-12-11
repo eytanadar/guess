@@ -2938,8 +2938,13 @@ reached by then, and a click selects them.</p>
 <p><strong>Saving a chart.</strong> The save button (a down arrow) in a
 chart’s title bar saves it as an SVG (with its colours and fonts written
 in, for editing or for a paper), a PNG (at three times screen
-resolution) or a PDF, named after the chart. The SVG and PDF are vector
-drawings, sharp at any size, with text you can select. From code, call
+resolution), a PDF, or Vega-Lite JSON, named after the chart. The JSON
+is a Vega-Lite spec with the chart’s data in it, to open in the online
+Vega editor, restyle, or load into Altair
+(<code>alt.Chart.from_dict</code>). Vega-Lite has no chord diagram or
+dendrogram, so those go out as a heatmap of the flows between groups and
+as the tree’s line segments. The SVG and PDF are vector drawings, sharp
+at any size, with text you can select. From code, call
 <code>.save()</code> on what a chart command returns, or
 <code>exportChart</code> with a chart’s title (or nothing, for the
 newest chart):</p>
@@ -12584,13 +12589,14 @@ any existing range).</p>
 <h3 id="exportchartchartnone-filenamechart.png"><code>exportChart(chart=None, filename=&#39;chart.png&#39;)</code></h3>
 <p>exportChart(chart, “name.pdf”) saves a chart as an image: .svg
 (vector, colours and fonts written in), .png (three times screen
-resolution) or .pdf (vector). chart is what a chart command returned (c
-= plotHistogram(degree)), a chart’s title, or None for the newest chart.
-Like exportPNG, the file is downloaded, or added to the zip after
-startImages(), so a loop can save one per step:
+resolution), .pdf (vector) or .json (a Vega-Lite spec with the data in
+it, for the Vega editor or Altair). chart is what a chart command
+returned (c = plotHistogram(degree)), a chart’s title, or None for the
+newest chart. Like exportPNG, the file is downloaded, or added to the
+zip after startImages(), so a loop can save one per step:
 startImages(“charts.zip”) for f in [degree, pagerank, betweenness]:
-plotHistogram(f).save(f.name + “.svg”) stopImages() The same as the ⤓
-button on the chart’s panel.</p>
+plotHistogram(f).save(f.name + “.svg”) stopImages() The same as the save
+button in the chart’s title bar.</p>
 <h3 id="livechartsontrue"><code>liveCharts(on=True)</code></h3>
 <p>liveCharts() makes every chart live, now and from now on: each is
 recomputed after any command that changes the graph or the display.

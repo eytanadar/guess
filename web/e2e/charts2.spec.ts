@@ -197,3 +197,48 @@ test("exportPDF with font access embeds the label font: the glyphs used, mapped 
   expect(pdf).toContain(`+${family!.replace(/ /g, "")}`);
   expect(pdf).toContain("/ToUnicode");
 });
+
+test("exportSVG/exportPDF frame everything drawn: hulls and labels past the outermost nodes", async ({ page }) => {
+  await boot(page);
+  await run(page, 'encircle(dept == "dept1", "hull")\nfor n in (degree >= 0):\n    n.label = "a rather long label " + n.name\n(degree >= 0).labelvisible = true');
+  const [dl] = await Promise.all([page.waitForEvent("download"), run(page, 'exportSVG("g.svg")')]);
+  const text = await readDl(dl);
+  const fits = await page.evaluate((t) => {
+    const d = document.createElement("div");
+    d.innerHTML = t;
+    document.body.append(d);
+    const svg = d.querySelector("svg")!, vb = svg.viewBox.baseVal;
+    svg.querySelector(":scope > rect")!.remove();
+    const b = svg.getBBox();
+    d.remove();
+    return b.x >= vb.x && b.y >= vb.y && b.x + b.width <= vb.x + vb.width && b.y + b.height <= vb.y + vb.height;
+  }, text);
+  expect(fits).toBe(true);
+});
+
+test("charts save as Vega-Lite JSON that Vega-Lite compiles and draws, for every built-in kind", async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await boot(page);
+  const vl = await import("vega-lite"), vega = await import("vega");
+  const S = process.env.VL_SHOTS;                     // set to a folder to keep the drawn SVGs
+  const cases: [string, string, RegExp][] = [
+    ["plotHistogram(degree)", "hist", /<path|<rect/],
+    ["plotSizesPie(dept)", "pie", /<path/],
+    ["plotDistrib(degree)", "distrib", /<path|<rect/],
+    ["plotScatter(degree, betweenness)", "scatter", /<path|<circle/],
+    ["plotLine([[1, 2], [2, 4], [3, 3]], title='L')", "line", /<path/],
+    ["colorize(dept)\nplotChord(dept)", "chord", /<path|<rect/],
+    ["showMatrix(order=dept)", "matrix", /<path|<rect/],
+    ["showDendrogram([[0, 1], [2, 3], [4, 5], [6, 7]], [v1, v2, v3, v4, v5])", "dendro", /<line|<path/],
+  ];
+  for (const [code, name, mark] of cases) {
+    const [dl] = await Promise.all([page.waitForEvent("download"), run(page, `${code}\nexportChart(None, "${name}.json")`)]);
+    expect(dl.suggestedFilename()).toBe(`${name}.json`);
+    const spec = JSON.parse(await (await import("node:fs/promises")).readFile((await dl.path())!, "utf8"));
+    expect(spec.$schema, name).toContain("vega-lite");
+    const svg = await new vega.View(vega.parse(vl.compile(spec).spec), { renderer: "none" }).toSVG();
+    expect(svg, name).toMatch(mark);
+    if (S) await (await import("node:fs/promises")).writeFile(`${S}/vl-${name}.svg`, svg);
+  }
+  expect(errors).toEqual([]);
+});

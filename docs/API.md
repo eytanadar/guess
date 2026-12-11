@@ -6617,7 +6617,8 @@ Nodes and edges whose range overlaps the given range.
 
 exportChart(chart, "name.pdf") saves a chart as an image: .svg
 (vector, colours and fonts written in), .png (three times screen
-resolution) or .pdf (vector). chart is what a chart command returned
+resolution), .pdf (vector) or .json (a Vega-Lite spec with the data
+in it, for the Vega editor or Altair). chart is what a chart command returned
 (c = plotHistogram(degree)), a chart's title, or None for the newest
 chart. Like exportPNG, the file is downloaded, or added to the zip
 after startImages(), so a loop can save one per step:
@@ -6625,7 +6626,7 @@ after startImages(), so a loop can save one per step:
     for f in [degree, pagerank, betweenness]:
         plotHistogram(f).save(f.name + ".svg")
     stopImages()
-The same as the ⤓ button on the chart's panel.
+The same as the save button in the chart's title bar.
 
 ### `liveCharts(on=True)`
 

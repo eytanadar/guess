@@ -328,7 +328,7 @@ export type FromWorker =
   /** undo()/redo() reversed or re-applied the command run in console cell `cell` */
   | { type: "undone"; cell: number; undone: boolean }
   | { type: "export"; format: "png" | "jpg" | "svg" | "gif" | "pdf" | "ps" | "eps"; name: string }
-  | { type: "exportChart"; id: string; format: "svg" | "png" | "pdf"; name: string }
+  | { type: "exportChart"; id: string; format: "svg" | "png" | "pdf" | "json"; name: string }
   | { type: "done"; id: number; ok: boolean }
   | { type: "reply"; id: number; value: unknown };
 

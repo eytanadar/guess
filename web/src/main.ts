@@ -2376,8 +2376,11 @@ async function exportView(format: ExportFormat, name: string) {
 
 /** The display in a file format. */
 async function renderExport(format: ExportFormat): Promise<Blob> {
-  if (format === "svg") return new Blob([renderer.exportSVG()], { type: "image/svg+xml" });
-  if (format === "pdf") return graphPDF(renderer.exportSVG());
+  if (format === "svg") return fittedSVG((svg) => new Blob([svg.outerHTML], { type: "image/svg+xml" }));
+  if (format === "pdf") return fittedSVG((svg) => {
+    const vb = svg.viewBox.baseVal;
+    return svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k: 1 }, getComputedStyle(svg.querySelector("rect")!).fill);
+  });
   if (format === "ps" || format === "eps") return toPS(await renderer.exportImage("png"), format === "eps");
   if (format === "gif") return toGIF(await renderer.exportImage("png"));
   return (await fetch(await renderer.exportImage(format))).blob();
@@ -2385,17 +2388,26 @@ async function renderExport(format: ExportFormat): Promise<Blob> {
 
 window.addEventListener(FONT_NOTE_EVENT, (ev) => { status.textContent = (ev as CustomEvent<string>).detail; });
 
-/** The graph as a vector PDF: its SVG export, laid out offscreen and converted.
- *  shortcut: a density overlay (an <image>) is left out; embed images if anyone needs it. */
-async function graphPDF(text: string): Promise<Blob> {
+/** The graph's SVG export, laid out offscreen with its frame grown to everything drawn
+ *  (hulls, labels, arrows reach past the nodes it was sized from); `use` gets the element. */
+async function fittedSVG<T>(use: (svg: SVGSVGElement) => T | Promise<T>): Promise<T> {
   const holder = document.createElement("div");
   holder.style.cssText = "position:fixed;left:-100000px;top:0";
-  holder.innerHTML = text;
+  holder.innerHTML = renderer.exportSVG();
   document.body.append(holder);
   try {
     const svg = holder.querySelector("svg")!;
-    const vb = svg.viewBox.baseVal, k = Number(svg.getAttribute("width")) / vb.width || 1;
-    return await svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k }, getComputedStyle(svg.querySelector("rect")!).fill);
+    const back = svg.querySelector(":scope > rect")!;  // the background: measure without it
+    back.remove();
+    const bb = svg.getBBox(), vb = svg.viewBox.baseVal, pad = 20;
+    const x0 = Math.min(vb.x, bb.x - pad), y0 = Math.min(vb.y, bb.y - pad);
+    const x1 = Math.max(vb.x + vb.width, bb.x + bb.width + pad), y1 = Math.max(vb.y + vb.height, bb.y + bb.height + pad);
+    svg.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+    svg.setAttribute("width", String(x1 - x0));
+    svg.setAttribute("height", String(y1 - y0));
+    for (const [k, v] of [["x", x0], ["y", y0], ["width", x1 - x0], ["height", y1 - y0]] as const) back.setAttribute(k, String(v));
+    svg.prepend(back);
+    return await use(svg);
   } finally {
     holder.remove();
   }

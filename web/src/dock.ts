@@ -1,6 +1,9 @@
 // Dock area: user widget panels (from the Python `ui` API) and linked charts.
 import type { ChartMsg, PanelRec, TilesMsg, WidgetRec } from "./protocol";
 import { svgToPDF } from "./svgpdf";
+import { toVegaLite } from "./vegalite";
+
+export type ChartFormat = "svg" | "png" | "pdf" | "json";
 import type { VegaChart, VegaMsg } from "./vegachart";
 
 export type Item = ["n" | "e" | "h", number];
@@ -198,6 +201,8 @@ export class Dock {
   /** Altair charts by panel id */
   private vegas = new Map<string, VegaChart>();
   private vegaReady = new Map<string, Promise<void>>();
+  /** each chart panel's message, for Vega-Lite export */
+  private sources = new Map<string, ChartMsg | VegaMsg>();
 
   constructor(private bottom: HTMLElement, private right: HTMLElement, private host: DockHost,
               private left: HTMLElement | null = null) {}
@@ -533,11 +538,18 @@ export class Dock {
     const body = this.frame(c.id, c.title, "right");
     this.liveButton(c.id, !!c.canLive, !!c.live);
     this.exportButton(c.id, c.title);
+    this.sources.set(c.id, c);
     this.drawChart(c, body, c.id);
   }
 
   /** A chart panel's drawing (a built-in chart, or an Altair chart's SVG) as a file; null if there's none. */
-  async exportChart(id: string, fmt: "svg" | "png" | "pdf"): Promise<Blob | null> {
+  async exportChart(id: string, fmt: ChartFormat): Promise<Blob | null> {
+    if (fmt === "json") {
+      const m = this.sources.get(id);
+      if (!m || !this.panels.has(id)) return null;
+      const spec = "spec" in m ? m.spec : toVegaLite(m);
+      return new Blob([JSON.stringify(spec, null, 2)], { type: "application/json" });
+    }
     await this.vegaReady.get(id);                          // an Altair chart draws asynchronously
     const panel = this.panels.get(id);
     const svg = panel?.querySelector<SVGSVGElement>("svg.chart, .vega-body svg.marks");
@@ -561,10 +573,10 @@ export class Dock {
       const menu = document.createElement("div");
       menu.className = "panel-export-menu";
       menu.setAttribute("role", "menu");
-      for (const fmt of ["svg", "png", "pdf"] as const) {
+      for (const fmt of ["svg", "png", "pdf", "json"] as const) {
         const item = document.createElement("button");
         item.setAttribute("role", "menuitem");
-        item.textContent = { svg: "SVG (vector)", png: "PNG image", pdf: "PDF" }[fmt];
+        item.textContent = { svg: "SVG (vector)", png: "PNG image", pdf: "PDF (vector)", json: "Vega-Lite JSON" }[fmt];
         item.onclick = async () => {
           menu.remove();
           const blob = await this.exportChart(id, fmt);
@@ -1441,6 +1453,7 @@ export class Dock {
     const body = this.frame(m.id, m.title, "right");
     this.liveButton(m.id, !!m.canLive, !!m.live);
     this.exportButton(m.id, m.title);
+    this.sources.set(m.id, m);
     const done = this.drawVega(m, body, m.id);
     this.vegaReady.set(m.id, done);
     await done;

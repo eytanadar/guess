@@ -1834,7 +1834,12 @@ plotChord(dept)              # links between departments as a chord diagram
 
 **Saving a chart.** The save button (a down arrow) in a chart's title bar saves it as an
 SVG (with its colours and fonts written in, for editing or for a paper), a
-PNG (at three times screen resolution) or a PDF, named after the chart.
+PNG (at three times screen resolution), a PDF, or Vega-Lite JSON, named
+after the chart. The JSON is a Vega-Lite spec with the chart's data in
+it, to open in the online Vega editor, restyle, or load into Altair
+(`alt.Chart.from_dict`). Vega-Lite has no chord diagram or dendrogram,
+so those go out as a heatmap of the flows between groups and as the
+tree's line segments.
 The SVG and PDF are vector drawings, sharp at any size, with text you can
 select. From code, call `.save()` on what a chart command returns, or
 `exportChart` with a chart's title (or nothing, for the newest chart):

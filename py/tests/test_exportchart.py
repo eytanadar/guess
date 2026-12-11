@@ -16,4 +16,4 @@ def test_export_chart_picks_the_chart_and_format():
     assert m["id"] != "chart:bar:Histogram of degree" and m["format"] == "svg" and m["name"] == "new.SVG"
     assert s.run('exportChart("Histogram of degree", "t.png")') and _ex(s)[-1]["id"] == "chart:bar:Histogram of degree"   # by title
     assert not s.run('exportChart("nope", "t.png")') and "no chart called" in str(s.rec.of("error"))
-    assert not s.run('exportChart(c, "t.jpg")') and ".svg, .png or .pdf" in str(s.rec.of("error"))
+    assert not s.run('exportChart(c, "t.jpg")') and ".svg, .png, .pdf or .json" in str(s.rec.of("error"))
