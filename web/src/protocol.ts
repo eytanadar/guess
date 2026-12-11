@@ -159,6 +159,9 @@ export interface Morph {
   edgeAppearAfter: number; edgeDisappearBy: number;
   /** colours switch halfway instead of blending (categories, e.g. NetHOPs communities) */
   colorStep?: boolean;
+  /** in steps: what goes fades out (turning red), then nodes move, then what comes fades in
+   *  (from green); each step is skipped when nothing needs it */
+  staged?: boolean;
 }
 
 /** children: containers (tabs, tab, group, row, column) */
@@ -175,10 +178,18 @@ export interface TilesMsg {
   images?: boolean;
   /** 1: one tile per row; otherwise as many as fit */
   columns?: number;
+  /** where: a grid down the right (default) or one long row under the graph */
+  side?: "right" | "bottom";
+  /** one scale for every tile (states of one network), not each fitted to itself */
+  shared?: boolean;
   /** as for charts: can be made live, is live */
   canLive?: boolean; live?: boolean;
   tiles: { label: string; caption?: string; nodes: number[]; edges: number[]; directed?: boolean;
-           ids: ["n" | "e", number][]; q?: string }[];
+           ids: ["n" | "e", number][]; q?: string;
+           /** the live node behind each drawn node: pointing at one picks it out everywhere */
+           nids?: number[];
+           /** code to run when the tile is clicked (a film strip frame: morph to it) */
+           code?: string }[];
 }
 
 export interface ChartMsg {

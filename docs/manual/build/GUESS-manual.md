@@ -1262,7 +1262,13 @@ rows >> table
 ```
 
 To look at drawings from your own loop, save each as a state and open
-them with `stateGallery`, captioned with whatever you measured:
+them with `stateGallery`, captioned with whatever you measured. It shows
+the states as a film strip under the graph: a small drawing of each, as
+saved. Pointing at a node in one frame picks out the same node in every
+frame (and in the graph), so you can follow it through a sequence, and
+clicking a frame morphs to that state. `side="right"` puts the frames in a
+grid down the right instead; `pictures=true` opens full-size pictures drawn
+by the display itself, as `bestLayout(gallery=true)` does.
 
 ```python
 caps = []
@@ -1272,6 +1278,8 @@ for s in [0, 1, 3]:
     caps.append(f"{layoutStats()['crossings']} crossings")
 stateGallery([f"sine {s}" for s in [0, 1, 3]], captions=caps)
 ```
+
+![stateGallery() after saving a growing network at six steps: the frames share one scale, so the network fills in from frame to frame. Pointing at a node in one frame rings it in every frame and in the graph.](img/filmstrip.png)
 
 To compare two states on one screen, `sideBySide(state)` splits the display:
 the live graph on the left, the saved state on the right, each drawn as it
@@ -1872,25 +1880,31 @@ node on one ring, each group in its own arc, with the edges bundled through
 the groups (hierarchical edge bundling), so the links between two groups
 merge into one arc.
 
-**The cluster viewer.** `clusterView(louvain_class)` opens a panel with a
-small drawing of each cluster, scaled to fit its tile; `relayout=true` lays
+**Galleries.** `clusterGallery(louvain_class)` (once called `clusterView`)
+opens a gallery: a panel with a small drawing of each cluster, scaled to fit its tile; `relayout=true` lays
 each one out on its own. Pointing at a tile highlights its nodes in the
 graph, clicking selects them, and pointing at nodes in the graph lights up
 their tiles. `order=` sets the order (`"size"`, `"value"`, a numeric field
 such as `pagerank` by group average, or a list of values; `"-size"`
 reverses), `columns=1` shows one wide tile per row, `live=true` (or the
 panel's Live button) redraws it after every change, and `images=true` draws
-each tile as a picture (PNG), which is much lighter with many or big clusters. `showMotifs(4,
-panel=true)` puts the motif patterns in the same kind of panel.
+each tile as a picture (PNG), which is much lighter with many or big clusters.
+`side="bottom"` puts the tiles in one long row under the graph instead of a
+grid down the right. Any groups go in a gallery with the `gallery` output
+format, and every gallery takes the same `side=`, `columns=` and
+`images=`: `stateGallery()` (saved states, a film strip), `showMotifs(4,
+panel=true)` (motif patterns).
 
 ```python
 louvainClusters()
-clusterView(order=pagerank, relayout=true, live=true)
+clusterGallery(order=pagerank, relayout=true, live=true)
+groupBy(dept) >> gallery                  # a drawing per department
+louvainClusters() >> gallery(side="bottom")
 ```
 
 ![chordLayout(dept) with its edges bundled through each department's arc (left), and plotChord(dept): the eleven largest departments and "(other)" (middle).](img/chord.png)
 
-![clusterView(relayout=true) after louvainClusters(): a tile per community. Pointing at community 1 highlights its nodes in the graph.](img/clusterview.png)
+![clusterGallery(relayout=true) after louvainClusters(): a tile per community. Pointing at community 1 highlights its nodes in the graph.](img/clusterview.png)
 
 **Log scales.** Heavy-tailed values such as degree are easier to read on
 log axes. `plotFrequency(degree, log=true)` draws p(k) on log–log axes,
@@ -2834,7 +2848,7 @@ Leskovec et al.; BSD licence), ported to Python:
   nodes (directed: three or four) and compares it with degree-preserving
   rewirings (z-scores). Pointing at a count highlights the nodes in those
   patterns. `showMotifs(size)` draws the same census as a grid in a new tab
-  (`panel=true`: as tiles in the cluster viewer instead):
+  (`panel=true`: as tiles in a gallery instead):
   every possible pattern as a small graph, labelled with its count (and its
   z-score and colour with `trials=`), in a fixed order so grids of different
   networks line up.
@@ -3355,10 +3369,40 @@ loadState('before')                # jump back
 getStates()
 ```
 
-During a morph, nodes and edges that only exist in one of the two states fade
-in or out. `setNodeDisappearBy(.2)`, `setNodeAppearAfter(.8)`,
-`setEdgeDisappearBy(…)` and `setEdgeAppearAfter(…)` say when, as a fraction of
-the morph.
+A morph is staged, so a change is easy to follow: what goes turns red and fades
+out first, then the nodes move, then what comes fades in from green (a stage is
+skipped when nothing needs it). `morph('before', staged=false)` does it all at
+once instead, with fades timed by `setNodeDisappearBy(.2)`,
+`setNodeAppearAfter(.8)`, `setEdgeDisappearBy(…)` and `setEdgeAppearAfter(…)`
+(fractions of the morph).
+
+States laid out separately (a force-directed layout per year, say) often come
+out turned or mirrored relative to each other, and a morph then spins the
+whole picture. `morph(2000, align=true)` first turns, mirrors if that helps,
+and shifts state 2000's layout to sit as close as it can to what is on screen,
+so only real changes move. The graph then ends up turned rather than exactly
+as saved, which is why it is off by default; leave it off when the orientation
+means something (a map, axes).
+
+To make a whole sequence easy to follow, `layoutStates(stability=0.5)` lays
+out every saved state again: first all of them together, then each one on its
+own, pulled toward that shared layout. `stability=1` keeps every node in the
+same place in every state, so only what changes moves, but a single state may
+be drawn less well. `stability=0` lays out each state for itself and only
+turns it to line up with the others. Values in between trade one for the
+other (this is Foresighted Layout with Tolerance). It keeps the graph's scale
+and changes only the saved positions. It returns a row per state with how
+far its nodes moved on average since the state before, which makes a useful
+caption:
+
+```python
+saveState(1999)
+remove(dept == 'dept1')
+saveState(2000)
+r = layoutStates(stability=0.5)
+stateGallery(captions=[f"moved {x['moved'] or 0}" for x in r.value])
+morph(1999)                       # every node back, in its new place
+```
 
 States can be saved under numbers too (`saveState(1999)`, `saveState(2000)`), which
 suits a series of snapshots over time.
@@ -4379,6 +4423,7 @@ groupBy(dept) >> table(sort='size')       # a row per group: label, size, member
 groupBy(dept) >> summary                  # grouped by dept: 21 groups, sizes 1–52 (402 nodes)
 dept == 'dept1' >> count                  # 43
 dept == 'dept3' >> plain                  # v4, v5, v20, … as text, easy to copy
+groupBy(dept) >> gallery                  # a small drawing per group, in a gallery panel
 ```
 
 The `>>` applies to the whole query, so `dept == 'dept1' >> table` needs no
@@ -4392,6 +4437,7 @@ parentheses. Between numbers, `>>` is still Python's shift.
 | `summary` | one line: `12 nodes`, `21 groups, sizes 1–52` |
 | `count` | just how many |
 | `plain` | unlinked text, a line per group |
+| `gallery` | a small drawing per group in a gallery panel (a set is one drawing); `gallery(side="bottom")` for one long row under the graph, `columns=1`, `images=true`, `relayout=true` |
 
 Tables in the output stay linked: hover a node in a cell to see it, or
 hover the table to see all its rows. Click a column header to sort by it,
@@ -5700,9 +5746,9 @@ Plots the series with the flagged points marked and returns
 
 clearMessages() removes every message.
 
-### `clusterView(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False)`
+### `clusterGallery(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False, side='right')`
 
-clusterView(louvain_class) opens a panel with a small drawing of each
+clusterGallery(louvain_class) opens a gallery with a small drawing of each
 group of a node field (largest first, up to count), each scaled to fit
 its tile. relayout=true lays each group out on its own (a spring
 layout of just its nodes and the edges among them) instead of keeping
@@ -5717,6 +5763,30 @@ per row (wider tiles); the default fits as many as the panel allows.
 live=true redraws it after every change to the graph (or click Live
 on the panel). images=true draws each tile as a picture (PNG) instead
 of SVG, which is much lighter with many or big clusters (count=500).
+side="bottom" puts the tiles in one long row under the graph instead.
+Any groups can go in a gallery too: groupBy(dept) >> gallery.
+(clusterView is its old name.)
+
+### `clusterView(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False, side='right')`
+
+clusterGallery(louvain_class) opens a gallery with a small drawing of each
+group of a node field (largest first, up to count), each scaled to fit
+its tile. relayout=true lays each group out on its own (a spring
+layout of just its nodes and the edges among them) instead of keeping
+its place in the whole drawing. Hovering a tile highlights its nodes,
+clicking selects them; pointing at nodes in the graph lights up their
+tiles. With no field, the newest clustering (a *_class field).
+order= sets the order of the tiles: "size" (largest first, the default),
+"value" (by the field's value), a numeric node field (highest group
+average first, e.g. order=pagerank), or a list of values; a leading
+"-" reverses it ("-size": smallest first). columns=1 shows one tile
+per row (wider tiles); the default fits as many as the panel allows.
+live=true redraws it after every change to the graph (or click Live
+on the panel). images=true draws each tile as a picture (PNG) instead
+of SVG, which is much lighter with many or big clusters (count=500).
+side="bottom" puts the tiles in one long row under the graph instead.
+Any groups can go in a gallery too: groupBy(dept) >> gallery.
+(clusterView is its old name.)
 
 ### `codaClusters(count=None, seed=0, name='coda', minStrength=None)`
 
@@ -8396,7 +8466,7 @@ whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
 
-### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False)`
+### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side='right')`
 
 showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
 undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
@@ -8410,8 +8480,8 @@ nodes of each pattern carry `motif` (its id), `count` and `z`. use()
 goes back. Returns the rows, as motifCensus does, each with the
 drawn pattern in "pattern": showMotifs(4) >> table lists them, and
 pointing at a row highlights its pattern (clicking shows it).
-panel=true shows the patterns in the cluster viewer panel instead,
-beside the network, which stays as it is.
+panel=true shows the patterns in a gallery panel instead, beside the
+network, which stays as it is (side="bottom": in a row under it).
 
 ### `showSource(obj, show=True)`
 
@@ -8566,13 +8636,20 @@ State(t=0, timer=None): values that functions (button handlers, timer
 steps) share and change, read and set as attributes: sim.t += 1. Any
 attribute can be added later (sim.best = v1).
 
-### `stateGallery(states=None, captions=None, title='Saved states')`
+### `stateGallery(states=None, captions=None, title='Saved states', side='bottom', columns=None, images=False, pictures=False)`
 
-stateGallery() opens a gallery of pictures of saved states, as the
-display draws them, side by side; click one to go back to it
-(morph). states= the names (all saved states by default);
-captions= a line under each picture, a list or {state: text}.
-bestLayout(gallery=true) opens one of the layouts it tried.
+stateGallery() shows the saved states as a film strip: a small
+drawing of each, as saved (positions, colours), in one long row under
+the graph. Pointing at a node in a frame picks out the same node in
+every frame and in the graph, so you can follow it through time;
+clicking a frame morphs to that state. states= the names (all saved
+states by default, in the order saved); captions= a line under each
+frame, a list or {state: text}. side="right" puts the frames in a
+grid down the right instead (columns=1: one per row); images=true
+draws them as pictures (lighter for big graphs, but nodes in them
+can't be pointed at). pictures=true opens the older gallery of
+full-size pictures drawn by the display itself (what
+bestLayout(gallery=true) shows).
 
 ### `statsOverTime(time=None, steps=10, measures=('nodes', 'edges', 'density', 'giant', 'diameter', 'clustering'), states=None, show=True)`
 
@@ -11664,14 +11741,38 @@ The current nodeDisappearBy fraction (see setNodeDisappearBy).
 
 Names of the saved states.
 
+### `layoutStates(states=None, stability=0.5, seed=0)`
+
+layoutStates() lays out every saved state again so that a sequence
+reads well: the states as a whole are laid out once, then each state
+on its own, pulled toward that shared layout by stability (0..1).
+stability=1: a node is in the same place in every state (only what
+changes moves: easy to follow, but each state is drawn less well);
+0: each state is laid out for itself (then turned to line up with the
+others). In between trades one for the other (Foresighted Layout
+with Tolerance, Diehl and Goerg). states= the names, in order (all
+saved states by default). Keeps the graph's scale; changes only the
+saved positions, so morph(state) or stateGallery() shows them.
+Returns a row per state: its nodes and how far they moved, on
+average, from the state before.
+
 ### `loadState(state)`
 
 loadState(state) loads a state saved with saveState: restores which
 nodes and edges exist and all their values.
 
-### `morph(state, duration=1000)`
+### `morph(state, duration=1000, align=False, staged=True)`
 
-Animate from the current display to a saved state over `duration` ms.
+morph(state) animates from the current display to a saved state over
+`duration` ms. align=true first turns (and if it helps, mirrors) and
+shifts the state's layout to sit as close as it can to the current one,
+so nodes don't travel only because a layout came out rotated (states
+laid out separately); the graph then ends up turned, not exactly as
+saved, so it's off by default and wrong where orientation means
+something (a map, axes).
+staged=true animates in steps: what goes fades out (in red), then the
+nodes move, then what comes fades in (in green); staged=false does it
+all at once (timed by setNodeAppearAfter and the like).
 
 ### `saveState(state)`
 
@@ -12721,7 +12822,29 @@ chordLayout(dept)
 
 ```python
 louvainClusters()
-clusterView(relayout=true)
+clusterGallery(relayout=true)
+```
+
+**A drawing of each group**
+
+```python
+groupBy(dept) >> gallery
+```
+
+**Saved states as a film strip**
+
+```python
+saveState(1)
+circleLayout()
+saveState(2)
+stateGallery()
+```
+
+**A stable layout for a sequence of states**
+
+```python
+layoutStates(stability=0.5)
+stateGallery()
 ```
 
 **Compare with a saved state**

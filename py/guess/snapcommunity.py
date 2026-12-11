@@ -313,7 +313,7 @@ def install(session):
         return rows
 
     @cmd
-    def showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False):
+    def showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side="right"):
         """showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
         undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
         each labelled with how often it occurs in the network as an induced
@@ -326,8 +326,8 @@ def install(session):
         goes back. Returns the rows, as motifCensus does, each with the
         drawn pattern in "pattern": showMotifs(4) >> table lists them, and
         pointing at a row highlights its pattern (clicking shows it).
-        panel=true shows the patterns in the cluster viewer panel instead,
-        beside the network, which stays as it is."""
+        panel=true shows the patterns in a gallery panel instead, beside the
+        network, which stays as it is (side="bottom": in a row under it)."""
         I, ig, size, rows = census(size, trials, seed, directed, "showMotifs")
         if panel:
             from .clusterview import emit_tiles
@@ -350,7 +350,7 @@ def install(session):
                               "nodes": [c for x, y in pts for c in (x, y, 1.0, tint(row["z"]))],
                               "edges": [c for a, b in P.get_edgelist() for c in (a, b)],
                               "directed": bool(I.directed), "ids": []})
-            emit_tiles(session, "motifs", f"{size}-node motifs ({len(rows)} patterns)", tiles)
+            emit_tiles(session, "motifs", f"{size}-node motifs ({len(rows)} patterns)", tiles, side=side)
             return rows
         came = session.workspaces["current"]
         session.ns["newGraph"](str(name) if name else f"{size}-node motifs of {came}")

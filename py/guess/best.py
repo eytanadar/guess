@@ -547,16 +547,26 @@ def install(session):
         return globals()["paramGrid"](command, **params)
 
     @cmd
-    def stateGallery(states=None, captions=None, title="Saved states"):
-        """stateGallery() opens a gallery of pictures of saved states, as the
-        display draws them, side by side; click one to go back to it
-        (morph). states= the names (all saved states by default);
-        captions= a line under each picture, a list or {state: text}.
-        bestLayout(gallery=true) opens one of the layouts it tried."""
+    def stateGallery(states=None, captions=None, title="Saved states", side="bottom", columns=None, images=False,
+                     pictures=False):
+        """stateGallery() shows the saved states as a film strip: a small
+        drawing of each, as saved (positions, colours), in one long row under
+        the graph. Pointing at a node in a frame picks out the same node in
+        every frame and in the graph, so you can follow it through time;
+        clicking a frame morphs to that state. states= the names (all saved
+        states by default, in the order saved); captions= a line under each
+        frame, a list or {state: text}. side="right" puts the frames in a
+        grid down the right instead (columns=1: one per row); images=true
+        draws them as pictures (lighter for big graphs, but nodes in them
+        can't be pointed at). pictures=true opens the older gallery of
+        full-size pictures drawn by the display itself (what
+        bestLayout(gallery=true) shows)."""
         import sys
+        from .clusterview import emit_tiles, state_tile
         gr = g()
-        names = [str(k) for k in gr.states if not str(k).startswith("slide:")] if states is None else \
-            [states] if isinstance(states, str) else [str(x) for x in states]
+        saved = {str(k): k for k in gr.states if not str(k).startswith("slide:")}
+        names = list(saved) if states is None else \
+            [str(states)] if isinstance(states, (str, int, float)) else [str(x) for x in states]
         missing = [x for x in names if x not in {str(k) for k in gr.states}]
         if missing:
             raise GuessError(f"stateGallery: no saved state {', '.join(repr(x) for x in missing)} (saveState(name) saves one)")
@@ -565,8 +575,14 @@ def install(session):
         caps = captions or {}
         if isinstance(caps, (list, tuple)):
             caps = dict(zip(names, caps))
-        session.emit({"type": "gallery", "title": str(title),
-                      "items": [{"state": x, "caption": str(caps.get(x, ""))} for x in names]})
+        caps = {str(k): v for k, v in caps.items()}
+        if pictures:
+            session.emit({"type": "gallery", "title": str(title),
+                          "items": [{"state": x, "caption": str(caps.get(x, ""))} for x in names]})
+        else:
+            keys = {str(k): k for k in gr.states}
+            tiles = [state_tile(gr.states[keys[x]], keys[x], str(caps.get(x, ""))) for x in names]
+            emit_tiles(session, "states", str(title), tiles, columns=columns, images=images, side=side, shared=True)
         if sys.platform != "emscripten":
             print(f"{len(names)} states: the gallery shows in the GUESS app")
 

@@ -112,7 +112,7 @@ def test_formats_lists_kinds_and_formats():
     assert s.run("setFormat('groups', table(sort='size'))\nformats()")
     kinds, fmts = [o["segs"][0] for o in s.rec.of("out")]
     assert ["groups", "a set of groups (groupBy(dept), louvainClusters())", "table(sort='size')"] in kinds["tbl"]["rows"]
-    assert {r[0] for r in fmts["tbl"]["rows"]} == {"list", "folded", "table", "summary", "count", "plain"}
+    assert {r[0] for r in fmts["tbl"]["rows"]} == {"list", "folded", "table", "summary", "count", "plain", "gallery"}
 
 
 def test_table_of_records_has_a_column_per_key_and_links_members():

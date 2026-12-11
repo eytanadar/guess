@@ -1,5 +1,7 @@
-"""The cluster viewer: a dock panel of small drawings, one per group of a node
-field (clusterView), or of motif patterns (showMotifs(panel=true)).
+"""Galleries: dock panels of small drawings. One per group (clusterGallery, or any
+groups >> gallery), per saved state (stateGallery: a film strip) or per motif pattern
+(showMotifs(panel=true)). All take side="right" (a grid down the right, the default)
+or side="bottom" (one long row under the graph), columns= and images=.
 
 Each tile is self-contained: its nodes as [x, y, size, colour] in any units (the
 app scales each tile to fit), its edges as pairs of node indexes, and the live
@@ -9,14 +11,97 @@ from . import colors
 from .model import NODE, GuessError, group_by
 
 
-def emit_tiles(session, key, title, tiles, columns=None, live=False, images=False):
-    """Show tiles in the dock's cluster viewer (one panel per key). Sent as a chart,
-    so one made by a chart command (clusterView) can be live."""
+SIDES = ("right", "bottom")
+
+
+def emit_tiles(session, key, title, tiles, columns=None, live=False, images=False, side="right", shared=False):
+    """Show tiles in a gallery panel (one per key). Sent as a chart, so one made by a
+    chart command (clusterGallery) can be live. shared=true draws every tile at one
+    scale (states of one network: a node sits in the same place in every frame)."""
+    if side not in SIDES:
+        raise GuessError(f'side= is "right" (a grid down the right) or "bottom" (a row under the graph), not {side!r}')
     cid = f"tiles:{key}"
     if live and session._refreshing is None:
         session.live_charts.add(cid)
     session.chart_out({"type": "tiles", "id": cid, "title": title, "tiles": tiles,
-                       **({"columns": int(columns)} if columns else {}), **({"images": True} if images else {})})
+                       **({"columns": int(columns)} if columns else {}), **({"images": True} if images else {}),
+                       **({"side": side} if side != "right" else {}), **({"shared": True} if shared else {})})
+
+
+def group_tile(g, grp, label, q=None, relayout=False):
+    """A tile drawing a group of nodes and the visible edges among them: in place, or
+    relayout=true laid out on its own."""
+    index = {n._id: k for k, n in enumerate(grp)}
+    edges = [e for e in g._edges_list() if e.visible and e._n1._id in index and e._n2._id in index
+             and e._n1 is not e._n2]
+    nx = None
+    if relayout and len(grp) > 1:
+        from .algorithms import _nx
+        nx = _nx()
+    if nx is not None:
+        G = nx.Graph()
+        G.add_nodes_from(range(len(grp)))
+        G.add_edges_from((index[e._n1._id], index[e._n2._id]) for e in edges)
+        pos = nx.spring_layout(G, seed=1)
+        xy = [(float(pos[k][0]), float(pos[k][1])) for k in range(len(grp))]
+        size = [1.0] * len(grp)
+    else:
+        xy = [(n.x + n.width / 2, n.y + n.height / 2) for n in grp]
+        size = [max(n.width, n.height) for n in grp]
+    return {
+        "label": str(label), "caption": f"{len(grp)} nodes, {len(edges)} edges",
+        "nodes": [c for k, n in enumerate(grp) for c in (xy[k][0], xy[k][1], size[k], _colour(n))],
+        "edges": [c for e in edges for c in (index[e._n1._id], index[e._n2._id])],
+        "ids": [["n", n._id] for n in grp] + [["e", e._id] for e in edges],
+        **({"q": q} if q else {}),
+    }
+
+
+def state_tile(snap, key, caption=""):
+    """A film-strip frame: the saved state drawn as saved (its visible nodes where they
+    were, in their colours), each node named so pointing at it follows it from frame to
+    frame; clicking the frame morphs to the state."""
+    nodes = [n for n, v in snap.nodes.items() if v.get("visible", True)]
+    index = {n._id: k for k, n in enumerate(nodes)}
+    edges = [e for e, v in snap.edges.items() if v.get("visible", True) and e._n1._id in index
+             and e._n2._id in index and e._n1 is not e._n2]
+    def xy(v):
+        w, h = v.get("width", 0.0) or 0.0, v.get("height", 0.0) or 0.0
+        return (v.get("x", 0.0) + w / 2, v.get("y", 0.0) + h / 2, max(w, h) or 1.0,
+                colors.to_rgba_int(v.get("color"), (100, 149, 237, 255))[0])
+    return {
+        "label": str(key), "caption": caption or f"{len(nodes)} nodes, {len(edges)} edges",
+        "nodes": [c for n in nodes for c in xy(snap.nodes[n])],
+        "edges": [c for e in edges for c in (index[e._n1._id], index[e._n2._id])],
+        "nids": [n._id for n in nodes], "ids": [],
+        "code": f"morph({key!r})",
+    }
+
+
+def gallery_format(ctx, side="right", columns=None, images=False, relayout=False, count=60, **_):
+    """groups >> gallery: a tile per group (one tile for a set)."""
+    from .outformats import _ann, _session
+    v = ctx.value
+    if ctx.kind not in ("groups", "set"):
+        return None
+    session = _session
+    g = session.graph
+    groups = [list(x) for x in v] if ctx.kind == "groups" else [list(v)]
+    anns = [_ann(x) for x in v] if ctx.kind == "groups" else [_ann(v)]
+    tiles = []
+    for grp, ann in list(zip(groups, anns))[:int(count)]:
+        nodes = [n for n in grp if hasattr(n, "width")]
+        if not nodes:
+            continue
+        query = ann if ann and any(op in ann for op in ("==", "<", ">", "!=")) else None
+        label = ann.split("==", 1)[1].strip().strip("'\"") if query and "==" in ann else (ann or f"{len(nodes)} nodes")
+        tiles.append(group_tile(g, nodes, label, query, relayout))
+    title = _ann(v) or f"{len(tiles)} group{'s' * (len(tiles) != 1)}"
+    more = f" (the first {len(tiles)} of {len(groups)})" if len(groups) > len(tiles) else ""
+    emit_tiles(session, f"gallery:{title}", f"{title}{more}", tiles, columns=columns, images=images, side=side)
+    text = f"{len(tiles)} tile{'s' * (len(tiles) != 1)} in the gallery: {title}{more}"
+    return {"g": [text], "a": text}
+
 
 
 def _colour(n):
@@ -27,12 +112,12 @@ def _guess_field(g):
     """The clustering to show when none is named: the newest *_class field (louvainClusters, ...)."""
     names = [k for k, f in g.node_schema.items() if k.endswith("_class") or k in ("cluster", "community")]
     if not names:
-        raise GuessError("clusterView(field): no cluster field yet (louvainClusters() makes louvain_class)")
+        raise GuessError("clusterGallery(field): no cluster field yet (louvainClusters() makes louvain_class)")
     return g.node_schema[names[-1]]
 
 
 def _ordered(g, groups, f, order):
-    """The groups in the order asked for (see clusterView)."""
+    """The groups in the order asked for (see clusterGallery)."""
     if isinstance(order, (list, tuple)):
         rank = {v: k for k, v in enumerate(order)}
         return sorted(groups, key=lambda grp: (rank.get(getattr(grp[0], f.name), len(rank)), -len(grp)))
@@ -50,7 +135,7 @@ def _ordered(g, groups, f, order):
     else:
         o = g.node_schema.get(name)
         if o is None:
-            raise GuessError(f'clusterView order= is "size", "value", a node field or a list of values, not {order!r}')
+            raise GuessError(f'clusterGallery order= is "size", "value", a node field or a list of values, not {order!r}')
 
         def key(grp):
             vals = [v for v in (o.get(n) for n in grp) if isinstance(v, (int, float)) and not isinstance(v, bool)]
@@ -65,8 +150,9 @@ def install(session):
         return fn
 
     @cmd
-    def clusterView(field=None, relayout=False, count=60, order="size", columns=None, live=False, images=False):
-        """clusterView(louvain_class) opens a panel with a small drawing of each
+    def clusterGallery(field=None, relayout=False, count=60, order="size", columns=None, live=False, images=False,
+                       side="right"):
+        """clusterGallery(louvain_class) opens a gallery with a small drawing of each
         group of a node field (largest first, up to count), each scaled to fit
         its tile. relayout=true lays each group out on its own (a spring
         layout of just its nodes and the edges among them) instead of keeping
@@ -80,41 +166,24 @@ def install(session):
         per row (wider tiles); the default fits as many as the panel allows.
         live=true redraws it after every change to the graph (or click Live
         on the panel). images=true draws each tile as a picture (PNG) instead
-        of SVG, which is much lighter with many or big clusters (count=500)."""
+        of SVG, which is much lighter with many or big clusters (count=500).
+        side="bottom" puts the tiles in one long row under the graph instead.
+        Any groups can go in a gallery too: groupBy(dept) >> gallery.
+        (clusterView is its old name.)"""
         g = session.graph
         from .model import as_field
         f = _guess_field(g) if field is None else as_field(g, field)
         if f.kind != NODE:
-            raise GuessError("clusterView(field) needs a node field, e.g. clusterView(louvain_class)")
+            raise GuessError("clusterGallery(field) needs a node field, e.g. clusterGallery(louvain_class)")
         groups = _ordered(g, group_by([n for n in g._nodes_list() if n.visible], f), f, order)
         shown = groups[:int(count)]
-        from .algorithms import _nx
-        nx = _nx() if relayout else None
-        tiles = []
-        for grp in shown:
-            index = {n._id: k for k, n in enumerate(grp)}
-            edges = [e for e in g._edges_list() if e.visible and e._n1._id in index and e._n2._id in index
-                     and e._n1 is not e._n2]
-            if nx is not None and len(grp) > 1:
-                G = nx.Graph()
-                G.add_nodes_from(range(len(grp)))
-                G.add_edges_from((index[e._n1._id], index[e._n2._id]) for e in edges)
-                pos = nx.spring_layout(G, seed=1)
-                xy = [(float(pos[k][0]), float(pos[k][1])) for k in range(len(grp))]
-                size = [1.0] * len(grp)
-            else:
-                xy = [(n.x + n.width / 2, n.y + n.height / 2) for n in grp]
-                size = [max(n.width, n.height) for n in grp]
-            value = getattr(grp[0], f.name)
-            tiles.append({
-                "label": f"{value}", "caption": f"{len(grp)} nodes, {len(edges)} edges",
-                "nodes": [c for k, n in enumerate(grp) for c in (xy[k][0], xy[k][1], size[k], _colour(n))],
-                "edges": [c for e in edges for c in (index[e._n1._id], index[e._n2._id])],
-                "ids": [["n", n._id] for n in grp] + [["e", e._id] for e in edges],
-                "q": f"{f.name} == {value!r}",
-            })
+        tiles = [group_tile(g, grp, getattr(grp[0], f.name), f"{f.name} == {getattr(grp[0], f.name)!r}", relayout)
+                 for grp in shown]
         more = f" (the {len(shown)} largest of {len(groups)})" if len(groups) > len(shown) else ""
-        emit_tiles(session, f.name, f"{f.name}: {len(groups)} groups{more}", tiles, columns=columns, live=live, images=images)
+        emit_tiles(session, f.name, f"{f.name}: {len(groups)} groups{more}", tiles, columns=columns, live=live, images=images,
+                   side=side)
         import sys
         if sys.platform != "emscripten":
-            print(f"{len(groups)} groups of {f.name}{more}: the cluster viewer shows in the GUESS app")
+            print(f"{len(groups)} groups of {f.name}{more}: the gallery shows in the GUESS app")
+
+    session.register_command("clusterView", clusterGallery)      # the old name

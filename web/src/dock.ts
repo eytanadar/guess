@@ -22,6 +22,8 @@ export interface DockHost {
   lineAt(expr: string | null, title: string, lines: string[], ev: MouseEvent | null, click?: boolean): void;
   /** Altair charts: the elements a query gives now */
   resolve?(expr: string): Promise<Item[]>;
+  /** run code in the console (a gallery frame that morphs to its state) */
+  run?(code: string): void;
   /** Altair charts: a selection (brush) changed; null when cleared */
   brush?(expr: string | null): void;
   /** dark theme now? (Altair charts pick their theme when drawn) */
@@ -598,17 +600,29 @@ export class Dock {
    *  Hovering a tile highlights what it stands for, clicking selects it; pointing at
    *  those elements elsewhere lights the tile up (as chart marks do). */
   tiles(t: TilesMsg) {
-    const body = this.frame(t.id, t.title, "right");
+    const strip = t.side === "bottom";
+    const body = this.frame(t.id, t.title, strip ? "bottom" : "right");
+    const panel = this.panels.get(t.id)!;
+    const region = this.regionEl(strip ? "bottom" : "right");
+    if (panel.parentElement !== region) { region.append(panel); this.layoutChanged(); }   // side changed
     this.liveButton(t.id, !!t.canLive, !!t.live);
     body.classList.add("tiles-body");
     body.closest(".panel")?.classList.add("tiles-panel");
+    body.closest(".panel")?.classList.toggle("tiles-strip", strip);
     const grid = document.createElement("div");
-    grid.className = "tiles";
+    grid.className = strip ? "tiles strip" : "tiles";
     if (t.columns) grid.style.gridTemplateColumns = `repeat(${t.columns}, minmax(0, 1fr))`;
     const marks: { el: Element; keys: Set<string> }[] = [];
     // drawing units per tile: wider tiles (fewer columns) get more, so dots keep their size on screen
     const S = t.columns ? Math.max(110, Math.round(260 / t.columns)) : 110, PAD = 8;
     const muted = getComputedStyle(body).getPropertyValue("--muted").trim() || "#888";
+    // shared: one frame around every tile's nodes
+    let all: [number, number, number, number] | null = null;
+    if (t.shared) {
+      const xs = t.tiles.flatMap((tl) => tl.nodes.filter((_, i) => i % 4 === 0));
+      const ys = t.tiles.flatMap((tl) => tl.nodes.filter((_, i) => i % 4 === 1));
+      if (xs.length) all = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    }
     for (const tile of t.tiles) {
       const fig = document.createElement("figure");
       fig.className = "tile";
@@ -619,11 +633,11 @@ export class Dock {
         ys.push(tile.nodes[4 * k + 1]);
         sz.push(tile.nodes[4 * k + 2]);
       }
-      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const [x0, x1, y0, y1] = all ?? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       const scale = (S - 2 * PAD) / Math.max(x1 - x0, y1 - y0, 1e-9);
       const ox = (S - (x1 - x0) * scale) / 2, oy = (S - (y1 - y0) * scale) / 2;
-      const px = (k: number) => (n === 1 ? S / 2 : ox + (xs[k] - x0) * scale);
-      const py = (k: number) => (n === 1 ? S / 2 : oy + (ys[k] - y0) * scale);
+      const px = (k: number) => (n === 1 && !all ? S / 2 : ox + (xs[k] - x0) * scale);
+      const py = (k: number) => (n === 1 && !all ? S / 2 : oy + (ys[k] - y0) * scale);
       // dots shrink as a tile fills, and never take more than a few percent of it
       const mid = [...sz].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
       const base = Math.max(1, Math.min(3.2, 24 / Math.sqrt(n + 6))) * (S / 110) ** 0.5;
@@ -677,6 +691,25 @@ export class Dock {
           c.setAttribute("r", r(k).toFixed(1));
           c.setAttribute("fill", hex(tile.nodes[4 * k + 3]));
           svg.append(c);
+          // a named node: lit when that node is highlighted anywhere (the same node in every frame)
+          if (tile.nids) marks.push({ el: c, keys: new Set([`n${tile.nids[k]}`]) });
+        }
+        if (tile.nids) {
+          // pointing at a node in the frame: the nearest one, within a few units
+          const nids = tile.nids;
+          svg.addEventListener("mousemove", (ev) => {
+            const m = svg.getScreenCTM();
+            if (!m) return;
+            const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+            let best = -1, bd = 36;
+            for (let k = 0; k < n; k++) {
+              const d = (px(k) - p.x) ** 2 + (py(k) - p.y) ** 2;
+              if (d < bd) { bd = d; best = k; }
+            }
+            if (best >= 0) this.host.hover([["n", nids[best]]], `${tile.label}`, [], ev);
+            else this.host.hover(null, "", [], null);
+          });
+          svg.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
         }
         pic = svg;
       }
@@ -684,7 +717,11 @@ export class Dock {
       cap.append(Object.assign(document.createElement("b"), { textContent: tile.label }));
       if (tile.caption) cap.append(Object.assign(document.createElement("span"), { textContent: tile.caption }));
       fig.append(pic, cap);
-      if (tile.ids.length) {
+      if (tile.code) {
+        const code = tile.code;
+        fig.title = `Click: ${code}`;
+        fig.addEventListener("click", () => this.host.run?.(code));
+      } else if (tile.ids.length) {
         marks.push({ el: pic, keys: new Set(tile.ids.map(([k, id]) => k + id)) });
         const lines = tile.caption ? [tile.caption] : [];
         fig.addEventListener("mouseenter", (ev) => this.host.hover(tile.ids as Item[], tile.label, lines, ev));

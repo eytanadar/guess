@@ -2164,7 +2164,7 @@ test("bestLayout(gallery=true) shows a picture of each layout tried", async ({ p
   await run(page, "res = bestLayout(paramGrid(bigAngleLayout, cosine=[0, 3], sine=[0, 3]))\nres");
   await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
   const view = await page.evaluate(() => (window as any).__guess.renderer.getView());
-  await run(page, "stateGallery([r['layout'] for r in res.value], title='Layouts tried')");
+  await run(page, "stateGallery([r['layout'] for r in res.value], title='Layouts tried', pictures=true)");
   const table = page.locator(".cell").nth(-2).locator("table");
   await expect(table.locator("th", { hasText: "cosine" })).toHaveCount(1);       // a column per setting
   const cards = page.locator(".gallery-dialog .gallery-card");
@@ -2349,5 +2349,47 @@ test("Settings → Labels: list installed fonts (with permission), preview, and 
   await font.fill("");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".cell").last()).toContainText("labelFont()");
+  expect(errors).toEqual([]);
+});
+
+test("morph is staged: what goes reddens and fades before anything moves", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "saveState('a')\nremove(dept == 'dept1')\ncircleLayout()\nsaveState('b')\nloadState('a')");
+  await page.waitForTimeout(500);
+  const nodes = () => page.evaluate(() =>
+    [...(window as any).__guess.renderer.nodes.values()].map((n: any) => [n.i, n.x, n.y, n.c] as [number, number, number, number]));
+  const old = new Map((await nodes()).map((n) => [n[0], n]));
+  await page.evaluate(() => (window as any).__guess.term.submit("morph('b', 4000)"));
+  await page.waitForTimeout(650);                     // inside the first quarter: removals only
+  let moved = 0, red = 0;
+  for (const [i, x, y, c] of await nodes()) {
+    const o = old.get(i);
+    if (o && Math.hypot(o[1] - x, o[2] - y) > 1) moved++;
+    if (((c >> 16) & 255) > 150 && ((c >> 8) & 255) < 110) red++;
+  }
+  expect(moved).toBe(0);
+  expect(red).toBeGreaterThan(5);                       // dept1's nodes on their way out
+  expect(errors).toEqual([]);
+});
+
+test("stateGallery is a film strip under the graph: a node lights up in every frame, clicking a frame morphs to it", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "saveState(1999)\nremove(dept == 'dept1')\nsaveState(2000)\nstateGallery()");
+  const frames = page.locator("#dock-bottom .tiles.strip .tile");
+  await expect(frames).toHaveCount(2);
+  // point at a node in the second frame: the same node is lit in both frames, and in the graph
+  const dot = frames.nth(1).locator("circle").nth(10);
+  const b = (await dot.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(page.locator("#dock-bottom circle.linked")).toHaveCount(2);
+  // clicking the first frame morphs back to 1999
+  await frames.first().click();
+  await expect(page.locator(".cell").last()).toContainText("morph(1999)");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.nodes.size)).toBe(402);
+  // any groups go in a gallery; side="bottom" puts them in the strip
+  await run(page, "groupBy(dept) >> gallery");
+  await expect(page.locator("#dock-right .tiles .tile")).toHaveCount(21);
+  await run(page, "groupBy(dept) >> gallery(side='bottom')");
+  await expect(page.locator("#dock-bottom .tiles.strip .tile")).toHaveCount(21 + 2);
   expect(errors).toEqual([]);
 });

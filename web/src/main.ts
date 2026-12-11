@@ -466,6 +466,7 @@ const dock = new Dock($("#dock-bottom"), $("#dock-right"), {
   },
   resolve: async (expr) => (await request<PeekInfo | null>((id) => ({ type: "peek", id, expr })))?.items ?? [],
   brush: (expr) => brushFromChart(expr),
+  run: (code) => void term.submit(code),
   dark: () => isDark(),
   live: (chart, on) => request<boolean>((id) => ({ type: "live", id, chart, on })),
   lineAt: (expr, title, lines, ev, click) => void lineAt(expr, title, lines, ev, click),

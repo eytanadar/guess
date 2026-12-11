@@ -519,7 +519,7 @@ def install(session):
         if gallery and any("score" in r for r in rows):
             session.ns["stateGallery"]([r["layout"] for r in rows if "score" in r],
                                        captions=[f"score {r['score']}" for r in rows if "score" in r],
-                                       title="Layouts tried, best first")
+                                       title="Layouts tried, best first", pictures=True)
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 

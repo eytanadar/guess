@@ -10,7 +10,13 @@ interface Anim {
   m: Morph;
   nodes: Map<number, { from: NodeRec; to: NodeRec | null; fresh: boolean }>;
   edges: Map<number, { from: EdgeRec; to: EdgeRec | null; fresh: boolean }>;
+  /** staged: the share of the time before the moves (removals) and where additions start */
+  p0: number; p1: number;
 }
+
+const GOING = 0xe5484d, COMING = 0x30a46c;   // staged morph: removed elements redden, added ones start green
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const span = (t: number, a: number, b: number) => (b <= a ? (t >= b ? 1 : 0) : Math.min(1, Math.max(0, (t - a) / (b - a))));
 
 export type Hit = { kind: "n" | "e"; id: number } | null;
 
@@ -658,7 +664,7 @@ export class Renderer {
 
   // ---- morph animation (ls with tweening) ---------------------------------------
   private startAnim(nodes: NodeRec[], edges: EdgeRec[], removedNodes: number[], removedEdges: number[], m: Morph) {
-    const a: Anim = { t0: performance.now(), m, nodes: new Map(), edges: new Map() };
+    const a: Anim = { t0: performance.now(), m, nodes: new Map(), edges: new Map(), p0: 0, p1: 1 };
     for (const id of removedNodes) {
       const cur = this.nodes.get(id);
       if (cur) a.nodes.set(id, { from: { ...cur }, to: null, fresh: false });
@@ -680,13 +686,21 @@ export class Renderer {
       if (!cur) this.edges.set(e.i, { ...e, a: 0 });
       a.edges.set(e.i, { from: cur ? { ...cur } : { ...e, a: 0 }, to: e, fresh: !cur });
     }
+    if (m.staged) {
+      const going = (x: { from: { v: boolean }; to: { v: boolean } | null }) => !x.to || (x.from.v && !x.to.v);
+      const coming = (x: { from: { v: boolean }; to: { v: boolean } | null; fresh: boolean }) => !!x.to && (x.fresh || (!x.from.v && x.to.v));
+      const all = [...a.nodes.values(), ...a.edges.values()];
+      a.p0 = all.some(going) ? 0.25 : 0;
+      a.p1 = all.some(coming) ? 0.75 : 1;
+    }
     this.anim = a;
   }
 
   private stepAnim(now: number) {
     const a = this.anim!;
     const t = Math.min(1, (now - a.t0) / a.m.duration);
-    const k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    if (a.m.staged) return this.stepStaged(a, t);
+    const k = ease(t);
     for (const [id, { from, to, fresh }] of a.nodes) {
       const n = this.nodes.get(id);
       if (!n) continue;
@@ -713,6 +727,43 @@ export class Renderer {
         e.v = from.v || to.v;
         e.a = fresh || (!from.v && to.v) ? to.a * (1 - fade(t, a.m.edgeAppearAfter, 1))
           : from.v && !to.v ? from.a * fade(t, 0, a.m.edgeDisappearBy) : lerp(from.a, to.a, k);
+      }
+    }
+    this.invalidate(true);
+    if (t >= 1) this.finishAnim();
+  }
+
+  /** A staged morph: going (0..p0), moving (p0..p1), coming (p1..1). */
+  private stepStaged(a: Anim, t: number) {
+    const k = ease(span(t, a.p0, a.p1));
+    const out = span(t, 0, a.p0), inn = span(t, a.p1, 1);
+    const gone = (c: number, alpha: number) => ({ c: lerpColor(c, GOING, Math.min(1, 3 * out)), a: alpha * (1 - out) });
+    const come = (c: number, alpha: number) => ({ c: lerpColor(COMING, c, inn * inn), a: alpha * inn });
+    for (const [id, { from, to, fresh }] of a.nodes) {
+      const n = this.nodes.get(id);
+      if (!n) continue;
+      if (!to || (from.v && !to.v)) {
+        ({ c: n.c, a: n.a } = gone(from.c, from.a));
+        if (to) n.v = true;
+      } else {
+        n.x = lerp(from.x, to.x, k); n.y = lerp(from.y, to.y, k);
+        n.w = lerp(from.w, to.w, k); n.h = lerp(from.h, to.h, k);
+        n.v = from.v || to.v;
+        if (fresh || (!from.v && to.v)) ({ c: n.c, a: n.a } = come(to.c, to.a));
+        else { n.c = a.m.colorStep ? (k < 0.5 ? from.c : to.c) : lerpColor(from.c, to.c, k); n.a = lerp(from.a, to.a, k); }
+      }
+    }
+    for (const [id, { from, to, fresh }] of a.edges) {
+      const e = this.edges.get(id);
+      if (!e) continue;
+      if (!to || (from.v && !to.v)) {
+        ({ c: e.c, a: e.a } = gone(from.c, from.a));
+        if (to) e.v = true;
+      } else {
+        e.w = lerp(from.w, to.w, k);
+        e.v = from.v || to.v;
+        if (fresh || (!from.v && to.v)) ({ c: e.c, a: e.a } = come(to.c, to.a));
+        else { e.c = lerpColor(from.c, to.c, k); e.a = lerp(from.a, to.a, k); }
       }
     }
     this.invalidate(true);

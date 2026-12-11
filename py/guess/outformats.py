@@ -561,7 +561,15 @@ BUILTIN = [
     ("summary", summary, "a one-line summary (12 nodes; 21 groups, sizes 3–28), linked to the elements", None),
     ("count", count, "just how many, linked to the elements", None),
     ("plain", plain, "unlinked text, easy to copy (v1, v2, v3; a line per group)", None),
+    ("gallery", lambda ctx, **o: _gallery(ctx, **o), "a small drawing per group in a gallery panel "
+                "(gallery(side=\"bottom\") for one long row under the graph, columns=1, images=true, "
+                "relayout=true); a set is one drawing", None),
 ]
+
+
+def _gallery(ctx, **opts):
+    from .clusterview import gallery_format
+    return gallery_format(ctx, **opts)
 
 
 # ---- commands --------------------------------------------------------------------
@@ -625,7 +633,7 @@ def install(session):
         return fn
 
     # plain names, not system ones, so scripts can still use count = 0
-    for name in ("folded", "summary", "count", "plain"):
+    for name in ("folded", "summary", "count", "plain", "gallery"):
         session.ns[name] = session.out_formats[name]
     session.ns["__gpipe__"] = lambda a, b: gpipe(session, a, b)
     session.ns["__gmark__"] = gmark

@@ -510,10 +510,20 @@ const SHOTS = {
     await shotWindow("chord");
   },
   clusterview: async () => {
-    await run("louvainClusters(seed=1)\ncolorize(louvain_class)\nclusterView(relayout=true)", 1500);
+    await run("louvainClusters(seed=1)\ncolorize(louvain_class)\nclusterGallery(relayout=true)", 1500);
     await page.locator(".tile").nth(1).hover();
     await sleep(500);
     await shotWindow("clusterview");
+  },
+  filmstrip: async () => {
+    await run("makeGrowingNetwork(150, m=2, seed=1)\nfor k in [25, 50, 75, 100, 125, 150]:\n    revealUpTo(k)\n    saveState(k)\nstateGallery()", 2500);
+    await settle();
+    // point at a node in the third frame: it lights up in every frame it is in, and in the graph
+    const dot = page.locator("#dock-bottom .tile").nth(2).locator("circle").nth(3);
+    const b = await dot.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await sleep(600);
+    await shotWindow("filmstrip");
   },
   sidebyside: async () => {
     await run("saveState('before')\nlouvainClusters(seed=1)\ncolorize(louvain_class)\nfrLayout()", 1500);

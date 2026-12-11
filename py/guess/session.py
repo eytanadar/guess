@@ -343,7 +343,7 @@ class Session:
                                                f"del {name} brings it back\n"})
 
     # commands that draw a chart: they record how they were called, so the chart can be live
-    CHART_COMMANDS = {"plotHistogram", "plotSizes", "plotSizesPie", "plotChord", "clusterView", "plotDistrib", "showChart", "wordCloud",
+    CHART_COMMANDS = {"plotHistogram", "plotSizes", "plotSizesPie", "plotChord", "clusterView", "clusterGallery", "plotDistrib", "showChart", "wordCloud",
                       "extinctions", "outbreaks", "offspring", "spread", "robustness",
                       "statsOverTime", "hopPlot", "trackCommunities"}
 

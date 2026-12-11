@@ -9,6 +9,17 @@
 from .model import Edge, Field, GSet, GuessError, Node
 
 
+def fit_rotation(A, B):
+    """The rotation (or mirror image) R and shift t that best lay points B onto points A,
+    least squares (Kabsch/Procrustes, no scaling): B @ R + t is as close to A as it gets.
+    A and B are n x 2 arrays of the same points."""
+    import numpy as np
+    ca, cb = A.mean(0), B.mean(0)
+    U, _, Vt = np.linalg.svd((B - cb).T @ (A - ca))
+    R = U @ Vt                  # a mirror (det -1) is allowed: it is as arbitrary as a rotation in a layout
+    return R, ca - cb @ R
+
+
 class Snapshot:
     def __init__(self, graph):
         self.nodes = {n: dict(n._vals) for n in graph._nodes_list()}
@@ -121,12 +132,132 @@ def install(session):
                 e._vals.update(vals)
                 g._mark(e)
 
-    def morph(state, duration=1000):
-        """Animate from the current display to a saved state over `duration` ms."""
+    def morph(state, duration=1000, align=False, staged=True):
+        """morph(state) animates from the current display to a saved state over
+        `duration` ms. align=true first turns (and if it helps, mirrors) and
+        shifts the state's layout to sit as close as it can to the current one,
+        so nodes don't travel only because a layout came out rotated (states
+        laid out separately); the graph then ends up turned, not exactly as
+        saved, so it's off by default and wrong where orientation means
+        something (a map, axes).
+        staged=true animates in steps: what goes fades out (in red), then the
+        nodes move, then what comes fades in (in green); staged=false does it
+        all at once (timed by setNodeAppearAfter and the like)."""
         snap = lookup(state)
         session.flush()
+        before = {n: (n._vals.get("x", 0.0), n._vals.get("y", 0.0)) for n in g._nodes_list()}
         _restore(snap)
-        session.pending_morph = dict(timing, duration=float(duration))
+        if align:
+            _align(before)
+        session.pending_morph = dict(timing, duration=float(duration), staged=bool(staged))
+
+    def _align(before):
+        import numpy as np
+        now = g._nodes_list()
+        both = [n for n in now if n in before]
+        if len(both) < 3:
+            return
+        A = np.array([before[n] for n in both], float)
+        B = np.array([(n._vals.get("x", 0.0), n._vals.get("y", 0.0)) for n in both], float)
+        R, t = fit_rotation(A, B)
+        if np.allclose(R, np.eye(2), atol=1e-9) and np.allclose(t, 0, atol=1e-9):
+            return
+        P = np.array([(n._vals.get("x", 0.0), n._vals.get("y", 0.0)) for n in now], float) @ R + t
+        for n, (x, y) in zip(now, P):
+            n.x, n.y = float(x), float(y)
+
+    def layoutStates(states=None, stability=0.5, seed=0):
+        """layoutStates() lays out every saved state again so that a sequence
+        reads well: the states as a whole are laid out once, then each state
+        on its own, pulled toward that shared layout by stability (0..1).
+        stability=1: a node is in the same place in every state (only what
+        changes moves: easy to follow, but each state is drawn less well);
+        0: each state is laid out for itself (then turned to line up with the
+        others). In between trades one for the other (Foresighted Layout
+        with Tolerance, Diehl and Goerg). states= the names, in order (all
+        saved states by default). Keeps the graph's scale; changes only the
+        saved positions, so morph(state) or stateGallery() shows them.
+        Returns a row per state: its nodes and how far they moved, on
+        average, from the state before."""
+        import numpy as np
+        from .layouts import _bfs_hops, _pmds_embed, _stress_fast_gen
+        from .outformats import Formatted, to_format
+        keys = states_order(states)
+        if not keys:
+            raise GuessError("layoutStates: no saved states yet (saveState(name) saves one)")
+        st = max(0.0, min(1.0, float(stability)))
+        snaps = [g.states[k] for k in keys]
+        vis = [[n for n, v in sn.nodes.items() if v.get("visible", True)] for sn in snaps]
+        union = list(dict.fromkeys(n for vs in vis for n in vs))
+        # shortcut: all-pairs hop distances are n^2 int16; past ~5000 nodes use a sampled stress instead
+        if len(union) > 5000:
+            raise GuessError(f"layoutStates: {len(union)} nodes in all; it handles up to 5000")
+        if not union:
+            raise GuessError("layoutStates: the states have no visible nodes")
+        rng = np.random.default_rng(seed)
+
+        def pairs(sn, idx):
+            return {(idx[e._n1], idx[e._n2]) for e, v in sn.edges.items() if v.get("visible", True)
+                    and e._n1 in idx and e._n2 in idx and e._n1 is not e._n2}
+
+        def stress(k, prs, X0, anchor=None):
+            if k < 2:
+                return np.zeros((k, 2)) if X0 is None else X0
+            p = np.array(sorted(prs), np.intp).reshape(-1, 2)
+            a, b = np.concatenate([p[:, 0], p[:, 1]]), np.concatenate([p[:, 1], p[:, 0]])
+            o = np.lexsort((b, a))
+            ind = b[o]
+            indptr = np.zeros(k + 1, np.intp)
+            np.cumsum(np.bincount(a, minlength=k), out=indptr[1:])
+            D = _bfs_hops(indptr, ind, k, np.arange(k)).astype(float)
+            D[D < 0] = D.max() + 1                        # apart components: one hop past the diameter
+            X = _pmds_embed(D, rng) if X0 is None else X0.copy()
+            for X in _stress_fast_gen(X, D, a, b, np.zeros(k, bool), rng):
+                if anchor is not None:
+                    X[:] = (1 - st) * X + st * anchor     # = stress plus a pull to the anchor, weighted per node
+            return X
+
+        uidx = {n: i for i, n in enumerate(union)}
+        R = stress(len(union), set().union(*(pairs(sn, uidx) for sn in snaps)), None)
+        # pixels per hop and the centre: from the states as they are now
+        lens, cs = [], []
+        for sn, vs in zip(snaps, vis):
+            c = {n: (sn.nodes[n].get("x", 0.0) + (sn.nodes[n].get("width", 0.0) or 0.0) / 2,
+                     sn.nodes[n].get("y", 0.0) + (sn.nodes[n].get("height", 0.0) or 0.0) / 2) for n in vs}
+            cs += c.values()
+            lens += [np.hypot(c[e._n1][0] - c[e._n2][0], c[e._n1][1] - c[e._n2][1])
+                     for e, v in sn.edges.items() if v.get("visible", True) and e._n1 in c and e._n2 in c]
+        unit = float(np.median(lens)) if lens and np.median(lens) > 0 else 40.0
+        centre = np.mean(cs, 0)
+        rows, prev = [], None
+        for key, sn, vs in zip(keys, snaps, vis):
+            idx = {n: i for i, n in enumerate(vs)}
+            loc = np.array([uidx[n] for n in vs], np.intp)
+            X = stress(len(vs), pairs(sn, idx), R[loc], R[loc])
+            if st < 1 and len(vs) >= 3:
+                Q, t = fit_rotation(R[loc], X)
+                X = X @ Q + t
+            P = (X - R.mean(0)) * unit + centre
+            for n, (x, y) in zip(vs, P):
+                v = sn.nodes[n]
+                v["x"] = float(x) - (v.get("width", 0.0) or 0.0) / 2
+                v["y"] = float(y) - (v.get("height", 0.0) or 0.0) / 2
+            pos = dict(zip(vs, P))
+            both = [n for n in vs if prev and n in prev]
+            moved = round(float(np.mean([np.hypot(*(pos[n] - prev[n])) for n in both])), 1) if both else None
+            rows.append({"state": key, "nodes": len(vs), "moved": moved})
+            prev = pos
+        return Formatted(rows, to_format(session, "table"))
+
+    def states_order(names):
+        if names is None:
+            return [k for k in states if not str(k).startswith("slide:")]
+        names = [names] if isinstance(names, (str, int, float)) else list(names)
+        by = {str(k): k for k in states}
+        missing = [x for x in names if str(x) not in by]
+        if missing:
+            raise GuessError(f"no saved state {', '.join(repr(x) for x in missing)} (saveState(name) saves one)")
+        return [by[str(x)] for x in names]
 
     def getStates():
         """Names of the saved states."""
@@ -196,7 +327,7 @@ def install(session):
                 lookup(x)
         session.emit({"type": "split", "right": str(right), "left": None if left is None else str(left)})
 
-    for fn in (saveState, loadState, morph, getStates, scratch, sideBySide):
+    for fn in (saveState, loadState, morph, layoutStates, getStates, scratch, sideBySide):
         session.register_command(fn.__name__, fn)
     for key in timing:
         for fn in make_timing(key):
