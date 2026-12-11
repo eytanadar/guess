@@ -2962,7 +2962,7 @@ export class Renderer {
     // the view from the keyboard: +/− zoom, 0 fits, arrows pan, Shift+arrows nudge the selection, Cmd/Ctrl+A selects all
     // (a handler that took the key first, like the Neighbourhood tool's +/−, prevents its default)
     window.addEventListener("keydown", (ev) => {
-      if (ev.defaultPrevented || ev.altKey || typing(ev.target)
+      if (ev.defaultPrevented || ev.altKey || typing(ev.target) || !el.offsetParent   // a hidden view (a closed side-by-side pane) leaves keys to the shown one
         || (ev.target as HTMLElement | null)?.closest?.("[role=menu], [role=menubar], [role=tablist], [role=listbox], [role=dialog]")) return;
       const mod = ev.metaKey || ev.ctrlKey;
       if (mod) {

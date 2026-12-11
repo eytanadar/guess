@@ -116,8 +116,8 @@ test("plotUpset counts each combination of sets; its bars and dots link to the e
   await bars.first().hover({ force: true });
   await expect.poll(() => hlCount(page)).toBe(2);
   await bars.first().click({ force: true });
-  await run(page, "print(sorted(n.name for n in sel))");
-  await expect(page.locator(".stdout").last()).toHaveText("['v1', 'v4']");
+  await run(page, "print(sorted(n.name for n in sel) == ['v1', 'v4'])");   // (a printed list of names shows as node links)
+  await expect(page.locator(".stdout").last()).toHaveText("True");
   // right-click: the selection menu, for the combination's query
   await bars.first().click({ button: "right", force: true });
   await expect(page.locator("#menu .menu-head")).toContainText("apple & plum (2 nodes)");
