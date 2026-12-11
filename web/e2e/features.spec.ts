@@ -2305,7 +2305,7 @@ test("hover lines join console text to the graph, both ways, when turned on", as
   const dlg = page.locator(".settings-dialog");
   await dlg.locator("select.settings-tether").selectOption("dotted");
   await dlg.locator("input[type=number].settings-tether").fill("3");
-  await dlg.locator("input[type=color]").fill("#33ccff");
+  await dlg.locator("input[type=color].settings-tether").fill("#33ccff");
   await dlg.locator("label", { hasText: "bundle lines" }).locator("input").uncheck();
   await dlg.locator("button.primary").click();
   const svg = page.locator("svg.tethers");
