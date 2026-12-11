@@ -74,6 +74,7 @@ FIXED = {
     "geoLayout.projection": ["mercator", "equirectangular", "albers"],
     "geoLayout.map": ["auto", "world", "usa"],
     "exportMermaid.direction": ["LR", "TB", "BT", "RL"],
+    "clusterView.order": ["size", "-size", "value", "-value"],
     "graphvizLayout.engine": ["dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage", "patchwork"],
     "dotLayout.rankdir": ["TB", "LR", "BT", "RL"],
     "prismLayout.method": ["prism", "voronoi", "scale", "compress", "vpsc", "ortho"],

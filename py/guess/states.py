@@ -175,7 +175,28 @@ def install(session):
         block are removed too; print or keep in variables what you want to keep."""
         return _Scratch()
 
-    for fn in (saveState, loadState, morph, getStates, scratch):
+    def sideBySide(right=None, left=None):
+        """sideBySide("before") splits the display in two: the live graph on the
+        left, the saved state "before" on the right, each drawn as it was saved
+        (positions, colours, sizes, which nodes and edges exist). Pointing at a
+        node or edge on one side highlights the same one on the other; clicking
+        one on the right selects it in the live graph. sideBySide("a", "b")
+        shows state "b" on the left instead of the live graph. sideBySide()
+        compares with the latest saved state; sideBySide(false) closes the
+        split. Each side's menu switches it to another state."""
+        if right is False:
+            session.emit({"type": "split", "right": None})
+            return
+        if right is None:
+            if not states:
+                raise GuessError("sideBySide: no saved states yet (saveState(name) saves one)")
+            right = list(states)[-1]
+        for x in (right, left):
+            if x is not None:
+                lookup(x)
+        session.emit({"type": "split", "right": str(right), "left": None if left is None else str(left)})
+
+    for fn in (saveState, loadState, morph, getStates, scratch, sideBySide):
         session.register_command(fn.__name__, fn)
     for key in timing:
         for fn in make_timing(key):

@@ -595,11 +595,6 @@ export class Renderer {
           if (n) extra.push({ ...n, x: pos[k + 1], y: pos[k + 2] });
         }
         nodes = nodes.concat(extra);
-      } else {
-        for (let k = 0; k < pos.length; k += 3) {
-          const n = this.nodes.get(pos[k]);
-          if (n && !this.holding.has(n.i)) { n.x = pos[k + 1]; n.y = pos[k + 2]; }
-        }
       }
     }
     if (this.raiseChanged) this.raise(nodes, edges);
@@ -620,6 +615,11 @@ export class Renderer {
       this.nodes.set(n.i, n);
     }
     for (const e of edges) this.edges.set(e.i, e);
+    // positions last: a node changed in columns (recoloured) and moved in the same patch keeps both
+    for (let k = 0; k < (pos?.length ?? 0); k += 3) {
+      const n = this.nodes.get(pos![k]);
+      if (n && !this.holding.has(n.i)) { n.x = pos![k + 1]; n.y = pos![k + 2]; }
+    }
     this.invalidate(true);
   }
 
@@ -857,6 +857,10 @@ export class Renderer {
     this.dirty = true;
     this.needsRender = true;
     if (labels) this.labelsDirty = true;
+  }
+
+  get isDark() {
+    return this.dark;
   }
 
   setTheme(dark: boolean) {

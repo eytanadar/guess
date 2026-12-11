@@ -1270,6 +1270,22 @@ for s in [0, 1, 3]:
 stateGallery([f"sine {s}" for s in [0, 1, 3]], captions=caps)
 ```
 
+To compare two states on one screen, `sideBySide(state)` splits the display:
+the live graph on the left, the saved state on the right, each drawn as it
+was saved. Pointing at a node or edge on either side highlights the same one
+on the other, and clicking one on the right selects it in the live graph.
+Each side has a menu to switch it to another state (so two saved states can
+be compared too); `sideBySide(false)`, or the ✕, closes it. View → Panels →
+*Side by side with a saved state* does the same with the latest state.
+
+```python
+saveState("before")
+louvainClusters()
+colorize(louvain_class)
+frLayout()
+sideBySide("before")         # the drawing before, beside the one now
+```
+
 ```python
 makeSimpleDirectedRandom(30, 45)
 remove(feedbackEdges())                   # make it acyclic (section 7.7)
@@ -1808,6 +1824,34 @@ plotSizes(dept)              # the same, as bars
 plotHistogram(pagerank)      # distribution of a number
 plotDistrib(totaldegree)     # each value in rank order
 plotFrequency(degree)        # the fraction of nodes with each degree, p(k)
+plotChord(dept)              # links between departments as a chord diagram
+```
+
+**Chord diagrams.** `plotChord(field)` draws the links between the groups
+of a node field: each group an arc, each ribbon the links between two
+groups (its width at each end the flow out of that end; `weight=` sums an
+edge field instead of counting). Following Wang et al.'s study of chord
+diagrams (CHORDination, 2024), it shows at most `count=12` groups, merging the
+smallest into "(other)", and draws directed flows fading from source to
+target. `chordLayout(field)` draws the network itself the same way: every
+node on one ring, each group in its own arc, with the edges bundled through
+the groups (hierarchical edge bundling), so the links between two groups
+merge into one arc.
+
+**The cluster viewer.** `clusterView(louvain_class)` opens a panel with a
+small drawing of each cluster, scaled to fit its tile; `relayout=true` lays
+each one out on its own. Pointing at a tile highlights its nodes in the
+graph, clicking selects them, and pointing at nodes in the graph lights up
+their tiles. `order=` sets the order (`"size"`, `"value"`, a numeric field
+such as `pagerank` by group average, or a list of values; `"-size"`
+reverses), `columns=1` shows one wide tile per row, `live=true` (or the
+panel's Live button) redraws it after every change, and `images=true` draws
+each tile as a picture (PNG), which is much lighter with many or big clusters. `showMotifs(4,
+panel=true)` puts the motif patterns in the same kind of panel.
+
+```python
+louvainClusters()
+clusterView(order=pagerank, relayout=true, live=true)
 ```
 
 **Log scales.** Heavy-tailed values such as degree are easier to read on
@@ -2751,7 +2795,8 @@ Leskovec et al.; BSD licence), ported to Python:
 - `motifCensus(size=3 to 6)`: counts every connected pattern of three to six
   nodes (directed: three or four) and compares it with degree-preserving
   rewirings (z-scores). Pointing at a count highlights the nodes in those
-  patterns. `showMotifs(size)` draws the same census as a grid in a new tab:
+  patterns. `showMotifs(size)` draws the same census as a grid in a new tab
+  (`panel=true`: as tiles in the cluster viewer instead):
   every possible pattern as a small graph, labelled with its count (and its
   z-score and colour with `trials=`), in a fixed order so grids of different
   networks line up.

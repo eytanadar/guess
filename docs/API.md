@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (326)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (327)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -25,7 +25,7 @@ Commands can be called without parentheses when they take no arguments
 - [ELK layouts (Eclipse Layout Kernel): layered, trees, radial, stress, force, packing](#elk-layouts-eclipse-layout-kernel-layered-trees-radial-stress-force-packing) (1)
 - [Cola layout (WebCola): constrained stress layout, no overlaps, flow](#cola-layout-webcola-constrained-stress-layout-no-overlaps-flow) (1)
 - [CiSE: clusters drawn as circles](#cise-clusters-drawn-as-circles) (1)
-- [Layouts](#layouts) (36)
+- [Layouts](#layouts) (37)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
 - [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (51)
@@ -42,9 +42,9 @@ Commands can be called without parentheses when they take no arguments
 - [Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions](#cytoscape-formats-sif-nnf-cytoscape.js-json-cx/cx2-xgmml-.cys-sessions) (7)
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
-- [States and morphing](#states-and-morphing) (13)
+- [States and morphing](#states-and-morphing) (14)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
-- [Charts](#charts) (10)
+- [Charts](#charts) (11)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (27)
 - [Sessions and apps](#sessions-and-apps) (3)
 - [SQL](#sql) (1)
@@ -571,6 +571,24 @@ Plots the series with the flagged points marked and returns
 ### `clearMessages()`
 
 clearMessages() removes every message.
+
+### `clusterView(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False)`
+
+clusterView(louvain_class) opens a panel with a small drawing of each
+group of a node field (largest first, up to count), each scaled to fit
+its tile. relayout=true lays each group out on its own (a spring
+layout of just its nodes and the edges among them) instead of keeping
+its place in the whole drawing. Hovering a tile highlights its nodes,
+clicking selects them; pointing at nodes in the graph lights up their
+tiles. With no field, the newest clustering (a *_class field).
+order= sets the order of the tiles: "size" (largest first, the default),
+"value" (by the field's value), a numeric node field (highest group
+average first, e.g. order=pagerank), or a list of values; a leading
+"-" reverses it ("-size": smallest first). columns=1 shows one tile
+per row (wider tiles); the default fits as many as the panel allows.
+live=true redraws it after every change to the graph (or click Live
+on the panel). images=true draws each tile as a picture (PNG) instead
+of SVG, which is much lighter with many or big clusters (count=500).
 
 ### `codaClusters(count=None, seed=0, name='coda', minStrength=None)`
 
@@ -3248,7 +3266,7 @@ whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
 
-### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None)`
+### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False)`
 
 showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
 undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
@@ -3262,6 +3280,8 @@ nodes of each pattern carry `motif` (its id), `count` and `z`. use()
 goes back. Returns the rows, as motifCensus does, each with the
 drawn pattern in "pattern": showMotifs(4) >> table lists them, and
 pointing at a row highlights its pattern (clicking shows it).
+panel=true shows the patterns in the cluster viewer panel instead,
+beside the network, which stays as it is.
 
 ### `showSource(obj, show=True)`
 
@@ -5022,6 +5042,17 @@ them without rescaling.
 centerAfterLayout(state): whether the view re-centres after each layout
 (default true). Disable it to control the view yourself.
 
+### `chordLayout(field, bundle=True)`
+
+chordLayout(field) draws the network as a chord diagram: every node on
+one ring, each group of a node field in its own arc (largest group first,
+best-connected nodes first), with the edges bundled as chord diagrams
+draw them (hierarchical edge bundling: through a point inside each
+group's arc), so the links between two groups merge into one arc.
+bundle=false keeps edges straight; bundle=0.5 bundles less (0..1,
+default 0.85). The ring's size follows the node sizes. plotChord(field) is the
+same picture as a chart, one arc per group.
+
 ### `circleLayout(field=None, node=None, x=None, y=None)`
 
 circleLayout() places all nodes evenly on a circle (radius 450 around 500,500).
@@ -5076,9 +5107,9 @@ drag nodes or change the graph and it carries on from there.
 ### `frLayout(width=None, height=None, continuous=False)`
 
 frLayout() runs Fruchterman-Rheingold (as in Pajek) starting from the
-current positions and fits the result into a 1000 x 1000 grid with cells
-the size of the largest node, larger for big graphs (side ~ 4 x node size
-x sqrt(nodes)); frLayout(width, height) uses that area.
+current positions and fits the result into a square grid sized for the
+graph (side about 8 x node size x sqrt(nodes)) with cells the size of the
+largest node; frLayout(width, height) uses that area.
 continuous=true keeps it running between cells (stopLayout() or Esc ends it):
 drag nodes or change the graph and it carries on from there.
 
@@ -5126,9 +5157,9 @@ jSpringLayout(iterations=n) runs exactly n iterations.
 ### `kkLayout(width=None, height=None)`
 
 kkLayout() runs Kamada-Kawai on each connected component, starting from
-a circle, then fits the result into 1000 x 1000, larger for big graphs
-(side ~ 4 x node size x sqrt(nodes)); kkLayout(width, height) uses that
-area instead.
+a circle, then fits the result into a square sized for the
+graph (side about 8 x node size x sqrt(nodes)); kkLayout(width, height)
+uses that area instead.
 
 ### `labelAdjustLayout(margin=2)`
 
@@ -5181,8 +5212,8 @@ radialLayout(node, edges) restricts the tree to the given edges.
 
 ### `randomLayout(width=None, height=None)`
 
-randomLayout() places nodes at random in a 1000 x 1000 area, larger
-for big graphs (room for each node: side ~ 4 x node size x sqrt(nodes));
+randomLayout() places nodes at random in a square sized for the graph
+(side about 8 x node size x sqrt(nodes): 10 nodes of size 10, 253);
 randomLayout(width, height) uses a width x height area.
 
 ### `rescaleLayout(*d)`
@@ -6530,6 +6561,17 @@ Fraction (0..1) of a morph by which nodeAppearAfter takes effect.
 
 Fraction (0..1) of a morph by which nodeDisappearBy takes effect.
 
+### `sideBySide(right=None, left=None)`
+
+sideBySide("before") splits the display in two: the live graph on the
+left, the saved state "before" on the right, each drawn as it was saved
+(positions, colours, sizes, which nodes and edges exist). Pointing at a
+node or edge on one side highlights the same one on the other; clicking
+one on the right selects it in the live graph. sideBySide("a", "b")
+shows state "b" on the left instead of the live graph. sideBySide()
+compares with the latest saved state; sideBySide(false) closes the
+split. Each side's menu switches it to another state.
+
 ## Ranges (existence intervals)
 
 ### `addRange(obj, spec)`
@@ -6564,6 +6606,21 @@ liveCharts() makes every chart live, now and from now on: each is
 recomputed after any command that changes the graph or the display.
 liveCharts(False) turns that off. (The Live button on a chart does it
 for one chart.)
+
+### `plotChord(field, weight=None, count=12)`
+
+Chord diagram of the links between the groups of a node field: each
+group an arc on a circle (its length the group's total links), each
+ribbon the links between two groups (its width at each end the flow out
+of that end; a ribbon back into the same arc is the links inside a
+group). Directed edges count from source to target; undirected ones
+both ways. weight= (an edge field) sums it instead of counting edges.
+Click an arc to select its nodes, a ribbon to select its edges.
+Chord diagrams read best with about ten groups (Wang et al.,
+CHORDination, 2024): beyond count (12) the smallest groups are merged
+into "(other)"; count=0 shows them all. With directed edges each
+ribbon fades from its main source to its target, as that study's
+experts preferred.
 
 ### `plotDistrib(field, sortField=None, log=False)`
 
@@ -7483,6 +7540,34 @@ heatMap(v1)
 
 ```python
 plotSizesPie(dept)
+```
+
+**Chord diagram of groups**
+
+```python
+plotChord(dept)
+```
+
+**Network as a chord diagram**
+
+```python
+colorize(dept)
+chordLayout(dept)
+```
+
+**A drawing of each cluster**
+
+```python
+louvainClusters()
+clusterView(relayout=true)
+```
+
+**Compare with a saved state**
+
+```python
+saveState('before')
+frLayout()
+sideBySide('before')
 ```
 
 **Distribution chart**

@@ -172,7 +172,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, attacks, best, communication, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, walks, tuliplayouts, hierlayouts, graphtests, tulipmetrics, tulipimports, streaming, webexport, choices
+        from . import assistant, attacks, best, communication, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, walks, tuliplayouts, hierlayouts, graphtests, tulipmetrics, tulipimports, streaming, webexport, choices, clusterview
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -198,6 +198,7 @@ class Session:
         netops.install(self)
         blockmodel.install(self)
         snapcommunity.install(self)
+        clusterview.install(self)
         rolx.install(self)
         snapgen.install(self)
         snaptime.install(self)
@@ -342,7 +343,7 @@ class Session:
                                                f"del {name} brings it back\n"})
 
     # commands that draw a chart: they record how they were called, so the chart can be live
-    CHART_COMMANDS = {"plotHistogram", "plotSizes", "plotSizesPie", "plotDistrib", "showChart", "wordCloud",
+    CHART_COMMANDS = {"plotHistogram", "plotSizes", "plotSizesPie", "plotChord", "clusterView", "plotDistrib", "showChart", "wordCloud",
                       "extinctions", "outbreaks", "offspring", "spread", "robustness",
                       "statsOverTime", "hopPlot", "trackCommunities"}
 
@@ -416,7 +417,7 @@ class Session:
         before = self._undo_snapshot()
         outer, g.journal = g.journal, Journal()
         emit = self.emit
-        self.emit = lambda m: emit(m) if m.get("type") in ("chart", "vega") else None
+        self.emit = lambda m: emit(m) if m.get("type") in ("chart", "vega", "tiles") else None
         old_out, old_err = sys.stdout, sys.stderr
         sys.stdout = sys.stderr = io.StringIO()
         failed = []
@@ -1184,6 +1185,12 @@ class Session:
             for n, vals in snap.nodes.items():
                 out += [n._id, vals.get("x", dx), vals.get("y", dy)]
             return out
+        if what == "states":
+            return [str(k) for k in getattr(self.graph, "states", {}) if not str(k).startswith("slide:")]
+        if what == "stateScene":
+            # a saved state as scene records (sideBySide draws it beside the live graph)
+            snap = getattr(self.graph, "states", {}).get(kind)
+            return None if snap is None else self.state_scene(snap)
         if what == "timeline":
             from . import timeline
             return timeline.info(self.graph, kind or None)
@@ -1460,6 +1467,25 @@ class Session:
                 out[key] = info["ports"][e._id]
         return out
 
+    def state_scene(self, snap):
+        """Records for a saved state's nodes and edges, built from its values (the
+        same records as scene(); ids are the live ones, so the two can be linked)."""
+        def rec(x, vals, build):
+            old = x._vals
+            object.__setattr__(x, "_vals", vals)          # nodes and edges guard their attributes
+            try:
+                return build(x)
+            finally:
+                object.__setattr__(x, "_vals", old)
+        nodes = [rec(n, vals, self.node_record) for n, vals in snap.nodes.items()]
+        edges = []
+        for e, vals in snap.edges.items():
+            if e._n1 in snap.nodes and e._n2 in snap.nodes:
+                r = rec(e, vals, self.edge_record)
+                r["b"] = None                      # bends belong to the live layout
+                edges.append(r)
+        return {"nodes": nodes, "edges": edges}
+
     def scene(self):
         if self.display_paused:
             self._scene_pending = True    # a new graph while paused: sent on resume
@@ -1545,7 +1571,8 @@ class Session:
         nodes = [self.node_record(g._node_ids[i]) for i in sorted(g.dirty_nodes & full_n) if i in g._node_ids]
         # nodes whose only change is position: a flat [id, x, y, ...] array
         pos = []
-        for i in g.moved_nodes - g.dirty_nodes:
+        # (a node changed only in columns, e.g. recoloured, still needs its new position)
+        for i in g.moved_nodes - (g.dirty_nodes & full_n):
             n = g._node_ids.get(i)
             if n is not None:
                 pos += [i, n._vals.get("x", 500.0), n._vals.get("y", 500.0)]

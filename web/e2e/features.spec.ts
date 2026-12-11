@@ -2178,3 +2178,72 @@ test("cookbooks in Help: the list first, and ?cookbook= links", async ({ page })
   await expect(page.locator("#side-help [data-book=core]")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("chord diagrams: chordLayout after a recolour in the same cell, and plotChord", async ({ page }) => {
+  const errors = await boot(page);
+  // recolouring and moving in one cell: the display gets the new positions too
+  await run(page, "colorize(dept)\nchordLayout(dept)\nprint('at', v1.x, v1.y)");
+  await expect(page.locator(".cell").last()).toContainText("at ");
+  const want = (await page.locator(".cell").last().textContent())!.match(/at ([\d.]+) ([\d.]+)/)!.slice(1).map(Number);
+  await expect.poll(() => page.evaluate(() => {
+    const n = [...(window as any).__guess.renderer.nodes.values()].find((m: any) => m.name === "v1");
+    return [Math.round(n.x), Math.round(n.y)];
+  })).toEqual(want.map(Math.round));
+  // the chart: an arc per group, ribbons between them; hovering a ribbon names both groups
+  await run(page, "plotChord(dept)");
+  const ribbons = page.locator("svg.chart path.ribbon");
+  await expect(ribbons).not.toHaveCount(0);
+  await expect(page.locator("svg.chart path.mark")).toHaveCount(12);           // 11 largest + "(other)"
+  await ribbons.last().dispatchEvent("mouseenter");
+  await expect(ribbons.last()).toHaveClass(/hot/);
+  expect(errors).toEqual([]);
+});
+
+test("side by side: a saved state beside the live graph, hovering linked both ways", async ({ page }) => {
+  const errors = await boot(page);
+  await expect(page.locator(".split-pane")).toBeHidden();
+  await run(page, "saveState('before')\ncolorize(dept)\ncircleLayout(dept)\nsideBySide('before')");
+  await expect(page.locator(".split-pane")).toBeVisible();
+  await expect(page.locator(".split-pane select")).toHaveValue("before");
+  // the same node lights up on the other side, pointed at from either one
+  const id = await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].find((m: any) => m.name === "v1").i);
+  const lit = () => page.evaluate((id) => {
+    const g = (window as any).__guess;
+    return [g.renderer.hl?.nodes.has(id) ?? false, g.split.right.renderer.hl?.nodes.has(id) ?? false];
+  }, id);
+  await page.evaluate((id) => (window as any).__guess.renderer.events.hover({ kind: "n", id }, 0, 0), id);
+  await expect.poll(async () => (await lit())[1]).toBe(true);            // live -> state
+  await page.evaluate((id) => (window as any).__guess.split.host.hover({ kind: "n", id }), id);
+  await expect.poll(async () => (await lit())[0]).toBe(true);            // state -> live
+  await page.locator(".split-pane .split-head button").click();
+  await expect(page.locator(".split-pane")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("cluster viewer: a tile per cluster, linked to the graph, live", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "louvainClusters(seed=1)\ncolorize(louvain_class)\nclusterView(columns=1, live=true)");
+  const tiles = page.locator(".tile");
+  await expect(tiles).toHaveCount(43);
+  await tiles.nth(2).hover();                                   // reachable: the panel scrolls from the top
+  await expect(page.locator("svg.chart, .tile-svg.linked").first()).toBeVisible();
+  await tiles.first().click();                                  // selects the cluster
+  await expect(page.locator("#status")).toContainText(/selected/);
+  const fill = () => tiles.first().locator("circle").first().getAttribute("fill");
+  await run(page, "(louvain_class == 0).color = black");
+  await expect.poll(fill).toBe("#000000");                      // live: redrawn after the change
+  // as pictures (PNG): one image per tile, still linked
+  await run(page, "clusterView(images=true)");
+  await expect(page.locator("img.tile-svg")).toHaveCount(43);
+  await expect(page.locator("img.tile-svg").first()).toHaveAttribute("src", /^data:image\/png/);
+  await page.locator(".tile", { has: page.locator("img") }).first().click();
+  await expect(page.locator("#status")).toContainText(/selected/);
+  // motif patterns in the same dock, instead of a new graph tab (they need igraph, which loads in the background)
+  await expect.poll(async () => {
+    await run(page, "try:\n    import igraph\n    print('igraph ready')\nexcept ImportError:\n    print('still loading')");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60000, intervals: [1000] }).toContain("igraph ready");
+  await run(page, "showMotifs(3, panel=true)");
+  await expect(page.locator(".panel", { hasText: "3-node motifs" }).locator(".tile")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});

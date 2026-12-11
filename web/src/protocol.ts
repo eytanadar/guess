@@ -167,8 +167,27 @@ export interface WidgetRec { id: string; kind: string; props: Record<string, unk
 export type BarItem = WidgetRec | { kind: "action"; name: string; text?: string } | { kind: "sep" };
 export interface PanelRec extends WidgetRec { children: WidgetRec[] }
 
+/** The cluster viewer (clusterView, showMotifs(panel=true)): a small drawing per tile.
+ *  nodes: [x, y, size, colour, ...] in any units (scaled to fit); edges: node index pairs */
+export interface TilesMsg {
+  type: "tiles"; id: string; title: string;
+  /** draw each tile as a picture (PNG) rather than SVG: lighter for many or big clusters */
+  images?: boolean;
+  /** 1: one tile per row; otherwise as many as fit */
+  columns?: number;
+  /** as for charts: can be made live, is live */
+  canLive?: boolean; live?: boolean;
+  tiles: { label: string; caption?: string; nodes: number[]; edges: number[]; directed?: boolean;
+           ids: ["n" | "e", number][]; q?: string }[];
+}
+
 export interface ChartMsg {
-  type: "chart"; id: string; kind: "bar" | "pie" | "distrib" | "line" | "matrix" | "dendrogram";
+  type: "chart"; id: string; kind: "bar" | "pie" | "chord" | "distrib" | "line" | "matrix" | "dendrogram";
+  /** chord diagrams (plotChord): ribbons between groups a and b (items' indexes); ab is the
+   *  flow out of a towards b, ba the flow back; a == b is the flow inside a group */
+  chords?: { a: number; b: number; ab: number; ba: number; ids: ["n" | "e", number][] }[];
+  /** chord diagrams: directed flows, drawn fading from source to target */
+  directed?: boolean;
   /** live: recomputed after every change; canLive: it knows how it was made */
   live?: boolean; canLive?: boolean;
   title: string; xlabel: string; ylabel: string;
@@ -272,6 +291,8 @@ export type FromWorker =
   | { type: "help"; topic: string | null }
   | { type: "source"; title: string; parts: { where: string; code: string }[]; note: string }
   | { type: "gallery"; title: string; items: { state: string; caption: string }[] }
+  | { type: "split"; right: string | null; left?: string | null }
+  | TilesMsg
   | { type: "timeLimit"; seconds: number }
   | { type: "slides"; slides: { note: string }[]; index: number | null }
   /** move the camera: [centre x, centre y, zoom] in graph coordinates */
@@ -352,7 +373,7 @@ export type ToWorker =
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
-  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos"; kind?: string; ids?: number[] | null };
+  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateScene"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {
   /** circleLayout(): nodes slide around the ring and reorder */

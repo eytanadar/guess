@@ -313,7 +313,7 @@ def install(session):
         return rows
 
     @cmd
-    def showMotifs(size=3, trials=0, seed=0, directed=None, name=None):
+    def showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False):
         """showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
         undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
         each labelled with how often it occurs in the network as an induced
@@ -325,8 +325,33 @@ def install(session):
         nodes of each pattern carry `motif` (its id), `count` and `z`. use()
         goes back. Returns the rows, as motifCensus does, each with the
         drawn pattern in "pattern": showMotifs(4) >> table lists them, and
-        pointing at a row highlights its pattern (clicking shows it)."""
+        pointing at a row highlights its pattern (clicking shows it).
+        panel=true shows the patterns in the cluster viewer panel instead,
+        beside the network, which stays as it is."""
         I, ig, size, rows = census(size, trials, seed, directed, "showMotifs")
+        if panel:
+            from .clusterview import emit_tiles
+
+            def tint(z):
+                # blue (rarer than chance) - grey - red (commoner), as the grid's colorize
+                if z is None:
+                    return 0x6495ED
+                t = max(-1.0, min(1.0, z / 3))
+                end = (220, 40, 40) if t > 0 else (40, 80, 220)
+                r, gg, b = (round(220 + (c - 220) * abs(t)) for c in end)
+                return (r << 16) | (gg << 8) | b
+            tiles = []
+            for row in rows:
+                P = ig.Graph.Isoclass(size, row["motif"], directed=I.directed)
+                pts = [(math.cos(-math.pi / 2 + 2 * math.pi * i / size), math.sin(-math.pi / 2 + 2 * math.pi * i / size))
+                       for i in range(size)]
+                tiles.append({"label": row["name"] or f"motif {row['motif']}",
+                              "caption": f"{row['count']:,}" + (f"  z {row['z']:.1f}" if row["z"] is not None else ""),
+                              "nodes": [c for x, y in pts for c in (x, y, 1.0, tint(row["z"]))],
+                              "edges": [c for a, b in P.get_edgelist() for c in (a, b)],
+                              "directed": bool(I.directed), "ids": []})
+            emit_tiles(session, "motifs", f"{size}-node motifs ({len(rows)} patterns)", tiles)
+            return rows
         came = session.workspaces["current"]
         session.ns["newGraph"](str(name) if name else f"{size}-node motifs of {came}")
         gr = session.graph

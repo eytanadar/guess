@@ -1,5 +1,5 @@
 // Dock area: user widget panels (from the Python `ui` API) and linked charts.
-import type { ChartMsg, PanelRec, WidgetRec } from "./protocol";
+import type { ChartMsg, PanelRec, TilesMsg, WidgetRec } from "./protocol";
 import type { VegaChart, VegaMsg } from "./vegachart";
 
 export type Item = ["n" | "e" | "h", number];
@@ -130,7 +130,7 @@ export class Dock {
   private panels = new Map<string, HTMLElement>();
   private widgets = new Map<string, HTMLElement>();
   /** chart id -> marks (each with the elements it stands for) */
-  private marks = new Map<string, { el: SVGElement; keys: Set<string> }[]>();
+  private marks = new Map<string, { el: Element; keys: Set<string> }[]>();
   /** panels that want to know when they are closed (pinned cells, history) */
   private onClose = new Map<string, () => void>();
   /** Altair charts by panel id */
@@ -472,6 +472,113 @@ export class Dock {
     this.drawChart(c, body, c.id);
   }
 
+  /** The cluster viewer: a scrolling grid of small drawings, each scaled to fit its tile.
+   *  Hovering a tile highlights what it stands for, clicking selects it; pointing at
+   *  those elements elsewhere lights the tile up (as chart marks do). */
+  tiles(t: TilesMsg) {
+    const body = this.frame(t.id, t.title, "right");
+    this.liveButton(t.id, !!t.canLive, !!t.live);
+    body.classList.add("tiles-body");
+    body.closest(".panel")?.classList.add("tiles-panel");
+    const grid = document.createElement("div");
+    grid.className = "tiles";
+    if (t.columns) grid.style.gridTemplateColumns = `repeat(${t.columns}, minmax(0, 1fr))`;
+    const marks: { el: Element; keys: Set<string> }[] = [];
+    // drawing units per tile: wider tiles (fewer columns) get more, so dots keep their size on screen
+    const S = t.columns ? Math.max(110, Math.round(260 / t.columns)) : 110, PAD = 8;
+    const muted = getComputedStyle(body).getPropertyValue("--muted").trim() || "#888";
+    for (const tile of t.tiles) {
+      const fig = document.createElement("figure");
+      fig.className = "tile";
+      const n = tile.nodes.length / 4;
+      const xs: number[] = [], ys: number[] = [], sz: number[] = [];
+      for (let k = 0; k < n; k++) {
+        xs.push(tile.nodes[4 * k]);
+        ys.push(tile.nodes[4 * k + 1]);
+        sz.push(tile.nodes[4 * k + 2]);
+      }
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const scale = (S - 2 * PAD) / Math.max(x1 - x0, y1 - y0, 1e-9);
+      const ox = (S - (x1 - x0) * scale) / 2, oy = (S - (y1 - y0) * scale) / 2;
+      const px = (k: number) => (n === 1 ? S / 2 : ox + (xs[k] - x0) * scale);
+      const py = (k: number) => (n === 1 ? S / 2 : oy + (ys[k] - y0) * scale);
+      // dots shrink as a tile fills, and never take more than a few percent of it
+      const mid = [...sz].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
+      const base = Math.max(1, Math.min(3.2, 24 / Math.sqrt(n + 6))) * (S / 110) ** 0.5;
+      const r = (k: number) => Math.max(0.8, Math.min(base * 1.6, base * Math.sqrt(sz[k] / mid)));
+      let pic: Element;
+      if (t.images) {
+        // a picture (PNG) instead of an element per node and edge: much lighter for many or big clusters
+        const dpr = 2, cv = document.createElement("canvas");
+        cv.width = cv.height = S * dpr;
+        const cx = cv.getContext("2d")!;
+        cx.scale(dpr, dpr);
+        cx.strokeStyle = muted;
+        cx.globalAlpha = 0.55;
+        cx.lineWidth = 0.7;
+        cx.beginPath();
+        for (let k = 0; k < tile.edges.length; k += 2) {
+          cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
+          cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
+        }
+        cx.stroke();
+        cx.globalAlpha = 1;
+        for (let k = 0; k < n; k++) {
+          cx.fillStyle = hex(tile.nodes[4 * k + 3]);
+          cx.beginPath();
+          cx.arc(px(k), py(k), r(k), 0, 2 * Math.PI);
+          cx.fill();
+        }
+        const img = document.createElement("img");
+        img.className = "tile-svg";
+        img.alt = `${tile.label}: ${tile.caption ?? ""}`;
+        img.src = cv.toDataURL("image/png");
+        pic = img;
+      } else {
+        const svg = document.createElementNS(SVG, "svg");
+        svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
+        svg.setAttribute("class", "tile-svg");
+        for (let k = 0; k < tile.edges.length; k += 2) {
+          const a = tile.edges[k], b = tile.edges[k + 1];
+          const line = document.createElementNS(SVG, "line");
+          line.setAttribute("x1", px(a).toFixed(1));
+          line.setAttribute("y1", py(a).toFixed(1));
+          line.setAttribute("x2", px(b).toFixed(1));
+          line.setAttribute("y2", py(b).toFixed(1));
+          line.setAttribute("class", "tile-edge");
+          svg.append(line);
+        }
+        for (let k = 0; k < n; k++) {
+          const c = document.createElementNS(SVG, "circle");
+          c.setAttribute("cx", px(k).toFixed(1));
+          c.setAttribute("cy", py(k).toFixed(1));
+          c.setAttribute("r", r(k).toFixed(1));
+          c.setAttribute("fill", hex(tile.nodes[4 * k + 3]));
+          svg.append(c);
+        }
+        pic = svg;
+      }
+      const cap = document.createElement("figcaption");
+      cap.append(Object.assign(document.createElement("b"), { textContent: tile.label }));
+      if (tile.caption) cap.append(Object.assign(document.createElement("span"), { textContent: tile.caption }));
+      fig.append(pic, cap);
+      if (tile.ids.length) {
+        marks.push({ el: pic, keys: new Set(tile.ids.map(([k, id]) => k + id)) });
+        const lines = tile.caption ? [tile.caption] : [];
+        fig.addEventListener("mouseenter", (ev) => this.host.hover(tile.ids as Item[], tile.label, lines, ev));
+        fig.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
+        fig.addEventListener("click", (ev) => this.host.click(tile.ids as Item[], ev, tile.q));
+        fig.addEventListener("contextmenu", (ev) => {
+          ev.preventDefault();
+          this.host.context(tile.ids as Item[], ev, tile.q, tile.label);
+        });
+      } else fig.classList.add("static");
+      grid.append(fig);
+    }
+    body.replaceChildren(grid);
+    this.marks.set(t.id, marks);
+  }
+
   /** Draw a chart into body; key names its marks (the panel, or a Chart widget). */
   private drawChart(c: ChartMsg, body: HTMLElement, key: string) {
     body.classList.add("chart-body");
@@ -483,7 +590,7 @@ export class Dock {
       this.drawDendrogram(c, body, key);
       return;
     }
-    const W = 300, H = c.kind === "pie" ? 230 : 190;
+    const W = 300, H = c.kind === "pie" ? 230 : c.kind === "chord" ? 270 : 190;
     const svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("class", "chart");
@@ -779,6 +886,94 @@ export class Dock {
           if (c.xq) this.host.lineAt(expr(a.x), a.title, a.lines, ev, true);
         });
       }
+    } else if (c.kind === "chord") {
+      // groups as arcs round a ring, ribbons between them through the centre (as d3-chord)
+      const k = items.length, cx = W / 2, cy = H / 2, r = H / 2 - 26, ri = r - 9;
+      const total = items.reduce((s, it) => s + Math.max(0, it.value), 0) || 1;
+      const pad = k > 1 ? Math.min(0.04, Math.PI / k) : 0;
+      const scale = (2 * Math.PI - pad * k) / total;
+      const width = new Map<string, number>();               // "i,j" -> flow out of i towards j
+      for (const ch of c.chords ?? []) {
+        width.set(`${ch.a},${ch.b}`, ch.ab);
+        if (ch.a !== ch.b) width.set(`${ch.b},${ch.a}`, ch.ba);
+      }
+      const sub = new Map<string, [number, number]>();       // "i,j" -> i's sub-arc for j
+      const span: [number, number][] = [];
+      let a = -Math.PI / 2;
+      for (let i = 0; i < k; i++) {
+        const a0 = a;
+        for (let j = 0; j < k; j++) {
+          const w = width.get(`${i},${j}`);
+          if (w === undefined) continue;
+          sub.set(`${i},${j}`, [a, a + w * scale]);           // zero-wide where nothing flows this way
+          a += w * scale;
+        }
+        a = Math.max(a, a0 + Math.max(0, items[i].value) * scale);
+        span.push([a0, a]);
+        a += pad;
+      }
+      const pt = (t: number, rr = ri) => `${(cx + rr * Math.cos(t)).toFixed(2)},${(cy + rr * Math.sin(t)).toFixed(2)}`;
+      const big = (t0: number, t1: number) => (t1 - t0 > Math.PI ? 1 : 0);
+      for (const ch of c.chords ?? []) {
+        const [s0, s1] = sub.get(`${ch.a},${ch.b}`)!;
+        const t = ch.a === ch.b ? null : sub.get(`${ch.b},${ch.a}`)!;
+        const d = t
+          ? `M${pt(s0)} A${ri},${ri} 0 ${big(s0, s1)} 1 ${pt(s1)} Q${cx},${cy} ${pt(t[0])} A${ri},${ri} 0 ${big(t[0], t[1])} 1 ${pt(t[1])} Q${cx},${cy} ${pt(s0)} Z`
+          : `M${pt(s0)} A${ri},${ri} 0 ${big(s0, s1)} 1 ${pt(s1)} Q${cx},${cy} ${pt(s0)} Z`;
+        const path = document.createElementNS(SVG, "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", "ribbon");
+        const A = items[ch.a], B = items[ch.b];
+        path.setAttribute("fill", hex((ch.ab >= ch.ba ? A : B).color));
+        if (c.directed && t) {
+          // direction as a transparency gradient, 75% at the main source to 50% at its target (CHORDination)
+          const [from, to] = ch.ab >= ch.ba ? [(s0 + s1) / 2, (t[0] + t[1]) / 2] : [(t[0] + t[1]) / 2, (s0 + s1) / 2];
+          const gid = `chordg-${key.replace(/\W/g, "")}-${ch.a}-${ch.b}`;
+          const grad = document.createElementNS(SVG, "linearGradient");
+          grad.id = gid;
+          grad.setAttribute("gradientUnits", "userSpaceOnUse");
+          const [x1, y1] = pt(from).split(","), [x2, y2] = pt(to).split(",");
+          grad.setAttribute("x1", x1); grad.setAttribute("y1", y1); grad.setAttribute("x2", x2); grad.setAttribute("y2", y2);
+          for (const [off, op] of [["0", "0.75"], ["1", "0.5"]]) {
+            const st = document.createElementNS(SVG, "stop");
+            st.setAttribute("offset", off);
+            st.setAttribute("stop-color", hex((ch.ab >= ch.ba ? A : B).color));
+            st.setAttribute("stop-opacity", op);
+            grad.append(st);
+          }
+          svg.append(grad);
+          path.setAttribute("fill", `url(#${gid})`);
+          path.classList.add("graded");
+        }
+        const lines = ch.a === ch.b ? [`inside: ${fmt(ch.ab)} ${c.ylabel}`]
+          : [`${A.label} → ${B.label}: ${fmt(ch.ab)}`, `${B.label} → ${A.label}: ${fmt(ch.ba)}`];
+        const title = ch.a === ch.b ? A.label : `${A.label} ↔ ${B.label}`;
+        marks.push({ el: path, keys: new Set(ch.ids.map(([kk, id]) => kk + id)) });
+        path.addEventListener("mouseenter", (ev) => { path.classList.add("hot"); this.host.hover(ch.ids as Item[], title, lines, ev); });
+        path.addEventListener("mousemove", (ev) => this.host.hover(ch.ids as Item[], title, lines, ev));
+        path.addEventListener("mouseleave", () => { path.classList.remove("hot"); this.host.hover(null, "", [], null); });
+        path.addEventListener("click", (ev) => this.host.click(ch.ids as Item[], ev));
+        svg.append(path);
+      }
+      items.forEach((it, i) => {
+        const [a0, a1] = span[i];
+        if (a1 <= a0) return;
+        const mid = (a0 + a1) / 2;
+        const path = document.createElementNS(SVG, "path");
+        path.setAttribute("d", `M${pt(a0, r)} A${r},${r} 0 ${big(a0, a1)} 1 ${pt(a1, r)} L${pt(a1, ri + 2)} A${ri + 2},${ri + 2} 0 ${big(a0, a1)} 0 ${pt(a0, ri + 2)} Z`);
+        path.style.setProperty("--dx", `${Math.cos(mid) * 4}px`);
+        path.style.setProperty("--dy", `${Math.sin(mid) * 4}px`);
+        add(path, i);
+        if (a1 - a0 > 0.12) {
+          const t = document.createElementNS(SVG, "text");
+          t.setAttribute("x", String(cx + Math.cos(mid) * (r + 5)));
+          t.setAttribute("y", String(cy + Math.sin(mid) * (r + 5)));
+          t.setAttribute("class", "chord-label");
+          t.setAttribute("text-anchor", Math.cos(mid) >= 0 ? "start" : "end");
+          t.textContent = it.label;
+          svg.append(t);
+        }
+      });
     } else if (c.kind === "pie") {
       const total = items.reduce((s, it) => s + Math.max(0, it.value), 0) || 1;
       const cx = W / 2, cy = H / 2, r = H / 2 - 12;

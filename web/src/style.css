@@ -437,6 +437,10 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .chart .xtick { text-anchor: middle; dominant-baseline: hanging; }
 .chart .xtick.slanted { text-anchor: start; }
 .chart .axis-label { text-anchor: middle; }
+.chart .ribbon { opacity: 0.55; stroke: none; cursor: pointer; transition: opacity 120ms ease; }
+.chart .ribbon.graded { opacity: 1; }
+.chart .ribbon.hot, .chart .ribbon.linked { opacity: 0.95; stroke: var(--accent); stroke-width: 1px; }
+.chart .chord-label { dominant-baseline: central; pointer-events: none; }
 .chart .pie-label { text-anchor: middle; dominant-baseline: central; fill: #222; font-size: 9px; pointer-events: none; }
 
 /* app mode (?app=1): an end-user view without the console */
@@ -1002,3 +1006,27 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 .help-book-bar select { flex: 1; min-width: 0; }
 .help-book-open { font-size: 12px; white-space: nowrap; color: var(--link-node); }
 .help-book { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+
+/* side by side (sideBySide): the live display and a saved state, each half the width */
+.split-pane { border-left: 2px solid var(--border); display: flex; flex-direction: column; }
+.split-pane .split-canvas { flex: 1; position: relative; min-height: 0; }
+.split-canvas canvas { display: block; position: absolute; left: 0; top: 0; touch-action: none; }
+.graph > .split-left { position: absolute; inset: 0; z-index: 2; }
+.split-head { display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 12px; z-index: 3; }
+.split-head select { flex: 1; min-width: 0; font-size: 12px; }
+.split-head button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+.graph > .split-left-head { position: absolute; top: 0; left: 0; right: 0; }
+.split-pane[hidden], .split-head[hidden], .split-canvas[hidden] { display: none; }
+
+/* the cluster viewer (clusterView): a scrolling grid of small drawings */
+.tiles-body { display: block; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; flex: 1 1 auto; }   /* block: a centring flex body would push the top of a tall grid out of reach */
+.dock .panel.tiles-panel { flex: 1 1 0; min-height: 220px; }   /* the viewer runs down the dock */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; padding: 4px; }
+.tile { margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 3px; cursor: pointer; background: var(--bg, transparent); }
+.tile.static { cursor: default; }
+.tile:hover, .tile:has(.tile-svg.linked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tile-svg { width: 100%; height: auto; display: block; }
+.tile-edge { stroke: var(--muted); stroke-opacity: 0.55; stroke-width: 0.7; }
+.tile figcaption { display: flex; justify-content: space-between; gap: 4px; font-size: 10.5px; line-height: 1.3; }
+.tile figcaption b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile figcaption span { color: var(--muted); white-space: nowrap; }

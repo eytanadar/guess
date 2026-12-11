@@ -1,6 +1,6 @@
 import "./style.css";
 import { Console, colorExpr, groupTip, type Item } from "./console";
-import type { DragContext, FromWorker, Info, LegendEntry, LegendRec, PeekInfo, ToWorker } from "./protocol";
+import type { DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
 import { Renderer, type DragBehaviour, type DragFrame, type Hit } from "./renderer";
 import { Dock } from "./dock";
 import { HistoryPanel, type HistoryStep } from "./history";
@@ -9,6 +9,7 @@ import { Tour } from "./tour";
 import { AssistantLink } from "./assistant";
 import { AppChrome, regionHandles, type AppManifest } from "./app";
 import { ask, choose, pickFields, showCode, showGallery } from "./dialog";
+import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
@@ -797,6 +798,15 @@ async function previewState(state: string | null, keep = false) {
   if (token === previewToken && pos.length) renderer.previewLayout(pos);
 }
 
+// sideBySide(): a saved state drawn beside the live graph, hovering linked both ways
+const split = new SplitView($("#graph"), {
+  states: () => request<string[]>((id) => ({ type: "query", id, what: "states" })),
+  scene: (state) => request<{ nodes: NodeRec[]; edges: EdgeRec[] } | null>((id) => ({ type: "query", id, what: "stateScene", kind: state })),
+  hover: (hit) => split.mirror(hit, false),
+  click: (hit) => onGraphClick(hit, false),
+  dark: () => renderer.isDark,
+}, { highlight: (hit) => highlightItems(hit ? [[hit.kind, hit.id]] : null) });
+
 /** stateGallery(): a picture of each saved state, drawn by the display itself. */
 async function openGallery(title: string, items: { state: string; caption: string }[]) {
   const layouts = await Promise.all(items.map((it) =>
@@ -995,6 +1005,7 @@ function handle(m: FromWorker) {
       if (renderer.selection.size) syncSelection([]);
       renderer.setScene(m.nodes, m.edges);
       requestAnimationFrame(() => renderer.center([], [], false));
+      split.close();                                   // another graph: its states aren't these
       markGone();
       break;
     case "patch":
@@ -1016,6 +1027,10 @@ function handle(m: FromWorker) {
       break;
     case "source":
       showCode(m);
+      break;
+    case "split":
+      if (m.right) void split.set(m.right, m.left ?? null);
+      else split.close();
       break;
     case "gallery":
       void openGallery(m.title, m.items);
@@ -1093,6 +1108,9 @@ function handle(m: FromWorker) {
       break;
     case "ui":
       onUi(m);
+      break;
+    case "tiles":
+      dock.tiles(m);
       break;
     case "chart":
       dock.chart(m);
@@ -1278,6 +1296,7 @@ const HIDDEN_ROWS = new Set(["name", "image", "labelcolor", "strokecolor", "node
 
 let lastGraphHit = "";
 function onGraphHover(hit: Hit, x: number, y: number) {
+  split.mirror(hit, true);
   renderer.hoverExpand(hit?.kind === "e" ? hit.id : null);
   if (tool === "hood") {
     const id = hit?.kind === "n" ? hit.id : null;
@@ -3281,5 +3300,5 @@ if (import.meta.env.DEV) {
   // test and figure scripts: put a file in the app's file space without opening it
   const writeFile = (name: string, text: string) =>
     request((id) => ({ type: "writeFile", id, name, data: new TextEncoder().encode(text) }));
-  (window as unknown as { __guess: unknown }).__guess = { renderer, term, writeFile, fisheye };
+  (window as unknown as { __guess: unknown }).__guess = { renderer, term, writeFile, fisheye, split };
 }

@@ -675,6 +675,64 @@ def _group_circle_positions(snap, values):
     return P
 
 
+def _chord_positions(snap, values):
+    """Nodes on one ring, each group of values in its own arc (largest group first,
+    the best-connected nodes first within it), with a gap between arcs. Spacing
+    follows the node sizes, so the ring grows with the graph."""
+    P = snap.pos.copy()
+    n = snap.n
+    if not n:
+        return P
+    deg = np.bincount(np.concatenate([snap.src, snap.dst]), minlength=n) if len(snap.src) else np.zeros(n)
+    groups = {}
+    for i, v in enumerate(values):
+        groups.setdefault(v, []).append(i)
+    order = [sorted(m, key=lambda i: (-deg[i], snap.nodes[i]._name))
+             for m in sorted(groups.values(), key=lambda m: (-len(m), str(values[m[0]])))]
+    span = snap.size.max(axis=1) * 1.8                # room for each node along the ring
+    gap = 3 * float(span.mean()) if len(order) > 1 else 0.0
+    circ = float(span.sum()) + gap * len(order)
+    r = max(circ / (2 * math.pi), 3 * float(span.mean()))
+    t = 0.0
+    for members in order:
+        for i in members:
+            a = 2 * math.pi * (t + span[i] / 2) / circ - math.pi / 2
+            P[i] = (r + r * math.cos(a), r + r * math.sin(a))
+            t += span[i]
+        t += gap
+    return P
+
+
+def _chord_bundle(graph, snap, C, values, beta=0.85, hub=0.55):
+    """Hierarchical edge bundling on a chord ring (Holten 2006, as chord diagrams
+    draw networks): each edge leaves its node, passes a control point inside its
+    group's arc (hub x the ring radius from the centre, at the arc's middle),
+    crosses to the other group's control point and lands, smoothed as a
+    B-spline. Edges between the same two groups merge into one arc; beta 0..1
+    straightens them (0 = straight lines)."""
+    from .glyphs import _bspline
+    if not snap.n:
+        return
+    mid = (C.min(axis=0) + C.max(axis=0)) / 2         # the ring's centre
+    R = float(np.hypot(*(C - mid).T).mean())
+    hubs = {}
+    for v in set(values):
+        idx = [i for i, x in enumerate(values) if x == v]
+        d = (C[idx] - mid).mean(axis=0)               # towards the arc's middle
+        norm = float(np.hypot(*d)) or 1.0
+        hubs[v] = mid + d / norm * R * hub
+    for e, a, b in zip(snap.edges, snap.src, snap.dst):
+        if not beta or a == b:
+            graph.set_bends(e, None)
+            continue
+        ga, gb = hubs[values[a]], hubs[values[b]]
+        ctrl = [C[a], ga, C[b]] if values[a] == values[b] else [C[a], ga, gb, C[b]]
+        last = len(ctrl) - 1
+        # straighten by (1 - beta) toward the chord (Holten's bundling strength)
+        ctrl = [beta * np.asarray(p) + (1 - beta) * (C[a] + (C[b] - C[a]) * k / last) for k, p in enumerate(ctrl)]
+        graph.set_bends(e, [tuple(map(float, p)) for p in _bspline([tuple(p) for p in ctrl], 16)[1:-1]])
+
+
 def _circular_constrained(snap, graph, center, field, ox, oy):
     """Port of CircularConstrained: center's neighbours on a circle, radius by field."""
     maxradius, minradius, maxangle = 500.0, 30.0, 2 * math.pi
@@ -2865,6 +2923,26 @@ def install(session):
         ox, oy = (500.0, 500.0) if x is None else (float(x), float(y))
         s = lay.snap()
         lay.apply(s, _circular_constrained(s, g, c, f, ox, oy))
+
+    @cmd
+    def chordLayout(field, bundle=True):
+        """chordLayout(field) draws the network as a chord diagram: every node on
+        one ring, each group of a node field in its own arc (largest group first,
+        best-connected nodes first), with the edges bundled as chord diagrams
+        draw them (hierarchical edge bundling: through a point inside each
+        group's arc), so the links between two groups merge into one arc.
+        bundle=false keeps edges straight; bundle=0.5 bundles less (0..1,
+        default 0.85). The ring's size follows the node sizes. plotChord(field) is the
+        same picture as a chart, one arc per group."""
+        f = _field_arg(g, field)
+        if f.kind != NODE:
+            raise GuessError("chordLayout(field) needs a node field, e.g. chordLayout(dept)")
+        s = lay.snap()
+        P = _chord_positions(s, [f.get(nd) for nd in s.nodes])
+        lay.apply(s, P)
+        C = P + s.size / 2                                # node centres
+        _chord_bundle(g, s, C, values=[f.get(nd) for nd in s.nodes],
+                      beta=0.85 if bundle is True else min(max(float(bundle or 0), 0.0), 1.0))
 
     @cmd
     def radialLayout(node, edges=None):

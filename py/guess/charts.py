@@ -6,7 +6,7 @@ Charts are snapshots: re-run the command to refresh.
 """
 from . import colors
 from . import colors as colors_mod
-from .model import NODE, Field, GuessError, Node, group_by, sort_by
+from .model import EDGE, NODE, Field, GuessError, Node, group_by, sort_by
 
 
 class Chart:
@@ -414,6 +414,57 @@ def install(session):
         f = need_field(field)
         return emit("pie", f"{f.name} group sizes", f.name, f"number of {what(f)}", _sizes(f))
 
+    def plotChord(field, weight=None, count=12):
+        """Chord diagram of the links between the groups of a node field: each
+        group an arc on a circle (its length the group's total links), each
+        ribbon the links between two groups (its width at each end the flow out
+        of that end; a ribbon back into the same arc is the links inside a
+        group). Directed edges count from source to target; undirected ones
+        both ways. weight= (an edge field) sums it instead of counting edges.
+        Click an arc to select its nodes, a ribbon to select its edges.
+        Chord diagrams read best with about ten groups (Wang et al.,
+        CHORDination, 2024): beyond count (12) the smallest groups are merged
+        into "(other)"; count=0 shows them all. With directed edges each
+        ribbon fades from its main source to its target, as that study's
+        experts preferred."""
+        f = need_field(field)
+        if f.kind != NODE:
+            raise GuessError("plotChord(field) needs a node field, e.g. plotChord(dept)")
+        wf = need_field(weight) if weight is not None else None
+        if wf is not None and wf.kind != EDGE:
+            raise GuessError("plotChord(field, weight) needs an edge field for weight, e.g. weight=weight")
+        groups = sorted(group_by(f.elements(), f), key=len, reverse=True)
+        other = []
+        if count and len(groups) > int(count):
+            other = [n for grp in groups[int(count) - 1:] for n in grp]
+            groups = groups[:int(count) - 1] + [other]
+        at = {}
+        for i, grp in enumerate(groups):
+            for nd in grp:
+                at[nd._id] = i
+        k = len(groups)
+        M = [[0.0] * k for _ in range(k)]
+        edges = {}
+        for e in session.graph._edges_list():
+            i, j = at.get(e._n1._id), at.get(e._n2._id)
+            if i is None or j is None:
+                continue
+            w = wf.get(e) if wf is not None else 1
+            w = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) and w > 0 else 0.0
+            M[i][j] += w
+            if not e._directed and i != j:
+                M[j][i] += w
+            edges.setdefault((min(i, j), max(i, j)), []).append(e)
+        items = [{"label": "(other)" if grp is other else _label(getattr(grp[0], f.name)), "value": sum(M[i]),
+                  "color": 0x9999AA if grp is other else _color(grp), "ids": _ids(grp),
+                  **({} if grp is other else {"q": f"{f.name} == {getattr(grp[0], f.name)!r}"})}
+                 for i, grp in enumerate(groups)]
+        chords = [{"a": i, "b": j, "ab": M[i][j], "ba": M[j][i], "ids": _ids(es)}
+                  for (i, j), es in sorted(edges.items()) if M[i][j] + M[j][i] > 0]
+        unit = wf.name if wf is not None else "edges"
+        directed = any(e._directed for e in session.graph._edges_list())
+        return emit("chord", f"{f.name} chord diagram", f.name, unit, items, chords=chords, directed=directed)
+
     def plotDistrib(field, sortField=None, log=False):
         """Each element's value of field, in rank order (or ordered by sortField).
         log=true draws the values on a log axis."""
@@ -552,7 +603,7 @@ def install(session):
                 session.emit({"type": "liveState", "id": cid, "live": False})
             session.live_charts.clear()
 
-    for fn in (plotHistogram, plotFrequency, plotLine, plotScatter, showDendrogram, showMatrix, plotSizes, plotSizesPie, plotDistrib, liveCharts):
+    for fn in (plotHistogram, plotFrequency, plotLine, plotScatter, showDendrogram, showMatrix, plotSizes, plotSizesPie, plotChord, plotDistrib, liveCharts):
         session.register_command(fn.__name__, fn)
 
 
