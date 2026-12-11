@@ -4032,7 +4032,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | Appearance → Theme | Colour theme | *Dark* (the default), *Light*, or *Automatic* to follow the system |
 | | Own background colour | draws the graph on a colour of your choice; saving runs `setDisplayBackground(...)` (undoable, saved with the session). Only the graph changes: labels and default colours suit a light or dark background, while the console and toolbar keep the theme |
 | Appearance → Labels | Font, Weight | the label font, with a live preview; saving runs `labelFont(...)`. In Chrome and Edge, *List installed fonts* offers every font on the computer (the browser asks permission once) |
-| Appearance → Hover lines | Show hover lines | lines joining names in the console output to their nodes and edges while you point at either (also *View → Hover lines*) |
+| Appearance → Hover lines | Show hover lines | lines joining names in the console output, and the bars, slices and dots of charts, to their nodes and edges while you point at either (also *View → Hover lines*) |
 | | Bundle lines, Line, Width, Colour | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; colour |
 | Console → Code cell | Vim keys | vim bindings in the code cell |
 | | Editable values in the last command | click a value in the last command to change it (section 14) |
@@ -4074,7 +4074,7 @@ useful.
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
-| View → Hover lines | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
+| View → Hover lines | while hovering, also draw lines joining the names in the console output, and chart marks (bars, slices, dots, ribbons), to their nodes and edges in the graph (off until you turn it on; remembered). Pointing at a bar joins it to its nodes; pointing at a node joins it to the bar that holds it. Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
 
 ![Hover lines: pointing at the list sortBy(degree)[-8:] joins it to its eight nodes, bundled where they leave the text.](img/hoverlines.png)
 

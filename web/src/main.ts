@@ -1989,7 +1989,7 @@ function renderLegends(legends: LegendRec[]) {
 $("#sample").addEventListener("click", () => term.submit(`makeFromGDF("sample.gdf")`, QUIET));
 $("#save").addEventListener("click", () => term.submit(`saveSession("session.guess")`, QUIET));
 // hover lines between the console's text and the graph (View → Hover lines; off by default)
-const tethers = new Tethers(renderer, $("#graph"), $("#console"));
+const tethers = new Tethers(renderer, $("#graph"), $("#console"), (items) => dock.tetherSources(items));
 $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on));
 $("#btn-tethers").addEventListener("click", () => void tethers.toggle());
 window.addEventListener(SETTINGS_EVENT, () => $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on)));

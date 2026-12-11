@@ -242,3 +242,24 @@ test("charts save as Vega-Lite JSON that Vega-Lite compiles and draws, for every
   }
   expect(errors).toEqual([]);
 });
+
+test("hover lines also join chart marks to the graph, both ways", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("guess.tethers", "1"));
+  const errors = await boot(page);
+  await run(page, 'colorize(dept)\nplotSizes(dept)');
+  const S = process.env.VL_SHOTS;
+  // hovering a bar: a line to each of its nodes
+  const bar = page.locator(".panel svg.chart .mark").nth(3);
+  await bar.hover();
+  const size = await page.evaluate(() => document.querySelectorAll("svg.tethers path").length);
+  expect(size).toBeGreaterThan(1);
+  if (S) await page.screenshot({ path: `${S}/tether-bar.png` });
+  await page.mouse.move(5, 500);
+  await expect(page.locator("svg.tethers path")).toHaveCount(0);
+  // pointing at a node: a line from the bar that holds it
+  const id = await page.evaluate(() => [...(window as any).__guess.renderer.nodes.keys()][0]);
+  await page.evaluate((id) => (window as any).__guess.renderer.events.hover({ kind: "n", id }, 0, 0), id);
+  await expect(page.locator("svg.tethers path")).toHaveCount(1);
+  if (S) await page.screenshot({ path: `${S}/tether-node.png` });
+  expect(errors).toEqual([]);
+});

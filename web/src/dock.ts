@@ -1516,6 +1516,19 @@ export class Dock {
   }
 
   /** Highlight marks whose elements intersect the given ones (from graph/console hover). */
+  /** The chart marks lit now and the highlighted elements each holds (for hover lines). */
+  tetherSources(items: Item[]): { el: Element; items: Item[] }[] {
+    const out: { el: Element; items: Item[] }[] = [];
+    for (const marks of this.marks.values()) {
+      for (const m of marks) {
+        if (!m.el.classList.contains("hot") && !m.el.classList.contains("linked")) continue;
+        const mine = items.filter(([k, id]) => m.keys.has(k + id));
+        if (mine.length) out.push({ el: m.el, items: mine });
+      }
+    }
+    return out;
+  }
+
   highlight(items: Item[] | null) {
     for (const v of this.vegas.values()) v.highlight(items);
     const keys = new Set((items ?? []).map(([k, id]) => k + id));

@@ -143,7 +143,7 @@ hides the rest and `showAll()` brings it back.
   has, and clicking the name in the last `labelFont(...)` offers them.
 - *Edit → Settings…* (⌘,) holds your own preferences, in groups with a search box: the theme
   (**Automatic**, **Light** or **Dark**) and an own background colour, the label font (Chrome and
-  Edge can list every installed font), hover lines (lines from names in the console to the graph:
+  Edge can list every installed font), hover lines (lines from names in the console and from chart marks to the graph:
   bundling, dash, width, colour), the code cell (Vim keys, editable values, hidden commands) and the
   language model.
 - *File → Export image* saves the view as PNG or SVG; `startMovie()` / `stopMovie()` record WebM.

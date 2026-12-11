@@ -51,7 +51,10 @@ export class Tethers {
   private svg = document.createElementNS(SVG, "svg");
   private last: Item[] | null = null;
 
-  constructor(private renderer: Renderer, private graph: HTMLElement, private output: HTMLElement) {
+  /** `charts` gives the lit chart marks (hovered, or holding a hovered element) and which
+   *  of the highlighted elements each stands for: they get lines too. */
+  constructor(private renderer: Renderer, private graph: HTMLElement, private output: HTMLElement,
+              private charts: (items: Item[]) => { el: Element; items: Item[] }[] = () => []) {
     this.svg.setAttribute("class", "tethers");
     this.svg.setAttribute("aria-hidden", "true");
     document.body.append(this.svg);
@@ -100,8 +103,18 @@ export class Tethers {
       const px = g.left + sx, py = g.top + sy;
       return px >= g.left && px <= g.right && py >= g.top && py <= g.bottom ? [px, py] : null;
     };
-    // each line: from the text (s) to the graph (p); which text and which element it joins
-    const lines: { s: [number, number]; p: [number, number]; src: HTMLElement; dst: string }[] = [];
+    // each line: from the text or chart mark (s) to the graph (p); which source and which element it joins
+    const lines: { s: [number, number]; p: [number, number]; src: Element; dst: string }[] = [];
+    // a source's end: its side nearest the graph (the middle of it when it overlaps the graph)
+    const start = (b: DOMRect): [number, number] =>
+      [b.left > g.right ? b.left : b.right < g.left ? b.right : b.left + b.width / 2, b.top + b.height / 2];
+    const join = (el: Element, b: DOMRect, mine: Item[]) => {
+      const s = start(b);
+      for (const it of mine) {
+        const p = point(it);
+        if (p && lines.length < MAX) lines.push({ s, p, src: el, dst: it[0] + it[1] });
+      }
+    };
     // the hovered text joins every element it stands for; text lit by a graph hover joins its own element
     for (const el of this.output.querySelectorAll<HTMLElement>(".hot, .linked")) {
       const b = el.getBoundingClientRect();
@@ -109,12 +122,13 @@ export class Tethers {
       if (!el.classList.contains("hot") && el.parentElement?.closest(".hot")) continue;   // the hovered group draws its own
       const mine: Item[] = el.dataset.id && (el.dataset.k === "n" || el.dataset.k === "e")
         ? [[el.dataset.k, Number(el.dataset.id)] as Item] : items;
-      const fromLeft = b.left > g.right;   // the console sits right of the graph: leave from the text's near side
-      const sx = fromLeft ? b.left : b.right, sy = b.top + b.height / 2;
-      for (const it of mine) {
-        const p = point(it);
-        if (p && lines.length < MAX) lines.push({ s: [sx, sy], p, src: el, dst: it[0] + it[1] });
-      }
+      join(el, b, mine);
+    }
+    for (const { el, items: mine } of this.charts(items)) {
+      const b = el.getBoundingClientRect(), panel = el.closest(".panel")?.getBoundingClientRect() ?? b;
+      if (!b.width && !b.height) continue;                                   // folded or hidden
+      if (b.bottom < panel.top || b.top > panel.bottom || b.top > innerHeight || b.bottom < 0) continue;   // scrolled away
+      join(el, b, mine);
     }
     const f = (v: number) => v.toFixed(1);
     const bundles = this.style.bundle ? bundled(lines) : null;
