@@ -1832,7 +1832,7 @@ plotFrequency(degree)        # the fraction of nodes with each degree, p(k)
 plotChord(dept)              # links between departments as a chord diagram
 ```
 
-**Saving a chart.** The ⤓ button in a chart's title bar saves it as an
+**Saving a chart.** The save button (a down arrow) in a chart's title bar saves it as an
 SVG (with its colours and fonts written in, for editing or for a paper), a
 PNG (at three times screen resolution) or a PDF, named after the chart.
 The SVG and PDF are vector drawings, sharp at any size, with text you can
@@ -1846,6 +1846,15 @@ exportChart("Histogram of degree", "degree.svg")
 
 As with `exportPNG`, the file is downloaded, or added to the zip after
 `startImages()`. Altair charts (`showChart`) get the same button.
+
+**Fonts in PDFs.** A PDF (of a chart, or `exportPDF` of the graph) carries
+its fonts, only the characters used, so it looks the same on any machine
+and any language's text comes through. That needs the browser to hand over
+the font file: Chrome and Edge do, once you allow font access (Settings →
+Labels asks for it). Otherwise the text is set in Helvetica or Courier,
+fitted to the same widths, and the status bar says which fonts were
+swapped. An SVG names its fonts rather than carrying them, so it shows
+them only where they are installed.
 
 **Chord diagrams.** `plotChord(field)` draws the links between the groups
 of a node field: each group an arc, each ribbon the links between two

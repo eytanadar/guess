@@ -18,7 +18,7 @@ const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy
   "ui-monospace", "ui-rounded", "-apple-system", "blinkmacsystemfont", "math", "emoji", "fangsong"]);
 const WEIGHTS: [RegExp, number][] = [[/thin|hairline/, 100], [/(extra|ultra)light/, 200], [/light/, 300], [/medium/, 500],
   [/(semi|demi)bold/, 600], [/(extra|ultra)bold/, 800], [/black|heavy/, 900], [/bold/, 700]];
-const styleWeight = (style: string) => WEIGHTS.find(([re]) => re.test(style.toLowerCase().replace(/[\s-]/g, "")))?.[1] ?? 400;
+const styleWeight = (style: string) => Number(style.match(/^W(\d)$/i)?.[1] ?? 0) * 100 || (WEIGHTS.find(([re]) => re.test(style.toLowerCase().replace(/[\s-]/g, "")))?.[1] ?? 400);
 
 interface LocalFont { family: string; style: string; postscriptName: string; blob(): Promise<Blob> }
 let localList: Promise<LocalFont[]> | null = null;
@@ -47,14 +47,15 @@ async function loadFont(families: string, weight: number, italic: boolean): Prom
         const score = (f: LocalFont) => Math.abs(styleWeight(f.style) - weight) + (/italic|oblique/i.test(f.style) === italic ? 0 : 1000);
         const face = faces.reduce((a, b) => (score(b) < score(a) ? b : a));
         const { create } = await import("fontkit");
-        let font = create(new Uint8Array(await (await face.blob()).arrayBuffer()), face.postscriptName);
+        let font = create(new Uint8Array(await (await face.blob()).arrayBuffer()));
+        if (font.fonts) font = font.getFont(face.postscriptName);   // a collection (.ttc): this face of it
         if (font.variationAxes?.wght) {                  // a variable font: the weight asked for
           try { font = font.getVariation({ wght: weight }); } catch { /* an axis it can't apply: its default */ }
         }
         return font;
       }
       return null;
-    })().catch((err) => { console.warn(`PDF: couldn't read the font ${names[0]}:`, err, (err as Error)?.stack); return null; });
+    })().catch((err) => { console.warn(`PDF: couldn't read the font ${names[0]}:`, err); return null; });
     fontCache.set(key, p);
     p.then((f) => { if (!f) fontCache.delete(key); });  // not found or refused: try again next export
   }

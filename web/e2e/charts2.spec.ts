@@ -169,3 +169,31 @@ test("a chart panel's ⤓ saves the chart as SVG (styles inlined), PNG or PDF", 
   expect(dl.suggestedFilename()).toBe("deg.pdf");
   expect(errors).toEqual([]);
 });
+
+const readDl = async (dl: import("@playwright/test").Download) => (await (await import("node:fs/promises")).readFile((await dl.path())!)).toString("latin1");
+
+test("exportPDF without font access: Helvetica, and the status bar says why", async ({ page }) => {
+  await boot(page);
+  await run(page, 'labelFont("Georgia")\n(degree > 10).labelvisible = true');
+  const [dl] = await Promise.all([page.waitForEvent("download"), run(page, 'exportPDF("g.pdf")')]);
+  expect(await readDl(dl)).not.toContain("/FontFile");
+  await expect(page.locator("#status")).toContainText('"Georgia" couldn\'t be read');
+});
+
+test("exportPDF with font access embeds the label font: the glyphs used, mapped back to the text", async ({ page, context }) => {
+  await context.grantPermissions(["local-fonts"]);
+  await boot(page);
+  const family = await page.evaluate(async () => {
+    const all: { family: string; style: string }[] = await (window as any).queryLocalFonts();
+    const want = ["Georgia", "Arial", "DejaVu Sans", "Liberation Sans", "Verdana"];
+    return want.find((w) => all.some((f) => f.family === w && /regular/i.test(f.style))) ?? null;
+  });
+  test.skip(!family, "no common font installed to embed");
+  await run(page, `labelFont("${family}")\n(degree > 10).labelvisible = true`);
+  const [dl] = await Promise.all([page.waitForEvent("download"), run(page, 'exportPDF("g.pdf")')]);
+  const pdf = await readDl(dl);
+  expect(pdf).toMatch(/\/FontFile[23] /);
+  expect(pdf).toContain("/Identity-H");
+  expect(pdf).toContain(`+${family!.replace(/ /g, "")}`);
+  expect(pdf).toContain("/ToUnicode");
+});

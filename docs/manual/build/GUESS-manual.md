@@ -1832,6 +1832,30 @@ plotFrequency(degree)        # the fraction of nodes with each degree, p(k)
 plotChord(dept)              # links between departments as a chord diagram
 ```
 
+**Saving a chart.** The save button (a down arrow) in a chart's title bar saves it as an
+SVG (with its colours and fonts written in, for editing or for a paper), a
+PNG (at three times screen resolution) or a PDF, named after the chart.
+The SVG and PDF are vector drawings, sharp at any size, with text you can
+select. From code, call `.save()` on what a chart command returns, or
+`exportChart` with a chart's title (or nothing, for the newest chart):
+
+```python
+plotHistogram(degree).save("degree.pdf")
+exportChart("Histogram of degree", "degree.svg")
+```
+
+As with `exportPNG`, the file is downloaded, or added to the zip after
+`startImages()`. Altair charts (`showChart`) get the same button.
+
+**Fonts in PDFs.** A PDF (of a chart, or `exportPDF` of the graph) carries
+its fonts, only the characters used, so it looks the same on any machine
+and any language's text comes through. That needs the browser to hand over
+the font file: Chrome and Edge do, once you allow font access (Settings →
+Labels asks for it). Otherwise the text is set in Helvetica or Courier,
+fitted to the same widths, and the status bar says which fonts were
+swapped. An SVG names its fonts rather than carrying them, so it shows
+them only where they are installed.
+
 **Chord diagrams.** `plotChord(field)` draws the links between the groups
 of a node field: each group an arc, each ribbon the links between two
 groups (its width at each end the flow out of that end; `weight=` sums an
@@ -3156,7 +3180,8 @@ matrixGroup(dept == 'dept3')   # one group
 | command | output |
 |---|---|
 | `exportPNG("g.png")`, `exportJPG(...)`, `exportGIF(...)` | an image of the view |
-| `exportPDF("g.pdf")`, `exportPS(...)`, `exportEPS(...)` | an image of the view in a PDF / PostScript page |
+| `exportPDF("g.pdf")` | the whole graph as a vector PDF (like `exportSVG`): sharp at any size, labels as text |
+| `exportPS(...)`, `exportEPS(...)` | an image of the view in a PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
 | `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
@@ -11710,6 +11735,20 @@ Nodes and edges whose range equals the given range.
 Nodes and edges whose range overlaps the given range.
 
 ## Charts
+
+### `exportChart(chart=None, filename='chart.png')`
+
+exportChart(chart, "name.pdf") saves a chart as an image: .svg
+(vector, colours and fonts written in), .png (three times screen
+resolution) or .pdf (vector). chart is what a chart command returned
+(c = plotHistogram(degree)), a chart's title, or None for the newest
+chart. Like exportPNG, the file is downloaded, or added to the zip
+after startImages(), so a loop can save one per step:
+    startImages("charts.zip")
+    for f in [degree, pagerank, betweenness]:
+        plotHistogram(f).save(f.name + ".svg")
+    stopImages()
+The same as the ⤓ button on the chart's panel.
 
 ### `liveCharts(on=True)`
 
