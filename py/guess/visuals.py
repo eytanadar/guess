@@ -1279,7 +1279,7 @@ def install(session):
         fn.__name__ = f"export{fmt.upper()}"
         fn.__doc__ = (f"Save the display as {fmt.upper()} (downloaded by the browser, or added to "
                       "the zip after startImages())."
-                      + (" Vector: the whole graph, not just the visible area." if fmt == "svg" else ""))
+                      + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else ""))
         return fn
 
     def startImages(filename="images.zip"):

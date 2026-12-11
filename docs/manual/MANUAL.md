@@ -3171,7 +3171,8 @@ matrixGroup(dept == 'dept3')   # one group
 | command | output |
 |---|---|
 | `exportPNG("g.png")`, `exportJPG(...)`, `exportGIF(...)` | an image of the view |
-| `exportPDF("g.pdf")`, `exportPS(...)`, `exportEPS(...)` | an image of the view in a PDF / PostScript page |
+| `exportPDF("g.pdf")` | the whole graph as a vector PDF (like `exportSVG`): sharp at any size, labels as text |
+| `exportPS(...)`, `exportEPS(...)` | an image of the view in a PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
 | `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |

@@ -14,6 +14,7 @@ import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
+import { svgToPDF } from "./svgpdf";
 import { makeZip, uniqueName } from "./zip";
 import { HelpPanel, loadRecipes, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
@@ -2376,10 +2377,26 @@ async function exportView(format: ExportFormat, name: string) {
 /** The display in a file format. */
 async function renderExport(format: ExportFormat): Promise<Blob> {
   if (format === "svg") return new Blob([renderer.exportSVG()], { type: "image/svg+xml" });
-  if (format === "pdf") return toPDF(await renderer.exportImage("jpg"));
+  if (format === "pdf") return graphPDF(renderer.exportSVG());
   if (format === "ps" || format === "eps") return toPS(await renderer.exportImage("png"), format === "eps");
   if (format === "gif") return toGIF(await renderer.exportImage("png"));
   return (await fetch(await renderer.exportImage(format))).blob();
+}
+
+/** The graph as a vector PDF: its SVG export, laid out offscreen and converted.
+ *  shortcut: a density overlay (an <image>) is left out; embed images if anyone needs it. */
+function graphPDF(text: string): Blob {
+  const holder = document.createElement("div");
+  holder.style.cssText = "position:fixed;left:-100000px;top:0";
+  holder.innerHTML = text;
+  document.body.append(holder);
+  try {
+    const svg = holder.querySelector("svg")!;
+    const vb = svg.viewBox.baseVal, k = Number(svg.getAttribute("width")) / vb.width || 1;
+    return svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k }, getComputedStyle(svg.querySelector("rect")!).fill);
+  } finally {
+    holder.remove();
+  }
 }
 
 // ---- startImages()/stopImages(): a script's exports collected into one zip ----------
