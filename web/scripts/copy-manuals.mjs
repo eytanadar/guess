@@ -20,7 +20,7 @@ const root = resolve(web, "..");
 export const manualBuild = join(root, "docs", "manual", "build");
 export const cookbookBuild = join(root, "cookbooks", "build");
 const KEEP = /^(index\.html|GUESS-manual\.(pdf|html|epub|docx))$/;
-const KEEP_COOKBOOK = /^(index\.html|GUESS-for-[\w-]+\.(pdf|html|epub))$/;
+const KEEP_COOKBOOK = /^(index\.html|recipes\.json|GUESS-for-[\w-]+\.(pdf|html|epub))$/;
 
 function python() {
   const venv = join(root, "py", ".venv", "bin", "python");

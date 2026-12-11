@@ -13,7 +13,7 @@ import { BUILD, VERSION } from "./version";
 import { iconizeToolbar } from "./icons";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { makeZip, uniqueName } from "./zip";
-import { HelpPanel, reflowDoc, type HelpIndex } from "./help";
+import { HelpPanel, loadRecipes, recipeUrl, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
 import { DataTable, type QueryResult, type TableData } from "./table";
 import { TimelineBar, type TimelineInfo } from "./timeline";
@@ -2958,12 +2958,17 @@ function afterRun() {
 // command palette
 const palette = new Palette(async () => {
   const items: PaletteItem[] = [];
-  const idx = await loadHelp();
+  const [idx, cookbooks] = await Promise.all([loadHelp(), loadRecipes()]);
   for (const c of idx.commands) {
     const noArgs = /\(\)$/.test(c.sig);
     items.push({ kind: "command", label: c.name, detail: c.doc.split("\n")[0] || c.sig, run: () => term.insert(noArgs ? `${c.name}()` : `${c.name}(`) });
   }
   for (const e of idx.examples) items.push({ kind: "example", label: e.title, detail: e.code.split("\n")[0] + (e.code.includes("\n") ? " …" : "") + ` ${e.tags}`, run: () => term.insert(e.code) });
+  // cookbook recipes open their book at the recipe, in a new tab
+  const books = new Map(cookbooks.books.map((b) => [b.book, b.title]));
+  for (const r of cookbooks.recipes) {
+    items.push({ kind: "recipe", label: r.title, detail: `${books.get(r.book) ?? r.book} · ${r.chapter}`, run: () => window.open(recipeUrl(r), "_blank", "noopener") });
+  }
   for (const code of term.recent()) items.push({ kind: "recent", label: code.split("\n")[0], detail: code.includes("\n") ? "…" : "", run: () => term.insert(code) });
   for (const b of document.querySelectorAll<HTMLButtonElement>(".menu-pop button, [data-tool], #stop")) {
     if (b.id === "btn-palette" || b.disabled || b.classList.contains("menu-sub-title")) continue;

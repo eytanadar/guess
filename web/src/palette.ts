@@ -1,8 +1,8 @@
 // Command palette (Cmd/Ctrl+K): fuzzy search over commands, examples, nodes,
-// field values, toolbar actions and recent commands.
+// cookbook recipes, field values, toolbar actions and recent commands.
 import { fuzzy } from "./help";
 
-export type PaletteKind = "command" | "example" | "node" | "value" | "action" | "recent";
+export type PaletteKind = "command" | "example" | "recipe" | "node" | "value" | "action" | "recent";
 
 export interface PaletteItem {
   kind: PaletteKind;
@@ -13,9 +13,9 @@ export interface PaletteItem {
 }
 
 const KIND_LABEL: Record<PaletteKind, string> = {
-  command: "command", example: "example", node: "node", value: "select", action: "action", recent: "recent",
+  command: "command", example: "example", recipe: "recipe", node: "node", value: "select", action: "action", recent: "recent",
 };
-const KIND_BONUS: Record<PaletteKind, number> = { action: 60, command: 50, recent: 30, example: 20, node: 10, value: 0 };
+const KIND_BONUS: Record<PaletteKind, number> = { action: 60, command: 50, recent: 30, example: 20, recipe: 15, node: 10, value: 0 };
 
 export class Palette {
   private root = document.createElement("div");
@@ -34,7 +34,7 @@ export class Palette {
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "Command palette");
     this.input.type = "text";
-    this.input.placeholder = "Search commands, examples, nodes, values, actions…";
+    this.input.placeholder = "Search commands, examples, recipes, nodes, values, actions…";
     this.input.setAttribute("aria-label", "Search");
     this.input.setAttribute("role", "combobox");
     this.input.setAttribute("aria-expanded", "true");

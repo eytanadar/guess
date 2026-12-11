@@ -14,6 +14,7 @@ recipes first with tools/check_recipes.py; make the figures with
 """
 import datetime
 import html
+import json
 import re
 import shutil
 import subprocess
@@ -85,6 +86,34 @@ def build(vol, fmts, force=False):
         subprocess.run(cmd, check=True, cwd=BOOKS / vol)
 
 
+def recipe_index(vol):
+    """Each recipe (a level-2 section) in a built book: its anchor, title, chapter and code,
+    for the app's help search (deep links into the book)."""
+    page = (OUT / f"GUESS-for-{vol}.html").read_text()
+    text = lambda h: html.unescape(re.sub(r"<[^>]+>", "", h)).strip()
+    out, chapter = [], ""
+    parts = re.split(r'(<h[12][^>]*id="[^"]*"[^>]*>.*?</h[12]>)', page, flags=re.S)
+    for i in range(1, len(parts), 2):
+        h = parts[i]
+        title = " ".join(text(re.sub(r"<span class=\"(header-section-number|level)\">.*?</span>", "", h, flags=re.S)).split())
+        if h.startswith("<h1"):
+            chapter = title
+            continue
+        level = re.search(r'<span class="level">(.*?)</span>', h)
+        code = "\n".join(text(c) for c in re.findall(r"<pre[^>]*>(.*?)</pre>", parts[i + 1], flags=re.S))
+        out.append({"book": vol, "id": re.search(r'id="([^"]*)"', h).group(1), "title": title,
+                    "chapter": chapter, "level": level.group(1) if level else "", "code": code})
+    return out
+
+
+def write_recipes():
+    """recipes.json: every recipe of every built book (Help's search links to them)."""
+    books = [{"book": v, "title": meta(v).get("title", v)} for v in volumes() if (OUT / f"GUESS-for-{v}.html").exists()]
+    recipes = [r for b in books for r in recipe_index(b["book"])]
+    (OUT / "recipes.json").write_text(json.dumps({"books": books, "recipes": recipes}, ensure_ascii=False))
+    print(f"  {(OUT / 'recipes.json').relative_to(ROOT)} ({len(recipes)} recipes)")
+
+
 def write_index():
     from datasets import used_by
     items = []
@@ -149,6 +178,7 @@ def main(args):
     for v in vols:
         build(v, fmts, force="--force" in args)
     write_index()
+    write_recipes()
 
 
 if __name__ == "__main__":

@@ -992,3 +992,6 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
   padding: 6px 10px; font: 13px system-ui, sans-serif; color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 .paused-note button { margin-left: 8px; }
+
+.help-recipe { display: block; text-decoration: none; color: inherit; }
+.help-recipe > span:first-child { font-weight: 600; }

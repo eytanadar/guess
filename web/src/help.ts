@@ -7,6 +7,35 @@ import { GESTURE_SECTIONS, type Gesture } from "./gestures";
 export interface HelpCommand { name: string; sig: string; doc: string; group: string }
 export interface HelpExample { group: string; title: string; code: string; tags: string }
 export interface HelpIndex { commands: HelpCommand[]; groups: string[]; examples: HelpExample[] }
+/** A cookbook recipe (cookbooks/tools/build.py writes recipes.json beside the books). */
+export interface Recipe { book: string; id: string; title: string; chapter: string; level: string; code: string }
+interface RecipeIndex { books: { book: string; title: string }[]; recipes: Recipe[] }
+
+const COOKBOOKS = "manuals/cookbooks/";
+let recipeIndex: Promise<RecipeIndex> | null = null;
+/** The cookbooks' recipes, fetched once; none if the cookbooks aren't deployed. */
+export function loadRecipes(): Promise<RecipeIndex> {
+  recipeIndex ??= fetch(new URL(COOKBOOKS + "recipes.json", location.href))
+    .then((r) => (r.ok ? r.json() : { books: [], recipes: [] }))
+    .catch(() => ({ books: [], recipes: [] }));
+  return recipeIndex;
+}
+
+/** A recipe's place in its book. */
+export function recipeUrl(r: Recipe): string {
+  return new URL(`${COOKBOOKS}GUESS-for-${r.book}.html#${r.id}`, location.href).href;
+}
+
+/** Recipes matching a search, best first. */
+export function searchRecipes(q: string, recipes: Recipe[], limit = 8): Recipe[] {
+  const ql = q.toLowerCase();
+  return recipes
+    .map((r) => ({ r, s: Math.max(fuzzy(q, r.title), fuzzy(q, r.chapter) - 100, r.code.toLowerCase().includes(ql) ? 350 : -1) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, limit)
+    .map((x) => x.r);
+}
 
 export interface HelpHost {
   insert(code: string): void;
@@ -158,6 +187,7 @@ export class HelpPanel {
   private body = el("div", "help-body");
   private current: string | null = null;
   private tabs = el("div", "help-tabs");
+  private recipes: RecipeIndex = { books: [], recipes: [] };
 
   constructor(readonly root: HTMLElement, private host: HelpHost, private load: () => Promise<HelpIndex>) {
     root.classList.add("help");
@@ -191,7 +221,7 @@ export class HelpPanel {
   }
 
   async show(topic: string | null = null) {
-    if (!this.index) this.index = await this.load();
+    if (!this.index) [this.index, this.recipes] = await Promise.all([this.load(), loadRecipes()]);
     this.current = topic;
     if (topic) this.search.value = "";
     this.render();
@@ -261,7 +291,8 @@ export class HelpPanel {
       .filter((x) => x.s >= 0)
       .sort((a, b) => b.s - a.s)
       .slice(0, 12);
-    if (!cmds.length && !exs.length) {
+    const recs = searchRecipes(q, this.recipes.recipes);
+    if (!cmds.length && !exs.length && !recs.length) {
       this.body.append(el("p", "help-intro", `Nothing matches “${q}”.`));
       return;
     }
@@ -272,6 +303,22 @@ export class HelpPanel {
     if (exs.length) {
       this.body.append(el("h4", "", "Examples"));
       for (const { e } of exs) this.body.append(this.example(e));
+    }
+    this.recipeList("In the cookbooks", recs);
+  }
+
+  /** Links into the cookbooks, each opening the book at its recipe. */
+  private recipeList(heading: string, recs: Recipe[]) {
+    if (!recs.length) return;
+    this.body.append(el("h4", "", heading));
+    const books = new Map(this.recipes.books.map((b) => [b.book, b.title]));
+    for (const r of recs) {
+      const a = el("a", "help-cmd help-recipe") as HTMLAnchorElement;
+      a.href = recipeUrl(r);
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.append(el("span", "", r.title), el("span", "help-cmd-doc", `${books.get(r.book) ?? r.book} · ${r.chapter}${r.level ? " · " + r.level : ""}`));
+      this.body.append(a);
     }
   }
 
@@ -345,6 +392,8 @@ export class HelpPanel {
       this.body.append(el("h4", "", "Examples"));
       for (const e of related) this.body.append(this.example(e));
     }
+    const word = new RegExp(`\\b${c.name}\\(`);
+    this.recipeList("In the cookbooks", this.recipes.recipes.filter((r) => word.test(r.code)).slice(0, 8));
     const sameGroup = idx.commands.filter((x) => x.group === c.group && x.name !== c.name).slice(0, 30);
     if (sameGroup.length) {
       this.body.append(el("h4", "", "Related commands"));

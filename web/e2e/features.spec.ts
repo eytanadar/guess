@@ -259,6 +259,13 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await page.locator(".help-search").fill("louvain");
   await page.locator(".help-example", { hasText: "Communities" }).first().getByRole("button", { name: "Insert" }).click();
   await expect(page.locator(".console-in .cm-content")).toContainText("louvainClusters()");
+  // cookbook recipes are deep links into their book (when the cookbooks are built)
+  const recipe = page.locator("#side-help a.help-recipe").first();
+  if (await page.request.get("/manuals/cookbooks/recipes.json").then((r) => r.ok())) {
+    await expect(recipe).toHaveAttribute("href", /manuals\/cookbooks\/GUESS-for-[\w-]+\.html#[\w-]+$/);
+    const page2 = await page.request.get(new URL((await recipe.getAttribute("href"))!).pathname);
+    expect(await page2.text()).toContain(`id="${(await recipe.getAttribute("href"))!.split("#")[1]}"`);
+  }
   await run(page, "help(resize)");
   await expect(page.locator(".help-doc")).toContainText("proportion");
   await expect(cells.last()).not.toContainText("proportion");        // the panel shows it, the console doesn't
@@ -296,6 +303,15 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await page.keyboard.press("Enter");
   await expect(cells.last()).toContainText('select(dept == "dept3")');
   await expect(page.locator("#status")).toContainText(/selected/);
+  // palette: a cookbook recipe opens its book at the recipe (when the cookbooks are built)
+  if (await page.request.get("/manuals/cookbooks/recipes.json").then((r) => r.ok())) {
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("Find the brokers between groups");
+    await expect(page.locator(".palette-item.active")).toContainText("recipe");
+    const [book] = await Promise.all([page.context().waitForEvent("page"), page.keyboard.press("Enter")]);
+    await expect(book).toHaveURL(/GUESS-for-sna\.html#find-the-brokers-between-groups/);
+    await book.close();
+  }
   // table: opens, filters, edits
   await menu(page, "View", "#btn-table");
   await expect(page.locator(".dtable-count")).toContainText("402 of 402 nodes");
