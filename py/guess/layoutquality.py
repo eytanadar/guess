@@ -332,7 +332,8 @@ def score(rows, weights):
 def install(session):
     def layoutStats():
         """layoutStats() measures how readable the current drawing is (visible
-        nodes and edges, edges as straight lines between node centres):
+        nodes and edges; edges as straight lines between node centres, except
+        crossings, which follow edges as drawn: curved or routed through bends):
           crossings          pairs of edges that cross (lower is better)
           crossingAngle      mean angle at which edges cross, in degrees; 70-90 reads
                              well (higher)
@@ -409,7 +410,8 @@ def install(session):
         tries = max(1, int(tries))
         graph = session.graph
         start = here = _Snapshot(graph).pos.copy()
-        data = _data_key(graph)
+        from .edgepaths import geometry_key
+        data = (_data_key(graph), geometry_key(graph, session.view))   # crossings follow curves and bends
         last = getattr(session, "_last_search", None)
         if cache and last and last[0] == id(graph) and last[1] == data and last[2] == start.tobytes():
             start = last[3]                           # still as the last search left it: start where it started
@@ -422,7 +424,17 @@ def install(session):
         view = session.view
 
         def extras():
-            return copy.deepcopy(getattr(view, "drag", {})), list(getattr(view, "guides", []) or [])
+            # and the edges' bends: a layout that routes edges (chordLayout) gets them back from the cache
+            return (copy.deepcopy(getattr(view, "drag", {})), list(getattr(view, "guides", []) or []),
+                    {e: list(p) for e, p in graph.bends.items()})
+
+        def restore(look):
+            drag, guides, bends = look
+            view.drag, view.guides = copy.deepcopy(drag), list(guides)
+            if bends != graph.bends:
+                graph.clear_bends()
+                for e, p in bends.items():
+                    graph.set_bends(e, p)
         start_extras, looks = extras(), {}
         memo = session.__dict__.setdefault("_layout_cache", {})
         reused = 0
@@ -439,7 +451,7 @@ def install(session):
                         if hit is not None:
                             P, look, took = hit
                             _Snapshot(graph).write(P)
-                            view.drag, view.guides = copy.deepcopy(look)
+                            restore(look)
                             reused += 1
                         else:
                             t0 = time.perf_counter()
@@ -484,8 +496,8 @@ def install(session):
         ok = [r for r in rows if "error" not in r]
         best = max(ok, key=lambda r: r["score"], default=None)
         _Snapshot(graph).write(positions[best["layout"], best.get("try", 1) - 1] if apply and best else here)
-        view.drag, view.guides = looks[best["layout"], best.get("try", 1) - 1] if apply and best else start_extras
-        session._last_search = (id(graph), _data_key(graph), _Snapshot(graph).pos.tobytes(), start)
+        restore(looks[best["layout"], best.get("try", 1) - 1] if apply and best else start_extras)
+        session._last_search = (id(graph), (_data_key(graph), geometry_key(graph, view)), _Snapshot(graph).pos.tobytes(), start)
         view.changed()
         session.flush()
         if apply and best:

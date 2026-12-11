@@ -76,34 +76,49 @@ def install(session):
 
     def edgeCrossings(pairs=False):
         """edgeCrossings() counts the pairs of edges that cross in the current
-        drawing (straight edges between node centres; edges sharing a node
-        don't count). pairs=true returns the crossing pairs instead, e.g.
+        drawing, with edges as they are drawn: straight, routed through bends
+        (bundling, orthogonal routing) or curved (curvedEdges); edges sharing
+        a node don't count. pairs=true returns the crossing pairs instead, e.g.
         for e1, e2 in edgeCrossings(pairs=true): e1.color = red. A planar
         network can be drawn with no crossings; finding such a drawing is
         another matter."""
-        edges = [e for e in g().edges if e.visible and e.node1.visible and e.node2.visible and e.node1 is not e.node2]
+        from .edgepaths import edge_path
+        gr = g()
+        k = getattr(session.view, "curvature", 0.0) if gr is session.graph else 0.0
+        edges = [e for e in gr.edges if e.visible and e.node1.visible and e.node2.visible and e.node1 is not e.node2]
         segs = []
         for e in edges:
-            (x1, y1), (x2, y2) = _centre(e.node1), _centre(e.node2)
-            segs.append((e, x1, y1, x2, y2, min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)))
-        segs.sort(key=lambda s: s[5])
+            path = edge_path(gr, e, k)
+            xs, ys = [p[0] for p in path], [p[1] for p in path]
+            segs.append((e, path, min(xs), max(xs), min(ys), max(ys)))
+        segs.sort(key=lambda s: s[2])
+
+        def cross(p, q):
+            """Two polylines cross (a proper crossing of any two of their segments)."""
+            for (x1, y1), (x2, y2) in zip(p, p[1:]):
+                for (u1, v1), (u2, v2) in zip(q, q[1:]):
+                    if max(u1, u2) < min(x1, x2) or min(u1, u2) > max(x1, x2) or max(v1, v2) < min(y1, y2) or min(v1, v2) > max(y1, y2):
+                        continue
+                    if (orient(x1, y1, x2, y2, u1, v1) * orient(x1, y1, x2, y2, u2, v2) < 0 and
+                            orient(u1, v1, u2, v2, x1, y1) * orient(u1, v1, u2, v2, x2, y2) < 0):
+                        return True
+            return False
 
         def orient(ax, ay, bx, by, cx, cy):
             v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
             return 0 if abs(v) < 1e-9 else (1 if v > 0 else -1)
         out, count = [], 0
         for i in range(len(segs)):
-            e, x1, y1, x2, y2, lx, hx, ly, hy = segs[i]
+            e, p, lx, hx, ly, hy = segs[i]
             for j in range(i + 1, len(segs)):
-                f, u1, v1, u2, v2, lx2, hx2, ly2, hy2 = segs[j]
+                f, q, lx2, hx2, ly2, hy2 = segs[j]
                 if lx2 > hx:
                     break                                   # sorted by left end: no more overlaps in x
                 if hy2 < ly or ly2 > hy:
                     continue
                 if {e.node1, e.node2} & {f.node1, f.node2}:
                     continue
-                if (orient(x1, y1, x2, y2, u1, v1) * orient(x1, y1, x2, y2, u2, v2) < 0 and
-                        orient(u1, v1, u2, v2, x1, y1) * orient(u1, v1, u2, v2, x2, y2) < 0):
+                if cross(p, q):
                     count += 1
                     if pairs:
                         out.append((e, f))
