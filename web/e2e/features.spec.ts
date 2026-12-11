@@ -1237,8 +1237,8 @@ test("settings choose a language model; keys stay out of the console", async ({ 
   await menu(page, "Edit", "Settings…");
   const dlg = page.locator(".settings-dialog");
   await expect(dlg).toBeVisible();
-  await dlg.locator("select").selectOption("ollama");
-  await expect(dlg.locator("input").first()).toHaveValue("http://localhost:11434/v1");
+  await dlg.locator(".settings-row", { hasText: "Provider" }).locator("select").selectOption("ollama");
+  await expect(dlg.locator(".settings-row", { hasText: "Address" }).locator("input")).toHaveValue("http://localhost:11434/v1");
   await dlg.getByRole("button", { name: "List" }).click();
   await expect(dlg.locator(".settings-result")).toContainText("2 models");
   await dlg.getByPlaceholder("model name").fill("tiny");
@@ -1258,6 +1258,18 @@ test("settings choose a language model; keys stay out of the console", async ({ 
   await page.keyboard.press("ControlOrMeta+Comma");
   await expect(dlg).toBeVisible();
   await expect(dlg.locator(".settings-status")).toContainText("key set for this session");
+  // a tree of groups on the left; search keeps only what matches
+  await expect(dlg.locator(".settings-nav summary")).toHaveText(["Appearance", "Console", "Assistant"]);
+  await dlg.locator(".settings-search").fill("vim");
+  await expect(dlg.locator(".settings-item:visible")).toHaveCount(1);
+  await expect(dlg.locator(".settings-link:visible")).toHaveText(["Code cell"]);
+  await dlg.locator(".settings-search").fill("zzzz");
+  await expect(dlg.locator(".settings-none")).toBeVisible();
+  // a menu setting changed here changes the menu's state too
+  await dlg.locator(".settings-search").fill("");
+  await dlg.locator(".settings-check", { hasText: "Vim keys" }).locator("input").check();
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#vim-keys")).toHaveAttribute("aria-pressed", "true");
   expect(await lastError(page)).toBeNull();
 });
 
@@ -2245,5 +2257,51 @@ test("cluster viewer: a tile per cluster, linked to the graph, live", async ({ p
   }, { timeout: 60000, intervals: [1000] }).toContain("igraph ready");
   await run(page, "showMotifs(3, panel=true)");
   await expect(page.locator(".panel", { hasText: "3-node motifs" }).locator(".tile")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test("hover lines join console text to the graph, both ways, when turned on", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "sortBy(degree)[-5:]");
+  const names = page.locator(".result .obj");
+  await names.first().hover();
+  await expect(page.locator("svg.tethers path")).toHaveCount(0);            // off by default
+  await page.locator(".menu-title", { hasText: "View" }).click();
+  await page.locator("#btn-tethers").click();
+  await expect(page.locator("#btn-tethers")).toHaveAttribute("aria-pressed", "true");
+  await names.nth(1).hover();
+  await expect(page.locator("svg.tethers path")).toHaveCount(1);
+  await page.locator(".result .grp").first().hover({ position: { x: 3, y: 5 } });
+  await expect(page.locator("svg.tethers path")).toHaveCount(5);            // the list: one per node
+  await page.mouse.move(5, 500);
+  await expect(page.locator("svg.tethers path")).toHaveCount(0);
+  // pointing at a node in the graph joins it to where the output names it
+  const id = await names.first().getAttribute("data-id");
+  await page.evaluate((id) => (window as any).__guess.renderer.events.hover({ kind: "n", id: Number(id) }, 0, 0), id);
+  await expect(page.locator("svg.tethers path")).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("guess.tethers"))).toBe("1");   // remembered
+  // the first control point of each line: level with its text when unbundled, pulled toward the trunk when bundled
+  const level = () => page.locator("svg.tethers path").evaluateAll((ps) => ps.map((p) => {
+    const m = p.getAttribute("d")!.match(/^M[\d.]+,([\d.]+) C[\d.]+,([\d.]+)/)!;
+    return m[1] === m[2];
+  }));
+  await page.locator(".result .grp").first().hover({ position: { x: 3, y: 5 } });
+  expect(await level()).not.toContain(true);              // bundled, the default
+  // Settings → Display: style, colour, width and bundling, applied at once
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  const dlg = page.locator(".settings-dialog");
+  await dlg.locator("select.settings-tether").selectOption("dotted");
+  await dlg.locator("input[type=number].settings-tether").fill("3");
+  await dlg.locator("input[type=color]").fill("#33ccff");
+  await dlg.locator("label", { hasText: "bundle lines" }).locator("input").uncheck();
+  await dlg.locator("button.primary").click();
+  const svg = page.locator("svg.tethers");
+  await expect(svg).toHaveAttribute("style", /--tether-color: #33ccff/);
+  await expect(svg).toHaveAttribute("style", /--tether-dash: 1 3/);
+  await expect(svg).toHaveAttribute("style", /--tether-width: 3/);
+  await page.mouse.move(5, 500);
+  await page.locator(".result .grp").first().hover({ position: { x: 3, y: 5 } });
+  await expect(page.locator("svg.tethers path")).toHaveCount(5);
+  expect(await level()).not.toContain(false);             // unbundled
   expect(errors).toEqual([]);
 });

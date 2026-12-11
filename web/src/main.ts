@@ -1,3 +1,4 @@
+import { SETTINGS_EVENT, Tethers } from "./tethers";
 import "./style.css";
 import { Console, colorExpr, groupTip, type Item } from "./console";
 import type { DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
@@ -617,6 +618,7 @@ function highlightItems(items: Item[] | null, charts = true) {
                      list.filter((i) => i[0] === "h").map((i) => i[1]));
   if (charts) dock.highlight(items);
   term.highlight(items);
+  tethers.draw(items);
   dataTable.highlight(items);
   highlightLegendRows(items);
 }
@@ -1978,6 +1980,11 @@ function renderLegends(legends: LegendRec[]) {
 
 $("#sample").addEventListener("click", () => term.submit(`makeFromGDF("sample.gdf")`, QUIET));
 $("#save").addEventListener("click", () => term.submit(`saveSession("session.guess")`, QUIET));
+// hover lines between the console's text and the graph (View → Hover lines; off by default)
+const tethers = new Tethers(renderer, $("#graph"), $("#console"));
+$("#btn-tethers").setAttribute("aria-pressed", String(tethers.on));
+$("#btn-tethers").addEventListener("click", () => void tethers.toggle());
+window.addEventListener(SETTINGS_EVENT, () => $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on)));
 $("#curved").addEventListener("click", () => term.submit(`curvedEdges(${renderer.curvature > 0 ? "false" : "true"})`, QUIET));
 // a layout that keeps running between cells (forceAtlas2Layout(continuous=true), ...)
 let layoutLooping = false;

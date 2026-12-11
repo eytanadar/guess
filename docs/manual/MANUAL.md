@@ -3989,6 +3989,7 @@ useful.
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
+| View → Hover lines (text ↔ graph) | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Display sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
 
 ![Hovering an edge rings both endpoints.](../../web/public/help/hover-edge.png){width=60%}
 
