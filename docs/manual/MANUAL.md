@@ -1203,8 +1203,11 @@ Layouts with randomness can do better or worse from another start, and
 
 `bestLayout` remembers its runs. Running the same layout from the same
 positions, on a graph whose nodes, edges and data haven't changed
-(colours and line styles don't count), reuses the result instead of
-running the layout again. Running `bestLayout` again on the drawing the
+(colours and line styles don't count) and whose edges are drawn the same
+way, reuses the result instead of running the layout again. Curving
+(`curvedEdges`), bundling or straightening the edges counts as a change,
+because crossings are measured on the edges as drawn: along their curves
+and bends. Running `bestLayout` again on the drawing the
 last search left starts from where that search started. So changing
 `weights=`, or adding a few layouts or grid values, takes a moment and runs
 only what's new. `cache=false` runs everything again: use it for a layout

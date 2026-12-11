@@ -954,8 +954,9 @@ edgeBetween(a, b)[0] is the edge itself.
 ### `edgeCrossings(pairs=False)`
 
 edgeCrossings() counts the pairs of edges that cross in the current
-drawing (straight edges between node centres; edges sharing a node
-don't count). pairs=true returns the crossing pairs instead, e.g.
+drawing, with edges as they are drawn: straight, routed through bends
+(bundling, orthogonal routing) or curved (curvedEdges); edges sharing
+a node don't count. pairs=true returns the crossing pairs instead, e.g.
 for e1, e2 in edgeCrossings(pairs=true): e1.color = red. A planar
 network can be drawn with no crossings; finding such a drawing is
 another matter.
@@ -1759,7 +1760,8 @@ coordinates, or None before the first click.
 ### `layoutStats()`
 
 layoutStats() measures how readable the current drawing is (visible
-nodes and edges, edges as straight lines between node centres):
+nodes and edges; edges as straight lines between node centres, except
+crossings, which follow edges as drawn: curved or routed through bends):
   crossings          pairs of edges that cross (lower is better)
   crossingAngle      mean angle at which edges cross, in degrees; 70-90 reads
                      well (higher)
