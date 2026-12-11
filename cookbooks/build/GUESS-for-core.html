@@ -1195,7 +1195,11 @@ pairs of characters on top of each other.</p>
 each drawing, best first, and clicking one brings it back.</p>
 <p><strong>Variations.</strong></p>
 <ul>
-<li><code>weights=&quot;crossings&quot;</code> ranks by crossings alone.</li>
+<li><code>weights=&quot;crossings&quot;</code> ranks by crossings alone. Crossings
+are counted on the edges as drawn, so with <code>curvedEdges()</code> or
+bundled edges they follow the curves; changing how edges are drawn makes
+<code>bestLayout</code> run the layouts again rather than reuse its
+remembered runs.</li>
 <li><code>tries=3</code> runs each setting from three starting
 positions, so a lucky start doesn’t win.</li>
 <li>The same pattern compares clustering settings:

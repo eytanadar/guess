@@ -120,7 +120,7 @@ const renderer = new Renderer($("#graph"), {
   },
   moved: (ident, x, y) => {
     // a group drag reports each node in turn; run them as one cell (one undo step).
-    // The cell is hidden unless View → Show hidden commands is on, but it is in
+    // The cell is hidden unless Settings → Console → Show hidden commands is on, but it is in
     // history(), saveHistory(), log() and exports like any other command.
     if (!pendingMoves.length) queueMicrotask(() => {
       const moves = pendingMoves.splice(0);

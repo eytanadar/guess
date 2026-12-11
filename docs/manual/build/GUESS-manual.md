@@ -183,7 +183,7 @@ you press Shift+Enter, and **Cmd/Ctrl+Z** brings your request back.
 **Esc** cancels a request that is still waiting. Cells that run a
 suggestion unchanged are marked *AI*.
 
-Choose the model in **Edit → Settings…** (Cmd/Ctrl+,). It can be Claude
+Choose the model in **Edit → Settings… → Assistant → Language model** (Cmd/Ctrl+,; section 12.5). It can be Claude
 (Anthropic), OpenAI, any other server that speaks the OpenAI chat
 protocol, or a model on your own computer through Ollama or LM Studio.
 *List* asks the provider for its models, and *Test* sends a tiny request.
@@ -1203,8 +1203,11 @@ Layouts with randomness can do better or worse from another start, and
 
 `bestLayout` remembers its runs. Running the same layout from the same
 positions, on a graph whose nodes, edges and data haven't changed
-(colours and line styles don't count), reuses the result instead of
-running the layout again. Running `bestLayout` again on the drawing the
+(colours and line styles don't count) and whose edges are drawn the same
+way, reuses the result instead of running the layout again. Curving
+(`curvedEdges`), bundling or straightening the edges counts as a change,
+because crossings are measured on the edges as drawn: along their curves
+and bends. Running `bestLayout` again on the drawing the
 last search left starts from where that search started. So changing
 `weights=`, or adding a few layouts or grid values, takes a moment and runs
 only what's new. `cache=false` runs everything again: use it for a layout
@@ -1268,6 +1271,22 @@ for s in [0, 1, 3]:
     saveState(f"sine {s}")
     caps.append(f"{layoutStats()['crossings']} crossings")
 stateGallery([f"sine {s}" for s in [0, 1, 3]], captions=caps)
+```
+
+To compare two states on one screen, `sideBySide(state)` splits the display:
+the live graph on the left, the saved state on the right, each drawn as it
+was saved. Pointing at a node or edge on either side highlights the same one
+on the other, and clicking one on the right selects it in the live graph.
+Each side has a menu to switch it to another state (so two saved states can
+be compared too); `sideBySide(false)`, or the ✕, closes it. View → Panels →
+*Side by side with a saved state* does the same with the latest state.
+
+```python
+saveState("before")
+louvainClusters()
+colorize(louvain_class)
+frLayout()
+sideBySide("before")         # the drawing before, beside the one now
 ```
 
 ```python
@@ -1808,6 +1827,34 @@ plotSizes(dept)              # the same, as bars
 plotHistogram(pagerank)      # distribution of a number
 plotDistrib(totaldegree)     # each value in rank order
 plotFrequency(degree)        # the fraction of nodes with each degree, p(k)
+plotChord(dept)              # links between departments as a chord diagram
+```
+
+**Chord diagrams.** `plotChord(field)` draws the links between the groups
+of a node field: each group an arc, each ribbon the links between two
+groups (its width at each end the flow out of that end; `weight=` sums an
+edge field instead of counting). Following Wang et al.'s study of chord
+diagrams (CHORDination, 2024), it shows at most `count=12` groups, merging the
+smallest into "(other)", and draws directed flows fading from source to
+target. `chordLayout(field)` draws the network itself the same way: every
+node on one ring, each group in its own arc, with the edges bundled through
+the groups (hierarchical edge bundling), so the links between two groups
+merge into one arc.
+
+**The cluster viewer.** `clusterView(louvain_class)` opens a panel with a
+small drawing of each cluster, scaled to fit its tile; `relayout=true` lays
+each one out on its own. Pointing at a tile highlights its nodes in the
+graph, clicking selects them, and pointing at nodes in the graph lights up
+their tiles. `order=` sets the order (`"size"`, `"value"`, a numeric field
+such as `pagerank` by group average, or a list of values; `"-size"`
+reverses), `columns=1` shows one wide tile per row, `live=true` (or the
+panel's Live button) redraws it after every change, and `images=true` draws
+each tile as a picture (PNG), which is much lighter with many or big clusters. `showMotifs(4,
+panel=true)` puts the motif patterns in the same kind of panel.
+
+```python
+louvainClusters()
+clusterView(order=pagerank, relayout=true, live=true)
 ```
 
 **Log scales.** Heavy-tailed values such as degree are easier to read on
@@ -2751,7 +2798,8 @@ Leskovec et al.; BSD licence), ported to Python:
 - `motifCensus(size=3 to 6)`: counts every connected pattern of three to six
   nodes (directed: three or four) and compares it with degree-preserving
   rewirings (z-scores). Pointing at a count highlights the nodes in those
-  patterns. `showMotifs(size)` draws the same census as a grid in a new tab:
+  patterns. `showMotifs(size)` draws the same census as a grid in a new tab
+  (`panel=true`: as tiles in the cluster viewer instead):
   every possible pattern as a small graph, labelled with its count (and its
   z-score and colour with `trials=`), in a fixed order so grids of different
   networks line up.
@@ -3745,10 +3793,12 @@ line style, or to delete it.
 
 ## 12.3 The display
 
-- **Theme**: GUESS starts in *Dark*. *View → Theme* switches to *Light* or
-  *Automatic* (follows your system), and remembers the choice.
-  The graph's background follows the theme, unless you set one with
-  `setDisplayBackground(black)`. `setDisplayBackground(None)` follows the
+- **Theme**: GUESS starts in *Dark*. *Edit → Settings → Appearance → Theme*
+  switches to *Light* or *Automatic* (follows your system), and remembers the
+  choice. The graph's background follows the theme, unless you set one there
+  (*Own background colour*) or with `setDisplayBackground(black)`. That
+  changes only the graph: its labels and default colours switch to suit a
+  light or dark background, while the console and toolbar keep the theme. `setDisplayBackground(None)` follows the
   theme again.
 - **Edges**: *View → Edges → Curved edges* or `curvedEdges(true)`.
   Directed edges bow clockwise from source to target, as in Gephi, so a→b
@@ -3794,7 +3844,12 @@ line style, or to delete it.
   sans-serif")`); `weight="bold"` or a number from 100 to 900. Any font
   installed on the computer works; `serif`, `sans-serif` and `monospace`
   always do. SVG exports use the same font. `labelFont()` goes back to
-  Helvetica.
+  Helvetica. `listFonts()` lists the common fonts this computer has (a
+  browser can't list every installed font, so it checks a list by
+  measuring); `listFonts("Lato", "Fira Code")` checks those. In Chrome and Edge,
+  *Edit → Settings → Appearance → Labels → List installed fonts* lists every
+  font on the computer (the browser asks your permission once), with a
+  preview; saving runs `labelFont`.
 - **Big graphs**: plain nodes (circles, ellipses, boxes, rounded boxes) and
   straight edges, solid or the default taper of a directed edge, are drawn by
   the graphics card, so a hundred thousand of them redraw in a few hundredths
@@ -3924,6 +3979,43 @@ On the sample graph with every label shown, placing them `outside` cuts
 label overlaps by about two thirds and edges crossing labels by about the
 same; particles all but removes the edge crossings.
 
+## 12.5 Settings
+
+**Edit → Settings…** (Cmd/Ctrl+,) holds your own preferences: the ones
+that belong to you and this browser rather than to a graph. They are
+remembered between visits and are not saved in sessions. The groups are
+listed on the left (click one to go to it); the settings are on the right,
+each with a short description. Type in *Search settings* to keep only the
+settings whose name or description matches. Nothing changes until you
+press *Save*; *Cancel* leaves everything as it was.
+
+| Group | Setting | What it does |
+|---|---|---|
+| Appearance → Theme | Colour theme | *Dark* (the default), *Light*, or *Automatic* to follow the system |
+| | Own background colour | draws the graph on a colour of your choice; saving runs `setDisplayBackground(...)` (undoable, saved with the session). Only the graph changes: labels and default colours suit a light or dark background, while the console and toolbar keep the theme |
+| Appearance → Labels | Font, Weight | the label font, with a live preview; saving runs `labelFont(...)`. In Chrome and Edge, *List installed fonts* offers every font on the computer (the browser asks permission once) |
+| Appearance → Hover lines | Show hover lines | lines joining names in the console output to their nodes and edges while you point at either (also *View → Hover lines*) |
+| | Bundle lines, Line, Width, Colour | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; colour |
+| Console → Code cell | Vim keys | vim bindings in the code cell |
+| | Editable values in the last command | click a value in the last command to change it (section 14) |
+| | Show hidden commands | show the cells for node moves and cluster lassos |
+| Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
+
+What belongs to a graph, such as its background, label font, curved edges
+or label outlines, is set with commands and saved with the session; the
+settings that run a command (background, font) show it in the console.
+`labelFont`'s font name, like other values in the last command, is
+clickable: it lists the fonts found on this computer, each shown in its own
+font.
+
+```python
+setDisplayBackground("#f4ecd8")   # cream: labels turn dark, the app keeps its theme
+labelFont("Georgia")              # then click "Georgia" to pick another font
+listFonts()                       # the common fonts this computer has
+setDisplayBackground(None)        # back to the theme's background
+labelFont()
+```
+
 \newpage
 
 # 13. Direct manipulation
@@ -3944,6 +4036,7 @@ useful.
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
+| View → Hover lines (text ↔ graph) | while hovering, also draw lines joining the names in the console output to their nodes and edges in the graph (off until you turn it on; remembered). Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
 
 ![Hovering an edge rings both endpoints.](../../web/public/help/hover-edge.png){width=60%}
 
@@ -4010,7 +4103,7 @@ selected. Each drag is recorded as an ordinary command, such as
 `v12.x = 310.5; v12.y = -42`. It is one undo step, and `history()`,
 `saveHistory()`, `log()` and notebook export include it, so a saved
 script puts the nodes back where you left them. To keep the console readable,
-these commands are hidden. *View → Console → Show hidden commands* shows
+these commands are hidden. *Edit → Settings → Console → Show hidden commands* shows
 them (node moves and cluster lassos).
 
 After some commands, a drag also *means* something. GUESS knows
@@ -4064,7 +4157,7 @@ pressed tool is drawn in the accent colour.
   changed in one go and fits the view if a layout asked to. On a
   20,000-node graph this makes a layout about 10% faster, and keeps the page
   responsive while it runs.
-- **Fisheye lens** (the toolbar's Fisheye button, *View → Fisheye lens*, or
+- **Fisheye lens** (the toolbar's Fisheye button, or
   `fisheyeLens()`): a graphical
   fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
   Nodes near the pointer spread apart and those farther away crowd together;
@@ -4203,7 +4296,7 @@ changes are put back.
 | **Fold** on a cell | shrink the cell to one muted line, without its output, to keep the console tidy; click the line (or **Unfold**) to bring it back |
 | `;` at the end of a line | don't print its value (`louvainClusters();`) |
 
-*View → Console → Vim keys in the code cell* switches the editor to vim bindings.
+*Edit → Settings → Console → Vim keys* switches the editor to vim bindings.
 
 **Changing values in the last command.** The values in the most recent
 command are underlined. Click one to change it, and the command is undone and
@@ -4225,7 +4318,7 @@ run again in place, as the same cell, with one step in the undo history:
 Only the last command can change this way, and only until something else runs
 (a command, a node drag). Commands that do something undo can't take back,
 such as saving, exporting, loading a graph or starting a timer, aren't
-underlined. *View → Console → Editable values in the last command* turns this
+underlined. *Edit → Settings → Console → Editable values in the last command* turns this
 off.
 
 ![Clicking 100 in the last command opens a slider over freq's range. Each move re-runs the cell in place.](img/livecell.png){width=75%}
@@ -4718,6 +4811,11 @@ nginx, Caddy, Netlify and GitHub Pages.
 
 To open a graph straight away, link to `index.html?load=mygraph.gdf`, with the
 file next to `index.html`. Add `&app=1` to hide the console.
+
+To open GUESS with a cookbook in Help, ready to run, link to
+`index.html?cookbook=sna` (the book's name, as in `GUESS-for-sna.html`); add
+`&recipe=` and a recipe's anchor from the book's address to open it at that
+recipe. `index.html?cookbook` lists all the cookbooks.
 
 ## 16.5 Working with an AI assistant
 
@@ -5562,6 +5660,24 @@ Plots the series with the flagged points marked and returns
 
 clearMessages() removes every message.
 
+### `clusterView(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False)`
+
+clusterView(louvain_class) opens a panel with a small drawing of each
+group of a node field (largest first, up to count), each scaled to fit
+its tile. relayout=true lays each group out on its own (a spring
+layout of just its nodes and the edges among them) instead of keeping
+its place in the whole drawing. Hovering a tile highlights its nodes,
+clicking selects them; pointing at nodes in the graph lights up their
+tiles. With no field, the newest clustering (a *_class field).
+order= sets the order of the tiles: "size" (largest first, the default),
+"value" (by the field's value), a numeric node field (highest group
+average first, e.g. order=pagerank), or a list of values; a leading
+"-" reverses it ("-size": smallest first). columns=1 shows one tile
+per row (wider tiles); the default fits as many as the panel allows.
+live=true redraws it after every change to the graph (or click Live
+on the panel). images=true draws each tile as a picture (PNG) instead
+of SVG, which is much lighter with many or big clusters (count=500).
+
 ### `codaClusters(count=None, seed=0, name='coda', minStrength=None)`
 
 codaClusters() finds communities in a directed network with CoDA
@@ -5926,8 +6042,9 @@ edgeBetween(a, b)[0] is the edge itself.
 ### `edgeCrossings(pairs=False)`
 
 edgeCrossings() counts the pairs of edges that cross in the current
-drawing (straight edges between node centres; edges sharing a node
-don't count). pairs=true returns the crossing pairs instead, e.g.
+drawing, with edges as they are drawn: straight, routed through bends
+(bundling, orthogonal routing) or curved (curvedEdges); edges sharing
+a node don't count. pairs=true returns the crossing pairs instead, e.g.
 for e1, e2 in edgeCrossings(pairs=true): e1.color = red. A planar
 network can be drawn with no crossings; finding such a drawing is
 another matter.
@@ -6731,7 +6848,8 @@ coordinates, or None before the first click.
 ### `layoutStats()`
 
 layoutStats() measures how readable the current drawing is (visible
-nodes and edges, edges as straight lines between node centres):
+nodes and edges; edges as straight lines between node centres, except
+crossings, which follow edges as drawn: curved or routed through bends):
   crossings          pairs of edges that cross (lower is better)
   crossingAngle      mean angle at which edges cross, in degrees; 70-90 reads
                      well (higher)
@@ -8238,7 +8356,7 @@ whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover.
 
-### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None)`
+### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False)`
 
 showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
 undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
@@ -8252,6 +8370,8 @@ nodes of each pattern carry `motif` (its id), `count` and `z`. use()
 goes back. Returns the rows, as motifCensus does, each with the
 drawn pattern in "pattern": showMotifs(4) >> table lists them, and
 pointing at a row highlights its pattern (clicking shows it).
+panel=true shows the patterns in the cluster viewer panel instead,
+beside the network, which stays as it is.
 
 ### `showSource(obj, show=True)`
 
@@ -10012,6 +10132,17 @@ them without rescaling.
 centerAfterLayout(state): whether the view re-centres after each layout
 (default true). Disable it to control the view yourself.
 
+### `chordLayout(field, bundle=True)`
+
+chordLayout(field) draws the network as a chord diagram: every node on
+one ring, each group of a node field in its own arc (largest group first,
+best-connected nodes first), with the edges bundled as chord diagrams
+draw them (hierarchical edge bundling: through a point inside each
+group's arc), so the links between two groups merge into one arc.
+bundle=false keeps edges straight; bundle=0.5 bundles less (0..1,
+default 0.85). The ring's size follows the node sizes. plotChord(field) is the
+same picture as a chart, one arc per group.
+
 ### `circleLayout(field=None, node=None, x=None, y=None)`
 
 circleLayout() places all nodes evenly on a circle (radius 450 around 500,500).
@@ -10066,8 +10197,9 @@ drag nodes or change the graph and it carries on from there.
 ### `frLayout(width=None, height=None, continuous=False)`
 
 frLayout() runs Fruchterman-Rheingold (as in Pajek) starting from the
-current positions and fits the result into a 1000 x 1000 grid with cells
-the size of the largest node; frLayout(width, height) uses that area.
+current positions and fits the result into a square grid sized for the
+graph (side about 8 x node size x sqrt(nodes)) with cells the size of the
+largest node; frLayout(width, height) uses that area.
 continuous=true keeps it running between cells (stopLayout() or Esc ends it):
 drag nodes or change the graph and it carries on from there.
 
@@ -10115,7 +10247,8 @@ jSpringLayout(iterations=n) runs exactly n iterations.
 ### `kkLayout(width=None, height=None)`
 
 kkLayout() runs Kamada-Kawai on each connected component, starting from
-a circle, then fits the result into 1000 x 1000; kkLayout(width, height)
+a circle, then fits the result into a square sized for the
+graph (side about 8 x node size x sqrt(nodes)); kkLayout(width, height)
 uses that area instead.
 
 ### `labelAdjustLayout(margin=2)`
@@ -10169,7 +10302,8 @@ radialLayout(node, edges) restricts the tree to the given edges.
 
 ### `randomLayout(width=None, height=None)`
 
-randomLayout() places nodes at random in a 1000 x 1000 area;
+randomLayout() places nodes at random in a square sized for the graph
+(side about 8 x node size x sqrt(nodes): 10 nodes of size 10, 253);
 randomLayout(width, height) uses a width x height area.
 
 ### `rescaleLayout(*d)`
@@ -10625,6 +10759,15 @@ Legend(dept, encoding="shape", order="value").
 
 Entries snapshot the look of the node, edge or hull at the time they are added.
 
+### `listFonts(*names)`
+
+listFonts() lists the fonts on this computer that labelFont can use,
+from a list of common ones (system, web-safe and popular free fonts):
+a browser can't list every installed font, so each is checked by
+measuring sample text against the generic fallbacks. listFonts("Fira
+Code", "Lato") checks just these. The generic names serif,
+sans-serif and monospace always work and are not listed.
+
 ### `onSelect(fn=None)`
 
 onSelect(fn) runs fn(sel, rest) each time the selection changes:
@@ -10708,8 +10851,10 @@ top-left corner at (x, y) in graph coordinates.
 
 ### `setDisplayBackground(color)`
 
-Set the display's background color; setDisplayBackground(None) goes back
-to the theme's (white, or dark in dark mode).
+Set the display's background color. Only the graph changes: labels
+and default colours switch to suit a light or dark background, while
+the console and toolbar keep the app's theme. setDisplayBackground(None)
+goes back to the theme's (white, or dark in dark mode).
 
 ### `setEdgeColorMode(mode='original')`
 
@@ -11517,6 +11662,17 @@ Fraction (0..1) of a morph by which nodeAppearAfter takes effect.
 
 Fraction (0..1) of a morph by which nodeDisappearBy takes effect.
 
+### `sideBySide(right=None, left=None)`
+
+sideBySide("before") splits the display in two: the live graph on the
+left, the saved state "before" on the right, each drawn as it was saved
+(positions, colours, sizes, which nodes and edges exist). Pointing at a
+node or edge on one side highlights the same one on the other; clicking
+one on the right selects it in the live graph. sideBySide("a", "b")
+shows state "b" on the left instead of the live graph. sideBySide()
+compares with the latest saved state; sideBySide(false) closes the
+split. Each side's menu switches it to another state.
+
 ## Ranges (existence intervals)
 
 ### `addRange(obj, spec)`
@@ -11551,6 +11707,21 @@ liveCharts() makes every chart live, now and from now on: each is
 recomputed after any command that changes the graph or the display.
 liveCharts(False) turns that off. (The Live button on a chart does it
 for one chart.)
+
+### `plotChord(field, weight=None, count=12)`
+
+Chord diagram of the links between the groups of a node field: each
+group an arc on a circle (its length the group's total links), each
+ribbon the links between two groups (its width at each end the flow out
+of that end; a ribbon back into the same arc is the links inside a
+group). Directed edges count from source to target; undirected ones
+both ways. weight= (an edge field) sums it instead of counting edges.
+Click an arc to select its nodes, a ribbon to select its edges.
+Chord diagrams read best with about ten groups (Wang et al.,
+CHORDination, 2024): beyond count (12) the smallest groups are merged
+into "(other)"; count=0 shows them all. With directed edges each
+ribbon fades from its main source to its target, as that study's
+experts preferred.
 
 ### `plotDistrib(field, sortField=None, log=False)`
 
@@ -12160,6 +12331,12 @@ labelFont("Georgia, serif", weight="bold")
 labelFont()
 ```
 
+**Fonts you can use**
+
+```python
+listFonts()
+```
+
 **Where the nodes crowd (density map)**
 
 ```python
@@ -12470,6 +12647,34 @@ heatMap(v1)
 
 ```python
 plotSizesPie(dept)
+```
+
+**Chord diagram of groups**
+
+```python
+plotChord(dept)
+```
+
+**Network as a chord diagram**
+
+```python
+colorize(dept)
+chordLayout(dept)
+```
+
+**A drawing of each cluster**
+
+```python
+louvainClusters()
+clusterView(relayout=true)
+```
+
+**Compare with a saved state**
+
+```python
+saveState('before')
+frLayout()
+sideBySide('before')
 ```
 
 **Distribution chart**

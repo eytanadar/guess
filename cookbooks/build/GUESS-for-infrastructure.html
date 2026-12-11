@@ -445,9 +445,11 @@ the fans around each hub (<em>Kitchen: Outline groups and bundle the
 hairball</em>). <code>method=&quot;fdeb&quot;</code> gives smoother, more organic
 curves. <code>removeBundles()</code> goes back to straight lines.</p>
 <p><strong>Pitfalls.</strong> Bundling distorts geography on purpose: a
-bundled edge no longer shows the route it takes. Use it to show where
-flows concentrate, and draw individual routes straight when the route
-itself matters.</p>
+bundled edge no longer shows the route it takes. Measures follow the
+drawing too: <code>edgeCrossings()</code> and <code>layoutStats()</code>
+count crossings along the bundled routes, not the straight lines between
+airports. Use it to show where flows concentrate, and draw individual
+routes straight when the route itself matters.</p>
 <h1 data-number="3" id="hubs-bridges-and-weak-points"><span class="header-section-number">3</span> Hubs, bridges and weak
 points</h1>
 <h2 data-number="3.1" id="hubs-are-not-the-same-as-bridges-intermediate"><span class="header-section-number">3.1</span> Hubs are not the same as

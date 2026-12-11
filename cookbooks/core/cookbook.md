@@ -865,7 +865,10 @@ best first, and clicking one brings it back.
 
 **Variations.**
 
-- `weights="crossings"` ranks by crossings alone.
+- `weights="crossings"` ranks by crossings alone. Crossings are counted on
+  the edges as drawn, so with `curvedEdges()` or bundled edges they follow
+  the curves; changing how edges are drawn makes `bestLayout` run the
+  layouts again rather than reuse its remembered runs.
 - `tries=3` runs each setting from three starting positions, so a lucky
   start doesn't win.
 - The same pattern compares clustering settings:

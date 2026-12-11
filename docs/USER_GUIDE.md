@@ -75,7 +75,7 @@ gesture below, and a tip appears the first time a gesture becomes available
 |---|---|
 | drag background | pan; mouse wheel / pinch zooms; double-click fits |
 | Delete / Backspace | remove the selected nodes (Edit → Delete selected nodes; undoable) |
-| drag a node | move it (and the whole selection, if it is selected); recorded as a hidden command (View → Console → Show hidden commands) |
+| drag a node | move it (and the whole selection, if it is selected); recorded as a hidden command (Edit → Settings → Console → Show hidden commands) |
 | click a node (**Select** tool) | highlight it and its neighbours; click again or Esc to clear |
 | Shift-drag | box-select nodes |
 | Alt/Option-drag | lasso-select nodes |
@@ -137,8 +137,15 @@ hides the rest and `showAll()` brings it back.
   curvature); `setEdgeColorMode("mixed")` colours edges by their endpoints.
 - `labelOutlines()` and `hideOverlappingLabels()` keep labels readable.
 - `encircle(dept == 'dept1', "hull", lavender.alpha(90))`, `Legend()`,
-  `GradientLegend(...)`, `setDisplayBackground(black)` (`None` follows the theme).
-- *View → Theme* picks **Automatic** (follows the system), **Light** or **Dark**.
+  `GradientLegend(...)`, `setDisplayBackground(black)` (`None` follows the theme); only the
+  graph changes: its labels and default colours suit a light or dark background.
+- `labelFont("Georgia")` changes the label font; `listFonts()` lists the common fonts this computer
+  has, and clicking the name in the last `labelFont(...)` offers them.
+- *Edit → Settings…* (⌘,) holds your own preferences, in groups with a search box: the theme
+  (**Automatic**, **Light** or **Dark**) and an own background colour, the label font (Chrome and
+  Edge can list every installed font), hover lines (lines from names in the console to the graph:
+  bundling, dash, width, colour), the code cell (Vim keys, editable values, hidden commands) and the
+  language model.
 - *File → Export image* saves the view as PNG or SVG; `startMovie()` / `stopMovie()` record WebM.
 
 ## States, ranges, charts, apps

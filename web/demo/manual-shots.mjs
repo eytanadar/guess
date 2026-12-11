@@ -281,7 +281,7 @@ const SHOTS = {
     await shotWindow("help");
   },
   palette: async () => {
-    await click("#btn-palette");
+    await click("#search");
     await sleep(400);
     await page.keyboard.type("lay");
     await sleep(600);
@@ -495,11 +495,55 @@ const SHOTS = {
     saveData(await tight(), "nodetrix", 1200);
   },
   dark: async () => {
-    await page.evaluate(() => document.querySelector('[data-theme-choice="dark"]').click());
+    await theme("dark");
     await run("colorize(dept)\nlabelBy(name)\nhideOverlappingLabels()", 1000);
     await shotWindow("dark");
   },
+  settings: async () => {
+    await click("#open-settings");
+    await sleep(600);
+    await shotEl("settings", ".settings-dialog", 0);
+  },
+  chord: async () => {
+    await run("colorize(dept)\nchordLayout(dept)\nplotChord(dept)", 1500);
+    await settle();
+    await shotWindow("chord");
+  },
+  clusterview: async () => {
+    await run("louvainClusters(seed=1)\ncolorize(louvain_class)\nclusterView(relayout=true)", 1500);
+    await page.locator(".tile").nth(1).hover();
+    await sleep(500);
+    await shotWindow("clusterview");
+  },
+  sidebyside: async () => {
+    await run("saveState('before')\nlouvainClusters(seed=1)\ncolorize(louvain_class)\nforceAtlas2Layout(linLog=true)", 1500);
+    await settle();
+    await run("sideBySide('before')", 1500);
+    const b = await page.locator("#graph").boundingBox();
+    await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);   // a node, linked on both sides (if one is there)
+    await sleep(600);
+    await shotWindow("sidebyside");
+  },
+  hoverlines: async () => {
+    await page.evaluate(() => localStorage.setItem("guess.tethers", "1"));
+    await page.reload();
+    await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
+    await page.addStyleTag({ content: "#tip, #tipcard { display: none !important; }" });
+    await run("sortBy(degree)[-8:]", 800);
+    await page.locator(".result .grp").last().hover({ position: { x: 3, y: 5 } });
+    await sleep(500);
+    await shotWindow("hoverlines");
+  },
 };
+
+/** Switch the theme through Edit → Settings (the script stores "auto" before every load). */
+async function theme(t) {
+  await click("#open-settings");
+  const dlg = page.locator(".settings-dialog");
+  await dlg.locator(".settings-row", { hasText: "Colour theme" }).locator("select").selectOption(t);
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await sleep(500);
+}
 
 async function startServer() {
   // own process group, so the whole server (npx and vite) goes when we exit, even on an error

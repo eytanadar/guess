@@ -188,7 +188,9 @@ hairball*). `method="fdeb"` gives smoother, more organic curves.
 `removeBundles()` goes back to straight lines.
 
 **Pitfalls.** Bundling distorts geography on purpose: a bundled edge no
-longer shows the route it takes. Use it to show where flows concentrate,
+longer shows the route it takes. Measures follow the drawing too:
+`edgeCrossings()` and `layoutStats()` count crossings along the bundled
+routes, not the straight lines between airports. Use it to show where flows concentrate,
 and draw individual routes straight when the route itself matters.
 
 # Hubs, bridges and weak points
