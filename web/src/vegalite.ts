@@ -8,6 +8,16 @@ const SCHEMA = "https://vega.github.io/schema/vega-lite/v5.json";
 const hex = (c: number) => "#" + (c & 0xffffff).toString(16).padStart(6, "0");
 
 export function toVegaLite(c: ChartMsg): Record<string, unknown> {
+  const spec = vertical(c);
+  // horizontal bars: the same chart with its axes swapped
+  if (c.horizontal && (c.kind === "bar" || c.kind === "distrib")) {
+    const enc = spec.encoding as Record<string, unknown>;
+    [enc.x, enc.y] = [enc.y, enc.x];
+  }
+  return spec;
+}
+
+function vertical(c: ChartMsg): Record<string, unknown> {
   const base = { $schema: SCHEMA, title: c.title, width: 400, height: 300 };
   const yScale = c.logY ? { type: "log" } : {};
   const items = c.items ?? [];

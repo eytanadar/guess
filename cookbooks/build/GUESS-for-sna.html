@@ -627,7 +627,7 @@ numbers of contacts are distributed alike.</p>
 <code>fitDistribution</code> · <code>ksTest</code></p>
 </div>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;school-contacts-SIMULATED.gdf&quot;</span>)</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>fitDistribution(degree)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>fitDistribution(degree) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>ksTest(degree, grade <span class="op">==</span> <span class="dv">4</span>, nodes<span class="op">=</span>grade <span class="op">==</span> <span class="dv">1</span>)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>fitDistribution</code> fits a
 power law, a lognormal and an exponential to the tail (the 71 people
@@ -848,7 +848,7 @@ blocks <span class="level">Intermediate</span></h2>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>colorBy(coreness, lightgray, red)</span>
 <span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>[<span class="bu">sorted</span>(n.label <span class="cf">for</span> n <span class="kw">in</span> c) <span class="cf">for</span> c <span class="kw">in</span> largestCliques()]</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>cohesiveBlocks()</span></code></pre></div>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>cohesiveBlocks() <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> A <em>clique</em> is a group where
 everyone is tied to everyone: the strictest definition, and brittle (one
 missing tie breaks it). A <em>k-core</em> relaxes it: everyone has at
@@ -1043,7 +1043,7 @@ networks, since only the neighbourhood of the seed is visited.</p>
 <code>ncpPlot()</code> runs the same sweep from 50 random seeds and
 charts, for every group size, the lowest conductance found (the
 <em>network community profile</em>, Leskovec et al.):</p>
-<div class="sourceCode" id="cb25"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>ncpPlot()</span></code></pre></div>
+<div class="sourceCode" id="cb25"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>ncpPlot()<span class="op">;</span></span></code></pre></div>
 <p>In the club the curve bottoms out at 17 members (conductance 0.128):
 the officer’s side, with m9. Groups larger or smaller are all less well
 separated.</p>
@@ -1483,7 +1483,7 @@ observations.</p>
 <code>permutationTest</code></p>
 </div>
 <div class="sourceCode" id="cb42"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;school-contacts-SIMULATED.gdf&quot;</span>)</span>
-<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>blockDensity(grade, permutations<span class="op">=</span><span class="dv">200</span>)</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>blockDensity(grade, permutations<span class="op">=</span><span class="dv">200</span>) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>joinCounts(role, permutations<span class="op">=</span><span class="dv">200</span>)</span>
 <span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>autocorrelation(grade, permutations<span class="op">=</span><span class="dv">200</span>)</span>
 <span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>nodeAnova(degree, grade, permutations<span class="op">=</span><span class="dv">200</span>)</span>
@@ -1869,7 +1869,7 @@ ties that are stronger than chance.</p>
 <code>project(backbone=…)</code> · <code>internalLinks</code></p>
 </div>
 <div class="sourceCode" id="cb56"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;southern-women.gdf&quot;</span>)</span>
-<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a>internalLinks(kind, <span class="st">&quot;woman&quot;</span>)           <span class="co"># 55 of the 89 attendances aren&#39;t needed by the projection</span></span>
+<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a>internalLinks(kind, <span class="st">&quot;woman&quot;</span>) <span class="op">&gt;&gt;</span> table  <span class="co"># 55 of the 89 attendances aren&#39;t needed by the projection</span></span>
 <span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a>project(kind, <span class="st">&quot;woman&quot;</span>, backbone<span class="op">=</span><span class="st">&quot;hypergeometric&quot;</span>)</span>
 <span id="cb56-4"><a href="#cb56-4" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
 <span id="cb56-5"><a href="#cb56-5" aria-hidden="true" tabindex="-1"></a>labelBy(name)</span>
@@ -1974,7 +1974,7 @@ nodes into the two sides and stores the split in a field,
 <code>side</code>. The two-mode commands can then use it:
 <code>bipartiteLayout(side)</code>, <code>project(side, 1)</code>,
 <code>twoModeStats(side)</code>.</p>
-<div class="sourceCode" id="cb59"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a>remove(bad)</span>
+<div class="sourceCode" id="cb59"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a>remove(bad)<span class="op">;</span></span>
 <span id="cb59-2"><a href="#cb59-2" aria-hidden="true" tabindex="-1"></a>isBipartite()</span>
 <span id="cb59-3"><a href="#cb59-3" aria-hidden="true" tabindex="-1"></a>twoColor()</span>
 <span id="cb59-4"><a href="#cb59-4" aria-hidden="true" tabindex="-1"></a>bipartiteLayout(side)</span></code></pre></div>
@@ -2039,7 +2039,7 @@ as “who needs which knowledge”.</p>
 <code>composeNetworks</code></p>
 </div>
 <div class="sourceCode" id="cb61"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>makeSample(<span class="st">&quot;org&quot;</span>)</span>
-<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>metaNetwork()</span>
+<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>metaNetwork() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb61-3"><a href="#cb61-3" aria-hidden="true" tabindex="-1"></a>metaStyle()</span>
 <span id="cb61-4"><a href="#cb61-4" aria-hidden="true" tabindex="-1"></a>metaLayout()</span>
 <span id="cb61-5"><a href="#cb61-5" aria-hidden="true" tabindex="-1"></a>M, agents, tasks <span class="op">=</span> metaMatrix(<span class="st">&quot;agent&quot;</span>, <span class="st">&quot;task&quot;</span>)</span>
@@ -2084,10 +2084,10 @@ has.</p>
 <div class="sourceCode" id="cb62"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a>makeSample(<span class="st">&quot;org&quot;</span>)</span>
 <span id="cb62-2"><a href="#cb62-2" aria-hidden="true" tabindex="-1"></a>workload()</span>
 <span id="cb62-3"><a href="#cb62-3" aria-hidden="true" tabindex="-1"></a>exclusivity()</span>
-<span id="cb62-4"><a href="#cb62-4" aria-hidden="true" tabindex="-1"></a>keyEntities(<span class="dv">3</span>)</span>
+<span id="cb62-4"><a href="#cb62-4" aria-hidden="true" tabindex="-1"></a>keyEntities(<span class="dv">3</span>) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb62-5"><a href="#cb62-5" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;before&quot;</span>)</span>
 <span id="cb62-6"><a href="#cb62-6" aria-hidden="true" tabindex="-1"></a>removeNode(Gus)</span>
-<span id="cb62-7"><a href="#cb62-7" aria-hidden="true" tabindex="-1"></a>keyEntities(<span class="dv">3</span>, compare<span class="op">=</span><span class="st">&quot;before&quot;</span>)</span></code></pre></div>
+<span id="cb62-7"><a href="#cb62-7" aria-hidden="true" tabindex="-1"></a>keyEntities(<span class="dv">3</span>, compare<span class="op">=</span><span class="st">&quot;before&quot;</span>) <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <code>workload()</code> stores, for
 each person, the share of all task requirements their tasks use
 (<code>workload</code>), the same if they did every task
@@ -2125,10 +2125,10 @@ to fail, and what training would fix.</p>
 <code>situationAwareness</code> · <code>addTwoMode</code></p>
 </div>
 <div class="sourceCode" id="cb63"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a>makeSample(<span class="st">&quot;org&quot;</span>)</span>
-<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>congruence()</span>
+<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>congruence() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb63-3"><a href="#cb63-3" aria-hidden="true" tabindex="-1"></a>taskCompletion()</span>
-<span id="cb63-4"><a href="#cb63-4" aria-hidden="true" tabindex="-1"></a>potentialErrors()</span>
-<span id="cb63-5"><a href="#cb63-5" aria-hidden="true" tabindex="-1"></a>situationAwareness()</span></code></pre></div>
+<span id="cb63-4"><a href="#cb63-4" aria-hidden="true" tabindex="-1"></a>potentialErrors() <span class="op">&gt;&gt;</span> table</span>
+<span id="cb63-5"><a href="#cb63-5" aria-hidden="true" tabindex="-1"></a>situationAwareness() <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <code>congruence()</code> compares
 what tasks need with what their people have. <em>Needs</em> is the share
 of required knowledge that is missing, <em>waste</em> the share held but
@@ -2152,7 +2152,7 @@ happens. <code>org-training.csv</code> lists five people and a skill
 each would learn, with the course hours:</p>
 <div class="sourceCode" id="cb64"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>addTwoMode(<span class="st">&quot;org-training.csv&quot;</span>, <span class="st">&quot;person&quot;</span>, <span class="st">&quot;skill&quot;</span>, classes<span class="op">=</span>(<span class="st">&quot;agent&quot;</span>, <span class="st">&quot;knowledge&quot;</span>), weight<span class="op">=</span><span class="st">&quot;hours&quot;</span>, relation<span class="op">=</span><span class="st">&quot;training&quot;</span>)</span>
 <span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a>taskCompletion()</span>
-<span id="cb64-3"><a href="#cb64-3" aria-hidden="true" tabindex="-1"></a>congruence()</span></code></pre></div>
+<span id="cb64-3"><a href="#cb64-3" aria-hidden="true" tabindex="-1"></a>congruence() <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><code>addTwoMode</code> adds one tie per row; a name that matches a
 node of that class joins it, and others become new nodes (here a
 <code>cloud</code> skill no task needs). Knowledge task completion rises
@@ -2583,7 +2583,7 @@ reach each other only through them. Their constraint is the lowest of
 any family, because their in-laws weren’t in-laws of each other. Now
 remove them and see what’s left:</p>
 <div class="sourceCode" id="cb80"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;with&quot;</span>)</span>
-<span id="cb80-2"><a href="#cb80-2" aria-hidden="true" tabindex="-1"></a>remove(Medici)</span>
+<span id="cb80-2"><a href="#cb80-2" aria-hidden="true" tabindex="-1"></a>remove(Medici)<span class="op">;</span></span>
 <span id="cb80-3"><a href="#cb80-3" aria-hidden="true" tabindex="-1"></a>colorize(component)</span>
 <span id="cb80-4"><a href="#cb80-4" aria-hidden="true" tabindex="-1"></a>graphStats()</span></code></pre></div>
 <p>Computed fields such as <code>component</code> and
@@ -2600,7 +2600,7 @@ reporting lines) and the network of who actually talks to whom. Where
 they differ is where coordination happens, or fails.</p>
 <div class="sourceCode" id="cb81"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb81-1"><a href="#cb81-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
 <span id="cb81-2"><a href="#cb81-2" aria-hidden="true" tabindex="-1"></a>colorize(dept)</span>
-<span id="cb81-3"><a href="#cb81-3" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
+<span id="cb81-3"><a href="#cb81-3" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb81-4"><a href="#cb81-4" aria-hidden="true" tabindex="-1"></a>compareClusters(louvain_class, dept)</span>
 <span id="cb81-5"><a href="#cb81-5" aria-hidden="true" tabindex="-1"></a>mixingMatrix(dept, show<span class="op">=</span><span class="va">False</span>)[<span class="st">&quot;dept4&quot;</span>]</span></code></pre></div>
 <p>The found communities agree with departments fairly well (normalized

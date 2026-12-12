@@ -349,7 +349,7 @@ def default_backbones(gr, wname="weight"):
 
 
 def menu_choices(session, cmd):
-    """The menu's "Pick the best …" dialog for cmd: its title, note, the candidates in groups, and
+    """The Best menu's dialog for cmd: its title, note, the candidates in groups, and
     the command's own defaults (ticked; choosing exactly those runs cmd() plainly)."""
     from .attacks import ATTACKS
     from .layoutquality import DEFAULT_LAYOUTS, LAYOUT_FAMILIES

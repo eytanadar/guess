@@ -1,6 +1,6 @@
 ---
-title: "GUESS for Archaeology"
-subtitle: "Roman roads, ceramic similarity, proximity and visibility networks, spatial interaction models, missing data and co-authorship, with a site-similarity explorer"
+title: "GUESS for Archaeology and History"
+subtitle: "Roman roads, ceramic similarity, proximity and visibility networks, spatial interaction models, missing data and co-authorship; kinship, inquisitions and uncertain ties in history; manuscripts, loans and provenance; with a site-similarity explorer"
 ---
 
 # Why networks?
@@ -40,7 +40,7 @@ book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 
 Every recipe starts by defining `book`, the folder the data come from.
 
-**More networks.** Past Networks (pastnetworks.org), run by the Past
+**More networks.** [Past Networks](https://pastnetworks.org/), run by the Past
 Social Networks Project at Aarhus University, catalogues network data
 about the human past: Roman transport (ORBIS), visibility networks,
 papyri, inquisition registers and more. It holds descriptions and
@@ -196,7 +196,7 @@ makeFromSimilarity(download(book + "Cibola_clust.csv"), threshold=0.65, method="
 makeFromCSV(download(book + "Cibola_attr.csv"), id="Site")
 for v in g.nodes:
     v.x, v.y = v.x / 200, -v.y / 200   # UTM metres to screen units, north up
-louvainClusters()
+louvainClusters() >> table
 colorize(louvain_class)
 g.nodes.labelvisible = True
 center()
@@ -326,11 +326,11 @@ from an elevation model).
 book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 makeFromCSV(download(book + "Himalaya_visibility.csv"), download(book + "Himalaya_nodes.csv"),
             source="nodeID1", target="nodeID2")
-remove(Visible == false)
+remove(Visible == false);
 geoLayout()
 print(len(g.edges), "lines of sight; mean length", round(sum(e.Distance for e in g.edges) / len(g.edges) / 1000, 1), "km")
-remove(Distance > 15000)
-louvainClusters()
+remove(Distance > 15000);
+louvainClusters() >> table
 colorize(louvain_class)
 ```
 
@@ -402,7 +402,7 @@ standing in for population.
 book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 g.clear()   # a table of sites alone would add to the open graph
 makeFromCSV(download(book + "Wankarani_siteinfo.csv"), id="SiteNo")
-remove((Period != "Late Intermediate") | (Type != "habitation"))
+remove((Period != "Late Intermediate") | (Type != "habitation"));
 for v in g.nodes:
     v.x, v.y = v.Easting / 20, -v.Northing / 20
 center()
@@ -541,6 +541,319 @@ frLayout()
 **Variations.** `ergm("edges + mutual + nodematch(group)")` asks
 whether people named members of their own movement; `inq_FV`,
 `inq_GV`, … record which inquisitor heard them.
+
+# Historical networks
+
+Historians build networks from letters, registers, genealogies and
+biographical dictionaries. Kerschbaumer, von Keyserlingk-Rehbein, Stark
+and Düring, eds., *The Power of Networks: Prospects of Historical
+Network Research* (Routledge, 2020), surveys the field; these recipes
+take three of its techniques to open data.
+
+## Marrying in: Charles II's pedigree as a P-graph [Advanced]{.level}
+
+**You want** to measure how far a family married among its own
+relatives, as Christine Fertig does for Westphalian villages (*The Power
+of Networks*, ch. 2.5), here for Charles II of Spain (1661–1700), the
+last Habsburg king of Spain.
+
+::: ingredients
+**Ingredients:** `sparql` · `makeFromGenealogy` · `kkLayout`
+:::
+
+Wikidata (CC0) records parents for most European royalty. The query
+asks for every ancestor of Charles II (Wikidata item Q36174) up to eight
+generations back.
+
+```python
+step = "(wdt:P22|wdt:P25)"
+up = " UNION ".join("{ wd:Q36174 %s ?p }" % "/".join([step] * k) for k in range(1, 9))
+rows = sparql("""SELECT DISTINCT ?p ?pLabel ?father ?mother WHERE {
+  { BIND(wd:Q36174 AS ?p) } UNION %s
+  OPTIONAL { ?p wdt:P22 ?father } OPTIONAL { ?p wdt:P25 ?mother }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % up)
+print(len(rows) - 1, "ancestors in 8 generations; a tree without repeats has 510")
+makeFromGenealogy(rows, person="p", label="pLabel")
+g.nodes.color = "lightgray"
+(core == 1).color = "darkred"
+g.nodes.width = g.nodes.height = 14
+kkLayout()
+```
+
+![Charles II's ancestors as a P-graph: each node a couple, each arrow a child; the kinship core in red](img/arch-kinship.png)
+
+**How it works.**
+
+- **Pedigree collapse.** Eight generations have room for 510 ancestors;
+  Charles II had about 140, because the same people fill many places.
+  His parents were uncle and niece.
+- **The P-graph** (White and Jorion 1992) turns a genealogy into a
+  network that can be measured: each couple is a node, and each person
+  is an arrow from their parents' couple to their own. A cycle (ignoring
+  direction) is a marriage between relatives, or two lines of descent
+  from the same couple.
+- **The kinship core** is the largest bicomponent: the couples that stay
+  connected if any one is removed. `makeFromGenealogy` marks it in
+  `core` and prints the share of couples in it, here about half. Fertig
+  finds a third to two fifths of couples in the cores of whole villages.
+
+**Variations.**
+
+- `makeFromGenealogy("parish.csv", spouse="spouse")` reads a table with
+  a row per person (`person`, `father`, `mother`), such as a parish
+  register; `spouse=` adds couples without children.
+- Raise `range(1, 9)` to go further back; above about 10 generations the
+  Wikidata service may time out.
+
+## How sure is each tie? Francis Bacon's world [Intermediate]{.level}
+
+**You want** to see how much of a reconstructed network rests on ties
+the historians are unsure of.
+
+::: ingredients
+**Ingredients:** `makeFromCSV` · `linestyle` · `scratch` · `betweenness`
+:::
+
+[*Six Degrees of Francis Bacon*](http://www.sixdegreesoffrancisbacon.com/) (Warren,
+Shore, Otis and colleagues) reconstructs who knew whom in early modern
+Britain from the *Oxford Dictionary of National Biography*, with a
+confidence from 60 to 100 on every tie. The files here are Francis
+Bacon's network out to two steps, 935 people and 2,717 ties, downloaded
+from the site on 12 December 2026 under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+```python
+makeFromCSV("bacon_ties.csv", "bacon_people.csv")
+g.edges.linestyle = "dashed"
+(confidence >= 80).linestyle = "solid"
+colorBy(confidence, "lightgray", "black")
+g.edges.width = 1
+resize(degree, 4, 40)
+frLayout()
+for v in sortBy(betweenness)[-5:]:
+    v.labelvisible = True
+for t in (60, 70, 80, 90):
+    with scratch():
+        remove(confidence < t)
+        bacon = (label == "Francis Bacon")[0]
+        linked = sum(1 for v in g.nodes if v.degree > 0)
+        top = [v.label for v in sortBy(betweenness)[-4:]]
+        print(f"confidence >= {t}: {len(g.edges)} ties, {linked} people linked, "
+              f"Bacon has {bacon.degree}; most between: {', '.join(reversed(top))}")
+```
+
+![Francis Bacon's network: ties under 80% confidence dashed and pale](img/arch-bacon.png)
+
+**How it works.**
+
+- **Draw the doubt.** Ties under 80 are dashed, and darker ties are
+  surer, so the eye separates evidence from inference (cf. the
+  provenance displays of *The Power of Networks*, ch. 4.1).
+- **Then test it.** Each pass in `with scratch():` drops the ties below
+  a confidence and puts them back afterwards. At 90 only 597 ties and
+  407 people remain linked, and Bacon's own ties fall from 34 to 15.
+- Yet the people who hold the network together barely change: James I,
+  Elizabeth I, and William and Robert Cecil at every threshold. A
+  finding that survives every threshold can be reported; one that
+  appears only at 60 needs the sources checked.
+
+**Variations.** `start` and `end` hold each tie's years: `remove((start
+> 1600) | (end < 1600))` keeps who Bacon's world held in 1600.
+
+## The network without its centre [Basic]{.level}
+
+**You want** to know whether a network gathered around one person is
+really held together by them. Christian Rollinger removes Cicero from
+the network of Cicero's letters (*The Power of Networks*, ch. 2.1).
+
+::: ingredients
+**Ingredients:** `remove` · `component` · `betweenness` · `louvainClusters`
+:::
+
+```python
+makeFromCSV("bacon_ties.csv", "bacon_people.csv")
+remove(label == "Francis Bacon");
+from collections import Counter
+largest = Counter(v.component for v in g.nodes).most_common(1)[0][1]
+print("without Bacon:", largest, "of", len(g.nodes), "people still connected")
+louvainClusters() >> table
+colorize(louvain_class)
+resize(betweenness, 3, 40)
+for v in sortBy(betweenness)[-6:]:
+    v.labelvisible = True
+frLayout()
+```
+
+**How it works.** A network collected around one person looks like
+theirs. Removing Bacon leaves 929 of the other 934 people connected: the
+network is held together by the court (James I, Elizabeth I, the
+Cecils, Edward Coke) and falls into a dozen communities, the circles
+Bacon moved between. As with Cicero, the source was built around one
+man, but the society it records was not.
+
+**Variations.** Compare `louvainClusters()` before and after the
+removal: the circles that only Bacon joined are the ones he brokered.
+
+# Book history
+
+Liz Fischer, *Network Analysis for Book Historians: Digital Labour and
+Data Visualization Techniques* (Arc Humanities Press, 2025), turns three
+classic reference works into networks and publishes the tables
+(github.com/lizfischer/manuscript-networks). The repository states no
+licence, so the recipes read the files from it when they run; cite the
+book and the original catalogues.
+
+## Who borrowed Sir Robert Cotton's manuscripts? [Intermediate]{.level}
+
+**You want** the borrowers and manuscripts of the Cotton library, the
+founding collection of the British Library, from Colin Tite's edition of
+its loan records (1599–1700s).
+
+::: ingredients
+**Ingredients:** `makeFromCSV` · `linestyle` · `plotHistogram` · `project`
+:::
+
+```python
+mn = "https://raw.githubusercontent.com/lizfischer/manuscript-networks/main/cotton/_data/"
+makeFromCSV(download(mn + "rel_book_person.csv"))
+makeFromCSV(download(mn + "nodes_people.csv"))
+makeFromCSV(download(mn + "nodes_books.csv"))
+colorize(Type)
+resize(degree, 3, 40)
+for e in g.edges:
+    if not (e.Book_Certainty and e.Person_Certainty and e.Date_Certainty):
+        e.linestyle = "dashed"
+for v in sortBy(degree)[-6:]:
+    v.labelvisible = True
+frLayout()
+Edge.year = 0
+for e in g.edges:
+    e.year = int(e.Avg_Date) if e.Avg_Date.isdigit() else None
+plotHistogram(year, bins=11, title="Loans over time")
+```
+
+**How it works.**
+
+- **Two kinds of node.** Each loan links a person to a manuscript; the
+  two node tables add `Type` (Person or Book) and each manuscript's
+  shelfmark emperor (Cotton shelved his books under busts of Roman
+  emperors: Nero, Vespasian, Otho…).
+- **Uncertainty.** Each loan has three flags: is the manuscript, the
+  borrower and the date certain? A third of the loans (341 of 991) fail
+  at least one, and are drawn dashed.
+- **Who and when.** John Selden borrowed 153 manuscripts, three times as
+  many as anyone else (Richard Bancroft, William Camden, Arthur Agarde,
+  James Ussher).
+- **When.** The dates are text, since 22 loans are "unknown date", so
+  the loop copies them into a number field, `year`, left empty for the
+  undated ones. The histogram of `year` is linked to the network:
+  select a bar to light up those loans and their borrowers. Loans peak
+  in the 1610s (307), stay above 80 a decade until the 1650s, and almost
+  stop after 1660.
+
+**Variations.** `project(Type, "Person")` links borrowers who had the
+same manuscripts: Camden, Bancroft, Ussher, Agarde and Selden are its
+brokers. Fischer also links manuscripts borrowed by the same person
+within a year (`book-book` in the repository).
+
+## Provenance: how books reached a collector [Intermediate]{.level}
+
+**You want** the chains of sales through which the books of Carl H.
+Pforzheimer's library of English literature (1475–1700) passed, from
+the provenance notes in its 1940 catalogue.
+
+::: ingredients
+**Ingredients:** `makeFromCSV(directed=true)` · `radialLayout(direction="in")` · `Counter`
+:::
+
+```python
+mn = "https://raw.githubusercontent.com/lizfischer/manuscript-networks/main/pforzheimer/_data/"
+makeFromCSV(download(mn + "rel_seller_seller_with_pforz.csv"), directed=true)
+pf = (label == "Pforzheimer")[0]
+radialLayout(pf, direction="in")
+g.edges.width = 0.5
+g.edges.color = "160,160,160,60"
+resize(indegree, 3, 40)
+pf.color = "darkred"
+for v in sortBy(betweenness)[-6:]:
+    v.labelvisible = True
+from collections import Counter
+hands = Counter(e.Book for e in g.edges)
+book, n = hands.most_common(1)[0]
+step = {e.node1: e.node2 for e in g.edges if e.Book == book}
+v = (set(step) - set(step.values())).pop()
+chain = [v]
+while v in step:
+    v = step[v]
+    chain.append(v)
+print(f"book {book} changed hands {n} times:", " → ".join(u.label for u in chain))
+for e in g.edges:
+    if e.Book == book:
+        e.color, e.width = "red", 4
+```
+
+![Provenance of the Pforzheimer library around Pforzheimer, with the longest chain of owners in red](img/arch-provenance.png)
+
+**How it works.**
+
+- **Books are edges.** Each sale of a book from one owner (or auction)
+  to the next is an arrow carrying the book's number and the year, so
+  each book is a path that ends at Pforzheimer.
+- `radialLayout(pf, direction="in")` puts Pforzheimer at the centre and
+  follows the sales backwards, placing every owner at their distance
+  from him: the further out, the further back in the
+  book's history.
+- **The longest path.** One book passed through nine sales, from
+  Luttrell (1786) through Baynes, Ritson, Hill, Midgely, Hibbert,
+  Bright, and the Britwell library and Clawson, to Pforzheimer in 1926.
+  Most books changed hands once or twice.
+- The biggest sources were Huntington and Clawson; by betweenness,
+  Sotheby's and the collectors Heber, Steevens and Thorn Drury were the
+  crossroads.
+
+## Middle English poets who share manuscripts [Intermediate]{.level}
+
+**You want** the authors of Middle English verse linked when their poems
+are copied into the same manuscript, from the *Digital Index of Middle
+English Verse* (DIMEV).
+
+::: ingredients
+**Ingredients:** `remove` · `mergeNodes` · `louvainClusters`
+:::
+
+```python
+mn = "https://raw.githubusercontent.com/lizfischer/manuscript-networks/main/dimev/_data/"
+makeFromCSV(download(mn + "rel_author-author_ms.csv"))
+unknown = (label == "Unknown")[0]
+print("Unknown shares a manuscript with", len(unknown.neighbors()), "of", len(g.nodes) - 1, "authors")
+_ = remove(unknown)
+mergeNodes((label == "James Ryman")[0], (label == "James Rayman")[0])
+louvainClusters() >> table
+colorize(louvain_class)
+resize(betweenness, 3, 40)
+for v in sortBy(betweenness)[-8:]:
+    v.labelvisible = True
+frLayout()
+```
+
+**How it works.**
+
+- **The anonymous hub.** Most Middle English verse is anonymous, and the
+  index files it under one author, "Unknown", who shares a manuscript
+  with nearly everyone. Left in, it is the centre of everything; it is
+  an artefact of cataloguing, so it goes first.
+- **Name variants.** Catalogues spell names differently (Ryman and
+  Rayman, Banastar and Banester): `mergeNodes` joins them into one node,
+  keeping the other spelling in `aliases`.
+- **Communities as traditions.** Without "Unknown" the authors fall into
+  recognisable groups: the Scottish poets (Dunbar, Henryson, Douglas,
+  James I), Chaucer with Gower, Lydgate's circle, devotional writers
+  around Richard Rolle, and the alchemists (George Ripley, Thomas
+  Norton, Geber). Lydgate and Chaucer have the highest betweenness: the
+  manuscripts that anthologise them join otherwise separate traditions.
+
+**Variations.** `findDuplicates()` suggests other variant spellings to
+check before merging.
 
 # Capstone
 

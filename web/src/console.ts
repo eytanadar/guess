@@ -1197,6 +1197,18 @@ export class Console {
     this.append(d);
   }
 
+  /** A block in the output for an inline chart (chart >> inline); the same id
+   *  (a live chart recomputing) reuses its block. */
+  chartBlock(id: string): HTMLElement {
+    const old = [...this.out.querySelectorAll<HTMLElement>(".inline-chart")].find((d) => d.dataset.chart === id);
+    if (old) return old;
+    const d = el("div", "result inline-chart");
+    d.dataset.chart = id;
+    if (this.graph) d.dataset.gid = String(this.graph.gid);
+    this.append(d);
+    return d;
+  }
+
   private graph: { gid: number; name: string } | null = null;
   private graphNames = new Map<number, string>();
 

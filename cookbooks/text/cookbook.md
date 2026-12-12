@@ -82,7 +82,7 @@ they cluster.
 ```python
 makeFromText("scandal-in-bohemia.txt", maxTerms=50, minCount=4,
              stopwords=["cried", "come", "came", "asked", "looked", "know", "see"])
-remove(weight < 2)
+remove(weight < 2);
 louvainClusters()
 colorize(louvain_class)
 resize(count, 6, 30)
@@ -321,9 +321,9 @@ keeps (word sense induction; Biemann 2006).
 ```python
 makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
 context = hand.neighbors()
-remove([n for n in g.nodes if n not in context])
-remove(weight < 2)
-removeDisconnected()
+remove([n for n in g.nodes if n not in context]);
+remove(weight < 2);
+removeDisconnected();
 chineseWhispersClusters()
 for grp in groupBy(cw_class)[:4]:
     print([n.name for n in grp][:8])
@@ -355,7 +355,7 @@ Run it on a few thresholds before trusting a split.
 
 ```python
 makeFromGDF("vis-papers.gdf")
-removeDisconnected()
+removeDisconnected();
 for n in sortBy(indegree)[-5:]: print(n.indegree, n.cites, n.label, n.title[:50])
 for n in sortBy(pagerank)[-5:]: print(round(n.pagerank, 3), n.label, n.title[:50])
 ```
@@ -531,7 +531,7 @@ which most of its citation paths run.
 
 ```python
 makeFromGDF("vis-papers.gdf")
-removeDisconnected()
+removeDisconnected();
 mp = mainPath()
 showOnly(mp)
 scatterLayout(year, generation)
@@ -573,8 +573,8 @@ path looks odd.
 
 ```python
 makeFromGDF("vis-papers.gdf")
-removeDisconnected()
-leidenClusters()
+removeDisconnected();
+leidenClusters() >> table
 kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")
 for grp in groupBy(leiden_class)[:6]:
     best = enrichment(grp, kw, show=False)[0]
@@ -596,7 +596,7 @@ network as it stood at a few dates and follow them from one to the next:
 
 ```python
 makeFromGDF("vis-papers.gdf")
-removeDisconnected()
+removeDisconnected();
 for yr in [2024, 2010, 2000]:             # the latest first: each step removes later papers
     remove(year > yr)
     removeDisconnected()
@@ -641,7 +641,7 @@ crowded = [n for n in g.nodes if n.kind == "paper" and n.degree >= 20]
 len(crowded)
 for p in crowded: remove(p)
 project(kind, "author")
-removeDisconnected()
+removeDisconnected();
 for n in sortBy(affiliations)[-5:]: print(n.label, n.affiliations, n.degree)
 ```
 
@@ -664,10 +664,10 @@ both problems.
 ```python
 makeFromTwoMode("vis-paper-keywords.csv", "paper", "keyword")
 project(kind, "keyword", method="jaccard")
-remove(affiliations < 8)
-remove(weight < 0.05)
+remove(affiliations < 8);
+remove(weight < 0.05);
 showOnly(giantComponent())
-louvainClusters()
+louvainClusters() >> table
 colorize(louvain_class)
 resize(affiliations, 12, 60)
 labelBy(label)
@@ -701,7 +701,7 @@ whether or not they cite each other.
 ```python
 makeFromSimilarity("vis-paper-keywords.csv", features="keyword", values="score", count=4)
 makeFromCSV("vis-papers-nodes.csv")
-leidenClusters()
+leidenClusters() >> table
 kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")
 for grp in groupBy(leiden_class)[:5]:
     print(len(grp), enrichment(grp, kw, show=False)[0]["set"])
@@ -934,8 +934,8 @@ by scene instead.
 
 ```python
 makeFromGDF("vis-papers.gdf")
-removeDisconnected()
-leidenClusters()
+removeDisconnected();
+leidenClusters() >> table
 mp = mainPath()
 addNodeField("decade", INTEGER, 0)
 kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")

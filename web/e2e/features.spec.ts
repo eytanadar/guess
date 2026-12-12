@@ -1515,9 +1515,9 @@ test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges o
   expect(await lastError(page)).toBeNull();
 });
 
-test("Analyze has the same kind of dialog for clusterings, grouped by family", async ({ page }) => {
+test("Best → Communities has the same kind of dialog, grouped by family", async ({ page }) => {
   await boot(page);
-  await menu(page, "Analyze", "Pick the best clustering");
+  await menu(page, "Best", "Communities");
   const dlg = page.locator("dialog.pick-fields");
   await expect(dlg.locator("legend")).toHaveText(["Modularity", "Flow and spreading", "Other"]);
   await expect(dlg.locator('input[data-field="louvainClusters()"]')).toBeChecked();
@@ -1530,22 +1530,22 @@ test("Analyze has the same kind of dialog for clusterings, grouped by family", a
   await expect(page.locator(".cell").last().locator("table")).toContainText("modularity", { timeout: 60000 });
 });
 
-test("Pick the best layout asks which layouts to try, then prints their scores as a table", async ({ page }) => {
+test("Best → Layout asks which layouts to try, then prints their scores as a table", async ({ page }) => {
   const errors = await boot(page);
-  await menu(page, "Layout", "Pick the best layout");
+  await menu(page, "Best", "Layout");
   const dlg = page.locator("dialog.pick-fields");
   await expect(dlg.locator('input[data-field="kkLayout()"]')).toBeChecked();          // the defaults are ticked
   await expect(dlg.locator('input[data-field="spectralLayout()"]')).not.toBeChecked();
   await dlg.getByRole("button", { name: "Cancel" }).click();                          // cancelling runs nothing
   await expect(dlg).toHaveCount(0);
   // the defaults as they are: plain bestLayout()
-  await menu(page, "Layout", "Pick the best layout");
+  await menu(page, "Best", "Layout");
   await page.locator("dialog.pick-fields").getByRole("button", { name: "Try them" }).click();
   const cell = page.locator(".cell").last();
   await expect(cell).toContainText("bestLayout()");
   await expect(cell.locator("table")).toContainText("crossings", { timeout: 60000 });
   // a choice of one's own: the list goes into the command
-  await menu(page, "Layout", "Pick the best layout");
+  await menu(page, "Best", "Layout");
   await page.locator("dialog.pick-fields").getByRole("button", { name: "Select none" }).click();
   await page.locator('dialog.pick-fields input[data-field="spectralLayout()"]').check();
   await page.locator('dialog.pick-fields input[data-field="circleLayout()"]').check();
@@ -2441,4 +2441,23 @@ test("sideBySide marks what changed; a trajectory line picks out its node", asyn
   await hit.dispatchEvent("mouseenter");
   await expect(page.locator(".chart polyline.hot")).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test("plotSizes and plotDistrib draw horizontal bars, still linked to the graph", async ({ page }) => {
+  await boot(page);
+  await run(page, "plotSizes(dept, horizontal=true)");
+  const panel = page.locator(".panel", { has: page.locator("header", { hasText: "dept group sizes" }) });
+  const bars = panel.locator("rect.mark");
+  await expect(bars.first()).toBeVisible();
+  const n = await bars.count();
+  const boxes = await Promise.all([0, 1].map((i) => bars.nth(i).boundingBox()));
+  expect(boxes[0]!.width).toBeGreaterThan(boxes[0]!.height);         // across, not up
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y);                   // one row under another
+  expect(boxes[0]!.width).toBeGreaterThanOrEqual(boxes[1]!.width);    // largest first
+  await bars.first().hover();
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size as number)).toBeGreaterThan(0);
+  expect(n).toBeGreaterThan(5);
+  await run(page, "plotDistrib(degree, horizontal=true)");
+  await expect(page.locator(".panel", { has: page.locator("header", { hasText: "Distribution of degree" }) }).locator("rect.mark").first()).toBeVisible();
+  expect(await lastError(page)).toBeNull();
 });

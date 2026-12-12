@@ -256,7 +256,7 @@ of kept edges around the first case. So outbreak sizes can be read off
 
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
-percolation(bond=True, trials=20)        # largest cluster against the share of edges kept
+percolation(bond=True, trials=20);       # largest cluster against the share of edges kept
 for b in [0.01, 0.02, 0.03, 0.05]:
     T = 1 - (1 - b) ** 5
     sz = outbreaks(200, beta=b, duration=5, show=False)

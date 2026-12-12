@@ -173,6 +173,7 @@ EXAMPLES = [
         ("Where flows go: Rihll and Wilson's model", "interactionModel(\"retail\", alpha=1.05, beta=0.1)\ncolorize(terminal)\nresize(W, 5, 40)", "gravity retail radiation spatial interaction centres terminal archaeology"),
         ("Similar assemblages (Brainerd-Robinson)", "makeFromSimilarity(\"counts.csv\", threshold=0.65, method=\"brainerd-robinson\")", "ceramics assemblage similarity archaeology brainerd robinson"),
         ("How much can a measure be trusted if data are missing", "missingData(betweenness)", "uncertainty missing nodes edges sampling robustness rank correlation archaeology"),
+        ("Kinship: a genealogy as a P-graph, and its kinship core", "makeFromGenealogy(\"people.csv\", spouse=\"spouse\")", "genealogy kinship family marriage pedigree endogamy p-graph history"),
         ("Read a file from the web", "makeFromCSV(download(\"https://.../edges.csv\"))", "download fetch url github csv remote"),
         ("Backbone", "showOnly(spanningTree(maximum=True))", "spanning tree skeleton"),
         ("Brokers", "sortBy(constraint)[:5]", "structural holes burt effective size"),

@@ -229,7 +229,7 @@ for i, p in enumerate(plants):
     for j, b in enumerate(bees):
         if rng.random() < min(1, 0.08 * ap[i] * ab[j]):
             addEdge(p, b)
-removeDisconnected()
+removeDisconnected();
 bipartiteLayout(kind)
 nestedness(kind, rows="plant")
 rewire(keep=kind)
@@ -309,7 +309,7 @@ for i, p in enumerate(plants):
     for j, b in enumerate(bees):
         if rng.random() < min(1, 0.08 * ap[i] * ab[j]):
             addEdge(p, b).weight = 1 + int(rng.expovariate(0.2) * ap[i])
-removeDisconnected()
+removeDisconnected();
 bipartiteLayout(kind)
 stats = twoModeStats(kind, rows="plant", weight=weight)
 twoModeCentrality(kind, "betweenness")
@@ -366,7 +366,7 @@ for i, p in enumerate(plants):
     for j, b in enumerate(bees):
         if rng.random() < min(1, 0.08 * ap[i] * ab[j]):
             addEdge(p, b).weight = 1 + int(rng.expovariate(0.2) * ap[i])
-removeDisconnected()
+removeDisconnected();
 mods = twoModeClusters(kind, weight=weight)      # LPAwb+
 colorize(twomode_class)
 bipartiteLayout(kind)

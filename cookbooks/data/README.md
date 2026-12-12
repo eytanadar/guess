@@ -112,3 +112,8 @@ Regenerate with `make_sports.py` (downloads about 80 MB from figshare).
 
 No data files. The recipes read the online companion to T. Brughmans and M. A. Peeples, *Archaeological Network Science* (Cambridge University Press, 2023), at run time with `download()` from its repository (github.com/mpeeples2008/ArchNetSci, `data/`). The companion is licensed CC BY-NC-ND 4.0, so its files are not copied here; cite the book and the original sources named in each recipe (de Soto and Carreras 2021; Peeples 2011, 2018; Mills et al. 2013; Rawat et al. 2020; Keay and Earl 2011, Brughmans et al. 2014; Rihll and Wilson 1987; Brughmans and Peeples 2017). The companion jitters site locations by up to 10 km.
 
+## History (in the archaeology volume)
+
+- `bacon_ties.csv`, `bacon_people.csv`: Francis Bacon's network out to two steps (935 people, 2,717 ties, with each tie's confidence and years) from *Six Degrees of Francis Bacon*, http://www.sixdegreesoffrancisbacon.com/ (C. Warren, D. Shore, J. Otis et al.), downloaded 12 December 2026 and converted from the site's JSON export to CSV. Licensed CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/); these derived files carry the same licence.
+- The Charles II genealogy is queried from Wikidata (CC0) when the recipe runs; the Bologna inquisition data are read from Zenodo (record 13935366, CC BY 4.0).
+

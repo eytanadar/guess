@@ -344,6 +344,18 @@ test("Altair charts show in the dock and link to the graph", async ({ page }) =>
   expect(await lastError(page)).toBeNull();
 });
 
+test("chart >> inline draws an Altair chart in the console, linked to the graph", async ({ page }) => {
+  test.setTimeout(180_000);
+  await boot(page);
+  await run(page, "alt.Chart(nodeData('dept')).mark_bar().encode(x='dept', y='count()') >> inline");
+  const bars = page.locator(".console-out .inline-chart svg .mark-rect path");
+  await expect(bars.first()).toBeVisible({ timeout: 90_000 });
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".panel .vega-body")).toHaveCount(0);     // not in the dock
+  await bars.first().hover({ force: true });
+  await expect.poll(() => hlCount(page)).toBeGreaterThan(1);
+});
+
 test("a live chart recomputes after changes", async ({ page }) => {
   await boot(page);
   await run(page, "plotSizes(dept)");

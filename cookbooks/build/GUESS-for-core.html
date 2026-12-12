@@ -481,7 +481,7 @@ fragments. <strong>You want</strong> to analyse the connected core.</p>
 <code>removeDisconnected</code></p>
 </div>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;friends.csv&quot;</span>)<span class="op">;</span> makeFromCSV(<span class="st">&quot;friends-nodes.csv&quot;</span>)<span class="op">;</span> simplify()</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>removeDisconnected()                <span class="co"># ivy, who has no ties</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>removeDisconnected()<span class="op">;</span>               <span class="co"># ivy, who has no ties</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>showOnly(giantComponent())          <span class="co"># hide gus and hal&#39;s pair</span></span></code></pre></div>
 <p><strong>How it works.</strong> <code>removeDisconnected()</code>
 deletes nodes with no edges and returns them.
@@ -549,7 +549,7 @@ nodes or edges that match.</p>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>dept4 <span class="op">=</span> (dept <span class="op">==</span> <span class="st">&quot;dept4&quot;</span>)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>busy <span class="op">=</span> (freq <span class="op">&gt;</span> <span class="dv">100</span>)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>dept.find(<span class="st">&quot;dept9&quot;</span>)                 <span class="co"># the same as dept == &quot;dept9&quot;</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>(dept like <span class="st">&quot;dept1%&quot;</span>)               <span class="co"># SQL patterns: % any run, _ one character</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>(dept like <span class="st">&quot;dept1%&quot;</span>) <span class="op">&gt;&gt;</span> table      <span class="co"># SQL patterns: % any run, _ one character</span></span>
 <span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(dept4), <span class="bu">len</span>(busy)</span></code></pre></div>
 <p><strong>How it works.</strong> In GUESS, comparing a field with a
 value doesn’t give <code>True</code>/<code>False</code>; it gives the
@@ -976,7 +976,7 @@ the network has well-separated groups at all, and how big they are.
 (the share of a group’s ties that leave it) of any group found by random
 walks from 50 random seeds:</p>
 <div class="sourceCode" id="cb30"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>ncpPlot()</span></code></pre></div>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>ncpPlot()<span class="op">;</span></span></code></pre></div>
 <p>In GUESS’s example organisation the curve falls from 0.46 at 3 people
 to 0.037 at 20, and its minimum is 0.014 at 32 people, 30 of them from
 one department. Larger groups are no better separated (0.043 at 100). In
@@ -995,10 +995,10 @@ Test a model of positions (generalized blockmodeling)</em></a> and <a href="GUES
 Find protein complexes with MCODE and MCL</em></a>.</p>
 <h2 data-number="6.4" id="compare-two-groupings-intermediate"><span class="header-section-number">6.4</span> Compare two groupings <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb31"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>compareClusters(louvain_class, dept)               <span class="co"># 0 = unrelated, 1 = identical</span></span>
 <span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>compareClusters(louvain_class, dept, method<span class="op">=</span><span class="st">&quot;ari&quot;</span>)</span>
-<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>mixingMatrix(dept)</span></code></pre></div>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>mixingMatrix(dept) <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <code>compareClusters</code> gives
 normalized mutual information (or the adjusted Rand index) between two
 partitions, such as found communities and a known attribute.
@@ -1007,7 +1007,7 @@ values, which shows <em>which</em> groups mix.</p>
 <p>To test a method where the right answer is known, run it on a
 benchmark network with planted communities:</p>
 <div class="sourceCode" id="cb32"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>makeLFR(<span class="dv">250</span>, mu<span class="op">=</span><span class="fl">0.3</span>, seed<span class="op">=</span><span class="dv">1</span>)              <span class="co"># 30% of each node&#39;s edges leave its community</span></span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>compareClusters(louvain_class, community) <span class="co"># near 1 for small mu; falls as mu grows</span></span></code></pre></div>
 <p><code>makeLFR</code> gives the planted groups in the field
 <code>community</code>. Every method finds them when <code>mu</code> is
@@ -1107,7 +1107,7 @@ Does the field densify?</em></a>.</p>
 <h2 data-number="6.7" id="collapse-groups-into-single-nodes-intermediate"><span class="header-section-number">6.7</span> Collapse groups into single
 nodes <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb35"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>collapseBy(dept)</span></code></pre></div>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>collapseBy(dept)<span class="op">;</span></span></code></pre></div>
 <p><strong>How it works.</strong> Each department becomes one meta-node,
 with edges summarising the ties between departments.
 <code>expand(node)</code> or <code>expandAll()</code> opens them again.
@@ -1271,7 +1271,7 @@ then reveals more of them).</p>
 hairball <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb43"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;lesmis.gdf&quot;</span>)</span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>forceAtlas2Layout()</span>
-<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>louvainClusters()<span class="op">;</span> colorize(louvain_class)</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table<span class="op">;</span> colorize(louvain_class)</span>
 <span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grp <span class="kw">in</span> groupBy(louvain_class): encircle(grp, <span class="st">&quot;hull&quot;</span>)</span>
 <span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>bundleEdges()</span></code></pre></div>
 <p><strong>How it works.</strong> <code>encircle(set, &quot;hull&quot;)</code>
@@ -1283,8 +1283,8 @@ gathers edges that run in the same direction into bundles (MINGLE).
 <h2 data-number="8.4" id="simplify-a-hairball-with-motifs-intermediate"><span class="header-section-number">8.4</span> Simplify a hairball with motifs
 <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb44"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>findMotifs(<span class="st">&quot;fan&quot;</span>, <span class="dv">3</span>)</span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>collapseMotifs(<span class="st">&quot;fan&quot;</span>, <span class="dv">3</span>)</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>findMotifs(<span class="st">&quot;fan&quot;</span>, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table</span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>collapseMotifs(<span class="st">&quot;fan&quot;</span>, <span class="dv">3</span>)<span class="op">;</span></span>
 <span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(g.nodes)</span></code></pre></div>
 <p><strong>How it works.</strong> Big drawings are cluttered by small
 repeated shapes: <em>fans</em> (several leaves hanging off one node),
@@ -1311,7 +1311,7 @@ states <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb45"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
 <span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
 <span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;before&quot;</span>)</span>
-<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>remove(m1)                        <span class="co"># what if the instructor leaves?</span></span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>remove(m1)<span class="op">;</span>                       <span class="co"># what if the instructor leaves?</span></span>
 <span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>colorize(component)</span>
 <span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;after&quot;</span>)</span>
 <span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a>morph(<span class="st">&quot;before&quot;</span>, <span class="dv">1500</span>)</span></code></pre></div>
@@ -1368,7 +1368,7 @@ Name the research fronts</em></a>.</p>
 <span id="cb48-5"><a href="#cb48-5" aria-hidden="true" tabindex="-1"></a>layoutStates(stability<span class="op">=</span><span class="fl">0.6</span>)                 <span class="co"># one steady layout for the sequence</span></span>
 <span id="cb48-6"><a href="#cb48-6" aria-hidden="true" tabindex="-1"></a>stateGallery()                              <span class="co"># the states as a film strip</span></span>
 <span id="cb48-7"><a href="#cb48-7" aria-hidden="true" tabindex="-1"></a>clusterStates()                             <span class="co"># communities in each state</span></span>
-<span id="cb48-8"><a href="#cb48-8" aria-hidden="true" tabindex="-1"></a>trackCommunities(leiden_class, show<span class="op">=</span>false)  <span class="co"># the same id for the same community</span></span>
+<span id="cb48-8"><a href="#cb48-8" aria-hidden="true" tabindex="-1"></a>trackCommunities(leiden_class, show<span class="op">=</span>false) <span class="op">&gt;&gt;</span> table  <span class="co"># the same id for the same community</span></span>
 <span id="cb48-9"><a href="#cb48-9" aria-hidden="true" tabindex="-1"></a>colorize(community_track)</span>
 <span id="cb48-10"><a href="#cb48-10" aria-hidden="true" tabindex="-1"></a>plotFlow(community_track)                   <span class="co"># how they split and merge</span></span>
 <span id="cb48-11"><a href="#cb48-11" aria-hidden="true" tabindex="-1"></a>plotTrajectory(sortBy(degree)[<span class="op">-</span><span class="dv">3</span>:])         <span class="co"># the three hubs, state by state</span></span></code></pre></div>

@@ -214,7 +214,7 @@ group does.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-leidenClusters()
+leidenClusters() >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
 r = enrichment(leiden_class == 0, go, count=5)
@@ -243,7 +243,7 @@ shows them.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-leidenClusters()
+leidenClusters() >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
 for grp in groupBy(leiden_class):
@@ -274,7 +274,7 @@ Cytoscape users do with MCODE or MCL.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-mcodeClusters()
+mcodeClusters() >> table
 colorize(mcode_class)
 (mcode_class == 0).labelvisible = true
 [(c, len(mcode_class == c), sorted({n.module for n in (mcode_class == c)})) for c in range(4)]
@@ -294,7 +294,7 @@ inside clusters. Every protein ends up in exactly one cluster:
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-mclClusters(inflation=2)
+mclClusters(inflation=2) >> table
 compareClusters(mcl_class, module)
 ```
 
@@ -326,7 +326,7 @@ occur far more (or less) often than chance: network motifs.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-motifCensus(size=4, trials=10)
+motifCensus(size=4, trials=10) >> table
 ```
 
 **How it works.** `motifCensus(size=4)` counts every connected pattern of
@@ -351,7 +351,7 @@ a → c):
 
 ```python
 makeFromFile("celegans-neural.gdf")
-motifClusters("M5")
+motifClusters("M5") >> table
 ```
 
 The worm's 1,972 feed-forward loops divide its neurons into groups of 157
@@ -798,7 +798,7 @@ The bundled network stands in for that result here:
 ```python
 makeFromGDF("yeast-modules.gdf")
 subgraph(experiments > 0.5, "physical")
-leidenClusters()
+leidenClusters() >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
 for grp in groupBy(leiden_class)[:5]:

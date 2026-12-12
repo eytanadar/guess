@@ -194,7 +194,7 @@ everything `m` needs, which is what you must ship or mock to test it alone.
 
 ```python
 makeFromGDF("guess-imports.gdf")
-dominatorTree(guess_session)
+dominatorTree(guess_session) >> table
 sorted(set(n.idom for n in g.nodes if n.idom))
 ```
 
@@ -214,8 +214,8 @@ useful when deciding what to load lazily.
 
 ```python
 makeFromGDF("networkx-imports.gdf")
-remove(module == "networkx")
-leidenClusters()
+remove(module == "networkx");
+leidenClusters() >> table
 compareClusters(leiden_class, package)
 colorize(leiden_class)
 ```
@@ -289,7 +289,7 @@ makeFromGDF("networkx-imports.gdf")
 len(feedbackEdges()), len(strongcomponent.distinct)
 root = (module == "networkx")
 root[0].indegree
-remove(root)
+remove(root);
 len(feedbackEdges())
 max(groupBy(strongcomponent), key=len)
 ```

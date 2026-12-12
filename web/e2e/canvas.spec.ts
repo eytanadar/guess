@@ -131,3 +131,22 @@ test("the keyboard zooms, fits, pans, selects all and nudges the selection", asy
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+test("the Center toolbar button fits the graph in view again", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "center()");
+  const view = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return r.tween ? null : r.getView().map((x: number) => Math.round(x * 100) / 100);
+  });
+  await expect.poll(view).not.toBeNull();
+  const fitted = await view();
+  const box = (await page.locator("#graph canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.mouse.wheel(0, -600);                       // zoom in off-centre
+  await expect.poll(view).not.toEqual(fitted);
+  await page.locator("#center-view").click();
+  await expect.poll(view).toEqual(fitted);
+  await expect(page.locator("#center-view .ticon")).toBeVisible();
+  expect(errors).toEqual([]);
+});

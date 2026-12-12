@@ -70,7 +70,7 @@ def install(session):
             raise GuessError(f"field '{f.name}' has no numeric values")
         return elems
 
-    def _list_histogram(values, bins, log, title):
+    def _list_histogram(values, bins, log, title, horizontal=False):
         import math
         vals = [float(v) for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
         if log:
@@ -93,16 +93,17 @@ def install(session):
             counts[pick(v)] += 1
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}", "value": c, "color": 0x4E79A7, "ids": []}
                  for i, c in enumerate(counts)]
-        return emit("bar", str(title or "Histogram"), "value", "count", items, logY=bool(log))
+        return emit("bar", str(title or "Histogram"), "value", "count", items, logY=bool(log), horizontal=bool(horizontal))
 
-    def plotHistogram(field, bins=10, log=False, title=None):
+    def plotHistogram(field, bins=10, log=False, title=None, horizontal=False):
         """Histogram of a numeric field's values in `bins` equal-width bins.
         log=true uses bins of equal width on a log scale (for heavy-tailed
         values such as degree; values <= 0 are left out) and a log count axis.
         A list of numbers works too (eigenvalues, delivery times):
-        plotHistogram([...], 20, title="Eigenvalues")."""
+        plotHistogram([...], 20, title="Eigenvalues"). horizontal=true draws
+        the bars across, one row per bin."""
         if isinstance(field, (list, tuple)) or (hasattr(field, "tolist") and not isinstance(field, Field)):
-            return _list_histogram(list(field.tolist() if hasattr(field, "tolist") else field), bins, log, title)
+            return _list_histogram(list(field.tolist() if hasattr(field, "tolist") else field), bins, log, title, horizontal)
         f = need_field(field)
         elems = _numeric(f)
         if log:
@@ -131,7 +132,8 @@ def install(session):
             return f"({f.name} >= {a!r}) & ({f.name} {'<=' if i == bins - 1 else '<'} {b!r})"
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}",
                   "value": len(b), "color": _color(b), "ids": _ids(b), "q": q(i)} for i, b in enumerate(buckets)]
-        return emit("bar", str(title or f"Histogram of {f.name}"), f.name, f"number of {what(f)}", items, logY=bool(log))
+        return emit("bar", str(title or f"Histogram of {f.name}"), f.name, f"number of {what(f)}", items, logY=bool(log),
+                    horizontal=bool(horizontal))
 
     def _ranges(xrange, yrange):
         out = {}
@@ -415,10 +417,11 @@ def install(session):
                  "color": _color(grp), "ids": _ids(grp), "q": f"{f.name} == {getattr(grp[0], f.name)!r}"}
                 for grp in groups]
 
-    def plotSizes(field):
-        """Bar chart of how many elements share each value of field (largest first)."""
+    def plotSizes(field, horizontal=False):
+        """Bar chart of how many elements share each value of field (largest first).
+        horizontal=true draws a row per value, which leaves room for long names."""
         f = need_field(field)
-        return emit("bar", f"{f.name} group sizes", f.name, f"number of {what(f)}", _sizes(f))
+        return emit("bar", f"{f.name} group sizes", f.name, f"number of {what(f)}", _sizes(f), horizontal=bool(horizontal))
 
     def plotSizesPie(field):
         """Pie chart of how many elements share each value of field."""
@@ -476,14 +479,16 @@ def install(session):
         directed = any(e._directed for e in session.graph._edges_list())
         return emit("chord", f"{f.name} chord diagram", f.name, unit, items, chords=chords, directed=directed)
 
-    def plotDistrib(field, sortField=None, log=False):
+    def plotDistrib(field, sortField=None, log=False, horizontal=False):
         """Each element's value of field, in rank order (or ordered by sortField).
-        log=true draws the values on a log axis."""
+        log=true draws the values on a log axis; horizontal=true draws a row
+        per element, largest at the top."""
         f = need_field(field)
         order = sort_by(f.elements(), need_field(sortField) if sortField is not None else f, descending=True)
         items = [{"label": repr(e), "value": f.get(e) if isinstance(f.get(e), (int, float)) else 0,
                   "color": _color([e]), "ids": _ids([e])} for e in order]
-        return emit("distrib", f"Distribution of {f.name}", f"rank-ordered {what(f)}", f.name, items, logY=bool(log))
+        return emit("distrib", f"Distribution of {f.name}", f"rank-ordered {what(f)}", f.name, items, logY=bool(log),
+                    horizontal=bool(horizontal))
 
 
     def showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None, matrix=None):

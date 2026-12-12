@@ -136,7 +136,7 @@ how far apart two regions are in border crossings.
 
 ```python
 makeFromMap("usa")
-colorGraph()
+colorGraph() >> table
 labelBy(abbrev)
 edgeCrossings()
 ```
@@ -271,7 +271,7 @@ holds 81% of the stations, and a fifth of the region is cut off from it.
 makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
 saveState("open")
-remove(ANC)
+remove(ANC);
 colorize(component)
 g.edges.color = "150,150,150,60"
 len(giantComponent()), len(component.distinct)
@@ -334,9 +334,9 @@ returns (share present, largest piece) pairs and charts them:
 
 ```python
 makeFromFile("power-grid-region.gdf")
-percolation(trials=20)                    # random failures
-percolation("degree")                     # hubs removed first
-percolation(bond=true, trials=20)         # lines fail instead of stations
+percolation(trials=20);                   # random failures
+percolation("degree");                    # hubs removed first
+percolation(bond=true, trials=20);        # lines fail instead of stations
 ```
 
 A region of the Western US power grid (400 stations) loses half its
@@ -354,8 +354,8 @@ preferring the busier:
 
 ```python
 makeGeoPrefAttach(400, 2, 0.1)
-percolation(trials=20)
-percolation("degree")
+percolation(trials=20);
+percolation("degree");
 ```
 
 Its largest piece halves when 21% of nodes fail at random, or 7% are
@@ -382,7 +382,7 @@ make the network harder to break.
 ```python
 makeFromFile("power-grid-region.gdf")
 bestAttack()                              # which attack breaks it fastest?
-dismantle("corehd", reinsert=true)        # fewest stations, with reinsertion
+dismantle("corehd", reinsert=true) >> table  # fewest stations, with reinsertion
 colorize(attack_order)
 ```
 
@@ -420,7 +420,7 @@ more robust to a hub attack:
 
 ```python
 harden(3000)
-robustness(["degree"])
+robustness(["degree"]) >> table
 ```
 
 R, the mean largest-piece share over a degree attack, rises from 0.069 to
@@ -520,7 +520,7 @@ real logistics problems: freight, evacuation, network bandwidth.
 ```python
 makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
-louvainClusters()
+louvainClusters() >> table
 colorize(louvain_class)
 for grp in groupBy(louvain_class)[:6]:
     top = sortBy(grp, degree)[-3:]

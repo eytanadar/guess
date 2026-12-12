@@ -98,3 +98,17 @@ def test_download_saves_the_file_and_returns_its_name(tmp_path, monkeypatch):
     s = _s()
     assert s.run('makeFromCSV(download("https://example.org/data/roads.csv?raw=1"))'), s.rec.of("error")
     assert (tmp_path / "roads.csv").exists() and len(s.graph.edges) == 2
+
+
+def test_genealogy_p_graph_finds_the_cousin_marriage():
+    s = _s()
+    # A&B have C and D; C marries X, D marries Y; their children E and F (first cousins) marry
+    rows = [dict(person="C", father="A", mother="B"), dict(person="D", father="A", mother="B"),
+            dict(person="E", father="C", mother="X"), dict(person="F", father="Y", mother="D"),
+            dict(person="E", spouse="F"), dict(person="Z", father="Q", mother="R")]
+    s.ns["rows"] = rows
+    ev(s, 'makeFromGenealogy(rows, spouse="spouse")')
+    lab = {n.label: n for n in s.graph.nodes}
+    assert set(lab) == {"A & B", "C & X", "D & Y", "E & F", "Q & R", "Z"}
+    assert len(s.graph.edges) == 5   # C, D, E, F and Z each link their parents to their own couple
+    assert {k for k, n in lab.items() if n.core} == {"A & B", "C & X", "D & Y", "E & F"}

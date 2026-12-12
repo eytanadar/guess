@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (333)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (334)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -2050,6 +2050,19 @@ in bytes (a folder's is the total of everything in it). Stops after
 
 Replace the current graph with the contents of a GDF file.
 
+### `makeFromGenealogy(table, person='person', father='father', mother='mother', spouse=None, label=None)`
+
+makeFromGenealogy("people.csv") builds a P-graph (White and Jorion):
+a node for each couple, and an edge for each person, from their
+parents' couple to their own (a single person when no spouse is
+known). The table has a row per person (or per person and spouse)
+with columns person, father and mother; spouse= and label= name
+optional columns. table may also be a list of dicts, such as the rows
+sparql() returns. Cycles in a P-graph are marriages between relatives
+or children of the same ancestors through two lines: the largest
+bicomponent, its "kinship core", is in node field core, and the
+printout gives the share of couples in it (structural endogamy).
+
 ### `makeFromGEXF(filename)`
 
 Replace the current graph with a GEXF file (Gephi's format): attributes,
@@ -3360,12 +3373,13 @@ item sets, so very large cores need higher minimums.
 Repeatedly replace degree-2 nodes by an edge between their neighbours.
 Returns [removed, added].
 
-### `showChart(chart, title=None)`
+### `showChart(chart, title=None, inline=False)`
 
 showChart(chart, title=None) shows an Altair chart in the dock (a cell
 whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
-interval selections (brushes) select what they cover.
+interval selections (brushes) select what they cover. inline=true
+draws it in the console under the cell instead (as chart >> inline).
 
 ### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side='right')`
 
@@ -5319,12 +5333,14 @@ each drifts straight back towards its centre until it nearly touches
 something, so no big empty space is left. pullComponents() turns it on
 again.
 
-### `radialLayout(node, edges=None)`
+### `radialLayout(node, edges=None, direction='out')`
 
 radialLayout(node) lays the graph out as a radial tree around node
 (placed at 0,0), following a breadth-first spanning tree (Eades'
 radial drawing). Nodes not reachable from it stay put.
 radialLayout(node, edges) restricts the tree to the given edges.
+Directed edges are followed outwards; direction="in" follows them
+backwards (everything that leads to node), "both" ignores direction.
 
 ### `randomLayout(width=None, height=None)`
 
@@ -6903,10 +6919,11 @@ into "(other)"; count=0 shows them all. With directed edges each
 ribbon fades from its main source to its target, as that study's
 experts preferred.
 
-### `plotDistrib(field, sortField=None, log=False)`
+### `plotDistrib(field, sortField=None, log=False, horizontal=False)`
 
 Each element's value of field, in rank order (or ordered by sortField).
-log=true draws the values on a log axis.
+log=true draws the values on a log axis; horizontal=true draws a row
+per element, largest at the top.
 
 ### `plotFrequency(field, log=False, cumulative=False, fit=False, kmin=None, shift=0)`
 
@@ -6920,13 +6937,14 @@ elements with that value. fit=true adds a power law fitted by maximum
 likelihood (fitPowerLaw; kmin= fixes where it starts, shift= fits k + shift)
 as a dashed line.
 
-### `plotHistogram(field, bins=10, log=False, title=None)`
+### `plotHistogram(field, bins=10, log=False, title=None, horizontal=False)`
 
 Histogram of a numeric field's values in `bins` equal-width bins.
 log=true uses bins of equal width on a log scale (for heavy-tailed
 values such as degree; values <= 0 are left out) and a log count axis.
 A list of numbers works too (eigenvalues, delivery times):
-plotHistogram([...], 20, title="Eigenvalues").
+plotHistogram([...], 20, title="Eigenvalues"). horizontal=true draws
+the bars across, one row per bin.
 
 ### `plotLine(data, title='Chart', xlabel='x', ylabel='y', log=False, logX=None, logY=None, dots=False, xrange=None, yrange=None, dashed=None, highlight=None, palette=None, links=None)`
 
@@ -6960,9 +6978,10 @@ are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
 e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. A chart with the same
 title replaces the last one.
 
-### `plotSizes(field)`
+### `plotSizes(field, horizontal=False)`
 
 Bar chart of how many elements share each value of field (largest first).
+horizontal=true draws a row per value, which leaves room for long names.
 
 ### `plotSizesPie(field)`
 
@@ -7968,6 +7987,12 @@ makeFromSimilarity("counts.csv", threshold=0.65, method="brainerd-robinson")
 
 ```python
 missingData(betweenness)
+```
+
+**Kinship: a genealogy as a P-graph, and its kinship core**
+
+```python
+makeFromGenealogy("people.csv", spouse="spouse")
 ```
 
 **Read a file from the web**

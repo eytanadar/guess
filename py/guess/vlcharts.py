@@ -217,11 +217,12 @@ def install(session):
         d._remake = make
         return d
 
-    def showChart(chart, title=None):
+    def showChart(chart, title=None, inline=False):
         """showChart(chart, title=None) shows an Altair chart in the dock (a cell
         whose value is a chart does this by itself). Hovering a mark highlights
         its nodes, clicking selects them, right-click opens the element menu;
-        interval selections (brushes) select what they cover."""
+        interval selections (brushes) select what they cover. inline=true
+        draws it in the console under the cell instead (as chart >> inline)."""
         if not is_altair(chart):
             raise GuessError("showChart needs an Altair chart (alt.Chart(...))")
         import altair as alt
@@ -241,10 +242,10 @@ def install(session):
             title = t if isinstance(t, str) else (t.get("text") if isinstance(t, dict) else None) or _auto_title(spec)
             if isinstance(title, list):
                 title = " ".join(map(str, title))
-        emit(spec, title)
+        emit(spec, title, inline)
         return None
 
-    def emit(spec, title):
+    def emit(spec, title, inline=False):
         """Send a Vega or Vega-Lite spec to the dock (a live chart keeps its panel)."""
         g = session.graph
         cell = session.running_cell
@@ -255,8 +256,11 @@ def install(session):
             # the same cell re-run (Run again, a watched cell) updates its chart in place
             cid = f"vega:{cell}:{session.chart_seq}" if cell is not None else f"vega:x{count[0]}"
             session.chart_seq += 1
-        session.chart_out({"type": "vega", "id": cid, "title": str(title), "spec": spec, "cell": cell,
-                      "fields": {"n": list(g.node_schema), "e": list(g.edge_schema)}})
+        msg = {"type": "vega", "id": cid, "title": str(title), "spec": spec, "cell": cell,
+               "fields": {"n": list(g.node_schema), "e": list(g.edge_schema)}}
+        if inline:
+            msg["inline"] = True
+        session.chart_out(msg)
 
     def wordCloud(field, count=80, stopwords=None, minLength=3):
         """wordCloud(field) shows the most frequent words in a text field as a

@@ -773,7 +773,7 @@ def _circular_constrained(snap, graph, center, field, ox, oy):
     return P
 
 
-def _radial_positions(snap, graph, center, valid_edges=None):
+def _radial_positions(snap, graph, center, valid_edges=None, direction="out"):
     """Port of Radial (Eades, "Drawing Free Trees"): BFS tree around center."""
     P = snap.pos.copy()
     sizes = snap.size
@@ -788,8 +788,8 @@ def _radial_positions(snap, graph, center, valid_edges=None):
         for v in frontier:
             kids = children.setdefault(v._id, [])
             for e in v._inc.values():
-                if e._directed and e._n1 is not v:
-                    continue  # getOutEdges
+                if e._directed and direction != "both" and (e._n1 is v) != (direction == "out"):
+                    continue  # getOutEdges (direction="in": incoming edges)
                 if valid_edges is not None and e._id not in valid_edges:
                     continue
                 o = e.opposite(v)
@@ -2945,17 +2945,21 @@ def install(session):
                       beta=0.85 if bundle is True else min(max(float(bundle or 0), 0.0), 1.0))
 
     @cmd
-    def radialLayout(node, edges=None):
+    def radialLayout(node, edges=None, direction="out"):
         """radialLayout(node) lays the graph out as a radial tree around node
         (placed at 0,0), following a breadth-first spanning tree (Eades'
         radial drawing). Nodes not reachable from it stay put.
-        radialLayout(node, edges) restricts the tree to the given edges."""
+        radialLayout(node, edges) restricts the tree to the given edges.
+        Directed edges are followed outwards; direction="in" follows them
+        backwards (everything that leads to node), "both" ignores direction."""
+        if direction not in ("out", "in", "both"):
+            raise GuessError('radialLayout: direction is "out", "in" or "both"')
         c = _node_arg(g, node, "node")
         valid = None
         if edges is not None:
             valid = {e._id for e in elements_of(edges) if isinstance(e, Edge)}
         s = lay.snap()
-        lay.apply(s, _radial_positions(s, g, c, valid))
+        lay.apply(s, _radial_positions(s, g, c, valid, direction))
 
     @cmd
     def frLayout(width=None, height=None, continuous=False):

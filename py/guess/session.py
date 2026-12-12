@@ -1354,7 +1354,7 @@ class Session:
         self.ns["_"] = value
         from .vlcharts import is_altair
         if is_altair(value):
-            self.system["showChart"][0](value)
+            self.system["showChart"][0](value, inline=getattr(fmt, "name", None) == "inline")
             return
         shown = _name_links(value, self.graph) if fmt is None else value
         self.emit({"type": "out", "segs": [render(self, shown, origin=origin, fmt=fmt)], "gid": self.graph_gen})

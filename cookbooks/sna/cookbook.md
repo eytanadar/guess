@@ -310,7 +310,7 @@ are distributed alike.
 
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
-fitDistribution(degree)
+fitDistribution(degree) >> table
 ksTest(degree, grade == 4, nodes=grade == 1)
 ```
 
@@ -554,7 +554,7 @@ makeFromGDF("karate.gdf")
 frLayout()
 colorBy(coreness, lightgray, red)
 [sorted(n.label for n in c) for c in largestCliques()]
-cohesiveBlocks()
+cohesiveBlocks() >> table
 ```
 
 **How it works.** A *clique* is a group where everyone is tied to everyone:
@@ -763,7 +763,7 @@ sweep from 50 random seeds and charts, for every group size, the lowest
 conductance found (the *network community profile*, Leskovec et al.):
 
 ```python
-ncpPlot()
+ncpPlot();
 ```
 
 In the club the curve bottoms out at 17 members (conductance 0.128): the
@@ -1244,7 +1244,7 @@ pretend ties are independent observations.
 
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
-blockDensity(grade, permutations=200)
+blockDensity(grade, permutations=200) >> table
 joinCounts(role, permutations=200)
 autocorrelation(grade, permutations=200)
 nodeAnova(degree, grade, permutations=200)
@@ -1642,7 +1642,7 @@ chance.
 
 ```python
 makeFromGDF("southern-women.gdf")
-internalLinks(kind, "woman")           # 55 of the 89 attendances aren't needed by the projection
+internalLinks(kind, "woman") >> table  # 55 of the 89 attendances aren't needed by the projection
 project(kind, "woman", backbone="hypergeometric")
 frLayout()
 labelBy(name)
@@ -1754,7 +1754,7 @@ then use it: `bipartiteLayout(side)`, `project(side, 1)`,
 `twoModeStats(side)`.
 
 ```python
-remove(bad)
+remove(bad);
 isBipartite()
 twoColor()
 bipartiteLayout(side)
@@ -1829,7 +1829,7 @@ which knowledge".
 
 ```python
 makeSample("org")
-metaNetwork()
+metaNetwork() >> table
 metaStyle()
 metaLayout()
 M, agents, tasks = metaMatrix("agent", "task")
@@ -1875,10 +1875,10 @@ whose departure would take something no one else has.
 makeSample("org")
 workload()
 exclusivity()
-keyEntities(3)
+keyEntities(3) >> table
 saveState("before")
 removeNode(Gus)
-keyEntities(3, compare="before")
+keyEntities(3, compare="before") >> table
 ```
 
 **How it works.** `workload()` stores, for each person, the share of all
@@ -1920,10 +1920,10 @@ training would fix.
 
 ```python
 makeSample("org")
-congruence()
+congruence() >> table
 taskCompletion()
-potentialErrors()
-situationAwareness()
+potentialErrors() >> table
+situationAwareness() >> table
 ```
 
 **How it works.** `congruence()` compares what tasks need with what their
@@ -1951,7 +1951,7 @@ the course hours:
 ```python
 addTwoMode("org-training.csv", "person", "skill", classes=("agent", "knowledge"), weight="hours", relation="training")
 taskCompletion()
-congruence()
+congruence() >> table
 ```
 
 `addTwoMode` adds one tie per row; a name that matches a node of that
@@ -2441,7 +2441,7 @@ in-laws weren't in-laws of each other. Now remove them and see what's left:
 
 ```python
 saveState("with")
-remove(Medici)
+remove(Medici);
 colorize(component)
 graphStats()
 ```
@@ -2462,7 +2462,7 @@ is where coordination happens, or fails.
 ```python
 makeFromGDF("sample.gdf")
 colorize(dept)
-louvainClusters()
+louvainClusters() >> table
 compareClusters(louvain_class, dept)
 mixingMatrix(dept, show=False)["dept4"]
 ```

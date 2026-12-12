@@ -104,8 +104,10 @@ The window has three parts:
   command you run becomes a numbered cell above it, followed by its output.
   You can drag the divider between the graph and the console. On a narrow
   screen the console moves below the graph.
-- **The menu bar** (top): *File*, *Edit*, *View*, *Layout*, *Analyze* and
-  *Help*. Longer menus group their items in submenus (▸): hover over one, or
+- **The menu bar** (top): *File*, *Edit*, *View*, *Best*, *Layout*,
+  *Analyze* and *Help*. *Best* is a quick start: each item compares several
+  layouts, clusterings, backbones, link predictors, models or attacks on
+  your graph and keeps the best. Longer menus group their items in submenus (▸): hover over one, or
   use the arrow keys. Some items, such as *File → Open from the web →
   Wikipedia links…*, put a command in the code cell for you to edit and run.
   Then come the click tools (*Select*, *Lens*, *Path*, *Heat*, *Paint*,
@@ -1139,8 +1141,8 @@ communities, `ciseLayout(louvain_class)` puts each on its own circle.
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
 screen. `bestLayout()` tries several layouts from the current positions,
 measures each, keeps the best and prints a table of all of them. From the
-menu, *Layout → Pick the best layout…* first asks which layouts to try: the
-usual seven are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
+menu, *Best → Layout…* first asks which layouts to try: the
+usual five are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
 DrL and others) can be added. Every layout tried is kept: click its name in the table (or
 type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 
@@ -1172,7 +1174,7 @@ and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries one quick layout from each
 family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
-first). Layout → Pick the best layout… offers the rest, grouped by family,
+first). Best → Layout… offers the rest, grouped by family,
 and Analyze has the same kind of dialog for `bestClusters`, `bestBackbone`,
 `bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
 centres. With labels showing, `bestLayout` measures `labelClutter` with every
@@ -2049,7 +2051,16 @@ Charts sit in a column beside the graph. Drag its left edge to make it wider
 (or narrower) when a chart doesn't fit; the width is remembered.
 
 `showChart(chart, title)` shows a chart from inside a script or function.
-Running the same cell again redraws its chart in place. Altair charts can be
+Running the same cell again redraws its chart in place.
+
+To keep an Altair chart with the code that made it, draw it in the console
+instead of the dock: `chart >> inline`, or `showChart(chart, inline=true)`.
+It is linked to the graph in the same way.
+
+```python
+alt.Chart(nodeData("dept")).mark_bar().encode(x="dept", y="count()") >> inline
+```
+ Altair charts can be
 live too: their `nodeData` and `edgeData` rows are rebuilt from the graph
 each time. The *…* menu on a chart saves it as SVG or
 PNG. Data frames work too (`import pandas`), but only `nodeData` and

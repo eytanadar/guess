@@ -106,7 +106,7 @@ inside one module and which link several.
 
 ```python
 makeFromFile("human-connectome.gdf")
-louvainClusters()
+louvainClusters() >> table
 colorize(louvain_class)
 print(compareClusters(louvain_class, lobe))
 moduleRoles(louvain_class)

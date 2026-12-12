@@ -190,7 +190,7 @@ _WHAT = {
 
 # names that are output formats after >> (x >> table); whether the value after
 # >> really is a format is decided when the code runs (count = 3 makes it a number)
-FORMAT_NAMES = {"table", "summary", "count", "plain", "folded", "list"}
+FORMAT_NAMES = {"table", "summary", "count", "plain", "folded", "list", "inline"}
 
 
 def _is_format(e):

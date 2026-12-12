@@ -393,7 +393,7 @@ are neighbours, how far apart two regions are in border crossings.</p>
 <code>colorGraph</code> · <code>edgeCrossings</code></p>
 </div>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromMap(<span class="st">&quot;usa&quot;</span>)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>colorGraph()</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>colorGraph() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>labelBy(abbrev)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>edgeCrossings()</span></code></pre></div>
 <figure>
@@ -512,7 +512,7 @@ Whom to vaccinate first?</em></a>.</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;open&quot;</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>remove(ANC)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>remove(ANC)<span class="op">;</span></span>
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>colorize(component)</span>
 <span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;150,150,150,60&quot;</span></span>
 <span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(giantComponent()), <span class="bu">len</span>(component.distinct)</span></code></pre></div>
@@ -603,9 +603,9 @@ and merges the pieces they join (the Newman–Ziff algorithm), so it suits
 big networks and many trials. It returns (share present, largest piece)
 pairs and charts them:</p>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;power-grid-region.gdf&quot;</span>)</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>percolation(trials<span class="op">=</span><span class="dv">20</span>)                    <span class="co"># random failures</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>percolation(<span class="st">&quot;degree&quot;</span>)                     <span class="co"># hubs removed first</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>percolation(bond<span class="op">=</span>true, trials<span class="op">=</span><span class="dv">20</span>)         <span class="co"># lines fail instead of stations</span></span></code></pre></div>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>percolation(trials<span class="op">=</span><span class="dv">20</span>)<span class="op">;</span>                   <span class="co"># random failures</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>percolation(<span class="st">&quot;degree&quot;</span>)<span class="op">;</span>                    <span class="co"># hubs removed first</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>percolation(bond<span class="op">=</span>true, trials<span class="op">=</span><span class="dv">20</span>)<span class="op">;</span>        <span class="co"># lines fail instead of stations</span></span></code></pre></div>
 <p>A region of the Western US power grid (400 stations) loses half its
 largest piece when 27% of stations fail at random, but when only 6% are
 removed hubs first. The Internet sample of 300 networks of the 2006
@@ -618,8 +618,8 @@ and short lines. <code>makeGeoPrefAttach</code> grows a network with
 just those: nodes arrive at random places, and each links to 2 earlier
 ones within a radius, preferring the busier:</p>
 <div class="sourceCode" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>makeGeoPrefAttach(<span class="dv">400</span>, <span class="dv">2</span>, <span class="fl">0.1</span>)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>percolation(trials<span class="op">=</span><span class="dv">20</span>)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>percolation(<span class="st">&quot;degree&quot;</span>)</span></code></pre></div>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>percolation(trials<span class="op">=</span><span class="dv">20</span>)<span class="op">;</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>percolation(<span class="st">&quot;degree&quot;</span>)<span class="op">;</span></span></code></pre></div>
 <p>Its largest piece halves when 21% of nodes fail at random, or 7% are
 removed hubs first: close to the grid’s 27% and 6%, though no node has
 more than 10 links. Short links and local hubs are enough.</p>
@@ -643,7 +643,7 @@ shifts, and to make the network harder to break.</p>
 </div>
 <div class="sourceCode" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;power-grid-region.gdf&quot;</span>)</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>bestAttack()                              <span class="co"># which attack breaks it fastest?</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>dismantle(<span class="st">&quot;corehd&quot;</span>, reinsert<span class="op">=</span>true)        <span class="co"># fewest stations, with reinsertion</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>dismantle(<span class="st">&quot;corehd&quot;</span>, reinsert<span class="op">=</span>true) <span class="op">&gt;&gt;</span> table  <span class="co"># fewest stations, with reinsertion</span></span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>colorize(attack_order)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>dismantle(method)</code> removes
 stations until no connected piece holds more than 10% of them
@@ -674,7 +674,7 @@ in three waves.</p>
 grid while keeping every station’s number of lines, keeping a swap only
 when it makes the network more robust to a hub attack:</p>
 <div class="sourceCode" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>harden(<span class="dv">3000</span>)</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>robustness([<span class="st">&quot;degree&quot;</span>])</span></code></pre></div>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>robustness([<span class="st">&quot;degree&quot;</span>]) <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p>R, the mean largest-piece share over a degree attack, rises from
 0.069 to 0.232. The largest piece now halves only after 23% of the
 stations are removed hubs first, against 6% before. <code>undo()</code>
@@ -760,7 +760,7 @@ logistics problems: freight, evacuation, network bandwidth.</p>
 <h2 data-number="6.1" id="find-the-regional-systems-intermediate"><span class="header-section-number">6.1</span> Find the regional systems <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>colorize(louvain_class)</span>
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grp <span class="kw">in</span> groupBy(louvain_class)[:<span class="dv">6</span>]:</span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> sortBy(grp, degree)[<span class="op">-</span><span class="dv">3</span>:]</span>

@@ -789,7 +789,10 @@ export class Dock {
       this.drawFlow(c, body, key);
       return;
     }
-    const W = 300, H = c.kind === "pie" ? 230 : c.kind === "chord" ? 270 : 190;
+    // horizontal bars: a row per bar, so the chart grows with the number of rows
+    const across = !!c.horizontal && (c.kind === "bar" || c.kind === "distrib");
+    const rowH = across ? Math.max(1, Math.min(16, 560 / Math.max(c.items.length, 1))) : 0;
+    const W = 300, H = across ? Math.max(120, 32 + c.items.length * rowH) : c.kind === "pie" ? 230 : c.kind === "chord" ? 270 : 190;
     const svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("class", "chart");
@@ -1210,6 +1213,53 @@ export class Dock {
         }
         a0 = a1;
       });
+    } else if (across) {
+      const named = rowH >= 9;                              // room for a label on each row
+      const longest = Math.max(1, ...items.map((it) => Math.min(it.label.length, 18)));
+      const left = named ? Math.min(120, 10 + 5.4 * longest) : 10, top = 6, bottom = 26, right = 12;
+      const pw = W - left - right, ph = items.length * rowH;
+      const pos = items.map((it) => it.value).filter((v) => v > 0);
+      const maxV = c.logY ? Math.max(1, ...pos) : Math.max(1e-9, ...items.map((it) => it.value));
+      const minV = c.logY ? Math.min(...pos, maxV) / 2 : Math.min(0, ...items.map((it) => it.value));
+      const x = c.logY
+        ? (v: number) => left + pw * ((Math.log10(Math.max(v, minV)) - Math.log10(minV)) / (Math.log10(maxV) - Math.log10(minV) || 1))
+        : (v: number) => left + pw * ((v - minV) / (maxV - minV || 1));
+      const axis = document.createElementNS(SVG, "path");
+      axis.setAttribute("d", `M${left},${top} V${top + ph} H${W - right}`);
+      axis.setAttribute("class", "axis");
+      svg.append(axis);
+      for (const v of c.logY ? [Math.min(...pos, maxV), maxV] : [minV, maxV]) {
+        const t = document.createElementNS(SVG, "text");
+        t.setAttribute("x", String(x(v)));
+        t.setAttribute("y", String(top + ph + 11));
+        t.setAttribute("class", "tick");
+        t.style.textAnchor = "middle";                 // .tick is right-aligned for the row labels
+        t.textContent = fmt(v);
+        svg.append(t);
+      }
+      items.forEach((it, i) => {
+        const rect = document.createElementNS(SVG, "rect");
+        const x0 = c.logY ? left : x(Math.max(0, minV)), x1 = c.logY && it.value <= 0 ? left : x(it.value);
+        rect.setAttribute("y", String(top + i * rowH + (rowH > 3 ? rowH * 0.1 : 0)));
+        rect.setAttribute("height", String(Math.max(rowH > 3 ? rowH * 0.8 : rowH, 0.5)));
+        rect.setAttribute("x", String(Math.min(x0, x1)));
+        rect.setAttribute("width", String(Math.max(Math.abs(x1 - x0), 0.5)));
+        add(rect, i);
+        if (named) {
+          const t = document.createElementNS(SVG, "text");
+          t.setAttribute("x", String(left - 4));
+          t.setAttribute("y", String(top + (i + 0.5) * rowH + 3));
+          t.setAttribute("class", "tick");
+          t.textContent = it.label.length > 18 ? it.label.slice(0, 17) + "…" : it.label;
+          svg.append(t);
+        }
+      });
+      const xl = document.createElementNS(SVG, "text");
+      xl.setAttribute("x", String(left + pw / 2));
+      xl.setAttribute("y", String(H - 3));
+      xl.setAttribute("class", "axis-label");
+      xl.textContent = c.ylabel || "";
+      svg.append(xl);
     } else {
       const left = 34, bottom = c.kind === "distrib" ? 16 : 34, top = 8, right = 6;
       const pos = items.map((it) => it.value).filter((v) => v > 0);
@@ -1617,6 +1667,11 @@ export class Dock {
     const done = this.drawVega(m, body, m.id);
     this.vegaReady.set(m.id, done);
     await done;
+  }
+
+  /** An Altair chart drawn in the console (chart >> inline): the same chart and links as a dock panel. */
+  vegaInline(m: VegaMsg, el: HTMLElement) {
+    void this.drawVega(m, el, m.id);
   }
 
   private async drawVega(m: VegaMsg, body: HTMLElement, key: string) {

@@ -862,6 +862,7 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .vega-body > div { width: 100%; }
 .vega-body .vega-embed summary { opacity: 0.6; }
 .vega-error { color: var(--error); font-size: 12px; }
+.inline-chart { max-width: 100%; overflow-x: auto; padding: 4px 0; }
 
 /* the Live toggle in a chart's header */
 .panel-live { font: 11px system-ui, sans-serif; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);

@@ -36,6 +36,19 @@ def test_a_chart_value_shows_in_the_dock_with_types_from_the_graph():
     assert m["id"] == "vega:7:0" and m["title"] == "by dept"
 
 
+def test_an_inline_chart_is_marked_for_the_console():
+    s = _s()
+    assert s.run("alt.Chart(nodeData('dept')).mark_bar().encode(x='dept', y='count()') >> inline"), s.rec.of("error")
+    assert s.rec.of("vega")[-1].get("inline") is True
+    assert s.run("showChart(alt.Chart(nodeData('degree')).mark_bar().encode(x='degree', y='count()'), inline=true)")
+    assert s.rec.of("vega")[-1].get("inline") is True
+    assert s.run("alt.Chart(nodeData('dept')).mark_bar().encode(x='dept', y='count()')")
+    assert "inline" not in s.rec.of("vega")[-1]                    # the dock, as before
+    n = len(s.rec.of("out"))
+    assert s.run("(dept == 'dept4') >> inline")                               # not a chart: printed as usual
+    assert len(s.rec.of("out")) == n + 1
+
+
 def test_missing_fields_and_bad_values_say_what_to_do():
     s = _s()
     assert not s.run("alt.Chart(nodeData('degree')).mark_point().encode(x='degree', y='pagerank')")

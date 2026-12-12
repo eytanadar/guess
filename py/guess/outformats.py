@@ -561,6 +561,8 @@ BUILTIN = [
     ("summary", summary, "a one-line summary (12 nodes; 21 groups, sizes 3–28), linked to the elements", None),
     ("count", count, "just how many, linked to the elements", None),
     ("plain", plain, "unlinked text, easy to copy (v1, v2, v3; a line per group)", None),
+    ("inline", lambda ctx, **o: None, "an Altair chart drawn in the console under the cell, not in the dock "
+               "(alt.Chart(...) >> inline); other values print as usual", None),
     ("gallery", lambda ctx, **o: _gallery(ctx, **o), "a small drawing per group in a gallery panel "
                 "(gallery(side=\"bottom\") for one long row under the graph, columns=1, images=true, "
                 "relayout=true); a set is one drawing", None),
@@ -633,7 +635,7 @@ def install(session):
         return fn
 
     # plain names, not system ones, so scripts can still use count = 0
-    for name in ("folded", "summary", "count", "plain", "gallery"):
+    for name in ("folded", "summary", "count", "plain", "gallery", "inline"):
         session.ns[name] = session.out_formats[name]
     session.ns["__gpipe__"] = lambda a, b: gpipe(session, a, b)
     session.ns["__gmark__"] = gmark

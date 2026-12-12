@@ -326,6 +326,99 @@ def install(session):
               "highest(pagerank, 5) are the most central")
 
     @cmd
+    def makeFromGenealogy(table, person="person", father="father", mother="mother", spouse=None, label=None):
+        """makeFromGenealogy("people.csv") builds a P-graph (White and Jorion):
+        a node for each couple, and an edge for each person, from their
+        parents' couple to their own (a single person when no spouse is
+        known). The table has a row per person (or per person and spouse)
+        with columns person, father and mother; spouse= and label= name
+        optional columns. table may also be a list of dicts, such as the rows
+        sparql() returns. Cycles in a P-graph are marriages between relatives
+        or children of the same ancestors through two lines: the largest
+        bicomponent, its "kinship core", is in node field core, and the
+        printout gives the share of couples in it (structural endogamy)."""
+        import networkx as nx
+        if isinstance(table, str):
+            with open(table, encoding="utf-8", errors="replace", newline="") as fh:
+                sample = fh.read(4096)
+                fh.seek(0)
+                rows = list(csv.DictReader(fh, delimiter="\t" if sample.count("\t") > sample.count(",") else ","))
+        else:
+            rows = list(table)
+        if not rows or not any(person in r for r in rows):
+            raise GuessError(f"makeFromGenealogy: no {person!r} column (name it with person=)")
+
+        def val(r, k):
+            return str(r.get(k) or "").strip() if k else ""
+        names, par, spouses = {}, {}, {}
+        for r in rows:
+            p = val(r, person)
+            if not p:
+                continue
+            if label and val(r, label):
+                names[p] = val(r, label)
+            fm = par.setdefault(p, ["", ""])
+            fm[0], fm[1] = fm[0] or val(r, father), fm[1] or val(r, mother)
+            s = val(r, spouse)
+            if s:
+                spouses.setdefault(p, set()).add(s)
+                spouses.setdefault(s, set()).add(p)
+        couples = {frozenset(fm) for fm in par.values() if fm[0] and fm[1]}
+        couples |= {frozenset((p, s)) for p, ss in spouses.items() for s in ss}
+        in_couple = {}
+        for c in couples:
+            for x in c:
+                in_couple.setdefault(x, []).append(c)
+
+        def parent_node(p):
+            f, m = par.get(p, ("", ""))
+            if f and m:
+                return frozenset((f, m))
+            q = f or m
+            if not q:
+                return None
+            cs = in_couple.get(q)
+            # one known parent with several marriages: which one is unknown, so no link
+            return frozenset((q,)) if not cs else cs[0] if len(cs) == 1 else None
+        people = set(par) | set(spouses) | {x for fm in par.values() for x in fm if x}
+        links = {}
+        for p in people:
+            up = parent_node(p)
+            for c in in_couple.get(p) or [frozenset((p,))]:
+                if up is not None and up != c:
+                    links[(up, c, p)] = True
+        gr = g()
+        gr.clear()
+        gr.addNodeField("people", INT, 1)
+        gr.addNodeField("core", INT, 0)
+        gr.addEdgeField("person", STRING, None)
+        ids = {}
+
+        def node(c):
+            if c not in ids:
+                text = " & ".join(sorted(names.get(x, x) for x in c))
+                n = gr.addNode(fresh_ident(gr, "c", text))
+                n.label, n.people = text, len(c)
+                ids[c] = n
+            return ids[c]
+        for p in people:
+            for c in in_couple.get(p) or [frozenset((p,))]:
+                node(c)
+        for up, c, p in links:
+            gr.addDirectedEdge(node(up), node(c), person=names.get(p, p))
+        H = nx.Graph((ids[u]._name, ids[v]._name) for u, v, _ in links)
+        core = max(nx.biconnected_components(H), key=len, default=set()) if len(H) else set()
+        core = core if len(core) > 2 else set()
+        for nm in core:
+            gr._nodes[nm].core = 1
+        pairs = [c for c in ids if len(c) == 2]
+        in_core = sum(1 for c in pairs if ids[c]._name in core)
+        layout()
+        print(f"P-graph: {len(pairs)} couples, {len(ids) - len(pairs)} single people, {len(links)} links; "
+              f"kinship core (field core) {len(core)} nodes, {in_core} of {len(pairs)} couples "
+              f"({100 * in_core / max(1, len(pairs)):.0f}%)")
+
+    @cmd
     def makeFromTwoMode(filename, a=None, b=None, weight=None):
         """makeFromTwoMode("paper-authors.csv", "paper", "author") reads a table
         with one row per pair (a paper and one of its authors, a gene and one

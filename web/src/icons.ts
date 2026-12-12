@@ -14,6 +14,8 @@ const ICONS: Record<string, string> = {
   // a central node with its neighbours pushed outward, the outer ring squeezed at the rim
   hood: `<circle class="faint" cx="12" cy="12" r="9.5"/><path d="M12 12 6.5 8M12 12l5.5-4M12 12v6"/><circle class="dot" cx="12" cy="12" r="2.4"/><circle class="dot" cx="6.5" cy="8" r="1.6"/><circle class="dot" cx="17.5" cy="8" r="1.6"/><circle class="dot" cx="12" cy="18" r="1.6"/>`,
   fisheye: `<circle class="f" cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="2.2"/><g class="dot"><circle cx="12" cy="6.2" r="1.3"/><circle cx="17.8" cy="12" r="1.3"/><circle cx="12" cy="17.8" r="1.3"/><circle cx="6.2" cy="12" r="1.3"/></g><g class="dot faint"><circle cx="17.2" cy="6.8" r="0.8"/><circle cx="17.2" cy="17.2" r="0.8"/><circle cx="6.8" cy="17.2" r="0.8"/><circle cx="6.8" cy="6.8" r="0.8"/></g>`,
+  // corner brackets framing a small group of nodes
+  center: `<path d="M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5"/><path class="faint" d="m12 12-3.2 2.6M12 12l3.2-2.4"/><circle class="dot" cx="12" cy="12" r="2.2"/><circle class="dot" cx="8.6" cy="14.8" r="1.4"/><circle class="dot" cx="15.4" cy="9.4" r="1.4"/>`,
   search: `<circle class="f" cx="10.5" cy="10.5" r="6"/><circle class="dot" cx="10.5" cy="10.5" r="1.8"/><path d="m15 15 5 5"/>`,
   stop: `<rect class="f" x="6.5" y="6.5" width="11" height="11" rx="2"/>`,
 };

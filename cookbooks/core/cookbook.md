@@ -176,7 +176,7 @@ analyse the connected core.
 
 ```python
 makeFromCSV("friends.csv"); makeFromCSV("friends-nodes.csv"); simplify()
-removeDisconnected()                # ivy, who has no ties
+removeDisconnected();               # ivy, who has no ties
 showOnly(giantComponent())          # hide gus and hal's pair
 ```
 
@@ -253,7 +253,7 @@ makeFromGDF("sample.gdf")
 dept4 = (dept == "dept4")
 busy = (freq > 100)
 dept.find("dept9")                 # the same as dept == "dept9"
-(dept like "dept1%")               # SQL patterns: % any run, _ one character
+(dept like "dept1%") >> table      # SQL patterns: % any run, _ one character
 len(dept4), len(busy)
 ```
 
@@ -658,7 +658,7 @@ group found by random walks from 50 random seeds:
 
 ```python
 makeFromGDF("sample.gdf")
-ncpPlot()
+ncpPlot();
 ```
 
 In GUESS's example organisation the curve falls from 0.46 at 3 people to
@@ -677,10 +677,10 @@ the result is stable (`seed=None`, run again, then `compareClusters`).
 
 ```python
 makeFromGDF("sample.gdf")
-louvainClusters()
+louvainClusters() >> table
 compareClusters(louvain_class, dept)               # 0 = unrelated, 1 = identical
 compareClusters(louvain_class, dept, method="ari")
-mixingMatrix(dept)
+mixingMatrix(dept) >> table
 ```
 
 **How it works.** `compareClusters` gives normalized mutual information (or
@@ -693,7 +693,7 @@ network with planted communities:
 
 ```python
 makeLFR(250, mu=0.3, seed=1)              # 30% of each node's edges leave its community
-louvainClusters()
+louvainClusters() >> table
 compareClusters(louvain_class, community) # near 1 for small mu; falls as mu grows
 ```
 
@@ -795,7 +795,7 @@ relative to each other.
 
 ```python
 makeFromGDF("sample.gdf")
-collapseBy(dept)
+collapseBy(dept);
 ```
 
 **How it works.** Each department becomes one meta-node, with edges summarising
@@ -951,7 +951,7 @@ more of them).
 ```python
 makeFromGDF("lesmis.gdf")
 forceAtlas2Layout()
-louvainClusters(); colorize(louvain_class)
+louvainClusters() >> table; colorize(louvain_class)
 for grp in groupBy(louvain_class): encircle(grp, "hull")
 bundleEdges()
 ```
@@ -966,8 +966,8 @@ field (`bundleEdges(louvain_class)`) bundles within groups.
 
 ```python
 makeFromGDF("sample.gdf")
-findMotifs("fan", 3)
-collapseMotifs("fan", 3)
+findMotifs("fan", 3) >> table
+collapseMotifs("fan", 3);
 len(g.nodes)
 ```
 
@@ -997,7 +997,7 @@ on from the console.
 makeFromGDF("karate.gdf")
 frLayout()
 saveState("before")
-remove(m1)                        # what if the instructor leaves?
+remove(m1);                       # what if the instructor leaves?
 colorize(component)
 saveState("after")
 morph("before", 1500)
@@ -1058,7 +1058,7 @@ makeSnapshots(since, step=40)               # a state every 40, growing
 layoutStates(stability=0.6)                 # one steady layout for the sequence
 stateGallery()                              # the states as a film strip
 clusterStates()                             # communities in each state
-trackCommunities(leiden_class, show=false)  # the same id for the same community
+trackCommunities(leiden_class, show=false) >> table  # the same id for the same community
 colorize(community_track)
 plotFlow(community_track)                   # how they split and merge
 plotTrajectory(sortBy(degree)[-3:])         # the three hubs, state by state

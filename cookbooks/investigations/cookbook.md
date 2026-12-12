@@ -116,7 +116,7 @@ addresses.
 ```python
 makeFromGDF("claims-SIMULATED.gdf")
 project(kind, "person")
-removeDisconnected()
+removeDisconnected();
 rows = groupStats(component, count=6)
 ```
 
@@ -169,7 +169,7 @@ for p in (kind == "person"):
     p.lawyers = ";".join(sorted(set(d.label for c in cs for d in c.getNeighbors() if d.kind == "lawyer")))
     p.days = ";".join(str(c.day) for c in cs)
 project(kind, "person")
-removeDisconnected()
+removeDisconnected();
 def profile(members):
     docs = set(d for p in members for d in (p.doctors or "").split(";") if d)
     laws = set(d for p in members for d in (p.lawyers or "").split(";") if d)
@@ -354,7 +354,7 @@ mergeNodes([(a, b, sc) for a, b, sc in pairs if phones(a) & phones(b)])
 saveState("resolved")
 countPattern("(p)-(c)", p=kind == "person", c=kind == "claim", name="claims")
 project(kind, "person")
-removeDisconnected()
+removeDisconnected();
 suspects = [rw for rw in groupStats(component, show=False) if sum(p.claims for p in rw["members"]) >= 2.5 * rw["size"]]
 [(rw["size"], sum(p.claims for p in rw["members"])) for rw in suspects]
 ```

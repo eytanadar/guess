@@ -13,6 +13,7 @@ export interface VegaMsg {
   title: string;
   spec: any;
   cell: number | null;
+  inline?: boolean;
   fields: { n: string[]; e: string[] };
   live?: boolean;
   canLive?: boolean;

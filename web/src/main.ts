@@ -1128,7 +1128,8 @@ function handle(m: FromWorker) {
       dock.chart(m);
       break;
     case "vega":
-      void dock.vega(m);
+      if (m.inline) dock.vegaInline(m, term.chartBlock(m.id));
+      else void dock.vega(m);
       break;
     case "demo":
       tour.start(m.steps, m.at);
@@ -2268,7 +2269,7 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 $("#label-outlines").addEventListener("click", () => term.submit(`labelOutlines(${$("#label-outlines").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
-// The menu's "Pick the best …" items (data-best="bestLayout"): Python lists the candidates in groups
+// The Best menu's items (data-best="bestLayout"): Python lists the candidates in groups
 // (py/guess/best.py menu_choices); the command's own defaults come ticked, and ticking exactly those runs it plainly.
 document.querySelectorAll<HTMLElement>("[data-best]").forEach((b) => b.addEventListener("click", async () => {
   const cmd = b.dataset.best!;

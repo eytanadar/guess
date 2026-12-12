@@ -238,7 +238,7 @@ export interface ChartMsg {
   /** line charts drawn as dots only (plotScatter): each dot links to its elements */
   scatter?: boolean;
   /** log axes (line charts: either; bar and distrib charts: logY) */
-  logX?: boolean; logY?: boolean;
+  logX?: boolean; logY?: boolean; horizontal?: boolean;
   /** line charts: a dot at each point */
   dots?: boolean;
   /** matrix (showMatrix): row/column node names and ids, cells [row, col, value, edge id],
@@ -298,7 +298,7 @@ export type FromWorker =
   | { type: "text"; text: string }
   /** summary: one line (with a "did you mean" hint); line: the cell line it happened on */
   /** an Altair (Vega-Lite) chart for the dock; cell: the console cell that made it */
-  | { type: "vega"; id: string; title: string; spec: any; cell: number | null; fields: { n: string[]; e: string[] };
+  | { type: "vega"; id: string; title: string; spec: any; cell: number | null; inline?: boolean; fields: { n: string[]; e: string[] };
       live?: boolean; canLive?: boolean }
   /** a chart stopped (or started) being live */
   | { type: "liveState"; id: string; live: boolean }

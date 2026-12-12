@@ -668,3 +668,17 @@ def test_legend_with_a_field_takes_the_legend_for_options():
     assert not s.run("Legend(encoding='shape')")                       # options need a field
     run(s, "c = Legend()\nc.add(v1, 'one person')")                    # the hand-made legend is unchanged
     assert [e["t"] for e in s.ns["c"]._entries] == ["one person"]
+
+
+def test_radial_layout_follows_directed_edges_backwards_into_a_sink():
+    sess = make_session()
+    build(sess, ["owner", "a", "b", "c"], [])
+    for u, v in [("a", "owner"), ("b", "owner"), ("c", "a")]:   # sales into the collector
+        sess.graph.addDirectedEdge(u, v)
+    a0 = pos_of(sess, "a")
+    run(sess, "radialLayout(owner)")                # outward: nothing leaves the sink
+    assert np.array_equal(pos_of(sess, "a"), a0)
+    run(sess, 'radialLayout(owner, direction="in")')
+    layer = 50.0
+    assert np.hypot(*pos_of(sess, "a")) == pytest.approx(layer)
+    assert np.hypot(*pos_of(sess, "c")) == pytest.approx(2 * layer)
