@@ -171,7 +171,7 @@ def install(session):
 
     @cmd
     def makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None,
-                    weight=None, header=True):
+                    weight=None, header=True, id=None):  # noqa: A002
         """makeFromCSV("edges.csv") replaces the graph with a spreadsheet table as
         Gephi reads it: an edge table (Source, Target[, Type, Weight, Label, ...]),
         an adjacency matrix or an adjacency list. makeFromCSV("edges.csv",
@@ -186,23 +186,46 @@ def install(session):
         interaction (stored in the edge field `interaction`) and weight= the
         weight: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b",
         interaction="type"). header=false reads a table without a header row
-        (columns col1, col2, …; source=0, target=1 pick them)."""
+        (columns col1, col2, …; source=0, target=1 pick them).
+        A node table needs an Id column, or id= names the column that holds
+        the nodes' names (makeFromCSV("sites.csv", id="Site") adds a site
+        table to a network already open, matching "Tri-R Pueblo" to the node
+        Tri_R_Pueblo too). A name column becomes the label when there is no
+        Label column."""
         cols = dict(source=source, target=target, interaction=interaction, weight=weight)
         chosen = any(v is not None for v in cols.values()) or not header
         if str(filename).lower().endswith((".xlsx", ".xlsm")):
             return session.system["makeFromExcel"][0](filename, nodes=nodes, directed=directed,
                                                       **({**cols, "header": header} if chosen else {}))
 
-        def read(name):
+        def read(name, node_table=False):
             with open(name, encoding="utf-8", errors="replace") as fh:
-                return fh.read()
-        text = read(filename)
+                text = fh.read()
+            return with_id(text) if node_table and id is not None else text
+
+        def with_id(text):
+            # the id= column becomes Id (a column already called Id keeps its values as Id_)
+            import csv as _csv
+            import io as _io
+            rows = gexf._rows(text)
+            if not rows:
+                return text
+            low = [h.lower() for h in rows[0]]
+            k = int(id) if isinstance(id, int) else low.index(str(id).lower()) if str(id).lower() in low else None
+            if k is None or k >= len(rows[0]):
+                raise GuessError(f"makeFromCSV: no column {id!r} (columns: {', '.join(rows[0])})")
+            head = ["Id_" if h.lower() == "id" and i != k else h for i, h in enumerate(rows[0])]
+            head[k] = "Id"
+            out = _io.StringIO()
+            _csv.writer(out).writerows([head] + rows[1:])
+            return out.getvalue()
+        text = read(filename, node_table=nodes is None)
         if chosen:
             rows = gexf.choose_columns(gexf._rows(text), header=header, **cols)
             g.clear()
             _kind, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=rows)
             if nodes is not None:
-                gexf.read_csv(g, read(nodes))
+                gexf.read_csv(g, read(nodes, True))
             session.scene()
             print(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} (CSV edge table)")
             return
@@ -218,7 +241,7 @@ def install(session):
         g.clear()
         kind, nn, ne = gexf.read_csv(g, text, bool(directed))
         if nodes is not None:
-            _k, more, _ = gexf.read_csv(g, read(nodes))
+            _k, more, _ = gexf.read_csv(g, read(nodes, True))
             nn += more
         session.scene()
         print(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "

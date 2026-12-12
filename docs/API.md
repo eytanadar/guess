@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (332)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (333)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -26,6 +26,7 @@ Commands can be called without parentheses when they take no arguments
 - [Cola layout (WebCola): constrained stress layout, no overlaps, flow](#cola-layout-webcola-constrained-stress-layout-no-overlaps-flow) (1)
 - [CiSE: clusters drawn as circles](#cise-clusters-drawn-as-circles) (1)
 - [Layouts](#layouts) (37)
+- [Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbours) and interaction models (gravity, Rihll-Wilson, radiation)](#spatial-networks-proximity-graphs-gabriel-delaunay-nearest-neighbours-and-interaction-models-gravity-rihll-wilson-radiation) (2)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
 - [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (52)
@@ -35,7 +36,7 @@ Commands can be called without parentheses when they take no arguments
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (7)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
-- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (10)
+- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (11)
 - [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (2)
 - [Live graph streams (Gephi streaming protocol)](#live-graph-streams-gephi-streaming-protocol) (2)
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
@@ -2001,7 +2002,7 @@ Nodes get `function` (Class.name or name), `cls`, `lines`, `params`
 and `public` (no leading underscore); edges get `weight`, the number
 of call sites.
 
-### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True)`
+### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True, id=None)`
 
 makeFromCSV("edges.csv") replaces the graph with a spreadsheet table as
 Gephi reads it: an edge table (Source, Target[, Type, Weight, Label, ...]),
@@ -2018,6 +2019,11 @@ interaction (stored in the edge field `interaction`) and weight= the
 weight: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b",
 interaction="type"). header=false reads a table without a header row
 (columns col1, col2, …; source=0, target=1 pick them).
+A node table needs an Id column, or id= names the column that holds
+the nodes' names (makeFromCSV("sites.csv", id="Site") adds a site
+table to a network already open, matching "Tri-R Pueblo" to the node
+Tri_R_Pueblo too). A name column becomes the label when there is no
+Label column.
 
 ### `makeFromDL(filename)`
 
@@ -2157,7 +2163,11 @@ text columns become node fields) or long, one row per (id, feature,
 value): features="keyword", values="score" (values default to 1).
 method: "cosine" (default; profiles pointing the same way),
 "correlation" (same ups and downs), "jaccard" (shared nonzero
-features) or "euclidean" (close values; 1/(1+distance)). mutual=true
+features), "euclidean" (close values; 1/(1+distance)) or
+"brainerd-robinson" (archaeology's measure for assemblages: counts
+become proportions and similarity is 1 - half the summed differences,
+0 = nothing in common, 1 = the same mix; multiply by 200 for the
+classic 0-200 scale). mutual=true
 keeps only pairs that are in each other's top count. Edges get `weight`
 = similarity. Typical uses: co-expression networks, documents by
 term profile, people by votes or answers.
@@ -2493,6 +2503,21 @@ per unit (default: weight; missing = 1). Direction is followed for
 directed edges; an undirected edge can carry flow either way. Stores
 each edge's flow in flow (name= another field) and returns the total
 cost (an error if the amount can't get through).
+
+### `missingData(measure='degree', kind='nodes', shares=None, trials=100, seed=0, show=True)`
+
+missingData(betweenness) asks how much a measure can be trusted when
+some of the network is missing, as archaeological networks always are
+(Brughmans and Peeples, Archaeological Network Science, chapter 5;
+Borgatti et al. 2006): it removes a random share of the nodes (or,
+kind="edges", of the edges), computes the measure again, and compares
+the surviving nodes' values with the full network's by rank
+correlation (Spearman's rho: 1 = the same order, 0 = none of it).
+shares= the shares removed (default 0.1, 0.2, ... 0.9), each
+`trials` times (100). measure= a node field (betweenness, pagerank,
+coreness, ...) or "degree". Returns a table (missing, mean rho and the
+5th and 95th percentiles) and, with show=true, plots it. The graph
+isn't changed.
 
 ### `modularityVitality(field, weight=None, name='vitality')`
 
@@ -5394,6 +5419,66 @@ springLayout.
 continuous=true keeps it running between cells (stopLayout() or Esc ends it):
 drag nodes or change the graph and it carries on from there.
 
+## Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbours) and interaction models (gravity, Rihll-Wilson, radiation)
+
+### `interactionModel(model='retail', size=None, alpha=1.05, beta=0.1, gamma=None, edges='largest', lat=None, lon=None, x=None, y=None, iterations=10000)`
+
+interactionModel("retail") estimates how much flows between places
+from where they are (and, for some models, how big they are), as in
+Brughmans and Peeples, Archaeological Network Science, chapter 8.
+Distances d come from the nodes' locations, as in proximityGraph (km
+from latitude/longitude, or x= and y= fields).
+  "gravity"   T_ij = v_i v_j f(d_ij), with v = size= (a node field;
+              default 1) and deterrence f(d) = exp(-beta d), or
+              1 / (1 + beta d)^gamma when gamma= is given
+  "retail"    Rihll and Wilson (1987): every place sends out the same
+              flow, shared among destinations by attractiveness W^alpha
+              exp(-beta d); W then grows where more arrives
+              (dW = 0.01 (inflow - W)) until it settles. Places that
+              take in more than their own largest outflow are
+              "terminals", the centres the model finds without being
+              told any sizes
+  "radiation" Simini et al. (2012): T_ij = m_i n_j / ((m_i + s_ij)
+              (m_i + n_j + s_ij)), s_ij the size of everything nearer
+              to i than j is; size= the population (default 1)
+Stores each node's total inflow in `inflow` (and, for retail, its
+final attractiveness in `W` and `terminal` true or false), and replaces
+the edges with flows (field `flow`): edges="largest" (default) draws
+each place's largest flow to another place; a number such as 0.1
+keeps that share of the strongest flows. Returns the flows as a
+matrix (m.row(v), m.show()). alpha: returns to scale (above 1, big
+places pull more than their share); beta: how fast flow falls off
+with distance (per km for latitude/longitude).
+
+### `proximityGraph(method='gabriel', k=3, distance=None, beta=1.5, lat=None, lon=None, x=None, y=None, name='length')`
+
+proximityGraph("gabriel") replaces the edges with a proximity graph of
+the nodes' locations: who is near whom, the usual null model for
+spatial interaction (Brughmans and Peeples, Archaeological Network
+Science, section 7.6). Methods, from sparsest to densest:
+  "mst"       minimum spanning tree: the shortest edges that connect
+              everything
+  "relative"  relative neighbourhood graph: i and j are linked unless
+              some k is nearer to both of them than they are to each
+              other (Toussaint 1980)
+  "beta"      beta skeleton, beta >= 1 (beta=): an empty region
+              between i and j, the bigger beta the sparser (beta=1 is
+              the Gabriel graph, beta=2 the relative neighbourhood
+              graph; Kirkpatrick and Radke 1985)
+  "gabriel"   i and j are linked when the circle with them at the
+              ends of its diameter holds no other node (Gabriel and
+              Sokal 1969)
+  "delaunay"  the Delaunay triangulation: neighbours across the
+              edges of their Voronoi (Thiessen) cells
+  "knn"       each node to its k nearest (k=3); a link either way
+  "distance"  every pair within distance= of each other
+Locations come from latitude/longitude fields (as geoLayout finds
+them; distances in km), or x= and y= fields of projected coordinates
+(UTM eastings and northings, in their units), or the drawing. Each
+edge gets its length in the field `length` (name= another). Hidden
+nodes are left out. Undo brings the old edges back. Returns the number
+of edges.
+
 ## Structure-aware layout (motifLayout, after LUMINA)
 
 ### `motifLayout(spacing=None, minStar=3, minCycle=3, maxCycle=40, minChain=2, minParallel=2, leavesAround=True, gap=2.0, iterations=300, outline=False, seed=0)`
@@ -6206,6 +6291,15 @@ showSlide(index) morphs the graph to slide index's state and moves the camera.
 The slides' notes, in order.
 
 ## Data from the web: URLs, SPARQL, NDEx, Neo4j, packages
+
+### `download(url, filename=None)`
+
+download(url) saves a text file (CSV, a matrix, a node table, …) from
+the web into the working folder and returns its name, so any command
+that reads files can use it: makeFromCSV(download(edges_url),
+download(nodes_url)). filename= the name to save as (default: the last
+part of the URL). In the browser the server must allow cross-origin
+requests (GitHub's raw.githubusercontent.com does).
 
 ### `installPackage(name)`
 
@@ -7847,6 +7941,39 @@ sql('select dept, count(*) from nodes group by dept')
 ```python
 bridges().color = red
 cutNodes().size = 30
+```
+
+**Who is near whom: a proximity graph**
+
+```python
+geoLayout()
+proximityGraph("gabriel")
+```
+
+**Where flows go: Rihll and Wilson's model**
+
+```python
+interactionModel("retail", alpha=1.05, beta=0.1)
+colorize(terminal)
+resize(W, 5, 40)
+```
+
+**Similar assemblages (Brainerd-Robinson)**
+
+```python
+makeFromSimilarity("counts.csv", threshold=0.65, method="brainerd-robinson")
+```
+
+**How much can a measure be trusted if data are missing**
+
+```python
+missingData(betweenness)
+```
+
+**Read a file from the web**
+
+```python
+makeFromCSV(download("https://.../edges.csv"))
 ```
 
 **Backbone**

@@ -133,7 +133,12 @@ def similarity_matrix(X, method):
         sq = (X ** 2).sum(axis=1)
         D = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
         return 1 / (1 + D)
-    raise GuessError('method should be "cosine", "correlation", "jaccard" or "euclidean"')
+    if method in ("brainerd-robinson", "br"):
+        # Brainerd-Robinson on proportions, scaled 0-1 as Peeples does: (2 - sum |p_i - p_j|) / 2
+        tot = X.sum(axis=1, keepdims=True)
+        Pr = np.divide(X, tot, out=np.zeros_like(X, dtype=float), where=tot > 0)
+        return 1 - np.abs(Pr[:, None, :] - Pr[None, :, :]).sum(-1) / 2
+    raise GuessError('method should be "cosine", "correlation", "jaccard", "euclidean" or "brainerd-robinson"')
 
 
 def install(session):
@@ -370,7 +375,11 @@ def install(session):
         value): features="keyword", values="score" (values default to 1).
         method: "cosine" (default; profiles pointing the same way),
         "correlation" (same ups and downs), "jaccard" (shared nonzero
-        features) or "euclidean" (close values; 1/(1+distance)). mutual=true
+        features), "euclidean" (close values; 1/(1+distance)) or
+        "brainerd-robinson" (archaeology's measure for assemblages: counts
+        become proportions and similarity is 1 - half the summed differences,
+        0 = nothing in common, 1 = the same mix; multiply by 200 for the
+        classic 0-200 scale). mutual=true
         keeps only pairs that are in each other's top count. Edges get `weight`
         = similarity. Typical uses: co-expression networks, documents by
         term profile, people by votes or answers."""

@@ -109,7 +109,7 @@ class Session:
         self.ns["print"] = self._print
         from . import commands
         commands.install(self)
-        from . import algorithms, analysis, builders, charts, codegraphs, compat, connectors, ecology, enrichment, epidemic, extras, geo, glyphs, investigate, groups, gui, gv, elk, colalayout, ciselayout, igr, interop, layouts, persist, ranges, slides, states, structure, styles, patterns, timeline, twomode, visuals, workspaces
+        from . import algorithms, analysis, builders, charts, codegraphs, compat, connectors, ecology, enrichment, epidemic, extras, geo, spatial, glyphs, investigate, groups, gui, gv, elk, colalayout, ciselayout, igr, interop, layouts, persist, ranges, slides, states, structure, styles, patterns, timeline, twomode, visuals, workspaces
         gui.install(self)
         charts.install(self)
         from . import vlcharts
@@ -163,6 +163,7 @@ class Session:
         enrichment.install(self)
         builders.install(self)
         geo.install(self)
+        spatial.install(self)
         codegraphs.install(self)
         investigate.install(self)
         ecology.install(self)

@@ -422,15 +422,14 @@ def install(session):
         as arrows, as east and north kilometres) with its size and bearing.
         Latitude and longitude fields are found as geoLayout finds them, or
         named: geoVectors(lat=y, lon=x). Returns the summary as a dict."""
-        from .geo import LAT_NAMES, LON_NAMES
+        from .geo import LAT_NAMES, LON_NAMES, find_coord
         g = gr()
 
         def coord(f, names, what):
             if f is not None:
                 return field_of(f, (NODE,), "geoVectors")
-            for nm in names:
-                if nm in g.node_schema:
-                    return g.node_schema[nm]
+            if find_coord(g.node_schema, names) is not None:
+                return find_coord(g.node_schema, names)
             raise GuessError(f"geoVectors needs a {what} field (looked for {', '.join(names)}); "
                              "name it, e.g. geoVectors(lat=lat, lon=lon)")
         flat, flon = coord(lat, LAT_NAMES, "latitude"), coord(lon, LON_NAMES, "longitude")

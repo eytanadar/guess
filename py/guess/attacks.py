@@ -710,6 +710,67 @@ def install(session):
         return table(session, rows, "method")
 
     @cmd
+    def missingData(measure="degree", kind="nodes", shares=None, trials=100, seed=0, show=True):
+        """missingData(betweenness) asks how much a measure can be trusted when
+        some of the network is missing, as archaeological networks always are
+        (Brughmans and Peeples, Archaeological Network Science, chapter 5;
+        Borgatti et al. 2006): it removes a random share of the nodes (or,
+        kind="edges", of the edges), computes the measure again, and compares
+        the surviving nodes' values with the full network's by rank
+        correlation (Spearman's rho: 1 = the same order, 0 = none of it).
+        shares= the shares removed (default 0.1, 0.2, ... 0.9), each
+        `trials` times (100). measure= a node field (betweenness, pagerank,
+        coreness, ...) or "degree". Returns a table (missing, mean rho and the
+        5th and 95th percentiles) and, with show=true, plots it. The graph
+        isn't changed."""
+        import numpy as np
+        from .communication import spearman
+        gr = g()
+        name = measure.name if isinstance(measure, Field) else str(measure)
+        if kind not in ("nodes", "edges"):
+            raise GuessError('missingData: kind is "nodes" or "edges"')
+
+        def values(nodes):
+            return np.array([float(getattr(v, name) or 0) for v in nodes])
+        nodes = [v for v in gr._nodes_list() if v.visible]
+        if len(nodes) < 4:
+            raise GuessError("missingData needs a network of at least four nodes")
+        base = dict(zip(nodes, values(nodes)))
+        shares = [round(0.1 * i, 2) for i in range(1, 10)] if shares is None else [float(x) for x in shares]
+        rng = np.random.default_rng(seed)
+        rows, curves = [], {"mean": [], "5%": [], "95%": []}
+        for share in shares:
+            rhos = []
+            for _ in range(int(trials)):
+                with session.ns["scratch"]():
+                    gr.remove([e for e in gr._edges_list() if not e.visible] + [v for v in gr._nodes_list() if not v.visible])
+                    if kind == "nodes":
+                        drop = rng.choice(len(nodes), int(round(share * len(nodes))), replace=False)
+                        gr.remove([nodes[i] for i in drop.tolist()])
+                    else:
+                        es = gr._edges_list()
+                        drop = rng.choice(len(es), int(round(share * len(es))), replace=False)
+                        gr.remove([es[i] for i in drop.tolist()])
+                    left = [v for v in gr._nodes_list()]
+                    if len(left) >= 3:
+                        r = spearman(np.array([base[v] for v in left]), values(left))
+                        if r == r:
+                            rhos.append(r)
+            if rhos:
+                q = np.percentile(rhos, [5, 95])
+                rows.append({"missing": share, "rho": round(float(np.mean(rhos)), 3),
+                             "low": round(float(q[0]), 3), "high": round(float(q[1]), 3), "trials": len(rhos)})
+                curves["mean"].append((share, float(np.mean(rhos))))
+                curves["5%"].append((share, float(q[0])))
+                curves["95%"].append((share, float(q[1])))
+        if show and rows:
+            session.ns["plotLine"](curves, title=f"missingData: {name}", xlabel=f"share of {kind} missing",
+                                   ylabel="rank correlation with the full network", dashed=["5%", "95%"],
+                                   yrange=(min(0.0, min(r["low"] for r in rows)), 1))
+        from .best import table
+        return table(session, rows, "missing")
+
+    @cmd
     def robustness(orders=("random", "degree"), trials=5, seed=0, show=True, target=0.5, edges=False,
                    measure="largest", second=False):
         """robustness() asks how the network falls apart as nodes fail: for

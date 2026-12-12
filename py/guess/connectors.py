@@ -122,6 +122,22 @@ def install(session):
         return session.system[name][0]
 
     @cmd
+    def download(url, filename=None):
+        """download(url) saves a text file (CSV, a matrix, a node table, …) from
+        the web into the working folder and returns its name, so any command
+        that reads files can use it: makeFromCSV(download(edges_url),
+        download(nodes_url)). filename= the name to save as (default: the last
+        part of the URL). In the browser the server must allow cross-origin
+        requests (GitHub's raw.githubusercontent.com does)."""
+        import os
+        name = filename or os.path.basename(urllib.parse.urlparse(str(url)).path) or "download.txt"
+        text = http(str(url))
+        with open(name, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        print(f"saved {name} ({len(text.splitlines())} lines)")
+        return name
+
+    @cmd
     def makeFromURL(url, format=None):
         """makeFromURL(url) downloads a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, DL, CSV,
         RDF (Turtle, N-Triples, RDF/XML), Cytoscape's SIF, NNF, Cytoscape.js JSON, CX/CX2 and XGMML, PSI-MI TAB or XML, SBML, BioPAX, KEGG KGML, WikiPathways GPML, a .guess

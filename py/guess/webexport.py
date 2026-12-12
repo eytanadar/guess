@@ -27,7 +27,7 @@ import zipfile
 from xml.sax.saxutils import escape
 
 from . import colors, connectors, gexf
-from .geo import LAT_NAMES, LON_NAMES
+from .geo import LAT_NAMES, LON_NAMES, find_coord
 from .model import BOOL, DOUBLE, INT, STRING, Field, GuessError
 
 # fields every node and edge has that say how it's drawn, not what it is
@@ -149,10 +149,8 @@ def _geo_fields(g, lat, lon, what):
             return f
         if isinstance(f, str) and f in g.node_schema:
             return g.node_schema[f]
-        if f is None:
-            for nm in names:
-                if nm in g.node_schema:
-                    return g.node_schema[nm]
+        if f is None and find_coord(g.node_schema, names) is not None:
+            return find_coord(g.node_schema, names)
         raise GuessError(f"{what} needs a {label} field (looked for {', '.join(names)}); "
                          f"name it, e.g. {what}(lat=\"y_coord\", lon=\"x_coord\")")
     return pick(lat, LAT_NAMES, "latitude"), pick(lon, LON_NAMES, "longitude")

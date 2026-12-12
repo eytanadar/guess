@@ -97,7 +97,11 @@ FIXED = {
     "makeFromMap.region": ["usa", "world"],
     "makeFromSBML.reactions": ["nodes", "edges"],
     "makeFromRDF.format": ["turtle", "nt", "xml"],
-    "makeFromSimilarity.method": ["cosine", "correlation", "jaccard", "euclidean"],
+    "proximityGraph.method": ["gabriel", "relative", "beta", "delaunay", "knn", "distance", "mst"],
+    "interactionModel.model": ["retail", "gravity", "radiation"],
+    "interactionModel.edges": ["largest", 0.1, 0.25],
+    "missingData.kind": ["nodes", "edges"],
+    "makeFromSimilarity.method": ["cosine", "correlation", "jaccard", "euclidean", "brainerd-robinson"],
     "makeFromText.by": ["paragraph", "sentence", "line"],
     "makeFromSentences.method": ["textrank", "lexrank"],
     "makeFromSentences.by": ["sentence", "paragraph", "line"],
@@ -209,6 +213,7 @@ def install(session):
         session.choices.setdefault(key, _fields(session, NODE))
     node_fields = _fields(session, NODE)
     session.choices.setdefault("plotTrajectory.measure", lambda: ["degree"] + node_fields())
+    session.choices.setdefault("missingData.measure", lambda: ["degree"] + node_fields())
     for key in EDGE_FIELD:
         session.choices.setdefault(key, _fields(session, "edge"))
     # islands take an edge field (line islands) or a node field (vertex islands)

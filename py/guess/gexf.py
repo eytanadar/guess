@@ -428,15 +428,17 @@ def read_csv(graph, text, directed=False, rows=None):
                     _set(e, name, r[k])
             ne += 1
     elif kind == "nodes":
+        from .builders import _ident
         head = rows[0]
         low = [h.lower() for h in head]
         ic = low.index("id")
-        lc = low.index("label") if "label" in low else None
+        lc = low.index("label") if "label" in low else low.index("name") if "name" in low[:ic] + [""] + low[ic + 1:] else None
         fields = _add_columns(graph, graph.addNodeField, graph.node_schema, head, rows[1:], _NODE_COLS)
         for r in rows[1:]:
             if ic >= len(r) or not r[ic]:
                 continue
-            n = get(r[ic])
+            # a name made into an identifier elsewhere (makeFromSimilarity: "Tri-R Pueblo" -> Tri_R_Pueblo)
+            n = graph._nodes.get(r[ic]) or graph._nodes.get(_ident(r[ic])) or get(r[ic])
             if lc is not None and lc < len(r) and r[lc]:
                 n.label = r[lc]
             for k, name in fields.items():

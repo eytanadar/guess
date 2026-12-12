@@ -13,6 +13,12 @@ LAT_NAMES = ("latitude", "lat")
 LON_NAMES = ("longitude", "lon", "lng", "long")
 
 
+def find_coord(schema, names):
+    """The node field named like a coordinate (any case: lat, Lat, LATITUDE), or None."""
+    by_low = {k.lower(): f for k, f in schema.items()}
+    return next((by_low[n] for n in names if n in by_low), None)
+
+
 def _rings(encoded):
     out = []
     for ring in encoded.split(";"):
@@ -72,10 +78,8 @@ def install(session):
             return f
         if isinstance(f, str) and f in g.node_schema:
             return g.node_schema[f]
-        if f is None:
-            for nm in names:
-                if nm in g.node_schema:
-                    return g.node_schema[nm]
+        if f is None and find_coord(g.node_schema, names) is not None:
+            return find_coord(g.node_schema, names)
         raise GuessError(f"geoLayout needs a {what} field (looked for {', '.join(names)}); "
                          f"name it, e.g. geoLayout(lat, lon)")
 

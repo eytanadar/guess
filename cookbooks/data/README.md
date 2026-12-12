@@ -107,3 +107,8 @@ None of these files states a licence; they are widely redistributed for research
 | `pitch.svg` | drawn for the cookbooks | a 105 × 68 m pitch at 10 px per metre |
 
 Regenerate with `make_sports.py` (downloads about 80 MB from figshare).
+
+## Archaeology
+
+No data files. The recipes read the online companion to T. Brughmans and M. A. Peeples, *Archaeological Network Science* (Cambridge University Press, 2023), at run time with `download()` from its repository (github.com/mpeeples2008/ArchNetSci, `data/`). The companion is licensed CC BY-NC-ND 4.0, so its files are not copied here; cite the book and the original sources named in each recipe (de Soto and Carreras 2021; Peeples 2011, 2018; Mills et al. 2013; Rawat et al. 2020; Keay and Earl 2011, Brughmans et al. 2014; Rihll and Wilson 1987; Brughmans and Peeples 2017). The companion jitters site locations by up to 10 km.
+

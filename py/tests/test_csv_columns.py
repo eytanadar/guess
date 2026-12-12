@@ -20,3 +20,23 @@ def test_no_header_and_numbers(s, tmp_path):
     assert s.run(f"makeFromCSV({str(f)!r}, header=false, source=0, target=1, weight=2)"), s.rec.of("error")
     assert len(s.graph._edges) == 2 and sorted(s.graph._nodes) == ["a", "b", "c"]
     assert not s.run(f"makeFromCSV({str(f)!r}, header=false, source=0, target=9)")
+
+
+def test_node_table_keyed_by_another_column_joins_sanitised_names(s, tmp_path):
+    f = tmp_path / "sites.csv"
+    f.write_text("Site,Region,Lat,Long\nTri-R Pueblo,Mesa,34.1,-108.2\n5 Acre Ruin,Zuni,35.0,-108.9\n")
+    s.graph.addNode("Tri_R_Pueblo")
+    s.graph.addNode("_5_Acre_Ruin")
+    assert s.run(f"makeFromCSV({str(f)!r}, id='Site')"), s.rec.of("error")
+    assert len(s.graph._nodes) == 2
+    assert s.graph._nodes["Tri_R_Pueblo"].Region == "Mesa"
+    assert s.run("geoLayout()"), s.rec.of("error")   # Lat/Long in any case
+    assert not s.run(f"makeFromCSV({str(f)!r}, id='Nope')")
+
+
+def test_name_column_becomes_the_label(s, tmp_path):
+    e, n = tmp_path / "e.csv", tmp_path / "n.csv"
+    e.write_text("Source,Target\n1,2\n")
+    n.write_text("Id,name\n1,Bracara\n2,Asturica\n")
+    assert s.run(f"makeFromCSV({str(e)!r}, {str(n)!r})"), s.rec.of("error")
+    assert s.graph._nodes["1"].label == "Bracara"
