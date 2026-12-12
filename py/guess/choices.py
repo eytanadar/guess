@@ -206,6 +206,8 @@ def install(session):
         session.choices.setdefault(key, list(vals))
     for key in NODE_FIELD:
         session.choices.setdefault(key, _fields(session, NODE))
+    node_fields = _fields(session, NODE)
+    session.choices.setdefault("plotTrajectory.measure", lambda: ["degree"] + node_fields())
     for key in EDGE_FIELD:
         session.choices.setdefault(key, _fields(session, "edge"))
     # islands take an edge field (line islands) or a node field (vertex islands)

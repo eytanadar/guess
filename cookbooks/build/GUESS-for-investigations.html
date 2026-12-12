@@ -518,8 +518,13 @@ watches a network measure instead of a sum.
 smoother but no longer independent. For a network whose ties have
 existence ranges (<code>addRange</code>), leave out the field:
 <code>tieChange(2019, 2020)</code> compares what exists at each time,
-and two saved states (<code>saveState</code>) can be compared by
-name.</p>
+and two saved states (<code>saveState</code>) can be compared by name.
+To watch whole groups change,
+<code>makeSnapshots(day, step=14, window=14)</code> saves a state per
+fortnight, <code>clusterStates()</code> finds the rings in each, and
+<code>trackCommunities(leiden_class)</code> then
+<code>plotFlow(community_track)</code> show which rings split, merge or
+recruit.</p>
 <h1 data-number="6" id="case-study"><span class="header-section-number">6</span> Case study</h1>
 <h2 data-number="6.1" id="case-study-from-claims-to-a-referral-intermediate"><span class="header-section-number">6.1</span> Case study: from claims to a
 referral <span class="level">Intermediate</span></h2>

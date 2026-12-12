@@ -1220,7 +1220,9 @@ and `ttriple` (transitive closure). `estimate="MPLE"` is faster but its
 standard errors are too small when ties depend on each other. For a network
 observed at several times, save each wave with `saveState` and fit
 `tergm("edges + nodematch(club)", "edges", ["w1", "w2", "w3"])`: one model
-for which ties form, one for which ties last.
+for which ties form, one for which ties last. To see the waves,
+`layoutStates()` lays them out so nodes stay put from wave to wave, and
+`stateGallery()` shows them in a row, with new ties marked in green.
 
 **Pitfalls.** Some models make the simulation run away to an empty or a
 complete network (*degeneracy*): `ergm` then says so. `gwesp` with a

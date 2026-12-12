@@ -818,7 +818,7 @@ forceAtlas2Layout()
 | clusters to separate | `forceAtlas2Layout()`, `frLayout()`, `sfdpLayout()` (large graphs) |
 | distances to mean graph distance | `kkLayout()`, `neatoLayout()`, `mdsLayout()` |
 | a hierarchy or flow, top to bottom | `dotLayout()`, `sugiyamaLayout()`, `dagLayout()` |
-| one node's view of the world | `radialLayout(node)`, `twopiLayout()` |
+| one node's view of the world | `radialLayout(node)`, `twopiLayout()`; `recenter(node)` animates to a new centre |
 | groups on a circle | `circleLayout()`, `circoLayout()`, `hiveLayout(field)` |
 | two kinds of node | `bipartiteLayout(field)` |
 | attributes as coordinates | `scatterLayout(x, y)` |
@@ -1005,9 +1005,13 @@ morph("before", 1500)
 
 **How it works.** `saveState(name)` saves the whole graph (membership, positions,
 every field) as a named state. `loadState(name)` returns to it, and
-`morph(name, ms)` animates the change. Fields can be read in a state:
-`betweenness["before"]`, `m2["before"].color`. States can be named with
-numbers (`saveState(1999)`), which suits snapshots over time.
+`morph(name, ms)` animates the change in steps: what goes turns red and
+fades, then nodes move, then what comes fades in from green. Fields can be
+read in a state: `betweenness["before"]`, `m2["before"].color`. States can
+be named with numbers (`saveState(1999)`), which suits snapshots over time.
+`stateGallery()` shows every saved state as a film strip under the graph:
+pointing at a node in one frame rings it in all of them, and clicking a
+frame morphs to it.
 
 **See also.** [Show a network as of a date](#show-a-network-as-of-a-date-intermediate) and [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate).
 
@@ -1043,6 +1047,41 @@ that step, ready to highlight. The growth models (`makePriceModel`,
 `born` themselves; for your own data, store the step or year in a field.
 
 **See also.** [*Text: Does the field densify?*](GUESS-for-text.html#does-the-field-densify-intermediate) and [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate).
+
+## Follow a network through time [Intermediate]{.level}
+
+```python
+makeFromGDF("sample.gdf")
+addEdgeField("since", INTEGER, 0)
+g.edges.since = freq                        # pretend freq is a year
+makeSnapshots(since, step=40)               # a state every 40, growing
+layoutStates(stability=0.6)                 # one steady layout for the sequence
+stateGallery()                              # the states as a film strip
+clusterStates()                             # communities in each state
+trackCommunities(leiden_class, show=false)  # the same id for the same community
+plotFlow(community_track)                   # how they split and merge
+plotTrajectory(sortBy(degree)[-3:])         # the three hubs, state by state
+```
+
+**How it works.** `makeSnapshots(field, step)` turns timestamped edges (or
+nodes) into saved states, one per step; `window=` keeps only recent edges
+instead of everything so far. `layoutStates` lays out the states together,
+so a node moves only as much as the network around it changes:
+`stability=1` pins every node, `0` lays each state out for itself. In the
+film strip, what is new since the frame before is ringed in green and what
+left is a faint red ghost. `clusterStates` finds communities in each state,
+starting from the ones before so they don't reshuffle at every step, and
+says how much each state agrees with the last (NMI). `plotFlow` then draws
+them as an alluvial chart, where a band dividing is a split and bands
+joining are a merge. Pointing at a band picks out its nodes in the graph
+and in every frame.
+
+**Variations.** `layoutStates(groups=community_track)` gives each community
+one place for the whole sequence, so a node that changes community visibly
+moves. `layoutStates(online=true)` lays out one state at a time, for long
+or still-growing sequences.
+
+**See also.** [Save, compare and animate states](#save-compare-and-animate-states-intermediate).
 
 # Sharing
 

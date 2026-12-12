@@ -652,11 +652,15 @@ for t in (lfc15, lfc30, lfc60):
     saveState(t.name)
 loadState("lfc15")
 morph("lfc30", 1500)
+stateGallery()                            # all three time points in a row
 ```
 
 **How it works.** Each time point is saved as a state with its own colours,
 and `morph` animates between them, so the response is seen spreading
-through the network. `addSlide` instead of `ss` makes a presentation.
+through the network. `stateGallery()` lays the time points side by side as
+a film strip under the graph. Pointing at a gene in one frame rings it in
+all three, and clicking a frame morphs there. `addSlide` instead of `ss`
+makes a presentation.
 To show all time points at once, `pieChart([lfc15, lfc30, lfc60])` draws
 each gene as a pie of its values. Pies work best with positive amounts
 (abundances, counts), not signed changes.

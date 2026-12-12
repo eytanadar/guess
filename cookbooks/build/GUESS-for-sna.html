@@ -1455,7 +1455,10 @@ is faster but its standard errors are too small when ties depend on each
 other. For a network observed at several times, save each wave with
 <code>saveState</code> and fit
 <code>tergm(&quot;edges + nodematch(club)&quot;, &quot;edges&quot;, [&quot;w1&quot;, &quot;w2&quot;, &quot;w3&quot;])</code>:
-one model for which ties form, one for which ties last.</p>
+one model for which ties form, one for which ties last. To see the
+waves, <code>layoutStates()</code> lays them out so nodes stay put from
+wave to wave, and <code>stateGallery()</code> shows them in a row, with
+new ties marked in green.</p>
 <p><strong>Pitfalls.</strong> Some models make the simulation run away
 to an empty or a complete network (<em>degeneracy</em>):
 <code>ergm</code> then says so. <code>gwesp</code> with a moderate decay

@@ -603,6 +603,7 @@ for yr in [2024, 2010, 2000]:             # the latest first: each step removes 
     leidenClusters()
     saveState(yr)
 events = trackCommunities(leiden_class, states=[2000, 2010, 2024])
+plotFlow(community_track, states=[2000, 2010, 2024])
 ```
 
 `trackCommunities` matches each community with those of the next state
@@ -614,7 +615,12 @@ et al. (1994), the planar and orthogonal drawing algorithms, has 38 papers
 in 2000, 64 in 2010 and 109 in 2024, when it has merged with the front on
 dynamic drawings around Cohen et al. (1995). The off-topic climate papers
 (around Haywood 1997) are a front of their own throughout, growing from 16
-to 64. Most of 2024's 39 fronts are born after 2000.
+to 64. Most of 2024's 39 fronts are born after 2000. `plotFlow` draws the
+same story as an alluvial chart: a column per year, a bar per front, and
+bands for the papers each front passes on, so the merge shows as two bands
+joining. For a state every few years, `makeSnapshots(year, step=4)` and
+`clusterStates()` do the loop for you, and keep communities from
+reshuffling between steps.
 
 **See also.** [Link documents with similar content](#link-documents-with-similar-content-intermediate) and [Map the keywords](#map-the-keywords-intermediate).
 

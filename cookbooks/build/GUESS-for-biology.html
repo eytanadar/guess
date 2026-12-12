@@ -905,15 +905,18 @@ the centre for signed data.</p>
 <span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    colorBy(t, blue, red, midpoint<span class="op">=</span><span class="dv">0</span>)</span>
 <span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    saveState(t.name)</span>
 <span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>loadState(<span class="st">&quot;lfc15&quot;</span>)</span>
-<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>morph(<span class="st">&quot;lfc30&quot;</span>, <span class="dv">1500</span>)</span></code></pre></div>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>morph(<span class="st">&quot;lfc30&quot;</span>, <span class="dv">1500</span>)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>stateGallery()                            <span class="co"># all three time points in a row</span></span></code></pre></div>
 <p><strong>How it works.</strong> Each time point is saved as a state
 with its own colours, and <code>morph</code> animates between them, so
 the response is seen spreading through the network.
-<code>addSlide</code> instead of <code>ss</code> makes a presentation.
-To show all time points at once,
-<code>pieChart([lfc15, lfc30, lfc60])</code> draws each gene as a pie of
-its values. Pies work best with positive amounts (abundances, counts),
-not signed changes.</p>
+<code>stateGallery()</code> lays the time points side by side as a film
+strip under the graph. Pointing at a gene in one frame rings it in all
+three, and clicking a frame morphs there. <code>addSlide</code> instead
+of <code>ss</code> makes a presentation. To show all time points at
+once, <code>pieChart([lfc15, lfc30, lfc60])</code> draws each gene as a
+pie of its values. Pies work best with positive amounts (abundances,
+counts), not signed changes.</p>
 <h1 data-number="7" id="case-studies"><span class="header-section-number">7</span> Case studies</h1>
 <h2 data-number="7.1" id="a-proteins-contact-network-intermediate"><span class="header-section-number">7.1</span> A protein’s contact network
 <span class="level">Intermediate</span></h2>

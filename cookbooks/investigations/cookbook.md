@@ -333,7 +333,11 @@ watches a network measure instead of a sum. `slidingWindow(day, 30,
 step=7)` makes overlapping windows, smoother but no longer independent.
 For a network whose ties have existence ranges (`addRange`), leave out the
 field: `tieChange(2019, 2020)` compares what exists at each time, and two
-saved states (`saveState`) can be compared by name.
+saved states (`saveState`) can be compared by name. To watch whole groups
+change, `makeSnapshots(day, step=14, window=14)` saves a state per
+fortnight, `clusterStates()` finds the rings in each, and
+`trackCommunities(leiden_class)` then `plotFlow(community_track)` show
+which rings split, merge or recruit.
 
 # Case study
 

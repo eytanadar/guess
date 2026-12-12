@@ -827,7 +827,8 @@ from one to the next:</p>
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    removeDisconnected()</span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    leidenClusters()</span>
 <span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    saveState(yr)</span>
-<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>events <span class="op">=</span> trackCommunities(leiden_class, states<span class="op">=</span>[<span class="dv">2000</span>, <span class="dv">2010</span>, <span class="dv">2024</span>])</span></code></pre></div>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>events <span class="op">=</span> trackCommunities(leiden_class, states<span class="op">=</span>[<span class="dv">2000</span>, <span class="dv">2010</span>, <span class="dv">2024</span>])</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>plotFlow(community_track, states<span class="op">=</span>[<span class="dv">2000</span>, <span class="dv">2010</span>, <span class="dv">2024</span>])</span></code></pre></div>
 <p><code>trackCommunities</code> matches each community with those of
 the next state that share enough of its papers (Jaccard similarity at
 least 0.3), labels what happened (continue, growth, shrink, merge,
@@ -838,7 +839,13 @@ orthogonal drawing algorithms, has 38 papers in 2000, 64 in 2010 and 109
 in 2024, when it has merged with the front on dynamic drawings around
 Cohen et al. (1995). The off-topic climate papers (around Haywood 1997)
 are a front of their own throughout, growing from 16 to 64. Most of
-2024’s 39 fronts are born after 2000.</p>
+2024’s 39 fronts are born after 2000. <code>plotFlow</code> draws the
+same story as an alluvial chart: a column per year, a bar per front, and
+bands for the papers each front passes on, so the merge shows as two
+bands joining. For a state every few years,
+<code>makeSnapshots(year, step=4)</code> and
+<code>clusterStates()</code> do the loop for you, and keep communities
+from reshuffling between steps.</p>
 <p><strong>See also.</strong> <a href="#link-documents-with-similar-content-intermediate">Link documents
 with similar content</a> and <a href="#map-the-keywords-intermediate">Map the keywords</a>.</p>
 <h1 data-number="5" id="co-authorship-and-keywords"><span class="header-section-number">5</span> Co-authorship and keywords</h1>
