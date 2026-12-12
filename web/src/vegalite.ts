@@ -112,6 +112,21 @@ export function toVegaLite(c: ChartMsg): Record<string, unknown> {
         },
       };
     }
+    case "flow": {
+      // no alluvial mark: each state's groups as a stacked bar
+      const rows = (c.columns ?? []).flatMap((col) => col.groups.map((gp) => ({ state: col.label, group: gp.label, nodes: gp.size })));
+      return {
+        ...base,
+        data: { values: rows },
+        mark: "bar",
+        encoding: {
+          x: { field: "state", type: "ordinal", sort: (c.columns ?? []).map((col) => col.label), title: c.xlabel || "state" },
+          y: { field: "nodes", type: "quantitative", stack: true },
+          color: { field: "group", type: "nominal" },
+          tooltip: [{ field: "state" }, { field: "group" }, { field: "nodes" }],
+        },
+      };
+    }
     case "dendrogram": {
       // each merge: down from it to each child, and across between the two
       const segs = (c.clusters ?? []).flatMap((k) => [

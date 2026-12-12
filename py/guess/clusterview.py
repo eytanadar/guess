@@ -57,25 +57,44 @@ def group_tile(g, grp, label, q=None, relayout=False):
     }
 
 
-def state_tile(snap, key, caption=""):
+def _visible(snap):
+    nodes = [n for n, v in snap.nodes.items() if v.get("visible", True)]
+    ids = {n._id for n in nodes}
+    edges = [e for e, v in snap.edges.items() if v.get("visible", True) and e._n1._id in ids
+             and e._n2._id in ids and e._n1 is not e._n2]
+    return nodes, edges
+
+
+def _xy(v):
+    w, h = v.get("width", 0.0) or 0.0, v.get("height", 0.0) or 0.0
+    return (v.get("x", 0.0) + w / 2, v.get("y", 0.0) + h / 2, max(w, h) or 1.0,
+            colors.to_rgba_int(v.get("color"), (100, 149, 237, 255))[0])
+
+
+def state_tile(snap, key, caption="", prev=None):
     """A film-strip frame: the saved state drawn as saved (its visible nodes where they
     were, in their colours), each node named so pointing at it follows it from frame to
-    frame; clicking the frame morphs to the state."""
-    nodes = [n for n, v in snap.nodes.items() if v.get("visible", True)]
+    frame; clicking the frame morphs to the state. prev (the frame before): mark what is
+    new since it and leave faint ghosts of the nodes that left."""
+    nodes, edges = _visible(snap)
     index = {n._id: k for k, n in enumerate(nodes)}
-    edges = [e for e, v in snap.edges.items() if v.get("visible", True) and e._n1._id in index
-             and e._n2._id in index and e._n1 is not e._n2]
-    def xy(v):
-        w, h = v.get("width", 0.0) or 0.0, v.get("height", 0.0) or 0.0
-        return (v.get("x", 0.0) + w / 2, v.get("y", 0.0) + h / 2, max(w, h) or 1.0,
-                colors.to_rgba_int(v.get("color"), (100, 149, 237, 255))[0])
-    return {
+    tile = {
         "label": str(key), "caption": caption or f"{len(nodes)} nodes, {len(edges)} edges",
-        "nodes": [c for n in nodes for c in xy(snap.nodes[n])],
+        "nodes": [c for n in nodes for c in _xy(snap.nodes[n])],
         "edges": [c for e in edges for c in (index[e._n1._id], index[e._n2._id])],
         "nids": [n._id for n in nodes], "ids": [],
         "code": f"morph({key!r})",
     }
+    if prev is not None:
+        pn, pe = _visible(prev)
+        pn_set, pe_set = set(pn), set(pe)
+        gone = [n for n in pn if n._id not in index]
+        tile["added"] = [k for k, n in enumerate(nodes) if n not in pn_set]
+        tile["addedEdges"] = [k for k, e in enumerate(edges) if e not in pe_set]
+        tile["ghosts"] = [c for n in gone for c in _xy(prev.nodes[n])[:3]]
+        if not caption:
+            tile["caption"] = f"+{len(tile['added'])} −{len(gone)} nodes"
+    return tile
 
 
 def gallery_format(ctx, side="right", columns=None, images=False, relayout=False, count=60, **_):

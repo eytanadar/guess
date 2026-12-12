@@ -3404,6 +3404,64 @@ stateGallery(captions=[f"moved {x['moved'] or 0}" for x in r.value])
 morph(1999)                       # every node back, in its new place
 ```
 
+`online=true` lays the states out one after another instead, each starting
+where the one before left off; a node is held in place more firmly the
+longer it has been there, and a newcomer starts among its neighbours. Use it
+for long sequences or a network that is still growing.
+
+`layoutStates(groups=community_track)` gives each group one place for the
+whole sequence (best with the ids from `trackCommunities`) and pulls its
+members toward it. A community then stays put from state to state, and a
+node that changes community visibly moves to its new one.
+
+In the film strip, each frame marks what changed since the frame before:
+new nodes and edges are ringed in green, nodes that left are faint red
+ghosts, and the caption counts them (`+12 −3 nodes`).
+`stateGallery(changes=false)` leaves the marks out.
+
+**From timestamps to states.** `makeSnapshots(year)` turns timestamped data
+into saved states, one per step of time. `year` can be an edge field (an
+edge happens at its time, and a node is there from its first edge) or a node
+field. `step=` sets the time between states (for dates, a number of days or
+`"12h"`, `"2w"`, `"3mo"`, `"1y"`); without it you get `steps=` even steps.
+`window=` sets how long an edge stays after its time: `window=step` gives
+separate slices, and by default everything so far is kept (a growing
+network). Each state shows only what is there at its time.
+
+```{.python .norun}
+makeSnapshots(year, step=1)              # a state per year, growing
+layoutStates(stability=0.6)
+stateGallery()
+```
+
+**How groups change.** `plotFlow(field)` draws an alluvial chart: a column
+per saved state with a bar per group, and bands for the nodes that go from a
+group in one state to a group in the next. Splits, merges and nodes changing
+sides show as bands dividing and joining. It works best after
+`trackCommunities(field)`, whose ids stay the same across states. Pointing at
+a bar or band highlights its nodes in the graph and in the film strip.
+
+`clusterStates()` finds communities (Leiden) in every saved state, using
+only what each state shows, and saves them into the state's `leiden_class`.
+By default each state starts from the communities of the one before, so
+groups change only where the graph does instead of reshuffling at every step
+(`smooth=false` clusters each state from scratch). It returns how much each
+state's groups agree with the state before (NMI: 1 means the same). Then
+`trackCommunities(leiden_class)` and `plotFlow(community_track)` follow them.
+`leidenClusters(initial=field)` does the same for one graph: it starts from
+an earlier clustering.
+
+`plotTrajectory(v1)` charts one node (or a list or query, up to 12) across
+the saved states: its degree in each, or any numeric node field as it was
+saved (`measure=pagerank`).
+
+**Moving the centre of a radial layout.** `recenter(v)` lays the graph out
+as a radial tree around `v` and animates there along arcs, so the change
+reads as the tree turning about its centre. The new centre takes the old
+one's place on screen, and the old centre stays in the same direction from
+it, so a series of `recenter` calls can walk through a network. Any morph can
+move along arcs: `morph(state, path="polar", center=v)`.
+
 States can be saved under numbers too (`saveState(1999)`, `saveState(2000)`), which
 suits a series of snapshots over time.
 

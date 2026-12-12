@@ -2393,3 +2393,19 @@ test("stateGallery is a film strip under the graph: a node lights up in every fr
   await expect(page.locator("#dock-bottom .tiles.strip .tile")).toHaveCount(21 + 2);
   expect(errors).toEqual([]);
 });
+
+test("film strip shows what came and went; plotFlow bands light up their nodes", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "saveState(1)\nremove(dept == 'dept1')\nsaveState(2)\nstateGallery([2, 1])\nplotFlow(dept)");
+  const second = page.locator("#dock-bottom .tiles.strip .tile").nth(1);
+  await expect(second.locator("circle.new")).toHaveCount(43);
+  await expect(second.locator("figcaption")).toContainText("+43 −0 nodes");
+  await run(page, "stateGallery()");
+  await expect(page.locator("#dock-bottom .tiles.strip .tile").nth(1).locator(".tile-ghost")).toHaveCount(43);
+  // a band of the flow chart: its nodes light up in the film strip
+  const band = page.locator(".chart.flow .flow-band").first();
+  const b = (await band.boundingBox())!;
+  await page.mouse.move(b.x + 2, b.y + b.height / 2);
+  await expect.poll(() => page.locator("#dock-bottom circle.linked").count()).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

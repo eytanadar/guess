@@ -273,19 +273,31 @@ def install(session):
         return I
 
     @cmd
-    def leidenClusters(resolution=1.0, objective="modularity", iterations=-1, seed=0, name="leiden_class"):
+    def leidenClusters(resolution=1.0, objective="modularity", iterations=-1, seed=0, name="leiden_class",
+                       initial=None):
         """leidenClusters() finds communities with the Leiden algorithm (better
         than Louvain: every community is internally connected) and stores them
         in leiden_class (0 = largest). resolution > 1 gives more, smaller
         communities. objective="CPM" (constant Potts model) avoids modularity's
         resolution limit; its resolution is a density, typically 0.001-0.1.
-        iterations=-1 runs until stable; seed=None varies the result."""
+        iterations=-1 runs until stable; seed=None varies the result.
+        initial=field starts from the groups of a node field (an earlier
+        clustering), so a small change to the graph gives a similar result
+        (clusterStates does this through a sequence of states)."""
         need("leidenClusters")
         I = undirected()
         obj = "modularity" if str(objective).lower() == "modularity" else "CPM"
+        start = None
+        if initial is not None:
+            from .model import as_field
+            f = as_field(g(), initial)
+            ids = {}
+            start = [ids.setdefault(f.get(n), len(ids)) if f.get(n) is not None else None for n in I.nodes]
+            start = [k if k is not None else len(ids) + i for i, k in enumerate(start)]   # no group: its own
         with _Seeded(seed):
             cl = I.G.community_leiden(objective_function=obj, weights=I.positive_weights(),
-                                      resolution=float(resolution), n_iterations=int(iterations))
+                                      resolution=float(resolution), n_iterations=int(iterations),
+                                      initial_membership=start)
         return store(I, cl.membership, name, "community")
 
     @cmd

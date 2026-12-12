@@ -1072,3 +1072,8 @@ svg.tethers path { fill: none; stroke: var(--tether-color, #ff1f6b); stroke-opac
 .tile-svg circle.linked { stroke: var(--accent); stroke-width: 5; paint-order: stroke; }
 .tile figcaption b { flex: 0 0 auto; max-width: 65%; }
 .tile figcaption span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-svg circle.new { stroke: #30a46c; stroke-width: 1.2; }
+.tile-edge.new { stroke: #30a46c; stroke-opacity: 0.8; stroke-width: 1; }
+.tile-ghost { fill: #e5484d; fill-opacity: 0.3; }
+.chart.flow .flow-band { fill-opacity: 0.35; }
+.chart.flow .flow-band.hot, .chart.flow .flow-band.linked { fill-opacity: 0.7; }

@@ -51,27 +51,40 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
   Not done: the online mode (start from the previous state, older nodes stiffer); > 5000 nodes refused
   (all-pairs hops).
 
-### Next (re-ranked after layoutStates)
-- [ ] **11b. Difference encoding in the film strip.** Now the cheapest high-value step: frames are stable,
-  so marking new (green) / leaving (faint red ghosts) per frame makes change readable at a glance. Same
-  in `sideBySide`.
-- [ ] **14. `makeSnapshots(time, step, window, ttl=)`.** Event data → states; with layoutStates and the
-  strip this gives the whole pipeline on real data. Unblocks testing everything on non-toy sequences.
-- [ ] **6b. Online `layoutStates(online=true)`.** For streaming/long sequences: each state starts from
-  the previous one; anchor weight grows with a node's age.
-- [ ] **8. Community flow (alluvial).** From trackCommunities; under the strip, columns aligned to frames.
-- [ ] **4. Polar morph + animated re-centring.** `path="polar", center=v`.
+- [x] **11b. Changes in the film strip.** Each frame: new nodes/edges ringed green, ghosts of nodes that
+  left (faint red), caption "+n −m nodes"; `stateGallery(changes=false)` turns it off. Not in sideBySide.
+- [x] **14. `makeSnapshots(time, step=, steps=, window=)`.** Edge or node time field (numbers or dates,
+  steps like "2w"); window=None grows, window=step slices. Saves states named by time (hidden = absent).
+  `ttl=` folded into `window=`.
+- [x] **6b. `layoutStates(online=true)`.** Each state from the previous; anchor weight
+  `stability ** (1/age)` (older stiffer, 1 freezes); newcomers start at their placed neighbours' mean.
+  The 5000-node cap applies per state.
+- [x] **8. `plotFlow(field)`.** New chart kind "flow" (alluvial): column per state, bar per group (top 12 +
+  "(other)"), bands for members moving; colours from the live graph (colorize after trackCommunities);
+  linked hover/click; Vega-Lite export as stacked bars. Lives in the chart dock (right), not under the strip.
+- [x] **4. Polar morph + `recenter(v)`.** `morph(s, path="polar", center=v)`: radius/angle interpolated about
+  a moving centre. `recenter(v)`: radial tree around v, the new focus takes the old one's place on screen
+  and the old focus keeps its bearing (Yee et al. 2001). Not done: keeping child order between trees.
+
+### Next (re-ranked after items 1–5)
+- [x] **7. `layoutStates(groups=field)`.** Each group's home = mean of its members' union positions;
+  anchors = halfway between a node's union position and its group's home. Groups ~35% tighter
+  (sample graph, louvain tracked). Not with online=true.
+- [x] **15. `plotTrajectory(nodes, measure="degree")`.** A line per node across states (degree from the
+  state's shown edges, or a saved numeric field). Not done: change points; lines don't link to nodes.
+- [x] **12. `clusterStates(smooth=true)`** + `leidenClusters(initial=field)`. Leiden per state on the
+  shown subgraph only, warm-started from the previous state; writes into each state. Consecutive NMI
+  0.96–0.98 → 0.97–0.98 (sample graph, 30 edges hidden per step).
+- [~] **13. Partition stability.** clusterStates reports consecutive NMI per state. Not done: the
+  baseline (NMI between two runs on the same state) that says which changes are noise.
+- [ ] **9. Event timeline.** Nodes as rows, time across, edges as marks (needs a time field, as
+  makeSnapshots).
+- [ ] **4b. Radial child order.** recenter keeps each node's children in the same angular order (Yee).
 
 ### Later
-- [ ] **7. Community-anchored layout.** Stable community centroids (trackCommunities ids), nodes around them.
-- [ ] **9. Event timeline (TimeArcs / massive sequence view).** Nodes as rows, time on x, edges as lines.
 - [ ] **10. Ego timeline (1.5D).** A node's contacts along a time axis at first contact.
 - [ ] **3. Coherent group motion.** `morph(s, groups=field)`: each group moves rigidly first, then settles.
 - [ ] **5. Staggered starts, duration scaled by motion, optional trails.**
-- [ ] **12. Smoothed dynamic communities.** Warm-start Louvain from the previous partition; multislice
-  coupling (Mucha et al.).
-- [ ] **13. `partitionStability(field)`.** Consecutive NMI vs NMI under small perturbation.
-- [ ] **15. Node trajectories.** Per-node measures across states, with change points.
 
 ## Log
 - 2026-12-11 Phase 1: `fit_rotation` (Kabsch) + `morph(align=)`; staged morph in the renderer
@@ -82,3 +95,12 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
 - 2026-12-11 layoutStates (states.py), stability blend = stress + per-node anchor; tests in
   test_morph_align.py; manual §11. Measured on a 150-node growth sequence: mean move per step
   ~130 px (0), ~25 (0.5), 0 (1).
+- 2026-12-11 Items 11b, 14, 6b, 8, 4 (one pass). Files: clusterview.py (state_tile prev), best.py
+  (changes=), snaptime.py (makeSnapshots, plotFlow), states.py (online, polar, recenter), dock.ts (ghosts,
+  drawFlow), renderer.ts (moveNode polar), vegalite.ts (flow). Tests: py/tests/test_dynamic.py, e2e
+  "film strip shows what came and went". Bug found: radialLayout flushes, so recenter writes positions
+  itself (else the morph starts from the raw layout).
+- 2026-12-11 Items 7 and 15: layoutStates(groups=), plotTrajectory (snaptime.py). Tests in test_dynamic.py.
+- 2026-12-11 Item 12 (+ part of 13). Found: analyses count hidden elements, so per-state analyses
+  must remove hidden ones (clusterStates does it in scratch()). The same holds for statsOverTime?
+  (it builds its own edge lists, so fine) and anything else run on states made with visibility.

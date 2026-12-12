@@ -193,6 +193,9 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+/** film strip changes: what came since the frame before, and ghosts of what went (as morph's colours) */
+const NEW = "#30a46c", GONE = "#e5484d";
+
 export class Dock {
   private panels = new Map<string, HTMLElement>();
   private widgets = new Map<string, HTMLElement>();
@@ -642,6 +645,9 @@ export class Dock {
       const mid = [...sz].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
       const base = Math.max(1, Math.min(3.2, 24 / Math.sqrt(n + 6))) * (S / 110) ** 0.5;
       const r = (k: number) => Math.max(0.8, Math.min(base * 1.6, base * Math.sqrt(sz[k] / mid)));
+      const added = new Set(tile.added ?? []), addedE = new Set(tile.addedEdges ?? []);
+      const ghosts = tile.ghosts ?? [];
+      const gx = (v: number) => ox + (v - x0) * scale, gy = (v: number) => oy + (v - y0) * scale;
       let pic: Element;
       if (t.images) {
         // a picture (PNG) instead of an element per node and edge: much lighter for many or big clusters
@@ -652,18 +658,36 @@ export class Dock {
         cx.strokeStyle = muted;
         cx.globalAlpha = 0.55;
         cx.lineWidth = 0.7;
-        cx.beginPath();
-        for (let k = 0; k < tile.edges.length; k += 2) {
-          cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
-          cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
+        cx.fillStyle = GONE;
+        for (let k = 0; k < ghosts.length; k += 3) {
+          cx.globalAlpha = 0.3;
+          cx.beginPath();
+          cx.arc(gx(ghosts[k]), gy(ghosts[k + 1]), base, 0, 2 * Math.PI);
+          cx.fill();
         }
-        cx.stroke();
+        cx.globalAlpha = 0.55;
+        for (const fresh of [false, true]) {
+          cx.strokeStyle = fresh ? NEW : muted;
+          cx.lineWidth = fresh ? 1.2 : 0.7;
+          cx.beginPath();
+          for (let k = 0; k < tile.edges.length; k += 2) {
+            if (addedE.has(k / 2) !== fresh) continue;
+            cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
+            cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
+          }
+          cx.stroke();
+        }
         cx.globalAlpha = 1;
         for (let k = 0; k < n; k++) {
           cx.fillStyle = hex(tile.nodes[4 * k + 3]);
           cx.beginPath();
           cx.arc(px(k), py(k), r(k), 0, 2 * Math.PI);
           cx.fill();
+          if (added.has(k)) {
+            cx.strokeStyle = NEW;
+            cx.lineWidth = 1.2;
+            cx.stroke();
+          }
         }
         const img = document.createElement("img");
         img.className = "tile-svg";
@@ -674,6 +698,14 @@ export class Dock {
         const svg = document.createElementNS(SVG, "svg");
         svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
         svg.setAttribute("class", "tile-svg");
+        for (let k = 0; k < ghosts.length; k += 3) {
+          const c = document.createElementNS(SVG, "circle");
+          c.setAttribute("cx", gx(ghosts[k]).toFixed(1));
+          c.setAttribute("cy", gy(ghosts[k + 1]).toFixed(1));
+          c.setAttribute("r", base.toFixed(1));
+          c.setAttribute("class", "tile-ghost");
+          svg.append(c);
+        }
         for (let k = 0; k < tile.edges.length; k += 2) {
           const a = tile.edges[k], b = tile.edges[k + 1];
           const line = document.createElementNS(SVG, "line");
@@ -681,7 +713,7 @@ export class Dock {
           line.setAttribute("y1", py(a).toFixed(1));
           line.setAttribute("x2", px(b).toFixed(1));
           line.setAttribute("y2", py(b).toFixed(1));
-          line.setAttribute("class", "tile-edge");
+          line.setAttribute("class", addedE.has(k / 2) ? "tile-edge new" : "tile-edge");
           svg.append(line);
         }
         for (let k = 0; k < n; k++) {
@@ -690,6 +722,7 @@ export class Dock {
           c.setAttribute("cy", py(k).toFixed(1));
           c.setAttribute("r", r(k).toFixed(1));
           c.setAttribute("fill", hex(tile.nodes[4 * k + 3]));
+          if (added.has(k)) c.setAttribute("class", "new");
           svg.append(c);
           // a named node: lit when that node is highlighted anywhere (the same node in every frame)
           if (tile.nids) marks.push({ el: c, keys: new Set([`n${tile.nids[k]}`]) });
@@ -747,6 +780,10 @@ export class Dock {
     }
     if (c.kind === "dendrogram") {
       this.drawDendrogram(c, body, key);
+      return;
+    }
+    if (c.kind === "flow") {
+      this.drawFlow(c, body, key);
       return;
     }
     const W = 300, H = c.kind === "pie" ? 230 : c.kind === "chord" ? 270 : 190;
@@ -1219,6 +1256,73 @@ export class Dock {
   /** showMatrix: one cell per edge (both ways when undirected), rows and columns in the given
    *  order, lines between groups; hovering a cell highlights its edge and nodes. */
   /** A dendrogram: leaves along the bottom, merges at their heights; every branch links to its nodes. */
+  /** An alluvial chart: a bar per group per state, bands for the members that go from one to the next. */
+  private drawFlow(c: ChartMsg, body: HTMLElement, key: string) {
+    const cols = c.columns ?? [], flows = c.flows ?? [];
+    const nc = Math.max(cols.length, 1);
+    const W = Math.max(300, 70 * nc), H = 210, left = 10, right = 10, top = 8, bottom = 22, bw = 8, gap = 3;
+    const pw = W - left - right - bw, ph = H - top - bottom;
+    const most = Math.max(1, ...cols.map((col) => col.groups.reduce((s, gp) => s + gp.size, 0)));
+    const maxGroups = Math.max(1, ...cols.map((col) => col.groups.length));
+    const k = (ph - gap * (maxGroups - 1)) / most;
+    const X = (i: number) => left + (nc === 1 ? pw / 2 : (pw * i) / (nc - 1));
+    // each group's top, and how much of it the bands out of / into it have used so far
+    const y0 = cols.map((col) => {
+      let y = top;
+      return col.groups.map((gp) => { const at = y; y += gp.size * k + gap; return at; });
+    });
+    const outAt = y0.map((ys) => [...ys]), inAt = y0.map((ys) => [...ys]);
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("class", "chart flow");
+    const marks: { el: SVGElement; keys: Set<string> }[] = [];
+    const link = (el: SVGElement, ids: Item[], title: string, lines: string[]) => {
+      el.classList.add("mark");
+      marks.push({ el, keys: new Set(ids.map(([kd, id]) => kd + id)) });
+      el.addEventListener("mouseenter", (ev) => { el.classList.add("hot"); this.host.hover(ids, title, lines, ev); });
+      el.addEventListener("mouseleave", () => { el.classList.remove("hot"); this.host.hover(null, "", [], null); });
+      el.addEventListener("click", (ev) => this.host.click(ids, ev));
+    };
+    // bands in the order of their ends, so they don't cross inside a bar
+    const order = [...flows].sort((a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1] || a.to[1] - b.to[1]);
+    const ins = new Map<typeof flows[number], number>();
+    for (const f of [...flows].sort((a, b) => a.to[0] - b.to[0] || a.to[1] - b.to[1] || a.from[1] - b.from[1])) {
+      const [ci, gi] = f.to;
+      ins.set(f, inAt[ci][gi]);
+      inAt[ci][gi] += f.size * k;
+    }
+    for (const f of order) {
+      const [ca, ga] = f.from, [cb, gb] = f.to;
+      const ya = outAt[ca][ga], yb = ins.get(f)!, h = f.size * k;
+      outAt[ca][ga] += h;
+      const xa = X(ca) + bw, xb = X(cb), xm = (xa + xb) / 2;
+      const p = document.createElementNS(SVG, "path");
+      p.setAttribute("d", `M${xa},${ya} C${xm},${ya} ${xm},${yb} ${xb},${yb} V${yb + h} C${xm},${yb + h} ${xm},${ya + h} ${xa},${ya + h} Z`);
+      p.setAttribute("fill", hex(cols[ca].groups[ga].color));
+      p.setAttribute("class", "flow-band");
+      const a = cols[ca].groups[ga].label, b = cols[cb].groups[gb].label;
+      link(p, f.ids as Item[], `${a} → ${b}`, [`${f.size} nodes, ${cols[ca].label} → ${cols[cb].label}`]);
+      svg.append(p);
+    }
+    cols.forEach((col, ci) => {
+      col.groups.forEach((gp, gi) => {
+        const r = document.createElementNS(SVG, "rect");
+        r.setAttribute("x", String(X(ci))); r.setAttribute("y", String(y0[ci][gi]));
+        r.setAttribute("width", String(bw)); r.setAttribute("height", String(Math.max(0.5, gp.size * k)));
+        r.setAttribute("fill", hex(gp.color));
+        link(r, gp.ids as Item[], gp.label, [`${gp.size} nodes in ${col.label}`]);
+        svg.append(r);
+      });
+      const t = document.createElementNS(SVG, "text");
+      t.setAttribute("x", String(X(ci) + bw / 2)); t.setAttribute("y", String(H - 8));
+      t.setAttribute("class", "tick"); t.style.textAnchor = "middle";
+      t.textContent = col.label;
+      svg.append(t);
+    });
+    body.replaceChildren(svg);
+    this.marks.set(key, marks);
+  }
+
   private drawDendrogram(c: ChartMsg, body: HTMLElement, key: string) {
     const leaves = c.leaves ?? [], clusters = c.clusters ?? [], groups = c.dgroups ?? [];
     const n = Math.max(leaves.length, 1);

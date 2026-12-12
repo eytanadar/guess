@@ -132,7 +132,7 @@ def install(session):
                 e._vals.update(vals)
                 g._mark(e)
 
-    def morph(state, duration=1000, align=False, staged=True):
+    def morph(state, duration=1000, align=False, staged=True, path="straight", center=None):
         """morph(state) animates from the current display to a saved state over
         `duration` ms. align=true first turns (and if it helps, mirrors) and
         shifts the state's layout to sit as close as it can to the current one,
@@ -142,14 +142,71 @@ def install(session):
         something (a map, axes).
         staged=true animates in steps: what goes fades out (in red), then the
         nodes move, then what comes fades in (in green); staged=false does it
-        all at once (timed by setNodeAppearAfter and the like)."""
+        all at once (timed by setNodeAppearAfter and the like).
+        path="polar" moves nodes along arcs around center (a node: from
+        where it is to where it goes; by default the middle of the graph)
+        instead of in straight lines: easier to follow when a radial or
+        circular layout turns or changes its centre (recenter does this)."""
+        if path not in ("straight", "polar"):
+            raise GuessError(f'morph path= is "straight" or "polar", not {path!r}')
         snap = lookup(state)
         session.flush()
         before = {n: (n._vals.get("x", 0.0), n._vals.get("y", 0.0)) for n in g._nodes_list()}
+        c0 = _centre(center)
         _restore(snap)
         if align:
             _align(before)
-        session.pending_morph = dict(timing, duration=float(duration), staged=bool(staged))
+        session.pending_morph = dict(timing, duration=float(duration), staged=bool(staged),
+                                     **({"polar": [c0, _centre(center)]} if path == "polar" else {}))
+
+    def _centre(node):
+        """Where a node's middle is now, or the middle of the shown nodes."""
+        if node is not None:
+            from .layouts import _node_arg
+            v = _node_arg(g, node, "center")
+            return [v.x + v.width / 2, v.y + v.height / 2]
+        pts = [(n.x + n.width / 2, n.y + n.height / 2) for n in g._nodes_list() if n.visible]
+        return [sum(p[0] for p in pts) / max(len(pts), 1), sum(p[1] for p in pts) / max(len(pts), 1)]
+
+    def recenter(node, duration=1000):
+        """recenter(node) lays the graph out as a radial tree around node
+        (radialLayout) and animates there along arcs, so the move reads as the
+        tree turning about its centre rather than everything flying across
+        (Yee, Fisher, Dhamija and Hearst, Animated exploration of dynamic
+        graphs with radial layout, 2001). The new centre takes the old one's
+        place on screen, and the old centre stays in the same direction from
+        it, so a series of recenter() calls walks through the graph
+        without losing your bearings."""
+        import math
+        from .layouts import _node_arg
+        session.flush()
+        v = _node_arg(g, node, "node")
+        old = getattr(session, "radial_focus", None)
+        old = old if old is not None and g._nodes.get(old._name) is old else None
+        before = {n: (n._vals.get("x", 0.0), n._vals.get("y", 0.0)) for n in g._nodes_list()}
+        anchor = _centre(old if old is not None else v)       # where the centre sits on screen
+        bearing = None
+        if old is not None and old is not v:
+            a, b = _centre(old), _centre(v)
+            bearing = math.atan2(a[1] - b[1], a[0] - b[0])     # old centre as seen from the new one, now
+        from .layouts import _Snapshot, _radial_positions
+        snap = _Snapshot(g)
+        snap.write(_radial_positions(snap, g, v))       # radialLayout without its flush: the morph starts from the screen
+        c = _centre(v)
+        turn = 0.0
+        if bearing is not None:
+            a = _centre(old)
+            turn = bearing - math.atan2(a[1] - c[1], a[0] - c[0])
+        cs, sn = math.cos(turn), math.sin(turn)
+        for n in g._nodes_list():
+            if n not in before:
+                continue
+            w, h = n.width / 2, n.height / 2
+            dx, dy = n.x + w - c[0], n.y + h - c[1]
+            n.x = anchor[0] + cs * dx - sn * dy - w
+            n.y = anchor[1] + sn * dx + cs * dy - h
+        session.radial_focus = v
+        session.pending_morph = dict(timing, duration=float(duration), staged=False, polar=[anchor, anchor])
 
     def _align(before):
         import numpy as np
@@ -166,7 +223,7 @@ def install(session):
         for n, (x, y) in zip(now, P):
             n.x, n.y = float(x), float(y)
 
-    def layoutStates(states=None, stability=0.5, seed=0):
+    def layoutStates(states=None, stability=0.5, online=False, groups=None, seed=0):
         """layoutStates() lays out every saved state again so that a sequence
         reads well: the states as a whole are laid out once, then each state
         on its own, pulled toward that shared layout by stability (0..1).
@@ -177,8 +234,16 @@ def install(session):
         with Tolerance, Diehl and Goerg). states= the names, in order (all
         saved states by default). Keeps the graph's scale; changes only the
         saved positions, so morph(state) or stateGallery() shows them.
-        Returns a row per state: its nodes and how far they moved, on
-        average, from the state before."""
+        online=true lays out the states one after another instead, each
+        starting where the one before left off and pulled toward it, the
+        harder the longer a node has been there (a new node starts among its
+        neighbours): for long sequences or ones still growing, and graphs
+        too big to lay out all at once. groups=community_track (a node
+        field, best one from trackCommunities) gives each group one place
+        for the whole sequence and pulls members toward it, so a group
+        stays put and a node that changes group visibly moves to its new
+        one (not with online=true). Returns a row per state: its nodes and
+        how far they moved, on average, from the state before."""
         import numpy as np
         from .layouts import _bfs_hops, _pmds_embed, _stress_fast_gen
         from .outformats import Formatted, to_format
@@ -190,8 +255,10 @@ def install(session):
         vis = [[n for n, v in sn.nodes.items() if v.get("visible", True)] for sn in snaps]
         union = list(dict.fromkeys(n for vs in vis for n in vs))
         # shortcut: all-pairs hop distances are n^2 int16; past ~5000 nodes use a sampled stress instead
-        if len(union) > 5000:
-            raise GuessError(f"layoutStates: {len(union)} nodes in all; it handles up to 5000")
+        big = max(len(vs) for vs in vis) if online else len(union)
+        if big > 5000:
+            raise GuessError(f"layoutStates: {big} nodes {'in a state' if online else 'in all'}; it handles up to 5000"
+                             + ("" if online else " (online=true lays out one state at a time)"))
         if not union:
             raise GuessError("layoutStates: the states have no visible nodes")
         rng = np.random.default_rng(seed)
@@ -200,7 +267,7 @@ def install(session):
             return {(idx[e._n1], idx[e._n2]) for e, v in sn.edges.items() if v.get("visible", True)
                     and e._n1 in idx and e._n2 in idx and e._n1 is not e._n2}
 
-        def stress(k, prs, X0, anchor=None):
+        def stress(k, prs, X0, anchor=None, weight=0.0):
             if k < 2:
                 return np.zeros((k, 2)) if X0 is None else X0
             p = np.array(sorted(prs), np.intp).reshape(-1, 2)
@@ -212,13 +279,18 @@ def install(session):
             D = _bfs_hops(indptr, ind, k, np.arange(k)).astype(float)
             D[D < 0] = D.max() + 1                        # apart components: one hop past the diameter
             X = _pmds_embed(D, rng) if X0 is None else X0.copy()
+            w = st if np.ndim(weight) == 0 else weight[:, None]
             for X in _stress_fast_gen(X, D, a, b, np.zeros(k, bool), rng):
                 if anchor is not None:
-                    X[:] = (1 - st) * X + st * anchor     # = stress plus a pull to the anchor, weighted per node
+                    X[:] = (1 - w) * X + w * anchor       # = stress plus a pull to the anchor, weighted per node
             return X
 
         uidx = {n: i for i, n in enumerate(union)}
-        R = stress(len(union), set().union(*(pairs(sn, uidx) for sn in snaps)), None)
+        if online:
+            R = np.zeros((len(union), 2))                 # where each node was last (filled state by state)
+            age = np.zeros(len(union))
+        else:
+            R = stress(len(union), set().union(*(pairs(sn, uidx) for sn in snaps)), None)
         # pixels per hop and the centre: from the states as they are now
         lens, cs = [], []
         for sn, vs in zip(snaps, vis):
@@ -229,15 +301,60 @@ def install(session):
                      for e, v in sn.edges.items() if v.get("visible", True) and e._n1 in c and e._n2 in c]
         unit = float(np.median(lens)) if lens and np.median(lens) > 0 else 40.0
         centre = np.mean(cs, 0)
+        gname = None if groups is None else str(getattr(groups, "name", groups))
+        if gname is not None:
+            if online:
+                raise GuessError("layoutStates: groups= works with the shared layout, not online=true")
+            if gname not in g.node_schema:
+                raise GuessError(f"layoutStates: no node field {gname!r}")
+            # each group's home: the middle of its members' shared positions, over every state
+            acc = {}
+            for sn, vs in zip(snaps, vis):
+                for n in vs:
+                    v = sn.nodes[n].get(gname)
+                    if v is not None:
+                        acc.setdefault(v, []).append(R[uidx[n]])
+            home = {v: np.mean(ps, 0) for v, ps in acc.items()}
         rows, prev = [], None
+        ref = None if online else R.mean(0)
         for key, sn, vs in zip(keys, snaps, vis):
             idx = {n: i for i, n in enumerate(vs)}
             loc = np.array([uidx[n] for n in vs], np.intp)
-            X = stress(len(vs), pairs(sn, idx), R[loc], R[loc])
-            if st < 1 and len(vs) >= 3:
+            if online:
+                prs = pairs(sn, idx)
+                old = age[loc] > 0
+                if not old.any():
+                    X = stress(len(vs), prs, None)
+                else:
+                    X0 = R[loc].copy()
+                    nb = {}
+                    for i, j in prs:
+                        nb.setdefault(i, []).append(j)
+                        nb.setdefault(j, []).append(i)
+                    spread = float(np.ptp(X0[old], 0).max()) or 1.0
+                    for i in np.flatnonzero(~old):            # a newcomer: among its placed neighbours
+                        known = [j for j in nb.get(i, []) if old[j]]
+                        X0[i] = (X0[known].mean(0) if known else X0[old].mean(0)) + rng.normal(0, 0.05 * spread, 2)
+                    wt = np.where(old, st ** (1 / np.maximum(age[loc], 1)), 0.0)   # older: stiffer
+                    X = stress(len(vs), prs, X0, X0.copy(), wt)
+                    if st < 1 and old.sum() >= 3:
+                        Q, t = fit_rotation(R[loc][old], X[old])
+                        X = X @ Q + t
+                R[loc] = X
+                age[loc] += 1
+            else:
+                A = R[loc]
+                if gname is not None:
+                    gid = [sn.nodes[n].get(gname) for n in vs]
+                    A = np.array([0.5 * R[uidx[n]] + 0.5 * home[v] if v in home else R[uidx[n]]
+                                  for n, v in zip(vs, gid)])
+                X = stress(len(vs), pairs(sn, idx), A, A)
+            if not online and st < 1 and len(vs) >= 3:
                 Q, t = fit_rotation(R[loc], X)
                 X = X @ Q + t
-            P = (X - R.mean(0)) * unit + centre
+            if ref is None:
+                ref = X.mean(0)                           # online: the first state sets the centre
+            P = (X - ref) * unit + centre
             for n, (x, y) in zip(vs, P):
                 v = sn.nodes[n]
                 v["x"] = float(x) - (v.get("width", 0.0) or 0.0) / 2
@@ -327,7 +444,7 @@ def install(session):
                 lookup(x)
         session.emit({"type": "split", "right": str(right), "left": None if left is None else str(left)})
 
-    for fn in (saveState, loadState, morph, layoutStates, getStates, scratch, sideBySide):
+    for fn in (saveState, loadState, morph, layoutStates, recenter, getStates, scratch, sideBySide):
         session.register_command(fn.__name__, fn)
     for key in timing:
         for fn in make_timing(key):

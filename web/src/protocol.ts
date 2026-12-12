@@ -162,6 +162,8 @@ export interface Morph {
   /** in steps: what goes fades out (turning red), then nodes move, then what comes fades in
    *  (from green); each step is skipped when nothing needs it */
   staged?: boolean;
+  /** move along arcs about a centre that goes from [0] to [1] (world x, y) instead of in straight lines */
+  polar?: [[number, number], [number, number]];
 }
 
 /** children: containers (tabs, tab, group, row, column) */
@@ -189,11 +191,17 @@ export interface TilesMsg {
            /** the live node behind each drawn node: pointing at one picks it out everywhere */
            nids?: number[];
            /** code to run when the tile is clicked (a film strip frame: morph to it) */
-           code?: string }[];
+           code?: string;
+           /** changes since the frame before: new nodes and edges (indices), and where nodes left (x, y, size)* */
+           added?: number[]; addedEdges?: number[]; ghosts?: number[] }[];
 }
 
 export interface ChartMsg {
-  type: "chart"; id: string; kind: "bar" | "pie" | "chord" | "distrib" | "line" | "matrix" | "dendrogram";
+  type: "chart"; id: string; kind: "bar" | "pie" | "chord" | "distrib" | "line" | "matrix" | "dendrogram" | "flow";
+  /** flow (alluvial) charts (plotFlow): a column of groups per state, and the members that go from a
+   *  group in one column to a group in the next ([column, group] each) */
+  columns?: { label: string; groups: { label: string; size: number; color: number; ids: ["n" | "e", number][] }[] }[];
+  flows?: { from: [number, number]; to: [number, number]; size: number; ids: ["n" | "e", number][] }[];
   /** chord diagrams (plotChord): ribbons between groups a and b (items' indexes); ab is the
    *  flow out of a towards b, ba the flow back; a == b is the flow inside a group */
   chords?: { a: number; b: number; ab: number; ba: number; ids: ["n" | "e", number][] }[];

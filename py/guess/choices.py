@@ -80,6 +80,7 @@ FIXED = {
     "clusterView.side": ["right", "bottom"],
     "showMotifs.side": ["right", "bottom"],
     "stateGallery.side": ["bottom", "right"],
+    "morph.path": ["straight", "polar"],
     "graphvizLayout.engine": ["dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage", "patchwork"],
     "dotLayout.rankdir": ["TB", "LR", "BT", "RL"],
     "prismLayout.method": ["prism", "voronoi", "scale", "compress", "vpsc", "ortho"],

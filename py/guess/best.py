@@ -548,7 +548,7 @@ def install(session):
 
     @cmd
     def stateGallery(states=None, captions=None, title="Saved states", side="bottom", columns=None, images=False,
-                     pictures=False):
+                     pictures=False, changes=True):
         """stateGallery() shows the saved states as a film strip: a small
         drawing of each, as saved (positions, colours), in one long row under
         the graph. Pointing at a node in a frame picks out the same node in
@@ -558,7 +558,9 @@ def install(session):
         frame, a list or {state: text}. side="right" puts the frames in a
         grid down the right instead (columns=1: one per row); images=true
         draws them as pictures (lighter for big graphs, but nodes in them
-        can't be pointed at). pictures=true opens the older gallery of
+        can't be pointed at). changes=true (the default) marks in each frame
+        what is new since the frame before (ringed in green) and leaves faint
+        red ghosts where nodes left; the caption counts them (+5 −2 nodes). pictures=true opens the older gallery of
         full-size pictures drawn by the display itself (what
         bestLayout(gallery=true) shows)."""
         import sys
@@ -581,7 +583,9 @@ def install(session):
                           "items": [{"state": x, "caption": str(caps.get(x, ""))} for x in names]})
         else:
             keys = {str(k): k for k in gr.states}
-            tiles = [state_tile(gr.states[keys[x]], keys[x], str(caps.get(x, ""))) for x in names]
+            snaps = [gr.states[keys[x]] for x in names]
+            tiles = [state_tile(sn, keys[x], str(caps.get(x, "")), snaps[i - 1] if changes and i else None)
+                     for i, (x, sn) in enumerate(zip(names, snaps))]
             emit_tiles(session, "states", str(title), tiles, columns=columns, images=images, side=side, shared=True)
         if sys.platform != "emscripten":
             print(f"{len(names)} states: the gallery shows in the GUESS app")

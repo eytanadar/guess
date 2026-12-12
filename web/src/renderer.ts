@@ -16,6 +16,18 @@ interface Anim {
 
 const GOING = 0xe5484d, COMING = 0x30a46c;   // staged morph: removed elements redden, added ones start green
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+/** a node's top-left part way (k) from `from` to `to`: in a straight line, or along an arc about a
+ *  centre moving from c[0] to c[1] (radius and angle interpolated, the short way round) */
+function moveNode(n: NodeRec, from: NodeRec, to: NodeRec, k: number, c?: [[number, number], [number, number]]) {
+  n.w = lerp(from.w, to.w, k); n.h = lerp(from.h, to.h, k);
+  if (!c) { n.x = lerp(from.x, to.x, k); n.y = lerp(from.y, to.y, k); return; }
+  const fx = from.x + from.w / 2 - c[0][0], fy = from.y + from.h / 2 - c[0][1];
+  const tx = to.x + to.w / 2 - c[1][0], ty = to.y + to.h / 2 - c[1][1];
+  const a0 = Math.atan2(fy, fx), da = ((((Math.atan2(ty, tx) - a0) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  const r = lerp(Math.hypot(fx, fy), Math.hypot(tx, ty), k), ang = a0 + da * k;
+  n.x = lerp(c[0][0], c[1][0], k) + r * Math.cos(ang) - n.w / 2;
+  n.y = lerp(c[0][1], c[1][1], k) + r * Math.sin(ang) - n.h / 2;
+}
 const span = (t: number, a: number, b: number) => (b <= a ? (t >= b ? 1 : 0) : Math.min(1, Math.max(0, (t - a) / (b - a))));
 
 export type Hit = { kind: "n" | "e"; id: number } | null;
@@ -707,8 +719,7 @@ export class Renderer {
       if (!to) {
         n.a = from.a * fade(t, 0, a.m.nodeDisappearBy);
       } else {
-        n.x = lerp(from.x, to.x, k); n.y = lerp(from.y, to.y, k);
-        n.w = lerp(from.w, to.w, k); n.h = lerp(from.h, to.h, k);
+        moveNode(n, from, to, k, a.m.polar);
         n.c = a.m.colorStep ? (k < 0.5 ? from.c : to.c) : lerpColor(from.c, to.c, k);
         n.v = from.v || to.v;
         // coming (or shown) late in the animation, going (or hidden) early: a staged transition
@@ -746,8 +757,7 @@ export class Renderer {
         ({ c: n.c, a: n.a } = gone(from.c, from.a));
         if (to) n.v = true;
       } else {
-        n.x = lerp(from.x, to.x, k); n.y = lerp(from.y, to.y, k);
-        n.w = lerp(from.w, to.w, k); n.h = lerp(from.h, to.h, k);
+        moveNode(n, from, to, k, a.m.polar);
         n.v = from.v || to.v;
         if (fresh || (!from.v && to.v)) ({ c: n.c, a: n.a } = come(to.c, to.a));
         else { n.c = a.m.colorStep ? (k < 0.5 ? from.c : to.c) : lerpColor(from.c, to.c, k); n.a = lerp(from.a, to.a, k); }

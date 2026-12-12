@@ -26,6 +26,7 @@ from collections import defaultdict
 
 import numpy as np
 
+from . import colors
 from .outformats import run_link
 
 from .model import EDGE, INT, NODE, Field, GuessError
@@ -756,5 +757,212 @@ def install(session):
                   "Community sizes across states", "state", "nodes", dots=True)
         return [{k: v for k, v in r.items() if not k.startswith("_") and k != "step"} for r in rows]
 
-    for fn in (statsOverTime, hopPlot, effectiveDiameter, temporalMotifs, trackCommunities):
+    def makeSnapshots(time, step=None, steps=10, window=None):
+        """makeSnapshots(year) turns timestamped data into saved states, one
+        per step of time, ready for layoutStates, stateGallery, morph and
+        trackCommunities. time: an edge field (each edge happens at its time;
+        a node is there from its first edge) or a node field (an edge once
+        both its ends are). step= the time between states (a number, or for
+        dates a number of days or "12h", "2w", "3mo", "1y"); without it,
+        steps= even steps from the first time to the last. window= how long
+        an edge stays after its time (same units as step): window=step gives
+        disjoint slices, window=None (the default) keeps everything so far
+        (a growing network); a node shows while it has an edge in the window
+        (or, for a node field, its time is in it). Each state is saved under
+        its time and shows only what is there then (the rest hidden); the
+        graph is left showing the last one. Returns the state names."""
+        import math
+        gr = g()
+        f = _field(gr, time, "makeSnapshots")
+        nodes, edges = gr._nodes_list(), gr._edges_list()
+        read, dates = _reader(f, f.elements())
+        if f.kind == EDGE:
+            te = {e: read(f.get(e)) for e in edges}
+            pool = [t for t in te.values() if t is not None]
+        else:
+            tn = {v: read(f.get(v)) for v in nodes}
+            te = {e: (max(tn[e._n1], tn[e._n2]) if tn[e._n1] is not None and tn[e._n2] is not None else None)
+                  for e in edges}
+            pool = [t for t in tn.values() if t is not None]
+        if not pool:
+            raise GuessError(f"makeSnapshots: no times in {f.name}")
+        lo, hi = min(pool), max(pool)
+        unit = (lambda w: duration(w)) if dates else float
+        if step is not None:
+            d = unit(step)
+            if d <= 0:
+                raise GuessError("makeSnapshots: step= must be more than 0")
+            cuts = [lo + k * d for k in range(int(math.floor((hi - lo) / d + 1e-9)) + 1)]
+            if cuts[-1] < hi:
+                cuts.append(cuts[-1] + d)
+        else:
+            k = max(1, int(steps))
+            cuts = sorted(set(pool)) if len(set(pool)) <= k else [lo + (hi - lo) * i / max(k - 1, 1) for i in range(k)]
+        if len(cuts) > 500:
+            raise GuessError(f"makeSnapshots: {len(cuts)} states is too many; use a bigger step=")
+        w = None if window is None else unit(window)
+        names = []
+        for T in cuts:
+            inside = lambda t: t is not None and t <= T and (w is None or t > T - w)      # noqa: E731
+            on = {e for e in edges if inside(te[e])}
+            if f.kind == EDGE:
+                shown = {v for e in on for v in (e._n1, e._n2)}
+            else:
+                shown = {v for v in nodes if inside(tn[v])}
+                on = {e for e in on if e._n1 in shown and e._n2 in shown}
+            for v in nodes:
+                v.visible = v in shown
+            for e in edges:
+                e.visible = e in on
+            name = fmt_time(T, bool(T % 86400)) if dates else (int(T) if float(T).is_integer() else round(T, 4))
+            session.ns["saveState"](name)
+            names.append(name)
+        print(f"{len(names)} states saved, {names[0]} to {names[-1]}: layoutStates() lays them out, "
+              f"stateGallery() shows them")
+        return names
+
+    def plotFlow(field, states=None, count=12, title=None):
+        """plotFlow(community_track) draws how the groups of a node field
+        (communities, departments) change across saved states, as an
+        alluvial chart: a column per state with a bar per group, and bands for
+        the nodes that go from a group in one state to a group in the next,
+        so splits, merges and nodes changing sides show as bands dividing and
+        joining. Best after trackCommunities(field), whose ids stay the same
+        across states. Only shown nodes count; beyond count groups (12) the
+        smallest in each state are put together as "(other)". Pointing at a
+        bar or band highlights its nodes."""
+        from .charts import Chart, _color, _label
+        gr = g()
+        fname = str(getattr(field, "name", field))
+        f = gr.node_schema.get(fname)
+        if f is None:
+            raise GuessError(f"plotFlow: no node field {fname!r}")
+        names = _state_names(gr, states)
+        if len(names) < 2:
+            raise GuessError("plotFlow needs at least two saved states (saveState, makeSnapshots)")
+        alive = lambda xs: [["n", v._id] for v in xs if gr._nodes.get(v._name) is v]      # noqa: E731
+        live = {}                                       # a group's colour now (colorize after tracking)
+        for v in gr._nodes_list():
+            live.setdefault(f.get(v), v.color)
+        cols, where = [], []
+        for s in names:
+            snap = gr.state_lookup(s)
+            gs = defaultdict(list)
+            for v, vals in snap.nodes.items():
+                if vals.get("visible", True) and vals.get(fname, f.default) is not None:
+                    gs[vals.get(fname, f.default)].append(v)
+            ranked = sorted(gs.items(), key=lambda kv: -len(kv[1]))
+            if count and len(ranked) > int(count):
+                rest = [v for _, mem in ranked[int(count) - 1:] for v in mem]
+                ranked = ranked[:int(count) - 1] + [("(other)", rest)]
+            ranked.sort(key=lambda kv: (kv[0] == "(other)", str(type(kv[0])), kv[0] if kv[0] != "(other)" else 0))
+            at = {v: i for i, (_, mem) in enumerate(ranked) for v in mem}
+            where.append(at)
+            cols.append({"label": str(s), "groups": [
+                {"label": "(other)" if val == "(other)" else _label(val), "size": len(mem),
+                 "color": 0x9999AA if val == "(other)" else
+                 colors.to_rgba_int(live.get(val, snap.nodes[mem[0]].get("color")), (150, 150, 170, 255))[0],
+                 "ids": alive(mem)} for val, mem in ranked]})
+        flows = []
+        for c in range(len(names) - 1):
+            moves = defaultdict(list)
+            for v, i in where[c].items():
+                j = where[c + 1].get(v)
+                if j is not None:
+                    moves[(i, j)].append(v)
+            flows += [{"from": [c, i], "to": [c + 1, j], "size": len(mem), "ids": alive(mem)}
+                      for (i, j), mem in sorted(moves.items())]
+        title = str(title or f"{fname} across states")
+        cid = f"chart:flow:{title}"
+        session.chart_out({"type": "chart", "id": cid, "kind": "flow", "title": title, "xlabel": "state",
+                           "ylabel": "nodes", "items": [], "columns": cols, "flows": flows})
+        return Chart(session, cid, title)
+
+    def plotTrajectory(nodes, measure="degree", states=None, count=12):
+        """plotTrajectory(v1) charts how a node changes across saved states:
+        a line per node through the states, of measure: "degree" (its shown
+        edges in each state) or any numeric node field as it was saved
+        (pagerank, if you ran it before each saveState). nodes: a node, a
+        list or a query (the first count, 12). A node not shown in a state
+        has no point there."""
+        from .model import Node, elements_of
+        gr = g()
+        names = _state_names(gr, states)
+        if len(names) < 2:
+            raise GuessError("plotTrajectory needs at least two saved states (saveState, makeSnapshots)")
+        vs = [x for x in elements_of(nodes) if isinstance(x, Node)][:int(count)]
+        if not vs:
+            raise GuessError("plotTrajectory: no nodes given")
+        m = str(getattr(measure, "name", measure))
+        if m != "degree" and m not in gr.node_schema:
+            raise GuessError(f'plotTrajectory: measure is "degree" or a node field, not {m!r}')
+        numeric = all(_num(s) is not None for s in names)
+        series = {v._name: [] for v in vs}
+        for i, s in enumerate(names):
+            snap = gr.state_lookup(s)
+            x = _num(s) if numeric else i + 1
+            if m == "degree":
+                deg = defaultdict(int)
+                for e, vals in snap.edges.items():
+                    if vals.get("visible", True):
+                        deg[e._n1] += 1
+                        deg[e._n2] += 1
+            for v in vs:
+                vals = snap.nodes.get(v)
+                if vals is None or not vals.get("visible", True):
+                    continue
+                y = deg[v] if m == "degree" else _num(vals.get(m, gr.node_schema[m].default))
+                if y is not None:
+                    series[v._name].append((x, y))
+        return session.ns["plotLine"](series, title=f"{m} across states", xlabel="state", ylabel=m, dots=True)
+
+    def clusterStates(states=None, resolution=1.0, smooth=True, seed=0, name="leiden_class"):
+        """clusterStates() finds communities (Leiden) in every saved state and
+        saves them into each state's `name` field (leiden_class). smooth=true
+        (the default) starts each state from the communities of the one
+        before, so groups only change where the graph does, instead of
+        reshuffling at every step; then trackCommunities(leiden_class) and
+        plotFlow follow them. Returns a row per state: its groups and how
+        much they agree with the state before (NMI: 1 the same, 0 unrelated)."""
+        import igraph as ig
+        from .outformats import Formatted, to_format
+        gr = g()
+        names = _state_names(gr, states)
+        if not names:
+            raise GuessError("clusterStates: no saved states yet (saveState, makeSnapshots)")
+        ns = session.ns
+        ns["saveState"]("_clusterStates_now")
+        rows, prev = [], None
+        try:
+            fld = gr.node_schema.get(name) or gr.addNodeField(name, INT, None)
+            for s in names:
+                ns["loadState"](s)
+                with ns["scratch"]():                     # cluster what the state shows (analyses count hidden too)
+                    gr.remove([e for e in gr._edges_list() if not e.visible])
+                    gr.remove([v for v in gr._nodes_list() if not v.visible])
+                    if smooth and prev is not None:
+                        for v in gr._nodes_list():
+                            fld.set(v, prev.get(v))
+                    ns["leidenClusters"](resolution=resolution, seed=seed, name=name,
+                                         initial=name if smooth and prev is not None else None)
+                    cur = {v: fld.get(v) for v in gr._nodes_list()}
+                snap = gr.state_lookup(s)
+                for v, vals in snap.nodes.items():
+                    vals[name] = cur.get(v)
+                both = [v for v in cur if prev and v in prev and prev[v] is not None]
+                nmi = None
+                if len(both) > 1:
+                    lab = lambda xs: {x: i for i, x in enumerate(dict.fromkeys(xs))}     # noqa: E731
+                    a, b = [prev[v] for v in both], [cur[v] for v in both]
+                    la, lb = lab(a), lab(b)
+                    nmi = round(ig.compare_communities([la[x] for x in a], [lb[x] for x in b], method="nmi"), 3)
+                rows.append({"state": s, "groups": len(set(cur.values())), "nmi": nmi})
+                prev = cur
+        finally:
+            ns["loadState"]("_clusterStates_now")
+            gr.states.pop("_clusterStates_now", None)
+        return Formatted(rows, to_format(session, "table"))
+
+    for fn in (statsOverTime, hopPlot, effectiveDiameter, temporalMotifs, trackCommunities, makeSnapshots, plotFlow,
+               plotTrajectory, clusterStates):
         session.register_command(fn.__name__, fn)
