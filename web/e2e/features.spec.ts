@@ -2461,3 +2461,14 @@ test("plotSizes and plotDistrib draw horizontal bars, still linked to the graph"
   await expect(page.locator(".panel", { has: page.locator("header", { hasText: "Distribution of degree" }) }).locator("rect.mark").first()).toBeVisible();
   expect(await lastError(page)).toBeNull();
 });
+
+test("code ligatures: JetBrains Mono in code by default, off in Settings, remembered", async ({ page }) => {
+  await boot(page);
+  const font = () => page.locator(".console-in .cm-content").evaluate((e) => getComputedStyle(e).fontFamily);
+  expect(await font()).toContain("JetBrains Mono");
+  await setting(page, "Code ligatures", false);
+  expect(await font()).not.toContain("JetBrains Mono");
+  await page.reload();
+  await expect(page.locator(".console-in .cm-content")).toBeVisible();
+  expect(await font()).not.toContain("JetBrains Mono");
+});

@@ -1081,3 +1081,9 @@ svg.tethers path { fill: none; stroke: var(--tether-color, #ff1f6b); stroke-opac
 .chart polyline.hot, .chart polyline.linked { stroke-width: 3px; stroke-opacity: 1; }
 .dock-bottom > .panel.flow-panel { flex: 1 1 100%; }
 .dock-bottom .chart.flow { max-height: 240px; width: 100%; }
+
+/* code ligatures (Settings → Code cell): -> <- <-> >= != == drawn as single symbols, in code only */
+body.ligatures .console-in .cm-content, body.ligatures .cell-code, body.ligatures .live-pop.live-list button,
+body.ligatures .cm-tooltip {
+  font-family: "JetBrains Mono", var(--mono); font-variant-ligatures: contextual;
+}

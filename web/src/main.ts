@@ -1,4 +1,5 @@
 import { SETTINGS_EVENT, Tethers } from "./tethers";
+import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
 import { Console, colorExpr, groupTip, type Item } from "./console";
 import type { DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";

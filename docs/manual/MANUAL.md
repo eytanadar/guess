@@ -4174,6 +4174,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | Console → Code cell | Vim keys | vim bindings in the code cell |
 | | Editable values in the last command | click a value in the last command to change it (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
+| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in code (JetBrains Mono); on by default |
 | Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
 
 What belongs to a graph, such as its background, label font, curved edges

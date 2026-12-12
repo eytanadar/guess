@@ -148,6 +148,13 @@ export class Console {
     this.findBar.append(this.findInput, this.findCount, findClose);
     this.findBar.hidden = true;
     root.append(this.findBar);
+    let lig = true;
+    try {
+      lig = localStorage.getItem("guess.ligatures") !== "0";
+    } catch {
+      /* no storage: the default */
+    }
+    document.body.classList.toggle("ligatures", lig);
     this.inputBox = el("div", "console-in");
     const gutter = el("div", "cell-gutter");
     gutter.textContent = "▶";
@@ -911,6 +918,20 @@ export class Console {
       localStorage.setItem("guess.liveValues", on ? "1" : "0");
     } catch {
       /* storage unavailable */
+    }
+  }
+
+  /** Code ligatures (-> drawn as an arrow): JetBrains Mono in the code cell and echoed code. */
+  get ligatures(): boolean {
+    return document.body.classList.contains("ligatures");
+  }
+
+  setLigatures(on: boolean) {
+    document.body.classList.toggle("ligatures", on);
+    try {
+      localStorage.setItem("guess.ligatures", on ? "1" : "0");
+    } catch {
+      /* private mode: just this session */
     }
   }
 

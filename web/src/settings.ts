@@ -46,7 +46,8 @@ export interface SettingsHost {
   /** labelFont(family, weight): null family goes back to the default */
   setLabelFont(family: string | null, weight: string): void;
   console: { vim: boolean; setVim(on: boolean): void; liveValues: boolean; setLiveValues(on: boolean): void;
-             showMoves: boolean; setShowMoves(on: boolean): void };
+             showMoves: boolean; setShowMoves(on: boolean): void;
+             ligatures: boolean; setLigatures(on: boolean): void };
 }
 let host: SettingsHost | null = null;
 export function setSettingsHost(h: SettingsHost) {
@@ -282,7 +283,9 @@ const consoleSection: Section = {
       "Click a number, colour, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place.");
     const [movesRow, moves] = check(!!c?.showMoves, "Show hidden commands",
       "Show the cells for node moves and cluster lassos (they are recorded either way).");
-    root.append(vimRow, liveRow, movesRow);
+    const [ligRow, lig] = check(!!c?.ligatures, "Code ligatures",
+      "Draw -> <- <-> >= <= != == as single symbols (JetBrains Mono). You still type the plain characters.");
+    root.append(vimRow, liveRow, movesRow, ligRow);
     return {
       root,
       save: () => {
@@ -290,6 +293,7 @@ const consoleSection: Section = {
         if (vim.checked !== c.vim) c.setVim(vim.checked);
         if (live.checked !== c.liveValues) c.setLiveValues(live.checked);
         if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
+        if (lig.checked !== c.ligatures) c.setLigatures(lig.checked);
       },
     };
   },
