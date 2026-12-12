@@ -284,10 +284,13 @@ def install(session):
         run_layout("fdp", {"overlap": overlap, "sep": "+4"}, clusters=cluster_arg(clusters))
 
     @cmd
-    def circoLayout():
+    def circoLayout(mindist=0.5):
         """circoLayout() puts the biconnected parts of the graph on circles,
-        chained together: shows rings and cycles (pathways, loops)."""
-        run_layout("circo", {"overlap": "false"})
+        chained together: shows rings and cycles (pathways, loops).
+        mindist= the space between neighbours on a circle, in inches (0.5:
+        edges about as long as frLayout's; Graphviz's own default, 1, spreads
+        the drawing about twice as wide)."""
+        run_layout("circo", {"overlap": "false", "mindist": float(mindist)})
 
     @cmd
     def twopiLayout(root=None):

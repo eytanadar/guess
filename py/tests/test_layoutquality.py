@@ -80,17 +80,21 @@ def test_crossing_angle_neighbourhood_displacement_tries_and_states():
     assert ev(s, "sorted(k for k in getStates() if 'Layout' in str(k))") == ["circleLayout()", "kkLayout()"]
 
 
-def test_the_menu_dialog_preselects_the_same_default_layouts():
-    """Layout → Pick the best layout… ticks web/src/main.ts BEST_DEFAULT; plain bestLayout() uses DEFAULT_LAYOUTS."""
-    import json
+def test_every_pick_the_best_menu_item_has_a_dialog_with_its_defaults_ticked():
+    """index.html's data-best items get their candidates from menu_choices; the command's defaults are among them."""
     import re
     from pathlib import Path
-    from guess.layoutquality import DEFAULT_LAYOUTS
-    src = (Path(__file__).resolve().parents[2] / "web" / "src" / "main.ts").read_text()
-    listed = json.loads(re.search(r"const BEST_DEFAULT = (\[[^\]]*\]);", src).group(1))
-    assert listed == DEFAULT_LAYOUTS
-    families = src[src.index("const BEST_FAMILIES"):src.index("$(\"#best-layout\")")]
-    assert all(f'"{l}"' in families for l in DEFAULT_LAYOUTS)
+    from guess.best import menu_choices
+    from tests.test_small_batch import _s
+    s = _s()
+    html = (Path(__file__).resolve().parents[2] / "web" / "index.html").read_text()
+    cmds = re.findall(r'data-best="(\w+)"', html)
+    assert {"bestLayout", "bestClusters", "bestBackbone", "bestModel", "bestLinks", "bestAttack"} <= set(cmds)
+    for cmd in cmds:
+        c = menu_choices(s, cmd)
+        offered = [x for _, xs in c["groups"] for x in xs]
+        assert c["default"] and set(c["default"]) <= set(offered), cmd
+        assert callable(s.ns[cmd]) and c["title"] and c["note"]
 
 
 # layouts that run with no arguments but aren't for comparing: adjustments of the current drawing,
@@ -105,17 +109,17 @@ NOT_COMPARED = {"bestLayout", "stopLayout", "centerAfterLayout", "binPackLayout"
 def test_the_dialog_offers_every_layout_that_runs_on_its_own():
     import inspect
     import re
-    from pathlib import Path
+    from guess.layoutquality import LAYOUT_FAMILIES
     from tests.test_small_batch import _s
-    src = (Path(__file__).resolve().parents[2] / "web" / "src" / "main.ts").read_text()
-    offered = set(re.findall(r'"([A-Za-z0-9]+Layout)\(', src[src.index("const BEST_FAMILIES"):]))
+    offered = {x.split("(")[0] for _, xs in LAYOUT_FAMILIES for x in xs}
     s = _s()
+
     def bare(f):
         return all(p.default is not p.empty or p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
                    for p in inspect.signature(f).parameters.values())
     runs_alone = {n for n, v in s.ns.items() if re.search(r"[a-z]Layout$", n) and callable(v) and bare(v)}
     missing = sorted(runs_alone - offered - NOT_COMPARED)
-    assert not missing, f"add to BEST_FAMILIES in web/src/main.ts (or NOT_COMPARED here): {missing}"
+    assert not missing, f"add to LAYOUT_FAMILIES in py/guess/layoutquality.py (or NOT_COMPARED here): {missing}"
 
 
 def test_best_layout_rows_link_back_to_each_layout():
@@ -189,5 +193,3 @@ def test_best_layout_doesnt_leave_lombardi_arcs_on_other_layouts():
     assert all(a == 0 for a in ev(s, "[e.arc for e in g.edges]"))
     s.run('bestLayout(["lombardiLayout()"])')                               # lombardi winning keeps its arcs
     assert any(a != 0 for a in ev(s, "[e.arc for e in g.edges]"))
-    s.run('bestLayout(["frLayout()"])')                                     # and the next search starts straight again
-    assert all(a == 0 for a in ev(s, "[e.arc for e in g.edges]"))

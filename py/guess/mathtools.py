@@ -3,6 +3,8 @@ adjacency networks from maps, graph colouring, edge crossings, expanding a
 multiplex network into layers, and spectra."""
 import math
 
+import numpy as np
+
 from .algorithms import store_partition
 from .model import GuessError, Node
 
@@ -325,7 +327,7 @@ def install(session):
         rnd = random.Random(seed)
         n = len(nodes)
         idx = {nd._id: i for i, nd in enumerate(nodes)}
-        pos = [[rnd.uniform(-1, 1), rnd.uniform(-1, 1)] for _ in nodes]
+        pos = np.array([[rnd.uniform(-1, 1), rnd.uniform(-1, 1)] for _ in nodes])
         edges = [e for e in g().edges if e.visible and e.node1._id in idx and e.node2._id in idx and e.node1 is not e.node2]
         pairs = [(idx[e.node1._id], idx[e.node2._id]) for e in edges]
         inc = [[] for _ in nodes]                      # per node: (edge index, sign)
@@ -337,29 +339,28 @@ def install(session):
         steps = int(iterations)
         t0 = 0.15
         cap = math.radians(75)
+        pi_ = np.array([i for i, _ in pairs], dtype=int)
+        pj_ = np.array([j for _, j in pairs], dtype=int)
+        # shortcut: repulsion is a dense n x n step (n = 2000 is ~100 MB a step); chunk it for bigger graphs
         for it in range(steps):
-            disp = [[0.0, 0.0] for _ in nodes]
-            for i in range(n):
-                xi, yi = pos[i]
-                for j in range(i + 1, n):
-                    dx, dy = xi - pos[j][0], yi - pos[j][1]
-                    d = math.hypot(dx, dy) or 1e-6
-                    f = k * k / (d * d * d) * 0.05
-                    disp[i][0] += dx * f
-                    disp[i][1] += dy * f
-                    disp[j][0] -= dx * f
-                    disp[j][1] -= dy * f
-            for i, j in pairs:
-                dx, dy = pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]
-                d = math.hypot(dx, dy) or 1e-6
-                f = (d - k) / d * 0.5
-                disp[i][0] -= dx * f
-                disp[i][1] -= dy * f
-                disp[j][0] += dx * f
-                disp[j][1] += dy * f
+            # every pair at once: sum_j (p_i - p_j) f_ij = p_i * sum_j f_ij - (f @ p)_i
+            dx = pos[:, 0, None] - pos[None, :, 0]
+            dy = pos[:, 1, None] - pos[None, :, 1]
+            d = np.sqrt(dx * dx + dy * dy)
+            d[d == 0] = 1e-6
+            f = (k * k * 0.05) / (d * d * d)
+            np.fill_diagonal(f, 0.0)
+            disp = pos * f.sum(1)[:, None] - f @ pos
+            if len(pairs):
+                ev_ = pos[pi_] - pos[pj_]
+                de = np.hypot(ev_[:, 0], ev_[:, 1])
+                de[de == 0] = 1e-6
+                pull = ev_ * ((de - k) / de * 0.5)[:, None]
+                np.subtract.at(disp, pi_, pull)
+                np.add.at(disp, pj_, pull)
             if it > steps * 0.25:
                 # each node's ideal fan: equal angles, turned to fit its current tangents
-                chord = [math.atan2(pos[j][1] - pos[i][1], pos[j][0] - pos[i][0]) for i, j in pairs]
+                chord = np.arctan2(pos[pj_, 1] - pos[pi_, 1], pos[pj_, 0] - pos[pi_, 0]).tolist() if len(pairs) else []
                 want = {}
                 for v in range(n):
                     d = len(inc[v])
@@ -385,16 +386,15 @@ def install(session):
                     dx, dy = pos[j][0] - pos[i][0], pos[j][1] - pos[i][1]
                     c, s_ = math.cos(phi * 0.5), math.sin(phi * 0.5)
                     rx, ry = dx * c - dy * s_ - dx, dx * s_ + dy * c - dy
-                    disp[j][0] += 0.9 * rx / 2
-                    disp[j][1] += 0.9 * ry / 2
-                    disp[i][0] -= 0.9 * rx / 2
-                    disp[i][1] -= 0.9 * ry / 2
+                    disp[j, 0] += 0.9 * rx / 2
+                    disp[j, 1] += 0.9 * ry / 2
+                    disp[i, 0] -= 0.9 * rx / 2
+                    disp[i, 1] -= 0.9 * ry / 2
             temp = t0 * (steps - it) / steps
-            for i in range(n):
-                dl = math.hypot(*disp[i]) or 1e-9
-                m = min(dl, temp)
-                pos[i][0] += disp[i][0] / dl * m
-                pos[i][1] += disp[i][1] / dl * m
+            dl = np.hypot(disp[:, 0], disp[:, 1])
+            dl[dl == 0] = 1e-9
+            pos += disp / dl[:, None] * np.minimum(dl, temp)[:, None]
+        pos = pos.tolist()
         xs, ys = [p[0] for p in pos], [p[1] for p in pos]
         span = max(max(xs) - min(xs), max(ys) - min(ys)) or 1
         scale = 60 * math.sqrt(n) / span

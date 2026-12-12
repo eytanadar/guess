@@ -397,7 +397,7 @@ export type ToWorker =
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
-  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateScene"; kind?: string; ids?: number[] | null };
+  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateScene" | "best"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {
   /** circleLayout(): nodes slide around the ring and reorder */

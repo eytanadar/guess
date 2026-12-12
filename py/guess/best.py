@@ -327,6 +327,71 @@ def _field_name(session, code):
 
 CLUSTER_MEASURES = {"modularity": True, "conductance": False, "coverage": True, "singletons": False,
                     "stability": True, "agreement": True, "truth": True}
+# every clustering bestClusters can compare (a partition, no arguments needed), for the menu's dialog
+CLUSTER_FAMILIES = [
+    ("Modularity", ["louvainClusters()", "leidenClusters()", "fastGreedyClusters()", "eigenvectorClusters()",
+                    "spinglassClusters()", "optimalClusters()"]),
+    ("Flow and spreading", ["infomapClusters()", "walktrapClusters()", "mclClusters()", "labelPropagationClusters()",
+                            "chineseWhispersClusters()", "voronoiClusters()"]),
+    ("Other", ["hierarchicalClusters()", "strengthClusters()", "motifClusters()", "mcodeClusters()",
+               "sbmClusters()"]),
+]
+
+
+def weights_differ(gr, wname="weight"):
+    """Every graph has a weight field: do its values differ?"""
+    return wname is not None and wname in gr.edge_schema and len({e._vals.get(wname) for e in gr._edges_list()}) > 1
+
+
+def default_backbones(gr, wname="weight"):
+    """What bestBackbone() tries: every backbone, and threshold only when the weights differ."""
+    return [x for x in BACKBONES if weights_differ(gr, wname) or x != "threshold"]
+
+
+def menu_choices(session, cmd):
+    """The menu's "Pick the best …" dialog for cmd: its title, note, the candidates in groups, and
+    the command's own defaults (ticked; choosing exactly those runs cmd() plainly)."""
+    from .attacks import ATTACKS
+    from .layoutquality import DEFAULT_LAYOUTS, LAYOUT_FAMILIES
+    from .measures import METHODS
+    if cmd == "bestLayout":
+        return {"title": "Pick the best layout", "ok": "Try them", "groups": LAYOUT_FAMILIES, "default": DEFAULT_LAYOUTS,
+                "note": "Each layout you tick runs from the current positions, is scored on crossings, overlaps, "
+                        "stress, edge lengths and angles, and the best one is kept (undo goes back). Slow layouts "
+                        "make this slow on big graphs."}
+    if cmd == "bestClusters":
+        return {"title": "Pick the best clustering", "ok": "Compare them", "groups": CLUSTER_FAMILIES,
+                "default": DEFAULT_CLUSTERS,
+                "note": "Each method you tick runs with several seeds; its communities are scored on modularity, "
+                        "conductance, coverage, singletons and how stable they are across seeds, and the best is "
+                        "kept in best_class. sbmClusters is slow; optimalClusters only works up to about 150 "
+                        "nodes; spinglassClusters needs a connected graph."}
+    if cmd == "bestBackbone":
+        return {"title": "Pick the best backbone", "ok": "Compare them", "groups": [("Backbones", list(BACKBONES))],
+                "default": default_backbones(session.graph),
+                "note": "Each method keeps a fifth of the edges; they are scored on how much of the weight, the nodes, "
+                        "the giant component, node strengths and communities the backbone keeps, and the best one's "
+                        "edges are shown (showAll() brings the rest back). threshold only makes sense when edge "
+                        "weights differ."}
+    if cmd == "bestModel":
+        return {"title": "Which model fits best", "ok": "Compare them", "groups": [("Models", list(MODELS))],
+                "default": list(MODELS),
+                "note": "Each model is fitted to the graph and draws a few graphs like it; they are compared with "
+                        "this one on degrees, clustering, path lengths, assortativity, the giant component and "
+                        "modularity."}
+    if cmd == "bestLinks":
+        return {"title": "Pick the best link predictor", "ok": "Compare them", "groups": [("Predictors", list(METHODS))],
+                "default": list(METHODS),
+                "note": "A tenth of the edges is hidden, three times over, and each predictor tries to find them "
+                        "again; they are ranked on AUC and precision. The graph isn't changed."}
+    if cmd == "bestAttack":
+        return {"title": "Pick the most damaging attack", "ok": "Compare them", "groups": [("Attacks", ATTACKS)],
+                "default": ATTACKS,
+                "note": "Each attack removes nodes in its own order; they are ranked by how fast the largest piece "
+                        "shrinks and how many nodes it takes. The graph isn't changed."}
+    raise GuessError(f"no menu dialog for {cmd}")
+
+
 DEFAULT_CLUSTERS = ["louvainClusters()", "leidenClusters()", "infomapClusters()", "walktrapClusters()",
                     "fastGreedyClusters()", "labelPropagationClusters()", "eigenvectorClusters()"]
 
@@ -861,9 +926,8 @@ def install(session):
         from .model import BOOL as BOOLEAN
         gr = g()
         wname = None if weight is None else str(getattr(weight, "name", weight))
-        weighted = wname is not None and wname in gr.edge_schema and len(
-            {e._vals.get(wname) for e in gr._edges_list()}) > 1      # every graph has a weight field: do they differ?
-        which = ([x for x in BACKBONES if weighted or x != "threshold"] if methods is None
+        weighted = weights_differ(gr, wname)
+        which = (default_backbones(gr, wname) if methods is None
                  else [methods] if isinstance(methods, str) else list(methods))
         keep = float(keep)
         if not 0 < keep <= 1:

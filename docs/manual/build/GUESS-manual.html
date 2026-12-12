@@ -2150,10 +2150,15 @@ scaling and turning. Neither is scored, but give
 <code>displacement</code> a weight to prefer layouts that keep the shape
 of the drawing you have. Crossings and overlaps count on a log scale, so
 one hopeless layout doesn’t make the rest look alike. By default
-<code>bestLayout</code> tries <code>forceAtlas2Layout</code>,
-<code>frLayout</code>, <code>kkLayout</code>, <code>gemLayout</code>,
-<code>mdsLayout</code>, <code>sgdLayout</code> and
-<code>circleLayout</code>. Edges count as straight lines between node
+<code>bestLayout</code> tries one quick layout from each family:
+<code>forceAtlas2Layout(linLog=true)</code> (energy),
+<code>frLayout</code> (spring), <code>kkLayout</code> (stress),
+<code>lglLayout</code> (multilevel) and <code>motifLayout</code>
+(structure first). Layout → Pick the best layout… offers the rest,
+grouped by family, and Analyze has the same kind of dialog for
+<code>bestClusters</code>, <code>bestBackbone</code>,
+<code>bestModel</code>, <code>bestLinks</code> and
+<code>bestAttack</code>. Edges count as straight lines between node
 centres. With labels showing, <code>bestLayout</code> measures
 <code>labelClutter</code> with every layout scaled to the size of the
 drawing you started from, so a layout doesn’t win just by spreading the
@@ -2166,7 +2171,7 @@ loads it (<code>morph(...)</code>). Other tables whose rows stand for
 saved states (<code>compareGraphs</code>, <code>statsOverTime</code>
 over states, <code>trackCommunities</code>) preview the same way.</p>
 <div class="sourceCode" id="cb35"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>layoutStats()                                       <span class="co"># this drawing</span></span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>bestLayout()                                        <span class="co"># try the usual seven, keep the best</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>bestLayout()                                        <span class="co"># try the usual five, keep the best</span></span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>bestLayout([<span class="st">&quot;kkLayout()&quot;</span>, <span class="st">&quot;forceAtlas2Layout(linLog=true)&quot;</span>, <span class="st">&quot;circleLayout(dept)&quot;</span>])</span>
 <span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>bestLayout(weights<span class="op">=</span>{<span class="st">&quot;crossings&quot;</span>: <span class="dv">3</span>, <span class="st">&quot;overlaps&quot;</span>: <span class="dv">0</span>}) <span class="co"># crossings count three times; overlaps not at all</span></span>
 <span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>bestLayout(weights<span class="op">=</span>{<span class="st">&quot;edgeOrthogonality&quot;</span>: <span class="dv">1</span>, <span class="st">&quot;crossings&quot;</span>: <span class="dv">1</span>})   <span class="co"># straight-ish, uncrossed edges</span></span>

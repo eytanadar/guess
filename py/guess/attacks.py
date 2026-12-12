@@ -565,6 +565,10 @@ def efficiency(n, adj, alive, rng, sources=100):
 
 # ---- commands -----------------------------------------------------------------------------
 
+# what bestAttack() tries
+ATTACKS = ([f"dismantle({m!r})" for m in ("degree", "adaptive degree", "betweenness", "adaptive betweenness")]
+           + ["dismantle('ci', l=1)", "dismantle('ci', l=2)", "dismantle('corehd')", "dismantle('random')"])
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -681,9 +685,7 @@ def install(session):
         attack_2, ...; click a method's name to colour by it. weights= as
         in bestLayout. The graph isn't changed."""
         from .best import label_of, quiet, rank, run, table, weights_for, _with_arg
-        cands = ([f"dismantle({m!r})" for m in ("degree", "adaptive degree", "betweenness", "adaptive betweenness")]
-                 + ["dismantle('ci', l=1)", "dismantle('ci', l=2)", "dismantle('corehd')", "dismantle('random')"]
-                 if methods is None else [methods] if isinstance(methods, str) else list(methods))
+        cands = (ATTACKS if methods is None else [methods] if isinstance(methods, str) else list(methods))
         wts = weights_for("bestAttack", weights, ATTACK_MEASURES)
         rows = []
         for i, code in enumerate(cands, 1):

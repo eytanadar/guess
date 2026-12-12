@@ -20,8 +20,21 @@ METRICS = {"crossings": False, "crossingAngle": True, "overlaps": False, "nodeEd
 # style (orthogonality) or context (how far from the drawing you had): measured, only scored when weighted
 UNSCORED = {"edgeOrthogonality", "displacement"}
 COUNTS = {"crossings", "overlaps", "nodeEdgeOverlaps", "labelClutter"}
-DEFAULT_LAYOUTS = ["forceAtlas2Layout()", "frLayout()", "kkLayout()", "gemLayout()",
-                   "mdsLayout()", "sgdLayout()", "circleLayout()"]
+# every layout worth comparing, by family, for the menu's Pick the best layout… (DEFAULT_LAYOUTS ticked)
+LAYOUT_FAMILIES = [
+    ("Force", ["forceAtlas2Layout()", "forceAtlas2Layout(linLog=true)", "frLayout()", "gemLayout()", "springLayout()",
+               "physicsLayout()", "fcoseLayout()", "colaLayout()", "dhLayout()", "fdpLayout()", "isomLayout()",
+               "bigAngleLayout()"]),
+    ("Stress and embeddings", ["kkLayout()", "sgdLayout()", "neatoLayout()", "mdsLayout()", "pivotMDSLayout()",
+                               "spectralLayout()", "umapLayout()", "ricciLayout()", "backboneLayout()"]),
+    ("Large graphs", ["drlLayout()", "lglLayout()", "sfdpLayout()"]),
+    ("Circles and structure", ["circleLayout()", "circoLayout()", "lombardiLayout()", "tutteLayout()",
+                               "motifLayout()", "hairballLayout()", "randomLayout()"]),
+    ("Layers and trees", ["sugiyamaLayout()", "dotLayout()", "elkLayout()", "dagLayout()", "treeLayout()",
+                          "bubbleTreeLayout()"]),
+]
+# one per family, each quick: picked by rank over ten graphs of 15 to 600 nodes (MDS and circle came last)
+DEFAULT_LAYOUTS = ["forceAtlas2Layout(linLog=true)", "frLayout()", "kkLayout()", "lglLayout()", "motifLayout()"]
 STRESS_SOURCES = 100   # BFS sources sampled for stress on big graphs
 # fields no layout reads: changing them keeps bestLayout's cached runs
 _STYLE_ONLY = {"x", "y", "color", "strokecolor", "strokewidth", "labelcolor", "style", "image",
@@ -364,8 +377,10 @@ def install(session):
         """bestLayout() tries several layouts from the current positions, measures
         each with layoutStats(), and keeps the best one, returning a table of
         every layout's statistics and score (1 = best on every measure, 0 =
-        worst). By default it tries forceAtlas2Layout, frLayout, kkLayout,
-        gemLayout, mdsLayout, sgdLayout and circleLayout.
+        worst). By default it tries one quick layout from each family:
+        forceAtlas2Layout(linLog=true) (energy), frLayout (spring),
+        kkLayout (stress), lglLayout (multilevel) and motifLayout
+        (structure first).
         layouts= your own list, as commands: bestLayout(["kkLayout()",
         "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"]).
         weights= how much each measure counts (1 by default, 0 for

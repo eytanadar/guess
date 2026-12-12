@@ -195,7 +195,7 @@
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">Layout</button>
 <div class="menu-pop" role="menu" hidden>
-<button role="menuitem" id="best-layout" title="choose layouts to try; each is scored on crossings, overlaps, stress, edge lengths and angles, and the best is kept (bestLayout())">Pick the best layout…</button>
+<button role="menuitem" data-best="bestLayout" title="choose layouts to try; each is scored on crossings, overlaps, stress, edge lengths and angles, and the best is kept (bestLayout())">Pick the best layout…</button>
 <button role="menuitemcheckbox" id="pull-components" aria-pressed="true" title="When a force-directed layout finishes, slide small components back towards the largest so no big empty space is left (pullComponents())">Pull in small components</button>
 <button role="menuitem" data-run="layoutStats()" title="crossings, overlaps, stress, edge length spread and angular resolution of the current drawing (layoutStats())">Measure this layout</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Force-directed</button>
@@ -317,6 +317,7 @@
 <hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Whole-graph measures</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-best="bestModel" title="choose random-graph models to compare with this graph (bestModel())">Which model fits best…</button>
 <button role="menuitem" data-run="diameter()" title="the longest shortest path (diameter())">Diameter</button>
 <button role="menuitem" data-run="radius()" title="the smallest eccentricity (radius())">Radius</button>
 <button role="menuitem" data-run="averagePathLength()" title="averagePathLength()">Average path length</button>
@@ -331,6 +332,7 @@
 <hr />
 <button role="menuitem" data-run="percolation()" title="the largest connected piece as nodes are removed at random (percolation())">Percolation</button>
 <button role="menuitem" data-run="robustness()" title="how the network falls apart as nodes fail, at random or by degree (robustness())">Robustness to failures and attacks</button>
+<button role="menuitem" data-best="bestAttack" title="choose attacks to compare by how fast they break the network (bestAttack())">Most damaging attack…</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Centrality</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -346,6 +348,7 @@
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Communities</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-best="bestClusters" title="choose community methods to compare; the best partition is kept in best_class (bestClusters())">Pick the best clustering…</button>
 <button role="menuitem" data-run="louvainClusters()&#10;colorize(louvain_class)&#10;legendFor(louvain_class)" title="Louvain (louvainClusters())">Find communities</button>
 <button role="menuitem" data-run="leidenClusters()&#10;colorize(leiden_class)&#10;legendFor(leiden_class)" title="every community internally connected (leidenClusters())">Find communities (Leiden)</button>
 <button role="menuitem" data-run="infomapClusters()&#10;colorize(infomap_class)&#10;legendFor(infomap_class)" title="communities that trap a random walker; good for directed graphs (infomapClusters())">Find communities (Infomap)</button>
@@ -424,6 +427,7 @@
 <button role="menuitem" data-run="transitiveReduction()" title="transitiveReduction()">Redundant edges (transitive reduction)</button>
 <button role="menuitem" data-run="mainPath()" title="the backbone of a citation network (mainPath())">Main path (citations)</button>
 <button role="menuitem" data-run="showOnly(pathfinder(weight))" title="keep only edges no path beats: the backbone of a weighted network (pathfinder(weight))">Pathfinder backbone</button>
+<button role="menuitem" data-best="bestBackbone" title="choose backbone methods to compare; the best one's edges are shown (bestBackbone())">Pick the best backbone…</button>
 <button role="menuitem" data-run-sel="select(ancestors({first}))" title="select(ancestors({first}))">Upstream of the selected node</button>
 <button role="menuitem" data-run-sel="select(descendants({first}))" title="select(descendants({first}))">Downstream of the selected node</button>
 <button role="menuitem" data-run-sel="dominatorTree({first})" title="dominatorTree({first})">Dominator tree from the selected node</button>
@@ -432,6 +436,7 @@
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="predictLinks()" title="pairs of nodes with many neighbours in common (predictLinks())">Likely missing links</button>
 <button role="menuitem" data-run="evaluateLinks()" title="hides some edges and checks how many predictLinks finds (evaluateLinks())">How good are the predictions?</button>
+<button role="menuitem" data-best="bestLinks" title="choose link predictors to compare on hidden edges (bestLinks())">Pick the best link predictor…</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Charts</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>

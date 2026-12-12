@@ -624,31 +624,52 @@ def install(session):
         rng = np.random.default_rng(seed)
 
         def kl_pass(grp):
+            # a move of node i from r to t changes only the rows and columns r and t, so each try
+            # costs O(k) in plain Python, not a whole likelihood; neighbour counts update as nodes move
             M, nr, kr = _counts(grp, nbrs, deg, k)
             L = _sbm_loglik(M, nr, kr, dc)
+            cnt = np.zeros((n, k))
+            for i in range(n):
+                for j in nbrs[i]:
+                    cnt[i, grp[j]] += 1
             moved = np.zeros(n, bool)
             best_state, best_L = grp.copy(), L
             for _step in range(n):
-                choice = None
-                for i in np.flatnonzero(~moved):
-                    r = grp[i]
-                    cnt = np.bincount(grp[nbrs[i]], minlength=k).astype(float) if nbrs[i] else np.zeros(k)
-                    for t in range(k):
-                        if t == r:
-                            continue
-                        M2 = M.copy()
-                        _move(M2, cnt, r, t)
-                        nr2, kr2 = nr.copy(), kr.copy()
-                        nr2[r] -= 1; nr2[t] += 1
-                        kr2[r] -= deg[i]; kr2[t] += deg[i]
-                        L2 = _sbm_loglik(M2, nr2, kr2, dc)
-                        if choice is None or L2 > choice[0]:
-                            choice = (L2, i, t, M2, nr2, kr2)
+                cand = np.flatnonzero(~moved)
+                if not len(cand):
+                    break
+                m, ar = len(cand), np.arange(len(cand))
+                rs, C = grp[cand], cnt[cand]
+                D = deg[cand] if dc else np.ones(m)
+                size = kr if dc else nr
+                Ls = np.full((m, k), -np.inf)
+                for t in range(k):                     # every unmoved node tried in group t at once
+                    Mn = np.broadcast_to(M, (m, k, k)).copy()
+                    Mn[ar, rs, :] -= C
+                    Mn[ar, :, rs] -= C
+                    Mn[:, t, :] += C
+                    Mn[:, :, t] += C
+                    S = np.broadcast_to(size, (m, k)).copy()
+                    S[ar, rs] -= D
+                    S[:, t] += D
+                    den = S[:, :, None] * S[:, None, :]
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        term = np.where((Mn > 0) & (den > 0), Mn * np.log(Mn / np.where(den > 0, den, 1)), 0.0)
+                    Ls[:, t] = np.where(rs == t, -np.inf, term.sum((1, 2)))
+                best_ix = int(np.argmax(Ls))                # the first best, in node then group order
+                choice = None if not np.isfinite(Ls.flat[best_ix]) else (Ls.flat[best_ix], int(cand[best_ix // k]), best_ix % k)
                 if choice is None:
                     break
-                L, i, t, M, nr, kr = choice
+                _, i, t = choice
+                r = int(grp[i])
+                _move(M, cnt[i], r, t)
+                nr[r] -= 1; nr[t] += 1
+                kr[r] -= deg[i]; kr[t] += deg[i]
+                for j in nbrs[i]:
+                    cnt[j, r] -= 1; cnt[j, t] += 1
                 grp[i] = t
                 moved[i] = True
+                L = _sbm_loglik(M, nr, kr, dc)
                 if L > best_L + 1e-9:
                     best_state, best_L = grp.copy(), L
             return best_state, best_L

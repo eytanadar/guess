@@ -1169,9 +1169,12 @@ it moved the nodes from where they started, after allowing for shifting,
 scaling and turning. Neither is scored, but give `displacement` a weight to
 prefer layouts that keep the shape of the drawing you have. Crossings
 and overlaps count on a log scale, so one hopeless layout doesn't make the
-rest look alike. By default `bestLayout` tries
-`forceAtlas2Layout`, `frLayout`, `kkLayout`, `gemLayout`, `mdsLayout`,
-`sgdLayout` and `circleLayout`. Edges count as straight lines between node
+rest look alike. By default `bestLayout` tries one quick layout from each
+family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
+`kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
+first). Layout → Pick the best layout… offers the rest, grouped by family,
+and Analyze has the same kind of dialog for `bestClusters`, `bestBackbone`,
+`bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
 centres. With labels showing, `bestLayout` measures `labelClutter` with every
 layout scaled to the size of the drawing you started from, so a layout
 doesn't win just by spreading the nodes far apart (which shrinks the labels
@@ -1186,7 +1189,7 @@ over states, `trackCommunities`) preview the same way.
 
 ```python
 layoutStats()                                       # this drawing
-bestLayout()                                        # try the usual seven, keep the best
+bestLayout()                                        # try the usual five, keep the best
 bestLayout(["kkLayout()", "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"])
 bestLayout(weights={"crossings": 3, "overlaps": 0}) # crossings count three times; overlaps not at all
 bestLayout(weights={"edgeOrthogonality": 1, "crossings": 1})   # straight-ish, uncrossed edges

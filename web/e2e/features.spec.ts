@@ -1515,6 +1515,21 @@ test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges o
   expect(await lastError(page)).toBeNull();
 });
 
+test("Analyze has the same kind of dialog for clusterings, grouped by family", async ({ page }) => {
+  await boot(page);
+  await menu(page, "Analyze", "Pick the best clustering");
+  const dlg = page.locator("dialog.pick-fields");
+  await expect(dlg.locator("legend")).toHaveText(["Modularity", "Flow and spreading", "Other"]);
+  await expect(dlg.locator('input[data-field="louvainClusters()"]')).toBeChecked();
+  await expect(dlg.locator('input[data-field="sbmClusters()"]')).not.toBeChecked();
+  await dlg.getByRole("button", { name: "Select none" }).click();
+  await dlg.locator('input[data-field="leidenClusters()"]').check();
+  await dlg.locator('input[data-field="walktrapClusters()"]').check();
+  await dlg.getByRole("button", { name: "Compare them" }).click();
+  await expect(page.locator(".cell").last()).toContainText('bestClusters(["leidenClusters()", "walktrapClusters()"])');
+  await expect(page.locator(".cell").last().locator("table")).toContainText("modularity", { timeout: 60000 });
+});
+
 test("Pick the best layout asks which layouts to try, then prints their scores as a table", async ({ page }) => {
   const errors = await boot(page);
   await menu(page, "Layout", "Pick the best layout");
@@ -1535,7 +1550,7 @@ test("Pick the best layout asks which layouts to try, then prints their scores a
   await page.locator('dialog.pick-fields input[data-field="spectralLayout()"]').check();
   await page.locator('dialog.pick-fields input[data-field="circleLayout()"]').check();
   await page.locator("dialog.pick-fields").getByRole("button", { name: "Try them" }).click();
-  await expect(page.locator(".cell").last()).toContainText('bestLayout(["circleLayout()", "spectralLayout()"])');
+  await expect(page.locator(".cell").last()).toContainText('bestLayout(["spectralLayout()", "circleLayout()"])');
   await expect(page.locator(".cell").last().locator("table")).toContainText("spectralLayout()", { timeout: 60000 });
   // each layout's name is a link back to it
   await page.locator(".cell").last().locator(".run-link", { hasText: "spectralLayout()" }).click();
@@ -1558,7 +1573,7 @@ test("Pick the best layout asks which layouts to try, then prints their scores a
   await page.evaluate(() => (window as any).__guess.renderer.settled(8000));
   const xs = () => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].slice(0, 5).map((n: any) => Math.round(n.x)));
   const shown = await xs();
-  const table = page.locator(".cell", { hasText: 'bestLayout(["circleLayout()"' }).locator("table");
+  const table = page.locator(".cell", { hasText: 'bestLayout(["spectralLayout()", "circleLayout()"' }).locator("table");
   await table.locator("tr.preview-row", { hasText: "circleLayout()" }).hover();
   await expect.poll(xs, { timeout: 5000 }).not.toEqual(shown);
   await page.locator(".console-in").hover();

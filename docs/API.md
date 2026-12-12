@@ -227,8 +227,10 @@ uses only pairs with no direct edge, where the models differ most
 bestLayout() tries several layouts from the current positions, measures
 each with layoutStats(), and keeps the best one, returning a table of
 every layout's statistics and score (1 = best on every measure, 0 =
-worst). By default it tries forceAtlas2Layout, frLayout, kkLayout,
-gemLayout, mdsLayout, sgdLayout and circleLayout.
+worst). By default it tries one quick layout from each family:
+forceAtlas2Layout(linLog=true) (energy), frLayout (spring),
+kkLayout (stress), lglLayout (multilevel) and motifLayout
+(structure first).
 layouts= your own list, as commands: bestLayout(["kkLayout()",
 "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"]).
 weights= how much each measure counts (1 by default, 0 for
@@ -4971,10 +4973,13 @@ Stored in walktrap_class; cutDendrogram(count) re-cuts it.
 
 ## Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal
 
-### `circoLayout()`
+### `circoLayout(mindist=0.5)`
 
 circoLayout() puts the biconnected parts of the graph on circles,
 chained together: shows rings and cycles (pathways, loops).
+mindist= the space between neighbours on a circle, in inches (0.5:
+edges about as long as frLayout's; Graphviz's own default, 1, spreads
+the drawing about twice as wide).
 
 ### `dotLayout(rankdir='TB', clusters=None, nodesep=0.25, ranksep=0.5, route=True)`
 

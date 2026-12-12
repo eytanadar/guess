@@ -1194,6 +1194,9 @@ class Session:
             for n, vals in snap.nodes.items():
                 out += [n._id, vals.get("x", dx), vals.get("y", dy)]
             return out
+        if what == "best":                         # the menu's Pick the best … dialogs (kind: the command)
+            from .best import menu_choices
+            return menu_choices(self, kind)
         if what == "states":
             return [str(k) for k in getattr(self.graph, "states", {}) if not str(k).startswith("slide:")]
         if what == "stateScene":
