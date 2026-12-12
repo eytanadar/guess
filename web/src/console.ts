@@ -628,10 +628,16 @@ export class Console {
     if (this.busy) return;
     const { prefix, items } = await this.host.completions(before);
     if (!items.length) return;
-    let common = items[0];
-    for (const it of items) while (!it.startsWith(common)) common = common.slice(0, -1);
     const head = v.state.selection.main.head;
-    if (common.length > prefix.length) {
+    // one name found by a later word (layout -> frLayout): it replaces what was typed
+    if (items.length === 1 && !items[0].startsWith(prefix)) {
+      v.dispatch({ changes: { from: head - prefix.length, to: head, insert: items[0] }, selection: { anchor: head - prefix.length + items[0].length } });
+      return;
+    }
+    const starts = items.filter((it) => it.startsWith(prefix));
+    let common = starts[0] ?? "";
+    for (const it of starts) while (!it.startsWith(common)) common = common.slice(0, -1);
+    if (starts.length === items.length && common.length > prefix.length) {
       v.dispatch({ changes: { from: head, insert: common.slice(prefix.length) }, selection: { anchor: head + common.length - prefix.length } });
     }
     if (items.length > 1) startCompletion(v);

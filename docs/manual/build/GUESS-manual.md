@@ -151,7 +151,10 @@ There are several ways in:
   **Show source** button does the same.
   `help()` alone opens the help panel.
 - Hovering over a command name in the console shows its documentation. Typing
-  `colorize(` shows its signature, and **Tab** completes names. Inside a call
+  `colorize(` shows its signature, and **Tab** completes names. A word of three
+  or more letters also finds names it appears in, after the ones that start
+  with it: `layout` then Tab lists every layout (`frLayout`, `gemLayout`,
+  …), `clusters` every clustering, `export` every export. Inside a call
   it also offers the command's options (`colorize(dept, pa` → `palette=`) and,
   where there is a fixed list, their values: after `palette=` the colour
   scales, after `multiEdges("` the styles.
@@ -1287,7 +1290,10 @@ was saved. Pointing at a node or edge on either side highlights the same one
 on the other, and clicking one on the right selects it in the live graph.
 Each side has a menu to switch it to another state (so two saved states can
 be compared too); `sideBySide(false)`, or the close button at its top right, closes it. View → Panels →
-*Side by side with a saved state* does the same with the latest state.
+*Side by side with a saved state* does the same with the latest state. The
+right side marks what differs from the left: nodes only on the right have
+a green border, and nodes only on the left are faint red ghosts where they
+were.
 
 ```python
 saveState("before")
@@ -3440,6 +3446,10 @@ group in one state to a group in the next. Splits, merges and nodes changing
 sides show as bands dividing and joining. It works best after
 `trackCommunities(field)`, whose ids stay the same across states. Pointing at
 a bar or band highlights its nodes in the graph and in the film strip.
+It opens under the graph, below the film strip (`side="right"` puts it with
+the other charts).
+
+![makeSnapshots, layoutStates and stateGallery on a growing network, with clusterStates' communities in plotFlow below. Pointing at a band lights up its nodes in the graph and in every frame.](img/dynamic.png)
 
 `clusterStates()` finds communities (Leiden) in every saved state, using
 only what each state shows, and saves them into the state's `leiden_class`.
@@ -3451,9 +3461,20 @@ state's groups agree with the state before (NMI: 1 means the same). Then
 `leidenClusters(initial=field)` does the same for one graph: it starts from
 an earlier clustering.
 
+**Analyses and hidden elements.** Analyses (`pagerank`, `betweenness`,
+`louvainClusters()`, `graphStats()`, ...) count every node and edge, shown or
+not. A state made by `makeSnapshots` or `revealUpTo` hides what isn't there
+yet, so to measure the network as it was, run the analysis inside
+`with shownOnly():`, which takes hidden elements out for the block and puts
+them back afterwards (results stored in fields stay).
+`analyzeStates(pagerank)` does this in every saved state and saves the
+results into each, so `pagerank[2000]` reads a node's score then.
+
 `plotTrajectory(v1)` charts one node (or a list or query, up to 12) across
 the saved states: its degree in each, or any numeric node field as it was
-saved (`measure=pagerank`).
+saved (`measure=pagerank`, after `analyzeStates(pagerank)`). Pointing at a
+line highlights its node; any line chart can do this with
+`plotLine(data, links={"name": nodes})`.
 
 **Moving the centre of a radial layout.** `recenter(v)` lays the graph out
 as a radial tree around `v` and animates there along arcs, so the change
@@ -4425,7 +4446,7 @@ changes are put back.
 |---|---|
 | Shift+Enter, Cmd/Ctrl+Enter | run the cell |
 | Enter | a new line |
-| Tab | complete commands, fields, nodes and attributes, a command's options (`palette=`) and their values |
+| Tab | complete commands, fields, nodes and attributes (a word also finds names it is part of: `layout` lists every layout), a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands) |
 | Esc, or *Stop* | interrupt running code |
 | Ctrl+L | clear the output |
@@ -8099,7 +8120,7 @@ playMessages() plays the messages (from where the clock is; from
 the start once they've all arrived). speed= 2 is twice as fast;
 loop=true starts over at the end; at= jumps to a time first.
 
-### `plotFlow(field, states=None, count=12, title=None)`
+### `plotFlow(field, states=None, count=12, title=None, side='bottom')`
 
 plotFlow(community_track) draws how the groups of a node field
 (communities, departments) change across saved states, as an
@@ -8109,7 +8130,8 @@ so splits, merges and nodes changing sides show as bands dividing and
 joining. Best after trackCommunities(field), whose ids stay the same
 across states. Only shown nodes count; beyond count groups (12) the
 smallest in each state are put together as "(other)". Pointing at a
-bar or band highlights its nodes.
+bar or band highlights its nodes. It opens under the graph, below
+the film strip (side="right": with the other charts).
 
 ### `plotParallel(*fields, color=None, title=None)`
 
@@ -11831,6 +11853,17 @@ nodes. For SPARQL endpoints use makeFromSPARQL.
 
 ## States and morphing
 
+### `analyzeStates(analysis, states=None)`
+
+analyzeStates(pagerank) runs an analysis in every saved state,
+counting only what each state shows (shownOnly), and saves the fields
+it sets into that state: then pagerank[2000] reads a node's score in
+2000, and plotTrajectory(v1, measure=pagerank) charts it across the
+states. analysis: a command (pagerank, betweenness, louvainClusters)
+or any function of no arguments (lambda: pagerank(damping=0.9)).
+states= the names (all saved states by default). The graph goes back
+to how it was afterwards.
+
 ### `getEdgeAppearAfter()`
 
 The current edgeAppearAfter fraction (see setEdgeAppearAfter).
@@ -11936,6 +11969,16 @@ Fraction (0..1) of a morph by which nodeAppearAfter takes effect.
 
 Fraction (0..1) of a morph by which nodeDisappearBy takes effect.
 
+### `shownOnly()`
+
+with shownOnly(): ... runs the block as if hidden nodes and edges
+weren't there, then puts them back. Analyses (pagerank(),
+betweenness, louvainClusters(), graphStats() ...) normally count every
+node and edge, shown or not; inside the block they count only what
+is shown, as in a state made by makeSnapshots or revealUpTo. Results
+stored in fields stay (hidden nodes get the field's default).
+analyzeStates does this for every saved state.
+
 ### `sideBySide(right=None, left=None)`
 
 sideBySide("before") splits the display in two: the live graph on the
@@ -11945,7 +11988,9 @@ node or edge on one side highlights the same one on the other; clicking
 one on the right selects it in the live graph. sideBySide("a", "b")
 shows state "b" on the left instead of the live graph. sideBySide()
 compares with the latest saved state; sideBySide(false) closes the
-split. Each side's menu switches it to another state.
+split. Each side's menu switches it to another state. The right side
+marks what differs from the left: nodes only on the right get a green
+border, nodes only on the left show as faint red ghosts.
 
 ## Ranges (existence intervals)
 
@@ -12037,7 +12082,7 @@ values such as degree; values <= 0 are left out) and a log count axis.
 A list of numbers works too (eigenvalues, delivery times):
 plotHistogram([...], 20, title="Eigenvalues").
 
-### `plotLine(data, title='Chart', xlabel='x', ylabel='y', log=False, logX=None, logY=None, dots=False, xrange=None, yrange=None, dashed=None, highlight=None, palette=None)`
+### `plotLine(data, title='Chart', xlabel='x', ylabel='y', log=False, logX=None, logY=None, dots=False, xrange=None, yrange=None, dashed=None, highlight=None, palette=None, links=None)`
 
 plotLine(data) draws a line chart of [(x, y), ...] pairs;
 plotLine({"infected": pts1, "recovered": pts2}) draws one line per
@@ -12052,6 +12097,9 @@ point stands out among simulated ones. palette={"infected": red,
 "infected (theory)": red} sets series colours, e.g. to give a theory
 curve its data's colour; a list goes in series order, and a colour
 scale's name (palette="Set2") takes its colours in turn.
+links={name: elements} ties a line to nodes or edges: pointing at it
+highlights them, clicking selects them, and pointing at them in the
+graph thickens the line.
 
 ### `plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None, line=None, xrange=None, yrange=None)`
 
@@ -13001,6 +13049,13 @@ plotFlow(community_track)
 clusterStates()
 trackCommunities(leiden_class)
 plotFlow(community_track)
+```
+
+**Measure each state as it was**
+
+```python
+analyzeStates(pagerank)
+plotTrajectory(v1, measure=pagerank)
 ```
 
 **A node's degree across states**

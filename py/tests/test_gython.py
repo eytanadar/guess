@@ -314,3 +314,11 @@ def test_straighten_edges_undoes_every_kind_of_curve():
     assert sess.view.curvature > 0 and sess.graph.bends
     assert sess.run("straightenEdges()"), rec.of("error")
     assert sess.view.curvature == 0 and not sess.graph.bends and sess.ns["e"].arc == 0
+
+
+def test_completions_find_a_later_word(s):
+    items = s.completions("layout")["items"]
+    assert items[0].startswith("layout") and "frLayout" in items and "radialLayout" in items
+    assert items.index("layoutStates") < items.index("frLayout")             # names starting with it first
+    assert "louvainClusters" in s.completions("clusters")["items"]
+    assert "frLayout" not in s.completions("la")["items"]                     # short words: starts only

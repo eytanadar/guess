@@ -373,3 +373,18 @@ test("labelFont's font name is clickable: a list of the fonts here, each in its 
   await expect(code).toHaveText('labelFont("serif")');
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.labelFont.family)).toBe("serif");
 });
+
+test("completion finds a word inside names: layout lists every layout", async ({ page }) => {
+  await boot(page);
+  const list = page.locator(".cm-tooltip-autocomplete");
+  await type(page, "layout");
+  await page.keyboard.press("Tab");
+  await expect(list).toContainText("frLayout");
+  await expect(list).toContainText("radialLayout");
+  await expect(list.locator("li").first()).toHaveText(/^layoutSta/);       // names starting with it come first
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("trajectory");
+  await page.keyboard.press("Tab");                                     // the only match replaces the word
+  await expect(page.locator(input)).toHaveText("plotTrajectory");
+});

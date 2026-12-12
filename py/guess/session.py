@@ -927,6 +927,11 @@ class Session:
             names = set(self.ns) | set(dir(builtins)) | set(keyword.kwlist)
         items = sorted(n for n in names if n.startswith(prefix) and not n.startswith("__")
                        and (prefix.startswith("_") or not n.startswith("_")))
+        if len(prefix) >= 3 and "." not in token:
+            # then names with it as a later word: "layout" finds frLayout, gemLayout ...; "clusters" every clustering
+            low, have = prefix.lower(), set(items)
+            items += sorted(n for n in names if n not in have and not n.startswith("_")
+                            and any(w.lower().startswith(low) for w in re.findall(r"[A-Z][a-z0-9]*", n[1:])))
         return {"prefix": prefix, "items": items[:200]}
 
     def _resolve_path(self, path):
