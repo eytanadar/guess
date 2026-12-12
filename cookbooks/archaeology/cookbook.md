@@ -194,7 +194,12 @@ regions archaeologists have drawn.
 book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 makeFromSimilarity(download(book + "Cibola_clust.csv"), threshold=0.65, method="brainerd-robinson")
 makeFromCSV(download(book + "Cibola_attr.csv"), id="Site")
+for v in g.nodes:
+    v.x, v.y = v.x / 200, -v.y / 200   # UTM metres to screen units, north up
 louvainClusters()
+colorize(louvain_class)
+g.nodes.labelvisible = True
+center()
 print("agreement with region (NMI):", round(compareClusters(louvain_class, Region), 2))
 qapCorrelation("edges", (Region, "same"))
 print(ergm("edges + nodematch(Region) + nodematch(Great_Kiva)"))
@@ -436,6 +441,7 @@ network.
 ```python
 book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 makeFromCSV(download(book + "Hispania_roads.csv"), download(book + "Hispania_nodes.csv"))
+geoLayout()
 missingData(betweenness, trials=100)
 missingData("degree", kind="edges", trials=100)
 ```

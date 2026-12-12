@@ -25,6 +25,7 @@ def test_no_header_and_numbers(s, tmp_path):
 def test_node_table_keyed_by_another_column_joins_sanitised_names(s, tmp_path):
     f = tmp_path / "sites.csv"
     f.write_text("Site,Region,Lat,Long\nTri-R Pueblo,Mesa,34.1,-108.2\n5 Acre Ruin,Zuni,35.0,-108.9\n")
+    s.graph.clear()
     s.graph.addNode("Tri_R_Pueblo")
     s.graph.addNode("_5_Acre_Ruin")
     assert s.run(f"makeFromCSV({str(f)!r}, id='Site')"), s.rec.of("error")
