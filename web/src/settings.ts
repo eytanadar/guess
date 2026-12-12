@@ -1,5 +1,6 @@
 // Edit → Settings: groups of sections in a tree on the left, their settings on the
 // right, and a search box that filters both. Further sections go in SECTIONS.
+import { googleFontFamily } from "./console";
 import { DASHES, setTetherStyle, setTethersOn, tetherStyle, tethersOn, type TetherStyle } from "./tethers";
 import { chat, getSettings, keyStatus, listModels, LLMError, PROVIDERS, provider, setSettings, type LLMSettings } from "./llm";
 
@@ -47,7 +48,8 @@ export interface SettingsHost {
   setLabelFont(family: string | null, weight: string): void;
   console: { vim: boolean; setVim(on: boolean): void; liveValues: boolean; setLiveValues(on: boolean): void;
              showMoves: boolean; setShowMoves(on: boolean): void;
-             ligatures: boolean; setLigatures(on: boolean): void };
+             ligatures: boolean; setLigatures(on: boolean): void;
+             codeFont: string; setCodeFont(font: string): void };
 }
 let host: SettingsHost | null = null;
 export function setSettingsHost(h: SettingsHost) {
@@ -284,8 +286,60 @@ const consoleSection: Section = {
     const [movesRow, moves] = check(!!c?.showMoves, "Show hidden commands",
       "Show the cells for node moves and cluster lassos (they are recorded either way).");
     const [ligRow, lig] = check(!!c?.ligatures, "Code ligatures",
-      "Draw -> <- <-> >= <= != == as single symbols (JetBrains Mono). You still type the plain characters.");
-    root.append(vimRow, liveRow, movesRow, ligRow);
+      "Draw -> <- <-> >= <= != == as single symbols, in fonts that have them (JetBrains Mono, Fira Code, Cascadia Code). You still type the plain characters.");
+    // a dropdown of fonts (the installed ones added on request), and Other… for any name or a Google Fonts link
+    const cur = c?.codeFont ?? "";
+    const pick = el("select") as HTMLSelectElement;
+    pick.setAttribute("aria-label", "Code font");
+    const opt = (value: string, label = value) => Object.assign(el("option", "", label) as HTMLOptionElement, { value });
+    const OTHER = "\u0000other";
+    const common = ["SF Mono", "Menlo", "Monaco", "Consolas", "Cascadia Code", "Fira Code", "Source Code Pro", "Courier New"];
+    const installed = el("optgroup") as HTMLOptGroupElement;
+    installed.label = "Installed";
+    pick.append(opt("", "JetBrains Mono (built in)"), ...common.map((n) => opt(n)), installed, opt(OTHER, "Other: a font name or Google Fonts link…"));
+    const other = Object.assign(el("input") as HTMLInputElement, { placeholder: "Iosevka, or https://fonts.googleapis.com/css2?family=Fira+Code" });
+    other.setAttribute("aria-label", "Other code font");
+    const known = (v: string) => [...pick.options].some((o) => o.value === v && v !== OTHER);
+    pick.value = known(cur) ? cur : OTHER;
+    other.value = known(cur) ? "" : cur;
+    const chosen = () => (pick.value === OTHER ? other.value.trim() : pick.value);
+    const find = el("button", "", "Add installed fonts") as HTMLButtonElement;
+    find.type = "button";
+    find.disabled = !("queryLocalFonts" in window);
+    find.title = find.disabled ? "This browser can't list installed fonts (Chrome and Edge can); pick Other and type a font's name"
+                               : "Add every font on this computer to the list (the browser asks your permission once)";
+    const found = el("span", "settings-result");
+    const preview = el("div", "settings-font-preview cell-code", "(dept == 'dept1') -> v4  # degree >= 3, a <-> b");
+    const show = () => {
+      other.hidden = pick.value !== OTHER;
+      const f = chosen(), g = googleFontFamily(f);
+      preview.style.fontFamily = g ? `"${g}", var(--mono)` : f ? `${/[,"']/.test(f) ? f : `"${f}"`}, var(--mono)` : "";
+      preview.style.fontVariantLigatures = lig.checked ? "contextual" : "none";
+    };
+    find.addEventListener("click", async () => {
+      try {
+        const names = (await installedFonts()) ?? [];
+        const keep = pick.value;
+        installed.replaceChildren(...names.map((n) => opt(n)));
+        pick.value = keep;
+        found.textContent = `${names.length} fonts added under Installed (code reads best in a monospace one)`;
+        pick.focus();
+      } catch (e) {
+        found.textContent = `The browser didn't allow it (${e instanceof Error ? e.name : String(e)}); pick Other and type a font's name.`;
+      }
+    });
+    pick.addEventListener("change", () => {
+      show();
+      if (pick.value === OTHER) other.focus();
+    });
+    other.addEventListener("input", show);
+    lig.addEventListener("change", show);
+    show();
+    const box = el("span", "settings-inline");
+    box.append(pick, find);
+    const fontRow = row("Code font", box, "Other takes any font on this computer, or a Google Fonts link (https://fonts.googleapis.com/css2?family=…), which is then loaded from Google.");
+    fontRow.append(other, found);
+    root.append(vimRow, liveRow, movesRow, fontRow, ligRow, preview);
     return {
       root,
       save: () => {
@@ -294,6 +348,7 @@ const consoleSection: Section = {
         if (live.checked !== c.liveValues) c.setLiveValues(live.checked);
         if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
         if (lig.checked !== c.ligatures) c.setLigatures(lig.checked);
+        if (chosen() !== c.codeFont) c.setCodeFont(chosen());
       },
     };
   },

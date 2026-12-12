@@ -17,6 +17,8 @@ export interface LiveSpot {
   quote?: string;
   /** options are font names: each is shown in its own font */
   font?: boolean;
+  /** a number compared with a field: its sorted values and the comparison (field op value) */
+  dist?: { values: number[]; op: string };
 }
 
 export interface WidgetHelp {
@@ -26,6 +28,8 @@ export interface WidgetHelp {
   colorOf(text: string): string | null;
   /** a palette strip's CSS background for a quoted palette name */
   palette(text: string): string | null;
+  /** runs when the widget closes */
+  onClose?(): void;
 }
 
 let open: { root: HTMLElement; close: () => void } | null = null;
@@ -45,6 +49,7 @@ export function openWidget(anchor: HTMLElement, spot: LiveSpot, apply: (text: st
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", onKey, true);
     if (open?.root === root) open = null;
+    help.onClose?.();
   };
   const outside = (ev: Event) => {
     if (!root.contains(ev.target as Node) && ev.target !== anchor) close();
@@ -112,7 +117,69 @@ function numberWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) =
   const bounds = document.createElement("div");
   bounds.className = "live-bounds";
   bounds.textContent = `${fmt(spot.min!)} – ${fmt(spot.max!)}`;
-  root.append(range, box, bounds);
+  if (!spot.dist?.values.length) {
+    root.append(range, box, bounds);
+    return;
+  }
+  // a scented slider: the field's histogram over it, the bars the filter keeps in colour
+  const scent = scentedHistogram(spot.dist, spot.min!, spot.max!, !!spot.integer);
+  const col = document.createElement("div");
+  col.className = "live-scent";
+  col.append(scent.svg, range);
+  const kept = document.createElement("div");
+  kept.className = "live-bounds";
+  root.append(col, box, bounds, kept);
+  const update = (v: number) => {
+    kept.textContent = `keeps ${scent.update(v)} of ${spot.dist!.values.length}`;
+  };
+  update(Number(spot.value));
+  range.addEventListener("input", () => update(Number(range.value)));
+  box.addEventListener("change", () => update(Number(box.value)));
+}
+
+const TESTS: Record<string, (x: number, v: number) => boolean> = {
+  "<": (x, v) => x < v, "<=": (x, v) => x <= v, ">": (x, v) => x > v,
+  ">=": (x, v) => x >= v, "==": (x, v) => x === v, "!=": (x, v) => x !== v,
+};
+
+/** The histogram over a slider: update(v) colours the bars the comparison keeps at v
+ *  and returns how many values it keeps. */
+function scentedHistogram(dist: { values: number[]; op: string }, lo: number, hi: number, integer: boolean) {
+  const SVG = "http://www.w3.org/2000/svg", W = 180, H = 30;
+  const test = TESTS[dist.op] ?? TESTS["<="];
+  // one bin per whole number when there are few, else 30 equal bins
+  const n = integer && hi - lo + 1 <= 60 ? hi - lo + 1 : 30;
+  const width = integer && n === hi - lo + 1 ? 1 : (hi - lo) / n || 1;
+  const bins = Array.from({ length: n }, () => [] as number[]);
+  for (const x of dist.values) bins[Math.min(n - 1, Math.max(0, Math.floor((x - lo) / width)))].push(x);
+  const most = Math.max(1, ...bins.map((b) => b.length));
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "live-hist");
+  svg.setAttribute("aria-hidden", "true");
+  const bw = W / n;
+  const bars = bins.map((b, k) => {
+    const r = document.createElementNS(SVG, "rect");
+    // a square root, so a few tall bins don't flatten the rest
+    const h = b.length ? Math.max(1.5, (H * Math.sqrt(b.length)) / Math.sqrt(most)) : 0;
+    r.setAttribute("x", String(k * bw + (bw > 3 ? 0.5 : 0)));
+    r.setAttribute("width", String(Math.max(0.5, bw > 3 ? bw - 1 : bw)));
+    r.setAttribute("y", String(H - h));
+    r.setAttribute("height", String(h));
+    svg.append(r);
+    return r;
+  });
+  const update = (v: number) => {
+    let total = 0;
+    bins.forEach((b, k) => {
+      const keep = b.filter((x) => test(x, v)).length;
+      total += keep;
+      // a bin the value cuts through counts as kept when most of it is
+      bars[k].classList.toggle("kept", keep * 2 >= b.length && keep > 0);
+    });
+    return total;
+  };
+  return { svg, update };
 }
 
 function colorWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) => void, help: WidgetHelp) {

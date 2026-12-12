@@ -67,3 +67,13 @@ def test_a_comment_does_not_hide_later_arguments(s):
     code = "len([1])   # one\nresize(freq)\nsortBy(freq, descending=true)  # (with a paren"
     assert ("freq", "choice") in kinds(s, code)
     assert kinds(s, code).count(("freq", "choice")) == 2
+
+
+def test_a_number_compared_with_a_field_carries_its_values_for_the_scented_slider(s):
+    freqs = sorted(e.freq for e in s.graph._edges_list())
+    n = [p for p in livecell.spots(s, "freq <= 35") if p["kind"] == "number"][0]
+    assert n["dist"] == {"values": freqs, "op": "<="}
+    n = [p for p in livecell.spots(s, "35 > freq") if p["kind"] == "number"][0]
+    assert n["dist"]["op"] == "<"                                  # written field-first
+    n = [p for p in livecell.spots(s, "(freq < 100).size = 3") if p["kind"] == "number"][1]
+    assert "dist" not in n                                         # not a comparison

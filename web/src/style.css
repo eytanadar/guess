@@ -999,7 +999,8 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 .settings-check { align-items: flex-start; }
 .settings-check > input { margin-top: 3px; }
 .settings-inline { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-.settings-inline input { flex: 1; min-width: 0; }
+.settings-inline input, .settings-inline select { flex: 1; min-width: 0; }
+.settings-inline button { flex: none; white-space: nowrap; }
 .settings-section button { font: inherit; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .settings-status { margin: 0 10px !important; color: var(--muted); font-size: 12.5px; }
 .settings-section > .settings-inline { margin: 0 10px; }
@@ -1082,8 +1083,15 @@ svg.tethers path { fill: none; stroke: var(--tether-color, #ff1f6b); stroke-opac
 .dock-bottom > .panel.flow-panel { flex: 1 1 100%; }
 .dock-bottom .chart.flow { max-height: 240px; width: 100%; }
 
-/* code ligatures (Settings → Code cell): -> <- <-> >= != == drawn as single symbols, in code only */
-body.ligatures .console-in .cm-content, body.ligatures .cell-code, body.ligatures .live-pop.live-list button,
-body.ligatures .cm-tooltip {
-  font-family: "JetBrains Mono", var(--mono); font-variant-ligatures: contextual;
+/* the code font (Settings → Code cell; JetBrains Mono, bundled, by default), in code only;
+   with ligatures on, -> <- <-> >= != == are drawn as single symbols */
+.console-in .cm-content, .cell-code, .live-pop.live-list button, .cm-tooltip {
+  font-family: var(--code-font, "JetBrains Mono"), var(--mono); font-variant-ligatures: none;
 }
+body.ligatures :is(.console-in .cm-content, .cell-code, .live-pop.live-list button, .cm-tooltip) { font-variant-ligatures: contextual; }
+input[aria-label="Other code font"] { display: block; width: 100%; margin-top: 6px; box-sizing: border-box; }
+input[aria-label="Other code font"][hidden] { display: none; }
+.live-scent { display: flex; flex-direction: column; gap: 2px; }
+.live-hist { width: 180px; height: 30px; display: block; }
+.live-hist rect { fill: var(--muted); opacity: 0.35; }
+.live-hist rect.kept { fill: var(--accent); opacity: 0.9; }

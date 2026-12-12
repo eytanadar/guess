@@ -2351,10 +2351,10 @@ test("Settings → Labels: list installed fonts (with permission), preview, and 
   await dlg.getByRole("button", { name: "List installed fonts" }).click();
   await expect(dlg.locator(".settings-result", { hasText: "fonts" })).toHaveText(/^2 fonts/);   // one per family
   await expect(dlg.locator("#settings-fonts option")).toHaveCount(2);
-  const font = dlg.locator(".settings-row", { hasText: "Font" }).locator("input");
+  const font = dlg.locator(".settings-row", { hasText: /^Font/ }).locator("input");
   await font.fill("Georgia");
   await dlg.locator(".settings-row", { hasText: "Weight" }).locator("select").selectOption("bold");
-  await expect(dlg.locator(".settings-font-preview")).toHaveCSS("font-weight", "700");
+  await expect(dlg.locator(".settings-font-preview").first()).toHaveCSS("font-weight", "700");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".cell").last()).toContainText('labelFont("Georgia", weight="bold")');
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.labelFont.family)).toBe("Georgia");
@@ -2462,13 +2462,74 @@ test("plotSizes and plotDistrib draw horizontal bars, still linked to the graph"
   expect(await lastError(page)).toBeNull();
 });
 
-test("code ligatures: JetBrains Mono in code by default, off in Settings, remembered", async ({ page }) => {
+async function codeFont(page: import("@playwright/test").Page, font: string) {
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  const dlg = page.locator(".settings-dialog");
+  await dlg.locator('select[aria-label="Code font"]').selectOption({ label: "Other: a font name or Google Fonts link…" });
+  await dlg.locator('input[aria-label="Other code font"]').fill(font);
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await dlg.waitFor({ state: "detached" });
+}
+
+test("code font and ligatures: JetBrains Mono by default, any font or a Google Fonts link, remembered", async ({ page }) => {
   await boot(page);
-  const font = () => page.locator(".console-in .cm-content").evaluate((e) => getComputedStyle(e).fontFamily);
-  expect(await font()).toContain("JetBrains Mono");
+  const style = () => page.locator(".console-in .cm-content").evaluate((e) => {
+    const c = getComputedStyle(e);
+    return { font: c.fontFamily, lig: c.fontVariantLigatures };
+  });
+  expect(await style()).toMatchObject({ font: expect.stringContaining("JetBrains Mono"), lig: "contextual" });
   await setting(page, "Code ligatures", false);
-  expect(await font()).not.toContain("JetBrains Mono");
+  expect(await style()).toMatchObject({ font: expect.stringContaining("JetBrains Mono"), lig: "none" });
+  await setting(page, "Code font", "Menlo");                     // from the dropdown
+  expect((await style()).font).toMatch(/^"?Menlo/);
   await page.reload();
   await expect(page.locator(".console-in .cm-content")).toBeVisible();
-  expect(await font()).not.toContain("JetBrains Mono");
+  expect(await style()).toMatchObject({ font: expect.stringMatching(/^"?Menlo/), lig: "none" });
+  // a Google Fonts link: its stylesheet is loaded and its family used; other links are ignored
+  await codeFont(page, "https://fonts.googleapis.com/css2?family=Fira+Code:wght@400");   // Other…
+  expect((await style()).font).toMatch(/^"?Fira Code/);
+  await expect(page.locator("link#guess-code-font")).toHaveAttribute("href", /fonts\.googleapis\.com/);
+  await setting(page, "Code font", "");
+  expect((await style()).font).toContain("JetBrains Mono");
+  // a name typed under Other comes back under Other
+  await codeFont(page, "Iosevka");
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  await expect(page.locator('.settings-dialog input[aria-label="Other code font"]')).toHaveValue("Iosevka");
+  await expect(page.locator("link#guess-code-font")).toHaveCount(0);
+});
+
+test("dragging a value's slider keeps the console still while the result changes", async ({ page }) => {
+  await boot(page);
+  await run(page, "for i in range(40): print(i)");
+  await run(page, "freq <= 150");
+  const out = page.locator(".console-out");
+  await page.locator(".cell-code .live-val").filter({ hasText: "150" }).last().click();
+  const top = await out.evaluate((e) => e.scrollTop);             // where the click left it
+  const slider = page.locator(".live-pop input[type=range]");
+  await slider.fill("5");                                          // a much shorter result
+  await expect.poll(() => page.locator(".cell").last().innerText()).toContain("5");
+  await slider.fill("100");
+  await page.waitForTimeout(400);
+  expect(await out.evaluate((e) => e.scrollTop)).toBe(top);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveAttribute("style", /min-height: ?;|^$/);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("a number compared with a field gets a scented slider: its histogram, the kept part in colour", async ({ page }) => {
+  await boot(page);
+  await run(page, "freq <= 35");
+  await page.locator(".cell-code .live-val").filter({ hasText: "35" }).last().click();
+  const pop = page.locator(".live-pop");
+  await expect(pop.locator(".live-hist rect").first()).toBeAttached();
+  const kept = async () => Number((await pop.getByText(/^keeps/).innerText()).split(" ")[1]);
+  const before = await kept();
+  const lit = await pop.locator(".live-hist rect.kept").count();
+  await pop.locator("input[type=range]").fill("120");
+  await expect.poll(kept).toBeGreaterThan(before);
+  expect(await pop.locator(".live-hist rect.kept").count()).toBeGreaterThan(lit);
+  const shown = await kept();
+  await page.keyboard.press("Escape");
+  await run(page, "print(len(freq <= 120))");                   // the count is the filter's
+  expect(Number(await page.locator(".stdout").last().innerText())).toBe(shown);
 });

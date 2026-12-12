@@ -170,6 +170,17 @@ def _compared_field(session, toks, i, ops):
     return None
 
 
+_FLIP = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "==", "!=": "!="}
+
+
+def _compare_op(toks, i):
+    """The comparison at toks[i] written field-first (`100 > freq` is freq < 100)."""
+    if i + 1 < len(toks) and toks[i + 1].string in _FLIP:
+        return _FLIP[toks[i + 1].string]
+    j = i - 1 if i >= 1 and toks[i - 1].string != "-" else i - 2
+    return toks[j].string
+
+
 def _assigned_prop(toks, i):
     """`prop` in `x.prop = <value at i>` (or `x.prop = -<value>`), else None."""
     j = i - 1
@@ -214,12 +225,16 @@ def _number(session, code, toks, i, a, b):
         return None                       # complex, etc.
     integer = not any(c in text.lower() for c in ".e") or text.lower().startswith("0x")
     lo = hi = None
+    dist = None
     f = _compared_field(session, toks, i, COMPARE)
     if f is not None:
         nums = _numeric(_values(session, f))
         if nums:
             lo, hi = min(nums), max(nums)
             integer = integer and all(x.is_integer() for x in nums)
+            # the field's values, for the histogram over the slider (shortcut: skipped past 50k values)
+            if len(nums) <= 50000:
+                dist = {"values": sorted(nums), "op": _compare_op(toks, i)}
     if lo is None:
         prop = _assigned_prop(toks, i)
         if prop in PROP_RANGES:
@@ -247,8 +262,11 @@ def _number(session, code, toks, i, a, b):
     lo, hi = min(lo, v), max(hi, v)
     if integer:
         lo, hi = math.floor(lo), math.ceil(hi)
-    return {"from": a, "to": b, "kind": "number", "text": text, "value": v, "min": lo, "max": hi,
+    spot = {"from": a, "to": b, "kind": "number", "text": text, "value": v, "min": lo, "max": hi,
             "step": _nice_step(lo, hi, integer), "integer": integer}
+    if dist:
+        spot["dist"] = dist
+    return spot
 
 
 def _default(fn, param):

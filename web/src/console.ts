@@ -148,13 +148,15 @@ export class Console {
     this.findBar.append(this.findInput, this.findCount, findClose);
     this.findBar.hidden = true;
     root.append(this.findBar);
-    let lig = true;
+    let lig = true, font = "";
     try {
       lig = localStorage.getItem("guess.ligatures") !== "0";
+      font = localStorage.getItem("guess.codeFont") ?? "";
     } catch {
-      /* no storage: the default */
+      /* no storage: the defaults */
     }
     document.body.classList.toggle("ligatures", lig);
+    applyCodeFont(font);
     this.inputBox = el("div", "console-in");
     const gutter = el("div", "cell-gutter");
     gutter.textContent = "▶";
@@ -921,7 +923,21 @@ export class Console {
     }
   }
 
-  /** Code ligatures (-> drawn as an arrow): JetBrains Mono in the code cell and echoed code. */
+  /** The code font: a family name or a Google Fonts link ("" is JetBrains Mono, bundled). */
+  get codeFont(): string {
+    return document.body.dataset.codeFont ?? "";
+  }
+
+  setCodeFont(font: string) {
+    applyCodeFont(font);
+    try {
+      localStorage.setItem("guess.codeFont", font);
+    } catch {
+      /* private mode: just this session */
+    }
+  }
+
+  /** Code ligatures (-> drawn as an arrow) in the code font. */
   get ligatures(): boolean {
     return document.body.classList.contains("ligatures");
   }
@@ -1021,6 +1037,7 @@ export class Console {
       colorName: (hex) => colorNames.get(hex) ?? null,
       colorOf: (text) => this.codeColor(text, /^['"]/.test(text) ? "string" : "variableName"),
       palette: (text) => (/^['"]/.test(text) ? paletteCss(text) : null),
+      onClose: () => this.holdScroll(null),
     });
   }
 
@@ -1051,6 +1068,7 @@ export class Console {
       const src = cell.root.querySelector<HTMLElement>(".cell-code")!;
       src.dataset.code = code;
       src.replaceChildren(this.renderCode(code));
+      this.holdScroll(cell.out);
       cell.out.replaceChildren();
       cell.root.classList.remove("ok", "failed", "empty");
       cell.root.querySelector(".cell-time")?.remove();
@@ -1344,7 +1362,19 @@ export class Console {
   }
 
   private scroll() {
+    if (this.held) return;
     this.out.scrollTop = this.out.scrollHeight;
+  }
+
+  /** While a value widget is open (a slider being dragged), keep the console still:
+   *  the re-run output doesn't scroll to the end, and keeps at least its old height
+   *  so a shorter result doesn't pull the cell (and the widget's anchor) down.
+   *  null lets go. */
+  private held: HTMLElement | null = null;
+  private holdScroll(out: HTMLElement | null) {
+    if (this.held && this.held !== out) this.held.style.minHeight = "";
+    this.held = out;
+    if (out) out.style.minHeight = `${Math.max(out.offsetHeight, parseFloat(out.style.minHeight) || 0)}px`;
   }
 
   private setBusy(busy: boolean, cell?: Cell) {
@@ -1952,4 +1982,34 @@ function sigDom(sig: string, name: string, arg: number, keyword: string | null):
 /** "⌘" on a Mac, "Ctrl+" elsewhere (for notes that name a shortcut). */
 function modKey(): string {
   return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+}
+
+/** The family a Google Fonts css link loads (…/css2?family=Fira+Code:wght@400 → Fira Code),
+ *  or null if font isn't such a link. Only https://fonts.googleapis.com links are used. */
+export function googleFontFamily(font: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(font.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname !== "fonts.googleapis.com") return null;
+  return u.searchParams.get("family")?.split(":")[0].trim() || null;
+}
+
+/** Set the code font (--code-font), loading a Google Fonts link's stylesheet first. */
+function applyCodeFont(font: string) {
+  font = font.trim();
+  document.body.dataset.codeFont = font;
+  document.getElementById("guess-code-font")?.remove();
+  const google = googleFontFamily(font);
+  if (google) {
+    const link = Object.assign(document.createElement("link"), { id: "guess-code-font", rel: "stylesheet", href: font });
+    document.head.append(link);
+  }
+  const family = google ?? font;
+  // a name with spaces needs quotes; a list with commas ("Fira Code, Menlo") is used as it is
+  const css = !family ? "" : family.includes(",") || /^["']/.test(family) ? family : `"${family.replace(/"/g, "")}"`;
+  if (css) document.body.style.setProperty("--code-font", css);
+  else document.body.style.removeProperty("--code-font");
 }
