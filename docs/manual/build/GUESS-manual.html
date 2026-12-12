@@ -568,7 +568,11 @@ browser, a command’s <strong>Show source</strong> button does the same.
 <code>help()</code> alone opens the help panel.</p></li>
 <li><p>Hovering over a command name in the console shows its
 documentation. Typing <code>colorize(</code> shows its signature, and
-<strong>Tab</strong> completes names. Inside a call it also offers the
+<strong>Tab</strong> completes names. A word of three or more letters
+also finds names it appears in, after the ones that start with it:
+<code>layout</code> then Tab lists every layout (<code>frLayout</code>,
+<code>gemLayout</code>, …), <code>clusters</code> every clustering,
+<code>export</code> every export. Inside a call it also offers the
 command’s options (<code>colorize(dept, pa</code> →
 <code>palette=</code>) and, where there is a fixed list, their values:
 after <code>palette=</code> the colour scales, after
@@ -5897,8 +5901,9 @@ undo</h1>
 </tr>
 <tr>
 <td>Tab</td>
-<td>complete commands, fields, nodes and attributes, a command’s options
-(<code>palette=</code>) and their values</td>
+<td>complete commands, fields, nodes and attributes (a word also finds
+names it is part of: <code>layout</code> lists every layout), a
+command’s options (<code>palette=</code>) and their values</td>
 </tr>
 <tr>
 <td>↑ / ↓</td>
