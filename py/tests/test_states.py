@@ -53,3 +53,8 @@ def test_a_field_names_a_state_and_the_session_still_saves(s):
     assert s.run("saveState(freq)\nloadState(freq)\nloadState('freq')")
     assert not s.run("saveState([1])")
     s.save_state_json()                    # used to fail: a Field as the state's key
+
+
+def test_a_number_and_its_text_name_the_same_state(s):
+    assert s.run("saveState(1999)\nsaveState('2000')\nloadState('1999')\nloadState(2000)\nmorph('1999', 0)")
+    assert not s.run("loadState('1998')")

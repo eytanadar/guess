@@ -2550,3 +2550,15 @@ test("copying cells from the console leaves out their buttons, times and numbers
   expect(text).toContain("done");
   for (const word of ["Run again", "Watch", "Fold", "Edit"]) expect(text).not.toContain(word);
 });
+
+test("after changing a value from a list, new cells scroll into view again", async ({ page }) => {
+  await boot(page);
+  await run(page, "for i in range(60): print(i)");
+  await run(page, "(dept == 'dept1').color = red");
+  await page.locator(".cell-code .live-val").filter({ hasText: "red" }).last().click();
+  await page.locator(".live-pop.live-list button").nth(2).click();     // picks a colour and closes the list
+  await page.waitForTimeout(400);
+  await run(page, "for i in range(60): print(i)");
+  const out = page.locator(".console-out");
+  await expect.poll(() => out.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop)).toBeLessThan(2);
+});

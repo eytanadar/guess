@@ -1068,7 +1068,7 @@ export class Console {
       const src = cell.root.querySelector<HTMLElement>(".cell-code")!;
       src.dataset.code = code;
       src.replaceChildren(this.renderCode(code));
-      this.holdScroll(cell.out);
+      if (document.querySelector(".live-pop")) this.holdScroll(cell.out);
       cell.out.replaceChildren();
       cell.root.classList.remove("ok", "failed", "empty");
       cell.root.querySelector(".cell-time")?.remove();
@@ -1362,7 +1362,8 @@ export class Console {
   }
 
   private scroll() {
-    if (this.held) return;
+    if (this.held && document.querySelector(".live-pop")) return;
+    this.holdScroll(null);                 // no widget open (any more): let go
     this.out.scrollTop = this.out.scrollHeight;
   }
 

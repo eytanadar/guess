@@ -106,6 +106,15 @@ def install(session):
             snap.edges = {x: dict(x._vals) for x in g._deleted.values() if not isinstance(x, Node)}
             return snap
         snap = states.get(state)
+        if snap is None:                   # 1999 and '1999' name the same state
+            alt = str(state) if not isinstance(state, str) else None
+            if alt is None:
+                try:
+                    alt = float(state)
+                    alt = int(alt) if alt.is_integer() and "." not in state else alt
+                except ValueError:
+                    pass
+            snap = states.get(alt) if alt is not None else None
         if snap is None:
             raise GuessError(f"no saved state {state!r} (saved: {', '.join(map(repr, states)) or 'none'})")
         return snap
