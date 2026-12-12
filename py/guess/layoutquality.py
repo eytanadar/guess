@@ -424,13 +424,17 @@ def install(session):
         view = session.view
 
         def extras():
-            # and the edges' bends: a layout that routes edges (chordLayout) gets them back from the cache
+            # and the edges' bends and arcs: a layout that routes edges (chordLayout) or curves them
+            # (lombardiLayout) gets them back from the cache, and doesn't leave them on the next candidate
             return (copy.deepcopy(getattr(view, "drag", {})), list(getattr(view, "guides", []) or []),
-                    {e: list(p) for e, p in graph.bends.items()})
+                    {e: list(p) for e, p in graph.bends.items()}, [e.arc for e in graph.edges])
 
         def restore(look):
-            drag, guides, bends = look
+            drag, guides, bends, arcs = look
             view.drag, view.guides = copy.deepcopy(drag), list(guides)
+            for e, a in zip(graph.edges, arcs):
+                if e.arc != a:
+                    e.arc = a
             if bends != graph.bends:
                 graph.clear_bends()
                 for e, p in bends.items():
@@ -445,6 +449,7 @@ def install(session):
                 label = cmd if isinstance(cmd, str) else getattr(cmd, "__name__", repr(cmd))
                 for t, s0 in enumerate(starts):
                     _Snapshot(graph).write(s0)
+                    restore(start_extras)             # each candidate starts from the drawing as it was
                     key = (id(graph), data, label if isinstance(cmd, str) else id(cmd), s0.tobytes())
                     try:
                         hit = memo.get(key) if cache else None

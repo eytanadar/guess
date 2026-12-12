@@ -2268,20 +2268,29 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 $("#label-outlines").addEventListener("click", () => term.submit(`labelOutlines(${$("#label-outlines").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
-// Layout → Pick the best layout…: choose which layouts bestLayout() tries.
-// BEST_DEFAULT must match DEFAULT_LAYOUTS in py/guess/layoutquality.py (a test checks).
+// Layout → Pick the best layout…: choose which layouts bestLayout() tries, by family.
+// BEST_DEFAULT must match DEFAULT_LAYOUTS in py/guess/layoutquality.py, and every layout that runs
+// without arguments is in BEST_FAMILIES or on the test's list of exceptions (py/tests/test_layoutquality.py).
 const BEST_DEFAULT = ["forceAtlas2Layout()", "frLayout()", "kkLayout()", "gemLayout()", "mdsLayout()", "sgdLayout()", "circleLayout()"];
-const BEST_MORE = ["bigAngleLayout()", "spectralLayout()", "fcoseLayout()", "colaLayout()", "springLayout()", "isomLayout()",
-  "drlLayout()", "lglLayout()", "physicsLayout()", "backboneLayout()", "sugiyamaLayout()", "randomLayout()"];
+const BEST_FAMILIES: [string, string[]][] = [
+  ["Force", ["forceAtlas2Layout()", "forceAtlas2Layout(linLog=true)", "frLayout()", "gemLayout()", "springLayout()",
+    "physicsLayout()", "fcoseLayout()", "colaLayout()", "dhLayout()", "fdpLayout()", "isomLayout()", "bigAngleLayout()"]],
+  ["Stress and embeddings", ["kkLayout()", "sgdLayout()", "neatoLayout()", "mdsLayout()", "pivotMDSLayout()",
+    "spectralLayout()", "umapLayout()", "ricciLayout()", "backboneLayout()"]],
+  ["Large graphs", ["drlLayout()", "lglLayout()", "sfdpLayout()"]],
+  ["Circles and structure", ["circleLayout()", "circoLayout()", "lombardiLayout()", "tutteLayout()", "motifLayout()",
+    "hairballLayout()", "randomLayout()"]],
+  ["Layers and trees", ["sugiyamaLayout()", "dotLayout()", "elkLayout()", "dagLayout()", "treeLayout()", "bubbleTreeLayout()"]],
+];
 $("#best-layout").addEventListener("click", async () => {
   const picked = await pickFields({
     title: "Pick the best layout",
     note: "Each layout you tick runs from the current positions, is scored on crossings, overlaps, stress, " +
       "edge lengths and angles, and the best one is kept (undo goes back). Slow layouts make this slow on big graphs.",
-    groups: [{ key: "layouts", label: "Layouts to try", fields: [...BEST_DEFAULT, ...BEST_MORE], checked: BEST_DEFAULT }],
+    groups: BEST_FAMILIES.map(([label, fields]) => ({ key: label, label, fields, checked: BEST_DEFAULT })),
     ok: "Try them", noneTitle: "Clear every box",
   });
-  const chosen = picked?.layouts ?? [];
+  const chosen = picked ? Object.values(picked).flat() : [];
   if (!chosen.length) return;
   const same = chosen.length === BEST_DEFAULT.length && BEST_DEFAULT.every((l) => chosen.includes(l));
   void term.submit(same ? "bestLayout()" : `bestLayout([${chosen.map((l) => JSON.stringify(l)).join(", ")}])`, QUIET);

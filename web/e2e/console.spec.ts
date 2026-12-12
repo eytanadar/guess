@@ -383,6 +383,11 @@ test("completion finds a word inside names: layout lists every layout", async ({
   await expect(list).toContainText("radialLayout");
   await expect(list.locator("li").first()).toHaveText(/^layoutSta/);       // names starting with it come first
   await page.keyboard.press("Escape");
+  // typed letter by letter: the list from "la" is asked again at "lay", so the layouts come in
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("layo", { delay: 80 });
+  await expect(list).toContainText("frLayout");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("trajectory");
   await page.keyboard.press("Tab");                                     // the only match replaces the word

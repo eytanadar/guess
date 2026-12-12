@@ -226,6 +226,7 @@
 <button role="menuitem" data-run="sgdLayout()" title="stress layout by stochastic gradient descent (sgdLayout())">Stress (SGD)</button>
 <button role="menuitem" data-run="neatoLayout()" title="Graphviz neato (neatoLayout())">Stress (neato)</button>
 <button role="menuitem" data-run="backboneLayout()" title="lay out the most embedded edges: hidden groups in a hairball come apart (backboneLayout())">Backbone (hidden groups)</button>
+<button role="menuitem" data-run="ricciLayout()" title="Ricci flow stretches the edges between communities, so they pull apart (ricciLayout())">Communities apart (Ricci flow)</button>
 <button role="menuitem" data-run="mdsLayout()" title="multidimensional scaling (mdsLayout())">MDS</button>
 <button role="menuitem" data-run="spectralLayout()" title="eigenvectors of the Laplacian; no randomness (spectralLayout())">Spectral</button>
 <button role="menuitem" data-run="umapLayout()" title="tight, well-separated islands for clusters (umapLayout())">UMAP (clusters apart)</button>
@@ -268,6 +269,7 @@
 <button role="menuitem" data-run-field="scatterLayout({field}, {field2})" data-numeric title="two numeric fields as x and y (asks for the field)">Scatter plot…</button>
 <button role="menuitem" data-run-field="circlePackLayout({field})" title="nodes packed into labelled circles by a field (asks for the field)">Nested circles…</button>
 <button role="menuitem" data-run-field="isometricLayout({field})" title="the current layout in tilted layers by a field (asks for the field)">Stacked layers…</button>
+<button role="menuitem" data-run-field="chordLayout({field})" title="every node on one ring, a group per arc, edges bundled through the middle (asks for the field)">Chord (a ring of groups)…</button>
 <button role="menuitem" data-run-field="osageLayout({field})" title="Graphviz osage: packed groups (asks for the field)">Boxes per group (osage)…</button>
 <button role="menuitem" data-run-field="fdpLayout(clusters={field})" title="Graphviz fdp keeping each group in a box (asks for the field)">Force with group boxes (fdp)…</button>
 <button role="menuitem" data-run="geoLayout()" title="nodes by their latitude and longitude fields, on a map (geoLayout())">Map (latitude, longitude)</button>

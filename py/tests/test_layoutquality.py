@@ -89,6 +89,33 @@ def test_the_menu_dialog_preselects_the_same_default_layouts():
     src = (Path(__file__).resolve().parents[2] / "web" / "src" / "main.ts").read_text()
     listed = json.loads(re.search(r"const BEST_DEFAULT = (\[[^\]]*\]);", src).group(1))
     assert listed == DEFAULT_LAYOUTS
+    families = src[src.index("const BEST_FAMILIES"):src.index("$(\"#best-layout\")")]
+    assert all(f'"{l}"' in families for l in DEFAULT_LAYOUTS)
+
+
+# layouts that run with no arguments but aren't for comparing: adjustments of the current drawing,
+# a setting, ones that need particular data or change node shapes, and the old JUNG copies
+NOT_COMPARED = {"bestLayout", "stopLayout", "centerAfterLayout", "binPackLayout", "polyominoLayout", "forbidLayout",
+                "prismLayout", "noverlapLayout", "labelAdjustLayout", "mirrorLayout", "rotateLayout", "rescaleLayout",
+                "geoLayout", "metaLayout", "treemapLayout", "graphvizLayout", "jfrLayout", "jkkLayout",
+                "jSpringLayout", "twopiLayout", "constrainedStressLayout", "centralityLayout", "circlePackLayout",
+                "dualCircleLayout", "hiveLayout"}
+
+
+def test_the_dialog_offers_every_layout_that_runs_on_its_own():
+    import inspect
+    import re
+    from pathlib import Path
+    from tests.test_small_batch import _s
+    src = (Path(__file__).resolve().parents[2] / "web" / "src" / "main.ts").read_text()
+    offered = set(re.findall(r'"([A-Za-z0-9]+Layout)\(', src[src.index("const BEST_FAMILIES"):]))
+    s = _s()
+    def bare(f):
+        return all(p.default is not p.empty or p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
+                   for p in inspect.signature(f).parameters.values())
+    runs_alone = {n for n, v in s.ns.items() if re.search(r"[a-z]Layout$", n) and callable(v) and bare(v)}
+    missing = sorted(runs_alone - offered - NOT_COMPARED)
+    assert not missing, f"add to BEST_FAMILIES in web/src/main.ts (or NOT_COMPARED here): {missing}"
 
 
 def test_best_layout_rows_link_back_to_each_layout():
@@ -153,3 +180,14 @@ def test_best_layout_reuses_runs_until_the_graph_changes():
     # applied: the drawing moved to the winner, and a rerun still starts where the search did
     assert s.run(f"bestLayout({cands})") and s.run(f"bestLayout({cands}, weights='crossings')")
     assert s.rec.text().count("reused 2 of 2 runs") == 5
+
+
+def test_best_layout_doesnt_leave_lombardi_arcs_on_other_layouts():
+    from tests.test_small_batch import _s, ev
+    s = _s()
+    s.run('bestLayout(["lombardiLayout()", "frLayout()"], apply=false)')   # comparing only: the edges stay straight
+    assert all(a == 0 for a in ev(s, "[e.arc for e in g.edges]"))
+    s.run('bestLayout(["lombardiLayout()"])')                               # lombardi winning keeps its arcs
+    assert any(a != 0 for a in ev(s, "[e.arc for e in g.edges]"))
+    s.run('bestLayout(["frLayout()"])')                                     # and the next search starts straight again
+    assert all(a == 0 for a in ev(s, "[e.arc for e in g.edges]"))

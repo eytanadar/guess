@@ -619,7 +619,9 @@ export class Console {
         detail: label in this.docs ? signature(this.docs[label], label) : undefined,
         info: label in this.docs ? () => docDom(this.docs[label]) : undefined,
       })),
-      validFor: /^["']?[\w-]*=?$/,
+      // narrow this list as more is typed, except from 2 letters to 3: from 3 on, names that have the
+      // word inside (layout -> frLayout) come back too, so ask again
+      validFor: (t: string) => /^["']?[\w-]*=?$/.test(t) && (prefix.length >= 3 || t.length < 3),
     };
   }
 
