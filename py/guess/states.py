@@ -88,7 +88,17 @@ def install(session):
               "edgeAppearAfter": 0.5, "edgeDisappearBy": 0.5}
     session.morph_timing = timing
 
+    def state_name(state):
+        """A state's name: a string or number (saved with the session); a field
+        stands for its name (saveState(katz) is saveState("katz"))."""
+        if isinstance(state, Field):
+            return state.name
+        if isinstance(state, (str, int, float)) and not isinstance(state, bool):
+            return state
+        raise GuessError(f"a state's name is a string or a number, not {type(state).__name__} ({state!r})")
+
     def lookup(state):
+        state = state_name(state)
         if state == "_deleted":
             # weight['_deleted'] > 5: values of removed elements (manual §8)
             snap = Snapshot.__new__(Snapshot)
@@ -106,7 +116,7 @@ def install(session):
         """saveState(state) saves the current graph (which nodes and edges exist,
         and all field values) as a state named `state`, for loadState, morph and
         field[name]."""
-        states[state] = Snapshot(g)
+        states[state_name(state)] = Snapshot(g)
 
     def loadState(state):
         """loadState(state) loads a state saved with saveState: restores which

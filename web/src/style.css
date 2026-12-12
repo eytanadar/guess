@@ -1095,3 +1095,5 @@ input[aria-label="Other code font"][hidden] { display: none; }
 .live-hist { width: 180px; height: 30px; display: block; }
 .live-hist rect { fill: var(--muted); opacity: 0.35; }
 .live-hist rect.kept { fill: var(--accent); opacity: 0.9; }
+/* copying a run of cells takes the code and output, not the buttons, times or numbers */
+.cell-actions, .cell-time, .cell-num { user-select: none; -webkit-user-select: none; }

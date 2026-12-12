@@ -2533,3 +2533,20 @@ test("a number compared with a field gets a scented slider: its histogram, the k
   await run(page, "print(len(freq <= 120))");                   // the count is the filter's
   expect(Number(await page.locator(".stdout").last().innerText())).toBe(shown);
 });
+
+test("copying cells from the console leaves out their buttons, times and numbers", async ({ page }) => {
+  await boot(page);
+  await run(page, "g.nodes.size = 30");
+  await run(page, "print('done')");
+  const text = await page.locator(".console-out").evaluate((e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    const sel = getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return sel.toString();
+  });
+  expect(text).toContain("g.nodes.size = 30");
+  expect(text).toContain("done");
+  for (const word of ["Run again", "Watch", "Fold", "Edit"]) expect(text).not.toContain(word);
+});
