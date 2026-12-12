@@ -1287,7 +1287,10 @@ was saved. Pointing at a node or edge on either side highlights the same one
 on the other, and clicking one on the right selects it in the live graph.
 Each side has a menu to switch it to another state (so two saved states can
 be compared too); `sideBySide(false)`, or the close button at its top right, closes it. View → Panels →
-*Side by side with a saved state* does the same with the latest state.
+*Side by side with a saved state* does the same with the latest state. The
+right side marks what differs from the left: nodes only on the right have
+a green border, and nodes only on the left are faint red ghosts where they
+were.
 
 ```python
 saveState("before")
@@ -3440,6 +3443,10 @@ group in one state to a group in the next. Splits, merges and nodes changing
 sides show as bands dividing and joining. It works best after
 `trackCommunities(field)`, whose ids stay the same across states. Pointing at
 a bar or band highlights its nodes in the graph and in the film strip.
+It opens under the graph, below the film strip (`side="right"` puts it with
+the other charts).
+
+![makeSnapshots, layoutStates and stateGallery on a growing network, with clusterStates' communities in plotFlow below. Pointing at a band lights up its nodes in the graph and in every frame.](img/dynamic.png)
 
 `clusterStates()` finds communities (Leiden) in every saved state, using
 only what each state shows, and saves them into the state's `leiden_class`.
@@ -3451,9 +3458,20 @@ state's groups agree with the state before (NMI: 1 means the same). Then
 `leidenClusters(initial=field)` does the same for one graph: it starts from
 an earlier clustering.
 
+**Analyses and hidden elements.** Analyses (`pagerank`, `betweenness`,
+`louvainClusters()`, `graphStats()`, ...) count every node and edge, shown or
+not. A state made by `makeSnapshots` or `revealUpTo` hides what isn't there
+yet, so to measure the network as it was, run the analysis inside
+`with shownOnly():`, which takes hidden elements out for the block and puts
+them back afterwards (results stored in fields stay).
+`analyzeStates(pagerank)` does this in every saved state and saves the
+results into each, so `pagerank[2000]` reads a node's score then.
+
 `plotTrajectory(v1)` charts one node (or a list or query, up to 12) across
 the saved states: its degree in each, or any numeric node field as it was
-saved (`measure=pagerank`).
+saved (`measure=pagerank`, after `analyzeStates(pagerank)`). Pointing at a
+line highlights its node; any line chart can do this with
+`plotLine(data, links={"name": nodes})`.
 
 **Moving the centre of a radial layout.** `recenter(v)` lays the graph out
 as a radial tree around `v` and animates there along arcs, so the change

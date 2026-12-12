@@ -416,6 +416,68 @@ def install(session):
                         gr._emit("on_field_removed", f)
             return False
 
+    class _ShownOnly:
+        """`with shownOnly(): ...` — analyses inside see only what is shown."""
+
+        def __enter__(self):
+            gr = session.graph
+            self.graph = gr
+            self.edges = [e for e in gr._edges_list() if not e.visible]
+            self.nodes = [v for v in gr._nodes_list() if not v.visible]
+            # edges at hidden nodes go with them, and must come back too
+            self.edges += [e for v in self.nodes for e in v._inc.values() if e.visible]
+            gr.remove(self.edges + self.nodes)
+            return self
+
+        def __exit__(self, *exc):
+            gr = self.graph
+            gr.add(self.nodes)
+            gr.add(self.edges)
+            return False
+
+    def shownOnly():
+        """with shownOnly(): ... runs the block as if hidden nodes and edges
+        weren't there, then puts them back. Analyses (pagerank(),
+        betweenness, louvainClusters(), graphStats() ...) normally count every
+        node and edge, shown or not; inside the block they count only what
+        is shown, as in a state made by makeSnapshots or revealUpTo. Results
+        stored in fields stay (hidden nodes get the field's default).
+        analyzeStates does this for every saved state."""
+        return _ShownOnly()
+
+    def analyzeStates(analysis, states=None):
+        """analyzeStates(pagerank) runs an analysis in every saved state,
+        counting only what each state shows (shownOnly), and saves the fields
+        it sets into that state: then pagerank[2000] reads a node's score in
+        2000, and plotTrajectory(v1, measure=pagerank) charts it across the
+        states. analysis: a command (pagerank, betweenness, louvainClusters)
+        or any function of no arguments (lambda: pagerank(damping=0.9)).
+        states= the names (all saved states by default). The graph goes back
+        to how it was afterwards."""
+        if isinstance(analysis, Field):                  # a computed field (pagerank): read it, so it is recomputed
+            f = analysis
+            run = lambda: [f.get(x) for x in (g._nodes_list() if f.kind == "node" else g._edges_list())]  # noqa: E731
+            run.__name__ = f.name
+            analysis = run
+        if not callable(analysis):
+            raise GuessError("analyzeStates(analysis): give a command or a function, e.g. analyzeStates(pagerank)")
+        names = list(states) if isinstance(states, (list, tuple)) else (
+            [k for k in g.states if not str(k).startswith("slide:")] if states is None else [states])
+        if not names:
+            raise GuessError("analyzeStates: no saved states yet (saveState, makeSnapshots)")
+        saveState("_analyzeStates_now")
+        try:
+            for s in names:
+                loadState(s)
+                with _ShownOnly():
+                    analysis()
+                saveState(s)
+        finally:
+            loadState("_analyzeStates_now")
+            states_dict = g.states
+            states_dict.pop("_analyzeStates_now", None)
+        print(f"{getattr(analysis, '__name__', 'analysis')} ran in {len(names)} states (shown nodes and edges only)")
+
     def scratch():
         """with scratch(): runs the block, then puts the graph back as it was
         (which nodes and edges exist, and every value): for trying things out,
@@ -431,7 +493,9 @@ def install(session):
         one on the right selects it in the live graph. sideBySide("a", "b")
         shows state "b" on the left instead of the live graph. sideBySide()
         compares with the latest saved state; sideBySide(false) closes the
-        split. Each side's menu switches it to another state."""
+        split. Each side's menu switches it to another state. The right side
+        marks what differs from the left: nodes only on the right get a green
+        border, nodes only on the left show as faint red ghosts."""
         if right is False:
             session.emit({"type": "split", "right": None})
             return
@@ -442,9 +506,11 @@ def install(session):
         for x in (right, left):
             if x is not None:
                 lookup(x)
+        session.flush()                  # the display has the live graph first: the right side marks changes from it
         session.emit({"type": "split", "right": str(right), "left": None if left is None else str(left)})
 
-    for fn in (saveState, loadState, morph, layoutStates, recenter, getStates, scratch, sideBySide):
+    for fn in (saveState, loadState, morph, layoutStates, recenter, getStates, scratch, shownOnly, analyzeStates,
+               sideBySide):
         session.register_command(fn.__name__, fn)
     for key in timing:
         for fn in make_timing(key):

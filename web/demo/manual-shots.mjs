@@ -525,6 +525,16 @@ const SHOTS = {
     await sleep(600);
     await shotWindow("filmstrip");
   },
+  dynamic: async () => {
+    await run("addEdgeField('since', INTEGER, 0)\ng.edges.since = freq\nmakeSnapshots(since, step=40)\nlayoutStates(stability=0.6)\nstateGallery()\nclusterStates()\ntrackCommunities(leiden_class, show=false)\ncolorize(community_track)\nplotFlow(community_track)", 3000);
+    await settle();
+    // point at a band: its nodes light up in the graph and in every frame of the strip
+    const band = page.locator(".chart.flow .flow-band").nth(12);
+    const b = await band.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await sleep(600);
+    await shotWindow("dynamic");
+  },
   sidebyside: async () => {
     await run("saveState('before')\nlouvainClusters(seed=1)\ncolorize(louvain_class)\nfrLayout()", 1500);
     await settle();

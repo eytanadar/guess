@@ -114,3 +114,22 @@ def test_cluster_states_smooth_and_only_what_each_state_shows():
     assert a[0]["nmi"] is None and len({r["groups"] for r in a}) > 1            # hidden edges don't count
     assert sum(r["nmi"] for r in b[1:]) >= sum(r["nmi"] for r in a[1:])
     assert s.run("_x = leiden_class[3]") and set(s.ns["g"].states) == {0, 1, 2, 3, 4}
+
+
+def test_shown_only_and_analyze_states():
+    s = _s()
+    assert s.run("(dept == 'dept2').visible = false\nwith shownOnly():\n    _n = len(g.nodes)\n_m = len(g.nodes)\n_e = len(g.edges)")
+    assert s.ns["_n"] == 365 and s.ns["_m"] == 402 and s.ns["_e"] == 725
+    assert s.run("(dept == 'dept2').visible = true\nsaveState(1)\n(dept == 'dept1').visible = false\nsaveState(2)\n"
+                 "loadState(1)\n_p = v1.pagerank\nanalyzeStates(pagerank)"), s.rec.of("error")
+    st, v1 = s.ns["g"].states, s.ns["v1"]
+    assert abs(st[1].nodes[v1]["pagerank"] - s.ns["_p"]) < 1e-12              # all shown: as before
+    assert abs(st[2].nodes[v1]["pagerank"] - s.ns["_p"]) > 1e-6               # dept1 hidden: counted without it
+    assert set(st) == {1, 2} and not s.run("analyzeStates(42)")
+
+
+def test_plot_line_links():
+    s = _s()
+    assert s.run("plotLine({'a': [(0, 1), (1, 2)]}, links={'a': [v1]})")
+    c = [m for m in s.rec.msgs if m.get("kind") == "line"][-1]
+    assert c["series"][0]["of"] == [["n", s.ns["v1"]._id]]

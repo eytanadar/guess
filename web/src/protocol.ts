@@ -202,6 +202,8 @@ export interface ChartMsg {
    *  group in one column to a group in the next ([column, group] each) */
   columns?: { label: string; groups: { label: string; size: number; color: number; ids: ["n" | "e", number][] }[] }[];
   flows?: { from: [number, number]; to: [number, number]; size: number; ids: ["n" | "e", number][] }[];
+  /** where the panel goes: down the right (default) or under the graph */
+  side?: "right" | "bottom";
   /** chord diagrams (plotChord): ribbons between groups a and b (items' indexes); ab is the
    *  flow out of a towards b, ba the flow back; a == b is the flow inside a group */
   chords?: { a: number; b: number; ab: number; ba: number; ids: ["n" | "e", number][] }[];
@@ -223,6 +225,8 @@ export interface ChartMsg {
     dash?: boolean;
     /** large markers at its points (highlight=) */
     big?: boolean;
+    /** line charts: the elements the whole line stands for (plotTrajectory: its node) */
+    of?: ["n" | "e", number][];
   }[];
   /** dendrograms (showDendrogram): leaves in drawing order; each merge's position, its two
    *  children's [x, height], and its leaves as the range lo..hi; groups of a cut [lo, hi, colour, height] */

@@ -104,3 +104,8 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
 - 2026-12-11 Item 12 (+ part of 13). Found: analyses count hidden elements, so per-state analyses
   must remove hidden ones (clusterStates does it in scratch()). The same holds for statsOverTime?
   (it builds its own edge lists, so fine) and anything else run on states made with visibility.
+- 2026-12-11 Gaps: `shownOnly()` / `analyzeStates(fn or field)` (analyses on shown elements only, saved
+  per state); `plotLine(links=)` + plotTrajectory lines linked to their nodes; sideBySide marks (green
+  border / red ghosts) and a fix: numbered states (1999) never drew on the right (the display asks for
+  "1999"); session._state_named; `plotFlow(side="bottom")` full-width under the strip; figures
+  docs/manual/img/dynamic.png and cookbooks/core/img/app-through-time.png.

@@ -10,6 +10,8 @@ export interface SplitHost {
   states(): Promise<string[]>;
   /** a saved state as scene records (null if there is no such state) */
   scene(state: string): Promise<{ nodes: NodeRec[]; edges: EdgeRec[] } | null>;
+  /** the live display's nodes (to mark what changed between the sides) */
+  liveNodes?(): NodeRec[];
   /** a node or edge pointed at on a state side (null: nothing) */
   hover(hit: Hit): void;
   /** clicked on a state side */
@@ -17,6 +19,8 @@ export interface SplitHost {
   /** the live display is dark: the sides match it */
   dark(): boolean;
 }
+
+const NEW = 0x30a46c, GONE = 0xe5484d;   // as the film strip and morph
 
 /** A saved state drawn in its own renderer (display only). */
 class StateView {
@@ -38,15 +42,25 @@ class StateView {
     this.ready = this.renderer.init();
   }
 
-  async show(state: string | null, host: SplitHost) {
+  /** before: the other side's nodes; what is new here gets a green border, what left a faint red ghost */
+  async show(state: string | null, host: SplitHost, before?: () => Promise<NodeRec[] | null>) {
     this.state = state;
     this.root.hidden = !state;
     if (!state) return;
     await this.ready;
     this.renderer.setTheme(host.dark());
-    const sc = await host.scene(state);
+    const [sc, prev] = await Promise.all([host.scene(state), before?.() ?? null]);
     if (!sc || this.state !== state) return;
-    this.renderer.setScene(sc.nodes, sc.edges);
+    let nodes = sc.nodes;
+    if (prev) {
+      const was = new Set(prev.filter((n) => n.v).map((n) => n.i));
+      const here = new Set(sc.nodes.filter((n) => n.v).map((n) => n.i));
+      nodes = [
+        ...prev.filter((n) => n.v && !here.has(n.i)).map((n) => ({ ...n, c: GONE, a: 0.3, sc: -1, lv: false })),
+        ...sc.nodes.map((n) => (n.v && !was.has(n.i) ? { ...n, sc: NEW, bw: 3 } : n)),
+      ];
+    }
+    this.renderer.setScene(nodes, sc.edges);
     requestAnimationFrame(() => this.renderer.center([], [], false));
   }
 
@@ -122,7 +136,9 @@ export class SplitView {
     this.rightPane.hidden = this.leftHead.hidden = false;
     this.graph.classList.add("split");
     this.right.root.hidden = false;
-    await Promise.all([this.right.show(right, this.host), left || this.leftView ? this.left.show(left, this.host) : null]);
+    // the right side marks what changed since the left (the live graph, or the state shown there)
+    const before = async () => (left ? (await this.host.scene(left))?.nodes ?? null : this.host.liveNodes?.() ?? null);
+    await Promise.all([this.right.show(right, this.host, before), left || this.leftView ? this.left.show(left, this.host) : null]);
   }
 
   close() {

@@ -1180,7 +1180,7 @@ class Session:
         if what == "statePos":
             # a saved state's node positions as [id, x, y, ...] (kind: the state's name),
             # for previewing it on the display without loading it
-            snap = getattr(self.graph, "states", {}).get(kind)
+            snap = self._state_named(kind)
             if snap is None:
                 return []
             sch = self.graph.node_schema
@@ -1193,7 +1193,7 @@ class Session:
             return [str(k) for k in getattr(self.graph, "states", {}) if not str(k).startswith("slide:")]
         if what == "stateScene":
             # a saved state as scene records (sideBySide draws it beside the live graph)
-            snap = getattr(self.graph, "states", {}).get(kind)
+            snap = self._state_named(kind)
             return None if snap is None else self.state_scene(snap)
         if what == "timeline":
             from . import timeline
@@ -1201,6 +1201,11 @@ class Session:
         if what == "table":
             return styles.table_data(self.graph, kind, ids)
         return styles.field_info(self.graph, kind)
+
+    def _state_named(self, name):
+        """A saved state by the name the display knows it by (always text: state 1999 is "1999")."""
+        states = getattr(self.graph, "states", {})
+        return states.get(name) or next((v for k, v in states.items() if str(k) == str(name)), None)
 
     def color_table(self):
         """Every colour name GUESS knows (the 2006 names and the CSS ones) as

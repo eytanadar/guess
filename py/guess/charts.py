@@ -190,7 +190,7 @@ def install(session):
                     xq=f"{f.name} {op} {{x}}", logX=bool(log), logY=bool(log), dots=True)
 
     def plotLine(data, title="Chart", xlabel="x", ylabel="y", log=False, logX=None, logY=None, dots=False,
-                 xrange=None, yrange=None, dashed=None, highlight=None, palette=None):
+                 xrange=None, yrange=None, dashed=None, highlight=None, palette=None, links=None):
         """plotLine(data) draws a line chart of [(x, y), ...] pairs;
         plotLine({"infected": pts1, "recovered": pts2}) draws one line per
         series. log=true makes both axes logarithmic (or logX=/logY= one of
@@ -203,7 +203,10 @@ def install(session):
         point stands out among simulated ones. palette={"infected": red,
         "infected (theory)": red} sets series colours, e.g. to give a theory
         curve its data's colour; a list goes in series order, and a colour
-        scale's name (palette="Set2") takes its colours in turn."""
+        scale's name (palette="Set2") takes its colours in turn.
+        links={name: elements} ties a line to nodes or edges: pointing at it
+        highlights them, clicking selects them, and pointing at them in the
+        graph thickens the line."""
         default = [0x4E79A7, 0xE15759, 0x59A14F, 0xF28E2B, 0x76B7B2, 0xB07AA1, 0xEDC948]
         if isinstance(data, dict):
             named = list(data.items())
@@ -232,6 +235,9 @@ def install(session):
                 rec["dash"] = True
             if highlight is not None and str(name) in {str(d) for d in ([highlight] if isinstance(highlight, str) else highlight)}:
                 rec["big"] = True
+            if links and name in links:
+                from .model import elements_of
+                rec["of"] = _ids(list(elements_of(links[name])))
             series.append(rec)
         return emit("line", str(title), str(xlabel), str(ylabel), [], series=series, logX=lx, logY=ly,
                     dots=bool(dots), **_ranges(xrange, yrange))

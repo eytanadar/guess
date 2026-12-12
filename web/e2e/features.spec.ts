@@ -2409,3 +2409,21 @@ test("film strip shows what came and went; plotFlow bands light up their nodes",
   await expect.poll(() => page.locator("#dock-bottom circle.linked").count()).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test("sideBySide marks what changed; a trajectory line picks out its node", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "saveState(1)\nremove(dept == 'dept1')\nsaveState(2)\nloadState(2)\nsideBySide(1)");
+  // the right side (state 1) has 43 nodes the live graph (state 2) lacks: green borders
+  const marks = () => page.evaluate(() => {
+    const ns = [...(window as any).__guess.split.right.renderer.nodes.values()];
+    return [ns.filter((n: any) => n.sc === 0x30a46c).length, ns.filter((n: any) => n.c === 0xe5484d).length];
+  });
+  await expect.poll(marks).toEqual([43, 0]);
+  await run(page, "loadState(1)\nsideBySide(2)");
+  await expect.poll(marks).toEqual([0, 43]);                     // and red ghosts the other way round
+  await run(page, "sideBySide(false)\nplotTrajectory(sortBy(degree)[-2:])");
+  const hit = page.locator(".chart polyline.line-hit").first();
+  await hit.dispatchEvent("mouseenter");
+  await expect(page.locator(".chart polyline.hot")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

@@ -161,6 +161,7 @@ EXAMPLES = [
         ("States from timestamps", "makeSnapshots(year, step=1)\nlayoutStates()\nstateGallery()", "time slices snapshots window temporal dynamic events"),
         ("How communities change over time", "trackCommunities(louvain_class)\nplotFlow(community_track)", "alluvial sankey flow communities states dynamic"),
         ("Communities in every state, smoothed", "clusterStates()\ntrackCommunities(leiden_class)\nplotFlow(community_track)", "dynamic communities smooth states leiden over time"),
+        ("Measure each state as it was", "analyzeStates(pagerank)\nplotTrajectory(v1, measure=pagerank)", "hidden visible shown only states analysis pagerank over time"),
         ("A node's degree across states", "plotTrajectory(v1)", "trajectory node over time states degree history"),
         ("Move the centre of a radial layout", "recenter(v1)", "radial focus animate polar recenter"),
         ("Compare with a saved state", "saveState('before')\nfrLayout()\nsideBySide('before')", "side by side split compare states"),

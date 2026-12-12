@@ -1059,9 +1059,12 @@ layoutStates(stability=0.6)                 # one steady layout for the sequence
 stateGallery()                              # the states as a film strip
 clusterStates()                             # communities in each state
 trackCommunities(leiden_class, show=false)  # the same id for the same community
+colorize(community_track)
 plotFlow(community_track)                   # how they split and merge
 plotTrajectory(sortBy(degree)[-3:])         # the three hubs, state by state
 ```
+
+![Six states of a growing network as a film strip (new nodes ringed in green), how its communities split and merge (bottom), and the three hubs' degree across the states (right).](img/app-through-time.png)
 
 **How it works.** `makeSnapshots(field, step)` turns timestamped edges (or
 nodes) into saved states, one per step; `window=` keeps only recent edges
@@ -1075,6 +1078,12 @@ says how much each state agrees with the last (NMI). `plotFlow` then draws
 them as an alluvial chart, where a band dividing is a split and bands
 joining are a merge. Pointing at a band picks out its nodes in the graph
 and in every frame.
+
+**Pitfalls.** Analyses count hidden nodes and edges too, and a state made
+by `makeSnapshots` hides what isn't there yet. To measure each state as it
+was, use `analyzeStates(pagerank)` (then `pagerank[120]` and
+`plotTrajectory(v1, measure=pagerank)`), or `with shownOnly():` around
+your own analysis.
 
 **Variations.** `layoutStates(groups=community_track)` gives each community
 one place for the whole sequence, so a node that changes community visibly

@@ -42,7 +42,7 @@ Commands can be called without parentheses when they take no arguments
 - [Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions](#cytoscape-formats-sif-nnf-cytoscape.js-json-cx/cx2-xgmml-.cys-sessions) (7)
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
-- [States and morphing](#states-and-morphing) (16)
+- [States and morphing](#states-and-morphing) (18)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
 - [Charts](#charts) (12)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (27)
@@ -2867,7 +2867,7 @@ playMessages() plays the messages (from where the clock is; from
 the start once they've all arrived). speed= 2 is twice as fast;
 loop=true starts over at the end; at= jumps to a time first.
 
-### `plotFlow(field, states=None, count=12, title=None)`
+### `plotFlow(field, states=None, count=12, title=None, side='bottom')`
 
 plotFlow(community_track) draws how the groups of a node field
 (communities, departments) change across saved states, as an
@@ -2877,7 +2877,8 @@ so splits, merges and nodes changing sides show as bands dividing and
 joining. Best after trackCommunities(field), whose ids stay the same
 across states. Only shown nodes count; beyond count groups (12) the
 smallest in each state are put together as "(other)". Pointing at a
-bar or band highlights its nodes.
+bar or band highlights its nodes. It opens under the graph, below
+the film strip (side="right": with the other charts).
 
 ### `plotParallel(*fields, color=None, title=None)`
 
@@ -6599,6 +6600,17 @@ nodes. For SPARQL endpoints use makeFromSPARQL.
 
 ## States and morphing
 
+### `analyzeStates(analysis, states=None)`
+
+analyzeStates(pagerank) runs an analysis in every saved state,
+counting only what each state shows (shownOnly), and saves the fields
+it sets into that state: then pagerank[2000] reads a node's score in
+2000, and plotTrajectory(v1, measure=pagerank) charts it across the
+states. analysis: a command (pagerank, betweenness, louvainClusters)
+or any function of no arguments (lambda: pagerank(damping=0.9)).
+states= the names (all saved states by default). The graph goes back
+to how it was afterwards.
+
 ### `getEdgeAppearAfter()`
 
 The current edgeAppearAfter fraction (see setEdgeAppearAfter).
@@ -6704,6 +6716,16 @@ Fraction (0..1) of a morph by which nodeAppearAfter takes effect.
 
 Fraction (0..1) of a morph by which nodeDisappearBy takes effect.
 
+### `shownOnly()`
+
+with shownOnly(): ... runs the block as if hidden nodes and edges
+weren't there, then puts them back. Analyses (pagerank(),
+betweenness, louvainClusters(), graphStats() ...) normally count every
+node and edge, shown or not; inside the block they count only what
+is shown, as in a state made by makeSnapshots or revealUpTo. Results
+stored in fields stay (hidden nodes get the field's default).
+analyzeStates does this for every saved state.
+
 ### `sideBySide(right=None, left=None)`
 
 sideBySide("before") splits the display in two: the live graph on the
@@ -6713,7 +6735,9 @@ node or edge on one side highlights the same one on the other; clicking
 one on the right selects it in the live graph. sideBySide("a", "b")
 shows state "b" on the left instead of the live graph. sideBySide()
 compares with the latest saved state; sideBySide(false) closes the
-split. Each side's menu switches it to another state.
+split. Each side's menu switches it to another state. The right side
+marks what differs from the left: nodes only on the right get a green
+border, nodes only on the left show as faint red ghosts.
 
 ## Ranges (existence intervals)
 
@@ -6805,7 +6829,7 @@ values such as degree; values <= 0 are left out) and a log count axis.
 A list of numbers works too (eigenvalues, delivery times):
 plotHistogram([...], 20, title="Eigenvalues").
 
-### `plotLine(data, title='Chart', xlabel='x', ylabel='y', log=False, logX=None, logY=None, dots=False, xrange=None, yrange=None, dashed=None, highlight=None, palette=None)`
+### `plotLine(data, title='Chart', xlabel='x', ylabel='y', log=False, logX=None, logY=None, dots=False, xrange=None, yrange=None, dashed=None, highlight=None, palette=None, links=None)`
 
 plotLine(data) draws a line chart of [(x, y), ...] pairs;
 plotLine({"infected": pts1, "recovered": pts2}) draws one line per
@@ -6820,6 +6844,9 @@ point stands out among simulated ones. palette={"infected": red,
 "infected (theory)": red} sets series colours, e.g. to give a theory
 curve its data's colour; a list goes in series order, and a colour
 scale's name (palette="Set2") takes its colours in turn.
+links={name: elements} ties a line to nodes or edges: pointing at it
+highlights them, clicking selects them, and pointing at them in the
+graph thickens the line.
 
 ### `plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None, line=None, xrange=None, yrange=None)`
 
@@ -7769,6 +7796,13 @@ plotFlow(community_track)
 clusterStates()
 trackCommunities(leiden_class)
 plotFlow(community_track)
+```
+
+**Measure each state as it was**
+
+```python
+analyzeStates(pagerank)
+plotTrajectory(v1, measure=pagerank)
 ```
 
 **A node's degree across states**

@@ -806,6 +806,7 @@ async function previewState(state: string | null, keep = false) {
 const split = new SplitView($("#graph"), {
   states: () => request<string[]>((id) => ({ type: "query", id, what: "states" })),
   scene: (state) => request<{ nodes: NodeRec[]; edges: EdgeRec[] } | null>((id) => ({ type: "query", id, what: "stateScene", kind: state })),
+  liveNodes: () => [...renderer.nodes.values()],
   hover: (hit) => split.mirror(hit, false),
   click: (hit) => onGraphClick(hit, false),
   dark: () => renderer.isDark,

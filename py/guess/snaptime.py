@@ -821,7 +821,7 @@ def install(session):
               f"stateGallery() shows them")
         return names
 
-    def plotFlow(field, states=None, count=12, title=None):
+    def plotFlow(field, states=None, count=12, title=None, side="bottom"):
         """plotFlow(community_track) draws how the groups of a node field
         (communities, departments) change across saved states, as an
         alluvial chart: a column per state with a bar per group, and bands for
@@ -830,7 +830,8 @@ def install(session):
         joining. Best after trackCommunities(field), whose ids stay the same
         across states. Only shown nodes count; beyond count groups (12) the
         smallest in each state are put together as "(other)". Pointing at a
-        bar or band highlights its nodes."""
+        bar or band highlights its nodes. It opens under the graph, below
+        the film strip (side="right": with the other charts)."""
         from .charts import Chart, _color, _label
         gr = g()
         fname = str(getattr(field, "name", field))
@@ -874,8 +875,11 @@ def install(session):
                       for (i, j), mem in sorted(moves.items())]
         title = str(title or f"{fname} across states")
         cid = f"chart:flow:{title}"
+        if side not in ("right", "bottom"):
+            raise GuessError(f'plotFlow side= is "bottom" or "right", not {side!r}')
         session.chart_out({"type": "chart", "id": cid, "kind": "flow", "title": title, "xlabel": "state",
-                           "ylabel": "nodes", "items": [], "columns": cols, "flows": flows})
+                           "ylabel": "nodes", "items": [], "columns": cols, "flows": flows,
+                           **({"side": "bottom"} if side == "bottom" else {})})
         return Chart(session, cid, title)
 
     def plotTrajectory(nodes, measure="degree", states=None, count=12):
@@ -914,7 +918,8 @@ def install(session):
                 y = deg[v] if m == "degree" else _num(vals.get(m, gr.node_schema[m].default))
                 if y is not None:
                     series[v._name].append((x, y))
-        return session.ns["plotLine"](series, title=f"{m} across states", xlabel="state", ylabel=m, dots=True)
+        return session.ns["plotLine"](series, title=f"{m} across states", xlabel="state", ylabel=m, dots=True,
+                                      links={v._name: [v] for v in vs})
 
     def clusterStates(states=None, resolution=1.0, smooth=True, seed=0, name="leiden_class"):
         """clusterStates() finds communities (Leiden) in every saved state and

@@ -540,7 +540,10 @@ export class Dock {
 
   // ---- charts ----------------------------------------------------------------------
   chart(c: ChartMsg) {
-    const body = this.frame(c.id, c.title, "right");
+    const side = c.side === "bottom" ? "bottom" : "right";
+    const body = this.frame(c.id, c.title, side);
+    const panel = this.panels.get(c.id)!, region = this.regionEl(side);
+    if (panel.parentElement !== region) { region.append(panel); this.layoutChanged(); }   // side changed
     this.liveButton(c.id, !!c.canLive, !!c.live);
     this.exportButton(c.id, c.title);
     this.sources.set(c.id, c);
@@ -999,6 +1002,20 @@ export class Dock {
         if (c.dots && !s.dash) line.setAttribute("stroke-opacity", "0.5");
         if (s.dash) line.setAttribute("stroke-dasharray", "5 3");
         svg.append(clipped(line));
+        if (s.of?.length) {
+          // a line standing for elements: point at it (a wide invisible copy) to pick them out
+          const its = s.of as Item[];
+          const hit = line.cloneNode() as SVGPolylineElement;
+          hit.setAttribute("stroke", "transparent");
+          hit.setAttribute("stroke-width", "8");
+          hit.setAttribute("stroke-opacity", "1");
+          hit.classList.add("mark", "line-hit");
+          hit.addEventListener("mouseenter", (ev) => { line.classList.add("hot"); this.host.hover(its, s.name, [], ev); });
+          hit.addEventListener("mouseleave", () => { line.classList.remove("hot"); this.host.hover(null, "", [], null); });
+          hit.addEventListener("click", (ev) => this.host.click(its, ev));
+          marks.push({ el: line, keys: new Set(its.map(([kk, id]) => kk + id)) });
+          svg.append(clipped(hit));
+        }
         if ((c.dots || s.big) && !s.dash) {
           for (const [x, y] of pts) {
             const dot = document.createElementNS(SVG, "circle");
@@ -1260,7 +1277,9 @@ export class Dock {
   private drawFlow(c: ChartMsg, body: HTMLElement, key: string) {
     const cols = c.columns ?? [], flows = c.flows ?? [];
     const nc = Math.max(cols.length, 1);
-    const W = Math.max(300, 70 * nc), H = 210, left = 10, right = 10, top = 8, bottom = 22, bw = 8, gap = 3;
+    const wide = c.side === "bottom";      // under the graph: a full-width row
+    body.closest(".panel")?.classList.toggle("flow-panel", wide);
+    const W = wide ? Math.max(600, 120 * nc) : Math.max(300, 70 * nc), H = 210, left = 10, right = 10, top = 8, bottom = 22, bw = 8, gap = 3;
     const pw = W - left - right - bw, ph = H - top - bottom;
     const most = Math.max(1, ...cols.map((col) => col.groups.reduce((s, gp) => s + gp.size, 0)));
     const maxGroups = Math.max(1, ...cols.map((col) => col.groups.length));
