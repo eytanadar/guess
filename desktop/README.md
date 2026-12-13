@@ -15,7 +15,9 @@ npm run dist:linux    # …an .AppImage
 npm run prepare-site  # just rebuild app/site from ../web
 ```
 
-The app's version follows `web/package.json`.
+The app's version follows `web/package.json`. The PDF and EPUB manuals and cookbooks are not
+bundled: their links open the copies committed on GitHub (`docs/manual/build/`,
+`cookbooks/build/`), so push those for the links to be current.
 
 **Signing.** Builds are unsigned unless a signing identity is set up, so macOS
 says the app "can't be opened" (right-click → Open, once) and Windows SmartScreen

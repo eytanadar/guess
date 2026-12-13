@@ -21,7 +21,8 @@
       "app/**"
     ],
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "resources"
     },
     "mac": {
       "target": "dmg",
@@ -33,7 +34,8 @@
     "linux": {
       "target": "AppImage",
       "category": "Science"
-    }
+    },
+    "icon": "resources/icon.png"
   },
   "devDependencies": {
     "electron": "45.7.0",
