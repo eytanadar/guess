@@ -54,9 +54,10 @@ const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 // Windows keeps four version numbers of at most 65535 each: 2.0.20261213 is 2.0.2026.1213 there
 const [maj, min, date] = version.split(".");
 const buildVersion = /^\d{8}$/.test(date ?? "") ? `${maj}.${min}.${date.slice(0, 4)}.${Number(date.slice(4))}` : version;
-if (pkg.version !== version || pkg.build.buildVersion !== buildVersion) {
+if (pkg.version !== version || pkg.build.buildVersion !== buildVersion || pkg.shortVersionWindows !== buildVersion) {
   pkg.version = version;
-  pkg.build.buildVersion = buildVersion;
+  pkg.build.buildVersion = buildVersion;          // the exe's FileVersion
+  pkg.shortVersionWindows = buildVersion;         // its ProductVersion (electron-builder reads it from here)
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 }
 console.log(`desktop site ready: ${join(app, "site")} (GUESS ${version})`);

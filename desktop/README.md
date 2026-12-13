@@ -15,7 +15,8 @@ npm run dist:linux    # …an .AppImage
 npm run prepare-site  # just rebuild app/site from ../web
 ```
 
-The app's version follows `web/package.json`. The PDF and EPUB manuals and cookbooks are not
+The app's version is the bundle's: `web/package.json`'s major.minor and the build
+date, 2.0.20261213 (on Windows, whose version numbers stop at 65535, 2.0.2026.1213). The PDF and EPUB manuals and cookbooks are not
 bundled: their links open the copies committed on GitHub (`docs/manual/build/`,
 `cookbooks/build/`), so push those for the links to be current.
 
