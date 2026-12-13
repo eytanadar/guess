@@ -1,6 +1,10 @@
+<p align="center"><img src="web/public/favicon.svg" width="128" alt="GUESS logo: a network in an Erlenmeyer flask"></p>
+
 # GUESS for the web
 
 **Running version at [cond.org/guess](https://www.cond.org/guess/)**
+
+![GUESS: a graph coloured by department with labels, beside the Gython console](docs/manual/img/dark.png)
 
 
 A browser reimplementation of [GUESS](http://www.cond.org/chi2006-final2.pdf) (Adar, CHI 2006):
@@ -9,6 +13,17 @@ Everything runs client-side; Python runs in a Web Worker via Pyodide.
 Documentation: [user guide](docs/USER_GUIDE.md), [API reference](docs/API.md),
 [architecture](docs/ARCHITECTURE.md), [developer guide](docs/DEVELOPER.md),
 [deployment](docs/DEPLOY.md). [PLAN.md](PLAN.md) has the design log and roadmap.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/clusterview.png" alt="Louvain communities, each drawn small in a gallery beside the graph"></td>
+<td width="50%"><img src="cookbooks/archaeology/img/app-archaeology.png" alt="A small analysis app built in GUESS: Chaco World sites linked by ceramic similarity, with a threshold slider"></td>
+</tr>
+<tr>
+<td><code>louvainClusters()</code> then <code>clusterView()</code>: every community drawn on its own, linked to the graph</td>
+<td>A cookbook capstone: an app with a slider and menus, built in a few lines of Gython</td>
+</tr>
+</table>
 
 ## Manual
 
@@ -47,6 +62,7 @@ visual-analytics app built with GUESS's panels, sliders and menus. In the app:
 | Epidemiology | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-epidemiology.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-epidemiology.pdf) |
 | Sports | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-sports.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-sports.pdf) |
 | Brain Networks | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-brain.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-brain.pdf) |
+| Archaeology and History | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-archaeology.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-archaeology.pdf) |
 
 Sources and build instructions: [cookbooks/README.md](cookbooks/README.md).
 
@@ -114,6 +130,22 @@ Netlify/Cloudflare (`_headers`, included) set the cross-origin-isolation
 headers; without them `coi-serviceworker.js` adds them after one reload. See
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
+## Desktop app
+
+`desktop/` packages the offline build as an [Electron](https://www.electronjs.org)
+app for macOS, Windows and Linux:
+
+```sh
+cd desktop
+npm install
+npm start            # open it
+npm run dist:mac     # desktop/dist/GUESS-<version>-<arch>.dmg (also dist:win, dist:linux)
+```
+
+Python packages that aren't bundled download on first use and are cached; the
+PDF and EPUB manuals link to their copies on GitHub. Builds are unsigned unless
+a signing identity is set up. See [desktop/README.md](desktop/README.md).
+
 ## Demo video
 
 `cd web && npm run demo` records a narrated demo (at most 5 minutes) from
@@ -126,6 +158,7 @@ from the current docs, in the voice of the CHI paper. See
 - `py/guess/` — the Python package that runs inside Pyodide (compiler, model,
   commands). Pure Python; tested under CPython 3.14 (Pyodide's version).
 - `web/` — Vite + TypeScript front end: PixiJS renderer, console, worker.
+- `desktop/` — the Electron desktop app (serves the offline web build); `desktop/icons/` has the icon designs.
 - `gdfs/` — `sample.gdf` (the built-in sample graph) and other GDF files.
 - `guess-orig/` — the original Java/Jython GUESS distribution (reference only; not in git, not needed to build).
 
@@ -227,5 +260,8 @@ community profile, cascade, epidemic fitting, shared-item group, signed
 triad and SNAP generator commands are Python ports of
 [SNAP](https://snap.stanford.edu) (BSD-3-Clause, Copyright (c) 2007-2019
 Jure Leskovec). The display uses [PixiJS](https://pixijs.com) (MIT)
-and the console [CodeMirror](https://codemirror.net) (MIT).
+and the console [CodeMirror](https://codemirror.net) (MIT), with code set in
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1). The desktop
+app is built with [Electron](https://www.electronjs.org) (MIT) and
+[electron-builder](https://www.electron.build) (MIT).
 
