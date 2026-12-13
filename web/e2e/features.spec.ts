@@ -2425,6 +2425,25 @@ test("film strip shows what came and went; plotFlow bands light up their nodes",
   expect(errors).toEqual([]);
 });
 
+test("plotFlow across community methods: end labels stay inside, bands light up nodes", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "louvainClusters(seed=1);\nchineseWhispersClusters();\nplotFlow([louvain_class, cw_class, dept])");
+  const flow = page.locator("svg.chart.flow").first();
+  const svg = (await flow.boundingBox())!;
+  const labels = flow.locator("text.tick");
+  await expect(labels.first()).toHaveText("louvain_class");
+  for (const t of [labels.first(), labels.last()]) {
+    const b = (await t.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(svg.x - 1);
+    expect(b.x + b.width).toBeLessThanOrEqual(svg.x + svg.width + 1);
+  }
+  const band = flow.locator(".flow-band").first();
+  const b = (await band.boundingBox())!;
+  await page.mouse.move(b.x + 2, b.y + b.height / 2);
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl?.nodes.size ?? 0)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
 test("sideBySide marks what changed; a trajectory line picks out its node", async ({ page }) => {
   const errors = await boot(page);
   await run(page, "saveState(1)\nremove(dept == 'dept1')\nsaveState(2)\nloadState(2)\nsideBySide(1)");

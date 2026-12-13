@@ -7,7 +7,8 @@ two partitions agree.
     transitiveReduction(); feedbackEdges()   implied edges of a DAG; edges that make cycles
     assortativity(dept); mixingMatrix(dept)  do similar nodes link?
     triadCensus(); reciprocity(); transitivity()
-    compareClusters(louvain_class, dept)  how well two partitions agree (NMI, ARI, ...)
+    compareClusters(louvain_class, dept)  how well two partitions agree (NMI, AMI, ARI, VI, z-Rand,
+                                          overlapping NMI, omega); a list compares every pair
 
 Node fields computed on first use: constraint and effsize (Burt's structural
 holes: low constraint = a broker), generation (step in a directed hierarchy).
@@ -117,20 +118,68 @@ def _entropy(p):
     return float(-(p * np.log(p)).sum())
 
 
+def _expected_mi(m):
+    """Expected mutual information of two partitions with these group sizes under the
+    hypergeometric (permutation) model (Vinh, Epps & Bailey 2009)."""
+    n = int(m.sum())
+    ra, rb = m.sum(1).astype(int), m.sum(0).astype(int)
+    lf = np.concatenate([[0.0], np.cumsum(np.log(np.arange(1, n + 1)))])      # log k!
+    emi = 0.0
+    for x in ra:
+        for y in rb:
+            k = np.arange(max(1, x + y - n), min(x, y) + 1)
+            if not len(k):
+                continue
+            logp = (lf[x] + lf[y] + lf[n - x] + lf[n - y] - lf[n] - lf[k] - lf[x - k] - lf[y - k]
+                    - lf[n - x - y + k])
+            emi += float((k / n * np.log(n * k / (x * y)) * np.exp(logp)).sum())
+    return emi
+
+
+def _zrand(m):
+    """Traud, Kelsic, Mucha & Porter (2011), eqs. 2.1-2.3: how many standard deviations
+    the pairs grouped together in both partitions lie above chance."""
+    n = float(m.sum())
+    if n < 4:
+        raise GuessError("z-Rand needs at least 4 elements")
+    comb = lambda x: x * (x - 1) / 2  # noqa: E731
+    M, M1, M2 = comb(n), comb(m.sum(1)).sum(), comb(m.sum(0)).sum()
+    w = comb(m).sum()
+    C1 = n * (n * n - 3 * n - 2) - 8 * (n + 1) * M1 + 4 * (m.sum(1) ** 3).sum()
+    C2 = n * (n * n - 3 * n - 2) - 8 * (n + 1) * M2 + 4 * (m.sum(0) ** 3).sum()
+    a, b = (4 * M1 - 2 * M) ** 2, (4 * M2 - 2 * M) ** 2
+    var = (M / 16 - a * b / (256 * M * M) + C1 * C2 / (16 * n * (n - 1) * (n - 2))
+           + (a - 4 * C1 - 4 * M) * (b - 4 * C2 - 4 * M) / (64 * n * (n - 1) * (n - 2) * (n - 3)))
+    if var <= 0:
+        return 0.0                     # one partition is a single group or all singletons: nothing to test
+    return float((w - M1 * M2 / M) / math.sqrt(var))
+
+
+PARTITION_METHODS = ("nmi", "ami", "ari", "rand", "vi", "nvi", "zrand")
+
+
 def compare_partitions(a, b, method="nmi"):
     m = _contingency(a, b)
     n = m.sum()
     if n == 0:
         raise GuessError("no elements have both values")
+    method = str(method).lower()
+    if method == "zrand":
+        return _zrand(m)
     pa, pb, pab = m.sum(1) / n, m.sum(0) / n, m / n
     ha, hb = _entropy(pa), _entropy(pb)
     nz = pab > 0
     mi = float((pab[nz] * np.log(pab[nz] / np.outer(pa, pb)[nz])).sum())
-    method = str(method).lower()
     if method == "nmi":
         return 1.0 if ha + hb == 0 else 2 * mi / (ha + hb)
+    if method == "ami":
+        emi = _expected_mi(m)
+        top = (ha + hb) / 2 - emi
+        return 1.0 if abs(top) < 1e-12 else (mi - emi) / top
     if method == "vi":
         return ha + hb - 2 * mi
+    if method == "nvi":
+        return 0.0 if n < 2 else (ha + hb - 2 * mi) / math.log(n)
     comb = lambda x: x * (x - 1) / 2  # noqa: E731
     sum_ij = comb(m).sum()
     sum_a, sum_b = comb(m.sum(1)).sum(), comb(m.sum(0)).sum()
@@ -141,7 +190,8 @@ def compare_partitions(a, b, method="nmi"):
         expected = sum_a * sum_b / total if total else 0
         top = (sum_a + sum_b) / 2 - expected
         return 1.0 if top == 0 else float((sum_ij - expected) / top)
-    raise GuessError("method should be 'nmi', 'ari', 'rand' or 'vi'")
+    raise GuessError("method should be " + ", ".join(repr(x) for x in PARTITION_METHODS)
+                     + ", or for overlapping communities 'onmi' or 'omega'")
 
 
 # ---- commands ----------------------------------------------------------------
@@ -776,20 +826,69 @@ def install(session):
         return out
 
     @cmd
-    def compareClusters(field1, field2, method="nmi"):
+    def compareClusters(field1, field2=None, method="nmi", map=True):  # noqa: A002 - map is the user's word
         """compareClusters(louvain_class, dept) says how well two partitions of
-        the nodes agree, over the nodes that have both values: method "nmi"
-        (normalized mutual information, 0..1), "ari" (adjusted Rand: 0 = chance,
-        1 = identical), "rand" or "vi" (variation of information: 0 = identical).
-        Works for edge fields too."""
-        f1, f2 = field(field1, "compareClusters"), field(field2, "compareClusters")
-        if f1.kind != f2.kind:
-            raise GuessError("both fields should be node fields (or both edge fields)")
-        elems = g()._nodes_list() if f1.kind == NODE else g()._edges_list()
-        pairs = [(f1.get(x), f2.get(x)) for x in elems]
-        pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
-        if not pairs:
-            raise GuessError("no element has both values")
-        a, b = zip(*pairs)
-        return float(compare_partitions(a, b, method))
+        the nodes agree, over the nodes that have both values. method:
+          "nmi"    normalized mutual information (0..1); rises with the number of
+                   groups even by chance
+          "ami"    adjusted mutual information: NMI corrected for chance (0 =
+                   chance, 1 = identical; Vinh et al. 2009), better when groups
+                   are small or many
+          "ari"    adjusted Rand (0 = chance, 1 = identical); "rand" unadjusted
+          "vi"     variation of information (0 = identical; a true distance,
+                   Meila 2007); "nvi" divided by log(n), so 0..1
+          "zrand"  z-Rand (Traud et al. 2011): standard deviations above chance
+                   of the pairs grouped together in both; best for a partition
+                   against node attributes, or very different partitions
+        Overlapping communities (bigclam_classes, cpm_classes, ...; a
+        partition field works too): "onmi" (overlapping NMI, McDaid et al.
+        2011) or "omega" (the omega index, an adjusted Rand for overlaps).
+        compareClusters([louvain_class, leiden_class, infomap_class]) compares
+        every pair, as a table, and (map=true, 3 or more) plots a map where
+        results that agree sit close together (classical MDS of the
+        distances). Two fields work for edge fields too."""
+        from .clustercompare import classical_mds, cover_matrix, omega, onmi
+        m = str(method).lower()
+        if m not in PARTITION_METHODS + ("onmi", "omega"):
+            raise GuessError("method should be " + ", ".join(repr(x) for x in PARTITION_METHODS + ("onmi", "omega")))
+
+        def pair(f1, f2):
+            if m in ("onmi", "omega"):
+                if NODE not in (f1.kind, f2.kind) or f1.kind != f2.kind:
+                    raise GuessError(f"method {m!r} compares node fields")
+                nodes = g()._nodes_list()
+                X, Y = cover_matrix(g(), f1, nodes), cover_matrix(g(), f2, nodes)
+                return onmi(X, Y) if m == "onmi" else omega(X, Y)
+            if f1.kind != f2.kind:
+                raise GuessError("both fields should be node fields (or both edge fields)")
+            elems = g()._nodes_list() if f1.kind == NODE else g()._edges_list()
+            pairs = [(f1.get(x), f2.get(x)) for x in elems]
+            pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
+            if not pairs:
+                raise GuessError("no element has both values")
+            a, b = zip(*pairs)
+            return float(compare_partitions(a, b, m))
+
+        if field2 is not None:
+            return pair(field(field1, "compareClusters"), field(field2, "compareClusters"))
+        if not isinstance(field1, (list, tuple, GSet)) or len(field1) < 2:
+            raise GuessError("compareClusters needs two fields, or a list of them: "
+                             "compareClusters([louvain_class, infomap_class, sbm_class])")
+        fs = [field(f, "compareClusters") for f in field1]
+        k = len(fs)
+        V = np.ones((k, k)) if m not in ("vi", "nvi") else np.zeros((k, k))
+        for i in range(k):
+            for j in range(i + 1, k):
+                V[i, j] = V[j, i] = pair(fs[i], fs[j])
+            if m == "zrand":
+                V[i, i] = float("nan")
+        if map and k >= 3 and m != "zrand":
+            # distances: VI is one already; the similarities (1 = identical) become 1 - s
+            P = classical_mds(V if m in ("vi", "nvi") else 1 - V)
+            session.ns["plotScatter"]({f.name: [(round(float(x), 4), round(float(y), 4))] for f, (x, y) in zip(fs, P)},
+                                      title=f"Community results by {m}", xlabel="map 1", ylabel="map 2")
+        from .outformats import Formatted, to_format
+        rows = [{"": f.name, **{h.name: (None if math.isnan(V[i, j]) else round(float(V[i, j]), 4))
+                                for j, h in enumerate(fs)}} for i, f in enumerate(fs)]
+        return Formatted(rows, to_format(session, "table"))
 

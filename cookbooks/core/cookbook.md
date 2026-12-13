@@ -668,8 +668,9 @@ large social networks the curve rises again after a few dozen nodes: small
 communities are real, big ones are not much better than random sets.
 
 **Pitfalls.** Every method finds communities, even in random graphs. Check
-that the modularity is well above what you get after `rewire()`, and that
-the result is stable (`seed=None`, run again, then `compareClusters`).
+that the modularity is well above chance (`clusterSignificance()`) and that
+the result is stable (`resolutionSweep()`, `consensusClusters()`); see
+[*Are the communities real?*](#are-the-communities-real-intermediate).
 
 **See also.** [*SNA: Grow a group around one person*](GUESS-for-sna.html#grow-a-group-around-one-person-intermediate), [*SNA: Members of several groups at once*](GUESS-for-sna.html#members-of-several-groups-at-once-intermediate), [*SNA: Test a model of positions (generalized blockmodeling)*](GUESS-for-sna.html#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Biology: Find protein complexes with MCODE and MCL*](GUESS-for-biology.html#find-protein-complexes-with-mcode-and-mcl-intermediate).
 
@@ -700,6 +701,97 @@ compareClusters(louvain_class, community) # near 1 for small mu; falls as mu gro
 `makeLFR` gives the planted groups in the field `community`. Every method
 finds them when `mu` is small and fails somewhere between about 0.3 and 0.5.
 Where it fails, and how gracefully, is the fair comparison between methods.
+
+**Variations.** NMI rises with the number of groups even between random
+partitions. `method="ami"` corrects for chance (0 = chance), which matters
+when there are many small groups. To ask whether communities line up with
+an attribute, `method="zrand"` gives a z-score: how many standard deviations
+the pairs grouped together in both lie above chance. A z-Rand above about 3
+is unlikely by chance. Compare z-scores within one network only.
+
+## Compare community methods [Intermediate]{.level}
+
+**You want** to see where several community methods agree, where they
+differ, and which nodes they dispute.
+
+```python
+makeFromGDF("sample.gdf")
+frLayout()
+louvainClusters(seed=1);
+infomapClusters();
+fastGreedyClusters();
+compareClusters([louvain_class, infomap_class, fastgreedy_class, dept], method="ami")
+clusterAgreement([louvain_class, infomap_class, fastgreedy_class])
+colorBy(agreement, red, lightgray)
+plotFlow([louvain_class, infomap_class, fastgreedy_class, dept])
+```
+
+![Three methods and the departments, compared: an alluvial diagram, a map of the results and the disputed nodes in red](img/app-core-compare-communities.png)
+
+**How it works.** `compareClusters` with a list scores every pair (here by
+AMI) and returns a table. With three or more results it also draws a map,
+where results that agree sit close together. `plotFlow` with a list of
+fields draws an alluvial diagram: a column per method and a band for the
+nodes that go from a community in one to a community in the next. A
+community kept whole is one thick band, and one that another method splits
+fans out. Pointing at a band lights up its nodes. `clusterAgreement`
+gives every node a score from 0 to 1. For each pair of results, it is the
+share of the node's companions in one that stay its companions in the other.
+The red nodes are the ones the methods place differently, usually on the
+boundary between two communities.
+
+**Variations.**
+
+- `matchClusters(louvain_class, infomap_class)` lists each Louvain
+  community with its best Infomap match (Jaccard), the share it holds, and
+  the number of pieces it is spread over. `contingency=true` gives the full
+  cross table.
+- `consensusClusters(fields=[louvain_class, infomap_class,
+  fastgreedy_class])` turns the three into one result by letting them vote.
+- For overlapping methods, `compareClusters(cpm_classes, slpa_classes,
+  method="onmi")` (or `"omega"`) compares covers, and `showOverlaps` draws
+  them as pies.
+
+**Pitfalls.** Agreement between methods isn't correctness: methods that
+optimise the same thing (Louvain, Leiden and fast greedy all maximise
+modularity) agree with each other and can share the same blind spots. The
+map shows such families as nearby points.
+
+## Are the communities real? [Intermediate]{.level}
+
+**You want** to know whether the communities are more than chance, and
+which scale to trust.
+
+```python
+makeFromGDF("sample.gdf")
+clusterSignificance()                     # modularity here vs. random networks with the same degrees
+resolutionSweep()                         # communities and their stability at each resolution
+consensusClusters()                       # one stable answer from 10 Louvain runs
+colorize(consensus_class)
+```
+
+**How it works.** `clusterSignificance` compares the modularity Louvain
+finds with what it finds in 20 random networks with the same degrees, and
+reports a z-score and an empirical p-value. Random networks score well
+above zero too, so the comparison is what counts. `resolutionSweep` runs
+Louvain from resolution 0.25 to 4. At each step it records how many
+communities appear, how alike repeated runs are (`stability`), and how much
+changed from the step before. Look for a range of resolutions where
+stability is high and nothing changes: those are robust scales.
+`consensusClusters` (Lancichinetti and Fortunato 2012) groups nodes that
+most runs put together and repeats until the runs agree. It also stores
+each node's `agreement` across the runs.
+
+**Variations.** A stochastic block model can choose the number of groups
+itself: `sbmClusters(count=None)` picks it by minimum description length, so
+extra groups must pay for themselves. In sparse networks, where spectral
+methods usually fail, `nonBacktrackingClusters()` still works and also
+estimates the number of groups.
+
+**Pitfalls.** A significant modularity says there is structure, not that
+this partition is the right one. Many quite different partitions have
+nearly the same modularity, which is why `consensusClusters` and
+`clusterAgreement` are worth a look.
 
 ## Compare with a random network [Intermediate]{.level}
 

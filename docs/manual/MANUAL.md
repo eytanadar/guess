@@ -1471,6 +1471,16 @@ the `count` groups of a stochastic block model that make the edges most
 probable.
 It is degree-corrected by default; `degreeCorrected=false` gives the plain
 model, which tends to put the hubs in a group of their own.
+`sbmClusters(count=None)` chooses the number of groups as well, by minimum
+description length (Peixoto 2013): the fit plus the cost of describing the
+model, so each extra group must pay for itself. It tries 1 to √n groups (at
+most 12) and prints each one's description length. Expect few groups in
+small networks: on the karate club the degree-corrected model finds no
+evidence for more than one.
+`nonBacktrackingClusters()` is spectral clustering with the
+non-backtracking matrix (Krzakala et al. 2013). Unlike the adjacency or
+Laplacian spectra it keeps working in sparse networks, and the number of its
+eigenvalues outside the bulk says how many groups there are (`nb_class`).
 `blockModelClusters(count)` groups structurally equivalent nodes (the same
 ties) into positions, in `blockmodel_class`. `corePeriphery()` splits a
 network into a dense core and a periphery (field `core`), and `rankNodes()`
@@ -1512,6 +1522,77 @@ bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=6)"], weights=
 makeFromGDF("sample.gdf")
 ```
 
+**Are the communities real?** Every method finds communities, even in a
+random network, and modularity is high there too. `clusterSignificance()`
+runs Louvain on the network and on `samples=` (20) random networks with the
+same degrees, and reports both modularities, the z-score and an empirical
+p-value (the random modularities aren't normally distributed, so trust p).
+Modularity also has a resolution limit: it can't see communities smaller
+than about √(edges). `resolutionSweep()` runs Louvain from resolution 0.25
+to 4 and tabulates, for each, the number of communities, the modularity,
+the `stability` (the mean NMI between runs with different seeds) and the
+`change` from the previous resolution (1 - NMI). Stable resolutions where
+little changes are the network's natural scales, and
+`louvainClusters(resolution=r)` keeps one. Methods with random starts give a
+different answer each run; `consensusClusters()` (Lancichinetti and
+Fortunato 2012) runs Louvain 10 times, links every pair of nodes grouped
+together in at least half of the runs, weighted by how often, and clusters
+that network again until all the runs agree. The result goes in
+`consensus_class`. `consensusClusters(fields=[...])` starts from results you
+already have, so different methods vote.
+
+```python
+clusterSignificance()                     # {'modularity': ..., 'random': ..., 'z': ..., 'p': ...}
+resolutionSweep()                         # a table and a chart of stability against resolution
+consensusClusters()
+colorize(consensus_class)
+```
+
+**Comparing results.** `compareClusters(a, b)` scores how far two
+partitions agree, over the nodes that have a value in both. Give it a list
+instead and it compares every pair, returning a table. With three or more
+it also plots a map in which results that agree sit close together (a
+classical MDS of the distances), so families of methods show up as clusters
+of points. The measures (`method=`):
+
+| method | meaning | use it when |
+|---|---|---|
+| `"nmi"` (default) | normalized mutual information, 0 to 1 | a quick, widely reported score |
+| `"ami"` | NMI corrected for chance (Vinh et al. 2009): 0 = chance, 1 = identical | there are many groups or small ones; NMI rises with the number of groups even for random partitions |
+| `"ari"`, `"rand"` | (adjusted) Rand index: pairs of nodes grouped alike | you think in pairs of nodes |
+| `"vi"`, `"nvi"` | variation of information (Meilă 2007), a true distance; `nvi` divides by log n so it runs 0 to 1 | you need distances, as for the map |
+| `"zrand"` | z-Rand (Traud et al. 2011): how many standard deviations above chance the pairs grouped together in both lie | comparing communities with node attributes, or very different partitions; rank attributes within one network, not across networks |
+| `"onmi"`, `"omega"` | overlapping NMI (McDaid et al. 2011) and the omega index (Collins and Dent 1988), the adjusted Rand for overlapping communities | either result is overlapping (`bigclam_classes`, `cpm_classes`, `slpa_classes`); a partition field works too |
+
+`matchClusters(a, b)` pairs each community of `a` with its best match in
+`b` by Jaccard (members of both over members of either). It also reports
+the share of the community that match holds and how many of `b`'s
+communities it is spread over (`pieces`; 1 = kept whole). With
+`contingency=true` it returns the cross table instead. `clusterAgreement([a,
+b, c])` gives every node an `agreement` from 0 to 1. Across each pair of
+results, it is the share of the node's companions in one that are its
+companions in the other too. Nodes with low values sit on the boundaries
+the methods dispute, and `colorize(agreement)` shows them.
+`plotFlow([a, b, c])` draws the results as an alluvial diagram, a column per
+method, and pointing at a band lights up its nodes in the graph. The bands
+show at a glance which communities the methods agree on, which method splits
+another's community in two, and where an attribute such as `dept` lines up
+with the communities.
+
+```python
+makeFromGDF("sample.gdf")
+louvainClusters(seed=1)
+infomapClusters()
+fastGreedyClusters()
+compareClusters([louvain_class, infomap_class, fastgreedy_class, dept], method="ami")
+matchClusters(louvain_class, infomap_class)
+clusterAgreement([louvain_class, infomap_class, fastgreedy_class])
+colorBy(agreement, red, lightgray)
+plotFlow([louvain_class, infomap_class, fastgreedy_class, dept])
+```
+
+![Louvain, Infomap and fast greedy on the example organisation. plotFlow compares them with the departments (right column), compareClusters maps the four results by AMI, and the nodes are coloured by agreement: red nodes are the ones the methods place differently.](img/communities.png)
+
 More algorithms, each storing its result in a field named after it:
 
 | command | finds |
@@ -1520,6 +1601,7 @@ More algorithms, each storing its result in a field named after it:
 | `mclClusters(inflation=2)` | Markov clustering: random-walk flow sharpened until it stays in clusters; higher inflation, smaller clusters (`mcl_class`) |
 | `dbscanClusters()` | nodes close together in the layout, or in any numeric fields, with the rest marked noise (-1) (`dbscan_class`) |
 | `mcodeClusters()` | MCODE's dense complexes (Bader & Hogue), best first (`mcode_class`, `mcode_score`) |
+| `nonBacktrackingClusters()` | spectral communities that hold up in sparse networks; counts the groups itself (`nb_class`) |
 
 ```python
 chineseWhispersClusters()
@@ -1534,10 +1616,14 @@ and cuts where partition density peaks. `egoSplitClusters()` (Epasto et al.
 2017) splits each node into one copy per group of its neighbours that know
 each other, clusters the copies with Louvain, and puts the node in every
 community a copy lands in, so unlike clique percolation every connected node
-gets one. A node can then be in several
+gets one. `slpaClusters()` (Xie et al. 2011) is label propagation in which
+every node remembers every label it hears, so a node between groups keeps
+several; `threshold=` (0.1) is the share of its memory a label needs. A node
+can then be in several
 communities: they're listed in a text field (`cpm_classes`, `link_classes`,
-`ego_classes`, as in `"0;3"`) with a count (`cpm_count`, `link_count`,
-`ego_count`). `showOverlaps`
+`ego_classes`, `slpa_classes`, as in `"0;3"`) with a count (`cpm_count`,
+`link_count`, `ego_count`, `slpa_count`). `compareClusters(a, b,
+method="onmi")` or `method="omega"` compares overlapping results. `showOverlaps`
 colours each community and draws the nodes in several as pies, one slice per
 community; `removePies()` goes back to plain nodes.
 
@@ -2515,7 +2601,9 @@ makeFromGDF("sample.gdf")
 ```
 
 `compareClusters` gives normalized mutual information by default (0 to 1);
-`method="ari"` (adjusted Rand), `"rand"` and `"vi"` are the alternatives.
+`method="ami"` (corrected for chance), `"ari"` (adjusted Rand), `"rand"`,
+`"vi"`, `"nvi"`, `"zrand"`, and for overlapping communities `"onmi"` and
+`"omega"` are the alternatives (see section 7.1, Comparing results).
 
 For directed graphs such as citations or dependencies, `ancestors(node)` and
 `descendants(node)` follow the arrows, the `generation` field gives each node's
@@ -3461,7 +3549,9 @@ sides show as bands dividing and joining. It works best after
 `trackCommunities(field)`, whose ids stay the same across states. Pointing at
 a bar or band highlights its nodes in the graph and in the film strip.
 It opens under the graph, below the film strip (`side="right"` puts it with
-the other charts).
+the other charts). Given a list of fields instead, `plotFlow([louvain_class,
+infomap_class])` compares community results in the current graph, a column
+per method (section 7.1).
 
 ![makeSnapshots, layoutStates and stateGallery on a growing network, with clusterStates' communities in plotFlow below. Pointing at a band lights up its nodes in the graph and in every frame.](img/dynamic.png)
 

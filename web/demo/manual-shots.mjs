@@ -515,6 +515,16 @@ const SHOTS = {
     await sleep(500);
     await shotWindow("clusterview");
   },
+  communities: async () => {
+    await run("louvainClusters(seed=1);\ninfomapClusters();\nfastGreedyClusters();\nclusterAgreement([louvain_class, infomap_class, fastgreedy_class])\ncolorBy(agreement, red, lightgray)\ncompareClusters([louvain_class, infomap_class, fastgreedy_class, dept], method='ami')\nplotFlow([louvain_class, infomap_class, fastgreedy_class, dept])\ncenter()", 3000);
+    await settle();
+    // point at a band: its nodes light up in the graph
+    const band = page.locator(".chart.flow .flow-band").nth(3);
+    const b = await band.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await sleep(600);
+    await shotWindow("communities");
+  },
   filmstrip: async () => {
     await run("makeGrowingNetwork(150, m=2, seed=1)\nfor k in [25, 50, 75, 100, 125, 150]:\n    revealUpTo(k)\n    saveState(k)\nstateGallery()", 2500);
     await settle();

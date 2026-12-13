@@ -697,7 +697,8 @@ def install(session):
         return GSet(ranked[:int(count)], f"most similar to {me._name}")
 
     @cmd
-    def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None):
+    def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None,
+                     fields=None):
         """predictLinks() lists likely missing edges: pairs of nodes that aren't
         linked but share neighbours, scored by "adamic_adar" (shared neighbours,
         rare ones counting more), "jaccard", "common" (count of shared
@@ -712,30 +713,26 @@ def install(session):
         1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; the default)
         or "sinh" (the odd part of the exponential of the normalised network,
         Kunegis et al. 2010).
+        fields=[dept, office] also counts shared attribute values as shared
+        items, as in Adamic & Adar's original Friends and Neighbors (2003):
+        nodes with the same value of a field share that value, and with
+        adamic_adar each shared value adds 1/log(how many nodes have it), so a
+        rare value counts more, the same as a rare neighbour. Pairs then need
+        a shared neighbour or a shared value.
         evaluateLinks() tests how well a method would have predicted."""
+        if twoMode is not None and fields is not None:
+            raise GuessError("predictLinks: give twoMode= or fields=, not both")
         if twoMode is not None:
             m = "l3" if method == "adamic_adar" else str(method).lower()
             return predicted_tail(two_mode_scores(twoMode, m, int(count)), m, show, add, name)
+        from .measures import attribute_groups, link_scores
         need("predictLinks")
         I = undirected()
         G = I.G
         nbrs = [set(G.neighbors(v)) for v in range(len(I.nodes))]
-        deg = [len(s) for s in nbrs]
         m = str(method).lower()
-        if m not in ("adamic_adar", "jaccard", "common", "resource"):
-            raise GuessError('method should be "adamic_adar", "jaccard", "common" or "resource"')
-        scores = {}
-        for z in range(len(I.nodes)):
-            if deg[z] < 2:
-                continue
-            inc = {"adamic_adar": 1 / math.log(deg[z]), "resource": 1 / deg[z]}.get(m, 1.0)
-            ns = sorted(nbrs[z])
-            for i, a in enumerate(ns):
-                for b in ns[i + 1:]:
-                    if b not in nbrs[a]:
-                        scores[(a, b)] = scores.get((a, b), 0.0) + inc
-        if m == "jaccard":
-            scores = {(a, b): c / len(nbrs[a] | nbrs[b]) for (a, b), c in scores.items()}
+        groups = attribute_groups(g(), fields, I.nodes, "predictLinks") if fields is not None else ()
+        scores = link_scores(nbrs, m, groups)
         best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:int(count)]
         out = [(I.nodes[a], I.nodes[b], round(s, 4)) for (a, b), s in best]
         return predicted_tail(out, m, show, add, name)

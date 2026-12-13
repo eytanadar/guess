@@ -118,7 +118,10 @@ They are mostly one hemisphere each, and within it front versus back:
 a frontal-parietal module spanning both sides, and four of the form
 "left (or right) temporal and occipital" or "left (or right) frontal
 and insula". Their agreement with the lobes (`compareClusters`, 0 =
-none, 1 = the same) is 0.37: modules cut across lobes.
+none, 1 = the same) is 0.37: modules cut across lobes. A low NMI can
+still be far above chance, and `compareClusters(louvain_class, lobe,
+method="zrand")` says how far, as a z-score (Traud et al. 2011): above
+about 3, the modules follow the lobes more than chance would.
 
 `moduleRoles` gives each region the two numbers of Guimerà and Amaral's
 roles: `module_z`, how much more connected it is within its own module
@@ -131,8 +134,9 @@ participation above 0.62, including the thalamus and pallidum on both
 sides (participation 0.71 to 0.74). The other 90 are peripheral.
 
 **Pitfalls.** Modules depend on the run and the threshold: run
-`louvainClusters` with a few seeds, or `bestClusters()`, before reading
-much into the borders. Roles inherit those borders.
+`consensusClusters()` (one answer from 10 Louvain runs, with each region's
+`agreement`) or `bestClusters()` before reading much into the borders.
+Roles inherit those borders.
 
 **See also.** [*GUESS for Social Network Analysis: Which community method should I trust?*](GUESS-for-sna.html#which-community-method-should-i-trust-intermediate)
 

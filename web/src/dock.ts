@@ -1383,8 +1383,11 @@ export class Dock {
         svg.append(r);
       });
       const t = document.createElementNS(SVG, "text");
-      t.setAttribute("x", String(X(ci) + bw / 2)); t.setAttribute("y", String(H - 8));
-      t.setAttribute("class", "tick"); t.style.textAnchor = "middle";
+      // the end columns' labels grow inwards so a long one (a field name) isn't cut off
+      const edge = nc > 1 && ci === 0 ? "start" : nc > 1 && ci === nc - 1 ? "end" : "middle";
+      t.setAttribute("x", String(edge === "start" ? X(ci) : edge === "end" ? X(ci) + bw : X(ci) + bw / 2));
+      t.setAttribute("y", String(H - 8));
+      t.setAttribute("class", "tick"); t.style.textAnchor = edge;
       t.textContent = col.label;
       svg.append(t);
     });

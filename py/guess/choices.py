@@ -24,7 +24,7 @@ FIXED = {
     "resize.transform": TRANSFORMS,
     "labelSizeBy.transform": TRANSFORMS,
     "hiveLayout.transform": ["rank", "linear", "log"],
-    "compareClusters.method": ["nmi", "ari", "rand", "vi"],
+    "compareClusters.method": ["nmi", "ami", "ari", "rand", "vi", "nvi", "zrand", "onmi", "omega"],
     "directedEdges.style": ["taper", "fade", "arrow"],
     "drawLine.style": LINE,
     "drawRect.style": LINE,
@@ -161,7 +161,8 @@ NODE_FIELD = ["centralityLayout.field", "centralization.field","dualCircleLayout
               "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by",
               "nestedness.field", "twoModeStats.field", "twoModeCentrality.field", "twoModeClusters.field",
               "bicluster.field", "internalLinks.field", "stableMatching.field", "maxBiclique.field",
-              "predictLinks.twoMode", "modularity.twoMode",
+              "predictLinks.twoMode", "predictLinks.fields", "matchClusters.field1", "matchClusters.field2",
+              "clusterAgreement.fields", "consensusClusters.fields", "evaluateLinks.fields", "modularity.twoMode",
               "permutationTest.field", "nodeTTest.y", "nodeTTest.group", "nodeAnova.y", "nodeAnova.group",
               "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
               "metaNetwork.field", "bestClusters.truth"]

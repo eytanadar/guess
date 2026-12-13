@@ -104,8 +104,10 @@ The window has three parts:
   command you run becomes a numbered cell above it, followed by its output.
   You can drag the divider between the graph and the console. On a narrow
   screen the console moves below the graph.
-- **The menu bar** (top): *File*, *Edit*, *View*, *Layout*, *Analyze* and
-  *Help*. Longer menus group their items in submenus (▸): hover over one, or
+- **The menu bar** (top): *File*, *Edit*, *View*, *Best*, *Layout*,
+  *Analyze* and *Help*. *Best* is a quick start: each item compares several
+  layouts, clusterings, backbones, link predictors, models or attacks on
+  your graph and keeps the best. Longer menus group their items in submenus (▸): hover over one, or
   use the arrow keys. Some items, such as *File → Open from the web →
   Wikipedia links…*, put a command in the code cell for you to edit and run.
   Then come the click tools (*Select*, *Lens*, *Path*, *Heat*, *Paint*,
@@ -1139,8 +1141,8 @@ communities, `ciseLayout(louvain_class)` puts each on its own circle.
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
 screen. `bestLayout()` tries several layouts from the current positions,
 measures each, keeps the best and prints a table of all of them. From the
-menu, *Layout → Pick the best layout…* first asks which layouts to try: the
-usual seven are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
+menu, *Best → Layout…* first asks which layouts to try: the
+usual five are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
 DrL and others) can be added. Every layout tried is kept: click its name in the table (or
 type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 
@@ -1172,7 +1174,7 @@ and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries one quick layout from each
 family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
-first). Layout → Pick the best layout… offers the rest, grouped by family,
+first). Best → Layout… offers the rest, grouped by family,
 and Analyze has the same kind of dialog for `bestClusters`, `bestBackbone`,
 `bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
 centres. With labels showing, `bestLayout` measures `labelClutter` with every
@@ -1469,6 +1471,16 @@ the `count` groups of a stochastic block model that make the edges most
 probable.
 It is degree-corrected by default; `degreeCorrected=false` gives the plain
 model, which tends to put the hubs in a group of their own.
+`sbmClusters(count=None)` chooses the number of groups as well, by minimum
+description length (Peixoto 2013): the fit plus the cost of describing the
+model, so each extra group must pay for itself. It tries 1 to √n groups (at
+most 12) and prints each one's description length. Expect few groups in
+small networks: on the karate club the degree-corrected model finds no
+evidence for more than one.
+`nonBacktrackingClusters()` is spectral clustering with the
+non-backtracking matrix (Krzakala et al. 2013). Unlike the adjacency or
+Laplacian spectra it keeps working in sparse networks, and the number of its
+eigenvalues outside the bulk says how many groups there are (`nb_class`).
 `blockModelClusters(count)` groups structurally equivalent nodes (the same
 ties) into positions, in `blockmodel_class`. `corePeriphery()` splits a
 network into a dense core and a periphery (field `core`), and `rankNodes()`
@@ -1510,6 +1522,77 @@ bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=6)"], weights=
 makeFromGDF("sample.gdf")
 ```
 
+**Are the communities real?** Every method finds communities, even in a
+random network, and modularity is high there too. `clusterSignificance()`
+runs Louvain on the network and on `samples=` (20) random networks with the
+same degrees, and reports both modularities, the z-score and an empirical
+p-value (the random modularities aren't normally distributed, so trust p).
+Modularity also has a resolution limit: it can't see communities smaller
+than about √(edges). `resolutionSweep()` runs Louvain from resolution 0.25
+to 4 and tabulates, for each, the number of communities, the modularity,
+the `stability` (the mean NMI between runs with different seeds) and the
+`change` from the previous resolution (1 - NMI). Stable resolutions where
+little changes are the network's natural scales, and
+`louvainClusters(resolution=r)` keeps one. Methods with random starts give a
+different answer each run; `consensusClusters()` (Lancichinetti and
+Fortunato 2012) runs Louvain 10 times, links every pair of nodes grouped
+together in at least half of the runs, weighted by how often, and clusters
+that network again until all the runs agree. The result goes in
+`consensus_class`. `consensusClusters(fields=[...])` starts from results you
+already have, so different methods vote.
+
+```python
+clusterSignificance()                     # {'modularity': ..., 'random': ..., 'z': ..., 'p': ...}
+resolutionSweep()                         # a table and a chart of stability against resolution
+consensusClusters()
+colorize(consensus_class)
+```
+
+**Comparing results.** `compareClusters(a, b)` scores how far two
+partitions agree, over the nodes that have a value in both. Give it a list
+instead and it compares every pair, returning a table. With three or more
+it also plots a map in which results that agree sit close together (a
+classical MDS of the distances), so families of methods show up as clusters
+of points. The measures (`method=`):
+
+| method | meaning | use it when |
+|---|---|---|
+| `"nmi"` (default) | normalized mutual information, 0 to 1 | a quick, widely reported score |
+| `"ami"` | NMI corrected for chance (Vinh et al. 2009): 0 = chance, 1 = identical | there are many groups or small ones; NMI rises with the number of groups even for random partitions |
+| `"ari"`, `"rand"` | (adjusted) Rand index: pairs of nodes grouped alike | you think in pairs of nodes |
+| `"vi"`, `"nvi"` | variation of information (Meilă 2007), a true distance; `nvi` divides by log n so it runs 0 to 1 | you need distances, as for the map |
+| `"zrand"` | z-Rand (Traud et al. 2011): how many standard deviations above chance the pairs grouped together in both lie | comparing communities with node attributes, or very different partitions; rank attributes within one network, not across networks |
+| `"onmi"`, `"omega"` | overlapping NMI (McDaid et al. 2011) and the omega index (Collins and Dent 1988), the adjusted Rand for overlapping communities | either result is overlapping (`bigclam_classes`, `cpm_classes`, `slpa_classes`); a partition field works too |
+
+`matchClusters(a, b)` pairs each community of `a` with its best match in
+`b` by Jaccard (members of both over members of either). It also reports
+the share of the community that match holds and how many of `b`'s
+communities it is spread over (`pieces`; 1 = kept whole). With
+`contingency=true` it returns the cross table instead. `clusterAgreement([a,
+b, c])` gives every node an `agreement` from 0 to 1. Across each pair of
+results, it is the share of the node's companions in one that are its
+companions in the other too. Nodes with low values sit on the boundaries
+the methods dispute, and `colorize(agreement)` shows them.
+`plotFlow([a, b, c])` draws the results as an alluvial diagram, a column per
+method, and pointing at a band lights up its nodes in the graph. The bands
+show at a glance which communities the methods agree on, which method splits
+another's community in two, and where an attribute such as `dept` lines up
+with the communities.
+
+```python
+makeFromGDF("sample.gdf")
+louvainClusters(seed=1)
+infomapClusters()
+fastGreedyClusters()
+compareClusters([louvain_class, infomap_class, fastgreedy_class, dept], method="ami")
+matchClusters(louvain_class, infomap_class)
+clusterAgreement([louvain_class, infomap_class, fastgreedy_class])
+colorBy(agreement, red, lightgray)
+plotFlow([louvain_class, infomap_class, fastgreedy_class, dept])
+```
+
+![Louvain, Infomap and fast greedy on the example organisation. plotFlow compares them with the departments (right column), compareClusters maps the four results by AMI, and the nodes are coloured by agreement: red nodes are the ones the methods place differently.](img/communities.png)
+
 More algorithms, each storing its result in a field named after it:
 
 | command | finds |
@@ -1518,6 +1601,7 @@ More algorithms, each storing its result in a field named after it:
 | `mclClusters(inflation=2)` | Markov clustering: random-walk flow sharpened until it stays in clusters; higher inflation, smaller clusters (`mcl_class`) |
 | `dbscanClusters()` | nodes close together in the layout, or in any numeric fields, with the rest marked noise (-1) (`dbscan_class`) |
 | `mcodeClusters()` | MCODE's dense complexes (Bader & Hogue), best first (`mcode_class`, `mcode_score`) |
+| `nonBacktrackingClusters()` | spectral communities that hold up in sparse networks; counts the groups itself (`nb_class`) |
 
 ```python
 chineseWhispersClusters()
@@ -1532,10 +1616,14 @@ and cuts where partition density peaks. `egoSplitClusters()` (Epasto et al.
 2017) splits each node into one copy per group of its neighbours that know
 each other, clusters the copies with Louvain, and puts the node in every
 community a copy lands in, so unlike clique percolation every connected node
-gets one. A node can then be in several
+gets one. `slpaClusters()` (Xie et al. 2011) is label propagation in which
+every node remembers every label it hears, so a node between groups keeps
+several; `threshold=` (0.1) is the share of its memory a label needs. A node
+can then be in several
 communities: they're listed in a text field (`cpm_classes`, `link_classes`,
-`ego_classes`, as in `"0;3"`) with a count (`cpm_count`, `link_count`,
-`ego_count`). `showOverlaps`
+`ego_classes`, `slpa_classes`, as in `"0;3"`) with a count (`cpm_count`,
+`link_count`, `ego_count`, `slpa_count`). `compareClusters(a, b,
+method="onmi")` or `method="omega"` compares overlapping results. `showOverlaps`
 colours each community and draws the nodes in several as pies, one slice per
 community; `removePies()` goes back to plain nodes.
 
@@ -2049,7 +2137,16 @@ Charts sit in a column beside the graph. Drag its left edge to make it wider
 (or narrower) when a chart doesn't fit; the width is remembered.
 
 `showChart(chart, title)` shows a chart from inside a script or function.
-Running the same cell again redraws its chart in place. Altair charts can be
+Running the same cell again redraws its chart in place.
+
+To keep an Altair chart with the code that made it, draw it in the console
+instead of the dock: `chart >> inline`, or `showChart(chart, inline=true)`.
+It is linked to the graph in the same way.
+
+```python
+alt.Chart(nodeData("dept")).mark_bar().encode(x="dept", y="count()") >> inline
+```
+ Altair charts can be
 live too: their `nodeData` and `edgeData` rows are rebuilt from the graph
 each time. The *…* menu on a chart saves it as SVG or
 PNG. Data frames work too (`import pandas`), but only `nodeData` and
@@ -2504,7 +2601,9 @@ makeFromGDF("sample.gdf")
 ```
 
 `compareClusters` gives normalized mutual information by default (0 to 1);
-`method="ari"` (adjusted Rand), `"rand"` and `"vi"` are the alternatives.
+`method="ami"` (corrected for chance), `"ari"` (adjusted Rand), `"rand"`,
+`"vi"`, `"nvi"`, `"zrand"`, and for overlapping communities `"onmi"` and
+`"omega"` are the alternatives (see section 7.1, Comparing results).
 
 For directed graphs such as citations or dependencies, `ancestors(node)` and
 `descendants(node)` follow the arrows, the `generation` field gives each node's
@@ -3450,7 +3549,9 @@ sides show as bands dividing and joining. It works best after
 `trackCommunities(field)`, whose ids stay the same across states. Pointing at
 a bar or band highlights its nodes in the graph and in the film strip.
 It opens under the graph, below the film strip (`side="right"` puts it with
-the other charts).
+the other charts). Given a list of fields instead, `plotFlow([louvain_class,
+infomap_class])` compares community results in the current graph, a column
+per method (section 7.1).
 
 ![makeSnapshots, layoutStates and stateGallery on a growing network, with clusterStates' communities in plotFlow below. Pointing at a band lights up its nodes in the graph and in every frame.](img/dynamic.png)
 
@@ -4163,6 +4264,8 @@ press *Save*; *Cancel* leaves everything as it was.
 | Console → Code cell | Vim keys | vim bindings in the code cell |
 | | Editable values in the last command | click a value in the last command to change it (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
+| | Code font | the font for code: any installed font (*List installed fonts* in Chrome and Edge), or a Google Fonts link such as `https://fonts.googleapis.com/css2?family=Fira+Code`; empty is JetBrains Mono, built in |
+| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them; on by default |
 | Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
 
 What belongs to a graph, such as its background, label font, curved edges
@@ -5483,8 +5586,10 @@ uses only pairs with no direct edge, where the models differ most
 bestLayout() tries several layouts from the current positions, measures
 each with layoutStats(), and keeps the best one, returning a table of
 every layout's statistics and score (1 = best on every measure, 0 =
-worst). By default it tries forceAtlas2Layout, frLayout, kkLayout,
-gemLayout, mdsLayout, sgdLayout and circleLayout.
+worst). By default it tries one quick layout from each family:
+forceAtlas2Layout(linLog=true) (energy), frLayout (spring),
+kkLayout (stress), lglLayout (multilevel) and motifLayout
+(structure first).
 layouts= your own list, as commands: bestLayout(["kkLayout()",
 "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"]).
 weights= how much each measure counts (1 by default, 0 for
@@ -5828,6 +5933,15 @@ Plots the series with the flagged points marked and returns
 
 clearMessages() removes every message.
 
+### `clusterAgreement(fields, name='agreement')`
+
+clusterAgreement([louvain_class, leiden_class, infomap_class]) gives
+every node an agreement (0-1, in the field agreement; name= another):
+across each pair of results, the share of the nodes grouped with it
+in one that are grouped with it in the other too. 1 = the results
+agree where it belongs; low values are boundary nodes the methods
+dispute (colorize(agreement) shows them). Returns the mean.
+
 ### `clusterGallery(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False, side='right')`
 
 clusterGallery(louvain_class) opens a gallery with a small drawing of each
@@ -5848,6 +5962,16 @@ of SVG, which is much lighter with many or big clusters (count=500).
 side="bottom" puts the tiles in one long row under the graph instead.
 Any groups can go in a gallery too: groupBy(dept) >> gallery.
 (clusterView is its old name.)
+
+### `clusterSignificance(samples=20, resolution=1.0, seed=0)`
+
+clusterSignificance() asks whether the communities are more than
+chance: modularity is high even in random networks (Guimera et al.
+2004), so it compares the modularity Louvain finds here with what it
+finds in `samples` (20) random networks with the same degrees
+(edge-end swaps). Reports both, the z-score and an empirical p-value
+(the null isn't normal, so trust p over z). Edge weights and
+direction are ignored.
 
 ### `clusterStates(states=None, resolution=1.0, smooth=True, seed=0, name='leiden_class')`
 
@@ -6064,6 +6188,21 @@ congruence and social technical congruence.
 Formulas from ORA's technical reports (CMU-ISRI-04-106, CMU-ISR-13-108,
 CMU-ISR-20-110); class names and relation= as in blocks(); help in
 the module orgdesign for each formula.
+
+### `consensusClusters(fields=None, runs=10, threshold=0.5, resolution=1.0, seed=0, name='consensus_class')`
+
+consensusClusters() combines many community detections into one
+(Lancichinetti & Fortunato 2012): it runs Louvain `runs` times (10)
+with different seeds, counts for every pair of nodes the share of
+runs that group them together, keeps the pairs at or above
+threshold (0.5) as a weighted network and clusters that, repeating
+until every run agrees. The result is steadier than any single run.
+fields=[louvain_class, infomap_class, ...] starts from results you
+already have instead (each method then counts once; nodes the
+methods split are settled by Louvain on the shared network).
+resolution as in louvainClusters. Stores consensus_class (name=
+another) and agreement (as clusterAgreement, for the starting
+results).
 
 ### `constrainedStressLayout(x=None, y=None, length=50)`
 
@@ -7255,7 +7394,7 @@ Nodes get `function` (Class.name or name), `cls`, `lines`, `params`
 and `public` (no leading underscore); edges get `weight`, the number
 of call sites.
 
-### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True)`
+### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True, id=None)`
 
 makeFromCSV("edges.csv") replaces the graph with a spreadsheet table as
 Gephi reads it: an edge table (Source, Target[, Type, Weight, Label, ...]),
@@ -7272,6 +7411,11 @@ interaction (stored in the edge field `interaction`) and weight= the
 weight: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b",
 interaction="type"). header=false reads a table without a header row
 (columns col1, col2, …; source=0, target=1 pick them).
+A node table needs an Id column, or id= names the column that holds
+the nodes' names (makeFromCSV("sites.csv", id="Site") adds a site
+table to a network already open, matching "Tri-R Pueblo" to the node
+Tri_R_Pueblo too). A name column becomes the label when there is no
+Label column.
 
 ### `makeFromDL(filename)`
 
@@ -7297,6 +7441,19 @@ in bytes (a folder's is the total of everything in it). Stops after
 ### `makeFromGDF(filename)`
 
 Replace the current graph with the contents of a GDF file.
+
+### `makeFromGenealogy(table, person='person', father='father', mother='mother', spouse=None, label=None)`
+
+makeFromGenealogy("people.csv") builds a P-graph (White and Jorion):
+a node for each couple, and an edge for each person, from their
+parents' couple to their own (a single person when no spouse is
+known). The table has a row per person (or per person and spouse)
+with columns person, father and mother; spouse= and label= name
+optional columns. table may also be a list of dicts, such as the rows
+sparql() returns. Cycles in a P-graph are marriages between relatives
+or children of the same ancestors through two lines: the largest
+bicomponent, its "kinship core", is in node field core, and the
+printout gives the share of couples in it (structural endogamy).
 
 ### `makeFromGEXF(filename)`
 
@@ -7411,7 +7568,11 @@ text columns become node fields) or long, one row per (id, feature,
 value): features="keyword", values="score" (values default to 1).
 method: "cosine" (default; profiles pointing the same way),
 "correlation" (same ups and downs), "jaccard" (shared nonzero
-features) or "euclidean" (close values; 1/(1+distance)). mutual=true
+features), "euclidean" (close values; 1/(1+distance)) or
+"brainerd-robinson" (archaeology's measure for assemblages: counts
+become proportions and similarity is 1 - half the summed differences,
+0 = nothing in common, 1 = the same mix; multiply by 200 for the
+classic 0-200 scale). mutual=true
 keeps only pairs that are in each other's top count. Edges get `weight`
 = similarity. Typical uses: co-expression networks, documents by
 term profile, people by votes or answers.
@@ -7678,6 +7839,18 @@ is everything bound to a, so m.a.color = red. The same nodes and
 edges matched in another order count once (distinct=false keeps
 both); at most `limit` matches.
 
+### `matchClusters(field1, field2, contingency=False)`
+
+matchClusters(louvain_class, infomap_class) pairs each community of
+the first result with its best match in the second: the group sharing
+the most members by Jaccard (shared / either), the share of the
+community it holds, and how many groups of the second it is spread
+over (1 = kept whole). Low Jaccard marks communities the two results
+disagree on; a community over many pieces was split. contingency=true
+gives the cross table instead: a row per group of the first, a column
+per group of the second, counting nodes in both. Works with a field
+of known groups (dept) too.
+
 ### `maxBiclique(field, by='nodes')`
 
 maxBiclique(kind) finds a largest biclique: nodes from each side such
@@ -7747,6 +7920,21 @@ per unit (default: weight; missing = 1). Direction is followed for
 directed edges; an undirected edge can carry flow either way. Stores
 each edge's flow in flow (name= another field) and returns the total
 cost (an error if the amount can't get through).
+
+### `missingData(measure='degree', kind='nodes', shares=None, trials=100, seed=0, show=True)`
+
+missingData(betweenness) asks how much a measure can be trusted when
+some of the network is missing, as archaeological networks always are
+(Brughmans and Peeples, Archaeological Network Science, chapter 5;
+Borgatti et al. 2006): it removes a random share of the nodes (or,
+kind="edges", of the edges), computes the measure again, and compares
+the surviving nodes' values with the full network's by rank
+correlation (Spearman's rho: 1 = the same order, 0 = none of it).
+shares= the shares removed (default 0.1, 0.2, ... 0.9), each
+`trials` times (100). measure= a node field (betweenness, pagerank,
+coreness, ...) or "degree". Returns a table (missing, mean rho and the
+5th and 95th percentiles) and, with show=true, plots it. The graph
+isn't changed.
 
 ### `modularityVitality(field, weight=None, name='vitality')`
 
@@ -8135,6 +8323,10 @@ across states. Only shown nodes count; beyond count groups (12) the
 smallest in each state are put together as "(other)". Pointing at a
 bar or band highlights its nodes. It opens under the graph, below
 the film strip (side="right": with the other charts).
+plotFlow([louvain_class, infomap_class, sbm_class]) compares community
+results instead: a column per field, in the graph as it is now, so the
+bands show which communities the methods agree on and which one
+splits or merges another's.
 
 ### `plotParallel(*fields, color=None, title=None)`
 
@@ -8373,6 +8565,18 @@ transform="log"); transform is "linear", "log", "sqrt" or "rank"
 
 Give each distinct value of field a random size (or edge width) between smallest and largest.
 
+### `resolutionSweep(resolutions=None, runs=5, seed=0, chart=True)`
+
+resolutionSweep() runs Louvain at a range of resolutions (0.25 to
+4) to show communities at every scale, past modularity's resolution
+limit: for each, the number of communities, the modularity (at
+resolution 1), the stability (mean NMI between `runs` runs with
+different seeds; 1 = every run agrees) and the change from the
+previous resolution (1 - NMI; 0 = the same communities). Resolutions where stability is high and
+the change small are robust scales; louvainClusters(resolution=r)
+then keeps one. resolutions= your own list. chart=true also plots
+stability and communities against resolution.
+
 ### `reverseEdges(seq=None)`
 
 reverseEdges() turns every directed edge around (Pajek's Transpose);
@@ -8510,6 +8714,10 @@ as on the karate club. Uses Kernighan-Lin passes of single-node moves
 from `restarts` random starts and keeps the best. Stores the groups in
 sbm_class (0 = largest; name= another field) and returns them, with
 the fit's log-likelihood in .loglik.
+count=None chooses the number of groups too, by minimum description
+length (Peixoto 2013): the fit plus the cost of describing the model,
+so more groups must earn their place; it tries 1 to sqrt(n) (at most
+12), printing each one's description length (lower is better).
 Edge direction and self-loops are ignored. Meant for networks of up to
 a few hundred nodes.
 
@@ -8589,12 +8797,13 @@ item sets, so very large cores need higher minimums.
 Repeatedly replace degree-2 nodes by an edge between their neighbours.
 Returns [removed, added].
 
-### `showChart(chart, title=None)`
+### `showChart(chart, title=None, inline=False)`
 
 showChart(chart, title=None) shows an Altair chart in the dock (a cell
 whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
-interval selections (brushes) select what they cover.
+interval selections (brushes) select what they cover. inline=true
+draws it in the console under the cell instead (as chart >> inline).
 
 ### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side='right')`
 
@@ -9325,14 +9534,16 @@ same name (or the same value of field=...) in another graph of this
 session, so the same people look the same in both (Gephi's Node Color
 Manager). Nodes with no match keep their colour. One undo step.
 
-### `evaluateLinks(method='adamic_adar', hide=0.1, seed=0, show=True)`
+### `evaluateLinks(method='adamic_adar', hide=0.1, seed=0, show=True, fields=None)`
 
 evaluateLinks() tests how well predictLinks would have done: it hides
 a share of the edges (hide=0.1), scores the unlinked pairs from what's
 left, and reports precision (of the top-scored pairs, as many as were
 hidden, how many are hidden edges) and AUC (how often a hidden edge
 outscores a pair that was never linked; 0.5 is chance). The graph
-isn't changed. method as in predictLinks, or "all" to compare them.
+isn't changed. method as in predictLinks, or "all" to compare them;
+fields as in predictLinks, e.g. evaluateLinks(fields=[dept]) to see
+whether the attributes help.
 
 ### `geoVectors(edges=None, lat=None, lon=None)`
 
@@ -9489,6 +9700,17 @@ name= another field) and
 mcode_score (the node weight); returns the complexes, best first, and
 prints their scores (density x size).
 
+### `nonBacktrackingClusters(count=None, seed=0, name='nb_class')`
+
+nonBacktrackingClusters() finds communities by spectral clustering
+with the non-backtracking matrix (Krzakala et al. 2013): unlike the
+adjacency or Laplacian, it keeps working in sparse networks right down
+to the limit where communities can be detected at all, and the
+number of its real eigenvalues outside the bulk says how many groups
+there are (count=None uses that; count= forces one). Stores nb_class
+(0 = largest; name= another field). Direction and weights are
+ignored. Up to 2000 nodes.
+
 ### `showOverlaps(communities, hulls=False, unassigned='lightgray', palette=None)`
 
 showOverlaps(communities) shows overlapping communities: each gets
@@ -9500,6 +9722,19 @@ cliquePercolationClusters()/linkCommunities(), any set of sets, or a
 field listing them (cpm_classes, link_classes, or a class field).
 hulls=True also shades each community. removePies() goes back to
 plain nodes.
+
+### `slpaClusters(iterations=20, threshold=0.1, seed=0, name='slpa')`
+
+slpaClusters() finds overlapping communities by SLPA, speaker-listener
+label propagation (Xie, Szymanski & Liu 2011): label propagation in
+which every node remembers every label it has heard, so a node
+between groups keeps several. threshold (0-0.5, default 0.1): the
+share of a node's memory a label needs for the node to belong to
+it; higher gives fewer overlaps (0.5 or more: none). Stores
+slpa_classes ("0;2"), slpa_count and slpa_class (each node's main
+community, for comparing with partitions); name= another prefix.
+showOverlaps(slpa_classes) draws them. Direction and weights are
+ignored; seed=None varies the result.
 
 ## Comparing layers (multiplex), edge curvature, how sure a centrality ranking is
 
@@ -9574,13 +9809,28 @@ bridges(): the edges whose removal would split a connected part of the
 graph in two (direction ignored; a pair joined by parallel edges is never
 a bridge). bridges().color = red shows the weak ties.
 
-### `compareClusters(field1, field2, method='nmi')`
+### `compareClusters(field1, field2=None, method='nmi', map=True)`
 
 compareClusters(louvain_class, dept) says how well two partitions of
-the nodes agree, over the nodes that have both values: method "nmi"
-(normalized mutual information, 0..1), "ari" (adjusted Rand: 0 = chance,
-1 = identical), "rand" or "vi" (variation of information: 0 = identical).
-Works for edge fields too.
+the nodes agree, over the nodes that have both values. method:
+  "nmi"    normalized mutual information (0..1); rises with the number of
+           groups even by chance
+  "ami"    adjusted mutual information: NMI corrected for chance (0 =
+           chance, 1 = identical; Vinh et al. 2009), better when groups
+           are small or many
+  "ari"    adjusted Rand (0 = chance, 1 = identical); "rand" unadjusted
+  "vi"     variation of information (0 = identical; a true distance,
+           Meila 2007); "nvi" divided by log(n), so 0..1
+  "zrand"  z-Rand (Traud et al. 2011): standard deviations above chance
+           of the pairs grouped together in both; best for a partition
+           against node attributes, or very different partitions
+Overlapping communities (bigclam_classes, cpm_classes, ...; a
+partition field works too): "onmi" (overlapping NMI, McDaid et al.
+2011) or "omega" (the omega index, an adjusted Rand for overlaps).
+compareClusters([louvain_class, leiden_class, infomap_class]) compares
+every pair, as a table, and (map=true, 3 or more) plots a map where
+results that agree sit close together (classical MDS of the
+distances). Two fields work for edge fields too.
 
 ### `cutNodes()`
 
@@ -10140,7 +10390,7 @@ restarting at the given nodes reaches it: relevance to a chosen set
 (e.g. personalizedPagerank(sel) or personalizedPagerank(v1)). Stored in
 the field ppr (name= another), which is returned.
 
-### `predictLinks(count=20, method='adamic_adar', show=True, add=False, name='predicted', twoMode=None)`
+### `predictLinks(count=20, method='adamic_adar', show=True, add=False, name='predicted', twoMode=None, fields=None)`
 
 predictLinks() lists likely missing edges: pairs of nodes that aren't
 linked but share neighbours, scored by "adamic_adar" (shared neighbours,
@@ -10156,6 +10406,12 @@ only pairs across the sides, by "l3" (paths of length 3, each counted
 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; the default)
 or "sinh" (the odd part of the exponential of the normalised network,
 Kunegis et al. 2010).
+fields=[dept, office] also counts shared attribute values as shared
+items, as in Adamic & Adar's original Friends and Neighbors (2003):
+nodes with the same value of a field share that value, and with
+adamic_adar each shared value adds 1/log(how many nodes have it), so a
+rare value counts more, the same as a rare neighbour. Pairs then need
+a shared neighbour or a shared value.
 evaluateLinks() tests how well a method would have predicted.
 
 ### `rewire(times=None, name=None, seed=0, keep=None)`
@@ -10227,10 +10483,13 @@ Stored in walktrap_class; cutDendrogram(count) re-cuts it.
 
 ## Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal
 
-### `circoLayout()`
+### `circoLayout(mindist=0.5)`
 
 circoLayout() puts the biconnected parts of the graph on circles,
 chained together: shows rings and cycles (pathways, loops).
+mindist= the space between neighbours on a circle, in inches (0.5:
+edges about as long as frLayout's; Graphviz's own default, 1, spreads
+the drawing about twice as wide).
 
 ### `dotLayout(rankdir='TB', clusters=None, nodesep=0.25, ranksep=0.5, route=True)`
 
@@ -10545,12 +10804,14 @@ each drifts straight back towards its centre until it nearly touches
 something, so no big empty space is left. pullComponents() turns it on
 again.
 
-### `radialLayout(node, edges=None)`
+### `radialLayout(node, edges=None, direction='out')`
 
 radialLayout(node) lays the graph out as a radial tree around node
 (placed at 0,0), following a breadth-first spanning tree (Eades'
 radial drawing). Nodes not reachable from it stay put.
 radialLayout(node, edges) restricts the tree to the given edges.
+Directed edges are followed outwards; direction="in" follows them
+backwards (everything that leads to node), "both" ignores direction.
 
 ### `randomLayout(width=None, height=None)`
 
@@ -10644,6 +10905,66 @@ with each edge's natural length mapped linearly from its `weight`
 springLayout.
 continuous=true keeps it running between cells (stopLayout() or Esc ends it):
 drag nodes or change the graph and it carries on from there.
+
+## Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbours) and interaction models (gravity, Rihll-Wilson, radiation)
+
+### `interactionModel(model='retail', size=None, alpha=1.05, beta=0.1, gamma=None, edges='largest', lat=None, lon=None, x=None, y=None, iterations=10000)`
+
+interactionModel("retail") estimates how much flows between places
+from where they are (and, for some models, how big they are), as in
+Brughmans and Peeples, Archaeological Network Science, chapter 8.
+Distances d come from the nodes' locations, as in proximityGraph (km
+from latitude/longitude, or x= and y= fields).
+  "gravity"   T_ij = v_i v_j f(d_ij), with v = size= (a node field;
+              default 1) and deterrence f(d) = exp(-beta d), or
+              1 / (1 + beta d)^gamma when gamma= is given
+  "retail"    Rihll and Wilson (1987): every place sends out the same
+              flow, shared among destinations by attractiveness W^alpha
+              exp(-beta d); W then grows where more arrives
+              (dW = 0.01 (inflow - W)) until it settles. Places that
+              take in more than their own largest outflow are
+              "terminals", the centres the model finds without being
+              told any sizes
+  "radiation" Simini et al. (2012): T_ij = m_i n_j / ((m_i + s_ij)
+              (m_i + n_j + s_ij)), s_ij the size of everything nearer
+              to i than j is; size= the population (default 1)
+Stores each node's total inflow in `inflow` (and, for retail, its
+final attractiveness in `W` and `terminal` true or false), and replaces
+the edges with flows (field `flow`): edges="largest" (default) draws
+each place's largest flow to another place; a number such as 0.1
+keeps that share of the strongest flows. Returns the flows as a
+matrix (m.row(v), m.show()). alpha: returns to scale (above 1, big
+places pull more than their share); beta: how fast flow falls off
+with distance (per km for latitude/longitude).
+
+### `proximityGraph(method='gabriel', k=3, distance=None, beta=1.5, lat=None, lon=None, x=None, y=None, name='length')`
+
+proximityGraph("gabriel") replaces the edges with a proximity graph of
+the nodes' locations: who is near whom, the usual null model for
+spatial interaction (Brughmans and Peeples, Archaeological Network
+Science, section 7.6). Methods, from sparsest to densest:
+  "mst"       minimum spanning tree: the shortest edges that connect
+              everything
+  "relative"  relative neighbourhood graph: i and j are linked unless
+              some k is nearer to both of them than they are to each
+              other (Toussaint 1980)
+  "beta"      beta skeleton, beta >= 1 (beta=): an empty region
+              between i and j, the bigger beta the sparser (beta=1 is
+              the Gabriel graph, beta=2 the relative neighbourhood
+              graph; Kirkpatrick and Radke 1985)
+  "gabriel"   i and j are linked when the circle with them at the
+              ends of its diameter holds no other node (Gabriel and
+              Sokal 1969)
+  "delaunay"  the Delaunay triangulation: neighbours across the
+              edges of their Voronoi (Thiessen) cells
+  "knn"       each node to its k nearest (k=3); a link either way
+  "distance"  every pair within distance= of each other
+Locations come from latitude/longitude fields (as geoLayout finds
+them; distances in km), or x= and y= fields of projected coordinates
+(UTM eastings and northings, in their units), or the drawing. Each
+edge gets its length in the field `length` (name= another). Hidden
+nodes are left out. Undo brings the old edges back. Returns the number
+of edges.
 
 ## Structure-aware layout (motifLayout, after LUMINA)
 
@@ -11458,6 +11779,15 @@ The slides' notes, in order.
 
 ## Data from the web: URLs, SPARQL, NDEx, Neo4j, packages
 
+### `download(url, filename=None)`
+
+download(url) saves a text file (CSV, a matrix, a node table, …) from
+the web into the working folder and returns its name, so any command
+that reads files can use it: makeFromCSV(download(edges_url),
+download(nodes_url)). filename= the name to save as (default: the last
+part of the URL). In the browser the server must allow cross-origin
+requests (GitHub's raw.githubusercontent.com does).
+
 ### `installPackage(name)`
 
 installPackage("name") installs a Python package into this session
@@ -12060,10 +12390,11 @@ into "(other)"; count=0 shows them all. With directed edges each
 ribbon fades from its main source to its target, as that study's
 experts preferred.
 
-### `plotDistrib(field, sortField=None, log=False)`
+### `plotDistrib(field, sortField=None, log=False, horizontal=False)`
 
 Each element's value of field, in rank order (or ordered by sortField).
-log=true draws the values on a log axis.
+log=true draws the values on a log axis; horizontal=true draws a row
+per element, largest at the top.
 
 ### `plotFrequency(field, log=False, cumulative=False, fit=False, kmin=None, shift=0)`
 
@@ -12077,13 +12408,14 @@ elements with that value. fit=true adds a power law fitted by maximum
 likelihood (fitPowerLaw; kmin= fixes where it starts, shift= fits k + shift)
 as a dashed line.
 
-### `plotHistogram(field, bins=10, log=False, title=None)`
+### `plotHistogram(field, bins=10, log=False, title=None, horizontal=False)`
 
 Histogram of a numeric field's values in `bins` equal-width bins.
 log=true uses bins of equal width on a log scale (for heavy-tailed
 values such as degree; values <= 0 are left out) and a log count axis.
 A list of numbers works too (eigenvalues, delivery times):
-plotHistogram([...], 20, title="Eigenvalues").
+plotHistogram([...], 20, title="Eigenvalues"). horizontal=true draws
+the bars across, one row per bin.
 
 ### `plotLine(data, title='Chart', xlabel='x', ylabel='y', log=False, logX=None, logY=None, dots=False, xrange=None, yrange=None, dashed=None, highlight=None, palette=None, links=None)`
 
@@ -12117,9 +12449,10 @@ are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
 e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. A chart with the same
 title replaces the last one.
 
-### `plotSizes(field)`
+### `plotSizes(field, horizontal=False)`
 
 Bar chart of how many elements share each value of field (largest first).
+horizontal=true draws a row per value, which leaves room for long names.
 
 ### `plotSizesPie(field)`
 
@@ -13100,6 +13433,45 @@ bridges().color = red
 cutNodes().size = 30
 ```
 
+**Who is near whom: a proximity graph**
+
+```python
+geoLayout()
+proximityGraph("gabriel")
+```
+
+**Where flows go: Rihll and Wilson's model**
+
+```python
+interactionModel("retail", alpha=1.05, beta=0.1)
+colorize(terminal)
+resize(W, 5, 40)
+```
+
+**Similar assemblages (Brainerd-Robinson)**
+
+```python
+makeFromSimilarity("counts.csv", threshold=0.65, method="brainerd-robinson")
+```
+
+**How much can a measure be trusted if data are missing**
+
+```python
+missingData(betweenness)
+```
+
+**Kinship: a genealogy as a P-graph, and its kinship core**
+
+```python
+makeFromGenealogy("people.csv", spouse="spouse")
+```
+
+**Read a file from the web**
+
+```python
+makeFromCSV(download("https://.../edges.csv"))
+```
+
 **Backbone**
 
 ```python
@@ -13124,6 +13496,70 @@ mixingMatrix(dept)
 ```python
 louvainClusters()
 compareClusters(louvain_class, dept)
+```
+
+**Compare several community methods**
+
+```python
+louvainClusters()
+infomapClusters()
+sbmClusters(count=None)
+compareClusters([louvain_class, infomap_class, sbm_class], method='ami')
+plotFlow([louvain_class, infomap_class, sbm_class])
+```
+
+**Which communities do two methods agree on?**
+
+```python
+matchClusters(louvain_class, infomap_class)
+matchClusters(louvain_class, infomap_class, contingency=true)
+```
+
+**Nodes the methods dispute**
+
+```python
+clusterAgreement([louvain_class, infomap_class, sbm_class])
+colorize(agreement)
+```
+
+**Consensus clustering**
+
+```python
+consensusClusters()
+colorize(consensus_class)
+```
+
+**Are the communities more than chance?**
+
+```python
+clusterSignificance()
+```
+
+**Communities at every scale**
+
+```python
+resolutionSweep()
+louvainClusters(resolution=2)
+```
+
+**Number of groups by description length (SBM)**
+
+```python
+sbmClusters(count=None)
+```
+
+**Communities in sparse networks (non-backtracking)**
+
+```python
+nonBacktrackingClusters()
+```
+
+**Overlapping communities by SLPA**
+
+```python
+slpaClusters()
+showOverlaps(slpa_classes)
+compareClusters(slpa_classes, cpm_classes, method='onmi')
 ```
 
 **Any networkx algorithm**

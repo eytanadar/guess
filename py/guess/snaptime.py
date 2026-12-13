@@ -22,14 +22,14 @@ CmtyEvolution (community evolution). Papers:
 """
 import math
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 
 from . import colors
 from .outformats import run_link
 
-from .model import EDGE, INT, NODE, Field, GuessError
+from .model import EDGE, INT, NODE, Field, GSet, GuessError
 from .timeline import _num, duration, fmt_time, is_dates, to_time
 
 MEASURES = ("nodes", "edges", "density", "giant", "diameter", "clustering")
@@ -831,27 +831,72 @@ def install(session):
         across states. Only shown nodes count; beyond count groups (12) the
         smallest in each state are put together as "(other)". Pointing at a
         bar or band highlights its nodes. It opens under the graph, below
-        the film strip (side="right": with the other charts)."""
+        the film strip (side="right": with the other charts).
+        plotFlow([louvain_class, infomap_class, sbm_class]) compares community
+        results instead: a column per field, in the graph as it is now, so the
+        bands show which communities the methods agree on and which one
+        splits or merges another's."""
         from .charts import Chart, _color, _label
         gr = g()
-        fname = str(getattr(field, "name", field))
-        f = gr.node_schema.get(fname)
-        if f is None:
-            raise GuessError(f"plotFlow: no node field {fname!r}")
-        names = _state_names(gr, states)
-        if len(names) < 2:
-            raise GuessError("plotFlow needs at least two saved states (saveState, makeSnapshots)")
         alive = lambda xs: [["n", v._id] for v in xs if gr._nodes.get(v._name) is v]      # noqa: E731
+        if isinstance(field, (list, tuple, GSet)):
+            # one column per field (results of several community methods), in the graph as it is
+            if states is not None:
+                raise GuessError("plotFlow: give a list of fields or states=, not both")
+            fs = []
+            for x in field:
+                fx = gr.node_schema.get(str(getattr(x, "name", x)))
+                if fx is None:
+                    raise GuessError(f"plotFlow: no node field {str(getattr(x, 'name', x))!r}")
+                fs.append(fx)
+            if len(fs) < 2:
+                raise GuessError("plotFlow needs at least two fields, e.g. plotFlow([louvain_class, infomap_class])")
+            shown = [v for v in gr._nodes_list() if v.visible]
+            names = [fx.name for fx in fs]
+            columns = [(fx.name, {v: fx.get(v) for v in shown if fx.get(v) not in (None, "", -1)}, {})
+                       for fx in fs]
+            fname, what = " / ".join(names), "method"
+        else:
+            fname = str(getattr(field, "name", field))
+            f = gr.node_schema.get(fname)
+            if f is None:
+                raise GuessError(f"plotFlow: no node field {fname!r}")
+            names = _state_names(gr, states)
+            if len(names) < 2:
+                raise GuessError("plotFlow needs at least two saved states (saveState, makeSnapshots)")
+            columns = []
+            for s in names:
+                snap = gr.state_lookup(s)
+                columns.append((s, {v: vals.get(fname, f.default) for v, vals in snap.nodes.items()
+                                    if vals.get("visible", True) and vals.get(fname, f.default) is not None},
+                                snap.nodes))
+            what = "state"
         live = {}                                       # a group's colour now (colorize after tracking)
         for v in gr._nodes_list():
-            live.setdefault(f.get(v), v.color)
+            for fx in (fs if what == "method" else [f]):
+                live.setdefault((fx.name, fx.get(v)), v.color)
+        if what == "method":
+            # distinct colours down the first column; a later group takes the colour of the
+            # first-column community most of its members came from, so matches look alike
+            first = defaultdict(list)
+            for v, val in columns[0][1].items():
+                first[val].append(v)
+            order = sorted(first, key=lambda k: -len(first[k]))
+            palette = colors.distinctColors(max(1, len(order)))
+            home = {v: palette[i] for i, k in enumerate(order) for v in first[k]}
+            live = {}
+            for name_, values, _saved in columns:
+                by = defaultdict(list)
+                for v, val in values.items():
+                    by[val].append(home.get(v))
+                for val, cs in by.items():
+                    cs = [c for c in cs if c is not None]
+                    live[(name_, val)] = Counter(cs).most_common(1)[0][0] if cs else None
         cols, where = [], []
-        for s in names:
-            snap = gr.state_lookup(s)
+        for s, values, saved in columns:
             gs = defaultdict(list)
-            for v, vals in snap.nodes.items():
-                if vals.get("visible", True) and vals.get(fname, f.default) is not None:
-                    gs[vals.get(fname, f.default)].append(v)
+            for v, val in values.items():
+                gs[val].append(v)
             ranked = sorted(gs.items(), key=lambda kv: -len(kv[1]))
             if count and len(ranked) > int(count):
                 rest = [v for _, mem in ranked[int(count) - 1:] for v in mem]
@@ -859,10 +904,12 @@ def install(session):
             ranked.sort(key=lambda kv: (kv[0] == "(other)", str(type(kv[0])), kv[0] if kv[0] != "(other)" else 0))
             at = {v: i for i, (_, mem) in enumerate(ranked) for v in mem}
             where.append(at)
+            key = s if what == "method" else fname
             cols.append({"label": str(s), "groups": [
                 {"label": "(other)" if val == "(other)" else _label(val), "size": len(mem),
                  "color": 0x9999AA if val == "(other)" else
-                 colors.to_rgba_int(live.get(val, snap.nodes[mem[0]].get("color")), (150, 150, 170, 255))[0],
+                 colors.to_rgba_int(live.get((key, val), saved.get(mem[0], {}).get("color") if saved else None),
+                                    (150, 150, 170, 255))[0],
                  "ids": alive(mem)} for val, mem in ranked]})
         flows = []
         for c in range(len(names) - 1):
@@ -873,11 +920,11 @@ def install(session):
                     moves[(i, j)].append(v)
             flows += [{"from": [c, i], "to": [c + 1, j], "size": len(mem), "ids": alive(mem)}
                       for (i, j), mem in sorted(moves.items())]
-        title = str(title or f"{fname} across states")
+        title = str(title or (f"{fname} across states" if what == "state" else "Communities by method"))
         cid = f"chart:flow:{title}"
         if side not in ("right", "bottom"):
             raise GuessError(f'plotFlow side= is "bottom" or "right", not {side!r}')
-        session.chart_out({"type": "chart", "id": cid, "kind": "flow", "title": title, "xlabel": "state",
+        session.chart_out({"type": "chart", "id": cid, "kind": "flow", "title": title, "xlabel": what,
                            "ylabel": "nodes", "items": [], "columns": cols, "flows": flows,
                            **({"side": "bottom"} if side == "bottom" else {})})
         return Chart(session, cid, title)

@@ -974,7 +974,11 @@ shades each group.</p>
 clusters ties rather than people (Ahn et al., 2010), which suits people
 who belong to many contexts, such as family, work and sport. Each tie
 gets one context (<code>link_class</code>) and each person all of theirs
-(<code>link_classes</code>).</p>
+(<code>link_classes</code>). <code>slpaClusters()</code> lets labels
+spread while each person remembers every label they hear, so people
+between groups keep several (<code>slpa_classes</code>).
+<code>compareClusters(cpm_classes, slpa_classes, method=&quot;onmi&quot;)</code>
+says how far two overlapping answers agree.</p>
 <p><strong>Pitfalls.</strong> People in no community
 (<code>cpm_count == 0</code>) are not isolates: they have ties, just
 none that close a triangle.</p>
@@ -1095,6 +1099,14 @@ two steps from m1 who isn’t already a friend.
 share. Add conditions to any name in the pattern to ask who could
 connect the two factions:
 <code>match(&quot;(a)-(b)-(c)&quot;, a=club == &quot;Mr Hi&quot;, c=club == &quot;Officer&quot;, without=&quot;(a)-(c)&quot;).b</code>.</p>
+<p>People also meet through what they have in common, not only through
+friends. <code>predictLinks(fields=[club])</code> counts a shared value
+as a shared item, as in Adamic and Adar’s original <em>Friends and
+Neighbors</em> (2003). A value shared by few people counts more, just
+like a friend with few friends, so a pair from the same small club can
+be suggested even with no friend in common.
+<code>evaluateLinks(&quot;all&quot;, fields=[club])</code> checks whether the
+attribute helps.</p>
 <p>Which way of ranking introductions should you trust?
 <code>bestLinks()</code> hides 10% of the ties three times and checks
 how well each scorer finds them again:</p>
@@ -1179,9 +1191,19 @@ compares settings instead of methods.</li>
 <li><code>weights=&quot;modularity&quot;</code> ranks by modularity alone.</li>
 <li><code>seeds=1</code> skips the stability reruns on a big
 network.</li>
+<li>To see <em>where</em> the methods disagree, rather than which wins,
+<code>plotFlow([infomap_class, leiden_class, club])</code> draws an
+alluvial diagram of the answers next to the actual split. Leiden’s
+fourth group shows up as a band peeling off Infomap’s.
+<code>clusterAgreement([infomap_class, leiden_class, louvain_class])</code>
+then marks the members the methods place differently.</li>
+<li><code>compareClusters(infomap_class, club, method=&quot;zrand&quot;)</code>
+asks whether the communities predict the split beyond chance (a z-score;
+above about 3 is unlikely by chance).</li>
 </ul>
 <p><strong>See also.</strong> <a href="#communities-and-the-split-they-predict-basic">Communities and the
-split they predict</a>.</p>
+split they predict</a> and <a href="GUESS-for-core.html#compare-community-methods-intermediate"><em>Kitchen:
+Compare community methods</em></a>.</p>
 <h1 data-number="5" id="roles-and-positions"><span class="header-section-number">5</span> Roles and positions</h1>
 <h2 data-number="5.1" id="find-structurally-equivalent-members-advanced"><span class="header-section-number">5.1</span> Find structurally equivalent
 members <span class="level">Advanced</span></h2>

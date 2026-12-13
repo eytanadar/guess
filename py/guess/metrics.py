@@ -611,13 +611,17 @@ def install(session):
         from `restarts` random starts and keeps the best. Stores the groups in
         sbm_class (0 = largest; name= another field) and returns them, with
         the fit's log-likelihood in .loglik.
+        count=None chooses the number of groups too, by minimum description
+        length (Peixoto 2013): the fit plus the cost of describing the model,
+        so more groups must earn their place; it tries 1 to sqrt(n) (at most
+        12), printing each one's description length (lower is better).
         Edge direction and self-loops are ignored. Meant for networks of up to
         a few hundred nodes."""
         import numpy as np
         nodes, nbrs = _adjacency_lists()
         nbrs = [[j for j in ns if j != i] for i, ns in enumerate(nbrs)]
-        n, k = len(nodes), int(count)
-        if not 1 <= k <= n:
+        n = len(nodes)
+        if count is not None and not 1 <= int(count) <= n:
             raise GuessError("sbmClusters: count should be between 1 and the number of nodes")
         deg = np.array([len(x) for x in nbrs], float)
         dc = bool(degreeCorrected)
@@ -674,18 +678,50 @@ def install(session):
                     best_state, best_L = grp.copy(), L
             return best_state, best_L
 
-        best = None
-        for _ in range(max(1, int(restarts))):
-            grp = rng.integers(k, size=n)
-            L = _sbm_loglik(*_counts(grp, nbrs, deg, k), dc)
-            while True:                                   # passes until one no longer helps
-                new_grp, new_L = kl_pass(grp.copy())
-                if new_L <= L + 1e-9:
-                    break
-                grp, L = new_grp, new_L
-            if best is None or L > best[0]:
-                best = (L, grp.copy())
-        L, grp = best
+        def spectral(k):
+            """A start from k-means on the leading eigenvectors of the normalised adjacency."""
+            from .roles import _kmeans
+            A = np.zeros((n, n))
+            for i, ns in enumerate(nbrs):
+                A[i, ns] = 1
+            d = np.where(deg > 0, 1 / np.sqrt(np.maximum(deg, 1)), 0)
+            _w, V = np.linalg.eigh(d[:, None] * A * d[None, :])
+            X = V[:, -k:]
+            X = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
+            return _kmeans(X, k, seed)
+
+        def fit(k, starts=()):
+            best = None
+            for start in list(starts) + [None] * max(1, int(restarts)):
+                grp = rng.integers(k, size=n) if start is None else np.array(start)
+                L = _sbm_loglik(*_counts(grp, nbrs, deg, k), dc)
+                while True:                                   # passes until one no longer helps
+                    new_grp, new_L = kl_pass(grp.copy())
+                    if new_L <= L + 1e-9:
+                        break
+                    grp, L = new_grp, new_L
+                if best is None or L > best[0]:
+                    best = (L, grp.copy())
+            return best
+
+        def description_length(L, k):
+            # Peixoto (2013): fit (-L/2, constants dropped) + the model, E h(k(k+1)/2E) + n ln k
+            E = max(deg.sum() / 2, 1)
+            x = k * (k + 1) / (2 * E)
+            return -L / 2 + E * ((1 + x) * np.log(1 + x) - x * np.log(x)) + n * np.log(k)
+
+        if count is None:
+            # shortcut: tries every k up to sqrt(n) (12 at most), the scale the SBM can resolve
+            tries = []
+            for k in range(1, min(12, max(2, int(np.sqrt(n)))) + 1):
+                L, grp = fit(k, [spectral(k)] if k > 1 else ())
+                tries.append((description_length(L, k), k, L, grp))
+            dl, k, L, grp = min(tries, key=lambda t: t[0])
+            print(f"sbmClusters: {k} group{'s' * (k != 1)} by minimum description length (" +
+                  ", ".join(f"{t[1]}: {t[0]:.1f}" for t in tries) + ")")
+        else:
+            k = int(count)
+            L, grp = fit(k)
         members = [[nodes[i] for i in range(n) if grp[i] == r] for r in range(k)]
         out = store_partition(g(), members, name, "group")
         object.__setattr__(out, "loglik", round(L, 4))

@@ -173,7 +173,7 @@ class Session:
         epidemic.install(self)
         timeline.install(self)
         slides.install(self)
-        from . import assistant, attacks, best, communication, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, walks, tuliplayouts, hierlayouts, graphtests, tulipmetrics, tulipimports, streaming, webexport, choices, clusterview
+        from . import assistant, attacks, best, clustercompare, communication, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, walks, tuliplayouts, hierlayouts, graphtests, tulipmetrics, tulipimports, streaming, webexport, choices, clusterview
         assistant.install(self)
         cyformats.install(self)
         bioformats.install(self)
@@ -185,6 +185,7 @@ class Session:
         attacks.install(self)
         communication.install(self)
         moreclusters.install(self)
+        clustercompare.install(self)
         morelayouts.install(self)
         webexport.install(self)
         mathtools.install(self)

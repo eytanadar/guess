@@ -278,3 +278,26 @@ def test_evaluate_links(s):
     assert set(allr) == {"adamic_adar", "jaccard", "common", "resource"}
     assert "between 0 and 1" in fails(s, "evaluateLinks(hide=2)")
     assert "method should be" in fails(s, "evaluateLinks('magic')")
+
+
+def test_predict_links_counts_shared_field_values_as_items(s):
+    """Friends and Neighbors (Adamic & Adar 2003): a shared value is an item like a
+    shared neighbour, each adding 1/log(how many share it)."""
+    run(s, "for k in 'abcde': addNode(k)\naddEdge(a, b)\naddEdge(b, c)\n"
+           "addNodeField('club', VARCHAR, None)\n"
+           "a.club = b.club = c.club = 'x'\nd.club = e.club = 'chess'")
+    links = {tuple(sorted((a.name, b.name))): sc for a, b, sc in ev(s, "predictLinks(show=false)")}
+    assert links == {("a", "c"): pytest.approx(1 / math.log(2), abs=1e-4)}
+    both = {tuple(sorted((a.name, b.name))): sc for a, b, sc in ev(s, "predictLinks(show=false, fields=[club])")}
+    assert both == {("a", "c"): pytest.approx(1 / math.log(2) + 1 / math.log(3), abs=1e-4),
+                    ("d", "e"): pytest.approx(1 / math.log(2), abs=1e-4)}
+    jac = {tuple(sorted((a.name, b.name))): sc for a, b, sc in ev(s, "predictLinks(method='jaccard', show=false, fields='club')")}
+    assert jac[("a", "c")] == pytest.approx(1.0) and jac[("d", "e")] == pytest.approx(1.0)
+    assert "not both" in fails(s, "predictLinks(fields=[club], twoMode=club)")
+
+
+def test_evaluate_links_with_fields(s):
+    karate(s)
+    r = ev(s, "evaluateLinks('all', show=false, fields=[club])")
+    assert set(r) == {"adamic_adar", "jaccard", "common", "resource"}
+    assert all(0 <= v["precision"] <= 1 for v in r.values())

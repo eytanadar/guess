@@ -26,7 +26,7 @@ import numpy as np
 
 from .algorithms import _betweenness_nodes, _nx, to_networkx
 from .analysis import _arrays, _weight
-from .model import scatter_position, BOOL, DOUBLE, EDGE, INT, NODE, STRING, Edge, Field, GSet, GuessError, Node, elements_of, normalize_type
+from .model import scatter_position, BOOL, DOUBLE, EDGE, INT, NODE, STRING, Edge, Field, GSet, GuessError, Node, as_field, elements_of, normalize_type
 
 KATZ_ALPHA = 0.1
 
@@ -204,14 +204,32 @@ LAZY = {
 METHODS = ("adamic_adar", "jaccard", "common", "resource")
 
 
-def link_scores(nbrs, method):
-    """{(a, b): score} for unlinked pairs a < b sharing a neighbour; nbrs is a
-    list of neighbour sets indexed 0..n-1."""
+def attribute_groups(graph, fields, nodes, who):
+    """Adamic & Adar's (2003) shared items beyond links: for each value of each
+    node field, the set of node indices that have it (None, "" and false skipped)."""
+    groups = []
+    for f in (fields if isinstance(fields, (list, tuple, GSet)) else [fields]):
+        f = as_field(graph, f, who, (NODE,))
+        by = {}
+        for i, x in enumerate(nodes):
+            v = f.get(x)
+            if v not in (None, "", False):
+                by.setdefault(v, set()).add(i)
+        groups += by.values()
+    return groups
+
+
+def link_scores(nbrs, method, groups=()):
+    """{(a, b): score} for unlinked pairs a < b sharing an item; nbrs is a list
+    of neighbour sets indexed 0..n-1, and each neighbour is an item shared by
+    the nodes it links to. groups adds more items (attribute_groups), scored
+    the same way, so adamic_adar sums 1/log(how many share it) over both."""
     m = str(method).lower()
     if m not in METHODS:
         raise GuessError('method should be "adamic_adar", "jaccard", "common" or "resource"')
     scores = {}
-    for z, ns in enumerate(nbrs):
+    # shortcut: an item shared by s nodes costs s*s/2 steps, slow for a common value on 10k+ nodes
+    for ns in list(nbrs) + list(groups):
         d = len(ns)
         if d < 2:
             continue
@@ -222,11 +240,15 @@ def link_scores(nbrs, method):
                 if b not in nbrs[a]:
                     scores[(a, b)] = scores.get((a, b), 0.0) + inc
     if m == "jaccard":
-        scores = {(a, b): c / len(nbrs[a] | nbrs[b]) for (a, b), c in scores.items()}
+        mine = [set() for _ in nbrs]
+        for j, ns in enumerate(groups):
+            for a in ns:
+                mine[a].add(j)
+        scores = {(a, b): c / (len(nbrs[a] | nbrs[b]) + len(mine[a] | mine[b])) for (a, b), c in scores.items()}
     return scores
 
 
-def holdout(g, methods, hide, seed):
+def holdout(g, methods, hide, seed, fields=None):
     """Hide a share of g's edges, score the unlinked pairs from the rest with each
     method: ({method: {"precision", "auc", "time"}}, edges hidden, edges)."""
     import time
@@ -248,11 +270,12 @@ def holdout(g, methods, hide, seed):
             nbrs[a].add(b)
             nbrs[b].add(a)
     everything = set(pairs)
+    groups = attribute_groups(g, fields, nodes, "evaluateLinks") if fields is not None else ()
     results = {}
     n = len(nodes)
     for m in methods:
         t0 = time.perf_counter()
-        scores = link_scores(nbrs, m)
+        scores = link_scores(nbrs, m, groups)
         ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
         precision = sum(1 for p, _s in ranked if p in hidden) / k
         # AUC by sampling: a hidden edge against a pair that was never linked
@@ -798,15 +821,17 @@ def install(session):
 
     # ---- link prediction evaluation --------------------------------------------------
     @cmd
-    def evaluateLinks(method="adamic_adar", hide=0.1, seed=0, show=True):
+    def evaluateLinks(method="adamic_adar", hide=0.1, seed=0, show=True, fields=None):
         """evaluateLinks() tests how well predictLinks would have done: it hides
         a share of the edges (hide=0.1), scores the unlinked pairs from what's
         left, and reports precision (of the top-scored pairs, as many as were
         hidden, how many are hidden edges) and AUC (how often a hidden edge
         outscores a pair that was never linked; 0.5 is chance). The graph
-        isn't changed. method as in predictLinks, or "all" to compare them."""
+        isn't changed. method as in predictLinks, or "all" to compare them;
+        fields as in predictLinks, e.g. evaluateLinks(fields=[dept]) to see
+        whether the attributes help."""
         methods = METHODS if str(method).lower() == "all" else (str(method).lower(),)
-        results, k, total = holdout(gr(), methods, hide, seed)
+        results, k, total = holdout(gr(), methods, hide, seed, fields)
         results = {m: {"precision": r["precision"], "auc": r["auc"]} for m, r in results.items()}
         if show:
             print(f"hid {k} of {total} edges")
@@ -818,4 +843,4 @@ def install(session):
         return results if len(methods) > 1 else results[methods[0]]
 
 
-__all__ = ["install", "LAZY", "link_scores", "METHODS", "holdout"]
+__all__ = ["install", "LAZY", "link_scores", "attribute_groups", "METHODS", "holdout"]

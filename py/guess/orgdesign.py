@@ -513,7 +513,7 @@ def install(session):
             states = getattr(session.graph, "states", {})
             if compare not in states:
                 raise GuessError(f"no saved state {compare!r} (saved: {', '.join(map(repr, states)) or 'none'})")
-            tmp = object()                              # a private state key
+            tmp = "__keyEntities_now"                   # a private state key, deleted below
             session.ns["saveState"](tmp)
             try:
                 session.ns["loadState"](compare)

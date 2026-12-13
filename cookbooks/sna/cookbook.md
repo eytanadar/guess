@@ -688,6 +688,10 @@ pies, one slice per group, and with `hulls=true` shades each group.
 rather than people (Ahn et al., 2010), which suits people who belong to
 many contexts, such as family, work and sport. Each tie gets one context
 (`link_class`) and each person all of theirs (`link_classes`).
+`slpaClusters()` lets labels spread while each person remembers every label
+they hear, so people between groups keep several (`slpa_classes`).
+`compareClusters(cpm_classes, slpa_classes, method="onmi")` says how far
+two overlapping answers agree.
 
 **Pitfalls.** People in no community (`cpm_count == 0`) are not isolates:
 they have ties, just none that close a triangle.
@@ -819,6 +823,14 @@ how many friends they share. Add conditions to any name in the pattern to
 ask who could connect the two factions:
 `match("(a)-(b)-(c)", a=club == "Mr Hi", c=club == "Officer", without="(a)-(c)").b`.
 
+People also meet through what they have in common, not only through
+friends. `predictLinks(fields=[club])` counts a shared value as a shared
+item, as in Adamic and Adar's original *Friends and Neighbors* (2003). A
+value shared by few people counts more, just like a friend with few
+friends, so a pair from the same small club can be suggested even with no
+friend in common. `evaluateLinks("all", fields=[club])` checks whether the
+attribute helps.
+
 Which way of ranking introductions should you trust? `bestLinks()` hides
 10% of the ties three times and checks how well each scorer finds them
 again:
@@ -910,8 +922,17 @@ in the table to colour by it. The winner is also copied into `best_class`.
   compares settings instead of methods.
 - `weights="modularity"` ranks by modularity alone.
 - `seeds=1` skips the stability reruns on a big network.
+- To see *where* the methods disagree, rather than which wins,
+  `plotFlow([infomap_class, leiden_class, club])` draws an alluvial
+  diagram of the answers next to the actual split. Leiden's fourth group
+  shows up as a band peeling off Infomap's. `clusterAgreement([infomap_class,
+  leiden_class, louvain_class])` then marks the members the methods place
+  differently.
+- `compareClusters(infomap_class, club, method="zrand")` asks whether the
+  communities predict the split beyond chance (a z-score; above about 3 is
+  unlikely by chance).
 
-**See also.** [Communities and the split they predict](#communities-and-the-split-they-predict-basic).
+**See also.** [Communities and the split they predict](#communities-and-the-split-they-predict-basic) and [*Kitchen: Compare community methods*](GUESS-for-core.html#compare-community-methods-intermediate).
 
 # Roles and positions
 

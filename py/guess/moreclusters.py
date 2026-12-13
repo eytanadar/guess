@@ -12,6 +12,12 @@ Overlapping communities (a node can be in several):
     cliquePercolationClusters(k=3) k-clique percolation (Palla et al. 2005) -> cpm_classes
     linkCommunities()              communities of edges (Ahn et al. 2010)  -> link_classes,
                                                                              edge link_class
+    slpaClusters()                 speaker-listener label propagation      -> slpa_classes
+                                   (Xie et al. 2011)
+
+    nonBacktrackingClusters()      spectral clustering that works in sparse -> nb_class
+                                   networks and counts the groups
+                                   (Krzakala et al. 2013)
     showOverlaps(communities)      a colour per community; nodes in several
                                    drawn as pies with a slice per community
 
@@ -400,6 +406,76 @@ def link_communities(g, threshold=None):
 # commands
 # --------------------------------------------------------------------------
 
+# ---- non-backtracking spectral clustering and SLPA ----------------------------------
+
+NB_MAX = 2000           # nodes: the non-backtracking matrix is 2n x 2n, dense
+
+
+def nonbacktracking(adj, count=None, seed=0):
+    """Krzakala et al. (2013): the real eigenvalues of the non-backtracking matrix
+    above the square root of the leading one count the groups, and their
+    eigenvectors place the nodes (Ihara-Bass form [[0, D - I], [-I, A]], 2n x 2n).
+    Returns (groups of nodes, number of informative eigenvalues)."""
+    from .roles import _kmeans
+    nodes = list(adj)
+    n = len(nodes)
+    if n > NB_MAX:
+        # shortcut: dense eigen-decomposition; a sparse eigensolver would lift the limit
+        raise GuessError(f"nonBacktrackingClusters works on up to {NB_MAX} nodes (this graph has {n})")
+    idx = {v: i for i, v in enumerate(nodes)}
+    A = np.zeros((n, n))
+    for v, ns in adj.items():
+        for u in ns:
+            A[idx[v], idx[u]] = 1
+    D = np.diag(A.sum(1))
+    B = np.block([[np.zeros((n, n)), D - np.eye(n)], [-np.eye(n), A]])
+    w, V = np.linalg.eig(B)
+    lead = float(np.max(w.real))
+    real = np.flatnonzero((np.abs(w.imag) < 1e-8) & (w.real > math.sqrt(max(lead, 0)) + 1e-9))
+    real = real[np.argsort(-w.real[real])]
+    found = max(1, len(real))
+    k = found if count is None else max(1, min(int(count), n))
+    if k == 1:
+        return [nodes], found
+    cols = np.argsort(-w.real)[:k] if len(real) < k else real[:k]
+    X = V[:n, cols].real                                    # the (D - I)-weighted node half: steadier k-means
+    X = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
+    lab = _kmeans(X, k, seed)
+    return [[nodes[i] for i in np.flatnonzero(lab == c)] for c in range(k)], found
+
+
+def slpa(adj, iterations=20, threshold=0.1, seed=0):
+    """Speaker-listener label propagation (Xie, Szymanski & Liu 2011): every node
+    remembers the labels it has heard; each round every node hears one label from
+    each neighbour (drawn by how often that neighbour has heard it) and remembers the
+    most common. Labels making up at least `threshold` of a node's memory are its
+    communities. Returns ({label: nodes}, {node: memory counts})."""
+    rng = random.Random(seed)
+    nodes = list(adj)
+    memory = {v: [i] for i, v in enumerate(nodes)}
+    for _ in range(int(iterations)):
+        order = nodes[:]
+        rng.shuffle(order)
+        for v in order:
+            heard = Counter(rng.choice(memory[u]) for u in adj[v])
+            if heard:
+                top = max(heard.values())
+                memory[v].append(rng.choice(sorted(lab for lab, c in heard.items() if c == top)))
+    comms, counts = defaultdict(set), {}
+    for v in nodes:
+        c = Counter(memory[v])
+        counts[v] = c
+        for lab, k in c.items():
+            if k / len(memory[v]) >= threshold:
+                comms[lab].add(v)
+    sets = sorted((frozenset(m) for m in comms.values() if len(m) > 1), key=len, reverse=True)
+    kept = []
+    for m in sets:                                           # drop communities inside bigger ones
+        if m not in kept and not any(m < other for other in kept):
+            kept.append(m)
+    return kept, counts
+
+
 def install(session):
     view = session.view
 
@@ -556,6 +632,64 @@ def install(session):
         return out
 
     # ---- overlapping -----------------------------------------------------------------
+
+    @cmd
+    def nonBacktrackingClusters(count=None, seed=0, name="nb_class"):
+        """nonBacktrackingClusters() finds communities by spectral clustering
+        with the non-backtracking matrix (Krzakala et al. 2013): unlike the
+        adjacency or Laplacian, it keeps working in sparse networks right down
+        to the limit where communities can be detected at all, and the
+        number of its real eigenvalues outside the bulk says how many groups
+        there are (count=None uses that; count= forces one). Stores nb_class
+        (0 = largest; name= another field). Direction and weights are
+        ignored. Up to 2000 nodes."""
+        g = session.graph
+        adj = _adjacency(g, False)
+        if not adj:
+            raise GuessError("the graph is empty")
+        groups, found = nonbacktracking(adj, count, seed)
+        ranked = store(name, groups, "community")
+        print(f"non-backtracking spectrum: {found} informative eigenvalue{'s' * (found != 1)}; "
+              f"{len(ranked)} communities ({name})")
+        return _result(ranked, "community")
+
+    @cmd
+    def slpaClusters(iterations=20, threshold=0.1, seed=0, name="slpa"):
+        """slpaClusters() finds overlapping communities by SLPA, speaker-listener
+        label propagation (Xie, Szymanski & Liu 2011): label propagation in
+        which every node remembers every label it has heard, so a node
+        between groups keeps several. threshold (0-0.5, default 0.1): the
+        share of a node's memory a label needs for the node to belong to
+        it; higher gives fewer overlaps (0.5 or more: none). Stores
+        slpa_classes ("0;2"), slpa_count and slpa_class (each node's main
+        community, for comparing with partitions); name= another prefix.
+        showOverlaps(slpa_classes) draws them. Direction and weights are
+        ignored; seed=None varies the result."""
+        if not 0 < float(threshold) <= 1:
+            raise GuessError("threshold should be between 0 and 1 (try 0.05 to 0.5)")
+        g = session.graph
+        adj = _adjacency(g, False)
+        comms, counts = slpa(adj, int(iterations), float(threshold), seed)
+        ranked = _ranked(comms)
+        prefix = str(getattr(name, "name", name))
+        shared = store_overlapping(prefix, ranked)
+        where = {}
+        for i, c in enumerate(ranked):
+            for v in c:
+                where.setdefault(v, []).append(i)
+        main = []
+        for i, c in enumerate(ranked):
+            main.append([v for v in c if max(where[v], key=lambda j: (counts[v][_label_of(ranked[j], counts)], -j)) == i])
+        store(f"{prefix}_class", main, "community")
+        print(f"SLPA: {len(ranked)} communities, {shared} nodes in more than one ({prefix}_classes, {prefix}_class)")
+        return _result(ranked, "community")
+
+    def _label_of(community, counts):
+        """The label most heard across a community: its SLPA label."""
+        total = Counter()
+        for v in community:
+            total.update(counts[v])
+        return total.most_common(1)[0][0]
 
     @cmd
     def cliquePercolationClusters(k=3):

@@ -311,7 +311,10 @@ within it front versus back: a frontal-parietal module spanning both
 sides, and four of the form “left (or right) temporal and occipital” or
 “left (or right) frontal and insula”. Their agreement with the lobes
 (<code>compareClusters</code>, 0 = none, 1 = the same) is 0.37: modules
-cut across lobes.</p>
+cut across lobes. A low NMI can still be far above chance, and
+<code>compareClusters(louvain_class, lobe, method=&quot;zrand&quot;)</code> says
+how far, as a z-score (Traud et al. 2011): above about 3, the modules
+follow the lobes more than chance would.</p>
 <p><code>moduleRoles</code> gives each region the two numbers of Guimerà
 and Amaral’s roles: <code>module_z</code>, how much more connected it is
 within its own module than its module-mates are (a z-score), and
@@ -323,8 +326,9 @@ Here 2 regions are connector hubs, the left and right hippocampus, and
 including the thalamus and pallidum on both sides (participation 0.71 to
 0.74). The other 90 are peripheral.</p>
 <p><strong>Pitfalls.</strong> Modules depend on the run and the
-threshold: run <code>louvainClusters</code> with a few seeds, or
-<code>bestClusters()</code>, before reading much into the borders. Roles
+threshold: run <code>consensusClusters()</code> (one answer from 10
+Louvain runs, with each region’s <code>agreement</code>) or
+<code>bestClusters()</code> before reading much into the borders. Roles
 inherit those borders.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-sna.html#which-community-method-should-i-trust-intermediate"><em>GUESS
 for Social Network Analysis: Which community method should I
