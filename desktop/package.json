@@ -1,7 +1,7 @@
 {
   "name": "guess-desktop",
   "productName": "GUESS",
-  "version": "0.1.0",
+  "version": "2.0.20261213",
   "private": true,
   "description": "GUESS, the graph exploration system, as a desktop app",
   "main": "main.cjs",
@@ -35,7 +35,11 @@
       "target": "AppImage",
       "category": "Science"
     },
-    "icon": "resources/icon.png"
+    "icon": "resources/icon.png",
+    "nsis": {
+      "artifactName": "GUESS-Setup-${version}.${ext}"
+    },
+    "buildVersion": "2.0.2026.1213"
   },
   "devDependencies": {
     "electron": "45.7.0",

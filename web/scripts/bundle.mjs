@@ -1,6 +1,7 @@
 // Build a deployable copy of GUESS: `npm run bundle [-- --offline] [-- --out DIR]`.
 //
-//   bundle/guess-web-<version>/        the site: upload its contents to any static web server
+//   bundle/guess-web-<version>/        (version: package.json's major.minor and the date, 2.0.20261213)
+//                                      the site: upload its contents to any static web server
 //                                      (includes manuals/: the built manual, see docs/manual)
 //   bundle/guess-web-<version>.zip     the same, zipped (and .tar.gz)
 //
@@ -18,7 +19,10 @@ const args = process.argv.slice(2);
 const offline = args.includes("--offline");
 const outIdx = args.indexOf("--out");
 const outRoot = resolve(web, outIdx >= 0 ? args[outIdx + 1] : "bundle");
-const { version } = JSON.parse(readFileSync(join(web, "package.json"), "utf8"));
+// the release is package.json's major.minor; the build is the date: 2.0.20261213
+const [major, minor] = JSON.parse(readFileSync(join(web, "package.json"), "utf8")).version.split(".");
+const day = new Date();
+const version = `${major}.${minor}.${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}`;
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 const name = `guess-web-${version}${offline ? "-offline" : ""}`;
 const site = join(outRoot, name);

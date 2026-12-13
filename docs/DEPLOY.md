@@ -14,7 +14,8 @@ npm run bundle -- --offline    # Pyodide included (≈ 18 MB; no CDN at run time
 npm run bundle -- --out /tmp/x # choose the output folder (default web/bundle)
 ```
 
-Each run produces, under `web/bundle/`:
+Each run produces, under `web/bundle/` (`<version>` is `web/package.json`'s major.minor
+and the build date, e.g. `2.0.20261213`):
 
 ```
 guess-web-<version>[-offline]/          ← upload the contents of this folder
@@ -48,9 +49,9 @@ publishes to GitHub Pages; the deploy job builds the manual first.
 Copy the folder's contents to the document root (or a sub-directory), e.g.
 
 ```sh
-scp -r web/bundle/guess-web-0.1.0/. user@host:/var/www/guess/
+scp -r web/bundle/guess-web-2.0.20261213/. user@host:/var/www/guess/
 # or unpack the archive on the server
-unzip guess-web-0.1.0.zip && rsync -a guess-web-0.1.0/ /var/www/guess/
+unzip guess-web-2.0.20261213.zip && rsync -a guess-web-2.0.20261213/ /var/www/guess/
 ```
 
 ### Headers (recommended)
@@ -96,7 +97,7 @@ local test of a bundle:
 
 ```sh
 cd web/bundle && python3 -m http.server 8000
-# open http://localhost:8000/guess-web-0.1.0/
+# open http://localhost:8000/guess-web-2.0.20261213/
 ```
 
 ## Opening data and apps by URL
