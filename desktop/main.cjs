@@ -1,0 +1,88 @@
+// GUESS as a desktop app: the offline web build (app/site), served at guess://app/
+// with the cross-origin isolation headers Pyodide's worker needs (the web version
+// fakes them with coi-serviceworker.js). Pyodide packages that aren't bundled are
+// fetched from the Pyodide CDN on first use and kept in the user's data folder.
+const { app, BrowserWindow, net, protocol, shell } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const SITE = path.join(__dirname, "app", "site");
+const { pyodideCdn } = JSON.parse(fs.readFileSync(path.join(__dirname, "app", "config.json"), "utf8"));
+const ORIGIN = "guess://app";
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: "guess", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
+
+const TYPES = { ".wasm": "application/wasm", ".mjs": "text/javascript", ".js": "text/javascript", ".json": "application/json" };
+
+/** The file for a guess:// path, inside `root` only (no ../ escapes). */
+function inside(root, urlPath) {
+  const file = path.resolve(root, "." + path.posix.normalize(decodeURIComponent(urlPath)));
+  return file === root || file.startsWith(root + path.sep) ? file : null;
+}
+
+async function serve(request) {
+  const url = new URL(request.url);
+  let file = inside(SITE, url.pathname === "/" ? "/index.html" : url.pathname);
+  if (!file) return new Response("Forbidden", { status: 403 });
+  if (!fs.existsSync(file) && url.pathname.startsWith("/pyodide/")) file = await pyodidePackage(url.pathname.slice("/pyodide/".length));
+  if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response("Not found", { status: 404 });
+  const res = await net.fetch(pathToFileURL(file).toString());
+  const headers = new Headers(res.headers);
+  const type = TYPES[path.extname(file)];
+  if (type) headers.set("Content-Type", type);
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Embedder-Policy", "credentialless");   // isolated, but CDN files and Google Fonts still load
+  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  return new Response(res.body, { status: 200, headers });
+}
+
+/** A Pyodide package file that isn't bundled: from the cache, or downloaded into it. */
+async function pyodidePackage(name) {
+  const cache = path.join(app.getPath("userData"), "pyodide");
+  const file = inside(cache, "/" + name);
+  if (!file) return null;
+  if (fs.existsSync(file)) return file;
+  const res = await net.fetch(pyodideCdn + name).catch(() => null);
+  if (!res?.ok) return null;                       // offline: the import fails with Pyodide's own message
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + ".part", Buffer.from(await res.arrayBuffer()));
+  fs.renameSync(file + ".part", file);             // never a half-written package in the cache
+  return file;
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    title: "GUESS",
+    backgroundColor: "#1c1c1e",
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  // GUESS's own pages (the manual, cookbooks) open in another app window; web links in the browser
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(ORIGIN + "/")) return { action: "allow" };
+    if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (ev, url) => {
+    if (url.startsWith(ORIGIN + "/")) return;
+    ev.preventDefault();
+    if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
+  });
+  void win.loadURL(ORIGIN + "/index.html");
+}
+
+app.whenReady().then(() => {
+  protocol.handle("guess", serve);
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

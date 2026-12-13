@@ -1,0 +1,42 @@
+{
+  "name": "guess-desktop",
+  "productName": "GUESS",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GUESS, the graph exploration system, as a desktop app",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-site": "node prepare.mjs",
+    "start": "node prepare.mjs --if-missing && electron .",
+    "dist": "node prepare.mjs && electron-builder",
+    "dist:mac": "node prepare.mjs && electron-builder --mac",
+    "dist:win": "node prepare.mjs && electron-builder --win",
+    "dist:linux": "node prepare.mjs && electron-builder --linux"
+  },
+  "build": {
+    "appId": "org.guess.desktop",
+    "productName": "GUESS",
+    "files": [
+      "main.cjs",
+      "app/**"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.education"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Science"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

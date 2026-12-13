@@ -23,3 +23,6 @@ docs/COMPETITIVE_ANALYSIS.md
 
 .Rhistory
 .RData
+desktop/app/
+desktop/build/
+desktop/dist/
