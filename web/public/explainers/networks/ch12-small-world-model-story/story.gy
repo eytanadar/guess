@@ -1,0 +1,173 @@
+# The small-world model, told as a scrolling story. Runs after ../ch12-small-world-model/main.gy
+# (the manifest lists both), reusing its ring, show() and charts, and replaces its tabs with a
+# Story: each Step's onEnter adds or removes shortcuts one at a time until the step's count, so
+# the reader watches the distances from node 0 change as they scroll.
+
+TOTAL = len(st.edges)
+
+
+def p_for(count):
+    """The p at which exactly `count` edges are shortcuts (each edge has its own threshold u)."""
+    return 0.0 if count <= 0 else 1.0 if count >= TOTAL else st.edges[st.order[count - 1]]["u"] + 1e-9
+
+
+def glide(count, focus=0):
+    """Add or remove shortcuts one at a time until there are `count`; distances are from `focus`."""
+    stop_rewiring()
+    stopTimers("story")
+    st.focus = focus
+    now = len(rewired())
+    if now == count:
+        show()
+        return
+    way = 1 if count > now else -1
+    chunk = 1 if abs(count - now) <= 25 else abs(count - now) // 8    # a big jump (to p = 1) goes in ~8 moves
+
+    def step():
+        n = len(rewired())
+        nxt = n + way * min(chunk, abs(count - n))
+        st.p = p_for(nxt)
+        pslider.value = round(max(-3, math.log10(st.p)), 2) if st.p > 0 else -3
+        show(flash=st.order[nxt - 1] if way > 0 and chunk == 1 else None)   # the new shortcut flashes
+        if nxt == count:
+            show()
+            return False
+        return abs(count - nxt)
+    everyPaced(step, slow=0.7, fast=0.2, ramp=2, name="story")
+
+
+def at(count, m="Rewire", focus=0, then=None):
+    def enter():
+        global mode
+        mode = m
+        stop_sim()
+        glide(count, focus)
+        if then:
+            then()
+    return enter
+
+
+def far(count):
+    """How far the farthest person is from person 0 with `count` shortcuts (each step
+    describes its own count, not wherever the reader has scrolled to)."""
+    return max(nx.single_source_shortest_path_length(current_graph(p_for(count)), 0).values())
+
+
+def now(count):
+    C, L = measures(p_for(count))
+    return f"clustering **{100 * C / C0:.0f}%** of the ring's, mean distance **{100 * L / L0:.0f}%** of it"
+
+
+def C_at(count):
+    return measures(p_for(count))[0]
+
+
+def L_at(count):
+    return measures(p_for(count))[1]
+
+
+def share(x, of):
+    return f"{100 * x / of:.0f}%"
+
+
+def curves_text():
+    """The simulation's progress, and what its curves show (live: the reader is watching it run)."""
+    total = len(SIM_P) * REPS
+    if len(st.sim) < 4:
+        return "Building the networks…"
+    out = f"{len(st.sim)} of {total} networks built."
+    cs, ls = sim_points()
+    window = [(p, c, l) for (p, c), (_, l) in zip(cs, ls) if l < 0.5 and c > 0.75]
+    if window:
+        p, c, l = window[0]
+        out += (f" At p = {p:.3g}, with roughly one edge in {round(1 / p):,} rewired, the mean distance is already "
+                f"down to {100 * l:.0f}% of the ring's while the clustering is still {100 * c:.0f}%. The distance "
+                "curve falls a long way before the clustering curve begins to move, and the gap between the two "
+                "is the small world.")
+    return out
+
+
+story = Story(
+    Step("ring", Markdown(f"""### A ring of acquaintances
+Here are {N} people sitting in a circle, each of whom knows the {K // 2} people on either side, {K}
+acquaintances in all. This is a crude model of a village, where people mostly know those who live
+nearby, and it has one feature that real social networks share: your acquaintances tend to know one
+another. If you know the two people to your left, for instance, they certainly know each other.
+
+One measures this with the clustering coefficient, the probability that two of a person's friends are
+also friends with each other. For this ring it is {C0:.2f}, so half the pairs of anyone's friends know
+each other. In a random network with the same number of edges it would be about {RANDOM_C:.2f}."""),
+         onEnter=at(0, focus=None)),
+    Step("far", Markdown(f"""### The far side of the ring
+The ring is less good at getting a message across. The colours now show how many steps each person is
+from person 0, the large yellow node at the top. Each step takes you at most two places round the
+circle, so reaching the person opposite takes {far(0)} steps, and two people chosen at random are on
+average {L0:.1f} steps apart.
+
+That hardly matters in a village of {N}. In a ring of a million people the typical distance would be
+over a hundred thousand steps. That is quite unlike the world we know, where (in Milgram's well-known,
+if much-debated, experiment) a letter passed from hand to hand reached a stranger halfway across the
+United States in about six."""), onEnter=at(0)),
+    Step("one", Markdown(f"""### One shortcut
+Now suppose that one acquaintance is replaced by someone chosen at random from anywhere in the ring.
+Watts and Strogatz called this rewiring the edge. The new edge, in orange, is a shortcut.
+
+Look at what it does to the distances. The person farthest from person 0 is now {far(1)} steps away
+instead of {far(0)}, and the mean distance over all pairs has dropped from {L0:.1f} to {L_at(1):.1f}. The
+clustering has barely moved, from {C0:.2f} to {C_at(1):.2f}, because the edge that went was part of only
+a few triangles."""), onEnter=at(1)),
+    Step("five", Markdown(f"""### Five shortcuts
+With five shortcuts, still only one edge in {TOTAL // 5}, the mean distance is down to
+{L_at(5):.1f}, {share(L_at(5), L0)} of what it was, while the clustering keeps
+{share(C_at(5), C0)} of its value.
+
+The reason for this lopsided effect is that a shortcut helps everyone, not just the two people at its
+ends. Anyone near one end can walk to it along the ring, jump across, and walk on from the other end.
+The triangles, on the other hand, are local, and each shortcut destroys only the few that contained
+the edge it replaced."""), onEnter=at(5)),
+    Step("ten", Markdown(f"""### A small world
+At ten shortcuts the mean distance has fallen to about half its old value ({share(L_at(10), L0)})
+while the clustering keeps about three quarters ({share(C_at(10), C0)}). The network is clustered, like
+the ring, and has short distances, like a random graph. Watts and Strogatz called a network with both
+properties a small world, and found the same combination in real networks as different as film actors
+and the power grid. The chart shows
+the two measures, as fractions of the ring's values, as the shortcuts were added."""),
+         Chart(rewire_chart), onEnter=at(10)),
+    Step("random", Markdown(f"""### All the way to random
+If we keep going until every edge has been rewired, the ring disappears and what is left is close to a
+random graph. The distances are shorter still, {RANDOM_L:.1f} on average, but the clustering has gone
+too, {RANDOM_C:.2f} against the ring's {C0:.2f}. Your friends no longer know one another.
+
+So the small world is the region in between. A curious fact about it, which the next step shows, is
+how wide that region is."""), onEnter=at(TOTAL)),
+    Step("curves", Markdown(f"""### The curves
+Watts and Strogatz made their point with a single picture. They built many networks like this one at
+different values of p, the probability that an edge is rewired, and plotted the clustering and the
+mean distance of each against p on a logarithmic scale. We do the same here with networks of {SIM_N}
+people, three at each value of p, and show each measure as a fraction of its value for the ring. The
+ring on the left follows along."""), Markdown(curves_text), Chart(sim_chart),
+         onEnter=at(TOTAL, "Simulate", then=lambda: run_sim())),
+    Step("changing", Markdown("""### Networks that change
+The small-world model, like most models of networks, describes a network at a single moment. Real
+networks change. People meet and drift apart, and contacts between them happen at particular times
+rather than all at once. Models of dynamic, or temporal, networks let
+edges appear and disappear as time passes. In such a network a path can only be followed if its edges
+are there in the right order, so distances are never shorter, and are often longer, than in the network
+with every edge present at once.
+
+The small-world model can be read in this spirit as well. Start with a ring of local contacts and let
+an occasional long-distance contact appear (a move to another city, say). As we
+have seen, it takes very few of them to bring everyone close."""), onEnter=at(5)),
+    Step("yours", Markdown("""### Your turn
+The slider sets p, on a logarithmic scale, and the button adds shortcuts one at a time. Click any person
+to colour everyone by their distance from that person, and click again to stop. The full explainer,
+[The small-world model](?app=explainers/networks/ch12-small-world-model/manifest.json), has the same
+controls arranged in tabs."""), pslider, play_btn, Markdown(rewire_text), Chart(rewire_chart),
+         onEnter=at(5)),
+)
+
+st.focus = None
+st.p = 0.0
+st.hist = {}
+show()
+ui.layout(right=story, sizes={"right": 440})

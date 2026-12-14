@@ -959,6 +959,13 @@ body.console-hidden .view-col { flex: 1 1 auto; }
 body.no-menus .menubar { display: none; }
 .brand-sub { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; letter-spacing: 0; }
 .w-tab[hidden], .w-tabs [hidden] { display: none !important; }
+/* Story: scrollytelling steps; the current one is solid, the rest fade until they reach the middle */
+.w-story { display: flex; flex-direction: column; gap: 0; padding-bottom: 45vh; width: 100%; }
+.w-step { min-height: 55vh; padding: 14px 4px 14px 12px; border-left: 3px solid transparent; opacity: 0.35;
+  transition: opacity 0.35s, border-color 0.35s; }
+.w-step:first-child { min-height: 40vh; }
+.w-step.current { opacity: 1; border-left-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .w-step { transition: none; } }
 /* an app with its own toolbar: the header keeps the title, menus and status */
 body.has-app-toolbar header.toolbar > .toolgroup, body.has-app-toolbar header.toolbar > #search,
 body.has-app-toolbar header.toolbar > #stop { display: none; }

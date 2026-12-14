@@ -1,0 +1,183 @@
+# The giant component, told as a scrolling story. Runs after ../ch11-giant-component/main.gy
+# (the manifest lists both), reusing its network, show(c) and charts, and replaces its
+# tabs with a Story: each Step's onEnter glides the mean degree c to that step's value,
+# so the graph changes as the reader scrolls.
+
+
+def glide(to, then=None):
+    """Move c to `to` a little at a time (new edges flash as they arrive), then call then()."""
+    stop_all()
+    start = st["c"]
+    n = max(1, int(round(abs(to - start) / 0.05)))
+    k = [0]
+
+    def step():
+        k[0] += 1
+        c = round(start + (to - start) * k[0] / n, 3)
+        cslider.value = c
+        show(c)
+        if k[0] >= n:
+            show(c)                              # settled: clear the last flash
+            if then:
+                then()
+            return False
+        return n - k[0]
+    st["timer"] = everyPaced(step, steps=n, slow=0.25, fast=0.06, ramp=2)
+
+
+def at(c, m="Phase transition", then=None):
+    """A step's onEnter: this mode, and glide to mean degree c."""
+    def enter():
+        global mode
+        mode = m
+        glide(c, then)
+    return enter
+
+
+def largest(c):
+    """The biggest group and the number of groups at mean degree c (each step describes its own c,
+    not wherever the reader has scrolled to)."""
+    comps = components(c)
+    return len(comps[0]), len(comps)
+
+
+def edges_at(c):
+    return sum(1 for i, j, w in st["pairs"] if w <= c)
+
+
+def loners(c):
+    return sum(1 for comp in components(c) if len(comp) == 1)
+
+
+def trees(c):
+    """(clusters of two or more people, how many of them are trees) at mean degree c."""
+    G = nx.Graph()
+    G.add_edges_from((i, j) for i, j, w in st["pairs"] if w <= c)
+    parts = [G.subgraph(x) for x in nx.connected_components(G)]
+    return len(parts), sum(1 for h in parts if h.number_of_edges() == h.number_of_nodes() - 1)
+
+
+def tree_count(c):
+    parts, tr = trees(c)
+    return (f"All {parts} clusters with more than one person in them are trees" if tr == parts else
+            f"Of the {parts} clusters with more than one person in them, {tr} are trees")
+
+
+def pct(c):
+    return round(100 * largest(c)[0] / N)
+
+
+def second(c):
+    comps = components(c)
+    return len(comps[1]) if len(comps) > 1 else 0
+
+
+def why_text():
+    """The staircase so far, and why there must be a crossing when c > 1."""
+    out = ""
+    if len(st["cob"]) > 1:
+        vals = ", ".join(f"{v:.3f}" for v in st["cob"][:6])
+        out = (f"Starting from S = 0.02 at c = {st['c']:.1f}, the guesses run {vals} and so on, settling at "
+               f"S = {st['cob'][-1]:.3f} after {len(st['cob']) - 1} steps.\n\n")
+    return out + ("Why must the curve and the line meet again when c is greater than 1? Near S = 0 the curve "
+                  "rises with slope c. If c is less than 1 it starts out below the line y = S and stays below it, "
+                  "so the only solution is S = 0 and there is no giant component. If c is greater than 1 it "
+                  "starts out above the line, and since it can never rise above 1 it has to come back down and "
+                  "cross the line somewhere. That second crossing is the size of the giant.")
+
+
+BIG_N = 1000000
+BIG_EDGES = 0.16 * 2.0 * BIG_N      # expected edges between two pieces of 0.4 n each, at c = 2
+
+story = Story(
+    Step("start", Markdown(f"""### Two hundred strangers
+Here are {N} people, none of whom knows any of the others. We are going to introduce them to one
+another a few at a time and watch what happens. The quantity to keep an eye on is the mean degree c,
+the average number of friends per person, which for the moment is zero.
+
+Each pair of people has a threshold of its own, drawn at random, and the two become friends when c
+rises past it. So as you scroll down, friendships only ever arrive (nobody falls out with anybody).
+What we are building is the ordinary random graph, one edge at a time."""), onEnter=at(0.0)),
+    Step("pairs", Markdown(f"""### c = 0.3
+With an average of 0.3 friends each, {edges_at(0.3)} friendships have formed. They flash red as they
+arrive. That is not many among {N} people, and most people, {loners(0.3)} of them, still know nobody.
+The rest are in pairs and small clusters, the largest of which has just {largest(0.3)[0]} members.
+
+None of this is surprising. If you picked a few dozen pairs out of a crowd at random, you would hardly
+expect them to link up into anything large."""), onEnter=at(0.3)),
+    Step("trees", Markdown(f"""### c = 0.8: small trees
+The clusters are bigger now, the largest with {largest(0.8)[0]} people, but notice their shape.
+{tree_count(0.8)}, sets of links with no loops. With so few edges about, a new edge almost never joins two people who were already
+connected by some other route.
+
+In a network this size a cluster of {largest(0.8)[0]} is {pct(0.8)}% of everyone. In a network of a
+million people with the same c it would be a vanishingly small fraction, because below c = 1 the
+largest cluster grows only about as fast as the logarithm of the network's size. (The explainer on
+[small components](?app=explainers/networks/ch11-small-components/manifest.json) works this out.)"""),
+         onEnter=at(0.8)),
+    Step("one", Markdown(f"""### c = 1
+At c = 1 each person has, on average, one friend, and this turns out to be the critical point. The
+reason, roughly speaking, is this. Start from one person and follow their friendships outward, then
+their friends' friendships, and so on. Below c = 1 each round of this search turns up, on average, fewer
+new people than the round before, so the search dies out. Above c = 1 it turns up more, and it can go
+on growing indefinitely.
+
+Right at the boundary the clusters merge with one another quickly. The largest now has
+{largest(1.0)[0]} people (orange) and the second {second(1.0)} (blue), two sizeable pieces with neither
+yet in charge. {"They are still all trees." if trees(1.0)[0] == trees(1.0)[1] else "A few now contain loops."}"""), onEnter=at(1.0)),
+    Step("giant", Markdown(f"""### c = 1.5: a giant component
+Past c = 1 one cluster pulls away from the others. This is the giant component, shown in orange. It
+has {largest(1.5)[0]} of the {N} people, or {pct(1.5)}%, and the next largest has only {second(1.5)}.
+
+The theory, which we come to shortly, says that in a very large network about {100 * theory_S(1.5):.0f}%
+of people would be in the giant at this value of c. Ours has a little more. With only {N} people,
+chance plays a large part, and a few lucky edges make a visible difference. What matters is that the
+share no longer shrinks as the network grows: a giant component is one that holds a fixed fraction of
+the network however large the network is."""), onEnter=at(1.5)),
+    Step("most", Markdown(f"""### c = 3: most of the network
+By c = 3 the giant holds {pct(3.0)}% of everyone, and the theory says {100 * theory_S(3.0):.0f}%. Of the
+{N - largest(3.0)[0]} people left outside, {loners(3.0)} know nobody at all; their thresholds simply
+haven't come up.
+
+The chart traces the share of the largest cluster as you scrolled, against the theoretical curve for
+an infinite network (dashed). The curve is flat at zero up to c = 1 and then rises steeply. A sudden
+change of this kind is what physicists call a phase transition, and the random graph is perhaps the
+simplest system that has one."""), Chart(transition_chart), onEnter=at(3.0)),
+    Step("why", Markdown("""### Why that share?
+A short argument gives the size of the giant. Call S the fraction of people in it. A person is
+outside the giant only if none of their friends is inside it, since if even one were, they would be in
+it too. Each of the other n − 1 people is their friend with probability p = c/(n − 1), and is then in
+the giant with probability S. So the chance of being outside is (1 − pS)^(n−1), which for large n is
+e^(−cS). That chance is also 1 − S, by definition, and so S = 1 − e^(−cS).
+
+The equation has no solution in closed form, but it is easy to solve by iteration. Start from a small
+guess for S, put it into the right-hand side, take the answer as the next guess, and repeat. On the
+chart each step goes up to the curve and across to the line, and the staircase settles where the two
+meet."""), Chart(cob_chart), Markdown(why_text),
+         onEnter=at(1.5, "Solving for S", then=lambda: run_cobweb())),
+    Step("only", Markdown(f"""### Only one giant
+Might there be two giant components, each holding a fixed share of the network? The argument against
+it is a matter of counting. Suppose there were two, of 0.4n people each. There are 0.16n² pairs of
+people with one in each, and each pair is joined with probability c/(n − 1), so the expected number of
+edges between the two is about 0.16cn. With c = 2 in a network of a million people that comes to
+{BIG_EDGES:,.0f}, and the chance that not one of them is present is e^(−{BIG_EDGES:,.0f}), a number we
+may safely call zero. A single edge between them would make them one component.
+
+So there is only ever one giant. The picture agrees: above about c = 1.5 the second-largest cluster
+(blue) stays small, {second(2.0)} people at c = 2."""), onEnter=at(2.0)),
+    Step("yours", Markdown("""### Your turn
+The slider sets c directly, and the sweep runs it from 0 to 4 so you can watch the whole thing again
+without scrolling. The full explainer,
+[The giant component](?app=explainers/networks/ch11-giant-component/manifest.json), also simulates
+networks of 100 and 3,000 people. There you can see the transition sharpen as the network grows (it is
+only perfectly sharp for an infinite network, which is a little hard to fit on the screen)."""),
+         cslider, sweep_btn, Markdown(transition_text), Chart(transition_chart), onEnter=at(2.0)),
+)
+
+stop_all()
+st["c"] = 0.0
+st["prev"] = 0.0
+st["seen"] = {}
+show(0.0)
+cslider.value = 0.0
+ui.layout(right=story, sizes={"right": 440})

@@ -548,23 +548,27 @@ async function loadApp(url: string) {
     }
   }
   let code = m.code ?? "";
-  if (m.script) {
+  const scripts = m.script == null ? [] : Array.isArray(m.script) ? m.script : [m.script];
+  const texts: { name: string; text: string }[] = [];
+  for (const script of scripts) {
     try {
-      const res = await fetch(new URL(m.script, base));
+      const res = await fetch(new URL(script, base));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      code = await res.text();
+      texts.push({ name: decodeURIComponent(new URL(script, base).pathname.split("/").slice(-2).join("/")), text: await res.text() });
     } catch (e) {
       appChrome.console("shown");
-      term.error(`Could not load the app's script ${m.script}: ${e}`);
-      if (/HTTP 500/.test(String(e)) && /\.py$/i.test(m.script))
+      term.error(`Could not load the app's script ${script}: ${e}`);
+      if (/HTTP 500/.test(String(e)) && /\.py$/i.test(script))
         term.note("The web server may be running .py files as programs instead of sending them. " +
           "Rename the script to .gy (e.g. main.gy) and update \"script\" in the manifest.");
       return;
     }
   }
+  if (texts.length) code = texts.map((t) => t.text).join("\n");
   // "Source": the files the app is built from
-  const scriptName = m.script ? decodeURIComponent(new URL(m.script, base).pathname.split("/").pop() || "main.gy") : "code.py";
-  appChrome.setSource([{ name: scriptName, text: code }, { name: base.pathname.split("/").pop() || "manifest.json", text: manifestText }],
+  const files = texts.length ? (texts.length === 1 ? [{ name: texts[0].name.split("/").pop()!, text: code }] : texts)
+    : [{ name: "code.py", text: code }];
+  appChrome.setSource([...files, { name: base.pathname.split("/").pop() || "manifest.json", text: manifestText }],
     m.source !== false);
   // the script sets the app up: not an undo step, and not in the history
   const ok = await request<boolean>((id) => ({ type: "run", id, code, quiet: true, cell: undefined }));

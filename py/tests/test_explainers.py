@@ -26,7 +26,9 @@ class App:
         self.s = Session(self.rec)
         self.s.rec = self.rec
         os.chdir(DATA)          # the bundled datasets open by name, as in the browser
-        code = (EXPL / name / "main.gy").read_text()
+        scripts = json.loads((EXPL / name / "manifest.json").read_text())["script"]
+        # a story lists the explainer it tells, then its own story.gy: run them in order, as the browser does
+        code = "\n".join((EXPL / name / f).read_text() for f in ([scripts] if isinstance(scripts, str) else scripts))
         assert self.s.run(code, interactive=False, filename="main.gy"), self.errors()
         assert not self.errors()
 

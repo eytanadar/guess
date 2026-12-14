@@ -343,6 +343,47 @@ class Tab(_Container):
         self._init_children(children)
 
 
+class Step(Tab):
+    """Step(title, *widgets, onEnter=None): one step of a Story, a stretch of
+    text (and controls) the reader scrolls through. onEnter() runs when the
+    step comes into view: set the graph up for what the step says."""
+    kind = "step"
+    _events = ("onEnter",)
+
+    def __init__(self, gui, title, *children, onEnter=None, vertical=True):
+        super().__init__(gui, title, *children, vertical=vertical)
+        self.onEnter = onEnter
+
+
+class Story(Tabs):
+    """Story(Step("Start", Markdown(...), onEnter=fn), Step(...), ...): a
+    scrollytelling column. The steps run down the panel with room between
+    them; as the reader scrolls, the step that reaches the middle becomes
+    the current one (the others fade), its onEnter() runs, then the Story's
+    onChange(title), as for Tabs. The graph beside it stays put and changes
+    with the story. .selected is the current step's title; setting it
+    scrolls there."""
+    kind = "story"
+
+    def __init__(self, gui, *steps, selected=None, onChange=None):
+        for t in steps:
+            if not isinstance(t, Step):
+                raise GuessError("Story takes Step(title, …) parts")
+        super().__init__(gui, *steps, selected=selected, onChange=onChange)
+
+    def _receive(self, name, value):
+        self._state["selected"] = value
+        step = next((t for t in self._children if t._state.get("title") == value), None)
+        enter, change = step and step.onEnter, self._handlers.get("onChange")
+
+        def run(v):
+            if enter:
+                call_flexibly(enter, ())
+            if change:
+                call_flexibly(change, (v,))
+        return run
+
+
 class Group(_Container):
     """Group(title, *widgets, collapsed=False): a titled box that can be folded."""
     kind = "group"
@@ -849,7 +890,7 @@ def install(session):
         make.__doc__ = cls.__doc__
         return make
 
-    for cls in (Panel, Label, Button, PlayButton, Slider, Checkbox, Dropdown, TextField, Markdown, Chart, View, Tabs, Tab, Group,
+    for cls in (Panel, Label, Button, PlayButton, Slider, Checkbox, Dropdown, TextField, Markdown, Chart, View, Tabs, Tab, Story, Step, Group,
                 Row, Column, MenuItem):
         session._bind(cls.__name__, ctor(cls), kind="command")
 

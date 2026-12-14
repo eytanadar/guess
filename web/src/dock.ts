@@ -463,6 +463,45 @@ export class Dock {
         show(String(p.selected ?? w.children?.[0]?.props.title ?? ""), false);
         break;
       }
+      case "story": {
+        // scrollytelling: the steps run down the panel; the one crossing the middle of the
+        // window is current (the rest fade) and Python hears about it, like a tab switch
+        el = document.createElement("div");
+        el.className = "w-story";
+        let current = "";
+        const mark = (title: string) => {
+          current = title;
+          for (const st of el.children) (st as HTMLElement).classList.toggle("current", (st as HTMLElement).dataset.title === title);
+        };
+        const watch = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            const title = (e.target as HTMLElement).dataset.title ?? "";
+            if (e.isIntersecting && title !== current) {
+              mark(title);
+              send("change", title);
+            }
+          }
+        }, { rootMargin: "-50% 0px -50% 0px" });       // a line across the middle of the window
+        for (const t of w.children ?? []) {
+          const step = this.widget(t);
+          step.dataset.title = String(t.props.title ?? "");
+          el.append(step);
+          watch.observe(step);
+        }
+        (el as any)._show = (title: string) => {
+          mark(title);
+          [...el.children].find((c) => (c as HTMLElement).dataset.title === title)
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+        mark(String(p.selected ?? w.children?.[0]?.props.title ?? ""));
+        break;
+      }
+      case "step": {
+        el = document.createElement("section");
+        el.className = p.vertical === false ? "w-step w-row" : "w-step w-column";
+        el.append(...(w.children ?? []).map((c) => this.widget(c)));
+        break;
+      }
       case "tab": {
         el = document.createElement("div");
         el.className = p.vertical === false ? "w-tab w-row" : "w-tab w-column";
@@ -505,7 +544,7 @@ export class Dock {
         this.widgetChart(id, el, v as ChartMsg | VegaMsg | { type: "error"; text: string } | null);
       } else if (kind === "group" && k === "title") {
         el.querySelector("summary")!.textContent = String(v);
-      } else if (kind === "tabs" && k === "selected" && v != null) {
+      } else if ((kind === "tabs" || kind === "story") && k === "selected" && v != null) {
         (el as any)._show?.(String(v), false);
       } else if (kind === "menuitem" && k === "text") {
         el.textContent = String(v);

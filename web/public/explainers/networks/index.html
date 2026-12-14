@@ -183,6 +183,11 @@ const CHAPTERS = [
   ]],
 ];
 
+// explainers that also come as a scrolling story (<id>-story: the same app, told step by step)
+const STORIES = {
+  "ch11-giant-component": "ch11-giant-component-story",
+  "ch12-small-world-model": "ch12-small-world-model-story",
+};
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const list = document.getElementById("list");
 for (const [num, title, items] of CHAPTERS) {
@@ -194,7 +199,9 @@ for (const [num, title, items] of CHAPTERS) {
     const li = document.createElement("li");
     const app = `../../index.html?app=explainers/networks/${id}/manifest.json`;
     const links = status === "planned" ? "" :
-      `<div class="links"><a href="${app}" target="_blank" rel="noopener">Open</a> · <a href="${id}/main.gy">Script</a></div>`;
+      `<div class="links"><a href="${app}" target="_blank" rel="noopener">Open</a>` +
+      (STORIES[id] ? ` · <a href="../../index.html?app=explainers/networks/${STORIES[id]}/manifest.json" target="_blank" rel="noopener">Read as a story</a>` : "") +
+      ` · <a href="${id}/main.gy">Script</a></div>`;
     li.innerHTML = `<div class="t"><span class="sec">§${esc(sec)}</span>${esc(name)}` +
       (status === "planned" ? `<span class="tag">planned</span>` : "") + `</div>` +
       `<div class="note">${esc(note)}</div>${links}`;

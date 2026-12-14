@@ -347,7 +347,8 @@ export interface AppManifest {
   /** files fetched into the session's folder before the script runs (relative to the manifest) */
   data?: string[];
   /** the script: a file (relative to the manifest) */
-  script?: string;
+  /** the app's code: a file, or several run one after another (a story told over another app's code) */
+  script?: string | string[];
   /** or the code itself */
   code?: string;
   /** false: no Source button (the files the app is built from) */

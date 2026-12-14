@@ -46,7 +46,7 @@ Commands can be called without parentheses when they take no arguments
 - [States and morphing](#states-and-morphing) (18)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (6)
 - [Charts](#charts) (12)
-- [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (27)
+- [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (29)
 - [Sessions and apps](#sessions-and-apps) (3)
 - [SQL](#sql) (1)
 - [Output formats: tables, summaries and counts in the console](#output-formats-tables-summaries-and-counts-in-the-console) (4)
@@ -7267,10 +7267,26 @@ Separator(): a line between menu or toolbar items.
 Slider(min, max, value=None, step=1, label="", onChange=None, onSlide=None).
 onChange fires on release, onSlide while dragging.
 
+### `Step(*a, **k)`
+
+Step(title, *widgets, onEnter=None): one step of a Story, a stretch of
+text (and controls) the reader scrolls through. onEnter() runs when the
+step comes into view: set the graph up for what the step says.
+
 ### `stopTimers(name=None)`
 
 stopTimers() stops all timers; stopTimers("sim") only the one
 started with name="sim" (every, after, everyPaced).
+
+### `Story(*a, **k)`
+
+Story(Step("Start", Markdown(...), onEnter=fn), Step(...), ...): a
+scrollytelling column. The steps run down the panel with room between
+them; as the reader scrolls, the step that reaches the middle becomes
+the current one (the others fade), its onEnter() runs, then the Story's
+onChange(title), as for Tabs. The graph beside it stays put and changes
+with the story. .selected is the current step's title; setting it
+scrolls there.
 
 ### `Tab(*a, **k)`
 

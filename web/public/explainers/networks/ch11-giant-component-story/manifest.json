@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The giant component, as a story",
+  "description": "Scroll through the birth of a giant component: 200 nodes, edges arriving as the mean degree rises, and why the giant takes the share it does.",
+  "console": "toggle",
+  "script": ["../ch11-giant-component/main.gy", "story.gy"]
+}

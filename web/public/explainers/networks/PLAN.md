@@ -20,6 +20,11 @@ See also *Rebuilding the documentation* in `docs/DEVELOPER.md`.
 
 Status: **planned** → **built** → **checked**.
 
+**Stories.** Some explainers also come as a scrolling story (`<id>-story/`: the
+explainer's `main.gy`, then a `story.gy` that tells it step by step with `Story` and
+`Step`). How to write one, and which explainers to convert next:
+[docs/SCROLLY_PLAN.md](../../../../docs/SCROLLY_PLAN.md).
+
 Conventions for every explainer (from review feedback):
 - Labels are readable: `constantLabelSize(size=14)`.
 - State changes are visible: bigger nodes and outlines (`strokewidth`), not just a colour change; bright fills with dark outlines read on both themes, while black fills look hollow on the dark one.

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The small-world model, as a story",
+  "description": "Scroll from a ring lattice to a random graph, one shortcut at a time, and watch distances collapse while clustering stays.",
+  "console": "toggle",
+  "script": ["../ch12-small-world-model/main.gy", "story.gy"]
+}
