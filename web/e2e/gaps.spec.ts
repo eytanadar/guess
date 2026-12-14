@@ -97,7 +97,7 @@ test("Markdown links to another app on the site", async ({ page }) => {
   await boot(page);
   await run(page, "ui.layout(right=Markdown('See [Milgram](?app=explainers/networks/ch04-milgram/manifest.json).'))");
   const a = page.locator(".w-markdown a", { hasText: "Milgram" });
-  await expect(a).toHaveAttribute("href", "?app=explainers/networks/ch04-milgram/manifest.json");
+  await expect(a).toHaveAttribute("href", /\/app\/\?app=explainers\/networks\/ch04-milgram\/manifest\.json$/);   // this page, not <base>
   await a.click();
   await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
   await expect(page).toHaveURL(/ch04-milgram/);

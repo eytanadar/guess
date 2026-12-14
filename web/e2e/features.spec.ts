@@ -539,7 +539,7 @@ test("Help menu: Manual, Cookbooks and GitHub open in a new tab", async ({ page,
   // the dev server serves docs/manual/build when the manual has been built
   if (existsSync(new URL("../../docs/manual/build/index.html", import.meta.url))) {
     await expect(manual).toHaveTitle("GUESS manual");
-    await expect(manual.locator("a", { hasText: "PDF" }).first()).toHaveAttribute("href", "GUESS-manual.pdf");
+    await expect(manual.locator(".formats a", { hasText: "PDF" }).first()).toHaveAttribute("href", "GUESS-manual.pdf");
     // the HTML manual links its other formats at the top
     await expect(manual.locator(".formats a[href='GUESS-manual.docx']")).toHaveCount(1);
   }
