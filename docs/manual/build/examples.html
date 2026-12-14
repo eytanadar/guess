@@ -6,7 +6,7 @@
 <title>Publishing GUESS graphs: examples</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
-/* The landing page's look (web/public/landing/index.html, docs/LANDING_DESIGN.md) for the
+/* The landing page's look (web/landing.html, docs/LANDING_DESIGN.md) for the
    manual, the cookbooks and their index pages: tokens, base rules and the header nav.
    Light first so EPUB readers that ignore media queries get a light page. */
 :root {
@@ -119,7 +119,7 @@ code, pre { font-family: var(--mono); font-size: var(--t-sm); }
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><nav aria-label="Main"><a class="brand" href="../landing/index.html"><img src="../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="../explainers/networks/index.html">Explainers</a></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html">Manual</a></li><li><a href="../manuals/examples.html" aria-current="page">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../">Open GUESS</a></nav></header>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../"><img src="../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="../explainers/networks/index.html">Explainers</a></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html">Manual</a></li><li><a href="../manuals/examples.html" aria-current="page">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../app/">Open GUESS</a></nav></header>
 <script>
   // the drop-down is a <details>; this adds closing on an outside click and on Esc
   for (const m of document.querySelectorAll(".top .menu")) {
@@ -138,10 +138,10 @@ a diagram in Markdown, or data for sigma.js. Or the whole app can go in your pag
 GUESS site with <code>?app=</code> and an app's manifest, and readers get its graph and controls, with the console hidden.
 In app mode GUESS saves nothing in the reader's browser, so an embedded copy never replaces their own work.
 This one is the <em>Airport Disruption</em> app that comes with GUESS: click an airport to close it.</p>
-<pre><code>&lt;iframe src="https://your.site/guess/index.html?app=apps/airports/manifest.json"
+<pre><code>&lt;iframe src="https://your.site/guess/app/?app=apps/airports/manifest.json"
         title="Airport disruption, in GUESS" width="100%" height="560"&gt;&lt;/iframe&gt;</code></pre>
-<iframe class="app" src="../index.html?app=apps/airports/manifest.json" title="Airport disruption, in GUESS" loading="lazy"></iframe>
-<p>For a graph of your own, use <code>index.html?load=mygraph.gdf&amp;app=1</code>, with the file beside
+<iframe class="app" src="../app/?app=apps/airports/manifest.json" title="Airport disruption, in GUESS" loading="lazy"></iframe>
+<p>For a graph of your own, use <code>app/?load=mygraph.gdf&amp;app=1</code>, with the file beside
 <code>index.html</code>. <a href="GUESS-manual.html#deploying-guess">Deploying GUESS</a> in the manual covers hosting it.</p></section>
 <section class="ex" id="web-page" aria-labelledby="h-web-page"><h2 id="h-web-page">A graph in your own web page</h2>
 <p class="meta"><a href="embed/">Full example</a> · <code>exportEmbed("graph.json")</code></p>

@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export const input = ".console-in .cm-content";
 
 /** Open the app and wait for the sample graph (or ?load target) to finish loading. */
-export async function boot(page: Page, path = "/") {
+export async function boot(page: Page, path = "/app/") {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(path);

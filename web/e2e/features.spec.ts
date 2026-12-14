@@ -70,7 +70,7 @@ test("work is autosaved and restored on reload", async ({ page }) => {
 test("app mode runs the bundled demo", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?load=examples/demo.guess&app=1");
+  await page.goto("/app/?load=examples/demo.guess&app=1");
   await expect(page.locator(".panel .w-slider")).toBeVisible({ timeout: 90_000 });
   await expect(page.locator("#console")).toBeHidden();
   await page.locator(".w-select select").selectOption("dept2");
@@ -2214,10 +2214,10 @@ test("cookbooks in Help: the list first, and ?cookbook= links", async ({ page })
   await page.locator("#side-help .help-book-bar select").selectOption("list");     // and back
   await expect(page.locator("#side-help [data-book=sna]")).toBeVisible();
   // a link straight to a recipe
-  await boot(page, "/?cookbook=sna&recipe=the-medici-power-from-position-intermediate");
+  await boot(page, "/app/?cookbook=sna&recipe=the-medici-power-from-position-intermediate");
   await expect(page.locator("#side-help iframe.help-book")).toHaveAttribute("src", /GUESS-for-sna\.html#the-medici-power-from-position-intermediate$/);
   await expect(page.frameLocator("#side-help iframe.help-book").locator(".guess-run").first()).toBeVisible();
-  await boot(page, "/?cookbook");
+  await boot(page, "/app/?cookbook");
   await expect(page.locator("#side-help [data-book=core]")).toBeVisible();
   expect(errors).toEqual([]);
 });

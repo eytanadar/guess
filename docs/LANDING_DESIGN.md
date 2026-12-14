@@ -1,6 +1,6 @@
 # DESIGN.md: GUESS landing page
 
-Direction for `web/public/landing/index.html`. It extends the app's own design
+Direction for `web/landing.html`. It extends the app's own design
 system (`web/src/style.css`), so the page looks like the product it describes.
 
 ## Aesthetic Point of View

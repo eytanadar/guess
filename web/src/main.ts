@@ -508,7 +508,7 @@ async function mountView(name: string, el: HTMLElement) {
 
 /** ?app=<manifest url>: fetch the manifest, its data and script, and run it. */
 async function loadApp(url: string) {
-  const base = new URL(url, location.href);
+  const base = new URL(url, document.baseURI);
   if (base.origin !== location.origin && !(await choose({
     title: "Run this app?",
     note: `It comes from ${base.origin} and runs its own code in this page (inside GUESS's sandbox, with your browser's limits).`,
@@ -2567,8 +2567,8 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
 // ---- gesture guide and one-time tips -------------------------------------------------
 $("#btn-gestures").addEventListener("click", () => void openSide("help", "gestures"));
 // the built manual is deployed next to the app (scripts/copy-manuals.mjs; the dev server serves it too)
-$("#btn-manual").addEventListener("click", () => window.open(new URL("manuals/GUESS-manual.html", location.href).href, "_blank", "noopener"));
-$("#btn-explainers").addEventListener("click", () => window.open(new URL("explainers/networks/index.html", location.href).href, "_blank", "noopener"));
+$("#btn-manual").addEventListener("click", () => window.open(new URL("manuals/GUESS-manual.html", document.baseURI).href, "_blank", "noopener"));
+$("#btn-explainers").addEventListener("click", () => window.open(new URL("explainers/networks/index.html", document.baseURI).href, "_blank", "noopener"));
 // Help → About GUESS
 $("#btn-about").addEventListener("click", () => {
   const dlg = $<HTMLDialogElement>("#about-dialog");
@@ -2586,7 +2586,7 @@ $("#about-copy").addEventListener("click", (ev) => {
     setTimeout(() => (b.textContent = "Copy version"), 1200);
   });
 });
-$("#btn-cookbooks").addEventListener("click", () => window.open(new URL("manuals/cookbooks/", location.href).href, "_blank", "noopener"));
+$("#btn-cookbooks").addEventListener("click", () => window.open(new URL("manuals/cookbooks/", document.baseURI).href, "_blank", "noopener"));
 $("#btn-github").addEventListener("click", () => window.open("https://github.com/eytanadar/guess", "_blank", "noopener"));
 const TIPS: Record<string, string> = {
   ring: "Tip: drag a node around the circle to reorder it; the others make room.",
@@ -3242,7 +3242,7 @@ async function openUrl(url: string) {
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-    const name = (new URL(url, location.href).pathname.split("/").pop() || "graph").replace(/[^\w.\-]/g, "_");
+    const name = (new URL(url, document.baseURI).pathname.split("/").pop() || "graph").replace(/[^\w.\-]/g, "_");
     await openFile(new File([await res.arrayBuffer()], name));
   } catch (e) {
     term.error(`Could not load ${url}: ${e}`);
@@ -3260,7 +3260,7 @@ async function main() {
   for (const [path, url] of Object.entries(datasetUrls)) {
     const name = path.split("/").pop()!.replace(/^README\.md$/, "datasets-README.md");
     if (url.startsWith("data:")) data[name] = await (await fetch(url)).text(); // tiny files Vite inlined
-    else lazy[name] = new URL(url, location.href).href;
+    else lazy[name] = new URL(url, document.baseURI).href;
   }
   send({ type: "init", files, data, lazy, interrupt: interruptBuf });
 }

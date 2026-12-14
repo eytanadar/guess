@@ -76,7 +76,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, colorScheme: "light" });
     await ctx.addInitScript(() => { try { localStorage.setItem("guess.theme", "auto"); } catch {} });
     page = await ctx.newPage();
-    await page.goto(`http://localhost:${PORT}/`);
+    await page.goto(`http://localhost:${PORT}/app/`);
     await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 180000 });
     await page.addStyleTag({ content: "#tip, #tipcard { display: none !important; }" });
     // the datasets are already in the app's file space (fetched on first use)

@@ -42,7 +42,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light", acceptDownloads: true });
   await ctx.addInitScript(() => { try { localStorage.setItem("guess.theme", "light"); } catch {} });
   const page = await ctx.newPage();
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`http://localhost:${PORT}/app/`);
   await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
   for (const [name, code] of Object.entries(FIGURES)) {
     const got = page.waitForEvent("download", { timeout: 120000 });

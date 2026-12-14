@@ -237,7 +237,7 @@ try {
     const ctx = await browser.newContext();
     await ctx.addInitScript(() => { try { localStorage.setItem("guess.theme", "auto"); } catch {} });
     const p = await ctx.newPage();
-    await p.goto(`http://localhost:${PORT}/`);
+    await p.goto(`http://localhost:${PORT}/app/`);
     await p.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
     await ctx.close();
   }
@@ -246,7 +246,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 });
     await ctx.addInitScript(() => { try { localStorage.setItem("guess.theme", "auto"); } catch {} });
     page = await ctx.newPage();
-    await page.goto(`http://localhost:${PORT}/`);
+    await page.goto(`http://localhost:${PORT}/app/`);
     await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
     // tooltips only where they are the point of the picture
     if (!["hover-edge", "output"].includes(name)) await page.addStyleTag({ content: "#tip { display: none !important; }" });

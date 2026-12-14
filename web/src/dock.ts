@@ -63,7 +63,7 @@ export function markdown(text: string): DocumentFragment {
         into.append(a);
       } else if ((m = /^\[([^\]]+)\]\((\?app=[\w./-]+)\)$/.exec(part))) {
         // another app on this site (an explainer linking to a related one): opens here
-        const a = document.createElement("a"); a.textContent = m[1]; a.href = m[2];
+        const a = document.createElement("a"); a.textContent = m[1]; a.href = new URL(m[2], location.href).href;   // this page, not <base>
         into.append(a);
       } else into.append(part);
     }

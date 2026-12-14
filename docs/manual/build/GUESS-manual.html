@@ -234,7 +234,7 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 </head>
 <body>
 <a class="skip" href="#title-block-header">Skip to content</a>
-<header class="top"><nav aria-label="Main"><a class="brand" href="../landing/index.html">GUESS</a><ul><li><a href="../explainers/networks/index.html">Explainers</a></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html" aria-current="page">Manual</a></li><li><a href="../manuals/examples.html">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../">Open GUESS</a></nav></header>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../">GUESS</a><ul><li><a href="../explainers/networks/index.html">Explainers</a></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html" aria-current="page">Manual</a></li><li><a href="../manuals/examples.html">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../app/">Open GUESS</a></nav></header>
 <script>
   // the drop-down is a <details>; this adds closing on an outside click and on Esc
   for (const m of document.querySelectorAll(".top .menu")) {
@@ -6705,8 +6705,8 @@ returning <code>False</code> stops it.</p>
 <p><code>exportApp</code> packages the current session with a script
 that builds its interface:</p>
 <div class="sourceCode" id="cb169"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb169-1"><a href="#cb169-1" aria-hidden="true" tabindex="-1"></a>exportApp(<span class="st">&quot;threshold.guess&quot;</span>, <span class="st">&quot;ui.py&quot;</span>)</span></code></pre></div>
-<p>Opening <code>index.html?load=threshold.guess&amp;app=1</code> (with
-the file on the same server) shows the graph and its panels without the
+<p>Opening <code>app/?load=threshold.guess&amp;app=1</code> (with the
+file on the same server) shows the graph and its panels without the
 console. <em>File → Share as viewer</em> does the same thing as a single
 link. This replaces the applets of 2006. For an app with an interface of
 its own, see the next section.</p>
@@ -6726,10 +6726,10 @@ cookbooks; their source is in <code>web/public/apps/</code>.</p>
 <span id="cb170-6"><a href="#cb170-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;data&quot;</span>: [<span class="st">&quot;brca1-intact.gdf&quot;</span>],</span>
 <span id="cb170-7"><a href="#cb170-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;script&quot;</span>: <span class="st">&quot;main.gy&quot;</span></span>
 <span id="cb170-8"><a href="#cb170-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
-<p>and <code>index.html?app=apps/interactome/manifest.json</code> runs
-it. <code>data</code> files (relative to the manifest) are copied into
-the session’s folder first, then the script runs; its setup isn’t an
-undo step. <code>console</code> is <code>&quot;hidden&quot;</code> (the default),
+<p>and <code>app/?app=apps/interactome/manifest.json</code> runs it.
+<code>data</code> files (relative to the manifest) are copied into the
+session’s folder first, then the script runs; its setup isn’t an undo
+step. <code>console</code> is <code>&quot;hidden&quot;</code> (the default),
 <code>&quot;toggle&quot;</code> (hidden, but
 Ctrl+<code>shows it) or</code>“shown”<code>;</code>theme<code>is</code>“light”<code>,</code>“dark”<code>or</code>“auto”<code>. Instead of</code>script<code>, short apps can give the code itself as</code>code<code>. If the script stops with an error, the console opens to show it. An app from another web site asks before it runs. The script is Gython; name it</code>.gy<code>rather than</code>.py<code>, since some web servers try to run</code>.py`
 files as programs instead of sending them.</p>
@@ -6889,25 +6889,26 @@ copy of the source:</p>
 <span id="cb175-3"><a href="#cb175-3" aria-hidden="true" tabindex="-1"></a>npm run bundle             <span class="co"># web/bundle/guess-web-&lt;version&gt;/ and .zip, .tar.gz</span></span>
 <span id="cb175-4"><a href="#cb175-4" aria-hidden="true" tabindex="-1"></a>npm run bundle <span class="op">--</span> <span class="op">--</span>offline   <span class="co"># the same, with the Python runtime included</span></span></code></pre></div>
 <p>Copy the contents of the <code>guess-web-&lt;version&gt;</code>
-folder (or unzip the archive) to the server. The site includes this
-manual under <code>manuals/</code>, which <em>Help → Manual</em> opens.
-A normal bundle loads the Python runtime from a CDN the first time it
-runs. An <code>--offline</code> bundle carries it (about 25 MB more), so
-it works with no internet access. The server must send two headers
-(<code>Cross-Origin-Opener-Policy</code> and
+folder (or unzip the archive) to the server. The front page is the GUESS
+home page; the app itself is under <code>app/</code>. The site includes
+this manual under <code>manuals/</code>, which <em>Help → Manual</em>
+opens. A normal bundle loads the Python runtime from a CDN the first
+time it runs. An <code>--offline</code> bundle carries it (about 25 MB
+more), so it works with no internet access. The server must send two
+headers (<code>Cross-Origin-Opener-Policy</code> and
 <code>Cross-Origin-Embedder-Policy</code>) for the <em>Stop</em> button
 to interrupt running code. The bundle includes a fallback for servers
 that can’t. <code>docs/DEPLOY.md</code> has ready-made settings for
 Apache, nginx, Caddy, Netlify and GitHub Pages.</p>
 <p>To open a graph straight away, link to
-<code>index.html?load=mygraph.gdf</code>, with the file next to
-<code>index.html</code>. Add <code>&amp;app=1</code> to hide the
-console.</p>
+<code>app/?load=mygraph.gdf</code>, with the file in the site’s top
+folder (addresses in the app resolve from there). Add
+<code>&amp;app=1</code> to hide the console.</p>
 <p>To open GUESS with a cookbook in Help, ready to run, link to
-<code>index.html?cookbook=sna</code> (the book’s name, as in
+<code>app/?cookbook=sna</code> (the book’s name, as in
 <code>GUESS-for-sna.html</code>); add <code>&amp;recipe=</code> and a
 recipe’s anchor from the book’s address to open it at that recipe.
-<code>index.html?cookbook</code> lists all the cookbooks.</p>
+<code>app/?cookbook</code> lists all the cookbooks.</p>
 <h2 id="working-with-an-ai-assistant">16.5 Working with an AI
 assistant</h2>
 <p>An AI assistant that speaks the Model Context Protocol (Claude

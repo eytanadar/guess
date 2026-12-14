@@ -4908,7 +4908,7 @@ interface:
 exportApp("threshold.guess", "ui.py")
 ```
 
-Opening `index.html?load=threshold.guess&app=1` (with the file on the same
+Opening `app/?load=threshold.guess&app=1` (with the file on the same
 server) shows the graph and its panels without the console. *File → Share
 as viewer* does the same thing as a single link. This replaces the applets
 of 2006. For an app with an interface of its own, see the next section.
@@ -4935,7 +4935,7 @@ its script:
 }
 ```
 
-and `index.html?app=apps/interactome/manifest.json` runs it. `data` files
+and `app/?app=apps/interactome/manifest.json` runs it. `data` files
 (relative to the manifest) are copied into the session's folder first,
 then the script runs; its setup isn't an undo step. `console` is
 `"hidden"` (the default), `"toggle"` (hidden, but Ctrl+` shows it) or
@@ -5105,7 +5105,8 @@ npm run bundle -- --offline   # the same, with the Python runtime included
 ```
 
 Copy the contents of the `guess-web-<version>` folder (or unzip the archive)
-to the server. The site includes this manual under `manuals/`, which
+to the server. The front page is the GUESS home page; the app itself is under
+`app/`. The site includes this manual under `manuals/`, which
 *Help → Manual* opens. A normal bundle loads the Python runtime from a CDN the
 first time it runs. An `--offline` bundle carries it (about 25 MB more), so it
 works with no internet access. The server must send two
@@ -5114,13 +5115,13 @@ the *Stop* button to interrupt running code. The bundle includes a fallback
 for servers that can't. `docs/DEPLOY.md` has ready-made settings for Apache,
 nginx, Caddy, Netlify and GitHub Pages.
 
-To open a graph straight away, link to `index.html?load=mygraph.gdf`, with the
-file next to `index.html`. Add `&app=1` to hide the console.
+To open a graph straight away, link to `app/?load=mygraph.gdf`, with the
+file in the site's top folder (addresses in the app resolve from there). Add `&app=1` to hide the console.
 
 To open GUESS with a cookbook in Help, ready to run, link to
-`index.html?cookbook=sna` (the book's name, as in `GUESS-for-sna.html`); add
+`app/?cookbook=sna` (the book's name, as in `GUESS-for-sna.html`); add
 `&recipe=` and a recipe's anchor from the book's address to open it at that
-recipe. `index.html?cookbook` lists all the cookbooks.
+recipe. `app/?cookbook` lists all the cookbooks.
 
 ## 16.5 Working with an AI assistant
 

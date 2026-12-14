@@ -397,7 +397,7 @@ async function record(scenes) {
   page = await ctx.newPage();
   const t0 = Date.now();
   // warm up first: Vite may reload the page once after pre-bundling dependencies
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`http://localhost:${PORT}/app/`);
   await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
   await sleep(1500);
   await page.reload();

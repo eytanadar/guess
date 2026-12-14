@@ -15,7 +15,7 @@ const COOKBOOKS = "manuals/cookbooks/";
 let recipeIndex: Promise<RecipeIndex> | null = null;
 /** The cookbooks' recipes, fetched once; none if the cookbooks aren't deployed. */
 export function loadRecipes(): Promise<RecipeIndex> {
-  recipeIndex ??= fetch(new URL(COOKBOOKS + "recipes.json", location.href))
+  recipeIndex ??= fetch(new URL(COOKBOOKS + "recipes.json", document.baseURI))
     .then((r) => (r.ok ? r.json() : { books: [], recipes: [] }))
     .catch(() => ({ books: [], recipes: [] }));
   return recipeIndex;
@@ -23,7 +23,7 @@ export function loadRecipes(): Promise<RecipeIndex> {
 
 /** A book's page, or a recipe's place in it. */
 export function bookUrl(book: string, anchor = ""): string {
-  return new URL(`${COOKBOOKS}GUESS-for-${book}.html${anchor ? "#" + anchor : ""}`, location.href).href;
+  return new URL(`${COOKBOOKS}GUESS-for-${book}.html${anchor ? "#" + anchor : ""}`, document.baseURI).href;
 }
 export const recipeUrl = (r: Recipe) => bookUrl(r.book, r.id);
 

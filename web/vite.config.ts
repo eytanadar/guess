@@ -1,5 +1,5 @@
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { extname, join, normalize, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { comparisonHtml, comparisonSource } from "./scripts/copy-manuals.mjs";
 
@@ -128,6 +128,38 @@ const isolation = {
 const now = new Date();
 const BUILD = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
 
+// The site's front page is the landing page (landing.html); the app lives at app/.
+// The app's page gets <base href="../">, so every relative address in it (assets,
+// apps/, examples/, manuals/) still resolves against the site root.
+const LANDING = join(import.meta.dirname, "landing.html");
+const layout = (): Plugin => {
+  let outDir = "dist";
+  return {
+    name: "guess-layout",
+    configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+    transformIndexHtml: (html) => html.replace("<head>", '<head>\n    <base href="../" />'),
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const [path, query = ""] = (req.url ?? "/").split(/\?(.*)/s);
+        if (path === "/app") { res.statusCode = 301; res.setHeader("Location", "/app/" + (query && "?" + query)); return res.end(); }
+        if (path === "/app/" || path === "/app/index.html") { req.url = "/index.html" + (query && "?" + query); return next(); }
+        if (path === "/" || path === "/index.html") {
+          res.setHeader("Content-Type", TYPES[".html"]);
+          return res.end(readFileSync(LANDING));
+        }
+        next();
+      });
+    },
+    closeBundle() {
+      const dist = outDir;
+      if (!existsSync(join(dist, "index.html"))) return;
+      mkdirSync(join(dist, "app"), { recursive: true });
+      renameSync(join(dist, "index.html"), join(dist, "app", "index.html"));
+      copyFileSync(LANDING, join(dist, "index.html"));
+    },
+  };
+};
+
 export default defineConfig({
   define: { __GUESS_BUILD__: JSON.stringify(BUILD) },
   // relative asset paths so the build works from any sub-path (e.g. GitHub Pages)
@@ -135,5 +167,5 @@ export default defineConfig({
   server: { headers: isolation, fs: { allow: [".."] } },
   preview: { headers: isolation },
   worker: { format: "es" },
-  plugins: [manuals(), llmProxy()],
+  plugins: [layout(), manuals(), llmProxy()],
 });

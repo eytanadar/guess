@@ -1,4 +1,4 @@
-/* The landing page's look (web/public/landing/index.html, docs/LANDING_DESIGN.md) for the
+/* The landing page's look (web/landing.html, docs/LANDING_DESIGN.md) for the
    manual, the cookbooks and their index pages: tokens, base rules and the header nav.
    Light first so EPUB readers that ignore media queries get a light page. */
 :root {

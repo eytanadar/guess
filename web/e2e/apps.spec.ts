@@ -5,7 +5,7 @@ const ready = (page: import("@playwright/test").Page) =>
   page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
 
 test("an app from ?app= arranges the window and its controls work", async ({ page }) => {
-  await page.goto("/?app=apps/interactome/manifest.json");
+  await page.goto("/app/?app=apps/interactome/manifest.json");
   await ready(page);
   await expect(page).toHaveTitle("Interactome Explorer");
   await expect(page.locator(".brand")).toContainText("Interactome Explorer");
@@ -37,7 +37,7 @@ test("an app from ?app= arranges the window and its controls work", async ({ pag
 });
 
 test("an app shows the code that built it", async ({ page }) => {
-  await page.goto("/?app=apps/outbreak/manifest.json");
+  await page.goto("/app/?app=apps/outbreak/manifest.json");
   await ready(page);
   await page.locator("#app-source").click();
   const dlg = page.locator(".source-dialog");
@@ -57,7 +57,7 @@ test("an app shows the code that built it", async ({ page }) => {
 
 test("an app's script error shows the console", async ({ page }) => {
   await page.route("**/apps/broken/manifest.json", (r) => r.fulfill({ json: { name: "Broken", code: "makeFromGDF('karate.gdf')\nui.title('Broken')\nnosuch()" } }));
-  await page.goto("/?app=apps/broken/manifest.json");
+  await page.goto("/app/?app=apps/broken/manifest.json");
   await ready(page);
   await expect(page.locator("#console")).toBeVisible();
   await expect(page.locator("#console .error").last()).toContainText("nosuch");

@@ -78,9 +78,9 @@ def nav(root, here, skip="#main", icon=True):
                     for key, label, href in links)
     return (f'<a class="skip" href="{skip}">Skip to content</a>\n'
             f'<header class="top"><nav aria-label="Main">'
-            f'<a class="brand" href="{root}landing/index.html">'
+            f'<a class="brand" href="{root}">'
             + (f'<img src="{root}favicon.svg" alt="" width="28" height="28">' if icon else "") + 'GUESS</a>'
-            f'<ul>{items}</ul><a class="btn" href="{root}">Open GUESS</a></nav></header>\n' + MENU_SCRIPT)
+            f'<ul>{items}</ul><a class="btn" href="{root}app/">Open GUESS</a></nav></header>\n' + MENU_SCRIPT)
 
 
 def nav_file(root, here, formats=(), name=None):
@@ -234,10 +234,10 @@ def write_examples():
 GUESS site with <code>?app=</code> and an app's manifest, and readers get its graph and controls, with the console hidden.
 In app mode GUESS saves nothing in the reader's browser, so an embedded copy never replaces their own work.
 This one is the <em>Airport Disruption</em> app that comes with GUESS: click an airport to close it.</p>
-<pre><code>&lt;iframe src="https://your.site/guess/index.html?app=apps/airports/manifest.json"
+<pre><code>&lt;iframe src="https://your.site/guess/app/?app=apps/airports/manifest.json"
         title="Airport disruption, in GUESS" width="100%" height="560"&gt;&lt;/iframe&gt;</code></pre>
-<iframe class="app" src="../index.html?app=apps/airports/manifest.json" title="Airport disruption, in GUESS" loading="lazy"></iframe>
-<p>For a graph of your own, use <code>index.html?load=mygraph.gdf&amp;app=1</code>, with the file beside
+<iframe class="app" src="../app/?app=apps/airports/manifest.json" title="Airport disruption, in GUESS" loading="lazy"></iframe>
+<p>For a graph of your own, use <code>app/?load=mygraph.gdf&amp;app=1</code>, with the file beside
 <code>index.html</code>. <a href="GUESS-manual.html#deploying-guess">Deploying GUESS</a> in the manual covers hosting it.</p>""")
     ex = [app] + ex
     opts = "".join(f'<option value="{i}">{t}</option>' for i, t, _ in ex)

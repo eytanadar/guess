@@ -9,7 +9,7 @@ for (const name of NAMES) {
   test(`explainer ${name} opens without errors`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`/?app=explainers/networks/${name}/manifest.json`);
+    await page.goto(`/app/?app=explainers/networks/${name}/manifest.json`);
     await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
     await expect(page.locator("#dock-right .w-markdown").first()).toBeVisible({ timeout: 30000 });
     await page.waitForTimeout(1500);
@@ -34,7 +34,7 @@ for (const name of STORIES) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`/?app=explainers/networks/${name}/manifest.json`);
+    await page.goto(`/app/?app=explainers/networks/${name}/manifest.json`);
     await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
     const steps = page.locator("#dock-right .w-step");
     await expect(steps.first()).toBeVisible({ timeout: 30000 });

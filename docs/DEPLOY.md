@@ -19,7 +19,9 @@ and the build date, e.g. `2.0.20261213`):
 
 ```
 guess-web-<version>[-offline]/          ← upload the contents of this folder
-  index.html, assets/, coi-serviceworker.js, examples/
+  index.html                            the GUESS home page (web/landing.html)
+  app/index.html                        the app (addresses in it resolve from the top folder)
+  assets/, coi-serviceworker.js, examples/, explainers/, landing/img/
   manuals/                              the manual (index, HTML, PDF, EPUB, Word): Help → Manual
     cookbooks/                          the cookbooks and their data: Help → Cookbooks
     comparison/                         GUESS beside networkx, igraph, tidygraph, Cypher and Gremlin
@@ -85,30 +87,34 @@ The server must send `application/wasm` for `.wasm` and a JavaScript type for
 ### Caching
 
 `assets/` file names contain content hashes and `pyodide/` files are
-versioned, so both can be cached for a long time. Don't cache `index.html`
-aggressively, so new releases are picked up.
+versioned, so both can be cached for a long time. Don't cache `index.html` or
+`app/index.html` aggressively, so new releases are picked up.
 
 ## Check a deployment
 
-Open the site and wait for "loaded 402 nodes" in the console, then run
+Open `app/` on the site and wait for "loaded 402 nodes" in the console, then run
 `graphStats()`. In DevTools' console, `crossOriginIsolated` should be `true`
 (after the one-time reload when relying on the service worker). For a quick
 local test of a bundle:
 
 ```sh
 cd web/bundle && python3 -m http.server 8000
-# open http://localhost:8000/guess-web-2.0.20261213/
+# open http://localhost:8000/guess-web-2.0.20261213/app/
 ```
 
 ## Opening data and apps by URL
 
+The app is at `app/`. Old links to the top folder with a query (`?app=`,
+`?load=`) or share data in the hash are forwarded there by the home page.
+
+
 - `?load=<url>` opens a graph (`.gdf`, `.gexf`, `.graphml`, `.net`, `.dl`,
   `.csv`), a session (`.guess`) or runs a `.py` script on startup. The URL may
-  be relative to the site (put files next to `index.html`) or on another
+  be relative to the site (put files in the site's top folder, beside `app/`) or on another
   server that allows CORS.
 - `&app=1` hides the console and editing tools, for published "apps": build
   one with `exportApp("app.guess", "ui.py")` and link to
-  `index.html?load=app.guess&app=1` (example: `examples/demo.guess`).
+  `app/?load=app.guess&app=1` (example: `examples/demo.guess`).
 
 ## GitHub Pages (CI)
 
