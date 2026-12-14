@@ -39,7 +39,8 @@
         {
           "hoverNode": "v128"
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "gython",
@@ -61,10 +62,14 @@
           "at": 4
         },
         {
-          "run": "v4 - v5"
+          "run": "v4 - v5",
+          "quiet": true
         },
         {
           "focus": "output"
+        },
+        {
+          "wait": 1000
         },
         {
           "hoverOutput": "–"
@@ -75,7 +80,8 @@
         {
           "run": "center()"
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "namespace",
@@ -101,7 +107,8 @@
           "at": 4
         },
         {
-          "run": "Valjean - Javert"
+          "run": "Valjean - Javert",
+          "quiet": true
         },
         {
           "hoverOutput": "–"
@@ -113,10 +120,14 @@
           "at": 5
         },
         {
-          "run": "highest(weight, 3)"
+          "run": "highest(weight, 3)",
+          "quiet": true
         },
         {
           "focus": "output"
+        },
+        {
+          "wait": 1000
         },
         {
           "hoverText": [
@@ -136,7 +147,8 @@
         {
           "wait": 1000
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "queries",
@@ -178,6 +190,61 @@
         {
           "wait": 900
         }
+      ],
+      "pause": 450
+    },
+    {
+      "id": "live-values",
+      "narration": "Values in the last command are live. Clicking the number in a filter opens a slider, and the graph follows as it moves. The command is rewritten as you drag, so the console always says what is on the screen.",
+      "actions": [
+        {
+          "run": "showOnly(degree > 3)"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "at": 2
+        },
+        {
+          "click": ".console-out .cell.live .live-val >> text=\"3\""
+        },
+        {
+          "wait": 600
+        },
+        {
+          "slide": [
+            ".live-pop input[type=range]",
+            0.45
+          ],
+          "ms": 2600
+        },
+        {
+          "wait": 900
+        },
+        {
+          "at": 3
+        },
+        {
+          "slide": [
+            ".live-pop input[type=range]",
+            0.08
+          ],
+          "ms": 2200
+        },
+        {
+          "wait": 1200
+        },
+        {
+          "key": "Escape"
+        },
+        {
+          "run": "showAll()",
+          "visible": false
+        },
+        {
+          "wait": 300
+        }
       ]
     },
     {
@@ -185,7 +252,8 @@
       "narration": "The interpreter is tied to the visualization. Passing the mouse over a result highlights the matching nodes. Results can also be shown in different ways. Grouping by department and piping it into a table gives one row per group, and hovering a row highlights its people.",
       "actions": [
         {
-          "run": "dept == \"dept3\""
+          "run": "dept == \"dept3\"",
+          "quiet": true
         },
         {
           "at": 2
@@ -215,6 +283,9 @@
           "focus": "output"
         },
         {
+          "wait": 1000
+        },
+        {
           "hoverText": [
             ".cell .out-tbl tr",
             "dept2"
@@ -232,7 +303,8 @@
         {
           "wait": 1000
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "menus",
@@ -253,7 +325,8 @@
         {
           "wait": 1500
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "layout-analysis",
@@ -290,6 +363,9 @@
           "focus": "output"
         },
         {
+          "wait": 1000
+        },
+        {
           "hoverText": [
             ".cell .out-tbl tr",
             "v"
@@ -298,11 +374,12 @@
         {
           "wait": 1200
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "both-ways",
-      "narration": "The connection runs both ways. Pointing at a node in the graph marks every line of output that mentions it. Earlier code stays live too: pointing at an old query highlights what it matches today, and pointing at a field previews colouring by it, without changing anything. Pointing at a cell's number shows everything that cell changed. Groups can be drawn as shapes as well: one line outlines every large community with its own hull.",
+      "narration": "The connection runs both ways. Pointing at a node in the graph marks every line of output that mentions it. With hover lines on, a line joins each mention to its node. Earlier code stays live too: pointing at an old query highlights what it matches today, and pointing at a field previews colouring by it, without changing anything. Pointing at a cell's number shows everything that cell changed. Groups can be drawn as shapes as well: one line outlines every large community with its own hull.",
       "actions": [
         {
           "at": 2
@@ -315,6 +392,27 @@
         },
         {
           "at": 3
+        },
+        {
+          "menu": [
+            "View",
+            "#btn-tethers"
+          ]
+        },
+        {
+          "hoverNode": "v73"
+        },
+        {
+          "wait": 2500
+        },
+        {
+          "at": 4
+        },
+        {
+          "menu": [
+            "View",
+            "#btn-tethers"
+          ]
         },
         {
           "hoverText": [
@@ -335,7 +433,7 @@
           "wait": 2000
         },
         {
-          "at": 4
+          "at": 5
         },
         {
           "hoverText": [
@@ -347,7 +445,7 @@
           "wait": 1800
         },
         {
-          "at": 5
+          "at": 6
         },
         {
           "run": "encircleBy(louvain_class, \"hull\", smallest=20);"
@@ -355,7 +453,8 @@
         {
           "wait": 2200
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "lens",
@@ -385,7 +484,8 @@
         {
           "wait": 300
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "states",
@@ -395,7 +495,8 @@
           "run": "removeConvexHulls()"
         },
         {
-          "run": "saveState(\"before\")"
+          "run": "saveState(\"before\")",
+          "quiet": true
         },
         {
           "run": "circleLayout()"
@@ -409,7 +510,8 @@
         {
           "wait": 2200
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "edges",
@@ -477,7 +579,8 @@
         {
           "wait": 600
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "panels",
@@ -528,7 +631,8 @@
             "#btn-filter"
           ]
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "widgets",
@@ -565,7 +669,8 @@
         {
           "wait": 600
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "charts",
@@ -589,7 +694,8 @@
         {
           "wait": 1400
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "help",
@@ -599,7 +705,10 @@
           "at": 2
         },
         {
-          "key": "ControlOrMeta+k"
+          "click": "#search"
+        },
+        {
+          "wait": 400
         },
         {
           "at": 3
@@ -631,7 +740,8 @@
         {
           "key": "F1"
         }
-      ]
+      ],
+      "pause": 450
     },
     {
       "id": "share",
@@ -657,11 +767,14 @@
         {
           "wait": 2500
         }
-      ]
+      ],
+      "pause": 450
     }
   ],
   "zoomTyping": true,
   "storage": {
-    "guess.tips": "[\"box\", \"ring\", \"scatter\"]"
+    "guess.tips": "[\"box\", \"ring\", \"scatter\"]",
+    "guess.codeSize": "16",
+    "guess.typingHelp": "0"
   }
 }

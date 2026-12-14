@@ -91,8 +91,11 @@ top = sortBy(trophic)[-1]
 needs = ancestors(top)
 needs.color = orange
 top.color = red
+g.edges.color = "90,90,90,60"           # light edges, so the colours show
 len(needs), len(g.nodes)
 ```
+
+![Everything the top predator (red) depends on (orange)](img/eco-depends.png)
 
 **How it works.** Following edges backwards from a predator, `ancestors`
 gives everything upstream: its food, its food's food, down to the
@@ -117,6 +120,8 @@ hurt most.
 makeNicheModel(40, 0.12, seed=1)
 r = extinctions(["random", "degree", "least", "basal"])
 ```
+
+![Species surviving as species are removed, in four orders](img/app-eco-extinctions.png)
 
 **How it works.** `extinctions()` removes species one by one (*primary*
 extinctions), and any species left with nothing to eat dies out too
@@ -167,7 +172,10 @@ for n in g.nodes:
     n.cascade = gone - 1
 for n in sortBy(cascade)[-5:]: print(n.name, n.cascade, n.degree)
 resize(cascade, 6, 30)
+g.edges.color = "90,90,90,60"           # light edges, so the sizes show
 ```
+
+![Species sized by how many others die out without them](img/eco-keystone.png)
 
 **How it works.** A *keystone* is a species whose loss causes losses out of
 proportion to its abundance or links. This recipe removes each species in
@@ -192,7 +200,11 @@ trophicLevels()
 louvainClusters()
 colorize(louvain_class)
 scatterLayout(niche, trophic)
+g.nodes.size = 14                       # big enough to see the colours
+g.edges.color = "90,90,90,40"
 ```
+
+![Four compartments, each a stretch of the niche axis](img/eco-compartments.png)
 
 **How it works.** Food webs are often *compartmentalised*: groups of
 species that interact mostly among themselves, such as a soil web and a
@@ -217,6 +229,7 @@ interacting with subsets of the generalists' partners.
 
 ```python
 import random
+newGraph("pollination")                   # start from an empty graph
 addNodeField("kind", VARCHAR, None)
 rng = random.Random(4)
 plants = [addNode(f"plant{i}") for i in range(15)]
@@ -296,6 +309,7 @@ standard descriptors that papers report and compare across studies.
 
 ```python
 import random
+newGraph("pollination")                   # start from an empty graph
 addNodeField("kind", VARCHAR, None)
 addEdgeField("weight", DOUBLE, 1.0)                       # visits
 rng = random.Random(4)
@@ -314,7 +328,10 @@ bipartiteLayout(kind)
 stats = twoModeStats(kind, rows="plant", weight=weight)
 twoModeCentrality(kind, "betweenness")
 resize(bi_betweenness)
+g.edges.color = "90,90,90,50"           # light edges, so the sizes show
 ```
+
+![Plants (below) and pollinators (above), sized by two-mode betweenness](img/eco-pollination.png)
 
 **How it works.** The web is the model from the recipe before, with a visit
 count on each link that grows with the plant's abundance.
@@ -353,6 +370,7 @@ plants and the pollinators that mostly visit them.
 
 ```python
 import random
+newGraph("pollination")                   # start from an empty graph
 addNodeField("kind", VARCHAR, None)
 addEdgeField("weight", DOUBLE, 1.0)
 rng = random.Random(4)

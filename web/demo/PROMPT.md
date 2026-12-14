@@ -79,7 +79,7 @@ modifiers shown):
 | `{"run": "code"}` | types the code into the console and runs it (multi-line code is pasted); waits until it finishes |
 | `{"wait": ms}` | pause |
 | `{"at": 3}` | waits until sentence 3 of the scene's narration starts. Put one before the actions each sentence describes, so the screen never runs ahead of the voice (above all before switching to another graph) |
-| `{"focus": "output"}` / `{"focus": "css selector"}` / `{"focus": null}` | zooms smoothly onto the last console cell (or an element) while the narration explains it, and back out. Typed `run` code is zoomed onto automatically (`"zoomTyping": false` in the script turns that off) |
+| `{"focus": "output"}` / `{"focus": "css selector"}` / `{"focus": null}` | zooms smoothly onto the last console cell (or an element) while the narration explains it; follow it with a `wait` to give time to read. Typed `run` code is zoomed onto while it is typed, and the view zooms all the way out before it runs (`"zoomTyping": false` turns that off). A run marked `"quiet": true` (or piped `>> table`) only prints, so it runs zoomed in and the view moves to its output. After zooming out the full view holds at least `"zoomGap"` ms (3000); a zoom-in asked for sooner is skipped. Every other action, hovers included, happens zoomed out, so what it lights up in the graph is seen |
 | `{"title": "text", "subtitle": "text"}` / `{"title": ""}` | full-screen title card on / off |
 | `{"caption": "text"}` / `{"caption": ""}` | a caption strip at the bottom on / off |
 | `{"menu": ["View", "#btn-table"]}` | opens a menu and chooses an item (by element id or visible name); add `"close": true` to only point at it and close the menu |

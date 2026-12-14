@@ -163,18 +163,23 @@ async function moveTo(x, y, ms = 450) {
  *  "console" = the input), or back out with null. The overlays sit outside <body>,
  *  so the cursor and captions are not scaled. */
 let zoomed = false;
+// after zooming out, the full view holds at least this long (ms) so it registers; a zoom-in
+// asked for sooner is skipped and the action happens at full view (typing included)
+const ZOOM_GAP = script.zoomGap ?? 3000;
+let outSince = -Infinity;
 async function focus(target, max = 1.8) {
   if (!target && !zoomed) return;
+  if (target && !zoomed && Date.now() - outSince < ZOOM_GAP) return;
   await page.evaluate(([target, max]) => {
     const b = document.body, W = innerWidth, H = innerHeight;
     const cur = JSON.parse(b.dataset.zoom || "[0,0,1]");
     b.style.transformOrigin = "0 0";
-    b.style.transition = "transform .7s cubic-bezier(.4,0,.2,1)";
+    b.style.transition = "transform .45s cubic-bezier(.4,0,.2,1)";
     if (!target) {
       b.style.transform = "translate(0px, 0px) scale(1)";
       delete b.dataset.zoom;
       // drop the transform once settled: it would make fixed-position popups relative to body
-      setTimeout(() => { if (!b.dataset.zoom) b.style.transform = ""; }, 750);
+      setTimeout(() => { if (!b.dataset.zoom) b.style.transform = ""; }, 500);
       return;
     }
     const sel = target === "output" ? ".console-out .cell" : target === "console" ? ".console-in" : target;
@@ -198,7 +203,8 @@ async function focus(target, max = 1.8) {
     b.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
   }, [target, max]);
   zoomed = !!target;
-  await sleep(750);
+  await sleep(500);
+  if (!target) outSince = Date.now();
 }
 
 async function moveToEl(locator) {
@@ -241,24 +247,25 @@ const otherGroupXY = (name) => page.evaluate((name) => {
   return [c.left + c.width / 2 + (cx - v[0]) * v[2], c.top + c.height / 2 + (cy - v[1]) * v[2]];
 }, name);
 
-async function runCode(code, visible = true, stayZoomed = false) {
+async function runCode(code, visible = true, quiet = false) {
   const cells = page.locator(".cell");
   const before = await cells.count();
   const editor = page.locator(".console-in .cm-content");
   const typed = visible && !code.includes("\n") && code.length < 90;
-  // zoom onto the console while code is typed, and back out on Shift+Enter to show what it did
-  const zoom = typed && script.zoomTyping !== false;
-  if (zoom) await focus("console");
+  // zoom onto the console while code is typed, then all the way out before it runs, so what it does is seen whole;
+  // quiet code (it only prints, e.g. a table) runs zoomed in and the view moves to its output instead
+  if (typed && script.zoomTyping !== false) await focus("console");
   await clickEl(editor);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");
   if (typed) await page.keyboard.type(code, { delay: 28 });
   else await editor.fill(code);
   await sleep(250);
+  if (!quiet) await focus(null);
   await page.keyboard.press("Shift+Enter");
-  if (zoom && !stayZoomed) focus(null);
   await cells.nth(before).waitFor();
   await page.waitForFunction((n) => !document.querySelectorAll(".cell")[n]?.classList.contains("running"), before, { timeout: 120000 });
+  if (quiet && zoomed) await focus("output");
 }
 
 async function drag(from, to, { alt = false, ms = 1100 } = {}) {
@@ -271,22 +278,13 @@ async function drag(from, to, { alt = false, ms = 1100 } = {}) {
   if (alt) await page.keyboard.up("Alt");
 }
 
-const inView = (a) => (a.hoverOutput !== undefined
-  ? page.locator(".cell .obj, .cell .grp", { hasText: a.hoverOutput }).last()
-  : page.locator(a.hoverText[0], { hasText: a.hoverText[1] }).last()
-).evaluate((el) => {
-  const r = el.getBoundingClientRect();
-  return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-}).catch(() => false);
-
 /** The action vocabulary script.json uses (see demo/README.md). */
-async function act(a, next) {
+async function act(a) {
   if (a.focus !== undefined) return focus(a.focus, a.scale);
-  // stay zoomed straight into the next typed line, or to point at console text that is in view
-  const keep = ["run", "wait", "caption", "title", "typeKeys", "key"].some((k) => a[k] !== undefined)
-    || ((a.hoverOutput !== undefined || a.hoverText !== undefined) && await inView(a));
+  // everything but waiting and typing happens zoomed out: pointing at output shows what it lights up in the graph
+  const keep = ["run", "wait", "caption", "title", "typeKeys", "key"].some((k) => a[k] !== undefined);
   if (!keep) await focus(null);
-  if (a.run !== undefined) return runCode(a.run, a.visible !== false, !!next?.focus || (next?.run !== undefined && next.visible !== false));
+  if (a.run !== undefined) return runCode(a.run, a.visible !== false, a.quiet ?? />>\s*table/.test(a.run));
   if (a.wait !== undefined) return sleep(a.wait);
   // start from an empty console: drop the welcome and earlier cells (display only; nothing is undone)
   // { css: "..." }: extra page styles for this recording, e.g. hiding hover buttons that cover the code
@@ -412,7 +410,7 @@ async function record(scenes) {
     const minEnd = Date.now() + sc.audio.dur * 1000 + (sc.pause ?? 600);
     console.log(`  scene ${sc.id} (${sc.audio.dur.toFixed(1)}s)`);
     const sceneT0 = Date.now(), acts = sc.actions ?? [];
-    for (const [i, a] of acts.entries()) {
+    for (const a of acts) {
       // { at: n }: wait for sentence n (from 1) of the narration, so the screen keeps pace with the voice
       if (a.at !== undefined) {
         const t = sc.audio.starts?.[a.at - 1];
@@ -422,7 +420,7 @@ async function record(scenes) {
         continue;
       }
       try {
-        await act(a, acts[i + 1]);
+        await act(a);
       } catch (e) {
         const shot = join(outDir, `failed-${sc.id}.png`);
         await page.screenshot({ path: shot });

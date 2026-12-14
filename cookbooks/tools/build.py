@@ -83,8 +83,12 @@ def build(vol, fmts, force=False):
         if not force and out.exists() and out.stat().st_mtime >= changed:
             continue
         extra = font_args() if fmt == "pdf" else []
+        args = list(FORMATS[fmt])
+        if fmt == "html":   # this book's own header: its PDF and EPUB
+            i = args.index("--include-before-body") + 1
+            args[i] = nav_file("../../", "cookbooks", [("PDF", f"GUESS-for-{vol}.pdf"), ("EPUB", f"GUESS-for-{vol}.epub")], name=f"cookbook-{vol}")
         cmd = ["pandoc", str(src), "-o", str(out), "--resource-path", f"{BOOKS / vol}:{ROOT}",
-               *COMMON, *FORMATS[fmt], *extra]
+               *COMMON, *args, *extra]
         print(f"  {out.relative_to(ROOT)}")
         subprocess.run(cmd, check=True, cwd=BOOKS / vol)
 

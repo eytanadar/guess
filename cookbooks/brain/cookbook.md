@@ -71,6 +71,8 @@ g.edges.color = "90,90,90,90"
 center()
 ```
 
+![The human connectome seen from above: regions coloured by lobe and sized by strength, with the 300 strongest connections](img/brain-connectome.png)
+
 **How it works.** The file's `x` and `y` place each region where it sits
 in the head, seen from above, so don't run a layout: the positions are
 data. `strength` is the sum of a region's edge weights (here, its total
@@ -107,11 +109,15 @@ inside one module and which link several.
 ```python
 makeFromFile("human-connectome.gdf")
 louvainClusters() >> table
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.nodes.size = 16
 colorize(louvain_class)
 print(compareClusters(louvain_class, lobe))
 moduleRoles(louvain_class)
 table(module_role != "peripheral", sort=module_participation)
 ```
+
+![Louvain's five modules, mostly one hemisphere each](img/brain-modules.png)
 
 **How it works.** `louvainClusters()` finds 5 modules (modularity 0.57).
 They are mostly one hemisphere each, and within it front versus back:
@@ -190,8 +196,12 @@ spe = communication("spe")
 spl = communication("spl", length=fiber_length)
 hops = communication("hops")
 spl.row(lh_precuneus_1, "mm_from_precuneus")
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.nodes.size = 16
 colorize(mm_from_precuneus)
 ```
+
+![Distance along fibres from the left precuneus, in millimetres](img/brain-spl.png)
 
 **How it works.** `communication(measure)` computes a communication
 matrix: a value for every ordered pair of the 128 regions (16,256
@@ -367,8 +377,12 @@ si.column(target, "si_to_target")
 two = [v for v in g.nodes if hops.at(v, target) == 2]
 for v in sorted(two, key=lambda v: v.si_to_target)[:3]: print(v.name, round(v.si_to_target, 1))
 for v in sorted(two, key=lambda v: v.si_to_target)[-3:]: print(v.name, round(v.si_to_target, 1))
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.nodes.size = 16
 colorize(si_to_target)
 ```
+
+![Search information to the precuneus: how many bits a random walker needs to stay on the shortest path](img/brain-stimulus.png)
 
 **How it works.** A row of a communication matrix is what a region
 sends out (where a stimulus there would go); a column is what a region
@@ -401,10 +415,14 @@ the most communication.
 ```python
 makeFromFile("human-connectome.gdf")
 d = lesion([v for v in g.nodes if v.region == "Hippocampus"])
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.nodes.size = 16
 colorize(lesion_effect)
 for v in lowest(lesion_effect, 3): print(v.name, round(v.lesion_effect, 2))
 d = lesion([v for v in g.nodes if v.region == "Amygdala"], measure="spe")
 ```
+
+![Losing both hippocampi: the regions coloured by how much communication they lose](img/brain-lesion.png)
 
 **How it works.** `lesion(regions)` computes a communication matrix with
 and without the regions and leaves the graph alone. It prints the
@@ -473,6 +491,8 @@ pick_model()
 clicked(lh_precuneus_1)
 center()
 ```
+
+![The stimulation explorer, stimulating the left precuneus](img/app-brain-stimulation.png)
 
 **How it works.**
 

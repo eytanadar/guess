@@ -2567,7 +2567,7 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
 // ---- gesture guide and one-time tips -------------------------------------------------
 $("#btn-gestures").addEventListener("click", () => void openSide("help", "gestures"));
 // the built manual is deployed next to the app (scripts/copy-manuals.mjs; the dev server serves it too)
-$("#btn-manual").addEventListener("click", () => window.open(new URL("manuals/", location.href).href, "_blank", "noopener"));
+$("#btn-manual").addEventListener("click", () => window.open(new URL("manuals/GUESS-manual.html", location.href).href, "_blank", "noopener"));
 $("#btn-explainers").addEventListener("click", () => window.open(new URL("explainers/networks/index.html", location.href).href, "_blank", "noopener"));
 // Help → About GUESS
 $("#btn-about").addEventListener("click", () => {

@@ -56,4 +56,26 @@ code, pre { font-family: var(--mono); font-size: var(--t-sm); }
   .top ul { order: 1; width: 100%; flex-wrap: nowrap; gap: 0 16px; margin-inline-start: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   .top ul a:focus-visible { outline-offset: -2px; }  /* inside the scrolling row, so it isn't clipped */
 }
+/* the Cookbooks drop-down: a <details>, so it opens without script; the list undoes the row rules above */
+.top .menu { position: relative; }
+.top .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); list-style: none; cursor: pointer; transition: color var(--ease); }
+.top .menu summary::-webkit-details-marker { display: none; }
+.top .menu summary:hover, .top .menu[open] summary, .top .menu.current summary { color: var(--ink); }
+.top .menu summary::after { content: ""; width: 6px; height: 6px; margin-block-end: 4px; margin-inline-start: 8px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.top .menu[open] summary::after { margin-block-end: -4px; transform: rotate(-135deg); }
+.top .menu ul { position: absolute; top: 100%; inset-inline-start: -16px; z-index: 11; display: block; width: auto; min-width: 288px;
+  margin: 8px 0 0; padding: 8px; overflow: visible; white-space: normal; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 16px 48px rgb(0 0 0 / .4); }
+.top .menu li a { display: block; min-height: 0; padding: 10px 12px; border-radius: var(--r-sm); color: var(--ink); white-space: nowrap; }
+.top .menu li a:hover { background: var(--border); }
+.top .menu li.all { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.top .menu li.all a { color: var(--link); }
+/* narrow: the links row scrolls, which would clip the list, so it hangs from the whole header instead
+   (.top's backdrop-filter makes it the containing block) */
+@media (max-width: 720px) {
+  .top .menu { position: static; }
+  .top .menu ul { inset-inline: 16px; min-width: 0; }
+  .top .menu li a { white-space: normal; }
+}
 @media print { .top, .skip { display: none; } }

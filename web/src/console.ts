@@ -307,7 +307,8 @@ export class Console {
       EditorView.lineWrapping,
       this.hintComp.of(placeholder(this.firstHint())),
       autocompletion({
-        override: [(ctx) => this.complete(ctx)],
+        // with typing help off, the list only opens when asked for (Tab)
+        override: [(ctx) => (this.typingHelp || ctx.explicit ? this.complete(ctx) : null)],
         activateOnTyping: true,
         icons: false,
         maxRenderedOptions: 80,
@@ -355,7 +356,7 @@ export class Console {
   private signatureHelp(): Extension {
     const compute = (state: EditorState): Tooltip | null => {
       const sel = state.selection.main;
-      if (!sel.empty) return null;
+      if (!sel.empty || !this.typingHelp) return null;
       const call = enclosingCall(state.sliceDoc(Math.max(0, sel.head - 3000), sel.head));
       if (!call) return null;
       const doc = this.docs[call.name];
@@ -954,6 +955,18 @@ export class Console {
   }
 
   /** Code ligatures (-> drawn as an arrow) in the code font. */
+  /** Parameter hints and the completion list while typing (Settings → Console). */
+  typingHelp = (() => { try { return localStorage.getItem("guess.typingHelp") !== "0"; } catch { return true; } })();
+
+  setTypingHelp(on: boolean) {
+    this.typingHelp = on;
+    try {
+      localStorage.setItem("guess.typingHelp", on ? "1" : "0");
+    } catch {
+      /* private mode: just this session */
+    }
+  }
+
   get ligatures(): boolean {
     return document.body.classList.contains("ligatures");
   }

@@ -206,7 +206,14 @@ closeness, with the passing weights taken into account.
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
 highest(wbetweenness, 10) >> table(role, betweenness, wbetweenness, wcloseness, stress)
+setBackgroundImage("pitch.svg")                # show it on the pitch, as in Draw it on the pitch
+resize(wbetweenness, 10, 44)
+g.edges.color = "60,60,60,60"
+(weight < 12).visible = False
+g.nodes.labelvisible = True
 ```
+
+![France's link players: sized by weighted betweenness, on links of 12 or more passes](img/sports-links.png)
 
 **How it works.** `betweenness` counts shortest paths in steps, so a
 link of one pass is as short as a link of fifty, and a rarely used link

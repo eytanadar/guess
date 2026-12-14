@@ -68,3 +68,7 @@ div.sourceCode { background: transparent !important; }
   div.sourceCode code span.va { color: #e6e5e1; }
   div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 }
+
+/* the line under the header linking the same document as PDF, Word and EPUB */
+.formats { margin-top: 24px; margin-bottom: 0; font-size: var(--t-sm); color: var(--muted); }
+.formats a { font-weight: 600; }

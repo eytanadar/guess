@@ -139,6 +139,27 @@ color: var(--on-accent); font-size: var(--t-sm); font-weight: 600; text-decorati
 .top ul { order: 1; width: 100%; flex-wrap: nowrap; gap: 0 16px; margin-inline-start: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
 .top ul a:focus-visible { outline-offset: -2px; } 
 }
+
+.top .menu { position: relative; }
+.top .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); list-style: none; cursor: pointer; transition: color var(--ease); }
+.top .menu summary::-webkit-details-marker { display: none; }
+.top .menu summary:hover, .top .menu[open] summary, .top .menu.current summary { color: var(--ink); }
+.top .menu summary::after { content: ""; width: 6px; height: 6px; margin-block-end: 4px; margin-inline-start: 8px;
+border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.top .menu[open] summary::after { margin-block-end: -4px; transform: rotate(-135deg); }
+.top .menu ul { position: absolute; top: 100%; inset-inline-start: -16px; z-index: 11; display: block; width: auto; min-width: 288px;
+margin: 8px 0 0; padding: 8px; overflow: visible; white-space: normal; background: var(--surface);
+border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 16px 48px rgb(0 0 0 / .4); }
+.top .menu li a { display: block; min-height: 0; padding: 10px 12px; border-radius: var(--r-sm); color: var(--ink); white-space: nowrap; }
+.top .menu li a:hover { background: var(--border); }
+.top .menu li.all { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.top .menu li.all a { color: var(--link); }
+
+@media (max-width: 720px) {
+.top .menu { position: static; }
+.top .menu ul { inset-inline: 16px; min-width: 0; }
+.top .menu li a { white-space: normal; }
+}
 @media print { .top, .skip { display: none; } }
 </style>
   <style type="text/css">
@@ -205,6 +226,9 @@ div.sourceCode code span.dt, div.sourceCode code span.at { color: #ffcb6b; }
 div.sourceCode code span.va { color: #e6e5e1; }
 div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 }
+
+.formats { margin-top: 24px; margin-bottom: 0; font-size: var(--t-sm); color: var(--muted); }
+.formats a { font-weight: 600; }
 </style>
   <style type="text/css">
 h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
@@ -215,7 +239,15 @@ div.pitfall { border-left: 3px solid #d7191c; }
 </head>
 <body>
 <a class="skip" href="#title-block-header">Skip to content</a>
-<header class="top"><nav aria-label="Main"><a class="brand" href="../../landing/index.html">GUESS</a><ul><li><a href="../../explainers/networks/index.html">Explainers</a></li><li><a href="../../manuals/cookbooks/" aria-current="page">Cookbooks</a></li><li><a href="../../manuals/">Manual</a></li><li><a href="../../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../../">Open GUESS</a></nav></header>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../../landing/index.html">GUESS</a><ul><li><a href="../../explainers/networks/index.html">Explainers</a></li><li><details class="menu current"><summary>Cookbooks</summary><ul><li><a href="../../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../../manuals/GUESS-manual.html">Manual</a></li><li><a href="../../manuals/examples.html">Publishing</a></li><li><a href="../../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../../">Open GUESS</a></nav></header>
+<script>
+  // the drop-down is a <details>; this adds closing on an outside click and on Esc
+  for (const m of document.querySelectorAll(".top .menu")) {
+    addEventListener("click", (e) => { if (!m.contains(e.target)) m.open = false; });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && m.open) { m.open = false; m.querySelector("summary").focus(); } });
+  }
+</script>
+<p class="formats">Also as <a href="GUESS-for-infrastructure.pdf">PDF</a> · <a href="GUESS-for-infrastructure.epub">EPUB</a></p>
 <header id="title-block-header">
 <h1 class="title">GUESS for Infrastructure and Transportation</h1>
 <p class="subtitle">Networks on maps, hubs and bridges, robustness to

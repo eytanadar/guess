@@ -535,13 +535,13 @@ test("2006 manual compatibility: custom menu items and old export formats", asyn
 test("Help menu: Manual, Cookbooks and GitHub open in a new tab", async ({ page, context }) => {
   const errors = await boot(page);
   const [manual] = await Promise.all([context.waitForEvent("page"), menu(page, "Help", "#btn-manual")]);
-  expect(new URL(manual.url()).pathname).toBe("/manuals/");
+  expect(new URL(manual.url()).pathname).toBe("/manuals/GUESS-manual.html");
   // the dev server serves docs/manual/build when the manual has been built
   if (existsSync(new URL("../../docs/manual/build/index.html", import.meta.url))) {
     await expect(manual).toHaveTitle("GUESS manual");
     await expect(manual.locator("a", { hasText: "PDF" }).first()).toHaveAttribute("href", "GUESS-manual.pdf");
-    // the manual's index lists the cookbooks, deployed beside it
-    await expect(manual.locator("a[href='cookbooks/GUESS-for-core.html']")).toHaveCount(1);
+    // the HTML manual links its other formats at the top
+    await expect(manual.locator(".formats a[href='GUESS-manual.docx']")).toHaveCount(1);
   }
   await manual.close();
   const [books] = await Promise.all([context.waitForEvent("page"), menu(page, "Help", "#btn-cookbooks")]);
@@ -2595,4 +2595,30 @@ test("settings change the console text size, and it is kept", async ({ page }) =
   await page.reload();
   await expect(page.locator(".console-out")).toContainText(/loaded/, { timeout: 90_000 });
   expect(await size()).toBe("18px");
+});
+
+test("settings can turn off command help while typing; Tab still completes", async ({ page }) => {
+  await boot(page);
+  const input = page.locator(".console-in .cm-content");
+  await input.click();
+  await page.keyboard.type("colorize(");
+  await expect(page.locator(".cm-sig")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await menu(page, "Edit", "Settings…");
+  const dlg = page.locator(".settings-dialog");
+  await dlg.locator(".settings-check", { hasText: "Command help while typing" }).locator("input").uncheck();
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await input.click();
+  await page.keyboard.type("colori");
+  await page.waitForTimeout(400);
+  await expect(page.locator(".cm-tooltip-autocomplete")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".cm-tooltip-autocomplete, .console-in .cm-content", { hasText: "colorize" }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("colorize(");
+  await page.waitForTimeout(300);
+  await expect(page.locator(".cm-sig")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("guess.typingHelp"))).toBe("0");
 });

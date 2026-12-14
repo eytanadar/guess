@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishing GUESS graphs: examples</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+/* The landing page's look (web/public/landing/index.html, docs/LANDING_DESIGN.md) for the
+   manual, the cookbooks and their index pages: tokens, base rules and the header nav.
+   Light first so EPUB readers that ignore media queries get a light page. */
+:root {
+  color-scheme: light;
+  --canvas: #fbfbfa; --surface: #ffffff; --border: #dddcd7; --ink: #1f1f1d; --muted: #6d6c66;
+  --accent: #d4004f; --on-accent: #ffffff; --link: #1d4ed8;
+  --tok-keyword: #a626a4; --tok-string: #2e7d32; --tok-number: #b35c00;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-sm: 14px; --t-body: 17px; --t-lede: 20px; --t-h3: 24px; --t-h2: 32px; --t-h1: 52px;
+  --r-sm: 6px; --r-md: 10px;
+  --ease: 150ms ease-out;
+  --nav-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #18181a; --surface: #212124; --border: #38383d; --ink: #e6e5e1; --muted: #9a9993;
+    --accent: #ff4f8b; --on-accent: #18181a; --link: #7aa7ff;
+    --tok-keyword: #d68bd4; --tok-string: #8fcf86; --tok-number: #f0a35e;
+  }
+}
+@media (max-width: 720px) { :root { --t-h1: 36px; --t-h2: 24px; --t-lede: 17px; } }
+@media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
+
+* { box-sizing: border-box; }
+html { background: var(--canvas); }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 var(--t-body)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-underline-offset: 3px; transition: color var(--ease); }
+code, pre { font-family: var(--mono); font-size: var(--t-sm); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.skip { position: absolute; inset-inline-start: -9999px; }
+.skip:focus { inset-inline-start: 16px; top: 16px; z-index: 20; padding: 8px 12px; background: var(--accent); color: var(--on-accent); border-radius: var(--r-sm); }
+
+/* header nav: the one blurred surface */
+.top { position: sticky; top: 0; z-index: 10; margin: 0; text-align: start; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(8px); }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; max-width: 1152px; min-height: var(--nav-h); margin: 0 auto; padding: 0 24px; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 700; letter-spacing: .04em; text-decoration: none; }
+.brand img { width: 28px; height: 28px; margin: 0; border: 0; border-radius: 0; }
+.top ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: var(--t-sm); }
+.top li { margin: 0; padding: 0; border: 0; }
+.top ul a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+.top ul a:hover, .top ul a[aria-current="page"] { color: var(--ink); }
+.top .btn { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border-radius: var(--r-sm); background: var(--accent);
+  color: var(--on-accent); font-size: var(--t-sm); font-weight: 600; text-decoration: none; transition: background-color var(--ease); }
+.top .btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+/* narrow: the nav wraps, so it stops being sticky rather than cover the page */
+@media (max-width: 720px) {
+  :root { --nav-h: 0px; }
+  .top { position: static; }
+  .top nav { gap: 0 16px; padding: 8px 16px; min-height: 64px; }
+  .top .btn { margin-inline-start: auto; }
+  /* the links get their own row, scrolling sideways if they don't fit */
+  .top ul { order: 1; width: 100%; flex-wrap: nowrap; gap: 0 16px; margin-inline-start: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .top ul a:focus-visible { outline-offset: -2px; }  /* inside the scrolling row, so it isn't clipped */
+}
+/* the Cookbooks drop-down: a <details>, so it opens without script; the list undoes the row rules above */
+.top .menu { position: relative; }
+.top .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); list-style: none; cursor: pointer; transition: color var(--ease); }
+.top .menu summary::-webkit-details-marker { display: none; }
+.top .menu summary:hover, .top .menu[open] summary, .top .menu.current summary { color: var(--ink); }
+.top .menu summary::after { content: ""; width: 6px; height: 6px; margin-block-end: 4px; margin-inline-start: 8px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.top .menu[open] summary::after { margin-block-end: -4px; transform: rotate(-135deg); }
+.top .menu ul { position: absolute; top: 100%; inset-inline-start: -16px; z-index: 11; display: block; width: auto; min-width: 288px;
+  margin: 8px 0 0; padding: 8px; overflow: visible; white-space: normal; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 16px 48px rgb(0 0 0 / .4); }
+.top .menu li a { display: block; min-height: 0; padding: 10px 12px; border-radius: var(--r-sm); color: var(--ink); white-space: nowrap; }
+.top .menu li a:hover { background: var(--border); }
+.top .menu li.all { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.top .menu li.all a { color: var(--link); }
+/* narrow: the links row scrolls, which would clip the list, so it hangs from the whole header instead
+   (.top's backdrop-filter makes it the containing block) */
+@media (max-width: 720px) {
+  .top .menu { position: static; }
+  .top .menu ul { inset-inline: 16px; min-width: 0; }
+  .top .menu li a { white-space: normal; }
+}
+@media print { .top, .skip { display: none; } }
+
+
+  main { max-width: 768px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1 { margin: 0 0 8px; font-size: var(--t-h1); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  h2 { margin: 64px 0 8px; font-size: var(--t-h2); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  .sub { margin: 0 0 32px; max-width: 64ch; color: var(--muted); }
+  main ul { margin: 0; padding: 0; list-style: none; }
+  main li { padding: 16px 0; border-top: 1px solid var(--border); }
+  main li:last-child { border-bottom: 1px solid var(--border); }
+  main li > a:first-child, .t { font-weight: 600; font-size: var(--t-body); }
+  .meta { margin-inline-start: 8px; color: var(--muted); font-size: var(--t-sm); }
+  .note { margin-top: 4px; color: var(--muted); font-size: var(--t-sm); }
+  .links { margin-top: 4px; font-size: var(--t-sm); }
+  .data { margin-top: 4px; color: var(--muted); font-size: var(--t-sm); overflow-wrap: anywhere; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--t-sm); }
+
+
+  guess-graph { display: block; height: 440px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; }
+  iframe.app { display: block; width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; }
+  .pdf { width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; background: #fff; }
+  .ex { padding: 24px 0; border-top: 1px solid var(--border); scroll-margin-top: calc(var(--nav-h) + 72px); }
+  .ex h2 { margin-top: 0; }
+  .jump { position: sticky; top: calc(var(--nav-h) + 1px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    margin: 24px 0 0; padding: 12px 0; background: var(--canvas); font-size: var(--t-sm); color: var(--muted); }
+  .jump select { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-sm);
+    background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t-body); }
+  @media (max-width: 720px) { .jump { top: 0; } .ex { scroll-margin-top: 72px; } }
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../landing/index.html"><img src="../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="../explainers/networks/index.html">Explainers</a></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html">Manual</a></li><li><a href="../manuals/examples.html" aria-current="page">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../">Open GUESS</a></nav></header>
+<script>
+  // the drop-down is a <details>; this adds closing on an outside click and on Esc
+  for (const m of document.querySelectorAll(".top .menu")) {
+    addEventListener("click", (e) => { if (!m.contains(e.target)) m.open = false; });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && m.open) { m.open = false; m.querySelector("summary").focus(); } });
+  }
+</script>
+<main id="main">
+<h1>Publishing GUESS graphs</h1>
+<p class="sub">A graph you made in GUESS can leave it: as a live view in your own web page, a figure in a LaTeX paper,
+a diagram in Markdown, or data for sigma.js. Or the whole app can go in your page. Each example below is shown working.</p>
+<label class="jump">Jump to an example
+<select id="jump"><option value="">Choose…</option><option value="embed-app">The whole app, in your page</option><option value="web-page">A graph in your own web page</option><option value="latex">Network figures for LaTeX</option><option value="markdown">Mermaid diagrams for Markdown</option><option value="sigma">GUESS graphs in sigma.js</option></select></label>
+<section class="ex" id="embed-app" aria-labelledby="h-embed-app"><h2 id="h-embed-app">The whole app, in your page</h2>
+<p>GUESS itself can sit in a page: point an <code>iframe</code> at a
+GUESS site with <code>?app=</code> and an app's manifest, and readers get its graph and controls, with the console hidden.
+In app mode GUESS saves nothing in the reader's browser, so an embedded copy never replaces their own work.
+This one is the <em>Airport Disruption</em> app that comes with GUESS: click an airport to close it.</p>
+<pre><code>&lt;iframe src="https://your.site/guess/index.html?app=apps/airports/manifest.json"
+        title="Airport disruption, in GUESS" width="100%" height="560"&gt;&lt;/iframe&gt;</code></pre>
+<iframe class="app" src="../index.html?app=apps/airports/manifest.json" title="Airport disruption, in GUESS" loading="lazy"></iframe>
+<p>For a graph of your own, use <code>index.html?load=mygraph.gdf&amp;app=1</code>, with the file beside
+<code>index.html</code>. <a href="GUESS-manual.html#deploying-guess">Deploying GUESS</a> in the manual covers hosting it.</p></section>
+<section class="ex" id="web-page" aria-labelledby="h-web-page"><h2 id="h-web-page">A graph in your own web page</h2>
+<p class="meta"><a href="embed/">Full example</a> · <code>exportEmbed("graph.json")</code></p>
+<p class="note">exportEmbed writes the graph as JSON plus guess-view.js, so a <code>&lt;guess-graph&gt;</code> tag can show it in any
+page. This one is live: hover, click a legend entry, drag the sliders, press Play. The <a href="embed/">full example</a> adds
+names in the text that light up the graph and a camera that follows the story.</p>
+<guess-graph src="embed/lesmis.json"></guess-graph>
+<script src="embed/guess-view.js"></script></section>
+<section class="ex" id="latex" aria-labelledby="h-latex"><h2 id="h-latex">Network figures for LaTeX</h2>
+<p class="meta"><a href="tikz/example.pdf">example.pdf</a> · <a href="tikz/example.tex">example.tex</a> · <a href="tikz/lesmis.tex">lesmis.tex</a> · <a href="tikz/florentine.tex">florentine.tex</a> · <a href="tikz/pipeline.tex">pipeline.tex</a> · <a href="tikz/lesmis-graph.pdf">lesmis-graph.pdf</a> · <a href="tikz/lesmis-degree.pdf">lesmis-degree.pdf</a></p>
+<p class="note">exportTikZ writes the graph as a TikZ picture to <code>\input</code> into a paper, so the figure uses the paper's fonts. The last page does it without TikZ: a graph from <code>exportPDF</code> and a chart from <code>.save("….pdf")</code>, placed with <code>\includegraphics</code>.</p>
+<iframe class="pdf" src="tikz/example.pdf" title="exportTikZ example (PDF)"></iframe></section>
+<section class="ex" id="markdown" aria-labelledby="h-markdown"><h2 id="h-markdown">Mermaid diagrams for Markdown</h2>
+<p class="meta"><a href="mermaid/example.html">Full example</a> · <a href="mermaid/example.md">example.md</a> · <a href="mermaid/services.mmd">services.mmd</a></p>
+<p class="note">exportMermaid writes flowcharts that GitHub, GitLab, Notion and Obsidian draw from a code block, and
+makeFromMermaid reads them back. Here a chart is read, its single points of failure found, and the chart written back with them in red.</p>
+<iframe class="pdf" src="mermaid/example.html" title="exportMermaid example"></iframe></section>
+<section class="ex" id="sigma" aria-labelledby="h-sigma"><h2 id="h-sigma">GUESS graphs in sigma.js</h2>
+<p class="meta"><a href="sigma/">Full example</a> · <a href="sigma/lesmis.json">lesmis.json</a></p>
+<p class="note">exportJSON writes graphology JSON for sigma.js (<code>graph.import</code>), with positions, colours, sizes and every
+field. makeFromJSON reads it back, and reads Gephi's sigma JSON too.</p>
+<iframe class="pdf" src="sigma/" title="sigma.js example"></iframe></section>
+</main>
+<script>
+  // the menu scrolls to the chosen example, and follows the hash (back button, shared links)
+  const jump = document.getElementById("jump");
+  jump.addEventListener("change", () => { if (jump.value) location.hash = jump.value; });
+  const sync = () => { jump.value = location.hash.slice(1); };
+  addEventListener("hashchange", sync); sync();
+</script>
+</body>
+</html>

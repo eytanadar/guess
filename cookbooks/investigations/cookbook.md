@@ -43,8 +43,11 @@ makeFromGDF("claims-SIMULATED.gdf")
 colorize(kind)
 shapeBy(kind)
 legendFor(kind)
+g.edges.color = "90,90,90,60"           # light edges, so the node types show
 [(grp[0].kind, len(grp)) for grp in groupBy(kind)]
 ```
+
+![Claims, people, phones, addresses, doctors and lawyers, coloured and shaped by kind](img/inv-types.png)
 
 **How it works.** Investigation data almost always mix entity types:
 people and the identifiers they use (phones, addresses, emails, cars,
@@ -211,12 +214,15 @@ through others, which disguises where it came from.
 makeFromGDF("transfers-SIMULATED.gdf")
 len(findCycles(6))
 subgraph(amount > 10000, "big money")
+frLayout()                              # untangle the loops
 loops = findCycles(8)
 for c in loops: print(c.annotation)
 for c in loops:
     hops = c.difference(c.nodes)            # the cycle's transfers, in order
     for e in hops: sendMessage(e, at=e.day - min(hops.day))
 ```
+
+![Transfers over 10,000: four round trips](img/inv-loops.png)
 
 **How it works.** `findCycles(maxLength)` lists the directed cycles of up
 to `maxLength` accounts. In a busy network many cycles occur by chance:
@@ -282,7 +288,10 @@ for n in sortBy(small_in)[-3:]: print(n.name, n.small_in, n.indegree, n.outdegre
 mule = sortBy(small_in)[-1]
 showOnly(egoNetwork(mule))
 mule.color = red
+center()
 ```
+
+![The mule (red) and the accounts that pay it and that it pays](img/inv-mule.png)
 
 **How it works.** A money mule's signature is *fan-in, fan-out*: many
 senders, few recipients, the money passing straight through. Deposits

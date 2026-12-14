@@ -1,5 +1,5 @@
-"""Build the TikZ example: three figures written by exportTikZ and a short LaTeX
-document that includes them (example.tex and example.pdf), into
+"""Build the LaTeX example: three figures written by exportTikZ, two PDF figures
+(docs/tikz/pdf/, from web/demo/latex-pdfs.mjs) and a short LaTeX document that includes them (example.tex and example.pdf), into
 docs/manual/build/tikz/.
 
     py/.venv/bin/python docs/tikz/make.py
@@ -55,6 +55,7 @@ DOC = r"""\documentclass[11pt]{article}
 \usepackage{lmodern}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\usepackage{graphicx}
 \usepackage{listings, float}
 \lstset{basicstyle=\ttfamily\small, columns=fullflexible, upquote=true, frame=single, framerule=0.3pt,
         rulecolor=\color{black!25}, backgroundcolor=\color{black!3}, xleftmargin=4pt, xrightmargin=4pt}
@@ -111,6 +112,35 @@ and \verb|\input{fig.tex}| where it should appear, usually inside a \texttt{figu
 
 The width is set with \texttt{exportTikZ("fig.tex", width=12)} (in centimetres). Screen-only
 effects (bundled edges, hulls) are not part of the TikZ output; use the SVG export for those.
+
+\section*{Without TikZ: PDF figures}
+
+A figure can also come as a PDF, made in GUESS and placed with \verb|\includegraphics|
+from the \texttt{graphicx} package, which every \LaTeX{} installation has. \texttt{exportPDF("fig.pdf")}
+saves the graph as it is drawn on screen, hulls and bundled edges included, and a chart's
+\texttt{.save("chart.pdf")} saves the chart. Both are vector PDFs, sharp at any size. The
+two below were made in one session, in this order:
+\begin{lstlisting}[language=Python]
+%(pdf_code)s
+\end{lstlisting}
+and placed with
+\begin{lstlisting}
+\usepackage{graphicx}   %% in the preamble
+\includegraphics[width=0.55\textwidth]{lesmis-graph.pdf}
+\includegraphics[width=0.42\textwidth]{lesmis-degree.pdf}
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]{lesmis-graph.pdf}\hfill
+  \includegraphics[width=0.42\textwidth]{lesmis-degree.pdf}
+  \caption{The \emph{Les Mis\'erables} network from \texttt{exportPDF} (left), and the
+  distribution of how many characters each one meets, from \texttt{plotHistogram}'s
+  \texttt{.save} (right).}
+\end{figure}
+
+Unlike TikZ, the labels keep GUESS's font rather than the document's, and the figure can't
+be edited as text. Change it in GUESS and export it again.
 \end{document}
 """
 
@@ -126,6 +156,12 @@ def main():
             sys.exit(f"tikz example {name} failed: {errors}")
     # the document quotes each figure's code, with the data paths shortened to file names
     shown = {k: v.replace(str(DATA) + "/", "") for k, v in FIGURES.items()}
+    # the PDF figures are drawn by the browser: web/demo/latex-pdfs.mjs (npm run latex-pdfs) makes them
+    import json
+    pdfs = HERE / "pdf"
+    shown["pdf_code"] = "\n".join(json.loads((pdfs / "figures.json").read_text()).values())
+    for f in pdfs.glob("*.pdf"):
+        shutil.copy(f, OUT / f.name)
     (OUT / "example.tex").write_text(DOC % shown)
     if shutil.which("pdflatex"):
         r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "example.tex"],

@@ -218,6 +218,7 @@ remove(module == "networkx");
 leidenClusters() >> table
 compareClusters(leiden_class, package)
 colorize(leiden_class)
+g.edges.color = "90,90,90,40"           # light edges, so the communities show
 ```
 
 **How it works.** The folders (packages) are the intended structure, and
@@ -243,6 +244,8 @@ labelBy(module)
 resize(lines, 10, 60)
 circoLayout()
 ```
+
+![networkx's subpackages, sized by lines of code](img/sw-packages.png)
 
 **How it works.** `level=2` merges every module into its two-level parent
 (`networkx.algorithms.flow.maxflow` becomes `networkx.algorithms`), giving
@@ -314,8 +317,11 @@ resize(lines, 8, 50)
 colorBy(indegree, lightgray, red)
 labelBy(label)
 dotLayout()
+g.edges.color = "90,90,90,60"           # light edges, so the colours show
 sortBy(lines)[-3:]
 ```
+
+![GUESS's modules, sized by lines and coloured by how many modules import them](img/sw-self.png)
 
 The book's last recipe is the program reading itself. GUESS's largest
 modules are `layouts` (the layout algorithms), `model` (graphs, nodes,

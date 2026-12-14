@@ -49,6 +49,7 @@ export interface SettingsHost {
   console: { vim: boolean; setVim(on: boolean): void; liveValues: boolean; setLiveValues(on: boolean): void;
              showMoves: boolean; setShowMoves(on: boolean): void;
              ligatures: boolean; setLigatures(on: boolean): void;
+             typingHelp: boolean; setTypingHelp(on: boolean): void;
              codeFont: string; setCodeFont(font: string): void;
              codeSize: number; setCodeSize(px: number): void };
 }
@@ -286,6 +287,8 @@ const consoleSection: Section = {
       "Click a number, colour, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place.");
     const [movesRow, moves] = check(!!c?.showMoves, "Show hidden commands",
       "Show the cells for node moves and cluster lassos (they are recorded either way).");
+    const [helpRow, help] = check(!!c?.typingHelp, "Command help while typing",
+      "Shows a command's arguments and a list of completions as you type. Off, Tab still completes and pointing at a name still explains it; quieter for presenting or recording.");
     const [ligRow, lig] = check(!!c?.ligatures, "Code ligatures",
       "Draw -> <- <-> >= <= != == as single symbols, in fonts that have them (JetBrains Mono, Fira Code, Cascadia Code). You still type the plain characters.");
     // a dropdown of fonts (the installed ones added on request), and Other… for any name or a Google Fonts link
@@ -347,7 +350,7 @@ const consoleSection: Section = {
     size.addEventListener("change", showSize);
     showSize();
     const sizeRow = row("Text size", size, "The size of code and output in the console. Larger is easier to read when presenting or recording.");
-    root.append(vimRow, liveRow, movesRow, fontRow, sizeRow, ligRow, preview);
+    root.append(vimRow, liveRow, movesRow, helpRow, fontRow, sizeRow, ligRow, preview);
     return {
       root,
       save: () => {
@@ -356,6 +359,7 @@ const consoleSection: Section = {
         if (live.checked !== c.liveValues) c.setLiveValues(live.checked);
         if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
         if (lig.checked !== c.ligatures) c.setLigatures(lig.checked);
+        if (help.checked !== c.typingHelp) c.setTypingHelp(help.checked);
         if (chosen() !== c.codeFont) c.setCodeFont(chosen());
         if (Number(size.value) !== c.codeSize) c.setCodeSize(Number(size.value));
       },

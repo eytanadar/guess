@@ -4,6 +4,7 @@
 \usepackage{lmodern}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}
+\usepackage{graphicx}
 \usepackage{listings, float}
 \lstset{basicstyle=\ttfamily\small, columns=fullflexible, upquote=true, frame=single, framerule=0.3pt,
         rulecolor=\color{black!25}, backgroundcolor=\color{black!3}, xleftmargin=4pt, xrightmargin=4pt}
@@ -84,4 +85,41 @@ exportTikZ("pipeline.tex", width=11)
 
 The width is set with \texttt{exportTikZ("fig.tex", width=12)} (in centimetres). Screen-only
 effects (bundled edges, hulls) are not part of the TikZ output; use the SVG export for those.
+
+\section*{Without TikZ: PDF figures}
+
+A figure can also come as a PDF, made in GUESS and placed with \verb|\includegraphics|
+from the \texttt{graphicx} package, which every \LaTeX{} installation has. \texttt{exportPDF("fig.pdf")}
+saves the graph as it is drawn on screen, hulls and bundled edges included, and a chart's
+\texttt{.save("chart.pdf")} saves the chart. Both are vector PDFs, sharp at any size. The
+two below were made in one session, in this order:
+\begin{lstlisting}[language=Python]
+makeSample("lesmis")
+louvainClusters(seed=1)
+colorize(louvain_class)
+resize(totaldegree, 6, 30)
+g.edges.color = "190,190,190"; g.edges.width = 0.6
+(totaldegree >= 15).labelvisible = true
+setDisplayBackground("white")
+exportPDF("lesmis-graph.pdf")
+plotHistogram(totaldegree).save("lesmis-degree.pdf")
+\end{lstlisting}
+and placed with
+\begin{lstlisting}
+\usepackage{graphicx}   % in the preamble
+\includegraphics[width=0.55\textwidth]{lesmis-graph.pdf}
+\includegraphics[width=0.42\textwidth]{lesmis-degree.pdf}
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]{lesmis-graph.pdf}\hfill
+  \includegraphics[width=0.42\textwidth]{lesmis-degree.pdf}
+  \caption{The \emph{Les Mis\'erables} network from \texttt{exportPDF} (left), and the
+  distribution of how many characters each one meets, from \texttt{plotHistogram}'s
+  \texttt{.save} (right).}
+\end{figure}
+
+Unlike TikZ, the labels keep GUESS's font rather than the document's, and the figure can't
+be edited as text. Change it in GUESS and export it again.
 \end{document}

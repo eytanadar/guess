@@ -46,27 +46,53 @@ INDEX_CSS = """
 """
 
 
+# the Cookbooks drop-down, in the landing page's order and words
+COOKBOOK_MENU = [("core", "The GUESS Kitchen (start here)"), ("sna", "Social Network Analysis"), ("biology", "Biology"),
+                 ("text", "Text, Knowledge and Citation Networks"), ("infrastructure", "Infrastructure and Transportation"),
+                 ("software", "Software and Systems"), ("investigations", "Investigations"), ("ecology", "Ecology"),
+                 ("epidemiology", "Epidemiology"), ("sports", "Sports"), ("brain", "Brain Networks"),
+                 ("archaeology", "Archaeology and History")]
+
+MENU_SCRIPT = """<script>
+  // the drop-down is a <details>; this adds closing on an outside click and on Esc
+  for (const m of document.querySelectorAll(".top .menu")) {
+    addEventListener("click", (e) => { if (!m.contains(e.target)) m.open = false; });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && m.open) { m.open = false; m.querySelector("summary").focus(); } });
+  }
+</script>"""
+
+
 def nav(root, here, skip="#main", icon=True):
     """The landing page's header nav. root: the path from this page up to the site root."""
+    books = "".join(f'<li><a href="{root}manuals/cookbooks/GUESS-for-{v}.html">{label}</a></li>' for v, label in COOKBOOK_MENU)
+    menu = (f'<li><details class="menu{" current" if here == "cookbooks" else ""}"><summary>Cookbooks</summary><ul>{books}'
+            f'<li class="all"><a href="{root}manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li>')
     links = [("explainers", "Explainers", f"{root}explainers/networks/index.html"),
-             ("cookbooks", "Cookbooks", f"{root}manuals/cookbooks/"),
-             ("manual", "Manual", f"{root}manuals/"),
+             ("cookbooks", None, menu),
+             ("manual", "Manual", f"{root}manuals/GUESS-manual.html"),
+             ("publishing", "Publishing", f"{root}manuals/examples.html"),
              ("comparison", "Comparison", f"{root}manuals/comparison/"),
              ("github", "GitHub", "https://github.com/eytanadar/guess")]
     cur = ' aria-current="page"'
-    items = "".join(f'<li><a href="{href}"{cur if key == here else ""}>{label}</a></li>' for key, label, href in links)
+    items = "".join(href if label is None else f'<li><a href="{href}"{cur if key == here else ""}>{label}</a></li>'
+                    for key, label, href in links)
     return (f'<a class="skip" href="{skip}">Skip to content</a>\n'
             f'<header class="top"><nav aria-label="Main">'
             f'<a class="brand" href="{root}landing/index.html">'
             + (f'<img src="{root}favicon.svg" alt="" width="28" height="28">' if icon else "") + 'GUESS</a>'
-            f'<ul>{items}</ul><a class="btn" href="{root}">Open GUESS</a></nav></header>')
+            f'<ul>{items}</ul><a class="btn" href="{root}">Open GUESS</a></nav></header>\n' + MENU_SCRIPT)
 
 
-def nav_file(root, here):
-    """nav() in a file, for pandoc's --include-before-body (the long HTML pages)."""
-    f = Path(tempfile.gettempdir()) / f"guess-nav-{here}.html"
+def nav_file(root, here, formats=(), name=None):
+    """nav() in a file, for pandoc's --include-before-body (the long HTML pages), then a line
+    linking the same document's other formats: formats is [(label, file name)]."""
+    f = Path(tempfile.gettempdir()) / f"guess-nav-{name or here}.html"
     # no icon: pandoc's --embed-resources can't find the site's favicon and mangles the <img>
-    f.write_text(nav(root, here, skip="#title-block-header", icon=False))
+    bar = ""
+    if formats:
+        links = " · ".join(f'<a href="{href}">{label}</a>' for label, href in formats)
+        bar = f'\n<p class="formats">Also as {links}</p>'
+    f.write_text(nav(root, here, skip="#title-block-header", icon=False) + bar)
     return str(f)
 
 
@@ -137,7 +163,7 @@ FORMATS = {
             "--include-in-header", str(HERE / "tools" / "header.tex")],
     "html": ["--standalone", "--embed-resources", "--css", str(HERE / "tools" / "chrome.css"),
              "--css", str(HERE / "tools" / "manual.css"),
-             "--include-before-body", nav_file("../", "manual"),
+             "--include-before-body", nav_file("../", "manual", [("PDF", "GUESS-manual.pdf"), ("Word", "GUESS-manual.docx"), ("EPUB", "GUESS-manual.epub")]),
              "--include-after-body", str(HERE / "tools" / "copy-code.html"),
              "--include-after-body", str(HERE / "tools" / "toc.html"),
              "--metadata", "pagetitle=GUESS manual"],
@@ -155,38 +181,101 @@ LABELS = {
 }
 
 
-def examples_section():
-    """The examples built beside the manual (docs/embed, docs/tikz), shown live on the index page."""
-    parts = []
+def examples():
+    """The examples built beside the manual (docs/embed, tikz, mermaid, sigma): (id, title, html) for
+    each one that has been built, shown on examples.html."""
+    out = []
     if (OUT / "embed" / "lesmis.json").exists():
-        parts.append("""<div class="ex"><a href="embed/">A graph in your own web page</a>
-<div class="note">exportEmbed writes the graph as JSON plus guess-view.js; this one is live: hover, click a
-legend entry, drag the sliders, press Play. The <a href="embed/">full example</a> adds names in the text
-that light up the graph and a camera that follows the story.</div>
+        out.append(("web-page", "A graph in your own web page", """<p class="meta"><a href="embed/">Full example</a> · <code>exportEmbed("graph.json")</code></p>
+<p class="note">exportEmbed writes the graph as JSON plus guess-view.js, so a <code>&lt;guess-graph&gt;</code> tag can show it in any
+page. This one is live: hover, click a legend entry, drag the sliders, press Play. The <a href="embed/">full example</a> adds
+names in the text that light up the graph and a camera that follows the story.</p>
 <guess-graph src="embed/lesmis.json"></guess-graph>
-<script src="embed/guess-view.js"></script></div>""")
+<script src="embed/guess-view.js"></script>"""))
     if (OUT / "tikz" / "example.pdf").exists():
-        figs = " · ".join(f'<a href="tikz/{f}.tex">{f}.tex</a>' for f in ("lesmis", "florentine", "pipeline"))
-        parts.append(f"""<div class="ex"><a href="tikz/example.pdf">Network figures for LaTeX</a>
-<span class="meta"><a href="tikz/example.tex">example.tex</a> · {figs}</span>
-<div class="note">exportTikZ writes the graph as a TikZ picture to \\input into a paper.</div>
-<iframe class="pdf" src="tikz/example.pdf" title="exportTikZ example (PDF)"></iframe></div>""")
+        figs = " · ".join([f'<a href="tikz/{f}.tex">{f}.tex</a>' for f in ("lesmis", "florentine", "pipeline")]
+                         + [f'<a href="tikz/{f}.pdf">{f}.pdf</a>' for f in ("lesmis-graph", "lesmis-degree")])
+        out.append(("latex", "Network figures for LaTeX", f"""<p class="meta"><a href="tikz/example.pdf">example.pdf</a> · <a href="tikz/example.tex">example.tex</a> · {figs}</p>
+<p class="note">exportTikZ writes the graph as a TikZ picture to <code>\\input</code> into a paper, so the figure uses the paper's fonts. The last page does it without TikZ: a graph from <code>exportPDF</code> and a chart from <code>.save("….pdf")</code>, placed with <code>\\includegraphics</code>.</p>
+<iframe class="pdf" src="tikz/example.pdf" title="exportTikZ example (PDF)"></iframe>"""))
     if (OUT / "mermaid" / "example.html").exists():
-        parts.append("""<div class="ex"><a href="mermaid/example.html">Mermaid diagrams for Markdown</a>
-<span class="meta"><a href="mermaid/example.md">example.md</a> · <a href="mermaid/services.mmd">services.mmd</a></span>
-<div class="note">exportMermaid writes flowcharts that GitHub, GitLab, Notion and Obsidian draw from a code
-block, and makeFromMermaid reads them back: here a chart is read, its single points of failure found and
-written back in red.</div>
-<iframe class="pdf" src="mermaid/example.html" title="exportMermaid example"></iframe></div>""")
+        out.append(("markdown", "Mermaid diagrams for Markdown", """<p class="meta"><a href="mermaid/example.html">Full example</a> · <a href="mermaid/example.md">example.md</a> · <a href="mermaid/services.mmd">services.mmd</a></p>
+<p class="note">exportMermaid writes flowcharts that GitHub, GitLab, Notion and Obsidian draw from a code block, and
+makeFromMermaid reads them back. Here a chart is read, its single points of failure found, and the chart written back with them in red.</p>
+<iframe class="pdf" src="mermaid/example.html" title="exportMermaid example"></iframe>"""))
     if (OUT / "sigma" / "index.html").exists():
-        parts.append("""<div class="ex"><a href="sigma/">GUESS graphs in sigma.js</a>
-<span class="meta"><a href="sigma/lesmis.json">lesmis.json</a></span>
-<div class="note">exportJSON writes graphology JSON for sigma.js (graph.import), with positions, colours, sizes
-and every field; makeFromJSON reads it, or Gephi's sigma JSON, back.</div>
-<iframe class="pdf" src="sigma/" title="sigma.js example"></iframe></div>""")
-    if not parts:
-        return ""
-    return "<h2>Examples</h2>\n" + "\n".join(parts)
+        out.append(("sigma", "GUESS graphs in sigma.js", """<p class="meta"><a href="sigma/">Full example</a> · <a href="sigma/lesmis.json">lesmis.json</a></p>
+<p class="note">exportJSON writes graphology JSON for sigma.js (<code>graph.import</code>), with positions, colours, sizes and every
+field. makeFromJSON reads it back, and reads Gephi's sigma JSON too.</p>
+<iframe class="pdf" src="sigma/" title="sigma.js example"></iframe>"""))
+    return out
+
+
+EXAMPLE_CSS = """
+  guess-graph { display: block; height: 440px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; }
+  iframe.app { display: block; width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; }
+  .pdf { width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; background: #fff; }
+  .ex { padding: 24px 0; border-top: 1px solid var(--border); scroll-margin-top: calc(var(--nav-h) + 72px); }
+  .ex h2 { margin-top: 0; }
+  .jump { position: sticky; top: calc(var(--nav-h) + 1px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    margin: 24px 0 0; padding: 12px 0; background: var(--canvas); font-size: var(--t-sm); color: var(--muted); }
+  .jump select { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-sm);
+    background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t-body); }
+  @media (max-width: 720px) { .jump { top: 0; } .ex { scroll-margin-top: 72px; } }
+"""
+
+
+def write_examples():
+    """build/examples.html: the examples, one after another, with a menu that jumps to each."""
+    ex = examples()
+    if not ex:
+        return
+    app = ("embed-app", "The whole app, in your page", """<p>GUESS itself can sit in a page: point an <code>iframe</code> at a
+GUESS site with <code>?app=</code> and an app's manifest, and readers get its graph and controls, with the console hidden.
+In app mode GUESS saves nothing in the reader's browser, so an embedded copy never replaces their own work.
+This one is the <em>Airport Disruption</em> app that comes with GUESS: click an airport to close it.</p>
+<pre><code>&lt;iframe src="https://your.site/guess/index.html?app=apps/airports/manifest.json"
+        title="Airport disruption, in GUESS" width="100%" height="560"&gt;&lt;/iframe&gt;</code></pre>
+<iframe class="app" src="../index.html?app=apps/airports/manifest.json" title="Airport disruption, in GUESS" loading="lazy"></iframe>
+<p>For a graph of your own, use <code>index.html?load=mygraph.gdf&amp;app=1</code>, with the file beside
+<code>index.html</code>. <a href="GUESS-manual.html#deploying-guess">Deploying GUESS</a> in the manual covers hosting it.</p>""")
+    ex = [app] + ex
+    opts = "".join(f'<option value="{i}">{t}</option>' for i, t, _ in ex)
+    body = "\n".join(f'<section class="ex" id="{i}" aria-labelledby="h-{i}"><h2 id="h-{i}">{t}</h2>\n{h}</section>' for i, t, h in ex)
+    (OUT / "examples.html").write_text(f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishing GUESS graphs: examples</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+{CHROME_CSS}
+{INDEX_CSS}
+{EXAMPLE_CSS}
+</style>
+</head>
+<body>
+{nav("../", "publishing")}
+<main id="main">
+<h1>Publishing GUESS graphs</h1>
+<p class="sub">A graph you made in GUESS can leave it: as a live view in your own web page, a figure in a LaTeX paper,
+a diagram in Markdown, or data for sigma.js. Or the whole app can go in your page. Each example below is shown working.</p>
+<label class="jump">Jump to an example
+<select id="jump"><option value="">Choose…</option>{opts}</select></label>
+{body}
+</main>
+<script>
+  // the menu scrolls to the chosen example, and follows the hash (back button, shared links)
+  const jump = document.getElementById("jump");
+  jump.addEventListener("change", () => {{ if (jump.value) location.hash = jump.value; }});
+  const sync = () => {{ jump.value = location.hash.slice(1); }};
+  addEventListener("hashchange", sync); sync();
+</script>
+</body>
+</html>
+""")
+    print(f"  {(OUT / 'examples.html').relative_to(ROOT)}")
 
 
 def write_index():
@@ -220,7 +309,8 @@ def write_index():
     cook = "".join(f'<li><a href="cookbooks/GUESS-for-{v}.html">{t}</a> <span class="meta">'
                    f'<a href="cookbooks/GUESS-for-{v}.pdf">PDF</a> · <a href="cookbooks/GUESS-for-{v}.epub">EPUB</a></span>'
                    f'<div class="note">{s}</div>{data_links(v)}</li>' for v, t, s in books)
-    examples = examples_section()
+    examples = ('<h2>Publishing examples</h2>\n<p class="sub"><a href="examples.html">Your graphs in a web page, a LaTeX paper, '
+                'Markdown and sigma.js</a>: four worked examples, each shown working.</p>') if (OUT / "examples.html").exists() else ""
     (OUT / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <head>
@@ -231,10 +321,6 @@ def write_index():
 <style>
 {CHROME_CSS}
 {INDEX_CSS}
-  guess-graph {{ display: block; height: 440px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; }}
-  .pdf {{ width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; background: #fff; }}
-  .ex {{ padding: 16px 0; border-top: 1px solid var(--border); }}
-  .ex > a {{ font-weight: 600; }}
 </style>
 </head>
 <body>
@@ -280,6 +366,7 @@ def main(which):
     runpy.run_path(str(HERE.parent / "tikz" / "make.py"), run_name="__main__")    # build/tikz/
     runpy.run_path(str(HERE.parent / "mermaid" / "make.py"), run_name="__main__")  # build/mermaid/
     runpy.run_path(str(HERE.parent / "sigma" / "make.py"), run_name="__main__")    # build/sigma/
+    write_examples()
     write_index()
 
 
