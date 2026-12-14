@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The SI and SIR models, as a story",
+  "description": "Scroll through an epidemic in a fully mixed population of 144 people: the logistic curve of the SI model, recovery in the SIR model, the threshold R₀ = 1, and the final size of an outbreak.",
+  "console": "toggle",
+  "script": ["../ch16-si-sir/main.gy", "story.gy"]
+}

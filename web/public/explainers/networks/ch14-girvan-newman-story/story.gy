@@ -1,0 +1,298 @@
+# Cutting the busiest edges, told as a scrolling story. Runs after ../ch14-girvan-newman/main.gy
+# (the manifest lists both), reusing its network, the precomputed removal sequence (gn), repaint()
+# and charts, and replaces its tabs with a Story: each Step's onEnter loads the step's network and
+# removes (or puts back) edges one at a time until the step's number of removals.
+
+import statistics
+
+KARATE, PLANTED = NETS
+
+
+def glide(net, to, then=None):
+    """Load `net` if it isn't showing, then remove or restore edges until `to` have gone, then call then()."""
+    stop_all()
+    if gn["net"] != net:
+        load(net)
+    if gn["step"] == to:
+        repaint()
+        if then:
+            then()
+        return
+
+    def step():
+        k = gn["step"]
+        gap = abs(to - k)
+        move = 1 if gap <= 25 else max(1, gap // 8)       # a big jump (to every edge gone) goes in ~8 moves
+        if to > k:
+            gn["step"] = k + min(move, gap)
+            repaint(flash=gn["seq"][gn["step"] - 1]["edge"] if move == 1 else None)   # the cut edge flashes
+        else:
+            gn["step"] = k - min(move, gap)
+            repaint()
+        if gn["step"] == to:
+            if then:
+                then()
+            return False
+        return abs(to - gn["step"])
+    gn["timer"] = everyPaced(step, slow=0.6, fast=0.12, ramp=2)
+
+
+def at(to, net=KARATE, then=None):
+    """A step's onEnter: this network, with `to` edges removed."""
+    return lambda: glide(net, to, then)
+
+
+# ---- each step's numbers, worked out for that step's own state when the story is built ----------------
+def num(nm):
+    return int(short(nm))
+
+
+def btw_of(k, a_, b_):
+    b = gn["seq"][k]["btw"]
+    return b.get(("n%d" % a_, "n%d" % b_), b.get(("n%d" % b_, "n%d" % a_), 0))
+
+
+def first_split():
+    return gn["splits"][0][0]
+
+
+def pieces_after(k):
+    """The pieces after k removals, largest first."""
+    return sorted(gn["comp_at"][k], key=len, reverse=True)
+
+
+def side_counts(piece):
+    return sum(1 for x in piece if gn["truth"][x] == 0), sum(1 for x in piece if gn["truth"][x] == 1)
+
+
+def nmi_at(k):
+    lab = {nm: i for i, c in enumerate(gn["comp_at"][k]) for nm in c}
+    return nmi_of(gn["truth"], lab)
+
+
+def misplaced(k):
+    """Members in a piece where most of the others took the other side."""
+    out = []
+    for c in gn["comp_at"][k]:
+        labels = [gn["truth"][x] for x in c]
+        major = max(set(labels), key=labels.count)
+        out += [x for x in c if gn["truth"][x] != major]
+    return sorted(out, key=num)
+
+
+def friends_by_side(nm):
+    G = toNetworkX(directed=False)
+    return sum(1 for x in G[nm] if gn["truth"][x] == 0), sum(1 for x in G[nm] if gn["truth"][x] == 1)
+
+
+# the karate club (loaded by main.gy)
+K = {}
+K["n"], K["m"] = len(gn["names"]), len(gn["seq"])
+K["pairs"] = K["n"] * (K["n"] - 1) // 2
+_b0 = gn["seq"][0]["btw"]
+K["top_edge"] = tuple(num(x) for x in gn["seq"][0]["edge"])
+K["top"] = gn["seq"][0]["top"]
+K["median"] = statistics.median(_b0.values())
+K["split"] = first_split()
+K["bridge"] = tuple(num(x) for x in gn["seq"][K["split"] - 1]["edge"])
+K["bridge_then"] = gn["seq"][K["split"] - 1]["top"]
+K["bridge_start"] = btw_of(0, *K["bridge"])
+K["bridge_rank"] = sorted(_b0.values(), reverse=True).index(K["bridge_start"]) + 1
+K["pieces"] = pieces_after(K["split"])
+K["big"], K["small"] = len(K["pieces"][0]), len(K["pieces"][1])
+K["wrong"] = misplaced(K["split"])
+K["q2"] = gn["q_at"][K["split"]]
+K["nmi2"] = nmi_at(K["split"])
+K["best"] = best_step()
+K["qbest"] = gn["q_at"][K["best"]]
+K["groups"] = pieces_after(K["best"])
+K["alone"] = [num(x) for c in K["groups"] if len(c) == 1 for x in c]
+K["wrong_best"] = misplaced(K["best"])
+K["nmibest"] = nmi_at(K["best"])
+K["friends"] = {num(x): friends_by_side(x) for x in K["wrong"]}
+
+# the planted groups: load them to work out their numbers, then go back to the club
+load(PLANTED)
+P = {}
+P["n"], P["m"] = len(gn["names"]), len(gn["seq"])
+P["inside"] = sum(1 for e in g.edges if e.node1.block == e.node2.block)
+P["split"] = first_split()
+P["first"] = sorted(len(x) for x in pieces_after(P["split"]))
+P["best"] = best_step()
+P["groups"] = [len(c) for c in pieces_after(P["best"])]
+P["wrong"] = len(misplaced(P["best"]))
+P["nmi"] = nmi_at(P["best"])
+load(KARATE)
+
+
+WORDS = "no one two three four five six seven eight nine ten eleven twelve".split()
+
+
+def word(n):
+    return WORDS[n] if 0 <= n < len(WORDS) else str(n)
+
+
+def and_list(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def club_check():
+    """How the first split compares with the club's: who is in the wrong piece and why."""
+    small, big = K["pieces"][1], K["pieces"][0]
+    hi_s, off_s = side_counts(small)
+    hi_b, off_b = side_counts(big)
+    side = lambda hi, off: "the instructor" if hi > off else "the administrator"
+    out = (f"All {K['small']} in the smaller piece sided with {side(hi_s, off_s)}. " if not hi_s or not off_s else
+           f"Of the {K['small']} in the smaller piece, {max(hi_s, off_s)} sided with {side(hi_s, off_s)}. ")
+    out += (f"Of the {K['big']} in the larger, {max(hi_b, off_b)} sided with {side(hi_b, off_b)} and "
+            f"the other {word(min(hi_b, off_b))}, members {and_list(num(x) for x in K['wrong'])}, with "
+            f"{side(off_b, hi_b)}. So the method puts {K['n'] - len(K['wrong'])} of the {K['n']} members on the "
+            "side they actually took, having been told nothing except who was friends with whom.")
+    return out
+
+
+def excuse():
+    """Why the misplaced members went where they did, from their friends on each side."""
+    bits = []
+    for x in sorted(K["friends"]):
+        hi, off = K["friends"][x]
+        if off > hi:
+            bits.append(f"Member {x} has {word(off)} friends who sided with the administrator and {word(hi)} with the "
+                        "instructor, so on its friendships alone the method's answer is arguably the better one.")
+        else:
+            bits.append(f"Member {x} is a plain mistake: {word(hi)} of its {word(hi + off)} friends sided with the "
+                        f"instructor, though with {word(off)} on the other side it sits close to the boundary.")
+    return " ".join(bits)
+
+
+def best_check():
+    out = (f"The {word(len(K['groups']))} groups are pieces of the two factions")
+    out += f" (one of them is member {and_list(K['alone'])} on their own)" if K["alone"] else ""
+    if [num(x) for x in K["wrong_best"]] == sorted(num(x) for x in K["wrong"]):
+        out += (f", and apart from members {and_list(num(x) for x in K['wrong'])} again, every group lies "
+                "within a single faction.")
+    else:
+        out += f", with {len(K['wrong_best'])} members in a group dominated by the other side."
+    return out
+
+
+def blur_text():
+    """The simulation's results so far (live: the reader is watching it run)."""
+    rows = gn["simrows"]
+    if not rows:
+        return "Building the networks…"
+    by = {}
+    for d, nmi, k in rows:
+        by.setdefault(d, []).append(nmi)
+    parts = [f"{int((d + 8) / 2)} of 8 inside, NMI {sum(v) / len(v):.2f}" for d, v in sorted(by.items(), reverse=True)]
+    out = f"{len(rows)} of 10 networks done: " + "; ".join(parts) + "."
+    if len(rows) == 10:
+        good = [d for d, v in by.items() if min(v) > 0.99]
+        bad = [d for d, v in by.items() if sum(v) / len(v) < 0.6]
+        if good and bad:
+            out += (f" The method finds the groups exactly when {word(int((min(good) + 8) / 2))} or more of a node's "
+                    f"eight neighbours are in its own group, and its answers are well off by the time only "
+                    f"{word(int((max(bad) + 8) / 2))} are.")
+    return out
+
+
+story = Story(
+    Step("club", Markdown(f"""### A club that split
+Here is a network that turns up in a great many papers on communities. In the 1970s Wayne Zachary
+recorded the friendships among the {K['n']} members of a university karate club, {K['m']} friendships
+in all, and while he was studying the club it split in two after a disagreement between its instructor
+(member 0 here) and its administrator (member 33). Could one have predicted the split from the
+friendships alone?
+
+The two halves would be what are called communities, groups of nodes with many edges inside them and
+few between them. There are many methods for finding communities. The one in this story, published by
+Michelle Girvan and Mark Newman in 2002, does it backwards: instead of looking for the groups, it looks
+for the edges that run between them and takes them away."""), onEnter=at(0)),
+    Step("busy", Markdown(f"""### Edges on many paths
+Suppose every pair of members sends a message to the other along the shortest route through the
+network. Some edges carry many of these messages and some very few. The number an edge carries is called
+its betweenness (when a pair has several shortest routes, each route gets an equal share of the
+message), and the width of each edge now shows it.
+
+With {K['n']} members there are {K['pairs']} pairs. The busiest edge, between members {K['top_edge'][0]}
+and {K['top_edge'][1]}, carries {K['top']:.0f} of their messages and is shown in red. The median edge carries
+about {K['median']:.0f}. The reason to care is that an edge joining two communities ought to be busy,
+since every message from one community to the other has to cross one of the few edges between them.
+An edge inside a community has plenty of alternatives."""), onEnter=at(0)),
+    Step("recompute", Markdown(f"""### Remove it, and work it out again
+The method removes the busiest edge, works out every edge's betweenness again from scratch, and repeats.
+The recalculation is essential. Once an edge has gone, the messages it carried take other routes, and
+the edges along those routes get busier.
+
+After {K['split'] - 1} removals (the dashed edge is the most recent) the network is still in one
+piece. The edge marked in red, between members {K['bridge'][0]} and {K['bridge'][1]}, carries
+{K['bridge_then']:.0f} messages. At the start it carried {K['bridge_start']:.0f}, and {K['bridge_rank'] - 1}
+edges were busier. {K['bridge_then']:.0f} is exactly {K['small']} × {K['big']}: it is the last edge left
+between a group of {K['small']} and a group of {K['big']}, so every pair with one member in each must
+use it."""), onEnter=at(K["split"] - 1)),
+    Step("split", Markdown(f"""### Two pieces
+Take that edge away and the network falls in two, after {K['split']} of its {K['m']} edges have gone.
+How does the division compare with what actually happened? {club_check()}
+
+{excuse()}"""), onEnter=at(K["split"])),
+    Step("apart", Markdown(f"""### All the way down
+Nothing tells the method to stop, so it carries on. Each piece is split in the same way, then the
+pieces of the pieces, until all {K['m']} edges are gone and every member is on their own. Which of
+these divisions is the answer?
+
+One common choice is the division with the highest modularity Q, the fraction of edges that fall inside
+the groups minus the fraction one would expect if the edges were placed at random. The chart shows Q
+after each removal. It is zero while the network is in one piece, jumps to {K['q2']:.3f} at the first
+split, and is highest, at {K['qbest']:.3f}, after {K['best']} removals, when there are
+{word(len(K['groups']))} pieces. After that the pieces get too small to hold many edges and Q falls, ending
+below zero."""), Chart(q_chart), onEnter=at(K["m"])),
+    Step("tree", Markdown(f"""### The splits as a tree
+The order in which the pieces came apart can be drawn as a tree, called a dendrogram. The members are
+the leaves along the bottom, and each split is a fork, the first split at the top. Cutting across the
+tree at any height gives a division into groups. Here it is cut at {word(len(K['groups']))}, the division
+with the highest modularity.
+
+{best_check()} So the highest modularity does not give the club's two-way split: Q prefers this
+division by only a little ({K['qbest']:.3f} against {K['q2']:.3f}), while its agreement with the real
+split, measured by the normalized mutual information (NMI, 1 when two divisions are the same), is
+{K['nmibest']:.2f} against {K['nmi2']:.2f} for the two pieces. The club split in two presumably because it
+had two leaders to follow, and modularity has no way of knowing that."""), Chart(tree_chart),
+         onEnter=at(K["best"])),
+    Step("planted", Markdown(f"""### Groups we planted ourselves
+With a real network we can only compare the answer with what happened. A cleaner test is a network
+whose groups we made ourselves. This one has {P['n']} nodes in three groups of 12. Two nodes in the same
+group are joined with probability 0.45 and two in different groups with probability 0.04, which here
+gives {P['inside']} edges inside the groups and {P['m'] - P['inside']} between them.
+
+The first split, after {P['split']} removals, cuts off a group of {P['first'][0]} from the other {P['first'][1]}. Modularity is highest after {P['best']} removals, with groups of
+{and_list(P['groups'])}, and {"no node is" if P['wrong'] == 0 else "only one node is" if P['wrong'] == 1 else f"{P['wrong']} nodes are"}
+in the wrong group (NMI {P['nmi']:.2f})."""), onEnter=at(P["best"], PLANTED)),
+    Step("blur", Markdown(f"""### When the groups blur
+In that network a node has, on average, {2 * P['inside'] / P['n']:.1f} neighbours in its own group and
+{2 * (P['m'] - P['inside']) / P['n']:.1f} outside it. What if the groups are less clear? The simulation
+builds networks of three groups of 12 with eight neighbours per node on average, starting with seven of
+the eight in the node's own group and going down to three, so that most are outside. It runs the method
+on each network, two at each setting, and scores the division with the highest modularity against the
+planted groups."""), Markdown(blur_text), Chart(sim_chart),
+         onEnter=at(P["best"], PLANTED, then=lambda: sim_start())),
+    Step("yours", Markdown("""### Your turn
+The buttons remove the edges one at a time, or one per click, and the slider cuts the tree into a given
+number of groups. The full explainer,
+[Cutting the busiest edges](?app=explainers/networks/ch14-girvan-newman/manifest.json), has the same
+controls arranged in tabs.
+
+The method is slow on large networks. Each recalculation of betweenness takes time roughly proportional
+to the number of nodes times the number of edges, and it is done once for every edge removed, so a
+network of a few thousand nodes is already a long wait. Faster methods exist, and some of them
+optimize modularity directly rather than cutting edges."""),
+         Dropdown(NETS, label="Network", onChange=load), Row(play_btn, Button("One edge", onClick=lambda: step_once()),
+                                                            Button("Start again", onClick=lambda: restart())),
+         kslider, Button("Best modularity", onClick=lambda: to_best()),
+         Markdown(cut_text), Chart(q_chart), Chart(tree_chart), onEnter=at(0)),
+)
+
+stop_all()
+gn["step"] = 0
+repaint()
+ui.layout(right=story, sizes={"right": 440})

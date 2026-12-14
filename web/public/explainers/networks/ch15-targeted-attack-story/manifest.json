@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Removing the hubs, as a story",
+  "description": "Scroll through a network that shrugs off random failure and falls apart when its best-connected nodes are removed first, and see how to find those nodes without a map.",
+  "console": "toggle",
+  "script": ["../ch15-targeted-attack/main.gy", "story.gy"]
+}

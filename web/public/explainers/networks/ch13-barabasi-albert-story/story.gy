@@ -1,0 +1,221 @@
+# The Barabási–Albert model, told as a scrolling story. Runs after ../ch13-barabasi-albert/main.gy
+# (the manifest lists both), reusing its grown network, add_one(), look() and charts, and replaces its
+# tabs with a Story: each Step's onEnter reveals or hides nodes a few at a time until the step's
+# point in the growth, so the reader watches hubs form as they scroll.
+
+N0, M0, SEED0 = st.n, st.m, st.seed
+PREF = grow(N0, M0, True, SEED0)        # the same networks build() makes, for each step's own numbers
+UNIF = grow(N0, M0, False, SEED0)
+END = N0 - M0 - 1                       # the step at which the last node arrives
+
+model_dd = Dropdown(MODELS, label="Attach", onChange=pick_model)
+m_dd = Dropdown(["2 edges per newcomer", "1 edge per newcomer", "3 edges per newcomer"], label="m",
+                onChange=pick_m)
+
+
+def degs(k, net=PREF):
+    """Every node's degree once step k's newcomer has arrived."""
+    d = [0] * N0
+    for a, b, s in net[1]:
+        if s <= k:
+            d[a] += 1
+            d[b] += 1
+    return d
+
+
+def ensure(model):
+    """The network the story is about: this attachment rule, m = 2, the first seed (the reader may
+    have changed them in Your turn)."""
+    if (st.model, st.m, st.seed) != (model, M0, SEED0):
+        if (st.m, st.seed) != (M0, SEED0):
+            st.big = None
+        st.model, st.m, st.seed = model, M0, SEED0
+        build()
+    model_dd.value, m_dd.value = model, "2 edges per newcomer"
+
+
+def glide(to):
+    """Reveal (or hide) nodes a few at a time until step `to`, ending on an arrival so the newest
+    node and its edges are highlighted."""
+    stop_timers()
+    if st.k == to:
+        return
+    chunk = max(1, abs(to - st.k) // 20)
+
+    def step():
+        if st.k < to:
+            for _ in range(min(chunk, to - st.k)):
+                add_one()
+        else:
+            st.k = max(to - 1, st.k - chunk, 0)
+            st.last = None
+            revealUpTo(st.k)
+            look()
+            if st.k < to:
+                add_one()
+        return False if st.k == to else (abs(to - st.k) + chunk - 1) // chunk
+    st.timer = everyPaced(step, slow=0.5, fast=0.08, ramp=2)
+
+
+def at(k, model=MODELS[0], m="Grow it", axes="log–log", sweep=False):
+    def enter():
+        global mode
+        mode = m
+        st.axes = axes
+        ensure(model)
+        glide(k)
+        if sweep and len(st.sweep) < len(SIZES):
+            st.sweep = []
+            everyPaced(sweep_step, steps=len(SIZES) + 1, slow=0.8, fast=0.3, ramp=2, name="sweep")
+    return enter
+
+
+def pct(x, of):
+    return f"{100 * x / of:.0f}%"
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+K1 = 10                                                    # "newcomers"
+before = degs(K1 - 1)
+T1 = [t for _a, t, s in PREF[1] if s == K1]
+ENDS1 = sum(before)
+hub1 = max(T1, key=lambda t: before[t])
+low1 = min(T1, key=lambda t: before[t])
+HUB1_IS_TOP = before[hub1] == max(before)
+
+K2 = 100                                                   # "rich"
+D2 = degs(K2)
+TOP2 = sorted(range(N0), key=lambda i: -D2[i])[:5]
+ENDS2 = sum(D2)
+
+D3 = degs(END)                                             # "whole", "power law"
+ORDER3 = sorted(range(N0), key=lambda i: -D3[i])
+SECOND3 = ORDER3[1]
+BEATEN3 = [i for i in range(M0 + 1) if D3[i] < D3[SECOND3]]
+MIN3 = sum(1 for x in D3 if x == M0)
+TEN3 = sum(1 for x in D3 if x >= 10)
+
+DU = degs(END, UNIF)                                       # "uniform"
+ORDERU = sorted(range(N0), key=lambda i: -DU[i])
+
+B = big_pair()                                             # "big", "exponential"
+FIT, TAIL = B["fit"], B["fit_tail"]
+KMAX_PREF = (-1 + math.sqrt(1 + 4 * M0 * (M0 + 1) * BIG)) / 2          # m(m+1)/k(k+1) = 1/n
+KMAX_UNIF = M0 + math.log(BIG) / math.log((M0 + 1) / M0)             # (m/(m+1))^(k-m) = 1/n
+
+
+def ordinal(i):
+    return ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][i - 1] \
+        if i <= 10 else f"{i}th"
+
+
+def hubs_live():
+    """The sweep's table as it fills (live: the reader is watching it run)."""
+    if not st.sweep:
+        return "Growing the networks…"
+    return hubs_text().split("\n\n", 1)[1]
+
+
+story = Story(
+    Step("start", Markdown(f"""### Three nodes
+We are going to grow a network one node at a time. It starts small, with {M0 + 1} nodes, each joined to
+the other {M0}. Every node that arrives after them brings m = {M0} edges and attaches them to nodes
+that are already there.
+
+The question is which nodes the newcomer picks. In a network of web pages or of scientific papers,
+new arrivals are unlikely to link to old ones purely at random. A page that many people already link to is easier to
+find, and so it tends to collect still more links. In 1999 Barabási and Albert proposed a model of
+exactly this, and it is the one we build here. (Derek de Solla Price had studied a similar model of
+citations between papers in the 1970s.)"""), onEnter=at(0)),
+    Step("newcomers", Markdown(f"""### Linking in proportion to degree
+After ten newcomers there are {K1 + M0 + 1} nodes. The rule is this: each edge a
+newcomer brings goes to an existing node chosen with probability proportional to that node's degree.
+A node with 8 edges is four times as likely to be chosen as a node with 2. The technical name for this
+is preferential attachment.
+
+The latest newcomer, in yellow, linked to {"the node with the most edges, which had" if HUB1_IS_TOP else "a node with"}
+{before[hub1]} of them, and to a node with only {before[low1]}. That second choice is a reminder that the rule
+works through chances, not certainties. Between them the existing nodes had {ENDS1} edge ends, so each new
+edge had roughly a {pct(before[hub1], ENDS1)} chance of landing on the first and a {pct(before[low1], ENDS1)}
+chance of landing on the second."""), onEnter=at(K1)),
+    Step("rich", Markdown(f"""### The rich get richer
+After {K2} newcomers the best-connected node has {D2[TOP2[0]]} edges, out of {ENDS2} edge ends in the
+whole network. So each edge the next newcomer brings lands on it with probability about
+{pct(D2[TOP2[0]], ENDS2)}, which is {D2[TOP2[0]] // M0} times the chance for a node that has just arrived with {M0}. Every edge
+the hub gains raises its chance of gaining the next one.
+
+The five largest nodes, labelled with their degrees, all arrived among the first
+{max(TOP2) + 1} of the {K2 + M0 + 1}. That is partly the effect of the rule and partly just age: an
+old node has been offered more chances than a young one."""), onEnter=at(K2)),
+    Step("whole", Markdown(f"""### The whole network
+All {N0} nodes are in now. The biggest hub has {D3[ORDER3[0]]} edges, though the mean degree is only {sum(D3) / N0:.2f}. The mean is easy to work out. Each newcomer adds {M0} edges and each edge adds 2 to
+the total degree, so the mean creeps up towards 2m = {2 * M0}.
+
+Age is not the whole story. The second-largest hub, with {D3[SECOND3]} edges, is the
+{ordinal(PREF[0][SECOND3])} newcomer, and it has overtaken {["no", "one", "two", "all"][len(BEATEN3)]}
+of the three nodes we started with. It happened to win several edges early on, and the rule then
+magnified its lead."""), onEnter=at(END)),
+    Step("power law", Markdown(f"""### A power law
+For a large network grown this way the share of nodes with degree k is p_k = 2m(m + 1)/k(k + 1)(k + 2),
+which for large k falls off as k^(−3). A distribution of this kind is called a power law, and its
+exponent α = 3 does not depend on m. One consequence is that the smallest degree, m, is by far the
+commonest: the formula gives exactly half the nodes for m = 2. Our network has {MIN3} of {N0}.
+
+The chart shows the share of nodes with degree k or more, which for a power law is a straight line on
+logarithmic axes. The formula says about {pct(M0 * (M0 + 1), 10 * 11)} of nodes should have degree 10 or more, and
+{TEN3} of our {N0} do. With so few nodes the high end of the curve is ragged, as one would expect."""),
+         Chart(grow_chart), onEnter=at(END)),
+    Step("uniform", Markdown(f"""### Without the preference
+Now grow a network with the same {N0} nodes and the same m, but let each newcomer choose among the
+existing nodes uniformly, whatever their degree. The biggest node this time has {DU[ORDERU[0]]} edges,
+against {D3[ORDER3[0]]} with preferential attachment.
+
+The oldest nodes still lead, the largest three being among the first {max(ORDERU[:3]) + 1} to arrive,
+since they have had the most chances. But nobody runs away with it. For large networks the formula is
+now P(K ≥ k) = (m/(m + 1))^(k − m), an exponential: the share of nodes with at least k + 1 edges is
+{M0}/{M0 + 1} of the share with at least k, so high degrees die out quickly. The dashed line on the chart is this formula."""),
+         Chart(grow_chart), onEnter=at(END, MODELS[1])),
+    Step("big", Markdown(f"""### Three thousand nodes
+Two hundred nodes are too few to see the shape of a distribution clearly, so the chart shows two
+networks of {BIG:,} nodes each, one grown each way. The largest degree is {max(B['pref'])} with
+preferential attachment and {max(B['unif'])} without. On log–log axes the preferential network's
+distribution is close to a straight line, and that line is the power law.
+
+There is a rough way to predict the largest degree: it is about the k at which the share with degree
+k or more falls to one node in {BIG:,}. For the formula m(m + 1)/k(k + 1) that is k ≈ {KMAX_PREF:.0f},
+quite close to the {max(B['pref'])} we see (more luck than precision, with one network). Fitting the
+exponent by maximum likelihood gives α = {FIT['alpha']:.2f} from k = {FIT['kmin']} up, and
+{TAIL['alpha']:.2f} ± {TAIL['sigma']:.2f} from k = {5 * M0} up. The exact formula bends at small k, so
+fits that start low come out below 3."""), Chart(dist_chart), onEnter=at(END, m="Degree distributions", axes="log–log")),
+    Step("exponential", Markdown(f"""### An exponential
+Plot the same two distributions with a logarithmic vertical axis but an ordinary horizontal one, and
+the roles swap. Now it is the uniform network that follows a straight line, as an exponential does on
+these axes, while the preferential one bends away to the right, its tail reaching far past anything the
+uniform network has.
+
+The same rough reckoning as before works here too. The share (2/3)^(k − 2) falls to one in {BIG:,} at
+k ≈ {KMAX_UNIF:.0f}, and the uniform network's largest degree is {max(B['unif'])}."""),
+         Chart(dist_chart), onEnter=at(END, m="Degree distributions", axes="log-linear")),
+    Step("hubs", Markdown(f"""### How big do the hubs get?
+That reckoning also says how the largest hub grows with the size n of the network. Setting
+m(m + 1)/k² equal to 1/n gives k ≈ √(m(m + 1)n), so with preferential attachment the biggest hub should
+grow like the square root of n. With uniform attachment it grows only like the logarithm of n, which
+grows very slowly indeed.
+
+To check, we grow networks of 250 up to 16,000 nodes, three of each size for each rule, and record the
+largest degree. The table fills in as they are built, and the dashed lines on the chart are √n and ln n
+for comparison. With only three networks of each size the hubs scatter a good deal, so expect the
+growth to follow √n only roughly."""), Markdown(hubs_live), Chart(hubs_chart), onEnter=at(END, m="Hubs", sweep=True)),
+    Step("yours", Markdown("""### Your turn
+Choose the attachment rule and the number of edges each newcomer brings, then grow the network node
+by node and watch which nodes the newcomers choose. Changing m changes the smallest degree and the
+size of the hubs, but not the exponent α = 3. The full explainer,
+[The Barabási–Albert model](?app=explainers/networks/ch13-barabasi-albert/manifest.json), has the same
+controls in tabs, including the two big networks with a choice of axes and the hub simulation."""),
+         Row(model_dd, m_dd),
+         Row(play_btn, Button("Show the whole network", onClick=lambda: show_whole()),
+             Button("New network", onClick=lambda: new_network())),
+         Markdown(grow_text), Chart(grow_chart), onEnter=at(END)),
+)
+
+ui.layout(right=story, sizes={"right": 440})

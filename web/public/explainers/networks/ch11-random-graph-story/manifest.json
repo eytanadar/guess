@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The random graph, as a story",
+  "description": "Scroll through a random graph being built one coin toss at a time, then see why its degrees are Poisson and why it has almost no triangles.",
+  "console": "toggle",
+  "script": ["../ch11-random-graph/main.gy", "story.gy"]
+}

@@ -1,0 +1,241 @@
+# The random graph, told as a scrolling story. Runs after ../ch11-random-graph/main.gy (the
+# manifest lists both), reusing its network, add_one(), look() and charts, and replaces its
+# panel with a Story: each Step's onEnter reveals or hides edges until the step's count, so the
+# reader watches the network fill in as they scroll.
+
+N0, C0, SEED0 = 50, 3.0, 1
+EDGES = draw_edges(N0, C0, "G(n, p)", SEED0)           # the story's network (main.gy's first build)
+GNM = draw_edges(N0, C0, "G(n, m)", SEED0)
+M = len(EDGES)
+PAIRS = N0 * (N0 - 1) // 2
+P = C0 / (N0 - 1)
+FIRST = 10
+model_dd = Dropdown(["G(n, p)", "G(n, m)"], label="Model", onChange=pick_model)
+
+
+def ensure(model):
+    """The story's own network: n = 50, c = 3, the first seed, this model (rebuilt only if it differs)."""
+    if (st.model, st.n, st.c, st.seed) != (model, N0, C0, SEED0):
+        nslider.value, cslider.value, model_dd.value = N0, C0, model
+        st.model, st.seed = model, SEED0
+        build()
+
+
+def glide(k, then=None):
+    """Show or hide edges until k are showing; arriving edges flash. Big moves go in about 20 jumps."""
+    stop_timers()
+    if st.k == k:
+        look()
+        if then:
+            then()
+        return
+    way = 1 if k > st.k else -1
+    chunk = max(1, abs(k - st.k) // 20)
+
+    def step():
+        nxt = st.k + way * min(chunk, abs(k - st.k))
+        if way > 0:
+            st.k = nxt - 1
+            add_one()                                    # reveals up to nxt, highlighting what arrived
+        else:
+            st.k = nxt
+            revealUpTo(nxt)
+            look()
+        if nxt == k:
+            look()                                       # settled: clear the last flash
+            st.timer = None
+            if then:
+                then()
+            return False
+        return abs(k - nxt)
+    st.timer = everyPaced(step, steps=abs(k - st.k) // chunk + 2, slow=0.6, fast=0.08, ramp=3)
+
+
+def at(k, m="Build it", model="G(n, p)", then=None):
+    """A step's onEnter: this mode and model, no simulation left over, and k edges showing."""
+    def enter():
+        global mode
+        mode = m
+        stop_timers()
+        st.sim, st.csim = None, []
+        ensure(model)
+        glide(k, then)
+    return enter
+
+
+def graph_of(edges, k=None):
+    G = nx.Graph()
+    G.add_nodes_from(range(N0))
+    G.add_edges_from(edges[:k])
+    return G
+
+
+def degrees(edges=EDGES, k=None):
+    return [d for _v, d in graph_of(edges, k).degree()]
+
+
+def pieces(k):
+    return sorted((len(x) for x in nx.connected_components(graph_of(EDGES, k))), reverse=True)
+
+
+def triangles(edges=EDGES):
+    return sum(nx.triangles(graph_of(edges)).values()) // 3
+
+
+def C_of(edges=EDGES):
+    return nx.transitivity(graph_of(edges))
+
+
+def poisson_tail(c, k):
+    """The chance that a Poisson variable with mean c is k or more."""
+    return 1.0 - sum(poisson(c, j) for j in range(k))
+
+
+def mean_var(ds):
+    mu = sum(ds) / len(ds)
+    return mu, sum((d - mu) ** 2 for d in ds) / len(ds)
+
+
+DEG = degrees()
+MU, VAR = mean_var(DEG)
+ISO = DEG.count(0)
+LES = list(REAL)[0]
+LM = real_stats(LES)
+_lg = read_gdf(REAL[LES])
+HUB, HUB_K = max(_lg.degree(), key=lambda x: x[1])
+HUB_P = 1.0 - sum(poisson(LM["c"], j) for j in range(HUB_K))
+HUB_EXP = -int(math.floor(math.log10(HUB_P))) - 1      # HUB_P < 10^-HUB_EXP
+
+
+def nodes_word(x):
+    return "one node" if x == 1 else f"{x} nodes"
+
+
+def many_text():
+    """The simulation's progress (live: the reader is watching it run)."""
+    sim = st.sim
+    if not sim or not sim["graphs"]:
+        return "Building the networks…"
+    tot = sum(sim["hist"].values())
+    m1 = sum(k * v for k, v in sim["hist"].items()) / tot
+    m2 = sum(k * k * v for k, v in sim["hist"].items()) / tot
+    big = max(sim["hist"])
+    return (f"So far {sim['graphs']} networks of {sim['n']:,} nodes, {tot:,} nodes in all. Their mean degree is "
+            f"{m1:.3f} and the variance {m2 - m1 * m1:.3f}. The highest degree among all of them is {big}.")
+
+
+def shrink_text():
+    """The clustering simulation's progress (live)."""
+    if not st.csim:
+        return "Building the networks…"
+    n, Cv = st.csim[-1]
+    return f"So far: sizes up to n = {n:,}. At that size the measured C is {Cv:.4f}, and c/(n − 1) = {4 / (n - 1):.4f}."
+
+
+story = Story(
+    Step("nodes", Markdown(f"""### Fifty nodes and a coin
+Here are {N0} nodes with no edges between them. Perhaps the simplest way to turn them into a network
+is to leave the edges entirely to chance. Go through every pair of nodes in turn and toss a coin,
+joining the two if it comes up heads with some probability p, independently of every other pair.
+There are {N0} × {N0 - 1} / 2 = {PAIRS:,} pairs, so that is a good deal of coin tossing.
+
+The network that comes out is called a random graph, written G(n, p), where n is the number of nodes.
+It is also called the Erdős–Rényi model, after the two mathematicians whose papers around 1960 worked
+out many of its properties. Real networks are not made this way, as we will see, but the random graph is
+the usual yardstick against which they are measured."""), onEnter=at(0)),
+    Step("coin", Markdown(f"""### Choosing p
+A node can be joined to any of the other {N0 - 1}, each with probability p, so on average it has
+c = (n − 1)p neighbours. This number c is the mean degree. We want c = {C0:g}, so p = {C0:g}/{N0 - 1},
+about {P:.3f}, and the expected number of edges is p × {PAIRS:,} = {P * PAIRS:.0f}.
+
+For this network the coin came up heads {M} times. The number of edges is itself random, with a
+standard deviation of about {math.sqrt(PAIRS * P * (1 - P)):.0f}, so {M} is nothing unusual. The edges
+now arrive in random order, orange as they come, and the first {FIRST} are in. The nodes were placed
+where they will sit in the finished network, so they stay put."""), onEnter=at(FIRST)),
+    Step("all", Markdown(f"""### All {M} edges
+With every edge in, the mean degree is 2m/n = 2 × {M} / {N0} = {2 * M / N0:.2f}, since each edge has two
+ends. That is {"a little above" if 2 * M / N0 > C0 else "a little below"} the {C0:g} we aimed for, because
+we got {M} edges rather than {P * PAIRS:.0f}. Node size shows degree.
+
+A node is left with no edges at all only if every one of its {N0 - 1} coin tosses fails, which happens with
+probability (1 − p)^{N0 - 1}, about {(1 - P) ** (N0 - 1):.3f}. So we would expect about
+{N0 * (1 - P) ** (N0 - 1):.1f} such nodes, and this network has {ISO}. The other {N0 - ISO} hang together
+in {"one piece" if pieces(M)[0] == N0 - ISO else "several pieces"}. Why a single large piece appears once
+c is bigger than 1 is the subject of
+[the giant component](?app=explainers/networks/ch11-giant-component-story/manifest.json)."""),
+         onEnter=at(M)),
+    Step("degrees", Markdown(f"""### Degrees: Poisson
+Each node's degree is the number of heads in {N0 - 1} independent tosses, so it has a binomial
+distribution. When n is large and c stays fixed, the binomial becomes the simpler Poisson
+distribution, p_k = e^(−c) c^k / k!. The chart shows both curves (dashed) against the degrees in this
+network, which run from {min(DEG)} to {max(DEG)}. Even at n = {N0} the two curves are hard to tell apart.
+
+The Poisson distribution predicts {N0 * poisson(C0, 3):.1f} nodes of degree 3, and we have
+{DEG.count(3)}; with only {N0} nodes the bars wobble about the curve. What they do not do is stretch out
+far to the right. The distribution falls off faster than exponentially, so there are no hubs. In
+{LES.split(' (')[0]}, a network of characters who appear together, {HUB} has {HUB_K} connections. A
+Poisson distribution with that network's mean degree of {LM['c']:.1f} gives a node a chance of
+less than one in 10^{HUB_EXP} of having so many."""), Chart(degree_chart), onEnter=at(M, "Degrees")),
+    Step("many", Markdown(f"""### A hundred networks
+Fifty nodes give only a rough picture, so here we build 100 random graphs of 1,000 nodes each, with the
+same c = {C0:g}, and pool their degrees. The new points on the chart lie close to the Poisson curve.
+
+A Poisson distribution has the curious property that its variance equals its mean, both c. For our
+{N0}-node network the mean is {MU:.2f} and the variance {VAR:.2f}. For the pooled networks both come
+out close to {C0:g}."""), Markdown(many_text), Chart(degree_chart),
+         onEnter=at(M, "Degrees", then=lambda: run_degree_sim())),
+    Step("triangles", Markdown(f"""### Hardly any triangles
+In most social networks two of your friends are quite likely to be friends with each other. One
+measures this with the clustering coefficient C, the fraction of paths of length two (a node and two
+of its neighbours) that are closed into a triangle.
+
+In the random graph nothing makes two neighbours of a node more likely to be joined than any other
+pair. Their coin is tossed like everyone else's, so C = p = c/(n − 1), here {P:.3f}. This network
+has {triangles()} triangles, whose edges are in green, and C = {C_of():.3f}. That is a little below p,
+which is no surprise when the count is so small: the expected number of triangles is the number of
+sets of three nodes times p³, about {N0 * (N0 - 1) * (N0 - 2) / 6 * P ** 3:.1f}."""), onEnter=at(M, "Clustering")),
+    Step("real", Markdown(f"""### Real networks have more
+Compare {LES.split(' (')[0]}: {LM['n']} characters and {LM['m']} pairs of them who appear together.
+Its clustering coefficient is {LM['C']:.2f}, so {"about half" if 0.45 < LM['C'] < 0.55 else "a fraction"} of
+the paths of length two are closed. Random graphs with the same numbers of nodes and edges, averaged
+over 20 of them, give {LM['Crand']:.3f}, close to c/(n − 1) = {LM['c'] / (LM['n'] - 1):.3f}. The real network
+has {LM['C'] / LM['Crand']:.1f} times as much clustering.
+
+Part of the reason, presumably, is how the network was made. Two characters are joined if they
+appear in the same chapter, so everyone in a chapter is joined to everyone else in it, which builds
+triangles in bulk. A coin tossed separately for each pair knows nothing of chapters."""), onEnter=at(M, "Clustering")),
+    Step("shrinks", Markdown("""### And fewer as n grows
+Worse, C = c/(n − 1) depends on n. Hold the mean degree fixed, say at c = 4, and double the number of
+nodes, and the clustering halves. The chart does this for networks from 50 nodes to 3,200, three
+networks at each size, on logarithmic axes, where the measured points follow the dashed line c/(n − 1)
+down."""), Markdown(shrink_text), Chart(c_chart), Markdown("""
+A random graph the size of a city would have almost no triangles at all, while measurements of real
+social networks, large ones included, generally find clustering far above c/(n − 1). This is one of the main ways the random graph
+fails as a model of real networks, and the
+[small-world model](?app=explainers/networks/ch12-small-world-model-story/manifest.json) is one
+attempt to repair it."""),
+         onEnter=at(M, "Clustering", then=lambda: run_c_sim())),
+    Step("gnm", Markdown(f"""### A fixed number of edges
+There is a second version of the random graph, G(n, m), in which we fix the number of edges m and
+choose that many pairs, every set of m pairs being equally likely. This is a new network, with
+exactly m = {len(GNM)} edges, the expected number for c = {C0:g}, so its mean degree is exactly {2 * len(GNM) / N0:g}. Its degrees run from {min(degrees(GNM))} to {max(degrees(GNM))} and it has
+{triangles(GNM)} triangles.
+
+The two versions differ in small ways. In G(n, m) the pairs are no longer quite independent (if one
+pair is joined, there is one edge fewer for the rest), but for large n the difference fades and the
+two behave alike. G(n, p) is usually easier to calculate with, which is why we started there."""),
+         onEnter=at(len(GNM), model="G(n, m)")),
+    Step("yours", Markdown("""### Your turn
+Choose the model, the number of nodes and the mean degree, then add the edges one at a time or all
+at once. "New random graph" tosses all the coins again. The full explainer,
+[The random graph](?app=explainers/networks/ch11-random-graph/manifest.json), adds tabs for the
+degree distribution and the clustering of any network you build here, and compares its clustering
+with four real networks, Les Misérables among them."""),
+         Row(model_dd, nslider), Row(cslider, Button("New random graph", onClick=lambda: new_graph())),
+         Row(play_btn, Button("Show all edges", onClick=lambda: all_edges())), Markdown(build_text),
+         onEnter=at(0)),
+)
+
+stop_timers()
+mode = "Build it"
+ui.layout(right=story, sizes={"right": 440})

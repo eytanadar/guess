@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Cutting the busiest edges, as a story",
+  "description": "Scroll through the Girvan–Newman method on the karate club: the busiest edge goes, betweenness is recomputed, and the club comes apart along the line it really split on.",
+  "console": "toggle",
+  "script": ["../ch14-girvan-newman/main.gy", "story.gy"]
+}

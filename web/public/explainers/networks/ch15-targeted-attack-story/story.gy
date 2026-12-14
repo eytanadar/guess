@@ -1,0 +1,262 @@
+# Removing the hubs, told as a scrolling story. Runs after ../ch15-targeted-attack/main.gy (the
+# manifest lists both), reusing its power-law network, show(), pieces() and charts, and replaces its
+# tabs with a Story. Each Step's onEnter removes (or puts back) nodes one at a time until the step's
+# count: hubs first, at random, or the friends named in acquaintance immunisation.
+
+N = n_nodes()
+DEG = st["deg"]
+EDGES = len(st["edges"])
+MEAN = sum(DEG) / N
+ATTACK, RANDOM, ACQ = "Attack", "Random vs attack", "Acquaintance immunisation"
+
+RANDOM_ORDER = list(range(N))
+random.Random(1).shuffle(RANDOM_ORDER)      # one seeded random failure, so the text can quote it
+
+
+def acq_pairs(m, seed=21):
+    """The first m (person asked, friend immunised) pairs, as the original's acq_one picks them."""
+    rnd, imm, out = random.Random(seed), set(), []
+    while len(out) < m:
+        p = rnd.randrange(N)
+        cands = [j for j in st["nbrs"][p] if j not in imm]
+        if p not in imm and cands:
+            f = rnd.choice(cands)
+            imm.add(f)
+            out.append((p, f))
+    return out
+
+
+PAIRS = acq_pairs(int(0.2 * N))
+SEQ = {ATTACK: st["order"], RANDOM: RANDOM_ORDER, ACQ: [f for _p, f in PAIRS]}
+cur = {"mode": ATTACK, "k": 0}
+
+
+def apply(m, k, flash=None):
+    """Show the network with the first k nodes of mode m's sequence removed (or immunised)."""
+    mode.tab = m
+    st["k"] = k if m == ATTACK else 0
+    st["imm"] = set(SEQ[m][:k]) if m != ATTACK else set()
+    st["pairs"] = PAIRS[:k] if m == ACQ else []
+    st["flash"] = flash
+    cur["mode"], cur["k"] = m, k
+    if m == ATTACK:
+        share.value = round(k / N, 3)
+    show()
+
+
+def glide(m, k):
+    """Remove or put back nodes a few at a time until k are gone; each new removal flashes red."""
+    stopTimers("story")
+    stop_all()
+    start = cur["k"] if cur["mode"] == m else 0
+    if start == k:
+        apply(m, k)
+        return
+    way = 1 if k > start else -1
+    chunk = max(1, -(-abs(k - start) // 20))          # at most about 20 moves
+    j = [start]
+
+    def step():
+        if j[0] == k:
+            apply(m, k)                                # settled: clear the last flash
+            return False
+        j[0] += way * min(chunk, abs(k - j[0]))
+        apply(m, j[0], SEQ[m][j[0] - 1] if way > 0 else None)
+        return abs(k - j[0]) + 1
+    everyPaced(step, slow=0.6, fast=0.12, ramp=2, name="story")
+
+
+def at(m, k, then=None):
+    def enter():
+        glide(m, k)
+        if then:
+            then()
+    return enter
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+def biggest(gone):
+    comps = pieces(set(gone))
+    return len(comps[0]) if comps else 0
+
+
+def hit(k):
+    return biggest(st["order"][:k])
+
+
+def by_chance(k):
+    return biggest(RANDOM_ORDER[:k])
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def pc(x, of=N):
+    return f"{100 * x / of:.0f}%"
+
+
+def links_of(nodes):
+    s = set(nodes)
+    return sum(1 for a, b in st["edges"] if a in s or b in s)
+
+
+LOW = sum(1 for k in DEG if k <= 3)
+TOP = [DEG[i] for i in st["order"][:5]]
+R45 = RANDOM_ORDER[:45]
+R45_TOP = min(R45, key=lambda i: st["order"].index(i))       # the best-connected node random failure hit
+DROP = max((hit(k - 1) - hit(k), k) for k in range(1, 46))     # the biggest loss from removing one hub
+PK = pk_of(DEG)
+THRESH = next(f / 1000 for f in range(0, 501, 5) if theory_attack(PK, f / 1000) < 0.005)
+K0 = DEG[st["order"][int(THRESH * N)]]
+
+st["cmp"], st["cmpq"] = {}, list(NETS)             # the comparison, run once now for the text
+while compare_step():
+    pass
+CMP = st["cmp"]
+GRID, NET, PL = (CMP[n] for n in (NETS[2], NETS[1], NETS[0]))
+st["cmp"] = {}
+
+st["strat"] = {"random": [], "acquaintance": [], "hubs first": None, "q": list(range(5))}
+while strat_step():
+    pass
+STRAT = st["strat"]
+st["strat"] = None
+
+
+def strat_at(kind, r):
+    """Largest unimmunised piece / n after immunising r nodes, averaged as in the original's chart."""
+    runs = STRAT[kind] if kind != "hubs first" else [STRAT[kind]]
+    return sum(c[r][1] for c in runs) / len(runs)
+
+
+def friends(m):
+    """(mean degree of the m people asked, of the m friends immunised, how many friends are top-m hubs)."""
+    P = PAIRS[:m]
+    top = set(st["order"][:m])
+    return (sum(DEG[p] for p, _f in P) / m, sum(DEG[f] for _p, f in P) / m, sum(1 for _p, f in P if f in top))
+
+
+ASKED, NAMED, AMONG = friends(30)
+
+
+CUT = THRESH * N - sum(1 for k in DEG if k > K0)
+AT_K0 = (CUT, sum(1 for k in DEG if k == K0))      # (how many nodes of degree exactly K0 the attack takes, of how many)
+
+
+story = Story(
+    Step("intact", Markdown(f"""### A network with hubs
+Here are {N} nodes joined by {EDGES} links. Their degrees, the numbers of links each one has, were drawn
+from a power law, with the chance of having k links falling off as k^(−2.5), and the links were then
+made by joining nodes at random, which is the configuration model. The result is lopsided. The mean
+degree is {MEAN:.1f}, and {LOW} of the nodes ({pc(LOW)}) have three links or fewer, but a few hubs have many
+more: the largest has {TOP[0]}, and the next {TOP[1]} and {TOP[2]}. Node size shows degree.
+
+For now every node is in one piece, the giant component, drawn in orange. The question of this story is
+how much of the network one has to take away before that piece falls apart, and how the answer depends
+on which nodes go."""), onEnter=at(ATTACK, 0)),
+    Step("random", Markdown(f"""### Random failure
+First let nodes fail at random, as routers or power stations sometimes do. Here {len(R45)} of them,
+{pc(len(R45))} of the network, have been chosen by lot and removed (they fade but keep their places).
+Of the {N - len(R45)} that are left, {by_chance(45)} are still in one piece. Only
+{N - len(R45) - by_chance(45)} {"has" if N - len(R45) - by_chance(45) == 1 else "have"} been cut off.
+
+The reason is that a random choice mostly hits ordinary nodes, because ordinary nodes are most of the
+network. The nodes removed here have {sum(DEG[i] for i in R45) / len(R45):.1f} links each on average,
+about the network's mean, and the best-connected one among them has {DEG[R45_TOP]}. Losing a node with
+three links rarely disconnects anything, since its neighbours can usually reach one another some other
+way."""), onEnter=at(RANDOM, 45)),
+    Step("hubs", Markdown(f"""### The first five hubs
+Now suppose the failures are not random. An attacker who knows the network removes the
+best-connected node first, then the next, and so on. Each one flashes red as it goes, with its links.
+
+The first five hubs, with {", ".join(str(k) for k in TOP[:4])} and {TOP[4]} links, are only
+{100 * 5 / N:.1f}% of the nodes, but between them they held {links_of(st["order"][:5])} of
+the {EDGES} links, or {pc(links_of(st["order"][:5]), EDGES)}. Even so, the giant still has {hit(5)} of the
+{N - 5} nodes that remain. The network has lost a fifth of its links and hardly noticed, because the
+hubs' neighbours are mostly still joined through the rest of the network."""), onEnter=at(ATTACK, 5)),
+    Step("tenth", Markdown(f"""### A tenth of the nodes
+After 30 hubs, {pc(30)} of the network, the story is different. The giant is down to {hit(30)} of the
+{N - 30} nodes left, and the pale blue nodes around it are pieces that have broken away. Remove 30 nodes at
+random instead and the giant keeps {by_chance(30)}.
+
+Those 30 hubs took {links_of(st["order"][:30])} of the {EDGES} links with them. The {N - 30} nodes left
+share the other {EDGES - links_of(st["order"][:30])}, which is {2 * (EDGES - links_of(st["order"][:30])) / (N - 30):.1f}
+each on average, and with so few links there are not many spare routes from one part of the network to
+another. Each further hub that goes is likely to take one of the last ones."""),
+         onEnter=at(ATTACK, 30)),
+    Step("collapse", Markdown(f"""### Collapse
+With 45 hubs gone, the same {pc(45)} that random failure took away earlier, the largest piece has only
+{hit(45)} nodes, against {by_chance(45)} after random failure. The network has fallen into fragments.
+
+The end came quickly. Removing the {ordinal(DROP[1])} hub, a node with just {DEG[st["order"][DROP[1] - 1]]}
+links, shrank the giant by {DROP[0]} nodes in one go. Networks of this kind are sometimes described as robust yet
+fragile: they survive the loss of many nodes chosen at random, and come apart when a few well-chosen
+ones go. Albert, Jeong and Barabási pointed this out in 2000, for maps of the Internet and the Web."""),
+         onEnter=at(ATTACK, 45)),
+    Step("theory", Markdown(f"""### The same equations, with a cut-off
+For the configuration model this can be worked out exactly, with the equations used for random failure.
+There each node survives with the same probability φ. An attack keeps every node with degree below some
+cut-off k₀ and removes every node above it, so the survival probability depends on degree: φ_k = 1 for
+k below k₀ and 0 above. The generating functions become f₀(z) = Σ p_k φ_k z^k and
+f₁(z) = Σ k p_k φ_k z^(k−1) / ⟨k⟩, and as before u = 1 − f₁(1) + f₁(u) and S = f₀(1) − f₀(u).
+
+Solved for these degrees (the dashed line), the giant vanishes once about {100 * THRESH:.1f}% of the
+nodes are gone, which means every node with more than {K0} links and about {AT_K0[0]:.0f} of the
+{AT_K0[1]} with exactly {K0}. The dots are our network, with {N * 2 // 10} hubs removed now and a largest
+piece of {hit(N * 2 // 10)}. A network of {N} follows the theory only roughly, but the solid line for
+random failure is nowhere near either. The hubs matter so much because f₁ weights each node by its
+degree. Follow a link chosen at random and you are {TOP[0]} times as likely to arrive at a particular node with
+{TOP[0]} links as at a particular node with one. So a large share of the routes through the network run through hubs, and taking
+the hubs away takes most of the routes with them."""), Chart(attack_chart),
+         onEnter=at(ATTACK, N * 2 // 10)),
+    Step("three", Markdown(f"""### Three networks
+How general is this? The chart removes nodes from three networks, at random (solid) and hubs first
+(dashed): a second network wired from the same power-law degrees, a sample of {NET["n"]} autonomous
+systems of the Internet, and {GRID["n"]} stations of a regional power grid. The table counts how much
+must be removed before the giant is half its size.
+
+| network | mean degree | top hub | halved by: random | attack |
+|---|---|---|---|---|
+| power law | {PL["mean"]:.1f} | {PL["kmax"]} | {half_point(PL["random"]):.0%} | {half_point(PL["attack"]):.0%} |
+| Internet | {NET["mean"]:.1f} | {NET["kmax"]} | {half_point(NET["random"]):.0%} | {half_point(NET["attack"]):.0%} |
+| power grid | {GRID["mean"]:.1f} | {GRID["kmax"]} | {half_point(GRID["random"]):.0%} | {half_point(GRID["attack"]):.0%} |
+
+The power grid has no real hubs, its best-connected station having {GRID["kmax"]} lines, and yet
+removing its best-connected stations first halves the giant after only {half_point(GRID["attack"]):.0%},
+against {half_point(GRID["random"]):.0%} at random. With so few lines per station it is the most fragile
+of the three either way. The Internet sample, with the most links per node, needs the most removed."""),
+         Chart(compare_chart), onEnter=at(RANDOM, 0, then=lambda: run_compare())),
+    Step("friends", Markdown(f"""### Finding hubs without a map
+The same fact can be put to good use. If the nodes are people and the links are contacts along which a
+disease spreads, then vaccinating the hubs first would break the network apart with few doses. The
+trouble is that nobody has the map, so nobody knows who the hubs are.
+
+Acquaintance immunisation, proposed by Cohen, Havlin and ben-Avraham in 2003, gets round this. Pick a
+person at random (blue) and vaccinate a random friend of theirs (red, then green). A friend is reached
+along one of their links, so a person with ten contacts is named ten times as often as a person with
+one. Here 30 people have been asked. They have {ASKED:.1f} contacts each on average, about the network's
+{MEAN:.1f}, while the friends they named have {NAMED:.1f}, and {AMONG} of those 30 friends are among the
+30 best-connected people in the network. (Your friends have more friends than you do, on average, which
+is no reflection on you.)"""), Chart(acq_chart), onEnter=at(ACQ, 30)),
+    Step("strategies", Markdown(f"""### Three strategies
+How much does it help? The chart vaccinates nodes in three orders and plots the largest piece of the
+unvaccinated, averaging five runs of each of the two random orders. With {pc(N // 5)} of people vaccinated,
+the largest piece is {strat_at("random", N // 5):.2f} of the network for random choice,
+{strat_at("acquaintance", N // 5):.2f} for acquaintances, and {strat_at("hubs first", N // 5):.2f} for hubs
+first. On the left, {N // 5} friends have now been vaccinated.
+
+So asking for a friend does better than choosing at random and much worse than knowing the map, which is
+roughly what one would expect from a method that finds hubs some of the time. Its appeal is that it needs
+no knowledge of the network at all."""), Chart(strat_chart),
+         onEnter=at(ACQ, N // 5, then=lambda: run_strategies())),
+    Step("yours", Markdown("""### Your turn
+The slider sets the share of nodes removed, hubs first, and the button removes them one at a time from
+wherever the slider is. The full explainer,
+[Removing the hubs](?app=explainers/networks/ch15-targeted-attack/manifest.json), also lets you attack
+the Internet sample and the power grid themselves, and run acquaintance immunisation step by step."""),
+         share, attack_btn, Markdown(attack_text), Chart(attack_chart), onEnter=at(ATTACK, 0)),
+)
+
+apply(ATTACK, 0)
+ui.layout(right=story, sizes={"right": 440})

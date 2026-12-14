@@ -1,0 +1,217 @@
+# The SI and SIR models, told as a scrolling story. Runs after ../ch16-si-sir/main.gy (the manifest
+# lists both), reusing its population, one_step(), step_once() and charts, and replaces its panel with
+# a Story. Each step replays its own outbreak from the start (seeded, so it is the same outbreak every
+# time) up to the step it describes; the text quotes that outbreak, worked out when the story is built.
+
+
+def setup(model, b, gm, seed=7):
+    """Stop everything, set the model and the sliders, and seed the two first cases (seed 7 is the
+    explainer's own restart())."""
+    stop_run()
+    stopTimers("story")
+    stopTimers("sweep")
+    ep["model"] = model
+    model_dd.value = model
+    beta_sl.value = b
+    gamma_sl.value = gm
+    restart()
+    if seed != 7:
+        r = ep["rnd"] = random.Random(seed)
+        ep["who"] = ["S"] * N
+        for k in r.sample(range(N), ep["seeds"]):
+            ep["who"][k] = "I"
+        clearDrawings()
+        show_people()
+
+
+def over():
+    s, i, _r = tally()
+    return i == 0 or (ep["model"] == "SI" and s == 0) or ep["t"] >= 400
+
+
+def outbreak(model, b, gm, seed=7, upto=400):
+    """Run an outbreak (without drawing) to step `upto` or its end: the numbers a step quotes."""
+    setup(model, b, gm, seed)
+    while not over() and ep["t"] < upto:
+        one_step()
+    s, i, r = tally()
+    return dict(t=ep["t"], s=s, i=i, r=r, ill=[round(x * N) for _t, _s, x, _r in ep["rows"]],
+                made=ep["made"], passed=ep["passed"])
+
+
+def at(model, b, gm, seed=7, upto=0, then=None):
+    """A step's onEnter: start this outbreak again and play it, a step at a time, up to step `upto`."""
+    def enter():
+        setup(model, b, gm, seed)
+
+        def tick():
+            if ep["t"] >= upto or not step_once():
+                show_people(ep["new"])
+                if then:
+                    then()
+                return False
+            return upto - ep["t"]
+        if upto > 0:
+            everyPaced(tick, steps=upto, slow=0.7, fast=0.1, ramp=3, name="story")
+        elif then:
+            then()
+    return enter
+
+
+def about_half(x):
+    return "about half" if 0.4 <= x <= 0.6 else f"{100 * x:.0f}%"
+
+
+B, G = 0.5, 0.15
+R0 = B / G
+
+# SI: the first steps, the doubling, and the whole run
+FIRST = outbreak("SI", B, G, upto=4)
+SI = outbreak("SI", B, G)
+DBL = math.log(2) / math.log(1 + B)
+HALF = next(t for t, n in enumerate(SI["ill"]) if n >= N / 2)
+SI_TH = theory(B, 0.0, 2 / N, 60)
+HALF_TH = next(t for t, s, x, r in SI_TH if x >= 0.5)
+ALL_BUT_ONE = SI["ill"].index(N - 1)
+WAIT = SI["t"] - ALL_BUT_ONE
+LAST_P = 1 - (1 - B / (N - 1)) ** (N - 1)          # chance per step that the last susceptible is caught
+
+# SIR: the slow start, then the whole run, against the equations
+SIR = outbreak("SIR", B, G)
+TAKEOFF = next(t for t, n in enumerate(SIR["ill"]) if n >= 4)
+SLOW = outbreak("SIR", B, G, upto=TAKEOFF)
+PEAK = max(SIR["ill"])
+PEAK_T = SIR["ill"].index(PEAK)
+SIR_TH = theory(B, G, 2 / N, 200)
+PEAK_TH = max(SIR_TH, key=lambda row: row[2])
+FINAL = final_size(R0)
+
+# below the threshold, and an outbreak above it that dies out anyway
+LOW_B = 0.1
+LOW = outbreak("SIR", LOW_B, G, seed=6)
+LUCK = outbreak("SIR", B, G, seed=53)
+
+# the final size against R0: the same 36 outbreaks run_sweep() will draw (same generator, same order)
+_rng = np.random.default_rng(3)
+SWEEP = {r0: [sim_final(r0, _rng) for _ in range(4)] for r0 in R0S}
+SW_LOW = max(f for r0 in R0S if r0 < 1 for f in SWEEP[r0])
+SW_HIGH = [f for r0 in R0S if r0 >= 2 for f in SWEEP[r0]]
+SW_NEAR = SWEEP[1.2]
+
+
+story = Story(
+    Step("mixed", Markdown(f"""### A fully mixed population
+Here are {N} people. Two of them (red) have caught a disease, and the other {N - 2} (blue) have not,
+but could. In the language of epidemiology the blue ones are susceptible and the red ones infected.
+
+We will start with the simplest assumption one can make about who meets whom, which is that anyone is
+as likely to meet anyone else. Such a population is called fully mixed. There is no network here
+yet, and the grid is only a convenient way to lay people out on the screen: neighbours on it are no
+more likely to meet than people at opposite corners. The rules are these. At each time step every
+infected person meets one other person, chosen at random, and if that person is susceptible the disease
+passes to them with probability β = {B}."""), onEnter=at("SI", B, G)),
+    Step("first", Markdown(f"""### The first few steps
+Here are the first four steps. Each red arrow is a contact that passed the disease on, and each grey
+dashed line one that didn't. After four steps there are {FIRST['ill'][-1]} infected people. Between them
+they have made {FIRST['made']} contacts, and {FIRST['passed']} of them passed the disease on,
+{about_half(FIRST['passed'] / FIRST['made'])} of the total.
+
+That is what one would expect. Almost everyone is still susceptible, so almost every contact is with
+someone who can catch the disease, and β = {B} means that about half of those contacts transmit it.
+In other words, each infected person infects about {B} new people per step."""),
+         onEnter=at("SI", B, G, upto=4)),
+    Step("doubling", Markdown(f"""### Doubling
+If each infected person infects {B} others per step, the number infected is multiplied by {1 + B} at every
+step. Multiplying by {1 + B} twice gives {(1 + B) ** 2:.2f}, so the number should roughly double every two
+steps (every {DBL:.1f}, to be exact). In our run the counts at steps 0, 2, 4, 6 and 8 were
+{", ".join(str(n) for n in SI["ill"][0:9:2])}, which is about right.
+
+Growth of this kind, by a fixed factor per step, is exponential growth, and it is why an outbreak that
+looks small one week can be large the next. Carried on at this rate, it would infect all {N} people in
+about {math.log(N / 2) / math.log(1 + B):.0f} steps. It can't carry on, of course, because the supply
+of susceptible people runs out."""), onEnter=at("SI", B, G, upto=8)),
+    Step("logistic", Markdown(f"""### The logistic curve
+Here is the whole run. As the susceptible people grow scarce, more and more contacts land on someone
+who already has the disease, and the growth slows. If s and x are the shares of people who are
+susceptible and infected, the number of new cases per step is about βsx, which is large only when both
+s and x are. Half the population was infected by step {HALF}, and all but one person by step {ALL_BUT_ONE}. The curve of x against time, rising slowly, then steeply, then flattening off, is the
+logistic curve, and the equations (dashed) give it a midpoint at step {HALF_TH}.
+
+This model is called the SI model, after its two states. Nobody ever recovers, so in the end everyone
+is infected. The last person held out for {WAIT} more steps. Each step about one of the {N - 1} contacts
+lands on them and passes the disease on with probability {B}, so the chance of escaping a given step is
+about {100 * (1 - LAST_P):.0f}%. A typical wait would be two or three steps, so this person was
+unusually lucky."""), Chart(outbreak_chart), onEnter=at("SI", B, G, upto=SI["t"])),
+    Step("recovery", Markdown(f"""### Recovery
+Most diseases don't last for ever. In the SIR model an infected person also recovers, with probability
+γ = {G} at each step, and is then immune for good (green). Recovered people are sometimes called
+removed, which covers the less happy way of leaving the infected state too. Since a person recovers
+with probability {G} per step, an illness lasts on average 1/γ ≈ {1 / G:.1f} steps.
+
+Recovery makes the start of an outbreak a matter of chance. In this run one of the two first cases
+recovered at the very first step, and through the first {TAKEOFF - 1} steps there were never more than
+{max(SIR['ill'][1:TAKEOFF])} people ill at once. By step {TAKEOFF}, {SLOW['i'] + SLOW['r']} people had
+caught the disease and {SLOW['i']} still had it."""), onEnter=at("SIR", B, G, upto=TAKEOFF)),
+    Step("sir", Markdown(f"""### An SIR outbreak
+After its slow start the outbreak took off. The number ill at once peaked at {PEAK} at step {PEAK_T},
+then fell as people recovered faster than new ones were infected, and the last case recovered at step {SIR['t']}. By then {SIR['r']} of the {N} people, or {100 * SIR['r'] / N:.0f}%, had had the disease,
+and {SIR['s']} never caught it.
+
+The equations (dashed) start from the same two cases but without the bad luck of the first few steps.
+They put the peak at step {PEAK_TH[0]}, with {PEAK_TH[2] * N:.0f} people ill, and say that
+{100 * FINAL:.0f}% are infected in the end. So the run came later than the equations and its peak was
+lower, but it finished in almost the same place. With so few cases at the start, the timing is the
+part chance can change most; the final size is much less sensitive to it."""),
+         Chart(outbreak_chart), onEnter=at("SIR", B, G, upto=SIR["t"])),
+    Step("threshold", Markdown(f"""### The epidemic threshold
+How many people does one case infect? Early on, when nearly everyone is susceptible, a case infects β
+people per step and stays ill for 1/γ steps, so it infects β/γ people in all. This number is called the
+basic reproduction number R₀. For the outbreak we just watched it was {B}/{G} = {R0:.1f}.
+
+If R₀ is less than 1 the outbreak can't grow. Here β = {LOW_B} and γ = {G}, so R₀ = {LOW_B / G:.2f}:
+each case is replaced, on average, by two thirds of a case. Starting from two cases one expects
+2 + 4/3 + 8/9 + … = 6 people to catch it in all. In this run {LOW['r']} did, and the last of them
+recovered at step {LOW['t']}. R₀ = 1 is the epidemic threshold, the dividing line between outbreaks that
+die out and outbreaks that can spread."""),
+         onEnter=at("SIR", LOW_B, G, seed=6, upto=LOW["t"])),
+    Step("luck", Markdown(f"""### Bad luck for the disease
+Being above the threshold doesn't guarantee an epidemic. Here are β = {B} and γ = {G} again, R₀ = {R0:.1f},
+with different random numbers. This time the disease passed from person to person only
+{LUCK['passed']} times, and by step {LUCK['t']} it was gone, after {LUCK['r']} people had caught it.
+
+An outbreak that starts from a couple of cases can die out simply because those cases happen to recover
+before passing it on, and the next few do the same. With R₀ = {R0:.1f} this is rare: in a few runs in a
+hundred the outbreak dies out like this. Closer to the threshold it is common. The equations know
+nothing of it, since they follow the average and the average never dies out."""),
+         onEnter=at("SIR", B, G, seed=53, upto=LUCK["t"])),
+    Step("final", Markdown(f"""### How many in the end?
+The equations also tell us how big an outbreak gets. In the limit of small time steps, the share s of
+people still susceptible falls by a factor e^(−R₀) for every whole population's worth of recoveries,
+so s = e^(−R₀ r), where r is the share recovered. When the outbreak is over nobody is ill, s = 1 − r,
+and so r = 1 − e^(−R₀ r). Readers of the
+[giant component story](?app=explainers/networks/ch11-giant-component-story/manifest.json) will
+recognise the equation: it is the one for the size of the giant component, with R₀ in place of c.
+
+The chart compares the curve with outbreaks among 1,000 people, four at each R₀. Below R₀ = 1 the
+largest reached {100 * SW_LOW:.1f}% of the population. At R₀ = 2 and above they reached between
+{100 * min(SW_HIGH):.0f}% and {100 * max(SW_HIGH):.0f}%, close to the curve. Just above the threshold,
+at R₀ = 1.2, they ranged from {100 * min(SW_NEAR):.1f}% to {100 * max(SW_NEAR):.0f}%. The highlighted
+point is our outbreak of {N}."""), Chart(sweep_chart),
+         onEnter=at("SIR", B, G, then=lambda: (finish(), run_sweep()))),
+    Step("yours", Markdown("""### Your turn
+The sliders set β and γ, and the menu switches between the SI and SIR models. *Run* plays an outbreak
+from the start, and the text below it gives R₀ and the final size the equations predict. The full
+explainer, [The SI and SIR models](?app=explainers/networks/ch16-si-sir/manifest.json), has the same
+controls and the final-size simulation on a tab of its own.
+
+Everything here assumes that anyone can meet anyone. Real contacts run along a network, and
+[Outbreak sizes and percolation](?app=explainers/networks/ch16-outbreak-percolation/manifest.json)
+takes up what that changes."""),
+         model_dd, beta_sl, gamma_sl,
+         Row(run_btn, Button("One step", onClick=lambda: step_once()), Button("To the end", onClick=lambda: finish()),
+             Button("Start again", onClick=lambda: restart())),
+         Markdown(outbreak_text), Chart(outbreak_chart), onEnter=at("SIR", B, G)),
+)
+
+setup("SI", B, G)
+ui.layout(right=story, sizes={"right": 440})

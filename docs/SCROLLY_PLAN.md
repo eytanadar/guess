@@ -7,12 +7,17 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-Two examples are built:
+Seven stories are built. The step text follows `styleguides/style-guide-newman.md`.
 
 | Story | Told over | Steps |
 |---|---|---|
 | `ch11-giant-component-story` | `ch11-giant-component` | c from 0 to 3 with edges arriving; why S = 1 − e^(−cS); only one giant; your turn |
 | `ch12-small-world-model-story` | `ch12-small-world-model` | ring; distances from person 0; 1, 5, 10 shortcuts; fully random; the Watts–Strogatz curves; your turn |
+| `ch11-random-graph-story` | `ch11-random-graph` | coin tosses; edges arriving; Poisson degrees; triangles; Les Misérables; C shrinking with n; G(n, m) |
+| `ch13-barabasi-albert-story` | `ch13-barabasi-albert` | growth node by node; rich get richer; power law; uniform attachment; 3,000 nodes on two axes; hub growth |
+| `ch14-girvan-newman-story` | `ch14-girvan-newman` | karate club betweenness; recompute; first split vs the real one; modularity; dendrogram; planted groups |
+| `ch15-targeted-attack-story` | `ch15-targeted-attack` | random failure; hubs first; collapse; theory with a cut-off; three networks; acquaintance immunisation |
+| `ch16-si-sir-story` | `ch16-si-sir` | SI doubling and the logistic curve; SIR; R₀ and the threshold; dying out by chance; final size |
 
 Open them from `/explainers/networks/index.html` ("Read as a story"), or
 `/?app=explainers/networks/<id>-story/manifest.json`.
@@ -66,6 +71,11 @@ These came out of building the two examples:
    two to four steps.
 7. **Link back** to the full explainer in the last step, for the controls a story
    leaves out.
+8. **Don't start a source line with a value and a full stop** (`{t}. By then…`).
+   When the value is a whole number, Markdown reads the line as a numbered list.
+9. **Tie fixed wording to a test.** Phrases like "about half" or "rare" are checked
+   in `py/tests/test_story_<id>.py`. Wording that depends on the numbers ("all 24 are
+   trees" or "22 of 24") is chosen in code.
 
 ## Converting an explainer
 
@@ -83,9 +93,9 @@ About an hour per explainer, mostly writing and checking the text.
 
 **Which explainers first.** The best fit is one with a parameter or a process that a
 reader can watch change. Those are mostly the models and processes in chapters 11–16:
-- the random graph, the configuration model, and Barabási–Albert growth;
-- percolation, targeted attack, and SI/SIR;
-- Louvain resolution and Girvan–Newman.
+- the configuration model (still to do), plus the random graph and Barabási–Albert growth (both built);
+- percolation (still to do), plus targeted attack and SI/SIR (both built);
+- Louvain resolution (still to do), plus Girvan–Newman (built).
 
 Measurement explainers (centralities, matrices) suit stories less well: each one is a
 single picture to explore rather than a sequence. A dozen stories over the clearest

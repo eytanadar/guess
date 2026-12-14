@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The Barabási–Albert model, as a story",
+  "description": "Scroll through a network growing one node at a time, each newcomer linking to nodes in proportion to their degree, and see hubs and a power law appear where uniform attachment gives neither.",
+  "console": "toggle",
+  "script": ["../ch13-barabasi-albert/main.gy", "story.gy"]
+}
