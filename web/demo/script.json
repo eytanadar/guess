@@ -14,10 +14,6 @@
   "theme": "dark",
   "setup": [
     {
-      "title": "GUESS",
-      "subtitle": "graph exploration, now in the browser"
-    },
-    {
       "run": "g.edges.color = gray.alpha(70); g.nodes.color = lightsteelblue",
       "visible": false
     }
@@ -25,6 +21,12 @@
   "scenes": [
     {
       "id": "intro",
+      "setup": [
+        {
+          "title": "GUESS",
+          "subtitle": "graph exploration, now in the browser"
+        }
+      ],
       "narration": "Graphs are everywhere: social networks, biological pathways, computer networks. When we built GUESS in 2006, we had watched researchers struggle with tools that were either too general or tied to one domain. What they needed was a flexible way to work with graph data. This is GUESS rebuilt for the web. It runs entirely in the browser, with nothing to install.",
       "actions": [
         {

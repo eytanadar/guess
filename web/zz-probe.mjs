@@ -1,0 +1,18 @@
+import { chromium } from "@playwright/test";
+const SP = process.argv[2];
+const br = await chromium.launch({ channel: "chrome" });
+const p = await br.newPage({ viewport: { width: 1600, height: 900 }, colorScheme: "dark" });
+await p.goto("http://localhost:5332/app/");
+await p.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
+await p.waitForTimeout(1500);
+const run = async (c) => { await p.locator(".console-in .cm-content").fill(c); await p.locator(".console-in .cm-content").press("Shift+Enter"); await p.waitForTimeout(1500); };
+await p.click(".menu-title:has-text('View')"); await p.click("#btn-filter"); await p.waitForTimeout(500);
+await p.click(".menu-title:has-text('View')"); await p.click("#btn-table"); await p.waitForTimeout(800);
+console.log(await p.evaluate(() => [...document.querySelectorAll("button")].filter(b => b.offsetParent && /close|×|✕/i.test((b.title||"")+(b.getAttribute("aria-label")||"")+b.textContent)).map(b => `${b.outerHTML.slice(0,160)} @ ${b.closest("[id]")?.id}`).join("\n")));
+await p.screenshot({ path: SP + "/panels.png" });
+await p.keyboard.press("Escape");
+await p.reload(); await p.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 }); await p.waitForTimeout(1000);
+await run("colorize(dept)"); await run("plotSizesPie(dept)"); await p.waitForTimeout(800);
+await p.screenshot({ path: SP + "/pie1.png" });
+console.log("marks", await p.locator(".chart path.mark").count(), await p.evaluate(() => { const g = document.querySelector("#graph canvas").getBoundingClientRect(); const d = document.querySelector(".chart").closest("[class*=panel]")?.getBoundingClientRect(); return JSON.stringify({ g, d }); }));
+await br.close();

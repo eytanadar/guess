@@ -268,6 +268,16 @@ async function runCode(code, visible = true, quiet = false) {
   if (quiet && zoomed) await focus("output");
 }
 
+/** Run code off camera, without moving the pointer (replaying earlier scenes before a clip). */
+async function runQuick(code) {
+  const cells = page.locator(".cell");
+  const before = await cells.count();
+  await page.locator(".console-in .cm-content").fill(code);
+  await page.locator(".console-in .cm-content").press("Shift+Enter");
+  await cells.nth(before).waitFor();
+  await page.waitForFunction((n) => !document.querySelectorAll(".cell")[n]?.classList.contains("running"), before, { timeout: 120000 });
+}
+
 async function drag(from, to, { alt = false, ms = 1100 } = {}) {
   await moveTo(from[0], from[1]);
   if (alt) await page.keyboard.down("Alt");
@@ -383,12 +393,22 @@ async function act(a) {
   throw new Error(`unknown action ${JSON.stringify(a)}`);
 }
 
-// ---- 3. record ---------------------------------------------------------------------------
-async function record(scenes) {
-  const server = await startServer();
-  const tmp = join(outDir, "raw");
+// ---- 3. record -----------------------------------------------------------------------------
+// Each scene is its own clip, recorded in a fresh browser and cached in out/clips by
+// what it depends on: the scene, the narration, the global settings and the commands
+// of the scenes before it. Before recording, those earlier commands are replayed
+// instantly, so the clip starts from the state the scene expects; the clips are then
+// joined with a short crossfade. Editing one scene re-records just that scene (and
+// the later ones only if its commands changed). --scenes a,b re-records named scenes
+// after an app change; --fresh re-records all of them.
+const XFADE = script.crossfade ?? 0.5;
+const clipDir = join(outDir, "clips");
+const only = new Set((opt("scenes", "") || "").split(",").filter(Boolean));
+const fresh = args.includes("--fresh");
+
+async function recordScene(browser, sc, prelude) {
+  const tmp = join(outDir, "raw", sc.id);
   rmSync(tmp, { recursive: true, force: true });
-  const browser = await chromium.launch({ channel: process.env.CI ? undefined : "chrome" });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, recordVideo: { dir: tmp, size: { width: W, height: H } }, colorScheme: script.theme === "dark" ? "dark" : "light" });
   await ctx.addInitScript(() => { try { localStorage.setItem("guess.theme", "auto"); } catch {} });
   await ctx.addInitScript(OVERLAY);
@@ -396,50 +416,88 @@ async function record(scenes) {
   if (script.storage) await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, script.storage);
   page = await ctx.newPage();
   const t0 = Date.now();
-  // warm up first: Vite may reload the page once after pre-bundling dependencies
+  zoomed = false; outSince = -Infinity; mouse = [W / 2, H / 2];
   await page.goto(`http://localhost:${PORT}/app/`);
   await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
-  await sleep(1500);
-  await page.reload();
-  await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
-  for (const a of script.setup ?? []) await act(a);
-  await sleep(800);
-  const times = [];
-  for (const sc of scenes) {
-    const start = (Date.now() - t0) / 1000;
-    const minEnd = Date.now() + sc.audio.dur * 1000 + (sc.pause ?? 600);
-    console.log(`  scene ${sc.id} (${sc.audio.dur.toFixed(1)}s)`);
-    const sceneT0 = Date.now(), acts = sc.actions ?? [];
-    for (const a of acts) {
-      // { at: n }: wait for sentence n (from 1) of the narration, so the screen keeps pace with the voice
-      if (a.at !== undefined) {
-        const t = sc.audio.starts?.[a.at - 1];
-        if (t === undefined) throw new Error(`scene ${sc.id}: no sentence ${a.at}`);
-        const left = sceneT0 + t * 1000 - Date.now();
-        if (left > 0) await sleep(left);
-        continue;
-      }
-      try {
-        await act(a);
-      } catch (e) {
-        const shot = join(outDir, `failed-${sc.id}.png`);
-        await page.screenshot({ path: shot });
-        throw new Error(`scene ${sc.id}, action ${JSON.stringify(a)}: ${String(e).split("\n")[0]} (screenshot: ${shot})`);
-      }
-    }
-    const left = minEnd - Date.now();
-    if (left > 0) await sleep(left);
-    await focus(null);
-    times.push({ id: sc.id, start, end: (Date.now() - t0) / 1000 });
+  try {
+    for (const a of script.setup ?? []) await act(a);
+    for (const code of prelude) await runQuick(code);
+    for (const a of sc.setup ?? []) await act(a);
+  } catch (e) {
+    throw new Error(`scene ${sc.id}, setup: ${String(e).split("\n")[0]}`);
   }
-  await sleep(1200);
+  await sleep(800);
+  console.log(`  scene ${sc.id} (${sc.audio.dur.toFixed(1)}s)`);
+  const sceneT0 = Date.now();
+  const start = (sceneT0 - t0) / 1000;
+  // the crossfade overlaps the next scene by XFADE: keep the pause after the narration whole
+  const minEnd = sceneT0 + sc.audio.dur * 1000 + (sc.pause ?? 600) + XFADE * 1000;
+  for (const a of sc.actions ?? []) {
+    // { at: n }: wait for sentence n (from 1) of the narration, so the screen keeps pace with the voice
+    if (a.at !== undefined) {
+      const t = sc.audio.starts?.[a.at - 1];
+      if (t === undefined) throw new Error(`scene ${sc.id}: no sentence ${a.at}`);
+      const left = sceneT0 + t * 1000 - Date.now();
+      if (left > 0) await sleep(left);
+      continue;
+    }
+    try {
+      await act(a);
+    } catch (e) {
+      const shot = join(outDir, `failed-${sc.id}.png`);
+      await page.screenshot({ path: shot });
+      throw new Error(`scene ${sc.id}, action ${JSON.stringify(a)}: ${String(e).split("\n")[0]} (screenshot: ${shot})`);
+    }
+  }
+  const left = minEnd - Date.now();
+  if (left > 0) await sleep(left);
+  await focus(null);
+  const end = (Date.now() - t0) / 1000;
   const video = page.video();
   await ctx.close();
-  await browser.close();
-  server.kill();
-  const raw = await video.path();
-  const firstStart = times[0].start;
-  return { raw, times, trim: Math.max(0, firstStart - 0.4) };
+  return { raw: await video.path(), start, dur: end - start };
+}
+
+async function record(scenes) {
+  mkdirSync(clipDir, { recursive: true });
+  const glob = { W, H, theme: script.theme, storage: script.storage, setup: script.setup, zoomTyping: script.zoomTyping, zoomGap: script.zoomGap, XFADE };
+  const prelude = [];
+  const plan = scenes.map((sc) => {
+    const key = hashOf(JSON.stringify({ glob, prelude, sc: { ...sc, audio: undefined }, audio: sc.audio.file ?? `dry:${sc.audio.dur}`, starts: sc.audio.starts }));
+    const item = { sc, key, prelude: [...prelude], file: join(clipDir, `${sc.id}.mp4`), meta: join(clipDir, `${sc.id}.json`) };
+    for (const a of sc.actions ?? []) if (a.run !== undefined) prelude.push(a.run);
+    return item;
+  });
+  const stale = plan.filter((p) => fresh || only.has(p.sc.id) || !existsSync(p.file) || !existsSync(p.meta)
+    || JSON.parse(readFileSync(p.meta, "utf8")).key !== p.key);
+  for (const id of only) if (!scenes.some((sc) => sc.id === id)) throw new Error(`--scenes: no scene ${id}`);
+  console.log(`clips: ${stale.length} to record, ${plan.length - stale.length} cached`);
+  if (stale.length) {
+    const server = await startServer();
+    const browser = await chromium.launch({ channel: process.env.CI ? undefined : "chrome" });
+    // warm up: Vite may reload the page once after pre-bundling dependencies
+    const warm = await browser.newPage();
+    await warm.goto(`http://localhost:${PORT}/app/`);
+    await warm.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
+    await warm.close();
+    for (const p of stale) {
+      const { raw, start, dur } = await recordScene(browser, p.sc, p.prelude);
+      execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(start), "-i", raw, "-t", String(dur), "-an",
+        "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "18", p.file]);
+      writeFileSync(p.meta, JSON.stringify({ key: p.key, dur }));
+    }
+    await browser.close();
+    server.kill();
+  }
+  rmSync(join(outDir, "raw"), { recursive: true, force: true });
+  // where each scene starts in the finished video: clips overlap by XFADE
+  let at = 0;
+  return plan.map((p, i) => {
+    const { dur } = JSON.parse(readFileSync(p.meta, "utf8"));
+    const t = { id: p.sc.id, start: at, end: at + dur, file: p.file };
+    at += dur - XFADE;
+    return t;
+  });
 }
 
 // ---- 4. mix and mux ---------------------------------------------------------------------
@@ -563,26 +621,32 @@ function writeCaptions(out, times, scenes, trim) {
   writeFileSync(out.replace(/\.mp4$/, ".srt"), srt);
 }
 
-function mux(raw, times, scenes, trim) {
+function mux(times, scenes) {
   const out = join(outDir, script.output || "guess-demo.mp4");
-  const inputs = [], filters = [];
+  const inputs = times.flatMap((t) => ["-i", t.file]);
+  const filters = [];
+  let v = "[0:v]";
+  for (let i = 1; i < times.length; i++) {
+    filters.push(`${v}[${i}:v]xfade=transition=fade:duration=${XFADE}:offset=${times[i].start.toFixed(3)}[v${i}]`);
+    v = `[v${i}]`;
+  }
+  // narration: each scene's audio placed at its scene's start
+  const audio = [];
   scenes.forEach((sc, i) => {
     if (!sc.audio.file) return;
     inputs.push("-i", sc.audio.file);
-    const ms = Math.max(0, Math.round((times[i].start - trim) * 1000));
-    filters.push(`[${inputs.length / 2}:a]adelay=${ms}|${ms}[a${i}]`);
+    const ms = Math.round(times[i].start * 1000);
+    audio.push(`[${inputs.length / 2 - 1}:a]adelay=${ms}|${ms}[a${i}]`);
   });
-  const labels = filters.map((f) => f.slice(f.lastIndexOf("[")));
-  const args = ["-y", "-ss", String(trim), "-i", raw, ...inputs];
-  if (labels.length) {
-    args.push("-filter_complex", `${filters.join(";")};${labels.join("")}amix=inputs=${labels.length}:normalize=0:dropout_transition=0[aout]`,
-      "-map", "0:v", "-map", "[aout]", "-c:a", "aac", "-b:a", "160k");
-  } else {
-    args.push("-map", "0:v");
-  }
-  args.push("-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out);
+  const labels = audio.map((f) => f.slice(f.lastIndexOf("[")));
+  if (labels.length) filters.push(...audio, `${labels.join("")}amix=inputs=${labels.length}:normalize=0:dropout_transition=0[aout]`);
+  const args = ["-loglevel", "error", "-y", ...inputs];
+  if (filters.length) args.push("-filter_complex", filters.join(";"));
+  args.push("-map", times.length > 1 ? v : "0:v");
+  if (labels.length) args.push("-map", "[aout]", "-c:a", "aac", "-b:a", "160k");
+  args.push("-t", String(times[times.length - 1].end), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out);
   execFileSync("ffmpeg", args, { stdio: ["ignore", "ignore", "inherit"] });
-  writeCaptions(out, times, scenes, trim);
+  writeCaptions(out, times, scenes, 0);
   return out;
 }
 
@@ -606,9 +670,9 @@ if (args.includes("--captions")) {
   console.log(`wrote ${out.replace(/\.mp4$/, ".srt")}`);
   process.exit(0);
 }
-const { raw, times, trim } = await record(scenes);
-const total = times[times.length - 1].end - trim;
-const out = mux(raw, times, scenes, trim);
-writeFileSync(join(outDir, "timing.json"), JSON.stringify({ trim, times, total }, null, 1));
+const times = await record(scenes);
+const total = times[times.length - 1].end;
+const out = mux(times, scenes);
+writeFileSync(join(outDir, "timing.json"), JSON.stringify({ trim: 0, times: times.map(({ file, ...t }) => t), total }, null, 1));
 console.log(`\nwrote ${out} (${Math.round(total)} s) and captions ${out.replace(/\.mp4$/, ".srt")}`);
 if (total > MAX_SECONDS) console.warn(`warning: the video is ${Math.round(total)} s, over ${MAX_SECONDS} s`);
