@@ -20,6 +20,17 @@ def test_best_clusters_finds_planted_groups():
     assert not s.run("bestClusters(weights={'beauty': 1})")
 
 
+def test_best_clusters_can_rank_a_consensus_of_the_methods():
+    s = planted()
+    rows = ev(s, "bestClusters(['louvainClusters()', 'labelPropagationClusters()', 'walktrapClusters()'], "
+                 "truth=block, consensus=true)").value
+    c = next(r for r in rows if r["method"] == "consensus")
+    assert c["truth"] > 0.9 and "stability" in c and c["_run"]["method"] == "colorize(consensus_class)"
+    assert ev(s, "compareClusters(consensus_class, block)") > 0.9
+    rows = ev(s, "bestClusters(['louvainClusters()'], consensus=true)").value     # one method: nothing to combine
+    assert [r["method"] for r in rows] == ["louvainClusters()"]
+
+
 def test_one_big_cluster_scores_worst_conductance():
     import numpy as np
     from guess.best import partition_stats

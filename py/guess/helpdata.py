@@ -157,6 +157,13 @@ EXAMPLES = [
         ("Network as a chord diagram", "colorize(dept)\nchordLayout(dept)", "chord ring circle bundled"),
         ("A drawing of each cluster", "louvainClusters()\nclusterGallery(relayout=true)", "cluster viewer gallery community thumbnails panel clusterView"),
         ("A drawing of each group", "groupBy(dept) >> gallery", "gallery groups thumbnails tiles format"),
+        ("A matrix as a heatmap", "compareClusters([louvain_class, infomap_class, dept]) >> heatmap\n[[1, 2], [3, 4]] >> heatmap(palette=\"viridis\")",
+         "heatmap heat map matrix chart plot format pipe"),
+        ("Pipe a result into a chart", "groupBy(dept) >> barchart\ndegree > 3 >> scatterplot[degree, betweenness]\n"
+         "degree > 1 >> histogram[betweenness]\nresolutionSweep(chart=false) >> linechart[\"resolution\", \"communities\"]",
+         "barchart linechart scatterplot histogram chart plot pipe format brackets columns"),
+        ("Just some columns of a table", "resolutionSweep(chart=false) >> table[\"resolution\", \"communities\"]\n"
+         "dept == 'dept1' >> table[degree, betweenness]", "table columns brackets pick choose pipe format"),
         ("Saved states as a film strip", "saveState(1)\ncircleLayout()\nsaveState(2)\nstateGallery()", "film strip states timeline frames gallery morph"),
         ("A stable layout for a sequence of states", "layoutStates(stability=0.5)\nstateGallery()", "dynamic stable mental map foresighted states layout sequence"),
         ("States from timestamps", "makeSnapshots(year, step=1)\nlayoutStates()\nstateGallery()", "time slices snapshots window temporal dynamic events"),

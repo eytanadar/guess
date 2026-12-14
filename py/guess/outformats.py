@@ -47,6 +47,10 @@ class Format:
             opts["fields"] = list(fields) + list(opts.get("fields") or [])
         return Format(self.name, self.fn, self.doc, {**self.opts, **opts}, self.kinds)
 
+    def __getitem__(self, key):
+        """table["a", "b"] is table("a", "b"): the columns (fields) to show or plot."""
+        return self(*(key if isinstance(key, tuple) else (key,)))
+
     def __rrshift__(self, value):
         return Formatted(value, self)
 
@@ -138,6 +142,22 @@ def kind_of(value):
 
 
 # ---- resolution ----------------------------------------------------------------
+
+class FormatCommand:
+    """A command that is also an output format (table): callable as the command,
+    and table["a", "b"] gives the format with those columns, as table("a", "b")."""
+
+    def __init__(self, fn, session):
+        import functools
+        functools.update_wrapper(self, fn)
+        self._fn, self._session = fn, session
+
+    def __call__(self, *a, **k):
+        return self._fn(*a, **k)
+
+    def __getitem__(self, key):
+        return self._session.out_formats[self._guess_format][key]
+
 
 def as_format(session, f):
     """A Format for f (a Format, a format's name, list, the table command or a
@@ -563,10 +583,270 @@ BUILTIN = [
     ("plain", plain, "unlinked text, easy to copy (v1, v2, v3; a line per group)", None),
     ("inline", lambda ctx, **o: None, "an Altair chart drawn in the console under the cell, not in the dock "
                "(alt.Chart(...) >> inline); other values print as usual", None),
+    ("heatmap", lambda ctx, **o: heatmap(ctx, **o), "a matrix as a heatmap under the cell (inline=false: in the dock): "
+                "compareClusters([a, b, c]) >> heatmap; a table of records, a dict of dicts, rows of numbers or "
+                "a 2-D array. heatmap[\"a\", \"b\"] keeps those rows and columns; title=, palette=\"viridis\", "
+                "values=false hides the numbers", None),
+    ("barchart", lambda ctx, **o: _inline(_barchart, ctx, **o), "a bar chart under the cell (inline=false: in the dock): a bar per group "
+                 "(groupBy(dept) >> barchart, linked), per value (dept.distinct), per node (nodes >> barchart[degree]), "
+                 "per key ({label: number}) or per record (barchart[\"label\", \"value\"]); horizontal=true, title=", None),
+    ("linechart", lambda ctx, **o: _inline(_linechart, ctx, **o), "a line chart under the cell (inline=false: in the dock): numbers, (x, y) pairs, {x: y}, "
+                  "{name: series}, or a table of records: linechart[\"x\", \"y1\", \"y2\"] (one name: y against the "
+                  "first column; none: every numeric column); log=true, dots=true, title=", None),
+    ("scatterplot", lambda ctx, **o: _inline(_scatterplot, ctx, **o), "a scatter plot under the cell (inline=false: in the dock): nodes or edges and two "
+                    "fields, linked (degree > 3 >> scatterplot[degree, pagerank]), (x, y) pairs, or a table of "
+                    "records (scatterplot[\"x\", \"y\"]; the first two numeric columns by default); log=true", None),
+    ("histogram", lambda ctx, **o: _inline(_histogram, ctx, **o), "a histogram under the cell (inline=false: in the dock): numbers, nodes and a field "
+                  "(degree > 3 >> histogram[pagerank]), or a column of a table of records "
+                  "(histogram[\"modularity\"]); bins=10, log=true, horizontal=true, title=", None),
     ("gallery", lambda ctx, **o: _gallery(ctx, **o), "a small drawing per group in a gallery panel "
                 "(gallery(side=\"bottom\") for one long row under the graph, columns=1, images=true, "
                 "relayout=true); a set is one drawing", None),
 ]
+
+
+def matrix_cells(v):
+    """(row labels, column labels, {(row, col): number}) from a matrix-like value:
+    records (compareClusters' table: the first key labels the row), a dict of
+    dicts, or rows of numbers (lists, a 2-D numpy array); None if it isn't one."""
+    import numbers
+    if isinstance(v, Formatted):
+        v = v.value
+    if isinstance(v, dict) and v and all(isinstance(r, dict) for r in v.values()):
+        # {row: {column: n}}, as mixingMatrix gives: sparse rows, so every key is a column (0 when missing),
+        # in the rows' order so a square matrix has its diagonal
+        rows = sorted((str(k) for k in v), key=lambda t: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", t)])
+        extra = [c for c in dict.fromkeys(str(c) for r in v.values() for c in r) if c not in rows]
+        cols = [c for c in rows if any(str(c) == str(k) for r in v.values() for k in r)] + extra
+        got = {(str(k), str(c)): x for k, r in v.items() for c, x in r.items() if _num(x)}
+        return (rows, cols, {(r, c): float(got.get((r, c), 0)) for r in rows for c in cols}) if got else None
+    if isinstance(v, (list, tuple)) and v and all(isinstance(r, dict) for r in v):
+        first = next(iter(v[0]))
+        rows = [str(r.get(first)) for r in v]
+        cols = [k for k in v[0] if k != first]
+        cells = {(rows[i], str(c)): float(r[c]) for i, r in enumerate(v) for c in cols
+                 if isinstance(r.get(c), numbers.Number) and not isinstance(r.get(c), bool)}
+        return (rows, [str(c) for c in cols], cells) if cells else None
+    try:
+        import numpy as np
+        a = np.asarray(v, dtype=float)
+    except (TypeError, ValueError):
+        return None
+    if a.ndim != 2 or not a.size:
+        return None
+    rows, cols = [str(i) for i in range(a.shape[0])], [str(j) for j in range(a.shape[1])]
+    return rows, cols, {(rows[i], cols[j]): float(a[i, j]) for i in range(a.shape[0]) for j in range(a.shape[1])}
+
+
+def heatmap(ctx, fields=None, title=None, inline=True, palette="blues", values=None, **_):
+    m = matrix_cells(ctx.value)
+    if m is None:
+        raise GuessError("heatmap needs a matrix: rows of numbers, a 2-D array, a dict of dicts, "
+                         "or a table of records such as compareClusters([a, b, c]) gives")
+    rows, cols, cells = m
+    keep = set(_names(fields))
+    if keep:                          # heatmap["a", "b"]: just those rows and columns
+        rows = [r for r in rows if r in keep] or rows
+        cols = [c for c in cols if c in keep]
+        if not cols:
+            raise GuessError(f"heatmap: no column {', '.join(sorted(keep))} (there are {', '.join(m[1])})")
+        cells = {k: x for k, x in cells.items() if k[0] in rows and k[1] in cols}
+    data = [{"row": r, "column": c, "value": round(x, 4)} for (r, c), x in cells.items()]
+    enc = {"x": {"field": "column", "type": "ordinal", "sort": cols, "title": None},
+           "y": {"field": "row", "type": "ordinal", "sort": rows, "title": None}}
+    layers = [{"mark": "rect", "encoding": {
+        "color": {"field": "value", "type": "quantitative", "scale": {"scheme": str(palette)},
+                  "legend": {"orient": "bottom", "direction": "horizontal", "title": None}},
+        "tooltip": [{"field": "row"}, {"field": "column"}, {"field": "value", "type": "quantitative"}]}}]
+    if values if values is not None else len(rows) * len(cols) <= 400:    # numbers in the cells when they fit
+        lo, hi = min(cells.values()), max(cells.values())
+        layers.append({"mark": {"type": "text", "fontSize": 10}, "encoding": {
+            "text": {"field": "value", "type": "quantitative", "format": ".2~f"},
+            "color": {"condition": {"test": f"datum.value > {(lo + hi) / 2}", "value": "white"}, "value": "black"}}})
+    spec = {"$schema": "https://vega.github.io/schema/vega-lite/v5.json", "data": {"values": data},
+            "encoding": enc, "layer": layers}
+    step = max(10, min(40, 240 // max(len(cols), 1)))     # fit the dock: about 240 px across
+    spec.update(width={"step": step}, height={"step": max(step, 14) if step < 26 else 26})
+    name = str(title) if title else f"Heatmap ({len(rows)} × {len(cols)})"
+    _session.vega_out(spec, name, bool(inline))
+    return f"heatmap: {len(rows)} × {len(cols)}"
+
+
+# ---- chart formats: x >> barchart, linechart, scatterplot, histogram ------------------
+# Columns come as fields: x >> scatterplot["x", "y"] is x >> scatterplot("x", "y").
+
+def _inline(fn, ctx, inline=True, **opts):
+    """Draw with fn under the cell (inline=true, the default) or in the dock (inline=false)."""
+    _session.chart_inline = bool(inline)
+    try:
+        return fn(ctx, **opts)
+    finally:
+        _session.chart_inline = False
+
+
+def _num(x):
+    import numbers
+    return isinstance(x, numbers.Real) and not isinstance(x, bool) and x == x
+
+
+def _unwrap(ctx):
+    return ctx.value.value if isinstance(ctx.value, Formatted) else ctx.value
+
+
+def _record_cols(v):
+    """For a list of dicts (a table of records): its first key and its numeric columns."""
+    if not (isinstance(v, (list, tuple)) and v and all(isinstance(r, dict) for r in v)):
+        return None
+    keys = [k for k in dict.fromkeys(k for r in v for k in r) if k not in ("_links", "_run")]
+    return keys[0], [k for k in keys if any(_num(r.get(k)) for r in v)]
+
+
+def _names(fields):
+    return [str(_field_name(f)) for f in fields or []]
+
+
+def _pick(cols, name, who):
+    if name is None:
+        return None
+    name = str(_field_name(name))
+    if name not in cols:
+        raise GuessError(f"{who}: no numeric column {name!r} (there are {', '.join(map(str, cols))})")
+    return name
+
+
+def _pairs(v):
+    return isinstance(v, (list, tuple)) and v and all(isinstance(p, (list, tuple)) and len(p) == 2 for p in v)
+
+
+def _numbers(v):
+    return isinstance(v, (list, tuple)) and v and all(_num(x) for x in v)
+
+
+def _elem_name(e):
+    return e._name if isinstance(e, Node) else repr(e)
+
+
+def _barchart(ctx, fields=None, title=None, y=None, horizontal=False, **_):
+    from .charts import _color, _ids, _label
+    from .session import _group_label
+    v, kind, fs = _unwrap(ctx), ctx.kind, _names(fields) + ([str(_field_name(y))] if y is not None else [])
+    items, xlabel, ylabel, auto = None, "", "value", "Bar chart"
+    if kind == "set" and fs:          # (dept == 'd1') >> barchart[degree]: a bar per element
+        f = fs[-1]
+        items = [{"label": _elem_name(e), "value": float(getattr(e, f)), "color": _color([e]), "ids": _ids([e])}
+                 for e in v if _num(getattr(e, f, None))]
+        ylabel, auto = f, f"{f} by element"
+    elif kind == "groups":            # a bar per group, its size, linked to its members
+        items = [{"label": _group_label(grp, inner=True) or str(i), "value": len(grp), "color": _color(list(grp)),
+                  "ids": _ids(grp)} for i, grp in enumerate(v)]
+        ylabel, auto = "size", "Group sizes"
+    elif kind == "values":            # dept.distinct: a bar per value, its count
+        groups = v.groups()
+        items = [{"label": _label(x), "value": len(groups.get(x, [])), "color": _color(groups.get(x, [])),
+                  "ids": _ids(groups.get(x, [])), "q": f"{v.name} == {x!r}"} for x in v]
+        xlabel, ylabel, auto = v.name, "count", f"{v.name} counts"
+    elif isinstance(v, dict) and v and all(_num(x) for x in v.values()):
+        items = [{"label": _label(k), "value": float(x)} for k, x in v.items()]
+    elif _record_cols(v):             # barchart["label", "value"], barchart["value"]
+        first, cols = _record_cols(v)
+        lab = fs[0] if len(fs) > 1 else first
+        col = _pick(cols, fs[-1], "barchart") if fs else next((c for c in cols if c != first), None)
+        if col:
+            items = [{"label": _label(r.get(lab)), "value": float(r[col])} for r in v if _num(r.get(col))]
+            xlabel, ylabel, auto = str(lab), str(col), f"{col} by {lab}"
+    elif _pairs(v) and all(_num(p[1]) for p in v):
+        items = [{"label": _label(p[0]), "value": float(p[1])} for p in v]
+    elif _numbers(v):
+        items = [{"label": str(i), "value": float(x)} for i, x in enumerate(v)]
+    if not items:
+        raise GuessError("barchart needs groups (groupBy(dept)), dept.distinct, nodes and a field "
+                         "(barchart[degree]), {label: number}, numbers, or a table of records "
+                         "(barchart[\"label\", \"value\"] picks the columns)")
+    _session.chart_emit("bar", str(title or auto), xlabel, ylabel, items, horizontal=bool(horizontal))
+    return f"barchart: {len(items)} bars"
+
+
+def _linechart(ctx, fields=None, title=None, xlabel=None, ylabel=None, log=False, dots=False, **_):
+    v, fs = _unwrap(ctx), _names(fields)
+    series, xl = None, "x"
+    if _record_cols(v):               # linechart["x", "y1", "y2"]; one name is y against the first column
+        first, cols = _record_cols(v)
+        xs = fs[0] if len(fs) > 1 else first
+        ys = [_pick(cols, c, "linechart") for c in (fs[1:] if len(fs) > 1 else fs)] or [c for c in cols if c != xs]
+        series = {c: [(r[xs], r[c]) for r in v if _num(r.get(xs)) and _num(r.get(c))] for c in ys}
+        xl = str(xs)
+    elif isinstance(v, dict) and v and all(_num(k) and _num(x) for k, x in v.items()):
+        series = {ylabel or "y": sorted(v.items())}
+    elif isinstance(v, dict) and v and all(isinstance(q, (list, tuple)) for q in v.values()):
+        series = {k: list(enumerate(q)) if _numbers(q) else q for k, q in v.items()}
+    elif _pairs(v):
+        series = {ylabel or "y": v}
+    elif _numbers(v):
+        series, xl = {ylabel or "y": list(enumerate(v))}, "index"
+    if not series or not any(series.values()):
+        raise GuessError("linechart needs numbers, (x, y) pairs, {x: y}, {name: series}, or a table of "
+                         "records (linechart[\"x\", \"y\"] picks the columns)")
+    _session.ns["plotLine"](series, title=str(title or (f"{', '.join(map(str, series))} against {xl}"
+                                                             if xl not in ("x", "index") else "Line chart")), xlabel=str(xlabel or xl),
+                            ylabel=str(ylabel or (next(iter(series)) if len(series) == 1 else "value")),
+                            log=log, dots=dots)
+    return f"linechart: {len(series)} line{'s' if len(series) != 1 else ''}"
+
+
+def _scatterplot(ctx, fields=None, x=None, y=None, title=None, log=False, **_):
+    from .charts import _color, _ids
+    v, kind = _unwrap(ctx), ctx.kind
+    fs = _names(fields)
+    x = str(_field_name(x)) if x is not None else (fs[0] if fs else None)
+    y = str(_field_name(y)) if y is not None else (fs[1] if len(fs) > 1 else None)
+    if kind == "set":                 # (degree > 3) >> scatterplot[degree, pagerank]: a dot per element, linked
+        if x is None or y is None:
+            raise GuessError("scatterplot of nodes or edges needs two fields: (degree > 3) >> scatterplot[degree, pagerank]")
+        pts, cols, ids, labels = [], [], [], []
+        for e in v:
+            a, b = getattr(e, x, None), getattr(e, y, None)
+            if _num(a) and _num(b) and (not log or (a > 0 and b > 0)):
+                pts.append([float(a), float(b)])
+                cols.append(_color([e]))
+                ids.append(_ids([e]))
+                labels.append(_elem_name(e))
+        series = [{"name": "elements", "color": 0x4E79A7, "points": pts, "colors": cols, "ids": ids, "labels": labels}]
+        _session.chart_emit("line", str(title or f"{y} against {x}"), x, y, [], series=series, logX=bool(log),
+                            logY=bool(log), scatter=True)
+        return f"scatterplot: {len(pts)} dots"
+    if _record_cols(v):
+        first, cols = _record_cols(v)
+        xs = _pick(cols, x, "scatterplot") or (cols[0] if cols else None)
+        ys = _pick(cols, y, "scatterplot") or next((c for c in cols if c != xs), None)
+        if xs and ys:
+            pts = [(r[xs], r[ys]) for r in v if _num(r.get(xs)) and _num(r.get(ys))]
+            _session.ns["plotScatter"](pts, title=str(title or f"{ys} against {xs}"), xlabel=str(xs), ylabel=str(ys), log=log)
+            return f"scatterplot: {len(pts)} dots"
+    if _pairs(v) or (isinstance(v, dict) and v and all(_pairs(q) for q in v.values())):
+        _session.ns["plotScatter"](v, title=str(title or "Scatter plot"), log=log)
+        return f"scatterplot: {sum(map(len, v.values())) if isinstance(v, dict) else len(v)} dots"
+    raise GuessError("scatterplot needs (x, y) pairs, {name: pairs}, a table of records (scatterplot[\"x\", \"y\"] "
+                     "picks the columns), or nodes and two fields: (degree > 3) >> scatterplot[degree, pagerank]")
+
+
+def _histogram(ctx, fields=None, bins=10, log=False, title=None, horizontal=False, **_):
+    v, kind, fs = _unwrap(ctx), ctx.kind, _names(fields)
+    vals, what = None, None
+    if kind == "set" and fs:          # (dept == 'd1') >> histogram[degree]
+        vals, what = [getattr(e, fs[0], None) for e in v], fs[0]
+    elif _record_cols(v):
+        first, cols = _record_cols(v)
+        what = _pick(cols, fs[0], "histogram") if fs else (cols[0] if cols else None)
+        vals = [r.get(what) for r in v] if what else None
+    elif isinstance(v, dict) and v and all(_num(x) for x in v.values()):
+        vals = list(v.values())
+    elif _numbers(v):
+        vals = list(v)
+    if not vals or not any(_num(x) for x in vals):
+        raise GuessError("histogram needs numbers, {key: number}, nodes and a field ((degree > 3) >> "
+                         "histogram[pagerank]) or a table of records (histogram[\"column\"])")
+    _session.chart_histogram(vals, bins, log, title or (f"Histogram of {what}" if what else "Histogram"), horizontal)
+    return f"histogram: {sum(_num(x) for x in vals)} values in {int(bins)} bins"
 
 
 def _gallery(ctx, **opts):
@@ -584,6 +864,11 @@ def _pipe_format(session, b):
     return fmt
 
 
+def _reformat(v, fmt):
+    """v shown in fmt; a value that already has a format (compareClusters' table) takes the new one."""
+    return Formatted(v.value if isinstance(v, Formatted) else v, fmt)
+
+
 def gpipe(session, a, b):
     """``a >> b``: a value shown in a format (louvainClusters() >> table);
     otherwise Python's >>."""
@@ -591,7 +876,7 @@ def gpipe(session, a, b):
     if fmt is None:
         return a >> b
     from .runtime import autocall
-    return Formatted(autocall(a), fmt)
+    return _reformat(autocall(a), fmt)
 
 
 # ``dept == 'x' >> table`` compiles to __glift__(__gmark__(), dept == __ghole__('x', table))
@@ -621,7 +906,7 @@ def glift(token, value):
     if fmt is None:
         return value
     from .runtime import autocall
-    return Formatted(autocall(value), fmt)
+    return _reformat(autocall(value), fmt)
 
 
 def install(session):
@@ -635,7 +920,8 @@ def install(session):
         return fn
 
     # plain names, not system ones, so scripts can still use count = 0
-    for name in ("folded", "summary", "count", "plain", "gallery", "inline"):
+    for name in ("folded", "summary", "count", "plain", "gallery", "inline", "heatmap", "barchart", "linechart",
+                 "scatterplot", "histogram"):
         session.ns[name] = session.out_formats[name]
     session.ns["__gpipe__"] = lambda a, b: gpipe(session, a, b)
     session.ns["__gmark__"] = gmark

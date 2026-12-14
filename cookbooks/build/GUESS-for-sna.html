@@ -1191,6 +1191,9 @@ compares settings instead of methods.</li>
 <li><code>weights=&quot;modularity&quot;</code> ranks by modularity alone.</li>
 <li><code>seeds=1</code> skips the stability reruns on a big
 network.</li>
+<li><code>consensus=true</code> also ranks the consensus of all the
+methods (<code>consensus_class</code>). It tends to score well on
+<code>agreement</code>, since it sits between the methods.</li>
 <li>To see <em>where</em> the methods disagree, rather than which wins,
 <code>plotFlow([infomap_class, leiden_class, club])</code> draws an
 alluvial diagram of the answers next to the actual split. Leiden’s

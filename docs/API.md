@@ -179,7 +179,7 @@ field backbone_<method> (click a method's name to show only it);
 apply=true copies the winner into backbone (name= another) and shows
 only its edges (showAll() brings the rest back).
 
-### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class')`
+### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False)`
 
 bestClusters() runs several community-detection methods and ranks
 their partitions, returning a table best first (score 1 = best on
@@ -208,6 +208,11 @@ measure's name to rank by that alone.
 seeds= runs per method for stability (1 skips it). each= stops a
 method after that many seconds (only methods that report progress
 notice it).
+consensus=true also ranks a "consensus" row: the methods' partitions
+combined as consensusClusters(fields=...) does (each method counts
+once), stored in consensus_class. Its stability comes from combining
+each seed's reruns. It sits in the middle of the methods, so it
+tends to win on agreement; weights={"agreement": 0} drops that edge.
 Each method keeps its own field (louvain_class, ...); click a
 method's name in the table to colour by it. apply=true also copies
 the winner into best_class (name= another).
@@ -7988,6 +7993,29 @@ clusterGallery(relayout=true)
 
 ```python
 groupBy(dept) >> gallery
+```
+
+**A matrix as a heatmap**
+
+```python
+compareClusters([louvain_class, infomap_class, dept]) >> heatmap
+[[1, 2], [3, 4]] >> heatmap(palette="viridis")
+```
+
+**Pipe a result into a chart**
+
+```python
+groupBy(dept) >> barchart
+degree > 3 >> scatterplot[degree, betweenness]
+degree > 1 >> histogram[betweenness]
+resolutionSweep(chart=false) >> linechart["resolution", "communities"]
+```
+
+**Just some columns of a table**
+
+```python
+resolutionSweep(chart=false) >> table["resolution", "communities"]
+dept == 'dept1' >> table[degree, betweenness]
 ```
 
 **Saved states as a film strip**

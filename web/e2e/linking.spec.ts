@@ -578,6 +578,18 @@ test("output formats: x >> table prints a linked, sortable, foldable table", asy
   const first = Number(await t.locator("tbody tr").first().locator("td").nth(1).innerText());
   const last = Number(await t.locator("tbody tr").last().locator("td").nth(1).innerText());
   expect(first).toBeGreaterThanOrEqual(last);
+  // dragging a header's edge resizes that column without sorting
+  const th0 = t.locator("th").first();
+  const w0 = (await th0.boundingBox())!.width;
+  const grip = (await th0.locator(".col-grip").boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 80, grip.y + grip.height / 2, { steps: 4 });
+  await page.mouse.up();
+  expect((await th0.boundingBox())!.width).toBeGreaterThan(w0 + 60);
+  await expect(th0).toHaveAttribute("data-sort", "");
+  await th0.locator(".col-grip").dblclick();
+  expect(Math.abs((await th0.boundingBox())!.width - w0)).toBeLessThan(2);
   // a node in a cell is linked
   await t.locator(".obj.node").first().hover();
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size)).toBe(1);
@@ -592,6 +604,26 @@ test("output formats: x >> table prints a linked, sortable, foldable table", asy
   await run(page, "setFormat('set', count)");
   await run(page, "dept == 'dept1'");
   await expect(page.locator(".result").last()).toHaveText("43");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("a matrix piped to heatmap draws a chart, not a table", async ({ page }) => {
+  await boot(page);
+  await run(page, "louvainClusters(); chineseWhispersClusters()");
+  await run(page, "compareClusters([louvain_class, cw_class, dept], map=false) >> heatmap");
+  await expect(page.locator(".result").last()).toHaveText("heatmap: 3 × 3");
+  const body = page.locator(".inline-chart.vega-body").last();   // under the cell, like every pipe
+  await expect(body.locator("svg g.layer_0_marks path")).toHaveCount(9);   // a cell per pair
+  await expect(body.locator("svg g.layer_1_marks text")).toHaveCount(9);   // and its number
+  if (process.env.SHOT) await body.screenshot({ path: process.env.SHOT });
+  // the built-in charts too: a bar per department under the cell, linked to its nodes
+  await run(page, "groupBy(dept) >> barchart");
+  const bars = page.locator(".inline-chart").last();
+  await expect(bars.locator(".w-chart-title")).toHaveText("Group sizes");
+  await bars.locator("svg.chart .mark").nth(1).hover();
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size)).toBeGreaterThan(0);
+  await run(page, "groupBy(dept) >> barchart(inline=false)");            // the dock, as before
+  await expect(page.locator(".dock .panel", { hasText: "Group sizes" })).toHaveCount(1);
   expect(await lastError(page)).toBeNull();
 });
 

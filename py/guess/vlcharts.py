@@ -262,6 +262,8 @@ def install(session):
             msg["inline"] = True
         session.chart_out(msg)
 
+    session.vega_out = emit           # for formats that draw (x >> heatmap)
+
     def wordCloud(field, count=80, stopwords=None, minLength=3):
         """wordCloud(field) shows the most frequent words in a text field as a
         word cloud in the dock (as Gephi's Word Cloud plugin), sized by how

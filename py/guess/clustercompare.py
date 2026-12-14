@@ -160,6 +160,44 @@ def coclassification(labels):
     return D / len(labels)
 
 
+def louvain_at(n, pairs, w, s, gamma=1.0):
+    """Louvain labels at resolution gamma (the fast built-in one at 1)."""
+    if gamma == 1.0:
+        from .best import _louvain
+        return _louvain(n, pairs, w, s)[0]
+    from .algorithms import _nx
+    nx = _nx()
+    G = nx.Graph()
+    G.add_nodes_from(range(n))
+    G.add_weighted_edges_from((int(a), int(b), float(x)) for (a, b), x in zip(pairs, w))
+    lab = np.zeros(n, np.intp)
+    for c, mem in enumerate(nx.community.louvain_communities(G, weight="weight", resolution=gamma, seed=s)):
+        lab[list(mem)] = c
+    return lab
+
+
+def consensus_of(labels, threshold=0.5, runs=10, seed=0, gamma=1.0):
+    """Lancichinetti & Fortunato's consensus of several partitions: (labels, rounds)."""
+    n = len(labels[0])
+    rounds = 0
+    while True:
+        D = coclassification(labels)
+        np.fill_diagonal(D, 0)
+        if np.all((D == 0) | (D == 1)) or rounds >= 20:
+            break
+        rounds += 1
+        W = np.where(D >= float(threshold), D, 0)
+        for i in np.flatnonzero(W.sum(1) == 0):      # don't strand a node: keep its strongest tie
+            j = int(np.argmax(D[i]))
+            if D[i, j] > 0:
+                W[i, j] = W[j, i] = D[i, j]
+        iu = np.triu_indices(n, 1)
+        keep = W[iu] > 0
+        cp = np.stack([iu[0][keep], iu[1][keep]], 1)
+        labels = [louvain_at(n, cp, W[iu][keep], seed + k, gamma) for k in range(runs)]
+    return np.unique(labels[0], return_inverse=True)[1], rounds
+
+
 def classical_mds(dist):
     """2-D positions whose distances approximate a distance matrix (Torgerson)."""
     k = len(dist)
@@ -174,7 +212,7 @@ def classical_mds(dist):
 
 def install(session):
     from .algorithms import store_partition
-    from .best import _louvain, _undirected, partition_stats
+    from .best import _undirected, partition_stats
     from .outformats import Formatted, to_format
 
     def cmd(fn):
@@ -278,55 +316,23 @@ def install(session):
             raise GuessError("threshold should be between 0 and 1, e.g. 0.5")
         runs, gamma = max(2, int(runs)), float(resolution)
 
-        def louvain(n, pairs, w, s):
-            return _louvain_at(n, pairs, w, s, gamma)
-
         if fields is not None:
             labels = [labels_of_field(gr, f, nodes) for f in fields_of(fields, "consensusClusters")]
         else:
             if not len(pairs):
                 raise GuessError("consensusClusters needs a graph with edges")
-            labels = [louvain(n, pairs, w, seed + k) for k in range(runs)]
+            labels = [louvain_at(n, pairs, w, seed + k, gamma) for k in range(runs)]
         ag = agreement(labels)
-        rounds = 0
-        while True:
-            D = coclassification(labels)
-            np.fill_diagonal(D, 0)
-            if np.all((D == 0) | (D == 1)) or rounds >= 20:
-                break
-            rounds += 1
-            W = np.where(D >= float(threshold), D, 0)
-            for i in np.flatnonzero(W.sum(1) == 0):      # don't strand a node: keep its strongest tie
-                j = int(np.argmax(D[i]))
-                if D[i, j] > 0:
-                    W[i, j] = W[j, i] = D[i, j]
-            iu = np.triu_indices(n, 1)
-            keep = W[iu] > 0
-            cp = np.stack([iu[0][keep], iu[1][keep]], 1)
-            labels = [louvain(n, cp, W[iu][keep], seed + k) for k in range(runs)]
-        lab = labels[0]
+        lab, rounds = consensus_of(labels, threshold, runs, seed, gamma)
         members = [[nodes[i] for i in np.flatnonzero(lab == c)] for c in np.unique(lab)]
         out = store_partition(gr, members, name, "community")
         fa = gr.addNodeField("agreement", "DOUBLE", 1.0)
         for x, v in zip(nodes, ag):
             fa.set(x, round(float(v), 4))
-        q = partition_stats(n, pairs, w, np.unique(lab, return_inverse=True)[1])["modularity"] if len(pairs) else 0.0
+        q = partition_stats(n, pairs, w, lab)["modularity"] if len(pairs) else 0.0
         print(f"consensus of {len(labels)} results after {rounds} rounds: {len(members)} communities, "
               f"modularity {q:.4f} ({getattr(name, 'name', name)}); mean agreement of the inputs {ag.mean():.3f}")
         return out
-
-    def _louvain_at(n, pairs, w, s, gamma):
-        if gamma == 1.0:
-            return _louvain(n, pairs, w, s)[0]
-        from .algorithms import _nx
-        nx = _nx()
-        G = nx.Graph()
-        G.add_nodes_from(range(n))
-        G.add_weighted_edges_from((int(a), int(b), float(x)) for (a, b), x in zip(pairs, w))
-        lab = np.zeros(n, np.intp)
-        for c, mem in enumerate(nx.community.louvain_communities(G, weight="weight", resolution=gamma, seed=s)):
-            lab[list(mem)] = c
-        return lab
 
     @cmd
     def clusterSignificance(samples=20, resolution=1.0, seed=0):
@@ -346,7 +352,7 @@ def install(session):
             raise GuessError("clusterSignificance needs a graph with edges")
 
         def q_of(pp, s):
-            lab = _louvain_at(n, pp, np.ones(len(pp)), s, float(resolution))
+            lab = louvain_at(n, pp, np.ones(len(pp)), s, float(resolution))
             return partition_stats(n, pp, np.ones(len(pp)), lab)["modularity"]
 
         q = q_of(pairs, seed)
@@ -392,7 +398,7 @@ def install(session):
             raise GuessError("resolutions should be positive numbers, e.g. [0.5, 1, 2]")
         rows, prev = [], None
         for r in sorted(rs):
-            labs = [_louvain_at(n, pairs, w, seed + k, r) for k in range(max(1, int(runs)))]
+            labs = [louvain_at(n, pairs, w, seed + k, r) for k in range(max(1, int(runs)))]
             qs = [partition_stats(n, pairs, w, lab)["modularity"] for lab in labs]
             best = labs[int(np.argmax(qs))]
             stab = [compare_partitions(labs[i], labs[j]) for i in range(len(labs)) for j in range(i + 1, len(labs))]

@@ -1672,6 +1672,11 @@ export class Dock {
     await done;
   }
 
+  /** A built-in chart drawn in the console (x >> barchart): its title, then the chart, linked as in the dock. */
+  chartInline(c: ChartMsg, el: HTMLElement) {
+    this.widgetChart(c.id, el, c);
+  }
+
   /** An Altair chart drawn in the console (chart >> inline): the same chart and links as a dock panel. */
   vegaInline(m: VegaMsg, el: HTMLElement) {
     void this.drawVega(m, el, m.id);

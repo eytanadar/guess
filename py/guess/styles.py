@@ -318,6 +318,8 @@ def install(session):
             session.emit({"type": "table", "kind": "n", "ids": None if whole and _is_all(seq, g, NODE) else nodes})
 
     table._guess_format = "table"
+    from .outformats import FormatCommand
+    session.register_command("table", FormatCommand(table, session))     # x >> table["a", "b"]
 
 
 def _is_all(seq, g, kind):

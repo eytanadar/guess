@@ -112,7 +112,7 @@ def test_formats_lists_kinds_and_formats():
     assert s.run("setFormat('groups', table(sort='size'))\nformats()")
     kinds, fmts = [o["segs"][0] for o in s.rec.of("out")]
     assert ["groups", "a set of groups (groupBy(dept), louvainClusters())", "table(sort='size')"] in kinds["tbl"]["rows"]
-    assert {r[0] for r in fmts["tbl"]["rows"]} == {"list", "folded", "table", "summary", "count", "plain", "gallery", "inline"}
+    assert {r[0] for r in fmts["tbl"]["rows"]} == {"list", "folded", "table", "summary", "count", "plain", "gallery", "inline", "heatmap", "barchart", "linechart", "scatterplot", "histogram"}
 
 
 def test_table_of_records_has_a_column_per_key_and_links_members():
@@ -137,3 +137,53 @@ def test_density_counts_each_linked_pair_once():
     assert s.ns["density"]() == 1 / 3                        # one pair linked of three (parallel and loop ignored)
     (row,) = s.ns["groupStats"](s.ns["team"], show=False)
     assert row["density"] == 1 / 3 and row["internal"] == 3   # internal still counts every edge
+
+
+def test_heatmap_draws_a_matrix_as_a_chart():
+    s = _s()
+    s.run("louvainClusters(); labelPropagationClusters()")
+    s.rec.clear()
+    assert s.run("compareClusters([louvain_class, lpa_class, dept], map=false) >> heatmap"), s.rec.of("error")
+    (v,) = s.rec.of("vega")
+    cells = v["spec"]["data"]["values"]
+    assert len(cells) == 9 and {c["row"] for c in cells} == {"louvain_class", "lpa_class", "dept"}
+    assert next(c["value"] for c in cells if c["row"] == c["column"] == "dept") == 1
+    assert s.rec.of("vega")[-1].get("inline")                        # under the cell, like every pipe
+    assert out(s, "[[1, 2], [3, 4]] >> heatmap(inline=false)") == "heatmap: 2 × 2"
+    assert not s.rec.of("vega")[-1].get("inline")                    # in the dock
+    assert out(s, "{'a': {'x': 1}, 'b': {'x': 2}} >> heatmap") == "heatmap: 2 × 1"
+    assert not s.run("[1, 2] >> heatmap") and "needs a matrix" in s.rec.of("error")[-1]["text"]
+
+
+def test_chart_formats_and_columns_in_brackets():
+    s = _s()
+    s.run("r = resolutionSweep(chart=false)")
+    assert out(s, "r >> table['resolution', 'communities']")["tbl"]["cols"] == ["resolution", "communities"]
+    assert out(s, "dept == 'dept1' >> table[degree]")["tbl"]["cols"] == ["node", "degree"]
+
+    def chart(code):
+        seg = out(s, code)
+        return seg, s.rec.of("chart")[-1]
+    seg, c = chart("r >> scatterplot['resolution', 'communities']")
+    assert seg == "scatterplot: 9 dots" and (c["xlabel"], c["ylabel"]) == ("resolution", "communities")
+    seg, c = chart("r >> linechart['resolution', 'modularity', 'stability']")
+    assert [x["name"] for x in c["series"]] == ["modularity", "stability"]
+    seg, c = chart("r >> linechart['communities']")                  # one name: against the first column
+    assert c["xlabel"] == "resolution" and len(c["series"]) == 1
+    seg, c = chart("degree > 8 >> scatterplot[degree, betweenness]")
+    assert c["series"][0]["ids"] and c["xlabel"] == "degree"         # dots linked to their nodes
+    seg, c = chart("groupBy(dept) >> barchart")
+    assert len(c["items"]) == 21 and all(i["ids"] for i in c["items"]) and c["inline"]
+    seg, c = chart("groupBy(dept) >> barchart(inline=false)")
+    assert "inline" not in c
+    assert not s.run("[1, 2] >> scatterplot") and not getattr(s, "chart_inline", False)   # reset after an error
+    seg, c = chart("plotHistogram(degree) or 1")
+    assert "inline" not in c                                         # plot commands still use the dock
+    seg, c = chart("dept == 'dept1' >> barchart[degree]")
+    assert len(c["items"]) == 43 and c["ylabel"] == "degree"
+    seg, c = chart("[1, 2, 2, 3, 3, 3, 9] >> histogram(bins=4)")
+    assert [i["value"] for i in c["items"]] == [3, 3, 0, 1] and c["title"] == "Histogram"
+    seg, c = chart("degree > 1 >> histogram[degree]")
+    assert c["title"] == "Histogram of degree" and sum(i["value"] for i in c["items"]) == int(seg.split()[1])
+    assert not s.run("[1, 2] >> scatterplot") and "scatterplot needs" in s.rec.of("error")[-1]["text"]
+    assert not s.run("r >> linechart['nope']") and "no numeric column 'nope'" in s.rec.of("error")[-1]["text"]

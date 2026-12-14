@@ -198,6 +198,8 @@ export interface TilesMsg {
 
 export interface ChartMsg {
   type: "chart"; id: string; kind: "bar" | "pie" | "chord" | "distrib" | "line" | "matrix" | "dendrogram" | "flow";
+  /** drawn in the console under its cell (x >> barchart), not in the dock */
+  inline?: boolean;
   /** flow (alluvial) charts (plotFlow): a column of groups per state, and the members that go from a
    *  group in one column to a group in the next ([column, group] each) */
   columns?: { label: string; groups: { label: string; size: number; color: number; ids: ["n" | "e", number][] }[] }[];

@@ -489,6 +489,51 @@ them. Click *● Live* on a chart and it redraws after every change. Run
 "x", ...)` charts just some nodes, and `edgeData("weight")` gives one row
 per edge.
 
+## Pipe a result into a chart [Basic]{.level}
+
+**You want** to see a result as a chart rather than a table, without
+working out which plot command takes it.
+
+```python
+makeFromGDF("sample.gdf")
+louvainClusters();
+chineseWhispersClusters();
+groupBy(dept) >> barchart(horizontal=true)                  # a bar per department
+degree > 3 >> scatterplot[degree, betweenness]              # a dot per node
+compareClusters([louvain_class, cw_class, dept], map=false) >> heatmap
+```
+
+![Results piped into charts under the cell: betweenness against degree, and a heatmap of how alike the groupings are (the department bar chart is above, scrolled out of view)](img/app-core-pipe-charts.png)
+
+**How it works.** `>>` after a value chooses how it is shown, as
+`>> table` does. `barchart`, `linechart`, `scatterplot`, `histogram` and
+`heatmap` draw it as a chart under the cell instead, where a table would
+have been; add `inline=false` to put the chart in the dock and keep it in
+view while you work. The names in square brackets choose the columns, the same way for
+every format: `table["a", "b"]` keeps those columns, `scatterplot[x, y]`
+plots y against x, `linechart["x", "y1", "y2"]` draws a line per y, and
+`histogram["col"]` counts one column. Charts of groups and nodes stay
+linked: pointing at a department's bar lights up its nodes, and pointing at
+a dot lights up its node. A table of numbers, such as `compareClusters`
+gives for a list of results, is a matrix, and `heatmap` colours it: here
+the two community methods agree more with each other than with the
+departments.
+
+**Variations.**
+
+- `degree > 1 >> histogram[betweenness]` bins one field over a set of
+  nodes; `bins=20` and `log=true` work as in `plotHistogram`.
+- `resolutionSweep(chart=false) >> linechart["resolution", "communities"]`
+  plots one column against another from any table of results.
+- `heatmap["dept1", "dept2", "dept9"]` keeps just those rows and columns of
+  a matrix such as `mixingMatrix(dept, show=false)`.
+- `[3, 1, 4, 1, 5] >> linechart` and `{"a": 3, "b": 5} >> barchart` chart
+  plain Python data.
+
+**Pitfalls.** The value goes to the chart as it is: a table that `>>`
+cuts to a few columns for display (`table["a"]`) still has all of them when
+it is piped again from a variable.
+
 ## Read the adjacency matrix [Intermediate]{.level}
 
 **You want** the network as a matrix, with groups as blocks.
@@ -681,13 +726,23 @@ makeFromGDF("sample.gdf")
 louvainClusters() >> table
 compareClusters(louvain_class, dept)               # 0 = unrelated, 1 = identical
 compareClusters(louvain_class, dept, method="ari")
-mixingMatrix(dept) >> table
+mixingMatrix(dept);
 ```
 
 **How it works.** `compareClusters` gives normalized mutual information (or
 the adjusted Rand index) between two partitions, such as found communities
 and a known attribute. `mixingMatrix(field)` counts edges between each pair
 of values, which shows *which* groups mix.
+
+A table of 21 departments by 21 is hard to scan; piped into a heatmap, the
+strong diagonal (edges inside a department) and the few departments that
+link to many others stand out:
+
+```python
+mixingMatrix(dept, show=false) >> heatmap(palette="greens")
+```
+
+![The edges between departments as a heatmap: most edges stay inside a department](img/app-core-mixing-heatmap.png)
 
 To test a method where the right answer is known, run it on a benchmark
 network with planted communities:
@@ -746,6 +801,8 @@ boundary between two communities.
   community with its best Infomap match (Jaccard), the share it holds, and
   the number of pieces it is spread over. `contingency=true` gives the full
   cross table.
+- `compareClusters([...]) >> heatmap` draws the score table as a heatmap
+  instead, darker where two results agree.
 - `consensusClusters(fields=[louvain_class, infomap_class,
   fastgreedy_class])` turns the three into one result by letting them vote.
 - For overlapping methods, `compareClusters(cpm_classes, slpa_classes,

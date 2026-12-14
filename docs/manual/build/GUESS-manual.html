@@ -2468,11 +2468,16 @@ that leave it; lower), <code>singletons</code> (lower),
 clicking its name in the table colours by it, and the winner is copied
 into <code>best_class</code>. <code>methods=</code> takes your own list,
 <code>weights=</code> works as in <code>bestLayout</code>, and
-<code>each=</code> stops a method after that many seconds.</p>
+<code>each=</code> stops a method after that many seconds.
+<code>consensus=true</code> adds a <code>consensus</code> row: the
+methods’ partitions combined as <code>consensusClusters</code> does,
+scored on the same measures (and kept in <code>consensus_class</code>),
+so it wins only when combining beats every single method.</p>
 <div class="sourceCode" id="cb51"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a>makeLFR(<span class="dv">250</span>, mu<span class="op">=</span><span class="fl">0.3</span>)</span>
 <span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a>bestClusters(truth<span class="op">=</span>community)             <span class="co"># which method recovers the planted groups?</span></span>
-<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a>bestClusters([<span class="st">&quot;louvainClusters(resolution=2)&quot;</span>, <span class="st">&quot;sbmClusters(count=6)&quot;</span>], weights<span class="op">=</span><span class="st">&quot;modularity&quot;</span>)</span>
-<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span></code></pre></div>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a>bestClusters(truth<span class="op">=</span>community, consensus<span class="op">=</span>true)   <span class="co"># ... and does combining them do better?</span></span>
+<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>bestClusters([<span class="st">&quot;louvainClusters(resolution=2)&quot;</span>, <span class="st">&quot;sbmClusters(count=6)&quot;</span>], weights<span class="op">=</span><span class="st">&quot;modularity&quot;</span>)</span>
+<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span></code></pre></div>
 <p><strong>Are the communities real?</strong> Every method finds
 communities, even in a random network, and modularity is high there too.
 <code>clusterSignificance()</code> runs Louvain on the network and on
@@ -6240,10 +6245,31 @@ once:</p>
 <span id="cb161-4"><a href="#cb161-4" aria-hidden="true" tabindex="-1"></a>groupBy(dept) <span class="op">&gt;&gt;</span> summary                  <span class="co"># grouped by dept: 21 groups, sizes 1–52 (402 nodes)</span></span>
 <span id="cb161-5"><a href="#cb161-5" aria-hidden="true" tabindex="-1"></a>dept <span class="op">==</span> <span class="st">&#39;dept1&#39;</span> <span class="op">&gt;&gt;</span> count                  <span class="co"># 43</span></span>
 <span id="cb161-6"><a href="#cb161-6" aria-hidden="true" tabindex="-1"></a>dept <span class="op">==</span> <span class="st">&#39;dept3&#39;</span> <span class="op">&gt;&gt;</span> plain                  <span class="co"># v4, v5, v20, … as text, easy to copy</span></span>
-<span id="cb161-7"><a href="#cb161-7" aria-hidden="true" tabindex="-1"></a>groupBy(dept) <span class="op">&gt;&gt;</span> gallery                  <span class="co"># a small drawing per group, in a gallery panel</span></span></code></pre></div>
+<span id="cb161-7"><a href="#cb161-7" aria-hidden="true" tabindex="-1"></a>groupBy(dept) <span class="op">&gt;&gt;</span> gallery                  <span class="co"># a small drawing per group, in a gallery panel</span></span>
+<span id="cb161-8"><a href="#cb161-8" aria-hidden="true" tabindex="-1"></a>[[<span class="dv">1</span>, <span class="fl">0.8</span>, <span class="fl">0.3</span>], [<span class="fl">0.8</span>, <span class="dv">1</span>, <span class="fl">0.4</span>], [<span class="fl">0.3</span>, <span class="fl">0.4</span>, <span class="dv">1</span>]] <span class="op">&gt;&gt;</span> heatmap   <span class="co"># a matrix as a chart, not a table</span></span>
+<span id="cb161-9"><a href="#cb161-9" aria-hidden="true" tabindex="-1"></a>groupBy(dept) <span class="op">&gt;&gt;</span> barchart                 <span class="co"># a bar per department, linked to its nodes</span></span>
+<span id="cb161-10"><a href="#cb161-10" aria-hidden="true" tabindex="-1"></a>degree <span class="op">&gt;</span> <span class="dv">3</span> <span class="op">&gt;&gt;</span> scatterplot[degree, betweenness]</span>
+<span id="cb161-11"><a href="#cb161-11" aria-hidden="true" tabindex="-1"></a>degree <span class="op">&gt;</span> <span class="dv">1</span> <span class="op">&gt;&gt;</span> histogram[betweenness]</span></code></pre></div>
 <p>The <code>&gt;&gt;</code> applies to the whole query, so
 <code>dept == &#39;dept1&#39; &gt;&gt; table</code> needs no parentheses.
 Between numbers, <code>&gt;&gt;</code> is still Python’s shift.</p>
+<p><strong>Choosing columns.</strong> Square brackets after a format
+name the columns it uses, the same as listing them in parentheses:
+<code>table[&quot;a&quot;, &quot;b&quot;]</code> is <code>table(&quot;a&quot;, &quot;b&quot;)</code>. Each
+format reads them its own way. <code>table[...]</code> shows those
+columns, and <code>scatterplot[x, y]</code> plots y against x.
+<code>linechart[x, y1, y2]</code> draws a line per y against x; with one
+name, it plots that column against the first.
+<code>barchart[label, value]</code> takes the labels from one column and
+the heights from another; <code>barchart[degree]</code> after a set of
+nodes draws a bar per node. <code>histogram[col]</code> counts one
+column, and <code>heatmap[a, b]</code> keeps just those rows and
+columns. Fields work as well as names in quotes
+(<code>scatterplot[degree, pagerank]</code>), and options still go in
+parentheses: <code>histogram(degree, bins=20)</code>. A result that
+already prints as a table, such as <code>resolutionSweep()</code>, can
+be piped again:
+<code>resolutionSweep(chart=false) &gt;&gt; linechart[&quot;resolution&quot;, &quot;communities&quot;]</code>.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -6289,6 +6315,47 @@ largest first; add <code>descending=false</code> for smallest first</td>
 <td>unlinked text, a line per group</td>
 </tr>
 <tr>
+<td><code>barchart</code></td>
+<td>a bar chart in the dock: a bar per group
+(<code>groupBy(dept)</code>, linked to its members), per value
+(<code>dept.distinct</code>), per node
+(<code>nodes &gt;&gt; barchart[degree]</code>), per key
+(<code>{label: number}</code>) or per record
+(<code>barchart[&quot;label&quot;, &quot;value&quot;]</code>); <code>horizontal=true</code>,
+<code>title=</code></td>
+</tr>
+<tr>
+<td><code>linechart</code></td>
+<td>a line chart in the dock: numbers, <code>(x, y)</code> pairs,
+<code>{x: y}</code>, <code>{name: series}</code>, or a table of records
+(<code>linechart[&quot;x&quot;, &quot;y1&quot;, &quot;y2&quot;]</code>; with no names, every numeric
+column against the first); <code>log=true</code>,
+<code>dots=true</code></td>
+</tr>
+<tr>
+<td><code>scatterplot</code></td>
+<td>a scatter plot in the dock: nodes or edges and two fields
+(<code>scatterplot[degree, pagerank]</code>, each dot linked to its
+element), <code>(x, y)</code> pairs, or two columns of a table of
+records; <code>log=true</code></td>
+</tr>
+<tr>
+<td><code>histogram</code></td>
+<td>a histogram in the dock: numbers, nodes and a field
+(<code>histogram[pagerank]</code>), or one column of a table of records;
+<code>bins=10</code>, <code>log=true</code>,
+<code>horizontal=true</code></td>
+</tr>
+<tr>
+<td><code>heatmap</code></td>
+<td>a matrix drawn as a heatmap in the dock instead of a table: a table
+of records such as <code>compareClusters([a, b, c])</code> gives (the
+first column labels the rows), a dict of dicts, or rows of numbers
+(lists, a 2-D array). <code>title=</code>,
+<code>palette=&quot;viridis&quot;</code>, <code>inline=true</code> for the
+console, <code>values=false</code> hides the numbers in the cells</td>
+</tr>
+<tr>
 <td><code>gallery</code></td>
 <td>a small drawing per group in a gallery panel (a set is one drawing);
 <code>gallery(side=&quot;bottom&quot;)</code> for one long row under the graph,
@@ -6299,7 +6366,9 @@ largest first; add <code>descending=false</code> for smallest first</td>
 </table>
 <p>Tables in the output stay linked: hover a node in a cell to see it,
 or hover the table to see all its rows. Click a column header to sort by
-it, and click again to reverse. The ▾ folds the table to one line.</p>
+it, and click again to reverse. Drag a header’s right edge to resize its
+column; double-click the edge to go back to automatic widths. The ▾
+folds the table to one line.</p>
 <p><code>setFormat</code> changes how a kind of value prints from now
 on. It applies to every value of that kind, or to just one command’s
 results:</p>
@@ -7803,7 +7872,7 @@ weight isn’t scored. weights= as in bestLayout. Each backbone is kept as
 the edge field backbone_<method> (click a method’s name to show only
 it); apply=true copies the winner into backbone (name= another) and
 shows only its edges (showAll() brings the rest back).</p>
-<h3 id="bestclustersmethodsnone-weightsnone-applytrue-truthnone-seeds3-eachnone-namebest_class"><code>bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name=&#39;best_class&#39;)</code></h3>
+<h3 id="bestclustersmethodsnone-weightsnone-applytrue-truthnone-seeds3-eachnone-namebest_class-consensusfalse"><code>bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name=&#39;best_class&#39;, consensus=False)</code></h3>
 <p>bestClusters() runs several community-detection methods and ranks
 their partitions, returning a table best first (score 1 = best on every
 measure, 0 = worst). By default it tries louvainClusters,
@@ -7825,9 +7894,14 @@ truth is scored unless you give weights. weights= as in bestLayout:
 {“modularity”: 2, “agreement”: 0}, or a measure’s name to rank by that
 alone. seeds= runs per method for stability (1 skips it). each= stops a
 method after that many seconds (only methods that report progress notice
-it). Each method keeps its own field (louvain_class, …); click a
-method’s name in the table to colour by it. apply=true also copies the
-winner into best_class (name= another).</p>
+it). consensus=true also ranks a “consensus” row: the methods’
+partitions combined as consensusClusters(fields=…) does (each method
+counts once), stored in consensus_class. Its stability comes from
+combining each seed’s reruns. It sits in the middle of the methods, so
+it tends to win on agreement; weights={“agreement”: 0} drops that edge.
+Each method keeps its own field (louvain_class, …); click a method’s
+name in the table to colour by it. apply=true also copies the winner
+into best_class (name= another).</p>
 <h3 id="bestcommunicationtarget-measuresnone-weightweight-lengthnone-positionnone-pairsall-weightsnone"><code>bestCommunication(target, measures=None, weight=&#39;weight&#39;, length=None, position=None, pairs=&#39;all&#39;, weights=None)</code></h3>
 <p>bestCommunication(fc) asks which model of communication best explains
 a relation between nodes, e.g. functional connectivity read with

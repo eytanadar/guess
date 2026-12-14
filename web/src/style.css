@@ -275,6 +275,10 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .out-tbl { border-collapse: collapse; font: inherit; }
 .out-tbl th, .out-tbl td { padding: 1px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border, #ddd); }
 .out-tbl th { position: sticky; top: 0; background: var(--panel, var(--bg, #fff)); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+.out-tbl .col-grip { position: absolute; top: 0; right: 0; width: 5px; height: 100%; cursor: col-resize; z-index: 1; }
+.out-tbl .col-grip:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.out-tbl.sized { table-layout: fixed; }
+.out-tbl.sized th, .out-tbl.sized td { overflow: hidden; text-overflow: ellipsis; }
 .out-tbl th[data-sort]:not([data-sort=""])::after { content: " " attr(data-sort); font-size: 0.8em; color: var(--muted); }
 .out-tbl tbody tr:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 /* printed nodes and edges since deleted */

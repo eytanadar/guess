@@ -1245,6 +1245,10 @@ export class Console {
     d.dataset.chart = id;
     if (this.graph) d.dataset.gid = String(this.graph.gid);
     this.append(d);
+    // the chart draws after the block is added (Vega is async): keep the end in view as it grows
+    const grow = new ResizeObserver(() => this.scroll());
+    grow.observe(d);
+    setTimeout(() => grow.disconnect(), 3000);
     return d;
   }
 
@@ -1802,6 +1806,7 @@ function renderTable(s: Extract<Seg, { tbl: unknown }>): HTMLElement {
       body.replaceChildren(...order);
       head.querySelectorAll("th").forEach((h, j) => h.dataset.sort = j === i ? (desc ? "▼" : "▲") : "");
     });
+    th.append(colGrip(table, th));
     head.append(th);
   });
   const thead = el("thead");
@@ -1826,6 +1831,48 @@ function renderTable(s: Extract<Seg, { tbl: unknown }>): HTMLElement {
   span.append(arrow, short, box);
   set(!!s.c);
   return span;
+}
+
+/** A handle on a header's right edge: dragging it sets that column's width.
+ *  The first drag pins every column at its current width (fixed layout), so
+ *  the others stay put; double-click goes back to automatic widths. */
+function colGrip(table: HTMLElement, th: HTMLElement): HTMLElement {
+  const grip = el("span", "col-grip");
+  grip.title = "Drag to resize; double-click to fit";
+  grip.addEventListener("click", (ev) => ev.stopPropagation());     // not a sort
+  grip.addEventListener("dblclick", (ev) => {
+    ev.stopPropagation();
+    table.classList.remove("sized");
+    table.style.width = "";
+    table.querySelectorAll<HTMLElement>("thead th").forEach((h) => h.style.width = "");
+  });
+  grip.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const ths = [...table.querySelectorAll<HTMLElement>("thead th")];
+    if (!table.classList.contains("sized")) {
+      const ws = ths.map((h) => h.getBoundingClientRect().width);
+      ths.forEach((h, i) => h.style.width = `${ws[i]}px`);
+      table.style.width = `${ws.reduce((a, b) => a + b, 0)}px`;
+      table.classList.add("sized");
+    }
+    const x0 = ev.clientX, w0 = parseFloat(th.style.width), t0 = parseFloat(table.style.width);
+    grip.setPointerCapture(ev.pointerId);
+    const move = (e: PointerEvent) => {
+      const w = Math.max(24, w0 + e.clientX - x0);
+      th.style.width = `${w}px`;
+      table.style.width = `${t0 + w - w0}px`;
+    };
+    const up = () => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
+  });
+  return grip;
 }
 
 const CLOSE: Record<string, string> = { "[": "]", "(": ")", "{": "}" };

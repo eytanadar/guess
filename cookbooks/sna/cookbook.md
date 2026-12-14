@@ -922,6 +922,9 @@ in the table to colour by it. The winner is also copied into `best_class`.
   compares settings instead of methods.
 - `weights="modularity"` ranks by modularity alone.
 - `seeds=1` skips the stability reruns on a big network.
+- `consensus=true` also ranks the consensus of all the methods
+  (`consensus_class`). It tends to score well on `agreement`, since it
+  sits between the methods.
 - To see *where* the methods disagree, rather than which wins,
   `plotFlow([infomap_class, leiden_class, club])` draws an alluvial
   diagram of the answers next to the actual split. Leiden's fourth group

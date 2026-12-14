@@ -52,10 +52,15 @@ def install(session):
         # (a live chart recomputing, a watched cell, Run again)
         count[0] += 1
         cid = f"chart:{kind}:{title}"
+        if getattr(session, "chart_inline", False):     # a chart format (x >> barchart): under its cell
+            extra["inline"] = True
+            cid += f":{session.running_cell}:{count[0]}"
         session.chart_out({"type": "chart", "id": cid, "kind": kind, "title": title,
                       "xlabel": xlabel, "ylabel": ylabel, "items": items,
                       **{k: v for k, v in extra.items() if v not in (None, False)}})
         return Chart(session, cid, title)
+
+    session.chart_emit = emit         # for the chart formats (x >> barchart)
 
     def need_field(f):
         from .model import as_field
@@ -94,6 +99,8 @@ def install(session):
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}", "value": c, "color": 0x4E79A7, "ids": []}
                  for i, c in enumerate(counts)]
         return emit("bar", str(title or "Histogram"), "value", "count", items, logY=bool(log), horizontal=bool(horizontal))
+
+    session.chart_histogram = _list_histogram     # for x >> histogram
 
     def plotHistogram(field, bins=10, log=False, title=None, horizontal=False):
         """Histogram of a numeric field's values in `bins` equal-width bins.

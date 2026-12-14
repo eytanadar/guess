@@ -656,7 +656,8 @@ def install(session):
             print(f"{len(names)} states: the gallery shows in the GUESS app")
 
     @cmd
-    def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class"):
+    def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class",
+                     consensus=False):
         """bestClusters() runs several community-detection methods and ranks
         their partitions, returning a table best first (score 1 = best on
         every measure, 0 = worst). By default it tries louvainClusters,
@@ -684,6 +685,11 @@ def install(session):
         seeds= runs per method for stability (1 skips it). each= stops a
         method after that many seconds (only methods that report progress
         notice it).
+        consensus=true also ranks a "consensus" row: the methods' partitions
+        combined as consensusClusters(fields=...) does (each method counts
+        once), stored in consensus_class. Its stability comes from combining
+        each seed's reruns. It sits in the middle of the methods, so it
+        tends to win on agreement; weights={"agreement": 0} drops that edge.
         Each method keeps its own field (louvain_class, ...); click a
         method's name in the table to colour by it. apply=true also copies
         the winner into best_class (name= another)."""
@@ -705,7 +711,7 @@ def install(session):
             weights = "truth"
         wts = weights_for("bestClusters", weights, CLUSTER_MEASURES, {"coverage"})
         seeds = max(1, int(seeds))
-        rows, labs = [], {}
+        rows, labs, again = [], {}, {}
         with quiet(session):
             for code in cands:
                 label = label_of(code)
@@ -716,6 +722,7 @@ def install(session):
                         reruns.append(labels_of(run(session, _with_arg(code, f"seed={k}"), each)[0], nodes))
                     res, took = run(session, code, each)              # last, so its field holds this run
                     lab = labels_of(res, nodes)
+                    again[label] = reruns
                     row = {"method": label, "clusters": int(lab.max() + 1),
                            "largest": _r(np.bincount(lab).max() / n, 3),
                            **{k: _r(v) for k, v in partition_stats(n, pairs, w, lab).items()}}
@@ -733,10 +740,13 @@ def install(session):
                     rows.append({"method": label, "error": str(e).split("\n")[0]})
                 except Exception as e:  # noqa: BLE001 - one failing method shouldn't stop the search
                     rows.append({"method": label, "error": f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"})
+        found = dict(labs)        # the methods' own partitions; agreement is measured against these
+        if consensus and len(found) > 1:
+            rows.append(_consensus_row(found, again, seeds, truth_lab, n, pairs, w, gr, nodes, labs))
         for r in rows:
-            if r["method"] in labs and len(labs) > 1:
+            if r["method"] in labs and len(found) > 1:
                 r["agreement"] = _r(np.mean([compare_partitions(labs[r["method"]], v)
-                                             for k, v in labs.items() if k != r["method"]]))
+                                             for k, v in found.items() if k != r["method"]]))
         rank(rows, wts, CLUSTER_MEASURES)
         best = max((r for r in rows if "score" in r), key=lambda r: r["score"], default=None)
         if best is None:
@@ -751,6 +761,32 @@ def install(session):
         if any("_run" in r for r in rows):
             print("click a method's name to colour by its clusters")
         return table(session, rows, "method")
+
+    def _consensus_row(methods, again, seeds, truth_lab, n, pairs, w, gr, nodes, labs):
+        from .clustercompare import consensus_of
+        from .model import INT
+        t0 = time.time()
+        try:
+            lab = consensus_of(list(methods.values()))[0]
+            row = {"method": "consensus", "clusters": int(lab.max() + 1),
+                   "largest": _r(np.bincount(lab).max() / n, 3),
+                   **{k: _r(v) for k, v in partition_stats(n, pairs, w, lab).items()}}
+            if seeds > 1:      # combine the k-th rerun of every method (methods without a seed repeat their one run)
+                alt = [consensus_of([again[m][k] if len(again[m]) > k else v for m, v in methods.items()])[0]
+                       for k in range(seeds - 1)]
+                row["stability"] = _r(np.mean([compare_partitions(lab, x) for x in alt]))
+            if truth_lab is not None:
+                row["truth"] = _r(compare_partitions(lab, truth_lab))
+            row["time"] = round(time.time() - t0, 2)
+        except GuessError as e:
+            return {"method": "consensus", "error": str(e).split("\n")[0]}
+        f = gr.addNodeField("consensus_class", INT, -1)
+        f.categorical = True
+        for v, c in zip(nodes, lab):
+            f.set(v, int(c))
+        row["_run"] = {"method": "colorize(consensus_class)"}
+        labs["consensus"] = lab
+        return row
 
     @cmd
     def bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0):

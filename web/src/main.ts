@@ -1126,7 +1126,8 @@ function handle(m: FromWorker) {
       dock.tiles(m);
       break;
     case "chart":
-      dock.chart(m);
+      if (m.inline) dock.chartInline(m, term.chartBlock(m.id));
+      else dock.chart(m);
       break;
     case "vega":
       if (m.inline) dock.vegaInline(m, term.chartBlock(m.id));
