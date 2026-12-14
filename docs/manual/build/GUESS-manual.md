@@ -5250,7 +5250,9 @@ Gython is Python 3 with these additions:
 | `Node rcontains x`, `roverlaps`, `rcontained` | range queries |
 | `field['state']` | values in a saved state |
 | `true`, `false` | the same as `True`, `False` |
-| `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
+| `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, `gallery`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
+| `x >> heatmap` (`barchart`, `linechart`, `scatterplot`, `histogram`) | draws `x` as a chart under the cell instead of printing it (`inline=false` puts it in the dock) |
+| `x >> table["a", "b"]`, `x >> scatterplot[x, y]` | square brackets after a format pick the columns, the same as `table("a", "b")` |
 | a trailing `;` | hides the echo of the line's value (`louvainClusters();`) |
 | `sel` | the nodes selected in the graph |
 | `set.field = lambda x: ...`, `= other_field`, `= field.map({...})`, `= [values]` | one value per member, computed or looked up (a list must be as long as the set) |
@@ -12659,10 +12661,26 @@ Separator(): a line between menu or toolbar items.
 Slider(min, max, value=None, step=1, label="", onChange=None, onSlide=None).
 onChange fires on release, onSlide while dragging.
 
+### `Step(*a, **k)`
+
+Step(title, *widgets, onEnter=None): one step of a Story, a stretch of
+text (and controls) the reader scrolls through. onEnter() runs when the
+step comes into view: set the graph up for what the step says.
+
 ### `stopTimers(name=None)`
 
 stopTimers() stops all timers; stopTimers("sim") only the one
 started with name="sim" (every, after, everyPaced).
+
+### `Story(*a, **k)`
+
+Story(Step("Start", Markdown(...), onEnter=fn), Step(...), ...): a
+scrollytelling column. The steps run down the panel with room between
+them; as the reader scrolls, the step that reaches the middle becomes
+the current one (the others fade), its onEnter() runs, then the Story's
+onChange(title), as for Tabs. The graph beside it stays put and changes
+with the story. .selected is the current step's title; setting it
+scrolls there.
 
 ### `Tab(*a, **k)`
 

@@ -7452,10 +7452,23 @@ Python)</td>
 <tr>
 <td><code>x &gt;&gt; table</code> (<code>summary</code>,
 <code>count</code>, <code>plain</code>, <code>folded</code>,
-<code>list</code>, or your own function)</td>
+<code>list</code>, <code>gallery</code>, or your own function)</td>
 <td>shows <code>x</code> in that format; after a query it applies to the
 whole query (<code>dept == &#39;d1&#39; &gt;&gt; table</code>). Otherwise
 <code>&gt;&gt;</code> is Python’s shift</td>
+</tr>
+<tr>
+<td><code>x &gt;&gt; heatmap</code> (<code>barchart</code>,
+<code>linechart</code>, <code>scatterplot</code>,
+<code>histogram</code>)</td>
+<td>draws <code>x</code> as a chart under the cell instead of printing
+it (<code>inline=false</code> puts it in the dock)</td>
+</tr>
+<tr>
+<td><code>x &gt;&gt; table[&quot;a&quot;, &quot;b&quot;]</code>,
+<code>x &gt;&gt; scatterplot[x, y]</code></td>
+<td>square brackets after a format pick the columns, the same as
+<code>table(&quot;a&quot;, &quot;b&quot;)</code></td>
 </tr>
 <tr>
 <td>a trailing <code>;</code></td>
@@ -13508,9 +13521,21 @@ and .playing work from code.</p>
 <h3 id="slidera-k"><code>Slider(*a, **k)</code></h3>
 <p>Slider(min, max, value=None, step=1, label=““, onChange=None,
 onSlide=None). onChange fires on release, onSlide while dragging.</p>
+<h3 id="stepa-k"><code>Step(*a, **k)</code></h3>
+<p>Step(title, *widgets, onEnter=None): one step of a Story, a stretch
+of text (and controls) the reader scrolls through. onEnter() runs when
+the step comes into view: set the graph up for what the step says.</p>
 <h3 id="stoptimersnamenone"><code>stopTimers(name=None)</code></h3>
 <p>stopTimers() stops all timers; stopTimers(“sim”) only the one started
 with name=“sim” (every, after, everyPaced).</p>
+<h3 id="storya-k"><code>Story(*a, **k)</code></h3>
+<p>Story(Step(“Start”, Markdown(…), onEnter=fn), Step(…), …): a
+scrollytelling column. The steps run down the panel with room between
+them; as the reader scrolls, the step that reaches the middle becomes
+the current one (the others fade), its onEnter() runs, then the Story’s
+onChange(title), as for Tabs. The graph beside it stays put and changes
+with the story. .selected is the current step’s title; setting it
+scrolls there.</p>
 <h3 id="taba-k"><code>Tab(*a, **k)</code></h3>
 <p>Tab(title, *widgets): one page of a Tabs.</p>
 <h3 id="tabsa-k"><code>Tabs(*a, **k)</code></h3>
