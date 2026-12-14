@@ -4,134 +4,150 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUESS: explore networks with a line of Python</title>
-<meta name="description" content="GUESS is a network explorer that runs in your browser. Type Gython, Python 3 with graph operators, and the picture answers.">
+<meta name="description" content="GUESS is a network explorer that runs in your browser. Type Gython, Python 3 with graph operators, and the picture answers. Your data stays on your machine.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<!-- Direction: docs/LANDING_DESIGN.md (a GUESS session; tokens from web/src/style.css) -->
+<!-- @unprompted-waive E-09 scope:file reason:"../manuals/ is served by the Vite dev server and copied into the bundle by scripts/copy-manuals.mjs; not a file under public/" expires:2027-06-30 -->
 <style>
   :root {
-    --bg: #0f0f11; --panel: #17171a; --line: #2a2a2f; --text: #ececf0; --muted: #a0a0ab;
-    --accent: #ff4f8b; --blue: #9cc3ff; --gold: #f2c14e;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     color-scheme: dark;
+    --canvas: #18181a; --surface: #212124; --border: #38383d; --ink: #e6e5e1; --muted: #9a9993;
+    --accent: #ff4f8b; --on-accent: #18181a; --link: #7aa7ff; --ok: #8fcf86;
+    --tok-keyword: #d68bd4; --tok-string: #8fcf86; --tok-number: #f0a35e;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --t-sm: 14px; --t-body: 17px; --t-lede: 20px; --t-h3: 24px; --t-h2: 32px; --t-h1: 52px;
+    --r-sm: 6px; --r-md: 10px;
+    --ease: 150ms ease-out;
   }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --canvas: #fbfbfa; --surface: #ffffff; --border: #dddcd7; --ink: #1f1f1d; --muted: #6d6c66;
+      --accent: #d4004f; --on-accent: #ffffff; --link: #1d4ed8; --ok: #2e7d32;
+      --tok-keyword: #a626a4; --tok-string: #2e7d32; --tok-number: #b35c00;
+    }
+  }
+  @media (max-width: 720px) { :root { --t-h1: 36px; --t-h2: 24px; --t-lede: 17px; } }
+  @media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
+
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
-  a { color: inherit; }
-  img { max-width: 100%; height: auto; display: block; }
-  code, pre { font-family: var(--mono); }
-  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
-  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; background: var(--accent); color: #000; padding: 6px 10px; border-radius: 6px; z-index: 10; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 var(--t-body)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: var(--link); text-underline-offset: 3px; transition: color var(--ease); }
+  code, pre { font-family: var(--mono); font-size: var(--t-sm); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  .wrap { max-width: 1152px; margin: 0 auto; padding: 0 24px; }
+  .skip { position: absolute; inset-inline-start: -9999px; }
+  .skip:focus { inset-inline-start: 16px; top: 16px; z-index: 20; padding: 8px 12px; background: var(--accent); color: var(--on-accent); border-radius: var(--r-sm); }
 
-  /* nav */
-  nav { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(12px); background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom: 1px solid var(--line); }
-  nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .08em; text-decoration: none; }
+  /* nav: the one blurred surface */
+  .top { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(8px); }
+  .top .wrap { display: flex; align-items: center; gap: 32px; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 700; letter-spacing: .04em; text-decoration: none; }
   .brand img { width: 28px; height: 28px; }
-  nav ul { display: flex; gap: 22px; list-style: none; margin: 0 0 0 auto; padding: 0; font-size: 15px; }
-  nav ul a { color: var(--muted); text-decoration: none; } nav ul a:hover { color: var(--text); }
+  .links { display: flex; align-items: center; gap: 24px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: var(--t-sm); }
+  .links > li > a, .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+  .links > li > a:hover, .menu summary:hover, .menu[open] summary { color: var(--ink); }
   .menu { position: relative; }
-  .menu summary { list-style: none; cursor: pointer; color: var(--muted); }
+  .menu summary { list-style: none; cursor: pointer; transition: color var(--ease); }
   .menu summary::-webkit-details-marker { display: none; }
-  .menu summary::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 7px;
-    border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
-  .menu[open] summary::after { transform: translateY(3px) rotate(-135deg); }
-  .menu summary:hover, .menu[open] summary { color: var(--text); }
-  .menu ul { position: absolute; top: calc(100% + 14px); left: -16px; display: block; min-width: 290px; margin: 0; padding: 8px;
-    list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
-  .menu li a { display: block; padding: 7px 12px; border-radius: 8px; color: var(--text); white-space: nowrap; }
-  .menu li a:hover, .menu li a:focus-visible { background: #24242a; }
-  .menu li.all { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
-  .menu li.all a { color: var(--blue); }
-  @media (max-width: 760px) { nav ul { display: none; } nav .btn { margin-left: auto; } }
+  .menu summary::after { content: ""; width: 6px; height: 6px; margin-block-end: 4px; margin-inline-start: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .menu[open] summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
+  .menu ul { position: absolute; top: 100%; inset-inline-start: -16px; z-index: 11; min-width: 288px; margin: 8px 0 0; padding: 8px; list-style: none;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 16px 48px rgb(0 0 0 / .4); }
+  .menu li a { display: block; padding: 8px 12px; border-radius: var(--r-sm); color: var(--ink); text-decoration: none; white-space: nowrap; transition: background-color var(--ease); }
+  .menu li a:hover { background: var(--border); }
+  .menu li.all { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .menu li.all a { color: var(--link); }
+  @media (max-width: 720px) { .links { display: none; } .top .btn { margin-inline-start: auto; } }
 
-  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--line); transition: transform .15s, background .15s, border-color .15s; }
-  .btn:hover { transform: translateY(-1px); border-color: #4a4a52; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #140409; }
-  .btn.primary:hover { background: #ff6c9e; }
-  nav .btn { padding: 7px 14px; font-size: 14px; }
+  .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: var(--r-sm); border: 1px solid var(--border);
+    color: var(--ink); font-size: var(--t-sm); font-weight: 600; text-decoration: none; transition: border-color var(--ease), background-color var(--ease); }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
 
-  /* hero */
-  .hero { position: relative; padding: 96px 0 40px; text-align: center; overflow: hidden; }
-  .hero::before { content: ""; position: absolute; inset: -40% -10% auto; height: 760px; background:
-      radial-gradient(closest-side, rgba(255,79,139,.20), transparent 70%) 30% 40% / 60% 70% no-repeat,
-      radial-gradient(closest-side, rgba(156,195,255,.16), transparent 70%) 75% 30% / 55% 65% no-repeat; pointer-events: none; }
-  .eyebrow { display: inline-block; font: 600 13px var(--mono); color: var(--blue); border: 1px solid #2f3a4d; background: #141a24; padding: 5px 12px; border-radius: 999px; }
-  h1 { position: relative; font-size: clamp(40px, 6.4vw, 76px); line-height: 1.04; letter-spacing: -.03em; margin: 22px auto 18px; max-width: 14ch; }
-  h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lede { position: relative; font-size: clamp(18px, 2vw, 21px); color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
-  .private { position: relative; display: flex; gap: 10px; align-items: flex-start; text-align: left; max-width: 560px; margin: -12px auto 30px;
-    padding: 12px 16px; border-radius: 12px; border: 1px solid #2c4a3a; background: #122019; color: #b9dcc6; font-size: 15px; line-height: 1.5; }
-  .private svg { flex: none; margin-top: 2px; color: #7fd6a0; }
-  .private b { color: #e3f5ea; }
-  .ctas { position: relative; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .shot { position: relative; margin: 56px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 120px -30px rgba(255,79,139,.35), 0 20px 60px rgba(0,0,0,.6); }
-  .shot .chrome { display: flex; gap: 7px; padding: 11px 14px; background: #1b1b1f; border-bottom: 1px solid var(--line); }
-  .shot .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #3a3a40; }
+  /* hero: claim on the left, the product on the right */
+  .hero { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; padding: 96px 0 64px; }
+  .hero > * { min-width: 0; }
+  h1 { margin: 0 0 24px; font-size: var(--t-h1); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  .lede { margin: 0 0 24px; max-width: 34ch; font-size: var(--t-lede); line-height: 1.5; color: var(--muted); }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .private { display: flex; gap: 12px; margin: 0 0 32px; max-width: 46ch; font-size: var(--t-sm); color: var(--muted); }
+  .private svg { flex: none; margin-top: 2px; color: var(--ok); }
+  .private b { color: var(--ink); font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 32px 0 0; padding: 16px 0 0; border-top: 1px solid var(--border);
+    font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .facts b { color: var(--ink); font-weight: 600; }
+  @media (max-width: 960px) { .hero { grid-template-columns: 1fr; padding-top: 64px; } .lede { max-width: 60ch; } }
 
-  /* stats */
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 72px 0 0; }
-  .stats div { background: var(--panel); padding: 22px 20px; text-align: center; }
-  .stats b { display: block; font-size: 32px; letter-spacing: -.02em; }
-  .stats span { color: var(--muted); font-size: 14px; }
-  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  /* the console cell: the page's one recurring idea */
+  .cell { margin: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .cell .in, .cell .out { display: grid; grid-template-columns: 48px 1fr; gap: 0 8px; padding: 12px 16px 0 8px; font-family: var(--mono); font-size: var(--t-sm); line-height: 1.6; }
+  .cell .n { color: var(--accent); text-align: end; user-select: none; }
+  .cell pre { margin: 0; white-space: pre-wrap; overflow-x: auto; color: var(--ink); }  /* wrap at spaces only; a long name scrolls */
+  .cell .out { padding-top: 4px; padding-bottom: 12px; color: var(--muted); }
+  .cell .out .n { color: var(--muted); }
+  .cell img { border-top: 1px solid var(--border); }
+  .cell img.bare { border-top: 0; }
+  .k { color: var(--tok-keyword); } .s { color: var(--tok-string); } .m { color: var(--tok-number); }
 
-  section { padding: 110px 0 0; }
-  .kicker { font: 600 13px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .12em; }
-  h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin: 10px 0 16px; }
-  .sub { color: var(--muted); max-width: 680px; font-size: 19px; margin: 0; }
+  /* features: prose beside a cell, alternating */
+  section { padding: 96px 0 0; }
+  section.tight { padding-top: 64px; }
+  h2 { margin: 0 0 16px; font-size: var(--t-h2); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  h3 { margin: 0 0 8px; font-size: var(--t-h3); line-height: 1.25; font-weight: 600; }
+  .intro { max-width: 64ch; margin: 0 0 48px; color: var(--muted); }
+  .feature { display: grid; grid-template-columns: 4fr 7fr; gap: 48px; align-items: start; margin-top: 96px; }
+  .feature.first { margin-top: 0; }
+  .feature > * { min-width: 0; }
+  .feature.flip { grid-template-columns: 7fr 4fr; }
+  .feature.flip .text { order: 2; }
+  .feature .text { padding-top: 16px; }
+  .feature p { margin: 0 0 16px; max-width: 64ch; color: var(--muted); }
+  @media (max-width: 960px) { .feature, .feature.flip { grid-template-columns: 1fr; gap: 24px; margin-top: 64px; } .feature.flip .text { order: 0; } }
 
-  /* code + query */
-  .query { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 40px; }
-  @media (max-width: 860px) { .query { grid-template-columns: 1fr; } }
-  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
-  .q p { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
-  .q pre { margin: 0; font-size: 15px; white-space: pre-wrap; color: #e8e8ee; }
-  .k { color: var(--accent); } .s { color: #9fe0a4; } .n { color: var(--gold); } .c { color: #6f6f7a; }
+  .queries { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .queries .cell .out { font-family: var(--sans); }
+  @media (max-width: 720px) { .queries { grid-template-columns: 1fr; } }
 
-  /* feature rows */
-  .feature { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; margin-top: 96px; }
-  .feature.flip { grid-template-columns: 7fr 5fr; } .feature.flip .text { order: 2; }
-  .feature > * { min-width: 0; }  /* let long code scroll inside its box instead of widening the page */
-  @media (max-width: 900px) { .feature, .feature.flip { grid-template-columns: 1fr; gap: 28px; } .feature.flip .text { order: 0; } }
-  .feature h3 { font-size: 30px; line-height: 1.15; letter-spacing: -.015em; margin: 8px 0 14px; }
-  .feature p { color: var(--muted); margin: 0 0 14px; }
-  .feature pre { background: #111114; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 14px; margin: 16px 0 0; overflow-x: auto; }
-  .feature figure { margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(0,0,0,.55); }
-  .feature a.more { color: var(--blue); text-decoration: none; font-weight: 600; } .feature a.more:hover { text-decoration: underline; }
+  /* lists separated by hairlines, not boxes */
+  .facts-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 48px; margin: 0; padding: 0; list-style: none; }
+  .facts-list li { padding: 24px 0; border-top: 1px solid var(--border); }
+  .facts-list h3 { font-size: var(--t-body); }
+  .facts-list p { margin: 0; color: var(--muted); font-size: var(--t-sm); }
+  @media (max-width: 960px) { .facts-list { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .facts-list { grid-template-columns: 1fr; } }
 
-  /* cards */
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 44px; }
-  @media (max-width: 900px) { .cards { grid-template-columns: 1fr 1fr; } } @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; transition: border-color .2s, transform .2s; }
-  .card:hover { border-color: #3d3d45; transform: translateY(-2px); }
-  .card .ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #23161b; color: var(--accent); font-size: 19px; margin-bottom: 14px; }
-  .card h4 { margin: 0 0 6px; font-size: 18px; }
-  .card p { margin: 0; color: var(--muted); font-size: 15px; }
-  a.card { text-decoration: none; display: block; }
-  a.card h4::after { content: " →"; color: var(--accent); }
+  .docs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 48px; margin: 0; padding: 0; list-style: none; }
+  .docs li { padding: 24px 0; border-top: 2px solid var(--ink); }
+  .docs a { font-weight: 600; font-size: var(--t-body); }
+  .docs p { margin: 8px 0 0; color: var(--muted); font-size: var(--t-sm); }
+  @media (max-width: 720px) { .docs { grid-template-columns: 1fr; } }
 
-  .cta-band { margin: 120px 0 0; padding: 64px 32px; text-align: center; border-radius: 20px; border: 1px solid var(--line);
-    background: radial-gradient(600px 220px at 50% 0%, rgba(255,79,139,.22), transparent), var(--panel); }
-  .cta-band h2 { margin-top: 0; }
-  .cta-band .sub { margin: 0 auto 28px; }
+  .close { margin: 128px 0 0; padding: 64px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .close h2 { margin-bottom: 8px; }
+  .close p { margin: 0 0 24px; color: var(--muted); }
 
-  footer { margin-top: 100px; border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--muted); font-size: 14px; }
-  footer .wrap { display: flex; gap: 24px; flex-wrap: wrap; justify-content: space-between; }
-  footer a { color: var(--muted); } footer a:hover { color: var(--text); }
-  footer nav { all: unset; display: flex; gap: 20px; flex-wrap: wrap; }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: var(--t-sm); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; }
+  footer ul { display: flex; gap: 24px; margin: 0; padding: 0; list-style: none; }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--ink); }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<nav aria-label="Main">
-  <div class="wrap">
-    <a class="brand" href="#top"><img src="../favicon.svg" alt="">GUESS</a>
-    <ul>
+<header class="top">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#main"><img src="../favicon.svg" alt="" width="28" height="28">GUESS</a>
+    <ul class="links">
       <li><a href="#features">Features</a></li>
-      <li><a href="#learn">Explainers</a></li>
+      <li><a href="../explainers/networks/index.html">Explainers</a></li>
       <li><details class="menu"><summary>Cookbooks</summary>
         <ul>
           <li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li>
@@ -146,174 +162,164 @@
           <li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li>
           <li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li>
           <li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li>
-          <li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB →</a></li>
+          <li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li>
         </ul></details></li>
-      <li><a href="#docs">Docs</a></li>
+      <li><a href="../manuals/">Manual</a></li>
       <li><a href="https://github.com/eytanadar/guess">GitHub</a></li>
     </ul>
     <a class="btn primary" href="../">Open GUESS</a>
-  </div>
-</nav>
-
-<main id="main">
-<header class="hero" id="top">
-  <div class="wrap">
-    <span class="eyebrow">Gython · Python 3 for graphs</span>
-    <h1>Ask your network a question. <em>See the answer.</em></h1>
-    <p class="lede">GUESS is a network explorer that runs in your browser. Type a line of Gython, Python with graph operators,
-      and the picture changes: colours, layouts, communities, charts. There is nothing to install.</p>
-    <p class="private"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14v11H5z"/></svg>
-      <span><b>Your data stays private, in your browser.</b> Files you open are read on your own machine and never uploaded.
-      There is no account and no tracking.</span></p>
-    <div class="ctas">
-      <a class="btn primary" href="../">Open GUESS</a>
-      <a class="btn" href="../explainers/networks/index.html">Browse 108 explainers</a>
-      <a class="btn" href="https://github.com/eytanadar/guess">View on GitHub</a>
-    </div>
-    <div class="shot">
-      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
-      <img src="img/hero.webp" width="1400" height="875" alt="GUESS in a browser: a 402-node network coloured by department, beside the Gython console">
-    </div>
-    <div class="stats" role="list">
-      <div role="listitem"><b>740+</b><span>documented commands</span></div>
-      <div role="listitem"><b>108</b><span>interactive explainers</span></div>
-      <div role="listitem"><b>13</b><span>cookbooks, by field</span></div>
-      <div role="listitem"><b>0</b><span>installs: Python runs in the page</span></div>
-    </div>
-  </div>
+  </nav>
 </header>
 
-<section id="features">
-  <div class="wrap">
-    <div class="kicker">The language</div>
-    <h2>Queries that read like the question</h2>
-    <p class="sub">In Gython, a comparison such as <code>dept == 'dept5'</code> stands for the nodes it matches. Assign a colour to that set, and every member changes at once.</p>
-    <div class="query">
-      <div class="q"><p>Colour one department red</p><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div>
-      <div class="q"><p>Combine conditions</p><pre>(dept == <span class="s">'dept1'</span>) &amp; (<span class="n">3</span> &lt; degree &lt;= <span class="n">6</span>)</pre></div>
-      <div class="q"><p>Show a shortest path</p><pre>shortestPath(v1, v40).color = <span class="k">red</span></pre></div>
-      <div class="q"><p>Everyone within three steps, over busy links only</p><pre>v5.neighbors(hops=<span class="n">3</span>, via=freq &gt; <span class="n">100</span>)</pre></div>
+<main id="main" class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Ask your network a question, and see the answer.</h1>
+      <p class="lede">GUESS is a network explorer that runs in your browser. Type a line of <strong>Gython</strong>, Python with
+        graph operators, and the picture changes. There is nothing to install.</p>
+      <p class="private"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M7 10V8a5 5 0 0 1 10 0v2M5 10h14v11H5z"/></svg>
+        <span><b>Your data stays private, in your browser.</b> Files you open are read on your own machine and never
+        uploaded. There is no account and no tracking.</span></p>
+      <div class="actions">
+        <a class="btn primary" href="../">Open GUESS in your browser</a>
+        <a class="btn" href="../explainers/networks/index.html">Browse the 108 explainers</a>
+      </div>
+      <p class="facts"><span><b>740+</b> commands</span><span><b>108</b> explainers</span><span><b>13</b> cookbooks</span><span>Source on <a href="https://github.com/eytanadar/guess">GitHub</a></span></p>
+    </div>
+    <figure class="cell">
+      <div class="in"><span class="n">[1]</span><pre>makeFromGDF(<span class="s">"sample.gdf"</span>)
+colorize(dept)</pre></div>
+      <div class="out"><span class="n">↳</span><span>loaded 402 nodes, 725 edges from sample.gdf (GDF)</span></div>
+      <img src="img/hero.webp" width="1400" height="875" alt="GUESS in a browser: a 402-node network coloured by department, beside the Gython console">
+    </figure>
+  </div>
+
+  <section id="features" class="tight" aria-labelledby="h-language">
+    <h2 id="h-language">Queries that read like the question</h2>
+    <p class="intro">In Gython, a comparison such as <code>dept == 'dept5'</code> stands for the nodes it matches. Assign a
+      colour to that set, and every member changes at once. Each line is one step that <code>undo()</code> takes back.</p>
+    <div class="queries">
+      <div class="cell"><div class="in"><span class="n">[2]</span><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Colour one department red</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[3]</span><pre>(dept == <span class="s">'dept1'</span>) &amp; (<span class="m">3</span> &lt; degree &lt;= <span class="m">6</span>)</pre></div><div class="out"><span class="n"></span><span>Combine two conditions</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[4]</span><pre>shortestPath(v1, v40).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Show a shortest path</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[5]</span><pre>v5.neighbors(hops=<span class="m">3</span>, via=freq &gt; <span class="m">100</span>)</pre></div><div class="out"><span class="n"></span><span>Everyone within three steps, over busy links only</span></div></div>
     </div>
 
     <div class="feature">
       <div class="text">
-        <div class="kicker">Communities</div>
         <h3>Find the groups, then check them</h3>
         <p>GUESS has more than 30 ways to find communities, from Louvain and Leiden to Infomap and stochastic block models.
-          Each one writes its groups to a field that you can colour, outline or query. Because the methods often disagree,
-          <code>bestClusters()</code> runs several of them, ranks the results, and can combine them into a consensus.</p>
-        <pre>bestClusters(consensus=<span class="k">true</span>)
-clusterView()   <span class="c"># every community drawn on its own</span></pre>
+          Each one writes its groups to a field that you can colour, outline or query.</p>
+        <p>Because the methods often disagree, <code>bestClusters()</code> runs several of them, ranks the results, and
+          can combine them into a consensus.</p>
       </div>
-      <figure><img src="img/clusters.webp" width="1400" height="875" loading="lazy" alt="Louvain communities, each drawn small in a gallery beside the graph"></figure>
+      <figure class="cell">
+        <div class="in"><span class="n">[6]</span><pre>bestClusters()</pre></div>
+        <div class="out"><span class="n">↳</span><span>best: leidenClusters() (43 clusters) -&gt; best_class</span></div>
+        <img src="img/clusters.webp" width="1400" height="875" loading="lazy" alt="Louvain communities, each drawn small in a gallery beside the graph">
+      </figure>
     </div>
 
     <div class="feature flip">
       <div class="text">
-        <div class="kicker">Linked charts</div>
         <h3>Charts that select nodes</h3>
         <p>Every chart in GUESS is linked to the graph. Brush the high-degree end of a parallel-coordinates plot, and those
           nodes light up in the network as a selection you can use in the next line.</p>
-        <pre>plotParallel(degree, pagerank, betweenness)</pre>
       </div>
-      <figure><img src="img/brush.webp" width="1400" height="875" loading="lazy" alt="A parallel-coordinates chart with a brush on degree, and the selected nodes ringed in the graph"></figure>
+      <figure class="cell">
+        <div class="in"><span class="n">[7]</span><pre>plotParallel(degree, pagerank, betweenness)</pre></div>
+        <img src="img/brush.webp" width="1400" height="875" loading="lazy" alt="A parallel-coordinates chart with a brush on degree, and the selected nodes ringed in the graph">
+      </figure>
     </div>
 
     <div class="feature">
       <div class="text">
-        <div class="kicker">Pipes</div>
         <h3>Pipe any result into a chart</h3>
         <p>The end of a line decides how its result appears. Add <code>&gt;&gt; heatmap</code>, <code>barchart</code>,
           <code>scatterplot</code>, <code>histogram</code> or <code>table</code>, and the result is drawn that way under the
           line. Square brackets choose which columns to draw.</p>
-        <pre>mixingMatrix(dept) &gt;&gt; heatmap
-g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
       </div>
-      <figure><img src="img/pipes.webp" width="1400" height="875" loading="lazy" alt="A bar chart, a scatterplot and a heatmap drawn under console cells"></figure>
+      <figure class="cell">
+        <div class="in"><span class="n">[8]</span><pre>degree &gt; <span class="m">3</span> &gt;&gt; scatterplot[degree, betweenness]
+compareClusters([louvain_class, cw_class, dept], map=<span class="k">false</span>) &gt;&gt; heatmap</pre></div>
+        <div class="out"><span class="n">↳</span><span>scatterplot: 138 dots · heatmap: 3 × 3</span></div>
+        <img src="img/pipes.webp" width="1400" height="875" loading="lazy" alt="A scatterplot and a heatmap drawn under console cells">
+      </figure>
     </div>
 
     <div class="feature flip">
       <div class="text">
-        <div class="kicker">Apps</div>
         <h3>Turn an analysis into an app</h3>
         <p>Sliders, menus, buttons and timers take a few lines each. Save the graph with its script, and anyone who opens
           your link sees only the finished app.</p>
-        <pre>Slider(<span class="n">0</span>, <span class="n">1</span>, label=<span class="s">"similarity"</span>, onChange=redraw)</pre>
       </div>
-      <figure><img src="img/app.webp" width="1400" height="875" loading="lazy" alt="An archaeology app built in GUESS: sites linked by ceramic similarity, with a threshold slider"></figure>
+      <figure class="cell">
+        <div class="in"><span class="n">[9]</span><pre>Slider(<span class="m">0</span>, <span class="m">1</span>, label=<span class="s">"similarity"</span>, onChange=redraw)</pre></div>
+        <img src="img/app.webp" width="1400" height="875" loading="lazy" alt="An archaeology app built in GUESS: sites linked by ceramic similarity, with a threshold slider">
+      </figure>
     </div>
-  </div>
-</section>
+  </section>
 
-<section id="learn">
-  <div class="wrap">
-    <div class="feature">
+  <section id="learn" aria-labelledby="h-learn">
+    <div class="feature first">
       <div class="text">
-        <div class="kicker">Learn</div>
-        <h3>Network science you can scroll through</h3>
+        <h2 id="h-learn">Network science you can scroll through</h2>
         <p>108 small apps follow the sections of Newman's <i>Networks</i>, each with a graph, controls, live charts and an
           explanation. Seven of them are also stories. As you scroll, the network beside the text grows, splits or catches
           a disease, one step at a time.</p>
-        <p><a class="more" href="../explainers/networks/index.html">Browse the explainers →</a></p>
+        <p><a href="../explainers/networks/index.html">Browse the 108 explainers</a></p>
       </div>
-      <figure><img src="img/story.webp" width="1280" height="800" loading="lazy" alt="A scrolling story about the Girvan–Newman method: the karate club split in two beside the text"></figure>
+      <figure class="cell">
+        <img class="bare" src="img/story.webp" width="1280" height="800" loading="lazy" alt="A scrolling story about the Girvan–Newman method: the karate club split in two beside the text">
+      </figure>
     </div>
-  </div>
-</section>
+  </section>
 
-<section>
-  <div class="wrap">
-    <div class="kicker">Everything else</div>
-    <h2>Built for real work</h2>
-    <div class="cards">
-      <div class="card"><div class="ico" aria-hidden="true">⚡</div><h4>Runs in your browser</h4><p>Python runs inside the page, so there is no server to set up. Work is autosaved, and a whole session saves to one <code>.guess</code> file.</p></div>
-      <div class="card"><div class="ico" aria-hidden="true">↺</div><h4>Undo anything</h4><p>Every command is one step. Ctrl+Z puts colours, sizes, visibility and layouts back.</p></div>
-      <div class="card"><div class="ico" aria-hidden="true">⌘</div><h4>Your libraries, inside</h4><p>networkx and igraph are available in the console, and their results come back as fields to colour and query.</p></div>
-      <div class="card"><div class="ico" aria-hidden="true">✦</div><h4>Works with AI assistants</h4><p>Ask a question in the console, or connect Claude and other MCP assistants to an open GUESS page. This is the one feature that sends anything out, and only when you use it, with your own key, to the provider you pick or a model running on your own machine.</p></div>
-      <div class="card"><div class="ico" aria-hidden="true">▣</div><h4>Desktop and offline</h4><p>A desktop app for macOS, Windows and Linux, and a static bundle you can host on any web server or intranet.</p></div>
-      <div class="card"><div class="ico" aria-hidden="true">⇩</div><h4>Publication output</h4><p>SVG and PDF figures, WebM movies, and notebooks and reports that mix code with pictures.</p></div>
-    </div>
-  </div>
-</section>
+  <section aria-labelledby="h-more">
+    <h2 id="h-more">Built for real work</h2>
+    <ul class="facts-list">
+      <li><h3>Runs in your browser</h3><p>Python runs inside the page, so there is no server to set up. Work is autosaved, and a whole session saves to one <code>.guess</code> file.</p></li>
+      <li><h3>Undo anything</h3><p>Every command is one step. Ctrl+Z puts colours, sizes, visibility and layouts back.</p></li>
+      <li><h3>Your libraries, inside</h3><p>networkx and igraph are available in the console, and their results come back as fields to colour and query.</p></li>
+      <li><h3>Works with AI assistants</h3><p>Ask a question in the console, or connect Claude and other MCP assistants to an open GUESS page. This is the one feature that sends anything out, and only when you use it, with your own key, to the provider you pick or a model running on your own machine.</p></li>
+      <li><h3>Desktop and offline</h3><p>A desktop app for macOS, Windows and Linux, and a static bundle you can host on any web server or intranet.</p></li>
+      <li><h3>Publication output</h3><p>SVG and PDF figures, WebM movies, and notebooks and reports that mix code with pictures.</p></li>
+    </ul>
+  </section>
 
-<section id="docs">
-  <div class="wrap">
-    <div class="kicker">Docs</div>
-    <h2>Read, then try</h2>
-    <p class="sub">The manual teaches the language, the cookbooks apply it to a dozen fields, and the comparison shows the same tasks in other tools.</p>
-    <div class="cards">
-      <a class="card" href="../manuals/"><h4>The manual</h4><p>A tutorial, then queries, layouts, analysis, interfaces and the full command reference. HTML, PDF, EPUB or Word.</p></a>
-      <a class="card" href="../manuals/cookbooks/"><h4>Cookbooks</h4><p>Recipes for social networks, biology, epidemiology, infrastructure, archaeology, sports and more.</p></a>
-      <a class="card" href="../manuals/comparison/"><h4>GUESS beside other tools</h4><p>The same tasks in networkx, igraph, tidygraph, Cypher and Gremlin, with line counts.</p></a>
-    </div>
-  </div>
-</section>
+  <section aria-labelledby="h-docs">
+    <h2 id="h-docs">Read, then try</h2>
+    <p class="intro">The manual teaches the language, the cookbooks apply it to a dozen fields, and the comparison shows the same tasks in other tools.</p>
+    <ul class="docs">
+      <li><a href="../manuals/">Read the manual</a><p>A tutorial, then queries, layouts, analysis, interfaces and the full command reference. HTML, PDF, EPUB or Word.</p></li>
+      <li><a href="../manuals/cookbooks/">Browse the cookbooks</a><p>Recipes for social networks, biology, epidemiology, infrastructure, archaeology, sports and more.</p></li>
+      <li><a href="../manuals/comparison/">Compare GUESS with other tools</a><p>The same tasks in networkx, igraph, tidygraph, Cypher and Gremlin, with line counts.</p></li>
+    </ul>
+  </section>
 
-<div class="wrap">
-  <div class="cta-band">
+  <div class="close">
     <h2>Load a graph and start asking</h2>
-    <p class="sub">Open GUESS and type <code>demo()</code> for a short tour.</p>
-    <div class="ctas">
-      <a class="btn primary" href="../">Open GUESS</a>
-      <a class="btn" href="https://github.com/eytanadar/guess">Source on GitHub</a>
+    <p>Open GUESS and type <code>demo()</code> for a short tour of the sample network.</p>
+    <div class="actions">
+      <a class="btn primary" href="../">Open GUESS in your browser</a>
+      <a class="btn" href="https://github.com/eytanadar/guess">Read the source on GitHub</a>
     </div>
   </div>
-</div>
 </main>
 
 <footer>
   <div class="wrap">
     <span>GUESS for the web, a reimplementation of <a href="http://www.cond.org/chi2006-final2.pdf">GUESS</a> (Adar, CHI 2006).</span>
-    <nav aria-label="Footer">
-      <a href="../">App</a>
-      <a href="../explainers/networks/index.html">Explainers</a>
-      <a href="../manuals/">Manual</a>
-      <a href="https://github.com/eytanadar/guess">GitHub</a>
-    </nav>
+    <ul>
+      <li><a href="../">App</a></li>
+      <li><a href="../explainers/networks/index.html">Explainers</a></li>
+      <li><a href="../manuals/">Manual</a></li>
+      <li><a href="https://github.com/eytanadar/guess">GitHub</a></li>
+    </ul>
   </div>
 </footer>
 <script>
-  // close the Cookbooks menu on a click elsewhere or Esc (details opens and closes itself otherwise)
+  // details opens and closes itself; this only adds close-on-outside-click and Esc
   const menu = document.querySelector(".menu");
   addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
