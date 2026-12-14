@@ -378,7 +378,11 @@ async function act(a) {
     await sleep(200);
     return page.mouse.up();
   }
-  if (a.hoverText) return moveToEl(page.locator(a.hoverText[0], { hasText: a.hoverText[1] }).last());
+  // [selector, text, n]: the nth match (from 0); the last one without n
+  if (a.hoverText) {
+    const all = page.locator(a.hoverText[0], { hasText: a.hoverText[1] });
+    return moveToEl(a.hoverText[2] === undefined ? all.last() : all.nth(a.hoverText[2]));
+  }
   if (a.dragNode) return drag(await nodeXY(a.dragNode[0]), await nodeXY(a.dragNode[1]), { alt: !!a.alt });
   if (a.dragIntoGroup) return drag(await nodeXY(a.dragIntoGroup), await otherGroupXY(a.dragIntoGroup), { ms: 1600 });
   if (a.zoom) {

@@ -622,16 +622,13 @@
           "wait": 1500
         },
         {
-          "menu": [
-            "View",
-            "#btn-table"
-          ]
+          "click": "#table-pane .table-close"
         },
         {
-          "menu": [
-            "View",
-            "#btn-filter"
-          ]
+          "wait": 300
+        },
+        {
+          "click": "#sidebar .sidebar-close"
         }
       ],
       "pause": 450
@@ -682,6 +679,10 @@
           "run": "plotSizesPie(dept)"
         },
         {
+          "run": "center()",
+          "visible": false
+        },
+        {
           "wait": 600
         },
         {
@@ -690,11 +691,32 @@
         {
           "hoverText": [
             ".chart path.mark",
-            ""
+            "",
+            0
           ]
         },
         {
-          "wait": 1400
+          "wait": 1300
+        },
+        {
+          "hoverText": [
+            ".chart path.mark",
+            "",
+            1
+          ]
+        },
+        {
+          "wait": 1300
+        },
+        {
+          "hoverText": [
+            ".chart path.mark",
+            "",
+            2
+          ]
+        },
+        {
+          "wait": 1300
         }
       ],
       "pause": 450

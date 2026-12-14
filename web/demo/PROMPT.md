@@ -90,7 +90,7 @@ modifiers shown):
 | `{"typeKeys": "text"}` | types into whatever has focus (e.g. the search palette) |
 | `{"hoverNode": "v128"}` | moves the cursor onto a node (shows its tooltip, highlights it) |
 | `{"hoverOutput": "v4"}` | moves the cursor onto linked console output containing that text |
-| `{"hoverText": ["css selector", "text"]}` | moves the cursor onto the last element matching selector and text |
+| `{"hoverText": ["css selector", "text", n?]}` | moves the cursor onto the last element matching selector and text (or the nth, from 0) |
 | `{"dragNode": ["v1", "v14"], "alt": true}` | drags a node onto another (`alt`: draws a new edge) |
 | `{"dragIntoGroup": "v128"}` | drags a node into the largest group of a different colour (after `colorize(field)`, this changes its field) |
 | `{"zoom": 1}` / `{"zoom": -1}` | zooms in / out at the centre |

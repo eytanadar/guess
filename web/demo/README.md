@@ -49,17 +49,33 @@ npm run demo -- --captions  #    rewrite only the .srt captions for the last rec
   `out/failed-<scene>.png`, showing the screen at that moment. Fix the action
   (usually a selector or a menu item) and run again.
 
+## Scenes are recorded one at a time
+
+Each scene is its own clip, cached in `out/clips/`, and the clips are joined
+with a short crossfade (`"crossfade": 0.5` seconds in `script.json`). Before a
+scene is recorded, a fresh browser replays the commands (`run` actions) of the
+scenes before it off camera, so it starts from the state it expects. A
+scene's own `"setup"` actions also run off camera (the intro's title card).
+
+A clip is re-recorded only when the scene, its narration, the global settings
+or an earlier scene's commands change. After a change to the app itself:
+
+```sh
+npm run demo -- --scenes charts,panels   # re-record these scenes
+npm run demo -- --fresh                  # re-record every scene
+```
+
 ## How it works
 
 1. Each scene's narration becomes an MP3, and its length sets the scene's
    minimum duration.
-2. A fresh browser runs the app from a private dev server (port 5321). A
-   visible cursor and the title and caption overlays are injected, and each
-   scene's actions run while the scene's narration time elapses. Scene start
-   times are noted.
-3. ffmpeg trims the loading time and places each clip at its scene's start
-   (`adelay` + `amix`). It encodes H.264/AAC at 1600×900 and writes an SRT
-   caption file from the narration.
+2. Each scene is recorded in a fresh browser on a private dev server (port
+   5321), after the earlier scenes' commands are replayed off camera. A
+   visible cursor and the title and caption overlays are injected, and the
+   scene's actions run while its narration time elapses.
+3. ffmpeg joins the clips with crossfades, places each scene's narration at
+   its clip's start (`adelay` + `amix`), encodes H.264/AAC at 1600×900 and
+   writes an SRT caption file from the narration.
 
 The recorder reads node positions through `window.__guess`, which the app
 exposes only in the dev server.
