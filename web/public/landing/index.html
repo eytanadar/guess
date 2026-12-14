@@ -31,6 +31,19 @@
   .brand img { width: 28px; height: 28px; }
   nav ul { display: flex; gap: 22px; list-style: none; margin: 0 0 0 auto; padding: 0; font-size: 15px; }
   nav ul a { color: var(--muted); text-decoration: none; } nav ul a:hover { color: var(--text); }
+  .menu { position: relative; }
+  .menu summary { list-style: none; cursor: pointer; color: var(--muted); }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu summary::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 7px;
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
+  .menu[open] summary::after { transform: translateY(3px) rotate(-135deg); }
+  .menu summary:hover, .menu[open] summary { color: var(--text); }
+  .menu ul { position: absolute; top: calc(100% + 14px); left: -16px; display: block; min-width: 290px; margin: 0; padding: 8px;
+    list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+  .menu li a { display: block; padding: 7px 12px; border-radius: 8px; color: var(--text); white-space: nowrap; }
+  .menu li a:hover, .menu li a:focus-visible { background: #24242a; }
+  .menu li.all { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+  .menu li.all a { color: var(--blue); }
   @media (max-width: 760px) { nav ul { display: none; } nav .btn { margin-left: auto; } }
 
   .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--line); transition: transform .15s, background .15s, border-color .15s; }
@@ -48,6 +61,10 @@
   h1 { position: relative; font-size: clamp(40px, 6.4vw, 76px); line-height: 1.04; letter-spacing: -.03em; margin: 22px auto 18px; max-width: 14ch; }
   h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { position: relative; font-size: clamp(18px, 2vw, 21px); color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
+  .private { position: relative; display: flex; gap: 10px; align-items: flex-start; text-align: left; max-width: 560px; margin: -12px auto 30px;
+    padding: 12px 16px; border-radius: 12px; border: 1px solid #2c4a3a; background: #122019; color: #b9dcc6; font-size: 15px; line-height: 1.5; }
+  .private svg { flex: none; margin-top: 2px; color: #7fd6a0; }
+  .private b { color: #e3f5ea; }
   .ctas { position: relative; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   .shot { position: relative; margin: 56px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 120px -30px rgba(255,79,139,.35), 0 20px 60px rgba(0,0,0,.6); }
   .shot .chrome { display: flex; gap: 7px; padding: 11px 14px; background: #1b1b1f; border-bottom: 1px solid var(--line); }
@@ -115,6 +132,22 @@
     <ul>
       <li><a href="#features">Features</a></li>
       <li><a href="#learn">Explainers</a></li>
+      <li><details class="menu"><summary>Cookbooks</summary>
+        <ul>
+          <li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li>
+          <li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li>
+          <li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB →</a></li>
+        </ul></details></li>
       <li><a href="#docs">Docs</a></li>
       <li><a href="https://github.com/eytanadar/guess">GitHub</a></li>
     </ul>
@@ -129,6 +162,9 @@
     <h1>Ask your network a question. <em>See the answer.</em></h1>
     <p class="lede">GUESS is a network explorer that runs in your browser. Type a line of Gython, Python with graph operators,
       and the picture changes: colours, layouts, communities, charts. There is nothing to install.</p>
+    <p class="private"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14v11H5z"/></svg>
+      <span><b>Your data stays private, in your browser.</b> Files you open are read on your own machine and never uploaded.
+      There is no account and no tracking.</span></p>
     <div class="ctas">
       <a class="btn primary" href="../">Open GUESS</a>
       <a class="btn" href="../explainers/networks/index.html">Browse 108 explainers</a>
@@ -151,7 +187,7 @@
   <div class="wrap">
     <div class="kicker">The language</div>
     <h2>Queries that read like the question</h2>
-    <p class="sub">A comparison is a set of nodes. Assign to it and every member changes. Each line is one step you can undo.</p>
+    <p class="sub">In Gython, a comparison such as <code>dept == 'dept5'</code> stands for the nodes it matches. Assign a colour to that set, and every member changes at once.</p>
     <div class="query">
       <div class="q"><p>Colour one department red</p><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div>
       <div class="q"><p>Combine conditions</p><pre>(dept == <span class="s">'dept1'</span>) &amp; (<span class="n">3</span> &lt; degree &lt;= <span class="n">6</span>)</pre></div>
@@ -163,8 +199,9 @@
       <div class="text">
         <div class="kicker">Communities</div>
         <h3>Find the groups, then check them</h3>
-        <p>Louvain, Leiden, Infomap, walktrap, stochastic block models and more, each writing its groups to a field you can
-          colour, outline or query. Not sure which to trust? One command runs them all, ranks them, and can build a consensus.</p>
+        <p>GUESS has more than 30 ways to find communities, from Louvain and Leiden to Infomap and stochastic block models.
+          Each one writes its groups to a field that you can colour, outline or query. Because the methods often disagree,
+          <code>bestClusters()</code> runs several of them, ranks the results, and can combine them into a consensus.</p>
         <pre>bestClusters(consensus=<span class="k">true</span>)
 clusterView()   <span class="c"># every community drawn on its own</span></pre>
       </div>
@@ -175,8 +212,8 @@ clusterView()   <span class="c"># every community drawn on its own</span></pre>
       <div class="text">
         <div class="kicker">Linked charts</div>
         <h3>Charts that select nodes</h3>
-        <p>Bars, points and brushes are tied to the graph. Brush the high-degree end of a parallel-coordinates plot and those
-          people light up in the network, ready to use as <code>sel</code>.</p>
+        <p>Every chart in GUESS is linked to the graph. Brush the high-degree end of a parallel-coordinates plot, and those
+          nodes light up in the network as a selection you can use in the next line.</p>
         <pre>plotParallel(degree, pagerank, betweenness)</pre>
       </div>
       <figure><img src="img/brush.webp" width="1400" height="875" loading="lazy" alt="A parallel-coordinates chart with a brush on degree, and the selected nodes ringed in the graph"></figure>
@@ -186,8 +223,9 @@ clusterView()   <span class="c"># every community drawn on its own</span></pre>
       <div class="text">
         <div class="kicker">Pipes</div>
         <h3>Pipe any result into a chart</h3>
-        <p>Add <code>&gt;&gt; heatmap</code>, <code>barchart</code>, <code>scatterplot</code>, <code>histogram</code> or
-          <code>table</code> to the end of a line to choose how its result appears. Brackets pick the columns.</p>
+        <p>The end of a line decides how its result appears. Add <code>&gt;&gt; heatmap</code>, <code>barchart</code>,
+          <code>scatterplot</code>, <code>histogram</code> or <code>table</code>, and the result is drawn that way under the
+          line. Square brackets choose which columns to draw.</p>
         <pre>mixingMatrix(dept) &gt;&gt; heatmap
 g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
       </div>
@@ -198,8 +236,8 @@ g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
       <div class="text">
         <div class="kicker">Apps</div>
         <h3>Turn an analysis into an app</h3>
-        <p>Sliders, menus, buttons and timers are a few lines each. Save the graph with its script and share a link that opens
-          straight into your app, with the console out of the way.</p>
+        <p>Sliders, menus, buttons and timers take a few lines each. Save the graph with its script, and anyone who opens
+          your link sees only the finished app.</p>
         <pre>Slider(<span class="n">0</span>, <span class="n">1</span>, label=<span class="s">"similarity"</span>, onChange=redraw)</pre>
       </div>
       <figure><img src="img/app.webp" width="1400" height="875" loading="lazy" alt="An archaeology app built in GUESS: sites linked by ceramic similarity, with a threshold slider"></figure>
@@ -214,7 +252,8 @@ g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
         <div class="kicker">Learn</div>
         <h3>Network science you can scroll through</h3>
         <p>108 small apps follow the sections of Newman's <i>Networks</i>, each with a graph, controls, live charts and an
-          explanation. Some are also stories: scroll, and the network grows, splits or catches a disease step by step.</p>
+          explanation. Seven of them are also stories. As you scroll, the network beside the text grows, splits or catches
+          a disease, one step at a time.</p>
         <p><a class="more" href="../explainers/networks/index.html">Browse the explainers →</a></p>
       </div>
       <figure><img src="img/story.webp" width="1280" height="800" loading="lazy" alt="A scrolling story about the Girvan–Newman method: the karate club split in two beside the text"></figure>
@@ -227,10 +266,10 @@ g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
     <div class="kicker">Everything else</div>
     <h2>Built for real work</h2>
     <div class="cards">
-      <div class="card"><div class="ico" aria-hidden="true">⚡</div><h4>Runs in your browser</h4><p>Python runs in a Web Worker through Pyodide. Work is autosaved, and a session saves to one <code>.guess</code> file.</p></div>
+      <div class="card"><div class="ico" aria-hidden="true">⚡</div><h4>Runs in your browser</h4><p>Python runs inside the page, so there is no server to set up. Work is autosaved, and a whole session saves to one <code>.guess</code> file.</p></div>
       <div class="card"><div class="ico" aria-hidden="true">↺</div><h4>Undo anything</h4><p>Every command is one step. Ctrl+Z puts colours, sizes, visibility and layouts back.</p></div>
       <div class="card"><div class="ico" aria-hidden="true">⌘</div><h4>Your libraries, inside</h4><p>networkx and igraph are available in the console, and their results come back as fields to colour and query.</p></div>
-      <div class="card"><div class="ico" aria-hidden="true">✦</div><h4>Works with AI assistants</h4><p>Ask a question in the console, or connect Claude and other MCP assistants to an open GUESS page.</p></div>
+      <div class="card"><div class="ico" aria-hidden="true">✦</div><h4>Works with AI assistants</h4><p>Ask a question in the console, or connect Claude and other MCP assistants to an open GUESS page. This is the one feature that sends anything out, and only when you use it, with your own key, to the provider you pick or a model running on your own machine.</p></div>
       <div class="card"><div class="ico" aria-hidden="true">▣</div><h4>Desktop and offline</h4><p>A desktop app for macOS, Windows and Linux, and a static bundle you can host on any web server or intranet.</p></div>
       <div class="card"><div class="ico" aria-hidden="true">⇩</div><h4>Publication output</h4><p>SVG and PDF figures, WebM movies, and notebooks and reports that mix code with pictures.</p></div>
     </div>
@@ -241,7 +280,7 @@ g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
   <div class="wrap">
     <div class="kicker">Docs</div>
     <h2>Read, then try</h2>
-    <p class="sub">A full manual, cookbooks for a dozen fields, and the same tasks done side by side in other tools.</p>
+    <p class="sub">The manual teaches the language, the cookbooks apply it to a dozen fields, and the comparison shows the same tasks in other tools.</p>
     <div class="cards">
       <a class="card" href="../manuals/"><h4>The manual</h4><p>A tutorial, then queries, layouts, analysis, interfaces and the full command reference. HTML, PDF, EPUB or Word.</p></a>
       <a class="card" href="../manuals/cookbooks/"><h4>Cookbooks</h4><p>Recipes for social networks, biology, epidemiology, infrastructure, archaeology, sports and more.</p></a>
@@ -273,5 +312,11 @@ g.nodes &gt;&gt; scatterplot[degree, betweenness]</pre>
     </nav>
   </div>
 </footer>
+<script>
+  // close the Cookbooks menu on a click elsewhere or Esc (details opens and closes itself otherwise)
+  const menu = document.querySelector(".menu");
+  addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+</script>
 </body>
 </html>
