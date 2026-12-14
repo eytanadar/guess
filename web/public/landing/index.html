@@ -99,9 +99,12 @@
   .gallery .track::-webkit-scrollbar { display: none; }
   .gallery .track:focus-visible { outline-offset: -2px; }
   .gallery .slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
-  .gallery .slide .in { flex: 1 0 auto; align-content: start; }
+  /* shorter slides keep their code tight; the spare height goes above the picture */
+  .gallery .slide img, .gallery .slide video { margin-top: auto; }
+  .gallery video { display: block; width: 100%; height: auto; border-top: 1px solid var(--border); background: var(--canvas); }
+  .c { color: var(--muted); }
   .gallery .note { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); font-size: var(--t-sm); color: var(--muted); }
-  .gallery .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px; border-top: 1px solid var(--border); }
+  .gallery .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px; border-bottom: 1px solid var(--border); }
   .gallery button { min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm); background: none;
     color: var(--muted); font: 600 var(--t-sm) var(--sans); cursor: pointer; transition: color var(--ease), border-color var(--ease); }
   .gallery button:hover { color: var(--ink); }
@@ -212,14 +215,22 @@
       </div>
       <p class="facts"><span><b>740+</b> commands</span><span><b>108</b> explainers</span><span><b>13</b> cookbooks</span><span>Source on <a href="https://github.com/eytanadar/guess">GitHub</a></span></p>
     </div>
-    <section class="cell gallery" aria-roledescription="carousel" aria-label="Examples: a few lines of Gython and what they draw">
+    <div class="cell gallery" role="region" aria-roledescription="carousel" aria-label="Examples: a few lines of Gython and what they draw">
+      <div class="controls">
+        <button type="button" class="step prev" aria-label="Previous example"></button>
+        <button type="button" class="tab" aria-current="true">Live edits</button>
+        <button type="button" class="tab">Brokers</button>
+        <button type="button" class="tab">A club splits</button>
+        <button type="button" class="tab">Distance</button>
+        <button type="button" class="step next" aria-label="Next example"></button>
+      </div>
       <ul class="track" tabindex="0" aria-label="Examples; use the arrow keys to move between them">
-        <li class="slide" id="ex-departments" role="group" aria-roledescription="slide" aria-label="1 of 4: Departments">
-          <div class="in"><span class="n">[1]</span><pre>makeFromGDF(<span class="s">"sample.gdf"</span>)
-colorize(dept)</pre></div>
-          <div class="out"><span class="n">↳</span><span>loaded 402 nodes, 725 edges from sample.gdf (GDF)</span></div>
-          <img src="img/hero.webp" width="1400" height="875" alt="GUESS in a browser: a 402-node network coloured by department, beside the Gython console">
-          <p class="note">One line colours all 402 people by department.</p>
+        <li class="slide" id="ex-live" role="group" aria-roledescription="slide" aria-label="1 of 4: Live edits">
+          <div class="in"><span class="n">[1]</span><pre>colorize(betweenness, palette=<span class="s">"viridis"</span>)
+showOnly(degree &gt; <span class="m">3</span>)  <span class="c"># then click a value to change it</span></pre></div>
+          <video src="img/hero-clip.mp4" poster="img/hero-clip.webp" width="1280" height="720" muted loop playsinline controls preload="metadata"
+            aria-label="Code is typed into GUESS and run. Clicking the palette name opens a list of palettes, and picking cool recolours the graph. Clicking the 3 in showOnly(degree &gt; 3) opens a slider, and dragging it filters the graph live."></video>
+          <p class="note">The last command stays live: click a value in it to pick another palette, or drag a threshold and watch the graph filter.</p>
         </li>
         <li class="slide" id="ex-brokers" role="group" aria-roledescription="slide" aria-label="2 of 4: Brokers">
           <div class="in"><span class="n">[2]</span><pre>makeSample(<span class="s">"florentine"</span>)
@@ -227,7 +238,7 @@ resize(betweenness)
 colorBy(betweenness, palette=<span class="s">"viridis"</span>)
 labelBy(name)</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'florentine': 15 nodes, 20 edges</span></div>
-          <img src="img/g-florentine.webp" width="1400" height="875" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
+          <img src="img/g-florentine.webp" width="1280" height="720" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
           <p class="note">Size and colour show betweenness: the Medici sit on more paths between the other families than anyone else.</p>
         </li>
         <li class="slide" id="ex-split" role="group" aria-roledescription="slide" aria-label="3 of 4: A club splits">
@@ -238,7 +249,7 @@ curvedEdges()
 encircleBy(club, <span class="s">"hull"</span>);</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
           <div class="out"><span class="n"></span><span>modularity 0.4439: 4 communities</span></div>
-          <img src="img/g-karate.webp" width="1400" height="875" loading="lazy" alt="Zachary's karate club coloured by four Louvain communities, inside two outlines for the club's real factions">
+          <img src="img/g-karate.webp" width="1280" height="720" loading="lazy" alt="Zachary's karate club coloured by four Louvain communities, inside two outlines for the club's real factions">
           <p class="note">Colour is what Louvain found. The two outlines are the factions the club really split into.</p>
         </li>
         <li class="slide" id="ex-distance" role="group" aria-roledescription="slide" aria-label="4 of 4: Distance">
@@ -247,19 +258,11 @@ heatMap(g.nodes[<span class="s">"Valjean"</span>]);
 curvedEdges()
 highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">true</span></pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'lesmis': 77 nodes, 254 edges</span></div>
-          <img src="img/g-lesmis.webp" width="1400" height="875" loading="lazy" alt="The Les Misérables network coloured by distance from Valjean, with five characters labelled">
+          <img src="img/g-lesmis.webp" width="1280" height="720" loading="lazy" alt="The Les Misérables network coloured by distance from Valjean, with five characters labelled">
           <p class="note">Colour is the number of steps from Valjean. The five characters with the highest betweenness are labelled.</p>
         </li>
       </ul>
-      <div class="controls">
-        <button type="button" class="step prev" aria-label="Previous example"></button>
-        <button type="button" class="tab" aria-current="true">Departments</button>
-        <button type="button" class="tab">Brokers</button>
-        <button type="button" class="tab">A club splits</button>
-        <button type="button" class="tab">Distance</button>
-        <button type="button" class="step next" aria-label="Next example"></button>
-      </div>
-    </section>
+    </div>
   </div>
 
   <section id="features" class="tight" aria-labelledby="h-language">
@@ -267,10 +270,10 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
     <p class="intro">In Gython, a comparison such as <code>dept == 'dept5'</code> stands for the nodes it matches. Assign a
       colour to that set, and every member changes at once. Each line is one step that <code>undo()</code> takes back.</p>
     <div class="queries">
-      <div class="cell"><div class="in"><span class="n">[2]</span><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Colour one department red</span></div></div>
-      <div class="cell"><div class="in"><span class="n">[3]</span><pre>(dept == <span class="s">'dept1'</span>) &amp; (<span class="m">3</span> &lt; degree &lt;= <span class="m">6</span>)</pre></div><div class="out"><span class="n"></span><span>Combine two conditions</span></div></div>
-      <div class="cell"><div class="in"><span class="n">[4]</span><pre>shortestPath(v1, v40).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Show a shortest path</span></div></div>
-      <div class="cell"><div class="in"><span class="n">[5]</span><pre>v5.neighbors(hops=<span class="m">3</span>, via=freq &gt; <span class="m">100</span>)</pre></div><div class="out"><span class="n"></span><span>Everyone within three steps, over busy links only</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[5]</span><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Colour one department red</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[6]</span><pre>(dept == <span class="s">'dept1'</span>) &amp; (<span class="m">3</span> &lt; degree &lt;= <span class="m">6</span>)</pre></div><div class="out"><span class="n"></span><span>Combine two conditions</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[7]</span><pre>shortestPath(v1, v40).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Show a shortest path</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[8]</span><pre>v5.neighbors(hops=<span class="m">3</span>, via=freq &gt; <span class="m">100</span>)</pre></div><div class="out"><span class="n"></span><span>Everyone within three steps, over busy links only</span></div></div>
     </div>
 
     <div class="feature">
@@ -282,9 +285,11 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
           can combine them into a consensus.</p>
       </div>
       <figure class="cell">
-        <div class="in"><span class="n">[6]</span><pre>bestClusters()</pre></div>
+        <div class="in"><span class="n">[9]</span><pre>bestClusters()
+colorize(best_class)
+clusterView(best_class)</pre></div>
         <div class="out"><span class="n">↳</span><span>best: leidenClusters() (43 clusters) -&gt; best_class</span></div>
-        <img src="img/clusters.webp" width="1400" height="875" loading="lazy" alt="Louvain communities, each drawn small in a gallery beside the graph">
+        <img src="img/clusters.webp" width="1280" height="720" loading="lazy" alt="The graph coloured by the best clustering, with each cluster drawn small in a gallery and the ranked methods in the console">
       </figure>
     </div>
 
@@ -295,8 +300,8 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
           nodes light up in the network as a selection you can use in the next line.</p>
       </div>
       <figure class="cell">
-        <div class="in"><span class="n">[7]</span><pre>plotParallel(degree, pagerank, betweenness)</pre></div>
-        <img src="img/brush.webp" width="1400" height="875" loading="lazy" alt="A parallel-coordinates chart with a brush on degree, and the selected nodes ringed in the graph">
+        <div class="in"><span class="n">[10]</span><pre>plotParallel(degree, pagerank, betweenness)</pre></div>
+        <img src="img/brush.webp" width="1280" height="720" loading="lazy" alt="A parallel-coordinates chart with a brush on the high end of degree; the 20 selected nodes are ringed in the graph">
       </figure>
     </div>
 
@@ -308,10 +313,10 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
           line. Square brackets choose which columns to draw.</p>
       </div>
       <figure class="cell">
-        <div class="in"><span class="n">[8]</span><pre>degree &gt; <span class="m">3</span> &gt;&gt; scatterplot[degree, betweenness]
+        <div class="in"><span class="n">[11]</span><pre>degree &gt; <span class="m">3</span> &gt;&gt; scatterplot[degree, betweenness]
 compareClusters([louvain_class, cw_class, dept], map=<span class="k">false</span>) &gt;&gt; heatmap</pre></div>
         <div class="out"><span class="n">↳</span><span>scatterplot: 138 dots · heatmap: 3 × 3</span></div>
-        <img src="img/pipes.webp" width="1400" height="875" loading="lazy" alt="A scatterplot and a heatmap drawn under console cells">
+        <img src="img/pipes.webp" width="1280" height="720" loading="lazy" alt="A scatterplot and a heatmap drawn under console cells">
       </figure>
     </div>
 
@@ -322,8 +327,40 @@ compareClusters([louvain_class, cw_class, dept], map=<span class="k">false</span
           your link sees only the finished app.</p>
       </div>
       <figure class="cell">
-        <div class="in"><span class="n">[9]</span><pre>Slider(<span class="m">0</span>, <span class="m">1</span>, label=<span class="s">"similarity"</span>, onChange=redraw)</pre></div>
-        <img src="img/app.webp" width="1400" height="875" loading="lazy" alt="An archaeology app built in GUESS: sites linked by ceramic similarity, with a threshold slider">
+        <div class="in"><span class="n">[12]</span><pre><span class="k">def</span> redraw(v):
+    (freq &lt; v).visible = <span class="k">false</span>
+    (freq &gt;= v).visible = <span class="k">true</span>
+ui.dock(Panel(<span class="s">"Edges"</span>, Slider(<span class="m">0</span>, <span class="m">200</span>, <span class="m">0</span>, label=<span class="s">"fewest messages"</span>, onSlide=redraw)))</pre></div>
+        <img src="img/app.webp" width="1280" height="720" loading="lazy" alt="A slider docked under the graph hides edges with fewer than 89 messages">
+      </figure>
+    </div>
+  </section>
+
+  <section id="reuse" aria-labelledby="h-reuse">
+    <h2 id="h-reuse">Write it once, run it on every graph</h2>
+    <p class="intro">In a point-and-click tool, each network means doing every step again by hand. In GUESS the steps are
+      code, so an analysis becomes a function you call on the next graph, or a script you load with
+      <code>execfile</code>. Menu and panel actions write Gython too, so they can go into the same script.</p>
+    <div class="cell setup"><div class="in"><span class="n">[13]</span><pre><span class="k">def</span> brokers(top=<span class="m">5</span>):
+    resize(betweenness)
+    colorBy(betweenness, palette=<span class="s">"viridis"</span>)
+    highest(betweenness, top).labelvisible = <span class="k">true</span></pre></div></div>
+    <div class="layouts">
+      <figure>
+        <img src="img/m-florentine.webp" width="480" height="502" loading="lazy" alt="Florentine families: the Medici, coloured and sized by betweenness">
+        <figcaption><code>makeSample(<span class="s">"florentine"</span>)<br>brokers()</code><span>Florentine families: the Medici</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/m-karate.webp" width="480" height="502" loading="lazy" alt="Karate club: the instructor and the president, coloured and sized by betweenness">
+        <figcaption><code>makeSample(<span class="s">"karate"</span>)<br>brokers()</code><span>Karate club: the instructor and the president</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/m-lesmis.webp" width="480" height="502" loading="lazy" alt="Les Misérables: Valjean, coloured and sized by betweenness">
+        <figcaption><code>makeSample(<span class="s">"lesmis"</span>)<br>brokers()</code><span>Les Misérables: Valjean</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/m-email.webp" width="480" height="502" loading="lazy" alt="An email network of 402 people, coloured and sized by betweenness">
+        <figcaption><code>makeFromGDF(<span class="s">"sample.gdf"</span>)<br>brokers()</code><span>An email network of 402 people</span></figcaption>
       </figure>
     </div>
   </section>
@@ -332,7 +369,7 @@ compareClusters([louvain_class, cw_class, dept], map=<span class="k">false</span
     <h2 id="h-layouts">More than 60 layouts</h2>
     <p class="intro">Force-directed, circular, radial, layered, hive, matrix-like, geographic and more, each one command. Here
       is the same network, Les Misérables coloured by community, under eight of them.</p>
-    <div class="cell setup"><div class="in"><span class="n">[10]</span><pre>makeSample(<span class="s">"lesmis"</span>)
+    <div class="cell setup"><div class="in"><span class="n">[14]</span><pre>makeSample(<span class="s">"lesmis"</span>)
 louvainClusters();
 colorize(louvain_class)</pre></div></div>
     <div class="layouts">
@@ -469,6 +506,17 @@ colorize(louvain_class)</pre></div></div>
     }
   }, { root: track, threshold: 0.6 });
   slides.forEach((sl) => io.observe(sl));
+
+  // the clip plays only while its slide is showing and on screen, never under reduced motion
+  const clip = track.querySelector("video");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let clipVisible = false, clipOnScreen = false;
+  let userPaused = false;   // a pause while it was showing came from the controls: respect it
+  clip.addEventListener("pause", () => { if (clipVisible && clipOnScreen) userPaused = true; });
+  clip.addEventListener("play", () => (userPaused = false));
+  const sync = () => (clipVisible && clipOnScreen && !still.matches && !userPaused ? clip.play().catch(() => {}) : clip.pause());
+  new IntersectionObserver(([en]) => { clipOnScreen = en.isIntersecting; sync(); }, { threshold: 0.3 }).observe(clip);
+  new IntersectionObserver(([en]) => { clipVisible = en.isIntersecting; sync(); }, { root: track, threshold: 0.6 }).observe(clip.closest(".slide"));
 
   // details opens and closes itself; this only adds close-on-outside-click and Esc
   const menu = document.querySelector(".menu");

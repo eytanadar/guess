@@ -49,7 +49,8 @@ export interface SettingsHost {
   console: { vim: boolean; setVim(on: boolean): void; liveValues: boolean; setLiveValues(on: boolean): void;
              showMoves: boolean; setShowMoves(on: boolean): void;
              ligatures: boolean; setLigatures(on: boolean): void;
-             codeFont: string; setCodeFont(font: string): void };
+             codeFont: string; setCodeFont(font: string): void;
+             codeSize: number; setCodeSize(px: number): void };
 }
 let host: SettingsHost | null = null;
 export function setSettingsHost(h: SettingsHost) {
@@ -339,7 +340,14 @@ const consoleSection: Section = {
     box.append(pick, find);
     const fontRow = row("Code font", box, "Other takes any font on this computer, or a Google Fonts link (https://fonts.googleapis.com/css2?family=…), which is then loaded from Google.");
     fontRow.append(other, found);
-    root.append(vimRow, liveRow, movesRow, fontRow, ligRow, preview);
+    const size = el("select") as HTMLSelectElement;
+    size.append(...[11, 12.5, 14, 16, 18, 20, 24].map((n) => opt(String(n), n === 12.5 ? "12.5 px (default)" : `${n} px`)));
+    size.value = String(c?.codeSize ?? 12.5);
+    const showSize = () => (preview.style.fontSize = `${size.value}px`);
+    size.addEventListener("change", showSize);
+    showSize();
+    const sizeRow = row("Text size", size, "The size of code and output in the console. Larger is easier to read when presenting or recording.");
+    root.append(vimRow, liveRow, movesRow, fontRow, sizeRow, ligRow, preview);
     return {
       root,
       save: () => {
@@ -349,6 +357,7 @@ const consoleSection: Section = {
         if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
         if (lig.checked !== c.ligatures) c.setLigatures(lig.checked);
         if (chosen() !== c.codeFont) c.setCodeFont(chosen());
+        if (Number(size.value) !== c.codeSize) c.setCodeSize(Number(size.value));
       },
     };
   },

@@ -660,5 +660,8 @@
       ]
     }
   ],
-  "zoomTyping": true
+  "zoomTyping": true,
+  "storage": {
+    "guess.tips": "[\"box\", \"ring\", \"scatter\"]"
+  }
 }

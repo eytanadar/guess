@@ -18,12 +18,56 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = HERE / "build"
 sys.path.insert(0, str(ROOT / "py"))
+
+
+CHROME_CSS = (HERE / "tools" / "chrome.css").read_text()
+# index pages (manual, cookbooks): one column of hairline lists
+INDEX_CSS = """
+  main { max-width: 768px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1 { margin: 0 0 8px; font-size: var(--t-h1); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  h2 { margin: 64px 0 8px; font-size: var(--t-h2); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  .sub { margin: 0 0 32px; max-width: 64ch; color: var(--muted); }
+  main ul { margin: 0; padding: 0; list-style: none; }
+  main li { padding: 16px 0; border-top: 1px solid var(--border); }
+  main li:last-child { border-bottom: 1px solid var(--border); }
+  main li > a:first-child, .t { font-weight: 600; font-size: var(--t-body); }
+  .meta { margin-inline-start: 8px; color: var(--muted); font-size: var(--t-sm); }
+  .note { margin-top: 4px; color: var(--muted); font-size: var(--t-sm); }
+  .links { margin-top: 4px; font-size: var(--t-sm); }
+  .data { margin-top: 4px; color: var(--muted); font-size: var(--t-sm); overflow-wrap: anywhere; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--t-sm); }
+"""
+
+
+def nav(root, here, skip="#main", icon=True):
+    """The landing page's header nav. root: the path from this page up to the site root."""
+    links = [("explainers", "Explainers", f"{root}explainers/networks/index.html"),
+             ("cookbooks", "Cookbooks", f"{root}manuals/cookbooks/"),
+             ("manual", "Manual", f"{root}manuals/"),
+             ("comparison", "Comparison", f"{root}manuals/comparison/"),
+             ("github", "GitHub", "https://github.com/eytanadar/guess")]
+    cur = ' aria-current="page"'
+    items = "".join(f'<li><a href="{href}"{cur if key == here else ""}>{label}</a></li>' for key, label, href in links)
+    return (f'<a class="skip" href="{skip}">Skip to content</a>\n'
+            f'<header class="top"><nav aria-label="Main">'
+            f'<a class="brand" href="{root}landing/index.html">'
+            + (f'<img src="{root}favicon.svg" alt="" width="28" height="28">' if icon else "") + 'GUESS</a>'
+            f'<ul>{items}</ul><a class="btn" href="{root}">Open GUESS</a></nav></header>')
+
+
+def nav_file(root, here):
+    """nav() in a file, for pandoc's --include-before-body (the long HTML pages)."""
+    f = Path(tempfile.gettempdir()) / f"guess-nav-{here}.html"
+    # no icon: pandoc's --embed-resources can't find the site's favicon and mangles the <img>
+    f.write_text(nav(root, here, skip="#title-block-header", icon=False))
+    return str(f)
 
 
 def color_table():
@@ -91,10 +135,14 @@ FORMATS = {
             "-V", "colorlinks=true", "-V", "linkcolor=[HTML]{1F4E8C}", "-V", "urlcolor=[HTML]{1F4E8C}",
             "-V", "documentclass=article", "-V", "papersize=letter",
             "--include-in-header", str(HERE / "tools" / "header.tex")],
-    "html": ["--standalone", "--embed-resources", "--css", str(HERE / "tools" / "manual.css"),
+    "html": ["--standalone", "--embed-resources", "--css", str(HERE / "tools" / "chrome.css"),
+             "--css", str(HERE / "tools" / "manual.css"),
+             "--include-before-body", nav_file("../", "manual"),
              "--include-after-body", str(HERE / "tools" / "copy-code.html"),
+             "--include-after-body", str(HERE / "tools" / "toc.html"),
              "--metadata", "pagetitle=GUESS manual"],
-    "epub": ["--css", str(HERE / "tools" / "manual.css"), "--split-level=1"],
+    "epub": ["--css", str(HERE / "tools" / "chrome.css"), "--css", str(HERE / "tools" / "manual.css"),
+             "--split-level=1"],
     "docx": [],
 }
 
@@ -179,31 +227,19 @@ def write_index():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUESS manual</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
-  :root {{ --text: #1d1f23; --muted: #5b616b; --bg: #fff; --border: #dfe2e6; --link: #1f4e8c; color-scheme: light dark; }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{ --text: #e4e6ea; --muted: #a0a6b0; --bg: #17181b; --border: #3a3d44; --link: #8ab4f8; }}
-  }}
-  body {{ margin: 0 auto; max-width: 40rem; padding: 3rem 16px; background: var(--bg); color: var(--text);
-         font: 17px/1.55 "Avenir Next", "Helvetica Neue", system-ui, sans-serif; }}
-  h1 {{ font-size: 2.2rem; margin: 0; }}
-  h2 {{ font-size: 1.5rem; margin: 2.5rem 0 0; }}
-  .sub {{ color: var(--muted); margin: .2rem 0 2rem; }}
-  ul {{ list-style: none; padding: 0; }}
-  li {{ padding: .9rem 0; border-top: 1px solid var(--border); }}
-  li:last-child {{ border-bottom: 1px solid var(--border); }}
-  a {{ color: var(--link); font-weight: 600; font-size: 1.1rem; }}
-  .meta {{ color: var(--muted); font-size: .85rem; margin-left: .5rem; }}
-  .note {{ color: var(--muted); font-size: .95rem; }}
-  .data {{ font-size: .85rem; color: var(--muted); margin-top: .25rem; }}
-  .data a {{ font-weight: 400; font-size: .85rem; }}
-  footer {{ color: var(--muted); font-size: .85rem; margin-top: 2rem; }}
-  guess-graph {{ height: 440px; border: 1px solid var(--border); border-radius: 10px; margin: .8rem 0; }}
-  .pdf {{ width: 100%; height: 560px; border: 1px solid var(--border); border-radius: 10px; margin: .8rem 0; }}
-  .ex {{ padding: .9rem 0; border-top: 1px solid var(--border); }}
+{CHROME_CSS}
+{INDEX_CSS}
+  guess-graph {{ display: block; height: 440px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; }}
+  .pdf {{ width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--r-md); margin: 12px 0; background: #fff; }}
+  .ex {{ padding: 16px 0; border-top: 1px solid var(--border); }}
+  .ex > a {{ font-weight: 600; }}
 </style>
 </head>
 <body>
+{nav("../", "manual")}
+<main id="main">
 <h1>GUESS manual</h1>
 <p class="sub">The Graph Exploration System, for the web</p>
 <ul>
@@ -222,6 +258,7 @@ Sources and licences: <a href="cookbooks/data/README.md">datasets README</a>. <a
 <p class="sub"><a href="comparison/">Sixteen tasks in GUESS, networkx, igraph, tidygraph, Cypher and Gremlin</a>,
 side by side with line counts.</p>
 <footer>Built {date}. The same manual in each format, including the full command reference (Appendix D).</footer>
+</main>
 </body>
 </html>
 """)

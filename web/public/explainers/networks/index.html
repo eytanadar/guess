@@ -4,35 +4,95 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Networks explainers</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <style>
-  :root { --text: #1d1f23; --muted: #5b616b; --bg: #fff; --border: #dfe2e6; --link: #1f4e8c; --tag: #eef1f5; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) {
-    :root { --text: #e4e6ea; --muted: #a0a6b0; --bg: #17181b; --border: #3a3d44; --link: #8ab4f8; --tag: #262930; }
+/* the landing page's look (web/public/landing/index.html, docs/LANDING_DESIGN.md), as in docs/manual/tools/chrome.css */
+:root {
+  color-scheme: light;
+  --canvas: #fbfbfa; --surface: #ffffff; --border: #dddcd7; --ink: #1f1f1d; --muted: #6d6c66;
+  --accent: #d4004f; --on-accent: #ffffff; --link: #1d4ed8;
+  --tok-keyword: #a626a4; --tok-string: #2e7d32; --tok-number: #b35c00;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-sm: 14px; --t-body: 17px; --t-lede: 20px; --t-h3: 24px; --t-h2: 32px; --t-h1: 52px;
+  --r-sm: 6px; --r-md: 10px;
+  --ease: 150ms ease-out;
+  --nav-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #18181a; --surface: #212124; --border: #38383d; --ink: #e6e5e1; --muted: #9a9993;
+    --accent: #ff4f8b; --on-accent: #18181a; --link: #7aa7ff;
+    --tok-keyword: #d68bd4; --tok-string: #8fcf86; --tok-number: #f0a35e;
   }
-  body { margin: 0 auto; max-width: 42rem; padding: 3rem 16px; background: var(--bg); color: var(--text);
-         font: 17px/1.55 "Avenir Next", "Helvetica Neue", system-ui, sans-serif; }
-  h1 { font-size: 2.2rem; margin: 0; }
-  h2 { font-size: 1.05rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 2.2rem 0 .3rem; }
-  .sub { color: var(--muted); margin: .2rem 0 1rem; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { padding: .9rem 0; border-top: 1px solid var(--border); }
-  li:last-child { border-bottom: 1px solid var(--border); }
-  .t { font-weight: 600; font-size: 1.15rem; }
-  .sec { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; margin-right: .4rem; }
-  .note { color: var(--muted); font-size: .95rem; }
-  a { color: var(--link); font-weight: 600; }
-  .tag { display: inline-block; font-size: .78rem; padding: 0 .45rem; border-radius: 4px; background: var(--tag); color: var(--muted); margin-left: .4rem; vertical-align: 2px; }
-  .links { margin-top: .2rem; }
-  footer { color: var(--muted); font-size: .85rem; margin-top: 2rem; }
+}
+@media (max-width: 720px) { :root { --t-h1: 36px; --t-h2: 24px; --t-lede: 17px; } }
+@media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
+
+* { box-sizing: border-box; }
+html { background: var(--canvas); }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 var(--t-body)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-underline-offset: 3px; transition: color var(--ease); }
+code, pre { font-family: var(--mono); font-size: var(--t-sm); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.skip { position: absolute; inset-inline-start: -9999px; }
+.skip:focus { inset-inline-start: 16px; top: 16px; z-index: 20; padding: 8px 12px; background: var(--accent); color: var(--on-accent); border-radius: var(--r-sm); }
+
+/* header nav: the one blurred surface */
+.top { position: sticky; top: 0; z-index: 10; margin: 0; text-align: start; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(8px); }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; max-width: 1152px; min-height: var(--nav-h); margin: 0 auto; padding: 0 24px; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 700; letter-spacing: .04em; text-decoration: none; }
+.brand img { width: 28px; height: 28px; margin: 0; border: 0; border-radius: 0; }
+.top ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: var(--t-sm); }
+.top li { margin: 0; padding: 0; border: 0; }
+.top ul a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+.top ul a:hover, .top ul a[aria-current="page"] { color: var(--ink); }
+.top .btn { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border-radius: var(--r-sm); background: var(--accent);
+  color: var(--on-accent); font-size: var(--t-sm); font-weight: 600; text-decoration: none; transition: background-color var(--ease); }
+.top .btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+/* narrow: the nav wraps, so it stops being sticky rather than cover the page */
+@media (max-width: 720px) {
+  :root { --nav-h: 0px; }
+  .top { position: static; }
+  .top nav { gap: 0 16px; padding: 8px 16px; min-height: 64px; }
+  .top .btn { margin-inline-start: auto; }
+  /* the links get their own row, scrolling sideways if they don't fit */
+  .top ul { order: 1; width: 100%; flex-wrap: nowrap; gap: 0 16px; margin-inline-start: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .top ul a:focus-visible { outline-offset: -2px; }  /* inside the scrolling row, so it isn't clipped */
+}
+@media print { .top, .skip { display: none; } }
+
+  :root { --tag: #efeeea; }
+  @media (prefers-color-scheme: dark) { :root { --tag: #2c2c30; } }
+  main { max-width: 768px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1 { margin: 0 0 8px; font-size: var(--t-h1); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  h2 { margin: 48px 0 8px; font-size: var(--t-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sub { margin: 0 0 16px; max-width: 64ch; color: var(--muted); }
+  main ul { list-style: none; padding: 0; margin: 0; }
+  main li { padding: 16px 0; border-top: 1px solid var(--border); }
+  main li:last-child { border-bottom: 1px solid var(--border); }
+  .t { font-weight: 600; }
+  .sec { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; margin-inline-end: 8px; }
+  .note { margin-top: 4px; color: var(--muted); font-size: var(--t-sm); }
+  .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 4px; background: var(--tag); color: var(--muted); margin-inline-start: 8px; vertical-align: 2px; }
+  .links { margin-top: 4px; font-size: var(--t-sm); }
+  .links a { font-weight: 600; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--t-sm); }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../../landing/index.html"><img src="../../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="index.html" aria-current="page">Explainers</a></li><li><a href="../../manuals/cookbooks/">Cookbooks</a></li><li><a href="../../manuals/">Manual</a></li><li><a href="../../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../../">Open GUESS</a></nav></header>
+<main id="main">
 <h1>Networks explainers</h1>
 <p class="sub">Small interactive GUESS programs, one per section of Mark Newman's <i>Networks</i> (2nd edition).
 Each one opens in GUESS; its source is under “How this app is built”.</p>
 <div id="list"></div>
 <footer>The plan for each explainer, and the features GUESS still needs, are in <a href="PLAN.md">PLAN.md</a>.
 These are companions to the book, written independently; they don't reproduce its text or figures.</footer>
+</main>
 
 <script>
 // One entry per explainer. status: "planned" (no link yet) or "built".

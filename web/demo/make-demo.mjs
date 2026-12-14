@@ -29,7 +29,6 @@ const scriptPath = resolve(web, opt("script", "demo/script.json"));
 const outDir = resolve(web, opt("out", "demo/out"));
 const cacheDir = join(here, ".cache");
 const PORT = Number(opt("port", "5321"));
-const W = 1600, H = 900;
 const MAX_SECONDS = Number(opt("max-seconds", "300"));
 
 // ---- environment ----------------------------------------------------------------
@@ -43,6 +42,8 @@ function loadEnv() {
 }
 loadEnv();
 const script = JSON.parse(readFileSync(scriptPath, "utf8"));
+// "viewport": [w, h] sets the frame (1600×900 by default)
+const [W, H] = script.viewport ?? [1600, 900];
 const voice = opt("voice", process.env.ELEVENLABS_VOICE || script.voice || "JBFqnCBsd6RMkjVDRZzb");
 const ttsModel = script.ttsModel || "eleven_multilingual_v2";
 mkdirSync(outDir, { recursive: true });
@@ -178,8 +179,15 @@ async function focus(target, max = 1.8) {
     }
     const sel = target === "output" ? ".console-out .cell" : target === "console" ? ".console-in" : target;
     const els = document.querySelectorAll(sel);
-    const r = els[els.length - 1]?.getBoundingClientRect();
+    let r = els[els.length - 1]?.getBoundingClientRect();
     if (!r) throw new Error(`focus: nothing matches ${sel}`);
+    // typing: take in the last result too when it is just above, so the view isn't empty console
+    const cells = document.querySelectorAll(".console-out .cell");
+    const last = target === "console" && cells[cells.length - 1]?.getBoundingClientRect();
+    if (last && last.bottom > r.top - 300 && last.bottom <= r.top) {
+      const top = Math.max(last.top, r.top - 300);
+      r = new DOMRect(r.left, top, r.width, r.bottom - top);
+    }
     // the rect is on screen, so undo the current zoom to get page coordinates
     const [tx0, ty0, s0] = cur;
     const x = (r.left - tx0) / s0, y = (r.top - ty0) / s0, w = r.width / s0, h = r.height / s0;
@@ -280,6 +288,10 @@ async function act(a, next) {
   if (!keep) await focus(null);
   if (a.run !== undefined) return runCode(a.run, a.visible !== false, !!next?.focus || (next?.run !== undefined && next.visible !== false));
   if (a.wait !== undefined) return sleep(a.wait);
+  // start from an empty console: drop the welcome and earlier cells (display only; nothing is undone)
+  // { css: "..." }: extra page styles for this recording, e.g. hiding hover buttons that cover the code
+  if (a.css) return page.addStyleTag({ content: a.css });
+  if (a.clearConsole) return page.evaluate(() => document.querySelector(".console-out")?.replaceChildren());
   if (a.caption !== undefined) return page.evaluate((t) => {
     const c = document.getElementById("demo-caption");
     c.textContent = t;
@@ -382,6 +394,8 @@ async function record(scenes) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, recordVideo: { dir: tmp, size: { width: W, height: H } }, colorScheme: script.theme === "dark" ? "dark" : "light" });
   await ctx.addInitScript(() => { try { localStorage.setItem("guess.theme", "auto"); } catch {} });
   await ctx.addInitScript(OVERLAY);
+  // "storage": app settings to start with, e.g. { "guess.codeSize": "18", "guess.consoleWidth": "500" }
+  if (script.storage) await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, script.storage);
   page = await ctx.newPage();
   const t0 = Date.now();
   // warm up first: Vite may reload the page once after pre-bundling dependencies

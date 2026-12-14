@@ -148,15 +148,17 @@ export class Console {
     this.findBar.append(this.findInput, this.findCount, findClose);
     this.findBar.hidden = true;
     root.append(this.findBar);
-    let lig = true, font = "";
+    let lig = true, font = "", size = 0;
     try {
       lig = localStorage.getItem("guess.ligatures") !== "0";
       font = localStorage.getItem("guess.codeFont") ?? "";
+      size = Number(localStorage.getItem("guess.codeSize")) || 0;
     } catch {
       /* no storage: the defaults */
     }
     document.body.classList.toggle("ligatures", lig);
     applyCodeFont(font);
+    if (size) document.body.style.setProperty("--code-size", `${size}px`);
     this.inputBox = el("div", "console-in");
     const gutter = el("div", "cell-gutter");
     gutter.textContent = "▶";
@@ -932,6 +934,20 @@ export class Console {
     applyCodeFont(font);
     try {
       localStorage.setItem("guess.codeFont", font);
+    } catch {
+      /* private mode: just this session */
+    }
+  }
+
+  /** The console's text size in px (12.5 by default). */
+  get codeSize(): number {
+    return parseFloat(document.body.style.getPropertyValue("--code-size")) || 12.5;
+  }
+
+  setCodeSize(px: number) {
+    document.body.style.setProperty("--code-size", `${px}px`);
+    try {
+      localStorage.setItem("guess.codeSize", String(px));
     } catch {
       /* private mode: just this session */
     }

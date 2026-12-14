@@ -27,7 +27,7 @@ ROOT = BOOKS.parent
 OUT = BOOKS / "build"
 MANUAL_TOOLS = ROOT / "docs" / "manual" / "tools"
 sys.path.insert(0, str(ROOT / "docs" / "manual"))
-from build import font_args  # noqa: E402  (the manual's font picker)
+from build import CHROME_CSS, INDEX_CSS, font_args, nav, nav_file  # noqa: E402  (the manual's font picker and page chrome)
 sys.path.insert(0, str(HERE))
 
 VOLUMES = ["core", "sna", "biology", "text", "infrastructure", "software", "investigations", "ecology", "epidemiology", "sports", "brain", "archaeology"]   # reading order
@@ -52,14 +52,17 @@ def meta(vol):
 COMMON = ["--from", "markdown+raw_tex", "--toc", "--toc-depth=2", "--syntax-highlighting=tango",
           "--number-sections"]
 FORMATS = {
-    "html": ["--standalone", "--embed-resources", "--css", str(MANUAL_TOOLS / "manual.css"),
-             "--css", str(HERE / "cookbook.css"),
-             "--include-after-body", str(MANUAL_TOOLS / "copy-code.html")],
+    "html": ["--standalone", "--embed-resources", "--css", str(MANUAL_TOOLS / "chrome.css"),
+             "--css", str(MANUAL_TOOLS / "manual.css"), "--css", str(HERE / "cookbook.css"),
+             "--include-before-body", nav_file("../../", "cookbooks"),
+             "--include-after-body", str(MANUAL_TOOLS / "copy-code.html"),
+             "--include-after-body", str(MANUAL_TOOLS / "toc.html")],
     "pdf": ["--pdf-engine=xelatex", "-V", "geometry:margin=1in", "-V", "fontsize=11pt",
             "-V", "colorlinks=true", "-V", "linkcolor=[HTML]{1F4E8C}", "-V", "urlcolor=[HTML]{1F4E8C}",
             "-V", "documentclass=article", "-V", "papersize=letter",
             "--include-in-header", str(MANUAL_TOOLS / "header.tex")],
-    "epub": ["--css", str(MANUAL_TOOLS / "manual.css"), "--css", str(HERE / "cookbook.css"),
+    "epub": ["--css", str(MANUAL_TOOLS / "chrome.css"), "--css", str(MANUAL_TOOLS / "manual.css"),
+             "--css", str(HERE / "cookbook.css"),
              "--split-level=1"],
 }
 
@@ -135,27 +138,15 @@ def write_index():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUESS cookbooks</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <style>
-  :root {{ --text: #1d1f23; --muted: #5b616b; --bg: #fff; --border: #dfe2e6; --link: #1f4e8c; color-scheme: light dark; }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{ --text: #e4e6ea; --muted: #a0a6b0; --bg: #17181b; --border: #3a3d44; --link: #8ab4f8; }}
-  }}
-  body {{ margin: 0 auto; max-width: 42rem; padding: 3rem 16px; background: var(--bg); color: var(--text);
-         font: 17px/1.55 "Avenir Next", "Helvetica Neue", system-ui, sans-serif; }}
-  h1 {{ font-size: 2.2rem; margin: 0; }}
-  .sub {{ color: var(--muted); margin: .2rem 0 2rem; }}
-  ul {{ list-style: none; padding: 0; }}
-  li {{ padding: .9rem 0; border-top: 1px solid var(--border); }}
-  li:last-child {{ border-bottom: 1px solid var(--border); }}
-  .t {{ font-weight: 600; font-size: 1.15rem; }}
-  .note {{ color: var(--muted); font-size: .95rem; }}
-  a {{ color: var(--link); font-weight: 600; }}
-  .data {{ font-size: .85rem; color: var(--muted); margin-top: .25rem; }}
-  .data a {{ font-weight: 400; }}
-  footer {{ color: var(--muted); font-size: .85rem; margin-top: 2rem; }}
+{CHROME_CSS}
+{INDEX_CSS}
 </style>
 </head>
 <body>
+{nav("../../", "cookbooks")}
+<main id="main">
 <h1>GUESS cookbooks</h1>
 <p class="sub">Short, runnable recipes for network analysis in GUESS, one book per field.
 Start with the Kitchen; the field books build on it.</p>
@@ -165,6 +156,7 @@ Start with the Kitchen; the field books build on it.</p>
 <footer>Built {datetime.date.today().isoformat()}. Every code sample in these books is run by the build.
 In GUESS the data files are already available: open them by name. Sources and licences: <a href="data/README.md">datasets README</a>.
 On the GUESS site, <a href="../">the manual</a> is one level up.</footer>
+</main>
 </body>
 </html>
 """)

@@ -143,7 +143,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 }
 .console {
   display: flex; flex-direction: column; background: var(--console-bg);
-  font-family: var(--mono); font-size: 12.5px; line-height: 1.45;
+  font-family: var(--mono); font-size: var(--code-size, 12.5px); line-height: 1.45;
 }
 .console-out { flex: 1; overflow: auto; padding: 6px 0 10px; white-space: pre-wrap; word-break: break-word; }
 

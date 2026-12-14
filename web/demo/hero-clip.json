@@ -1,0 +1,43 @@
+{
+  "title": "GUESS landing page hero clip (silent: record with --dry-run)",
+  "output": "hero.mp4",
+  "theme": "dark",
+  "viewport": [1280, 720],
+  "zoomTyping": false,
+  "storage": { "guess.codeSize": "22", "guess.consoleWidth": "560", "guess.tips": "[\"box\",\"ring\",\"scatter\"]" },
+  "setup": [{ "run": "g.edges.color = gray.alpha(80); g.nodes.size = 12", "visible": false }, { "clearConsole": true }, { "css": ".cell-actions { display: none !important; }" }],
+  "scenes": [
+    {
+      "id": "palette",
+      "narration": "",
+      "pause": 0,
+      "actions": [
+        { "wait": 500 },
+        { "run": "colorize(betweenness, palette=\"viridis\")" },
+        { "wait": 1400 },
+        { "click": ".console-out .cell.live .live-val:has-text(\"viridis\")" },
+        { "wait": 900 },
+        { "click": ".live-pop [role=option]:has-text(\"cool\")" },
+        { "wait": 1800 },
+        { "key": "Escape" }
+      ]
+    },
+    {
+      "id": "filter",
+      "narration": "",
+      "pause": 0,
+      "actions": [
+        { "run": "showOnly(degree > 3)" },
+        { "wait": 1400 },
+        { "click": ".console-out .cell.live .live-val >> text=\"3\"" },
+        { "wait": 700 },
+        { "slide": [".live-pop input[type=range]", 0.45], "ms": 2600 },
+        { "wait": 1000 },
+        { "slide": [".live-pop input[type=range]", 0.05], "ms": 2200 },
+        { "wait": 1200 },
+        { "key": "Escape" },
+        { "wait": 600 }
+      ]
+    }
+  ]
+}

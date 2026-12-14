@@ -21,7 +21,7 @@ for (const name of NAMES) {
 
 test("the explainers index links every built explainer", async ({ page }) => {
   await page.goto("/explainers/networks/index.html");
-  const links = page.locator("a", { hasText: "Open" });
+  const links = page.locator("#list a", { hasText: "Open" });  // #list: not the nav's "Open GUESS"
   await expect(links).toHaveCount(NAMES.length);
   const href = await links.first().getAttribute("href");
   expect(href).toContain("?app=explainers/networks/");

@@ -1,0 +1,59 @@
+/* The landing page's look (web/public/landing/index.html, docs/LANDING_DESIGN.md) for the
+   manual, the cookbooks and their index pages: tokens, base rules and the header nav.
+   Light first so EPUB readers that ignore media queries get a light page. */
+:root {
+  color-scheme: light;
+  --canvas: #fbfbfa; --surface: #ffffff; --border: #dddcd7; --ink: #1f1f1d; --muted: #6d6c66;
+  --accent: #d4004f; --on-accent: #ffffff; --link: #1d4ed8;
+  --tok-keyword: #a626a4; --tok-string: #2e7d32; --tok-number: #b35c00;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-sm: 14px; --t-body: 17px; --t-lede: 20px; --t-h3: 24px; --t-h2: 32px; --t-h1: 52px;
+  --r-sm: 6px; --r-md: 10px;
+  --ease: 150ms ease-out;
+  --nav-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #18181a; --surface: #212124; --border: #38383d; --ink: #e6e5e1; --muted: #9a9993;
+    --accent: #ff4f8b; --on-accent: #18181a; --link: #7aa7ff;
+    --tok-keyword: #d68bd4; --tok-string: #8fcf86; --tok-number: #f0a35e;
+  }
+}
+@media (max-width: 720px) { :root { --t-h1: 36px; --t-h2: 24px; --t-lede: 17px; } }
+@media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
+
+* { box-sizing: border-box; }
+html { background: var(--canvas); }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 var(--t-body)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-underline-offset: 3px; transition: color var(--ease); }
+code, pre { font-family: var(--mono); font-size: var(--t-sm); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.skip { position: absolute; inset-inline-start: -9999px; }
+.skip:focus { inset-inline-start: 16px; top: 16px; z-index: 20; padding: 8px 12px; background: var(--accent); color: var(--on-accent); border-radius: var(--r-sm); }
+
+/* header nav: the one blurred surface */
+.top { position: sticky; top: 0; z-index: 10; margin: 0; text-align: start; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(8px); }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; max-width: 1152px; min-height: var(--nav-h); margin: 0 auto; padding: 0 24px; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 700; letter-spacing: .04em; text-decoration: none; }
+.brand img { width: 28px; height: 28px; margin: 0; border: 0; border-radius: 0; }
+.top ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: var(--t-sm); }
+.top li { margin: 0; padding: 0; border: 0; }
+.top ul a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+.top ul a:hover, .top ul a[aria-current="page"] { color: var(--ink); }
+.top .btn { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border-radius: var(--r-sm); background: var(--accent);
+  color: var(--on-accent); font-size: var(--t-sm); font-weight: 600; text-decoration: none; transition: background-color var(--ease); }
+.top .btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+/* narrow: the nav wraps, so it stops being sticky rather than cover the page */
+@media (max-width: 720px) {
+  :root { --nav-h: 0px; }
+  .top { position: static; }
+  .top nav { gap: 0 16px; padding: 8px 16px; min-height: 64px; }
+  .top .btn { margin-inline-start: auto; }
+  /* the links get their own row, scrolling sideways if they don't fit */
+  .top ul { order: 1; width: 100%; flex-wrap: nowrap; gap: 0 16px; margin-inline-start: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .top ul a:focus-visible { outline-offset: -2px; }  /* inside the scrolling row, so it isn't clipped */
+}
+@media print { .top, .skip { display: none; } }

@@ -2583,3 +2583,16 @@ test("after changing a value in place, new cells scroll into view again", async 
   const out = page.locator(".console-out");
   await expect.poll(() => out.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop)).toBeLessThan(2);
 });
+
+test("settings change the console text size, and it is kept", async ({ page }) => {
+  await boot(page);
+  await menu(page, "Edit", "Settings…");
+  const dlg = page.locator(".settings-dialog");
+  await dlg.locator(".settings-row", { hasText: "Text size" }).locator("select").selectOption("18");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  const size = () => page.locator(".console").evaluate((e) => getComputedStyle(e).fontSize);
+  expect(await size()).toBe("18px");
+  await page.reload();
+  await expect(page.locator(".console-out")).toContainText(/loaded/, { timeout: 90_000 });
+  expect(await size()).toBe("18px");
+});

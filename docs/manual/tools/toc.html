@@ -1,0 +1,31 @@
+<!-- marks the table-of-contents entry of the section being read (HTML manual and cookbooks) -->
+<script>
+(() => {
+  const toc = document.getElementById("TOC");
+  if (!toc) return;
+  const links = [...toc.querySelectorAll('a[href^="#"]')];
+  const heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  let current;
+  const update = () => {
+    // the last heading above the top third of the window is the section being read
+    let i = heads.findIndex((h) => h && h.getBoundingClientRect().top > innerHeight / 3);
+    i = i === -1 ? heads.length - 1 : i - 1;
+    const link = links[i];
+    if (link === current) return;
+    current?.removeAttribute("aria-current");
+    current = link;
+    if (!link) return;
+    link.setAttribute("aria-current", "location");
+    if (toc.scrollHeight > toc.clientHeight) {  // only when the TOC is a scrolling sidebar
+      const r = link.getBoundingClientRect(), t = toc.getBoundingClientRect();
+      if (r.top < t.top || r.bottom > t.bottom) toc.scrollTop += r.top - t.top - t.height / 3;
+    }
+  };
+  // a scroll listener, not an IntersectionObserver: a jump into the middle of a long section crosses no heading
+  let queued = false;
+  addEventListener("scroll", () => {
+    if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); }
+  }, { passive: true });
+  update();
+})();
+</script>
