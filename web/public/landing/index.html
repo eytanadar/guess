@@ -93,11 +93,37 @@
   .cell .out .n { color: var(--muted); }
   .cell img { border-top: 1px solid var(--border); }
   .cell img.bare { border-top: 0; }
+  /* hero gallery: a scroll-snap track, no autoplay */
+  .gallery .track { display: flex; margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory;
+    scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .gallery .track::-webkit-scrollbar { display: none; }
+  .gallery .track:focus-visible { outline-offset: -2px; }
+  .gallery .slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
+  .gallery .slide .in { flex: 1 0 auto; align-content: start; }
+  .gallery .note { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); font-size: var(--t-sm); color: var(--muted); }
+  .gallery .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px; border-top: 1px solid var(--border); }
+  .gallery button { min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm); background: none;
+    color: var(--muted); font: 600 var(--t-sm) var(--sans); cursor: pointer; transition: color var(--ease), border-color var(--ease); }
+  .gallery button:hover { color: var(--ink); }
+  .gallery .tab[aria-current="true"] { color: var(--ink); border-color: var(--border); }
+  .gallery .step { width: 44px; padding: 0; }
+  .gallery .step::before { content: ""; display: inline-block; width: 8px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; }
+  .gallery .prev::before { transform: rotate(135deg); margin-inline-start: 4px; }
+  .gallery .next { margin-inline-start: auto; }
+  .gallery .next::before { transform: rotate(-45deg); margin-inline-end: 4px; }
+  :dir(rtl) .gallery .step::before { scale: -1 1; }
+  @media (prefers-reduced-motion: reduce) { .gallery .track { scroll-behavior: auto; } }
   .k { color: var(--tok-keyword); } .s { color: var(--tok-string); } .m { color: var(--tok-number); }
 
   /* features: prose beside a cell, alternating */
   section { padding: 96px 0 0; }
   section.tight { padding-top: 64px; }
+  .layouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; margin-top: 16px; }
+  .layouts figure { margin: 0; }
+  .layouts img { border: 1px solid var(--border); border-radius: var(--r-md); }
+  .layouts figcaption { display: grid; gap: 4px; padding-top: 8px; font-size: var(--t-sm); color: var(--muted); }
+  .layouts figcaption code { color: var(--ink); overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .layouts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   h2 { margin: 0 0 16px; font-size: var(--t-h2); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
   h3 { margin: 0 0 8px; font-size: var(--t-h3); line-height: 1.25; font-weight: 600; }
   .intro { max-width: 64ch; margin: 0 0 48px; color: var(--muted); }
@@ -186,12 +212,54 @@
       </div>
       <p class="facts"><span><b>740+</b> commands</span><span><b>108</b> explainers</span><span><b>13</b> cookbooks</span><span>Source on <a href="https://github.com/eytanadar/guess">GitHub</a></span></p>
     </div>
-    <figure class="cell">
-      <div class="in"><span class="n">[1]</span><pre>makeFromGDF(<span class="s">"sample.gdf"</span>)
+    <section class="cell gallery" aria-roledescription="carousel" aria-label="Examples: a few lines of Gython and what they draw">
+      <ul class="track" tabindex="0" aria-label="Examples; use the arrow keys to move between them">
+        <li class="slide" id="ex-departments" role="group" aria-roledescription="slide" aria-label="1 of 4: Departments">
+          <div class="in"><span class="n">[1]</span><pre>makeFromGDF(<span class="s">"sample.gdf"</span>)
 colorize(dept)</pre></div>
-      <div class="out"><span class="n">↳</span><span>loaded 402 nodes, 725 edges from sample.gdf (GDF)</span></div>
-      <img src="img/hero.webp" width="1400" height="875" alt="GUESS in a browser: a 402-node network coloured by department, beside the Gython console">
-    </figure>
+          <div class="out"><span class="n">↳</span><span>loaded 402 nodes, 725 edges from sample.gdf (GDF)</span></div>
+          <img src="img/hero.webp" width="1400" height="875" alt="GUESS in a browser: a 402-node network coloured by department, beside the Gython console">
+          <p class="note">One line colours all 402 people by department.</p>
+        </li>
+        <li class="slide" id="ex-brokers" role="group" aria-roledescription="slide" aria-label="2 of 4: Brokers">
+          <div class="in"><span class="n">[2]</span><pre>makeSample(<span class="s">"florentine"</span>)
+resize(betweenness)
+colorBy(betweenness, palette=<span class="s">"viridis"</span>)
+labelBy(name)</pre></div>
+          <div class="out"><span class="n">↳</span><span>loaded sample 'florentine': 15 nodes, 20 edges</span></div>
+          <img src="img/g-florentine.webp" width="1400" height="875" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
+          <p class="note">Size and colour show betweenness: the Medici sit on more paths between the other families than anyone else.</p>
+        </li>
+        <li class="slide" id="ex-split" role="group" aria-roledescription="slide" aria-label="3 of 4: A club splits">
+          <div class="in"><span class="n">[3]</span><pre>makeSample(<span class="s">"karate"</span>)
+louvainClusters();
+colorize(louvain_class)
+curvedEdges()
+encircleBy(club, <span class="s">"hull"</span>);</pre></div>
+          <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
+          <div class="out"><span class="n"></span><span>modularity 0.4439: 4 communities</span></div>
+          <img src="img/g-karate.webp" width="1400" height="875" loading="lazy" alt="Zachary's karate club coloured by four Louvain communities, inside two outlines for the club's real factions">
+          <p class="note">Colour is what Louvain found. The two outlines are the factions the club really split into.</p>
+        </li>
+        <li class="slide" id="ex-distance" role="group" aria-roledescription="slide" aria-label="4 of 4: Distance">
+          <div class="in"><span class="n">[4]</span><pre>makeSample(<span class="s">"lesmis"</span>)
+heatMap(g.nodes[<span class="s">"Valjean"</span>]);
+curvedEdges()
+highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">true</span></pre></div>
+          <div class="out"><span class="n">↳</span><span>loaded sample 'lesmis': 77 nodes, 254 edges</span></div>
+          <img src="img/g-lesmis.webp" width="1400" height="875" loading="lazy" alt="The Les Misérables network coloured by distance from Valjean, with five characters labelled">
+          <p class="note">Colour is the number of steps from Valjean. The five characters with the highest betweenness are labelled.</p>
+        </li>
+      </ul>
+      <div class="controls">
+        <button type="button" class="step prev" aria-label="Previous example"></button>
+        <button type="button" class="tab" aria-current="true">Departments</button>
+        <button type="button" class="tab">Brokers</button>
+        <button type="button" class="tab">A club splits</button>
+        <button type="button" class="tab">Distance</button>
+        <button type="button" class="step next" aria-label="Next example"></button>
+      </div>
+    </section>
   </div>
 
   <section id="features" class="tight" aria-labelledby="h-language">
@@ -260,6 +328,63 @@ compareClusters([louvain_class, cw_class, dept], map=<span class="k">false</span
     </div>
   </section>
 
+  <section id="layouts" aria-labelledby="h-layouts">
+    <h2 id="h-layouts">More than 60 layouts</h2>
+    <p class="intro">Force-directed, circular, radial, layered, hive, matrix-like, geographic and more, each one command. Here
+      is the same network, Les Misérables coloured by community, under eight of them.</p>
+    <div class="cell setup"><div class="in"><span class="n">[10]</span><pre>makeSample(<span class="s">"lesmis"</span>)
+louvainClusters();
+colorize(louvain_class)</pre></div></div>
+    <div class="layouts">
+      <figure>
+        <img src="img/l-fr.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with fr layout: force-directed (Fruchterman–Reingold)">
+        <figcaption><code>frLayout()</code><span>force-directed (Fruchterman–Reingold)</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-kk.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with kk layout: spring distances match path lengths (Kamada–Kawai)">
+        <figcaption><code>kkLayout()</code><span>spring distances match path lengths (Kamada–Kawai)</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-pack.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with pack layout: one packed circle per community">
+        <figcaption><code>circlePackLayout(louvain_class)</code><span>one packed circle per community</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-circle.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with circle layout: communities around a circle, with curved edges">
+        <figcaption><code>circleLayout(louvain_class)<br>curvedEdges()</code><span>communities around a circle, with curved edges</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-radial.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with radial layout: rings by distance from Valjean">
+        <figcaption><code>radialLayout(g.nodes[<span class="s">"Valjean"</span>])</code><span>rings by distance from Valjean</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-concentric.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with concentric layout: rings by degree, hubs in the middle">
+        <figcaption><code>concentricLayout(degree)</code><span>rings by degree, hubs in the middle</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-chord.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with chord layout: communities around a circle, edges bundled">
+        <figcaption><code>chordLayout(louvain_class)</code><span>communities around a circle, edges bundled</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/l-hive.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with hive layout: one axis per community, placed by degree">
+        <figcaption><code>hiveLayout(louvain_class, degree)</code><span>one axis per community, placed by degree</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="analysis" aria-labelledby="h-analysis">
+    <h2 id="h-analysis">Analysis beyond the picture</h2>
+    <p class="intro">The same console fits models, runs simulations and tracks networks over time. Results come back as
+      fields and charts, so you can colour, query or plot them on the next line.</p>
+    <ul class="facts-list">
+      <li><h3>Dynamic networks</h3><p>Save states of a network over time, then animate between them with <code>morph</code>, line them up with <code>stateGallery</code>, follow communities with <code>trackCommunities</code>, count <code>temporalMotifs</code> and find <code>changePoints</code>.</p></li>
+      <li><h3>Statistical models</h3><p>Fit exponential random graph models with <code>ergm</code> and their temporal form with <code>tergm</code>, check the fit with <code>ergmGOF</code>, and simulate from it. Also stochastic block models (<code>sbmClusters</code>), MR-QAP regression (<code>qapRegression</code>) and power-law fits (<code>fitPowerLaw</code>).</p></li>
+      <li><h3>Spreading</h3><p><code>spread([v1, v2], model="SIR")</code> runs an outbreak one step at a time on the graph. <code>fitEpidemic</code> fits a compartmental model to a case curve, and <code>percolation</code> and <code>bootstrapPercolation</code> model other kinds of spread.</p></li>
+      <li><h3>Robustness</h3><p><code>bestAttack()</code> ranks strategies for removing nodes by how fast they break the network, and <code>overloadCascade</code> runs the Motter–Lai model of power-grid blackouts.</p></li>
+      <li><h3>Random graphs</h3><p>Generate Erdős–Rényi, Barabási–Albert, small-world, geometric, regular and planar graphs to compare against your own, or <code>rewire</code> yours and keep its degrees.</p></li>
+      <li><h3>Communities and links</h3><p>More than 30 community methods, <code>bestClusters</code> to rank them, <code>compareClusters</code> to see where they agree, <code>motifCensus</code> for small patterns, and <code>predictLinks</code> for ties that are likely but missing.</p></li>
+    </ul>
+  </section>
+
   <section id="learn" aria-labelledby="h-learn">
     <div class="feature first">
       <div class="text">
@@ -319,6 +444,32 @@ compareClusters([louvain_class, cw_class, dept], map=<span class="k">false</span
   </div>
 </footer>
 <script>
+  // gallery: tabs, arrows and arrow keys move the snap track; the tab for the slide in view is marked current
+  const track = document.querySelector(".gallery .track");
+  const slides = [...track.children];
+  const tabs = [...document.querySelectorAll(".gallery .tab")];
+  let current = 0;
+  const go = (i) => {
+    current = (i + slides.length) % slides.length;
+    track.scrollTo({ left: slides[current].offsetLeft - slides[0].offsetLeft });
+  };
+  tabs.forEach((t, i) => t.addEventListener("click", () => go(i)));
+  document.querySelector(".gallery .prev").addEventListener("click", () => go(current - 1));
+  document.querySelector(".gallery .next").addEventListener("click", () => go(current + 1));
+  track.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const forward = (e.key === "ArrowRight") !== (getComputedStyle(track).direction === "rtl");
+    go(current + (forward ? 1 : -1));
+  });
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) if (en.isIntersecting) {
+      current = slides.indexOf(en.target);
+      tabs.forEach((t, i) => t.setAttribute("aria-current", String(i === current)));
+    }
+  }, { root: track, threshold: 0.6 });
+  slides.forEach((sl) => io.observe(sl));
+
   // details opens and closes itself; this only adds close-on-outside-click and Esc
   const menu = document.querySelector(".menu");
   addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });

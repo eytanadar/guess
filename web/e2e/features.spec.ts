@@ -173,7 +173,7 @@ test("box and lasso selection, group drag, select()", async ({ page }) => {
   await run(page, "print(len(sel))");
   await expect(page.locator(".cell").last()).toContainText("402");
   // Esc clears
-  await page.locator(".toolbar .brand").click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Escape");
   await expect(status).not.toContainText("selected");
   // alt-drag lasso around the left half
@@ -296,7 +296,7 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   // a failed command comes back to the working cell, to fix in place
   await expect(page.locator(input)).toContainText("colorize(dpet)");
   // palette: search a value and select it
-  await page.locator(".toolbar .brand").click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("dept == dept3");
   await expect(page.locator(".palette-item.active")).toContainText("dept == dept3");

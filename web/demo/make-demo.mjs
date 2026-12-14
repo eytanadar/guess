@@ -81,7 +81,10 @@ async function speak(text, prev, next, key) {
 
 async function narrate(written) {
   const text = spoken(written);
-  if (dryRun) return { file: null, dur: Math.max(1.5, text.split(/\s+/).length / 2.6) };
+  if (dryRun) {
+    const lens = sentences(text).map((t) => t.split(/\s+/).length / 2.6);
+    return { file: null, dur: Math.max(1.5, lens.reduce((a, b) => a + b, 0)), starts: startsOf(lens) };
+  }
   const key = process.env.ELEVENLABS_API || process.env.ELEVENLABS_API_KEY;
   if (!key) throw new Error("ELEVENLABS_API is not set (repo .env)");
   const parts = sentences(text);
@@ -94,8 +97,11 @@ async function narrate(written) {
     const filter = `${pads.join(";")};${files.map((_, i) => `[a${i}]`).join("")}concat=n=${files.length}:v=0:a=1[out]`;
     execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...files.flatMap((f) => ["-i", f]), "-filter_complex", filter, "-map", "[out]", file]);
   }
-  return { file, dur: seconds(file) };
+  return { file, dur: seconds(file), starts: startsOf(files.map(seconds)) };
 }
+
+// when each sentence begins within the scene audio (clips joined with GAP between them)
+const startsOf = (lens) => lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b + GAP, 0));
 
 // ---- 2. the app ----------------------------------------------------------------------
 async function startServer() {
@@ -121,18 +127,18 @@ const OVERLAY = `
     const c = document.createElement("div");
     c.id = "demo-cursor";
     c.style.cssText = "position:fixed;z-index:99999;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(255,31,107,.25);border:2px solid #ff1f6b;pointer-events:none;transition:transform .12s;left:-50px;top:-50px";
-    document.body.append(c);
+    document.documentElement.append(c);
     addEventListener("mousemove", (e) => { c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px"; }, true);
     addEventListener("mousedown", () => (c.style.transform = "scale(.7)"), true);
     addEventListener("mouseup", () => (c.style.transform = ""), true);
     const cap = document.createElement("div");
     cap.id = "demo-caption";
     cap.style.cssText = "position:fixed;z-index:99998;left:50%;bottom:28px;transform:translateX(-50%);max-width:70%;padding:8px 16px;border-radius:8px;background:rgba(20,20,22,.82);color:#fff;font:600 18px system-ui,sans-serif;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center";
-    document.body.append(cap);
+    document.documentElement.append(cap);
     const title = document.createElement("div");
     title.id = "demo-title";
     title.style.cssText = "position:fixed;inset:0;z-index:99997;display:flex;flex-direction:column;align-items:center;justify-content:center;"+(matchMedia("(prefers-color-scheme: dark)").matches?"background:rgba(24,24,26,.95);color:#ecebe6;":"background:rgba(250,250,248,.94);color:#1f1f1d;")+"font:700 54px system-ui,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .6s;pointer-events:none";
-    document.body.append(title);
+    document.documentElement.append(title);
   };
   if (document.body) add(); else addEventListener("DOMContentLoaded", add);
 })();`;
@@ -150,6 +156,41 @@ async function moveTo(x, y, ms = 450) {
     await sleep(ms / steps);
   }
   mouse = [x, y];
+}
+
+/** Zoom the page smoothly onto an element (a CSS selector; "output" = the last cell,
+ *  "console" = the input), or back out with null. The overlays sit outside <body>,
+ *  so the cursor and captions are not scaled. */
+let zoomed = false;
+async function focus(target, max = 1.8) {
+  if (!target && !zoomed) return;
+  await page.evaluate(([target, max]) => {
+    const b = document.body, W = innerWidth, H = innerHeight;
+    const cur = JSON.parse(b.dataset.zoom || "[0,0,1]");
+    b.style.transformOrigin = "0 0";
+    b.style.transition = "transform .7s cubic-bezier(.4,0,.2,1)";
+    if (!target) {
+      b.style.transform = "translate(0px, 0px) scale(1)";
+      delete b.dataset.zoom;
+      // drop the transform once settled: it would make fixed-position popups relative to body
+      setTimeout(() => { if (!b.dataset.zoom) b.style.transform = ""; }, 750);
+      return;
+    }
+    const sel = target === "output" ? ".console-out .cell" : target === "console" ? ".console-in" : target;
+    const els = document.querySelectorAll(sel);
+    const r = els[els.length - 1]?.getBoundingClientRect();
+    if (!r) throw new Error(`focus: nothing matches ${sel}`);
+    // the rect is on screen, so undo the current zoom to get page coordinates
+    const [tx0, ty0, s0] = cur;
+    const x = (r.left - tx0) / s0, y = (r.top - ty0) / s0, w = r.width / s0, h = r.height / s0;
+    const s = Math.max(1, Math.min(max, (0.9 * W) / w, (0.9 * H) / h));
+    const clamp = (v, lo) => Math.min(0, Math.max(lo, v));
+    const tx = clamp(W / 2 - s * (x + w / 2), W - s * W), ty = clamp(H / 2 - s * (y + h / 2), H - s * H);
+    b.dataset.zoom = JSON.stringify([tx, ty, s]);
+    b.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+  }, [target, max]);
+  zoomed = !!target;
+  await sleep(750);
 }
 
 async function moveToEl(locator) {
@@ -192,17 +233,22 @@ const otherGroupXY = (name) => page.evaluate((name) => {
   return [c.left + c.width / 2 + (cx - v[0]) * v[2], c.top + c.height / 2 + (cy - v[1]) * v[2]];
 }, name);
 
-async function runCode(code, visible = true) {
+async function runCode(code, visible = true, stayZoomed = false) {
   const cells = page.locator(".cell");
   const before = await cells.count();
   const editor = page.locator(".console-in .cm-content");
+  const typed = visible && !code.includes("\n") && code.length < 90;
+  // zoom onto the console while code is typed, and back out on Shift+Enter to show what it did
+  const zoom = typed && script.zoomTyping !== false;
+  if (zoom) await focus("console");
   await clickEl(editor);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");
-  if (visible && !code.includes("\n") && code.length < 90) await page.keyboard.type(code, { delay: 28 });
+  if (typed) await page.keyboard.type(code, { delay: 28 });
   else await editor.fill(code);
   await sleep(250);
   await page.keyboard.press("Shift+Enter");
+  if (zoom && !stayZoomed) focus(null);
   await cells.nth(before).waitFor();
   await page.waitForFunction((n) => !document.querySelectorAll(".cell")[n]?.classList.contains("running"), before, { timeout: 120000 });
 }
@@ -217,9 +263,22 @@ async function drag(from, to, { alt = false, ms = 1100 } = {}) {
   if (alt) await page.keyboard.up("Alt");
 }
 
+const inView = (a) => (a.hoverOutput !== undefined
+  ? page.locator(".cell .obj, .cell .grp", { hasText: a.hoverOutput }).last()
+  : page.locator(a.hoverText[0], { hasText: a.hoverText[1] }).last()
+).evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+}).catch(() => false);
+
 /** The action vocabulary script.json uses (see demo/README.md). */
-async function act(a) {
-  if (a.run !== undefined) return runCode(a.run, a.visible !== false);
+async function act(a, next) {
+  if (a.focus !== undefined) return focus(a.focus, a.scale);
+  // stay zoomed straight into the next typed line, or to point at console text that is in view
+  const keep = ["run", "wait", "caption", "title", "typeKeys", "key"].some((k) => a[k] !== undefined)
+    || ((a.hoverOutput !== undefined || a.hoverText !== undefined) && await inView(a));
+  if (!keep) await focus(null);
+  if (a.run !== undefined) return runCode(a.run, a.visible !== false, !!next?.focus || (next?.run !== undefined && next.visible !== false));
   if (a.wait !== undefined) return sleep(a.wait);
   if (a.caption !== undefined) return page.evaluate((t) => {
     const c = document.getElementById("demo-caption");
@@ -338,9 +397,18 @@ async function record(scenes) {
     const start = (Date.now() - t0) / 1000;
     const minEnd = Date.now() + sc.audio.dur * 1000 + (sc.pause ?? 600);
     console.log(`  scene ${sc.id} (${sc.audio.dur.toFixed(1)}s)`);
-    for (const a of sc.actions ?? []) {
+    const sceneT0 = Date.now(), acts = sc.actions ?? [];
+    for (const [i, a] of acts.entries()) {
+      // { at: n }: wait for sentence n (from 1) of the narration, so the screen keeps pace with the voice
+      if (a.at !== undefined) {
+        const t = sc.audio.starts?.[a.at - 1];
+        if (t === undefined) throw new Error(`scene ${sc.id}: no sentence ${a.at}`);
+        const left = sceneT0 + t * 1000 - Date.now();
+        if (left > 0) await sleep(left);
+        continue;
+      }
       try {
-        await act(a);
+        await act(a, acts[i + 1]);
       } catch (e) {
         const shot = join(outDir, `failed-${sc.id}.png`);
         await page.screenshot({ path: shot });
@@ -349,6 +417,7 @@ async function record(scenes) {
     }
     const left = minEnd - Date.now();
     if (left > 0) await sleep(left);
+    await focus(null);
     times.push({ id: sc.id, start, end: (Date.now() - t0) / 1000 });
   }
   await sleep(1200);
