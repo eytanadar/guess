@@ -97,7 +97,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--rule)
 <main>
   <header>
     <span class="eyebrow">GUESS · the Graph Exploration System</span>
-    <h1>Sixteen tasks in GUESS and five other tools</h1>
+    <h1>Twenty tasks in GUESS and five other tools</h1>
     <p class="lede">networkx, igraph and R’s tidygraph are libraries: you compute, then draw a picture. Cypher and Gremlin
       are query languages for graph databases: they find and compute, and leave the drawing to a separate viewer. GUESS is a
       live view with a small language on top. A query is a set, setting a field on a set sets it on every member, and the
@@ -543,6 +543,121 @@ ig.plot(comms, layout=layout, mark_groups=True)`,
 colorize(louvain_class)
 encircleBy(louvain_class, "hull")`,
   note: "igraph draws the outlines itself, and ggforce adds them to a ggplot (ellipses here; geom_mark_hull draws hulls if the concaveman package is installed). With networkx you build them with SciPy. TinkerPop has no Louvain, so Gremlin uses its own peer-pressure clustering." },
+
+{ id: "best-clusters", title: "Which community method?",
+  shows: "bestClusters() runs several clustering methods, ranks them in a table and copies the winner into best_class.",
+  nx: `found = {"louvain": nx.community.louvain_communities(G, seed=0),
+         "greedy": nx.community.greedy_modularity_communities(G),
+         "label propagation": list(nx.community.label_propagation_communities(G))}
+best = max(found.values(), key=lambda c: nx.community.modularity(G, c))
+color = {n: i for i, c in enumerate(best) for n in c}
+nx.draw(G, pos, node_size=20, cmap="tab20", node_color=[color[n] for n in G])
+plt.show()`,
+  ig: `found = [g.community_multilevel(),
+         g.community_leiden(objective_function="modularity"),
+         g.community_walktrap().as_clustering(),
+         g.community_infomap()]
+best = max(found, key=lambda c: c.modularity)
+ig.plot(best, layout=layout)`,
+  tg: `g <- g |> mutate(louvain = group_louvain(), walktrap = group_walktrap(),
+                 infomap = group_infomap())
+mods <- sapply(c("louvain", "walktrap", "infomap"),
+               function(m) with_graph(g, graph_modularity(pull(g, m))))
+g |>
+  mutate(community = as.factor(.data[[names(which.max(mods))]])) |>
+  ggraph(layout = "fr") +
+  geom_edge_link(colour = "grey80") +
+  geom_node_point(aes(colour = community), show.legend = FALSE)`,
+  cy: `CALL gds.louvain.stats('g') YIELD modularity
+RETURN 'louvain' AS method, modularity
+UNION
+CALL gds.leiden.stats('g') YIELD modularity
+RETURN 'leiden' AS method, modularity`,
+  gr: `// TinkerPop has only peerPressure() and no modularity score: nothing to rank`,
+  guess: `bestClusters()     # consensus=true also ranks the methods combined
+colorize(best_class)`,
+  note: "The libraries keep the highest modularity. bestClusters() tries seven methods and, since modularity favours the methods that maximise it, also scores conductance, singletons, stability across seeds and agreement with the other methods." },
+
+{ id: "compare-clusters", title: "How much do two groupings agree?",
+  shows: "compareClusters() scores how well two node fields split the nodes the same way, as NMI by default.",
+  nx: `from collections import Counter
+from math import log
+# networkx has no NMI, so by hand: 2 I(A;B) / (H(A) + H(B))
+comm = {n: i for i, c in enumerate(nx.community.louvain_communities(G, seed=0)) for n in c}
+dept = [d for _, d in G.nodes(data="dept")]
+louv = [comm[n] for n in G]
+H = lambda xs: -sum(k / len(xs) * log(k / len(xs)) for k in Counter(xs).values())
+2 * (H(dept) + H(louv) - H(list(zip(dept, louv)))) / (H(dept) + H(louv))`,
+  ig: `ig.compare_communities(ig.VertexClustering.FromAttribute(g, "dept"),
+                       g.community_multilevel(), method="nmi")`,
+  tg: `g <- g |> mutate(louvain = group_louvain())
+igraph::compare(as.integer(factor(pull(g, dept))), pull(g, louvain), method = "nmi")`,
+  cy: `// no built-in comparison of two groupings: return both and compare outside`,
+  gr: `// no built-in comparison of two groupings: return both and compare outside`,
+  guess: `louvainClusters()
+compareClusters(dept, louvain_class)`,
+  note: "networkx has no NMI, so its version spells out the formula. igraph’s compare also gives the Rand index and variation of information; GUESS’s method= adds AMI and z-Rand, and a list of fields compares every pair." },
+
+{ id: "mixing-heatmap", title: "Who links to whom: a heatmap of links between groups",
+  shows: "mixingMatrix() counts the edges between each pair of values of a field, and >> heatmap draws the counts.",
+  nx: `depts = sorted({d for _, d in G.nodes(data="dept")})
+M = nx.attribute_mixing_matrix(G, "dept", normalized=False,
+                               mapping={d: i for i, d in enumerate(depts)})
+plt.imshow(M, cmap="Blues")
+plt.xticks(range(len(depts)), depts, rotation=90)
+plt.yticks(range(len(depts)), depts)
+plt.show()`,
+  ig: `import numpy as np
+depts = sorted(set(g.vs["dept"]))
+M = np.zeros((len(depts), len(depts)))
+for e in g.es:
+    a, b = (depts.index(g.vs[v]["dept"]) for v in e.tuple)
+    M[a, b] += 1
+    M[b, a] += 1
+plt.imshow(M, cmap="Blues")
+plt.xticks(range(len(depts)), depts, rotation=90)
+plt.yticks(range(len(depts)), depts)
+plt.show()`,
+  tg: `e <- g |> activate(edges) |>
+  mutate(a = .N()$dept[from], b = .N()$dept[to]) |> as_tibble()
+bind_rows(e, rename(e, a = b, b = a)) |>
+  count(a, b) |>
+  ggplot(aes(a, b, fill = n)) + geom_tile()`,
+  cy: `MATCH (a:Person)--(b:Person)
+RETURN a.dept, b.dept, count(*) AS links`,
+  gr: `g.V().as('a').both().as('b').
+  select('a', 'b').by('dept').groupCount()`,
+  guess: `mixingMatrix(dept) >> heatmap`,
+  note: "Cypher and Gremlin return the counts as a table, not a picture. mixingMatrix() also prints the table, and pointing at a count highlights the edges it counts." },
+
+{ id: "predict-links", title: "Suggest likely new links",
+  shows: "predictLinks() lists pairs that aren’t linked but share neighbours, scored by Adamic–Adar, best first.",
+  nx: `import heapq
+H = G.copy()
+H.remove_edges_from(list(nx.selfloop_edges(H)))   # a loop would count 2 in degree
+heapq.nlargest(10, nx.adamic_adar_index(H), key=lambda t: t[2])`,
+  ig: `import heapq
+h = g.copy().simplify()                     # a loop would count 2 in degree
+sim = h.similarity_inverse_log_weighted()   # Adamic–Adar
+n = h.vcount()
+heapq.nlargest(10, ((h.vs[i]["name"], h.vs[j]["name"], sim[i][j])
+                    for i in range(n) for j in range(i + 1, n)
+                    if not h.are_adjacent(i, j)), key=lambda t: t[2])`,
+  tg: `h <- igraph::simplify(g)   # a loop would count 2 in degree
+sim <- igraph::similarity(h, method = "invlogweighted")
+sim[igraph::as_adjacency_matrix(h, sparse = FALSE) > 0 | lower.tri(sim, diag = TRUE)] <- 0
+top <- order(sim, decreasing = TRUE)[1:10]
+tibble(from = pull(g, name)[row(sim)[top]], to = pull(g, name)[col(sim)[top]],
+       score = sim[top])`,
+  cy: `// Adamic–Adar in plain Cypher
+MATCH (a:Person)--(c:Person)--(b:Person)
+WHERE elementId(a) < elementId(b) AND NOT (a)--(b)
+WITH a, b, c, COUNT { (c)--(x) WHERE x <> c } AS degree
+RETURN a.name, b.name, sum(1 / log(degree)) AS score
+ORDER BY score DESC LIMIT 10`,
+  gr: `// TinkerPop has no link prediction: count shared neighbours and score them outside`,
+  guess: `predictLinks(10)`,
+  note: "Adamic–Adar weighs each shared neighbour by 1/log of its number of neighbours. networkx and igraph use its degree instead, where a self-loop counts 2, so on a graph with loops (the sample has 112) they rank pairs differently unless the loops are dropped first; GUESS ignores them. igraph returns a full similarity matrix to sift. predictLinks(add=true) also adds the pairs as edges, which undo() removes." },
 
 { id: "list-fields", title: "Several values per node",
   shows: "A list field can be queried by item, by several items, or as an exact set, and charted as an UpSet plot.",

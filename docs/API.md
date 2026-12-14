@@ -5042,8 +5042,10 @@ the field ppr (name= another), which is returned.
 predictLinks() lists likely missing edges: pairs of nodes that aren't
 linked but share neighbours, scored by "adamic_adar" (shared neighbours,
 rare ones counting more), "jaccard", "common" (count of shared
-neighbours) or "resource" (resource allocation). Returns the `count`
-pairs as (node, node, score), best first. add=true also adds them as
+neighbours) or "resource" (resource allocation). A node's neighbours
+never include itself, so self-loops are ignored (networkx and igraph
+count a loop as 2 in degree, and differ unless loops are dropped).
+Returns the `count` pairs as (node, node, score), best first. add=true also adds them as
 edges, marked with the method's name in the edge field predicted
 (name= another; showOnly(predicted != None) shows them; undo() takes
 them away).

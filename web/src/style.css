@@ -278,6 +278,8 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .out-tbl .col-grip { position: absolute; top: 0; right: 0; width: 5px; height: 100%; cursor: col-resize; z-index: 1; }
 .out-tbl .col-grip:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 .out-tbl.sized { table-layout: fixed; }
+/* the first column is the row's label (a method in best* tables): keep it whole, never break mid-word */
+.out-tbl td:first-child { white-space: nowrap; }
 .out-tbl.sized th, .out-tbl.sized td { overflow: hidden; text-overflow: ellipsis; }
 .out-tbl th[data-sort]:not([data-sort=""])::after { content: " " attr(data-sort); font-size: 0.8em; color: var(--muted); }
 .out-tbl tbody tr:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }

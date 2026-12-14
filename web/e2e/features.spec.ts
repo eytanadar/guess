@@ -2159,6 +2159,9 @@ test("best* tables: clicking a method runs its link", async ({ page }) => {
   await run(page, 'makeSample("karate")');
   await run(page, 'bestClusters(["louvainClusters()", "walktrapClusters()"], seeds=1)');
   const clusters = page.locator(".cell").last().locator("table");
+  // each method's name sits on one line, not broken mid-word in a squeezed column
+  for (const link of await clusters.locator("tbody td:first-child .run-link").all())
+    expect(await link.evaluate((e) => e.getClientRects().length)).toBe(1);
   await clusters.locator(".run-link", { hasText: "walktrapClusters()" }).click();
   await expect(page.locator(".cell").last()).toContainText("colorize(walktrap_class)");
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
