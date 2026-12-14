@@ -4622,6 +4622,11 @@ degree > 1 >> histogram[betweenness]
 The `>>` applies to the whole query, so `dept == 'dept1' >> table` needs no
 parentheses. Between numbers, `>>` is still Python's shift.
 
+The chart formats draw under the cell, as the other formats print there;
+`inline=false` puts the chart in the dock instead, where it stays while
+you work (`groupBy(dept) >> barchart(inline=false)`). The plot commands
+(`plotHistogram`, `plotScatter`, ...) still use the dock.
+
 **Choosing columns.** Square brackets after a format name the columns it
 uses, the same as listing them in parentheses: `table["a", "b"]` is
 `table("a", "b")`. Each format reads them its own way. `table[...]` shows
@@ -4644,11 +4649,11 @@ already prints as a table, such as `resolutionSweep()`, can be piped again:
 | `summary` | one line: `12 nodes`, `21 groups, sizes 1–52` |
 | `count` | just how many |
 | `plain` | unlinked text, a line per group |
-| `barchart` | a bar chart in the dock: a bar per group (`groupBy(dept)`, linked to its members), per value (`dept.distinct`), per node (`nodes >> barchart[degree]`), per key (`{label: number}`) or per record (`barchart["label", "value"]`); `horizontal=true`, `title=` |
-| `linechart` | a line chart in the dock: numbers, `(x, y)` pairs, `{x: y}`, `{name: series}`, or a table of records (`linechart["x", "y1", "y2"]`; with no names, every numeric column against the first); `log=true`, `dots=true` |
-| `scatterplot` | a scatter plot in the dock: nodes or edges and two fields (`scatterplot[degree, pagerank]`, each dot linked to its element), `(x, y)` pairs, or two columns of a table of records; `log=true` |
-| `histogram` | a histogram in the dock: numbers, nodes and a field (`histogram[pagerank]`), or one column of a table of records; `bins=10`, `log=true`, `horizontal=true` |
-| `heatmap` | a matrix drawn as a heatmap in the dock instead of a table: a table of records such as `compareClusters([a, b, c])` gives (the first column labels the rows), a dict of dicts, or rows of numbers (lists, a 2-D array). `title=`, `palette="viridis"`, `inline=true` for the console, `values=false` hides the numbers in the cells |
+| `barchart` | a bar chart: a bar per group (`groupBy(dept)`, linked to its members), per value (`dept.distinct`), per node (`nodes >> barchart[degree]`), per key (`{label: number}`) or per record (`barchart["label", "value"]`); `horizontal=true`, `title=` |
+| `linechart` | a line chart: numbers, `(x, y)` pairs, `{x: y}`, `{name: series}`, or a table of records (`linechart["x", "y1", "y2"]`; with no names, every numeric column against the first); `log=true`, `dots=true` |
+| `scatterplot` | a scatter plot: nodes or edges and two fields (`scatterplot[degree, pagerank]`, each dot linked to its element), `(x, y)` pairs, or two columns of a table of records; `log=true` |
+| `histogram` | a histogram: numbers, nodes and a field (`histogram[pagerank]`), or one column of a table of records; `bins=10`, `log=true`, `horizontal=true` |
+| `heatmap` | a matrix drawn as a heatmap instead of a table: a table of records such as `compareClusters([a, b, c])` gives (the first column labels the rows), a dict of dicts, or rows of numbers (lists, a 2-D array). `title=`, `palette="viridis"`, `values=false` hides the numbers in the cells |
 | `gallery` | a small drawing per group in a gallery panel (a set is one drawing); `gallery(side="bottom")` for one long row under the graph, `columns=1`, `images=true`, `relayout=true` |
 
 Tables in the output stay linked: hover a node in a cell to see it, or
@@ -13380,6 +13385,29 @@ clusterGallery(relayout=true)
 
 ```python
 groupBy(dept) >> gallery
+```
+
+**A matrix as a heatmap**
+
+```python
+compareClusters([louvain_class, infomap_class, dept]) >> heatmap
+[[1, 2], [3, 4]] >> heatmap(palette="viridis")
+```
+
+**Pipe a result into a chart**
+
+```python
+groupBy(dept) >> barchart
+degree > 3 >> scatterplot[degree, betweenness]
+degree > 1 >> histogram[betweenness]
+resolutionSweep(chart=false) >> linechart["resolution", "communities"]
+```
+
+**Just some columns of a table**
+
+```python
+resolutionSweep(chart=false) >> table["resolution", "communities"]
+dept == 'dept1' >> table[degree, betweenness]
 ```
 
 **Saved states as a film strip**
