@@ -1,0 +1,219 @@
+# Fixed points and stability, told as a scrolling story. Runs after ../ch17-fixed-points/main.gy (the
+# manifest lists both), reusing its systems, start_at(), advance() and charts, and replaces its tabs with a
+# Story. Each step picks a system and plays its trajectories from fixed starts; the text quotes those same
+# runs, worked out when the story is built.
+
+LOGISTIC, BISTABLE, SINE = list(ONE_D)
+COMPETE, PREDATOR, DAMPED = list(TWO_D)
+CHUNK = 6                                   # integration frames per tick
+
+
+def setup(dim, system):
+    ph["dim"] = dim
+    ph["sys" + str(dim)] = system
+    rebuild()
+
+
+def finish():
+    """Advance the current trajectory to where the explainer's advance() says it has settled."""
+    while advance():
+        pass
+
+
+def begin(*p):
+    start_at(*p)
+    stop_run()                              # the story plays the run itself, a few frames per tick
+
+
+def run(dim, system, *p):
+    """The run a step plays from start p: (t, final position, path)."""
+    setup(dim, system)
+    begin(*p)
+    finish()
+    return dict(t=ph["t"], pos=ph["pos"], path=list(ph["path"]))
+
+
+def at(dim, system, *starts):
+    """A step's onEnter: this system; earlier starts drawn at once, the last one played."""
+    def enter():
+        stopTimers("story")
+        setup(dim, system)
+        if not starts:
+            return
+        for p in starts[:-1]:
+            begin(*p)
+            finish()
+        begin(*starts[-1])
+
+        def tick():
+            for _ in range(CHUNK):
+                if not advance():
+                    return False
+            return True
+        everyPaced(tick, slow=0.3, fast=0.04, ramp=3, name="story")
+    return enter
+
+
+def deriv_at(system, v):
+    old = ph["sys1"]
+    ph["sys1"] = system
+    d = deriv(v)
+    ph["sys1"] = old
+    return d
+
+
+def when(path, test):
+    return next(t for t, p in path if test(p))
+
+
+def swings(path):
+    """How many times u changes sign along a 2-D path."""
+    us = [p[0] for _t, p in path]
+    return sum(1 for a_, b_ in zip(us, us[1:]) if (a_ > 0) != (b_ > 0))
+
+
+# ---- the runs each step plays ------------------------------------------------------------------------
+LOG = run(1, LOGISTIC, 0.1)
+BI = run(1, BISTABLE, -0.1)
+SIN = run(1, SINE, 0.1)
+WIN_U = run(2, COMPETE, 1.2, 1.0)
+WIN_W = run(2, COMPETE, 1.0, 1.2)
+CYCLE = run(2, PREDATOR, 1.5, 1.0)
+SWING = run(2, DAMPED, 2.5, 0.0)
+
+
+def laps(path):
+    """Full turns around the centre (1, 1): how often u passes 1 going up."""
+    us = [p[0] for _t, p in path]
+    return sum(1 for a_, b_ in zip(us, us[1:]) if a_ < 1 <= b_)
+
+
+def fixed_table(system):
+    """Each fixed point of a 2-D system: (point, eigenvalues as text, kind)."""
+    old = ph["sys2"]
+    ph["sys2"] = system
+    rows = []
+    for u, w in TWO_D[system]["fixed"]:
+        kind, ev, _c = classify(jacobian(u, w))
+        rows.append(((u, w), f"{fmt_ev(ev[0])}, {fmt_ev(ev[1])}", kind, ev))
+    ph["sys2"] = old
+    return rows
+
+
+def pt(p):
+    return f"({p[0]:.0f}, {p[1]:.0f})"
+
+
+T_HALF = when(LOG["path"], lambda v: v >= 0.5)
+COMP = fixed_table(COMPETE)
+SADDLE_EV = sorted(z.real for z in COMP[3][3])
+CENTRE_EV = fixed_table(PREDATOR)[1][1]
+SPIRAL_EV = fixed_table(DAMPED)[1][3]
+U_RANGE = (min(p[0] for _t, p in CYCLE["path"]), max(p[0] for _t, p in CYCLE["path"]))
+LAPS = laps(CYCLE["path"])
+SWINGS = swings(SWING["path"])
+START_D = math.hypot(2.5, 0.0)
+END_D = math.hypot(*SWING["pos"])
+
+comp_rows = "\n".join(f"| {pt(p)} | {e} | {k} |" for p, e, k, _ev in COMP)
+
+dd1 = Dropdown(list(ONE_D), label="One variable", onChange=lambda v: setup(1, v))
+dd2 = Dropdown(list(TWO_D), label="Two variables", onChange=lambda v: setup(2, v))
+
+
+def yours():
+    stopTimers("story")
+    setup(1, LOGISTIC)
+    dd1.value, dd2.value = LOGISTIC, COMPETE
+
+
+story = Story(
+    Step("line", Markdown(f"""### Where does a system go?
+A dynamical system says how its state changes in time. With one variable x, the rule is dx/dt = f(x), and
+the blue curve is f(x) for logistic growth, f(x) = x(1 − x), the growth of a population that runs short
+of food. Where the curve is above the axis, x increases, and the arrows along the axis point right; where
+it is below, x decreases and they point left. The thicker the arrow, the faster x moves.
+
+Where f(x) = 0, x does not move at all. These points, x = 0 and x = 1 here, are the **fixed points** of the
+system. A population of zero stays at zero, and a population at the carrying capacity stays there."""),
+         onEnter=at(1, LOGISTIC)),
+    Step("settle", Markdown(f"""### Attracted and repelled
+Start a small population at x = 0.1 and it grows, slowly at first and then faster, passing one half at
+t = {T_HALF:.1f}. Then it slows, and by t = {LOG["t"]:.1f} it is within {1 - LOG["pos"]:.4f} of 1, where
+it stops. The fixed point at 1 attracts; the one at 0 repels.
+
+The slope of f decides which. Near a fixed point x⋆ write x = x⋆ + ε, and to first order
+dε/dt = f′(x⋆) ε, so the small difference ε grows or shrinks as e^(f′(x⋆) t). Here f′(0) = {deriv_at(LOGISTIC, 0.0):+.0f}
+and f′(1) = {deriv_at(LOGISTIC, 1.0):+.0f}. A negative slope means a **stable** fixed point, and a positive slope an
+**unstable** one. The chart shows x against t, with the two fixed points dashed."""), Chart(chart1),
+         onEnter=at(1, LOGISTIC, (0.1,))),
+    Step("choice", Markdown(f"""### Two places to settle
+With f(x) = x − x³ there are three fixed points, at −1, 0 and 1. The slope at 0 is {deriv_at(BISTABLE, 0.0):+.0f},
+so 0 is unstable, and at ±1 it is {deriv_at(BISTABLE, 1.0):+.0f}, so both are stable. A system like this is
+called **bistable**: where it ends up depends only on which side of 0 it starts.
+
+Start at x = −0.1 and it settles at −1, by t = {BI["t"]:.1f}. Start at +0.1 and it would settle at +1 instead,
+by the symmetry of f. It gets there sooner than the logistic population got to 1, because a slope of −2
+closes the last part of the gap twice as fast as a slope of −1."""), onEnter=at(1, BISTABLE, (-0.1,))),
+    Step("pendulum", Markdown(f"""### Stable and unstable in turn
+For f(x) = sin x there is a fixed point at every multiple of π, and the slope there, cos x, is alternately
++1 and −1. So the fixed points alternate too: unstable at 0 and ±2π, stable at ±π. Between two unstable
+points there is always a stable one, because f must change sign from positive to negative to make the arrows
+on either side point inwards.
+
+Started at x = 0.1, a little to the right of the unstable point at 0, x moves away from it and settles at
+π: by t = {SIN["t"]:.1f} it has reached {SIN["pos"]:.4f}."""), onEnter=at(1, SINE, (0.1,))),
+    Step("plane", Markdown(f"""### Two variables
+With two variables, u and w, the state is a point in a plane and the rule gives an arrow at every point.
+Here are two species that eat the same food: du/dt = u(3 − u − 2w) and dw/dt = w(2 − u − w), a model of
+competition due to Lotka and Volterra. The grey arrows show which way the state moves, darker where it
+moves faster.
+
+There are {len(COMP)} fixed points. Near each, the slope becomes the 2 × 2 **Jacobian** matrix of
+derivatives, and its two eigenvalues decide what happens. Both negative means a stable node, both positive
+an unstable one, and one of each a **saddle**, which attracts along one direction and repels along the
+other.
+
+| fixed point | eigenvalues | type |
+|---|---|---|
+{comp_rows}"""), onEnter=at(2, COMPETE)),
+    Step("winner", Markdown(f"""### One species wins
+Start the two species at u = 1.2 and w = 1.0 (the orange trail) and u wins: w dies out and u settles at 3,
+by t = {WIN_U["t"]:.1f}. Start them at u = 1.0 and w = 1.2 (the blue trail) and w wins, settling at 2 by
+t = {WIN_W["t"]:.1f}. They never live together, even though there is a fixed point at (1, 1) where both
+could.
+
+That fixed point is the saddle. Its eigenvalues are {SADDLE_EV[0]:+.2f} and {SADDLE_EV[1]:+.2f}. The negative
+one pulls states in along one line through it, and the positive one pushes them out along another, towards
+one winner or the other. The line of states pulled into the saddle divides the plane in two: start on one
+side and u wins, start on the other and w does."""), onEnter=at(2, COMPETE, (1.2, 1.0), (1.0, 1.2))),
+    Step("cycles", Markdown(f"""### Round and round
+Prey u multiply and are eaten; predators w starve without prey: du/dt = u(1 − w) and dw/dt = w(u − 1).
+At the fixed point (1, 1) the eigenvalues of the Jacobian are {CENTRE_EV}, with no real part at all. A real
+part would pull the state in or push it out; with none, the state neither approaches nor leaves. It
+circles. This is a **centre**.
+
+Started at u = 1.5, w = 1, the state goes round {LAPS} times by t = 60. The prey rise and fall between
+{U_RANGE[0]:.2f} and {U_RANGE[1]:.2f}, and each lap retraces the one before."""), onEnter=at(2, PREDATOR, (1.5, 1.0))),
+    Step("spiral", Markdown(f"""### Spiralling in
+A pendulum with friction: u is the angle and w the angular speed, du/dt = w and dw/dt = −sin u − 0.3w. At
+the bottom, (0, 0), the eigenvalues are {fmt_ev(SPIRAL_EV[0])} and {fmt_ev(SPIRAL_EV[1])}. The imaginary
+part makes the state turn and the negative real part pulls it in, so it spirals: a **stable spiral**. The
+balanced positions at the top, (±π, 0), are saddles.
+
+Let go at an angle of 2.5, the pendulum swings through the bottom {SWINGS} times before it settles, by
+t = {SWING["t"]:.0f}. The chart plots its distance from the bottom on a logarithmic scale. Apart from a ripple at each
+swing, it falls along a straight line, from {START_D:.1f} to {END_D:.4f}, with slope −0.15, the real part of the eigenvalues."""),
+         Chart(chart2), onEnter=at(2, DAMPED, (2.5, 0.0))),
+    Step("yours", Markdown("""### Your turn
+Pick a system, then click anywhere on the drawing to start a trajectory there, or press Start. The full
+explainer, [Fixed points and stability](?app=explainers/networks/ch17-fixed-points/manifest.json), has the
+same systems in two tabs."""),
+         dd1, dd2,
+         Row(Button("Start or pause", onClick=lambda: play()), Button("To the end", onClick=lambda: to_the_end()),
+             Button("Clear", onClick=lambda: rebuild())),
+         Chart(chart1), Chart(chart2), Markdown(text1), Markdown(text2), onEnter=yours),
+)
+
+setup(1, LOGISTIC)
+ui.layout(right=story, sizes={"right": 440})

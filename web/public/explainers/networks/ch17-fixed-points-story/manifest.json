@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Fixed points and stability, as a story",
+  "description": "Scroll through systems that settle, choose between outcomes, circle for ever or spiral in, and see how the slope or the Jacobian at each fixed point decides which.",
+  "console": "toggle",
+  "script": ["../ch17-fixed-points/main.gy", "story.gy"]
+}

@@ -7,7 +7,7 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-Thirty-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
+Forty-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
 
 | Story | Told over | Steps |
 |---|---|---|
@@ -43,6 +43,16 @@ Thirty-two stories are built. The step text follows `styleguides/style-guide-new
 | `ch17-network-stability-story` | `ch17-network-stability` | a kick dying; the threshold a/κ₁; the leading mode; inhibition; hubs; a second variable |
 | `ch07-eigenvector-katz-story` | `ch07-eigenvector-katz` | summing neighbours; power iteration; well-connected friends; zeros in directed networks; Katz; α |
 | `ch04-milgram-story` | `ch04-milgram` | one letter; all letters; dropped letters; funnels; the drop-out sweep |
+| `ch16-epidemics-on-networks-story` | `ch16-epidemics-on-networks` | SIR on contacts; early spread; a lower, later peak; who escapes; hubs; infecting the well-connected first; clustering |
+| `ch16-si-in-time-story` | `ch16-si-in-time` | one outbreak over time; four theories against 40 runs; one first case; loops; hubs; who is infected first |
+| `ch17-fixed-points-story` | `ch17-fixed-points` | fixed points on a line; slope and stability; bistability; the phase plane; saddles; centres; spirals |
+| `ch18-distributed-search-story` | `ch18-distributed-search` | flooding; random walks; seeking hubs; knowing neighbours' files; typical costs; growing networks |
+| `ch18-hierarchical-search-story` | `ch18-hierarchical-search` | groups in a tree; α; a letter arriving; stuck at α = 2; a second hierarchy; giving up; searchability |
+| `ch13-growth-variations-story` | `ch13-growth-variations` | extra edges; heavier tails; edge removal; steeper tails; balance; where the formula breaks; the sweep |
+| `ch13-optimization-models-story` | `ch13-optimization-models` | cost vs distance; hill climbing to a star; local minima; the complete graph; roads vs airlines |
+| `ch12-small-component-sizes-story` | `ch12-small-component-sizes` | the small pieces; generating functions; π₁ to π₃; the series; simulation; below and at the transition |
+| `ch14-infomap-story` | `ch14-infomap` | the trapped walker; one code book vs one per group; the map equation; bad divisions; search; karate; mixing |
+| `ch14-hierarchical-clustering-story` | `ch14-hierarchical-clustering` | similarity; joining; the dendrogram; cutting it; single, average and complete linkage; planted groups |
 
 Open them from `/explainers/networks/index.html` ("Read as a story"), or
 `/?app=explainers/networks/<id>-story/manifest.json`.
@@ -101,6 +111,17 @@ These came out of building the two examples:
 9. **Tie fixed wording to a test.** Phrases like "about half" or "rare" are checked
    in `py/tests/test_story_<id>.py`. Wording that depends on the numbers ("all 24 are
    trees" or "22 of 24") is chosen in code.
+10. **Stop the story's timers first in every `onEnter`.** A glide still running when the
+    next step switches networks crashed one story in the browser. Test it by leaving a
+    step mid-glide and entering one on another network.
+11. **Expect the browser to differ.** Pyodide's networkx can draw different random
+    networks and eigenvectors with the opposite sign. Compute the text when the story
+    loads and pick wording from the numbers, so it stays true in the browser too.
+12. **Look nodes up by name after a network reloads**; handles from before point at
+    nodes no longer on screen.
+13. **Make highlights visible on the dark theme** (yellow, amber or cyan, not black), and
+    give the story its own status line if the explainer's doesn't change between steps:
+    the browser test watches it.
 
 ## Converting an explainer
 

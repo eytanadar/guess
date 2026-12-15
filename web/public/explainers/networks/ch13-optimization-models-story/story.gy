@@ -1,0 +1,314 @@
+# Networks designed for a purpose, told as a scrolling story. Runs after
+# ../ch13-optimization-models/main.gy (the manifest lists both), reusing its quality(), propose(),
+# sync(), look(), texts and charts, and replaces its tabs with a Story. Each run a step shows is made
+# once here with the explainer's own optimiser, as "Finish now" would make it, keeping snapshots, so a
+# step replays its run in a few moves without recomputing and its text can quote the run's numbers.
+
+FIRST = 12                     # the "first changes" step stops after this many proposals
+N = N_HOPS
+LAM_C = 2 / (N * N + 2)
+
+
+def record(kind, x):
+    """Run the optimiser to the end for log10 λ = x (hops) or δ = x (map) from the first seed, as
+    finish_run does, keeping a snapshot after every kept change and after each of the first proposals:
+    (tried, A, last change, trace length, temperature, kept, rejected in a row)."""
+    net.seed = 1
+    if kind == "hops":
+        lslider.value = x
+        setup_hops()
+    else:
+        dslider.value, mslider.value = x, 0.02
+        setup_map()
+    frames = [(0, net.A.copy(), None, 1, None, 0, 0)]
+    while net.tried < net.goal and not (net.kind == "hops" and net.rejected_run > 600):
+        temp = 0.05 * (0.0005 / 0.05) ** (net.tried / net.goal) if net.kind == "map" else None
+        net.temp = temp
+        kept = net.accepted
+        propose(net.rnd, temp)
+        if net.accepted > kept or net.tried <= FIRST:
+            frames.append((net.tried, net.A.copy(), net.last, len(net.trace), temp, net.accepted, net.rejected_run))
+    frames.append((net.tried, net.A.copy(), None, len(net.trace), net.temp, net.accepted, net.rejected_run))
+    return {"kind": kind, "x": x, "frames": frames, "trace": list(net.trace), "P": list(net.P), "W": net.W}
+
+
+STAR, STUCK, CHEAP, MID = (record("hops", x) for x in (-1.5, -0.5, -3.0, -2.0))
+ROADS, AIR = (record("map", d) for d in (0.0, 1.0))
+cur = {"run": None, "i": 0}
+
+
+def show_frame(run, i):
+    tried, A, last, tl, temp, kept, rej = run["frames"][i]
+    net.A = A.copy()                           # the reader's own runs must not change the record
+    net.tried, net.accepted, net.rejected_run, net.temp, net.last = tried, kept, rej, temp, last
+    net.trace = run["trace"][:tl]
+    sync()
+    look()
+    cur["run"], cur["i"] = run, i
+
+
+def ensure(run):
+    """Put the run's network on screen (its λ or δ, its nodes), at its start."""
+    global mode
+    if cur["run"] is run:
+        return
+    net.seed = 1
+    if run["kind"] == "hops":
+        mode = "Edges or hops"
+        lslider.value = run["x"]
+        if net.kind != "hops":
+            setup_hops()
+        net.kind, net.lam, net.W = "hops", 10 ** run["x"], run["W"]
+    else:
+        mode = "Roads or airlines"
+        dslider.value, mslider.value = run["x"], 0.02
+        setup_map()                            # the towns' leg times depend on δ
+    run_btn_text()
+    show_frame(run, 0)
+
+
+def glide(run, to):
+    """Replay the run to snapshot `to` in at most about 12 moves; going back jumps there."""
+    ensure(run)
+    if to <= cur["i"]:
+        show_frame(run, to)
+        return
+    j = [cur["i"]]
+    chunk = max(1, -(-(to - j[0]) // 12))
+
+    def step():
+        j[0] = min(to, j[0] + chunk)
+        show_frame(run, j[0])
+        return False if j[0] == to else (to - j[0] + chunk - 1) // chunk
+    everyPaced(step, slow=0.3, fast=0.06, ramp=2, name="story")
+
+
+def at(run, i=-1, then=None):
+    def enter():
+        stopTimers("story")                    # a replay still running must not draw over this step
+        stop_run()                             # and neither may the reader's run or a sweep
+        sweep_h.update(rows=[], todo=[])
+        sweep_m.update(rows=[], todo=[])
+        glide(run, i if i >= 0 else len(run["frames"]) - 1)
+        if then:
+            then()
+    return enter
+
+
+def your_turn():
+    global mode
+    stopTimers("story")
+    stop_run()
+    sweep_h.update(rows=[], todo=[])
+    sweep_m.update(rows=[], todo=[])
+    mode = "Edges or hops"
+    net.seed = 1
+    lslider.value = -1.5
+    setup_hops()
+    run_btn_text()
+    cur["run"] = None
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+def end(run):
+    """(E, m, ℓ, biggest hub, changes tried, kept) when the run stops."""
+    tried, A, _l, _t, _tp, kept, _r = run["frames"][-1]
+    _p, E, m, ell = run["trace"][-1]
+    return E, int(m), ell, int(A.sum(axis=1).max()), tried, kept
+
+
+def star_E(lam):
+    return lam * (N - 1) + (1 - lam) * (2 - 2 / N)
+
+
+def full_E(lam):
+    return lam * N * (N - 1) / 2 + (1 - lam)
+
+
+def frame_at(run, tried):
+    return next(i for i, f in enumerate(run["frames"]) if f[0] == tried)
+
+
+def kinds(run, upto):
+    """How many of the first proposals were additions, removals and rejections."""
+    out = {"add": 0, "remove": 0, "rejected": 0}
+    for f in run["frames"][1:frame_at(run, upto) + 1]:
+        out[f[2][0]] += 1
+    return out
+
+
+def helpful(run):
+    """How many single added or removed edges would lower E where the run stopped (none: a local minimum)."""
+    A, W = run["frames"][-1][1].copy(), run["W"]
+    lam = 10 ** run["x"] if run["kind"] == "hops" else 0.02
+    E0 = quality(A, W, lam)[0]
+    n, out = len(A), 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            A[i, j] = A[j, i] = not A[i, j]
+            q = quality(A, W, lam)
+            A[i, j] = A[j, i] = not A[i, j]
+            out += q is not None and q[0] < E0 - 1e-12
+    return out
+
+
+def near(run, k=3):
+    """How many of the run's routes join a town to one of its k nearest towns."""
+    A, D = run["frames"][-1][1], ROADS["W"]
+    n = len(A)
+    close = [set(sorted(range(n), key=lambda x: D[i, x])[1:k + 1]) for i in range(n)]
+    return sum(1 for i in range(n) for j in range(i + 1, n) if A[i, j] and (j in close[i] or i in close[j]))
+
+
+def legs(run):
+    A = run["frames"][-1][1]
+    W = np.where(A, run["W"], np.inf)
+    np.fill_diagonal(W, 0.0)
+    D, H = W.copy(), np.where(A, 1.0, np.inf)
+    np.fill_diagonal(H, 0.0)
+    for k in range(len(A)):
+        via = D[:, k:k + 1] + D[k:k + 1, :]
+        better = via < D - 1e-12
+        H = np.where(better, H[:, k:k + 1] + H[k:k + 1, :], H)
+        D = np.minimum(D, via)
+    n = len(A)
+    return float(H.sum()) / (n * (n - 1))
+
+
+def length(A):
+    """Total length of A's routes (the towns are the same for every δ; at δ = 0 a leg's time is its length)."""
+    return float((A * ROADS["W"]).sum()) / 2
+
+
+LAM0 = 10 ** STAR["x"]
+_p, E0, M0, L0 = STAR["trace"][0]
+K = kinds(STAR, FIRST)
+F12 = STAR["frames"][frame_at(STAR, FIRST)]
+S_E, S_M, S_L, S_HUB, S_TRIED, S_KEPT = end(STAR)
+T_E, T_M, T_L, T_HUB, T_TRIED, T_KEPT = end(STUCK)
+LAM_T = 10 ** STUCK["x"]
+C_E, C_M, C_L, C_HUB, C_TRIED, C_KEPT = end(CHEAP)
+LAM_CH = 10 ** CHEAP["x"]
+M_E, M_M, M_L, M_HUB, M_TRIED, M_KEPT = end(MID)
+LAM_M = 10 ** MID["x"]
+M_DEG = sorted((int(d) for d in MID["frames"][-1][1].sum(axis=1)), reverse=True)
+M_BIG = sum(1 for d in M_DEG if d >= 8)
+M_HELP, M_REJ = helpful(MID), MID["frames"][-1][6]
+R_E, R_M, R_L, R_HUB, R_TRIED, R_KEPT = end(ROADS)
+A_E, A_M, A_L, A_HUB, A_TRIED, A_KEPT = end(AIR)
+R_LEN, A_LEN = length(ROADS["frames"][-1][1]), length(AIR["frames"][-1][1])
+MST_LEN = length(ROADS["frames"][0][1])
+R_LEGS, A_LEGS = legs(ROADS), legs(AIR)
+R_NEAR, A_NEAR = near(ROADS), near(AIR)
+
+WHAT = {"add": "added an edge", "remove": "removed an edge", "rejected": "was tried and rejected"}
+
+story = Story(
+    Step("purpose", Markdown(f"""### Cost against convenience
+Some networks are designed rather than grown: the routes of an airline or a delivery firm, say. Their
+designers want trips to be short, but every route costs money to run. A simple model, due to Ferrer i
+Cancho and Solé, puts both in one number to make as small as possible,
+
+E = λm + (1 − λ)ℓ,
+
+where m is the number of edges, ℓ is the mean distance between nodes counted in legs, and λ says how much
+an edge costs compared with a leg of travel.
+
+The {N} nodes on the left never move: only the edges change. They start out joined in a ring with other
+edges added at random, {M0:.0f} edges in all, and a trip takes ℓ = {L0:.2f} legs on average. With
+λ = {LAM0:.4f}, that gives E = {E0:.3f}."""), onEnter=at(STAR, 0)),
+    Step("first", Markdown(f"""### One change at a time
+The simplest way to look for a better network is a hill climber, or rather a valley descender. It picks a
+pair of nodes at random and adds the edge between them, or removes it if it is there. If that does not
+make E larger, the change is kept; otherwise it is undone.
+
+Here are the first {FIRST} changes: {K["remove"]} removed an edge, {K["rejected"]} were tried and
+rejected, and none added one. With {M0:.0f} edges, against the {N - 1} that would keep everyone
+connected, the network has more than it needs, so the changes that help are removals of edges few trips
+use. Removals are drawn as red dashes, rejected changes as a dotted grey line and kept additions in
+green, with the two nodes outlined. The last change {WHAT[F12[2][0]]}."""), onEnter=at(STAR, frame_at(STAR, FIRST))),
+    Step("star", Markdown(f"""### A star
+Left to run, the climber tries {S_TRIED:,} changes and keeps {S_KEPT}. It stops when 600 changes in a
+row have failed, because no single change helps any more. What is left is a star: one hub joined to all
+{N - 1} other nodes, {S_M} edges in all, with ℓ = {S_L:.2f} legs and E = {S_E:.3f}.
+
+The star is in fact the best network possible here. It is connected with the fewest edges a connected
+network can have, n − 1, and no trip takes more than 2 legs, so it does well on both counts. Its
+E = λ(n − 1) + (1 − λ)(2 − 2/n) beats every other network whenever λ is larger than 2/(n² + 2), which for
+{N} nodes is {LAM_C:.4f}. This is the hub-and-spoke pattern of many airlines."""), Chart(hops_chart),
+         onEnter=at(STAR)),
+    Step("stuck", Markdown(f"""### Stuck in a tree
+Make edges ten times dearer, λ = {LAM_T:.3f}, and start again from the same random network. The climber
+stops after {T_TRIED:,} changes in a tree with {T_M} edges, whose biggest hub has only {T_HUB}. Trips
+take ℓ = {T_L:.2f} legs and E = {T_E:.2f}, worse than the star's {star_E(LAM_T):.2f}.
+
+It stops because no single change helps. The network is a tree, so removing any edge would cut it in
+two, and adding one costs λ = {LAM_T:.3f} while shortening trips by too little to pay for it. To reach
+the star it would have to move many edges, making E worse on the way. This is a local minimum, the
+standard trap of hill climbing: for large λ the climber ends in random-looking trees like this one."""),
+         onEnter=at(STUCK)),
+    Step("cheap", Markdown(f"""### Edges almost free
+Now make edges cheap, λ = {LAM_CH:.3f}, below 2/(n² + 2) = {LAM_C:.4f}. Then every edge pays for itself,
+because a direct link saves a leg on one trip and costs almost nothing. The climber keeps adding edges
+until every pair is joined: {C_M} edges, all {N} × {N - 1}/2 of them, and every trip takes one leg.
+
+E = {C_E:.3f} here, against {star_E(LAM_CH):.3f} for the star. The complete graph is the best network
+for λ this small, and a climber cannot miss it, since every addition helps."""), onEnter=at(CHEAP)),
+    Step("between", Markdown(f"""### Several hubs
+In between, at λ = {LAM_M:.2f}, the climber from our start reaches neither the star nor the complete
+graph. It uses up all {M_TRIED:,} of its tries with {M_M} edges, {M_BIG} nodes with 8 or more links and
+the biggest with {M_HUB}. Trips take ℓ = {M_L:.2f} legs, and E = {M_E:.3f}, against
+{star_E(LAM_M):.3f} for the star, which is still the best network.
+
+The climb has slowed almost to a stop. Its last {M_REJ} tries all failed, and only {M_HELP} of the
+{N * (N - 1) // 2} possible single changes would still lower E, so a blind search mostly finds changes
+that make things worse. The star, the best network, is many changes away."""), onEnter=at(MID)),
+    Step("sweep", Markdown("""### Across λ
+How much of this depends on the start? The table below runs the explainer's climber from a different
+random start for nine values of λ, keeping the network shown on the left, the one from the step above.
+
+For tiny λ it joins almost every pair. From λ = 0.01 to 0.03 this start reaches the star, including at
+λ = 0.01, where our start got stuck, so whether the climber finds the best network depends on where it
+starts. For larger λ it stops with only one or two edges more than the n − 1 a tree needs, and a biggest hub of
+half the star's size or less."""),
+         Markdown(sweep_h_text), Chart(sweep_h_chart), onEnter=at(MID, then=lambda: simulate_hops())),
+    Step("roads", Markdown(f"""### Roads
+Gastner and Newman put the nodes on a map. Here {N_TOWNS} towns are scattered at random, and a leg takes
+δ + (1 − δ) × its length: δ is time spent in airports, the rest time on the move. With δ = 0 only
+distance counts, and λ = 0.02.
+
+The climber is replaced by simulated annealing, which sometimes keeps a change that makes E worse, less
+and less often as a "temperature" falls, so that it can climb out of local minima. Starting from the
+shortest network joining all the towns ({MST_LEN:.1f} in total length) it tries {R_TRIED:,} changes and
+keeps {R_KEPT:,}. The result looks like a road map: {R_M} routes of total length {R_LEN:.1f}, and
+{R_NEAR} of them join a town to one of its three nearest towns. The biggest town is on {R_HUB} routes,
+and a trip takes {R_LEGS:.1f} legs on average."""),
+         Chart(map_chart), onEnter=at(ROADS)),
+    Step("airlines", Markdown(f"""### Airlines
+With δ = 1 every leg costs the same, however long, as if all the time went in airports. The same towns
+annealed now give {A_M} routes and one hub on {A_HUB} of them, so every town flies to every other through
+it. A trip takes {A_LEGS:.2f} legs, against {R_LEGS:.1f} for the roads, and the routes are longer:
+{A_LEN:.1f} in total against {R_LEN:.1f}, with only {A_NEAR} joining near neighbours.
+
+Which pattern wins depends only on how the time of a trip is split between moving and stopping: road networks
+look like the first map, airline networks like this one."""), onEnter=at(AIR)),
+    Step("yours", Markdown("""### Your turn
+The slider sets λ, and the buttons run the climber step by step, finish it or start again from a new
+random network. The full explainer,
+[Networks designed for a purpose](?app=explainers/networks/ch13-optimization-models/manifest.json), also
+anneals the town maps for any δ and sweeps both models."""),
+         lslider, Row(run_btn, Button("Finish now", onClick=lambda: finish_run()),
+                      Button("New start", onClick=lambda: new_start())),
+         Markdown(hops_text), Chart(hops_chart), onEnter=your_turn),
+)
+
+
+def status():
+    what = f"λ = {net.lam:.4g}" if net.kind == "hops" else f"δ = {float(dslider.value):.1f}"
+    return f"{len(g.nodes)} nodes · {len(g.edges)} edges · {what} · {net.tried:,} changes tried"
+
+
+ensure(STAR)
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))
+center(g.nodes)

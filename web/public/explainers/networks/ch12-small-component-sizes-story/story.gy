@@ -1,0 +1,259 @@
+# Small components, told as a scrolling story. Runs after ../ch12-small-component-sizes/main.gy (the
+# manifest lists both), reusing its seeded networks, its iteration of h₁, its simulations and charts, and
+# replaces its tabs with a Story. Each network is rebuilt from the same seed, so the numbers quoted in a
+# step's text are worked out up front, for that step's own network.
+
+POIS, EXPO = DISTS
+ITER, SIM, MEAN = "Iterate h₁", "Against simulation", "Mean size"
+RING = "40,220,255"                                # visible on the dark and the light canvas
+
+_theory = theory
+
+
+def theory(c, which=None):
+    """The original's theory, with a tiny S rounded to 0. At and below the transition the browser's
+    arithmetic leaves S slightly above 0 (rounding noise in u = g₁(u)), which made the largest small
+    component count as the giant one. A real giant component holds far more than 1e-4 of the nodes."""
+    th = _theory(c, which)
+    if th["S"] < 1e-4:
+        th["S"] = 0.0
+    return th
+
+
+cache.clear()
+
+
+def set_net(d, c):
+    """Rebuild the network for degrees d at mean degree c/10, unless it is already on screen."""
+    global dist
+    if dist != d or cs.value != c:
+        dist = d
+        cs.value = c
+        changed()
+
+
+def ring(comp):
+    names = set(comp)
+    for name in comp:
+        v = g.getNodeByName(name)
+        v.strokecolor, v.strokewidth, v.size = RING, 3, 15
+    for e in g.edges:
+        if e.node1.name in names:
+            e.width, e.color, e.linestyle = 2.5, RING, "flow"
+
+
+def round_to(t):
+    """One more round of the iteration, with the small components of the round's size ringed."""
+    iter_step()
+    base()
+    for i, c in enumerate(shown["comps"]):
+        if len(c) == it["t"] and i != shown["giant"]:
+            ring(c)
+    return it["t"] < t
+
+
+def at(d, c, m, t=0, then=None):
+    def enter():
+        stopTimers("story")                        # a glide still running must not touch the next network
+        stop_all()
+        set_net(d, c)
+        shown["picked"] = None
+        switch(m)
+        if it["t"] > t:                            # scrolled back: start the iteration again, quietly
+            it.update(t=0, h1=np.zeros(M))
+        if it["t"] < t:
+            n = t - it["t"]
+            everyPaced(lambda: round_to(t), steps=n, slow=0.5 if n < 5 else 0.25, fast=0.06, ramp=2, name="story")
+        else:
+            base()
+        if then:
+            then()
+    return enter
+
+
+# ---- each step's numbers, for its own network ---------------------------------------------------------
+def snap():
+    comps, giant = shown["comps"], shown["giant"]
+    small = [c for i, c in enumerate(comps) if i != giant]
+    loops = sum(1 for c in small if sum(1 for e in g.edges if e.node1.name in set(c)) != len(c) - 1)
+    th, pi, _h1 = solution()
+    return {"giant": len(comps[giant]) if giant is not None else 0, "small": len(small),
+            "small_nodes": sum(len(c) for c in small), "loops": loops, "largest": len(comps[0]),
+            "counts": small_counts(), "th": th, "pi": pi,
+            "mean_here": mean_small([len(c) for c in comps], giant is not None)}
+
+
+set_net(EXPO, 10)
+E10 = snap()
+set_net(POIS, 8)
+P8 = snap()
+set_net(POIS, 10)
+P10 = snap()
+sweep.update(pts=[], i=0)                          # the mean-size sweep, Poisson degrees
+while sweep_one():
+    pass
+SWEEP = list(sweep["pts"])
+set_net(POIS, 15)
+P15 = snap()
+sim.update(counts={}, nodes=0, runs=0)             # 20 networks of 2,000, as the original's button runs
+while sim_one():
+    pass
+SIMS = dict(counts=dict(sim["counts"]), nodes=sim["nodes"], runs=sim["runs"])
+sim.update(counts={}, nodes=0, runs=0)
+
+C15 = P15["th"]["mean"]
+TH15, PI15, CNT15 = P15["th"], P15["pi"], P15["counts"]
+FOLLOW = min((c for i, c in enumerate(shown["comps"]) if i != shown["giant"]), key=lambda c: abs(len(c) - 5))
+FOLLOW_NAME = FOLLOW[0]
+EXP = [N * float(PI15[s]) for s in range(M)]       # nodes predicted in small components of each size
+SUM30 = float(sum(PI15[1:M]))
+SIM_SMALL = sum(SIMS["counts"].values()) / SIMS["nodes"]
+SIM_PI = [SIMS["counts"].get(s, 0) / SIMS["nodes"] for s in range(M)]
+PEAK_C, PEAK = max(SWEEP, key=lambda p: p[1])
+TH_E_HALF = theory(0.5, EXPO)
+
+
+def follow_step():
+    at(POIS, 15, ITER)()
+    shown["picked"] = None
+    ring(FOLLOW)
+    v = g.getNodeByName(FOLLOW_NAME)
+    v.label, v.labelvisible = "start here", true
+
+
+def sim_step():
+    at(POIS, 15, SIM)()
+    sim.update(counts=dict(SIMS["counts"]), nodes=SIMS["nodes"], runs=SIMS["runs"])
+
+
+def mean_step(c):
+    def enter():
+        at(POIS, c, MEAN)()
+        sweep.update(pts=list(SWEEP), i=len(CGRID))
+    return enter
+
+
+degrees = Dropdown(DISTS, label="Degrees", onChange=pick_dist)
+
+
+def yours_step():
+    at(POIS, 15, ITER)()
+    degrees.value = POIS
+
+
+def few(on, exp):
+    """How a count on screen compares with the number predicted for it."""
+    r = on / exp
+    return "close to" if 0.8 <= r <= 1.25 else "more than" if r > 1 else "fewer than"
+
+
+story = Story(
+    Step("pieces", Markdown(f"""### A network in pieces
+Here are {N} nodes wired at random, with Poisson degrees and mean degree ⟨k⟩ = {C15:.1f}. The network
+is the configuration model, and like any random network above ⟨k⟩ = 1 it has a giant component,
+drawn in blue, here with {P15["giant"]} nodes. The other {P15["small_nodes"]} nodes are in
+{P15["small"]} small components, coloured by size: grey for single nodes, yellow for pairs, orange for
+three, red for four or five, purple for more.
+
+{f'Every one of the {P15["small"]} small components is a tree' if P15["loops"] == 0 else
+ f'All but {P15["loops"]} of the {P15["small"]} small components are trees'}, with one edge fewer than
+nodes and no loops. That is what makes them easy to count. This story works out, from the degree distribution
+alone, how many nodes should be in small components of each size."""), onEnter=at(POIS, 15, ITER)),
+    Step("follow", Markdown(f"""### Following an edge
+Start at the node labelled on the left and follow one of its edges. The node at the far end has some
+other edges besides the one you arrived on, its excess degree, and each of them leads off into its own
+part of the tree, independent of the rest. In the configuration model the excess degree k is drawn
+from q_k, whose generating function is g₁(z).
+
+Let h₁(z) be the generating function for the number of nodes you can reach through an edge. The node
+at the end counts as one, which is the factor z, and each of its k other edges leads to another such
+tree, which is the factor h₁(z)^k. Averaging over k gives
+
+h₁(z) = z g₁(h₁(z)).
+
+A node chosen at random is the same, except that all of its edges lead somewhere and its degree comes
+from p_k, so h₀(z) = z g₀(h₁(z)). The coefficient of z^s in h₀ is πₛ, the chance that a node is in a
+small component of s nodes. This one, ringed, has {len(FOLLOW)}."""), onEnter=follow_step),
+    Step("one", Markdown(f"""### One round
+The equation for h₁ has h₁ on both sides, but it can be solved one term at a time. Start from
+h₁ = 0 and put the result back in. After one round h₁ = z q₀, and h₀ = z p₀, so π₁ = p₀ = e^(−⟨k⟩)
+= {float(PI15[1]):.3f}: a node is alone exactly when it has no edges.
+
+That predicts {EXP[1]:.0f} isolated nodes out of {N}. The network on the left has {CNT15.get(1, 0)},
+ringed, {few(CNT15.get(1, 0), EXP[1])} the prediction."""), onEnter=at(POIS, 15, ITER, 1)),
+    Step("three", Markdown(f"""### Three rounds
+Each round fixes one more coefficient, because a tree of s nodes is s − 1 edges deep at most. After
+three rounds π₁, π₂ and π₃ are exact. The prediction for pairs is π₂ = {float(PI15[2]):.4f}, or
+{EXP[2]:.0f} nodes, and the network has {CNT15.get(2, 0)}. For components of three it is
+π₃ = {float(PI15[3]):.4f}, or {EXP[3]:.0f} nodes, and the network has {CNT15.get(3, 0)}, ringed.
+
+With only {P15["small"]} small components on the left, counts like these are rough. A component of three nodes either appears or doesn't, and each one moves the count by three.
+The simulations below average over many networks."""), onEnter=at(POIS, 15, ITER, 3)),
+    Step("series", Markdown(f"""### Thirty rounds
+After thirty rounds πₛ is exact for every size up to 30. The chart shows the coefficients falling off
+quickly as the components get bigger. The dashed line is the solution and the dots fill in as the
+rounds go.
+
+Together, components of up to 30 nodes hold {100 * SUM30:.1f}% of the nodes. The fraction of nodes
+not in the giant component is 1 − S, where S = 1 − g₀(u) and u = g₁(u), and here it is
+{100 * (1 - TH15["S"]):.1f}%. Nearly all of the small-component nodes are in components of 30 or
+fewer, as they must be if the small components are small."""), Chart(iter_chart),
+         onEnter=at(POIS, 15, ITER, 30)),
+    Step("simulated", Markdown(f"""### Against simulation
+To test the prediction properly, the chart pools {SIMS["runs"]} random networks of {NSIM:,} nodes each,
+with the same Poisson degrees (small dots), alongside the network on the left (big dots).
+
+In the pooled networks {100 * SIM_SMALL:.1f}% of nodes are outside the giant component, against
+1 − S = {100 * (1 - TH15["S"]):.1f}% from the theory. For single nodes, pairs and threes the shares are
+{SIM_PI[1]:.3f}, {SIM_PI[2]:.3f} and {SIM_PI[3]:.3f}, against πₛ = {float(PI15[1]):.3f},
+{float(PI15[2]):.3f} and {float(PI15[3]):.3f}. The scatter of the single network has averaged out."""),
+         Chart(sim_chart), onEnter=sim_step),
+    Step("below", Markdown(f"""### Below the transition
+Lower the mean degree to ⟨k⟩ = {P8["th"]["mean"]:.1f}, below 1, and there is no giant component: all
+{N} nodes are in small components, the largest of them with {P8["largest"]} nodes. Here u = 1, and
+differentiating h₀ at z = 1 gives the mean size of the component a node belongs to,
+
+⟨s⟩ = 1 + ⟨k⟩ / (1 − g₁′(1)),
+
+which for Poisson degrees, where g₁′(1) = ⟨k⟩, is 1 + {P8["th"]["mean"]:.1f} / {1 - P8["th"]["mean"]:.1f}
+= {P8["th"]["mean_s"]:.1f}. The network on the left gives {P8["mean_here"]:.2f}.
+{"Every component is a tree." if P8["loops"] == 0 else
+ f"Only {P8['loops']} of its {P8['small']} components {'has' if P8['loops'] == 1 else 'have'} a loop."}"""),
+         Chart(mean_chart), onEnter=mean_step(8)),
+    Step("transition", Markdown(f"""### At the transition
+At ⟨k⟩ = 1, g₁′(1) = 1 and the formula's denominator is zero: the mean size of a small component is
+infinite. This is the same point at which the giant component appears, seen from below. In the
+network on the left the largest component has grown to {P10["largest"]} nodes, and the mean size of
+a node's component is {P10["mean_here"]:.1f}, up from {P8["mean_here"]:.1f} at ⟨k⟩ = {P8["th"]["mean"]:.1f}.
+
+The chart's dots are random networks of {NSIM:,} nodes, three at each mean degree. They peak at
+⟨k⟩ = {PEAK_C:.1f}, at {PEAK:.1f}{" (off the top of the chart)" if PEAK > 20 else ""}, and do not go to infinity: a finite network cannot hold an infinite
+component. Above the transition ⟨s⟩ falls back towards 1, because the giant component swallows the
+larger small ones."""), Chart(mean_chart), onEnter=mean_step(10)),
+    Step("exponential", Markdown(f"""### Other degrees
+The same equations work for any degree distribution. Here are exponential degrees, p_k ∝ a^k, with the
+same mean degree ⟨k⟩ = 1 as the network above. Now g₁′(1) = {E10["th"]["slope1"]:.0f}, not 1, because
+the long tail gives nodes reached along an edge more excess degree, and the transition comes earlier, at
+⟨k⟩ = ½. So at ⟨k⟩ = 1 there is a giant component: theory says it holds S = {E10["th"]["S"]:.3f} of the
+nodes, or {N * E10["th"]["S"]:.0f}, and the network has {E10["giant"]}.
+
+Half of the nodes have no edges at all (p₀ = {float(E10["pi"][1]):.2f}), so π₁ = {float(E10["pi"][1]):.2f},
+predicting {N * float(E10["pi"][1]):.0f} isolated nodes, and there are {E10["counts"].get(1, 0)}. Of
+the other nodes outside the giant component, about half are in pairs, and the mean size of a node's small component is only
+{E10["th"]["mean_s"]:.2f}."""), onEnter=at(EXPO, 10, ITER, 1)),
+    Step("yours", Markdown("""### Your turn
+Pick the degrees and the mean degree, then iterate h₁ and watch the prediction fill in, one size per
+round, with the components of each size ringed on the left. The full explainer,
+[Small components from generating functions](?app=explainers/networks/ch12-small-component-sizes/manifest.json),
+also simulates 20 networks against the prediction, sweeps the mean degree, and lets you click a node to
+outline its component."""),
+         degrees, cs,
+         Row(Button("Iterate h₁ ← z g₁(h₁)", onClick=lambda: run_iter()),
+             Button("Start from h₁ = 0", onClick=lambda: iter_reset())),
+         Markdown(iter_text), Chart(iter_chart), onEnter=yours_step),
+)
+
+at(POIS, 15, ITER)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges · {dist.split()[0]} ⟨k⟩ = {cs.value / 10:.1f}"
+                   + (f" · round {it['t']}" if mode == ITER and it["t"] else "")))

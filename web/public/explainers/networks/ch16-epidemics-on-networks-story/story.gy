@@ -1,0 +1,258 @@
+# Epidemics on networks, told as a scrolling story. Runs after ../ch16-epidemics-on-networks/main.gy
+# (the manifest lists both), reusing its three contact networks, step_sir(), the fully mixed curve and
+# the charts, and replaces its panel with a Story. Each step replays one seeded outbreak to the step
+# the text describes: forward a few steps at a time, so new infections flash, or quietly when going back.
+
+import random
+
+LABEL = {v: k for k, v in NETS.items()}
+GAMMA = 0.2
+net_dd = Dropdown(list(NETS), label="Network", onChange=pick_net)
+
+
+def show_net(net, b):
+    if sim["net"] != net:
+        pick_net(LABEL[net])
+    net_dd.value = LABEL[net]
+    beta_sl.value, gamma_sl.value = b, GAMMA
+
+
+def trial(net, b, k):
+    """(share reached, steps until five people have caught it) for the outbreak that stream k starts."""
+    rnd = random.Random(k)
+    st = {v: "S" for v in adj[net]}
+    st[rnd.choice(sorted(adj[net]))] = "I"
+    cum, t, five = 1, 0, None
+    while any(x == "I" for x in st.values()):
+        new, _f = sir_core(adj[net], st, rnd, b, GAMMA)
+        t += 1
+        cum += len(new)
+        if five is None and cum >= 5:
+            five = t
+    return cum / len(st), five or t
+
+
+def typical(net, b, size):
+    """The first seeded outbreak that takes off promptly and ends close to the average large outbreak."""
+    best = (9.0, 1)
+    for k in range(1, 120):
+        got, five = trial(net, b, k)
+        if five <= 6 and abs(got - size) < 0.03:
+            return k
+        if got > 0.15 and abs(got - size) < best[0]:
+            best = (abs(got - size), k)
+    return best[1]
+
+
+def many_runs(net, b, runs, seed):
+    """(share of outbreaks that take off, their mean size), from `runs` starts chosen at random."""
+    rnd = random.Random(seed)
+    xs = [run_sir(net, b, GAMMA, rnd) for _ in range(runs)]
+    big = [x for x in xs if x > 0.15]
+    return len(big) / runs, sum(big) / max(1, len(big))
+
+
+def knit(net):
+    """The share of pairs of a person's contacts who are in contact themselves."""
+    a = adj[net]
+    links = pairs = 0
+    for v, ns in a.items():
+        s = set(ns)
+        pairs += len(s) * (len(s) - 1) / 2
+        links += sum(1 for u in s for w in a[u] if w in s) / 2
+    return links / pairs
+
+
+# ---- the story's outbreaks: run once now, with the explainer's own step, for the text ---------------
+RUNS = {}                     # key -> the network, β and random stream of that step's outbreak
+cur = {"key": None}
+
+
+def restart(key):
+    net, b, k = RUNS[key]["net"], RUNS[key]["beta"], RUNS[key]["k"]
+    show_net(net, b)
+    sim["chosen"] = None
+    sim["rnd"] = random.Random(k)
+    seed_outbreak(sim["rnd"].choice(sorted(adj[net])))
+    cur["key"] = key
+
+
+def settle():
+    sim["fresh"] = set()
+    clearMessages()
+    paint_net()
+
+
+def jump(key, t):
+    """The outbreak of `key` at step t, replayed without animation."""
+    restart(key)
+    while sim["t"] < t and step_sir() is not False:
+        pass
+    settle()
+
+
+def record(key, net, b, k):
+    RUNS[key] = dict(net=net, beta=b, k=k)
+    jump(key, 10 ** 6)
+    n = len(adj[net])
+    curve = list(sim["curve"])
+    peak = max(curve, key=lambda p: p[2])
+    mix = mixed_curve(net, 400)                 # the dashed curves, run until they settle
+    mpeak = max(mix, key=lambda p: p[2])
+    st = sim["state"]
+    caught = [deg[net][v] for v in st if st[v] != "S"]
+    missed = [deg[net][v] for v in st if st[v] == "S"]
+    early = [d for _t, d in sim["newdeg"][1:4]]
+    late = [d for _t, d in sim["newdeg"][-3:]]
+    RUNS[key].update(start=sim["seed"], sdeg=deg[net][sim["seed"]], end=sim["t"], n=n,
+                     reached=1 - curve[-1][1], peak_t=peak[0], peak=round(peak[2] * n),
+                     mix_t=mpeak[0], mix_peak=mpeak[2], when=dict(sim["when"]),
+                     kc=sum(caught) / len(caught), km=sum(missed) / max(1, len(missed)), missed=len(missed),
+                     early=sum(early) / len(early), late=sum(late) / len(late),
+                     pred=final_size_cm(net, T_of(b, GAMMA)), mixed=mix[-1][3])
+
+
+T10 = T_of(0.1, GAMMA)
+TAKE = {net: many_runs(net, 0.1, 100, 9) for net in ("random", "hubs")}
+SCHOOL = many_runs("school", 0.02, 100, 11)
+for key, net, b, size in (("random", "random", 0.1, TAKE["random"][1]), ("hubs", "hubs", 0.1, TAKE["hubs"][1]),
+                          ("school", "school", 0.02, SCHOOL[1])):
+    record(key, net, b, typical(net, b, size))
+R, H, S = RUNS["random"], RUNS["hubs"], RUNS["school"]
+N, EDGES, KBAR = R["n"], sum(deg["random"].values()) // 2, mean_degree("random")
+EARLY_T = next(t for t in range(1, R["end"] + 1) if sum(1 for w in R["when"].values() if 0 <= w <= t) >= 10)
+EARLY = sum(1 for w in R["when"].values() if 0 <= w <= EARLY_T)
+CLUST = {net: knit(net) for net in ("random", "school")}
+T02 = T_of(0.02, GAMMA)
+SCHOOL10 = final_size_cm("school", T10)
+jump("random", 0)
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+# ---- moving between steps -------------------------------------------------------------------------
+def glide(key, t, tab="Outbreak"):
+    """Run `key`'s outbreak forward to step t, at most about 15 moves; back or elsewhere, start again."""
+    stopTimers("story")
+    stop_all()
+    switch(tab)
+    same = cur["key"] == key and sim["seed"] == RUNS[key]["start"] and beta_sl.value == RUNS[key]["beta"] \
+        and gamma_sl.value == GAMMA and sim["t"] <= t
+    if not same:
+        jump(key, 0)
+    chunk = max(1, -(-(min(t, RUNS[key]["end"]) - sim["t"]) // 15))
+
+    def move():
+        if sim["t"] >= t or not any(s_ == "I" for s_ in sim["state"].values()):
+            settle()
+            return False
+        for _ in range(chunk):
+            if sim["t"] >= t or step_sir() is False:
+                break
+        return True
+    everyPaced(move, slow=0.4, fast=0.1, ramp=2, name="story")
+
+
+def at(key, t, tab="Outbreak"):
+    def enter():
+        glide(key, t, tab)
+    return enter
+
+
+def yours():
+    stopTimers("story")
+    stop_all()
+    switch("Outbreak")
+    show_net("random", 0.1)
+    cur["key"] = None
+    sim["seed"] = None
+    reset_outbreak()
+    go_btn.text = "Start an outbreak"
+
+
+slower = R["peak"] / N < R["mix_peak"] and R["peak_t"] > R["mix_t"]
+faster = H["peak_t"] < H["mix_t"]
+story = Story(
+    Step("contacts", Markdown(f"""### Who can infect whom
+The simplest models of an epidemic assume a fully mixed population, in which anyone can infect anyone.
+Real diseases travel along contacts. Here are {N} people with {EDGES} contacts between them, an average
+of {KBAR:.1f} each, joined at random (a configuration model with Poisson degrees). Bigger circles are
+people with more contacts.
+
+The disease is SIR. At each step an infected person passes it to each susceptible contact with
+probability β = 0.10 and then recovers, for good, with probability γ = {GAMMA:.2f}. So it crosses a given
+contact with probability T = {T10:.2f} in all. It starts with the person ringed in yellow, who has
+{R["sdeg"]} contacts."""), onEnter=at("random", 0)),
+    Step("early", Markdown(f"""### Only along the edges
+After {EARLY_T} steps, {EARLY} people have caught it. Each new infection flashes orange along the
+contact it came by, and the trail stays: it has exactly {EARLY - 1} edges, one for each person infected
+after the first, because each infection came from one infected contact.
+
+In a fully mixed population the disease could jump to anyone. Here it can reach only the contacts of the
+infected, and the contacts of a person infected a step ago include the person who infected them, who
+can't be infected again. So each new case has fewer people left to infect than in the fully mixed model,
+and the outbreak spreads outwards from where it began."""),
+         onEnter=at("random", EARLY_T)),
+    Step("peak", Markdown(f"""### The peak
+The epidemic peaks at step {R["peak_t"]}, with {R["peak"]} people, {pc(R["peak"] / N)}, infected at once.
+The dashed lines are the fully mixed model with the same mean degree, in which each susceptible person
+meets {KBAR:.1f} people chosen at random at each step. It peaks at step {R["mix_t"]} with
+{pc(R["mix_peak"])} infected, so the network's epidemic is
+{"lower and later" if slower else "different, not simply lower and later"}."""),
+         Chart(outbreak_chart), onEnter=at("random", R["peak_t"])),
+    Step("over", Markdown(f"""### Who escapes
+The outbreak ends at step {R["end"]}, having reached {pc(R["reached"])} of the people. The
+{R["missed"]} who never caught it, still blue, have {R["km"]:.1f} contacts on average, against
+{R["kc"]:.1f} for those who did: with fewer contacts there are fewer ways in.
+
+Not every outbreak gets this far. Of 100 started from people chosen at random, {pc(TAKE["random"][0])}
+took off, and those reached {pc(TAKE["random"][1])} of the network on average; this one was chosen as a
+typical large outbreak. The theory for this network predicts {pc(R["pred"])}. The fully mixed model
+(dashed) ends with {pc(R["mixed"])} infected, far more: on the network, every case after the first has
+already used up one of its contacts, the one it caught the disease from."""), Chart(outbreak_chart), onEnter=at("random", 10 ** 6)),
+    Step("hubs", Markdown(f"""### A network with hubs
+Now the same disease on a network with the same number of people and about the same number of contacts
+(mean {mean_degree("hubs"):.1f}), but with degrees drawn from a power law: most people have two or three
+contacts and a few have twenty or more. The epidemic peaks at step {H["peak_t"]}, with {H["peak"]} infected,
+{"well before" if faster else "not before"} the fully mixed model (step {H["mix_t"]}).
+
+Yet it doesn't end bigger. It reached {pc(H["reached"])}, and the theory for this network predicts
+{pc(H["pred"])}, against {pc(R["pred"])} for the random network, which has slightly fewer contacts. The hubs
+carry the disease fast and early, and once they have recovered, the many people with two or three
+contacts are hard to reach."""),
+         Chart(outbreak_chart), onEnter=at("hubs", 10 ** 6)),
+    Step("first", Markdown(f"""### Hubs catch it first
+Why so fast? Follow a contact and you arrive at someone with {excess("hubs"):.1f} contacts on average,
+against {mean_degree("hubs"):.1f} for a person picked at random, because a person with many contacts
+turns up on many people's lists. Infection travels along contacts, so it finds the well connected first.
+
+The chart follows the outbreak above, plotting the mean number of contacts of the people newly infected
+at each step. In its first three steps with new cases they had {H["early"]:.1f} contacts on average;
+in its last three, {H["late"]:.1f}. The disease works its way down from the hubs to the edges of the
+network."""), Chart(hubs_chart), onEnter=at("hubs", 10 ** 6, tab="Who catches it first")),
+    Step("school", Markdown(f"""### Clustered contacts
+The third network is a simulated school of {S["n"]} people with {mean_degree("school"):.1f} contacts
+each, many more than the others. With β = 0.10 the theory says {pc(SCHOOL10)} would catch it, so here β is 0.02
+(T = {T02:.2f}). The theory for networks predicts that a large outbreak reaches {pc(S["pred"])}. In 100
+simulated outbreaks, {pc(SCHOOL[0])} took off, and those reached {pc(SCHOOL[1])}, well short of the
+prediction. This one reached {pc(S["reached"])}.
+
+The theory assumes contacts are made at random, so that a person's contacts are strangers to one another.
+In the school they are often classmates: {pc(CLUST["school"])} of the pairs of a person's contacts are
+in contact themselves, against {pc(CLUST["random"])} in the random network. When the disease arrives,
+some of a new case's contacts have already been infected by someone else, so the infection is wasted."""),
+         Chart(outbreak_chart), onEnter=at("school", 10 ** 6)),
+    Step("yours", Markdown("""### Your turn
+Pick a network, set β and γ, and click a person to start an outbreak there. The full explainer,
+[Epidemics on networks](?app=explainers/networks/ch16-epidemics-on-networks/manifest.json), also sweeps
+β to find the threshold and compares the three networks over many outbreaks. The thresholds themselves
+are in [the story of outbreaks as percolation](?app=explainers/networks/ch16-outbreak-percolation-story/manifest.json)."""),
+         net_dd, beta_sl, gamma_sl,
+         Row(go_btn, Button("One step", onClick=lambda *a: one_step()),
+             Button("To the end", onClick=lambda *a: finish_now())),
+         Markdown(outbreak_text), Chart(outbreak_chart), onEnter=yours),
+)
+
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Hierarchical clustering, as a story",
+  "description": "Scroll through the karate club as its members are merged, most similar first, into a tree, then cut the tree into groups and see why the rule for comparing groups matters.",
+  "console": "toggle",
+  "script": ["../ch14-hierarchical-clustering/main.gy", "story.gy"]
+}

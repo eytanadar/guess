@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Extra edges and edge removal, as a story",
+  "description": "Scroll through preferential-attachment networks that also gain links between old nodes and lose links at random, and watch the power law's exponent move, and finally break.",
+  "console": "toggle",
+  "script": ["../ch13-growth-variations/main.gy", "story.gy"]
+}

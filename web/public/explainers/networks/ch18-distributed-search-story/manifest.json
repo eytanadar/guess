@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Searching distributed databases, as a story",
+  "description": "Scroll through a peer-to-peer network as a query looks for a file by flooding, by random walk and by walking towards the hubs, and see why hubs that know their neighbours' files make search cheap.",
+  "console": "toggle",
+  "script": ["../ch18-distributed-search/main.gy", "story.gy"]
+}

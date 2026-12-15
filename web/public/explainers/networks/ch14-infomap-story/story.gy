@@ -1,0 +1,346 @@
+# Communities as codes, told as a scrolling story. Runs after ../ch14-infomap/main.gy (the manifest
+# lists both), reusing its networks, mapeq(), best_partition(), code books, walk and charts, and
+# replaces its tabs with a Story. Every walk and division a step shows is worked out here when the story
+# loads (the walk is seeded), so the text quotes the numbers the reader sees.
+
+import random
+
+PLANTED, KARATE = NETS
+REAL = PARTS[0]
+
+
+def lab(v):
+    return "".join(c for c in v if c.isdigit())
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def sizes(part):
+    return sorted((list(part.values()).count(r) for r in set(part.values())), reverse=True)
+
+
+def L_of(part):
+    return mapeq(st["edges"], st["deg"], part)
+
+
+def walk_record(part, n):
+    """Walk n steps (the explainer's seeded walk) with part's code books: (group changes, bits, bits with one book)."""
+    set_part(part)
+    moves = 0
+    for _ in range(n):
+        before = st["part"][st["at"]]
+        step_once()
+        moves += st["part"][st["at"]] != before
+    return moves, st["bits"], st["bits1"]
+
+
+def exits(part):
+    """{module: share of the walk's steps that leave it}, for an undirected network."""
+    m2 = 2.0 * len(st["edges"])
+    out = {i: 0.0 for i in set(part.values())}
+    for a_, b_ in st["edges"]:
+        if part[a_] != part[b_]:
+            out[part[a_]] += 1 / m2
+            out[part[b_]] += 1 / m2
+    return out
+
+
+# ---- the planted network ------------------------------------------------------------------------------
+load(PLANTED)
+P_N, P_M = len(st["names"]), len(st["edges"])
+TRUTH = renumber(dict(st["truth"]))
+ONE = {v: 0 for v in st["names"]}
+CROSS = sum(1 for a_, b_ in st["edges"] if TRUTH[a_] != TRUTH[b_])
+LEAVE = CROSS / P_M                                    # the share of steps that cross between groups
+L_REAL, L_ONE = L_of(TRUTH), L_of(ONE)
+W_N = 50
+W_MOVES, W_BITS, W_BITS1 = walk_record(TRUTH, W_N)
+INDEX, BOOKS = code_books(TRUTH)
+EXIT_LENS = sorted(len(b["exit"]) for b in BOOKS.values())
+INDEX_LENS = sorted(len(c) for c in INDEX.values())
+BOOK_WORDS = sorted(len(b) for b in BOOKS.values())
+ONE_CODES = code_books(ONE)[1][0]
+BUSY = max(st["names"], key=lambda v: (st["deg"][v], v))
+SHORT, LONGEST = len(ONE_CODES[BUSY]), max(len(c) for c in ONE_CODES.values())
+QUIET = min(st["deg"].values())
+LONG_N = 2000
+_m, _b, _b1 = walk_record(TRUTH, LONG_N)
+LONG_HIST = list(st["hist"])
+LONG_BITS, LONG_BITS1 = _b / LONG_N, _b1 / LONG_N
+QS = exits(TRUTH)
+Q = sum(QS.values())
+IDX_TERM = plogp(Q) - sum(plogp(x) for x in QS.values())
+MOD_TERM = L_REAL - IDX_TERM
+
+rr = random.Random(1)
+RAND = renumber({v: rr.randrange(3) for v in st["names"]})
+L_RAND = L_of(RAND)
+SIX = {v: TRUTH[v] * 2 + int(lab(v)) % 2 for v in st["names"]}   # each planted group cut in two
+L_SIX = L_of(SIX)
+ALONE = {v: i for i, v in enumerate(st["names"])}
+L_ALONE = L_of(ALONE)
+STUCK, L_STUCK = best_partition(st["edges"], st["deg"], ALONE)
+STUCK_SIZES, NMI_STUCK = sizes(STUCK), _nmi(STUCK, TRUTH)
+FOUND, L_FOUND = dict(st["found"]), st["found_L"]
+FOUND_IS_TRUTH = FOUND == TRUTH
+LOUV = renumber({v: i for i, c in enumerate(nx.community.louvain_communities(toNetworkX(directed=False), seed=1))
+                 for v in c})
+NMI_FOUND = _nmi(FOUND, TRUTH)
+
+# the explainer's 'Simulate', run once here
+sim_start()
+while sim_step():
+    pass
+stop_all()
+SIM = st["sim"]["res"]
+st["sim"] = None
+SIM_X = sorted(SIM)
+avg = lambda x, j: sum(r[j] for r in SIM[x]) / len(SIM[x])
+SIM_CLEAR = [x for x in SIM_X if all(r[3] == 3 and r[4] > 0.99 for r in SIM[x])]
+SIM_NONE = [x for x in SIM_X if all(r[3] == 1 for r in SIM[x])]
+NONE_AT = SIM_NONE[0] if SIM_NONE else None
+
+# ---- the karate club ----------------------------------------------------------------------------------
+load(KARATE)
+K_N, K_M = len(st["names"]), len(st["edges"])
+K_ROWS = compare_rows()
+K_ONE, K_REAL, K_LOUV, K_MAP = K_ROWS
+K_FOUND = dict(st["found"])
+K_SIZES = sizes(K_FOUND)
+K_SMALL = sorted((v for v in st["names"] if K_FOUND[v] == len(K_SIZES) - 1), key=lambda v: int(lab(v)))
+K_HI = "n0"                                            # Mr. Hi, the instructor
+K_SMALL_HI = sum(1 for v in K_SMALL if K_HI in st["nbrs"][v])
+load(PLANTED)
+
+
+# ---- moving between steps ----------------------------------------------------------------------------
+def on(net, tab="Random walk"):
+    """The network and explainer tab (which decides the charts) for a step; stops anything still running."""
+    stopTimers("story")
+    stop_all()
+    st["sim"] = None
+    if st["net"] != net:
+        load(net)
+        netpick.value = net
+    mode.tab = tab
+
+
+def settle(part, name):
+    set_part(part)
+    st["part_name"] = name
+
+
+def glide(target, name):
+    """Move the nodes whose module differs from `target` a few at a time."""
+    todo = [v for v in st["names"] if st["part"][v] != target[v]]
+    chunk = max(1, -(-len(todo) // 12))                # at most about 12 moves
+
+    def step():
+        if not todo:
+            settle(target, name)
+            return False
+        part = dict(st["part"])
+        for v in todo[:chunk]:
+            part[v] = target[v]
+        del todo[:chunk]
+        st["part"] = part
+        repaint()
+        return len(todo) // chunk + 2
+    everyPaced(step, slow=0.4, fast=0.1, ramp=2, name="story")
+
+
+def walk(part, name, n):
+    """The seeded walk, n steps, played a chunk at a time with part's code books."""
+    settle(part, name)
+    chunk = max(1, n // 15)
+
+    def step():
+        for _ in range(min(chunk, n - st["steps"])):
+            step_once()
+        repaint()
+        return (n - st["steps"]) // chunk + 1 if st["steps"] < n else False
+    everyPaced(step, slow=0.4, fast=0.1, ramp=2, name="story")
+
+
+def at_walk(part, name, n):
+    def enter():
+        on(PLANTED)
+        walk(part, name, n)
+    return enter
+
+
+def at_part(net, part, name, tab="Random walk", then=None):
+    def enter():
+        on(net, tab)
+        if then:
+            then()
+        glide(part, name)
+    return enter
+
+
+def mixing():
+    st["sim"] = {"todo": [], "res": SIM, "timer": None}
+
+
+def start_over():
+    on(PLANTED)
+    st["menu"] = REAL
+    partpick.value = REAL
+    use_partition(REAL)
+
+
+# ---- wording that depends on the numbers ------------------------------------------------------------
+def worse(L):
+    return "worse even than no communities at all" if L > L_ONE else "better than no communities, but worse than the planted groups"
+
+
+if W_MOVES == 0:
+    MOVES_TEXT = f"In these first {W_N} steps it never left its first group."
+else:
+    MOVES_TEXT = (f"In these first {W_N} steps it changed group {W_MOVES} time{'s' if W_MOVES != 1 else ''}, about once "
+                  f"every {W_N / W_MOVES:.0f} steps.")
+SIX_WORD = ("also worse than no communities" if L_SIX > L_ONE and L_RAND > L_ONE else worse(L_SIX))
+
+if L_STUCK > L_REAL + 1e-9:
+    STUCK_TEXT = (f"No single move or merger lowers L from here, yet the planted groups score {L_REAL:.3f} "
+                  f"(NMI {NMI_STUCK:.2f}). Like modularity, L has local minima, and where a search ends depends "
+                  "on where it starts.")
+else:
+    STUCK_TEXT = (f"No single move or merger lowers L from here, and it is below the planted groups' {L_REAL:.3f} "
+                  f"(NMI {NMI_STUCK:.2f}). Going by the walk, this division describes the network better than the "
+                  "one it was made with.")
+
+if FOUND == STUCK:
+    FOUND_TEXT = f"it ends at the same division, with L = {L_FOUND:.3f}."
+elif FOUND_IS_TRUTH:
+    FOUND_TEXT = f"it finds the planted groups exactly, with L = {L_FOUND:.3f} bits a step."
+else:
+    FOUND_TEXT = (f"it finds groups of {listing(sizes(FOUND))}, with L = {L_FOUND:.3f}, against {L_REAL:.3f} for "
+                  f"the planted groups (NMI {NMI_FOUND:.2f}).")
+if L_FOUND <= min(L_STUCK, L_REAL, L_ONE, L_RAND, L_SIX, L_ALONE) + 1e-12:
+    FOUND_TEXT += " That is the lowest L of any division of this network in the story."
+if FOUND == LOUV:
+    AGREE_TEXT = ("No move or merger improves on Louvain's division, so here the map equation and modularity "
+                  "agree. They need not: the map equation is about where a walker gets trapped, modularity about "
+                  "how many edges fall inside groups compared with chance.")
+else:
+    AGREE_TEXT = (f"The search moved {sum(1 for v in FOUND if FOUND[v] != LOUV[v])} nodes away from Louvain's "
+                  "division, so the two measures disagree a little. The map equation is about where a walker gets "
+                  "trapped, modularity about how many edges fall inside groups compared with chance.")
+
+if abs(K_MAP[2] - K_LOUV[2]) < 0.01:
+    K_LOUV_TEXT = (f"Louvain's {K_LOUV[1]} groups, the division with the highest modularity, are almost as short, "
+                   f"at {K_LOUV[2]:.3f}")
+else:
+    K_LOUV_TEXT = f"Louvain's {K_LOUV[1]} groups, the division with the highest modularity, take {K_LOUV[2]:.3f}"
+K_TABLE = "\n".join(f"| {nm} | {k} | {L:.3f} | {q:.3f} | {s_:.2f} |" for nm, k, L, q, s_ in K_ROWS)
+
+if NONE_AT is not None:
+    SIM_TEXT = (f"While the chance of an edge between groups is {SIM_CLEAR[-1] if SIM_CLEAR else SIM_X[0]:.2f} or less, "
+                f"the best division found is the planted one. From {NONE_AT:.2f} on, describing the walk group by "
+                f"group costs more than using one code book (planted groups {avg(NONE_AT, 1):.2f} bits a step, "
+                f"one module {avg(NONE_AT, 0):.2f}), and the map equation's best division is a single module. It "
+                "finds no communities rather than inventing some.")
+else:
+    SIM_TEXT = ("Over this range the best division found always has several modules, though the saving over a "
+                "single code book shrinks as the groups mix.")
+
+
+story = Story(
+    Step("walker", Markdown(f"""### A walker that gets trapped
+Here is a network of {P_N} nodes made in three groups of 12, shown by the colours. Pairs inside a group were
+joined with probability 0.42 and pairs in different groups with probability 0.035, giving
+{P_M - CROSS} edges inside the groups and {CROSS} between them (red, dashed).
+
+A random walker, the large yellow node, moves along a randomly chosen edge at every step. Only
+{100 * LEAVE:.0f}% of the edges run between groups, and in the long run that is also the share of its steps
+that leave a group, so it tends to stay in one group for several steps before moving on. {MOVES_TEXT}
+This is the idea behind the map equation of Rosvall and Bergstrom: communities are where a random walker
+gets trapped."""), onEnter=at_walk(TRUTH, REAL, W_N)),
+    Step("one", Markdown(f"""### One code book
+Suppose we want to send someone the walker's path in as few bits as possible. One way is to give every
+node a binary codeword, short for nodes the walker visits often and long for the rest, as a Huffman code
+does. The walker visits a node in proportion to its degree, so node {lab(BUSY)}, with {st["deg"][BUSY]}
+edges, gets one of the shortest words ({SHORT} bits) and nodes with only {QUIET} edges get words of up
+to {LONGEST} bits.
+
+With this single code book, the same {W_N} steps take {W_BITS1} bits, or {W_BITS1 / W_N:.2f} a step. No code
+can average fewer than the entropy of the visit frequencies, which here is {L_ONE:.3f} bits a step. That is
+the cost of treating the network as having no communities at all, so the whole network is shown in one
+colour."""), onEnter=at_walk(ONE, "one group", W_N)),
+    Step("books", Markdown(f"""### A code book for each group
+Now give each group its own code book. Since each book only has to tell apart the 12 nodes of one group,
+plus one *exit* word for leaving, its words are short, and the same word can mean different nodes in
+different groups. A separate *index* book names the group being entered, with words of
+{listing(INDEX_LENS)} bits. A step inside a group costs one short word. A step out of it costs the exit
+word ({listing(EXIT_LENS)} bits), the index word for the new group, and the node's word in its book.
+
+Group changes are expensive, but they are rare. The same {W_N} steps now take {W_BITS} bits instead of
+{W_BITS1}, or {W_BITS / W_N:.2f} a step."""), onEnter=at_walk(TRUTH, REAL, W_N)),
+    Step("long", Markdown(f"""### The map equation
+Over {LONG_N} steps the walk costs {LONG_BITS:.3f} bits a step with a book per group and {LONG_BITS1:.3f}
+with one book (the solid lines in the chart). The dashed lines are what the best possible codes would
+average, worked out without walking at all by the map equation of Rosvall and Bergstrom:
+
+L = q H(index) + Σᵢ pᵢ H(module i).
+
+Here q is the share of steps that enter a new module, H(index) the entropy of the index book, and pᵢ the
+share of steps that use module i's book, its nodes and its exit word. For the planted groups q = {Q:.3f},
+and L = {IDX_TERM:.3f} + {MOD_TERM:.3f} = {L_REAL:.3f} bits a step: a little spent on naming groups saves much
+more within them."""), Chart(walk_chart), onEnter=at_walk(TRUTH, REAL, LONG_N)),
+    Step("wrong", Markdown(f"""### A poor division costs more
+Divide the nodes into three groups at random instead, as on the left. Most steps now cross between groups,
+each paying for an exit and an index word, and L = {L_RAND:.3f} bits a step, {worse(L_RAND)}.
+
+Other divisions fare no better. Cutting each planted group in two gives six modules and
+L = {L_SIX:.3f}, {SIX_WORD}. Putting every node in a module of its own gives {L_ALONE:.3f}, since then every
+step names a new module. So the map equation turns finding communities into a search: the best division
+is the one with the smallest L."""), onEnter=at_part(PLANTED, RAND, "three groups at random")),
+    Step("stuck", Markdown(f"""### Searching
+The explainer searches the way Louvain does for modularity. It moves single nodes to whichever neighbouring
+module lowers L most, merges whole modules while that helps, and repeats until nothing improves.
+
+Started with every node in a module of its own, it stops at modules of {listing(STUCK_SIZES)}, with
+L = {L_STUCK:.3f}. {STUCK_TEXT}"""), onEnter=at_part(PLANTED, STUCK, "searched from single nodes")),
+    Step("found", Markdown(f"""### Starting from Louvain
+The explainer's own search starts instead from the division Louvain finds, the best it can for
+modularity. From there {FOUND_TEXT}
+
+{AGREE_TEXT}"""),
+         onEnter=at_part(PLANTED, FOUND, "best map equation")),
+    Step("karate", Markdown(f"""### The karate club
+In the karate club ({K_N} members, {K_M} friendships) the two measures part company. The best division by
+the map equation, shown on the left, has modules of {listing(K_SIZES)}, with L = {K_MAP[2]:.3f}.
+{K_LOUV_TEXT}, and the two factions the club split into take {K_REAL[2]:.3f}.
+
+| division | modules | L (bits/step) | Q | NMI with the factions |
+|---|---|---|---|---|
+{K_TABLE}
+
+The smallest module, nodes {listing(lab(v) for v in K_SMALL)}, hangs off the instructor, node 0:
+{K_SMALL_HI} of its {len(K_SMALL)} members are his friends, and a walker that wanders in tends to stay a while."""),
+         Chart(compare_chart), onEnter=at_part(KARATE, K_FOUND, "best map equation", "Compare partitions")),
+    Step("mixing", Markdown(f"""### When there is nothing to find
+The chart comes from networks like the first one, but larger (three groups of 20), with more and more
+edges between the groups, two networks at each setting. It plots the map equation for one module, for the
+planted groups, and for the best division found.
+
+{SIM_TEXT} On the left is the first network again, with its planted groups."""),
+         Chart(sim_chart), onEnter=at_part(PLANTED, TRUTH, REAL, "Compare partitions", mixing)),
+    Step("yours", Markdown("""### Your turn
+Choose a network and a division, then walk. The text below counts the bits as the walk goes, with the
+last few steps written out in code. *Click a node* to move it to another module and watch L change. The
+full explainer, [Communities as codes](?app=explainers/networks/ch14-infomap/manifest.json), also
+compares the divisions side by side."""),
+         netpick, partpick,
+         Row(Button("Walk", onClick=lambda: walk_play()), Button("2,000 steps at once", onClick=lambda: walk_many()),
+             Button("Start the walk again", onClick=lambda: reset_walk())),
+         Markdown(walk_text), Chart(walk_chart), onEnter=start_over),
+)
+
+on(PLANTED)
+walk(TRUTH, REAL, W_N)                                 # the first step is current at load, without an onEnter
+ui.layout(right=story, sizes={"right": 440})

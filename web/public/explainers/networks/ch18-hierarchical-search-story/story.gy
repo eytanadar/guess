@@ -1,0 +1,217 @@
+# A hierarchical model for messages, told as a scrolling story. Runs after ../ch18-hierarchical-search/main.gy
+# (the manifest lists both), reusing its model, build(), hop() and charts, and replaces its panel with a Story.
+# Every step builds the network for its own homophily α and number of hierarchies (seed 1, so the same
+# friendships every time) and passes the same letter, from person 0 to person 127, hop by hop up to the step's
+# count. The letter's path is seeded too, so each step's text quotes the route the reader watches.
+
+SRC, DST = 0, 127
+N = 2 ** D_DRAWN * G_DRAWN
+
+
+def model(al, H):
+    return make_model(D_DRAWN, G_DRAWN, H, al, Z_HALF, 1)
+
+
+def letter(al, H, p):
+    """The letter from SRC to DST as hop() will pass it: (arrived?, path, social distance at each holder)."""
+    leaf, adj = model(al, H)
+    ok, path = route(SRC, DST, leaf, adj, H, p, letter_rnd(SRC, DST))
+    return ok, path, [social(i, DST, leaf, H) for i in path]
+
+
+def friends(al, H):
+    """(friendships, how many join people in the same small group, how many within distance 2) in hierarchy 1."""
+    leaf, adj = model(al, H)
+    pairs = [(u, v) for u in range(N) for v in adj[u] if u < v]
+    return (len(pairs), sum(1 for u, v in pairs if leaf[0][u] == leaf[0][v]),
+            sum(1 for u, v in pairs if hdist(leaf[0][u], leaf[0][v]) <= 2))
+
+
+def via(al, H, path):
+    """For each hop, the hierarchy (1, 2…) in which the new holder is closest to the target; 0 = the target."""
+    leaf, _adj = model(al, H)
+    out = []
+    for i in path[1:]:
+        if i == DST:
+            out.append(0)
+        else:
+            d = social(i, DST, leaf, H)
+            out.append(next(h + 1 for h in range(H) if hdist(leaf[h][i], leaf[h][DST]) == d))
+    return out
+
+
+def stop_sim():
+    """A simulation left half-way restarts from scratch: it reads the give-up chance, which other steps change."""
+    if sim["timer"] is not None and sim["timer"].running:
+        sim["timer"].stop()
+        sim["timer"] = None
+        sim.update(rows={}, len={}, i=0)
+
+
+def setup(al, H, p):
+    """Stop everything, build the network for (α, H) (only if it changed) and put the letter at the start."""
+    stopTimers("story")
+    stop_message()
+    stop_sim()
+    drop.p = p
+    pslider.value = p
+    if net["alpha"] != al or net["H"] != H or net["seed"] != 1:
+        net["alpha"], net["H"], net["seed"] = al, H, 1
+        aslider.value, hslider.value = al, H
+        build()
+    reset_message(SRC, DST)
+
+
+def at(al, H, p=0.0, hops=0, then=None):
+    """A step's onEnter: build (α, H), then pass the letter one hop at a time, up to `hops` hops."""
+    def enter():
+        setup(al, H, p)
+
+        def tick():
+            if len(msg["path"]) - 1 >= hops or not hop():
+                return False
+            return hops - (len(msg["path"]) - 1)
+        if hops:
+            everyPaced(tick, steps=hops, slow=0.6, fast=0.15, ramp=2, name="story")
+        if then:
+            then()
+    return enter
+
+
+def run_sim():
+    if not (sim["rows"] and sim["i"] == len(SIM_ALPHAS)):
+        start_sim()
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------------
+M1, SAME1, NEAR1 = friends(1.0, 1)
+M2, SAME2, NEAR2 = friends(2.0, 1)
+OK11, P11, D11 = letter(1.0, 1, 0.0)
+OK21, P21, D21 = letter(2.0, 1, 0.0)
+OK22, P22, D22 = letter(2.0, 2, 0.0)
+OK02, P02, D02 = letter(0.0, 2, 0.0)
+OK12, P12, D12 = letter(1.0, 2, 0.0)
+OKD, PD, DD = letter(1.0, 2, 0.25)
+STUCK = 20                                             # hops shown of the letter that never arrives
+LEFT21 = len(set(P21[:STUCK + 1]))
+HALF21 = max(P21[:STUCK + 1]) < N // 2                 # all in the left half: groups 1 to 8
+V22 = via(2.0, 2, P22)
+UP02 = sum(1 for a, b in zip(D02, D02[1:]) if b > a)
+LIVE = 0.75 ** (len(P12) - 1)
+
+
+def words(xs):
+    return ", ".join(str(x) for x in xs[:-1]) + f" and {xs[-1]}"
+
+
+def hop_words(vs):
+    names = {1: "close in hierarchy 1", 2: "close in hierarchy 2"}
+    return "; ".join(f"hop {k + 1}: {names.get(v, 'the target itself')}" for k, v in enumerate(vs))
+
+
+def sim_story():
+    if sim["i"] < len(SIM_ALPHAS):
+        return "*…sending letters…*" if sim["rows"] else ""
+    r = {k: dict(v) for k, v in sim["rows"].items()}
+    one, two, three = r["1 hierarchy"], r["2 hierarchies"], r["3 hierarchies"]
+    b2, b3 = max(two, key=two.get), max(three, key=three.get)
+    return (f"With one hierarchy, {one[0.0]:.0%} of letters arrive at α = 0 and only {one[2.0]:.0%} at α = 2. With two, "
+            f"{two[0.0]:.0%} arrive at α = 0, rising to {two[b2]:.0%} at α = {b2:g}, and with three, "
+            f"{three[0.0]:.0%} rising to {three[b3]:.0%} at α = {b3:g}.")
+
+
+def status():
+    k = len(msg["path"]) - 1
+    tail = {"ready": "letter at the start", "travelling": f"letter: {k} hop{'s' if k != 1 else ''}",
+            "delivered": f"delivered in {k} hops", "dropped": f"dropped after {k} hop{'s' if k != 1 else ''}"}
+    return (f"{len(net['adj'])} people · {sum(len(a) for a in net['adj']) // 2} friendships · α = {net['alpha']:g} · "
+            f"{net['H']} hierarch{'y' if net['H'] == 1 else 'ies'} · give up {drop.p:.0%} · {tail[msg['state']]}")
+
+
+story = Story(
+    Step("groups", Markdown(f"""### Groups inside groups
+Milgram's letters reached their targets in a handful of steps, passed between people who knew only their
+own friends. Watts, Dodds and Newman proposed a model of why. People belong to small groups, the small groups
+make up bigger ones, and so on up: a neighbourhood in a town in a region, or a team in a department in a company.
+
+Here {N} people sit in {2 ** D_DRAWN} small groups of {G_DRAWN} (the circles). The tree above them pairs the groups
+into bigger ones, four levels up, and the colours mark the four quarters. The distance
+between two people is the height of the lowest group that holds them both: 1 in the same small group, up to
+{D_DRAWN + 1} for people in opposite halves. The letter starts with person 0, labelled "start", and its target
+is person 127, at the other end, a distance {D11[0]} away. The orange lines in the tree run up to the group that
+holds them both, which here is everyone."""), onEnter=at(1.0, 1)),
+    Step("friends", Markdown(f"""### Friends nearby
+Each person makes {Z_HALF} friendships, so the average person has about {2 * Z_HALF} friends. A friendship picks
+a distance x with probability proportional to e^(−αx) and then someone at that distance. The parameter α
+measures homophily, the tendency of people to befriend people like themselves. At α = 0 every distance is
+equally likely, and the larger α is, the more friendships stay close to home.
+
+The network on the left has α = 1. Of its {M1} friendships, {SAME1} join people in the same small group and
+{NEAR1} join people no more than distance 2 apart. The darker lines are those short friendships, and friendships
+between different small groups curve below the row."""), onEnter=at(1.0, 1)),
+    Step("one", Markdown(f"""### Passing the letter
+Each holder passes the letter to the friend who is closest to the target. For now, nobody gives up. The letter
+arrives in {len(P11) - 1} hops, and its distance from the target, which the chart follows, falls
+from {D11[0]} through {words(sorted({d for d in D11[1:-1] if d < D11[0]}, reverse=True))} to 0. The holder is shown in yellow, labelled
+with their distance, and the orange line in the tree marks the lowest group holding both the holder and the
+target. Nobody knows the route: each person only chooses the friend who looks closest."""),
+         Chart(letter_chart), onEnter=at(1.0, 1, hops=len(P11) - 1)),
+    Step("stuck", Markdown(f"""### Too much homophily
+Now make α = 2. Of the {M2} friendships, {SAME2} are within a small group, and almost all the rest
+({NEAR2 - SAME2} more) are within distance 2. People's friends are nearly all people like them.
+
+The same letter now goes nowhere. After {STUCK} hops it has passed through {LEFT21} different people, all
+of them {"in the left half of the world" if HALF21 else "far from the target"}, and none of them closer than
+distance {min(D21[:STUCK + 1])}, which is where it started. Every holder looks for a friend nearer the target,
+and nobody in the left half has one, so the letter circulates among them. Left to run it never arrives: after
+{len(P21) - 1} hops it is still at distance {D21[-1]}."""),
+         Chart(letter_chart), onEnter=at(2.0, 1, hops=STUCK)),
+    Step("two", Markdown(f"""### A second hierarchy
+But people belong to more than one hierarchy: where they live and what they do, say. Give everyone a
+second hierarchy, with their place in it chosen independently of the first, and let each friendship pick
+one of the two at random. The social distance between two people is the smaller of their two distances.
+
+The homophily is still α = 2, but now the start is only distance {D22[0]} from the target, and the letter arrives
+in {len(P22) - 1} hops ({hop_words(V22)}). Friends who are close in one hierarchy are scattered at random in the
+other, so the friends made in one hierarchy act as shortcuts in the other. The tree shows only hierarchy 1,
+which is why the letter seems to jump about."""), Chart(letter_chart),
+         onEnter=at(2.0, 2, hops=len(P22) - 1)),
+    Step("random", Markdown(f"""### No homophily
+Homophily is still needed. At α = 0, with two hierarchies, friendships pay no attention to closeness, so
+closeness tells a holder little about where to send the letter. It arrives in {len(P02) - 1} hops this time,
+and the distance to the target goes up {"once" if UP02 == 1 else f"{UP02} times"} along the way as well as
+down, because a friend who looks close in one hierarchy can lead nowhere in particular."""),
+         Chart(letter_chart), onEnter=at(0.0, 2, hops=len(P02) - 1)),
+    Step("drop", Markdown(f"""### Giving up
+Many of Milgram's participants never sent the letter on. Suppose each holder gives up with probability 25%.
+A chain of k hops then survives with probability 0.75ᵏ. With two hierarchies and α = 1, our letter needs
+{len(P12) - 1} hops when nobody gives up, and a chain that long survives only {100 * LIVE:.0f}% of the time.
+
+This time the letter {"arrives" if OKD else f"is dropped after {len(PD) - 1} hop{'s' if len(PD) != 2 else ''}"}.
+So it is not enough for short chains to exist. A search must find them in a few hops, before someone gives up."""),
+         onEnter=at(1.0, 2, p=0.25, hops=len(P12) - 1)),
+    Step("searchable", Markdown(f"""### Which networks are searchable?
+The chart sends {SIM_MSGS} letters between random people on networks of {2 ** SIM_D * SIM_G:,}, with one, two
+and three hierarchies at each α, and each holder gives up with probability 25%."""),
+         Chart(success_chart), Markdown(sim_story),
+         Markdown("""With no homophily, one hierarchy does best, because the extra hierarchies only add
+closeness that misleads. With one hierarchy, though, the more homophily the fewer letters arrive, as in the
+stuck letter above. With two or three, homophily helps, and even strong homophily still works. The second chart
+shows that the chains that arrive are short, under five hops on average. Moderate homophily in several
+dimensions at once is Watts, Dodds and Newman's explanation of Milgram's result."""),
+         Chart(length_chart), onEnter=at(1.0, 2, p=0.25, then=run_sim)),
+    Step("yours", Markdown("""### Your turn
+The sliders set the homophily, the number of hierarchies and the chance that a holder gives up, and
+*Send the letter* passes it along. Click a person to start there, then another for the target. The full
+explainer, [A hierarchical model for messages](?app=explainers/networks/ch18-hierarchical-search/manifest.json),
+has the same controls and the simulation."""),
+         aslider, hslider, pslider,
+         Row(run_btn, Button("One hop", onClick=lambda *a: (stop_message(), hop())),
+             Button("New pair", onClick=lambda *a: new_pair()),
+             Button("New network", onClick=lambda *a: new_network())),
+         Chart(letter_chart), Markdown(letter_text), onEnter=at(1.0, 2, p=0.25)),
+)
+
+setup(1.0, 1, 0.0)
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

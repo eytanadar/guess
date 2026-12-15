@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "A hierarchical model for messages, as a story",
+  "description": "Scroll through a letter passed from friend to friend in a world of nested groups, and see why it arrives when people belong to several hierarchies and gets lost when they belong to one.",
+  "console": "toggle",
+  "script": ["../ch18-hierarchical-search/main.gy", "story.gy"]
+}

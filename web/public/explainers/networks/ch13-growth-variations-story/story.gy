@@ -1,0 +1,241 @@
+# Extra edges and edge removal, told as a scrolling story. Runs after ../ch13-growth-variations/main.gy
+# (the manifest lists both), reusing its growing network, add_one(), look(), the sweep and the charts,
+# and replaces its sliders and tabs with a Story. Each step grows the network for its own w and v (same
+# seed) and replays it to the step it describes; the numbers quoted are worked out here, once, per network.
+
+SEED0 = st.seed
+END = total_steps()
+
+
+def set_k(k):
+    """Show the network at step k, with nothing highlighted."""
+    st.k, st.last = k, None
+    revealUpTo(k)
+    look()
+
+
+def ensure(w, v):
+    """The network a step is about: the first seed, w extra edges and v removals per step."""
+    if (st.w, st.v, st.seed) != (w, v, SEED0):
+        st.seed, st.w, st.v = SEED0, w, v
+        w_slider.value, v_slider.value = w, v
+        build()
+
+
+def glide(to):
+    """Replay a few steps at a time until step `to`, ending on add_one so that step's arrivals are lit."""
+    stop_timers()
+    if to <= 0:
+        set_k(0)
+        return
+    if st.k == to and st.last is not None:
+        return
+    chunk = max(1, -(-abs(to - st.k) // 12))         # about 12 moves
+
+    def step():
+        if st.k < to - 1:
+            for _ in range(min(chunk, to - 1 - st.k)):
+                add_one()
+            return True
+        if st.k != to - 1:
+            set_k(max(to - 1, st.k - chunk))
+            if st.k != to - 1:
+                return True
+        add_one()
+        return False
+    st.timer = everyPaced(step, slow=0.25, fast=0.05, ramp=2)
+
+
+def at(w=0.0, v=0.0, k=END, m="Grow it", then=None):
+    def enter():
+        global mode
+        stop_timers()                                  # a glide still running must not outlive its step
+        ensure(w, v)
+        st.sweep = []
+        if m == "Grow it":
+            mode = m
+            glide(k)
+        else:
+            switch(m)
+            set_k(k)
+        if then:
+            then()
+    return enter
+
+
+# ---- each network's numbers, worked out once ---------------------------------------------------------
+def alive_at(E, k):
+    return [(a, b) for a, b, born, died in E if born <= k and (died < 0 or died > k)]
+
+
+def stats(w, v):
+    ensure(w, v)
+    E = list(st.E)
+    deg = degrees_at(END)
+    top = sorted(deg, reverse=True)
+    extra, gone = [], []                               # (step, degrees of the two ends just before it)
+    for a, b, born, died in E:
+        if born > 0 and a != born + C and b != born + C:
+            before = degrees_at(born - 1)
+            extra.append((born, before[a], before[b], 2 * len(alive_at(E, born - 1)) / (born + C)))
+        if died > 0:
+            before = degrees_at(died - 1)
+            gone.append((died, before[a], before[b], 2 * len(alive_at(E, died - 1)) / (died + C)))
+    return {"E": E, "deg": deg, "top": top[:3], "edges": len(alive_at(E, END)), "mean": sum(deg) / N_DRAWN,
+            "zero": sum(1 for d in deg if d == 0), "extra": extra, "gone": gone}
+
+
+def ends_vs_mean(rows):
+    """(mean degree of the ends, mean degree of the network at the same moments)."""
+    return (sum(r[1] + r[2] for r in rows) / (2 * len(rows)), sum(r[3] for r in rows) / len(rows))
+
+
+def lone(rows, start=120, busy=False):
+    """The first step from `start` on with exactly one such edge (with `busy`, one with an end of at least
+    twice the mean degree), and that edge's row."""
+    steps = [r[0] for r in rows]
+    k = next(r[0] for r in sorted(rows) if r[0] >= start and steps.count(r[0]) == 1
+             and (not busy or max(r[1], r[2]) >= 2 * r[3]))
+    return k, next(r for r in rows if r[0] == k)
+
+
+def names(xs):
+    xs = [str(x) for x in xs]
+    return ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+P = stats(0.0, 0.0)
+X = stats(1.0, 0.0)
+R = stats(0.0, 0.5)
+B = stats(0.5, 0.5)
+L = stats(0.0, 1.0)
+K_EX, ROW_EX = lone(X["extra"])
+K_RM, ROW_RM = lone(R["gone"], busy=True)
+EX_ENDS, EX_MEAN = ends_vs_mean(X["extra"])
+RM_ENDS, RM_MEAN = ends_vs_mean(R["gone"])
+A_X, A_R, A_B = alpha_theory(C, 1, 0), alpha_theory(C, 0, 0.5), alpha_theory(C, 0.5, 0.5)
+
+
+def pieces(E):
+    """How many pieces the network at the end is in, counting nodes with no links."""
+    up = list(range(N_DRAWN))
+
+    def find(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    for a, b in alive_at(E, END):
+        up[find(a)] = find(b)
+    return len({find(i) for i in range(N_DRAWN)})
+
+
+L_PIECES = pieces(L["E"])
+
+st.sweep, st.sweep_w = [], 0.0                     # the sweep the explainer's button runs, with w = 0
+while sweep_step():
+    pass
+SWEEP = list(st.sweep)
+st.sweep = []
+SHORT = [alpha_theory(C, 0, r["v"]) - r["fit"] for r in SWEEP]
+
+ensure(0.0, 0.0)
+
+B_VS_P = ("larger than" if B["top"][0] > P["top"][0] * 1.15 else
+          "smaller than" if B["top"][0] < P["top"][0] / 1.15 else "about the same as")
+sweep_rows = "\n".join(f"| {r['v']:g} | {alpha_theory(C, 0, r['v']):.2f} | {r['fit']:.2f} | {r['kmax']} |"
+                       for r in SWEEP)
+
+
+def sweep_enter():
+    st.sweep, st.sweep_w = list(SWEEP), 0.0
+
+
+story = Story(
+    Step("plain", Markdown(f"""### Preferential attachment, plain
+This network grew in the Barabási–Albert way. It began with {C + 1} nodes joined to one another, and each
+of the {END} nodes that followed brought c = {C} edges, attached to older nodes in proportion to their
+degree. Nodes are sized and coloured by degree, and the three best connected are labelled.
+
+At the end there are {N_DRAWN} nodes and {P["edges"]} edges. The leaders have {names(P["top"])} links, and
+the degrees follow a power law with exponent α = 3 (the dashed line on the chart is the exact
+distribution for a large network). Real networks do more than grow, though: links appear between nodes
+that are already there, and links disappear. This story adds both."""), Chart(grow_chart),
+         onEnter=at(0.0, 0.0)),
+    Step("extra", Markdown(f"""### Extra edges
+Now, at each step, besides the newcomer's own {C} edges (orange), an average of w = 1 extra edge appears
+between two old nodes (blue), with both ends chosen in proportion to degree, like the newcomer's.
+
+This is step {K_EX}. Node nd{K_EX + C} has just arrived (yellow), and the extra edge joined two old nodes
+that had {ROW_EX[1]} and {ROW_EX[2]} links. Over the whole growth the ends of extra edges had
+{EX_ENDS:.1f} links on average when they were joined, against a mean of {EX_MEAN:.1f} for the network at the
+same moments, so extra edges favour the well-connected nodes."""), onEnter=at(1.0, 0.0, K_EX)),
+    Step("heavier", Markdown(f"""### A heavier tail
+Grown to the end with the same seed, this network has {X["edges"]} edges against {P["edges"]}, and its
+leaders have {names(X["top"])} links, against {names(P["top"])} without the extra edges.
+
+The degrees still follow a power law, but a heavier one. Each step now hands out c + 2w links by
+preference instead of c, and the exponent becomes α = 2 + c/(c + 2w), here {A_X:.2f}. The mean degree
+tends to 2(c + w) = {2 * (C + 1)}."""), Chart(grow_chart), onEnter=at(1.0, 0.0)),
+    Step("removal", Markdown(f"""### Edges that disappear
+Now take the extra edges away and instead remove an average of v = 0.5 edges per step, chosen at random
+from all the edges there are.
+
+This is step {K_RM}. The removed edge (red, dashed) joined nodes with {ROW_RM[1]} and {ROW_RM[2]} links,
+while the mean was {ROW_RM[3]:.1f}. A random edge is more likely to touch a hub, because a hub is at the end of more edges, so removal is
+preferential attachment in reverse. Over the whole growth the removed edges' ends had {RM_ENDS:.1f} links on
+average, against a mean of {RM_MEAN:.1f}."""), onEnter=at(0.0, 0.5, K_RM)),
+    Step("steeper", Markdown(f"""### A steeper tail
+At the end of the same growth, {len(R["gone"])} edges have been removed, leaving {R["edges"]}. The leaders
+have {names(R["top"])} links, against {names(P["top"])} in the plain network, and {R["zero"]} nodes have
+lost every link.
+
+The hubs lose the most, so the tail steepens. With both extra edges and removal, the exponent is
+α = 2 + c/(c + 2w − 2v), here {A_R:g}."""), Chart(grow_chart), onEnter=at(0.0, 0.5)),
+    Step("balance", Markdown(f"""### Gains and losses that cancel
+With w = v = 0.5, an extra edge arrives and an edge goes at the same average rate. The formula gives
+α = 2 + c/c = {A_B:g}, the plain model's exponent, and the mean degree tends to 2(c + w − v) = {2 * C}, as
+in the plain model.
+
+The network is not the same one: {len(B["extra"])} extra edges came and {len(B["gone"])} went along the
+way. Its best-connected node, with {B["top"][0]} links, is {B_VS_P} the plain network's, with
+{P["top"][0]}: on average, the preference that an extra edge gives the hubs and the preference that a
+removal takes from them cancel out."""),
+         Chart(grow_chart), onEnter=at(0.5, 0.5)),
+    Step("limit", Markdown(f"""### When removal wins
+The formula has a limit. When v reaches c/2 + w, the denominator c + 2w − 2v is zero, and beyond it
+removal takes links away from the hubs faster than preference gives them. The tail is then no longer a
+power law; it becomes a stretched exponential.
+
+Here v = 1 and w = 0, right at the limit, with the same seed. The mean degree tends to 2(c − v) = 2,
+the largest node has only {L["top"][0]} links, {L["zero"]} of the {N_DRAWN} nodes have none, and the
+network is in {L_PIECES} pieces."""), Chart(grow_chart), onEnter=at(0.0, 1.0)),
+    Step("sweep", Markdown(f"""### Measuring the exponent
+To see the exponent change, the explainer grows networks of {BIG:,} nodes off screen, two for each removal
+rate v with no extra edges, and fits the tail from k = 8 on. The network on the left is the plain one
+from the top of the story.
+
+| v | theory α | fitted α | largest degree |
+|---|---|---|---|
+{sweep_rows}
+
+The fits rise with v as the formula says, but fall short of it, by more as the tail steepens: these
+tails are finite, and the largest degree falls from {SWEEP[0]["kmax"]} to {SWEEP[-1]["kmax"]}. The
+cumulative distributions still sit on the exact solution (dashed). The formula here is not the one
+printed in the book as Eq. (13.85), which gives α = 2 for the plain model; solving the master equation
+(13.77) gives 2 + c/(c + 2w − 2v), which agrees with the exact solution."""),
+         Chart(sweep_alpha_chart), Chart(sweep_ccdf_chart),
+         onEnter=at(0.0, 0.0, m="Change the exponent", then=sweep_enter)),
+    Step("yours", Markdown("""### Your turn
+The sliders set w and v, and the buttons grow the network node by node, show all of it or draw a new one.
+The full explainer,
+[Extra edges and edge removal](?app=explainers/networks/ch13-growth-variations/manifest.json), also runs
+the sweep of the removal rate for any w you choose."""),
+         w_slider, v_slider,
+         Row(play_btn, Button("Show the whole network", onClick=lambda: show_whole()),
+             Button("New network", onClick=lambda: new_network())),
+         Markdown(grow_text), Chart(grow_chart), onEnter=at(0.0, 0.0, 0)),
+)
+
+set_k(END)                                       # the first step's state
+ui.layout(right=story, sizes={"right": 440})

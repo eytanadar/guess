@@ -1,0 +1,241 @@
+# Searching distributed databases, told as a scrolling story. Runs after ../ch18-distributed-search/main.gy
+# (the manifest lists both), reusing its peer network, flood() and walk(), step_once() and charts, and
+# replaces its panel with a Story. Each step sets the strategy, what peers know and the pair of peers, then
+# plays the search from the start to its end. Searches are seeded, so the text quotes what the reader sees.
+
+FLOOD, RWALK, HWALK = STRATS
+SHORT = {FLOOD: "flooding", RWALK: "random walk", HWALK: "hub-seeking walk"}
+PAIR0 = 4                                       # the explainer's own pair
+
+
+def replay(strat, knows):
+    """The search start_gen() would run for the current pair: (steps, messages, peers reached, curve)."""
+    gen = flood(ADJ0, st["src"], st["target"], knows) if strat == FLOOD else \
+        walk(ADJ0, st["src"], st["target"], knows, strat != RWALK, random.Random(11), 20 * len(NODES))
+    steps, msgs, seen, curve = 0, 0, {st["src"]}, [(0, 0)]
+    for cur, _used, m, found in gen:
+        steps, msgs = steps + 1, m
+        seen.update(cur)
+        curve.append((steps, m))
+        if found:
+            break
+    return {"steps": steps, "msgs": msgs, "reached": len(seen), "curve": curve}
+
+
+def label_of(strat, knows):
+    return strat + (" (+ index)" if knows else "")    # the key step_once() files a finished search under
+
+
+def setup(strat, knows, pair=PAIR0, done=()):
+    """Stop everything, then set the strategy, what peers know and the pair; done: finished searches to chart."""
+    stopTimers("story")
+    stop()
+    mode.tab = "Search"
+    st["strat"], st["index"] = strat, knows
+    if st.get("pair") != pair:
+        st["pair"] = pair
+        pick_pair(seed=pair)
+    st["done"] = {}
+    for s, k in done:
+        st["done"][label_of(s, k)] = RUNS[(pair, s, k)]["curve"]
+    reset_search()
+
+
+def at(strat, knows, pair=PAIR0, play=True, done=(), then=None):
+    """A step's onEnter: set the search up, then play it to the end in about 20 moves."""
+    def enter():
+        setup(strat, knows, pair, done)
+        if play:
+            chunk = max(1, -(-RUNS[(pair, strat, knows)]["steps"] // 20))
+
+            def tick():
+                for _ in range(chunk):
+                    if not step_once():
+                        return False
+                return True
+            everyPaced(tick, slow=0.6, fast=0.15, ramp=2, name="story")
+        if then:
+            then()
+    return enter
+
+
+def runs_for(pair):
+    st["pair"] = pair
+    pick_pair(seed=pair)
+    return {(pair, s, k): replay(s, k) for s in STRATS for k in (False, True)}
+
+
+def medians(pairs=200):
+    """Median and mean messages per strategy over many random pairs on the drawn network."""
+    r, out = random.Random(5), {}
+    tries = [(r.choice(NODES), r.choice(NODES), r.random()) for _ in range(pairs)]
+    for s in STRATS:
+        for k in (True, False):
+            ms = [run_to_end(ADJ0, a, b, s, k, random.Random(x), 20 * len(NODES))[1] for b, a, x in tries]
+            out[(s, k)] = (float(np.median(ms)), sum(ms) / len(ms))
+    return out
+
+
+# ---- each step's numbers, for its own search ------------------------------------------------------
+RUNS = runs_for(PAIR0)
+SRC0, DST0 = st["src"], st["target"]
+DEGS = sorted((len(ADJ0[u]) for u in NODES), reverse=True)
+LOW = sum(1 for k in DEGS if k <= 3)
+TOP_PEER = max(NODES, key=lambda u: len(ADJ0[u]))
+BY_DEG = sorted(NODES, key=lambda u: (-len(ADJ0[u]), u))
+
+
+def seen_by(m):
+    """How many peers are among the m best-connected peers or next to one of them."""
+    s = set()
+    for u in BY_DEG[:m]:
+        s |= {u} | set(ADJ0[u])
+    return len(s)
+
+
+def walk_path(strat, knows):
+    p = [st["src"]]
+    for cur, _u, _m, found in walk(ADJ0, st["src"], st["target"], knows, strat != RWALK, random.Random(11), 20 * len(NODES)):
+        p.append(cur[0])
+        if found:
+            break
+    return p
+
+
+HPATH = walk_path(HWALK, True)
+DST_NBRS = sorted(len(ADJ0[u]) for u in ADJ0[DST0])
+MED = medians()
+# a pair whose hub-seeking search costs the median (the browser's draws can differ from CPython's)
+TYPICAL = min(range(PAIR0 + 1, PAIR0 + 40),
+              key=lambda p: (abs(runs_for(p)[(p, HWALK, True)]["msgs"] - MED[(HWALK, True)][0]), p))
+RUNS.update(runs_for(TYPICAL))
+TYP_SRC, TYP_DST = st["src"], st["target"]
+RUNS.update(runs_for(PAIR0))                    # back to the explainer's pair, for the first step
+
+
+def r(strat, knows, pair=PAIR0):
+    return RUNS[(pair, strat, knows)]
+
+
+def med_row(strat):
+    (m1, a1), (m0, a0) = MED[(strat, True)], MED[(strat, False)]
+    return f"| {SHORT[strat]} | {m0:.0f} | {m1:.0f} | {a1:.0f} |"
+
+
+sim = {"started": False}
+
+
+def start_sim():
+    """The explainer's growing-network simulation, run once (it keeps going if the reader moves on)."""
+    mode.tab = "How costs grow"
+    if not sim["started"]:
+        sim["started"] = True
+        st["simrows"] = []
+        everyPaced(sim_one, steps=len(SIZES), slow=0.6, fast=0.3, ramp=1, name="sim")
+
+
+def status():
+    if mode.tab == "How costs grow":
+        return f"{len(NODES)} peers · bigger networks: {len(st['simrows'])} of {len(SIZES)} sizes simulated"
+    knows = "neighbours' files too" if st["index"] else "own files only"
+    return (f"{len(NODES)} peers · {SHORT[st['strat']]}, {knows} · step {st['steps']} · {st['msgs']} messages"
+            + (" · found" if st["found"] else ""))
+
+
+F0, W0, H0 = r(FLOOD, False), r(RWALK, False), r(HWALK, False)
+F1, W1, H1 = r(FLOOD, True), r(RWALK, True), r(HWALK, True)
+T1 = r(HWALK, True, TYPICAL)
+strat_dd = Dropdown(STRATS, label="Strategy", value=HWALK, onChange=set_strat)
+know_dd = Dropdown(["its neighbours' files too", "only its own files"], label="Each peer knows", onChange=set_index)
+
+
+def your_turn():
+    strat_dd.value = HWALK
+    know_dd.value = "its neighbours' files too"
+
+
+story = Story(
+    Step("peers", Markdown(f"""### A network with no index
+In a peer-to-peer network each computer holds some files and talks only to the few peers it is linked to.
+There is no central index saying who has what, so a request for a file has to travel through the network
+until it finds a peer that has it.
+
+Here are {len(NODES)} peers and {len(EDGES)} links. Their degrees follow a power law, so most peers are
+modest ({LOW} have three links or fewer) and a few are hubs: the biggest has {DEGS[0]} links, the next
+{DEGS[1]} and {DEGS[2]}. Size shows degree. The yellow peer wants a file that only the green peer has. Every
+query passed from one peer to another is a message, and messages are what a search costs."""),
+         onEnter=at(HWALK, True, play=False)),
+    Step("flood", Markdown(f"""### Flooding
+The simplest search asks everyone. The yellow peer sends the query to all its neighbours, they send it to
+all of theirs, and so on, one round at a time. Here it reaches the green peer in {F0["steps"]} rounds, which is
+as fast as any search can be. But by then {F0["reached"]} of the {len(NODES)} peers have been asked, and
+{F0["msgs"]} messages have been sent, close to one for each of the {len(EDGES)} links.
+
+That is the trouble with flooding. Its cost grows with the number of links in the network, whatever is
+being looked for, so in a large network every query loads everybody."""), Chart(search_chart),
+         onEnter=at(FLOOD, False)),
+    Step("walk", Markdown(f"""### A random walk
+The opposite extreme sends a single message. Each peer that holds it passes it to one neighbour at random
+(but not straight back), so each step costs one message. Here the message wanders for {W0["steps"]} steps
+before it lands on the green peer, by which time it has visited {W0["reached"]} peers, many of them more than once.
+
+So the walk is cheap per step and expensive in total: {W0["msgs"]} messages, more than flooding's
+{F0["msgs"]}, and spread out over far more time."""), Chart(search_chart), onEnter=at(RWALK, False)),
+    Step("hubs", Markdown(f"""### Walking towards the hubs
+A walk can do better by passing the message to the neighbour with the most links that it hasn't visited
+yet. That sends it to the hubs within a few steps, and from there it works its way down through the
+better-connected peers. This walk takes {H0["msgs"]} messages, against {W0["msgs"]} for the random walk.
+
+That is an improvement, but the message still has to land on the green peer itself, and the green peer
+has only {len(ADJ0[DST0])} links, which is why it takes so long."""), Chart(search_chart),
+         onEnter=at(HWALK, False)),
+    Step("know", Markdown(f"""### Knowing the neighbours' files
+Now suppose every peer also keeps a list of the files its neighbours hold. Reaching any neighbour of the
+green peer is then enough. This matters most for the hubs. The biggest, with {DEGS[0]} links, can answer
+for {seen_by(1)} of the {len(NODES)} peers (itself and its neighbours), and the five biggest between them
+for {seen_by(5)}.
+
+With these lists, the same hub-seeking walk finds the file in {H1["msgs"]} messages rather than {H0["msgs"]}.
+Its second hop is to the biggest hub. It still needs a while, because the green peer's {len(DST_NBRS)}
+neighbours have only {" and ".join(str(k) for k in DST_NBRS)} links, so no big hub is next to it."""),
+         Chart(search_chart), onEnter=at(HWALK, True)),
+    Step("compare", Markdown(f"""### All three, with the lists
+The lists help the other strategies too. On the left, flooding with them finds the file in {F1["steps"]}
+rounds, because it can stop one round earlier, and sends {F1["msgs"]} messages rather than {F0["msgs"]}.
+The random walk needs {W1["msgs"]}. The chart puts the three searches for this pair side by side, on
+a logarithmic scale."""), Chart(search_chart),
+         onEnter=at(FLOOD, True, done=((RWALK, True), (HWALK, True)))),
+    Step("typical", Markdown(f"""### A typical search
+That pair was an awkward one. Over 200 searches between random peers on this network, the median numbers
+of messages are:
+
+| strategy | own files only | with the lists | mean, with the lists |
+|---|---|---|---|
+{med_row(FLOOD)}
+{med_row(RWALK)}
+{med_row(HWALK)}
+
+On the left is a search that takes {"the" if T1["msgs"] == MED[(HWALK, True)][0] else "about the"} median: the hub-seeking walk with the lists finds this file in
+{T1["msgs"]} messages. The means are much larger than the medians, because a few searches, like the first
+pair's, take far longer than most."""), Chart(search_chart), onEnter=at(HWALK, True, pair=TYPICAL)),
+    Step("grow", Markdown(f"""### Bigger networks
+How do these costs grow with the size of the network? The simulation below builds networks of
+{SIZES[0]} to {SIZES[-1]:,} peers, all with the lists, for two power laws: a very heavy tail
+(exponent {SIM_ALPHAS[0]}, solid lines) and a thinner one ({SIM_ALPHAS[1]}, dashed). Both axes are logarithmic, so
+a cost that grows as a power of n is a straight line. (The network on the left is still the small one.)"""),
+         Chart(sim_chart), Markdown(sim_text), onEnter=at(HWALK, True, pair=TYPICAL, play=False, then=start_sim)),
+    Step("yours", Markdown("""### Your turn
+Choose a strategy and what each peer knows, then *Search*. *New pair* puts the file somewhere else, and a
+click on a peer asks from there. Each finished search stays on the chart. The full explainer,
+[Searching distributed databases](?app=explainers/networks/ch18-distributed-search/manifest.json), has the
+same controls and the simulation on its second tab."""),
+         strat_dd, know_dd,
+         Row(play_btn, Button("One step", onClick=lambda *a: step_once()),
+             Button("To the end", onClick=lambda *a: to_end()), Button("New pair", onClick=lambda *a: new_pair())),
+         Markdown(search_text), Chart(search_chart),
+         onEnter=at(HWALK, True, play=False, then=your_turn)),
+)
+
+setup(HWALK, True)
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Communities as codes, as a story",
+  "description": "Scroll through the map equation: a random walker trapped in groups, one code book against one per community, why the best communities make the walk cheapest to describe, and how the map equation finds no communities when there are none to find.",
+  "console": "toggle",
+  "script": ["../ch14-infomap/main.gy", "story.gy"]
+}

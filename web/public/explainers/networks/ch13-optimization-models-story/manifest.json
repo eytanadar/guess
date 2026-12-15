@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Networks designed for a purpose, as a story",
+  "description": "Scroll through a hill climber trading edges against trip length: a star, a tree it gets stuck in, everything joined to everything, and then road maps and airline hubs from one quality function.",
+  "console": "toggle",
+  "script": ["../ch13-optimization-models/main.gy", "story.gy"]
+}

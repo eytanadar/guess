@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Epidemics on networks, as a story",
+  "description": "Scroll through an outbreak that can travel only along contacts: how it differs from a fully mixed population, why hubs catch it first, and why a clustered school network beats the prediction.",
+  "console": "toggle",
+  "script": ["../ch16-epidemics-on-networks/main.gy", "story.gy"]
+}

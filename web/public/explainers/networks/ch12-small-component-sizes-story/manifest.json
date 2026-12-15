@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Small components, as a story",
+  "description": "Scroll through a random network's small components: why they are trees, how h₁(z) = z g₁(h₁(z)) predicts how many there are of each size, and how their mean size blows up at the transition.",
+  "console": "toggle",
+  "script": ["../ch12-small-component-sizes/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The SI model in time, as a story",
+  "description": "Scroll through an SI epidemic on a network: one outbreak from start to finish, then four theories against the average of many, how fast it grows at first, and who catches it first.",
+  "console": "toggle",
+  "script": ["../ch16-si-in-time/main.gy", "story.gy"]
+}

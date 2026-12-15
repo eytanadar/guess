@@ -86,6 +86,7 @@ def theory(c, which=None):
     dg0 = float(np.polyval((np.arange(1, len(pk)) * pk[1:])[::-1], u))
     dg1 = float(np.polyval((np.arange(1, len(q)) * q[1:])[::-1], u)) if len(q) > 1 else 0.0
     S = 1 - g0u
+    S = S if S > 1e-4 else 0.0      # the root-finder leaves rounding noise at and below the transition (Pyodide)
     mean_s = 1 + dg0 * u / (g0u * (1 - dg1)) if g0u > 0 and dg1 < 1 - 1e-9 else float("inf")
     return {"pk": pk, "q": q, "u": u, "S": S, "mean_s": mean_s, "mean": float((np.arange(len(pk)) * pk).sum()),
             "slope1": float((np.arange(1, len(q)) * q[1:]).sum())}

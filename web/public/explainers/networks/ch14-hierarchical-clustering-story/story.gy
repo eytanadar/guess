@@ -1,0 +1,373 @@
+# Hierarchical clustering, told as a scrolling story. Runs after ../ch14-hierarchical-clustering/main.gy
+# (the manifest lists both), reusing its networks, similarity, agglomerate(), cuts, charts and
+# simulation, and replaces its tabs with a Story. Every number in a step's text is worked out here when
+# the story loads, for that step's network, linkage and cut.
+
+KARATE, PLANTED = NETS
+AVG, SINGLE, COMPLETE = LINKS
+MERGE, CUT, LINKAGE = "Merge step by step", "Cut the tree", "Linkage and chaining"
+
+
+def setup(net, link):
+    """The network and linkage, rebuilding the tree only if something changed."""
+    changed = hc["link"] != link
+    hc["link"] = link
+    if hc["net"] != net:
+        load(net)                                      # rebuilds the tree with hc["link"]
+    elif changed:
+        rebuild_tree()
+
+
+def lab(x):
+    return short(hc["names"][x])
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def sizes(groups):
+    return [len(grp) for grp in groups]
+
+
+def off(groups):
+    """The nodes not in the real group that most of their own group belongs to."""
+    out = []
+    for grp in groups:
+        real = [hc["truth"][hc["names"][x]] for x in grp]
+        top = max(set(real), key=real.count)
+        out += [x for x in grp if hc["truth"][hc["names"][x]] != top]
+    return sorted(out)
+
+
+def nmi_cut(groups):
+    return nmi_of(hc["truth"], labels_of(groups))
+
+
+def strays(groups):
+    return [grp[0] for grp in groups if len(grp) == 1]
+
+
+# ---- the karate club, average linkage ---------------------------------------------------------------------
+setup(KARATE, AVG)
+G = hc["G"]
+N, M = len(hc["names"]), G.number_of_edges()
+FA, FB = hc["merges"][0]                              # the first merge joins two single members
+A_, B_ = hc["names"][FA], hc["names"][FB]
+SHARED = sorted((short(v) for v in set(G[A_]) & set(G[B_])), key=int)
+ADJ = G.has_edge(A_, B_)
+OVERLAP = len(SHARED) + (2 if ADJ else 0)             # each counts itself as its own neighbour
+KA, KB = G.degree(A_), G.degree(B_)
+SIM1 = 1 - hc["heights"][0]
+
+
+def described(t):
+    """Merge t (from 0) in words: who joined whom, and the similarity."""
+    n = len(hc["names"])
+    members = {i: [i] for i in range(n)}
+    for k, (x, y) in enumerate(hc["merges"][:t]):
+        members[n + k] = members.pop(x) + members.pop(y)
+    a_, b_ = hc["merges"][t]
+    A, B = sorted(members[a_], key=int), sorted(members[b_], key=int)
+    if len(A) > len(B):
+        A, B = B, A
+    if len(B) == 1:
+        what = f"{lab(A[0])} and {lab(B[0])}"
+    elif len(A) == 1:
+        what = f"{lab(A[0])} joins {listing(lab(x) for x in B)}"
+    else:
+        what = f"{listing(lab(x) for x in A)} join {listing(lab(x) for x in B)}"
+    return what, 1 - hc["heights"][t], len(A) > 1 or len(B) > 1
+
+
+T_FIRST = 6
+FIRST = [described(t) for t in range(T_FIRST)]
+JOINS = sum(1 for _w, _s, grp in FIRST if grp)
+T_TREE = N - 10
+TEN = sizes(groups_after(T_TREE))
+SIM_TREE = 1 - hc["heights"][T_TREE - 1]
+SIM_TOP = 1 - hc["heights"][-1]
+TWO = cut(2)
+WRONG = off(TWO)
+NMI2, Q2 = nmi_cut(TWO), q_of(TWO)
+BEST = best_k()
+BEST_CUT = cut(BEST)
+QB, NMIB, MIXED = q_of(BEST_CUT), nmi_cut(BEST_CUT), off(BEST_CUT)
+
+
+def row(rule):
+    setup(KARATE, rule)
+    two, bk = cut(2), best_k()
+    return {"two": two, "nmi2": nmi_cut(two), "k": bk, "q": q_of(cut(bk)), "nmi": nmi_cut(cut(bk)),
+            "ten": sizes(cut(10)), "zeros": sum(1 for h in hc["heights"] if h >= 1 - 1e-9)}
+
+
+ROWS = {rule: row(rule) for rule in LINKS}
+S_TWO = ROWS[SINGLE]["two"]
+S_STRAY = strays(S_TWO)
+S_SINGLES = sum(1 for s_ in ROWS[SINGLE]["ten"] if s_ == 1)
+setup(KARATE, COMPLETE)
+S_DEG = [G.degree(hc["names"][x]) for x in S_STRAY]
+S_TEN, S_NMI2 = ROWS[SINGLE]["ten"], ROWS[SINGLE]["nmi2"]
+C_TWO = sizes(ROWS[COMPLETE]["two"])
+C_SMALL = sorted(min(ROWS[COMPLETE]["two"], key=len), key=lambda x: int(lab(x)))
+
+# ---- the planted network --------------------------------------------------------------------------------------
+setup(PLANTED, AVG)
+P_N = len(hc["names"])
+P_BEST = best_k()
+P_CUT = cut(P_BEST)
+P_NMI, P_TWO = nmi_cut(P_CUT), sizes(cut(2))
+P_LUMPED = sorted(len({hc["truth"][hc["names"][x]] for x in grp}) for grp in cut(2)) == [1, 2]
+setup(PLANTED, SINGLE)
+PS_BEST = best_k()
+PS_CUT = cut(PS_BEST)
+PS_STRAY = strays(PS_CUT)
+PS_NMI = nmi_cut(PS_CUT)
+PS_DEG = [hc["G"].degree(hc["names"][x]) for x in PS_STRAY]
+PS_MEAN = 2 * hc["G"].number_of_edges() / P_N
+
+hc["simrows"] = {rule: [] for rule in LINKS}           # the explainer's simulation, run once now
+hc["simstate"] = {"i": 0, "cases": [(a_, r_) for a_ in (7.0, 6.0, 5.0, 4.0, 3.0) for r_ in range(2)]}
+while sim_step():
+    pass
+hc["simstate"] = None
+SIM = {}
+for rule, rows in hc["simrows"].items():
+    for d, v in rows:
+        SIM.setdefault(rule, {}).setdefault(d, []).append(v)
+SIM = {rule: {d: sum(v) / len(v) for d, v in by.items()} for rule, by in SIM.items()}
+DIFFS = sorted(SIM[AVG], reverse=True)
+PERFECT = [d for d in DIFFS if SIM[AVG][d] > 0.999]
+AVG_BEST = all(SIM[AVG][d] >= max(SIM[r][d] for r in LINKS) - 1e-9 for d in DIFFS if d >= 2)
+
+
+# ---- moving between steps ----------------------------------------------------------------------------------------
+netpick = Dropdown(NETS, label="Network", onChange=lambda v: pick_net(v))
+linkpick = Dropdown(LINKS, label="Groups compared by", onChange=lambda v: pick_link(v))
+
+
+def on(net, link, tab):
+    stopTimers("story")                                # a glide still running must not outlive its step
+    stop_all()
+    moved = hc["net"] != net
+    setup(net, link)
+    if moved:
+        center()                                       # the new network, framed as the explainer frames it
+    netpick.value, linkpick.value = net, link
+    mode.tab = tab
+
+
+def ring(xs):
+    for x in xs:
+        v = g.getNodeByName(hc["names"][x])            # by name: handles from before a reload are stale
+        v.strokecolor, v.strokewidth = "250,170,40", 5   # amber: shows on light and dark
+
+
+def merges_to(T):
+    """Merge pairs a few at a time until T merges are done; going back jumps straight there."""
+    if hc["t"] >= T:
+        hc["t"] = max(0, T - 1)
+        if T:
+            merge_once()                               # the T-th merge, ringed, as the glide ends
+        else:
+            repaint()
+        return
+    chunk = max(1, -(-(T - hc["t"]) // 12))            # at most about 12 moves
+
+    def step():
+        if hc["t"] >= T:
+            return False
+        hc["t"] = min(T - 1, hc["t"] + chunk - 1)
+        merge_once()
+        return (T - hc["t"]) // chunk + 1
+    everyPaced(step, slow=0.5, fast=0.12, ramp=2, name="story")
+
+
+def cut_to(K, rings=()):
+    """Cut the tree into one group more or fewer at a time until there are K."""
+    k = [int(kslider.value)]
+
+    def step():
+        if k[0] != K:
+            k[0] += 1 if K > k[0] else -1
+        kslider.value = k[0]
+        cut_now()
+        if k[0] == K:
+            ring(rings)
+            return False
+        return abs(K - k[0]) + 1
+    everyPaced(step, slow=0.4, fast=0.15, ramp=2, name="story")
+
+
+def at(net, link, tab, t=0, k=2, rings=()):
+    def enter():
+        on(net, link, tab)
+        if tab == MERGE:
+            merges_to(t)
+        else:
+            cut_to(k, rings)
+    return enter
+
+
+def start_over():
+    on(KARATE, AVG, MERGE)
+    hc["t"] = 0
+    repaint()
+
+
+# ---- wording that depends on the numbers ---------------------------------------------------------------------------
+if ADJ:
+    PAIR_TEXT = (f"Members {lab(FA)} and {lab(FB)} are friends, and they share {len(SHARED)} other friends, "
+                 f"{listing(SHARED)}")
+else:
+    PAIR_TEXT = f"Members {lab(FA)} and {lab(FB)} share {len(SHARED)} friends, {listing(SHARED)}"
+
+FIRST_TEXT = "; ".join(f"{w} ({s:.3f})" for w, s, _g in FIRST)
+if JOINS:
+    JOIN_TEXT = (f"{'One' if JOINS == 1 else 'Some'} of these join{'s' if JOINS == 1 else ''} a member to a group "
+                 "formed earlier, and that needs a rule for how similar a member is to a group. Here it is the "
+                 "average of the member's similarities to everyone in the group, which is called average linkage.")
+else:
+    JOIN_TEXT = ("So far each joins two single members. Joining a member to a group will need a rule for how similar "
+                 "a member is to a group; here it is the average similarity, called average linkage.")
+
+if len(WRONG) == 1:
+    WRONG_TEXT = f"apart from member {lab(WRONG[0])} (ringed)"
+else:
+    WRONG_TEXT = f"apart from members {listing(lab(x) for x in WRONG)} (ringed)"
+
+if MIXED == WRONG:
+    MIXED_TEXT = (f"Each of the {BEST} groups lies within one faction, apart from member "
+                  f"{listing(lab(x) for x in WRONG)} as before, so the extra groups split the factions further.")
+else:
+    MIXED_TEXT = f"{len(MIXED)} members are in a group whose majority belongs to the other faction."
+
+Z = ROWS[COMPLETE]["zeros"]
+ZERO_TEXT = (f" Its last {Z} joins, taking it from {Z + 1} groups to one, come at similarity 0: each pair of groups "
+             "has some members with no neighbour in common, so they are all tied, and which groups end up together in "
+             "the cut into two depends only on the order the program happens to compare them in." if Z >= 2 else "")
+
+TABLE = "\n".join(
+    f"| {rule.split()[0]} | {listing(sizes(ROWS[rule]['two']))} | {ROWS[rule]['nmi2']:.2f} | {ROWS[rule]['k']} | "
+    f"{ROWS[rule]['q']:.3f} | {ROWS[rule]['nmi']:.2f} |" for rule in LINKS)
+
+if not PERFECT:
+    PERFECT_TEXT = "Average linkage never finds the groups exactly in these runs"
+elif min(PERFECT) == max(DIFFS):
+    PERFECT_TEXT = f"Average linkage finds the groups exactly only in the easiest case, {max(DIFFS):+.0f}"
+else:
+    PERFECT_TEXT = f"Average linkage finds the groups exactly down to a difference of {min(PERFECT):+.0f}"
+AVG_NOTE = ", and does at least as well as the other two wherever the difference is 2 or more" if AVG_BEST else ""
+SWEEP_ROWS = "\n".join(f"| {d:+.0f} | ".replace("+0 ", "0 ") + " | ".join(f"{SIM[r][d]:.2f}" for r in LINKS) + " |" for d in DIFFS)
+P_TWO_TEXT = ", two of the planted groups lumped together" if P_LUMPED else ""
+if P_NMI > 0.999:
+    P_TEXT = (f"Cut where modularity is highest, at {P_BEST} groups, the tree gives back the planted groups exactly "
+              "(NMI = 1).")
+else:
+    P_TEXT = f"Cut where modularity is highest, at {P_BEST} groups, it agrees with the planted groups with NMI {P_NMI:.2f}."
+
+
+story = Story(
+    Step("alone", Markdown(f"""### Similar friends
+One way to find groups in a network starts from the bottom. Decide how similar two nodes are, put every node
+in a group of its own, and then repeatedly join the two most similar groups. This is hierarchical clustering,
+and the record of its joins is a tree.
+
+Here it is applied to the karate club, {N} members and {M} friendships, every member for now on their own.
+Two members count as similar if their friends overlap. The measure used is the cosine similarity: the number
+of neighbours two nodes have in common, divided by the geometric mean of their degrees, with each node counted
+as its own neighbour. {PAIR_TEXT}. Counting themselves, their neighbourhoods of {KA + 1} and {KB + 1}
+overlap in {OVERLAP}, so their similarity is {OVERLAP}/√({KA + 1} × {KB + 1}) = {SIM1:.3f}, the highest of
+any pair."""), onEnter=at(KARATE, AVG, MERGE, t=0)),
+    Step("first", Markdown(f"""### The first joins
+The first {T_FIRST} joins, most similar first, are: {FIRST_TEXT}. The latest join is shaded
+yellow, and joined members take a shared colour. After {T_FIRST} joins there are {N - T_FIRST} groups.
+
+{JOIN_TEXT}"""), onEnter=at(KARATE, AVG, MERGE, t=T_FIRST)),
+    Step("tree", Markdown(f"""### A tree of joins
+After {T_TREE} joins there are 10 groups, of {listing(TEN)} members. The chart is the dendrogram, the tree
+of joins so far: each join is drawn at a height of 1 − similarity, so the early, close joins are low down.
+The last of these {T_TREE} came at similarity {SIM_TREE:.2f}.
+
+Carried on to the end, the joins go on until one group holds everyone. The very last, between the two halves
+of the club, comes at similarity {SIM_TOP:.2f}. The tree does not by itself say how many groups there are.
+That is decided by where we cut it."""), Chart(tree_now), onEnter=at(KARATE, AVG, MERGE, t=T_TREE)),
+    Step("two", Markdown(f"""### Cut into two
+Cutting the tree below its top join leaves two groups, of {listing(sizes(TWO))}. The club did in fact split
+in two, and these are the two factions it split into, {WRONG_TEXT}, who ended up with the other faction.
+
+One way to put a number on the agreement is the normalised mutual information, NMI, which is 1 for identical
+divisions and 0 for unrelated ones. Here it is {NMI2:.2f}. The method was told nothing about the split. It
+only knew who was friends with whom."""), Chart(tree_now), onEnter=at(KARATE, AVG, CUT, k=2, rings=WRONG)),
+    Step("best", Markdown(f"""### Where to cut
+Without knowing the answer, we need a rule for where to cut. A common one is to cut where modularity is
+highest. Here modularity counts each friendship with the weight the data gives it. Across cuts into 1 to 10
+groups, it is highest at {BEST} groups, of {listing(sizes(BEST_CUT))}, with Q = {QB:.3f} against
+{Q2:.3f} for two.
+
+{MIXED_TEXT} Measured against the two factions, NMI falls to {NMIB:.2f}. That is not because the groups are
+wrong, but because there are more of them than factions. Different ways of choosing the cut give different
+answers, and the tree holds all of them."""), Chart(q_chart), onEnter=at(KARATE, AVG, CUT, k=BEST)),
+    Step("single", Markdown(f"""### Single linkage
+The rule for comparing groups matters more than one might think. Single linkage says two groups are as
+similar as their most similar pair of members. That sounds reasonable, but it lets a group grow by stringing
+on one node at a time, each similar to some member and perhaps to no other. This is called chaining.
+
+On the club, cutting the single-linkage tree into two gives groups of {listing(sizes(S_TWO))}. The lone member
+is {listing(lab(x) for x in S_STRAY)} (ringed), who has
+{listing(S_DEG)} friend{'s' if sum(S_DEG) != 1 else ''}.
+Everyone else has been strung into one group. Cut into ten groups, the largest has {S_TEN[0]} members and
+{S_SINGLES} are single members. NMI with the factions is {S_NMI2:.2f}."""),
+         Chart(tree_now), onEnter=at(KARATE, SINGLE, CUT, k=2, rings=S_STRAY)),
+    Step("complete", Markdown(f"""### Complete and average linkage
+Complete linkage goes to the other extreme. Two groups are as similar as their least similar pair, so a group
+grows only if all its members are alike, and the groups come out compact. Cut into two, it gives groups of
+{listing(C_TWO)}, the {len(C_SMALL)} being members {listing(lab(x) for x in C_SMALL)} (shown on the
+left).{ZERO_TEXT}
+
+All three rules, each cut where its modularity is highest:
+
+| linkage | sizes at 2 | NMI at 2 | best cut | Q | NMI |
+|---|---|---|---|---|---|
+{TABLE}
+
+Average linkage, in between, is usually the safest choice."""),
+         onEnter=at(KARATE, COMPLETE, CUT, k=2)),
+    Step("planted", Markdown(f"""### Groups we planted
+The club has no right answer beyond the split that happened. To test the method properly we need a network
+whose groups we know. This one has {P_N} nodes, put in three groups of 12, with each pair in the same group
+joined with probability 0.45 and each pair in different groups with probability 0.04.
+
+Average linkage, cut into two, gives groups of {listing(P_TWO)}{P_TWO_TEXT}.
+{P_TEXT}"""), Chart(tree_now), onEnter=at(PLANTED, AVG, CUT, k=P_BEST)),
+    Step("harder", Markdown(f"""### Harder groups
+On the same network single linkage does worse. Its best cut has {PS_BEST} groups, of
+{listing(sizes(PS_CUT))}, and leaves {len(PS_STRAY)} nodes (ringed) on their own, with
+{listing(PS_DEG)} neighbours against a mean of {PS_MEAN:.1f}, but neighbours that overlap little with
+anyone else's. NMI is {PS_NMI:.2f}.
+
+The chart runs the explainer's simulation: networks of 36 nodes in three groups, each node with about 8
+neighbours, of which the number inside its group minus the number outside is set from +6 down to −2, two
+networks each. Each linkage is cut where modularity is highest:
+
+| inside − outside | average | single | complete |
+|---|---|---|---|
+{SWEEP_ROWS}
+
+{PERFECT_TEXT}{AVG_NOTE}.
+When members have as many neighbours outside their group as in it, none of the three finds much."""),
+         Chart(sim_chart), onEnter=at(PLANTED, SINGLE, LINKAGE, k=PS_BEST, rings=PS_STRAY)),
+    Step("yours", Markdown("""### Your turn
+Choose a network and a linkage, then merge one pair at a time and watch the tree grow. The full explainer,
+[Hierarchical clustering](?app=explainers/networks/ch14-hierarchical-clustering/manifest.json), also lets you
+cut the tree yourself, change the similarity measure and compare the linkages side by side."""),
+         netpick, linkpick,
+         Row(play_btn, Button("One merge", onClick=lambda: merge_once()),
+             Button("Start over", onClick=lambda: restart())),
+         Markdown(last_merge_text), Chart(tree_now), onEnter=start_over),
+)
+
+start_over()
+ui.layout(right=story, sizes={"right": 440})
