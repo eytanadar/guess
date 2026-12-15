@@ -499,9 +499,11 @@ body.app .view-col { flex: 1 1 auto; }
 .sidebar { flex: 0 0 340px; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--border); background: var(--panel); }
 .sidebar[hidden] { display: none; }
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-.sidebar-tabs { display: inline-flex; gap: 2px; }
+.sidebar-tabs { display: inline-flex; gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }   /* five tabs: scroll before squeezing out the close button */
+.sidebar-close { flex: none; margin-left: 4px; }
+.sidebar-tabs button { flex: none; }
 .sidebar-tabs button, .sidebar-close {
-  font: inherit; font-size: 12.5px; padding: 3px 10px; border: 1px solid transparent; border-radius: 5px;
+  font: inherit; font-size: 12.5px; padding: 3px 7px; border: 1px solid transparent; border-radius: 5px;
   background: none; color: var(--muted); cursor: pointer;
 }
 .sidebar-tabs button[aria-selected=true] { background: var(--surface); border-color: var(--border); color: var(--text); }
@@ -1207,4 +1209,19 @@ input[aria-label="Other code font"][hidden] { display: none; }
   padding: 3px 6px; font: 13px system-ui, sans-serif; text-align: center;
   background: var(--surface); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
 }
+/* Select similar (dialog.ts similarDialog) */
+.similar-dialog fieldset { border: 1px solid var(--border); border-radius: 6px; margin: 0 0 10px; padding: 6px 10px; max-height: 46vh; overflow: auto; }
+.similar-row { display: grid; grid-template-columns: auto max-content minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; }
+.similar-name { font-weight: 500; }
+.similar-hint { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.similar-add { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
+.sidebar-body button.pp-act { margin: 10px 6px 0 0; }
+#side-props .pp-previewing { font-style: italic; border-color: var(--accent); }
+.pointer-note {
+  position: fixed; z-index: 60; max-width: 340px; padding: 5px 9px; border-radius: 6px; pointer-events: none;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  font-size: 12.5px; line-height: 1.35; opacity: 0; transition: opacity 0.15s;
+}
+.pointer-note.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pointer-note { transition: none; } }
 

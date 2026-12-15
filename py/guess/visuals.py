@@ -63,6 +63,24 @@ _HULL_LOOK = {"shape": ("hull", _hull_shape), "rotate": (False, bool), "padding"
               "labelat": (None, lambda v: None if v is None else (float(v[0]), float(v[1])))}
 
 
+# the Properties panel's columns for a shape: its look, in the data table's form
+_HULL_TYPES = {"color": "VARCHAR", "shape": "VARCHAR", "rotate": "BOOLEAN", "padding": "DOUBLE", "connect": "BOOLEAN",
+               "strokecolor": "VARCHAR", "strokewidth": "DOUBLE", "visible": "BOOLEAN", "label": "VARCHAR",
+               "labelvisible": "BOOLEAN", "labelcolor": "VARCHAR", "labelsize": "DOUBLE", "labelpos": "VARCHAR",
+               "labelshape": "VARCHAR", "labeloutline": "BOOLEAN"}
+
+
+def hull_table(view, ids):
+    """{"fields": [...], "rows": [[id, title, values...]]} for these shapes (all if ids is None)."""
+    def val(h, k):
+        v = h.color if k == "color" else getattr(h, k)
+        return v if v is None or isinstance(v, (bool, int, float, str)) else str(v)
+    hulls = [h for i, h in view.hulls.items() if ids is None or i in ids]
+    return {"fields": [{"name": k, "type": t, "editable": True} for k, t in _HULL_TYPES.items()],
+            "rows": [[h._id, f"shape {h._id}" + (f": {h.label}" if h.label else ""), *(val(h, k) for k in _HULL_TYPES)]
+                     for h in hulls]}
+
+
 class Hulls(list):
     """Several shapes (from encircleBy or getConvexHulls); a setting set on
     the list is set on each: getConvexHulls().labelsize = 10."""
@@ -1149,19 +1167,25 @@ def install(session):
         view.labels.update(cull=bool(on), by=pri, padding=float(padding))
         view.changed()
 
-    def select(seq=None):
+    def select(seq=None, edges=False):
         """select(seq) selects these nodes on the display (edges select their
         endpoints) and binds them to `sel`, as a box, lasso or shift-click does;
-        select() clears the selection. On the display: shift-drag draws a box,
-        alt-drag a lasso, shift-click adds or removes one node."""
-        ids, seen = [], set()
+        select() clears the selection. edges=True keeps edges selected as edges,
+        as Edit mode does. On the display: shift-drag draws a box, alt-drag a
+        lasso, shift-click adds or removes one node."""
+        ids, eids, seen = [], [], set()
         for x in (elements_of(seq) if seq is not None else ()):
+            if edges and isinstance(x, Edge):
+                if ("e", x._id) not in seen:
+                    seen.add(("e", x._id))
+                    eids.append(x._id)
+                continue
             for n in ((x,) if isinstance(x, Node) else (x._n1, x._n2) if isinstance(x, Edge) else ()):
                 if n._id not in seen:
                     seen.add(n._id)
                     ids.append(n._id)
-        session.set_selection(ids)
-        session.emit({"type": "select", "nodes": ids})
+        session.set_selection(ids, eids)
+        session.emit({"type": "select", "nodes": ids, "edges": eids} if eids else {"type": "select", "nodes": ids})
         return session.ns["sel"]
 
     def _look(old, color, width, dim, flag, on):

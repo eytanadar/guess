@@ -59,7 +59,8 @@ export interface RendererEvents {
   /** the selection changed by a box or lasso gesture (add: Cmd/Ctrl held, extending it) */
   selected(ids: number[], add?: boolean): void;
   /** double-click; return true if handled (otherwise it zooms) */
-  dblclick?(hit: Hit): boolean;
+  /** hull: the shape under an empty spot, if any */
+  dblclick?(hit: Hit, hull?: number): boolean;
   /** any click on the graph, in graph coordinates */
   clickedAt?(x: number, y: number): void;
   /** pointer down on a node: a semantic drag behaviour, or null for a plain move */
@@ -363,6 +364,8 @@ export class Renderer {
   readonly selection = new Set<number>();
   /** selected edges (Edit mode): kept apart from the node selection, which much of the app reads */
   readonly edgeSelection = new Set<number>();
+  /** selected shapes (hulls), in Edit mode */
+  readonly hullSelection = new Set<number>();
   /** Edit mode: a box or lasso also selects the edges with both ends inside */
   selectEdges = false;
   /** box / lasso being drawn, in world coordinates */
@@ -2812,12 +2815,22 @@ export class Renderer {
   }
 
   /** Replace the selection: these nodes, and these edges (none unless given). */
-  setSelection(ids: Iterable<number>, edges: Iterable<number> = []) {
+  setSelection(ids: Iterable<number>, edges: Iterable<number> = [], hulls: Iterable<number> = []) {
     this.selection.clear();
     for (const id of ids) if (this.nodes.has(id)) this.selection.add(id);
     this.edgeSelection.clear();
     for (const id of edges) if (this.edges.has(id)) this.edgeSelection.add(id);
+    this.hullSelection.clear();
+    for (const id of hulls) if (this.hulls.some((h) => h.i === id)) this.hullSelection.add(id);
     this.selChanged();
+  }
+
+  /** Add or remove one shape; returns the selected shapes. */
+  toggleHullSelected(id: number): number[] {
+    if (this.hullSelection.has(id)) this.hullSelection.delete(id);
+    else this.hullSelection.add(id);
+    this.selChanged();
+    return [...this.hullSelection];
   }
 
   /** Add or remove one edge; returns the selected edges. */
@@ -2864,7 +2877,20 @@ export class Renderer {
       if (!n.v) continue;
       const grow = 2.5 * px;
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
-      g.stroke({ width: this.selStyle.width * px, color: this.selStyle.color, alpha: 1 });
+    }
+    // one stroke for all: this runs every frame the view moves, and a stroke per item is slow for thousands
+    if (this.selection.size) g.stroke({ width: this.selStyle.width * px, color: this.selStyle.color, alpha: 1 });
+    // selected shapes: their outline in the selection colour
+    for (const id of this.hullSelection) {
+      const h = this.hulls.find((x) => x.i === id);
+      if (!h) {
+        this.hullSelection.delete(id);
+        continue;
+      }
+      for (const ring of this.hullOutline(h)) {
+        g.poly(ring.flat());
+        g.stroke({ width: Math.max(3, this.selStyle.width + 1) * px, color: this.selStyle.color, alpha: 0.9 });
+      }
     }
     // selected edges: a band in the selection colour along the edge (straight, centre to centre)
     for (const id of this.edgeSelection) {
@@ -2875,8 +2901,8 @@ export class Renderer {
       }
       if (!e.v || !a.v || !b.v) continue;
       g.moveTo(a.x + a.w / 2, a.y + a.h / 2).lineTo(b.x + b.w / 2, b.y + b.h / 2);
-      g.stroke({ width: Math.max(5, this.selStyle.width + 3) * px, color: this.selStyle.color, alpha: 0.6, cap: "round" });
     }
+    if (this.edgeSelection.size) g.stroke({ width: Math.max(5, this.selStyle.width + 3) * px, color: this.selStyle.color, alpha: 0.6, cap: "round" });
     const df = this.dragOverlay;
     if (df?.ring) {
       g.circle(df.ring.x, df.ring.y, df.ring.r);
@@ -3253,6 +3279,8 @@ export class Renderer {
       drag = hit?.kind === "n"
         ? { mode: "node", id: hit.id, hit, lx: sx, ly: sy, moved: false, saved: savedPos(hit.id) }
         : { mode: "pan", hit, lx: sx, ly: sy, moved: false, still: this.selectEdges && hit?.kind === "e" };
+      // the Brush paints a shape it clicks (hullClick on release)
+      if (!hit && tool === "paint") drag.hull = this.hullBodyAt(sx, sy) ?? undefined;
       if (drag.mode === "node" && (altBeh || !(this.selection.has(hit!.id) && this.selection.size > 1))) {
         const beh = altBeh ?? this.events.dragBehaviour?.(hit!.id, false) ?? null;
         if (beh) {
@@ -3471,13 +3499,13 @@ export class Renderer {
     }, { passive: false });
     el.addEventListener("dblclick", (ev) => {
       const { sx, sy } = local(ev);
-      const hit = this.hitTest(sx, sy);
+      const hit = this.hitTest(sx, sy), hull = hit ? undefined : this.hullBodyAt(sx, sy) ?? undefined;
       const zoom = hit?.kind === "e" ? this.zoomEdgesOnDoubleClick : this.zoomOnDoubleClick;
       if (!zoom) {
-        this.events.dblclick?.(hit);
+        this.events.dblclick?.(hit, hull);
         return;
       }
-      if (this.events.dblclick?.(hit)) return;
+      if (this.events.dblclick?.(hit, hull)) return;
       if (hit) this.center(hit.kind === "n" ? [hit.id] : [], hit.kind === "e" ? [hit.id] : []);
       else this.center();
     });

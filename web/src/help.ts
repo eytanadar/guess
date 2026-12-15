@@ -221,6 +221,7 @@ export class HelpPanel {
       b.dataset.tab = id;
       b.setAttribute("role", "tab");
       b.onclick = () => {
+        this.tabPicks++;
         this.current = id === "commands" ? null : id === "gestures" ? "gestures" : "cookbook";
         this.search.value = "";
         this.render();
@@ -230,8 +231,12 @@ export class HelpPanel {
     root.append(this.tabs, this.search, this.body);
   }
 
+  /** tabs clicked so far: one clicked while the first show() was loading wins over its default */
+  private tabPicks = 0;
   async show(topic: string | null = null) {
+    const picks = this.tabPicks;
     if (!this.index) [this.index, this.recipes] = await Promise.all([this.load(), loadRecipes()]);
+    if (!topic && this.tabPicks !== picks) return this.render();
     this.current = topic;
     if (topic) this.search.value = "";
     this.render();

@@ -10,7 +10,7 @@ import { ClusterTool, type ClusterInfo } from "./cluster";
 import { Tour } from "./tour";
 import { AssistantLink } from "./assistant";
 import { AppChrome, regionHandles, type AppManifest } from "./app";
-import { ask, choose, pickFields, showCode, showGallery } from "./dialog";
+import { ask, choose, pickFields, showCode, showGallery, similarDialog } from "./dialog";
 import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
 import { icon, iconizeToolbar } from "./icons";
@@ -85,6 +85,27 @@ let themeReady: () => void = () => {};
 /** an app's theme (not saved as the viewer's own choice) */
 let themeChoice: ((t: "auto" | "light" | "dark") => void) | null = null;
 const status = $("#status");
+/** A message in the status line, also shown for a moment beside the pointer, where the eye is
+ *  (the status line, at the top right, is easy to miss). Screen readers get it once, from the status. */
+let pointerAt = { x: 0, y: 0 }, noticeTimer = 0;
+document.addEventListener("pointermove", (ev) => (pointerAt = { x: ev.clientX, y: ev.clientY }), { passive: true });
+document.addEventListener("pointerdown", (ev) => (pointerAt = { x: ev.clientX, y: ev.clientY }), { passive: true, capture: true });
+function notice(text: string) {
+  status.textContent = text;
+  let note = document.querySelector<HTMLElement>(".pointer-note");
+  if (!note) {
+    note = document.body.appendChild(document.createElement("div"));
+    note.className = "pointer-note";
+    note.setAttribute("aria-hidden", "true");
+  }
+  const shown = note;
+  note.textContent = text;
+  note.style.left = `${Math.max(8, Math.min(pointerAt.x + 14, innerWidth - note.offsetWidth - 8))}px`;
+  note.style.top = `${Math.max(8, Math.min(pointerAt.y + 18, innerHeight - note.offsetHeight - 8))}px`;
+  note.classList.add("on");
+  clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => shown.classList.remove("on"), 2800);
+}
 // the status line is often truncated: its title shows it whole
 new MutationObserver(() => (status.title = status.textContent ?? "")).observe(status, { childList: true, characterData: true, subtree: true });
 // checkable menu items keep their state in aria-pressed (set in many places): mirror it to aria-checked
@@ -100,7 +121,10 @@ const tip = $("#tip");
 const menu = $("#menu");
 
 const renderer = new Renderer($("#graph"), {
-  hover: (hit, x, y) => onGraphHover(hit, x, y),
+  hover: (hit, x, y) => {
+    onGraphHover(hit, x, y);
+    if (sampling && sampling !== "brush") void previewSample(hit);
+  },
   context: (hit, x, y) => {
     // right-clicking a selected node acts on the whole selection
     if (hit?.kind === "n" && renderer.selection.has(hit.id) && renderer.selection.size > 1) {
@@ -168,7 +192,22 @@ const renderer = new Renderer($("#graph"), {
   dragStart: () => hideTip(),
   hullContext: (id, x, y) => openHullMenu(id, x, y),
   hullClick: (id, shift) => {
+    if (sampling) {
+      void takeSample({ kind: "h", id }, shift);
+      return true;
+    }
+    if (tool === "paint") {
+      paintHull(id);
+      return true;
+    }
     if (tool !== "select") return false;
+    // Edit mode: a click selects the shape itself (its look is in Properties); right-click → Select its nodes
+    if (renderer.selectEdges) {
+      if (shift) renderer.toggleHullSelected(id);
+      else renderer.setSelection([], [], [id]);
+      syncSelection([...renderer.selection]);
+      return true;
+    }
     // clicking a shape whose nodes are already selected is a background click: it clears them
     const ids = (renderer.hullRec(id)?.nodes ?? []).filter((n) => renderer.nodes.get(n)?.v);
     if (!shift && ids.length && ids.every((n) => renderer.selection.has(n))) return false;
@@ -183,9 +222,14 @@ const renderer = new Renderer($("#graph"), {
     status.textContent = text ?? "";
   },
   // double-clicking a collapsed group expands it
-  dblclick: (hit) => {
-    // Edit mode: a visible label is edited where it is
-    if (hit && editBtn.getAttribute("aria-pressed") === "true" && editLabel(hit.kind, hit.id)) return true;
+  dblclick: (hit, hull) => {
+    const editing = editBtn.getAttribute("aria-pressed") === "true";
+    // Edit mode: a visible label is edited where it is; a shape's nodes are selected (a click selects the shape)
+    if (hit && editing && editLabel(hit.kind, hit.id)) return true;
+    if (!hit && editing && hull !== undefined) {
+      selectHull(hull, false);
+      return true;
+    }
     if (hit?.kind !== "n" || !renderer.nodes.get(hit.id)?.m) return false;
     void term.submit(`expand(${nodeExpr(hit.id)})`, QUIET);
     return true;
@@ -198,8 +242,10 @@ function syncSelection(ids: number[]) {
   term.selectionChanged();
   send({ type: "select", nodes: ids, edges });
   dataTable.setSelection(ids, [...new Set([...edgesAmong(ids), ...edges])]);
-  const what = [ids.length && `${ids.length} node${ids.length === 1 ? "" : "s"}`, edges.length && `${edges.length} edge${edges.length === 1 ? "" : "s"}`].filter(Boolean).join(", ");
-  status.textContent = what ? `${edges.length ? what : ids.length} selected — sel in the console` : "";
+  const hulls = renderer.hullSelection.size;
+  const what = [ids.length && `${ids.length} node${ids.length === 1 ? "" : "s"}`, edges.length && `${edges.length} edge${edges.length === 1 ? "" : "s"}`,
+    hulls && `${hulls} shape${hulls === 1 ? "" : "s"}`].filter(Boolean).join(", ");
+  status.textContent = what ? `${edges.length || hulls ? what : ids.length} selected${ids.length || edges.length ? " — sel in the console" : ""}` : "";
   if (side === "props") void propsPanel.show();
 }
 
@@ -369,7 +415,7 @@ $("#console-collapse").addEventListener("click", () => collapseConsole(true));
 $("#console-expand").addEventListener("click", () => collapseConsole(false));
 $("#btn-console").addEventListener("click", () => collapseConsole(!consoleCollapsed()));
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "`" && ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+  if (ev.key === "`" && ev.ctrlKey && !ev.metaKey && !ev.altKey && !appMode) {   // an app's own Ctrl+` shows/hides its console
     ev.preventDefault();
     collapseConsole(!consoleCollapsed());
   }
@@ -387,7 +433,7 @@ editBtn.addEventListener("click", () => {
   // the console makes room for editing, and comes back as it was
   if (on) collapsedBeforeEdit = consoleCollapsed();
   collapseConsole(on || collapsedBeforeEdit);
-  if (!on && renderer.edgeSelection.size) {   // selected edges belong to Edit mode
+  if (!on && (renderer.edgeSelection.size || renderer.hullSelection.size)) {   // selected edges and shapes belong to Edit mode
     renderer.setSelection([...renderer.selection]);
     syncSelection([...renderer.selection]);
   }
@@ -416,9 +462,19 @@ document.addEventListener("keydown", (ev) => {
     }
     return;
   }
+  if (k === "s" && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey) {
+    ev.preventDefault();
+    void selectSimilar();
+    return;
+  }
   if ((ev.metaKey || ev.ctrlKey) && k === "d") {
     ev.preventDefault();
     void duplicateSelection();
+    return;
+  }
+  if ((ev.metaKey || ev.ctrlKey) && k === "g") {
+    ev.preventDefault();
+    void newCluster();
     return;
   }
   if (ev.metaKey || ev.ctrlKey) return;
@@ -551,7 +607,7 @@ const edgeCommand = (a: string, b: string) => {
 
 /** remove(...) the items, clearing them from the selection. */
 async function removeItems(items: Item[]) {
-  const expr = spellItems(items);
+  const expr = editTarget(items);
   if (!expr) return;
   const sel = items.some((i) => i[0] === "n" && renderer.selection.has(i[1]));
   const ok = await term.submit(`remove(${expr})`, EDIT);
@@ -627,7 +683,7 @@ function onGraphClick(hit: Hit, shift: boolean) {
     renderer.setSelection([hit.id]);
     syncSelection([hit.id]);
   }
-  if (!hit && (renderer.selection.size || renderer.edgeSelection.size)) {
+  if (!hit && (renderer.selection.size || renderer.edgeSelection.size || renderer.hullSelection.size)) {
     renderer.setSelection([]);
     syncSelection([]);
   }
@@ -1242,7 +1298,7 @@ function handle(m: FromWorker) {
     case "patch":
       renderer.applyPatch(m.nodes, m.edges, m.removedNodes, m.removedEdges, m.morph, m.pos, m.ncols, m.ecols);
       if (pendingSelect) {
-        showSelected(pendingSelect);
+        showSelected(...pendingSelect);
         pendingSelect = null;
       }
       // deleted elements are struck through in the output (and restored by undo)
@@ -1408,8 +1464,8 @@ function handle(m: FromWorker) {
       break;
     case "select":
       // select(addNode(...)): the new nodes come in the patch after this, so wait for it
-      if (m.nodes.some((id) => !renderer.nodes.has(id))) pendingSelect = m.nodes;
-      else showSelected(m.nodes);
+      if (m.nodes.some((id) => !renderer.nodes.has(id))) pendingSelect = [m.nodes, m.edges ?? []];
+      else showSelected(m.nodes, m.edges ?? []);
       break;
     case "done":
     case "reply": {
@@ -1648,6 +1704,16 @@ function spellItems(items: Item[]): string | null {
   return parts.length === 1 ? parts[0] : `(${parts.join(", ")})`;
 }
 
+/** What an edit acts on: `sel` when that is exactly the selection and long (short commands,
+ *  history and saved sessions), else the items spelled out, which a replayed script can rely on. */
+function editTarget(items: Item[]): string | null {
+  const n = items.filter((i) => i[0] === "n"), e = items.filter((i) => i[0] === "e");
+  const whole = items.length > 8 && n.length === renderer.selection.size && e.length === renderer.edgeSelection.size
+    && n.every((i) => renderer.selection.has(i[1])) && e.every((i) => renderer.edgeSelection.has(i[1]));
+  return whole ? "sel" : spellItems(items);
+}
+const nodeEdgeItems = (nodes: number[], edges: number[]): Item[] => [...nodes.map((i) => ["n", i] as Item), ...edges.map((i) => ["e", i] as Item)];
+
 /** The current selection spelled out (null when nothing is selected). */
 function selectionExpr(): string | null {
   return spellItems([...[...renderer.selection].map((id) => ["n", id] as Item), ...[...renderer.edgeSelection].map((id) => ["e", id] as Item)]);
@@ -1728,7 +1794,9 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
   if (nodes) {
     const ids = items.filter((i) => i[0] === "n").map((i) => i[1]);
     act("Duplicate", () => void duplicateSelection(ids));
+    act("New cluster", () => void newCluster(ids));
   }
+  act("Select similar…", () => void selectSimilar(items.filter((i) => i[0] === "n").map((i) => i[1]), items.filter((i) => i[0] === "e").map((i) => i[1])));
   act("Hide", runOn((t) => `${t}.visible = false`));
   act("Delete", async () => {
     const ok = await runOn((t) => `remove(${t})`)();
@@ -2567,11 +2635,13 @@ $("#open-settings").addEventListener("click", () => void openSettings());
 
 // Delete selected nodes: Edit menu, or Delete/Backspace when no text field has focus
 async function deleteSelection() {
-  if (!renderer.selection.size && !renderer.edgeSelection.size) {
+  if (!renderer.selection.size && !renderer.edgeSelection.size && !renderer.hullSelection.size) {
     status.textContent = "Nothing selected: shift-drag a box or Alt-drag a lasso first";
     return;
   }
-  if (await term.submit(`remove(${selectionExpr()})`, renderer.selectEdges ? EDIT : QUIET)) {
+  const items = selectionExpr();
+  const code = [...[...renderer.hullSelection].map((i) => `removeConvexHull(${i})`), ...(items ? [`remove(${items})`] : [])].join("; ");
+  if (await term.submit(code, renderer.selectEdges ? EDIT : QUIET)) {
     renderer.setSelection([]);
     syncSelection([]);
   }
@@ -2587,7 +2657,7 @@ document.addEventListener("keydown", (ev) => {
   if ((ev.key !== "Delete" && ev.key !== "Backspace") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   const t = ev.target as HTMLElement | null;
   if (t?.closest(".cm-editor, input, textarea, select, [contenteditable=true], dialog")) return;
-  if (!renderer.selection.size && !renderer.edgeSelection.size) return;
+  if (!renderer.selection.size && !renderer.edgeSelection.size && !renderer.hullSelection.size) return;
   ev.preventDefault();
   void deleteSelection();
 });
@@ -3274,15 +3344,116 @@ function editLabel(kind: "n" | "e", id: number): boolean {
   return true;
 }
 
+/** Select similar: a dialog of the fields that tell items apart (not x, y or the name, nor a field
+ *  every item shares), then a query for the items that match the given ones on the ticked fields. */
+async function selectSimilar(nodes = [...renderer.selection], edges = [...renderer.edgeSelection]) {
+  if (!nodes.length && !edges.length) {
+    notice("Select similar: select a node or edge first");
+    return;
+  }
+  const kinds = ([["n", nodes], ["e", edges]] as const).filter(([, ids]) => ids.length);
+  const groups = await Promise.all(kinds.map(async ([k, ids]) => {
+    const [info, data] = await Promise.all([loadFields(k), request<TableData>((id) => ({ type: "query", id, what: "table", kind: k, ids }))]);
+    const col = new Map(data.fields.map((f, i) => [f.name, i + 2]));
+    const fields = info.filter((f) => !["x", "y", "name", "source", "destination"].includes(f.name) && col.has(f.name)
+      && (f.numeric ? f.min !== f.max : (f.distinct ?? 0) > 1)).map((f) => {
+      // a shape is stored as a number (circle 2, diamond 12) but is a kind, not a quantity: no tolerance
+      const numeric = f.numeric && f.name !== "style";
+      const vals = [...new Set(data.rows.map((r) => r[col.get(f.name)!]))].map((v) => (f.name === "style" ? shapeName(v) ?? v : v));
+      const nums = vals.filter((v): v is number => typeof v === "number");
+      const hint = vals.length === 1 ? String(vals[0]) : numeric && nums.length === vals.length
+        ? `${fmtNum(Math.min(...nums), false)} – ${fmtNum(Math.max(...nums), false)}` : `${vals.length} values: ${vals.slice(0, 3).join(", ")}${vals.length > 3 ? ", …" : ""}`;
+      return { name: f.name, hint, numeric, checked: f.name === "color" };
+    });
+    return { key: k, label: k === "n" ? `Nodes like the ${ids.length} selected` : `Edges like the ${ids.length} selected`, fields, data, col, ids };
+  }));
+  const res = await similarDialog({ title: "Select similar",
+    note: "Tick what to match. Fields every item shares aren't listed: matching them would select everything.", groups });
+  if (!res) return;
+  const parts: string[] = [];
+  for (const g of groups) {
+    const want = res.fields[g.key];
+    if (!want.length) continue;
+    const spell = (id: number) => (g.key === "n" ? nodeExpr(id) : edgeExpr(id));
+    const conds = want.map(({ name, tol }) => {
+      const i = g.col.get(name)!;
+      const vals = g.data.rows.map((r) => r[i]);
+      const nums = vals.filter((v): v is number => typeof v === "number");
+      if (tol > 0 && nums.length === vals.length) {
+        const lo = Math.min(...nums), hi = Math.max(...nums);
+        return `${fmtNum(lo - Math.abs(lo) * tol, false)} <= x.${name} <= ${fmtNum(hi + Math.abs(hi) * tol, false)}`;
+      }
+      // each distinct value, by an item that has it (so colours and the like need no spelling out)
+      const reps = new Map<unknown, number>();
+      g.data.rows.forEach((r) => { if (!reps.has(r[i])) reps.set(r[i], r[0] as number); });
+      const by = [...reps.values()].map((id) => `${spell(id)}.${name}`);
+      return by.length === 1 ? `x.${name} == ${by[0]}` : `x.${name} in (${by.join(", ")})`;
+    });
+    parts.push(`g.${g.key === "n" ? "nodes" : "edges"}.where(lambda x: ${conds.join(" and ")})`);
+  }
+  if (!parts.length) {
+    notice("Select similar: tick a field to match");
+    return;
+  }
+  if (res.add) parts.unshift("sel");
+  await term.submit(`select(${parts.length === 1 ? parts[0] : parts.map((p) => `list(${p})`).join(" + ")}, edges=True)`, EDIT);
+}
+
+/** Add a field (Properties): its name and kind, and a value for the selected items. */
+async function addFieldTo(nodes: number[], edges: number[]) {
+  const name = (await ask({ title: "Add a field", label: "Name", placeholder: "e.g. role",
+    note: "A new field on every " + (nodes.length && edges.length ? "node and edge" : nodes.length ? "node" : "edge") + "; the selected ones get the value you give next." }))?.trim();
+  if (!name) return;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+    notice("A field name is letters, digits and _ (not starting with a digit)");
+    return;
+  }
+  const type = await choose({ title: `${name}: what kind of value?`, choices: [{ label: "Text", value: "VARCHAR" }, { label: "Number", value: "DOUBLE" }, { label: "Yes / no", value: "BOOLEAN" }] });
+  if (!type) return;
+  const value = await ask({ title: `${name} for the selected`, label: "Value (empty: none)", allowEmpty: true, type: type === "DOUBLE" ? "number" : "text" });
+  if (value === null) return;
+  const code: string[] = [];
+  for (const [k, ids] of [["n", nodes], ["e", edges]] as const)
+    if (ids.length) code.push(`${k === "n" ? "addNodeField" : "addEdgeField"}(${JSON.stringify(name)}, "${type}", None)`);
+  if (value !== "") code.push(`${editTarget(nodeEdgeItems(nodes, edges))}.${name} = ${fieldLit(name, value, type)}`);
+  await term.submit(code.join("; "), EDIT);
+}
+
+/** The selected nodes as the next cluster (the Cluster tool's field and numbering), with a live
+ *  shape around everyone in it: changing a node's cluster in Properties moves it in or out. */
+async function newCluster(nodes = [...renderer.selection]) {
+  if (!nodes.length) {
+    notice("New cluster: select nodes first");
+    return;
+  }
+  const field = clusterTool.field, info = await request<ClusterInfo>((id) => ({ type: "clusterInfo", id, field }));
+  const v = info.type === "VARCHAR" ? JSON.stringify(String(info.next)) : String(info.next);
+  const q = JSON.stringify(`${field} == ${v.replace(/"/g, "'")}`);
+  await term.submit(`labelCluster(${editTarget(nodeEdgeItems(nodes, []))}, ${v}, ${JSON.stringify(field)}); encircle(${q}, label="Cluster ${info.next}")`, EDIT);
+}
+
+/** Shapes around each group of a field (encircleBy), picked from the fields with a few values. */
+async function showClusters() {
+  // text with 2–24 values, or whole numbers spanning at most 24 (cluster ids); numbers report a range, not a count
+  const groups = (f: FieldInfo) => f.numeric ? (f.integer && f.max !== undefined && f.min !== undefined ? f.max - f.min + 1 : 0) : f.distinct ?? 0;
+  const fields = (await loadFields("n")).filter((f) => !["x", "y", "name", "label"].includes(f.name) && groups(f) >= 2 && groups(f) <= 24);
+  if (!fields.length) {
+    notice("Show clusters: no field has a few values to group by; select nodes and press Ctrl/Cmd+G to make a cluster");
+    return;
+  }
+  const field = await choose({ title: "Draw a shape around each group of…", choices: fields.map((f) => ({ label: f.numeric ? `${f.name} (${f.min}–${f.max})` : `${f.name} (${f.distinct} groups)`, value: f.name })) });
+  if (field) await term.submit(`encircleBy(${JSON.stringify(field)}, label=True)`, EDIT);
+}
+
 /** Copy the selected nodes (and the edges among them) 20 screen pixels down and right; the copies become the selection. */
 async function duplicateSelection(nodes = [...renderer.selection]) {
   if (!nodes.length) {
-    status.textContent = "Duplicate: select nodes first";
+    notice("Duplicate: select nodes first");
     return;
   }
   const d = fmtNum(20 / renderer.getView()[2], false);
   noteEdited(nodes, []);
-  await term.submit(`select(duplicate(${spellItems(nodes.map((i) => ["n", i] as Item))}, dx=${d}, dy=${d}))`, EDIT);
+  await term.submit(`select(duplicate(${editTarget(nodeEdgeItems(nodes, []))}, dx=${d}, dy=${d}))`, EDIT);
 }
 
 // new nodes and edges drawn in Edit mode take the look of the last one edited
@@ -3308,7 +3479,7 @@ function applyBrush(expr: string): boolean {
     return `${n}=${n === "style" ? JSON.stringify(v) : fieldLit(n, v, BRUSH_TYPE[n])}`;
   });
   if (!args.length) {
-    status.textContent = "Brush: tick a field to paint in the Properties panel";
+    notice("Brush: tick a field to paint in the Properties panel");
     return false;
   }
   void term.submit(`setStyle(${expr}, ${args.join(", ")})`, EDIT);
@@ -3320,13 +3491,36 @@ let sampling: { fields: string[]; nodes: number[]; edges: number[] } | "brush" |
 function startSampling(s: NonNullable<typeof sampling>) {
   sampling = s;
   $("#graph").dataset.sampling = "";
-  status.textContent = s === "brush" ? "Click a node or edge to load the Brush from it (Esc: cancel)"
-    : `Click a node or edge to copy its ${s.fields.join(" and ")} (Shift-click: keep sampling · Esc: cancel)`;
+  notice(s === "brush" ? "Click a node or edge to load the Brush from it (Esc: cancel)"
+    : `Click a node or edge to copy its ${s.fields.join(" and ")} (Shift-click: keep sampling · Esc: cancel)`);
 }
 function stopSampling() {
   sampling = null;
   delete $("#graph").dataset.sampling;
   status.textContent = "";
+  void previewSample(null);
+}
+/** While a field's sampler is on: the hovered item's value shown in that field (put back when off it). */
+let previewOf: string | null = null, previewSeq = 0;
+async function previewSample(hit: Hit) {
+  const key = hit ? `${hit.kind}${hit.id}` : null;
+  if (key === previewOf) return;
+  previewOf = key;
+  const seq = ++previewSeq;
+  const s = sampling;
+  const input = s && s !== "brush" ? document.querySelector<HTMLInputElement | HTMLSelectElement>(`#side-props [data-field="${s.fields[0]}"]`) : null;
+  for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("#side-props .pp-previewing")) {
+    el.value = el.dataset.was ?? el.value;
+    el.classList.remove("pp-previewing");
+  }
+  if (!hit || !input || input.type === "checkbox" || s === "brush" || !s) return;
+  const data = await request<TableData>((id) => ({ type: "query", id, what: "table", kind: hit.kind, ids: [hit.id] }));
+  const i = data.fields.findIndex((f) => f.name === s.fields[0]);
+  if (seq !== previewSeq || i < 0) return;
+  const v = data.rows[0]?.[i + 2];
+  input.dataset.was = input.value;
+  input.value = s.fields[0] === "style" ? shapeName(v) ?? "" : v === null || v === undefined ? "" : String(v);
+  input.classList.add("pp-previewing");
 }
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && sampling) {
@@ -3334,37 +3528,45 @@ document.addEventListener("keydown", (ev) => {
     stopSampling();
   }
 }, true);
-async function takeSample(hit: Hit, shift: boolean) {
+/** The Brush on a shape: the ticked fields a shape has (colour, outline colour, label colour, size, shown). */
+function paintHull(id: number) {
+  const code = ["color", "strokecolor", "labelcolor", "labelsize", "labelvisible"].filter((n) => brushState[n].on)
+    .map((n) => `getConvexHull(${id}).${n} = ${fieldLit(n, brushState[n].value, BRUSH_TYPE[n])}`).join("; ");
+  if (code) void term.submit(code, EDIT);
+  else notice("Brush: tick colour, outline or a label field to paint a shape");
+}
+
+async function takeSample(hit: { kind: "n" | "e" | "h"; id: number } | null, shift: boolean) {
   const s = sampling;
   if (!s) return;
   if (!hit) {
-    status.textContent = "Click a node or edge to sample (Esc: cancel)";
+    notice("Click a node, edge or shape to sample (Esc: cancel)");
     return;
   }
-  const data = await request<TableData>((id) => ({ type: "query", id, what: "table", kind: hit.kind, ids: [hit.id] }));
+  const data = await request<TableData>((id) => hit.kind === "h" ? { type: "query", id, what: "hulls", ids: [hit.id] }
+    : { type: "query", id, what: "table", kind: hit.kind, ids: [hit.id] });
   const names = data.fields.map((f) => f.name), row = data.rows[0] ?? [];
   const val = (f: string) => (names.includes(f) ? row[names.indexOf(f) + 2] : undefined);
-  const what = hit.kind === "n" ? "node" : "edge";
+  const what = { n: "node", e: "edge", h: "shape" }[hit.kind];
   if (s === "brush") {
     for (const [n] of BRUSH_FIELDS) {
       const from = n === "size" ? (hit.kind === "n" ? "width" : null) : n === "width" ? (hit.kind === "e" ? "width" : null)
-        : (n === "style" || n === "strokecolor") && hit.kind === "e" ? null : n;
+        : n === "style" ? (hit.kind === "n" ? n : null) : n === "strokecolor" && hit.kind === "e" ? null : n;
       const v = from ? val(from) : undefined;
       if (v === undefined || v === null) continue;
       brushState[n] = { on: true, value: n === "style" ? shapeName(v) ?? "circle" : String(v) };
     }
     saveBrush();
-    status.textContent = `Brush loaded from the ${what}`;
+    notice(`Brush loaded from the ${what}`);
   } else {
     const missing = s.fields.find((f) => !names.includes(f));
     if (missing) {
-      status.textContent = `That ${what} has no ${missing}: click another, or Esc`;
+      notice(`That ${what} has no ${missing}: click another, or Esc`);
       return;
     }
-    const src = spellItems([[hit.kind, hit.id]]);
-    const code = ([["n", s.nodes], ["e", s.edges]] as const)
-      .map(([k, ids]) => ids.length ? spellItems(ids.map((i) => [k, i] as Item)) : null).filter(Boolean)
-      .flatMap((who) => s.fields.map((f) => `${who}.${f} = ${src}.${f}`)).join("; ");
+    const src = hit.kind === "h" ? `getConvexHull(${hit.id})` : spellItems([[hit.kind, hit.id]]);
+    const who = editTarget(nodeEdgeItems(s.nodes, s.edges));
+    const code = who ? s.fields.map((f) => `${who}.${f} = ${src}.${f}`).join("; ") : "";
     if (code) {
       noteEdited(s.nodes, s.edges);
       await term.submit(code, EDIT);
@@ -3374,13 +3576,15 @@ async function takeSample(hit: Hit, shift: boolean) {
     sampling = null;
     delete $("#graph").dataset.sampling;
   }
+  previewOf = null;
   if (side === "props") void propsPanel.show();
 }
 
 const propsPanel = new PropsPanel($("#side-props"), {
   table: (kind, ids) => request<TableData>((id) => ({ type: "query", id, what: "table", kind, ids })),
-  selection: () => ({ nodes: [...renderer.selection], edges: [...renderer.edgeSelection] }),
-  spell: (kind, ids) => spellItems(ids.map((i) => [kind, i] as Item)),
+  selection: () => ({ nodes: [...renderer.selection], edges: [...renderer.edgeSelection], hulls: [...renderer.hullSelection] }),
+  hullTable: (ids) => request<TableData>((id) => ({ type: "query", id, what: "hulls", ids })),
+  spell: (nodes, edges) => editTarget(nodeEdgeItems(nodes, edges)),
   lit: fieldLit,
   run: (code) => term.submit(code, EDIT),
   colors: () => term.colors,
@@ -3390,6 +3594,12 @@ const propsPanel = new PropsPanel($("#side-props"), {
   brushChanged: saveBrush,
   sampleBrush: () => startSampling("brush"),
   duplicate: () => void duplicateSelection(),
+  rename: (id, name) => void term.submit(`renameNode(${nodeExpr(id)}, ${JSON.stringify(name)})`, EDIT),
+  newCluster: () => void newCluster(),
+  showClusters: () => void showClusters(),
+  clearShapes: () => void term.submit("removeConvexHulls()", EDIT),
+  similar: () => void selectSimilar(),
+  addField: (nodes, edges) => void addFieldTo(nodes, edges),
   preview: (hex, nodes, edges) => {
     if (!hex) return clearPreview();
     const c = parseInt(hex.slice(1), 16);
@@ -3437,11 +3647,11 @@ Object.defineProperty(dataTable, "visible", { get: () => !$("#table-pane").hidde
 }
 
 /** a selection made in Python, on the display */
-let pendingSelect: number[] | null = null;
-function showSelected(nodes: number[]) {
-  renderer.setSelection(nodes);
-  dataTable.setSelection(nodes, edgesAmong(nodes));
-  status.textContent = nodes.length ? `${nodes.length} selected` : "";
+let pendingSelect: [number[], number[]] | null = null;
+function showSelected(nodes: number[], edges: number[] = []) {
+  renderer.setSelection(nodes, edges);
+  dataTable.setSelection(nodes, [...new Set([...edgesAmong(nodes), ...edges])]);
+  status.textContent = nodes.length || edges.length ? `${nodes.length + edges.length} selected` : "";
   if (side === "props") void propsPanel.show();
 }
 

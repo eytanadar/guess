@@ -369,3 +369,18 @@ def test_duplicate_copies_nodes_and_the_edges_among_them(s):
     assert ev(s, "bob_2.label") == "Bob B" and ev(s, "bob_2.color") == "red"
     assert s.run("duplicate(bob)") and ev(s, "g.getNodeByName('bob_3').name") == "bob_3"
     assert s.run("undo()") and ev(s, "g.getNodeByName('bob_3')") is None
+
+
+def test_rename_node_moves_the_variable_and_label_and_undoes(s):
+    order = ev(s, "[n.name for n in g.nodes]")
+    deg = ev(s, "len(bob.getInEdges() + bob.getOutEdges())")
+    assert s.run("renameNode(bob, 'robert')")
+    assert ev(s, "robert.name") == "robert" and ev(s, "robert.label") == "robert"
+    assert ev(s, "g.getNodeByName('bob')") is None and "bob" not in s.ns
+    assert ev(s, "len(robert.getInEdges() + robert.getOutEdges())") == deg                       # the same node, edges and all
+    assert ev(s, "[n.name for n in g.nodes]") == [("robert" if x == "bob" else x) for x in order]   # same place
+    assert not s.run("renameNode(robert, 'jane')")                      # another node's name
+    assert not s.run("renameNode(robert, 'remove')")                    # a command's
+    assert not s.run("renameNode(robert, '')")
+    assert s.run("undo()") and ev(s, "bob.name") == "bob" and ev(s, "bob.label") == "bob" and "robert" not in s.ns
+    assert s.run("redo()") and ev(s, "robert.name") == "robert"

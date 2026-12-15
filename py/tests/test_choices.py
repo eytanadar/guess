@@ -12,7 +12,9 @@ FREE = {"name", "filename", "title", "xlabel", "ylabel", "note", "url", "server"
         "source", "target", "interaction", "chain", "features", "values", "table_name", "path"}
 # parameters that take a field object or a list (offered as fields when written unquoted) or depend on another argument
 NOT_TEXT = {"expandLayers.order", "layerStats.order", "multiEdges.order", "showMatrix.order", "groupEdges.by",
-            "setField.kind", "useModel.model", "makeFromCSV.interaction", "exportCSV.table_name"}
+            "setField.kind", "useModel.model", "makeFromCSV.interaction", "exportCSV.table_name",
+            # columns of the file being read
+            "makeFromGenealogy.person", "makeFromGenealogy.father", "makeFromGenealogy.mother"}
 
 
 def test_every_option_parameter_offers_its_options():

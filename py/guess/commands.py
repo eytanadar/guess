@@ -548,6 +548,25 @@ def install(session):
         return math.hypot(source.x - target.x, source.y - target.y)
 
     @cmd
+    def renameNode(node, name):
+        """renameNode(bob, "robert") gives a node another name: the variable bob
+        becomes robert, and a label that was the name follows it. Refused when
+        another node or a command already has that name. Undo puts it back.
+        In Edit mode, the name field in Properties runs it."""
+        n = g.getNodeByName(node) if isinstance(node, str) else node
+        if not isinstance(n, Node):
+            raise GuessError(f"renameNode: no node {node!r}")
+        name = str(name).strip()
+        if session.is_protected(name) == "command":
+            raise GuessError(f"renameNode: {name} is a command; pick another name")
+        old = n._name
+        relabel = n.label == old
+        g.renameNode(n, name)
+        if relabel:
+            n.label = name
+        return n
+
+    @cmd
     def copyNode(template, name, **extra):
         """Create node `name` with all field values copied from `template`."""
         if not isinstance(template, Node):

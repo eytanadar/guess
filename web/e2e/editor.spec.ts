@@ -197,7 +197,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
 
   // one node: its values; degree is read-only
   await clickNode(page, "b");
-  await expect(panel.locator("h3")).toHaveText("Properties · 1 node");
+  await expect(panel.locator("h3").first()).toHaveText("Properties · 1 node");
   await expect(panel.locator("#pp-color")).toHaveValue("blue");
   await expect(panel.locator("#pp-color + .pp-pick")).toHaveValue("#0000ff");
   await expect(panel.locator("#pp-degree")).toBeDisabled();
@@ -208,7 +208,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await page.keyboard.down("Shift");
   await clickNode(page, "a");
   await page.keyboard.up("Shift");
-  await expect(panel.locator("h3")).toHaveText("Properties · 2 nodes");
+  await expect(panel.locator("h3").first()).toHaveText("Properties · 2 nodes");
   await expect(panel.locator("#pp-color")).toHaveValue("");
   await expect(panel.locator("#pp-color")).toHaveAttribute("placeholder", "mixed");
   // width and height are locked together to start with
@@ -252,7 +252,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await page.keyboard.down("Shift");
   await page.mouse.click((x1 + x2) / 2, (y1 + y2) / 2);
   await page.keyboard.up("Shift");
-  await expect(panel.locator("h3")).toHaveText("Properties · 2 nodes, 1 edge");
+  await expect(panel.locator("h3").first()).toHaveText("Properties · 2 nodes, 1 edge");
   await expect(panel.locator("#pp-degree")).toHaveCount(0);
   await expect(panel.locator("#pp-labelcolor")).toHaveCount(1);
   await panel.locator("#pp-visible").uncheck();
@@ -387,6 +387,7 @@ test("in Edit mode a visible label is edited on the canvas: double-click or F2, 
   await expect(box).toHaveCount(0);
   await expect(hidden).toHaveCount(edits + 1);
   await expect(hidden.last()).toContainText('a.label = "Ant"');
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].find((n: any) => n.name === "a").l)).toBe("Ant");
 
   // F2 with it selected; Esc changes nothing
   await clickNode(page, "a");
@@ -402,5 +403,226 @@ test("in Edit mode a visible label is edited on the canvas: double-click or F2, 
   await expect(page.locator("#status")).toContainText("isn't showing");
   await run(page, "print(a.label, a.name)");
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("Ant a");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("Select similar: a dialog of the fields that differ, a query; Add field puts a new field on the selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNodeField('dept', VARCHAR, 'x')\n" +
+    "addNode('a', x=0, y=0, color=red, dept='d1', width=10, height=10); addNode('b', x=200, y=0, color=red, dept='d2', width=10, height=10)\n" +
+    "addNode('c', x=0, y=200, color=blue, dept='d1', width=10, height=10); addNode('d', x=200, y=200, color=red, dept='d1', width=12, height=12, style='diamond')\n" +
+    "addEdge(a, b); addEdge(c, d); center()");
+  await page.locator("#edit-mode").click();
+  await page.waitForTimeout(800);
+  await clickNode(page, "a");
+  await page.keyboard.press("s");
+  const dlg = page.locator(".similar-dialog");
+  await expect(dlg).toBeVisible();
+  const names = await dlg.locator(".similar-name").allInnerTexts();
+  expect(names).toContain("color");
+  expect(names).toContain("dept");
+  expect(names).toContain("width");
+  expect(names).not.toContain("x");
+  expect(names).toContain("style");                    // d is a diamond
+  expect(names).not.toContain("y");
+  expect(names).not.toContain("labelpos");             // every node has the same: not offered
+  await expect(dlg.locator("input[data-field=color]")).toBeChecked();
+  await expect(dlg.locator("select[aria-label='How close width must be']")).toHaveCount(1);
+  await expect(dlg.locator("select[aria-label='How close style must be']")).toHaveCount(0);   // a shape is a kind, not an amount
+  await dlg.locator("input[data-field=dept]").check();
+  await dlg.getByRole("button", { name: "Select" }).click();
+  const sel = () => page.evaluate(() => [...(window as any).__guess.renderer.selection].map((i: number) => (window as any).__guess.renderer.nodes.get(i).name).sort());
+  await expect.poll(sel).toEqual(["a", "d"]);           // red and d1
+
+  // a tolerance on a number: width within 25% of 10 takes d (12) too
+  await clickNode(page, "c");
+  await page.keyboard.press("s");
+  await dlg.locator("input[data-field=color]").uncheck();
+  await dlg.locator("select[aria-label='How close width must be']").selectOption("0.25");
+  await dlg.locator("input[type=checkbox]").last().check();   // add to the selection
+  await dlg.getByRole("button", { name: "Select" }).click();
+  await expect.poll(sel).toEqual(["a", "b", "c", "d"]);
+
+  // Add field: a new field with a value for the selected
+  await clickNode(page, "b");
+  await blur(page);
+  await page.keyboard.press("p");
+  await page.locator("#side-props").getByRole("button", { name: "Add field…" }).click();
+  await page.locator("dialog input").fill("role");
+  await page.locator("dialog input").press("Enter");
+  await page.locator("dialog").getByRole("button", { name: "Text" }).click();
+  await page.locator("dialog input").fill("boss");
+  await page.locator("dialog input").press("Enter");
+  await expect(page.locator("#side-props #pp-role")).toHaveValue("boss");
+  await run(page, "print(b.role, a.role)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("boss None");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("in Edit mode a shape is selected by clicking it; Properties edits its look; Delete removes it", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=60, y=0); addNode('c', x=400, y=300)\naddEdge(a, b); h = encircle([a, b], color=red, shape='box', padding=30); center()");
+  await page.locator("#edit-mode").click();
+  await page.waitForTimeout(800);
+  // a point inside the box but off the nodes: just below the middle of a and b
+  const [ax, ay] = await nodePoint(page, "a"), [bx] = await nodePoint(page, "b");
+  const scale = await page.evaluate(() => (window as any).__guess.renderer.getView()[2]);
+  await page.mouse.click((ax + bx) / 2, ay + 22 * scale);
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.hullSelection].length)).toBe(1);
+  expect(await page.evaluate(() => (window as any).__guess.renderer.selection.size)).toBe(0);
+  await blur(page);
+  await page.keyboard.press("p");
+  const panel = page.locator("#side-props");
+  await expect(panel.locator("h3").first()).toContainText(/shape \d/i);
+  await expect(panel.locator("select#pp-h-shape")).toHaveValue("box");
+  await panel.locator("#pp-h-shape").selectOption("ellipse");
+  await panel.locator("#pp-h-label").fill("Pair");
+  await panel.locator("#pp-h-label").press("Enter");
+  await run(page, "print(h.shape, h.label)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("ellipse Pair");
+  // Delete removes the shape, not its nodes; undo brings it back
+  await run(page, "center()");
+  await page.waitForTimeout(800);
+  const [ax2, ay2] = await nodePoint(page, "a"), [bx2] = await nodePoint(page, "b");
+  const s2 = await page.evaluate(() => (window as any).__guess.renderer.getView()[2]);
+  await page.mouse.click((ax2 + bx2) / 2, ay2 + 22 * s2);
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.hullSelection].length)).toBe(1);
+  await blur(page);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hulls.length)).toBe(0);
+  await expect.poll(() => counts(page)).toEqual([3, 1]);
+  await page.locator("#tb-undo").click();
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hulls.length)).toBe(1);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("the Brush paints shapes; a sampler takes from a shape and previews the hovered item's value", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=60, y=0); addNode('c', x=400, y=300, color=green)\naddEdge(a, b); h = encircle([a, b], color=red, shape='box', padding=30); center()");
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(900);
+  const panel = page.locator("#side-props"), hidden = page.locator(".cell.hidden-move");
+  const inShape = async () => {
+    const [ax, ay] = await nodePoint(page, "a"), [bx] = await nodePoint(page, "b");
+    const sc = await page.evaluate(() => (window as any).__guess.renderer.getView()[2]);
+    return [(ax + bx) / 2, ay + 22 * sc] as const;
+  };
+
+  // hover preview: c's sampler for colour, hovering a shows a's colour in the field
+  await clickNode(page, "c");
+  await expect(panel.locator("#pp-color")).toHaveValue("green");
+  await panel.locator("#pp-color ~ .pp-sample").click();
+  const [ax, ay] = await nodePoint(page, "a");
+  await page.mouse.move(ax, ay);
+  await expect(panel.locator("#pp-color.pp-previewing")).toHaveCount(1);
+  await expect(panel.locator("#pp-color")).not.toHaveValue("green");
+  await page.mouse.move(5, 300);
+  await expect(panel.locator("#pp-color")).toHaveValue("green");
+  // ... and clicking the shape takes the shape's colour
+  let edits = await hidden.count();
+  await page.mouse.click(...(await inShape()));
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("c.color = getConvexHull(");
+
+  // the Brush paints the shape's colour
+  await blur(page);
+  await page.keyboard.press("b");
+  await panel.locator("#pb-color").fill("blue");
+  await panel.locator("#pb-color").press("Enter");
+  await page.waitForTimeout(600);
+  await page.mouse.click(...(await inShape()));
+  await expect(hidden).toHaveCount(++edits);
+  await run(page, "print(h.color, c.color)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("blue");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("edits on a long selection say sel; short ones spell the items; a big selection draws fast", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes)\nfor i in range(12): addNode('v%d' % i, x=(i % 4) * 60, y=(i // 4) * 60)\nfor i in range(11): addEdge(g.nodes[i], g.nodes[i + 1])\ncenter()");
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(900);
+  const hidden = page.locator(".cell.hidden-move"), panel = page.locator("#side-props");
+  // everything selected (nodes and edges): Properties writes sel
+  await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    r.setSelection([...r.nodes.keys()], [...r.edges.keys()]);
+    r.events.selected([...r.nodes.keys()]);
+  });
+  await expect(panel.locator("#pp-color")).toBeVisible();
+  let edits = await hidden.count();
+  await panel.locator("#pp-color").fill("orange");
+  await panel.locator("#pp-color").press("Enter");
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("sel.color = orange");
+  // two nodes: spelled out
+  await clickNode(page, "v0");
+  await expect(page.locator("#status")).toHaveText(/^1 selected/);
+  await page.keyboard.down("Shift");
+  await clickNode(page, "v1");
+  await page.keyboard.up("Shift");
+  await expect(page.locator("#status")).toHaveText(/^2 selected/);
+  await expect(panel.locator("h3").filter({ hasText: "Properties" })).toContainText("2 nodes");
+  await panel.locator("#pp-color").fill("red");
+  await panel.locator("#pp-color").press("Enter");
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("(v0, v1).color = red");
+  // drawing 2000 selected nodes and their edges
+  await run(page, "remove(g.nodes)\nfor i in range(2000): addNode('w%d' % i, x=(i % 50) * 20, y=(i // 50) * 20)\nfor i in range(1999): addEdge(g.nodes[i], g.nodes[i + 1])");
+  const ms = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    r.setSelection([...r.nodes.keys()], [...r.edges.keys()]);
+    const t = performance.now();
+    for (let i = 0; i < 20; i++) r.drawOverlay();
+    return (performance.now() - t) / 20;
+  });
+  console.log("OVERLAY_MS", ms.toFixed(2));
+  expect(ms).toBeLessThan(16);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("clusters in the editor: Ctrl/Cmd+G makes one with a live shape; its field moves nodes in; Show clusters draws a field's groups", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNodeField('dept', 'VARCHAR', None)\nfor i, d in enumerate('xxyyzz'): addNode('k%d' % i, x=(i % 3) * 80, y=(i // 3) * 80, dept=d)\ncenter()");
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(900);
+  const hidden = page.locator(".cell.hidden-move"), panel = page.locator("#side-props");
+  const shapes = () => page.evaluate(() => (window as any).__guess.renderer.hulls.map((h: any) => h.nodes.length));
+  // three nodes → cluster 1, with a shape around them
+  await clickNode(page, "k0");
+  for (const n of ["k1", "k2"]) {
+    await page.keyboard.down("Shift");
+    await clickNode(page, n);
+    await page.keyboard.up("Shift");
+  }
+  await expect(page.locator("#status")).toHaveText(/^3 selected/);
+  let edits = await hidden.count();
+  await page.keyboard.press("ControlOrMeta+g");
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText('labelCluster((k0, k1, k2), 1, "cluster"); encircle("cluster == 1", label="Cluster 1")');
+  await expect.poll(shapes).toEqual([3]);
+  // k3's cluster set to 1 in Properties: the shape takes it in
+  await clickNode(page, "k3");
+  await expect(panel.locator("h3").filter({ hasText: "Properties" })).toContainText("1 node");
+  await panel.locator("#pp-cluster").fill("1");
+  await panel.locator("#pp-cluster").press("Enter");
+  await expect.poll(shapes).toEqual([4]);
+  // nothing selected: Show clusters → dept
+  await page.mouse.click(1500, 850);
+  await expect(panel.getByRole("button", { name: "Show clusters…" })).toBeVisible();
+  await panel.getByRole("button", { name: "Show clusters…" }).click();
+  await page.locator("dialog button", { hasText: "dept" }).click();
+  await expect(hidden.last()).toContainText('encircleBy("dept", label=True)');
+  await expect.poll(async () => (await shapes()).length).toBe(4);
+  await panel.getByRole("button", { name: "Remove all shapes" }).click();
+  await expect.poll(async () => (await shapes()).length).toBe(0);
   expect(await lastError(page)).toBeNull();
 });

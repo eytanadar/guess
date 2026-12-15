@@ -5,9 +5,12 @@ import type { TableData } from "./table";
 
 export interface PropsHost {
   table(kind: "n" | "e", ids: number[]): Promise<TableData>;
-  selection(): { nodes: number[]; edges: number[] };
+  selection(): { nodes: number[]; edges: number[]; hulls: number[] };
+  /** the selected shapes' look, in the table's form */
+  hullTable(ids: number[]): Promise<TableData>;
   /** Gython naming these items: `a` or `(a, b)` */
-  spell(kind: "n" | "e", ids: number[]): string | null;
+  /** The nodes and edges as one expression (`sel` when they are the whole, long selection). */
+  spell(nodes: number[], edges: number[]): string | null;
   /** a Gython literal for what was typed into a field */
   lit(field: string, value: string, type: string): string;
   run(code: string): Promise<unknown>;
@@ -26,6 +29,18 @@ export interface PropsHost {
   sampleBrush(): void;
   /** copy the selected nodes and the edges among them */
   duplicate(): void;
+  /** renameNode(node, name) */
+  rename(id: number, name: string): void;
+  /** the selected nodes as a new cluster with a live shape (Ctrl/Cmd+G) */
+  newCluster(): void;
+  /** a shape around each group of a chosen field (encircleBy) */
+  showClusters(): void;
+  /** removeConvexHulls() */
+  clearShapes(): void;
+  /** the Select similar dialog, for the selection */
+  similar(): void;
+  /** a new field, with a value for these items */
+  addField(nodes: number[], edges: number[]): void;
 }
 
 /** the Brush: per field, whether it is applied and its value as typed */
@@ -47,6 +62,12 @@ const CHOICES: Record<string, string[]> = {
   labelpos: ["right", "left", "above", "below", "inside", "outside"],
   linestyle: ["solid", "dashed", "dotted", "taper", "wave", "double", "fuzzy", "gradient", "flow", "fade"],
   arrowhead: ["triangle", "swept", "open", "diamond", "circle", "tee", "none"],
+};
+// a shape's lists (py/guess/visuals.py: HULL_SHAPES, HULL_LABEL_POSITIONS, HULL_LABEL_SHAPES)
+const HULL_CHOICES: Record<string, string[]> = {
+  shape: ["hull", "box", "ellipse", "blob", "bubble"],
+  labelpos: ["auto", "top", "bottom", "left", "right", "center"],
+  labelshape: ["none", "pill", "box"],
 };
 /** a node's style (a number, or a name) as its shape's name */
 export const shapeName = (v: unknown) => SHAPES.find(([name, n]) => n === v || name === v)?.[0] ?? null;
@@ -95,16 +116,40 @@ export class PropsPanel {
 
   async show() {
     const seq = ++this.seq;
-    const { nodes, edges } = this.host.selection();
+    const { nodes, edges, hulls } = this.host.selection();
     this.endPreview();
-    const [nd, ed] = await Promise.all([nodes.length ? this.host.table("n", nodes) : null, edges.length ? this.host.table("e", edges) : null]);
+    const [nd, ed, hd] = await Promise.all([nodes.length ? this.host.table("n", nodes) : null, edges.length ? this.host.table("e", edges) : null,
+      hulls.length ? this.host.hullTable(hulls) : null]);
     if (seq !== this.seq) return;                        // a newer selection already asked
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".pp [data-field]")?.dataset.field;
     const head = [nodes.length && `${nodes.length} node${nodes.length === 1 ? "" : "s"}`, edges.length && `${edges.length} edge${edges.length === 1 ? "" : "s"}`].filter(Boolean).join(", ");
     const brush = this.brushSection();
+    // selected shapes: their look, set on all of them
+    const shapes: HTMLElement[] = [];
+    if (hd?.rows.length) {
+      const form = el("div", "pp-form");
+      for (const f of summarize(hd)) form.append(...this.row(f, [], [], hd.rows.map((r) => r[0] as number)));
+      shapes.push(el("h3", "", hd.rows.length === 1 ? String(hd.rows[0][1]) : `${hd.rows.length} shapes`), form);
+    }
+    if (!head && shapes.length) {
+      this.root.replaceChildren(...brush, ...shapes);
+      if (focused) this.root.querySelector<HTMLElement>(`[data-field="${focused}"]`)?.focus();
+      return;
+    }
     if (!head) {
+      const act = (text: string, title: string, run: () => void) => {
+        const b = el("button", "pp-act", text);
+        b.type = "button";
+        b.title = title;
+        b.onclick = run;
+        return b;
+      };
       this.root.replaceChildren(...brush, el("h3", "", "Properties"),
-        el("p", "pp-empty", "Nothing selected. Click a node, shift-drag a box or Alt-drag a lasso; with Edit on, click an edge."));
+        el("p", "pp-empty", "Nothing selected. Click a node, shift-drag a box or Alt-drag a lasso; with Edit on, click an edge."),
+        el("h3", "", "Clusters"),
+        el("p", "pp-note", "Select nodes and press Ctrl/Cmd+G for a new cluster; a node's cluster field moves it between them."),
+        act("Show clusters…", "A shape around each group of a field, such as cluster or dept (encircleBy)", () => this.host.showClusters()),
+        act("Remove all shapes", "removeConvexHulls()", () => this.host.clearShapes()));
       return;
     }
     const nf = nd ? summarize(nd) : [], ef = ed ? summarize(ed) : [];
@@ -123,28 +168,56 @@ export class PropsPanel {
     const form = el("div", "pp-form");
     for (const f of fields) form.append(...this.row(f, nodes, edges));
     const actions: HTMLElement[] = [];
+    const button = (text: string, title: string, run: () => void) => {
+      const b = el("button", "pp-act", text);
+      b.type = "button";
+      b.title = title;
+      b.onclick = run;
+      actions.push(b);
+    };
+    button("Add field…", "A new field (like dept), with a value for the selected", () => this.host.addField(nodes, edges));
+    button("Select similar…", "Select the items that match these on the fields you tick (S)", () => this.host.similar());
     if (nodes.length) {
       const dup = el("button", "pp-dup", "Duplicate");
       dup.type = "button";
       dup.title = "Copy the selected nodes and the edges among them, a little down and right (Ctrl/Cmd+D)";
       dup.onclick = () => this.host.duplicate();
       actions.push(dup);
+      button("New cluster", "The selected nodes as the next cluster, with a shape around them (Ctrl/Cmd+G)", () => this.host.newCluster());
     }
-    this.root.replaceChildren(...brush, el("h3", "", `Properties · ${head}`), ...(title !== null ? [el("p", "pp-title", String(title))] : []), form, ...actions);
+    // one node: its name can be changed (renameNode); anything else shows its name
+    let named: HTMLElement[] = title !== null ? [el("p", "pp-title", String(title))] : [];
+    if (title !== null && nodes.length === 1) {
+      const label = el("label", "pp-label", "name"), input = el("input");
+      label.htmlFor = input.id = "pp-name";
+      input.value = String(title);
+      input.dataset.field = "name";
+      input.title = "Rename the node (renameNode): the variable takes the new name";
+      input.onchange = () => {
+        const v = input.value.trim();
+        if (v && v !== String(title)) this.host.rename(nodes[0], v);
+        else input.value = String(title);
+      };
+      form.prepend(label, input);
+      named = [];
+    }
+    this.root.replaceChildren(...brush, ...shapes, el("h3", "", `Properties · ${head}`), ...named, form, ...actions);
     if (focused) this.root.querySelector<HTMLElement>(`[data-field="${focused}"]`)?.focus();
   }
 
   /** the label and input for one field */
-  private row(f: Field, nodes: number[], edges: number[]): HTMLElement[] {
-    const id = `pp-${f.name}`;
+  private row(f: Field, nodes: number[], edges: number[], hulls: number[] = []): HTMLElement[] {
+    const id = hulls.length ? `pp-h-${f.name}` : `pp-${f.name}`;
+    const choices = hulls.length ? HULL_CHOICES : CHOICES;
     const label = el("label", "pp-label", f.name);
     label.htmlFor = id;
     // nodes only: width and height may be locked together
     const pair = nodes.length && !edges.length && f.editable ? ({ width: "height", height: "width" } as Record<string, string>)[f.name] : undefined;
     const set = (lit: string, after?: () => void) => {
       const names = pair && this.locked ? [f.name, pair] : [f.name];
-      const code = ([["n", nodes], ["e", edges]] as const)
-        .map(([k, ids]) => ids.length ? this.host.spell(k, ids) : null).filter(Boolean)
+      const shapes = hulls.map((i) => `getConvexHull(${i})`);
+      const code = [nodes.length || edges.length ? this.host.spell(nodes, edges) : null,
+        shapes.length > 1 ? `(${shapes.join(", ")})` : shapes[0] ?? null].filter(Boolean)
         .flatMap((who) => names.map((n) => `${who}.${n} = ${lit}`)).join("; ");
       if (code) {
         this.host.edited(nodes, edges);
@@ -159,10 +232,10 @@ export class PropsPanel {
       c.checked = f.value === true;
       c.indeterminate = f.mixed;
       c.onchange = () => set(c.checked ? "true" : "false");
-    } else if ((f.name === "style" && nodes.length && !edges.length) || CHOICES[f.name]) {
+    } else if ((f.name === "style" && nodes.length && !edges.length) || choices[f.name]) {
       // a shape, a label position, a line style or an arrowhead: from a list
       const s = input = el("select");
-      const names = f.name === "style" ? SHAPES.map(([n]) => n) : CHOICES[f.name];
+      const names = f.name === "style" && !hulls.length ? SHAPES.map(([n]) => n) : choices[f.name];
       const cur = f.name === "style" ? shapeName(f.value) : f.value;
       if (f.mixed || cur === null) s.append(new Option(f.mixed ? "mixed" : "", "", true, true));
       for (const name of names) s.append(new Option(name, name, false, !f.mixed && cur === name));
@@ -211,7 +284,7 @@ export class PropsPanel {
       };
       extra.push(lock);
     }
-    if (f.editable) {
+    if (f.editable && !hulls.length) {
       // the sampler: copy this field from another node or edge onto the selection
       const drop = el("button", "pp-sample");
       drop.type = "button";

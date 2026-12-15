@@ -137,6 +137,7 @@ FIXED = {
     "qapRegression.method": ["dsp", "y"],
     "permutationTest.measure": ["eiIndex", "assortativity", "modularity"],
     "paths.direction": ["both", "out"],
+    "radialLayout.direction": ["out", "in", "both"],
     "shapeBy.transform": ["linear", "log", "sqrt", "rank"],
     "shapeBy.order": ["count", "value"],
     "encircle.labelpos": ["auto", "top", "bottom", "left", "right", "center"],

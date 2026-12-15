@@ -202,6 +202,96 @@ export function pickFields(opts: {
   });
 }
 
+/** One field to match on in "Select similar": its name, the selection's value(s) as text, and
+ *  whether it is a number (then a tolerance can be chosen). */
+export interface SimilarField { name: string; hint: string; numeric: boolean; checked: boolean }
+/** Select similar: tick the fields to match, per kind (Nodes, Edges); numbers may match within
+ *  a tolerance. Resolves to the ticked fields with their tolerance (0 = exactly) and whether to
+ *  add to the selection, or null if cancelled. */
+export function similarDialog(opts: { title: string; note?: string; groups: { key: string; label: string; fields: SimilarField[] }[] }):
+  Promise<{ fields: Record<string, { name: string; tol: number }[]>; add: boolean } | null> {
+  return new Promise((resolve) => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "ask-dialog similar-dialog";
+    const form = document.createElement("form");
+    form.method = "dialog";
+    const h = document.createElement("h3");
+    h.textContent = opts.title;
+    form.append(h);
+    if (opts.note) {
+      const p = document.createElement("p");
+      p.textContent = opts.note;
+      form.append(p);
+    }
+    const rows: { key: string; name: string; box: HTMLInputElement; tol: HTMLSelectElement | null }[] = [];
+    for (const g of opts.groups) {
+      const set = document.createElement("fieldset");
+      const lg = document.createElement("legend");
+      lg.textContent = g.label;
+      set.append(lg);
+      for (const f of g.fields) {
+        const row = document.createElement("label");
+        row.className = "similar-row";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = f.checked;
+        box.dataset.field = f.name;
+        const name = document.createElement("span");
+        name.className = "similar-name";
+        name.textContent = f.name;
+        const hint = document.createElement("span");
+        hint.className = "similar-hint";
+        hint.textContent = f.hint;
+        hint.title = f.hint;
+        row.append(box, name, hint);
+        let tol: HTMLSelectElement | null = null;
+        if (f.numeric) {
+          tol = document.createElement("select");
+          tol.setAttribute("aria-label", `How close ${f.name} must be`);
+          for (const [label, v] of [["exactly", "0"], ["± 10%", "0.1"], ["± 25%", "0.25"], ["± 50%", "0.5"]]) tol.append(new Option(label, v));
+          tol.onchange = () => (box.checked = true);
+          row.append(tol);
+        }
+        set.append(row);
+        rows.push({ key: g.key, name: f.name, box, tol });
+      }
+      if (!g.fields.length) set.append("(no field tells these apart: every one has the same value)");
+      form.append(set);
+    }
+    const addL = document.createElement("label");
+    addL.className = "similar-add";
+    const add = document.createElement("input");
+    add.type = "checkbox";
+    addL.append(add, " Add to the current selection");
+    form.append(addL);
+    const actions = document.createElement("div");
+    actions.className = "ask-actions";
+    const spacer = document.createElement("span");
+    spacer.style.flex = "1";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    const ok = document.createElement("button");
+    ok.type = "submit";
+    ok.className = "primary";
+    ok.textContent = "Select";
+    actions.append(spacer, cancel, ok);
+    form.append(actions);
+    dlg.append(form);
+    document.body.append(dlg);
+    let result: { fields: Record<string, { name: string; tol: number }[]>; add: boolean } | null = null;
+    form.addEventListener("submit", () => {
+      const fields: Record<string, { name: string; tol: number }[]> = Object.fromEntries(opts.groups.map((g) => [g.key, []]));
+      for (const r of rows) if (r.box.checked) fields[r.key].push({ name: r.name, tol: Number(r.tol?.value ?? 0) });
+      result = { fields, add: add.checked };
+    });
+    cancel.addEventListener("click", () => dlg.close());
+    onClose(dlg, () => resolve(result));
+    dlg.showModal();
+    ok.focus();
+  });
+}
+
 /** Code to read (showSource): highlighted like the console, with a Copy button. */
 export function showCode(opts: { title: string; parts: { where: string; code: string }[]; note?: string }) {
   const dlg = document.createElement("dialog");

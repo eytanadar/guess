@@ -349,7 +349,7 @@ export type FromWorker =
   | { type: "lens"; on: boolean; radius?: number; auto?: boolean; max?: number }
   /** fisheyeLens(): the graphical fisheye on or off; focus is fixed (graph coordinates) or follows the pointer */
   | { type: "fisheye"; on: boolean; distortion?: number; radius?: number; mode?: "polar" | "cartesian"; sizes?: boolean; focus?: [number, number] | null }
-  | { type: "select"; nodes: number[] }
+  | { type: "select"; nodes: number[]; edges?: number[] }
   /** undo()/redo() reversed or re-applied the command run in console cell `cell` */
   | { type: "undone"; cell: number; undone: boolean }
   | { type: "export"; format: "png" | "jpg" | "svg" | "gif" | "pdf" | "ps" | "eps"; name: string }
@@ -399,7 +399,7 @@ export type ToWorker =
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
-  | { type: "query"; id: number; what: "help" | "fields" | "table" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateScene" | "best"; kind?: string; ids?: number[] | null };
+  | { type: "query"; id: number; what: "help" | "fields" | "table" | "hulls" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateScene" | "best"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {
   /** circleLayout(): nodes slide around the ring and reorder */

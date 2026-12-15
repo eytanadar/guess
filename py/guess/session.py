@@ -466,6 +466,10 @@ class Session:
         if name.isidentifier() and not keyword.iskeyword(name) and not self._builtin_name(name):
             self._bind(name, node, kind="node")
 
+    def on_node_renamed(self, node, old):
+        self._unbind(old, node)
+        self.on_node_added(node)
+
     def on_node_removed(self, node):
         # as in the original, nodes removed with remove()/removeNode() keep their
         # names (so removeNode(vx) … addNode(vx) works); undo, states and loading
@@ -1213,6 +1217,9 @@ class Session:
             return timeline.info(self.graph, kind or None)
         if what == "table":
             return styles.table_data(self.graph, kind, ids)
+        if what == "hulls":                            # Edit mode's Properties, for selected shapes
+            from .visuals import hull_table
+            return hull_table(self.view, ids)
         return styles.field_info(self.graph, kind)
 
     def _state_named(self, name):

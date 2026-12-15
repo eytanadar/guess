@@ -1771,6 +1771,25 @@ class Graph:
             self.journal.ops.append(("rem", e))
         return True
 
+    def renameNode(self, n, new):
+        """Give node n another name, keeping its place in the node order (undoable)."""
+        n, new = self._resolve(n), str(new)
+        old = n._name
+        if new == old:
+            return n
+        if not new:
+            raise GuessError("a node's name can't be empty")
+        if new in self._nodes:
+            raise GuessError(f"there is already a node named {new}")
+        self._nodes = {(new if k == old else k): v for k, v in self._nodes.items()}
+        object.__setattr__(n, "_name", new)   # Node.__setattr__ is for fields
+        self._version += 1
+        self._mark(n)
+        if self.journal is not None:
+            self.journal.ops.append(("rename", n, old))
+        self._emit("on_node_renamed", n, old)
+        return n
+
     def removeNode(self, n):
         n = self._resolve(n)
         for e in list(n._inc.values()):
@@ -1931,6 +1950,9 @@ class Graph:
                 elif kind == "rem":
                     if not self._alive(x):
                         self.add([x])
+                elif kind == "rename":
+                    if self._alive(x):
+                        self.renameNode(x, op[2])     # journals the way back into inv
                 elif kind == "field":
                     _k, schema, name, f = op
                     if schema.get(name) is f:
