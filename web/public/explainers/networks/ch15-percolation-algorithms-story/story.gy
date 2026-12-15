@@ -1,0 +1,217 @@
+# Percolation, computed fast, told as a scrolling story. Runs after ../ch15-percolation-algorithms/main.gy
+# (the manifest lists both), reusing its network, its union-find run (replay_all, show_step) and its
+# charts, and replaces its tabs with a Story. Each Step's onEnter picks what comes back (nodes or edges)
+# and in what order, always the first seeded order, and plays the algorithm forward to the step's point.
+
+SITE, BONDS = "Nodes (site percolation)", "Edges (bond percolation)"
+RANDOM_ORDER, HUBS_LAST = "Random order", "Hubs last (an attack, reversed)"
+M = len(net["edges"])
+
+
+def config(mode, order):
+    """Switch to a mode and order, with the first seeded order, rebuilding the run if anything changed."""
+    if run["mode"] != mode or run["order"] != order or run["oseed"] != 1:
+        run["mode"], run["order"], run["oseed"] = mode, order, 1
+        new_order()
+    mode_dd.value, order_dd.value = mode, order
+
+
+def events_for(mode, order):
+    config(mode, order)
+    return list(run["seq"]), list(run["events"])
+
+
+mode_dd = Dropdown([SITE, BONDS], label="What comes back", onChange=set_mode)
+order_dd = Dropdown([RANDOM_ORDER, HUBS_LAST], label="Order", onChange=set_order)
+_s, BOND = events_for(BONDS, RANDOM_ORDER)
+_s, HUBS = events_for(SITE, HUBS_LAST)
+SEQ, EV = events_for(SITE, RANDOM_ORDER)          # the story opens on this one
+
+
+def glide(k):
+    """Play the algorithm forward to step k in at most about 15 moves; going back jumps straight there."""
+    stopTimers("story")
+    stop_all()
+    start = run["k"]
+    if k <= start:
+        show_step(k)
+        return
+    chunk = max(1, -(-(k - start) // 15))
+    j = [start]
+
+    def step():
+        j[0] = min(k, j[0] + chunk)
+        show_step(j[0])
+        return False if j[0] >= k else -(-(k - j[0]) // chunk)
+    everyPaced(step, slow=0.3, fast=0.08, ramp=2, name="story")
+
+
+def at(k, mode=SITE, order=RANDOM_ORDER):
+    def enter():
+        config(mode, order)
+        glide(k)
+    return enter
+
+
+# ---- each step's numbers, for its own point in the run -----------------------------------------------
+def nm(i):
+    return net["names"][i]
+
+
+def largest(events, k):
+    return events[k - 1]["biggest"] if k else 0
+
+
+def pieces(k):
+    """Sizes of the clusters step k joined (in the story's random site order): the newcomer, then the
+    clusters of its neighbours already there, largest first."""
+    e = EV[k - 1]
+    before = clusters_at(k - 1)
+    size = {i: len(m) for m in before.values() for i in m}
+    root = {i: r for r, m in before.items() for i in m}
+    return [1] + sorted((size[r] for r in {root[j] for _a, j in e["links"]}), reverse=True)
+
+
+def joined(k):
+    return " + ".join(str(x) for x in pieces(k))
+
+
+FIRST = next(k for k, e in enumerate(EV, 1) if e["links"])        # the first newcomer with a neighbour there
+F_EV = EV[FIRST - 1]
+ROOTS = next(k for k in range(1, NN + 1) if len(pieces(k)) == 3 and min(pieces(k)[1:]) >= 3)   # two real clusters
+R_EV = EV[ROOTS - 1]
+JUMP, JK = max((largest(EV, k) - largest(EV, k - 1), k) for k in range(1, NN + 1))
+J_EV = EV[JK - 1]
+HOPS = [e["hops"] for e in EV]
+TOTAL_HOPS = sum(HOPS)
+MAXH = max(HOPS)
+HK = HOPS.index(MAXH) + 1
+H_EV = EV[HK - 1]
+FEW_HOPS = sum(1 for h in HOPS if h <= 1)
+
+
+def redo_cost():
+    """Work to recompute the clusters from scratch at each of the NN values of φ: every node and edge present."""
+    total = 0
+    for k in range(1, NN + 1):
+        there = set(SEQ[:k])
+        total += k + sum(1 for a, b in net["edges"] if a in there and b in there)
+    return total
+
+
+REDO = redo_cost()
+ONE_PASS = NN + M + TOTAL_HOPS
+LOOP = next(k for k, e in enumerate(BOND, 1) if not e["merged"])   # the first edge inside one cluster
+LOOPS = sum(1 for e in BOND if not e["merged"])
+L_EV = BOND[LOOP - 1]
+HALF = NN // 2
+ALONE = sum(1 for x in net["nbrs"] if not x)
+
+big.update(rows=[], i=0)                            # the bigger networks, simulated once now for the text
+while big_step():
+    pass
+ROWS = dict(big["rows"])
+TH = dict(theory(MEAN_DEG, [0.25, 0.5]))
+
+
+def big_at(n, phi):
+    return min(ROWS[n], key=lambda q: abs(q[0] - phi))[1]
+
+
+SIZES = big["sizes"]
+
+
+story = Story(
+    Step("nothing", Markdown(f"""### Putting things back
+Percolation asks how big the largest cluster is when only a share φ of a network's nodes is there.
+The direct way to find out is to remove nodes, find the clusters, remove some more and find them all
+over again, once for every value of φ, which is slow for a big network. Newman and Ziff turned the
+question round. Start with nothing and put the nodes back one at a time, in random order, keeping
+track of the clusters as they go. One pass then gives the answer for every φ at once.
+
+Here is a random network of {NN} nodes and {M} edges, a mean degree of {2 * M / NN:.0f}, with every node taken away."""), onEnter=at(0)),
+    Step("first", Markdown(f"""### The first neighbours
+The first {FIRST - 1} nodes to come back landed with no neighbour present, so each is a cluster of one,
+in grey. The {FIRST}th, {nm(F_EV["item"])}, is the first with a neighbour already there,
+{nm(F_EV["links"][0][1])}. The edge between them comes back with it, shown in orange, and the two
+become a cluster of {F_EV["size"]}.
+
+That is the whole algorithm. A newcomer looks at its neighbours, and every one already present brings
+its cluster into the newcomer's. The only question is how to merge clusters quickly."""),
+         onEnter=at(FIRST)),
+    Step("roots", Markdown(f"""### Pointers to a root
+After {ROOTS} steps, {nm(R_EV["item"])} comes back next to {len(R_EV["links"])} nodes in two different
+clusters, and the three pieces, of sizes {joined(ROOTS)}, become one of {R_EV["size"]}, in red.
+
+The trick is the union–find structure. Every node keeps a pointer to another node of its cluster, and
+following the pointers always ends at one node, the root (ringed in yellow), which names the cluster.
+Two nodes are in the same cluster if their pointers lead to the same root. To merge two clusters, the
+root of the smaller is pointed at the root of the larger, and nothing else changes: one pointer, however
+big the clusters are. The dashed arrow runs from the newcomer to its new root, {nm(R_EV["root"])}."""),
+         onEnter=at(ROOTS)),
+    Step("jump", Markdown(f"""### The giant appears
+The largest cluster grows by jumps. Its biggest jump in this run comes at step {JK}, when
+{nm(J_EV["item"])} joins pieces of {joined(JK)} and the largest grows from
+{largest(EV, JK - 1)} to {largest(EV, JK)} nodes, at φ = {JK / NN:.2f}. For a large random network of
+mean degree c = {MEAN_DEG:g}, a giant cluster appears at φ_c = 1/c = {1 / MEAN_DEG:.2f}. A network of {NN}
+gets there a little later and less sharply, but the chart shows the same shape: a slow start, then a
+steep rise.
+
+The solid line is this one order. The dashed line averages 200 random orders, which is what GUESS's
+`percolation()` does, with this same algorithm."""), Chart(step_chart), onEnter=at(JK)),
+    Step("find", Markdown(f"""### Finding the root
+To merge, the algorithm first has to find each cluster's root, by following pointers. Merging the
+smaller cluster into the larger keeps the trees shallow, and the algorithm also shortens the paths it
+follows, pointing each node it passes at its grandparent. So the walks stay short. The most work in this
+run comes at step {HK}: {nm(H_EV["item"])} comes back with {len(H_EV["links"])} neighbours present,
+and finding all their roots takes {MAXH} pointer steps in all. {FEW_HOPS} of the {NN} steps need one pointer step or none.
+
+Over the whole run the roots took {TOTAL_HOPS} pointer steps, and each of the {M} edges is looked at once,
+when its second end comes back. Recomputing the clusters from scratch at each of the {NN} values of φ would
+instead visit {REDO:,} nodes and edges, about {REDO / ONE_PASS:.0f} times as many, and the gap grows with the
+size of the network: the one pass grows roughly in proportion to the number of edges, the direct way
+roughly as its square."""), onEnter=at(HK)),
+    Step("whole", Markdown(f"""### The whole curve
+With all {NN} nodes back, the largest cluster has {largest(EV, NN)} of them. The {NN - largest(EV, NN)}
+{"node" if NN - largest(EV, NN) == 1 else "nodes"} outside it {"has" if ALONE == 1 else "have"} no edges at all.
+Reading the size of the largest cluster after each step gives the whole curve, S against φ, from a single pass.
+One order gives a ragged curve, so in practice the pass is repeated for many random orders and the
+curves averaged, which is cheap because each pass is."""), Chart(step_chart), onEnter=at(NN)),
+    Step("bonds", Markdown(f"""### Edges instead of nodes
+The same algorithm does bond percolation, in which the edges fail rather than the nodes. Now every
+node is there from the start and the edges come back one at a time, each merging the clusters at its
+two ends.
+
+Up to step {LOOP - 1} every edge joined two different clusters. The {LOOP}th, between
+{nm(L_EV["links"][0][0])} and {nm(L_EV["links"][0][1])}, is the first whose ends are already in the
+same cluster: the two roots are the same, so nothing changes. Such an edge closes a loop. Of the {M}
+edges, {LOOPS} close loops. The other {M - LOOPS} each merge two clusters, which turns the {NN} clusters of
+one node at the start into the {NN - (M - LOOPS)} at the end."""), onEnter=at(LOOP, BONDS)),
+    Step("reversed", Markdown(f"""### An attack, read backwards
+The order the nodes come back in can be anything. If the best-connected nodes come back last, the run
+read backwards is an attack that removes the hubs first. With half the nodes back in this order, the
+largest cluster has {largest(HUBS, HALF)} nodes. In the random order it had {largest(EV, HALF)} at the
+same point. The chart compares this order with GUESS's `percolation('degree')`, which computes the attack
+the same way."""), Chart(step_chart), onEnter=at(HALF, SITE, HUBS_LAST)),
+    Step("bigger", Markdown(f"""### Bigger networks
+Because one pass is cheap, the algorithm handles networks far bigger than the one on the left. The chart
+runs it on random networks of mean degree {MEAN_DEG:g} with {", ".join(f"{n:,}" for n in SIZES[:-1])} and
+{SIZES[-1]:,} nodes, three orders each, against the theory for an infinite network.
+
+Below the threshold the largest cluster shrinks as the network grows: at φ = 0.25 it holds
+{big_at(SIZES[0], 0.25):.0%} of the nodes when n = {SIZES[0]} and {big_at(SIZES[-1], 0.25):.1%} when
+n = {SIZES[-1]:,}, while theory says 0. Above it the curves settle on the theory: at φ = 0.5 the largest
+network gives {big_at(SIZES[-1], 0.5):.3f} against {TH[0.5]:.3f}. The network on the left is the one from
+the steps above, complete."""), Chart(big_chart), onEnter=at(NN)),
+    Step("yours", Markdown("""### Your turn
+Choose nodes or edges and the order, then put them back yourself, step by step or all at once, or try
+another random order. The full explainer,
+[Percolation, computed fast](?app=explainers/networks/ch15-percolation-algorithms/manifest.json), also runs
+the algorithm on six real networks, under random failure and under attack."""),
+         mode_dd, order_dd, Row(play_btn, Button("One step", onClick=lambda: one_more()),
+                                Button("All at once", onClick=lambda: all_at_once())),
+         Row(Button("Start again", onClick=lambda: restart()), Button("Another order", onClick=lambda: reshuffle())),
+         Markdown(step_text), Chart(step_chart), onEnter=at(0)),
+)
+
+ui.layout(right=story, sizes={"right": 440})

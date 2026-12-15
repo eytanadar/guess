@@ -1,0 +1,356 @@
+# Fitting a block model, told as a scrolling story. Runs after ../ch14-sbm-inference/main.gy (the
+# manifest lists both), reusing its two networks, loglik(), best_move(), nmi(), sbmClusters fits and
+# charts, and replaces its tabs with a Story. Every division a step shows is worked out here when the
+# story loads (random starts are seeded), and fitted groups are renumbered to match the real ones, so
+# the colours line up and the text can quote the numbers.
+
+import random
+from itertools import permutations
+
+KARATE, PLANTED = NETS
+DC, PLAIN = MODELS
+
+
+def align(part):
+    """The same division with its groups renumbered to agree with the real groups as far as possible."""
+    best = max(permutations(range(st["k"])),
+               key=lambda p: sum(1 for v in st["names"] if p[part[v]] == st["truth"][v]))
+    return {v: best[part[v]] for v in st["names"]}
+
+
+def seeded(seed):
+    rnd = random.Random(seed)
+    return {v: rnd.randrange(st["k"]) for v in st["names"]}
+
+
+def climb(part):
+    """The explainer's single-move climb from `part`: the divisions it passes through and the node moved."""
+    part, frames = dict(part), [(dict(part), None)]
+    while True:
+        mv = best_move(part)
+        if mv is None:
+            return frames
+        part[mv[1]] = mv[2]
+        frames.append((dict(part), mv[1]))
+
+
+def fitted(model):
+    """GUESS's sbmClusters, as the explainer's 'Best of 10 starts' runs it."""
+    sbmClusters(st["k"], degreeCorrected=model == DC, restarts=10, seed=0, name="sbm_class")
+    return align({v.name: v.sbm_class for v in g.nodes})
+
+
+def off(part):
+    return [v for v in st["names"] if part[v] != st["truth"][v]]
+
+
+def sizes(part):
+    return sorted((list(part.values()).count(r) for r in range(st["k"])), reverse=True)
+
+
+def links(v, part):
+    """How many of v's links go to each group of `part`."""
+    out = [0] * st["k"]
+    for u in st["nbrs"][v]:
+        out[part[u]] += 1
+    return out
+
+
+def lab(v):
+    return v[1:]
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- the planted network, plain model -----------------------------------------------------------------
+load(PLANTED)
+st["model"] = PLAIN
+P_N, P_M = len(st["names"]), len(st["edges"])
+P_TRUTH = dict(st["truth"])
+P_IN = sum(1 for a_, b_ in st["edges"] if P_TRUTH[a_] == P_TRUTH[b_])
+P_OUT = P_M - P_IN
+P_RAND = seeded(1)
+P_RAND_SIZES = sizes(P_RAND)
+L_RAND, L_TRUTH = loglik(P_RAND), loglik(P_TRUTH)
+P_FRAMES = climb(P_RAND)
+P_HIST = [(i, loglik(f)) for i, (f, _v) in enumerate(P_FRAMES)]
+P_STUCK = P_FRAMES[-1][0]
+P_MOVES, L_STUCK, NMI_STUCK = len(P_FRAMES) - 1, loglik(P_STUCK), nmi(P_STUCK, P_TRUTH)
+P_BEST = fitted(PLAIN)
+L_BEST, P_OFF = loglik(P_BEST), off(P_BEST)
+P_BEST_SIZES = sizes(P_BEST)
+BEST_HIST = P_HIST + [(len(P_HIST), L_BEST)]
+SAME_DC = align(fitted(DC)) == P_BEST                 # the degree-corrected fit finds the same groups here
+ODD = P_OFF[0] if P_OFF else None
+ODD_LINKS = links(ODD, P_TRUTH) if ODD else None
+
+
+def blocks(part):
+    """[(r, s, edges between, possible pairs)] for r <= s."""
+    M, nr, _kr = counts(part, st["k"])
+    out = []
+    for r in range(st["k"]):
+        for s_ in range(r, st["k"]):
+            pairs = nr[r] * (nr[r] - 1) // 2 if r == s_ else nr[r] * nr[s_]
+            out.append((r, s_, M[r][s_] // 2 if r == s_ else M[r][s_], pairs))
+    return out
+
+
+P_BLOCKS = blocks(P_BEST)
+P_PIN = sum(e for r, s_, e, _p in P_BLOCKS if r == s_) / sum(p for r, s_, _e, p in P_BLOCKS if r == s_)
+P_POUT = sum(e for r, s_, e, _p in P_BLOCKS if r != s_) / sum(p for r, s_, _e, p in P_BLOCKS if r != s_)
+
+# ---- the karate club --------------------------------------------------------------------------------
+load(KARATE)
+K_N, K_M = len(st["names"]), len(st["edges"])
+K_TRUTH = dict(st["truth"])
+HUBS = hubs()
+K_PLAIN = fitted(PLAIN)
+LK_PLAIN, LK_PLAIN_T = loglik(K_PLAIN, dc=False), loglik(K_TRUTH, dc=False)
+SMALL = min(range(2), key=lambda r: list(K_PLAIN.values()).count(r))
+K_SMALL = sorted((v for v in st["names"] if K_PLAIN[v] == SMALL), key=lambda v: -st["deg"][v])
+NMI_PLAIN = nmi(K_PLAIN, K_TRUTH)
+K_DC = fitted(DC)
+LK_DC, LK_DC_T = loglik(K_DC, dc=True), loglik(K_TRUTH, dc=True)
+K_OFF = off(K_DC)
+K_OFF_LINKS = {v: links(v, K_TRUTH) for v in K_OFF}
+
+st["model"] = DC                                       # the explainer's 'Simulate', worked out once
+STARTS = []
+for left in range(20, 0, -1):
+    fr = climb(seeded(1000 + left))[-1][0]
+    STARTS.append((loglik(fr), nmi(fr, K_TRUTH), align(fr)))
+S_BEST = max(L for L, _s, _p in STARTS)
+S_HITS = sum(1 for L, _s, _p in STARTS if abs(L - S_BEST) < 1e-6)
+S_TOP = align(max(STARTS, key=lambda x: x[0])[2])
+S_LOW_NMI = sorted(s_ for L, s_, _p in STARTS if abs(L - S_BEST) >= 1e-6)
+S_MID_NMI = S_LOW_NMI[len(S_LOW_NMI) // 2] if S_LOW_NMI else 1.0
+
+
+# ---- moving between steps --------------------------------------------------------------------------
+def on(net, model, tab):
+    """The network, model and explainer tab (which decides the charts) for a step."""
+    stopTimers("story")
+    stop_all()
+    if st["net"] != net:
+        load(net)
+        netpick.value = net
+    st["model"] = model
+    modelpick.value = model
+    mode.tab = tab
+    st["starts"], st["done"] = [], False
+
+
+def show(part, moved=None, hist=None):
+    st["part"], st["moved"] = dict(part), moved
+    st["hist"] = hist if hist is not None else [(0, loglik(part))]
+    repaint()
+
+
+def ring(names):
+    for nm in names:
+        v = g.getNodeByName(nm)                        # by name: handles from before a reload are stale
+        v.strokecolor, v.strokewidth = "250,170,40", 5        # amber: shows on light and dark
+
+
+def glide(target, hist=None, rings=()):
+    """Move the nodes whose group differs from `target` a few at a time, each ringed as it moves."""
+    todo = [nm for nm in st["names"] if st["part"][nm] != target[nm]]
+    chunk = max(1, -(-len(todo) // 12))                # at most about 12 moves
+
+    def step():
+        if not todo:
+            show(target, None, hist)
+            ring(rings)
+            return False
+        part = dict(st["part"])
+        for nm in todo[:chunk]:
+            part[nm] = target[nm]
+        moved = todo[min(chunk, len(todo)) - 1]
+        del todo[:chunk]
+        show(part, moved)
+        return len(todo) // chunk + 2
+    everyPaced(step, slow=0.4, fast=0.1, ramp=2, name="story")
+
+
+def at(net, model, tab, target, hist=None, rings=()):
+    def enter():
+        on(net, model, tab)
+        glide(target, hist, rings)
+    return enter
+
+
+def play_climb():
+    """Replay the single-move climb from the seeded random start, move by move."""
+    on(PLANTED, PLAIN, "Fit")
+    show(P_RAND, None, P_HIST[:1])
+    j = [0]
+
+    def step():
+        j[0] += 1
+        if j[0] >= len(P_FRAMES):
+            show(P_STUCK, None, P_HIST)
+            st["done"] = True
+            repaint()
+            return False
+        part, moved = P_FRAMES[j[0]]
+        show(part, moved, P_HIST[:j[0] + 1])
+        return len(P_FRAMES) - j[0]
+    everyPaced(step, slow=0.5, fast=0.15, ramp=2, name="story")
+
+
+def play_starts():
+    """The 20 climbs' end points, added a few at a time; the graph ends on the best one."""
+    on(KARATE, DC, "Plain or degree-corrected")
+    j = [0]
+
+    def step():
+        if j[0] >= len(STARTS):
+            show(S_TOP)
+            st["done"] = True
+            return False
+        j[0] = min(len(STARTS), j[0] + 2)
+        st["starts"] = [(L, s_) for L, s_, _p in STARTS[:j[0]]]
+        show(STARTS[j[0] - 1][2])
+        return (len(STARTS) - j[0]) // 2 + 1
+    everyPaced(step, slow=0.4, fast=0.15, ramp=2, name="story")
+
+
+def start_over():
+    on(PLANTED, PLAIN, "Fit")
+    show(P_RAND)
+
+
+# ---- wording that depends on the numbers ------------------------------------------------------------
+if ODD and ODD_LINKS[P_BEST[ODD]] > ODD_LINKS[P_TRUTH[ODD]]:
+    ODD_WHY = (f"node {lab(ODD)} (ringed), which was planted in one group but has more of its {sum(ODD_LINKS)} links "
+               "to another")
+elif ODD:
+    ODD_WHY = (f"node {lab(ODD)} (ringed), which has only {sum(ODD_LINKS)} links, as many to another group as to its "
+               "own, so the edges give little reason to put it in either")
+if ODD:
+    ODD_TEXT = (f"These are the planted groups except {ODD_WHY}. The fit puts it in the other group, and its L of "
+                f"{L_BEST:.1f} is a little higher than the planted groups' {L_TRUTH:.1f}. The division that makes "
+                "the edges most probable need not be the one that made them.")
+else:
+    ODD_TEXT = f"These are exactly the planted groups, with L = {L_BEST:.1f}."
+
+if K_SMALL == HUBS:
+    HUB_TEXT = (f"The five are the best-connected members of the club, nodes {listing(lab(v) for v in HUBS)}, "
+                f"with {listing(st['deg'][v] for v in HUBS)} friends.")
+else:
+    HUB_TEXT = (f"The {len(K_SMALL)} are nodes {listing(lab(v) for v in K_SMALL)}, the club's best-connected "
+                f"members, with {listing(st['deg'][v] for v in K_SMALL)} friends.")
+
+K_OFF_TEXT = (f"apart from {'nodes' if len(K_OFF) > 1 else 'node'} {listing(lab(v) for v in K_OFF)} (ringed). "
+              + " ".join(f"Node {lab(v)} has {K_OFF_LINKS[v][1 - K_TRUTH[v]]} of its {sum(K_OFF_LINKS[v])} friends in "
+                         "the other faction." for v in K_OFF))
+DC_SIZES = sizes(K_DC)
+DC_SIZE_TEXT = f"two groups of {DC_SIZES[0]} each" if DC_SIZES[0] == DC_SIZES[1] else f"groups of {listing(DC_SIZES)}"
+
+if abs(S_BEST - LK_DC) < 1e-6:
+    S_SAME = "the same division sbmClusters found"
+else:
+    S_SAME = f"against {LK_DC:.1f} for sbmClusters"
+
+BLOCK_ROWS = "\n".join(
+    f"| {'inside group ' + str(r) if r == s_ else f'between {r} and {s_}'} | {e} | {p} | {e / p:.3f} |"
+    for r, s_, e, p in P_BLOCKS)
+
+
+story = Story(
+    Step("planted", Markdown(f"""### A network made by a model
+Modularity scores a division after the fact. Another approach starts from a model that could have produced
+the network and asks which division into groups makes the network we see most probable. The simplest such
+model is the stochastic block model. Each node belongs to a group, and each pair of nodes is joined by an
+edge with a probability that depends only on the groups the two belong to.
+
+This network was made with such a model. Its {P_N} nodes were put in three groups of 12, shown by the
+colours. Each pair of nodes in the same group was joined with probability 0.45, and each pair in different
+groups with probability 0.04. That gave {P_IN} edges inside the groups and {P_OUT} between them (red,
+dashed). Node size shows degree."""), onEnter=at(PLANTED, PLAIN, "Fit", P_TRUTH)),
+    Step("score", Markdown(f"""### How probable is a division?
+Now suppose we are given only the edges. For any division of the nodes into groups we can fit the block
+model, choosing the probabilities that make the observed edges most likely, and ask how likely they then are.
+Karrer and Newman showed that the log of this likelihood is, apart from a constant,
+L = Σ m_rs log(m_rs / (n_r n_s)), where m_rs counts the ends of edges running between groups r and s and n_r
+is the number of nodes in group r. The division with the largest L is our estimate of the groups.
+
+Here the nodes have been divided into three groups at random, of {listing(P_RAND_SIZES)}. Edges cross
+between groups everywhere, and L = {L_RAND:.1f}. The planted groups score {L_TRUTH:.1f}. Only differences
+in L matter, and a difference of {L_TRUTH - L_RAND:.0f} means the planted groups make the edges
+e^{L_TRUTH - L_RAND:.0f} times as probable."""), onEnter=at(PLANTED, PLAIN, "Fit", P_RAND)),
+    Step("climb", Markdown(f"""### Climbing one move at a time
+A simple way to look for the best division moves one node at a time to whichever group raises L most, and
+stops when no single move raises it. From the random division this takes {P_MOVES} moves, each node ringed
+as it moves. L rises from {L_RAND:.1f} to {L_STUCK:.1f}, and then no single move helps.
+
+The division it stops at is a local maximum of L, well below the planted groups' {L_TRUTH:.1f} (the dashed
+line in the chart), and it bears almost no relation to them. Their normalised mutual information, which is 1
+for identical divisions and 0 for unrelated ones, is {NMI_STUCK:.2f}. To get from here to the planted
+groups, L would first have to fall."""), Chart(fit_chart), onEnter=play_climb),
+    Step("best", Markdown(f"""### Moves that can go downhill
+GUESS's sbmClusters uses Kernighan–Lin passes instead. In each pass every node is moved once, to its best
+group even if that lowers L, and the pass then goes back to the best division it passed through. Passes
+repeat until one finds nothing better, and the whole fit is run from 10 random starts, keeping the best.
+
+It finds groups of {listing(P_BEST_SIZES)} (the last point in the chart). {ODD_TEXT}"""),
+         Chart(fit_chart), onEnter=at(PLANTED, PLAIN, "Fit", P_BEST, BEST_HIST, [ODD] if ODD else ())),
+    Step("matrix", Markdown(f"""### The fitted model
+A fit gives more than the groups. Dividing the edges inside and between the fitted groups by the numbers of
+possible pairs estimates the model's probabilities:
+
+| pairs | edges | possible | probability |
+|---|---|---|---|
+{BLOCK_ROWS}
+
+Inside the groups the estimates average {P_PIN:.2f}, and between them {P_POUT:.3f}, close to the 0.45 and 0.04
+the network was made with. The chart shows the adjacency matrix with the nodes in order of their fitted
+groups: three dense blocks on the diagonal, nearly empty elsewhere."""), Chart(matrix_chart),
+         onEnter=at(PLANTED, PLAIN, "Block matrix", P_BEST)),
+    Step("hubs", Markdown(f"""### The karate club
+Real networks are less obliging. The karate club has {K_N} members and {K_M} friendships, and split into two
+factions. Fit the plain block model with two groups and it finds groups of {listing(sizes(K_PLAIN))}.
+{HUB_TEXT} The factions play no part: NMI = {NMI_PLAIN:.2f}.
+
+The plain model gives every node in a group the same expected degree. In the club a few members have many
+friends and most have few, so dividing the well-connected from the rest explains the edges better than the
+factions do, with L = {LK_PLAIN:.1f} against {LK_PLAIN_T:.1f}."""),
+         onEnter=at(KARATE, PLAIN, "Fit", K_PLAIN)),
+    Step("corrected", Markdown(f"""### Allowing for degree
+Karrer and Newman's remedy is the degree-corrected block model. Each node keeps its own expected degree,
+and the groups decide only where its edges go. In L, the group sizes n_r are replaced by the groups' total
+degrees k_r: L = Σ m_rs log(m_rs / (k_r k_s)).
+
+Fitted to the club, it finds {DC_SIZE_TEXT}. These are the factions,
+{K_OFF_TEXT} Its L of {LK_DC:.1f} is again higher than the factions' {LK_DC_T:.1f}: going by the
+friendships alone, the fitted division explains them slightly better than the one the members chose."""),
+         onEnter=at(KARATE, DC, "Fit", K_DC, None, K_OFF)),
+    Step("starts", Markdown(f"""### Many hilltops
+Back to moving one node at a time, now with the degree-corrected model on the club. The chart shows where 20
+such climbs from random starts end, best first. Only {S_HITS} of the 20 reach the best value, {S_BEST:.1f},
+{S_SAME}, shown on the left. The rest stop lower, at divisions with little resemblance to the factions:
+their median NMI is {S_MID_NMI:.2f}.
+
+L has many local maxima, even for a network of {K_N} nodes. That is why fits are run from many starts, or
+with moves that may go downhill for a while, such as Kernighan–Lin passes or Monte Carlo methods."""),
+         Chart(sim_chart), onEnter=play_starts),
+    Step("yours", Markdown("""### Your turn
+Choose a network and a model, then climb one move at a time, or let sbmClusters find the best of 10
+starts. *Click a node* to move it to the next group yourself. The full explainer,
+[Fitting a block model](?app=explainers/networks/ch14-sbm-inference/manifest.json), also shows the block
+matrix and compares the two models side by side."""),
+         netpick, modelpick,
+         Row(Button("Fit, one move at a time", onClick=lambda: fit_play()),
+             Button("Climb to the top", onClick=lambda: fit_all())),
+         Row(Button("New random start", onClick=lambda: random_start()),
+             Button("Best of 10 starts", onClick=lambda: fit_guess())),
+         Markdown(fit_text), Chart(fit_chart), onEnter=start_over),
+)
+
+on(PLANTED, PLAIN, "Fit")
+show(P_TRUTH)
+ui.layout(right=story, sizes={"right": 440})

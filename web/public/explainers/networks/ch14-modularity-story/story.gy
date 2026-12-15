@@ -1,0 +1,279 @@
+# Dividing networks and modularity, told as a scrolling story. Runs after ../ch14-modularity/main.gy
+# (the manifest lists both), reusing its two networks, q_of(), set_side(), the node-moving optimiser and
+# its charts, and replaces its tabs with a Story. Each step glides from the division on screen to its own
+# one, moving a few nodes at a time; the random starts are seeded, so the text can quote their results.
+
+import random
+
+KARATE, PLANTED = NETS
+
+
+def seeded_split(seed):
+    """random_split(), but seeded: the same two halves every time."""
+    names = st["names"][:]
+    random.Random(seed).shuffle(names)
+    return {nm: (0 if i < len(names) // 2 else 1) for i, nm in enumerate(names)}
+
+
+def cut_of(side):
+    return sum(1 for a_, b_ in st["edges"] if side[a_] != side[b_])
+
+
+def agree_of(side):
+    """Nodes grouped as in the truth (the two group names are arbitrary, so either way round)."""
+    same = sum(1 for nm in st["names"] if side[nm] == st["truth"][nm])
+    return max(same, len(st["names"]) - same)
+
+
+def sizes_of(side):
+    return sorted((list(side.values()).count(r) for r in set(side.values())), reverse=True)
+
+
+def optimise_from(side):
+    """Run the optimiser to the end from `side`: the frames it passes through, and its Q history."""
+    set_side(side)
+    opt_reset()
+    frames = []
+    while opt_step() is not False:
+        frames.append((dict(st["side"]), st["moved"], len(st["hist"])))
+    frames.append((dict(st["side"]), None, len(st["hist"])))
+    return frames, list(st["hist"]), st["run"]["round"], st["run"]["steps"]
+
+
+# ---- the planted network's numbers, then the karate club's -------------------------------------------
+load(PLANTED)
+P_N, P_M, P_QTRUE = len(st["names"]), st["m"], st["qtrue"]
+P_TRUTH = dict(st["truth"])
+P_TRUECUT = cut_of(P_TRUTH)
+equal_halves()
+HALVES = dict(st["side"])
+P_BEST = max((optimise_from(seeded_split(s))[0][-1][0] for s in range(6)), key=q_of)
+HALF = {"q": q_of(HALVES), "cut": cut_of(HALVES), "agree": agree_of(HALVES), "sizes": sizes_of(HALVES)}
+FREE = {"q": q_of(P_BEST), "cut": cut_of(P_BEST), "agree": agree_of(P_BEST), "sizes": sizes_of(P_BEST)}
+
+load(KARATE)
+N, M = len(st["names"]), st["m"]
+TRUTH = dict(st["truth"])
+QTRUE = st["qtrue"]
+TOGETHER = {nm: 0 for nm in st["names"]}
+ALONE = {nm: i for i, nm in enumerate(st["names"])}
+RANDOM = seeded_split(0)
+Q_ALONE, Q_RANDOM, CUT_RANDOM = q_of(ALONE), q_of(RANDOM), cut_of(RANDOM)
+CUT_TRUE = cut_of(TRUTH)
+EXPECT_CUT = sum(st["deg"][a_] * st["deg"][b_] for a_ in st["names"] for b_ in st["names"]
+                 if RANDOM[a_] != RANDOM[b_]) / (2 * (2 * M - 1))   # cut edges a random rewiring would give
+
+
+def contribution(side, r):
+    """(edges inside ÷ m, (total degree ÷ 2m)²) for group r."""
+    inside = sum(1 for a_, b_ in st["edges"] if side[a_] == r and side[b_] == r)
+    d = sum(st["deg"][nm] for nm in st["names"] if side[nm] == r)
+    return inside / M, (d / (2 * M)) ** 2
+
+
+HI, OFF = contribution(TRUTH, 0), contribution(TRUTH, 1)
+HI_N = list(TRUTH.values()).count(0)
+
+# the one member whose move alone raises Q above the club's own split
+GAIN = {nm: q_of({**TRUTH, nm: 1 - TRUTH[nm]}) - QTRUE for nm in st["names"]}
+ODD = max(GAIN, key=GAIN.get)
+ODD_LAB = "".join(c for c in ODD if c.isdigit())
+MOVED_ONE = {**TRUTH, ODD: 1 - TRUTH[ODD]}
+ODD_LINKS = [sum(1 for a_, b_ in st["edges"] if ODD in (a_, b_) and TRUTH[b_ if a_ == ODD else a_] == r)
+             for r in (0, 1)]
+ODD_OWN, ODD_OTHER = ODD_LINKS[TRUTH[ODD]], ODD_LINKS[1 - TRUTH[ODD]]
+
+OPT, OPT_HIST, OPT_ROUNDS, OPT_MOVES = optimise_from(RANDOM)
+OPT_FINAL = OPT[-1][0]
+Q_OPT = q_of(OPT_FINAL)
+OPT_PEAK1 = max(q for t, q in OPT_HIST if t <= N)                          # the best of round 1
+SAME = sum(1 for nm in st["names"] if OPT_FINAL[nm] == TRUTH[nm]) * 2 > N        # group names are arbitrary
+OFF_NODES = sorted((nm for nm in st["names"] if (OPT_FINAL[nm] == TRUTH[nm]) != SAME), key=lambda s_: int(s_[1:]))
+OFF_LABS = [nm[1:] for nm in OFF_NODES]
+OPT_AGREE = agree_of(OPT_FINAL)
+
+STARTS = []
+for s in range(1, 21):
+    fr = optimise_from(seeded_split(s))[0][-1][0]
+    STARTS.append((s, q_of(fr), agree_of(fr)))
+S_BEST = max(q for _s, q, _a in STARTS)
+S_HITS = sum(1 for _s, q, _a in STARTS if abs(q - S_BEST) < 1e-9)
+S_WORST = min(q for _s, q, _a in STARTS)
+st["run"], st["hist"], st["starts"] = None, [], []
+
+
+# ---- moving between steps --------------------------------------------------------------------------
+def on(net, tab):
+    """The network and the explainer tab (which decides the charts and clicks) for a step."""
+    stopTimers("story")
+    stop_all()
+    if st["net"] != net:
+        load(net)
+        netpick.value = net
+    mode.tab = tab
+    st["note"] = ""
+    if tab != "Optimise":
+        st["run"], st["hist"], st["starts"] = None, [], []
+
+
+def glide(target, last=None):
+    """Move the nodes that differ from `target` a few at a time, each ringed as it changes group."""
+    todo = [nm for nm in st["names"] if st["side"][nm] != target[nm]]
+    chunk = max(1, -(-len(todo) // 15))                # at most about 15 moves
+
+    def step():
+        if not todo:
+            set_side(target, last)
+            return False
+        side = dict(st["side"])
+        for nm in todo[:chunk]:
+            side[nm] = target[nm]
+        moved = todo[min(chunk, len(todo)) - 1]
+        del todo[:chunk]
+        set_side(side, moved)
+        return len(todo) // chunk + 2
+    everyPaced(step, slow=0.4, fast=0.1, ramp=2, name="story")
+
+
+def at(net, tab, target, last=None):
+    def enter():
+        on(net, tab)
+        glide(target, last)
+    return enter
+
+
+def play_optimiser():
+    """Start from the seeded random split and replay the optimiser's run, about 30 frames."""
+    on(KARATE, "Optimise")
+    set_side(RANDOM)
+    st["hist"] = OPT_HIST[:1]
+    j = [0]
+    every_ = max(1, len(OPT) // 30)
+
+    def step():
+        if j[0] >= len(OPT) - 1:
+            set_side(OPT_FINAL)
+            st["hist"] = list(OPT_HIST)
+            return False
+        j[0] = min(len(OPT) - 1, j[0] + every_)
+        side, moved, h = OPT[j[0]]
+        set_side(side, moved)
+        st["hist"] = OPT_HIST[:h]
+        return (len(OPT) - 1 - j[0]) // every_ + 2
+    everyPaced(step, slow=0.5, fast=0.08, ramp=3, name="story")
+
+
+def show_starts():
+    on(KARATE, "Optimise")
+    st["starts"] = list(STARTS)
+    glide(OPT_FINAL)
+
+
+def plural(n, one, many):
+    return one if n == 1 else many
+
+
+def listing(labs):
+    return labs[0] if len(labs) == 1 else ", ".join(labs[:-1]) + " and " + labs[-1]
+
+
+ALL_STARTS = (f"Every one of them ends at Q = {S_BEST:.3f}" if S_HITS == len(STARTS) else
+              f"The best is Q = {S_BEST:.3f}, reached from {S_HITS} of them, and the worst is {S_WORST:.3f}")
+
+story = Story(
+    Step("together", Markdown(f"""### One group
+These are the {N} members of a university karate club, studied by Wayne Zachary in the 1970s, with an
+edge for each of the {M} friendships he recorded between them. The club later split in two, and the
+question of this story is whether the pattern of friendships alone could have predicted where it split.
+
+To ask that we need a measure of how good a division into groups is. Modularity, written Q, is the
+fraction of edges that fall inside groups minus the fraction we would expect there if the edges were
+placed at random, keeping every member's number of friends the same. Here everyone is in one group, so
+every edge is inside, but every edge would be inside at random too, and Q = 0."""),
+         onEnter=at(KARATE, "By hand", TOGETHER)),
+    Step("alone", Markdown(f"""### Everyone alone
+The opposite extreme puts every member in a group of their own. Now no edge is inside a group, and the
+expected number inside is small but not zero, because a randomly placed edge occasionally joins a node to
+itself. So Q comes out a little below zero, Q = {Q_ALONE:.3f}. Neither extreme says anything about the
+network, and modularity gives neither any credit."""), onEnter=at(KARATE, "By hand", ALONE)),
+    Step("random", Markdown(f"""### Two halves at random
+Here the members have been divided into two groups of {N // 2} by lot. Of the {M} edges, {CUT_RANDOM} run
+between the groups (red, dashed), about half of them, and a random placement of the same edges would cut
+about {EXPECT_CUT:.0f}. There are no more edges inside the groups than chance would give, and
+Q = {Q_RANDOM:.3f}, close to zero. A division that ignores the network scores about nothing."""),
+         onEnter=at(KARATE, "By hand", RANDOM)),
+    Step("real", Markdown(f"""### The club's own split
+These are the two groups the club actually split into: {HI_N} members who went with the instructor
+(orange) and {N - HI_N} who sided with the club's officers (blue). Only {CUT_TRUE} of the {M} edges run
+between them, and Q = {QTRUE:.3f}. Each group adds its fraction of edges inside minus the square of its
+fraction of all the degrees, the share of edge ends it would hold at random:
+
+| group | members | edges inside ÷ m | (degrees ÷ 2m)² | adds to Q |
+|---|---|---|---|---|
+| orange | {HI_N} | {HI[0]:.3f} | {HI[1]:.3f} | {HI[0] - HI[1]:+.3f} |
+| blue | {N - HI_N} | {OFF[0]:.3f} | {OFF[1]:.3f} | {OFF[0] - OFF[1]:+.3f} |
+
+Values around 0.3 or more are typical of networks with clear groups."""),
+         onEnter=at(KARATE, "By hand", TRUTH)),
+    Step("odd", Markdown(f"""### One member out of place
+The club's split is not quite the division with the highest modularity. Node {ODD_LAB} (ringed) went with the
+{"instructor" if TRUTH[ODD] == 0 else "officers"}, but {ODD_OTHER} of its {ODD_OWN + ODD_OTHER} friendships are
+with the other side. Moving it there raises Q from {QTRUE:.3f} to {QTRUE + GAIN[ODD]:.3f}.
+
+Moving any other single member lowers Q. So by the friendships alone, node {ODD_LAB} belongs with the
+other group. People choose sides for reasons a network does not record, and modularity can only see the
+network."""), onEnter=at(KARATE, "By hand", MOVED_ONE, ODD)),
+    Step("optimise", Markdown(f"""### Letting an algorithm look
+Without knowing the answer, how would we find a division with high modularity? A simple way starts from
+the random split and moves one node at a time to the other group, always the move that raises Q most.
+When no move raises Q it still makes the move that lowers it least, because a sequence of moves that
+first lowers Q can lead somewhere higher. Each node moves once per round, and at the end of the round the
+algorithm goes back to the best division it passed through. It stops when a whole round finds nothing
+better.
+
+Here that took {OPT_ROUNDS} rounds and {OPT_MOVES} moves. In the chart, Q climbs to {OPT_PEAK1:.3f} in the
+first round and then falls as the remaining nodes are made to move. The final division has
+Q = {Q_OPT:.3f}, and {OPT_AGREE} of the {N} members are grouped as the club split. The two that differ are
+nodes {listing(OFF_LABS)}."""), Chart(opt_chart), onEnter=play_optimiser),
+    Step("starts", Markdown(f"""### Twenty more starts
+A method that always takes the best next move can stop on a lower peak than the highest, and where it
+stops can depend on where it started. The chart runs it again from {len(STARTS)} further random splits.
+{ALL_STARTS}. For a network this small and this clearly divided, the starting point hardly matters.
+On larger networks it can matter a great deal, and a method like this one is run many times and the best result kept."""),
+         Chart(starts_chart), onEnter=show_starts),
+    Step("halves", Markdown(f"""### Equal halves
+Dividing a network is not always community detection. Graph partitioning asks for a fixed number of
+groups of fixed sizes with as few edges between them as possible, which is what one wants when dividing
+a computation among processors. The two can give very different answers.
+
+This network of {P_N} nodes and {P_M} edges was made with two groups planted in it, of
+{sizes_of(P_TRUTH)[0]} and {sizes_of(P_TRUTH)[1]} nodes. Cut into two equal halves of
+{HALF["sizes"][0]} with few edges between them, found by the Kernighan–Lin algorithm, it loses {HALF["cut"]}
+edges between the halves, against {P_TRUECUT} between the planted groups. Equal halves cannot match groups
+of unequal size, and only {HALF["agree"]} of the {P_N} nodes are grouped as planted. Q = {HALF["q"]:.3f}."""),
+         onEnter=at(PLANTED, "Equal halves or free?", HALVES)),
+    Step("free", Markdown(f"""### Any sizes
+Community detection lets the network decide. The same node-moving algorithm, free to make the groups any
+size, finds groups of {FREE["sizes"][0]} and {FREE["sizes"][1]} with {FREE["cut"]} edges between them and
+Q = {FREE["q"]:.3f}. {"Every one" if FREE["agree"] == P_N else f"{FREE['agree']}"} of the {P_N} nodes
+{"is" if FREE["agree"] == P_N else "are"} grouped as planted.
+
+Modularity asks for no particular sizes. It rewards edges inside groups beyond what chance
+would put there, so a large group has to earn its size, and nothing pushes the groups to be equal."""),
+         onEnter=at(PLANTED, "Equal halves or free?", P_BEST)),
+    Step("yours", Markdown("""### Your turn
+*Click a node* to move it to the other group and watch Q change, or start from one of the divisions
+below. The full explainer, [Dividing networks and modularity](?app=explainers/networks/ch14-modularity/manifest.json),
+also lets you run the optimiser step by step and compare equal halves with the best modularity on either
+network."""),
+         netpick,
+         Row(Button("Random split", onClick=lambda: random_split()),
+             Button("The real groups", onClick=lambda: true_split())),
+         Row(Button("Everyone together", onClick=lambda: one_group()),
+             Button("Everyone alone", onClick=lambda: all_alone())),
+         Markdown(hand_text), onEnter=at(KARATE, "By hand", TRUTH)),
+)
+
+on(KARATE, "By hand")
+set_side(TOGETHER)
+ui.layout(right=story, sizes={"right": 440})

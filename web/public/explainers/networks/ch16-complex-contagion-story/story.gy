@@ -1,0 +1,232 @@
+# Two diseases, and complex contagion, told as a scrolling story. Runs after
+# ../ch16-complex-contagion/main.gy (the manifest lists both), reusing its networks, step functions and
+# charts, and replaces its tabs with a Story. Disease steps replay one seeded run from the same person;
+# idea steps run the threshold rule (which has no chance in it) from the same four people. The text
+# quotes those same runs, worked out when the story is built.
+
+P = 0.3                                   # a little above 1/c, where an outbreak may or may not take off
+SEED = 28                                 # a run in which both diseases take off even when independent
+TRIES = 100
+CLUSTERED, FEW, RANDOM = list(REWIRES)
+co["shown"] = True                        # skip the explainer's search for a first run (it reseeds co_rnd)
+ring = {"label": CLUSTERED}
+CO_EDGES = sum(len(v) for v in co["adj"].values()) // 2
+
+
+def co_run(p, helped, seed):
+    """One run of both diseases from the usual person, as co_step plays it: (red, blue, both)."""
+    adj, rnd = co["adj"], random.Random(seed)
+    A = {i: False for i in adj}
+    B = {i: False for i in adj}
+    s_ = co["seed"]
+    A[s_] = B[s_] = True
+    fA, fB = {s_}, {s_}
+    keep, helping.on = helping.on, helped
+    while fA or fB:
+        fA, fB, _ea, _eb = co_generation(rnd, adj, A, B, fA, fB, p)
+    helping.on = keep
+    return sum(A.values()), sum(B.values()), sum(1 for i in adj if A[i] and B[i])
+
+
+def show_disease(helped, tab="Two diseases", play=True, generations=None):
+    """A disease step: both diseases from the usual person with p = P, replaying seed SEED."""
+    def enter():
+        stopTimers("story")
+        switch(tab)
+        helping.on = helped
+        p_sl.value, q_sl.value = P, 0.9
+        co_start()
+        co_rnd.seed(SEED)
+        if generations == 0:
+            return
+        if not play:
+            while co_step() is not False:
+                pass
+            clearMessages()
+            return
+        everyPaced(co_step, slow=0.6, fast=0.2, ramp=3, name="story")
+    return enter
+
+
+def cx_run(label, m):
+    """The threshold rule from people 0–3 on a ring, as cx_step plays it: [(step, adopted)]."""
+    adj = ring_network(CX_N, CX_K, REWIRES[label], random.Random(4))
+    ad = {i: i < 4 for i in adj}
+    curve = [(0, 4)]
+    while True:
+        new = [v for v in adj if not ad[v] and sum(1 for u in adj[v] if ad[u]) >= m]
+        if not new:
+            return curve
+        for v in new:
+            ad[v] = True
+        curve.append((len(curve), sum(ad.values())))
+
+
+def show_idea(label, m, tab="Complex contagion", play="steps"):
+    """An idea step: this ring, m contacts needed, the idea started by people 0–3; play is "steps"
+    (animate), "end" (jump to the end) or None (just the four who start)."""
+    def enter():
+        stopTimers("story")
+        switch(tab)
+        if ring["label"] != label:
+            ring["label"] = label
+            build_ring(label)
+            constantLabelSize(size=14)
+        net_dd.value = label
+        m_sl.value = m
+        cx["start"] = 0
+        cx_seed(0)
+        cx_btn.text = "Spread the idea"
+        if play == "end":
+            while cx_step():
+                pass
+            clearMessages()
+        elif play == "steps":
+            everyPaced(cx_step, slow=0.5, fast=0.12, ramp=3, name="story")
+    return enter
+
+
+def pick(label):
+    ring["label"] = label
+    pick_ring(label)
+
+
+net_dd = Dropdown(list(REWIRES), label="Network", onChange=pick)
+
+# ---- each step's numbers, for its own run -----------------------------------------------------------
+ALONE, HELPED = co_run(P, False, SEED), co_run(P, True, SEED)
+RUNS = {h: [co_run(P, h, s) for s in range(TRIES)] for h in (False, True)}
+OFF = {h: [r for r in RUNS[h] if r[0] > CO_N // 10] for h in RUNS}      # red reached more than a tenth
+
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+
+OFF_A, OFF_H = len(OFF[False]), len(OFF[True])
+SIZE_A, SIZE_H = mean([r[0] for r in OFF[False]]), mean([r[0] for r in OFF[True]])
+BOTH_A, BOTH_H = mean([r[2] for r in OFF[False]]), mean([r[2] for r in OFF[True]])
+
+co["sweep"] = []                                   # the explainer's sweep, run once now for the text
+while co_sweep_step():
+    pass
+SW = co["sweep"]
+J = max(range(len(SW) - 1), key=lambda i: SW[i + 1][2] - SW[i][2])     # helped red's biggest jump
+(P_LO, _a, H_LO, *_r), (P_HI, A_HI, H_HI, *_s) = SW[J], SW[J + 1]
+HALF_A = next(p for p, a, *_t in SW if a > 0.5)
+
+STEPS = {(lab, m): cx_run(lab, m) for lab in REWIRES for m in (1, 2)}
+END = {k: c[-1] for k, c in STEPS.items()}         # (steps taken, people reached)
+FEW_ADJ = ring_network(CX_N, CX_K, REWIRES[FEW], random.Random(4))
+SHORT = sum(1 for i in FEW_ADJ for j in FEW_ADJ[i] if i < j and min((i - j) % CX_N, (j - i) % CX_N) > CX_K // 2)
+CX_EDGES = sum(len(v) for v in FEW_ADJ.values()) // 2
+
+cx["sweep"] = []
+while cx_sweep_step():
+    pass
+CW = cx["sweep"]
+FULL = max(p for p, f2, t in CW if f2 == 1.0)       # the most rewiring at which two contacts still reach all
+F_AT = dict((p, f2) for p, f2, t in CW)
+T_FIRST, T_LAST = CW[0][2], CW[-1][2]
+
+
+story = Story(
+    Step("two", Markdown(f"""### Two diseases at once
+Diseases do not always spread independently of one another. Someone who has one may be easier to
+infect with another: HIV weakens the immune system against many infections, and flu damages the
+lining of the lungs so that bacterial pneumonia takes hold more easily.
+
+Here are {CO_N} people joined at random by {CO_EDGES} contacts, about {CO_C:g} each. Two diseases, red and
+blue, start from the same person, ringed in yellow. Each newly infected person gets one chance to pass each
+disease to each of their contacts, and succeeds with probability p = {P}. On its own a disease like this
+takes off only if p is above about 1/c = {1 / CO_C:.2f}, where c is the mean degree, so p = {P} is a little
+above the threshold, and an outbreak may or may not take off."""), onEnter=show_disease(False, generations=0)),
+    Step("alone", Markdown(f"""### Independent
+First let the two diseases ignore each other. In this run red reaches {ALONE[0]} people, blue {ALONE[1]}, and
+{ALONE[2]} catch both. People with both are purple and outlined. The chart counts the infected, generation by
+generation.
+
+So close to the threshold, chance decides a lot. Started from the same person {TRIES} times, red reaches more
+than a tenth of the network in only {OFF_A} runs. In those it reaches {SIZE_A:.0f} people on average, and
+{BOTH_A:.0f} of them have blue as well."""), Chart(co_chart), onEnter=show_disease(False)),
+    Step("together", Markdown(f"""### Helping each other
+Now suppose that someone who already has one disease catches the other with probability q = 0.9 instead
+of p. From the same person and with the same p, red now reaches {HELPED[0]}, blue {HELPED[1]}, and
+{HELPED[2]} people have both. The two travel together: wherever one has gone, the other follows easily.
+
+Over {TRIES} runs the help makes little difference to whether red takes off, {OFF_H} runs against {OFF_A},
+because at the start very few people have the other disease. It makes a large difference to how far red
+goes once it has taken off: {SIZE_H:.0f} people on average instead of {SIZE_A:.0f}, and {BOTH_H:.0f} of them with
+both diseases instead of {BOTH_A:.0f}."""), Chart(co_chart), onEnter=show_disease(True)),
+    Step("jump", Markdown(f"""### A sudden jump
+How does this change as p rises? The chart is for a larger random network, of 1,500 people with the same
+mean degree, and shows the largest outbreak of red in 24 runs at each p. The dashed line is the theory
+for one disease alone, S = 1 − e^(−cpS), which is zero below p = 1/c and grows smoothly above it. The
+runs of red alone follow it roughly, and red alone does not reach half the network until p = {HALF_A:.2f}.
+
+Helped, red behaves differently. Its largest outbreak jumps from {H_LO:.0%} at p = {P_LO:.2f} to {H_HI:.0%} at
+p = {P_HI:.2f}, where red alone reached {A_HI:.0%}. Once both diseases are spreading, each makes the other
+easier, and the outbreak goes from small to large over a small change in p. Chen and colleagues showed in
+2013 that cooperating diseases can make the transition discontinuous in this way."""),
+         Chart(co_sweep_chart), onEnter=show_disease(True, tab="Simulate the jump", play=False)),
+    Step("ideas", Markdown(f"""### An idea that needs two friends
+Ideas, products and habits often spread differently from diseases. People take one up only after
+hearing about it from several of their contacts, which sociologists call complex contagion. Here {CX_N}
+people stand on a ring, and each knows the {CX_K} nearest, three on each side. Four neighbours start with
+an idea (orange), and anyone with at least two contacts who have adopted it adopts it too.
+
+The idea creeps steadily round the ring and reaches all {CX_N} people in {END[CLUSTERED, 2][0]} steps. Neighbours
+on a ring share contacts, so the two people just beyond each edge of the adopters always know at least two
+adopters, and each step the idea moves two places in each direction."""), Chart(cx_chart),
+         onEnter=show_idea(CLUSTERED, 2)),
+    Step("shortcuts", Markdown(f"""### Shortcuts speed a disease
+If one contact were enough, as it is for a disease, everyone who knows an adopter would adopt, the idea
+would move three places each way per step, and the plain ring would take {END[CLUSTERED, 1][0]} steps
+instead of {END[CLUSTERED, 2][0]}. Now rewire 5% of the links at random, so that {SHORT} of the {CX_EDGES}
+links become shortcuts (blue) to people far round the ring. With one contact enough, the idea reaches
+everyone in {END[FEW, 1][0]} steps, because each shortcut starts a new front on the far side. This is the
+small-world effect at work, and it speeds a disease in just the same way."""), Chart(cx_chart),
+         onEnter=show_idea(FEW, 1)),
+    Step("slower", Markdown(f"""### …but help an idea much less
+On the same network, with two contacts needed again, the shortcuts help much less: the idea reaches
+everyone in {END[FEW, 2][0]} steps, against {END[CLUSTERED, 2][0]} on the plain ring. A shortcut cannot
+convince anyone by itself. It helps only where it supplies the second contact for someone who already
+knows one adopter, so the idea still spreads mostly round the ring."""), Chart(cx_chart),
+         onEnter=show_idea(FEW, 2)),
+    Step("stall", Markdown(f"""### …and with every link rewired, stall it
+Rewire every link at random and the ring's clustering is gone. Now the idea does not spread at all: none
+of the other {CX_N - 4} people knows two of the four who started, so it stops where it began. With one
+contact enough, the same network would carry it to everyone in {END[RANDOM, 1][0]} steps."""),
+         Chart(cx_chart), onEnter=show_idea(RANDOM, 2, play="end")),
+    Step("sweep", Markdown(f"""### Shortcuts help or hurt
+The chart repeats this on rings of 400 people, rewired by more and more, four tries each. For a simple
+contagion, with one contact enough, the number of steps to reach 90% of people falls from about
+{T_FIRST:.0f} with almost no shortcuts to about {T_LAST:.0f} with every link rewired. For a complex contagion,
+with two contacts needed, the idea reaches everyone with up to {FULL:.0%} of links rewired, then only
+{F_AT[0.3]:.0%} of people at 30% and {F_AT[1.0]:.0%} when every link is rewired.
+
+So the long-range links that make a network a small world, and that help a disease, block an idea that
+needs reinforcement. Centola and Macy made this point in 2007: such ideas spread best in clustered
+networks, where friends have friends in common."""), Chart(cx_sweep_chart),
+         onEnter=show_idea(RANDOM, 2, tab="Shortcuts help or hurt", play="end")),
+    Step("yours", Markdown("""### Your turn
+Choose a network and the number of contacts needed, then spread the idea. Click a person to start
+from there instead. The full explainer,
+[Two diseases, and complex contagion](?app=explainers/networks/ch16-complex-contagion/manifest.json),
+also lets you set p and q for the two diseases and run them step by step."""),
+         net_dd, m_sl, Row(cx_btn, Button("Start again", onClick=lambda: cx_seed())),
+         Markdown(cx_text), Chart(cx_chart), onEnter=show_idea(CLUSTERED, 2, play=None)),
+)
+
+
+
+def status():
+    if graphNames()[0] == "two diseases":
+        both = sum(1 for i in co["adj"] if co["A"][i] and co["B"][i])
+        return f"two diseases: red {sum(co['A'].values())} · blue {sum(co['B'].values())} · both {both} of {CO_N}"
+    return f"ideas ({ring['label']}): {sum(cx['adopted'].values())} of {CX_N} adopted"
+
+
+show_disease(False, generations=0)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

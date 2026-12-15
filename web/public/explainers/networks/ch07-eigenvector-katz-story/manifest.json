@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Eigenvector and Katz centrality, as a story",
+  "description": "Scroll through the karate club as each member's score becomes the sum of their friends' scores, see why a directed network leaves some nodes with nothing, and slide Katz's alpha from degree to eigenvector centrality.",
+  "console": "toggle",
+  "script": ["../ch07-eigenvector-katz/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Breadth-first search, as a story",
+  "description": "Scroll through a breadth-first search as it finds distances layer by layer with a queue, see why the naive version costs more, and get every shortest path from the same search.",
+  "console": "toggle",
+  "script": ["../ch08-bfs/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Non-linear preferential attachment, as a story",
+  "description": "Scroll through networks grown with a preference for well-connected nodes that is weaker or stronger than linear, and see the power law give way to a stretched exponential below and to one runaway node above.",
+  "console": "toggle",
+  "script": ["../ch13-nonlinear-attachment/main.gy", "story.gy"]
+}

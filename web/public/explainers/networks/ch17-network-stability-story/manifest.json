@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Stability of dynamics on networks, as a story",
+  "description": "Scroll through a network where a kick to one node dies away or takes over, and see how the network's eigenvalues decide which.",
+  "console": "toggle",
+  "script": ["../ch17-network-stability/main.gy", "story.gy"]
+}

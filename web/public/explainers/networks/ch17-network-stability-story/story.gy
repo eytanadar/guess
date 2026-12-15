@@ -1,0 +1,209 @@
+# Stability of dynamics on networks, told as a scrolling story. Runs after ../ch17-network-stability/main.gy
+# (the manifest lists both), reusing its networks, kick(), frame(), show() and charts, and replaces its
+# panel with a Story. Each step sets its network, the sign of the coupling, the model and b, kicks the
+# busiest node and plays the run to its end; the text quotes that same run, worked out when the story is built.
+
+RANDOM, HUBS, RING, KARATE = NETWORKS
+EXC, INH = 1, -1
+CHUNK = 3                                   # frames per tick
+
+
+def setup(net, sign, nvars, bv):
+    if st["net"] != net:
+        build(net)
+    st["sign"], st["vars"] = sign, nvars
+    coupling.value = bv
+
+
+def busiest():
+    return st["names"][int(np.argmax(st["A"].sum(1)))]
+
+
+def run(net, sign, nvars, bv):
+    """The run a step plays: kick the busiest node, then frames until the explainer's frame() stops."""
+    setup(net, sign, nvars, bv)
+    reset()
+    kick(busiest())
+    stop_all()
+    frames, i0, mine = 0, st["names"].index(st["kicked"]), [0.5]
+    while frame():
+        frames += 1
+        mine.append(float(st["x"][i0]))
+    mine.append(float(st["x"][i0]))
+    names, A = list(st["names"]), st["A"].copy()
+    x = st["x"].copy()
+    i, j = np.nonzero(np.triu(A))
+    return dict(hist=list(st["hist"]), x=x, t=st["t"], size=norm(), top=max(v for _t, v in st["hist"]),
+                frames=frames + 1, kicked=st["kicked"], k1=k1(), kn=kn(), th=threshold(),
+                rate=growth_rate(k1() if sign > 0 else kn()),
+                opposite=float((np.sign(x[i]) != np.sign(x[j])).mean()),
+                positive=int((x > 0).sum()), n=len(names), deg=int(A.sum(1).max()), mine=mine,
+                corr=float(abs(np.corrcoef(x, st["vec"][:, -1] if sign > 0 else st["vec"][:, 0])[0, 1])))
+
+
+def at(net, sign, nvars, bv, play=True, mode=False):
+    """A step's onEnter: this network, sign, model and b; then kick the busiest node and play the run."""
+    def enter():
+        stopTimers("story")
+        stop_all()
+        setup(net, sign, nvars, bv)
+        reset()
+        if mode:
+            show_mode()
+            return
+        if not play:
+            return
+        kick(busiest())
+        stop_all()                          # the story plays the run itself, a few frames per tick
+
+        def tick():
+            for _ in range(CHUNK):
+                if not frame():
+                    stop_all()
+                    return False
+            return True
+        everyPaced(tick, slow=0.3, fast=0.04, ramp=3, name="story")
+    return enter
+
+
+net_dd = Dropdown(NETWORKS, label="Network", onChange=pick_net)
+sign_dd = Dropdown(["Excitation (neighbours push the same way)", "Inhibition (neighbours push the opposite way)"],
+                   label="Coupling", onChange=pick_sign)
+vars_dd = Dropdown(["One variable per node", "Two variables per node"], label="Model", onChange=pick_vars)
+
+
+def yours():
+    """Your turn: the random network, excitation, one variable, b = 0.15, nothing kicked yet."""
+    at(RANDOM, EXC, 1, 0.15, play=False)()
+    net_dd.value, sign_dd.value, vars_dd.value = RANDOM, sign_dd.options[0], vars_dd.options[0]
+
+
+KICK = run(RANDOM, EXC, 1, 0.15)
+SLOW = run(RANDOM, EXC, 1, 0.19)
+GROW = run(RANDOM, EXC, 1, 0.24)
+INHIB = run(RANDOM, INH, 1, 0.24)
+ALT = run(RANDOM, INH, 1, 0.35)
+HUB = run(HUBS, EXC, 1, 0.195)
+TWO = run(RANDOM, EXC, 2, 0.35)
+R195 = run(RANDOM, EXC, 1, 0.195)
+
+
+# ---- each step's numbers, for its own run ----------------------------------------------------------
+setup(RANDOM, EXC, 1, 0.24)
+N, M = len(st["names"]), int(st["A"].sum() / 2)
+K1, KN = k1(), kn()
+DEG = st["A"].sum(1)
+VEC = np.abs(st["vec"][:, -1])
+PEAK = st["names"][int(np.argmax(VEC))]                 # where the leading eigenvector is biggest
+PEAK_DEG = int(DEG[int(np.argmax(VEC))])
+GROWING = sum(1 for k in st["ev"] if k > 1 / 0.24)       # modes that grow at b = 0.24
+TRIANGLES = int(round(np.trace(np.linalg.matrix_power(st["A"], 3)) / 6))
+K1_HUBS = SPECTRA[HUBS][1]
+J2 = np.array([[-A_RATE + 0.35 * K1, -1.0], [1.0, -1.0]])
+PERIOD = 2 * math.pi / float(abs(np.linalg.eigvals(J2).imag).max())   # the deciding mode turns once per PERIOD
+DIPS = sum(1 for u, v in zip(TWO["mine"], TWO["mine"][1:]) if u >= 0 > v)
+
+
+def died(r):
+    return r["size"] < 1e-4
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+story = Story(
+    Step("kick", Markdown(f"""### Kick one node
+Here is a network of {N} nodes and {M} links, joined at random. On every node sits a number x, which might
+be the activity of a neuron, the concentration of a chemical or the price in a market. Left to itself each
+x relaxes back to zero at rate a = 1. But neighbours push each other: dx_i/dt = −a x_i + b Σ_j A_ij tanh(x_j),
+so a node is pushed upwards when its neighbours are above zero, by an amount set by the coupling b. The
+tanh keeps any one neighbour's push from growing without limit.
+
+Everything at zero is a **fixed point**: nothing pushes anything, so nothing changes. The question is
+whether it is stable. Here b = 0.15 and the busiest node, with {KICK["deg"]} links, has been kicked to
+x = 0.5 (ringed in yellow). Its neighbours feel the push and rise a little, red meaning above zero, but
+everyone is relaxing faster than they are pushed, and the disturbance has died away by t = {KICK["t"]:.0f}.
+The chart follows its size on a log scale."""), Chart(kick_chart), onEnter=at(RANDOM, EXC, 1, 0.15)),
+    Step("slower", Markdown(f"""### Slower to die
+Raise the coupling to b = 0.19 and kick the same node. The kick still dies away, but slowly: at t = 60 the
+disturbance is still {SLOW["size"]:.4f}, where at b = 0.15 it was gone before t = {KICK["t"]:.0f}.
+
+To see why, linearize. A small disturbance ε obeys dε/dt = (−a + bA) ε, since tanh x ≈ x for small x. Write
+ε as a mix of the eigenvectors of the adjacency matrix A. The part along the eigenvector with eigenvalue κ
+grows or shrinks like e^((−a + bκ) t), so the slowest to die is the one with the largest eigenvalue, κ₁ =
+{K1:.2f} for this network. Its rate is −a + bκ₁ = {KICK["rate"]:.3f} at b = 0.15, and {SLOW["rate"]:.3f} at
+b = 0.19, the dashed line on the chart. All the other parts have died by now, and what is left is that one
+eigenvector: every node is above zero."""), Chart(kick_chart), onEnter=at(RANDOM, EXC, 1, 0.19)),
+    Step("grows", Markdown(f"""### Past the threshold
+The rate −a + bκ₁ crosses zero at b = a/κ₁ = {GROW["th"]:.3f}. Above that the fixed point is unstable. At
+b = 0.24 the same kick grows, at about {GROW["rate"]:.2f} per unit time, and the whole network lights up.
+
+It does not grow for ever. Once the x's are of order 1 the tanh flattens out and the pushes stop growing,
+so the network settles into a new state with all {GROW["n"]} nodes above zero. The kicked node ends at
+x = {GROW["mine"][-1]:.2f}, and the size of the whole disturbance is {GROW["size"]:.2f}. A small kick has been
+enough to move the entire network to a different state."""), Chart(kick_chart),
+         onEnter=at(RANDOM, EXC, 1, 0.24)),
+    Step("modes", Markdown(f"""### The mode that grows
+On the left is the eigenvector of κ₁, with size and colour showing each node's share. It is largest at
+{PEAK}, a node with {PEAK_DEG} links, rather than at the busiest node with {KICK["deg"]}, because the
+eigenvector rewards having well-connected neighbours as well as many of them. (It is the eigenvector
+centrality of Chapter 7.)
+
+The chart puts each of the network's {N} eigenvalues on the line −a + bκ for b = 0.24. Only
+{"one mode is" if GROWING == 1 else f"{GROWING} modes are"} above zero, the one with κ₁, and that is the
+pattern the kick grew into: its final state matches this eigenvector closely (correlation
+{GROW["corr"]:.2f})."""), Chart(mode_chart), onEnter=at(RANDOM, EXC, 1, 0.24, mode=True)),
+    Step("inhibit", Markdown(f"""### Pushing the other way
+Now change the sign, so that a node above zero pushes its neighbours below: −b instead of b. Neurons that
+inhibit their neighbours behave like this. The rate of the mode with eigenvalue κ is now −a − bκ, so the
+dangerous mode is the one with the most negative eigenvalue, κₙ = {KN:.2f}, and the fixed point is stable
+while b < a/|κₙ| = {INHIB["th"]:.3f}.
+
+That is a higher threshold than {GROW["th"]:.3f}. At the same b = 0.24 that made the network light up a
+moment ago, the kick now dies away, if slowly: at t = 60 it is down to {INHIB["size"]:.4f}. Look at the
+colours. What is left is a pattern of reds and blues, with {pc(INHIB["opposite"])} of the links joining a node
+above zero to one below."""), Chart(kick_chart), onEnter=at(RANDOM, INH, 1, 0.24)),
+    Step("alternate", Markdown(f"""### Neighbours take opposite sides
+At b = 0.35, above the inhibitory threshold, the kick grows again, to a size of {ALT["size"]:.1f}. But the
+pattern it grows into is the eigenvector of κₙ, whose signs alternate: {pc(ALT["opposite"])} of the links
+now join a red node to a blue one.
+
+It cannot be all of them. For every link to join opposite signs the network would have to be bipartite,
+with no loops of odd length, and this one has {TRIANGLES} triangles, among other odd loops. In a bipartite
+network κₙ = −κ₁ exactly, so excitation and inhibition would go unstable at the same coupling. In a connected
+network that is not bipartite |κₙ| < κ₁, and inhibition is the more stable of the two."""), Chart(kick_chart),
+         onEnter=at(RANDOM, INH, 1, 0.35)),
+    Step("hubs", Markdown(f"""### Hubs lower the threshold
+The threshold a/κ₁ depends on the network only through its largest eigenvalue, and κ₁ grows with the
+best-connected nodes: it is at least √k_max. Here is a network of the same size with a few hubs, the
+largest with {HUB["deg"]} links. Its mean degree is about the same, {SPECTRA[HUBS][0]:.2f} against
+{SPECTRA[RANDOM][0]:.2f}, but its κ₁ is {K1_HUBS:.2f}, against {K1:.2f}, so its threshold is {HUB["th"]:.3f}, against {GROW["th"]:.3f}.
+
+At b = 0.195, between the two, kicking its busiest node makes the disturbance grow, to {HUB["size"]:.2f} by
+t = 60. The same kick on the random network at the same coupling dies away, to {R195["size"]:.4f}. The
+table gives all four networks of the full explainer."""), Markdown(table_text),
+         onEnter=at(HUBS, EXC, 1, 0.195)),
+    Step("two", Markdown(f"""### A second variable
+Real systems often have something that holds x back: a recovery variable in a neuron, a stock that
+builds up. Give each node a second variable y, which follows x and pulls it down:
+dx_i/dt = −x_i − y_i + b Σ_j A_ij tanh(x_j) and dy_i/dt = x_i − y_i. Each mode is now a pair of
+equations, a 2 × 2 matrix, and the threshold moves from bκ₁ = a to bκ₁ = a + 1, here b = {TWO["th"]:.3f}.
+
+So at b = 0.35, where one variable per node grew, the kick on the random network now dies away, by
+t = {TWO["t"]:.0f}. It does not die smoothly. The deciding mode's eigenvalues are complex, so it turns as
+it shrinks, once every {PERIOD:.0f} time units or so: the kicked node swings below zero and back
+{DIPS} times on the way down. You can see the wiggles on the chart."""), Chart(kick_chart),
+         onEnter=at(RANDOM, EXC, 2, 0.35)),
+    Step("yours", Markdown("""### Your turn
+Pick a network, the sign of the coupling and the model, set b, and kick the busiest node, or click any
+node to kick it instead. The full explainer,
+[Stability of dynamics on networks](?app=explainers/networks/ch17-network-stability/manifest.json), also
+measures the growth rate against b by simulation and compares it with the theory."""),
+         net_dd, sign_dd, vars_dd, coupling,
+         Row(run_btn, Button("To the end", onClick=lambda: to_the_end()), Button("Reset", onClick=lambda: reset())),
+         Chart(kick_chart), Markdown(kick_text), onEnter=yours),
+)
+
+at(RANDOM, EXC, 1, 0.15, play=False)()
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,194 @@
+# Non-linear preferential attachment, told as a scrolling story. Runs after
+# ../ch13-nonlinear-attachment/main.gy (the manifest lists both), reusing its grown network, build(),
+# add_one(), look() and charts, and replaces its tabs with a Story. Each Step's onEnter sets γ (regrowing
+# the network if it changed) and reveals or hides nodes a few at a time until the step's point in the growth.
+
+SEED0, END = st.seed, total_steps()
+
+
+def edges_of(gm):
+    """The edges build() grows for this γ and the first seed, as (node, node, step)."""
+    makeGrowingNetwork(N_DRAWN, m=C, gamma=gm, a=0.01, seed=SEED0)
+    return [(idx(e.node1), idx(e.node2), e.born) for e in g.edges]
+
+
+NETS = {gm: edges_of(gm) for gm in (1.0, 0.5, 1.5)}
+
+
+def degs(gm, k=END):
+    d = [0] * N_DRAWN
+    for p, q, s in NETS[gm]:
+        if s <= k:
+            d[p] += 1
+            d[q] += 1
+    return d
+
+
+def leaders(gm):
+    """The leading node after every step (ties to the older node)."""
+    out = []
+    for k in range(END + 1):
+        d = degs(gm, k)
+        out.append(max(range(N_DRAWN), key=lambda i: (d[i], -i)))
+    return out
+
+
+def share(gm, k):
+    d = degs(gm, k)
+    return max(d) / (sum(d) / 2)
+
+
+def edges_at(gm, k):
+    return sum(degs(gm, k)) // 2
+
+
+def top(gm, n=5):
+    return sorted(degs(gm), reverse=True)[:n]
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+M = edges_at(1.0, END)
+TOP1, TOP05, TOP15 = top(1.0), top(0.5), top(1.5)
+LOW15 = sum(1 for k in degs(1.5) if k == C)            # nodes nobody chose
+LEAD15 = leaders(1.5)
+SWAPS = [k for k in range(1, END + 1) if LEAD15[k] != LEAD15[k - 1]]
+SETTLE = SWAPS[-1]                                      # the step from which one node leads for good
+RIVALS = sorted(set(LEAD15[:SETTLE + 1]))
+D_SETTLE = degs(1.5, SETTLE)
+TOP3_GOT = (sum(TOP15[:3]) - 3 * C) / (C * END)           # share of all the newcomers' edges won by the top three
+S = {gm: [share(gm, k) for k in (20, 50, END)] for gm in (1.0, 1.5)}
+
+DIST = dist_data()
+DMAX = {gm: max(d) for gm, d in DIST.items()}
+D12_SHARE = DMAX[1.2] / (sum(DIST[1.2]) / 2)
+MU08, MU1 = solve_mu(0.8), solve_mu(1.0)
+
+
+def glide(gm, to):
+    """Regrow the network if γ changes, then reveal (or hide) nodes a few at a time until step `to`."""
+    stop_timers()
+    if (st.gamma, st.seed) != (gm, SEED0):
+        st.gamma, st.seed = gm, SEED0
+        build()
+    gamma_slider.value = gm
+    if st.k == to:
+        return
+    chunk = max(1, abs(to - st.k) // 20)
+
+    def step():
+        if st.k < to:
+            for _ in range(min(chunk, to - st.k)):
+                add_one()
+        else:
+            st.k = max(to - 1, st.k - chunk, 0)
+            st.last = None
+            revealUpTo(st.k)
+            look()
+            if st.k < to:
+                add_one()
+        return False if st.k == to else (abs(to - st.k) + chunk - 1) // chunk
+    st.timer = everyPaced(step, slow=0.5, fast=0.08, ramp=2)
+
+
+def at(gm, k=END, m="Grow it", axes="log–log", sim=False):
+    def enter():
+        global mode
+        mode = m
+        st.axes = axes
+        glide(gm, k)
+        if sim and len(st.sim) < len(SIM_N):
+            st.sim = []
+            everyPaced(sim_step, steps=len(SIM_N) + 1, slow=0.7, fast=0.3, ramp=2, name="sim")
+    return enter
+
+
+def sim_live():
+    """The simulation's table as it fills (live: the reader is watching it run)."""
+    t = sim_text()
+    return t.split("\n\n", 1)[1] if st.sim and "\n\n" in t else "Growing the networks…"
+
+
+story = Story(
+    Step("kernel", Markdown(f"""### How strong is the preference?
+In the Barabási–Albert model each newcomer links to an existing node with probability proportional to
+that node's degree k. (The [Barabási–Albert story](?app=explainers/networks/ch13-barabasi-albert-story/manifest.json)
+tells that model step by step.) But there is no particular reason for the probability to be exactly
+proportional. Doubling a node's degree might more than double its appeal, or less. Krapivsky, Redner
+and Leyvraz asked what happens if the probability goes as k^γ for some exponent γ. The function k^γ
+is called the attachment kernel: γ = 1 is the Barabási–Albert model and γ = 0 is uniform attachment.
+
+Here is γ = 1: {N_DRAWN} nodes, each newcomer bringing {C} edges. The largest node, ringed in red,
+ends with {TOP1[0]} of the {M} edges, or {pc(TOP1[0] / M)}."""), onEnter=at(1.0)),
+    Step("weaker", Markdown(f"""### A weaker preference
+Now set γ = 0.5, so that a node with four times the degree is only twice as likely to be chosen. The
+rich still get richer, but more slowly. Grown from the same start, the network's largest degree is
+{TOP05[0]}, against {TOP1[0]} at γ = 1, and the five largest, with {", ".join(str(k) for k in TOP05[:4])}
+and {TOP05[4]} edges, are close together. No node stands out."""), onEnter=at(0.5)),
+    Step("stronger", Markdown(f"""### A stronger preference
+At γ = 1.5 the preference is stronger than linear: four times the degree gives eight times the chance.
+Now the leader ends with {TOP15[0]} edges, {pc(TOP15[0] / M)} of all {M}, and the runner-up has
+{TOP15[1]}. Meanwhile {LOW15} of the {N_DRAWN} nodes have only the {C} edges they arrived with. Nobody
+chose them: the three largest nodes won {pc(TOP3_GOT)} of all the edges the newcomers brought."""), onEnter=at(1.5)),
+    Step("race", Markdown(f"""### An early race
+Who becomes the leader is settled early. Here the network is shown at step {SETTLE}, with
+{SETTLE + C + 1} nodes. Up to now {["no", "one", "two", "all three"][len(RIVALS)]} of the starting nodes have taken the lead from each other
+{len(SWAPS)} times. At this step the eventual leader went ahead with {D_SETTLE[LEAD15[SETTLE]]} edges,
+and it stays ahead for the remaining {END - SETTLE} steps.
+
+The reason is that with γ greater than 1 a lead feeds on itself. A node with twice the degree of its
+rival is more than twice as likely to be chosen, so once one node is ahead its lead tends to widen, and
+the others fall further behind."""), Chart(grow_chart), onEnter=at(1.5, SETTLE)),
+    Step("share", Markdown(f"""### A share that does not shrink
+The chart follows the share of all edges held by the largest node and by the runner-up as the network
+grows. At γ = 1.5 the leader's share hardly changes: {pc(S[1.5][0])} after 20 steps, {pc(S[1.5][1])}
+after 50, and {pc(S[1.5][2])} at the end. At γ = 1 it fell over the same steps from {pc(S[1.0][0])} to
+{pc(S[1.0][1])} to {pc(S[1.0][2])}. Hubs grow at γ = 1 too, but the network grows faster."""),
+         Chart(grow_chart), onEnter=at(1.5)),
+    Step("tails", Markdown(f"""### Three degree distributions
+Two hundred nodes are too few to show the shape of a distribution, so the chart grows three networks of
+{DIST_N:,} nodes each, with γ = 0.8, 1 and 1.2. It plots the share of nodes with degree k or more on
+logarithmic axes, and the dashed curves are the exact solution for large networks. The largest degrees
+are {DMAX[0.8]}, {DMAX[1.0]} and {DMAX[1.2]}.
+
+At γ = 1 the points follow a straight line, the power law. At γ = 0.8 the curve bends down, its tail
+dying away faster than any power law. At γ = 1.2 most nodes have small degrees, but one, the lone
+point far to the right, has {DMAX[1.2]} edges, {pc(D12_SHARE)} of all of them. The network on the left is
+grown with γ = 1.2."""), Chart(dist_chart), onEnter=at(1.2, m="Degree distributions")),
+    Step("stretched", Markdown(f"""### A stretched exponential
+With an ordinary horizontal axis and a logarithmic vertical one, an exponential distribution would be a
+straight line. The γ = 0.8 curve is not straight either: it falls more slowly than an exponential and,
+as we saw, faster than a power law. For γ between ½ and 1 the theory gives
+p_k ~ k^(−γ) exp(−μ k^(1−γ) / c(1−γ)), which is called a stretched exponential. The constant μ is found
+by solving a further equation (Eq. 13.99): it is {MU08:.2f} for γ = 0.8, and {MU1:.0f}, the mean degree 2c,
+for γ = 1.
+
+As γ approaches 1, the quantity k^(1−γ)/(1−γ) in the exponent becomes ln k, and the exponential
+becomes a power of k: the power law, with exponent 3 for μ = 4 and c = 2. So the power law of the
+Barabási–Albert model depends on the preference being exactly linear. The network on the left
+is grown with γ = 0.8."""), Chart(dist_chart), onEnter=at(0.8, m="Degree distributions", axes="log-linear")),
+    Step("condensation", Markdown("""### Condensation
+For γ above 1 there is no degree distribution of the usual kind. Instead a single node collects a fixed
+share of all edges, however large the network grows. This is called condensation. To see it, we grow
+networks of 250 up to 4,000 nodes, two of each size for each of four values of γ, and record the share of
+edges held by the largest node. The table fills in as the networks are built.
+
+For γ = 0.8 and γ = 1 the share falls as the network grows. For γ = 1.5 it rises."""),
+         Markdown(sim_live), Chart(sim_chart), onEnter=at(1.5, m="Condensation", sim=True)),
+    Step("yours", Markdown("""### Your turn
+Set γ with the slider and grow the network node by node, watching which nodes the newcomers choose and
+how the leader's share changes. The full explainer,
+[Non-linear preferential attachment](?app=explainers/networks/ch13-nonlinear-attachment/manifest.json),
+also lets you switch the degree distributions between log–log and log-linear axes."""),
+         gamma_slider,
+         Row(play_btn, Button("Show the whole network", onClick=lambda: show_whole()),
+             Button("New network", onClick=lambda: new_network())),
+         Markdown(grow_text), Chart(grow_chart), onEnter=at(1.0)),
+)
+
+st.gamma = None                 # edges_of() replaced the network: the first step regrows it
+glide(1.0, 0)
+ui.layout(right=story, sizes={"right": 440})

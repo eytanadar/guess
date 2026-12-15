@@ -1,0 +1,256 @@
+# Excess degree and the friendship paradox, told as a scrolling story. Runs after
+# ../ch12-excess-degree/main.gy (the manifest lists both), reusing its network loading, its seeded edge
+# following, the paradox painting, second neighbours and clustering, and replaces its tabs with a Story.
+# Every step but the last shows the Les Misérables network; the text quotes numbers worked out up front.
+
+LESMIS = list(DATA)[0]
+WALK_SEED = 4                              # the original's walk["rnd"] seed: the edges the text quotes
+FEW, MANY = 12, 2000
+
+
+def ready(tab):
+    """Stop the story's animation, put back the real Les Misérables network if needed, open the tab."""
+    stopTimers("story")
+    stop_all()
+    if net["choice"] != LESMIS or net["random"]:
+        dropdown.value = LESMIS
+        load(LESMIS)
+    switch(tab)
+    walk.update(counts={}, total=0, last=None, rnd=random.Random(WALK_SEED))
+
+
+def by(label):
+    return next(v for v in g.nodes if net["names"][v.name] == label)
+
+
+def tag(v, text):
+    v.label, v.labelvisible = text, true
+
+
+# ---- each step's numbers, for its own state ------------------------------------------------------
+N, M, MEAN, K2 = net["n"], net["m"], net["mean"], net["k2"]
+FRIEND = K2 / MEAN                         # mean degree of a node reached along an edge
+EXCESS = (K2 - MEAN) / MEAN
+DEG = sorted(((k, net["names"][v]) for v, k in net["k"].items()), reverse=True)
+TOP_K, TOP = DEG[0]
+LOW = sum(1 for k in net["k"].values() if k <= 2)
+MEDIAN = sorted(net["k"].values())[N // 2]
+
+walk_reset()
+walk["rnd"] = random.Random(WALK_SEED)
+FIRST = [net["names"][end] for _came, end in (pick_end() for _ in range(FEW))]
+FIRST_K = [net["k"][by(x).name] for x in FIRST]
+for _ in range(MANY - FEW):
+    pick_end()
+REACHED = sum(net["k"][v] * c for v, c in walk["counts"].items()) / walk["total"]
+TOP_HITS = walk["counts"][by(TOP).name]
+walk_reset()
+
+LEAF = next(v for v in g.nodes if net["k"][v.name] == 1 and v.nbrk == TOP_K)   # a character seen only with the top hub
+LEAF_NAME = net["names"][LEAF.name]
+RED = paradox_share(net["G"])
+BLUE = sum(1 for v in g.nodes if 0 < v.nbrk < net["k"][v.name])
+BLUE_MIN = min(net["k"][v.name] for v in g.nodes if 0 < v.nbrk < net["k"][v.name])
+TOP_NBR = by(TOP).nbrk
+
+compare["todo"] = list(DATA)
+while compare_step():
+    pass
+ROWS = dict(compare["rows"])
+compare["rows"] = {}
+SHARES = [r[3] for r in ROWS.values()]
+
+G0 = net["G"]
+EGO = FIRST[0]                             # the first node the edge-following reached
+EGO_V = by(EGO)
+EGO_1 = len(G0[EGO_V.name])
+EGO_2 = len(second_neighbours(G0, EGO_V.name))
+EGO_TRI = sum(1 for a in G0[EGO_V.name] for b in G0[EGO_V.name] if a < b and G0.has_edge(a, b))
+C2 = sum(len(second_neighbours(G0, v)) for v in G0) / N
+PRED = K2 - MEAN
+GRID = read_edges(DATA["Power grid region (400 stations)"])
+GK = [d for _, d in GRID.degree()]
+G_MEAN, G_K2 = sum(GK) / len(GK), sum(x * x for x in GK) / len(GK)
+G_C2 = sum(len(second_neighbours(GRID, v)) for v in GRID) / len(GRID)
+REAL_C, FORMULA_C, _ = clustering_numbers(G0)
+
+wire_random()
+R_SIMPLE = nx.Graph(net["G"])
+R_C = nx.transitivity(R_SIMPLE)
+R_M, R_ALL = R_SIMPLE.number_of_edges(), net["m"]
+R_DRAWN = len(g.edges)
+R_LOOPS = sum(1 for e in g.edges if e.node1 == e.node2)
+load(LESMIS)
+
+sim.update(rows=[], i=0, rnd=random.Random(9))
+while sim_step():
+    pass
+SIM = list(sim["rows"])
+sim["rows"] = []
+
+
+# ---- what each step shows --------------------------------------------------------------------------
+def nodes_step():
+    ready("Follow an edge")
+    base()
+    tag(by(TOP), f"{TOP}  k={TOP_K}")
+
+
+def follow(steps, chunk=1):
+    """Follow the seeded random edges from the start, a few per beat, showing the last one followed."""
+    def enter():
+        ready("Follow an edge")
+        base()
+
+        def beat():
+            r = None
+            for _ in range(min(chunk, steps - walk["total"])):
+                r = pick_end()
+            if chunk > 1:
+                for v in g.nodes:
+                    v.color = reached_colour(v.name)
+            show_step(*r)
+            return steps - walk["total"] or False
+        everyPaced(beat, slow=0.7, fast=0.15, ramp=2, name="story")
+    return enter
+
+
+def paradox_step():
+    ready("Friendship paradox")
+    show_friends(by(LEAF_NAME))                # by name: the graph was reloaded since LEAF was found
+
+
+def everywhere_step():
+    ready("Friendship paradox")
+    paint_paradox()
+    run_compare()
+
+
+def second_step():
+    ready("Second neighbours")
+    show_second(by(EGO))
+
+
+def rewired_step():
+    ready("Second neighbours")
+    wire_random()
+
+
+def bigger_step():
+    ready("Second neighbours")
+    run_sim()
+
+
+def yours_step():
+    ready("Follow an edge")
+    walk_reset()
+
+
+def share_table():
+    rows = ["| network | nodes | ⟨k⟩ | a friend's k | friends more popular |", "|---|---|---|---|---|"]
+    for ch, (n, m1, m2, sh) in ROWS.items():
+        rows.append(f"| {ch.split(' (')[0]} | {n} | {m1:.1f} | {m2:.1f} | {100 * sh:.0f}% |")
+    return "\n".join(rows)
+
+
+low_first = sum(1 for k in FIRST_K if k < MEAN)
+
+story = Story(
+    Step("nodes", Markdown(f"""### Pick a node
+Here are the {N} characters of Victor Hugo's *Les Misérables*, joined when they appear in the same
+chapter, {M} links in all. Node size shows degree, the number of links. Pick a character at random and
+on average they have ⟨k⟩ = {MEAN:.1f} links, but half of them have {MEDIAN} or fewer, and {LOW} have only
+one or two. A few have many more: {TOP}, labelled, has {TOP_K}.
+
+That is one way of choosing a node at random. This story is about a second way, which gives quite
+different answers."""), onEnter=nodes_step),
+    Step("edge", Markdown(f"""### Follow an edge
+Instead of a node, choose a link at random and go to one of its two ends. Each link followed flows
+orange, and the character it reaches is labelled with its degree.
+
+The first {FEW} characters reached this way have {sum(FIRST_K) / FEW:.1f} links on average, against
+{MEAN:.1f} for a character chosen directly, and only {low_first} of the {FEW} have fewer links than
+that mean. {TOP} turned up among them, and so did {FIRST[-1]}, with {FIRST_K[-1]}. The reason is that
+a node with k links is the end of k links, so it is k times as likely to be reached as a node with one.
+The chance of arriving at a node of degree k is therefore not p_k but k p_k / ⟨k⟩."""),
+         onEnter=follow(FEW)),
+    Step("many", Markdown(f"""### Two thousand edges
+After {MANY:,} links followed, the colour shows how often each character has been reached, and the hubs
+fill in first. {TOP} alone was reached {TOP_HITS} times, about {TOP_K}/{2 * M} of the {MANY:,}, as the
+formula says.
+
+On average the characters reached had {REACHED:.1f} links. The formula's mean is
+⟨k²⟩/⟨k⟩ = {FRIEND:.1f}, almost twice ⟨k⟩. The chart shows p_k, the degrees of characters chosen
+directly; k p_k / ⟨k⟩ (dashed), which moves the weight to the high degrees; and the degrees of the
+characters reached here, which follow the dashed line."""), Chart(walk_chart),
+         onEnter=follow(MANY, chunk=100)),
+    Step("paradox", Markdown(f"""### Your friends have more friends than you
+Choosing one of your friends is choosing the end of one of your links, so on average your friends
+have more friends than you do. Scott Feld called this the friendship paradox in 1991.
+
+Red characters here are those whose neighbours have more links, on average, than they do: {100 * RED:.0f}%
+of them. {LEAF_NAME}, ringed, appears only with {TOP}, so {LEAF_NAME}'s one friend has {TOP_K}.
+The {BLUE} blue characters are the exceptions, and all of them have at least {BLUE_MIN} links.
+{TOP}'s own friends have only {TOP_NBR:.1f} on average. In the chart, each dot is a character and the
+line marks friends as popular as they are; most dots lie above it."""), Chart(paradox_chart),
+         onEnter=paradox_step),
+    Step("everywhere", Markdown(f"""### Not just in novels
+The same holds in every network the explainer comes with. The table gives each network's mean
+degree ⟨k⟩, the mean degree of a friend ⟨k²⟩/⟨k⟩, and the share of nodes whose friends are, on
+average, more popular than they are.
+
+{share_table()}
+
+The share is between {100 * min(SHARES):.0f}% and {100 * max(SHARES):.0f}%. It is highest where the
+degrees vary most: at the US airports a node's neighbour has
+{ROWS["US airports (routes)"][2] / ROWS["US airports (routes)"][1]:.1f} times as many links as a typical
+node, and in the power grid, where most stations have two or three lines, only
+{ROWS["Power grid region (400 stations)"][2] / ROWS["Power grid region (400 stations)"][1]:.1f} times."""),
+         onEnter=everywhere_step),
+    Step("second", Markdown(f"""### Excess degree and second neighbours
+Arriving at a node along a link, the links that lead on are the others, k − 1 of them. This is the
+**excess degree**, with distribution q_k = (k+1) p_(k+1) / ⟨k⟩ and mean (⟨k²⟩ − ⟨k⟩)/⟨k⟩, which is
+{EXCESS:.1f} here. So each of a node's ⟨k⟩ neighbours leads on to {EXCESS:.1f} more on average, and the
+configuration model, a random network with these degrees, predicts ⟨k²⟩ − ⟨k⟩ = {PRED:.1f} second
+neighbours per node.
+
+{EGO}, the first character reached by following a link, has {EGO_1} neighbours (orange) and {EGO_2} second
+neighbours (green). Over all characters the mean is {C2:.1f}, well short of {PRED:.1f}. The prediction
+counts paths of two steps as if they all ended on different nodes, which is true only in a large
+sparse network. Here they often end on the same characters, and {EGO_TRI} links join {EGO}'s
+neighbours to each other (red), each one a triangle. In the sparse power grid the paths overlap less,
+and the count, {G_C2:.1f}, is close to the prediction of {G_K2 - G_MEAN:.1f}."""), onEnter=second_step),
+    Step("rewired", Markdown(f"""### Wired at random
+Those triangles are a fact about the novel, not about the degrees. Here the same degrees have been wired
+at random, which is the configuration model. Of the {R_DRAWN} links drawn, {R_LOOPS} join a character to
+itself (the status line leaves these out) and {R_ALL - R_M} repeat a link already there, so {R_M} pairs of characters are joined, where the
+novel has {M}.
+The clustering coefficient C, the chance that two neighbours of a node are neighbours themselves,
+falls from {REAL_C:.2f} in the novel to {R_C:.2f}.
+
+The configuration model gives C = (⟨k²⟩ − ⟨k⟩)² / n⟨k⟩³, which is {FORMULA_C:.2f} for these degrees.
+That is not small, because n is only {N} and {TOP} is joined to almost half of the network."""),
+         onEnter=rewired_step),
+    Step("bigger", Markdown(f"""### Locally tree-like
+The formula has n on the bottom, so with the degrees held fixed, C falls as the network grows. The chart
+draws degrees from this network for random networks of {SIM[0][0]} to {SIM[-1][0]:,} nodes. At
+{SIM[0][0]} nodes, C is {SIM[0][1]:.3f}, below the formula's {SIM[0][2]:.3f}, because there are too few
+nodes for the formula's assumptions. At {SIM[-1][0]:,} it is {SIM[-1][1]:.4f}, against
+{SIM[-1][2]:.4f} from the formula.
+
+So a large configuration model has almost no short loops: around any node it looks like a tree. That
+is what makes it solvable, with excess degrees as the branching numbers of the tree, and also what
+makes it a poor model of a novel, or of a circle of friends."""), Chart(sim_chart), onEnter=bigger_step),
+    Step("yours", Markdown("""### Your turn
+Pick a network and follow random edges, one at a time or 2,000 at once. The full explainer,
+[Excess degree and the friendship paradox](?app=explainers/networks/ch12-excess-degree/manifest.json),
+also has the friendship paradox and second neighbours for every network, and lets you click any node."""),
+         dropdown, Row(walk_btn, Button("2,000 at once", onClick=lambda: walk_many()),
+                       Button("Start over", onClick=lambda: walk_reset())),
+         Markdown(walk_text), Chart(walk_chart), onEnter=yours_step),
+)
+
+nodes_step()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{net['n']} nodes · {net['m']} edges · ⟨k⟩ = {net['mean']:.2f}"
+                   + (f" · {walk['total']:,} edges followed" if walk["total"] else "")))

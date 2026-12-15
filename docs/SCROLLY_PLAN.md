@@ -7,7 +7,7 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-Seven stories are built. The step text follows `styleguides/style-guide-newman.md`.
+Thirty-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
 
 | Story | Told over | Steps |
 |---|---|---|
@@ -18,6 +18,31 @@ Seven stories are built. The step text follows `styleguides/style-guide-newman.m
 | `ch14-girvan-newman-story` | `ch14-girvan-newman` | karate club betweenness; recompute; first split vs the real one; modularity; dendrogram; planted groups |
 | `ch15-targeted-attack-story` | `ch15-targeted-attack` | random failure; hubs first; collapse; theory with a cut-off; three networks; acquaintance immunisation |
 | `ch16-si-sir-story` | `ch16-si-sir` | SI doubling and the logistic curve; SIR; R₀ and the threshold; dying out by chance; final size |
+| `ch12-configuration-model-story` | `ch12-configuration-model` | stubs; first pairs (a self-loop, a multiedge); all pairs vs expected; 1,000 pairings; simplifying; edge probability; Chung–Lu; bigger networks |
+| `ch15-random-failure-story` | `ch15-random-failure` | φ falling; the threshold; the giant coming back; theory curve; a network with hubs; real networks' heavy tails |
+| `ch14-louvain-resolution-story` | `ch14-louvain-resolution` | Louvain pass by pass; the merged network; done; ring of cliques; why the limit; the curve; γ |
+| `ch18-kleinberg-story` | `ch18-kleinberg` | greedy routing; α = 0, 2, 3; contacts at every scale; the sweep over α; α = 2 winning as the grid grows |
+| `ch17-synchronization-story` | `ch17-synchronization` | uncoupled clocks; coupling; below and above K_c; partial locking; hubs; the ring; the sweep; shortcuts |
+| `ch16-complex-contagion-story` | `ch16-complex-contagion` | two diseases alone and together; the jump; ideas needing two contacts; shortcuts help one and stall the other |
+| `ch16-sis-sirs-story` | `ch16-sis-sirs` | SIS endemic level; below threshold; SIRS waves; the spiral; SEIR |
+| `ch16-outbreak-percolation-story` | `ch16-outbreak-percolation` | transmission coins; clusters as bond percolation; the giant; small vs large outbreaks; theory; hubs |
+| `ch13-price-model-story` | `ch13-price-model` | cumulative advantage; the +a; first movers; α = 2 + a/c; bigger runs; varying a; real citations |
+| `ch13-nonlinear-attachment-story` | `ch13-nonlinear-attachment` | γ below, at and above 1; the race for the lead; stretched exponentials; condensation |
+| `ch12-excess-degree-story` | `ch12-excess-degree` | following edges; the friendship paradox; seven networks; second neighbours; clustering when rewired |
+| `ch08-bfs-story` | `ch08-bfs` | the queue layer by layer; O(m + n) against the naive version; shortest-path tree; all shortest paths |
+| `ch08-dijkstra-story` | `ch08-dijkstra` | relaxation; why the closest is final; updates; the heap; the tree; fewest roads vs fewest km; cost |
+| `ch07-pagerank-hits-story` | `ch07-pagerank-hits` | the random surfer; the equation; link farms; damping; HITS authorities and hubs |
+| `ch14-modularity-story` | `ch14-modularity` | Q for one group, singletons, a random split, the real split; node moving; many starts; KL halves vs free |
+| `ch08-maxflow-story` | `ch08-maxflow` | augmenting paths; the residual network; the min cut; cancelling flow backwards; Edmonds–Karp; Menger |
+| `ch08-betweenness-algorithm-story` | `ch08-betweenness-algorithm` | counting paths forward; sharing credit backward; one source; summing all sources; cost |
+| `ch13-node-copying-story` | `ch13-node-copying` | copying a list; why it is preferential attachment; α = 1 + 1/γ; bigger runs; copying vs Price; more copying |
+| `ch13-first-mover-story` | `ch13-first-mover` | early nodes lead; degree ∝ √t; early luck; late arrivals; rank vs age; the average; real papers |
+| `ch15-percolation-algorithms-story` | `ch15-percolation-algorithms` | putting nodes back; union–find; the jump; path lengths; bonds; reversed attack; bigger networks |
+| `ch14-spectral-modularity-story` | `ch14-spectral-modularity` | the modularity matrix; relaxing; splitting by sign; unsure nodes; repeated bisection; vs Louvain |
+| `ch14-sbm-inference-story` | `ch14-sbm-inference` | the planted model; the likelihood; climbing; the best fit; hubs fool the plain model; degree correction |
+| `ch17-network-stability-story` | `ch17-network-stability` | a kick dying; the threshold a/κ₁; the leading mode; inhibition; hubs; a second variable |
+| `ch07-eigenvector-katz-story` | `ch07-eigenvector-katz` | summing neighbours; power iteration; well-connected friends; zeros in directed networks; Katz; α |
+| `ch04-milgram-story` | `ch04-milgram` | one letter; all letters; dropped letters; funnels; the drop-out sweep |
 
 Open them from `/explainers/networks/index.html` ("Read as a story"), or
 `/?app=explainers/networks/<id>-story/manifest.json`.
@@ -93,9 +118,9 @@ About an hour per explainer, mostly writing and checking the text.
 
 **Which explainers first.** The best fit is one with a parameter or a process that a
 reader can watch change. Those are mostly the models and processes in chapters 11–16:
-- the configuration model (still to do), plus the random graph and Barabási–Albert growth (both built);
-- percolation (still to do), plus targeted attack and SI/SIR (both built);
-- Louvain resolution (still to do), plus Girvan–Newman (built).
+- the configuration model, the random graph and Barabási–Albert growth (all built);
+- percolation, targeted attack and SI/SIR (all built);
+- Louvain resolution and Girvan–Newman (both built), plus Kleinberg search and synchronization (both built).
 
 Measurement explainers (centralities, matrices) suit stories less well: each one is a
 single picture to explore rather than a sequence. A dozen stories over the clearest

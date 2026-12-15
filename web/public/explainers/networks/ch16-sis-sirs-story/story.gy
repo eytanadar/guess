@@ -1,0 +1,212 @@
+# SIS, SIRS and SEIR, told as a scrolling story. Runs after ../ch16-sis-sirs/main.gy (the manifest
+# lists both), reusing its population, one_step(), step_once(), theory() and charts, and replaces its
+# panel with a Story. Each step replays its own seeded outbreak from the start up to the step it
+# describes; the text quotes that outbreak, worked out when the story is built.
+
+W, SG = 0.05, 0.2                 # the explainer's default waning and onset rates
+
+
+def setup(m, b, gm, w=W, sg=SG, seed=5):
+    """Stop everything, set the model and sliders, and seed the three first cases (seed 5 is the
+    explainer's own restart())."""
+    stop_run()
+    stopTimers("story")
+    stopTimers("sweep")
+    ep["model"] = m
+    model_dd.value = m
+    beta_sl.value, gamma_sl.value, wane_sl.value, sigma_sl.value = b, gm, w, sg
+    restart()
+    if seed != 5:
+        r = ep["rnd"] = random.Random(seed)
+        ep["who"] = ["S"] * N
+        for k in r.sample(range(N), ep["seeds"]):
+            ep["who"][k] = "I"
+        show_people()
+
+
+def outbreak(m, b, gm, w=W, sg=SG, seed=5, upto=MAX_T):
+    """Run an outbreak without drawing, as step_once() would, to step `upto` or its end."""
+    setup(m, b, gm, w, sg, seed)
+    while ep["t"] < upto:
+        one_step()
+        c = tally()
+        if c["I"] == 0 and c["E"] == 0:
+            break
+    col = lambda i: [round(row[i] * N) for row in ep["rows"]]
+    return dict(t=ep["t"], s=col(1), e=col(2), i=col(3), r=col(4))
+
+
+def at(m, b, gm, w=W, sg=SG, seed=5, upto=0, then=None):
+    """A step's onEnter: start this outbreak again and play it up to step `upto`, a few steps a tick
+    when it is long, so every step arrives in about the same time."""
+    def enter():
+        setup(m, b, gm, w, sg, seed)
+        chunk = max(1, upto // 40)
+
+        def tick():
+            for _ in range(chunk):
+                if ep["t"] >= upto or not step_once():
+                    if then:
+                        then()
+                    return False
+            return -(-(upto - ep["t"]) // chunk) + 1
+        if upto > 0:
+            everyPaced(tick, slow=0.6, fast=0.08, ramp=3, name="story")
+        elif then:
+            then()
+    return enter
+
+
+def peak(xs):
+    """(largest value, first step it is reached)."""
+    top = max(xs)
+    return top, xs.index(top)
+
+
+B, G = 0.6, 0.2
+R0 = B / G
+X_SIS = 1 - 1 / R0
+
+# SIS: the rise, then the long run around the endemic level
+RISE_T = 20
+SIS = outbreak("SIS", B, G)
+SIS_TAIL = SIS["i"][50:]
+SIS_MEAN = sum(SIS_TAIL) / len(SIS_TAIL)
+
+# SIS below the threshold
+LOW_B = 0.15
+LOW = outbreak("SIS", LOW_B, G)
+
+# the endemic level against R0: the same 30 runs run_sweep() will draw (same generator, same order)
+_rng = np.random.default_rng(11)
+SWEEP = {r0: [sis_level(r0, _rng) for _ in range(3)] for r0 in R0S}
+SW_BELOW = max(v for r0 in R0S if r0 < 1 for v in SWEEP[r0])
+SW_OFF = max(abs(v - (1 - 1 / r0)) for r0 in R0S if r0 >= 2 for v in SWEEP[r0])
+SW_NEAR = SWEEP[1.2]
+
+# SIRS: the first wave, then the long run, against the equations
+SIRS = outbreak("SIRS", B, G)
+WAVE1, WAVE1_T = peak(SIRS["i"][:60])
+TROUGH, TROUGH_T = min((v, t) for t, v in enumerate(SIRS["i"]) if WAVE1_T < t < 100)
+setup("SIRS", B, G)
+SIRS_TH = theory("SIRS", MAX_T)
+X_SIRS = steady()
+TH_X = [row[3] for row in SIRS_TH]
+TH_PEAKS = [(t, TH_X[t]) for t in range(1, MAX_T) if TH_X[t - 1] < TH_X[t] >= TH_X[t + 1]]
+SETTLED = next(t for t in range(MAX_T) if all(abs(x - X_SIRS) < 0.01 for x in TH_X[t:]))
+LATE = SIRS["i"][150:]
+LATE_MEAN = sum(LATE) / len(LATE)
+
+# SEIR: a latent stage, against the same model with an almost instant onset
+SEIR = outbreak("SEIR", B, G)
+SEIR_PEAK, SEIR_PEAK_T = peak(SEIR["i"])
+
+
+def th_seir(sg):
+    setup("SEIR", B, G, sg=sg)
+    th = theory("SEIR", MAX_T)
+    top = max(th, key=lambda row: row[3])
+    return top[0], top[3], th[-1][4]
+
+
+LATENT, QUICK = th_seir(SG), th_seir(1.0)
+
+
+story = Story(
+    Step("again", Markdown(f"""### Infected again
+In the SIR model a person who recovers is immune for good. For many infections that isn't so. After a
+cold or gonorrhoea, say, one can catch the same thing again straight away. The SIS model describes this.
+An infected person recovers with probability γ at each step, as before, but goes back to being
+susceptible (blue) instead of immune, and the cycle S → I → S can repeat as often as chance allows.
+
+Here are {N} people, fully mixed as in the [SIR story](?app=explainers/networks/ch16-si-sir-story/manifest.json),
+three of them infected. Every step each infected person meets one person at random and infects them
+with probability β = {B} if they are susceptible, and recovers with probability γ = {G}. So
+R₀ = β/γ = {R0:.0f}."""), onEnter=at("SIS", B, G)),
+    Step("rise", Markdown(f"""### The rise
+At first SIS looks just like SIR. Almost everyone is susceptible, recoveries are few, and the number
+infected grows roughly exponentially: from 3 to {SIS['i'][10]} in ten steps, and {SIS['i'][RISE_T]} by
+step {RISE_T}. Each red arrow is a contact that passed the disease on.
+
+The difference shows up later. In SIR the growth stops because the susceptible run out: recovered
+people are immune and can't be infected again. In SIS every recovery puts someone back into the
+susceptible pool, so the supply never runs out."""), onEnter=at("SIS", B, G, upto=RISE_T)),
+    Step("endemic", Markdown(f"""### The endemic level
+Instead the infection settles at a level where new infections balance recoveries. If x is the share
+infected and s = 1 − x the share susceptible, new cases arrive at a rate βsx and recoveries at γx. The
+two are equal when s = γ/β = 1/R₀, which means x∗ = 1 − 1/R₀ = {X_SIS:.0%} of the population, or about
+{X_SIS * N:.0f} people (the grey line on the chart).
+
+Our run follows the equations (dashed) up and then wanders around this level. From step 50 to step
+{SIS['t']} the number infected averaged {SIS_MEAN:.0f} and never left the range {min(SIS_TAIL)} to {max(SIS_TAIL)}.
+An infection that persists in a population like this is called endemic."""),
+         Chart(run_chart), onEnter=at("SIS", B, G, upto=SIS["t"])),
+    Step("below", Markdown(f"""### Below the threshold
+If R₀ is less than 1 there is no endemic level, since 1 − 1/R₀ is then negative. Here β = {LOW_B} and
+γ = {G}, so R₀ = {LOW_B / G:.2f}, and each case is replaced on average by three quarters of a case.
+The infection never got beyond the {max(LOW['i'])} people it started with, and it was gone by
+step {LOW['t']}. A dead infection stays dead: nobody is infected to start it again."""),
+         onEnter=at("SIS", LOW_B, G, upto=LOW["t"])),
+    Step("threshold", Markdown(f"""### The endemic threshold
+The chart runs SIS among 1,000 people, three times at each of ten values of R₀, and plots the share
+infected in the long run. Below R₀ = 1 every run died out (the largest long-run share was
+{SW_BELOW:.1%}). Above it the runs settle near 1 − 1/R₀, and at R₀ = 2 and above none is further
+than {100 * SW_OFF:.1f} percentage points from the curve.
+
+So the endemic level rises continuously from zero at R₀ = 1. This is again a phase transition, with
+R₀ = 1 as its threshold, but between an infection-free state and an endemic one rather than between
+a small outbreak and a large one. Just above the threshold the level is small and the runs vary most:
+at R₀ = 1.2 they ended between {min(SW_NEAR):.1%} and {max(SW_NEAR):.1%}."""),
+         Chart(sweep_chart), onEnter=at("SIS", B, G, then=lambda: run_sweep())),
+    Step("sirs", Markdown(f"""### Immunity that wears off
+Between SIR and SIS lies the SIRS model. Recovery gives immunity (green), but each recovered person
+loses it with probability w = {W} at each step and becomes susceptible again, so immunity lasts
+1/w = {1 / W:.0f} steps on average, against {1 / G:.0f} steps for the illness itself.
+
+The first wave in our run looks like an SIR outbreak. It peaked at {WAVE1} people ill at step {WAVE1_T}
+and then fell as the susceptible were used up, to {TROUGH} at step {TROUGH_T}. The equations, which miss
+the slow start, peak at step {TH_PEAKS[0][0]} with {TH_PEAKS[0][1] * N:.0f} people."""),
+         Chart(run_chart), onEnter=at("SIRS", B, G, upto=TROUGH_T)),
+    Step("waves", Markdown(f"""### Waves
+Then the infection came back. As immunity wore off the susceptible built up again, and once there were
+enough of them a new wave started. In the equations (dashed) the waves shrink fast: the first peaks
+at {TH_PEAKS[0][1]:.0%} of people, the second at only {TH_PEAKS[1][1]:.0%}, and from step {SETTLED} on the
+share infected stays within a percentage point of its steady level x∗ = (1 − 1/R₀)/(1 + γ/w) = {X_SIRS:.1%}, or {X_SIRS * N:.0f} people.
+
+Our run doesn't settle. With only {N} people, chance keeps knocking it away from the steady level and
+the waves keep coming: from step 150 to {SIRS['t']} the number ill went between {min(LATE)} and
+{max(LATE)}, around an average of {LATE_MEAN:.0f}. Real infections with waning immunity often come back
+in waves like these, though seasons and births play a part too."""),
+         Chart(run_chart), onEnter=at("SIRS", B, G, upto=SIRS["t"])),
+    Step("spiral", Markdown("""### The spiral
+Another way to see the same thing is to plot the share infected against the share susceptible. Each
+step moves the point (s, x). In the equations (dashed) it spirals in towards the steady state (large
+dot), one turn per wave: many infected use up the susceptible, the infection falls, immunity wanes, the
+susceptible pile up again, and the next wave starts. Our run (solid) goes round the same way but
+never reaches the centre."""),
+         Chart(phase_chart), onEnter=at("SIRS", B, G, upto=SIRS["t"])),
+    Step("latent", Markdown(f"""### A latent stage
+Many infections are not passed on at once. In the SEIR model a newly infected person is first exposed
+(amber): infected but not yet infectious. They become infectious with probability σ = {SG} at each
+step, so about {1 / SG:.0f} steps later on average, and then recover for good as in SIR.
+
+The latent stage slows everything down. With σ = {SG} the equations put the peak at step {LATENT[0]},
+with {LATENT[1]:.0%} of people infectious at once. With σ = 1, which makes the latent stage short,
+they put it at step {QUICK[0]} with {QUICK[1]:.0%}. In both cases the outbreak ends with {LATENT[2]:.0%}
+of people having caught the disease, because the latent stage changes when people are infectious but
+not for how long, and so it doesn't change R₀. Our run peaked at {SEIR_PEAK} infectious at step
+{SEIR_PEAK_T}, earlier than the equations by chance, and was over by step {SEIR['t']}, by which time {SEIR['r'][-1]} people had had it."""),
+         Chart(run_chart), onEnter=at("SEIR", B, G, upto=SEIR["t"])),
+    Step("yours", Markdown("""### Your turn
+The menu switches between SIS, SIRS and SEIR, and the sliders set β, γ, the waning rate w and the
+onset rate σ. *Run* plays an outbreak from the start. The full explainer,
+[SIS, SIRS and other models](?app=explainers/networks/ch16-sis-sirs/manifest.json), also has the phase
+plane and the endemic threshold on tabs of their own."""),
+         model_dd, beta_sl, gamma_sl, wane_sl, sigma_sl,
+         Row(run_btn, Button("One step", onClick=lambda: step_once()), Button("To the end", onClick=lambda: finish()),
+             Button("Start again", onClick=lambda: restart())),
+         Markdown(run_text), Chart(run_chart), onEnter=at("SIS", B, G)),
+)
+
+setup("SIS", B, G)
+ui.layout(right=story, sizes={"right": 440})

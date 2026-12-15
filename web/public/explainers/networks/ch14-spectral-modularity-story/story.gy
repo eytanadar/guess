@@ -1,0 +1,279 @@
+# Spectral modularity maximization, told as a scrolling story. Runs after ../ch14-spectral-modularity/main.gy
+# (the manifest lists both), reusing its three networks, the leading eigenvector, repeated bisection and the
+# Louvain comparison, and replaces its tabs with a Story. Every number quoted is worked out here, for the
+# state its step shows; the planted network and the simulation are seeded.
+
+KARATE, PLANTED, DOLPHINS = NETS
+cur = {"view": ""}
+
+
+def bisect_all():
+    """Repeated bisection from one group to the end: the parts after each split, and the history of Q."""
+    reset_parts()
+    frames = []
+    while split_step() is not False:
+        frames.append(([list(p) for p in st["parts"]], set(st["final"])))
+    return frames, [list(p) for p in st["parts"]], list(st["hist"])
+
+
+def facts():
+    """The numbers the steps quote for the network now loaded."""
+    u, n = st["u"], len(st["names"])
+    side = {nm: (0 if u[i] >= 0 else 1) for i, nm in enumerate(st["names"])}
+    s = np.where(u >= 0, 1.0, -1.0)
+    frames, parts, hist = bisect_all()
+    f = {"n": n, "m": int(st["m"]), "beta": st["beta"], "pos": int((u >= 0).sum()),
+         "q1": float(s @ st["B"] @ s / (4 * st["m"])), "ceil": n * st["beta"] / (4 * st["m"]),
+         "cut1": sum(1 for e in g.edges if side[e.node1.name] != side[e.node2.name]),
+         "frames": frames, "parts": parts, "hist": hist, "q": q_of(parts), "lou": louvain_q(), "side": side}
+    if st["truth"] is not None:
+        t = st["truth"]
+        f["agree1"] = agreement(side)[0]
+        f["qtrue"] = q_of([[st["idx"][nm] for nm in st["names"] if t[nm] == r] for r in set(t.values())])
+        f["cuttrue"] = sum(1 for e in g.edges if t[e.node1.name] != t[e.node2.name])
+    return f
+
+
+load(DOLPHINS)
+D = facts()
+load(PLANTED)
+P = facts()
+load(KARATE)
+K = facts()
+
+# karate: the nodes the eigenvector is least sure about, and the one it puts on the wrong side
+NEAR = sorted(st["names"], key=lambda nm: abs(st["u"][st["idx"][nm]]))[:5]
+WRONG = [nm for nm in st["names"] if K["side"][nm] != st["truth"][nm]]
+if len(WRONG) > len(st["names"]) // 2:              # the eigenvector's sign is arbitrary: compare either way round
+    WRONG = [nm for nm in st["names"] if K["side"][nm] == st["truth"][nm]]
+lab = lambda nm: "".join(c for c in nm if c.isdigit())
+ODD = WRONG[0] if len(WRONG) == 1 else None
+ODD_U = float(st["u"][st["idx"][ODD]])
+ODD_K = int(st["k"][st["idx"][ODD]])
+ODD_OTHER = sum(1 for e in g.edges if ODD in (e.node1.name, e.node2.name)
+                and K["side"][e.node2.name if e.node1.name == ODD else e.node1.name] != K["side"][ODD])
+K_GAINS = [round(b - a_, 3) for (_n1, a_), (_n2, b) in zip(K["hist"], K["hist"][1:])]
+
+# the simulation, run once now so the text can quote it (main.gy seeds every network it plants)
+sim_start()
+stop_all()
+while sim_step() > 0:
+    pass
+SIM = list(st["sim"])
+st["sim"] = []
+LOU_FIRST = next(d for d, _s, l in SIM if l < 0.99)          # the difference at which Louvain first slips
+SP_FIRST = next(d for d, s, _l in SIM if s < 0.99)
+HALF_SP = next(d for d, s, l in SIM if max(s, l) < 0.6)
+TOGETHER = max(d for d, _s, _l in SIM if all(abs(s - l) < 0.05 for e, s, l in SIM if 0 <= e <= d))  # where they agree, from here down to 0
+AT0 = next((s, l) for d, s, l in SIM if d == 0)
+
+
+def on(net, tab):
+    """The network and the explainer tab for a step."""
+    stopTimers("story")
+    stop_all()
+    if st["net"] != net:
+        load(net)
+        netpick.value = net
+    mode.tab = tab
+    st["note"] = ""
+
+
+def reveal(order, side, view):
+    """Colour the nodes by side a few at a time, in the given order; the split's cut edges come last."""
+    show_vector()
+    cur["view"] = view
+    chunk = max(1, -(-len(order) // 10))
+    j = [0]
+
+    def step():
+        if j[0] >= len(order):
+            split_by_sign()
+            cur["view"] = view
+            return False
+        for nm in order[j[0]:j[0] + chunk]:
+            v = g.getNodeByName(nm)
+            v.color, v.grp = COLS[side[nm]], side[nm]
+        j[0] += chunk
+        return 2
+    everyPaced(step, slow=0.25, fast=0.12, ramp=2, name="story")
+
+
+def plain_view():
+    on(KARATE, "Leading eigenvector")
+    plain()
+    g.nodes.color = "190,190,190"
+    cur["view"] = "undivided"
+
+
+def vector_view():
+    on(KARATE, "Leading eigenvector")
+    show_vector()
+    cur["view"] = "eigenvector"
+
+
+def sign_view(net, view):
+    def enter():
+        on(net, "Leading eigenvector")
+        u = st["u"]
+        side = {nm: (0 if u[i] >= 0 else 1) for i, nm in enumerate(st["names"])}
+        reveal(sorted(st["names"], key=lambda nm: -abs(u[st["idx"][nm]])), side, view)
+    return enter
+
+
+def unsure_view():
+    on(KARATE, "Leading eigenvector")
+    show_vector()
+    for nm in NEAR:
+        v = g.getNodeByName(nm)                     # by name: handles go stale when a network reloads
+        v.strokecolor, v.strokewidth = "250,200,40", 4
+    v = g.getNodeByName(ODD)
+    v.strokecolor, v.strokewidth = "220,40,40", 4
+    cur["view"] = "least sure"
+
+
+def bisect_view(net, f, tab="More groups"):
+    """Replay repeated bisection from one group, a split (or a refusal) at a time."""
+    def enter():
+        on(net, tab)
+        reset_parts()
+        colour_parts()
+        cur["view"] = "1 group"
+        j = [0]
+
+        def step():
+            if j[0] >= len(f["frames"]):
+                st["parts"], st["final"] = [list(p) for p in f["parts"]], set(range(len(f["parts"])))
+                st["hist"] = list(f["hist"])
+                colour_parts()
+                cur["view"] = f"{len(f['parts'])} groups"
+                return False
+            parts, final = f["frames"][j[0]]
+            st["parts"], st["final"] = [list(p) for p in parts], set(final)
+            st["hist"] = [h for h in f["hist"] if h[0] <= len(parts)]
+            colour_parts()
+            cur["view"] = f"{len(parts)} groups"
+            j[0] += 1
+            return len(f["frames"]) - j[0] + 1
+        everyPaced(step, slow=0.7, fast=0.35, ramp=2, name="story")
+    return enter
+
+
+def simulate():
+    on(PLANTED, "Compare")
+    st["parts"], st["final"] = [list(p) for p in P["parts"]], set(range(len(P["parts"])))
+    colour_parts()
+    cur["view"] = "simulation"
+    sim_start()
+
+
+def yours():
+    on(KARATE, "Leading eigenvector")
+    show_vector()
+    cur["view"] = "your turn"
+
+
+def tbl(f):
+    ln, lq, _ = f["lou"]
+    return (f"| method | groups | Q |\n|---|---|---|\n| spectral, split by split | {len(f['parts'])} | {f['q']:.3f} |\n"
+            f"| Louvain | {ln} | {lq:.3f} |")
+
+
+story = Story(
+    Step("club", Markdown(f"""### Two groups, the best way
+The karate club has {K["n"]} members and {K["m"]} friendships, and it famously split in two. Suppose we
+want the division into two groups with the highest modularity Q. Write sᵢ = +1 for a member of one group
+and −1 for the other. Then Q = sᵀBs / 4m, where B is the **modularity matrix**, with elements
+Bᵢⱼ = Aᵢⱼ − kᵢkⱼ/2m: the number of edges between i and j, less the number expected by chance.
+
+Finding the best s means trying the ways of dividing {K["n"]} nodes, and there are 2³³ of them, more than
+eight billion. No one tries them all."""), onEnter=plain_view),
+    Step("relax", Markdown(f"""### Let s be any numbers
+The trick is to relax the problem. Instead of requiring every sᵢ to be ±1, allow any real numbers, keeping
+only the length of s fixed. The relaxed problem is easy: sᵀBs is largest when s is the eigenvector of B
+with the largest eigenvalue. For the karate club that eigenvalue is β₁ = {K["beta"]:.2f}.
+
+On the left each member is coloured by their entry uᵢ in that eigenvector, orange for positive and blue
+for negative, and sized by how far the entry is from zero. The chart lists the entries in order."""),
+         Chart(vector_chart), onEnter=vector_view),
+    Step("signs", Markdown(f"""### Round to the nearest split
+The eigenvector is not a division, but its signs are. Put the positive entries in one group and the
+negative ones in the other, as on the left, where the members with the largest entries are coloured first.
+The groups have {K["pos"]} and {K["n"] - K["pos"]} members and are cut by {K["cut1"]} friendships
+(dashed), with Q = {K["q1"]:.3f}.
+
+That is higher than the club's own split, which cuts {K["cuttrue"]} friendships and has Q = {K["qtrue"]:.3f},
+and {K["agree1"]} of the {K["n"]} members are put on the side they actually joined. One eigenvector, found in
+a fraction of a second, nearly reproduces what happened."""), onEnter=sign_view(KARATE, "split by signs")),
+    Step("unsure", Markdown(f"""### The members in between
+The size of an entry says how firmly a member belongs to their side. The five entries nearest zero, ringed
+in yellow, belong to members {", ".join(lab(nm) for nm in NEAR[:4])} and {lab(NEAR[4])}: these are the
+members the split is least sure about.
+
+The one member placed on the wrong side, ringed in red, is among them: member {lab(ODD)}, with
+uᵢ = {f"{ODD_U:.3f}".replace("-", "−")}. Of their {ODD_K} friends, {ODD_K - ODD_OTHER} are on the side the eigenvector
+chose, so on the numbers it is right to put them there. The member had other reasons for joining the other side."""), onEnter=unsure_view),
+    Step("three", Markdown(f"""### Three groups, one split
+A second network has {P["n"]} nodes in three planted groups of 15, with most edges inside the groups.
+One eigenvector can only make two groups, and splitting by its signs gives groups of {P["pos"]} and
+{P["n"] - P["pos"]}: one planted group on its own, the other two still together, with Q = {P["q1"]:.3f}.
+
+No two-way split can match the planted groups. A vector of ±1's has length √n, and none can beat the
+eigenvector, so Q for any two groups is at most nβ₁/4m = {P["ceil"]:.3f} here, below the
+{P["qtrue"]:.3f} of the three planted groups."""), onEnter=sign_view(PLANTED, "split by signs")),
+    Step("again", Markdown(f"""### Split again
+To get more groups, split each group again. The change in Q from splitting a group g is another quadratic
+form, in a matrix B⁽ᵍ⁾ made from the rows and columns of B for g's members, with each row's sum taken off
+its diagonal element. Its leading eigenvector gives the best split of g, and if that split does not raise
+Q the group is left alone.
+
+On the left the method splits {P["n"]} nodes into 15 and 30, then the 30 into 15 and 15, raising Q to
+{P["q"]:.3f}. None of the three groups of 15 can be split with a gain, so the method stops there,
+having found the planted groups exactly."""), Chart(splits_chart), onEnter=bisect_view(PLANTED, P)),
+    Step("final", Markdown(f"""### Each split is final
+Back on the karate club, the same procedure makes {len(K["parts"])} groups, of
+{", ".join(str(len(p)) for p in sorted(K["parts"], key=len, reverse=True)[:-1])} and
+{len(sorted(K["parts"], key=len)[0])}, with Q = {K["q"]:.3f}. The splits raise Q by
+{", ".join(f"{x:.3f}" for x in K_GAINS[:-1])} and {K_GAINS[-1]:.3f}, the second being almost nothing.
+
+Louvain, which moves single nodes and merges groups, finds {K["lou"][0]} groups with
+Q = {K["lou"][1]:.3f}. The difference is that repeated bisection never revisits a split: a member put on
+the wrong side early stays there. A common remedy, left out here, is to tidy each split afterwards by
+moving single nodes.
+
+{tbl(K)}"""), onEnter=bisect_view(KARATE, K, "Compare")),
+    Step("dolphins", Markdown(f"""### A network with no answer key
+The {D["n"]} bottlenose dolphins of Doubtful Sound, New Zealand, have no recorded groups to check
+against. Spectral bisection splits them into {len(D["parts"])} groups with Q = {D["q"]:.3f}, and
+Louvain into {D["lou"][0]} groups with Q = {D["lou"][1]:.3f}. Again Louvain is a little higher, and again the
+spectral method gets most of the way with just {len(D["frames"])} eigenvectors, one for each group it
+tries to split.
+
+{tbl(D)}"""), onEnter=bisect_view(DOLPHINS, D, "Compare")),
+    Step("harder", Markdown(f"""### When the groups fade
+How well do the two methods find groups that are really there? The chart plants three groups of 20 nodes,
+each with 8 neighbours on average, and moves neighbours out of the groups until a node has as many outside
+its own group as in it, and then more. It plots how well each method recovers the groups (NMI 1 is
+perfect, 0 no better than guessing), averaged over three networks at each point.
+
+Louvain finds the groups perfectly until the difference falls to {LOU_FIRST:g} neighbours, the spectral
+method only until {SP_FIRST:g}. From a difference of {TOGETHER:g} down they do about equally well, and by
+{HALF_SP:g} both are down to about half. With as many neighbours outside as in, the NMIs are only
+{AT0[0]:.2f} and {AT0[1]:.2f}: the methods are mostly finding groups that chance put there. The graph on the
+left still shows the 45-node planted network."""), Chart(sim_chart), onEnter=simulate),
+    Step("yours", Markdown("""### Your turn
+Pick a network, split it by the signs of its eigenvector, or split it again and again. The full explainer,
+[Spectral modularity maximization](?app=explainers/networks/ch14-spectral-modularity/manifest.json),
+also compares the methods on any of the networks and runs the simulation step by step."""),
+         netpick,
+         Row(Button("Split by the signs", onClick=lambda: split_by_sign()),
+             Button("Show the vector", onClick=lambda: show_vector())),
+         Row(Button("Split again", onClick=lambda: (setattr(mode, "tab", "More groups"), play_splits())),
+             Button("All splits", onClick=lambda: (setattr(mode, "tab", "More groups"), all_splits())),
+             Button("Start over", onClick=lambda: start_over())),
+         Markdown(splits_text), Chart(splits_chart), onEnter=yours),
+)
+
+plain_view()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges · β₁ = {st['beta']:.2f} · {cur['view']}"))

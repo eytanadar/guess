@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Fitting a block model, as a story",
+  "description": "Scroll through community detection by statistical inference: a network made by a stochastic block model, the likelihood of a division, a climb that gets stuck, a fit that finds the planted groups, and why the karate club needs the degree-corrected model.",
+  "console": "toggle",
+  "script": ["../ch14-sbm-inference/main.gy", "story.gy"]
+}

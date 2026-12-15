@@ -1,0 +1,211 @@
+# Price's model of citations, told as a scrolling story. Runs after ../ch13-price-model/main.gy (the
+# manifest lists both), reusing its network, add_paper(), look(), the simulations and the charts, and
+# replaces its tabs with a Story. The growth steps reveal or hide papers a few at a time until the
+# step's paper; the later steps show the finished network, a 20,000-paper simulation, a sweep over a
+# and the real citations, each worked out once here so the text can quote them.
+
+C0, A0, SEED0 = st.c, st.a, st.seed
+N = len(st.final)
+END = N - 1
+
+
+def indeg_at(k):
+    """Each paper's citations once paper k has arrived."""
+    d = [0] * N
+    for x in st.cites[1:k + 1]:
+        for t in x:
+            d[t] += 1
+    return d
+
+
+def set_k(k):
+    """Show papers 0..k, with no paper highlighted."""
+    st.k = k
+    st.indeg = indeg_at(k)
+    st.series = {i: [(0, 0)] + [p for p in series_of(i)[1:-1] if p[0] <= k] + [(k, st.indeg[i])] for i in st.top}
+    revealUpTo(k)
+    look()
+
+
+def ensure():
+    """The network the story is about: c = 3, a = 1, the first seed (the reader may have changed them)."""
+    if (st.c, st.a, st.seed) != (C0, A0, SEED0):
+        st.seed = SEED0
+        cslider.value, aslider.value = C0, A0
+        build()
+
+
+def glide(to):
+    """Reveal papers a few at a time until paper `to`, ending on an arrival so the newest paper and its
+    citations are highlighted; going back hides them in a few moves."""
+    stop_timers()
+    if st.k == to:
+        return
+    chunk = max(1, abs(to - st.k) // 20)
+
+    def step():
+        if st.k < to:
+            for _ in range(min(chunk, to - st.k)):
+                add_paper()
+        else:
+            set_k(max(to - 1, st.k - chunk, 0))
+            if st.k < to:
+                add_paper()
+        return False if st.k == to else (abs(to - st.k) + chunk - 1) // chunk
+    st.timer = everyPaced(step, slow=0.5, fast=0.08, ramp=2)
+
+
+def at(k=END, m="Grow it", then=None):
+    def enter():
+        global mode
+        ensure()
+        if m == "Grow it":
+            mode = m
+            glide(k)
+        else:
+            switch(m)
+        sim.update(indeg=[], n=0)
+        sweep.update(rows=[], todo=[])
+        if then:
+            then()
+    return enter
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+def choice(k):
+    """(papers so far, uncited, the leader, its share of the next choice, an uncited paper's share)."""
+    d = indeg_at(k)[:k + 1]
+    total = sum(d) + A0 * (k + 1)
+    lead = max(range(k + 1), key=lambda i: d[i])
+    return k + 1, sum(1 for x in d if x == 0), lead, d[lead], (d[lead] + A0) / total, A0 / total, sum(d)
+
+
+BIG = price_indegrees(20000, C0, A0, random.Random(SEED0 + 100))     # what simulate_big grows
+SWEEP = [(a,) + fit_shifted(price_indegrees(8000, C0, a, random.Random(7)), a) for a in A_VALUES]
+load_real()
+
+K1, K2, K3 = 20, 60, 120
+P1, U1, L1, D1, S1, _u1, M1 = choice(K1)
+P2, U2, L2, D2, S2, US2, M2 = choice(K2)
+P3, U3, L3, D3, S3, US3, M3 = choice(K3)
+UNCITED_SHARE = U3 * US3                       # the chance the next citation goes to some uncited paper
+LEADERS = list(st.top)
+LEAD_C = [st.final[i] for i in LEADERS]
+OLDEST = max(LEADERS)                          # every leader is among the first OLDEST + 1 papers
+NEVER = sum(1 for v in st.final if v == 0)
+EARLY = sum(indeg_at(K2)[i] for i in LEADERS)
+ALPHA = alpha_theory(C0, A0)
+FIT = fit_shifted(st.final, A0)
+BIG_FIT = fit_shifted(BIG, A0)
+BIG_PLAIN = fitPowerLaw(BIG)["alpha"]
+BIG_NEVER = sum(1 for v in BIG if v == 0) / len(BIG)
+NEVER_THEORY = 1 - exact_ccdf(1, C0, A0)       # P(K = 0) from the exact formula
+GAPS = [2 + a / C0 - al for a, al, _s, _k in SWEEP]
+RN, RM = real["n"], real["m"]
+RC = RM / RN
+RFIT = fitPowerLaw(real["indeg"])
+RPRICE = fit_shifted(real["price"], 1.0)
+RZERO = sum(1 for x in real["indeg"] if x == 0)
+RTOP = sum(1 for x in real["indeg"] if x >= RFIT["kmin"])
+A_FOR_3 = RC * (RFIT["alpha"] - 2)             # the a that makes 2 + a/c equal the measured exponent
+
+
+def names(ps):
+    return ", ".join(f"{p}" for p in ps[:-1]) + f" and {ps[-1]}"
+
+
+sweep_rows = "\n".join(f"| {a:g} | {2 + a / C0:.2f} | {al:.2f} ± {sg:.2f} |" for a, al, sg, _k in SWEEP)
+
+story = Story(
+    Step("papers", Markdown(f"""### Papers citing papers
+In 1965 Derek de Solla Price noticed that the numbers of citations papers receive follow a power law,
+and a decade later he proposed a reason. Here papers arrive one at a time, oldest in red and newest in
+blue. Each new paper cites c = {C0:g} earlier ones, or all of them while there are fewer than that, and
+the arrows run from the citing paper to the cited one. A paper's size shows how often it has been cited.
+
+So far {P1} papers have arrived, making {M1} citations between them. Already they are shared out very
+unevenly: paper {L1} has {D1} of them, while {U1} of the {P1} papers have none."""), onEnter=at(K1)),
+    Step("advantage", Markdown(f"""### Cumulative advantage
+Price's rule is that a new paper cites an earlier one with probability proportional to the number of
+citations it already has, plus a constant a, here a = {A0:g}. He called this cumulative advantage. It is
+the same rich-get-richer idea as in the Barabási–Albert model, but for a directed network, in which only
+the citations a paper receives count.
+
+With {P2} papers in place, the most cited, paper {L2}, has {D2} citations, and it gets
+{100 * S2:.1f}% of each choice the next paper makes. A paper that has never been cited gets
+{100 * US2:.2f}%, which is {S2 / US2:.0f} times less."""), onEnter=at(K2)),
+    Step("head start", Markdown(f"""### A head start
+Why add a? Every paper starts out uncited, and without a an uncited paper would have no chance of being
+cited, so a new paper would never get its first citation. The constant a gives each new paper a small
+chance. With {P3} papers here, {U3} are still uncited, and between them they get
+{100 * UNCITED_SHARE:.0f}% of the next paper's choices.
+
+The model is also easy to simulate. Choosing a citation at random from all those made so far finds a
+paper in proportion to its citations, so with probability c/(c + a) = {C0 / (C0 + A0):.2f} a new paper
+copies a random earlier citation, and otherwise it picks an earlier paper uniformly."""), onEnter=at(K3)),
+    Step("leaders", Markdown(f"""### The first papers win
+Here are all {N} papers. The five most cited are papers {names(LEADERS)}, with {names(LEAD_C)}
+citations, and all five are among the first {OLDEST + 1} to arrive. Meanwhile {NEVER} of the {N} papers
+have never been cited.
+
+The chart follows those five as the papers arrive. By the time paper {K2} arrived they already had
+{EARLY} of the {M2} citations made so far, and each citation they gained made the next more likely.
+In Price's model nothing but age tells one paper from another, so the oldest papers do best, which is
+called the first-mover advantage."""), Chart(growth_chart),
+         onEnter=at(END)),
+    Step("distribution", Markdown(f"""### A power law
+Price showed that his model gives a power-law distribution of citations, with the fraction of papers
+having k citations falling as k^(−α) for large k, where α = 2 + a/c. Here that is
+2 + {A0:g}/{C0:g} = {ALPHA:.2f}. The exact distribution is known too: the fraction of papers with k or more
+citations is B(k + a, 1 + a/c) / B(a, 1 + a/c), where B is Euler's beta function, and it is the dashed
+line on the chart.
+
+Fitting a power law to our {N} papers gives α = {FIT[0]:.2f} ± {FIT[1]:.2f}. A network this small gives
+only a rough estimate."""), Chart(dist_chart), onEnter=at(m="Distribution")),
+    Step("bigger", Markdown(f"""### Twenty thousand papers
+With {len(BIG):,} papers, simulated off screen in the same way, the points follow the exact line
+closely, apart from some scatter far out in the tail, and the fit gives α = {BIG_FIT[0]:.2f} ± {BIG_FIT[1]:.2f}, against {ALPHA:.2f} from theory. The most cited paper
+now has {max(BIG):,} citations.
+
+The formula gets the uncited papers right too. It says {100 * NEVER_THEORY:.0f}% of papers are never
+cited, and in the simulation {100 * BIG_NEVER:.0f}% are. One detail matters for the fit: the distribution
+is a power law in k + a rather than in k, so the fits here use k + a. Fitted in k alone, the same
+papers give α = {BIG_PLAIN:.2f}."""), Chart(dist_chart),
+         onEnter=at(m="Distribution", then=lambda: sim.update(indeg=list(BIG), n=len(BIG)))),
+    Step("vary a", Markdown(f"""### Changing a
+The constant a sets how much a paper is worth before anyone cites it. When a is small, citations go
+almost entirely to papers that already have them and α approaches 2, the heaviest tail possible. When a
+is large, choices are closer to uniform and the tail is thinner. Here are networks of 8,000 papers,
+each with c = {C0:g}:
+
+| a | 2 + a/c | measured α |
+|---|---|---|
+{sweep_rows}
+
+The measured values fall a little short of theory at every a, by most when a = {SWEEP[-1][0]:g}, where
+the tail is thinnest and 8,000 papers reach least far into it."""), Chart(sweep_chart),
+         onEnter=at(m="Vary a", then=lambda: sweep.update(rows=list(SWEEP), todo=[]))),
+    Step("real", Markdown(f"""### Real citations
+Here are {RN:,} papers on graph drawing and network visualisation, with {RM:,} citations among them, or
+{RC:.1f} per paper, and {RZERO} papers never cited from within the set. The {RTOP} papers with
+{RFIT["kmin"]} or more citations fit a power law with α = {RFIT["alpha"]:.1f} ± {RFIT["sigma"]:.1f}, close
+to the value of about 3 that Price measured for whole citation databases.
+
+A Price network of the same size, with a = 1, gives α = {RPRICE[0]:.2f}, a heavier tail than the real
+one. To match α = {RFIT["alpha"]:.1f}, a would have to be about {A_FOR_3:.0f}, as if every paper started
+with that many citations. Treat the comparison with care, though: citations from outside the set are
+missing, and real authors favour recent papers, which pure cumulative advantage ignores."""),
+         Chart(real_chart), onEnter=at(m="Real citations")),
+    Step("yours", Markdown("""### Your turn
+The sliders set c and a, and the buttons grow the network paper by paper, show it all at once, start
+again or draw a new one. The full explainer,
+[Price's model of citations](?app=explainers/networks/ch13-price-model/manifest.json), also runs the
+simulations for any c and a you choose."""),
+         Row(cslider, aslider), Row(grow_btn, Button("All papers at once", onClick=lambda: all_papers()),
+                                    Button("Start again", onClick=lambda: restart()),
+                                    Button("New network", onClick=lambda: new_seed())),
+         Markdown(grow_text), Chart(growth_chart), onEnter=at(0)),
+)
+
+set_k(0)
+ui.layout(right=story, sizes={"right": 440})

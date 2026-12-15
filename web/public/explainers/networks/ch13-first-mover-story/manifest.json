@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The first-mover advantage, as a story",
+  "description": "Scroll through a network grown by preferential attachment and watch the oldest nodes become its hubs: how early the race is settled, the square-root law, the part luck plays, and real citations.",
+  "console": "toggle",
+  "script": ["../ch13-first-mover/main.gy", "story.gy"]
+}

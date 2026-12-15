@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "PageRank, hubs and authorities, as a story",
+  "description": "Scroll through a small invented web as a random surfer wanders it, see why the time it spends on each page is that page's PageRank, what the damping factor does, and how hubs and authorities rank the same pages differently.",
+  "console": "toggle",
+  "script": ["../ch07-pagerank-hits/main.gy", "story.gy"]
+}

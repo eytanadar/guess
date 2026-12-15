@@ -1,0 +1,240 @@
+# The first-mover advantage, told as a scrolling story. Runs after ../ch13-first-mover/main.gy (the
+# manifest lists both), reusing its network, revealUpTo replay, follow(), the simulation and the charts,
+# and replaces its tabs with a Story. Growth steps replay the network a few steps at a time to the
+# step's size; the "follow" steps replay it from the followed node's arrival, flashing its new links.
+
+END = steps()
+NAMES = {"Real citations": "papers"}
+
+
+def enter_mode(m):
+    """Switch tab only when needed: switch() jumps to the full network, and glides start from where we are."""
+    if mode != m or graphNames()[0] != NAMES.get(m, "model"):
+        k0 = st.k
+        switch(m)
+        if m != "Real citations":
+            st.k = k0
+            revealUpTo(k0)
+            look()
+
+
+def glide(to):
+    """Replay the growth (or undo it) a few steps at a time until step `to`; new links flash as they arrive."""
+    stop_timers()
+    stopTimers("story")
+    if st.k == to:
+        look()
+        return
+    chunk = max(1, -(-abs(to - st.k) // 20))           # at most about 20 moves
+
+    def step():
+        if st.k < to:
+            for _ in range(min(chunk, to - st.k)):
+                replay_one()
+        else:
+            st.k = max(to, st.k - chunk)
+            revealUpTo(st.k)
+            look()
+        return False if st.k == to else -(-abs(to - st.k) // chunk)
+    everyPaced(step, slow=0.4, fast=0.08, ramp=2, name="story")
+
+
+def at(m="Oldest win", k=END, node=None, then=None):
+    def enter():
+        stopTimers("story")                             # a glide still running must not touch the papers graph
+        enter_mode(m)
+        st.sim = None
+        if node is not None:
+            st.follow = node
+            st.k = min(st.k, max(0, st.born[node] - 1))   # replay from just before the node arrives
+            revealUpTo(st.k)
+            look()
+        if m != "Real citations":
+            glide(k)
+        if then:
+            then()
+    return enter
+
+
+# ---- each step's numbers, for its own state ------------------------------------------------------------
+def top5(deg):
+    return sorted(range(N), key=lambda i: -deg[i])[:5]
+
+
+def mean(v):
+    return sum(v) / len(v)
+
+
+def deg_when(i, t):
+    """Node i's degree once there are t nodes."""
+    return degrees_at(t - M - 1)[i]
+
+
+DEG = degrees_at(END)
+TOP = top5(DEG)
+EARLY10, LATE_HALF = mean(DEG[:N // 10]), mean(DEG[N // 2:])
+RHO = spearman(list(range(N)), DEG)
+LINKS = len(st.edges)
+
+T30 = 30
+K30 = T30 - M - 1
+D30 = degrees_at(K30)
+TOP30 = top5(D30)
+
+FIRST = [(t, deg_when(0, t)) for t in (12, 48, 192)]
+LUCKY = 1                                           # arrived with node 0 and node 2, in the first clique
+EXPECT0 = M * math.sqrt(N / arrival_of(0))
+
+LATE = 200
+LATE_K = DEG[LATE]
+LATE_EXPECT = M * math.sqrt(N / arrival_of(LATE))
+NEVER = sum(1 for i in range(N // 2, N) if DEG[i] == M)   # second-half nodes never chosen by a newcomer
+
+pairs = N * (N - 1) // 2
+BEATS = sum(1 for i in range(N) for j in range(i + 1, N) if DEG[j] > DEG[i]) / pairs
+TIES = sum(1 for i in range(N) for j in range(i + 1, N) if DEG[j] == DEG[i]) / pairs
+
+
+def top_of(seed):
+    _b, edges = grow(N, M, seed)
+    d = [0] * N
+    for x, y, _s in edges:
+        d[x] += 1
+        d[y] += 1
+    return max(range(N), key=lambda i: d[i])
+
+
+TOPS = [top_of(1000 + s) for s in range(100)]
+IN_CLIQUE = sum(1 for i in TOPS if i <= M)
+LATEST_TOP = max(TOPS)
+
+st.sim = {"runs": 0, "sums": {}, "counts": {}}       # the explainer's simulation, run once now for the text
+while sim_step():
+    pass
+SIM = st.sim
+st.sim = None
+BINS = [(2 ** ((q + 0.5) / 2), SIM["sums"][q] / SIM["counts"][q]) for q in sorted(SIM["sums"])]
+RATIO = [(t, d / (M * math.sqrt(SIM_N / t))) for t, d in BINS]
+EARLY_OVER = max(r for t, r in RATIO if t < 10)       # the first few nodes beat the formula
+LATER_OFF = max(abs(r - 1) for t, r in RATIO if t >= 13)
+
+open_papers()                                       # the citation network, loaded once for its numbers
+P_N = len(g.nodes)
+P_RHO = spearman([nd.year for nd in g.nodes if nd.year], [nd.indegree for nd in g.nodes if nd.year])
+P_BY = papers_by_year()
+P_OLD = mean([c for y in P_BY if y < 1995 for c in P_BY[y]])
+P_NEW = mean([c for y in P_BY if y >= 2015 for c in P_BY[y]])
+P_TOP = max(g.nodes, key=lambda nd: nd.indegree)
+P_TOP_YEAR, P_TOP_K = P_TOP.year, P_TOP.indegree
+use("model")
+center()
+
+
+def show_sim():
+    st.sim = SIM
+
+
+def ranked(ids, deg):
+    return ", ".join(f"#{i + 1} ({deg[i]})" for i in ids[:-1]) + f" and #{ids[-1] + 1} ({deg[ids[-1]]})"
+
+
+def status():
+    if graphNames()[0] == "papers":
+        return f"papers: {len(g.nodes)} papers, coloured by year"
+    s = f"model: {nodes_at(st.k)} of {N} nodes"
+    if mode == "Follow a node" and st.follow is not None:
+        s += f" · following #{st.follow + 1}, k = {degrees_at(st.k)[st.follow]}"
+    return s
+
+
+story = Story(
+    Step("grown", Markdown(f"""### Arriving first
+Here is a network of {N} nodes grown by preferential attachment. It started with {M + 1} nodes joined
+to one another, and then nodes arrived one at a time, each linking to {M} existing nodes chosen with
+probability proportional to their degree. Colour shows when a node arrived, deep orange first and pale
+blue last, and size shows its degree at the end. There are {LINKS} links.
+
+The five biggest hubs, labelled, are {ranked(TOP, DEG)} in order of size, numbered by arrival, and all
+five were among the first {max(TOP) + 1} nodes to arrive. The first tenth of the nodes have
+{EARLY10:.1f} links on average and the last half {LATE_HALF:.1f}. In this model nothing distinguishes
+one node from another except when it arrived, and arriving early is what counts."""),
+         onEnter=at(k=END)),
+    Step("thirty", Markdown(f"""### Settled early
+Run the growth back to the moment there were only {T30} nodes. The leaders then were
+{ranked(TOP30, D30)}, the same five nodes that lead at the end, in nearly the same order.
+
+So the race was mostly decided while the network was a tenth of its final size. The reason is that
+the rate at which a node gains links is proportional to the links it already has. A node with {D30[TOP30[0]]}
+links is {D30[TOP30[0]] / M:g} times as likely to be chosen by the next newcomer as one that has just
+arrived with {M}, and each link it wins raises its chances again."""), onEnter=at(k=K30)),
+    Step("first", Markdown(f"""### The square-root law
+Follow the very first node (yellow) as the network grows. Its new links flash orange. It had
+{FIRST[0][1]} links when there were {FIRST[0][0]} nodes, {FIRST[1][1]} at {FIRST[1][0]} and
+{FIRST[2][1]} at {FIRST[2][0]}. Each time the network grew fourfold, its degree roughly doubled.
+
+That is the square-root growth the theory predicts. A node that arrived when there were tᵢ nodes has on average m√(t/tᵢ) links once
+there are t. For this node tᵢ = {arrival_of(0)}, so at the end it should have about {EXPECT0:.0f}, and
+it has {DEG[0]}. The dashed line on the chart is the formula."""), Chart(follow_chart),
+         onEnter=at("Follow a node", node=0)),
+    Step("luck", Markdown(f"""### Luck early on
+Node #{LUCKY + 1} arrived at exactly the same moment as the first node, in the starting group of
+{M + 1}, so the formula expects the same {EXPECT0:.0f} links for it. It ends with {DEG[LUCKY]}.
+
+The difference was made by chance in the first few steps. When there were {T30} nodes, node
+#{LUCKY + 1} already had {D30[LUCKY]} links to the first node's {D30[0]}, and from then on each of
+them grew roughly as the square root of time, keeping the ratio between them. Preferential attachment
+does not erase early luck, it multiplies it. The formula describes an average over many networks,
+and in any one network the early nodes are spread widely about it."""), Chart(follow_chart),
+         onEnter=at("Follow a node", node=LUCKY)),
+    Step("late", Markdown(f"""### Arriving late
+Node #{LATE + 1} arrived when there were {arrival_of(LATE)} nodes. Watch it join, with its own {M}
+links, and then wait. By the end it has {LATE_K}, and the formula gives {LATE_EXPECT:.1f}.
+
+A latecomer starts the race with {M} links against the first node's {deg_when(0, arrival_of(LATE))}, and
+newcomers choose in proportion to degree, so it is rarely chosen. Of the {N - N // 2} nodes in the
+second half, {NEVER} were never chosen by anyone and still have only the {M} links they arrived
+with."""), Chart(follow_chart), onEnter=at("Follow a node", node=LATE)),
+    Step("odds", Markdown(f"""### How often the order is overturned
+The chart plots every node's degree against its arrival on logarithmic scales, with the formula
+m√(n/tᵢ) dashed, a straight line of slope −½. The rank correlation between arrival and
+degree is {RHO:+.2f}.
+
+Take any two nodes. The later one ends with more links than the earlier one in only {100 * BEATS:.0f}% of
+pairs, and the two tie in {100 * TIES:.0f}%, mostly late pairs that both still have {M}. Which early node
+becomes the biggest hub is a matter of chance, though. In 100 more networks grown the same way, the
+biggest hub was one of the {M + 1} starting nodes in {IN_CLIQUE} and was never later than node
+#{LATEST_TOP + 1}."""), Chart(oldest_chart), onEnter=at(k=END)),
+    Step("average", Markdown(f"""### Averaged over many networks
+Averaging smooths out the luck. The chart shows the mean degree, by arrival time, of the nodes in
+{SIM_RUNS} networks of {SIM_N:,} nodes each, grown off screen, against m√(n/tᵢ).
+
+From about the 13th node on, the points lie within {100 * LATER_OFF:.0f}% of the line: the degree falls by
+a factor of √2 each time the arrival time doubles. Only the first few nodes do better than the
+formula, by up to {100 * (EARLY_OVER - 1):.0f}%, because the formula treats growth as smooth and the
+earliest steps are anything but."""), Chart(sim_chart),
+         onEnter=at(k=END, then=show_sim)),
+    Step("real", Markdown(f"""### Real citations
+Citation networks grow in a similar way, with new papers citing old ones. Here are {P_N:,} papers on
+graph drawing and network visualisation, coloured by year, orange early and blue late, and sized by the
+number of papers in the set that cite them.
+
+The pattern is the model's. Papers published before 1995 are cited {P_OLD:.1f} times each on average by the
+others, and papers from 2015 on {P_NEW:.1f} times, and the most cited of all, with {P_TOP_K}, is a
+paper from {P_TOP_YEAR}. The rank correlation between year and citations is {P_RHO:+.2f}. Part of this is
+simply time, since a paper can be cited only by later ones. Newman (2009) told the two effects apart by
+comparing papers with others published at the same time, and the first in a field still came out
+ahead."""), Chart(papers_chart), onEnter=at("Real citations")),
+    Step("yours", Markdown("""### Your turn
+Click any node to follow it, or pick an early or a late one, then replay the growth. The full
+explainer, [The first-mover advantage](?app=explainers/networks/ch13-first-mover/manifest.json), also
+runs the simulation and lets you click through the real papers."""),
+         Row(Button("An early node", onClick=lambda: early()), Button("A late node", onClick=lambda: late()),
+             replay_btn),
+         Markdown(follow_text), Chart(follow_chart), onEnter=at("Follow a node", node=120)),
+)
+
+st.k = END
+revealUpTo(END)
+look()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

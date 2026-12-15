@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Spectral modularity, as a story",
+  "description": "Scroll through how one eigenvector of the modularity matrix splits the karate club almost exactly, how repeated splits find more groups, and where the method falls short of Louvain.",
+  "console": "toggle",
+  "script": ["../ch14-spectral-modularity/main.gy", "story.gy"]
+}

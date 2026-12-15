@@ -1,0 +1,210 @@
+# PageRank, hubs and authorities, told as a scrolling story. Runs after ../ch07-pagerank-hits/main.gy
+# (the manifest lists both), reusing its invented web, the random surfer, pagerank_of(), show_pr(),
+# show_hits() and charts, and replaces its panel with a Story. Each Step's onEnter sets the damping
+# factor, the view and the surfer from scratch; the surfer is seeded, so it takes the same walk every time.
+
+FARM = ("farm", "spam1", "spam2", "spam3")
+WALK = 40                                          # the surfer's first steps, played on screen
+LONG = 2000                                        # the long run, done at once
+
+
+def nm(v):
+    return v.replace("_", " ")
+
+
+def pr(alpha):
+    x = pagerank_of(alpha)
+    return {v: float(x[IX[v]]) for v in PAGES}
+
+
+def place(vals, v):
+    """v's place in vals, counting ties as the same place (1 is the highest)."""
+    return 1 + sum(1 for w in PAGES if vals[w] > vals[v] + 1e-9)
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def walk(k):
+    """The surfer after k seeded steps at α = 0.85 (the numbers a step quotes); leaves it reset."""
+    damp.value = 85
+    surf_reset()
+    for _ in range(k):
+        surf_move()
+    out = dict(at=surf.at, jumps=surf.jumps, visits=dict(surf.visits))
+    surf_reset()
+    return out
+
+
+def quiet():
+    """Stop whatever a step left running: a glide, the surfer, and the α sweep."""
+    stopTimers("story")
+    if surf.timer is not None:
+        surf_play()
+    prs.sweep = None
+    clearDrawings()
+
+
+def surfer(k, then=None):
+    """A step's onEnter: start the surfer again at α = 0.85 and play its first k steps, or (k = LONG)
+    take them all at once."""
+    def enter():
+        quiet()
+        view.tab = "Random surfer"
+        damp.value = 85
+        surf_reset()
+        if k >= LONG:
+            surf_many(k)
+        elif k:
+            everyPaced(lambda: surf_step() and k - surf.steps, steps=k, slow=0.7, fast=0.12, ramp=3, name="story")
+        if then:
+            then()
+    return enter
+
+
+def rank(alpha, then=None):
+    """A step's onEnter: show PageRank, gliding α 5% at a time from wherever the slider is."""
+    def enter():
+        quiet()
+        view.tab = "PageRank"
+        a = int(round(alpha * 100))
+
+        def tick():
+            d = a - damp.value
+            if d:
+                damp.value += 5 if d > 0 else -5
+            show_pr()
+            return abs(a - damp.value) // 5 or False
+        show_pr()
+        if damp.value != a:
+            everyPaced(tick, slow=0.5, fast=0.15, ramp=2, name="story")
+        if then:
+            then()
+    return enter
+
+
+def hits(which):
+    def enter():
+        quiet()
+        view.tab = "Hubs and authorities"
+        damp.value = 85
+        show_hits(which)
+    return enter
+
+
+# ---- each step's numbers ---------------------------------------------------------------------------
+DANGLING = [v for v in PAGES if not OUTL[v]]
+NOBODY = [v for v in PAGES if INDEG[v] == 0]
+W = walk(WALK)
+W_TOP = sorted(PAGES, key=lambda v: -W["visits"][v])[:3]
+L = walk(LONG)
+PR85 = pr(0.85)
+GAP = max(abs(L["visits"][v] / LONG - PR85[v]) for v in PAGES)
+L_TOP = sorted(PAGES, key=lambda v: -L["visits"][v])[:3]
+BY_PR = sorted(PAGES, key=lambda v: -PR85[v])
+FLOOR = min(PR85.values())
+FARM_AT = {a: sum(pr(a)[v] for v in FARM) for a in (0.15, 0.85, 0.95)}
+SPREAD = {a: (min(pr(a).values()), max(pr(a).values())) for a in (0.05, 0.15, 0.85, 0.95)}
+HUB, AUTH = hits_scores()
+HUBS = [PAGES[i] for i in np.argsort(-HUB)]
+AUTHS = [PAGES[i] for i in np.argsort(-AUTH)]
+surf_reset()
+
+
+story = Story(
+    Step("web", Markdown(f"""### An invented web
+Here are {NP} web pages joined by {len(LINKS)} links: a portal and a directory, a news cluster, a wiki,
+a shop, a few fan blogs, and a small link farm. The links are directed. Each is drawn wide at the page
+that links and narrow at the page linked to.
+
+Which of these pages matter most? Counting the links into each page is a start: the wiki has
+{INDEG["wiki"]} and the news page {INDEG["news"]}. But a link from an important page should count for
+more than a link from an unimportant one, and the directory, which nobody links to, links to five
+pages. The two methods in this story, PageRank and hubs and authorities, are two ways to make that
+idea precise."""), onEnter=surfer(0)),
+    Step("surfer", Markdown(f"""### A random surfer
+PageRank starts from a person browsing at random. On each step the surfer follows one of the links on
+the current page, chosen at random, with probability α = 0.85. Otherwise, with probability 0.15, they
+get bored and jump to any page at all (purple dashes). Two pages, {nm(DANGLING[0])} and
+{nm(DANGLING[1])}, have no links out, and from those the surfer always jumps.
+
+Here the surfer (yellow) starts at the portal and takes {WALK} steps, {W["jumps"]} of them jumps. A page's
+size shows the share of the walk spent there. So far that is uneven and rather arbitrary: the surfer
+visited {nm(W_TOP[0])} {W["visits"][W_TOP[0]]} times and {nm(W_TOP[1])} {W["visits"][W_TOP[1]]}, and
+ended up on {nm(W["at"])}."""), onEnter=surfer(WALK)),
+    Step("long", Markdown(f"""### The long run
+Take {LONG:,} steps instead and the shares settle down. The chart plots the share of time spent on each
+page against a number worked out for the page without any surfing at all, its PageRank. The dots lie
+close to the dashed line where the two are equal: no page is more than {GAP:.3f} away. With more
+steps they would come closer still.
+
+The pages visited most were {nm(L_TOP[0])}, {nm(L_TOP[1])} and {nm(L_TOP[2])}. PageRank is the
+fraction of time a random surfer spends on a page, in the long run."""), Chart(surf_chart),
+         onEnter=surfer(LONG)),
+    Step("rank", Markdown(f"""### Rank passed along links
+The same numbers can be had directly. Each page shares its rank equally among the pages it links to,
+and every page gets a little extra for the jumps:
+
+x_i = α Σⱼ Aᵢⱼ xⱼ / kⱼᵒᵘᵗ + (1 − α)/n,
+
+where kⱼᵒᵘᵗ is the number of links out of page j. Solving these {NP} equations together gives the sizes
+now on the left, and the orange links are those feeding the top page, the wiki, with rank
+{PR85["wiki"]:.3f}.
+
+Links in help, but they are not the whole story. Second is the farm, with {INDEG["farm"]} links
+in, and third is spam1, with just {INDEG["spam1"]}. The news page has
+{INDEG["news"]} links in and comes {ordinal(place(PR85, "news"))}. A link from a page with few links
+out passes on more rank than one from a page with many, and spam1's one link comes from the farm,
+which links to nothing else."""), Chart(pr_chart), onEnter=rank(0.85)),
+    Step("loops", Markdown(f"""### Rank caught in a loop
+The farm and spam1 link to each other, and so do the shop and its deals page. Rank that flows into a
+loop like this goes round and round, leaking out only through the jumps. That is the trick of a link
+farm: a cluster of pages that link to one another and get links from outside where they can.
+
+The four farm pages are {100 * len(FARM) / NP:.0f}% of the web, and at α = 0.85 they hold
+{FARM_AT[0.85]:.0%} of all the PageRank. The leak is the jumps, so the more often the surfer jumps,
+the less builds up. At α = 0.95 the farm would hold {FARM_AT[0.95]:.0%}, and at α = 0.15 its fair
+share, {FARM_AT[0.15]:.0%}."""), onEnter=rank(0.85)),
+    Step("damping", Markdown(f"""### The damping factor
+The chance α of following a link, rather than jumping, is called the damping factor. Here it slides
+down to 0.15, and the pages shrink towards one size. With the surfer jumping on most steps, the links
+hardly matter: every page's rank lies between {SPREAD[0.15][0]:.3f} and {SPREAD[0.15][1]:.3f}, and at
+α = 0.05 between {SPREAD[0.05][0]:.3f} and {SPREAD[0.05][1]:.3f}, close to 1/{NP} = {1 / NP:.3f}.
+
+At the other end, α = 0.95, ranks run from {SPREAD[0.95][0]:.3f} to {SPREAD[0.95][1]:.3f}, and the
+loops hold on to more and more. The chart follows the five top pages as α changes. Brin and Page used
+α = 0.85, a compromise between the two."""), Chart(pr_chart),
+         onEnter=rank(0.15, then=lambda: pr_sweep())),
+    Step("authorities", Markdown(f"""### Hubs and authorities
+Kleinberg's HITS algorithm gives each page two scores instead of one. A page is a good **authority**
+if good hubs link to it, and a good **hub** if it links to good authorities. Written out, the authority
+scores x and hub scores y satisfy x = Aᵀ y and y = A x, up to a constant, so x is the leading
+eigenvector of AᵀA.
+
+The sizes now show authority. The top authorities are {nm(AUTHS[0])}, {nm(AUTHS[1])} and
+{nm(AUTHS[2])}, the pages the portal and the directory both point to. The farm, which PageRank put
+{ordinal(place(PR85, "farm"))}, scores {AUTH[IX["farm"]]:.2f} as an authority: the pages that link to it
+are spam pages, which are poor hubs."""), Chart(hits_chart), onEnter=hits("Authorities")),
+    Step("hubs", Markdown(f"""### The best hubs
+Sized by hub score, the picture turns round. The best hubs are {nm(HUBS[0])} and {nm(HUBS[1])},
+with scores {HUB[IX[HUBS[0]]]:.2f} and {HUB[IX[HUBS[1]]]:.2f}, because each of them points to all four
+of the top authorities.
+
+PageRank thinks little of either. The portal comes {ordinal(place(PR85, "portal"))} of {NP}, and the
+directory, with no links in at all, shares last place with rank {PR85["directory"]:.3f}, the least a
+page can have. A directory is useful for the pages it points to, not for being pointed to, and that is
+what a hub score measures."""), onEnter=hits("Hubs")),
+    Step("yours", Markdown("""### Your turn
+Set α with the slider and send the surfer off a step at a time, or 2,000 steps at once, and watch the
+dots settle on the line. The full explainer,
+[PageRank, hubs and authorities](?app=explainers/networks/ch07-pagerank-hits/manifest.json), also
+has the PageRank table and the α sweep with their own controls."""),
+         damp, Row(surf_btn, Button("Step", onClick=surf_step), Button("2,000 steps at once", onClick=lambda: surf_many(2000)),
+                   Button("Reset", onClick=surf_reset)),
+         Markdown(surf_text), Chart(surf_chart), onEnter=surfer(0)),
+)
+
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{NP} pages · {len(LINKS)} links · α = {damp.value / 100:.2f} · "
+                          + (f"surfer: {surf.steps:,} steps" if view.tab == "Random surfer" else view.tab.lower())))

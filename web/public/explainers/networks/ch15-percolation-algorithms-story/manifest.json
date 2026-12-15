@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Percolation, computed fast, as a story",
+  "description": "Scroll through the Newman–Ziff algorithm: put the nodes back one at a time, merge clusters with union–find, and get the whole percolation curve in one pass.",
+  "console": "toggle",
+  "script": ["../ch15-percolation-algorithms/main.gy", "story.gy"]
+}

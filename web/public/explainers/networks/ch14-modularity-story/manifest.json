@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Dividing networks and modularity, as a story",
+  "description": "Scroll through the karate club divided in different ways, see what modularity rewards, watch a simple algorithm find the club's split, and compare community detection with cutting a network into equal halves.",
+  "console": "toggle",
+  "script": ["../ch14-modularity/main.gy", "story.gy"]
+}

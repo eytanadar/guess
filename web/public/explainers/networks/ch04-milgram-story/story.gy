@@ -1,0 +1,167 @@
+# The small-world experiment, told as a scrolling story. Runs after ../ch04-milgram/main.gy (the manifest
+# lists both), reusing its invented society, send(), draw() and charts, and replaces its panel with a Story.
+# Each step sends its own seeded round of letters (or one letter) and draws the routes that worked.
+
+import types
+
+SEED = 1                       # the round the explainer's button sends first
+ONE = (4, 4)                   # the letter followed on its own: it uses all three kinds of acquaintance
+
+
+def kind(p, q):
+    """How p knows q: a neighbour on the map, a colleague with the same job, or someone far away."""
+    if max(abs(p[0] - q[0]), abs(p[1] - q[1])) == 1:
+        return "neighbour"
+    return "colleague" if G.nodes[p]["job"] == G.nodes[q]["job"] else "far"
+
+
+def round_of(loss, seed=SEED):
+    """96 letters from the corner, dropped with chance `loss`, as experiment() sends them for this seed."""
+    r = random.Random(seed)
+    starts = [r.choice(STARTERS) for _ in range(96)]
+    return [send(s, r, loss) for s in starts], starts
+
+
+def show(results, starts, loss, labels=()):
+    """Draw a round, label the people in `labels`, and send its letters across the map."""
+    stopTimers("story")
+    lose.value = loss
+    runs[:] = [(results, starts)] if results else []
+    g.nodes.labelvisible = false
+    draw(results)
+    for p, text in labels:
+        NODE[p].label, NODE[p].labelvisible = text, true
+    clearMessages()
+    for path, ok in results:
+        if len(path) > 1:
+            sendMessage(*[NODE[p] for p in path], duration=0.3, color=None if ok else "150,60,200")
+
+
+def at(loss=None, one=False, funnel=False, then=None):
+    def enter():
+        if loss is None:
+            show([], [], 0.25)
+        elif one:
+            show([LETTER], [ONE], loss, [(ONE, "start")])
+        else:
+            res, st = round_of(loss)
+            show(res, st, loss, [(p, f"{c} letters") for p, c in TOP3] if funnel else ())
+        if then:
+            then()
+    return enter
+
+
+def summary(loss):
+    res, st = round_of(loss)
+    done = [len(p) - 1 for p, ok in res if ok]
+    return len(done), sum(done) / len(done), max(done), sum(TRUE_DIST[s] for s in st) / len(st)
+
+
+def avg_shortest():
+    return sum(TRUE_DIST[s] for s in STARTERS) / len(STARTERS)
+
+
+E = G.number_of_edges()
+KINDS = Counter(kind(p, q) for p, q in G.edges())
+LETTER = send(ONE, random.Random(0), 0)
+HOPS = [kind(p, q) for p, q in zip(LETTER[0], LETTER[0][1:])]
+ALL, ALL_MEAN, ALL_MAX, ALL_SHORT = summary(0)
+LOST, LOST_MEAN, LOST_MAX, _ = summary(0.25)
+LAST = Counter(p[-2] for p, ok in round_of(0.25)[0] if ok)
+TOP3 = LAST.most_common(3)
+LAST0 = Counter(p[-2] for p, ok in round_of(0)[0] if ok)
+HALF, HALF_MEAN, _, _ = summary(0.5)
+
+SWEEP.p, SWEEP.rows, SWEEP.timer = 0, [], types.SimpleNamespace(stop=lambda: None)
+while SWEEP.timer is not None:                 # the explainer's sweep, run once now for the text
+    sweep_one()
+ROWS = list(SWEEP.rows)
+
+
+def row(p):
+    return next(r for r in ROWS if abs(r[0] - p) < 1e-9)
+
+
+def hop_list():
+    words = {"neighbour": "a neighbour", "colleague": "a colleague", "far": "someone far away"}
+    return ", ".join(words[h] for h in HOPS[:-1]) + f" and finally {words[HOPS[-1]]}"
+
+
+def status():
+    if not runs:
+        return f"{len(g.nodes)} people · {len(g.edges)} acquaintances · no letters sent"
+    results, _ = runs[-1]
+    ok = sum(1 for _p, k in results if k)
+    return (f"{len(results)} letter{'s' if len(results) > 1 else ''} sent · {ok} arrived · "
+            f"chance of dropping {lose.value:.2f}")
+
+
+story = Story(
+    Step("society", Markdown(f"""### An invented society
+In the 1960s Stanley Milgram asked people in Nebraska to get a letter, a "passport", to a stockbroker in
+Boston. They could pass it only to someone they knew on first-name terms, who passed it on in the same way.
+The chains that were completed averaged about six steps.
+
+On the left is a society small enough to watch. {len(people)} invented people live on a map, and between
+them they have {E} acquaintances, {2 * E / len(people):.1f} each on average. Of these, {KINDS["neighbour"]} are
+neighbours on the map, {KINDS["colleague"]} are colleagues with the same job, and {KINDS["far"]} are people
+farther away. Letters start from the {len(STARTERS)} people in the blue corner, and the target is a
+stockbroker (red) near the opposite corner, with {G.degree(TARGET)} acquaintances of their own."""),
+         onEnter=at()),
+    Step("one", Markdown(f"""### One letter
+Nobody has a map of who knows whom, so each holder does the obvious thing: they pass the letter to the
+acquaintance who seems closest to the target, by place, with a bonus for being a stockbroker too.
+
+Here is one letter, from the person marked "start". It goes to {hop_list()}, and arrives after
+{len(HOPS)} steps. The shortest chain from the same person is {TRUE_DIST[ONE]} steps, but finding it would
+need knowledge that nobody holding the letter has. Only the last two steps, close to the target, go from
+neighbour to neighbour."""), onEnter=at(0, one=True)),
+    Step("all", Markdown(f"""### Ninety-six letters
+Milgram sent 96 letters from Nebraska, so here are 96, each from a person picked at random in the corner,
+and for now nobody drops one. All {ALL} arrive. The orange links are the routes they took, thicker where
+more letters passed.
+
+The chains average {ALL_MEAN:.1f} steps, and the longest takes {ALL_MAX}. The shortest possible chains
+from the same starting people average {ALL_SHORT:.1f} steps, so the letters take about twice as many steps
+as they need. Short chains exist, and people find chains that are short, but not the shortest ones."""),
+         Chart(length_chart), onEnter=at(0)),
+    Step("lost", Markdown(f"""### Lost letters
+In the real experiment most letters never arrived: people lost them, forgot or didn't bother. Here each
+holder drops the letter with chance 0.25 (lost letters travel in purple). Now {LOST} of the 96 arrive, and
+the completed chains average {LOST_MEAN:.1f} steps. Milgram's study, in 1967, had 18 of 96 letters arrive
+after 5.9 steps on average.
+
+These are the same 96 letters as before, which averaged {ALL_MEAN:.1f} steps when none was lost. The
+completed chains are shorter because every step is another chance to be dropped, so a long chain is more
+likely to break than a short one. The letters that survive are the ones that happened to need few steps,
+which makes the world look a little smaller than it is."""), Chart(length_chart), onEnter=at(0.25)),
+    Step("funnel", Markdown(f"""### Funnelling
+Look at who handed the letters to the target in the end. The stockbroker has {G.degree(TARGET)}
+acquaintances, but of the {LOST} letters that arrived, {sum(c for _p, c in TOP3)} came through just three of
+them, labelled on the left, and {TOP3[0][1]} through one person alone. With no letters dropped, all 96 came
+through {len(LAST0)} of the {G.degree(TARGET)}.
+
+This happens because everyone uses the same rule. Letters from different starting points converge on the
+few people who look closest to the target, and those people are the ones who hand it over. The 2003 email
+version of the experiment, by Dodds and colleagues, found chains of similar length but no such
+funnelling."""), onEnter=at(0.25, funnel=True)),
+    Step("sweep", Markdown(f"""### More losses, shorter chains
+The chart repeats the experiment for chances of dropping a letter from 0 to 0.5, with 288 letters at each.
+As the chance rises the share of letters that arrive falls, from {row(0)[1]:.0f}% to {row(0.5)[1]:.0f}%, and
+so does the length of the chains that complete, from {row(0)[2]:.1f} steps to {row(0.5)[2]:.1f} (the chart
+shows ten times the length, to fit both on one scale).
+
+On the left the chance is 0.5, and only {HALF} of the 96 letters get through, after {HALF_MEAN:.1f} steps on
+average. The more letters are lost, the shorter the chains that are left appear."""),
+         Chart(sweep_charts), onEnter=at(0.5)),
+    Step("yours", Markdown("""### Your turn
+The slider sets the chance that a holder drops the letter, and the button sends a new round of 96. The
+full explainer, [The small-world experiment](?app=explainers/networks/ch04-milgram/manifest.json), also
+runs the sweep for itself."""),
+         lose, Button("Send 96 letters", onClick=experiment), Markdown(stats), Chart(length_chart),
+         onEnter=at()),
+)
+
+ui.statusbar(Label(status))
+show([], [], 0.25)
+ui.layout(right=story, sizes={"right": 440})

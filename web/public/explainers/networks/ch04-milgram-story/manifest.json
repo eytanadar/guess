@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The small-world experiment, as a story",
+  "description": "Scroll through letters passed from acquaintance to acquaintance across an invented society: how long the chains are, why lost letters make them look shorter, and how they funnel into the target.",
+  "console": "toggle",
+  "script": ["../ch04-milgram/main.gy", "story.gy"]
+}

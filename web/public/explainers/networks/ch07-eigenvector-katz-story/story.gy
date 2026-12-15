@@ -1,0 +1,309 @@
+# Eigenvector and Katz centrality, told as a scrolling story. Runs after ../ch07-eigenvector-katz/main.gy
+# (the manifest lists both), reusing its karate club, directed network, power_step(), dstep(), show_katz()
+# and charts, and replaces its panel with a Story. Each Step's onEnter picks the network and sets the
+# iteration or α from scratch; the iterations are deterministic, so the text can quote them.
+
+DEG = KA.sum(axis=1)
+NK = len(KNAMES)
+EDGES_K = int(DEG.sum() / 2)
+cur = {"mode": "degree"}
+
+
+def start_vec(how):
+    x = np.ones(NK) if how == "all ones" else np.zeros(NK)
+    if how != "all ones":
+        x[KNAMES.index("k12")] = 1.0
+    return x
+
+
+def powered(how, k):
+    """The scores after k steps of x ← Ax from the given start, rescaled so the top is 1."""
+    x = start_vec(how)
+    for _ in range(k):
+        x = KA @ x
+        x = x / x.max()
+    return x / x.max()
+
+
+def rate(how, a=10, b=20):
+    """How much the largest change shrinks per round, measured between rounds a and b."""
+    ch = lambda k: float(np.abs(powered(how, k) - powered(how, k - 1)).max())
+    return (ch(b) / ch(a)) ** (1 / (b - a))
+
+
+def gap(how, k):
+    return float(np.abs(powered(how, k) - VEC).max())
+
+
+def top(vals, m=5):
+    return [KNAMES[i][1:] for i in np.argsort(-np.asarray(vals), kind="stable")[:m]]
+
+
+def place(vals, v):
+    i = KNAMES.index(v)
+    return 1 + int(sum(1 for w in vals if w > vals[i] + 1e-12))
+
+
+def nbrs(v):
+    return sorted((w[1:] for w in KG[v]), key=int)
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def quiet():
+    """Stop whatever a step left running: a glide, the power iteration, the directed iteration."""
+    stopTimers("story")
+    for t in (power.timer, dpow.timer):
+        if t is not None:
+            t.stop()
+    power.timer = dpow.timer = None
+    katzs.sweep = None
+
+
+def on_karate():
+    if len(g.nodes) != NK:
+        use("karate")
+        center()
+
+
+def on_directed():
+    if len(g.nodes) != len(DNAMES):
+        use("directed")
+        center()
+
+
+def by_degree():
+    quiet()
+    on_karate()
+    cur["mode"] = "degree"
+    reset_power("all ones")
+    plain()
+    show_sizes(KNAMES, DEG)
+
+
+def iterate(how, k, then=None):
+    """A step's onEnter: run the power iteration from `how` up to step k, from where it is if it can."""
+    def enter():
+        quiet()
+        on_karate()
+        cur["mode"] = "power"
+        if power.start != how or power.t > k:
+            reset_power(how)
+
+        def tick():
+            if power.t >= k:
+                return False
+            power_step()
+            return k - power.t or False
+        if power.t < k:
+            everyPaced(tick, slow=0.6, fast=0.12, ramp=2, name="story")
+        if then:
+            then()
+    return enter
+
+
+PAIR = ("k31", "k6")
+
+
+def two_members():
+    quiet()
+    on_karate()
+    cur["mode"] = "eigenvector"
+    reset_power("all ones")
+    plain()
+    show_sizes(KNAMES, VEC)
+    for v in PAIR:
+        nd(v).strokecolor = "200,30,30"
+    for e in g.edges:
+        if e.node1.name in PAIR or e.node2.name in PAIR:
+            e.color, e.width = "230,120,30", 3
+
+
+def run_directed(katz):
+    def enter():
+        quiet()
+        on_directed()
+        cur["mode"] = "directed"
+        dplay(katz)
+    return enter
+
+
+def katz_at(f, then=None):
+    """A step's onEnter: Katz centrality, gliding α 5% of 1/κ₁ at a time from wherever the slider is."""
+    def enter():
+        quiet()
+        on_karate()
+        cur["mode"] = "katz"
+
+        def tick():
+            d = f - frac.value
+            if d:
+                frac.value += max(-5, min(5, d))
+            show_katz()
+            return -(-abs(f - frac.value) // 5) or False
+        show_katz()
+        if frac.value != f:
+            everyPaced(tick, slow=0.5, fast=0.15, ramp=2, name="story")
+        if then:
+            then()
+    return enter
+
+
+def status():
+    m = cur["mode"]
+    if m == "power":
+        return f"karate club · power iteration, step {power.t} (start: {power.start})"
+    if m == "directed":
+        z = sum(1 for x in dpow.x if x <= 1e-12)
+        return f"directed network · {'Katz' if dpow.katz else 'x ← Ax'}, step {dpow.t} · {z} at zero"
+    if m == "katz":
+        return f"karate club · Katz, α = {frac.value}% of 1/κ₁"
+    return f"karate club · {NK} members · {EDGES_K} friendships · sized by {m}"
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+TOPD = top(DEG)
+TWO = powered("all ones", 2)
+SETTLE = 20
+TEN = gap("all ones", 10)
+ONES20 = gap("all ones", SETTLE)
+RATE = rate("all ones")
+TOP3 = top(DEG, 3)
+IN_TOP3 = [v for v in nbrs("k31") if v in TOP3]
+ONE20 = gap("one node", SETTLE)
+ONE_FIRST = [v[1:] for v in KNAMES if powered("one node", 1)[KNAMES.index(v)] > 0]
+V31, V6 = (float(VEC[KNAMES.index(v)]) for v in PAIR)
+
+
+def zeros_by_step(katz, steps=12):
+    """Which directed nodes are at zero after each step, as dstep() computes them."""
+    x, out = np.ones(len(DNAMES)), []
+    for _ in range(steps):
+        x = (DKATZ * (DA @ x) + 1.0) if katz else DA @ x
+        x = x / (x.max() or 1)
+        x[x < 1e-12] = 0.0
+        out.append([v for i, v in enumerate(DNAMES) if x[i] <= 1e-12])
+    return out, {v: float(x[i]) for i, v in enumerate(DNAMES)}
+
+
+DZ, DEIG = zeros_by_step(False)
+KZ, DKZ = zeros_by_step(True)
+FIRST_ZERO = {v: next(t + 1 for t, z in enumerate(DZ) if v in z) for v in DZ[-1]}
+
+
+def katz_rho(f):
+    vals = katz_values(f)[0]
+    return spearman(vals, DEG), spearman(vals, VEC), top(vals, 6)
+
+
+SMALL, BIG = 10, 95
+RS, RB = katz_rho(SMALL), katz_rho(BIG)
+sweep()
+SW = katzs.sweep
+katzs.sweep = None
+CROSS = next(f for (f, d), (_f, e) in zip(SW["from degree"], SW["from eigenvector"]) if e < d)
+
+
+story = Story(
+    Step("degree", Markdown(f"""### Counting friends
+These are the {NK} members of Zachary's karate club and the {EDGES_K} friendships between them, with each
+member drawn at a size given by their degree, the number of friends they have. The two leaders stand
+out, with {int(DEG[KNAMES.index("k" + TOPD[0])])} friends for member {TOPD[0]} and {int(DEG[KNAMES.index("k" + TOPD[1])])} for member {TOPD[1]}.
+
+Degree treats every friend alike. But a friend who is well connected is arguably worth more than one who
+is not, since through them you reach many others. Eigenvector centrality makes this precise: a member's
+score is proportional to the sum of their friends' scores."""), onEnter=by_degree),
+    Step("sum", Markdown(f"""### Adding up the neighbours
+That definition is circular, since every score depends on the others, but it can be solved by going
+round the circle. Give every member a score of 1, then replace each score by the sum of the scores of
+their neighbours. After one round each member's score is just their degree. After two, it is the sum of
+their friends' degrees, which rewards friends who themselves have many friends.
+
+The graph shows the scores after two rounds, rescaled so that the largest is 1. The links drawn in orange
+belong to the member who gained the most in the last round: they carried the gain. The top five are now
+{", ".join(top(TWO)[:4])} and {top(TWO)[4]}."""), onEnter=iterate("all ones", 2)),
+    Step("settle", Markdown(f"""### The power iteration
+Keep going and the scores settle down. Writing the scores as a vector x and the network as its adjacency
+matrix A, each round computes x ← Ax, and this repeated multiplication is called the power iteration. The
+vector it settles on satisfies Ax = κ₁x, where κ₁ = {KAPPA:.3f} is the largest eigenvalue of A, which is
+where the name eigenvector centrality comes from.
+
+The chart shows the largest change in any score from one round to the next, on a logarithmic scale. It
+falls along a nearly straight line, each change being about {RATE:.2f} of the one before, a rate set by
+the other eigenvalues of A. By round 10 no score is more than {TEN:.3f} from its final value, and after
+{SETTLE} rounds none is more than {ONES20:.4f} away, so the picture no longer changes."""),
+         Chart(power_chart), onEnter=iterate("all ones", SETTLE)),
+    Step("anywhere", Markdown(f"""### Starting anywhere
+The answer does not depend on where we start. Here the iteration begins with a score of 1 for member 12
+alone and 0 for everyone else. Member 12 has only one friend, member {ONE_FIRST[0]}, so after the first
+round only member {ONE_FIRST[0]} has a score, and the score then spreads outwards through the network a
+step at a time.
+
+After {SETTLE} rounds the scores are within {ONE20:.3f} of the same eigenvector as before. That is
+further away than the {ONES20:.4f} reached from all ones, since the score had to spread from a single
+member first, but any start will do, so long as it is not exactly perpendicular to the eigenvector, which a vector with no negative
+entries never is."""), Chart(power_chart), onEnter=iterate("one node (12)", SETTLE)),
+    Step("friends", Markdown(f"""### Whom you know
+Here is the final eigenvector centrality, with the friendships of two members drawn in orange.
+Members 31 and 6 have four friends each. Member 31's friends are {", ".join(nbrs("k31")[:3])} and {nbrs("k31")[3]}, and
+{" and ".join(IN_TOP3)} are among the three best-connected members of the club. Member 31's score is {V31:.2f}, the
+{ordinal(place(VEC, "k31"))} highest in the club. Member 6's friends are
+{", ".join(nbrs("k6")[:3])} and {nbrs("k6")[3]}, and apart from member 1 they are not well connected. So
+member 6 scores only {V6:.2f}, {ordinal(place(VEC, "k6"))} of {NK}.
+
+By degree the two are tied. Eigenvector centrality separates them by asking not how many people they know
+but whom they know."""), onEnter=two_members),
+    Step("zeros", Markdown(f"""### Directed networks
+In a directed network the natural choice is to sum the scores of the nodes that point to a node. Here is
+a small directed network, with the iteration running from scores of 1. In the first round, nodes
+{", ".join(DZ[0][:-1])} and {DZ[0][-1]}, which nothing points to, get a score of zero. In the second,
+{" and ".join(sorted(v for v in DZ[-1] if FIRST_ZERO[v] == 2))}, which only those nodes point to, drop
+to zero as well, and in the third so does
+{" and ".join(sorted(v for v in DZ[-1] if FIRST_ZERO[v] == 3))}.
+
+In the end {len(DZ[-1])} of the {len(DNAMES)} nodes have no score at all. Only the core A to E, where the
+links go round in loops, and the nodes it points to keep a score. Node P2 has two links coming in and is
+still worth nothing, because both come from nodes worth nothing."""), onEnter=run_directed(False)),
+    Step("katz", Markdown(f"""### A free amount for everyone
+Katz centrality fixes this by giving every node a small amount β for free, whether anyone points to it
+or not: x = αAx + β. Here β = 1 and α is 0.6 of 1/κ₁, the iteration running from 1 as before. Now no node
+is left at zero. Nodes S1, S2 and S3 have only their free amount, a score of {DKZ["S1"]:.2f} relative to
+the top, but they pass some of it on, so P1 scores {DKZ["P1"]:.2f}, and P2, which receives from two
+nodes, scores {DKZ["P2"]:.2f}.
+
+The parameter α sets how much a node's score depends on its neighbours' scores, as against the free
+amount. It must be less than 1/κ₁, where κ₁ is again the largest eigenvalue of A, or the sum grows
+without limit."""), onEnter=run_directed(True)),
+    Step("small", Markdown(f"""### Small α: nearly degree
+Back in the karate club, the graph now shows Katz centrality with α at {SMALL}% of its limit 1/κ₁. With
+α this small, a member's score is mostly their free amount plus a little from each friend, and so it
+follows degree closely. The rank correlation between Katz centrality and degree is {RS[0]:.2f}, against
+{RS[1]:.2f} with eigenvector centrality. (Ties in degree keep the first figure below 1.)
+
+The top six members are {", ".join(RS[2][:5])} and {RS[2][5]}. Member
+{RS[2][5]} is there by having {int(DEG[KNAMES.index("k" + RS[2][5])])} friends."""),
+         onEnter=katz_at(SMALL)),
+    Step("large", Markdown(f"""### Large α: nearly eigenvector
+With α at {BIG}% of 1/κ₁, the scores passed along the links outweigh the free amount and Katz centrality
+approaches eigenvector centrality: the rank correlation with it is {RB[1]:.3f}, and with degree only
+{RB[0]:.2f}. Member {RS[2][5]} has dropped out of the top six and member {RB[2][5]} has taken
+its place, with fewer friends ({int(DEG[KNAMES.index("k" + RB[2][5])])}) but better connected ones.
+
+The chart sweeps α across its whole range and shows how far Katz's ranking is from degree's and from
+eigenvector centrality's (lower is closer). The two lines cross at about {CROSS}% of 1/κ₁, so α slides
+Katz centrality smoothly from one measure to the other."""), Chart(katz_chart),
+         onEnter=katz_at(BIG, then=sweep)),
+    Step("yours", Markdown("""### Your turn
+The slider sets α as a share of its limit 1/κ₁, and the graph and table follow. *Simulate* sweeps α and
+draws the chart again. The full explainer,
+[Eigenvector and Katz centrality](?app=explainers/networks/ch07-eigenvector-katz/manifest.json), also lets
+you step through the power iteration yourself and run the directed network one round at a time."""),
+         frac, Row(Button("Simulate: sweep α", onClick=sweep), Button("Scatter against degree", onClick=clear_sweep)),
+         Chart(katz_chart), Markdown(katz_text), onEnter=katz_at(50)),
+)
+
+by_degree()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

@@ -1,0 +1,230 @@
+# Maximum flow, told as a scrolling story. Runs after ../ch08-maxflow/main.gy (the manifest lists
+# both), reusing its networks, step(), the residual view, the path simulation and the split network,
+# and replaces its tabs with a Story. Each step plays the algorithm to the phase it describes (a phase
+# is one step() call: finding a path, or pushing flow along it); scrolling back replays from the start.
+
+ALGO, WHICH, SPLIT = "The algorithm", "Which path?", "Node-independent paths"
+SMALL_NAME, CANCEL_NAME = "A small network", "Flow that has to be cancelled"
+cur = {"net": None, "k": 0}
+
+
+def phases(spec, k):
+    """The algorithm on spec after k phases, on no graph (draw_net skips it)."""
+    net = new_net(spec, "_story")
+    for _ in range(k):
+        step(net)
+    return net
+
+
+def run_to(choice, k, mode="flow"):
+    """Show the small or the cancelling network k phases in, playing the last few one at a time."""
+    stopTimers("story")
+    if view.split or graphNames()[0] != "network":
+        switch(ALGO)
+    view.mode = mode
+    net = NETS["flow"]
+    if net is not cur["net"] or net["caps"] != CHOICES[choice]["caps"] or cur["k"] > k:
+        load(choice)                                   # a different network, or going back: replay quietly
+        net = cur["net"] = NETS["flow"]
+        cur["k"] = 0
+        for _ in range(max(0, k - 2)):
+            step(net)
+            cur["k"] += 1
+    draw_net(net)
+
+    def play():
+        if cur["k"] >= k:
+            return False
+        step(net)
+        cur["k"] += 1
+        return k - cur["k"] + 1
+    everyPaced(play, slow=0.7, fast=0.25, ramp=2, name="story")
+
+
+def at(choice, k, mode="flow"):
+    return lambda: run_to(choice, k, mode)
+
+
+def which():
+    stopTimers("story")
+    switch(WHICH)
+
+
+def split_all():
+    """Node-independent paths from v0 to v9, found one augmenting path at a time."""
+    stopTimers("story")
+    switch(SPLIT)
+    view.mode = "flow"
+    ends.a, ends.b, ends.next = "v0", "v9", "a"
+    net = NETS["split"] = new_net(split_spec("v0", "v9"), "split")
+    draw_net(net)
+    everyPaced(lambda: step(net), slow=0.6, fast=0.25, ramp=2, name="story")
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+def arrow(path):
+    return "→".join([path[0][0]] + [v for _u, v in path])
+
+
+def caps_of(spec, pred):
+    return sum(c for e, c in spec["caps"].items() if pred(e))
+
+
+def units(k):
+    return f"{k} unit" + ("" if k == 1 else "s")
+
+
+OUT_S = caps_of(SMALL, lambda e: e[0] == "S")
+IN_T = caps_of(SMALL, lambda e: e[1] == "T")
+P1 = phases(SMALL, 1)                                   # the first path, found
+P1_TIGHT = min(P1["path"], key=lambda e: SMALL["caps"][e])
+P5 = phases(SMALL, 9)                                   # four paths pushed, the fifth found
+P5_RES = residual(P5)
+P5_TIGHT = min(P5["path"], key=lambda e: P5_RES[e][0])
+DONE = phases(SMALL, 99)
+PATHS = len(DONE["history"]) - 1
+CUT = cut_edges(DONE)
+REACH = sorted(DONE["reach"] - {"S"})
+STEPS = [b - a for (_i, a), (_j, b) in zip(DONE["history"], DONE["history"][1:])]
+
+C1 = phases(CANCEL, 2)                                  # the bad first path, pushed
+C_FWD = {e for e, (_r, kind) in residual(C1).items() if kind == "fwd"}
+C2 = phases(CANCEL, 3)                                  # the path through the backward edge, found
+C_BACK = next(e for e in C2["path"] if residual(C2)[e][1] == "back")
+C3 = phases(CANCEL, 4)
+CANCEL_MAX = caps_of(CANCEL, lambda e: e[0] == "S")
+
+
+def reachable(arcs, src, snk):
+    seen, todo = {src}, [src]
+    while todo:
+        u = todo.pop()
+        for a, b in arcs:
+            if a == u and b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return snk in seen
+
+
+C_STUCK = not reachable(C_FWD, "S", "T")              # no path along edges with room to spare
+
+simulate()                                             # seeded: the chart and the text quote the same runs
+(N0, B0, D0) = sim.rows[0]
+(N1, B1, D1) = sim.rows[-1]
+
+SP = phases(split_spec("v0", "v9"), 99)
+SP_PATHS = [[x[:-1][1:] for x in p if x.endswith("i")] for p in split_paths(SP)]
+SP_CUT = sorted(k[0][1:-1] for k in cut_edges(SP) if k[0][:-1] == k[1][:-1])
+V0_NBRS = sorted(v[1:] for v in BASE["v0"])
+STORY_N = (BASE.number_of_nodes(), BASE.number_of_edges())
+PATH_LINES = "\n".join("- " + " → ".join(["0"] + p) for p in SP_PATHS)
+NOT_CUT = "" if SP_CUT != V0_NBRS else (" These are simply the three neighbours of node 0, so here the "
+                                        "answer was easy to guess, but the algorithm does not need to guess.")
+
+story = Story(
+    Step("pipes", Markdown(f"""### Pipes with capacities
+Think of each edge of this network as a pipe that can carry so many units of water a second, or a road
+that can carry so many cars an hour. Its capacity is written on it, as flow / capacity, and for now every
+flow is zero. Water enters at the source S (green) and leaves at the sink T (red). How much can get
+through?
+
+The pipes out of S can carry {OUT_S} between them, and the pipes into T can take {IN_T}. But the
+water has to find a way through the middle as well, and the pipes there may not have room for it all.
+The answer, the maximum flow, is what this story sets out to find."""), onEnter=at(SMALL_NAME, 0)),
+    Step("first", Markdown(f"""### An augmenting path
+The augmenting path algorithm, due to Ford and Fulkerson, looks for a path from S to T along which more
+flow could go, and sends as much along it as it can. Here it found {arrow(P1["path"])}, the shortest
+such path, by breadth-first search. Its capacities are
+{", ".join(str(SMALL["caps"][e]) for e in P1["path"])}, and a path can carry only as much as its tightest
+edge, here {P1_TIGHT[0]}→{P1_TIGHT[1]}. So {units(P1["neck"])} go along it (green).
+
+Then it looks again, and goes on looking until no path with room to spare is left."""),
+         onEnter=at(SMALL_NAME, 2)),
+    Step("residual", Markdown(f"""### The residual network
+Three more paths follow, carrying {", ".join(str(s) for s in STEPS[1:4])}, and the flow reaches {P5["value"]}.
+After that no path of three edges has room left, and it gets harder to see what is spare.
+The picture now shows the residual network instead: an edge for every direction in which more flow could
+go, labelled with how much. The blue edges are the room left in the pipes. The purple ones, drawn the other
+way, are flow already sent, which could be sent back.
+
+In the residual network the search finds a longer path, {arrow(P5["path"])} (orange), with
+{len(P5["path"])} edges. The tightest is {P5_TIGHT[0]}→{P5_TIGHT[1]}, with room for {P5["neck"]} more."""),
+         onEnter=at(SMALL_NAME, 9, "residual")),
+    Step("done", Markdown(f"""### The minimum cut
+After {PATHS} paths the search finds no path at all, and the flow is {DONE["value"]}, short of the
+{OUT_S} that could leave S. Is that the most possible? The nodes the search could still reach from S,
+which are {", ".join(REACH)} (light green), and the rest (pink) divide the network in two, and every
+pipe from the green side to the pink is full: {" + ".join(f"{u}→{v} {SMALL['caps'][(u, v)]}" for u, v in CUT)}
+= {sum(SMALL["caps"][e] for e in CUT)}.
+
+Every unit of flow has to cross from one side to the other, so no flow can be bigger than the capacity of
+any such cut. A flow that fills a cut is therefore as big as any flow can be, and the cut as small as any
+cut. This is the max-flow min-cut theorem: the maximum flow equals the capacity of the minimum cut."""),
+         Chart(flow_chart), onEnter=at(SMALL_NAME, 2 * PATHS + 1)),
+    Step("stuck", Markdown(f"""### A bad first choice
+Does it matter which path is chosen? In this network of five pipes, each with capacity 5, suppose the
+first path chosen is {arrow(C1["pushed"])}, straight through the middle. It carries {C1["value"]}, and
+leaves both {C1["pushed"][0][0]}→{C1["pushed"][0][1]} and {C1["pushed"][-1][0]}→{C1["pushed"][-1][1]} full.
+
+Now there is no path from S to T along pipes with room to spare. And yet {CANCEL_MAX} could get through,
+by sending 5 along the top and 5 along the bottom. If the algorithm could only add flow, a bad early
+choice would leave it stuck."""), onEnter=at(CANCEL_NAME, 2)),
+    Step("back", Markdown(f"""### Going backwards
+In the residual network, though, there is a path: {arrow(C2["path"])} (orange). Its middle edge,
+{C_BACK[0]}→{C_BACK[1]} (purple), goes the wrong way. There is no pipe from {C_BACK[0]} to {C_BACK[1]},
+but there is flow of {C1["flow"][(C_BACK[1], C_BACK[0])]} in the pipe from {C_BACK[1]} to {C_BACK[0]},
+and sending flow backwards means taking that flow back.
+
+This is why the residual network includes the backward edges, and why the algorithm always finds the
+maximum flow, whatever paths it picks: anything it did earlier can be undone."""),
+         onEnter=at(CANCEL_NAME, 3, "residual")),
+    Step("cancelled", Markdown(f"""### Flow cancelled
+Pushing {units(C2["neck"])} along that path cancels the flow on {C_BACK[1]}→{C_BACK[0]} (purple, dashed),
+which now carries {C3["flow"][(C_BACK[1], C_BACK[0])]}, and the flow reaches {C3["value"]}. What is left
+is 5 along the top and 5 along the bottom, the two paths a better first choice would have found. Both
+pipes out of S are now full, so {C3["value"]} is the maximum."""), onEnter=at(CANCEL_NAME, 4)),
+    Step("which", Markdown(f"""### Which path?
+So any augmenting path gives the right answer in the end, but the choice still matters for the time it
+takes. With arbitrary paths, the number needed can be as large as the flow itself. Taking the shortest
+path each time, found by breadth-first search, as Edmonds and Karp proposed, the number is bounded by the
+size of the network, whatever the capacities.
+
+The chart counts the paths needed on random directed networks with capacities between 1 and 60, six of
+each size. With {N1} nodes, shortest paths needed {B1:.1f} on average, and paths found by depth-first
+search, which can wander, needed {D1:.1f}, more than twice as many. For the smallest networks, with {N0}
+nodes, the two needed the same."""), Chart(sim_chart), onEnter=which),
+    Step("split", Markdown(f"""### Paths that share no nodes
+The same algorithm answers a question about ordinary networks. How many paths are there from node 0 to
+node 9 of this network ({STORY_N[0]} nodes, {STORY_N[1]} edges) that share no nodes except their ends? Split
+each node into an in half and an out half, joined by an edge of capacity 1, so that at most one path can
+pass through it, and find the maximum flow.
+
+The flow is {SP["value"]}, so there are {SP["value"]} node-independent paths:
+
+{PATH_LINES}
+
+The minimum cut crosses the inside edges of nodes {", ".join(SP_CUT)} (red outline). Remove those
+{len(SP_CUT)} nodes and 0 and 9 are cut apart, as Menger's theorem says they must be.{NOT_CUT}"""),
+         onEnter=split_all),
+    Step("yours", Markdown("""### Your turn
+*Step* finds the next augmenting path or pushes flow along it, and *Run* goes on to the end. The full
+explainer, [Maximum flow by augmenting paths](?app=explainers/networks/ch08-maxflow/manifest.json), also
+lets you pick any two ends for the node-independent paths."""),
+         (net_pick := Dropdown(list(CHOICES), label="Network", onChange=load)),
+         (view_pick := Dropdown(["Flow on each edge (flow / capacity)", "Residual network (room left, each way)"],
+                                label="Show", onChange=set_view)),
+         Row(Button("Step", onClick=lambda: step(NETS["flow"])), Button("Run", onClick=lambda: run(NETS["flow"])),
+             Button("Reset", onClick=lambda: load(net_pick.value))),
+         Markdown(lambda: text(NETS["flow"])), Chart(flow_chart), onEnter=lambda: yours()),
+)
+
+
+def yours():
+    run_to(SMALL_NAME, 0)
+    net_pick.value, view_pick.value = SMALL_NAME, view_pick.options[0]
+
+
+run_to(SMALL_NAME, 0)
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: (f"node-independent paths 0 → 9: flow {NETS['split']['value']}" if view.split else
+                            f"{graphNames()[0]}: flow {NETS['flow']['value']}" + (" · residual" if view.mode == "residual" else ""))))

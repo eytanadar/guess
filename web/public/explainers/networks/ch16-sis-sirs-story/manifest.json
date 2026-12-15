@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "SIS, SIRS and other models, as a story",
+  "description": "Scroll through infections that leave no immunity, or immunity that wears off: an endemic level, a threshold, waves that come back, and a latent stage that delays everything.",
+  "console": "toggle",
+  "script": ["../ch16-sis-sirs/main.gy", "story.gy"]
+}

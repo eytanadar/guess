@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Maximum flow, as a story",
+  "description": "Scroll through the augmenting path algorithm: paths pushed one at a time, the residual network, flow that has to be cancelled, the minimum cut, and node-independent paths.",
+  "console": "toggle",
+  "script": ["../ch08-maxflow/main.gy", "story.gy"]
+}

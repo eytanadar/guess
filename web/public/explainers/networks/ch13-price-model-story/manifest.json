@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Price's model of citations, as a story",
+  "description": "Scroll through papers arriving one by one and citing in proportion to citations already received plus a head start, and see where the power law's exponent 2 + a/c comes from.",
+  "console": "toggle",
+  "script": ["../ch13-price-model/main.gy", "story.gy"]
+}

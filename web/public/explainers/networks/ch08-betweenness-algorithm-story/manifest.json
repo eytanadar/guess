@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Computing betweenness, as a story",
+  "description": "Scroll through the fast betweenness algorithm: count shortest paths forwards from one source, share them back from the farthest nodes inwards, then add up over every source.",
+  "console": "toggle",
+  "script": ["../ch08-betweenness-algorithm/main.gy", "story.gy"]
+}

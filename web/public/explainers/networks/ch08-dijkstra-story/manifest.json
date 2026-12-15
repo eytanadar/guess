@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Shortest paths with lengths, as a story",
+  "description": "Scroll through Dijkstra's algorithm settling a map of towns one at a time, see why the closest unsettled town is always final, and find routes with more roads that are shorter.",
+  "console": "toggle",
+  "script": ["../ch08-dijkstra/main.gy", "story.gy"]
+}

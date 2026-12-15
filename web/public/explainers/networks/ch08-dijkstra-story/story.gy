@@ -1,0 +1,230 @@
+# Dijkstra's algorithm, told as a scrolling story. Runs after ../ch08-dijkstra/main.gy (the manifest
+# lists both), reusing its map of towns, dk_step(), the route race and the cost simulation, and
+# replaces its tabs with a Story. Each Dijkstra step settles towns one at a time until the step's count;
+# scrolling back replays the algorithm to the earlier point.
+
+N = len(TOWNS)
+M = ROADS.number_of_edges()
+DK, ROUTE, COST = "Dijkstra", "Fewest roads or fewest km", "Cost"
+
+
+def snap(k, src="Ashby"):
+    """The algorithm's state after k towns are settled from src: (dist, settled, cur, looked, queue)."""
+    dk_reset(src)
+    for _ in range(k):
+        dk_step()
+    queue = sorted((d, v) for d, v in dk.heap if v not in dk.settled and dk.dist.get(v) == d)
+    return dict(dk.dist), list(dk.settled), dk.cur, list(dk.looked), queue
+
+
+def run_to(k, src="Ashby"):
+    """Show the algorithm with k towns settled from src, settling the last few one at a time."""
+    stopTimers("story")
+    switch(DK)
+    if dk.src != src or len(dk.settled) > k:
+        dk_reset(src)                                  # going back: replay quietly to just before k
+        for _ in range(max(0, k - 1)):
+            dk_step()
+    if len(dk.settled) == k:
+        dk_paint()
+        return
+
+    def step():
+        if len(dk.settled) >= k:
+            return False
+        dk_step()
+        return k - len(dk.settled) + 1
+    everyPaced(step, slow=0.6, fast=0.15, ramp=2, name="story")
+
+
+def at(k, src="Ashby"):
+    return lambda: run_to(k, src)
+
+
+def race(src, to):
+    def enter():
+        stopTimers("story")
+        dk_reset(src)
+        route.to = to
+        switch(ROUTE)
+    return enter
+
+
+def costs():
+    stopTimers("story")
+    switch(COST)
+    cost.rows = []
+    if cost.timer is not None:
+        cost.timer.stop()
+        cost.timer = None
+    simulate_cost()
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+def km(a, b):
+    return ROADS.edges[a, b]["km"]
+
+
+def roads(k):
+    return f"{k} road" + ("" if k == 1 else "s")
+
+
+def routes(s, t):
+    hop = nx.shortest_path(ROADS, s, t)
+    short = nx.shortest_path(ROADS, s, t, weight="km")
+    return hop, short
+
+
+(W1a, W1b), (W2a, W2b) = WINDING
+S1 = snap(1)
+S3 = snap(3)
+S4 = snap(4)
+S7 = snap(7)
+END = snap(N)
+FAR = END[1][-1]                                       # the last town settled, the farthest
+TREE = {frozenset((w, u)) for w, u in dk.pred.items()}
+UNUSED = M - len(TREE)
+WIND_USED = sum(1 for p in WINDING if frozenset(p) in TREE)
+ORDER = [d for _k, d, _h in dk.log]
+HOPS = [h for _k, _d, h in dk.log]
+
+DIFFER = [t for t in TOWNS if t != "Ashby" and km_of(routes("Ashby", t)[0]) != km_of(routes("Ashby", t)[1])]
+FAR_T = max(DIFFER, key=lambda t: km_of(routes("Ashby", t)[0]) - km_of(routes("Ashby", t)[1]))
+HOP, SHORT = routes("Ashby", FAR_T)
+
+surprising()
+SS, ST = dk.src, route.to
+SHOP, SSHORT = routes(SS, ST)
+
+cost.rows, cost.timer = [], None
+while cost_step():
+    pass
+ROWS = list(cost.rows)
+cost.rows = []
+(N0, A0, B0), (N1, A1, B1) = ROWS[0], ROWS[-1]
+SLOPE_A = math.log(A1 / A0) / math.log(N1 / N0)
+SLOPE_B = math.log(B1 / B0) / math.log(N1 / N0)
+
+dk_reset("Ashby")
+route.to = None
+
+
+def looked_text(looked, cur, dist):
+    out = []
+    for w, new, better, old in looked:
+        o = "∞" if old == INF else str(old)
+        out.append(f"{w}: {dist[cur]} + {km(cur, w)} = {new}, " +
+                   (f"less than {o}, so {w} is updated" if better else f"not less than {o}, so nothing changes"))
+    return "; ".join(out)
+
+
+def queue_text(queue):
+    return ", ".join(f"{v} {d}" for d, v in queue)
+
+
+D3, _set3, _c3, L3, Q3 = S3
+D4, _set4, C4, L4, Q4 = S4
+D7, _set7, C7, L7, Q7 = S7
+OLD4 = next(o for w, _n, _b, o in L4 if w == "Dunmore")         # its distance by the winding road, replaced
+
+story = Story(
+    Step("map", Markdown(f"""### Roads with lengths
+Here is a map of {N} invented towns joined by {M} roads, with the length of each road in kilometres
+written beside it. Two of the roads, from {W1a} to {W1b} ({km(W1a, W1b)} km) and from {W2a} to {W2b}
+({km(W2a, W2b)} km), wind about, and are drawn as arcs. They are direct, but long.
+
+Breadth-first search finds the route between two towns that uses the fewest roads. When roads have
+lengths, that is not the question one usually wants answered. A driver wants the fewest kilometres, and
+the route with the fewest roads need not be the shortest. How should one find the shortest route, and
+the distance, from Ashby to every other town? The standard answer is an algorithm published by Edsger
+Dijkstra in 1959."""), onEnter=at(0)),
+    Step("start", Markdown(f"""### Tentative distances
+The algorithm keeps, for every town it has heard of, a tentative distance: the length of the shortest
+route found so far. To begin with only Ashby (black) has one, and it is zero. Every other town is at
+distance ∞, which is to say that we know no route to it at all.
+
+The first step settles Ashby and looks along its roads, a process called relaxation. Pellow is
+{km("Ashby", "Pellow")} km away and Irwell {km("Ashby", "Irwell")} km, so they get tentative distances of
+{S1[0]["Pellow"]} and {S1[0]["Irwell"]} (yellow, with a question mark). These are only upper bounds. There may
+yet turn out to be a shorter way round."""), onEnter=at(1)),
+    Step("closest", Markdown(f"""### The closest town is final
+Next the algorithm takes the unsettled town with the smallest tentative distance, which is Pellow at
+{D3["Pellow"]} km, and declares its distance final (green). Why is it safe to do so? Any other route to
+Pellow would have to leave Ashby by some other road, and the only other road goes to Irwell, which is
+already {D3["Irwell"]} km away. Since no road has negative length, such a route can only get longer. The
+same argument works at every step: the closest unsettled town cannot be reached more cheaply by going
+round through a town that is farther away.
+
+Irwell is settled next, at {D3["Irwell"]} km. Its roads give Elling a distance of {D3["Elling"]} and, by the
+long winding road, Dunmore a distance of {D3["Dunmore"]}. The towns waiting now are
+{queue_text(Q3)}."""), onEnter=at(3)),
+    Step("update", Markdown(f"""### A shorter way round
+Elling, at {D4["Elling"]} km, is the closest unsettled town, so it is settled now, and its roads are relaxed:
+{looked_text(L4, C4, D4)}.
+
+The update for Dunmore is the interesting one. The first route found to it, along the winding road, used
+2 roads and came to {OLD4} km. The new one goes by way of Elling and uses 3 roads, but it is only
+{D4["Dunmore"]} km. This is the case breadth-first search gets wrong, and the reason tentative distances
+must be allowed to shrink. A town is not finished when it is first reached, only when it is the closest
+one left."""), onEnter=at(4)),
+    Step("queue", Markdown(f"""### Keeping the queue
+Seven towns are now settled, the seventh being {C7} at {D7[C7]} km. Its roads give
+{looked_text(L7, C7, D7)}. Not every relaxation helps.
+
+At each step the algorithm needs the unsettled town with the smallest tentative distance. The towns
+waiting are kept in a priority queue, closest first: {queue_text(Q7)}. A simple way to store the queue
+is as a binary heap, a tree in which each entry is smaller than the ones below it. The smallest is
+always at the top, and taking it out or putting a new entry in takes time proportional to log n.
+When a distance is updated, the code here simply adds a new entry and skips the old one when it
+eventually comes to the top."""), onEnter=at(7)),
+    Step("tree", Markdown(f"""### Finished
+After {N} steps every town is settled. The farthest is {FAR}, at {END[0][FAR]} km. The chart plots
+each town's distance in the order the towns were settled, and the distances never go down: Dijkstra's
+algorithm visits the towns in order of distance from the start, just as breadth-first search visits
+them in order of the number of steps.
+
+The green roads record, for each town, the road by which its final distance was reached. Together they
+form a tree, the shortest-path tree, with {len(TREE)} of the {M} roads in it. The other {UNUSED} roads are
+on no shortest route from Ashby, and neither of the winding roads is among those used."""),
+         Chart(dk_chart), onEnter=at(N)),
+    Step("fewer", Markdown(f"""### Fewest roads or fewest kilometres
+How different are the two kinds of shortest route? From Ashby, {len(DIFFER)} of the {N - 1} other towns
+have a shortest route that is not the one with the fewest roads. Take {FAR_T}, one of those where the
+two differ most. The route with the fewest roads (blue, dashed) uses {roads(len(HOP) - 1)} and comes to
+{km_of(HOP)} km. The shortest route (green) uses {roads(len(SHORT) - 1)} and comes to {km_of(SHORT)} km.
+
+A dot drives each route at the same speed, and the shorter one gets there first, even though it has
+more junctions on the way."""), onEnter=race("Ashby", FAR_T)),
+    Step("surprise", Markdown(f"""### The most roundabout shortcut
+Over all pairs of towns, the shortest route that uses the most extra roads goes from {SS} to {ST}. The
+route with the fewest roads takes {roads(len(SHOP) - 1)} and {km_of(SHOP)} km. The shortest takes
+{roads(len(SSHORT) - 1)}, through {", ".join(SSHORT[1:-1])}, and comes to {km_of(SSHORT)} km, which is
+just {km_of(SHOP) - km_of(SSHORT)} km less.
+
+So two extra roads buy a saving of {km_of(SHOP) - km_of(SSHORT)} km, and the two dots arrive almost together.
+The algorithm does not care how small the margin is. It finds the shortest route, and here the shortest
+route happens to go the long way round, by way of Ashby."""),
+         onEnter=race(SS, ST)),
+    Step("cost", Markdown(f"""### How long it takes
+For {N} towns any method is instant, but road maps can have millions of junctions. The chart runs the
+algorithm on random road maps of {N0} to {N1} towns and counts its steps in two ways. One scans the whole
+list of towns for the closest at every step, which takes about n steps each time and n² in all. The other
+keeps the queue in a binary heap.
+
+The plain list grows as n^{SLOPE_A:.2f} and the heap as n^{SLOPE_B:.2f}, a little faster than n because of the
+log n. With {N1} towns that is {A1:,} steps against {B1:,}, {A1 / B1:.0f} times fewer with the heap, and
+the gap widens as the maps grow."""), Chart(cost_chart), onEnter=costs),
+    Step("yours", Markdown("""### Your turn
+*Run* settles the towns one at a time, and *Step* settles one. Click any town to start from there
+instead. The full explainer,
+[Shortest paths with lengths](?app=explainers/networks/ch08-dijkstra/manifest.json), also lets you pick
+any two towns and race their routes."""),
+         Row(run_btn, Button("Step", onClick=lambda: dk_step()), Button("Reset", onClick=lambda: dk_reset())),
+         Markdown(dk_text), Chart(dk_chart), onEnter=at(0)),
+)
+
+dk_paint()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{N} towns · {M} roads · " + (
+    f"from {dk.src}: {len(dk.settled)} settled" if view.mode == DK else
+    f"{dk.src} → {route.to}" if view.mode == ROUTE else "list or heap")))

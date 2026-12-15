@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Node copying, as a story",
+  "description": "Scroll through a network in which each new node copies an older node's links, imperfectly, and see a power law appear with no preferential attachment in the rules.",
+  "console": "toggle",
+  "script": ["../ch13-node-copying/main.gy", "story.gy"]
+}

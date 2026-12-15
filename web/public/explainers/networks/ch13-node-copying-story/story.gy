@@ -1,0 +1,231 @@
+# Node copying, told as a scrolling story. Runs after ../ch13-node-copying/main.gy (the manifest lists
+# both), reusing its network, add_node(), look(), the simulations and the charts, and replaces its tabs
+# with a Story. The growth steps reveal or hide nodes a few at a time until the step's node; the later
+# steps show the finished network, a 20,000-node simulation, a sweep over γ and a network with more
+# copying, each worked out once here so the text can quote them.
+
+C0, G0, SEED0 = st.c, st.copy, st.seed
+G1 = 0.8                                       # the "more copying" step
+N = len(st.final)
+END = N - C0 - 1                               # the last arrival
+
+
+def indeg_at(k):
+    """Each node's in-links once arrival k has happened (the starting nodes link to each other)."""
+    d = [0] * N
+    for x in st.outs[:k + C0 + 1]:
+        for t in x:
+            d[t] += 1
+    return d
+
+
+def set_k(k):
+    """Show the network after arrival k, with no node highlighted."""
+    st.k = k
+    st.indeg = indeg_at(k)
+    st.last = None
+    revealUpTo(k)
+    look()
+
+
+def ensure(gm=G0):
+    """The network a step is about: c = 3, the first seed and copy probability gm."""
+    if (st.c, st.copy, st.seed) != (C0, gm, SEED0):
+        st.seed = SEED0
+        cslider.value, gslider.value = C0, gm
+        build()
+
+
+def glide(to):
+    """Reveal nodes a few at a time until arrival `to`, ending on an arrival so the newest node and its
+    links are highlighted; going back hides them in a few moves."""
+    stop_timers()
+    if st.k == to:
+        return
+    chunk = max(1, abs(to - st.k) // 20)
+
+    def step():
+        if st.k < to:
+            for _ in range(min(chunk, to - st.k)):
+                add_node()
+        else:
+            set_k(max(to - 1, st.k - chunk, 0))
+            if st.k < to:
+                add_node()
+        return False if st.k == to else (abs(to - st.k) + chunk - 1) // chunk
+    st.timer = everyPaced(step, slow=0.5, fast=0.08, ramp=2)
+
+
+def at(k=END, m="Copy links", gm=G0, then=None):
+    def enter():
+        global mode
+        ensure(gm)
+        if m == "Copy links":
+            mode = m
+            glide(k)
+        else:
+            switch(m)
+        sim.update(indeg=[], n=0)
+        sweep.update(rows=[], todo=[])
+        if then:
+            then()
+    return enter
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+def arrival(k):
+    """(new node, the node it copied, that node's list, links kept from the list, links made at random),
+    sorted as add_node colours them."""
+    new = k + C0
+    src = st.copied[new]
+    tmpl = st.outs[src]
+    kept = [t for t in st.outs[new] if t in tmpl]
+    return new, src, tmpl, kept, [t for t in st.outs[new] if t not in tmpl]
+
+
+def how_linked(i, k):
+    """How node i's in-links arrived by arrival k: (from the starting nodes, copied, at random)."""
+    first = sum(1 for x in st.outs[:C0 + 1] if i in x)
+    cp = sum(1 for new in range(C0 + 1, k + C0 + 1) if i in st.outs[new] and i in st.outs[st.copied[new]])
+    return first, cp, indeg_at(k)[i] - first - cp
+
+
+def names(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def links(n):
+    return f"{n} link" + ("" if n == 1 else "s")
+
+
+K1, K2, T = 10, 60, 100
+NEW1, SRC1, TMPL1, KEPT1, RAND1 = arrival(K1)
+D2 = indeg_at(K2)
+LEAD2 = max(range(N), key=lambda i: D2[i])
+FIRST2, COPIED2, RANDOM2 = how_linked(LEAD2, K2)
+A0 = shift_a(C0, G0)
+ALPHA0 = 1 + 1 / G0
+
+# the hidden preferential attachment: links gained after arrival T by nodes already there
+DT = indeg_at(T)
+OLD = range(T + C0 + 1)
+GAIN = [st.final[i] - DT[i] for i in OLD]
+NONE = [i for i in OLD if DT[i] == 0]
+HUBS = [i for i in OLD if DT[i] >= 8]
+GAIN0 = sum(GAIN[i] for i in NONE) / len(NONE)
+GAINH = sum(GAIN[i] for i in HUBS) / len(HUBS)
+KH = sum(DT[i] for i in HUBS) / len(HUBS)
+FIN0 = list(st.final)
+TOP0 = sorted(FIN0, reverse=True)[:3]
+ZERO0 = sum(1 for x in FIN0 if x == 0)
+FIT0 = fit_shifted(FIN0, A0)
+
+BIG = {"outs": [], "indeg": []}
+copy_grow(BIG, sim["goal"], C0, G0, random.Random(SEED0 + 100))    # what simulate_big grows
+BIG = BIG["indeg"]
+BIG_FIT = fit_shifted(BIG, A0)
+BIG_NEVER = sum(1 for v in BIG if v == 0) / len(BIG)
+NEVER_THEORY = 1 - exact_ccdf(1, C0, A0)      # P(K = 0) from the exact formula
+
+sweep.update(rows=[], todo=list(COPY_VALUES))                       # what simulate_sweep finds
+while sweep_step():
+    pass
+SWEEP = list(sweep["rows"])
+sweep.update(rows=[], todo=[])
+SWEEP_GAP = max(abs(r[1] - r[3]) for r in SWEEP)                    # copying against Price, same a
+SHORT = [(1 + 1 / r[0] - r[1], 1 + 1 / r[0] - r[3]) for r in SWEEP]  # how far each falls short of 1 + 1/γ
+
+ensure(G1)                                                          # the "more copying" network
+FIN1 = list(st.final)
+TOP1 = sorted(FIN1, reverse=True)[:3]
+ZERO1 = sum(1 for x in FIN1 if x == 0)
+ensure(G0)
+
+sweep_rows = "\n".join(f"| {gm:g} | {1 + 1 / gm:.2f} | {al:.2f} ± {sg:.2f} | {alp:.2f} ± {sgp:.2f} |"
+                       for gm, al, sg, alp, sgp, _m, _mp in SWEEP)
+
+story = Story(
+    Step("copy", Markdown(f"""### Copying someone's links
+Here is a different way for a network to grow. Each new node picks an older node at random, any one with
+equal chance, and goes through that node's list of c = {C0} outgoing links. It copies each link with
+probability γ = {G0:g}, and otherwise replaces it with a link to a node chosen at random. Nodes are
+coloured by age, oldest in red and newest in blue, and sized by the number of links they receive.
+
+The network began with {C0 + 1} nodes linked to one another, and {K1} more have arrived. The newest,
+node {NEW1} (yellow), picked node {SRC1}, whose list is {names(TMPL1)} (dashed). It kept
+{links(len(KEPT1))} from the list ({names(KEPT1)}, purple) and made {links(len(RAND1))} at random
+({names(RAND1)}, orange)."""), onEnter=at(K1)),
+    Step("lists", Markdown(f"""### Being on many lists
+After {K2} arrivals the most linked node is node {LEAD2}, with {D2[LEAD2]} links in. Nothing in the rule
+favours it: new nodes pick whose list to copy without looking at anyone's links, and random links go to
+any node with equal chance. Of node {LEAD2}'s links, {FIRST2} came from the starting nodes,
+{COPIED2} were copied from a list that already had it, and {RANDOM2} {"was" if RANDOM2 == 1 else "were"}
+made at random.
+
+So it gains most of its links by being copied, and the more lists a node is on, the more likely a new
+node is to copy one of them. The chart shows the in-degrees so far."""), Chart(degree_series),
+         onEnter=at(K2)),
+    Step("why", Markdown(f"""### Preferential attachment in disguise
+The reason can be worked out exactly. When node n + 1 arrives, a node t with k links in is on the lists
+of k of the n nodes, so the newcomer picks one of those lists with probability k/n and copies the link
+to t with probability γ. Each of its c links is also replaced at random with probability 1 − γ, landing
+on t with probability 1/n. In all, t gains a link with probability (γk + c(1 − γ))/n, which is
+proportional to k + a with a = c(1 − γ)/γ = {A0:g}. This is Price's model of citations, with a head start a.
+
+Our {N} nodes show it. The {len(HUBS)} nodes that had 8 or more links after {T} arrivals, {KH:.0f} on
+average, gained {GAINH:.1f} each from the remaining arrivals, while the {len(NONE)} that had none gained
+{GAIN0:.1f} each. The rule says the first group should gain links (k + a)/a = {(KH + A0) / A0:.0f} times as fast at
+first, and they gained {GAINH / GAIN0:.0f} times as many."""), onEnter=at(END)),
+    Step("distribution", Markdown(f"""### A power law
+Because the model is Price's model, its in-degrees follow Price's distribution, a power law in k + a with
+exponent α = 2 + a/c. Written in terms of γ this is α = 1 + 1/γ, here {ALPHA0:g}. The dashed line on the
+chart is the exact distribution.
+
+The {N} nodes are too few to show much of the tail. The three most linked have {names(TOP0)} links, and
+{ZERO0} of the {N} have none. A fit gives α = {FIT0[0]:.2f} ± {FIT0[1]:.2f}, which is consistent with
+{ALPHA0:g} but only a rough estimate."""), Chart(dist_chart), onEnter=at(m="Distribution")),
+    Step("bigger", Markdown(f"""### Twenty thousand nodes
+Here the same rule has grown {len(BIG):,} nodes off screen. The points follow the dashed line, out to
+the most linked node with {max(BIG):,} links in. The formula gets the nodes with no links right too: it
+says {100 * NEVER_THEORY:.0f}% of nodes are never linked to, and here {100 * BIG_NEVER:.0f}% are.
+
+A fit in k + a gives α = {BIG_FIT[0]:.2f} ± {BIG_FIT[1]:.2f}, short of {ALPHA0:g}. Fits of finite networks
+fall a little short of the limit, because the largest in-degrees have not yet had time to appear."""), Chart(dist_chart),
+         onEnter=at(m="Distribution", then=lambda: sim.update(indeg=list(BIG), n=len(BIG)))),
+    Step("vary", Markdown(f"""### Copying more or less
+The copy probability γ sets the exponent. When γ is close to 1, links are almost always copied and α
+approaches 2, the heaviest tail possible. When γ is small, most links are random and the tail is thinner.
+The table grows 6,000 nodes by copying for each γ, and 6,000 by Price's model with the matching a:
+
+| γ | 1 + 1/γ | copying | Price |
+|---|---|---|---|
+{sweep_rows}
+
+The two models never differ by more than {SWEEP_GAP:.2f}, so copying and preferential attachment are
+the same model as far as the in-degrees go. Both fall short of 1 + 1/γ at every γ, by most at
+γ = {SWEEP[0][0]:g}, where the tail is thinnest and 6,000 nodes reach least far into it."""), Chart(sweep_chart),
+         onEnter=at(m="Vary copying", then=lambda: sweep.update(rows=list(SWEEP), todo=[]))),
+    Step("more", Markdown(f"""### More copying
+This network grew from the same seed with γ = {G1:g}, so four links in five are copied. Its three most
+linked nodes have {names(TOP1)} links, against {names(TOP0)} with γ = {G0:g}, and {ZERO1} of its {N}
+nodes have none, against {ZERO0}.
+
+Copying with occasional changes is a simple model of how some networks grow. A web page's author often
+copies links from a similar page. In biology, when a gene is duplicated the new copy's protein starts
+with the same interaction partners as the old one, then gains and loses some over time, and this may be
+one reason protein interaction networks have hubs."""), onEnter=at(gm=G1)),
+    Step("yours", Markdown("""### Your turn
+The sliders set c and γ, and the buttons grow the network node by node, show it all at once, start again
+or draw a new one. The full explainer,
+[Node copying](?app=explainers/networks/ch13-node-copying/manifest.json), also runs the simulations for
+any c and γ you choose."""),
+         Row(cslider, gslider), Row(grow_btn, Button("All nodes at once", onClick=lambda: all_nodes()),
+                                    Button("Start again", onClick=lambda: restart()),
+                                    Button("New network", onClick=lambda: new_seed())),
+         Markdown(grow_text), Chart(degree_series), onEnter=at(0)),
+)
+
+set_k(K1 - 1)                                  # the first step's state, with its newest node highlighted
+add_node()
+ui.layout(right=story, sizes={"right": 440})

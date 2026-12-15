@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Outbreaks as percolation, as a story",
+  "description": "Scroll through a disease whose every contact is decided by a coin tossed in advance, and see why the outbreak is a percolation cluster, why its sizes split in two, and where the threshold lies.",
+  "console": "toggle",
+  "script": ["../ch16-outbreak-percolation/main.gy", "story.gy"]
+}

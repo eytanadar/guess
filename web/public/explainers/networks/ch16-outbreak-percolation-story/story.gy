@@ -1,0 +1,209 @@
+# Outbreaks as percolation, told as a scrolling story. Runs after ../ch16-outbreak-percolation/main.gy
+# (the manifest lists both), reusing its coins, cluster_of(), outbreak and charts, and replaces its panel
+# with a Story. Each Step's onEnter picks the network and the tab, then glides T to the step's value,
+# one batch of coins at a time, so the edges that become solid flash as they arrive.
+
+KIND_NAME = {v: k for k, v in NETS.items()}
+FIRST = {}
+net_dd = Dropdown(list(NETS), label="Network", onChange=pick_net)
+
+
+def use_net(kind):
+    """The step's network, with its own first case (the reader may have clicked another)."""
+    if net["kind"] != kind:
+        build(kind)
+    cases["first"] = FIRST.setdefault(kind, cases["first"])
+    net_dd.value = KIND_NAME[kind]
+
+
+def measure(T):
+    """(first case's cluster, largest cluster, solid edges) at T, leaving the slider where it was."""
+    old = tslider.value
+    tslider.value = T
+    out = (len(cluster_of(cases["first"])), len(clusters()[0]), sum(1 for c in net["coin"].values() if c < T))
+    tslider.value = old
+    return out
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+use_net("powerlaw")
+P_ = gen_funcs(net["ks"])
+HUB = (len(net["adj"][cases["first"]]), measure(0.3)[0])
+use_net("poisson")
+N = len(net["adj"])
+E = len(net["coin"])
+_g0, _g1, TC, MEAN, MEAN2 = gen_funcs(net["ks"])
+FDEG = len(net["adj"][cases["first"]])
+M = {T: measure(T) for T in (0.05, 0.15, 0.25, 0.35, 0.45)}
+
+tslider.value = 0.45
+to_end()
+OB = dict(t=cases["t"], ill=len(cases["when"]), same=set(cases["when"]) == cases["cluster"],
+          peak=max(i for _t, i, _r in cases["curve"]))
+reset_outbreak()
+
+HIST, SIZES = {}, {}
+for T in (0.15, 0.45):
+    tslider.value = T
+    simulate_sizes()
+    HIST[T] = dict(hist, rows=list(hist["rows"]))
+    xs = list(outbreaks(300, model="SIR", beta=beta_for(T), duration=K, seed=3, show=false))   # the same 300
+    SIZES[T] = dict(top=max(xs), ones=sum(1 for x in xs if x == 1),
+                    between=sum(1 for x in xs if N // 25 < x < N // 2))
+S45 = theory_S(net["ks"], 0.45)
+
+sweep.update(rows={}, i=0)
+while sweep_step():
+    pass
+SWEEP = {k: list(v) for k, v in sweep["rows"].items()}
+BIG_TC = {k: gen_funcs(BIG[k][0])[2] for k in BIG}
+SIM = {k: dict(SWEEP[k]) for k in SWEEP}
+CROSS = next(t / 100 for t in range(15, 100) if theory_S(BIG["poisson"][0], t / 100) > theory_S(BIG["powerlaw"][0], t / 100))
+tslider.value = 0.05
+reset_outbreak()
+
+
+def pc(x, of=N):
+    return f"{100 * x / of:.0f}%"
+
+
+# ---- moving between steps -------------------------------------------------------------------------
+def show_T(T, prev=None):
+    tslider.value = round(T, 2)
+    reset_outbreak()
+    if prev is not None and prev < T:                  # the edges whose coins just came up: flash them
+        for key, e in net["edge"].items():
+            if prev <= net["coin"][key] < T:
+                e.color, e.width = FLOW_EDGE, 3.5
+
+
+def glide(T, then=None):
+    stopTimers("story")
+    stop_all()
+    start = round(tslider.value, 2)
+    if start == T:
+        show_T(T)
+        if then:
+            then()
+        return
+    way = 1 if T > start else -1
+    chunk = max(0.01, round(abs(T - start) / 12, 2))       # at most about 12 moves
+    t = [start]
+
+    def step():
+        if abs(t[0] - T) < 1e-9:
+            show_T(T)                                       # settled: clear the last flash
+            if then:
+                then()
+            return False
+        prev = t[0]
+        t[0] = round(prev + way * min(chunk, abs(T - prev)), 2)
+        show_T(t[0], prev)
+        return int(abs(T - t[0]) / chunk) + 1
+    everyPaced(step, slow=0.5, fast=0.12, ramp=2, name="story")
+
+
+def at(kind, T, tab="Coins and clusters", then=None):
+    def enter():
+        stop_all()
+        use_net(kind)
+        switch(tab)
+        if tab == "Outbreak sizes":
+            hist.update(HIST[T])
+        if tab == "Size against T":
+            sweep.update(rows={k: list(v) for k, v in SWEEP.items()}, i=len(T_VALUES))
+        glide(T, then)
+    return enter
+
+
+story = Story(
+    Step("coins", Markdown(f"""### A coin for every contact
+Here are {N} people and the {E} contacts between them, drawn as a configuration model with an
+average of {MEAN:.1f} contacts each. A disease arrives at the person in red. Anyone who catches it is
+infectious for exactly {K} steps, and at each step passes it to each susceptible contact with probability
+β. So over a whole illness the disease crosses a given contact with probability T = 1 − (1 − β)^{K},
+the **transmissibility**.
+
+Whether it crosses is settled by one toss of a coin per contact, and nothing stops us tossing all the
+coins before the disease starts. Contacts whose coins came up are drawn solid, the others dashed. At
+T = 0.05 (β = {beta_for(0.05):.3f}), {M[0.05][2]} of the {E} contacts are solid, none of them touching the
+first case, and the largest group of people joined by solid contacts has only {M[0.05][1]}."""),
+         onEnter=at("poisson", 0.05)),
+    Step("below", Markdown(f"""### Clusters, and a threshold
+Raise T and more coins come up. The edges that turn solid flash orange. Each group of people joined by
+solid edges is a **cluster**, and the disease can reach the whole of the first case's cluster and
+nobody outside it. This is bond percolation, the occupation probability being T.
+
+At T = 0.15, {M[0.15][2]} contacts are solid, but the largest cluster still has only {M[0.15][1]}
+people. As for random failure, there's a threshold. Follow a solid edge to a person: they have on
+average ⟨k²⟩/⟨k⟩ − 1 other contacts, and each is solid with probability T. The clusters can grow without
+limit only when that product exceeds one, at T_c = ⟨k⟩/(⟨k²⟩ − ⟨k⟩) = {MEAN:.2f}/({MEAN2:.2f} − {MEAN:.2f})
+= {TC:.3f}. Below it every outbreak is small."""), onEnter=at("poisson", 0.15)),
+    Step("giant", Markdown(f"""### A giant, but not here
+Above T_c the clusters join up. At T = 0.25 the largest has {M[0.25][1]} people, and at T = 0.35 it has
+{M[0.35][1]}, {pc(M[0.35][1])} of the network. A large outbreak is now possible.
+
+Possible, not certain. The first case has {FDEG} contacts, and at T = 0.35 its cluster has
+{M[0.35][0]} people, so an outbreak starting here would fizzle out whatever the threshold says. A large
+outbreak happens only when the first case lands in the giant cluster, and that happens with probability
+equal to the giant's share of the network."""), onEnter=at("poisson", 0.35)),
+    Step("outbreak", Markdown(f"""### The outbreak is the cluster
+At T = 0.45 a few more coins come up, and the first case's cluster joins the giant: {M[0.45][0]} people,
+in amber. Now let the disease loose, one step at a time. A dot runs along each solid edge as the disease
+crosses it, the infectious turn red and the recovered grey.
+
+It lasts {OB["t"]} steps, with at most {OB["peak"]} people infectious at once, and infects {OB["ill"]}
+people, which is {"exactly the cluster" if OB["same"] else "not the cluster"}, no more and no fewer. The
+dashed edges never carry it, and the timing of each infection decides when people fall ill but not who does.
+That is why the theory of percolation also answers the question of how big an epidemic gets."""),
+         Chart(outbreak_chart), onEnter=at("poisson", 0.45, then=lambda: play())),
+    Step("small", Markdown(f"""### Below the threshold
+Now forget the coins and simulate the disease the ordinary way, step by step with probability β per
+step, 300 times, each time from a person chosen at random. At T = 0.15 the outbreaks are all small:
+{SIZES[0.15]["ones"]} of the 300 never got past the first case, and the largest reached
+{SIZES[0.15]["top"]} people out of {N}. The chart counts the sizes in bins that double in width."""),
+         Chart(sizes_chart), onEnter=at("poisson", 0.15, tab="Outbreak sizes")),
+    Step("two", Markdown(f"""### Above it, two kinds of outbreak
+At T = 0.45 the sizes split in two. Most outbreaks, {HIST[0.45]["large"]:.0%} of them, are large, with
+{HIST[0.45]["meanlarge"]:.0f} people infected on average, {pc(HIST[0.45]["meanlarge"])} of the network.
+Most of the rest are tiny ({SIZES[0.45]["ones"]} never spread at all), and only {SIZES[0.45]["between"]} of
+the 300 infected between {N // 25} and {N // 2} people.
+
+Percolation predicts both numbers. A large outbreak happens when the first case is in the giant cluster,
+which has a share S of the people, and then it infects the giant, so the chance of a large outbreak and
+its size are the same number. For these degrees the theory of the configuration model gives
+S = {S45:.0%}."""), Chart(sizes_chart), onEnter=at("poisson", 0.45, tab="Outbreak sizes")),
+    Step("theory", Markdown(f"""### Theory against simulation
+The theory is S = 1 − g₀(u), where u, the chance that a solid edge doesn't lead to the giant, solves
+u = 1 − T + T g₁(u). The dashed lines plot it against T for two networks of {N_BIG} people, and the dots
+occupy each of their edges with probability T and measure the giant cluster.
+
+For the network with Poisson degrees (blue) the threshold is at T_c = {BIG_TC["poisson"]:.3f}, and at
+T = 0.5 the simulation gives {SIM["poisson"][0.5]:.2f} against {theory_S(BIG["poisson"][0], 0.5):.2f}
+from the theory. A network of a few thousand blurs the corner at the threshold a little, but otherwise
+the two agree."""), Chart(sweep_chart), onEnter=at("poisson", 0.45, tab="Size against T")),
+    Step("hubs", Markdown(f"""### Hubs lower the threshold
+The orange curves are for degrees with a heavy tail. Hubs make ⟨k²⟩ large, so the threshold falls to
+T_c = {BIG_TC["powerlaw"]:.3f}, half the Poisson value, and at T = 0.2 the simulated outbreak reaches
+{SIM["powerlaw"][0.2]:.0%} of people against {SIM["poisson"][0.2]:.0%}. A disease too feeble to spread
+among people with similar numbers of contacts can spread through the hubs.
+
+But the outbreaks stay modest. This network has fewer contacts per person (mean
+{gen_funcs(BIG["powerlaw"][0])[3]:.1f}) and many people with only one, and above T = {CROSS:.2f} the
+Poisson network has the bigger epidemics: at T = 0.5, {SIM["powerlaw"][0.5]:.0%} against
+{SIM["poisson"][0.5]:.0%}. On the left is a heavy-tailed network of {N} with the first case at its
+best-connected person, who has {HUB[0]} contacts. At T = 0.3 their cluster has {HUB[1]} people."""),
+         Chart(sweep_chart), onEnter=at("powerlaw", 0.3, tab="Size against T")),
+    Step("yours", Markdown("""### Your turn
+Pick a network and a transmissibility, click a person to make them the first case, and run the
+outbreak. The full explainer,
+[Outbreak sizes and percolation](?app=explainers/networks/ch16-outbreak-percolation/manifest.json),
+also simulates 300 outbreaks at any T and sweeps T on the big networks. The SIR model itself, step by
+step, is in [the SI and SIR story](?app=explainers/networks/ch16-si-sir-story/manifest.json)."""),
+         net_dd, tslider, Row(run_btn, Button("To the end", onClick=lambda *a: to_end()),
+                              Button("Reset", onClick=lambda *a: reset_outbreak())),
+         Chart(outbreak_chart), Markdown(coins_text), onEnter=at("poisson", 0.45)),
+)
+
+show_T(0.05)
+ui.layout(right=story, sizes={"right": 440})

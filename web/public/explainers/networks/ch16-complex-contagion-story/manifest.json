@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Two diseases, and complex contagion, as a story",
+  "description": "Scroll through two diseases that help each other spread, then an idea that needs two contacts: it creeps round a clustered ring, and stalls when the ring is rewired at random.",
+  "console": "toggle",
+  "script": ["../ch16-complex-contagion/main.gy", "story.gy"]
+}

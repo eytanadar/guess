@@ -1,0 +1,221 @@
+# Computing betweenness, told as a scrolling story. Runs after ../ch08-betweenness-algorithm/main.gy (the
+# manifest lists both), reusing its network, forward_step(), backward_step(), acc_step(), cost_step()
+# and charts, and replaces its tabs with a Story. Each one-source Step plays the two passes from its
+# source, a call at a time, to its own point; the "every source" Step adds up sources one by one.
+
+import math
+
+SRC, FAR_SIDE = "n1", "n12"
+N, M = len(NAMES), G0.number_of_edges()
+PAIRS = N * (N - 1) // 2
+K_COUNTED = N + 1                               # forward_step calls until every σ is counted
+K_DONE = 2 * N + 2                              # ...and backward_step calls until every δ is sent
+
+
+def pos():
+    """How many forward and backward calls the one-source search has made."""
+    if st.phase in ("ready", "forward"):
+        return len(st.order)
+    return len(st.order) + 1 + st.back + (1 if st.phase == "done" else 0)
+
+
+def adv():
+    if st.phase in ("ready", "forward"):
+        forward_step()
+    else:
+        backward_step()
+
+
+def snap(src, k):
+    reset_source(src)
+    while pos() < k:
+        adv()
+    return {"order": list(st.order), "dist": dict(st.dist), "sigma": dict(st.sigma), "delta": dict(st.delta),
+            "phase": st.phase, "cur": st.cur, "touched": list(st.touched)}
+
+
+def quiet():
+    stopTimers("story")
+    stop()
+    acc_stop()
+
+
+def glide(src, k):
+    """Play the passes from src, a few calls at a time, from where they are (or from the start) to call k."""
+    quiet()
+    if view.mode != "One source" or st.src != src or pos() > k:
+        view.mode = "One source"
+        reset_source(src)
+    chunk = max(1, -(-(k - pos()) // 12))      # at most about 12 moves
+
+    def step():
+        for _ in range(min(chunk, k - pos())):
+            adv()
+        return pos() < k and k - pos() + 1
+    if pos() < k:
+        everyPaced(step, slow=0.6, fast=0.15, ramp=2, name="story")
+    else:
+        repaint()
+
+
+def at(src, k):
+    return lambda: glide(src, k)
+
+
+def glide_all():
+    """Add up the sources one at a time until all are done, starting again if needed."""
+    quiet()
+    if view.mode != "Every source" or acc.i >= len(NAMES):
+        view.mode = "Every source"
+        acc_reset()
+
+    def step():
+        acc_step()
+        if acc.i >= len(NAMES):
+            acc_paint()                         # settled: no source's paths left flowing
+            return False
+        return len(NAMES) - acc.i + 1
+    everyPaced(step, slow=0.5, fast=0.12, ramp=2, name="story")
+
+
+def plain(mode, rows=None):
+    def enter():
+        quiet()
+        view.mode = mode
+        cost.rows = list(rows or [])
+        base()
+    return enter
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+F = snap(SRC, K_COUNTED)
+REV = list(reversed(F["order"]))
+FAR = REV[:2]                                    # the two farthest nodes, the first sent back
+K_FAR = K_COUNTED + 2
+SF = snap(SRC, K_FAR)
+K_SEVEN = K_COUNTED + REV.index("n7") + 1
+S7 = snap(SRC, K_SEVEN)
+SHARE7 = {u: c for u, w, c in S7["touched"]}
+D1 = snap(SRC, K_DONE)["delta"]
+D12 = snap(FAR_SIDE, K_DONE)["delta"]
+TOP1 = max(NAMES, key=lambda v: D1[v])
+RANK = sorted(NAMES, key=lambda v: -TRUE_BTW[v])
+cost.rows = []
+while cost_step() is not False:
+    pass
+ROWS = list(cost.rows)
+(CN0, CB0, CC0), (CN1, CB1, CC1) = ROWS[0], ROWS[-1]
+SLOPE_B = math.log(CB1 / CB0) / math.log(CN1 / CN0)
+SLOPE_C = math.log(CC1 / CC0) / math.log(CN1 / CN0)
+cost.rows = []
+
+
+def n(v):
+    return v[1:]
+
+
+def nice(x):
+    return f"{x:.3g}"
+
+
+story = Story(
+    Step("between", Markdown(f"""### Who sits between
+Here are {N} nodes and {M} edges. The betweenness of a node is the number of shortest paths between
+other pairs of nodes that pass through it, a rough measure of how much traffic it would carry if
+everyone sent a message to everyone else by the shortest route. One look at the picture suggests that 7
+and 8 will score highly, since the single edge between them is the only way from 8, 9, 10, 11 and 12 to
+the rest.
+
+The obvious way to compute it is to find every shortest path between each of the {PAIRS} pairs and count
+the nodes along them. That works, but it is slow, taking time that grows like n³ or worse. This story
+follows a faster method, due to Brandes and to Newman, which does the same job in one breadth-first
+search per node."""), onEnter=plain("Network")),
+    Step("count", Markdown(f"""### Counting paths forwards
+Pick a source, node {n(SRC)} (black), and run a breadth-first search from it, as in the breadth-first
+search explainer. Along the way, count σ, the number of different shortest paths from the source to each
+node. The source has σ = 1, and every other node's σ is the sum of the σ of its predecessors, the
+neighbours one step closer to the source (the dark edges lead back to them).
+
+Node 4, for instance, can be reached from {n(SRC)} through 2 or through 3, so σ = {F["sigma"]["n4"]}. Node 7
+has σ = {F["sigma"]["n7"]}, {F["sigma"]["n5"]} paths coming through 5 and {F["sigma"]["n6"]} through 6, and
+the farthest nodes, 11 and 12, at distance {F["dist"]["n12"]}, have σ = {F["sigma"]["n12"]} each. The labels
+show each node's distance d and σ."""), onEnter=at(SRC, K_COUNTED)),
+    Step("farthest", Markdown(f"""### Sharing backwards
+Now the algorithm works back inwards, starting from the farthest nodes, and works out δ(v), the number of
+shortest paths from the source to other nodes that run through v. Each node w passes back to each of its
+predecessors u the share σ(u)/σ(w) × (1 + δ(w)), where the 1 stands for the path that ends at w and δ(w) for
+those that carry on beyond it.
+
+The farthest nodes, {n(FAR[0])} and {n(FAR[1])}, have nothing beyond them, so δ = 0. Of the
+{F["sigma"]["n12"]} shortest paths to 12, {F["sigma"]["n9"]} come through 9 and {F["sigma"]["n10"]} through
+10, so 12 sends half of its one path to each, 0.5 apiece, and 11 (red ring) does the same. Node 9 has now
+collected δ = {nice(SF["delta"]["n9"])}, and so has 10."""), onEnter=at(SRC, K_FAR)),
+    Step("seven", Markdown(f"""### The bridge
+A few nodes later it is 7's turn (red ring). Node 8 has already passed back 1 + {nice(S7["delta"]["n8"])},
+the path to 8 itself and the {nice(S7["delta"]["n8"])} beyond it, so 7 holds δ = {nice(S7["delta"]["n7"])}:
+the shortest paths from {n(SRC)} to 8, 9, 10, 11 and 12 all run through 7.
+
+Half of the shortest paths to 7 come through 5 (σ = {S7["sigma"]["n5"]} out of {S7["sigma"]["n7"]}) and half
+through 6. So 7 sends half of 1 + {nice(S7["delta"]["n7"])} back to each, {nice(SHARE7["n5"])} apiece (the
+purple edges, labelled with their shares)."""), onEnter=at(SRC, K_SEVEN)),
+    Step("done", Markdown(f"""### One source done
+When the sweep reaches the source, every node has its δ, shown by its size. Node {n(TOP1)} has the
+largest, {nice(D1[TOP1])}: every shortest path from {n(SRC)} to 5, 6, 7 and the five nodes beyond passes
+through it. Nodes 2 and 3 have {nice(D1["n2"])} each, half of the nine paths to 4 and beyond, plus two
+whole paths each on their own side, to 13 and 14 for 2 and to 15 and 16 for 3.
+
+The cost of all this is small. Each pass looks at every node once and every edge at most twice, so the
+two together take time O(m + n), the same as the breadth-first search itself."""),
+         Chart(one_chart), onEnter=at(SRC, K_DONE)),
+    Step("other", Markdown(f"""### A different source
+From node {n(FAR_SIDE)}, on the far side, the picture changes. Now 8 has δ = {nice(D12["n8"])}, since the
+paths to all {nice(D12["n8"])} nodes on the other side of the bridge go through it, and 7 has
+{nice(D12["n7"])}, the same paths less the one that ends at 7. Node 4, the busiest node seen from
+{n(SRC)}, has only {nice(D12["n4"])}.
+
+So δ says how much a node matters to one source. Betweenness asks the same question for every source at
+once."""), Chart(one_chart), onEnter=at(FAR_SIDE, K_DONE)),
+    Step("sum", Markdown(f"""### Every source
+So do both passes from every node in turn and add up the δs, one source at a time (each source's paths
+flow purple as it is added). Each pair of nodes is counted twice, once from each end, so the betweenness
+is half the total. Node size and label show half the running total.
+
+After all {N} sources, the totals agree with networkx's betweenness exactly (the chart puts every dot on
+the line). Node 7 comes first with {nice(TRUE_BTW["n7"])} and 8 second with {nice(TRUE_BTW["n8"])}. Nodes
+11 and 12 come last with {nice(TRUE_BTW["n11"])} each: each lies on just one of the three shortest paths
+between 9 and 10, and on nothing else."""), Chart(acc_chart), onEnter=glide_all),
+    Step("cost", Markdown(f"""### On bigger networks
+Repeating an O(m + n) search for each of n sources costs O(n(m + n)) in all, which is O(n²) for networks
+in which m grows in proportion to n, as most real ones do. The chart counts the steps for random networks
+of {CN0} to {CN1} nodes with m = 2n, against the obvious method of checking every pair and every node in
+between, about n³ checks.
+
+On these logarithmic axes the slope of a line is its exponent: {SLOPE_B:.2f} for the fast algorithm and
+{SLOPE_C:.2f} for the checks. At {CN1} nodes the fast algorithm takes {CB1:,} steps against {CC1:,}, about
+{CC1 / CB1:.0f} times fewer, and the gap widens in proportion to n."""),
+         Chart(cost_chart), onEnter=plain("Cost", ROWS)),
+    Step("yours", Markdown("""### Your turn
+Click any node to make it the source. *Forward pass* counts σ, *Backward pass* sends δ back, and *Step*
+does one node at a time. The full explainer,
+[Computing betweenness](?app=explainers/networks/ch08-betweenness-algorithm/manifest.json), also runs
+through every source and the cost comparison with its own buttons."""),
+         Row(Button("Forward pass", onClick=lambda *a: play("forward")),
+             Button("Backward pass", onClick=lambda *a: play("backward"))),
+         Row(Button("Step", onClick=lambda *a: one_step()), Button("Reset", onClick=lambda *a: reset_source())),
+         Markdown(one_text), Chart(one_chart), onEnter=at(SRC, 0)),
+)
+
+
+def status():
+    head = f"{N} nodes · {M} edges"
+    if view.mode == "One source":
+        return f"{head} · source {n(st.src)} · {st.phase} · {len(st.dist)} counted · {st.back} sent back"
+    if view.mode == "Every source":
+        return f"{head} · {acc.i} of {N} sources added"
+    return head
+
+
+view.mode = "Network"
+base()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

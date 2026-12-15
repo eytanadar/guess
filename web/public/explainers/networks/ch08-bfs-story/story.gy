@@ -1,0 +1,216 @@
+# Breadth-first search, told as a scrolling story. Runs after ../ch08-bfs/main.gy (the manifest lists
+# both), reusing its network, queue_step(), naive_step(), draw_paths() and charts, and replaces its
+# tabs with a Story. Each Step's onEnter restarts the search from v0 if it must and plays it, one
+# step at a time, up to the step's point; the paths steps draw the predecessor arrows instead.
+
+Q, NAIVE = IMPLS
+SRC = "v0"
+N = len(NAMES)
+M = G0.number_of_edges()
+cur = {"impl": None, "k": 0}
+
+
+def take(impl):
+    return queue_step() if impl == Q else naive_step()
+
+
+def run_to(impl, k):
+    """The search from SRC after k steps of impl, played at once (no dots)."""
+    st.src, st.impl = SRC, impl
+    reset_search()
+    j = 0
+    while j < k and take(impl):
+        j += 1
+    cur["impl"], cur["k"] = impl, k
+
+
+def snap(impl, k):
+    run_to(impl, k)
+    return {"dist": dict(st.dist), "queue": list(st.queue), "read": st.read, "ops": st.ops,
+            "done": st.done, "round": st.round}
+
+
+def full_queue():
+    """The queue search's whole work line, for the chart, unless it is already there."""
+    if len(st.hist.get(Q, [])) < FULL + 1:
+        run_to(Q, FULL + 1)
+
+
+def glide(impl, k):
+    """Play the search, a step or a few at a time, from where it is (or from the start) to step k."""
+    stopTimers("story")
+    stop_all()
+    sp.target = None
+    if view.mode != "Search" or cur["impl"] != impl or cur["k"] > k:
+        view.mode = "Search"
+        if impl == NAIVE:
+            full_queue()                        # so the chart compares the two
+        else:
+            st.hist.pop(NAIVE, None)
+        run_to(impl, 0)
+    chunk = max(1, -(-(k - cur["k"]) // 12))     # at most about 12 moves
+
+    def step():
+        for _ in range(min(chunk, k - cur["k"])):
+            cur["k"] += 1
+            if not search_step():
+                cur["k"] = k
+                break
+        return cur["k"] < k and k - cur["k"] + 1
+    if cur["k"] < k:
+        everyPaced(step, slow=0.7, fast=0.15, ramp=2, name="story")
+
+
+def at(impl, k):
+    return lambda: glide(impl, k)
+
+
+def trace(keep_all, target):
+    def enter():
+        stopTimers("story")
+        stop_all()
+        clearMessages()
+        view.mode = "Shortest paths"
+        st.src = SRC
+        cur["impl"] = None
+        sp.all, sp.target = keep_all, target
+        draw_paths()
+    return enter
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+DEG0 = len(NBRS[SRC])
+S1 = snap(Q, 1)                                 # v0 taken off the queue
+K2 = 1 + DEG0                                   # its neighbours taken off too: layer 2 found
+S2 = snap(Q, K2)
+K3 = K2 + 2                                     # two layer-2 nodes taken off: the queue holds two layers
+S3 = snap(Q, K3)
+FULL = 0
+run_to(Q, 0)
+while take(Q):
+    FULL += 1
+SD = snap(Q, FULL + 1)
+FAR = max(SD["dist"].values())
+LAYERS = [sum(1 for d in SD["dist"].values() if d == i) for i in range(FAR + 1)]
+SN = snap(NAIVE, FAR + 2)
+ROUNDS = SN["round"] + 1                        # the last round scans everything and finds no one
+
+
+def at_d(s, d):
+    return [v for v in s["queue"][s["read"]:] if s["dist"][v] == d]
+
+
+W3 = {d: len(at_d(S3, d)) for d in (2, 3)}
+
+DIST, PREDS, SIGMA = all_preds(SRC)
+TARGET = max(NAMES, key=lambda v: (DIST[v], SIGMA[v], -int(v[1:])))
+ONE = paths_of(TARGET, {v: p[:1] for v, p in PREDS.items()})[0]
+MULTI = sum(1 for v in NAMES if SIGMA[v] > 1)
+
+rt.rows = []
+while rt_step():
+    pass
+(RN0, RSW0, RRING0), (RN1, RSW1, RRING1) = rt.rows[0], rt.rows[-1]
+RGROW = RN1 // RN0
+
+
+def names(vs):
+    return ", ".join(vs[:-1]) + " and " + vs[-1] if len(vs) > 1 else vs[0]
+
+
+story = Story(
+    Step("start", Markdown(f"""### How far is everyone?
+Here are {N} nodes joined by {M} edges, a small-world network of the kind in which most people are a few
+handshakes apart. The question is a simple one: how many steps does it take to get from one node, the
+source, to each of the others? The source here is {SRC}, ringed in red and labelled 0, its distance from
+itself.
+
+Breadth-first search answers it for every node at once. It finds the nodes at distance 1, then those at
+distance 2, and so on outwards, in the way a rumour passed between friends reaches friends of friends a
+day after it reaches the friends themselves."""), onEnter=at(Q, 0)),
+    Step("first", Markdown(f"""### The first layer
+The search keeps a queue, a list in which nodes wait their turn, first in first out. At the start only the
+source is in it. Taking {SRC} off the queue, the search looks along each of its {DEG0} edges (orange) and
+finds {names(NBRS[SRC])}. None of them has been seen before, so each gets distance 1, one more than
+{SRC}'s, and goes on the back of the queue (orange rings). The green edges are the ones they were found
+along, and a dot runs down each."""), onEnter=at(Q, 1)),
+    Step("second", Markdown(f"""### The second layer
+Now the search takes the nodes at distance 1 off the queue in turn, and does the same for each: any
+neighbour not seen before gets distance 2 and joins the queue. After all {DEG0} of them, the search has
+found {LAYERS[2]} nodes at distance 2, and they are exactly the nodes in the queue.
+
+Notice that a neighbour already seen is simply passed over. That is what makes the distances right: the
+first time the search reaches a node is by a shortest route, because everything nearer was found
+earlier."""), onEnter=at(Q, K2)),
+    Step("queue", Markdown(f"""### Why a queue
+Two more steps on, the first two nodes at distance 2 have been taken off, and their unseen neighbours have
+joined the back of the queue at distance 3. The queue now holds {W3[2]} nodes at distance 2 in front and
+{W3[3]} at distance 3 behind them.
+
+This is the whole trick. Because new nodes join at the back, every node at distance 2 is taken off before
+any node at distance 3, so the search works outwards one layer at a time without ever having to look for
+the next layer. The queue holds at most two layers at once, the one being finished and the one being
+found."""), onEnter=at(Q, K3)),
+    Step("done", Markdown(f"""### Every node reached
+When the queue is empty the search is over. All {N} nodes have a distance, and the farthest are {FAR}
+steps away. The layers hold {", ".join(str(x) for x in LAYERS[:-1])} and {LAYERS[-1]} nodes, so most of
+the network is two or three steps from {SRC}.
+
+The chart counts the work. Each node is taken off the queue once and each edge is looked along twice,
+once from each end, so the whole search costs n + 2m = {N} + {2 * M} = {SD["ops"]} operations. In other
+words, the time taken is proportional to the size of the network, O(m + n), and one could hardly hope to
+do better, since any method has to look at every edge at least once."""),
+         Chart(search_chart), onEnter=at(Q, FULL + 1)),
+    Step("naive", Markdown(f"""### The naive version
+Without the queue, the obvious way to find the layer at distance d is to go through all {N} nodes and pick
+out those with distance d. The search on the left does that, one round per layer. It finds the same
+distances, but each round costs {N} operations however few nodes it finds, and it takes {ROUNDS} rounds,
+the last finding nothing and so ending the search.
+
+It does {SN["ops"]} operations in all, against {SD["ops"]} for the queue (the chart shows both). Twice as
+much is no disaster on {N} nodes, but the cost is n times the number of rounds, and the number of rounds
+is the distance to the farthest node, which can be large."""),
+         Chart(search_chart), onEnter=at(NAIVE, FAR + 2)),
+    Step("cost", Markdown(f"""### On bigger networks
+The chart counts operations for one search on networks of {RN0} to {RN1} nodes. One kind is a small world
+like ours, whose distances grow only slowly, like log n. The other is a ring, each node joined to its
+nearest neighbours, where the farthest node is about n/4 steps away.
+
+As n grows {RGROW}-fold, the queue's work grows {RSW1[0] / RSW0[0]:.0f}-fold on either network, in
+proportion to n. The naive version's work grows {RSW1[1] / RSW0[1]:.0f}-fold on the small world, but
+{RRING1[1] / RRING0[1]:.0f}-fold on the ring, where the number of rounds grows with n and the cost with n²:
+on {RN1} nodes it does {RRING1[1]:,} operations against the queue's {RRING1[0]:,}."""),
+         Chart(rt_chart), onEnter=at(Q, FULL + 1)),
+    Step("tree", Markdown(f"""### The shortest-path tree
+The search can also find the paths themselves, at no extra cost. When it finds a node, it notes the node
+it was found from, its predecessor. Each node now points back at its predecessor (the arrows), and the
+arrows make a tree, the shortest-path tree, with the source at its root.
+
+To get a shortest path to any node, follow the arrows back from it. For {TARGET}, one of the farthest
+nodes, that gives {" → ".join(ONE)}, {DIST[TARGET]} steps."""), onEnter=trace(False, TARGET)),
+    Step("all", Markdown(f"""### Every shortest path
+That path is not the only one. A node can often be reached by several routes of the same length, and the
+tree keeps just the first. If the search notes every neighbour at distance one less, not just the first,
+the arrows show every shortest path. There are {SIGMA[TARGET]} from {SRC} to {TARGET}, and {MULTI} of
+the {N} nodes have more than one.
+
+The labels now count the shortest paths to each node, σ. They come free from the same search: a node's σ
+is the sum of its predecessors' σ, since every shortest path to it passes through one of them. These
+counts are what one needs for betweenness centrality, the subject of a later explainer."""),
+         onEnter=trace(True, TARGET)),
+    Step("yours", Markdown("""### Your turn
+Click any node to search from it instead. *Search* plays the search, *Step* takes one node off the queue
+(or does one round, for the naive version) and *Run to the end* finishes it. The full explainer,
+[Breadth-first search](?app=explainers/networks/ch08-bfs/manifest.json), also traces paths to any
+node you click and runs the comparison on bigger networks."""),
+         Dropdown(IMPLS, label="Version", onChange=pick_impl),
+         Row(go_btn, Button("Step", onClick=lambda *a: (stop_all(), search_step())),
+             Button("Run to the end", onClick=lambda *a: run_all()),
+             Button("Reset", onClick=lambda *a: reset_search())),
+         Markdown(search_text), Chart(search_chart), onEnter=at(Q, 0)),
+)
+
+run_to(Q, 0)
+view.mode = "Search"
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{N} nodes · {M} edges · source {st.src} · {len(st.dist)} found · {st.ops} operations"))
