@@ -317,7 +317,8 @@ def long_sis():
     steps = 400
     clearMessages()
     spread(seeds, model="SIS", beta=b, gamma=c, steps=steps, show=false, seed=9)
-    Node.prevalence = 0.0
+    if not hasattr(Node, "prevalence"):     # made once; a second run reuses it
+        Node.prevalence = 0.0
     shares = {}
     for v in g.nodes:
         v.prevalence = v.infected_steps / steps

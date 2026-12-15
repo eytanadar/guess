@@ -1,0 +1,241 @@
+# Path lengths, told as a scrolling story. Runs after ../ch11-path-lengths/main.gy (the manifest lists
+# both), reusing its random graph, its rings (show_ring), its ln n simulation and its comparison with a
+# real network, and replaces its tabs with a Story. Each ring step rebuilds the random graph it needs
+# (only if it differs) and grows the rings out from the step's start node, one ring at a time.
+
+SEED0 = 3
+
+
+def graph_of(c):
+    """The graph build_random() draws for this c with the story's seed."""
+    G = nx.fast_gnp_random_graph(N, c / (N - 1), seed=SEED0)
+    return nx.relabel_nodes(G, {i: f"v{i}" for i in G})
+
+
+def facts(c):
+    """What a step quotes about the random graph with mean degree c: its giant component, the start node
+    (the lowest-numbered node in the giant with exactly c neighbours), its rings and the mean distance."""
+    G = graph_of(c)
+    big = max(nx.connected_components(G), key=len)
+    start = min((v for v in big if G.degree(v) == round(c)), key=lambda v: int(v[1:]))
+    dist = nx.single_source_shortest_path_length(G, start)
+    rings = [0] * (max(dist.values()) + 1)
+    for d in dist.values():
+        rings[d] += 1
+    return {"G": G, "m": G.number_of_edges(), "giant": len(big), "start": start, "rings": rings,
+            "far": len(rings) - 1, "ell": nx.average_shortest_path_length(G.subgraph(big)),
+            "est": math.log(N) / math.log(c), "mean": 2 * G.number_of_edges() / N}
+
+
+F4, F2, F8 = facts(4.0), facts(2.0), facts(8.0)
+
+
+def average_rings(G):
+    """Ring sizes averaged over every start in the giant component: ring s holds AVG[s] nodes on average."""
+    big = max(nx.connected_components(G), key=len)
+    H = G.subgraph(big)
+    tot = {}
+    for v in H:
+        for d in nx.single_source_shortest_path_length(H, v).values():
+            tot[d] = tot.get(d, 0) + 1
+    return [tot[s] / len(big) for s in range(max(tot) + 1)]
+
+
+AVG = average_rings(F4["G"])
+
+# the explainer's n = 50 to 3,200 simulation, run once now so the text can quote it
+grow["rows"], grow["todo"] = [], [(n, c) for n in SIZES for c in CS]
+while grow_step():
+    pass
+ROWS = {(n, c): ell for n, c, ell, _d in grow["rows"]}
+OFF = max(abs(ell - math.log(n) / math.log(c)) for (n, c), ell in ROWS.items())
+OFF_UP = math.ceil(OFF * 10) / 10              # quoted as "within OFF_UP", so round up
+
+# Les Misérables and its random twin, measured once now
+LM_NAME = "Les Misérables"
+load_real(LM_NAME)
+LM, LM_TWIN = stats_for(LM_NAME)
+REALG = cmp_state["real"]
+HUB = max(REALG.degree(), key=lambda x: x[1])[0]
+TWIN_KMAX = max(d for _v, d in nx.gnm_random_graph(LM["n"], LM["m"], seed=0).degree())    # the twin drawn
+C_RATIO = LM["C"] / LM_TWIN["C"]
+
+
+def stop_story():
+    stopTimers("story")
+    stop_all()
+
+
+def ensure(c):
+    """The story's random graph with mean degree c (rebuilt only if another one is showing)."""
+    if shown.kind != "random" or float(cnow.value) != c or rg["seed"] != SEED0:
+        cnow.value = c
+        rg["seed"] = SEED0
+        build_random()
+
+
+def rings_to(c, upto, start):
+    """A step's onEnter: the graph for c, rings from start out to distance upto, one ring a tick going
+    out (going back jumps). upto=None shows no rings."""
+    def enter():
+        global mode
+        stop_story()
+        mode = "Rings"
+        ensure(c)
+        if upto is None:
+            ring.update(centre=None, layer=0, dist={})
+            base()
+            return
+        if ring["centre"] != start:
+            ring.update(centre=start, layer=0, dist=nx.single_source_shortest_path_length(rg["G"], start))
+            show_ring(0)
+        target = min(upto, max(ring["dist"].values()))
+        if target <= ring["layer"]:
+            ring["layer"] = target
+            show_ring(target)
+            return
+
+        def step():
+            ring["layer"] += 1
+            show_ring(ring["layer"])
+            return target - ring["layer"] or False
+        everyPaced(step, slow=0.6, fast=0.25, ramp=2, name="story")
+    return enter
+
+
+def missing(view):
+    """A step's onEnter: Les Misérables, or its random twin, sized by degree."""
+    def enter():
+        global mode
+        stop_story()
+        mode = "What's missing"
+        cmp_state["view"] = view
+        load_real(LM_NAME)
+    return enter
+
+
+def status():
+    out = f"{len(g.nodes)} nodes · {len(g.edges)} edges"
+    if mode == "Rings" and ring["centre"] is not None:
+        return out + f" · from {ring['centre']}: rings out to s = {ring['layer']}"
+    if mode == "What's missing":
+        return out + f" · {cmp_state['choice']}: {cmp_state['view'].lower()}"
+    return out
+
+
+def minus(x, plus=""):
+    """x to two places with a real minus sign (and a plus sign if asked)."""
+    return f"{x:{plus}.2f}".replace("-", "−")
+
+
+def first_line(f):
+    return ", ".join(str(k) for k in f["rings"][1:])
+
+
+START = F4["start"]
+R = F4["rings"]
+CLOSE = abs(F4["ell"] - F4["est"]) < 0.2
+WITHIN3 = sum(F8["rings"][1:4])
+
+story = Story(
+    Step("graph", Markdown(f"""### How far apart?
+Here is a random graph with n = {N} nodes and mean degree c = 4: each of the {N * (N - 1) // 2:,} pairs of
+nodes was joined with the same small probability, which gave {F4["m"]} edges, {F4["mean"]:.2f} per node on
+average. All but {N - F4["giant"]} of the nodes are in one connected piece, the giant component.
+
+How many steps does it take to get from one node to another? Each node touches only a handful of others,
+so one might guess that the answer is large, a sizeable fraction of n. It is not, and the reason can be
+seen by starting at one node and working outwards."""), onEnter=rings_to(4.0, None, START)),
+    Step("first", Markdown(f"""### One step out
+Start at node {START}, drawn large and yellow. It has {R[1]} neighbours, one step away, coloured orange
+with the edges that reach them. A node in this network has c = 4 neighbours on average, so the first
+ring around a typical node holds about c nodes.
+
+The distance between two nodes is the number of steps in the shortest path between them. Everything in
+this first ring is at distance 1."""), onEnter=rings_to(4.0, 1, START)),
+    Step("multiply", Markdown(f"""### Each ring is c times the last
+Two steps out there are {R[2]} nodes, and three steps out {R[3]}. Each node in a ring has, on average,
+about c neighbours of its own that we have not met yet, so each ring is about c times the one before:
+c² = 16 nodes at distance 2 and c³ = 64 at distance 3.
+
+One start can be lucky or unlucky. Averaged over all {F4["giant"]} starting points in the giant
+component, the rings hold {AVG[1]:.1f}, {AVG[2]:.1f} and {AVG[3]:.1f} nodes, against c, c² and c³ = 4, 16
+and 64. The third ring is already a little short of 64, for a reason the next step makes plain."""),
+         onEnter=rings_to(4.0, 3, START)),
+    Step("ball", Markdown(f"""### The network runs out
+Carry on outwards and the rings from node {START} hold {first_line(F4)} nodes. The fourth ring should hold
+c⁴ = 256, but averaged over all starts it holds {AVG[4]:.0f}. The fifth is no bigger, and after that the rings
+shrink. There are
+only {N} nodes, and once the rings have taken in most of them there are few left to find.
+
+So the rings stop growing when cˢ is about n, which happens when s = ln n / ln c. Here that is
+ln {N} / ln 4 = {F4["est"]:.2f}. The mean distance between pairs of nodes in the giant component is
+{F4["ell"]:.2f}, {"almost exactly the same" if CLOSE else "close to it"}, and the farthest node from {START}
+is only {F4["far"]} steps away. The chart shows the rings from {START} against cˢ."""), Chart(ring_chart),
+         onEnter=rings_to(4.0, 99, START)),
+    Step("sparse", Markdown(f"""### Fewer edges, longer paths
+Halve the mean degree to c = 2 and the rings grow more slowly, each about twice the last. Starting
+from node {F2["start"]}, which has 2 neighbours, they hold {first_line(F2)} nodes, and the
+farthest node is {F2["far"]} steps away.
+
+The formula gives ln {N} / ln 2 = {F2["est"]:.1f} steps, and the mean distance in the giant component
+is {F2["ell"]:.1f}. The formula is only the leading behaviour, and it can be out by a step or so. Note also that the
+giant component now holds only {F2["giant"]} of the {N} nodes; the rest are in small pieces that the rings
+never reach."""), onEnter=rings_to(2.0, 99, F2["start"])),
+    Step("dense", Markdown(f"""### More edges, shorter paths
+Double it instead, to c = 8. From node {F8["start"]} the rings hold {first_line(F8)} nodes:
+{WITHIN3} of the {N} nodes are within three steps, and the farthest is {F8["far"]} away.
+
+The mean distance is {F8["ell"]:.2f}, against ln {N} / ln 8 = {F8["est"]:.2f}. Because c sits under
+the logarithm, it takes a big change in mean degree to change distances much: quadrupling c from 2 to 8
+cut the mean distance from {F2["ell"]:.1f} to {F8["ell"]:.1f}."""), onEnter=rings_to(8.0, 99, F8["start"])),
+    Step("grows", Markdown(f"""### Distances grow like ln n
+What happens as the network gets bigger? The chart measures the mean distance in random graphs of
+n = 50 to 3,200 nodes, at c = 3 and c = 6, and draws ln n / ln c dashed. With n on a logarithmic scale
+the points lie close to straight lines, so the mean distance grows like ln n.
+
+At c = 3 it goes from {ROWS[(50, 3.0)]:.2f} at n = 50 to {ROWS[(3200, 3.0)]:.2f} at n = 3,200. The network
+grew 64-fold and the typical distance by about four steps. Doubling the network adds only
+ln 2 / ln c steps, which is {math.log(2) / math.log(3):.2f} at c = 3 and {math.log(2) / math.log(6):.2f} at c = 6.
+Every measured value is within {OFF_UP:.1f} of a step of the formula. This is the small-world
+effect: a random graph of a billion nodes with c = 10 would have typical distances of about
+ln 10⁹ / ln 10 = 9 steps. The {N}-node graph on the left, with c = 4, is one more point of the same kind:
+its mean distance is {F4["ell"]:.2f}."""), Chart(grow_chart), onEnter=rings_to(4.0, 99, START)),
+    Step("clustering", Markdown(f"""### What the random graph gets right, and wrong
+So the random graph explains why distances in networks are short. How good a model is it otherwise? Here
+is the network of the {LM["n"]} characters of Les Misérables, {LM["m"]} edges in all, with node size
+showing degree. We compare them with random graphs having the same numbers of nodes and
+edges (the average of three).
+
+The distances agree: the mean distance is {LM["ell"]:.2f} in the real network and {LM_TWIN["ell"]:.2f} in
+the random ones. The clustering does not. In the real network the clustering coefficient is
+{LM["C"]:.2f}, so about half of all paths of length two are closed into triangles. In the random graphs
+it is {LM_TWIN["C"]:.3f}, close to c/(n − 1) = {2 * LM["m"] / LM["n"] / (LM["n"] - 1):.3f}, which is
+about {C_RATIO:.0f} times smaller."""), onEnter=missing("The real network")),
+    Step("hubs", Markdown(f"""### No hubs
+On the left now is the random twin: the same {LM["n"]} nodes and {LM["m"]} edges, placed at random, sized
+on the real network's scale. The real network has hubs. {HUB} has {LM["kmax"]} links, while the
+best-connected node of this twin has {TWIN_KMAX}, and the twins average {LM_TWIN["kmax"]:.1f}. In the random
+graph the degrees are bunched around c. The chart shows both distributions.
+
+Two more things are missing. Real networks often mix by degree: here the degree assortativity is
+r = {minus(LM["r"])}, so well-connected characters tend to be linked to less-connected ones, while for
+random graphs r is close to zero ({minus(LM_TWIN["r"], "+")}). And real networks have communities, which the
+random graph does not. The [configuration model](?app=explainers/networks/ch12-configuration-model-story/manifest.json)
+of Chapter 12 fixes the degrees; the clustering and communities need other models."""),
+         Chart(missing_chart), onEnter=missing("Its random twin")),
+    Step("yours", Markdown("""### Your turn
+Set the mean degree, click any node (or press Random start), then grow the ball ring by ring. The
+table compares each ring with cˢ. The full explainer,
+[Path lengths, and what random graphs miss](?app=explainers/networks/ch11-path-lengths/manifest.json),
+also runs the simulation over n and compares six more real networks, from the karate club to the
+power grid, with their random twins."""),
+         Row(cnow, Button("New random graph", onClick=lambda: new_graph())),
+         Row(Button("Random start", onClick=lambda: random_centre()),
+             Button("Grow the ball", onClick=lambda: grow_ball())),
+         Markdown(ring_text), Chart(ring_chart), onEnter=rings_to(4.0, None, START)),
+)
+
+rings_to(4.0, None, START)()                     # the first step's state: no onEnter runs at load
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

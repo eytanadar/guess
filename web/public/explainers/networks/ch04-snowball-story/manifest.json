@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Sampling hidden populations, as a story",
+  "description": "Scroll through a snowball sample and a random walk finding people through people: who gets found, why both overestimate, and how weighting each answer by 1/degree corrects the walk.",
+  "console": "toggle",
+  "script": ["../ch04-snowball/main.gy", "story.gy"]
+}

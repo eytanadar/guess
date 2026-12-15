@@ -1,0 +1,209 @@
+# Cascading failures, told as a scrolling story. Runs after ../ch02-power-cascade/main.gy (the manifest
+# lists both), reusing its grid, loads, draw() and outage chart, and replaces its panel with a Story.
+# Each cascade a step shows is worked out once, round by round, when the story loads; a step plays
+# its cascade's rounds up to the one it describes.
+
+ALPHA = 0.25                                        # the explainer's starting spare capacity
+BUSIEST = max(G0, key=lambda v: (L0[v], v))         # the station busiest() fails
+DRAWS = random.Random(0)                            # the stations the explainer's 12 random failures pick
+PICKS = [DRAWS.choice(sorted(G0)) for _ in range(12)]
+CHANCE = PICKS[0]                                   # the first of them
+SMALL = PICKS[10]                                   # the one of them with the largest cascade (the test checks)
+
+
+def cascade_of(v, al):
+    """The cascade after v fails at spare capacity al: one (alive, failing now, load) frame per round."""
+    alive = set(G0) - {v}
+    frames = [(alive, {v}, dict(L0))]
+    while true:
+        load = loads(alive)
+        over = {u for u in alive if load[u] > (1 + al) * L0[u] + 1e-9}
+        alive = alive - over
+        frames.append((alive, over, load))
+        if not over:
+            return frames
+
+
+H = {(v, al): cascade_of(v, al) for v, al in ((CHANCE, ALPHA), (BUSIEST, ALPHA), (SMALL, ALPHA), (BUSIEST, 1.0))}
+cur = {"key": None, "k": 0}
+
+
+def quiet():
+    """Stop anything still moving: the story's own glide, a cascade the reader started, the random runs."""
+    stopTimers("story")
+    if state.running is not None:
+        state.running.stop()
+        state.running = None
+    if batch.timer is not None:
+        batch.timer.stop()
+        batch.timer = None
+
+
+def apply(key, k, label=""):
+    """Show frame k of the cascade `key` (or the intact grid for key None), with its first station labelled."""
+    if key is None:
+        alpha.value = ALPHA
+        state.alive, state.new, state.load, state.round, state.start = set(G0), set(), dict(L0), 0, None
+    else:
+        v, al = key
+        alpha.value = al
+        alive, new, load = H[key][k]
+        state.alive, state.new, state.load, state.round, state.start = set(alive), set(new), load, k, v
+    cur["key"], cur["k"] = key, k
+    draw()
+    g.nodes.labelvisible = false
+    mark = BUSIEST if key is None else key[0]
+    if label:
+        n = NODE[mark]                              # looked up by name: the explainer's own node
+        n.label, n.labelvisible, n.strokecolor = label, true, "250,220,40"
+
+
+def glide(key, k, label):
+    """Play the rounds of `key` from where the map is (or from the first failure) up to round k."""
+    quiet()
+    if key is None or (cur["key"] == key and cur["k"] >= k):
+        apply(key, k, label)                         # nothing to play, or going back: straight there
+        return
+    j = [cur["k"] if cur["key"] == key else 0]
+    apply(key, j[0], label)
+
+    def step():
+        if j[0] >= k:
+            return False
+        j[0] += 1
+        apply(key, j[0], label)
+        return k - j[0] + 1
+    everyPaced(step, slow=1.1, fast=0.6, ramp=1, name="story")
+
+
+def at(key, k, label=""):
+    def enter():
+        glide(key, k, label)
+    return enter
+
+
+def sizes():
+    """Repair the grid and run the explainer's 12 random failures, the same 12 each time."""
+    glide(None, 0, "")
+    outages.clear()
+    batch.rnd = random.Random(0)
+    run_batch()
+
+
+def done(key):
+    """(stations lost, failures in each round, largest connected part left) when cascade `key` stops."""
+    frames = H[key]
+    alive = frames[-1][0]
+    parts = sorted((len(c) for c in nx.connected_components(G0.subgraph(alive))), reverse=True)
+    return N - len(alive), [len(f[1]) for f in frames[1:-1]], parts[0] if parts else 0
+
+
+def story_status():
+    lost = N - len(state.alive)
+    return f"spare capacity α {alpha.value:.2f} · round {state.round} · {lost} of {N} stations down"
+
+
+E = len(EDGES)
+MEAN = sum(L0.values()) / N
+IDLE = [v for v in G0 if L0[v] == 0]
+IDLE_ENDS = sum(1 for v in IDLE if G0.degree[v] == 1)
+B, S, R = (BUSIEST, ALPHA), (SMALL, ALPHA), (BUSIEST, 1.0)
+LOST, ROUNDS, PART = done(B)
+S_LOST, S_ROUNDS, _ = done(S)
+R_LOST, R_ROUNDS, _ = done(R)
+C_LOST = done((CHANCE, ALPHA))[0]
+FIRST = ROUNDS[0]
+S_RANK = 1 + sum(1 for v in G0 if L0[v] > L0[SMALL])
+DIST = nx.single_source_shortest_path_length(G0, BUSIEST)
+FAR, WIDE = max(DIST[v] for v in H[B][1][1]), max(DIST.values())
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def rounds_text(rs):
+    """'76, then 8' for the failures in each round."""
+    return ", then ".join(str(r) for r in rs)
+
+
+story = Story(
+    Step("grid", Markdown(f"""### A grid under load
+These are {N} stations of the Western US power grid and the {E} lines between them, from Watts and
+Strogatz's data (the positions are a layout, not geography). Power is shared out over the lines, and
+the model here, due to Motter and Lai, gives each station a **load**: the number of shortest paths
+between other stations that pass through it.
+
+Loads are very uneven. On average a station carries {MEAN:,.0f} paths, but the busiest, labelled,
+carries {L0[BUSIEST]:,.0f}, about {L0[BUSIEST] / MEAN:.0f} times as many. At the other end,
+{len(IDLE)} stations carry none, {IDLE_ENDS} of them because they sit at the end of a line. Each
+station can take its normal load plus a margin, here a quarter more (α = {ALPHA}). Green means a
+station is at its normal load; it turns yellow, then red, as the margin is used up."""),
+         onEnter=at(None, 0, "busiest")),
+    Step("chance", Markdown(f"""### One station fails
+Now let a station fail, chosen by lot. It goes red and its lines go dashed. The paths that ran through
+it must find another way, and the dots run from it to its neighbours, who take on the extra load.
+
+Here nothing more happens. This station has {G0.degree[CHANCE]} line{'s' if G0.degree[CHANCE] != 1 else ''}
+and carried {L0[CHANCE]:,.0f} paths of other stations, so there is no load to pass on. In all,
+{C_LOST} of the {N} stations {'is' if C_LOST == 1 else 'are'} down. Most stations are like this one:
+losing them costs only the station itself."""), onEnter=at((CHANCE, ALPHA), len(H[(CHANCE, ALPHA)]) - 1, "chosen by lot")),
+    Step("first", Markdown(f"""### The busiest station fails
+Now the busiest station fails instead. Its {L0[BUSIEST]:,.0f} paths move to other routes at once, and
+the stations along those routes are suddenly carrying far more than usual. In the first round
+{FIRST} of them are pushed past their margin and fail together, shown in red.
+
+The failed stations are the ones the rerouted paths now lean on. The busiest station's paths ran right
+across the grid, and so do the failures: some are {FAR} lines away from it, where no station in the grid
+is more than {WIDE} away."""),
+         onEnter=at(B, 1, "failed first")),
+    Step("cascade", Markdown(f"""### A cascade
+Each failure moves more load, so the rounds go on: {rounds_text(ROUNDS)} stations fail, and then the
+load settles and nothing more breaks. One station going down has cost {LOST} of the {N}, or
+{100 * LOST / N:.0f}% of the grid.
+
+Worse, the grid is now in pieces. The largest part still joined together has {PART} of the
+{N - LOST} stations left, and power cannot cross from one part to another. A single fault has
+become a chain of overloads and left much of the grid cut off."""),
+         onEnter=at(B, len(H[B]) - 1, "failed first")),
+    Step("small", Markdown(f"""### Another station
+Another station chosen by lot has {G0.degree[SMALL]} lines, against {G0.degree[BUSIEST]} for the busiest,
+and carries {L0[SMALL]:,.0f} paths, {100 * L0[SMALL] / L0[BUSIEST]:.0f}% of the busiest station's load
+(it is the {ordinal(S_RANK)} busiest of the {N}). Its failure sets off {len(S_ROUNDS)} rounds of failures
+({rounds_text(S_ROUNDS)}), and {S_LOST} stations are down when it stops, about half as many as the busiest
+station took with it.
+
+So the size of a cascade is not set by the first failure alone. The load this station set free landed on
+stations with too little margin; they failed and passed their own loads on, round after round."""),
+         onEnter=at(S, len(H[S]) - 1, "failed first")),
+    Step("spare", Markdown(f"""### More spare capacity
+Suppose every station could carry twice its normal load (α = 1) and the busiest station fails again.
+The cascade starts more slowly, {R_ROUNDS[0]} stations in the first round instead of {FIRST}, but it
+does not stop there: {rounds_text(R_ROUNDS)} fail in turn, and {R_LOST} are down at the end, against
+{LOST} with a quarter to spare.
+
+So doubling the margin of every station hardly helps. In this grid more spare capacity does not even
+always mean a smaller cascade: with three-quarters to spare, more stations fail than with a quarter.
+A margin protects a station against small changes in load, and a cascade makes large ones."""),
+         onEnter=at(R, len(H[R]) - 1, "failed first")),
+    Step("sizes", Markdown("""### How big are outages?
+The chart fails twelve stations at random, one at a time, repairing the grid in between, and plots
+the sizes of the outages they cause (on the left the grid is repaired). Each takes a moment."""),
+         Chart(outage_chart), Markdown(batch_text), Markdown("""Most failures cost only the station
+itself, but now and then one sets off a cascade. Real blackouts are like this too: most are small, and
+a few are very large.
+
+*A caution from the book:* real grids are controlled by operators and computers, and power does not
+follow shortest paths. Models like this one show how cascades *can* happen, but they predict real
+blackouts poorly."""), onEnter=sizes),
+    Step("yours", Markdown("""### Your turn
+Click any station to fail it, or use the buttons, and set the spare capacity with the slider. The full
+explainer, [Cascading failures](?app=explainers/networks/ch02-power-cascade/manifest.json), has the
+same controls with a status line for each round."""),
+         alpha, Row(Button("Fail the busiest station", onClick=busiest), Button("Fail a random one", onClick=random_one)),
+         Button("Repair everything", onClick=reset), Markdown(status), onEnter=at(None, 0)),
+)
+
+apply(None, 0, "busiest")
+ui.statusbar(Label(story_status))
+ui.layout(right=story, sizes={"right": 440})

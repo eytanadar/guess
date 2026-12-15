@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "How a crawler finds the Web, as a story",
+  "description": "Scroll through a breadth-first web crawl as it downloads pages, fills and empties its store of URLs, and misses the pages nobody links to.",
+  "console": "toggle",
+  "script": ["../ch03-web-crawler/main.gy", "story.gy"]
+}

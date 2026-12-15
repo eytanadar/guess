@@ -1,0 +1,324 @@
+# SIR and SIS in time, told as a scrolling story. Runs after ../ch16-sir-sis-in-time/main.gy (the manifest
+# lists both), reusing its two networks, start_over(), step_once(), long_sis(), the degree-based theory and
+# the charts, and replaces its panel with a Story. Each epidemic step replays one seeded run up to the
+# point it describes; the numbers quoted are worked out when the story loads, with a copy of step_once()'s
+# rules that draws the same random numbers (the test checks the two agree).
+
+LABEL = {key: label for label, key in NETS.items()}
+SHORT = {"poisson": "Poisson degrees", "powerlaw": "heavy-tailed degrees"}
+B0, C0 = 0.12, 0.2            # the explainer's default rates
+BT, CT = 0.05, 0.3            # rates between the two networks' thresholds
+cur = {"view": "run"}
+
+
+def sim(net, model, b, c, seed):
+    """(curve, newly infected per step) of the run start_over() and step_once() make with
+    random.Random(seed), up to the step where no one is infected or MAX_T."""
+    rnd = random.Random(seed)
+    a = adjl[net]
+    names = sorted(a)
+    n = len(names)
+    k0 = max(1, int(round(SEED_SHARE * n)))
+    first = rnd.sample(names, k0)
+    st = {v: "S" for v in names}
+    for v in first:
+        st[v] = "I"
+    curve, newly = [(0, k0 / n, 0.0)], [list(first)]
+    t = 0
+    while True:
+        infected = [v for v, s_ in st.items() if s_ == "I"]
+        new, seen = [], set()
+        for v in infected:
+            for w in a[v]:
+                if st[w] == "S" and w not in seen and rnd.random() < b:
+                    seen.add(w)
+                    new.append(w)
+        for v in infected:
+            if rnd.random() < c:
+                st[v] = "R" if model == "SIR" else "S"
+        for w in new:
+            st[w] = "I"
+        t += 1
+        i_ = sum(1 for s_ in st.values() if s_ == "I")
+        r_ = sum(1 for s_ in st.values() if s_ == "R")
+        curve.append((t, i_ / n, r_ / n))
+        newly.append(new)
+        if i_ == 0 or t >= MAX_T[model]:
+            return curve, newly
+
+
+def peak(curve):
+    return max(curve, key=lambda r: r[1])
+
+
+def typical(net, model, b, c, runs=30):
+    """(the average final share recovered over seeds 1..runs, the first seed closest to it,
+    the average step of the peak)."""
+    curves = {s: sim(net, model, b, c, s)[0] for s in range(1, runs + 1)}
+    fin = {s: cu[-1][2] for s, cu in curves.items()}
+    avg = sum(fin.values()) / runs
+    return avg, min(fin, key=lambda s: abs(fin[s] - avg)), sum(peak(cu)[0] for cu in curves.values()) / runs
+
+
+def setup(net, model, b, c):
+    """Stop everything and show network `net` with these rates, ready for a run."""
+    stopTimers("story")
+    stop_run()
+    if run["sweeptimer"] is not None:
+        run["sweeptimer"].stop()
+        run["sweeptimer"] = None
+    beta_sl.value, gamma_sl.value = b, c
+    g.nodes.labelvisible = false
+    if run["net"] != net:
+        pick_net(LABEL[net])
+    run["model"] = model
+    cur["view"] = "run"
+
+
+def replay(net, model, b, c, seed, k=None):
+    """A step's onEnter: the seeded run from step 0 to step k (None: to its end), in at most about 15 moves."""
+    def enter():
+        setup(net, model, b, c)
+        run["rnd"] = random.Random(seed)
+        start_over()
+        end = len(sim(net, model, b, c, seed)[0]) - 1 if k is None else k
+        done = [0]
+        chunk = max(1, -(-end // 15))
+
+        def tick():
+            for _ in range(min(chunk, end - done[0])):
+                step_once()
+                done[0] += 1
+            if done[0] >= end:
+                return False
+            return -(-(end - done[0]) // chunk) + 1
+        if end:
+            everyPaced(tick, slow=0.5, fast=0.08, ramp=2, name="story")
+    return enter
+
+
+def hubs_view():
+    """A step's onEnter: the explainer's long SIS run on the heavy-tailed network, hubs ringed."""
+    setup("powerlaw", "SIS", B0, C0)
+    clearMessages()
+    run["st"], run["t"], run["curve"], run["newly"] = {}, 0, [], []
+    repaint_states()                              # plain sizes, no lit edges
+    for v in g.nodes:                             # long_sis()'s colours, from its run at load: a second
+        p = PREV[v.name]                          # call would fail on Node.prevalence already existing
+        v.color = f"{int(90 + 145 * p)},{int(150 - 90 * p)},{int(235 - 185 * p)}"
+        v.strokecolor, v.strokewidth = (I_LINE, 2.5) if p > 0.6 else (S_LINE, 0.6)
+    run["prev"], run["prevrun"] = PREV, ("powerlaw", B0, C0)
+    cur["view"] = "long"
+    for v in TOP5:
+        n_ = g.getNodeByName(v)
+        n_.strokecolor, n_.strokewidth, n_.labelvisible = "255,220,60", 3, true
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+def mean_deg_of(net, names):
+    return sum(degs[net][v] for v in names) / max(1, len(names))
+
+
+# ---- the networks -----------------------------------------------------------------------------------------
+KP, KH = mean_deg("poisson"), mean_deg("powerlaw")
+EP = sum(degs["poisson"].values()) // 2
+MAXP, MAXH = max(degs["poisson"].values()), max(degs["powerlaw"].values())
+K0 = max(1, int(round(SEED_SHARE * N)))
+
+# ---- SIR on the Poisson network -------------------------------------------------------------------------
+P_AVG, P_SEED, P_PEAK = typical("poisson", "SIR", B0, C0)
+P_CURVE, P_NEW = sim("poisson", "SIR", B0, C0, P_SEED)
+P_END = len(P_CURVE) - 1
+P_TH = theory_curve("poisson", "SIR", B0, C0, K0 / N, MAX_T["SIR"])
+EARLY = 4                                             # the early step stops here
+CAUGHT = [w for new in P_NEW[1:EARLY + 1] for w in new]
+FIRSTS = P_NEW[0]
+K2K_P = k2_over_k("poisson")
+
+# ---- SIR on the heavy-tailed network --------------------------------------------------------------------
+H_AVG, H_SEED, H_PEAK = typical("powerlaw", "SIR", B0, C0)
+H_CURVE, H_NEW = sim("powerlaw", "SIR", B0, C0, H_SEED)
+H_TH = theory_curve("powerlaw", "SIR", B0, C0, K0 / N, MAX_T["SIR"])
+LOW_H = sum(1 for k in degs["powerlaw"].values() if k <= 2)
+MISSED_LOW = sum(1 for v, k in degs["powerlaw"].items() if k <= 2 and not any(v in nw for nw in H_NEW))
+
+# ---- SIS on the Poisson network -------------------------------------------------------------------------
+S_SEED = 1
+S_CURVE, _ = sim("poisson", "SIS", B0, C0, S_SEED)
+S_LEVEL = sum(x for _t, x, _r in S_CURVE[-50:]) / 50
+SK, SX, S_TOT = endemic_by_degree(list(degs["poisson"].values()), B0, C0)
+S_LOWK = next(i for i, k in enumerate(SK) if k > 0)
+
+# ---- the long SIS run on the heavy-tailed network (the explainer's own, seeded) -------------------------
+setup("powerlaw", "SIS", B0, C0)
+long_sis()
+PREV = dict(run["prev"])
+ORDER = sorted(degs["powerlaw"], key=lambda v: -degs["powerlaw"][v])
+TOP5 = ORDER[:5]
+Q = len(ORDER) // 4
+HI_Q = sum(PREV[v] for v in ORDER[:Q]) / Q
+LO_Q = sum(PREV[v] for v in ORDER[-Q:]) / Q
+HK, HX, H_TOT = endemic_by_degree(list(degs["powerlaw"].values()), B0, C0)
+HUB_SIM = PREV[ORDER[0]]
+
+# ---- near the threshold: beta between the two networks' thresholds ---------------------------------------
+BC_P, BC_H = beta_c("poisson", CT), beta_c("powerlaw", CT)
+GOING = {net: [s for s in range(1, 21) if len(sim(net, "SIS", BT, CT, s)[0]) - 1 == MAX_T["SIS"]]
+         for net in ("poisson", "powerlaw")}
+WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+RUNS_LEFT = {net: WORDS[len(v)] if len(v) <= 10 else str(len(v)) for net, v in GOING.items()}
+T_SEED = next(s for s in range(1, 21) if s in GOING["powerlaw"] and s not in GOING["poisson"])
+DIE_CURVE, DIE_NEW = sim("poisson", "SIS", BT, CT, T_SEED)
+DIE_CASES = sum(len(nw) for nw in DIE_NEW[1:])
+DIE_MAX = round(max(x for _t, x, _r in DIE_CURVE) * N)
+LIVE_CURVE, _ = sim("powerlaw", "SIS", BT, CT, T_SEED)
+LIVE_LEVEL = sum(x for _t, x, _r in LIVE_CURVE[-50:]) / 50
+TH_LIVE = endemic_by_degree(list(degs["powerlaw"].values()), BT, CT)[2]
+
+# ---- the sweep on networks of 2,000 (the explainer's, run once now) --------------------------------------
+run["sweep"] = []
+while sweep_step() is not False:
+    pass
+SWEEP = list(run["sweep"])
+BIG_BC = {}
+for kind in ("poisson", "powerlaw"):
+    _s, _d, deg = big_network(kind)
+    BIG_BC[kind] = (float(deg.mean()), float((deg.astype(float) ** 2).mean() / deg.mean()))
+INET = internet_threshold()
+P_DEAD = max(r_[0] for r_ in SWEEP if r_[1] == 0)          # the largest beta at which every Poisson run died
+H_AT = next(r_[3] for r_ in SWEEP if r_[0] == 0.04)
+setup("poisson", "SIR", B0, C0)
+run["rnd"] = random.Random(P_SEED)
+start_over()
+
+
+def status():
+    if cur["view"] == "long":
+        return f"{SHORT[run['net']]} · SIS · β {beta_sl.value:.2f}, γ {gamma_sl.value:.2f} · share of 400 steps infected"
+    i_ = sum(1 for s_ in run["st"].values() if s_ == "I")
+    return (f"{SHORT[run['net']]} · {run['model']} · β {beta_sl.value:.2f}, γ {gamma_sl.value:.2f} · "
+            f"step {run['t']}: {i_} infected")
+
+
+def yours():
+    setup("poisson", "SIR", B0, C0)
+    run["rnd"] = random.Random(2)
+    start_over()
+
+
+net_dd = Dropdown(list(NETS), label="Network", onChange=pick_net)
+model_dd = Dropdown(["SIR", "SIS"], label="Model", onChange=pick_model)
+
+story = Story(
+    Step("classes", Markdown(f"""### One equation per degree
+Here are {N} people joined by {EP} contacts, drawn at random with a mean of {KP:.1f} contacts each; nobody
+has more than {MAXP}. Node size shows the number of contacts, the degree. The red ones, {K0} people, have
+just been infected.
+
+To follow an epidemic on a network exactly, one would need to track every person. The degree-based
+approximation tracks groups instead: x_k is the share of the people with degree k who are infected. A
+person with k contacts catches the disease along each of them, and a contact is infected with probability
+θ = Σ_k k p_k x_k / ⟨k⟩. The factor k is there because a contact leads to a person with many contacts
+more often than to one with few. Everyone of the same degree is treated alike, and that is what makes
+the equations solvable."""), onEnter=replay("poisson", "SIR", B0, C0, P_SEED, 0)),
+    Step("early", Markdown(f"""### The well-connected go first
+Here is the SIR model: each step, an infected person passes the disease to each susceptible contact
+with probability β = {B0}, then recovers for good with probability γ = {C0}. Orange edges carry the
+step's new infections.
+
+After {EARLY} steps, {len(CAUGHT)} people have caught it from someone else. The {K0} first cases were
+chosen at random and have {mean_deg_of("poisson", FIRSTS):.1f} contacts on average, but those infected
+since have {mean_deg_of("poisson", CAUGHT):.1f}. Following a contact leads to a person with ⟨k²⟩/⟨k⟩ =
+{K2K_P:.1f} contacts on average, so the disease finds the well-connected first. The approximation
+includes this through the k in θ, and it allows for one more thing: a person who caught the disease did
+so along one of their own edges, so only their other k − 1 can pass it on."""),
+         onEnter=replay("poisson", "SIR", B0, C0, P_SEED, EARLY)),
+    Step("curve", Markdown(f"""### Theory against one epidemic
+The epidemic is over after {P_END} steps, and {pc(P_CURVE[-1][2])} of the people had it. At its peak, at
+step {peak(P_CURVE)[0]}, {pc(peak(P_CURVE)[1])} were ill at once. The dashed lines are the degree-based
+approximation, which peaks at step {peak(P_TH)[0]} with {pc(peak(P_TH)[1])} and ends with
+{pc(P_TH[-1][2])} recovered.
+
+This run is a typical one: over 30 runs with the same rates, {pc(P_AVG)} had the disease on average. The
+approximation predicts more cases than that in total. It treats each person's contacts as independent of one another, but
+contacts of the same person share their luck: if they are infected, they are often infected together,
+and the person's later contacts are already ill or recovered."""), Chart(time_chart),
+         onEnter=replay("poisson", "SIR", B0, C0, P_SEED)),
+    Step("heavy", Markdown(f"""### Hubs speed it up
+Now the same disease on a network with heavy-tailed degrees: about the same mean, {KH:.1f}, but the
+biggest hub has {MAXH} contacts, and {LOW_H} people have two or fewer. Theory now puts the peak at step
+{peak(H_TH)[0]} instead of {peak(P_TH)[0]}. Over 30 runs the peak came after {H_PEAK:.1f} steps on average,
+against {P_PEAK:.1f} on the random network.
+
+The epidemic is faster but smaller. The hubs are reached early and pass the disease to many others, but
+the many people with one or two contacts are hard to reach: {MISSED_LOW} of those {LOW_H} never caught it.
+Over 30 runs {pc(H_AVG)} had the disease, against {pc(P_AVG)} on the random network, and the
+approximation, at {pc(H_TH[-1][2])}, again predicts a few more."""), Chart(time_chart),
+         onEnter=replay("powerlaw", "SIR", B0, C0, H_SEED)),
+    Step("endemic", Markdown(f"""### Infected again and again
+In the SIS model recovery brings no immunity: a person who recovers is susceptible again. Back on the
+random network with the same rates, the disease never dies out. It settles at an endemic level, with
+people catching it and recovering all the time; over the last 50 of the {MAX_T["SIS"]} steps, an average
+of {pc(S_LEVEL)} were infected.
+
+The approximation gives {pc(S_TOT)}, and it says more: each degree has its own level. People with
+{int(SK[S_LOWK])} {"contact" if SK[S_LOWK] == 1 else "contacts"} are infected {pc(SX[S_LOWK])} of the time, the people with {int(SK[-1])} contacts
+{pc(SX[-1])}."""), Chart(time_chart), onEnter=replay("poisson", "SIS", B0, C0, S_SEED)),
+    Step("hubs", Markdown(f"""### Hubs are nearly always ill
+On the heavy-tailed network the differences are larger. Here SIS has run for 400 steps, and each person
+is coloured by the share of that time they were infected, from blue (rarely) to red (mostly). The
+best-connected quarter of the people were infected {pc(HI_Q)} of the time, the least connected quarter
+{pc(LO_Q)}.
+
+The five biggest hubs are ringed. The biggest, {ORDER[0]}, with {degs["powerlaw"][ORDER[0]]} contacts, was
+infected {pc(HUB_SIM)} of the time, and the approximation says {pc(HX[-1])}. A hub has so many contacts
+that one of them is nearly always passing the disease back. The dots on the chart are the people, the
+line the approximation for each degree."""), Chart(prevalence_chart), onEnter=hubs_view),
+    Step("dies", Markdown(f"""### Below the threshold
+Lower the infection rate to β = {BT} and raise recovery to γ = {CT}. The approximation has an epidemic
+threshold: the disease persists only if β/γ is more than ⟨k⟩/⟨k²⟩. For the random network that means
+β above {BC_P:.3f}, and {BT} is below it.
+
+The disease is passed on {DIE_CASES} times, some of them to people who have had it before, but never more
+than {DIE_MAX} people are ill at once. Recoveries outpace infections, and it is gone after
+{len(DIE_CURVE) - 1} steps. {RUNS_LEFT["poisson"].capitalize()} of 20 runs with these rates
+{"was" if len(GOING["poisson"]) == 1 else "were"} still going at step {MAX_T["SIS"]}."""), Chart(time_chart),
+         onEnter=replay("poisson", "SIS", BT, CT, T_SEED)),
+    Step("persists", Markdown(f"""### Above it, thanks to the hubs
+Exactly the same rates on the heavy-tailed network. Its ⟨k²⟩ is much larger, so its threshold is lower,
+β = {BC_H:.3f}, and β = {BT} is above it. This time the disease is still there at step {MAX_T["SIS"]},
+with {pc(LIVE_LEVEL)} infected on average over the last 50 steps; the approximation says {pc(TH_LIVE)}.
+The hubs keep it going, catching it again soon after they recover.
+
+On a network of {N} the disease can still die out by chance before it settles: {RUNS_LEFT["powerlaw"]} of
+20 runs were still going at step {MAX_T["SIS"]}, against {RUNS_LEFT["poisson"]} on the random
+network."""), Chart(time_chart), onEnter=replay("powerlaw", "SIS", BT, CT, T_SEED)),
+    Step("threshold", Markdown(f"""### A threshold that vanishes
+The chart runs SIS with γ = {SWEEP_GAMMA} at a range of β on two networks of 2,000, one with each kind of
+degrees; the network on the left is still the heavy-tailed one from the step above.
+
+| network | ⟨k⟩ | ⟨k²⟩/⟨k⟩ | threshold β = γ⟨k⟩/⟨k²⟩ |
+|---|---|---|---|
+| Poisson degrees | {BIG_BC["poisson"][0]:.2f} | {BIG_BC["poisson"][1]:.1f} | {SWEEP_GAMMA / BIG_BC["poisson"][1]:.3f} |
+| heavy-tailed degrees | {BIG_BC["powerlaw"][0]:.2f} | {BIG_BC["powerlaw"][1]:.1f} | {SWEEP_GAMMA / BIG_BC["powerlaw"][1]:.3f} |
+
+On the random network the disease died out at every β up to {P_DEAD}, while at β = 0.04 the
+heavy-tailed one held {pc(H_AT)} of its nodes. The larger ⟨k²⟩, the lower the threshold. For the degrees of the whole Internet,
+⟨k⟩/⟨k²⟩ = {INET:.4f}, and in an infinite network with a power-law exponent α ≤ 3, ⟨k²⟩ diverges and
+the threshold vanishes altogether: any disease, however weak, can persist."""), Chart(sweep_chart),
+         onEnter=replay("powerlaw", "SIS", BT, CT, T_SEED)),
+    Step("yours", Markdown("""### Your turn
+Choose a network and a model, set β and γ, and run an epidemic. The full explainer,
+[SIR and SIS in time](?app=explainers/networks/ch16-sir-sis-in-time/manifest.json), also runs the long
+SIS epidemic and the threshold sweep for any rates."""),
+         net_dd, model_dd, beta_sl, gamma_sl,
+         Row(go_btn, Button("One step", onClick=lambda: step_once()),
+             Button("To the end", onClick=lambda: to_end()), Button("Start again", onClick=lambda: start_over())),
+         Chart(time_chart), Markdown(time_text), onEnter=yours),
+)
+
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

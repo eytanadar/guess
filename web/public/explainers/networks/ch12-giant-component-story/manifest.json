@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The giant component with any degrees, as a story",
+  "description": "Scroll through random networks with chosen degrees: nodes of degree 1 and 3, the Molloy–Reed condition, solving u = g₁(u), power laws that always hold together, and how distances grow.",
+  "console": "toggle",
+  "script": ["../ch12-giant-component/main.gy", "story.gy"]
+}

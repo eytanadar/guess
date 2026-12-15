@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Reciprocity and structural balance, as a story",
+  "description": "Scroll through friendship nominations that come back far more often than chance would allow, then watch a network of friends and enemies settle, one sign at a time, into two camps.",
+  "console": "toggle",
+  "script": ["../ch07-reciprocity-balance/main.gy", "story.gy"]
+}

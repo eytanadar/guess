@@ -1,0 +1,274 @@
+# Estimating errors from repeated measurements, told as a scrolling story. Runs after ../ch09-em/main.gy
+# (the manifest lists both), reusing its students, observe(), posterior(), em_step(), em_once(), rules()
+# and charts, and replaces its tabs with a Story. Every study a step shows is drawn with a fixed seed, and
+# EM is run on it here when the story loads, so the text can quote the numbers the reader sees.
+
+A0, B0 = 0.70, 0.05                     # the true rates, as the explainer's sliders start
+SEED, N0 = data["seed"], data["N"]      # the explainer's first study: 6 measurements
+
+
+def counts(E, keep):
+    """(real friendships kept, real friendships lost, chance pairs kept) for a rule."""
+    return int((keep & REAL).sum()), int((~keep & REAL).sum()), int((keep & ~REAL).sum())
+
+
+def em_run(E, N):
+    """EM from the explainer's starting guess, iteration by iteration as em_once does it."""
+    a_, b_, r_ = START
+    hist = []
+    while True:
+        _q, a2, b2, r2 = em_step(E, N, a_, b_, r_)
+        change = max(abs(a2 - a_), abs(b2 - b_), abs(r2 - r_))
+        a_, b_, r_ = a2, b2, r2
+        hist.append((len(hist) + 1, a_, b_, r_))
+        if change < 1e-6 or len(hist) >= 80:
+            return posterior(E, N, a_, b_, r_), a_, b_, r_, hist
+
+
+def plural(n, one, many):
+    return f"{n} {one if n == 1 else many}"
+
+
+def times(n):
+    return {1: "once", 2: "twice"}.get(n, f"{n} times")
+
+
+# ---- the first study: 6 measurements ------------------------------------------------------------------
+E6 = observe(N0, A0, B0, SEED)
+N_REAL, N_PAIRS = int(REAL.sum()), len(PAIRS)
+SEEN = int((E6 > 0).sum())
+REAL_SEEN = int(((E6 > 0) & REAL).sum())
+CHANCE_SEEN = SEEN - REAL_SEEN
+BY_E = [(e, int(((E6 == e) & REAL).sum()), int(((E6 == e) & ~REAL).sum())) for e in range(N0 + 1)]
+REAL_LO, REAL_HI = min(e for e, r, c in BY_E if r), max(e for e, r, c in BY_E if r)
+CH_HI = max(e for e, r, c in BY_E if c)
+OVERLAP = [(e, r, c) for e, r, c in BY_E if r and c]
+MOST = counts(E6, E6 > N0 / 2)
+
+Q0 = posterior(E6, N0, *START)
+Q0_KEPT = int((Q0 > 0.5).sum())
+Q0_BY_E = [float(posterior(e, N0, *START)) for e in range(N0 + 1)]
+
+Q1, A1, B1, R1 = em_step(E6, N0, *START)
+Q1 = posterior(E6, N0, A1, B1, R1)
+Q1_KEPT = int((Q1 > 0.5).sum())
+
+QC, AC, BC, RC, HIST6 = em_run(E6, N0)
+ITERS = len(HIST6)
+SETTLED = next(i for i, a_, b_, r_ in HIST6 if max(abs(a_ - AC), abs(b_ - BC), abs(r_ - RC)) < 0.001)
+QC_BY_E = [float(posterior(e, N0, AC, BC, RC)) for e in range(N0 + 1)]
+CUT = next(e for e in range(N0 + 1) if QC_BY_E[e] > 0.5)          # EM keeps pairs seen at least CUT times
+EM6 = counts(E6, QC > 0.5)
+LOST_E = sorted({int(E6[k]) for k in range(N_PAIRS) if REAL[k] and QC[k] <= 0.5})
+
+
+# ---- the explainer's simulation, run once now, and two of its studies -------------------------------------
+sim["rows"], sim["Ns"] = [], list(range(1, 16))
+while sim_one():
+    pass
+SIM = {Nn: e for Nn, e in sim["rows"]}
+NAMES3 = ["seen at least once", "seen in most measurements", "EM: Q > ½"]
+EM_BEST = next((Nn for Nn in sorted(SIM) if all(SIM[m]["EM: Q > ½"] < min(SIM[m][r] for r in NAMES3[:2])
+                                                for m in SIM if m >= Nn)), None)
+
+
+def sim_study(N):
+    """The first of the simulation's draws for N measurements (the one its graph shows)."""
+    E = observe(N, A0, B0, 500 + 31 * N)
+    Q, a_, b_, r_, hist = em_run(E, N)
+    return {"N": N, "seed": 500 + 31 * N, "E": E, "Q": Q, "a": a_, "b": b_, "rho": r_, "hist": hist}
+
+
+TWO, MANY = sim_study(2), sim_study(15)
+TWO_EM, TWO_SEEN = counts(TWO["E"], TWO["Q"] > 0.5), int((TWO["E"] > 0).sum())
+MANY_EM = counts(MANY["E"], MANY["Q"] > 0.5)
+MANY_SEEN = counts(MANY["E"], MANY["E"] > 0)
+
+
+# ---- moving between steps ------------------------------------------------------------------------------
+def setup(N, seed, show):
+    """A study of N measurements with the explainer's true rates, before any estimate."""
+    stopTimers("story")
+    stopTimers("sim")
+    stop_em()
+    scans.value, alpha_true.value, beta_true.value = N, round(A0 * 100), round(B0 * 100)
+    data.update(N=N, seed=seed, E=observe(N, A0, B0, seed))
+    truth.checked = show
+    est.update(a=START[0], b=START[1], rho=START[2], Q=None, hist=[], it=0, done=False)
+    build_edges(show)
+    repaint()
+
+
+def estimate(Q, a_, b_, rho, hist, done=True):
+    est.update(a=a_, b=b_, rho=rho, Q=Q, hist=list(hist), it=hist[-1][0] if hist else 0, done=done)
+    repaint()
+
+
+def plain(show=False):
+    def enter():
+        setup(N0, SEED, show)
+    return enter
+
+
+def guess():
+    setup(N0, SEED, False)
+    estimate(Q0, *START, [], done=False)
+
+
+def play(upto=None):
+    """From the guess, run EM's iterations one by one (the explainer's em_once), up to `upto`."""
+    guess()
+
+    def step():
+        if est["done"] or (upto and est["it"] >= upto):
+            repaint()                                  # settle the edges that flashed
+            return False
+        em_once()
+        return 2
+    everyPaced(step, slow=0.6, fast=0.12, ramp=2, name="story")
+
+
+def converged(study=None, show=True):
+    def enter():
+        if study is None:
+            setup(N0, SEED, show)
+            estimate(QC, AC, BC, RC, HIST6)
+        else:
+            setup(study["N"], study["seed"], show)
+            estimate(study["Q"], study["a"], study["b"], study["rho"], study["hist"])
+    return enter
+
+
+def status():
+    N, E, Q = data["N"], data["E"], est["Q"]
+    if Q is None:
+        return f"{N} measurements · {int((E > 0).sum())} pairs seen together · no estimate yet"
+    it = f"iteration {est['it']}" if est["it"] else "the starting guess"
+    return (f"{N} measurements · {it} · α̂ {est['a']:.2f}, β̂ {est['b']:.3f}, ρ̂ {est['rho']:.3f} · "
+            f"{int((Q > 0.5).sum())} pairs kept")
+
+
+def rule_table(rows):
+    out = ["| rule | real friendships kept | lost | chance pairs kept |", "|---|---|---|---|"]
+    return "\n".join(out + [f"| {nm} | {k} | {l} | {f} |" for nm, (k, l, f) in rows])
+
+
+def e_table():
+    rows = ["| times seen, E | real friends | other pairs | EM's Q |", "|---|---|---|---|"]
+    rows += [f"| {e} | {r} | {c} | {QC_BY_E[e]:.3f} |" for e, r, c in BY_E]
+    return "\n".join(rows)
+
+
+overlap_txt = ("Where the two ranges overlap the evidence is ambiguous: " + " and ".join(
+    f"{plural(r, 'real friendship', 'real friendships')} and {plural(c, 'other pair', 'other pairs')} were seen "
+    f"{times(e)}" for e, r, c in OVERLAP) + ".") if OVERLAP else "The two ranges don't overlap in this study."
+most_txt = ("drops all chance pairs" if MOST[2] == 0 else
+            f"keeps only {plural(MOST[2], 'chance pair', 'chance pairs')}")
+lost_txt = (f"The {EM6[1]} lost friendships (blue dashed) were each seen {' or '.join(times(e) for e in LOST_E)}, "
+            f"as were {sum(BY_E[e][2] for e in LOST_E)} pairs who were not friends, so no rule based on the counts "
+            "alone could tell them apart." if LOST_E else "EM lost none of the friendships.")
+two_txt = (f"keeps every one of the {TWO_SEEN} pairs seen even once" if TWO_EM[0] + TWO_EM[2] == TWO_SEEN else
+           f"keeps {TWO_EM[0] + TWO_EM[2]} of the {TWO_SEEN} pairs seen even once")
+em15 = SIM[15]["EM: Q > ½"]
+em15_txt = "gets none wrong in any of the four" if em15 == 0 else f"gets {em15:.1f} wrong on average"
+best_txt = (f"EM is the best of the three from {EM_BEST} days on, and after 15 days it {em15_txt}." if EM_BEST
+            else f"After 15 days EM {em15_txt}.")
+many_txt = (f"all {N_REAL} friendships and no chance pairs kept" if MANY_EM[1] == MANY_EM[2] == 0 else
+            f"{MANY_EM[0]} of the {N_REAL} friendships kept, {MANY_EM[1]} lost and "
+            f"{plural(MANY_EM[2], 'chance pair', 'chance pairs')} kept")
+all_seen = ("every one of the" if REAL_SEEN == N_REAL else f"{REAL_SEEN} of the")
+
+story = Story(
+    Step("scans", Markdown(f"""### Who was really friends with whom?
+Thirty students carry phones that log who is near whom, and each day of logs is one measurement of the
+network. The colours show the six friendship groups the students really belong to, {N_REAL} friendships in
+all, though nothing in what follows is told about them.
+
+Friends are usually seen together, and other pairs now and then by chance. Here are {N0} days of logs. Of
+the {N_PAIRS} pairs of students, {SEEN} were seen together at least once: {all_seen} {N_REAL} friendships,
+and {CHANCE_SEEN} pairs who just happened to be near each other. Each edge's width shows how often its pair
+was seen."""), onEnter=plain()),
+    Step("counts", Markdown(f"""### Two simple rules, both wrong
+The real friends were seen together on {REAL_LO} to {REAL_HI} of the {N0} days, and the other pairs on at
+most {CH_HI}. {overlap_txt}
+
+Keeping every pair ever seen keeps all {CHANCE_SEEN} chance meetings, shown in orange. A majority vote,
+keeping pairs seen on more than half the days, {most_txt} but loses {MOST[1]} of the
+friendships. The right cut-off depends on how reliable the logs are, which nobody knows."""),
+         onEnter=plain(True)),
+    Step("guess", Markdown(f"""### Start from a guess
+Suppose we knew three numbers: α, the chance that two friends are seen together on a given day; β, the
+chance that two other students are; and ρ, the share of all pairs that are friends. Then Bayes' rule gives
+the probability Q that a pair seen E times out of N is real:
+
+Q = ρ α^E (1 − α)^(N − E) / [ρ α^E (1 − α)^(N − E) + (1 − ρ) β^E (1 − β)^(N − E)].
+
+We don't know them, so start from a guess: α = {START[0]}, β = {START[1]}, ρ = {START[2]}. With these, a pair
+never seen gets Q = {Q0_BY_E[0]:.2f} and a pair seen every day {Q0_BY_E[N0]:.2f}. Green edges have Q near 1,
+red dashed ones Q near 0, and {Q0_KEPT} pairs have Q above one half."""), onEnter=guess),
+    Step("update", Markdown(f"""### Then improve the guess
+Now turn it round. If the Qs were right, the best estimate of α would be the share of days on which the
+likely friends were seen together, each pair weighted by its Q:
+
+α = Σ Q E / (N Σ Q),   β = Σ (1 − Q) E / (N Σ (1 − Q)),   ρ = the mean of Q.
+
+One round of this turns the guess into α̂ = {A1:.3f}, β̂ = {B1:.3f} and ρ̂ = {R1:.3f}, and the edges whose Q
+changed most flash. These two steps, Q from the estimates and estimates from Q, are the
+EM algorithm. With the new estimates {Q1_KEPT} pairs have Q above one half."""),
+         onEnter=lambda: play(1)),
+    Step("converge", Markdown(f"""### Repeat until nothing changes
+Repeating the two steps, the estimates come within 0.001 of their final values after {SETTLED} rounds, and
+after {ITERS} they change by less than a millionth, where EM stops. The chart follows them:
+
+| | EM's estimate | the truth |
+|---|---|---|
+| α | {AC:.3f} | {A0:.2f} |
+| β | {BC:.3f} | {B0:.2f} |
+| ρ | {RC:.3f} | {RHO_TRUE:.3f} |
+
+EM has worked out how reliable the logs were from the logs alone, without being told which pairs are
+friends."""),
+         Chart(param_chart), onEnter=play),
+    Step("verdict", Markdown(f"""### What EM decides
+With the final estimates, Q jumps between pairs seen {times(CUT - 1)} and pairs seen {times(CUT)}, so EM in
+effect keeps the pairs seen on {CUT} or more of the {N0} days.
+
+{e_table()}
+
+{rule_table([(NAMES3[0], counts(E6, E6 > 0)), (NAMES3[1], MOST), ("EM, Q above ½", EM6)])}
+
+EM gets {EM6[1] + EM6[2]} pairs wrong, against {MOST[1] + MOST[2]} for a majority vote. {lost_txt}"""),
+         onEnter=converged()),
+    Step("two", Markdown(f"""### Too few measurements
+With only two days of logs there is much less to go on. Here EM settles on β̂ = {TWO["b"]:.3f} and
+α̂ = {TWO["a"]:.2f}, against a true {B0:.2f} and {A0:.2f}, and {two_txt}. That loses {TWO_EM[1]} friendships and keeps {TWO_EM[2]} chance pairs (orange).
+
+A pair seen on one day of two could be friends who were missed on the other, or strangers who met once.
+Two days are too few to say which is more common, and here EM settled on the wrong answer: with β̂ that
+small it treats chance meetings as almost unheard of, so a pair seen once counts as friends."""),
+         onEnter=converged(TWO)),
+    Step("enough", Markdown(f"""### How many measurements?
+The chart repeats the study with 1 to 15 days of logs, four times for each, and counts the pairs each rule
+gets wrong. Keeping every pair ever seen gets worse the longer one looks, as chance meetings pile up:
+{SIM[15]["seen at least once"]:.0f} pairs wrong after 15 days. A majority vote wavers between
+{min(SIM[n]["seen in most measurements"] for n in SIM if n >= 5):.0f} and
+{max(SIM[n]["seen in most measurements"] for n in SIM if n >= 5):.0f} wrong from 5 days on. {best_txt}
+
+On the left is one of the 15-day studies with EM's answer: {many_txt}, where keeping everything seen
+would have kept {MANY_SEEN[2]} chance pairs. Single measurements are
+often wrong; a few repeats and a model of the errors recover the network almost exactly."""),
+         Chart(sim_chart), onEnter=converged(MANY)),
+    Step("yours", Markdown("""### Your turn
+Set how many days are logged and how reliable the logs are, draw new observations, and run EM one
+iteration at a time or to the end. *Show the truth* marks the mistakes. The full explainer,
+[Estimating errors from repeated measurements](?app=explainers/networks/ch09-em/manifest.json), also runs
+the simulation with your own rates."""),
+         scans, alpha_true, beta_true, Button("New observations", onClick=lambda: new_data()),
+         Row(Button("Run EM", onClick=lambda: run_em()), Button("One iteration", onClick=lambda: em_once()),
+             Button("Start over", onClick=lambda: reset_em())),
+         truth, Markdown(em_text), Chart(param_chart), Markdown(confusion), onEnter=plain()),
+)
+
+setup(N0, SEED, False)
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

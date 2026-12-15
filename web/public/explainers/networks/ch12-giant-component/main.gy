@@ -79,7 +79,8 @@ def theory_pl(alpha):
         else:
             hi = mid
     u = (lo + hi) / 2
-    return u, 1 - float((pk * u ** KS).sum())
+    S = 1 - float((pk * u ** KS).sum())
+    return (u, S) if S > 1e-4 else (1.0, 0.0)      # the truncated sum leaves a spurious root near u = 1
 
 
 def degrees_pl(n, alpha, rnd):

@@ -1,0 +1,357 @@
+# Reciprocity and structural balance, told as a scrolling story. Runs after
+# ../ch07-reciprocity-balance/main.gy (the manifest lists both), reusing its nominations, signed network,
+# paint_noms(), paint_signed(), dyn_step() and charts, and replaces its tabs with a Story. Each Step's
+# onEnter picks the network and sets its state from scratch. The triad dynamics and the shuffles are
+# run once here with fixed seeds, so the text can quote them and the steps replay them.
+
+N_ST = len(STUDENTS)
+M = len(REAL)
+RS = set(REAL)
+MUTUAL = sum(1 for (u, v) in RS if (v, u) in RS)
+R_REAL = recip(REAL)
+CHANCE = M / (N_ST * (N_ST - 1))
+IN_CLASS = sum(1 for (u, v) in REAL if u[0] == v[0])
+OUT = {s: sum(1 for (u, _v) in REAL if u == s) for s in STUDENTS}
+IN = {s: sum(1 for (_u, v) in REAL if v == s) for s in STUDENTS}
+BOTH = {s: sum(1 for (u, v) in REAL if u == s and (v, u) in RS) for s in STUDENTS}
+STAR = max(STUDENTS, key=lambda s: (IN[s], BOTH[s]))      # the student named most often
+# the explainer builds its nominations from a set's order, which varies from run to run: allow for a tie
+ALONE_TOP = sum(1 for s in STUDENTS if IN[s] == IN[STAR]) == 1
+
+_saved_rnd = noms.rnd
+noms.rnd = random.Random(9)
+SHUFFLES = [shuffle_noms() for _ in range(50)]
+noms.rnd = _saved_rnd
+SHUF = SHUFFLES[0]                                       # the shuffle drawn on the graph
+SIMS = [recip(es) for es in SHUFFLES]
+
+# ---- the signed network: the triad dynamics from the explainer's starting signs, step by step ------------
+START = dict(SIGN)
+NEG0 = sum(1 for s in START.values() if s < 0)
+KINDS = [sum(1 for t in TRIS if sum(1 for e in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2]))
+                                     if START[key(*e)] < 0) == h) for h in range(4)]
+ONE_BAD = next(t for t in TRIS if sum(1 for e in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2]))
+                                      if START[key(*e)] < 0) == 1)
+HOSTILE = next((u, v) for (u, v) in ((ONE_BAD[0], ONE_BAD[1]), (ONE_BAD[1], ONE_BAD[2]), (ONE_BAD[0], ONE_BAD[2]))
+               if START[key(u, v)] < 0)
+FRIEND = next(w for w in ONE_BAD if w not in HOSTILE)
+
+
+def unbalanced_of(signs):
+    return [t for t in TRIS if signs[key(t[0], t[1])] * signs[key(t[1], t[2])] * signs[key(t[0], t[2])] < 0]
+
+
+def run_dynamics(seed):
+    """The explainer's triad dynamics from START, as (signs, triangle, flipped edge, unbalanced) per step."""
+    saved = (dict(SIGN), bal.rnd, bal.focus, bal.flipped)
+    SIGN.clear()
+    SIGN.update(START)
+    bal.rnd = random.Random(seed)
+    out = [(dict(SIGN), [], None, len(unbalanced()))]
+    while unbalanced() and len(out) < 500:
+        dyn_step(False)
+        out.append((dict(SIGN), list(bal.focus), bal.flipped, len(unbalanced())))
+    SIGN.clear()
+    SIGN.update(saved[0])
+    bal.rnd, bal.focus, bal.flipped = saved[1:]
+    return out
+
+
+def camps_of(signs):
+    G = nx.Graph()
+    G.add_nodes_from(PEOPLE)
+    G.add_edges_from(tuple(k) for k, s in signs.items() if s > 0)
+    return sorted((sorted(c) for c in nx.connected_components(G)), key=lambda c: (-len(c), c))
+
+
+TRAJ = run_dynamics(2)
+STEPS = len(TRAJ) - 1
+FINAL = TRAJ[-1][0]
+CAMPS = camps_of(FINAL)
+FLAT = sum(1 for i in range(STEPS) if TRAJ[i + 1][3] == TRAJ[i][3])
+CROSS = (CAMPS[0][0], CAMPS[1][0]) if len(CAMPS) > 1 else None   # a hostile edge between the camps
+AFTER_FLIP = None
+if CROSS:
+    _f = dict(FINAL)
+    _f[key(*CROSS)] *= -1
+    AFTER_FLIP = len(unbalanced_of(_f))
+
+
+def run_sims(n=40, seed=100):
+    """As the explainer's Simulate: n runs from random signs, (steps to balance, people in the bigger camp)."""
+    saved = (dict(SIGN), bal.rnd, bal.focus, bal.flipped)
+    r = random.Random(seed)
+    bal.rnd = random.Random(seed + 1)
+    out = []
+    for _ in range(n):
+        scramble(r.random())
+        steps = 0
+        while unbalanced() and steps < 500:
+            dyn_step(False)
+            steps += 1
+        out.append((steps, len(camps_of(SIGN)[0])))
+    SIGN.clear()
+    SIGN.update(saved[0])
+    bal.rnd, bal.focus, bal.flipped = saved[1:]
+    return out
+
+
+RUNS = run_sims()
+ONE_CAMP = sum(1 for _s, big in RUNS if big == len(PEOPLE))
+MEAN_STEPS = sum(s for s, _b in RUNS) / len(RUNS)
+MAX_STEPS = max(s for s, _b in RUNS)
+BIG = [b for _s, b in RUNS]
+ENDINGS = (f"Every one of them ended as two camps. A single friendly camp of everybody, which Harary's "
+           f"theorem also allows, never came up." if ONE_CAMP == 0 else
+           f"{ONE_CAMP} of the {len(RUNS)} ended as a single friendly camp of everybody, which Harary's theorem "
+           f"also allows, and {len(RUNS) - ONE_CAMP} as two.")
+
+cur = {"view": "", "i": 0}
+
+
+def quiet():
+    """Stop whatever a step left running: the story's replay and the explainer's own dynamics."""
+    stopTimers("story")
+    stop_dyn()
+
+
+def on_noms(edges):
+    view.mode = "Reciprocity"
+    if len(g.nodes) != N_ST:
+        use("nominations")
+    if sorted(noms.edges) != sorted(edges) or len(g.edges) != len(edges):
+        set_noms(edges)
+    center()
+
+
+def on_signed():
+    view.mode = "Structural balance"
+    if len(g.nodes) != len(PEOPLE):
+        use("signed")
+
+
+def noms_at(edges, picked=None, plain=False, sims=None, label=""):
+    def enter():
+        quiet()
+        noms.picked = picked
+        noms.sims = list(sims or [])
+        on_noms(edges)
+        paint_noms()
+        if plain:
+            for e in g.edges:
+                e.color, e.width = "150,150,150", 2
+        cur["view"] = label
+    return enter
+
+
+def show_state(i):
+    """The dynamics after i steps: its signs, the last triangle fixed, and the chart up to there."""
+    s, focus, flipped, _bad = TRAJ[i]
+    SIGN.clear()
+    SIGN.update(s)
+    bal.focus, bal.flipped = list(focus), flipped
+    bal.steps = i
+    bal.hist = [(j, TRAJ[j][3]) for j in range(i + 1)]
+    cur["i"] = i
+    if i == STEPS:
+        paint_signed()                    # sets each edge's sign, which camp_layout reads
+        camp_layout()
+        paint_signed(camps=True)
+    else:
+        circle_layout()
+        paint_signed()
+
+
+def settle_to(k, label):
+    """Replay the dynamics up to step k, from where the replay is if it can; each flip is shown in turn."""
+    def enter():
+        quiet()
+        on_signed()
+        bal.sims = []
+        start = cur["i"] if cur["view"] == label and cur["i"] <= k else 0
+        cur["view"] = label
+        show_state(start)
+        center()
+        if start == k:
+            return
+
+        def tick():
+            if cur["i"] >= k:
+                return False
+            show_state(cur["i"] + 1)
+            return k - cur["i"] or False
+        everyPaced(tick, slow=0.7, fast=0.15, ramp=2, name="story")
+    return enter
+
+
+def signs_at(label, ring=None):
+    """The starting signs, on the circle, optionally with one triangle picked out."""
+    def enter():
+        quiet()
+        on_signed()
+        SIGN.clear()
+        SIGN.update(START)
+        bal.focus, bal.flipped, bal.hist, bal.steps, bal.sims = [], None, [], 0, []
+        cur["view"], cur["i"] = label, 0
+        circle_layout()
+        paint_signed()
+        if ring:
+            for v in ring:
+                g.getNodeByName(v).strokecolor = "250,200,0"
+            for i, u in enumerate(ring):
+                for v in ring[i + 1:]:
+                    edgeBetween(u, v).width = 7
+        center()
+    return enter
+
+
+def flipped_one():
+    quiet()
+    on_signed()
+    show_state(STEPS)                     # the balanced camps, laid out apart
+    cur["view"] = "flip"
+    if CROSS:
+        SIGN[key(*CROSS)] *= -1
+        bal.focus, bal.flipped = [], CROSS
+        paint_signed()
+        for n in g.nodes:                 # keep the camps' colours, so the reader can see who is where
+            n.color = "240,170,60" if n.name in CAMPS[0] else "140,110,220"
+    center()
+
+
+def many_runs():
+    quiet()
+    on_signed()
+    show_state(STEPS)
+    bal.focus, bal.flipped = [], None     # just the camps, without the last triangle fixed
+    paint_signed(camps=True)
+    bal.sims = list(RUNS)
+    cur["view"] = "runs"
+
+
+def yours():
+    quiet()
+    on_signed()
+    SIGN.clear()
+    SIGN.update(START)
+    bal.focus, bal.flipped, bal.hist, bal.steps, bal.sims = [], None, [], 0, []
+    bal.rnd = random.Random(2)
+    cur["view"], cur["i"] = "yours", 0
+    circle_layout()
+    paint_signed()
+    center()
+
+
+def status():
+    if view.mode == "Reciprocity":
+        out = f"nominations: {len(noms.edges)} · r = {recip(noms.edges):.2f}"
+        if noms.picked:
+            out += f" · {noms.picked}"
+        return out + (f" · {cur['view']}" if cur["view"] else "")
+    bad = len(unbalanced())
+    return f"friends and enemies: {bad} unbalanced triangles · step {bal.steps}" + (f" · {cur['view']}" if cur["view"] else "")
+
+
+def names(xs):
+    return ", ".join(xs[:-1]) + " and " + xs[-1] if len(xs) > 1 else xs[0]
+
+
+LOW, HIGH = min(OUT.values()), max(OUT.values())
+STAR_NAMED = [v for (u, v) in REAL if u == STAR]
+STAR_BACK = sum(1 for v in STAR_NAMED if (v, STAR) in RS)
+STAR_SAYS = (f"all {STAR_BACK} of them name {STAR} back" if STAR_BACK == len(STAR_NAMED)
+             else f"{STAR_BACK} of them name {STAR} back")
+NUM = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+
+story = Story(
+    Step("names", Markdown(f"""### Who names whom
+Here are {N_ST} students in three classes of eight, coloured by class. Each was asked to name some
+friends, and each named between {LOW} and {HIGH}, which gives {M} nominations in all. A nomination is a
+directed edge, drawn wide at the student who names and narrow at the one named. Most of them,
+{IN_CLASS} of the {M}, go to someone in the same class.
+
+A nomination is one person's statement about a friendship, and nothing obliges the person named to
+agree. The question of this story's first half is how often they do."""),
+         onEnter=noms_at(REAL, plain=True, label="all grey")),
+    Step("returned", Markdown(f"""### Returned nominations
+Now the nominations that are returned are drawn in green: I name you and you name me. There are
+{MUTUAL} of them out of {M}, so {MUTUAL // 2} pairs of students name each other.
+
+The **reciprocity** r of a directed network is the share of its edges whose reverse edge is there too.
+Here r = {MUTUAL}/{M} = {R_REAL:.2f}, so about two-thirds of the nominations come back."""),
+         onEnter=noms_at(REAL, label="returned")),
+    Step("one", Markdown(f"""### One student
+{STAR}, picked out, is named {"more often than anyone else" if ALONE_TOP else "as often as anyone"},
+by {IN[STAR]} classmates. The orange edges
+are nominations of {STAR} that {STAR} does not return. {STAR} names {NUM.get(len(STAR_NAMED), len(STAR_NAMED))}
+people in turn, and {STAR_SAYS}, so those edges are green. The other students' nominations fade."""),
+         onEnter=noms_at(REAL, picked=STAR, label="one student")),
+    Step("chance", Markdown(f"""### Against chance
+Is {R_REAL:.2f} a lot? Suppose each student named the same number of people as before, but chose them
+at random. A given nomination would then be returned with probability about m/n(n − 1) =
+{M}/({N_ST} × {N_ST - 1}) = {CHANCE:.2f}, because each of the {N_ST} students has {N_ST - 1} others
+to choose from.
+
+The graph shows one such shuffle, in which r = {recip(SHUF):.2f}. The chart shows 50 shuffles,
+whose r runs from {min(SIMS):.2f} to {max(SIMS):.2f} with an average of {sum(SIMS) / len(SIMS):.2f}.
+The dashed line is the real value, more than four times the average and well above every shuffle.
+Friendships tend to be returned."""), Chart(noms_chart),
+         onEnter=noms_at(SHUF, sims=SIMS, label="shuffled")),
+    Step("signs", Markdown(f"""### Friends and enemies
+The second half of the story is about a different network. These {len(PEOPLE)} people all know one
+another, which makes {len(START)} relationships, and each is either friendly (green) or hostile
+(red, dashed). Here {len(START) - NEG0} are friendly and {NEG0} hostile, chosen at random.
+
+Every three people form a triangle, and there are {len(TRIS)} triangles. A person's size shows how many
+**unbalanced** triangles they sit in, and {len(unbalanced_of(START))} of the {len(TRIS)} triangles are
+unbalanced, more than half of them. The next step says what that means."""),
+         onEnter=signs_at("random signs")),
+    Step("triangles", Markdown(f"""### The enemy of my enemy
+A triangle is unbalanced if it has an odd number of hostile edges. Take the one ringed in yellow:
+{HOSTILE[0]} and {HOSTILE[1]} are enemies, but both are friends of {FRIEND}. Something has to give:
+{FRIEND} may side with one of them, or the two may make up. A triangle of three enemies is unbalanced
+too, since any two of them could gang up on the third.
+
+The other two kinds are stable. Three friends are balanced, and so is a triangle with two hostile edges,
+in which two friends share an enemy. "The enemy of my enemy is my friend." Here the {len(TRIS)}
+triangles have {KINDS[0]} with no hostile edge, {KINDS[1]} with one, {KINDS[2]} with two and {KINDS[3]}
+with three, so {KINDS[1] + KINDS[3]} are unbalanced."""),
+         onEnter=signs_at("one triangle", ring=list(ONE_BAD))),
+    Step("settle", Markdown(f"""### Settling
+Now let the relationships change. At each step the triad dynamics pick an unbalanced triangle (ringed in
+yellow) and change the sign of one of its edges (drawn thickest), usually the one whose change leaves
+the fewest unbalanced triangles.
+
+From these signs it takes {STEPS} steps. The number of unbalanced triangles falls from {TRAJ[0][3]} to 0,
+staying the same at {FLAT} of the steps and never going up. At the end there are two camps,
+{names(CAMPS[0])} in one and {names(CAMPS[1])} in the other, friendly inside and hostile between.
+Harary's theorem says this is the only way a network can be balanced: in at most two camps, with
+every hostile edge running between them."""), Chart(balance_chart),
+         onEnter=settle_to(STEPS, "settling")),
+    Step("flip", Markdown(f"""### One friendship across the camps
+Balance is a property of the whole network. Starting from the two camps, suppose {CROSS[0]} and
+{CROSS[1]}, who are in different camps, make friends: the thick edge is now green. That single change
+makes {AFTER_FLIP} triangles unbalanced, every triangle containing that edge, because each of the
+other {len(PEOPLE) - 2} people is a friend of one of them and an enemy of the other.
+
+So the camps are stable only as a whole. Any one friendship across them, or quarrel within one,
+unbalances many triangles at once, and the dynamics would set about undoing it."""),
+         onEnter=flipped_one),
+    Step("runs", Markdown(f"""### Many runs
+Is the result always two camps? The chart shows {len(RUNS)} runs of the dynamics, each from new random
+signs, with the number of steps each took and the size of the bigger camp at the end. On average a run
+took {MEAN_STEPS:.1f} steps and the longest {MAX_STEPS}. {ENDINGS} The bigger camp had between
+{min(BIG)} and {max(BIG)} people. The graph still shows the end of the run above."""), Chart(sim_chart),
+         onEnter=many_runs),
+    Step("yours", Markdown("""### Your turn
+The buttons run the triad dynamics one step at a time from the starting signs, or draw new random signs.
+*Click an edge* to change its sign yourself and watch the unbalanced triangles come and go. The full
+explainer, [Reciprocity and structural balance](?app=explainers/networks/ch07-reciprocity-balance/manifest.json),
+also lets you shuffle the nominations and click students to see whom they name."""),
+         Row(settle_btn, Button("New random signs", onClick=new_signs)),
+         Markdown(balance_text), Chart(balance_chart), onEnter=yours),
+)
+
+noms_at(REAL, plain=True, label="all grey")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

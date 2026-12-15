@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Web search, as a story",
+  "description": "Scroll through a small web as a search engine ranks its pages by their words, by their links and by a blend of the two, and see how a link farm games the ranking.",
+  "console": "toggle",
+  "script": ["../ch18-web-search/main.gy", "story.gy"]
+}

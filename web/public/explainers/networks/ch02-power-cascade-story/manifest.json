@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Cascading failures, as a story",
+  "description": "Scroll through a piece of the Western US power grid as one station fails, its load moves to others, and they fail in turn.",
+  "console": "toggle",
+  "script": ["../ch02-power-cascade/main.gy", "story.gy"]
+}

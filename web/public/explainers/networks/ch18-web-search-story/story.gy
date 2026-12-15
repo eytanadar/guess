@@ -1,0 +1,198 @@
+# Web search, told as a scrolling story. Runs after ../ch18-web-search/main.gy (the manifest lists both),
+# reusing its pages, ranking(), repaint(), link farm and charts, and replaces its panel with a Story. Each
+# step sets the query, the blend of words and links, and the number of farm pages, gliding there 5% or one
+# farm page at a time. Nothing here is random, so the numbers are worked out once, when the story loads.
+
+NS, BG = "network science", "best guide"
+SPAM, NOTES, WIKI, JOURNAL, SOUR = "pg_spam", "pg_notes", "pg_wiki", "pg_journal", "pg_sourdough"
+
+
+def rows_at(q, w, k):
+    """The ranking for query q, weight w on links (0..1) and k farm pages: (rows, PageRank)."""
+    keep = st["farm"]
+    st["farm"] = k
+    try:
+        rows, pr, _ts = ranking(q, w)
+    finally:
+        st["farm"] = keep
+    return rows, pr
+
+
+def order(q, w, k=0):
+    return [p for _s, p, _t, _r in rows_at(q, w, k)[0]]
+
+
+def place(p, q, w, k=0):
+    return order(q, w, k).index(p) + 1
+
+
+def scores(q, w, k=0):
+    return {p: s for s, p, _t, _r in rows_at(q, w, k)[0]}
+
+
+def ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def honest_best(pr):
+    return max((pr[p], p) for p in pr if p != SPAM and not p.startswith("pg_farm"))
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+N, L = len(PAGES), len(LINKS)
+TEXT0, LINK0, HALF = order(NS, 0), order(NS, 1), order(NS, 0.5)
+M = len(TEXT0)
+SPAM_HITS = sum(1 for x in WORDS[SPAM] if x in ("network", "science"))
+TXT = {p: t for _s, p, t, _r in rows_at(NS, 0, 0)[0]}
+INTO_SPAM = [u for u, v in LINKS if v == SPAM]
+PR0 = rows_at(NS, 0.5, 0)[1]
+G_TEXT, G_HALF = scores(BG, 0), scores(BG, 0.5)
+MG = len(G_TEXT)
+FLIP = next(w for w in range(0, 101, 5) if place(SOUR, BG, w / 100) == 1)   # least weight on links that puts the guide first
+ROWS = []                                          # (farm pages, spam's PageRank, best honest page's), as record_farm()
+for k in range(FARM + 1):
+    pr = rows_at(NS, 0.5, k)[1]
+    ROWS.append((k, pr[SPAM], honest_best(pr)[0]))
+PR1, PR10 = rows_at(NS, 0.5, 1)[1], rows_at(NS, 0.5, FARM)[1]
+H10 = honest_best(PR10)
+SWEEP, WINS = [], {}                               # as the explainer's Simulate: blends (of 21) where spam is first
+for k in range(FARM + 1):
+    WINS[k] = [w for w in range(0, 101, 5) if place(SPAM, NS, w / 100, k) == 1]
+    SWEEP.append((k, len(WINS[k]) / 21))
+ALL_K = next(k for k in range(FARM + 1) if len(WINS[k]) == 21)
+
+
+# ---- moving between steps ------------------------------------------------------------------------------
+def apply(q, w, k, flash=None):
+    st["q"] = q
+    query.value = q
+    blend.value = w
+    st["farm"] = k
+    st["farm_rows"] = ROWS[:k + 1]
+    repaint(flash)
+
+
+def at(q, w, k, tab="Search", sweep=False):
+    """A step's onEnter: stop whatever is running, then glide to query q, w% on links and k farm pages."""
+    def enter():
+        stopTimers("story")
+        if st["timer"] is not None:                # the explainer's own farm builder
+            st["timer"].stop()
+            st["timer"] = None
+        farm_btn.text = "Build a link farm, page by page"
+        mode.tab = tab
+        st["sweep"] = list(SWEEP) if sweep else None
+        if st["q"] != q:
+            apply(q, blend.value, st["farm"])
+
+        def tick():
+            cw, ck = blend.value, st["farm"]
+            if cw == w and ck == k:
+                apply(q, w, k)                     # settled: clear the last flash
+                return False
+            nw = cw + max(-5, min(5, w - cw))
+            nk = ck + max(-1, min(1, k - ck))
+            apply(q, nw, nk, f"pg_farm{nk - 1}" if nk > ck else None)
+            return max(abs(w - nw) // 5, abs(k - nk)) + 1
+        if blend.value == w and st["farm"] == k:
+            apply(q, w, k)
+        else:
+            everyPaced(tick, slow=0.5, fast=0.12, ramp=2, name="story")
+    return enter
+
+
+def status():
+    rows, _pr, _ts = ranking()
+    first = TITLE[rows[0][1]] if rows else "nothing"
+    w = int(blend.value)
+    return f"query: {st['q']} · {100 - w}% words, {w}% links · {st['farm']} farm pages · first: {first}"
+
+
+story = Story(
+    Step("match", Markdown(f"""### Two jobs
+A search engine does two jobs. First it finds the pages that contain the words of the query, using an
+index that a crawler has built. Then it puts those pages in order. Here is a small invented web of {N}
+pages joined by {L} links, about networks, cooking and travel, with a hobby forum and one page made by a
+spammer. Each page is drawn at a size set by its PageRank, which depends on the links alone.
+
+The query is *{NS}*. {M} of the {N} pages contain at least one of the two words, and they are drawn in
+yellow and numbered. The numbers are their places when the pages are ranked by their words, which is the
+subject of the next step. The rest of the story is about the second job: in what order should these {M}
+pages be listed?"""), onEnter=at(NS, 0, 0)),
+    Step("words", Markdown(f"""### Ranking by the words
+The obvious order puts first the pages that use the query's words most. The measure used here is called
+tf-idf: the share of a page's words that are query words, with each word weighted by how rare it is across
+the web, so that a word found on every page counts for little.
+
+By this measure the best match, in orange, is the page titled "{TITLE[SPAM]}". It repeats a few words over
+and over: {SPAM_HITS} of its {len(WORDS[SPAM])} words are *network* or *science*. The lecture notes, which are
+actually about network science, come {ordinal(TEXT0.index(NOTES) + 1)}, with a text score of {TXT[NOTES]:.2f}
+against the spam page's 1. Words alone rank badly, because repeating a word costs nothing."""),
+         onEnter=at(NS, 0, 0)),
+    Step("links", Markdown(f"""### Ranking by the links
+The engine also has the links. A page that many good pages link to is probably a good page, which is the
+idea behind PageRank (the story [PageRank and hubs](?app=explainers/networks/ch07-pagerank-hits-story/manifest.json)
+tells how it is computed). Ranked by PageRank alone, the spam page falls to {ordinal(LINK0.index(SPAM) + 1)}
+of {M}, because only one page, the forum, links to it.
+
+But links alone rank badly too. The encyclopedia comes first and the lecture notes {ordinal(LINK0.index(NOTES) + 1)},
+which is fair, but "{TITLE[LINK0[2]]}" and "{TITLE[LINK0[3]]}" come {ordinal(3)} and {ordinal(4)},
+above the journal of complex networks ({ordinal(LINK0.index(JOURNAL) + 1)}). They contain the word
+*network*, as in rail network, and other pages link to them. PageRank knows nothing about the query."""),
+         onEnter=at(NS, 100, 0)),
+    Step("blend", Markdown(f"""### A blend of the two
+So the engine blends them. Each page's text score and its PageRank are both scaled so that the best page has
+1, and the two are averaged, here with equal weights. The encyclopedia comes first, the lecture notes
+{ordinal(HALF.index(NOTES) + 1)} and the spam page {ordinal(HALF.index(SPAM) + 1)}. Its words match better
+than any other page's, but almost nothing links to it, so its PageRank is {PR0[SPAM]:.3f}, against
+{PR0[WIKI]:.3f} for the encyclopedia.
+
+The chart plots every page's text match against its PageRank. Good results sit up and to the right. The
+spam page sits alone at the far right, near the bottom."""), Chart(scatter_chart), onEnter=at(NS, 50, 0)),
+    Step("guide", Markdown(f"""### A closer call
+The blend doesn't always win so clearly. For the query *{BG}*, {MG} pages match. By their words alone the
+spam page is first by a wide margin, with a score of 1 against {G_TEXT[SOUR]:.2f} for the sourdough guide.
+At half and half the sourdough guide is first, but only just, {G_HALF[SOUR]:.2f} against {G_HALF[SPAM]:.2f},
+thanks to the links it gets from the bread recipes and the food portal. With less than {FLIP}% of the weight
+on links the spam page would be back on top. How much weight to give the links is a choice the engine has
+to make, and no setting is right for every query."""), onEnter=at(BG, 50, 0)),
+    Step("farm", Markdown(f"""### A link farm
+Links can be gamed too. A spammer can't buy links from good pages, but can make pages of their own. Here
+one new page, in purple, links to the spam page, and the spam page links back. The spam page's share of
+PageRank goes from {ROWS[0][1]:.3f} to {PR1[SPAM]:.3f}, {PR1[SPAM] / ROWS[0][1]:.0f} times as much, and for
+*{NS}* at half and half it is now {ordinal(place(SPAM, NS, 0.5, 1))}.
+
+The farm page has no other links, so all the importance it has goes to the spam page. And because the spam
+page links only back to its farm, the importance it receives stays among the spammer's pages instead of
+spreading out over the web."""), onEnter=at(NS, 50, 1)),
+    Step("whole", Markdown(f"""### Ten farm pages
+Here the spammer has added {FARM} farm pages, one at a time. The chart follows the two shares as the farm
+grows. With the whole farm the spam page's share of PageRank is {PR10[SPAM]:.3f}, the most of any page in this
+web. The best honest page is still the encyclopedia, but its share has fallen from {ROWS[0][2]:.3f} to
+{H10[0]:.3f}, because the shares always add up to 1 and the farm now holds a large part of them."""),
+         Chart(farm_chart), onEnter=at(NS, 50, FARM, tab="Link farm")),
+    Step("wins", Markdown(f"""### Who wins
+The chart tries every blend from all words to all links, in steps of 5%, for each size of farm, and counts
+the blends at which the spam page comes first for *{NS}*. With no farm it wins at {len(WINS[0])} of the 21
+blends, those with at most {max(WINS[0])}% of the weight on links. With one farm page it wins at
+{len(WINS[1])}, and with {ALL_K} or more it wins at every blend, even links alone, as on the left. The links that
+were meant to catch it now help it.
+
+Real engines look for farms: groups of pages that link mostly to each other and that no trusted page links to.
+TrustRank, for instance, starts PageRank only from pages that have been checked by hand."""),
+         Chart(farm_chart), onEnter=at(NS, 100, FARM, tab="Link farm", sweep=True)),
+    Step("yours", Markdown("""### Your turn
+Type a query, or pick one of the three, and slide the weight between words and links. The farm buttons add
+the spammer's pages one at a time, or remove them. The full explainer,
+[Web search](?app=explainers/networks/ch18-web-search/manifest.json), also has the farm's chart and the
+simulation over every blend on its second tab."""),
+         Row(query, Button("Search", onClick=lambda *a: search())),
+         Row(Button(NS, onClick=lambda *a: search(NS)), Button(BG, onClick=lambda *a: search(BG)),
+             Button("rail network", onClick=lambda *a: search("rail network"))),
+         blend, Row(farm_btn, Button("Remove the farm", onClick=lambda *a: remove_farm())),
+         Markdown(results_text), Chart(scatter_chart), onEnter=at(NS, 50, 0)),
+)
+
+apply(NS, 0, 0)
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

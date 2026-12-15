@@ -1,0 +1,225 @@
+# Sampling hidden populations, told as a scrolling story. Runs after ../ch04-snowball/main.gy (the
+# manifest lists both), reusing its invented population, run(), estimates() and chart, and replaces its
+# panel with a Story. Each step draws its own seeded sample, or colours everyone by how often many samples
+# found them.
+
+import random as _random
+
+TOP = sorted(G, key=G.degree, reverse=True)[:N // 10]          # the best-connected tenth
+LOW = [v for v in G if G.degree(v) <= 3]
+AMBER = "240,180,40"
+view = {"mode": "trait"}
+
+
+def trait_of(people):
+    return sum(HAS_TRAIT[v] for v in people) / len(people)
+
+
+def sample_of(method, n):
+    """The sample the explainer's button draws first for this method and size (run() is seeded by
+    how many curves it has drawn, and the snowball's shuffle by the shared rnd)."""
+    curves.pop(method, None)
+    rnd.seed(99)
+    interviews.value = n
+    run(method)
+    return list(last.sample)
+
+
+def heat(counts, rgb):
+    """Colour and size everyone by how often they were found, palest for never."""
+    top = max(counts.values())
+    plain()
+    clearMessages()
+    for v in G:
+        t = counts.get(v, 0) / top
+        NODE[v].color = f"{int(175 + (rgb[0] - 175) * t)},{int(185 + (rgb[1] - 185) * t)},{int(205 + (rgb[2] - 205) * t)}"
+        NODE[v].size = 6 + 14 * t
+
+
+def show_trait():
+    plain()
+    clearMessages()
+    for v in G:
+        NODE[v].size = 6 + min(18, G.degree(v) / 2)
+        if HAS_TRAIT[v]:
+            NODE[v].color, NODE[v].strokecolor = AMBER, "120,80,0"
+
+
+def at(mode, n=80):
+    def enter():
+        stopTimers("story")
+        view["mode"] = mode
+        last.method, last.sample = None, []
+        g.nodes.labelvisible = false
+        if mode == "trait":
+            curves.clear()
+            interviews.value = 80
+            show_trait()
+        elif mode == "snowheat":
+            heat(SNOW_FOUND, (230, 90, 60))
+        elif mode == "walkheat":
+            heat(WALK_SEEN, (40, 170, 90))
+        elif mode == "both":
+            sample_of("snowball", n)
+            sample_of("walk", n)
+        else:
+            curves.clear()
+            sample_of(mode, n)
+        if last.sample:                         # the explainer's near-black start can't be seen on a dark canvas
+            first = NODE[last.sample[0]]
+            first.color, first.strokecolor, first.label, first.labelvisible = "250,250,250", "40,40,40", "start", true
+    return enter
+
+
+# ---- each step's numbers, for its own sample --------------------------------------------------------
+E = G.number_of_edges()
+S20 = sample_of("snowball", 20)
+rnd.seed(99)                                    # the same shuffle as sample_of, to get the waves back
+_, WAVES20 = snowball(S20[0], 20)
+WAVE_SIZES = [sum(1 for v in S20 if WAVES20[v] == w) for w in range(max(WAVES20[v] for v in S20) + 1)]
+K20, P20 = estimates(S20, False)
+S80 = sample_of("snowball", 80)
+K80, P80 = estimates(S80, False)
+TOP_IN80 = sum(1 for v in S80 if v in set(TOP))
+WALK = sample_of("walk", 80)
+KW, PW = estimates(WALK, False)
+KWW, PWW = estimates(WALK, True)
+REPEAT = max(set(WALK), key=WALK.count)
+SWING = (min(q for _k, _p, q in curves["walk"]), max(q for _k, _p, q in curves["walk"]))
+
+SNOW_FOUND, snow_est = {}, []                  # 200 snowballs of 80, each from its own random person
+for k in range(200):
+    rnd.seed(k)
+    found, _w = snowball(_random.Random(k).choice(sorted(G)), 80)
+    snow_est.append(estimates(found, False))
+    for v in found:
+        SNOW_FOUND[v] = SNOW_FOUND.get(v, 0) + 1
+SNOW_K = sum(k for k, _p in snow_est) / 200
+SNOW_P = sum(p for _k, p in snow_est) / 200
+FOUND_MOST = sorted(G, key=lambda v: -SNOW_FOUND.get(v, 0))[:10]
+
+WALK_SEEN, walk_est = {}, []                   # 200 walks of 200 interviews
+for k in range(200):
+    w = walk(_random.Random(k).choice(sorted(G)), 200, _random.Random(k + 1000))
+    walk_est.append(estimates(w, True))
+    for v in w:
+        WALK_SEEN[v] = WALK_SEEN.get(v, 0) + 1
+WALK_K = sum(k for k, _p in walk_est) / 200
+WALK_P = sum(p for _k, p in walk_est) / 200
+WALK_SPREAD = (min(p for _k, p in walk_est), max(p for _k, p in walk_est))
+
+
+def per_contact(people):
+    """Visits per contact, over the 200 walks, for a group of people."""
+    return sum(WALK_SEEN.get(v, 0) for v in people) / sum(G.degree(v) for v in people)
+
+
+HUBS = [v for v in G if G.degree(v) >= 15]
+PER_LOW, PER_HUB = per_contact(LOW), per_contact(HUBS)
+curves.clear()
+
+
+def pct(x):
+    return f"{100 * x:.0f}%"
+
+
+def ratio_words(r):
+    return "about twice" if 1.7 <= r < 2.4 else f"{r:.1f} times"
+
+
+def status():
+    m = view["mode"]
+    if m == "trait":
+        return f"{N} people · {E} ties · amber: has the trait"
+    if m == "snowheat":
+        return "200 snowballs of 80 · colour: how often each person was found"
+    if m == "walkheat":
+        return "200 walks of 200 · colour: how often each person was visited"
+    s = last.sample
+    if not s:
+        return f"{N} people · {E} ties"
+    return (f"{'snowball' if last.method == 'snowball' else 'random walk'} · {len(s)} interviews · "
+            f"{len(set(s))} people · mean degree {estimates(s, False)[0]:.1f}")
+
+
+story = Story(
+    Step("hidden", Markdown(f"""### A hidden population
+Some groups can't be found by calling numbers at random, so researchers find their members through one
+another instead. On the left are {N} invented people with {E}
+ties between them, {TRUE_K:.1f} each on average, though the best connected has {KMAX}. Node size shows
+the number of contacts.
+
+The people in amber, {pct(TRUE_P)} of everyone, have a hidden trait whose prevalence we want to estimate.
+As with many real traits, it is commoner among the well connected: {pct(trait_of(TOP))} of the
+best-connected tenth have it, against {pct(trait_of(LOW))} of the {len(LOW)} people with three contacts or
+fewer."""), onEnter=at("trait")),
+    Step("waves", Markdown(f"""### A snowball
+Snowball sampling starts with one person, labelled start, who has {G.degree(S20[0])} contacts. Everyone they
+name is found in the first wave, everyone those people name in the second, and so on, until enough people
+have been interviewed. Colour shows the wave, from red to blue, and each new referral travels along its
+tie.
+
+Here the first 20 people came in {len(WAVE_SIZES) - 1} waves of {", ".join(str(c) for c in WAVE_SIZES[1:-1])}
+and {WAVE_SIZES[-1]}. Their mean degree is {K20:.1f}, against a true {TRUE_K:.1f}, and {pct(P20)} of them have
+the trait. A well-connected person is named by many others, so they tend to be found within a wave or
+two."""), onEnter=at("snowball", 20)),
+    Step("snowball", Markdown(f"""### Eighty interviews
+With 80 people the snowball has spread further, but the bias stays. The mean degree in the sample is
+{K80:.1f}, {verdict(K80)}, and the trait turns up in {pct(P80)} of the sample against {pct(TRUE_P)} of the
+population. Of the {len(TOP)} best-connected people, {TOP_IN80} were found, which is {pct(TOP_IN80 / 80)} of the
+sample though they are only 10% of the population, {ratio_words(TOP_IN80 / 80 / 0.1)} their share.
+
+The chart follows the estimate of the trait as the interviews accumulate."""), Chart(chart),
+         onEnter=at("snowball", 80)),
+    Step("often", Markdown(f"""### Many snowballs
+Perhaps this snowball was unlucky. The network on the left combines 200 snowballs of 80, each started from a
+different person chosen at random, with the people found most often drawn largest and reddest. They are the
+hubs: the ten found most often have {sum(G.degree(v) for v in FOUND_MOST) / 10:.0f} contacts each on average.
+
+Averaged over the 200 samples, the mean degree is {SNOW_K:.1f} and the trait {pct(SNOW_P)}, against true
+values of {TRUE_K:.1f} and {pct(TRUE_P)}, so the bias does not average away. Who is found depends on the
+structure of the whole network, roughly as eigenvector centrality does, and correcting for it would need
+the whole network, which is the thing we don't have."""), onEnter=at("snowheat")),
+    Step("walk", Markdown(f"""### A random walk
+A random walk interviews one person at a time. Each person names their contacts, and the next person
+interviewed is one of those contacts chosen at random. The green path is a walk of 80 interviews, with
+nodes larger the more often they were visited. It reached {len(set(WALK))} different people, and one of
+them, with {G.degree(REPEAT)} contacts, was interviewed {WALK.count(REPEAT)} times.
+
+Taken at face value this sample is even more biased than the snowball: its mean degree is {KW:.1f},
+{verdict(KW)}, and the trait appears in {pct(PW)} of interviews. A walk arrives at a person along one of
+their ties, so a person with ten contacts is reached ten times as often as a person with one."""),
+         onEnter=at("walk", 80)),
+    Step("weights", Markdown(f"""### Correcting the walk
+Unlike the snowball's, this bias is known exactly, and every interview records the number it depends on:
+the person's degree. Weighting each answer by 1/degree undoes it. For the same 80 interviews the weighted
+mean degree is {KWW:.1f}, {verdict(KWW)}, and the weighted estimate of the trait is {pct(PWW)}.
+
+{"The degree has come out well, but the" if verdict(KWW) == "about right" else "The"} trait is
+{"still well above" if PWW > 1.2 * TRUE_P else "close to"} the true {pct(TRUE_P)}. The chart shows why: as the interviews accumulate, the weighted estimate (the
+"walk, reweighted" line) swings between {pct(SWING[0])} and {pct(SWING[1])}. Eighty interviews made by one walker are not independent, because
+each person leads to a neighbour, so the walk needs a while to forget where it started."""),
+         Chart(chart), onEnter=at("both", 80)),
+    Step("unbiased", Markdown(f"""### On average, right
+Now 200 walks of 200 interviews each, with everyone coloured by how often the walkers visited them. A
+person with many contacts is visited more, in proportion: over the 200 walks, people with three contacts
+or fewer were visited {PER_LOW:.1f} times per contact and those with 15 or more {PER_HUB:.1f} times per
+contact.
+
+Because the bias is proportional to degree, the weighting removes it. Weighted, the 200 walks give a mean
+degree of {WALK_K:.2f} and a trait of {100 * WALK_P:.1f}% on average, against true values of {TRUE_K:.2f}
+and {100 * TRUE_P:.1f}%. Single walks still scatter, from {pct(WALK_SPREAD[0])} to {pct(WALK_SPREAD[1])}.
+*Respondent-driven sampling* gives each person a ticket to pass to one contact, which is roughly a random
+walk, so the same correction applies."""), onEnter=at("walkheat")),
+    Step("yours", Markdown("""### Your turn
+The slider sets the number of interviews, and the buttons draw a new sample each time they're pressed. The
+full explainer, [Sampling hidden populations](?app=explainers/networks/ch04-snowball/manifest.json), has
+the same controls."""),
+         interviews, Row(Button("Snowball sample", onClick=lambda: (view.update(mode="mine"), run("snowball"))),
+                         Button("Random-walk sample", onClick=lambda: (view.update(mode="mine"), run("walk")))),
+         Markdown(result), Chart(chart), onEnter=at("trait")),
+)
+
+ui.statusbar(Label(status))
+at("trait")()
+ui.layout(right=story, sizes={"right": 440})

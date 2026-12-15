@@ -106,7 +106,7 @@ def run(method):
             NODE[v].size = 11 + 3 * sample.count(v)
             NODE[v].strokecolor = "20,80,40"
         sendMessage(*[NODE[v] for v in sample], duration=min(0.4, 8 / len(sample)))   # the ticket, in about 8 s
-    NODE[seed].color = "20,20,20"
+    NODE[seed].color, NODE[seed].strokecolor = "255,255,255", "20,20,20"   # the start: visible on dark and light
     last.method, last.sample = method, sample
     pts = []
     for k in range(10, n + 1, 10):

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The small-world effect, as a story",
+  "description": "Scroll through distances in real networks: rings spreading from one node, how far apart pairs are, a power grid that is slower, airports that are faster, and why distance grows only like log n.",
+  "console": "toggle",
+  "script": ["../ch10-small-world/main.gy", "story.gy"]
+}

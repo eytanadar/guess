@@ -1,0 +1,291 @@
+# The small-world effect, told as a scrolling story. Runs after ../ch10-small-world/main.gy (the
+# manifest lists both), reusing its load(), show_rings(), pair_step(), growth_step(), reveal() and
+# charts, and replaces its tabs with a Story. Each Step's onEnter loads the step's network if it isn't
+# showing and plays its rings (or its sources) out one at a time. Every number quoted is worked out
+# here, when the story loads, for the state the step shows.
+
+# node names become variables when a network loads (Fargo's airport is FAR): no three-letter names here
+LESMIS, GRID, AIRPORTS = (c for c in DATA if c.startswith(("Les Mis", "Power grid", "US airports")))
+RANDOM_N = 400
+cur = {"view": ""}
+
+
+def stats(choice):
+    """Load a network and measure it: size, mean degree, mean distance, diameter, ln n / ln c."""
+    load(choice)
+    ell, diam = exact_stats()
+    return {"n": net["n"], "c": net["c"], "ell": ell, "diam": diam, "m": net["G"].number_of_edges(),
+            "pred": math.log(net["n"]) / math.log(net["c"]), "G": net["G"], "giant": net["giant"],
+            "names": dict(net["names"])}
+
+
+def ring_sizes(G, centre):
+    dist = nx.single_source_shortest_path_length(G, centre)
+    sizes = [0] * (max(dist.values()) + 1)
+    for d in dist.values():
+        sizes[d] += 1
+    return sizes, sum(dist.values()) / max(len(dist) - 1, 1)
+
+
+def pair_counts(G, giant):
+    counts = {}
+    for _v, dist in nx.all_pairs_shortest_path_length(G.subgraph(giant)):
+        for d in dist.values():
+            if d > 0:
+                counts[d] = counts.get(d, 0) + 1
+    return counts
+
+
+# ---- Les Misérables: rings from the best-connected character, 40 sources, the farthest pair -------
+L = stats(LESMIS)
+H = L["G"].subgraph(L["giant"])
+L["hub"] = max(sorted(H), key=lambda v: H.degree(v))
+L["hub_k"] = H.degree(L["hub"])
+L["rings"], L["hub_ell"] = ring_sizes(L["G"], L["hub"])
+L["counts"] = pair_counts(L["G"], L["giant"])
+L["pairs"] = sum(L["counts"].values())
+pairs.update(order=[], i=0, counts={}, total=0, maxd=0)
+while pair_step():
+    pass
+FORTY = {"counts": dict(pairs["counts"]), "total": pairs["total"], "maxd": pairs["maxd"], "last": pairs["order"][-1],
+       "ell": sum(d * k for d, k in pairs["counts"].items()) / pairs["total"]}
+ENDS = next((a, b) for a in sorted(H) for b, d in sorted(nx.single_source_shortest_path_length(H, a).items())
+           if d == L["diam"])
+ENDS_PATH = nx.shortest_path(L["G"], *ENDS)
+
+# ---- the power grid: rings from one end of its longest shortest path -----------------------------
+Gd = stats(GRID)
+Hg = Gd["G"].subgraph(Gd["giant"])
+ecc = nx.eccentricity(Hg)
+Gd["end"] = min(v for v in Hg if ecc[v] == Gd["diam"])
+Gd["rings"], Gd["end_ell"] = ring_sizes(Gd["G"], Gd["end"])
+
+# ---- US airports: rings from the most remote airport with a single route ---------------------------
+A = stats(AIRPORTS)
+Ha = A["G"].subgraph(A["giant"])
+ecc = nx.eccentricity(Ha)
+A["far"] = max(sorted(v for v in Ha if Ha.degree(v) == 1), key=lambda v: ecc[v])
+A["via"] = next(iter(Ha[A["far"]]))
+A["rings"], A["far_ell"] = ring_sizes(A["G"], A["far"])
+A["hub"] = max(sorted(Ha), key=lambda v: Ha.degree(v))
+
+# ---- random networks: one of 400 drawn, and the explainer's growth simulation ---------------------
+R0 = nx.gnm_random_graph(RANDOM_N, C_RANDOM * RANDOM_N // 2, seed=10)
+R0 = nx.relabel_nodes(R0.subgraph(max(nx.connected_components(R0), key=len)).copy(), lambda i: f"r{i}")
+R_POS = nx.spring_layout(R0, seed=1)
+for v, (px, py) in R_POS.items():
+    R0.nodes[v]["x"], R0.nodes[v]["y"] = 600 * float(px), 600 * float(py)
+R = {"n": R0.number_of_nodes(), "c": 2 * R0.number_of_edges() / R0.number_of_nodes(),
+     "ell": nx.average_shortest_path_length(R0),
+     "centre": min((v for v in R0 if R0.degree(v) == C_RANDOM), key=lambda v: int(v[1:]))}
+R["rings"], _ = ring_sizes(R0, R["centre"])
+growth.update(rows=[], k=0)
+while growth_step():
+    pass
+ROWS = list(growth["rows"])
+LOG_N, MEAN_D = [math.log(n) for n, _l in ROWS], [l for _n, l in ROWS]
+mu, ml = sum(LOG_N) / len(LOG_N), sum(MEAN_D) / len(MEAN_D)
+SLOPE = sum((u - mu) * (w - ml) for u, w in zip(LOG_N, MEAN_D)) / sum((u - mu) ** 2 for u in LOG_N)   # hops per factor e
+RESID = max(abs(w - (ml + SLOPE * (u - mu))) for u, w in zip(LOG_N, MEAN_D))
+
+
+# ---- the steps' states -------------------------------------------------------------------------------
+def lab(name, of=None):
+    """A node's label, from the network that's showing or (for text built at load) from `of`'s."""
+    return (of or net)["names"].get(name, name)
+
+
+def show_random():
+    """The drawn random network, in place of a bundled one; show_rings() reads net[]."""
+    fromNetworkX(R0)
+    net.update(choice="random", G=R0, giant=set(R0), n=R["n"], c=R["c"], ell=R["ell"], diam=None,
+               names={v: v for v in R0})
+    rings.update(centre=None, layer=0)
+    base()
+    center()
+
+
+def ensure(choice):
+    if net["choice"] != choice:
+        if choice == "random":
+            show_random()
+        else:
+            load(choice)
+            dropdown.value = choice
+
+
+def glide(moves):
+    """Play a list of moves, the first at once and the rest paced (one story timer at a time)."""
+    stopTimers("story")
+    moves[0]()
+    i = [1]
+
+    def step():
+        if i[0] >= len(moves):
+            return False
+        moves[i[0]]()
+        i[0] += 1
+        return len(moves) - i[0] + 1
+    if len(moves) > 1:
+        everyPaced(step, slow=0.7, fast=0.25, ramp=2, name="story")
+
+
+def ring_at(centre, d):
+    show_rings(g.getNodeByName(centre), d)
+    cur["view"] = f"distances from {lab(centre)}, out to {d}"
+
+
+def rings_from(centre):
+    top = max(nx.single_source_shortest_path_length(net["G"], centre).values())
+    glide([lambda d=d: ring_at(centre, d) for d in range(top + 1)])
+
+
+def sources(k):
+    for _ in range(k):
+        pair_step()
+    cur["view"] = f"distances from {pairs['i']} of {len(pairs['order'])} characters"
+
+
+def forty():
+    pairs.update(order=[], i=0, counts={}, total=0, maxd=0)
+    glide([lambda: sources(4)] * 10)
+
+
+def farthest():
+    game.update(a=ENDS[0], b=ENDS[1], shown=False, log=[])
+    guess.value = L["diam"]
+    reveal()
+    cur["view"] = f"{lab(ENDS[0])} to {lab(ENDS[1])}: {L['diam']} steps"
+
+
+def at(choice, m, view):
+    def enter():
+        global mode
+        stopTimers("story")
+        stop_all()
+        ensure(choice)
+        mode = m
+        view()
+    return enter
+
+
+def yours():
+    rings.update(centre=None, layer=0)
+    base()
+    cur["view"] = "click a node"
+
+
+def status():
+    name = "a random network" if net["choice"] == "random" else net["choice"].split(" (")[0]
+    view = f"distances from {lab(rings['centre'])}" if mode == "Rings" and rings["centre"] else cur["view"]
+    return f"{name} · {net['n']} nodes in the largest component · {view}"
+
+
+def pc(x, of):
+    return f"{100 * x / of:.0f}%"
+
+
+Lr, Gr, Ar, Rr = L["rings"], Gd["rings"], A["rings"], R["rings"]
+BIGGEST = max(range(len(Gr)), key=lambda d: Gr[d])
+ENDS_N = L["counts"][L["diam"]] // 2
+NEAR = L["counts"][2] + L["counts"][3]
+
+REAL = [MEASURED[c] for c in (LESMIS, GRID, AIRPORTS)]
+
+
+def log_chart():
+    """The explainer's growth chart, with only the three networks the step names (the reader may measure more)."""
+    if mode != "Grows like log n":
+        return None
+    lo, hi = REAL[0][0] if REAL[0][0] < ROWS[0][0] else ROWS[0][0], ROWS[-1][0]
+    guide = [(lo * (hi / lo) ** (i / 20), math.log(lo * (hi / lo) ** (i / 20)) / math.log(C_RANDOM)) for i in range(21)]
+    return plotScatter({f"random, c = {C_RANDOM}": ROWS, "the three networks above": REAL}, logX=true, line=guide,
+                       title="Mean distance against network size", xlabel="n (log scale)", ylabel="mean distance ℓ")
+
+
+story = Story(
+    Step("rings", Markdown(f"""### Rings around {lab(L["hub"], L)}
+Here are the {L["n"]} characters of Les Misérables, joined by {L["m"]} links. Start from
+{lab(L["hub"], L)}, who has {L["hub_k"]} links, more than anyone else, and colour everyone by the number
+of links one must follow to reach them. The search spreads out in rings. The first ring is
+{lab(L["hub"], L)}'s {Lr[1]} neighbours. The second is everyone joined to the first ring and not already
+counted, {Lr[2]} characters, and the last {Lr[3]} are three steps away. This is breadth-first search,
+the way distances in a network are usually found.
+
+So every character in the novel is within three steps of {lab(L["hub"], L)}, and on average they
+are {L["hub_ell"]:.1f} steps away. The chart counts the characters in each ring."""), Chart(rings_chart),
+         onEnter=at(LESMIS, "Rings", lambda: rings_from(L["hub"]))),
+    Step("pairs", Markdown(f"""### All pairs
+{lab(L["hub"], L)} is not a typical starting point. To measure the network as a whole we repeat the search
+from many characters and count how far apart every pair is. Here it runs from 40 characters chosen at
+random, one after another, and the colours on the left are the distances from the last of them,
+{lab(FORTY["last"], L)}. The chart shows the share of pairs at each distance.
+
+Most pairs are two or three steps apart ({pc(NEAR, L["pairs"])} of them), and the mean distance is
+ℓ = {FORTY["ell"]:.2f}. Searching from all {L["n"]} characters gives ℓ = {L["ell"]:.2f}, so 40 starting
+points were plenty. The estimate ln n / ln c = ln {L["n"]} / ln {L["c"]:.1f} = {L["pred"]:.2f} gets the
+size right. It assumes a network that branches c ways at every step, like a tree."""), Chart(pairs_chart),
+         onEnter=at(LESMIS, "All pairs", forty)),
+    Step("farthest", Markdown(f"""### The farthest pair
+The longest distance between any two characters, the diameter, is {L["diam"]} steps, and only {ENDS_N} of
+the {L["pairs"] // 2:,} pairs are that far apart. One of them is {lab(ENDS[0], L)} and {lab(ENDS[1], L)}.
+Their shortest path, in orange, runs
+{" → ".join(lab(v, L) for v in ENDS_PATH)}.
+
+So even the two characters farthest apart are fewer than six steps from each other. Asked to guess such
+distances, most people guess too far: networks are smaller worlds than they feel."""),
+         onEnter=at(LESMIS, "Six degrees", farthest)),
+    Step("grid", Markdown(f"""### A slower network
+Not every network is so small. This is a region of a power grid, {Gd["n"]} stations joined by {Gd["m"]}
+lines, with a mean degree of only {Gd["c"]:.2f}. Start from station {lab(Gd["end"], Gd)}, at one end of the
+longest shortest path, and the rings grow slowly: the largest holds {Gr[BIGGEST]} stations, {BIGGEST} steps out,
+and the last station is {Gd["diam"]} steps away.
+
+The mean distance over all pairs is {Gd["ell"]:.2f}, against {L["ell"]:.2f} for Les Misérables. The
+estimate ln n / ln c gives {Gd["pred"]:.2f}, too low. The grid is nearly flat (planar) and its mean degree
+is low, so its rings grow slowly."""), Chart(rings_chart),
+         onEnter=at(GRID, "Rings", lambda: rings_from(Gd["end"]))),
+    Step("airports", Markdown(f"""### A faster one
+The US airport network has {A["n"]} airports in its largest component, joined by {A["m"]:,} routes, an
+average of {A["c"]:.1f} each. Start from {lab(A["far"], A)}, which has a single route, to {lab(A["via"], A)}.
+The first ring is {lab(A["via"], A)} alone. The second is the {Ar[2]} airports reached from there, and the
+third {Ar[3]} more, {pc(Ar[3], A["n"] - 1)} of the network. The farthest airport is {len(Ar) - 1} steps
+away.
+
+Over all pairs the mean distance is {A["ell"]:.2f}. The network is {A["n"] / L["n"]:.0f} times the size
+of Les Misérables, yet its pairs are only {A["ell"] - L["ell"]:.1f} steps farther apart on average. The
+best-connected airport, {lab(A["hub"], A)}, has {A["G"].degree(A["hub"])} routes, and once a search
+reaches airports like it the rings grow very fast."""), Chart(rings_chart),
+         onEnter=at(AIRPORTS, "Rings", lambda: rings_from(A["far"]))),
+    Step("random", Markdown(f"""### Growing like log n
+Why are distances so short? In a random network each ring is bigger than the last by a factor of
+roughly the mean degree c, until the network runs out, so reaching everyone takes about ln n / ln c
+steps. On the left is a random network of {R["n"]} nodes with c = {R["c"]:.1f}, coloured by distance from
+node {R["centre"]}. Its first rings hold {Rr[1]}, {Rr[2]} and {Rr[3]} nodes, each about c times the
+last. The next holds {Rr[4]}, and after that the network runs out. Its mean distance is {R["ell"]:.2f},
+against ln n / ln c = {math.log(R["n"]) / math.log(R["c"]):.2f}.
+
+The chart measures random networks with c = {C_RANDOM} from {ROWS[0][0]} to {ROWS[-1][0]:,} nodes, a
+{ROWS[-1][0] / ROWS[0][0]:.0f}-fold increase, and the mean distance rises only from {ROWS[0][1]:.1f} to
+{ROWS[-1][1]:.1f} steps. On a logarithmic axis for n the points lie close to a straight line, and each
+doubling of n adds about {SLOPE * math.log(2):.2f} steps, as ln 2 / ln {C_RANDOM} =
+{math.log(2) / math.log(C_RANDOM):.2f} predicts. The red dots are the three real networks above. Les
+Misérables and the airports, whose mean degrees are higher than {C_RANDOM}, sit below the dashed line,
+and the power grid well above it."""),
+         Chart(log_chart), onEnter=at("random", "Grows like log n", lambda: rings_from(R["centre"]))),
+    Step("yours", Markdown("""### Your turn
+Choose a network and click any node to colour everyone by their distance from it, or spread the search
+out ring by ring. The full explainer,
+[The small-world effect](?app=explainers/networks/ch10-small-world/manifest.json), also measures all
+pairs for every network, simulates random networks of growing size, and has a guessing game for the
+distance between two nodes."""), dropdown,
+         Row(Button("Spread out from here", onClick=lambda: spread_rings()),
+             Button("Random node", onClick=lambda: pick_random_centre())),
+         Markdown(rings_text), Chart(rings_chart), onEnter=at(LESMIS, "Rings", yours)),
+)
+
+load(LESMIS)
+mode = "Rings"
+ring_at(L["hub"], len(Lr) - 1)          # the first step's state: no onEnter runs as the story opens
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

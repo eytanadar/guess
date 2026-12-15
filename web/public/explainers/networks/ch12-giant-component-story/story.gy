@@ -1,0 +1,215 @@
+# The giant component with any degrees, told as a scrolling story. Runs after ../ch12-giant-component/main.gy
+# (the manifest lists both), reusing its seeded networks, theory, simulations and charts, and replaces its
+# tabs with a Story. build() wires the same network for the same slider value every time, so the numbers
+# quoted in a step's text are worked out up front, for that step's own network.
+
+ONE3, SOLVE, PL, DIAM = "Degrees 1 and 3", "Solve u = g₁(u)", "Power laws", "Diameter"
+
+
+def slider_of(kind):
+    return p3s if kind == "13" else alpha_s
+
+
+def finish(m):
+    """What a step adds once its network is on screen."""
+    if m == DIAM:
+        rings_from_hub()
+    elif m == SOLVE:
+        cob["u"] = [0.0]
+        everyPaced(cob_step, slow=0.6, fast=0.2, ramp=2, name="story")
+
+
+def at(m, value):
+    """Show mode m with the network for slider value `value`, moving there in at most five rebuilds."""
+    kind = "pl" if m == PL else "13"
+
+    def enter():
+        stopTimers("story")                        # a glide still running must not touch the next network
+        stop_all()
+        sl = slider_of(kind)
+        if shown["kind"] != kind:                  # another kind of network: build it at its value straight away
+            sl.value = value
+        start = sl.value
+        switch(m)
+        if start == value:
+            finish(m)
+            return
+        moves = max(1, min(5, abs(value - start) // sl.step))
+        left = [start + round((value - start) * i / moves / sl.step) * sl.step for i in range(1, moves + 1)]
+
+        def glide():
+            if not left:
+                finish(m)
+                return False
+            sl.value = left.pop(0)
+            build(kind)
+            return len(left) + 1
+        everyPaced(glide, slow=0.5, fast=0.25, ramp=2, name="story")
+    return enter
+
+
+# ---- each step's numbers, for its own network ---------------------------------------------------------
+def snap_net(kind, value):
+    slider_of(kind).value = value
+    build(kind)
+    G = toNetworkX(directed=False)
+    comps = sorted(nx.connected_components(G), key=len, reverse=True)
+    k = list(shown["k"].values())
+    return {"S": shown["S"], "big": len(comps[0]), "second": shown["second"], "n": len(k), "m": len(g.edges),
+            "pairs": sum(1 for c in comps if len(c) == 2), "k1": sum(k) / len(k),
+            "k2": sum(x * x for x in k) / len(k), "kmax": max(k), "G": G, "giant": comps[0]}
+
+
+A10, A25, A50 = snap_net("13", 10), snap_net("13", 25), snap_net("13", 50)
+A60 = snap_net("13", 60)
+rings_from_hub()
+HUB = dist["from"]
+HUB_K = shown["k"][HUB]
+HUB_FAR = max(nx.single_source_shortest_path_length(A60["G"].subgraph(A60["giant"]), HUB).values())
+B250, B360 = snap_net("pl", 250), snap_net("pl", 360)
+for t in (A10, A25, A50, A60, B250, B360):
+    del t["G"], t["giant"]
+
+U50, S50 = theory13(0.5)
+U25 = theory13(0.25)[1]
+ROUNDS = [0.0]                                     # the iteration u ← g₁(u) from 0, as cob_step runs it
+while len(ROUNDS) < 25 and (len(ROUNDS) < 2 or abs(ROUNDS[-1] - ROUNDS[-2]) > 1e-6):
+    ROUNDS.append(g1_13(0.5, ROUNDS[-1]))
+NR = len(ROUNDS) - 1
+TH_PL = {a: theory_pl(a / 100)[1] for a in (250, 310, 330, 360)}
+
+sweep13.update(rows={}, todo=[(n, p / 20) for n in (300, 3000) for p in range(1, 21)])
+while sweep13_step():
+    pass
+SW13 = dict(sweep13["rows"])
+sweeppl.update(rows={}, todo=[(n, round(2.1 + 0.2 * i, 2)) for n in (500, 5000) for i in range(10)])
+while sweeppl_step():
+    pass
+SWPL = dict(sweeppl["rows"])
+dist.update(rows=[], todo=[(kind, n) for n in SIZES for kind in ("13", "pl")])
+while dist_step():
+    pass
+DIST = list(dist["rows"])
+D13 = {n: d for kd, n, d in DIST if kd == "13"}
+DPL = {n: d for kd, n, d in DIST if kd == "pl"}
+C21 = (0.4 + 5.4 - 2.2) / 2.2                      # c₂/c₁ for p₃ = 0.6, as the original's text has it
+
+
+def mr(p3):
+    return f"{3 * p3 - (1 - p3):+.1f}".replace("-", "−")
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+def sweep_step():
+    at(ONE3, 50)()
+    sweep13["rows"] = dict(SW13)
+
+
+def pl_sweep_step():
+    at(PL, 360)()
+    sweeppl["rows"] = dict(SWPL)
+
+
+def dist_story_step():
+    at(DIAM, 60)()
+    dist["rows"] = list(DIST)
+
+
+def yours_step():
+    at(ONE3, 50)()
+    sweep13["rows"] = {}
+
+
+story = Story(
+    Step("pieces", Markdown(f"""### Only two degrees
+Here are {A10["n"]} nodes wired at random, in the configuration model, with only two degrees allowed:
+{pc(0.9)} of the nodes have one edge each and {pc(0.1)} have three. Most of the network is
+pairs of degree-1 nodes joined to each other, {A10["pairs"]} such pairs in all, and the biggest piece{
+", drawn in orange," if A10["S"] >= 0.05 else ""} has only {A10["big"]} nodes.
+
+Will a network like this hold together in one large piece? Molloy and Reed gave the condition for any
+degree distribution: there is a giant component if ⟨k²⟩ − 2⟨k⟩ > 0. With
+degrees 1 and 3 that is 3p₃ − p₁ > 0, and here it is {mr(0.1)}."""), onEnter=at(ONE3, 10)),
+    Step("edge", Markdown(f"""### One edge leads to another
+Raise the share of degree-3 nodes to p₃ = {pc(0.25)}. Follow an edge, and you reach a degree-3 node with
+chance 3p₃/⟨k⟩, because a node with three edges is three times as likely to be at the end of one.
+From there two new edges lead on, while a degree-1 node ends the path. So each edge leads on to
+6p₃/⟨k⟩ new edges on average, and here that is exactly 1.
+
+This is the transition: above it the branching goes on for ever, below it it dies out. The network
+on the left is right at the edge. Its largest piece has {A25["big"]} nodes and the next {A25["second"]}:
+bigger than before, but still {"no single piece dominates" if A25["big"] < 2 * A25["second"] else "small"}.
+The Molloy–Reed sum 3p₃ − p₁ is exactly zero."""), onEnter=at(ONE3, 25)),
+    Step("giant", Markdown(f"""### A giant component
+With half the nodes of degree 3, the branching wins and a giant component appears, drawn in orange.
+Generating functions give its size. Let u be the chance that following an edge does *not* lead into the giant
+component. That happens only if every other edge at the far end leads out of it too, so u = g₁(u),
+where g₁ is the generating function of the excess degree. For degrees 1 and 3 the solution is
+u = p₁/3p₃ = {U50:.3f}.
+
+A node is outside the giant component if all its edges are, so the giant holds S = 1 − g₀(u) =
+1 − p₁u − p₃u³ = {S50:.3f} of the nodes, {S50 * A50["n"]:.0f} of these {A50["n"]}. The network has
+{A50["big"]}, and its next largest piece only {A50["second"]}."""), onEnter=at(ONE3, 50)),
+    Step("solve", Markdown(f"""### Solving u = g₁(u)
+Usually u = g₁(u) cannot be solved by hand, but it can always be solved by iterating it. Start from
+u = 0 and put each answer back in: the staircase in the chart climbs to the smallest solution. Here
+the first step gives u = p₁/(p₁ + 3p₃) = {ROUNDS[1]:.3f}, and after {NR} steps u has settled at
+{ROUNDS[-1]:.4f}.
+
+The colours on the left follow the iteration. Each node is shaded by its chance of being in the giant
+component, 1 − u^k. When u has settled, a degree-3 node is in it with chance 1 − u³ = {1 - U50 ** 3:.3f}
+and a degree-1 node with chance 1 − u = {1 - U50:.3f}: the better-connected nodes are more likely to be
+part of it."""), Chart(cob_chart), onEnter=at(SOLVE, 50)),
+    Step("sweep", Markdown(f"""### Bigger networks
+The chart builds random networks at every p₃, 20 of {300:,} nodes and 20 of {3000:,}, and measures the
+largest component in each. The dashed line is the theory, zero up to p₃ = ¼ and rising after it.
+
+The bigger networks follow the line more closely. At p₃ = 0.25 the largest component of the
+{3000:,}-node network holds {pc(SW13[(3000, 0.25)])} of the nodes, against {pc(SW13[(300, 0.25)])} for
+{300:,} nodes. At 0.3 it holds {pc(SW13[(3000, 0.3)])}, against {pc(theory13(0.3)[1])} from the theory,
+and by 0.5 the two agree, {pc(SW13[(3000, 0.5)])} against {pc(S50)}. Near the transition a finite network
+can't quite decide; the theory describes the limit as n grows."""), Chart(chart13), onEnter=sweep_step),
+    Step("hubs", Markdown(f"""### Power laws
+Now let the degrees follow a power law, p_k ∝ k^−α with α = 2.5 and k ≥ 1.
+Most nodes have one edge, but a few hubs have many: the largest here has {B250["kmax"]}. Across these
+{B250["n"]} nodes ⟨k⟩ = {B250["k1"]:.2f} and ⟨k²⟩ = {B250["k2"]:.1f}, so ⟨k²⟩ − 2⟨k⟩ = {B250["k2"] - 2 * B250["k1"]:+.1f}.
+
+For α below 3, ⟨k²⟩ grows without limit as the network grows, because the hubs grow with it. So
+the Molloy–Reed condition holds in any large enough network, and there is always a giant component,
+however sparse the network is. Theory puts it at S = {TH_PL[250]:.3f}; this network has {pc(B250["S"])}
+of its nodes in its largest component."""), onEnter=at(PL, 250)),
+    Step("steeper", Markdown(f"""### Steeper power laws
+Above α = 3, ⟨k²⟩ is finite and the condition can fail. With k ≥ 1 the giant component shrinks to
+S = {TH_PL[330]:.3f} at α = 3.3 and vanishes above α ≈ 3.48. The network on the left has α = 3.6:
+its largest piece is {B360["big"]} nodes, and its best-connected node has only {B360["kmax"]} edges.
+
+The chart sweeps α in networks of 500 and 5,000 nodes. Below α = 3 the simulations follow the theory
+roughly. Just above it they fall well short: at α = 3.1 the 5,000-node networks have a largest
+component of {pc(SWPL[(5000, 3.1)])}, against {pc(TH_PL[310])} from the theory. The theory is for an infinite network, and a giant component this small
+hangs on rare well-connected nodes that a network of a few thousand mostly lacks."""), Chart(pl_chart), onEnter=pl_sweep_step),
+    Step("distance", Markdown(f"""### Distances
+How far apart are the nodes of a giant component? Each step out from a node multiplies the number of
+nodes reached by about c₂/c₁ = (⟨k²⟩ − ⟨k⟩)/⟨k⟩, so the typical distance grows like ln n / ln(c₂/c₁),
+slowly. The network on the left has degrees 1 and 3 with p₃ = 0.6, and is coloured by distance from
+the labelled node, one of the degree-{HUB_K} nodes of its giant component: red near, blue far. The
+farthest node of the giant is {HUB_FAR} steps from it.
+
+The chart measures networks from 100 to 6,400 nodes. With degrees 1 and 3, c₂/c₁ = {C21:.2f}, and the
+mean distance grows from {D13[100]:.1f} to {D13[6400]:.1f} as n grows 64-fold, roughly along the
+straight line of ln n. With power-law degrees, α = 2.5, it grows only from {DPL[100]:.1f} to {DPL[6400]:.1f}:
+there c₂/c₁ itself grows with n, and the hubs make the network smaller still."""),
+         Chart(dist_chart), onEnter=dist_story_step),
+    Step("yours", Markdown("""### Your turn
+Move the share of degree-3 nodes and watch the giant component appear at p₃ = ¼; the button sweeps
+p₃ in bigger networks. The full explainer,
+[The giant component with any degrees](?app=explainers/networks/ch12-giant-component/manifest.json),
+also has the iteration of u = g₁(u) step by step, the power-law slider, and the growing networks."""),
+         p3s, Button("Simulate: sweep p₃", onClick=lambda: run_sweep13()),
+         Markdown(text13), Chart(chart13), onEnter=yours_step),
+)
+
+at(ONE3, 10)()
+ui.layout(right=story, sizes={"right": 440})

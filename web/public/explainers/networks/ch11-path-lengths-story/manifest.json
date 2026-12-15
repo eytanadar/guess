@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Path lengths, as a story",
+  "description": "Scroll out from one node of a random graph, ring by ring, to see why distances grow only like ln n, then set a real network beside its random twin to see what the random graph misses.",
+  "console": "toggle",
+  "script": ["../ch11-path-lengths/main.gy", "story.gy"]
+}

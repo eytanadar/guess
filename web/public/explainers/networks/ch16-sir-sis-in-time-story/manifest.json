@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "SIR and SIS in time, as a story",
+  "description": "Scroll through epidemics on two networks against the degree-based approximation: who is reached first, why hubs are almost always infected in SIS, and how heavy tails make the epidemic threshold shrink.",
+  "console": "toggle",
+  "script": ["../ch16-sir-sis-in-time/main.gy", "story.gy"]
+}

@@ -1,0 +1,209 @@
+# How a crawler finds the Web, told as a scrolling story. Runs after ../ch03-web-crawler/main.gy (the
+# manifest lists both), reusing its invented web, start(), step(), every_start() and chart, and replaces
+# its panel with a Story. Each Step's onEnter replays the crawl from its start page, a few downloads at
+# a time, up to the step's point; one step colours every page by how much a crawl from it would find.
+
+HOME, ARCHIVE = "news_0", "archive_0"
+HOMES = {f"{s}_0" for s in SITES}
+N, E = len(G), G.number_of_edges()
+SITE_N = {s: sum(1 for v in G if G.nodes[v]["site"] == s) for s in SITES}
+ORPHANS = [v for v in G if G.nodes[v]["site"] == "(orphan)"]
+CROSS = sum(1 for a, b in G.edges if G.nodes[a]["site"] != G.nodes[b]["site"] and a not in ORPHANS)
+cur = {"mode": "web", "k": 0}
+
+
+def run_log(src):
+    """Crawl from src to the end with the explainer's own step(); one row per download."""
+    start(NODE[src])
+    log = []
+    while crawl.queue:
+        before = len(crawl.queue)
+        step()
+        log.append({"page": crawl.now, "new": len(crawl.queue) - before + 1, "links": len(OUT.get(crawl.now, [])),
+                    "queue": list(crawl.queue)})
+    return log
+
+
+def show_homes():
+    g.nodes.labelvisible = lambda n: n.name in HOMES
+
+
+def quiet():
+    stopTimers("story")
+    stop_play()
+
+
+def blank():
+    """The web before any crawl: every page grey, the home pages labelled."""
+    quiet()
+    crawl.start, crawl.now, crawl.seen, crawl.queue, crawl.done, crawl.trace = None, None, set(), deque(), [], []
+    plain_edges()
+    colour()
+    show_homes()
+    cur.update(mode="web", k=0)
+
+
+def glide(src, k):
+    """Replay the crawl from src, a few downloads at a time, from where it is (or from the start) to k steps."""
+    quiet()
+    if cur["mode"] != "crawl" or crawl.start != src or cur["k"] > k or len(crawl.done) != min(cur["k"], LEN[src]):
+        start(NODE[src])
+        cur.update(mode="crawl", k=0)
+    chunk = max(1, -(-(k - cur["k"]) // 12))      # at most about 12 moves
+
+    def tick():
+        for _ in range(min(chunk, k - cur["k"])):
+            cur["k"] += 1
+            step()
+        return cur["k"] < k and k - cur["k"] + 1
+    if cur["k"] < k:
+        everyPaced(tick, slow=0.7, fast=0.15, ramp=2, name="story")
+
+
+def at(src, k):
+    return lambda: glide(src, k)
+
+
+def all_starts():
+    quiet()
+    every_start()
+    crawl.now, crawl.seen, crawl.queue, crawl.done, crawl.trace = None, set(), deque(), [], []
+    show_homes()
+    cur.update(mode="every", k=0)
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------
+LOG = run_log(HOME)
+ALOG = run_log(ARCHIVE)
+FULL = len(LOG)
+LEN = {HOME: FULL, ARCHIVE: len(ALOG)}
+DIST = nx.single_source_shortest_path_length(G, HOME)
+addr = lambda v: NODE[v].url
+
+FIRST = LOG[0]["queue"]                                     # what the home page links to
+K2 = 1 + len(FIRST)                                         # the home page and the pages it linked to
+STORE2 = LOG[K2 - 1]["queue"]
+AWAY2 = sum(1 for v in STORE2 if G.nodes[v]["site"] != "news")
+PK = max(range(FULL), key=lambda i: (len(LOG[i]["queue"]), -i)) + 1     # downloads when the store peaks
+PQ = len(LOG[PK - 1]["queue"])
+FX, FW = next((i + 1, w) for i, r in enumerate(LOG) for w in r["queue"] if G.nodes[w]["site"] != "news")
+FROM = LOG[FX - 1]["page"]
+BEFORE_LINKS = sum(r["links"] for r in LOG[:PK])
+BEFORE_NEW = sum(r["new"] for r in LOG[:PK])
+AFTER_LINKS = sum(r["links"] for r in LOG[PK:])
+AFTER_NEW = sum(r["new"] for r in LOG[PK:])
+
+FOUND_SET = {r["page"] for r in LOG}
+MISSED = [v for v in G if v not in FOUND_SET]
+NOLINK = [v for v in MISSED if G.in_degree(v) == 0]
+ARCH = [v for v in MISSED if G.nodes[v]["site"] == "archive"]
+REST = [v for v in MISSED if v not in NOLINK and v not in ARCH]
+FAR = max(DIST.values())
+
+R = {v: len(nx.descendants(G, v)) + 1 for v in G}
+BEST, WORST = max(R.values()), min(R.values())
+CORE = sum(1 for v in R if R[v] >= 0.9 * BEST)              # starts finding at least 90% of the best
+ORPH_R = sorted({R[v] for v in ORPHANS})
+A_FOUND = len(ALOG)
+
+
+def pct(x, of=N):
+    return f"{100 * x / of:.0f}%"
+
+
+def names(vs):
+    vs = [f"`{addr(v)}`" for v in vs]
+    return ", ".join(vs[:-1]) + " and " + vs[-1] if len(vs) > 1 else vs[0]
+
+
+away = (f"{AWAY2} of them on other sites" if AWAY2 else "all of them still on the news site")
+rest = (f"The last {len(REST)} are linked to only from pages the crawl never reached." if REST else "")
+orph = " or ".join(str(r) for r in ORPH_R) + " pages"
+core = (f"every one of the {N}" if CORE == N else f"{CORE} of the {N}")
+
+
+story = Story(
+    Step("web", Markdown(f"""### An invented web
+Here is a small web, made up for this story: {N} pages joined by {E} links. Six sites have
+{SITE_N["news"]} pages each and an archive has {SITE_N["archive"]}, and the home page of each is
+labelled. Every page links to its site's home page and to up to two other pages on the site, each home page
+links to five of its pages, and {CROSS} links run between sites. Around the edge are {len(ORPHANS)} pages
+on their own, which link into the sites but which no page links to.
+
+The links have a direction. A link from page A to page B takes a reader from A to B but not back, so the
+Web is a directed network. A search engine needs a copy of as many pages as it can get, and the program
+that collects them, a crawler, can find a page only by following a link to it. How many of these pages
+will it find?"""), onEnter=blank),
+    Step("first", Markdown(f"""### The first page
+A crawler starts from a page it is given, here the home page of the news site, `{addr(HOME)}`. It downloads
+the page (red), reads it, and copies the address, or URL, of every page it links to into a store of pages
+waiting to be downloaded. The news home page links to {len(FIRST)} pages, all new, so their URLs are now
+in the store (yellow): {names(FIRST)}. The orange links are the ones that found something new."""),
+         onEnter=at(HOME, 1)),
+    Step("oldest", Markdown(f"""### Oldest first
+Next the crawler takes the oldest URL from the store, downloads that page, and puts any new URLs it finds
+at the back. A link to a page already downloaded or already waiting is passed over, so no page is
+downloaded twice. After {K2} downloads, the home page and the {len(FIRST)} pages it linked to (blue), there
+are {len(STORE2)} URLs in the store, {away}.
+
+Because the store hands out the oldest URL first, the crawl is a breadth-first search. It downloads every
+page one click from the start before any page two clicks away, and so on outwards. All {len(STORE2)}
+pages waiting now are two clicks from the news home page."""), onEnter=at(HOME, K2)),
+    Step("peak", Markdown(f"""### A store that fills and empties
+The chart follows the crawl. Early on, about half the links lead to pages not seen before: on the first
+{PK} pages downloaded, {BEFORE_NEW} of {BEFORE_LINKS} links found a new page. So the store grows, and after {PK}
+downloads, where the crawl has got to on the left, it holds {PQ} URLs, the most it ever will. The crawl
+first left the news site on download {FX}, when `{addr(FROM)}` linked to `{addr(FW)}`.
+
+From here on, most links lead to pages already found. On the {FULL - PK} pages still to come, only
+{AFTER_NEW} of {AFTER_LINKS} links find a new page, so the store empties, and when it is empty the crawl
+is over."""), Chart(crawl_chart), onEnter=at(HOME, PK)),
+    Step("done", Markdown(f"""### What it never finds
+With the store empty, the crawl has downloaded {FULL} of the {N} pages ({pct(FULL)}), the farthest of
+them {FAR} clicks from the news home page. The other {len(MISSED)} stay grey.
+
+Of those, {len(NOLINK)} have no incoming links at all: the {len(ORPHANS)} pages on their own and
+{len(NOLINK) - len(ORPHANS)} pages on the sites that nothing links to. No crawl can reach them, except by
+starting on them. The {len(ARCH)} pages of the archive do have links into them, but only from other
+archive pages. {rest}"""), Chart(crawl_chart), onEnter=at(HOME, FULL + 1)),
+    Step("every", Markdown(f"""### Does the start page matter?
+Now each page is coloured by how many pages a crawl starting from it would find, from {WORST} (pale) to
+{BEST} (dark blue). Of the pages a crawl might start from, {core} finds at least 90% of the most any
+start finds.
+
+The reason is that almost every page links, eventually, into a well-linked core of the sites, and a crawl
+finds everything the core can reach, which is called the out-component (Section 6.12). Wherever it
+starts, a crawl ends up finding much the same pages. A crawl that starts on one of the pages on their own
+finds {orph}: the page itself, everything the core reaches and, for some, the page it links to, which
+the core never reaches. The crawl from the
+news home page found {FULL}."""), onEnter=all_starts),
+    Step("archive", Markdown(f"""### Starting in the archive
+The pages that find the most, {BEST}, are the {SITE_N["archive"]} archive pages. The archive links out to
+the home pages of other sites, so a crawl from its home page, `{addr(ARCHIVE)}`, finds the whole archive
+and then everything the news crawl found: {A_FOUND} pages, {A_FOUND - FULL} more than before.
+
+Nothing outside the archive links into it, so a crawl that starts anywhere else never sees it. The start
+page matters, then, but only for pages like these, which the rest of the Web does not link to."""),
+         onEnter=at(ARCHIVE, LEN[ARCHIVE] + 1)),
+    Step("yours", Markdown("""### Your turn
+Click any page to start a crawl from it. *Play* runs the crawl, *Step* downloads one page and *Finish*
+runs it to the end. The full explainer,
+[How a crawler finds the Web](?app=explainers/networks/ch03-web-crawler/manifest.json), also has the
+button that tries every start page."""),
+         Row(go, Button("Step", onClick=step), Button("Finish", onClick=finish)),
+         Markdown(store_text), Chart(crawl_chart), Markdown(result_text), onEnter=at(HOME, 0)),
+)
+
+
+def status_line():
+    if cur["mode"] == "every":
+        return f"{N} pages · {E} links · colour: how many pages a crawl from each one finds"
+    if crawl.start is None:
+        return f"{N} pages · {E} links · no crawl yet"
+    return (f"{N} pages · start {addr(crawl.start)} · {len(crawl.done)} downloaded · "
+            f"{len(crawl.queue)} in the store")
+
+
+blank()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status_line))

@@ -18,7 +18,7 @@ order = STUDENTS[:]
 r0.shuffle(order)
 for s in order:
     want = r0.randint(2, 5)
-    named_me = [t for (t, u) in NOMS if u == s]
+    named_me = sorted(t for (t, u) in NOMS if u == s)         # sorted: set order varies between runs
     while sum(1 for (a, _) in NOMS if a == s) < want:
         if named_me and r0.random() < 0.6:
             t = named_me.pop(r0.randrange(len(named_me)))

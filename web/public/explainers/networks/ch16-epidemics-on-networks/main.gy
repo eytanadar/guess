@@ -454,7 +454,7 @@ def sweep_text():
     txt = (f"How big does an outbreak get as β rises (γ = {c:.2f})? A large outbreak needs each case to infect "
            f"more than one other on average. On a network the threshold is set by the people reached along "
            f"contacts: **T > ⟨k⟩/(⟨k²⟩ − ⟨k⟩) = {Tc:.3f}**, here β > **{bc:.3f}**. Fully mixed, with the same "
-           f"mean degree, it would be T⟨k⟩ > 1, β > **{(1 / kb) * c / (1 - (1 / kb) * (1 - c)):.3f}**. Hubs lower "
+           f"mean degree, it would be R₀ = β⟨k⟩/γ > 1, β > **{c / kb:.3f}**. Hubs lower "
            "the threshold. The dashed lines are the predictions; points are the mean size of the large outbreaks "
            "(over 15% of people) in 40 runs at each β.")
     if net == "school":
@@ -476,7 +476,7 @@ def sweep_chart():
     c = gamma_sl.value
     bs = [i / 100 for i in range(1, 31)]
     series = {"network prediction": [(b, final_size_cm(net, T_of(b, c))) for b in bs],
-              "fully mixed": [(b, final_size_mixed(T_of(b, c) * mean_degree(net))) for b in bs]}
+              "fully mixed": [(b, final_size_mixed(b * mean_degree(net) / c)) for b in bs]}
     if sim["sweep"]:
         series["simulated"] = [(b, size) for b, size, share in sim["sweep"]]
     return plotLine(series, title="Size of a large outbreak against β", xlabel="β", ylabel="share reached",
