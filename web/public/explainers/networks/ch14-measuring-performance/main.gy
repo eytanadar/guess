@@ -185,8 +185,10 @@ def scores():
 
 
 def bench_text():
-    head = (f"**{N}** nodes in **{st['planted']}** planted communities (colours); a share **μ = {st['mu']:.2f}** of "
-            "each node's edges leaves its community (faint red edges). The drawing pulls edges inside a planted "
+    cross = sum(1 for e in g.edges if e.node1.community != e.node2.community) / max(1, len(g.edges))
+    head = (f"**{N}** nodes in **{st['planted']}** planted communities (colours). The target is a share "
+            f"**μ = {st['mu']:.2f}** of each node's edges leaving its community; in a network this small the "
+            f"generator overshoots, and **{cross:.0%}** of edges actually cross (faint red). The drawing pulls edges inside a planted "
             "group tighter, so the groups sit apart; the method sees only the edges. ")
     if st["note"]:
         return head + "\n\n" + st["note"]
@@ -203,8 +205,8 @@ def bench_text():
             f"| share placed right | {sc['correct']:.0%} | flattering: splitting everyone up scores 100% |\n\n"
             f"Red rings: **{wrong}** node{'s' if wrong != 1 else ''} {'sit' if wrong != 1 else 'sits'} in a found "
             "group made mostly of another community. "
-            + ("" if st["mu"] < 0.5 else "With μ ≥ 0.5 a node has as many edges out of its group as in it: the "
-               "planted groups are barely communities any more."))
+            + ("" if cross < 0.5 else "With half or more of the edges crossing, a typical node has as many edges out of "
+               "its group as in it: the planted groups are barely communities any more."))
 
 
 def set_mu(v):

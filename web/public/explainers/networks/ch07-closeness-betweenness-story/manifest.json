@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Closeness and betweenness, as a story",
+  "description": "Scroll through Les Misérables as distances ring out from Valjean, shortest paths share their credit between the characters on them, betweenness adds up pair by pair, and the brokers who join the groups are removed.",
+  "console": "toggle",
+  "script": ["../ch07-closeness-betweenness/main.gy", "story.gy"]
+}

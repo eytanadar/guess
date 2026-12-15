@@ -170,7 +170,9 @@ def many():
 
 def score_text():
     t = tests["hit"] + tests["miss"]
-    return f"\n\nSo far: **{tests['hit']} of {t}** predictions right ({100 * tests['hit'] / t:.0f}%); guessing \"like\" every time would get {100 * sum(1 for e in g.edges if e.rating > 0) / len(g.edges):.0f}%."
+    likes = sum(1 for e in g.edges if e.rating > 0) / len(g.edges)
+    word, base = ("like", likes) if likes >= 0.5 else ("dislike", 1 - likes)   # the better of the two blind guesses
+    return f"\n\nSo far: **{tests['hit']} of {t}** predictions right ({100 * tests['hit'] / t:.0f}%); guessing \"{word}\" every time would get {100 * base:.0f}%."
 
 
 def unhide():

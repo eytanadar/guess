@@ -1,0 +1,174 @@
+# Small components, told as a scrolling story. Runs after ../ch11-small-components/main.gy (the manifest
+# lists both), reusing its seeded random graph, build(), formulas, simulations and charts, and replaces
+# its tabs with a Story. The graph for each mean degree c is drawn from the same seed, so every number
+# quoted in a step is worked out up front, for that step's own graph.
+
+RING = "40,220,255"                                # visible on the dark and the light canvas
+CS = (0.5, 0.9, 1.0, 1.5, 3.0)                     # the mean degrees the steps show
+
+
+def stats(c):
+    """The numbers of the graph build() draws at mean degree c (seed 1), without drawing it."""
+    G = nx.fast_gnp_random_graph(N, c / (N - 1), seed=1)
+    big, small = split(G, c)
+    cnt = {}
+    for cc in small:
+        cnt[len(cc)] = cnt.get(len(cc), 0) + len(cc)          # nodes in components of each size
+    small_nodes = sum(len(cc) for cc in small)
+    return {"m": G.number_of_edges(), "giant": len(big), "gm": G.subgraph(big).number_of_edges(),
+            "small": len(small), "small_nodes": small_nodes, "cnt": cnt,
+            "loops": sum(1 for cc in small if G.subgraph(cc).number_of_edges() >= len(cc)),
+            "largest": max((len(cc) for cc in small), default=0),
+            "mean": sum(len(cc) ** 2 for cc in small) / small_nodes}
+
+
+ST = {c: stats(c) for c in CS}
+
+cnow.value = 1.0                                   # the size distribution at c = 1, as the original's button runs it
+dist.update(runs=0, count={}, c=1.0)
+while dist_step():
+    pass
+DIST = dict(dist["count"])
+DIST_TOT = BIG_N * dist["runs"]
+dist.update(runs=0, count={}, c=None)
+sweep["rows"], sweep["cs"] = [], [round(0.2 + 0.1 * i, 1) for i in range(29)]
+while sweep_step():
+    pass
+SWEEP = list(sweep["rows"])
+sweep["rows"] = []
+PEAK_C, PEAK, _peak_S = max(SWEEP, key=lambda r: r[1])
+
+A, B, C1, D, E = (ST[c] for c in CS)
+P05 = 0.5 / (N - 1)
+SPARE = A["largest"] * (A["largest"] - 1) // 2 - (A["largest"] - 1)   # pairs a loop could use in the biggest piece
+EXP05 = [0.0] + [N * pi_s(0.5, s) for s in range(1, 4)]     # by size s; [0] unused
+OVER10 = sum(k for s, k in DIST.items() if s > 10) / DIST_TOT
+OVER10_05 = 1 - sum(pi_s(0.5, s) for s in range(1, 11))
+S15, S3 = giant_S(1.5), giant_S(3.0)
+
+
+def largest_small():
+    comps = sorted(nx.connected_components(world["G"]), key=len, reverse=True)
+    return next(cc for cc in comps if not cc & world["giant"])
+
+
+def ring(names):
+    for x in names:
+        v = g.getNodeByName(x)
+        v.strokecolor, v.strokewidth, v.size = RING, 3, 16
+    for e in g.edges:
+        if e.node1.name in names:
+            e.color, e.width = RING, 3
+
+
+def at(c, then=None, mark=False):
+    """A step's onEnter: the graph at mean degree c (seed 1), redrawn only if another one is on screen."""
+    def enter():
+        stop_all()                                 # the original's simulations: one left running would go on
+        if round(float(cnow.value), 1) != c or world["seed"] != 1:
+            world["seed"] = 1
+            cnow.value = c
+            build()
+        else:
+            world["picked"] = None
+            look()
+        if mark:
+            ring(largest_small())
+        if then:
+            then()
+    return enter
+
+
+def trees(st):
+    n = st["loops"]
+    return f"all {st['small']} of them are trees" if n == 0 else f"all but {n} of the {st['small']} are trees"
+
+
+def near(on, exp):
+    r = on / exp
+    return "close to" if 0.9 <= r <= 1.1 else "a little more than" if 1.1 < r <= 1.3 else \
+        "a little less than" if 0.7 <= r < 0.9 else "well above" if r > 1 else "well below"
+
+
+story = Story(
+    Step("trees", Markdown(f"""### Small pieces
+Here are {N} nodes, with each pair joined by an edge with the same small probability p, chosen so that
+the mean degree is c = 0.5. This is the random graph G(n, p). With only {A["m"]} edges there is no
+giant component: the network falls into small components, coloured by size, grey for single
+nodes, yellow for pairs, orange for threes and red for anything bigger.
+
+Look closely and {trees(A)}: a component of s nodes has s − 1 edges, the fewest that hold it together.
+A loop would need one more edge, between two nodes of the same component that are not already
+joined. Even in the largest component here, of {A["largest"]} nodes, there are only {SPARE} such pairs,
+and each is joined with probability p = {P05:.4f}, so the chance of a loop is about
+{100 * SPARE * P05:.0f}%."""), onEnter=at(0.5)),
+    Step("formula", Markdown(f"""### How many of each size
+Because the small components are trees, their sizes can be counted exactly. The chance that a node
+belongs to a small component of s nodes is
+
+πₛ = e^(−cs) (cs)^(s−1) / s!
+
+At c = 0.5 this says that {pi_s(0.5, 1):.0%} of nodes are on their own, {pi_s(0.5, 2):.0%} are in pairs
+and {pi_s(0.5, 3):.0%} in threes, or {EXP05[1]:.0f}, {EXP05[2]:.0f} and {EXP05[3]:.0f} of the {N}. The
+network on the left has {A["cnt"].get(1, 0)}, {A["cnt"].get(2, 0)} and {A["cnt"].get(3, 0)}. The chart
+compares every size up to ten, on a log scale. The rarer sizes scatter more, because one component more
+or less moves the count by s nodes at once."""), Chart(screen_chart), onEnter=at(0.5)),
+    Step("growing", Markdown(f"""### Bigger pieces
+Raise the mean degree to c = 0.9. There are now {B["m"]} edges, the small components have joined
+into bigger ones, and the largest, ringed, has {B["largest"]} nodes. {trees(B).capitalize()}, as before.
+
+Pick a node at random and ask how big its component is. Below c = 1 the average answer is
+⟨s⟩ = 1/(1 − c), here {1 / (1 - 0.9):.0f}. Big components count for more in this average, because
+more of the nodes are in them. The network on the left gives {B["mean"]:.1f}, {near(B["mean"], 10)}
+the formula."""), onEnter=at(0.9, mark=True)),
+    Step("edge", Markdown(f"""### At c = 1
+At c = 1 the formula 1/(1 − c) is infinite. In the network the largest component, ringed, has grown
+to {C1["largest"]} nodes, {C1["largest"] / N:.0%} of the network, and {"it is still a tree" if C1["loops"] == 0 else "it has loops"}.
+The mean size of a node's component is {C1["mean"]:.1f}, against {B["mean"]:.1f} at c = 0.9.
+
+This is the point at which the giant component appears. As c approaches 1 the small components grow
+and merge, and the largest of them becomes the giant one."""), onEnter=at(1.0, mark=True)),
+    Step("tail", Markdown(f"""### A long tail
+One network of {N} says little about the rarer sizes, so the chart pools {DIST_TOT // BIG_N} random graphs
+of {BIG_N:,} nodes at c = 1 (dots), against πₛ (dashed). Away from c = 1, πₛ falls off fast with s.
+At c = 1 it becomes a power law, s^(−3/2), and very big "small" components appear.
+
+In these graphs {OVER10:.0%} of nodes are in components of more than ten nodes, and the largest
+component found has {max(DIST):,}. At c = 0.5 the formula puts only {OVER10_05:.1%} of nodes in
+components of more than ten."""), Chart(dist_chart), onEnter=at(1.0, then=run_dist)),
+    Step("giant", Markdown(f"""### The giant appears
+Above c = 1 one component, drawn in blue, is far bigger than the rest. At c = 1.5 it has {D["giant"]}
+nodes, {near(D["giant"], S15 * N)} the {S15 * N:.0f} that S = 1 − e^(−cS) predicts, and it is not a tree:
+its {D["gm"]} edges are {D["gm"] - D["giant"] + 1} more than a tree of {D["giant"]} nodes would need.
+
+The giant component has swallowed the larger small components, and the {D["small"]} left over are small
+again. The largest has {D["largest"]} nodes, and {trees(D)}. For a node outside the giant the mean size
+of its component is ⟨s⟩ = 1/(1 − c + cS) = {mean_small(1.5):.2f}, and the network gives
+{D["mean"]:.2f}."""), onEnter=at(1.5)),
+    Step("spike", Markdown(f"""### The spike at c = 1
+The chart sweeps c from 0.2 to 3.0, with three random graphs of {BIG_N:,} nodes at each value. The mean
+size of a node's small component climbs towards c = 1 and falls again after it, as the formula
+(dashed) says. But the measured peak is finite: {PEAK:.1f} nodes, at c = {PEAK_C:.1f}. No component can
+be bigger than the network, so in a network of finite size the spike is rounded off.
+
+The second chart shows the same transition from the other side: the giant component's share S is zero
+up to c = 1 and grows after it. The network on the left is the one at c = 1, with its largest
+component ringed."""), Chart(mean_chart), Chart(S_chart), onEnter=at(1.0, then=run_sweep, mark=True)),
+    Step("dense", Markdown(f"""### A few pieces left
+At c = 3 the giant component holds {E["giant"]} of the {N} nodes, against S = {S3:.0%} from theory,
+and it has {E["gm"] - E["giant"] + 1} more edges than a tree would. Only {E["small"]} small components
+are left: {E["cnt"].get(1, 0)} single nodes{f' and {E["cnt"].get(2, 0) // 2} pairs' if E["cnt"].get(2) else ''}{
+' and a few bigger ones' if E["largest"] > 2 else ''}. A node outside the giant is in a component of
+⟨s⟩ = {mean_small(3.0):.2f} nodes on average, and here {E["mean"]:.2f}. Nearly everything that is
+not alone has joined the giant component."""), onEnter=at(3.0)),
+    Step("yours", Markdown("""### Your turn
+Move the slider to change the mean degree, draw a new random graph, and click a node to outline its
+component and count its edges. The full explainer,
+[Small components](?app=explainers/networks/ch11-small-components/manifest.json), also simulates the
+size distribution and the sweep of c at any mean degree."""),
+         Row(cnow, Button("New random graph", onClick=lambda: new_graph())),
+         Markdown(screen_text), Chart(screen_chart), onEnter=at(1.5)),
+)
+
+at(0.5)()
+ui.layout(right=story, sizes={"right": 440})

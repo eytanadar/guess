@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Homophily and assortative mixing, as a story",
+  "description": "Scroll through a school whose friendships stay within grades and ages, see which networks link hubs to hubs, and watch it all drain away when the edges are shuffled.",
+  "console": "toggle",
+  "script": ["../ch07-assortativity/main.gy", "story.gy"]
+}

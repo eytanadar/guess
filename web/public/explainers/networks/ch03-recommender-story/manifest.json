@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Recommendations, as a story",
+  "description": "Scroll through a bipartite network of people and films as it finds the people whose ratings agree with one person's, recommends what they liked, and is tested on ratings it cannot see.",
+  "console": "toggle",
+  "script": ["../ch03-recommender/main.gy", "story.gy"]
+}

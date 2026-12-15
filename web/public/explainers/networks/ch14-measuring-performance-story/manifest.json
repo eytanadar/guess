@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Testing community detection, as a story",
+  "description": "Scroll through a benchmark network whose communities we planted, blur them step by step, and see how a method's answer is scored, when the scores mislead, and why real networks with known groups make poor tests.",
+  "console": "toggle",
+  "script": ["../ch14-measuring-performance/main.gy", "story.gy"]
+}

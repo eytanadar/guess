@@ -1,0 +1,205 @@
+# Testing community detection, told as a scrolling story. Runs after ../ch14-measuring-performance/main.gy
+# (the manifest lists both), reusing its LFR benchmark, build(), find(), scores(), the simulation and the
+# real networks, and replaces its tabs with a Story. Every number in a step's text is measured here when the
+# story loads, on the same network the step draws (seed 1). Only the networkx methods are used for those
+# numbers: Infomap and walktrap need igraph, which may still be loading in the browser.
+
+LOUV, LPA, GREEDY = "Louvain", "Label propagation", "Greedy modularity"
+SEED = 1
+
+
+def wrong_now():
+    return len([v for v in g.nodes if v.strokewidth >= 3])
+
+
+def crossing():
+    return sum(1 for e in g.edges if e.node1.community != e.node2.community)
+
+
+def show(mu, method=None):
+    """The step's state: the seed-1 benchmark at mu, coloured by planted group, and the method's groups."""
+    if st["mu"] != mu or st["seed"] != SEED:
+        st["mu"], st["seed"] = mu, SEED
+        build()
+    mu_slider.value = mu
+    if method:
+        st["method"] = method
+        methodpick.value = method
+        find()
+    else:
+        st["found"], st["note"] = None, ""
+        base()
+
+
+def outside_most():
+    """Nodes with more edges out of their community than inside it."""
+    return sum(1 for v in g.nodes
+               if 2 * sum(1 for e in v.edges if e.node1.community != e.node2.community) > len(list(v.edges)))
+
+
+def measured(mu, method):
+    show(mu, method)
+    sc = scores()
+    return dict(sc, wrong=wrong_now(), mu=mu, method=method, cross=crossing() / len(g.edges), most=outside_most())
+
+
+# ---- each step's numbers, for its own network and method ------------------------------------------------------
+methodpick = Dropdown(METHODS, label="Method", onChange=set_method)
+E = measured(0.5, LOUV)                    # half; measured from the top down, so the story opens at 0.1 unbuilt again
+E_CROSS, E_EDGES = crossing(), len(g.edges)
+D = measured(0.4, LPA)                     # collapse
+D_LOUV = measured(0.4, LOUV)
+C = measured(0.3, GREEDY)                  # measures
+ALONE = list(range(len(g.nodes)))          # every node in a group of its own
+TRUTH = [v.community for v in g.nodes]
+ALONE_NMI, ALONE_SHARE = nmi(ALONE, TRUTH), share_correct(ALONE, TRUTH)
+B = measured(0.3, LOUV)                    # blur
+A = measured(0.1, LOUV)                    # found
+N_EDGES = len(g.edges)
+CROSS = crossing()
+PLANTED = st["planted"]
+SIZES = sorted([sum(1 for v in g.nodes if v.community == c) for c in set(v.community for v in g.nodes)],
+               reverse=True)
+REAL = [(label, n, k, [r for r in res if r[0] in (LOUV, LPA, GREEDY)]) for label, n, k, res in real_rows()]
+st["real"] = None                          # let the explainer's own tab measure again with every method
+show(0.1)
+
+
+def frac(x):
+    return f"{100 * x:.0f}%"
+
+
+# ---- moving between steps --------------------------------------------------------------------------------------
+def on():
+    stopTimers("story")                    # a glide still running must not outlive its step
+    stop_sim()
+
+
+def at(mu, method=None, then=None):
+    """Raise mu 0.05 at a time, rebuilding the benchmark each time, then find the method's groups; lowering mu,
+    or a new seed, jumps straight there. then() runs on arrival: each rebuild stops the simulation."""
+    def arrive():
+        show(mu, method)
+        if then:
+            then()
+
+    def enter():
+        on()
+        if mu <= st["mu"] or st["seed"] != SEED:
+            arrive()
+            return
+        steps = round((mu - st["mu"]) / 0.05)
+        size = max(1, -(-steps // 4)) * 0.05          # at most four rebuilds on the way
+
+        def step():
+            nxt = round(min(mu, st["mu"] + size), 2)
+            if nxt >= mu:
+                arrive()
+                return False
+            show(nxt)
+            return round((mu - nxt) / size) + 1
+        everyPaced(step, slow=0.6, fast=0.3, ramp=2, name="story")
+    return enter
+
+
+def sweep():
+    if st["simtodo"] or not st["sim"]:     # not yet run, or left part-way: run it again from the start
+        start_sim()
+
+
+# ---- wording that depends on the numbers ---------------------------------------------------------------------
+def groups(x):
+    return f"{x['groups']} group{'s' if x['groups'] != 1 else ''}"
+
+
+A_TEXT = ("finds exactly the planted groups" if A["nmi"] > 0.999 else
+          f"finds {groups(A)}, with NMI {A['nmi']:.2f}")
+B_RINGS = (f"{B['wrong']} nodes, ringed in red, are now in a found group made mostly of another community"
+           if B["wrong"] != 1 else "One node, ringed in red, is now in a found group made mostly of another community")
+REAL_TABLE = "\n\n".join(
+    f"**{label}**, {n} nodes and {k} known groups:\n\n| method | groups found | NMI |\n|---|---|---|\n"
+    + "\n".join(f"| {m} | {kk} | {s_:.2f} |" for m, kk, s_ in res) for label, n, k, res in REAL)
+REAL_MORE = all(kk > k for _l, _n, k, res in REAL for _m, kk, _s in res)
+REAL_NMI = [s_ for _l, _n, _k, res in REAL for _m, _kk, s_ in res]
+
+
+story = Story(
+    Step("planted", Markdown(f"""### Groups we planted
+How do we know whether a community detection method works? The direct test is to run it on a network whose
+groups we already know and see whether it finds them. Real networks with known groups are few, so most tests
+use artificial benchmarks with the groups planted.
+
+The network on the left is an LFR benchmark, named for Lancichinetti, Fortunato and Radicchi. Its {len(g.nodes)}
+nodes are in {PLANTED} planted communities, the colours, of between {SIZES[-1]} and {SIZES[0]} nodes. Degrees
+and community sizes both follow power laws, and a share μ of each node's edges leads out of its community.
+Here μ is set to 0.1. In a network this small the construction overshoots: {CROSS} of the {N_EDGES} edges
+({frac(CROSS / N_EDGES)}) cross between communities, drawn in faint red. The drawing pulls the communities apart so we can judge by eye; a method sees only the edges."""),
+         onEnter=at(0.1)),
+    Step("found", Markdown(f"""### A method finds them
+The Louvain method, run on the edges alone, {A_TEXT}: its groups are drawn as shaded hulls around the
+coloured nodes. With {frac(1 - A['cross'])} of the edges inside communities, they are easy to find.
+
+To say how well a method has done we need a number. The usual one is the normalised mutual information, NMI,
+which compares the found groups with the planted ones. It is 1 when they are the same and about 0 when they
+are unrelated. Here it is {A['nmi']:.2f}."""), onEnter=at(0.1, LOUV)),
+    Step("blur", Markdown(f"""### Blurring the communities
+Now μ = 0.3. The network is a new one built at this μ, with the same planted sizes, and
+{frac(B['cross'])} of its edges cross between communities. Louvain finds {groups(B)} where {PLANTED} were planted. {B_RINGS}. NMI is
+{B['nmi']:.2f}, so the answer is mostly right but no longer exact."""), onEnter=at(0.3, LOUV)),
+    Step("measures", Markdown(f"""### Three ways to score
+On the same network the greedy modularity method finds only {groups(C)}, merging planted communities, and
+{C['wrong']} nodes are ringed. Three scores of its answer:
+
+| measure | value | what it counts |
+|---|---|---|
+| NMI | {C['nmi']:.2f} | information the found groups give about the planted ones |
+| adjusted Rand | {C['ari']:.2f} | pairs of nodes put together or apart alike; 0 is chance |
+| share placed right | {frac(C['correct'])} | nodes whose found group is mostly their own community |
+
+The scores disagree, and the last can mislead. Put every node in a group of its own and every node counts as
+placed right, a score of {frac(ALONE_SHARE)}, though nothing has been found. NMI is not immune either: it
+gives that useless answer {ALONE_NMI:.2f}, because many small groups carry some information by chance. A
+score is only as good as its behaviour on answers like these."""), onEnter=at(0.3, GREEDY)),
+    Step("collapse", Markdown(f"""### Failing in different ways
+At μ = 0.4, with {frac(D['cross'])} of the edges crossing, label propagation finds {groups(D)}, and NMI is {D['nmi']:.2f}. Every node is ringed except
+those of the largest community, so the share placed right is {frac(D['correct'])}, that community's share of
+the nodes. Louvain, on this same network, still finds {groups(D_LOUV)} with NMI {D_LOUV['nmi']:.2f}.
+
+So methods fail in different ways. Some collapse at once into a single group; others go on finding groups
+that match the planted ones less and less."""), onEnter=at(0.4, LPA)),
+    Step("half", Markdown(f"""### Half the edges outside
+At μ = 0.5 a node is meant to have as many edges out of its community as inside it. In this network
+it is worse than that: {E_CROSS} of the {E_EDGES} edges ({frac(E_CROSS / E_EDGES)}) cross between
+communities, and {E['most']} of the {len(g.nodes)} nodes have more edges outside their community than in it.
+Louvain finds {groups(E)}, with NMI {E['nmi']:.2f} and {E['wrong']} nodes ringed. That is not the method's
+fault. The planted groups are hardly communities any more."""), onEnter=at(0.5, LOUV)),
+    Step("sweep", Markdown("""### The benchmark plot
+The standard test repeats this over a range of μ. The chart builds new LFR networks of 250 nodes, two at each
+μ from 0.05 to 0.7, runs every method on each, and plots the average NMI. It fills in as the networks are
+measured; the network on the left is the μ = 0.5 one from above."""), Markdown(lambda: sim_text() if st["sim"] else "*Building the first networks…*"), Chart(sim_chart),
+         onEnter=at(0.5, LOUV, then=sweep)),
+    Step("real", Markdown(f"""### Real networks with known groups
+Why not test on real networks? A few come with groups attached, and the methods can be scored against them:
+
+{REAL_TABLE}
+
+{"Every method finds more groups than the data list" if REAL_MORE else "Most methods find more groups than the data list"},
+and NMI is between {min(REAL_NMI):.2f} and {max(REAL_NMI):.2f}. That need not mean the methods are wrong. The
+two clubs and the political leanings are labels people carry, and the edges may say something finer.
+Metadata are a useful check, not the ground truth (Peel, Larremore and Clauset 2017). That is why
+benchmarks with planted groups, like the one on the left at μ = 0.2, do most of the testing."""),
+         onEnter=at(0.2)),
+    Step("yours", Markdown("""### Your turn
+Set μ, pick a method and find its communities, or run every method on the same network. The full explainer,
+[Testing community detection](?app=explainers/networks/ch14-measuring-performance/manifest.json), also has
+the benchmark plot and the real networks on tabs of their own."""),
+         mu_slider, Row(methodpick, Button("Find communities", onClick=lambda: find())),
+         Row(Button("New network", onClick=lambda: new_net()),
+             Button("Run every method", onClick=lambda: run_all())),
+         Markdown(bench_text), Markdown(table_text), onEnter=at(0.2)),
+)
+
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges · μ = {st['mu']:.2f}"
+                   + (f" · {st['found']}" if st["found"] else " · planted groups")))
+center()

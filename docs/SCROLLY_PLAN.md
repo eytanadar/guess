@@ -7,7 +7,7 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-Forty-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
+Sixty-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
 
 | Story | Told over | Steps |
 |---|---|---|
@@ -53,6 +53,26 @@ Forty-two stories are built. The step text follows `styleguides/style-guide-newm
 | `ch12-small-component-sizes-story` | `ch12-small-component-sizes` | the small pieces; generating functions; π₁ to π₃; the series; simulation; below and at the transition |
 | `ch14-infomap-story` | `ch14-infomap` | the trapped walker; one code book vs one per group; the map equation; bad divisions; search; karate; mixing |
 | `ch14-hierarchical-clustering-story` | `ch14-hierarchical-clustering` | similarity; joining; the dendrogram; cutting it; single, average and complete linkage; planted groups |
+| `ch02-power-cascade-story` | `ch02-power-cascade` | load as shortest paths; a failure by chance; the busiest station's cascade; spare capacity; outage sizes |
+| `ch03-web-crawler-story` | `ch03-web-crawler` | the store of URLs; breadth-first order; the peak; what a crawl misses; out-components; the archive |
+| `ch04-snowball-story` | `ch04-snowball` | hidden populations; waves; degree bias; random walks; weighting by 1/degree; unbiased on average |
+| `ch09-em-story` | `ch09-em` | repeated observations; ambiguous counts; Bayes' guess; updates; convergence; few vs many days |
+| `ch11-path-lengths-story` | `ch11-path-lengths` | rings growing by c; running out; ln n / ln c; sparse and dense; growing n; what real networks add |
+| `ch12-giant-component-story` | `ch12-giant-component` | degrees 1 and 3; the Molloy–Reed transition; solving for u; the sweep; power laws; distances |
+| `ch16-sir-sis-in-time-story` | `ch16-sir-sis-in-time` | degree classes; early cases are well connected; SIS endemic state; hubs; dying out vs persisting |
+| `ch07-reciprocity-balance-story` | `ch07-reciprocity-balance` | returned nominations; chance; signed networks; balanced triangles; settling into camps; many runs |
+| `ch18-web-search-story` | `ch18-web-search` | text match; links; blending; link farms; when spam wins |
+| `ch10-small-world-story` | `ch10-small-world` | rings from Valjean; pair distances; the diameter; the power grid; airports; random networks |
+| `ch11-small-components-story` | `ch11-small-components` | all trees below c = 1; the size formula; growing towards the edge; the s^(−3/2) tail; the giant; the spike |
+| `ch12-generating-functions-story` | `ch12-generating-functions` | g₀ as a packed list; its slope; z as a test; sums; excess degree; second neighbours; a real network |
+| `ch10-power-law-properties-story` | `ch10-power-law-properties` | record values; moments that never settle; steep and shallow tails; top-heavy networks |
+| `ch10-degree-distributions-story` | `ch10-degree-distributions` | histograms; log–log noise; log bins; cumulative; fitting α; is it a power law; samples |
+| `ch07-assortativity-story` | `ch07-assortativity` | mixing by grade; the mixing matrix and r; by age and by degree; disassortative networks; shuffles |
+| `ch07-closeness-betweenness-story` | `ch07-closeness-betweenness` | distance rings; closeness's narrow range; splitting credit over paths; brokers; harmonic closeness |
+| `ch09-measurement-error-story` | `ch09-measurement-error` | missed edges; spurious edges; unsurveyed people; merged nodes; which measures survive |
+| `ch14-measuring-performance-story` | `ch14-measuring-performance` | benchmarks; NMI; blurring groups; comparing measures; collapse; real networks' metadata |
+| `ch02-traceroute-story` | `ch02-traceroute` | time to live; a route hop by hop; one source's tree; more sources; what the map misses |
+| `ch03-recommender-story` | `ch03-recommender` | ratings as a bipartite network; similar people; recommendations; thin evidence; testing |
 
 Open them from `/explainers/networks/index.html` ("Read as a story"), or
 `/?app=explainers/networks/<id>-story/manifest.json`.
@@ -122,6 +142,9 @@ These came out of building the two examples:
 13. **Make highlights visible on the dark theme** (yellow, amber or cyan, not black), and
     give the story its own status line if the explainer's doesn't change between steps:
     the browser test watches it.
+14. **Don't name story globals like nodes.** Loading a network makes each node name a
+    variable (the airport network has `FAR`), which silently overwrites a story's
+    variable of the same name.
 
 ## Converting an explainer
 

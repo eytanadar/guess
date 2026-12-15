@@ -1,0 +1,297 @@
+# Closeness and betweenness, told as a scrolling story. Runs after ../ch07-closeness-betweenness/main.gy
+# (the manifest lists both), reusing its Les Misérables network, show_close(), show_pair(), the
+# pair-by-pair adding up (acc_step) and show_brokers(), and replaces its tabs with a Story. Each Step's
+# onEnter stops what the last one left running, puts back any removed character and sets its own state.
+# Globals avoid character names: loading the network makes every name (Valjean, Count, Judge…) a variable.
+
+import networkx as nx
+
+SPLIT_PAIR = ("Cosette", "Gavroche")
+BRIDGE_PAIR = ("Napoleon", "Javert")
+K_SRC = 10
+cur = {"step": "closeness"}
+
+
+def nd(v):
+    return g.getNodeByName(v)
+
+
+def quiet():
+    """Stop a glide, the explainer's own adding-up timer, and put back any removed character."""
+    stopTimers("story")
+    if acc.timer is not None:
+        acc.timer.stop()
+        acc.timer = None
+        acc_btn.text = "Add up over all pairs"
+    if removed:
+        add(g.deleted)
+        removed.clear()
+
+
+def light(v):
+    """The explainer draws chosen characters near-black, which vanishes on the dark canvas: white instead."""
+    n = nd(v)
+    n.color, n.strokecolor = "255,255,255", "20,20,20"
+
+
+# ---- each step's numbers, for its own state -------------------------------------------------------
+def rings(v):
+    out = {}
+    for d in DIST[v].values():
+        if d > 0:
+            out[d] = out.get(d, 0) + 1
+    return [out[d] for d in sorted(out)]
+
+
+def ell(v):
+    return sum(DIST[v].values()) / (N - 1)
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+E = G0.number_of_edges()
+BY_CLOSE = sorted(G0, key=lambda v: -CLOSE[v])
+HUB = BY_CLOSE[0]
+HUB_RINGS = rings(HUB)
+EDGE_V = BY_CLOSE[-1]
+EDGE_NB = sorted(G0[EDGE_V])
+LO, HI = CLOSE[EDGE_V], CLOSE[HUB]
+DEG_ORDER = sorted(G0, key=lambda v: -G0.degree(v))
+
+
+def shares(a, b):
+    """The shortest paths from a to b and each intermediate character's share of them."""
+    paths = list(nx.all_shortest_paths(G0, a, b))
+    out = {}
+    for p in paths:
+        for v in p[1:-1]:
+            out[v] = out.get(v, 0) + 1 / len(paths)
+    return paths, out
+
+
+SPLIT_PATHS, SPLIT_SH = shares(*SPLIT_PAIR)
+BRIDGE_PATHS, BRIDGE_SH = shares(*BRIDGE_PAIR)
+BRIDGE_MID = BRIDGE_PATHS[0][1:-1]
+
+
+def totals(k):
+    """Every character's sum of shares after the first k sources of the explainer's ORDER."""
+    t = {v: 0.0 for v in G0}
+    for s in ORDER[:k]:
+        for v, x in from_source(s)[0].items():
+            t[v] += x
+    return t
+
+
+def leaders(t, m=3):
+    return sorted(G0, key=lambda v: -t[v])[:m]
+
+
+T_K = totals(K_SRC)
+LEAD_K = leaders(T_K)
+BY_BTW = sorted(G0, key=lambda v: -BTW[v])
+ZERO = sum(1 for v in G0 if BTW[v] == 0)
+EXACT = all(abs(x / 2 - BTW[v]) < 1e-6 for v, x in totals(N).items())
+BROKERS = brokers()
+TOP_BROKER = BROKERS[0]
+
+
+def rank_of(order, v):
+    return order.index(v) + 1
+
+
+CUT = G0.copy()
+CUT.remove_node(BY_BTW[0])
+PIECES = sorted(nx.connected_components(CUT), key=len, reverse=True)
+ALONE = sorted(v for c in PIECES for v in c if len(c) == 1)
+CUT_N = CUT.number_of_nodes()
+CUT_D = dict(nx.all_pairs_shortest_path_length(CUT))
+HARM_CUT = {v: sum(1 / d for d in CUT_D[v].values() if d > 0) / (CUT_N - 1) for v in CUT}
+BY_HARM = sorted(CUT, key=lambda v: -HARM_CUT[v])
+TOP_BROKER_PIECE = next(c for c in PIECES if TOP_BROKER in c)
+
+
+# ---- the steps' states -----------------------------------------------------------------------------
+def at_close(v, step):
+    def enter():
+        quiet()
+        cur["step"] = step
+        view.mode = "Closeness"
+        show_close(nd(v))
+    return enter
+
+
+def at_pair(a, b, step):
+    def enter():
+        quiet()
+        cur["step"] = step
+        view.mode = "Paths through a node"
+        pair.a, pair.b = a, b
+        show_pair()
+        light(a)
+        light(b)
+    return enter
+
+
+def glide_sources(k):
+    """Add sources a few at a time until k are done; the source being added is drawn white."""
+    if acc.i > k:
+        acc_reset()
+    chunk = max(1, -(-(k - acc.i) // 12))
+
+    def tick():
+        if acc.i >= k:
+            acc_paint()
+            return False
+        for _ in range(min(chunk, k - acc.i)):
+            acc_step()
+        if acc.i < N:
+            light(ORDER[acc.i - 1])
+        return -(-(k - acc.i) // chunk) or False
+    acc_paint()
+    if acc.i < k:
+        everyPaced(tick, slow=0.5, fast=0.12, ramp=2, name="story")
+
+
+def at_sources(k, step):
+    def enter():
+        quiet()
+        cur["step"] = step
+        view.mode = "Adding up"
+        glide_sources(k)
+    return enter
+
+
+def at_brokers():
+    quiet()
+    cur["step"] = "brokers"
+    view.mode = "Brokers"
+    show_brokers()
+
+
+def at_removed(step):
+    def enter():
+        quiet()
+        cur["step"] = step
+        view.mode = "Brokers"
+        show_brokers()
+        remove_top()
+        if step == "harmonic":
+            paint_harmonic()
+    return enter
+
+
+def paint_harmonic():
+    base()
+    top = HARM_CUT[BY_HARM[0]]
+    for n in g.nodes:
+        t = HARM_CUT[n.name] / top
+        n.size = 12 + 40 * t
+        n.color = f"{int(170 + 80 * t)},{int(185 - 60 * t)},{int(210 - 170 * t)}"
+        n.labelvisible = n.name in BY_HARM[:5] or n.name in ALONE
+
+
+def story_status():
+    s = cur["step"]
+    if view.mode == "Closeness":
+        return f"closeness from {view.centre} · {len(g.nodes)} characters"
+    if view.mode == "Paths through a node":
+        return f"shortest paths {pair.a} → {pair.b}"
+    if view.mode == "Adding up":
+        return f"betweenness added up from {acc.i} of {N} sources"
+    if removed:
+        return f"{removed[0]} removed · {len(PIECES)} pieces" + (" · harmonic closeness" if s == "harmonic" else "")
+    return f"betweenness · {len(g.nodes)} characters · {len(g.edges)} co-appearances"
+
+
+# ---- the story -------------------------------------------------------------------------------------
+NEAR = HUB_RINGS[0]
+story = Story(
+    Step("closeness", Markdown(f"""### How far from everyone
+These are the {N} characters of *Les Misérables*, joined by {E} links when they appear in the same
+chapter. One way to say who is central is to ask how near a character is to everyone else. The numbers
+on the nodes count the hops from {HUB}: {NEAR} characters are one hop away, {HUB_RINGS[1]} are two, and the
+last {HUB_RINGS[2]} are three, so no one is more than three hops from him.
+
+His mean distance to the other {N - 1} is ℓ = {ell(HUB):.2f} hops. Closeness centrality is its reciprocal,
+C = 1/ℓ = {CLOSE[HUB]:.3f}, the highest of any character."""), Chart(close_chart),
+         onEnter=at_close(HUB, "closeness")),
+    Step("edge", Markdown(f"""### A narrow range
+At the other end is {EDGE_V}, whose only link is to {EDGE_NB[0]}. Every journey from {EDGE_V} starts with
+that hop, and the mean distance to the others is {ell(EDGE_V):.2f}, for a closeness of {LO:.3f}, the lowest
+in the network.
+
+So closeness runs only from {LO:.3f} to {HI:.3f}, a factor of {HI / LO:.1f} between the most and least
+central of all {N}. Distances in a small world are all short, so the values crowd together, and a
+small change to the network can reorder them. The chart counts the characters at each distance from
+{EDGE_V} and from {HUB}."""), Chart(close_chart), onEnter=at_close(EDGE_V, "edge")),
+    Step("split", Markdown(f"""### Paths through a node
+Betweenness centrality asks instead how many shortest paths run through a character. From {SPLIT_PAIR[0]}
+to {SPLIT_PAIR[1]} there are {len(SPLIT_PATHS)} shortest paths, each {len(SPLIT_PATHS[0]) - 1} hops long,
+through {", ".join(sorted(SPLIT_SH)[:-1])} and {sorted(SPLIT_SH)[-1]}.
+
+When there are several, the paths share the credit: each of these characters lies on one of the
+{len(SPLIT_PATHS)} paths, so each gets {1 / len(SPLIT_PATHS):.2g} for this pair, the number after their
+name."""), onEnter=at_pair(*SPLIT_PAIR, "split")),
+    Step("bridge", Markdown(f"""### A single route
+From {BRIDGE_PAIR[0]} to {BRIDGE_PAIR[1]} there is only one shortest path, through
+{" and ".join(BRIDGE_MID)}, and each of them gets the whole credit of 1. {BRIDGE_PAIR[0]}'s only link is to
+{BRIDGE_MID[0]}, so every shortest path from {BRIDGE_PAIR[0]} to the rest of the network passes through
+{BRIDGE_MID[0]}.
+
+A character's betweenness adds up these shares over every pair of other characters."""),
+         onEnter=at_pair(*BRIDGE_PAIR, "bridge")),
+    Step("adding", Markdown(f"""### Adding up, a source at a time
+Adding up every pair is done one source at a time: from each character (white while it is being added),
+find the shortest paths to everyone else (orange) and give every node its share. Sizes grow as the sums
+build up.
+
+Here {K_SRC} of the {N} sources have been added, {ORDER[0]} first and then in alphabetical order. The
+leaders so far are {", ".join(f"{v} ({T_K[v] / 2:.0f})" for v in LEAD_K)}, each sum halved because every
+pair will in the end be counted from both of its ends."""), Chart(acc_chart),
+         onEnter=at_sources(K_SRC, "adding")),
+    Step("total", Markdown(f"""### Every pair
+With all {N} sources added, each pair has been counted twice, once from each end, and halving the sums
+gives {"exactly the betweenness that networkx computes" if EXACT else "the betweenness"}. {BY_BTW[0]} leads
+with {BTW[BY_BTW[0]]:.0f}, then {BY_BTW[1]} with {BTW[BY_BTW[1]]:.0f} and {BY_BTW[2]} with
+{BTW[BY_BTW[2]]:.0f}.
+
+The total is very uneven: {ZERO} of the {N} characters lie on no shortest path between two others and
+have a betweenness of zero. The chart plots betweenness against degree."""), Chart(acc_chart),
+         onEnter=at_sources(N, "total")),
+    Step("brokers", Markdown(f"""### Brokers
+Betweenness mostly follows degree, but not always. Drawn in red are the brokers, whose betweenness ranks
+far above their degree: {", ".join(BROKERS[:-1])} and {BROKERS[-1]}. {TOP_BROKER} has only
+{G0.degree(TOP_BROKER)} links, the {ordinal(rank_of(DEG_ORDER, TOP_BROKER))} most, yet the
+{ordinal(rank_of(BY_BTW, TOP_BROKER))} highest betweenness, {BTW[TOP_BROKER]:.0f}. Brokers sit between
+groups that would otherwise barely meet, so many shortest paths have to pass through them."""),
+         Chart(broker_chart), onEnter=at_brokers),
+    Step("removed", Markdown(f"""### Taking away the top
+Remove {BY_BTW[0]}, the character with the highest betweenness, and the network falls into
+{len(PIECES)} pieces. The largest has {len(PIECES[0])} of the {CUT_N} characters left. {TOP_BROKER} and
+the {len(TOP_BROKER_PIECE) - 1} characters who meet the rest of the story only through
+{BY_BTW[0]} form a piece of {len(TOP_BROKER_PIECE)}, and {len(ALONE)} characters, {", ".join(ALONE[:-1])} and
+{ALONE[-1]}, are left on their own."""), Chart(broker_chart), onEnter=at_removed("removed")),
+    Step("harmonic", Markdown(f"""### Closeness in pieces
+Now closeness breaks. A character cut off from the others is an infinite distance from them, so every
+mean distance is infinite and every closeness is zero. The harmonic mean fixes this: average 1/d
+instead of d, and a character in another piece just adds 0.
+
+Here the nodes are sized by harmonic closeness without {BY_BTW[0]}. {BY_HARM[0]} now leads with
+{HARM_CUT[BY_HARM[0]]:.3f}, then {BY_HARM[1]} and {BY_HARM[2]}, and the {len(ALONE)} characters on their
+own score exactly 0."""), onEnter=at_removed("harmonic")),
+    Step("yours", Markdown("""### Your turn
+Click any character to see the distances from them, or use the buttons. The full explainer,
+[Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json), also lets
+you click any two characters to see the paths between them, add up betweenness yourself, and remove
+brokers one at a time."""),
+         Row(Button("Most central", onClick=lambda: pick_extreme("most")),
+             Button("Most peripheral", onClick=lambda: pick_extreme("least"))),
+         Markdown(close_text), Chart(close_chart), onEnter=at_close(HUB, "yours")),
+)
+
+at_close(HUB, "closeness")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(story_status))

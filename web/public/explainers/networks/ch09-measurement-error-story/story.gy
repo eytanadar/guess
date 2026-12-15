@@ -1,0 +1,209 @@
+# Errors in network data, told as a scrolling story. Runs after ../ch09-measurement-error/main.gy (the
+# manifest lists both), reusing its true network, draw_measurement(), stats(), measure(), watch() and
+# sweep chart, and replaces its tabs with a Story. Every measurement a step shows is drawn with a fixed
+# seed and measured here when the story loads, so the text can quote the numbers the reader sees.
+
+TS = TRUE_STATS
+N_TRUE = len(NAMES)
+HUBS = set(TS["hubs"])
+HUB_K = sorted({TRUE.degree(v) for v in HUBS})
+NEXT_K = max(TRUE.degree(v) for v in NAMES if v not in HUBS)
+
+# each step's measurement: (missed edges, spurious edges, nodes not surveyed, merged pairs), seed
+TRUTH, MISSED, HALF = ((0, 0, 0, 0), 1), ((0.2, 0, 0, 0), 1), ((0.5, 0, 0, 0), 1)
+SPUR, GONE, MERGE = ((0, 0.2, 0, 0), 1), ((0, 0, 0.3, 0), 1), ((0, 0, 0, 4), 1)
+SWEEP_SHOWN = ((0.5, 0, 0, 0), 1000)          # the last measurement the sweep draws (rate 50%, its first draw)
+
+
+def outcome(args, seed):
+    """What one measurement does to the numbers one would report."""
+    M, missed, extra, via, gone, merged = draw_measurement(*args, seed)
+    s = stats(M, N_TRUE)
+    s.update(missed=len(missed), extra=len(extra), gone=set(gone), merged=merged,
+             found=len(set(s["hubs"]) & HUBS), hub_k=[M.degree(v) for v in s["hubs"]],
+             fused=[v for v in s["hubs"] if v in merged.values()], kmax=max(dict(M.degree()).values()))
+    return s
+
+
+RES = {name: outcome(*m) for name, m in
+       (("truth", TRUTH), ("missed", MISSED), ("half", HALF), ("spur", SPUR), ("gone", GONE), ("merge", MERGE))}
+
+
+def sweep_rows(kind):
+    """The explainer's sweep (sweep_one), without drawing: measured ÷ true at 0% to 50%, five draws each."""
+    rows = []
+    for i in range(11):
+        rate = i / 20
+        acc = {"c": 0, "C": 0, "giant": 0, "dist": 0, "hubs": 0}
+        for d in range(DRAWS):
+            args = {"missed edges": (rate, 0, 0), "spurious edges": (0, rate, 0),
+                    "nodes not surveyed": (0, 0, rate)}[kind]
+            s = stats(draw_measurement(args[0], args[1], args[2], 0, 1000 + d)[0], N_TRUE)
+            for k in ("c", "C", "giant", "dist"):
+                acc[k] += s[k] / TS[k] / DRAWS
+            acc["hubs"] += len(set(s["hubs"]) & HUBS) / 5 / DRAWS
+        rows.append((rate * 100, acc))
+    return rows
+
+
+ROWS = {k: sweep_rows(k) for k in KINDS}
+AT50 = {k: ROWS[k][-1][1] for k in KINDS}
+
+
+# ---- moving between steps ------------------------------------------------------------------------------
+def at(m, watching=False, sweep=False):
+    """Set the sliders to the step's errors and show its measurement: drawn at once, edge by edge
+    (the explainer's watch), or by running the explainer's sweep."""
+    (fn, fp, pn, k), seed = m
+
+    def enter():
+        stopTimers("story")
+        stopTimers("watch")
+        stopTimers("sim")
+        missing_edges.value, spurious_edges.value = round(fn * 100), round(fp * 100)
+        missing_nodes.value, merged_pairs.value = round(pn * 100), k
+        if sweep:
+            sim["kind"] = KINDS[0]
+            simulate()                                 # ends on SWEEP_SHOWN
+        elif watching:
+            st["seed"] = seed - 1                      # watch() moves on to the next seed first
+            watch()
+        else:
+            st["seed"] = seed
+            measure()
+    return enter
+
+
+# ---- wording chosen from the numbers --------------------------------------------------------------------
+def pct(x, t):
+    return f"{(x - t) / t * 100:+.0f}%".replace("-", "−")
+
+
+def words(n):
+    return ["none", "one", "two", "three", "four", "five"][n]
+
+
+def found_txt(r):
+    """How many of the true five hubs are among the measurement's five best connected."""
+    return {5: "all five are", 4: "four are", 3: "three are", 2: "only two are", 1: "only one is",
+            0: "none is"}[r["found"]]
+
+
+R = RES
+hub_k_txt = (f"{HUB_K[0]} friends each" if len(HUB_K) == 1 else f"{HUB_K[0]} to {HUB_K[-1]} friends")
+giant_m = ("everyone is still in one large component" if R["missed"]["giant"] == 1 else
+           f"the large component still holds {R['missed']['giant']:.0%} of the people")
+gone_hubs = sorted(R["gone"]["gone"] & HUBS)
+gone_txt = (f"{words(len(gone_hubs)).capitalize()} of the five white hubs {'was' if len(gone_hubs) == 1 else 'were'} "
+            f"among those not surveyed" if gone_hubs else "None of the five white hubs was among those not surveyed")
+spur_more = sorted({k - HUB_K[0] for k in R["spur"]["hub_k"]})
+spur_txt = (f"{' or '.join(str(x) for x in spur_more)} more edges each than before")
+fused = R["merge"]["fused"]
+off = R["gone"]["n"] - round(R["gone"]["giant"] * N_TRUE)          # surveyed people cut off from the rest
+off_txt = (f"Everyone who answered is still connected, but the large component now holds only "
+           f"{R['gone']['giant']:.0%} of the {N_TRUE} people" if off == 0 else
+           f"The network breaks up, too: the large component holds only {R['gone']['giant']:.0%} of the "
+           f"{N_TRUE}, and the {off} nodes ringed in red have fallen off it")
+
+
+def table50():
+    out = ["| at 50% | mean degree | clustering | largest component | mean distance | hubs found |",
+           "|---|---|---|---|---|---|"]
+    for k in KINDS:
+        a = AT50[k]
+        out.append(f"| {k} | {a['c']:.2f} | {a['C']:.2f} | {a['giant']:.2f} | {a['dist']:.2f} | {a['hubs']:.2f} |")
+    return "\n".join(out)
+
+
+def status():
+    M = st["M"]
+    errs = [f"{missing_edges.value}% missed", f"{spurious_edges.value}% spurious",
+            f"{missing_nodes.value}% not surveyed", f"{merged_pairs.value} merged"]
+    return (f"errors: {', '.join(errs)} · measured {M.number_of_nodes()} nodes, {M.number_of_edges()} edges "
+            f"(true: {N_TRUE}, {TS['m']})")
+
+
+story = Story(
+    Step("truth", Markdown(f"""### A network we know
+Here are {N_TRUE} people: nine groups of six friends, each drawn as a small ring, and five people (white, in
+the middle) who know people in many groups. This is the "true" network. In practice nobody gets to see the
+true network, only a measurement of it, but here we know it, so we can measure it badly on purpose and
+compare.
+
+It has {TS['m']} friendships, a mean degree of {TS['c']:.2f}, clustering C = {TS['C']:.3f}, and on average
+{TS['dist']:.2f} steps between two people. The five white nodes are the best connected, with {hub_k_txt};
+nobody else has more than {NEXT_K}. Node size shows degree."""), onEnter=at(TRUTH)),
+    Step("missed", Markdown(f"""### Edges missed
+Now measure it with 20% of the friendships missed. These are false negatives, like a friendship nobody
+mentioned in a survey. Each true edge flashes as it is measured, staying grey if it was seen and turning
+orange and dashed if it was missed.
+
+This time {R['missed']['missed']} of the {TS['m']} were missed, and the mean degree falls by the same share,
+to {R['missed']['c']:.2f} ({pct(R['missed']['c'], TS['c'])}). Clustering falls further, to
+{R['missed']['C']:.3f} ({pct(R['missed']['C'], TS['C'])}), because each lost edge breaks the triangles it was
+in. But {giant_m}, and the mean distance is up only a little, {R['missed']['dist']:.2f} steps against
+{TS['dist']:.2f}. Of the five people who really have the most friends, {found_txt(R['missed'])} still among
+the five best connected in the measurement."""), onEnter=at(MISSED, watching=True)),
+    Step("half", Markdown(f"""### Half the edges missed
+With half the friendships missed ({R['half']['missed']} of {TS['m']}), the mean degree is
+{R['half']['c']:.2f} and clustering {R['half']['C']:.3f}, about half its true value. The network still
+mostly holds together, with {R['half']['giant']:.0%} of the people in the large component, but paths are
+longer: {R['half']['dist']:.2f} steps on average, {pct(R['half']['dist'], TS['dist'])}.
+
+The hubs suffer too. The white nodes have lost about half their friends on average, and so have others, so
+the five best connected in the measurement are now mostly the wrong people: {found_txt(R['half'])} the
+real ones."""), onEnter=at(HALF)),
+    Step("spurious", Markdown(f"""### Edges that aren't there
+Now nothing is missed, but {R['spur']['extra']} spurious edges, 20% of the true number, are added at random
+(red). These are false positives, like an interaction a noisy experiment reports that never happened.
+
+The mean degree rises in proportion, to {R['spur']['c']:.2f} ({pct(R['spur']['c'], TS['c'])}). Random edges
+close almost no triangles, so clustering falls, to {R['spur']['C']:.3f} ({pct(R['spur']['C'], TS['C'])}).
+And since most of them join different groups, they act as shortcuts: the mean distance drops to
+{R['spur']['dist']:.2f} steps. The hubs come through: {found_txt(R['spur'])} still the best connected, with
+{spur_txt}."""), onEnter=at(SPUR, watching=True)),
+    Step("unsurveyed", Markdown(f"""### People not surveyed
+A survey that {len(R['gone']['gone'])} of the {N_TRUE} people (30%) didn't answer loses more than those
+people. It loses every friendship they had, even those with people who did answer: {R['gone']['missed']} of
+the {TS['m']} edges go. The unsurveyed are the dark nodes.
+
+So the mean degree of the people who are left falls, to {R['gone']['c']:.2f}
+({pct(R['gone']['c'], TS['c'])}), but clustering doesn't: it is {R['gone']['C']:.3f}, against
+{TS['C']:.3f} in truth, because the groups that remain are as tight as before. {off_txt}.
+{gone_txt}, and of the five best connected in what is left, {found_txt(R['gone'])} real hubs."""), onEnter=at(GONE)),
+    Step("merged", Markdown(f"""### Two people recorded as one
+Records can merge people: two with the same name become one node, with both sets of friendships (the
+purple edges are the ones moved over). Here {words(len(R['merge']['merged']))} pairs are merged, so the
+measurement has {R['merge']['n']} nodes.
+
+Most measures barely move: mean degree {R['merge']['c']:.2f}, clustering {R['merge']['C']:.3f}, mean distance
+{R['merge']['dist']:.2f}. But the merged nodes (ringed in purple) look like hubs. The biggest has
+{R['merge']['kmax']} friendships, more than any real person, and {words(len(fused))} of the five best-connected
+nodes in the measurement are merged pairs, so {found_txt(R['merge'])} real hubs."""),
+         onEnter=at(MERGE, watching=True)),
+    Step("survive", Markdown(f"""### Which measures survive?
+One measurement is one roll of the dice. The chart measures the network five times at each rate of missed
+edges from 0% to 50%, and divides each measure by its true value, so 1 means unharmed; the graph shows
+the measurements as they are made. The table gives all three kinds of error at 50%:
+
+{table50()}
+
+Missed edges and unsurveyed people both lower the mean degree in proportion, and spurious edges raise it.
+Clustering is hurt by missed and spurious edges but not by unsurveyed people. Unsurveyed people shrink
+the large component most and hide the hubs; spurious edges never shrink it. Which conclusions survive depends on the
+kind of error, so it pays to know which kind a data set has."""),
+         Chart(sweep_chart), onEnter=at(SWEEP_SHOWN, sweep=True)),
+    Step("yours", Markdown("""### Your turn
+Set the errors and measure again, or watch a measurement being made edge by edge. The table compares
+what one would conclude from the measurement with the truth. The full explainer,
+[Errors in network data](?app=explainers/networks/ch09-measurement-error/manifest.json), also sweeps
+each kind of error and lists where errors come from in practice."""),
+         missing_edges, spurious_edges, missing_nodes, merged_pairs,
+         Row(Button("Measure again", onClick=lambda: measure(new_seed=True)),
+             Button("Watch it measured", onClick=lambda: watch())),
+         Markdown(legend_text), Markdown(stats_table), onEnter=at(MISSED)),
+)
+
+at(TRUTH)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

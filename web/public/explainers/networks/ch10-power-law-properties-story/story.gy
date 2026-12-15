@@ -1,0 +1,221 @@
+# Properties of power laws, told as a scrolling story. Runs after ../ch10-power-law-properties/main.gy
+# (the manifest lists both), reusing its sample of 300 values, reveal_one(), the Internet sample, the
+# degree sequences and the charts, and replaces its tabs with a Story. The Moments steps reveal values a
+# few at a time until the step's count; the Top-heavy steps colour the best-connected ASes. Every number
+# quoted is worked out here, once, for the state its step shows.
+# Globals are long names: loading a network makes node names (x0, AS7018 ...) into variables.
+
+BASE_ALPHA = 2.5
+
+
+def sample_stats(a, n):
+    """(mean, mean square, largest) of the first n of the seeded values at exponent a."""
+    v = np.array(draw_values(a, N_DRAW, 1)[:n])
+    return float(v.mean()), float((v ** 2).mean()), float(v.max())
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+# ---- the Moments steps --------------------------------------------------------------------------------
+VALS_BASE = draw_values(BASE_ALPHA, N_DRAW, 1)
+RECORD_AT = [k + 1 for k in range(N_DRAW) if VALS_BASE[k] > max(VALS_BASE[:k], default=0)]
+BIG_AT = RECORD_AT[-1]                                   # the draw that brought the largest value
+PREV_RECORD = VALS_BASE[RECORD_AT[-2] - 1]
+TEN = sample_stats(BASE_ALPHA, 10)
+TEN_SMALL = sum(1 for x in VALS_BASE[:10] if x < 2)
+BEFORE, AFTER = sample_stats(BASE_ALPHA, BIG_AT - 1), sample_stats(BASE_ALPHA, BIG_AT)
+ALL = {n: sample_stats(BASE_ALPHA, n) for n in (100, 200, N_DRAW)}
+STEEP = {n: sample_stats(3.5, n) for n in (100, N_DRAW)}
+SHALLOW = {n: sample_stats(1.8, n) for n in (100, N_DRAW)}
+SHALLOW_TOP_SHARE = SHALLOW[N_DRAW][2] / (SHALLOW[N_DRAW][0] * N_DRAW)
+
+exponent.value = BASE_ALPHA
+simulate()                                               # the explainer's own 100,000-value run, once
+SIM_RUNS = smp["sim"]
+smp["sim"] = None
+
+
+def sim_at(a, n):
+    pts = dict(SIM_RUNS[f"α = {a:g}"])
+    return pts[min(pts, key=lambda m: abs(m - n))]
+
+
+# ---- the Top-heavy steps ------------------------------------------------------------------------------
+use("internet")
+AS_DEGREES = [n.degree for n in g.nodes]
+AS_LINKS = len(g.edges)
+use("sample")
+WHOLE = {name: (len(vals), {p: w_of_p(vals, p) for p in (0.05, 0.2)}) for name, vals in SEQ.items()}
+INTERNET, GRID, BLOGS = (WHOLE[k] for k in ("Internet (ASes 2006)", "US power grid", "Political blogs"))
+
+
+def half_held_by(vals):
+    """The smallest share of nodes (to 0.1%) that holds half of the edge ends."""
+    return next(p / 1000 for p in range(1, 1001) if w_of_p(vals, p / 1000) >= 0.5)
+
+
+HALF_INTERNET, HALF_GRID = half_held_by(SEQ["Internet (ASes 2006)"]), half_held_by(SEQ["US power grid"])
+
+
+def theory_w(p, a=BASE_ALPHA):
+    return p ** ((a - 2) / (a - 1))
+
+
+# ---- moving between steps -----------------------------------------------------------------------------
+def glide(a, n):
+    """Show the first n seeded values at exponent a, revealing them a few at a time; going back, or to
+    another exponent, redraws quietly."""
+    global mode
+    if mode != "Moments" or exponent.value != a or smp["seed"] != 1 or smp["shown"] > n:
+        mode = "Moments"
+        use("sample")
+        exponent.value, smp["seed"] = a, 1
+        build_sample()
+        center(g.nodes)
+    chunk = max(1, -(-(n - smp["shown"]) // 12))         # at most about 12 moves
+
+    def step():
+        for _ in range(min(chunk, n - smp["shown"])):
+            reveal_one()
+        return False if smp["shown"] >= n else -(-(n - smp["shown"]) // chunk)
+    if smp["shown"] < n:
+        everyPaced(step, slow=0.5, fast=0.1, ramp=2, name="story")
+
+
+def at(a, n, sim=False):
+    def enter():
+        stopTimers("story")                              # a glide left running would reveal into the next step
+        stop_drawing()
+        glide(a, n)
+        smp["sim"] = SIM_RUNS if sim else None
+    return enter
+
+
+def top(p):
+    def enter():
+        global mode
+        stopTimers("story")
+        stop_drawing()
+        exponent.value, share.value = BASE_ALPHA, round(100 * p)
+        if mode != "Top-heavy":
+            mode = "Top-heavy"
+            use("internet")
+            center()
+        paint_top()
+    return enter
+
+
+def on_sample(fn):
+    """A "Your turn" control: back to the sample first (the step can be visible, faded, while the Internet
+    sample is on screen), and stop the story's own glide."""
+    def go():
+        global mode
+        stopTimers("story")
+        if mode != "Moments":
+            mode = "Moments"
+            use("sample")
+            build_sample()
+            center(g.nodes)
+        fn()
+    return go
+
+
+draw_btn.onClick = on_sample(lambda: start_drawing())
+exponent.onChange = lambda v=None: on_sample(lambda: exponent_changed(v))()
+
+story = Story(
+    Step("ten", Markdown(f"""### Values with a heavy tail
+Each node on the left is one value drawn from the power law p(x) ∝ x^−{BASE_ALPHA:g}, for x ≥ 1. Size and
+colour show the value, and the largest so far are labelled. Ten values have been drawn: {TEN_SMALL} of them
+are below 2, the mean is {TEN[0]:.2f} and the largest is {TEN[2]:.1f}.
+
+So far nothing looks strange. Most values from a power law are small, because p(x) is largest at x = 1. The
+question is what happens to averages over the values as more of them are drawn."""),
+         onEnter=at(BASE_ALPHA, 10)),
+    Step("record", Markdown(f"""### A record
+The {ordinal(BIG_AT)} value drawn is {VALS_BASE[BIG_AT - 1]:.1f}, {VALS_BASE[BIG_AT - 1] / PREV_RECORD:.1f} times
+the previous record of {PREV_RECORD:.1f}, and it is ringed in red as a new record. One value moves every average. The mean goes from
+{BEFORE[0]:.2f} to {AFTER[0]:.2f}, and the mean square ⟨x²⟩ from {BEFORE[1]:.1f} to {AFTER[1]:.1f}, which
+is {AFTER[1] / BEFORE[1]:.1f} times as much, because squaring makes a large value larger still."""),
+         onEnter=at(BASE_ALPHA, BIG_AT)),
+    Step("all", Markdown(f"""### Averages that never settle
+All {N_DRAW} values are drawn now, and the chart follows the averages as they arrived. The mean is
+{ALL[N_DRAW][0]:.2f}, near its limit of {limit(BASE_ALPHA, 1):g}. The mean square is another matter. It was
+{AFTER[1]:.1f} just after the record, {ALL[200][1]:.1f} after 200 values and {ALL[N_DRAW][1]:.1f} after
+{N_DRAW}, and it has no limit to approach.
+
+For p(x) ∝ x^−α the mean is finite only when α > 2 and the mean square only when α > 3. With α between 2
+and 3, ⟨x²⟩ is set by the largest value drawn so far, and on average it keeps growing like
+n^{(3 - BASE_ALPHA) / (BASE_ALPHA - 1):.2f} as the sample grows. Most real networks have degree exponents
+between 2 and 3, so their ⟨k²⟩, which appears in many formulas later in the book, is large and set by the
+hubs."""), Chart(moments_chart), onEnter=at(BASE_ALPHA, N_DRAW)),
+    Step("steep", Markdown(f"""### A steeper tail
+Here are {N_DRAW} values at α = 3.5, where both averages have limits. The largest value is only
+{STEEP[N_DRAW][2]:.1f}. The mean is {STEEP[N_DRAW][0]:.2f}, against a limit of {limit(3.5, 1):.2f}, and
+⟨x²⟩ is {STEEP[100][1]:.1f} after 100 values and {STEEP[N_DRAW][1]:.1f} after {N_DRAW}, below its limit
+of {limit(3.5, 2):g}. Records still happen, but they are too small to move the averages much."""),
+         onEnter=at(3.5, N_DRAW)),
+    Step("shallow", Markdown(f"""### A shallower tail
+At α = 1.8 even the mean has no limit. The largest of these {N_DRAW} values is {SHALLOW[N_DRAW][2]:,.0f},
+which alone is {pc(SHALLOW_TOP_SHARE)} of the total. The mean is {SHALLOW[N_DRAW][0]:.1f}, having been
+{SHALLOW[100][0]:.1f} after 100 values, and ⟨x²⟩ is {SHALLOW[N_DRAW][1]:,.0f}. Both are set by whichever
+values happen to be largest, and the largest value grows like n^{1 / (1.8 - 1):.2f}, faster than n
+itself."""), onEnter=at(1.8, N_DRAW)),
+    Step("long", Markdown(f"""### 100,000 values
+The chart follows ⟨x²⟩ over 100,000 values for four exponents, all from the same draws. On log–log axes
+the curves for α below 3 climb in jumps as records arrive, while the curve for α = 3.5 flattens out.
+
+| α | ⟨x²⟩ after 1,000 | after 100,000 | limit |
+|---|---|---|---|
+""" + "\n".join(f"| {a:g} | {sim_at(a, 1000):,.1f} | {sim_at(a, 100000):,.1f} | "
+                f"{'none' if limit(a, 2) is None else f'{limit(a, 2):g}'} |" for a in (2.2, 2.5, 2.6, 3.5)) + f"""
+
+At α = {BASE_ALPHA:g}, a hundred times as many values give {sim_at(BASE_ALPHA, 100000) / sim_at(BASE_ALPHA, 1000):.1f}
+times as large a mean square. At α = 3.5 the mean square creeps up towards its limit of
+{limit(3.5, 2):g}, reaching {sim_at(3.5, 100000):.1f}."""), Chart(sim_chart), onEnter=at(BASE_ALPHA, N_DRAW, sim=True)),
+    Step("top", Markdown(f"""### Top-heavy
+Power laws are also top-heavy: a few nodes hold a large share of the links. The network on the left is a
+sample of {len(AS_DEGREES)} autonomous systems of the Internet, joined by {AS_LINKS:,} links. The top 20% of
+them by degree are orange, with their links, and they hold {pc(w_of_p(AS_DEGREES, 0.2))} of all the edge
+ends.
+
+In the full Internet, and in a network of political blogs, the top 20% hold about as much. The power
+grid, whose degrees have no heavy tail, is far less top-heavy:
+
+| network | nodes | top 20% hold |
+|---|---|---|
+| Internet (ASes 2006) | {INTERNET[0]:,} | {pc(INTERNET[1][0.2])} |
+| political blogs | {BLOGS[0]:,} | {pc(BLOGS[1][0.2])} |
+| US power grid | {GRID[0]:,} | {pc(GRID[1][0.2])} |
+
+For a pure power law the fraction W of the edge ends held by the fraction P of nodes with the highest
+degrees is W = P^((α−2)/(α−1)). With α = {BASE_ALPHA:g} that is P^{(BASE_ALPHA - 2) / (BASE_ALPHA - 1):.2f},
+so the top 20% hold {pc(theory_w(0.2))}. The chart shows W against P for each network."""),
+         Chart(top_chart), onEnter=top(0.2)),
+    Step("few", Markdown(f"""### The top 5%
+Now only the top 5% are orange. In this sample they hold {pc(w_of_p(AS_DEGREES, 0.05))} of the edge ends.
+In the whole 2006 Internet the top 5% hold {pc(INTERNET[1][0.05])}, and half of all the edge ends belong to
+just {100 * HALF_INTERNET:.1f}% of the ASes. The power grid, which has no heavy tail, needs
+{pc(HALF_GRID)} of its stations to reach half. The smaller α is, the more top-heavy the network: as α falls
+towards 2, the exponent (α−2)/(α−1) falls towards 0, and the share held by the top P approaches all of
+it."""), onEnter=top(0.05)),
+    Step("yours", Markdown("""### Your turn
+Set the exponent and draw values one by one, all at once, or as a new sample, and watch the averages. The
+full explainer, [Properties of power laws](?app=explainers/networks/ch10-power-law-properties/manifest.json),
+also has the Top-heavy tab with its own slider for the share of nodes, and the 100,000-value
+simulation."""),
+         exponent, Row(draw_btn, Button("All at once", onClick=on_sample(lambda: draw_all())),
+                       Button("New sample", onClick=on_sample(lambda: new_sample()))),
+         Markdown(moments_text), Chart(moments_chart), onEnter=at(BASE_ALPHA, 0)),
+)
+
+at(BASE_ALPHA, 10)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"α = {exponent.value:.1f} · {smp['shown']} of {N_DRAW} values drawn" if mode == "Moments"
+                   else f"{len(g.nodes)} ASes · top {share.value:.0f}% in orange"))

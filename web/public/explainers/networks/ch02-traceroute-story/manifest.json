@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Mapping the Internet, as a story",
+  "description": "Scroll through traceroute finding a route one hop at a time, then build a map of a real piece of the Internet from a few vantage points and see which links it misses.",
+  "console": "toggle",
+  "script": ["../ch02-traceroute/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Errors in network data, as a story",
+  "description": "Scroll through one network measured badly in four different ways (missed edges, spurious edges, people not surveyed, people merged) and see which conclusions survive each.",
+  "console": "toggle",
+  "script": ["../ch09-measurement-error/main.gy", "story.gy"]
+}

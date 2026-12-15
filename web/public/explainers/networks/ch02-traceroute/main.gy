@@ -36,7 +36,7 @@ def trace_click(n):
         plain()
         clearMessages()
         trace.src, trace.dst, trace.ttl, trace.path = n, None, 0, []
-        n.color = "30,30,30"
+        n.color, n.strokecolor = "255,255,255", "20,20,20"   # the source: visible on dark and light
         n.labelvisible = true
     elif n is not trace.src:
         trace.dst = n

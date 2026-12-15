@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Degree distributions, as a story",
+  "description": "Scroll through the degrees of a real network: counting them into a histogram, why the tail needs log axes, bins or a cumulative plot, fitting a power law properly, and how much data a fit needs.",
+  "console": "toggle",
+  "script": ["../ch10-degree-distributions/main.gy", "story.gy"]
+}

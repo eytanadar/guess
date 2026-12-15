@@ -1,0 +1,224 @@
+# Mapping the Internet, told as a scrolling story. Runs after ../ch02-traceroute/main.gy (the manifest
+# lists both), reusing its AS network, ttl_up(), discover(), spread_out(), clustered() and chart, and
+# replaces its tabs with a Story. Each Step's onEnter sends traceroute packets one TTL at a time, or adds
+# map sources one at a time, from where the graph is (or from scratch) to the step's state.
+
+N, E = len(G0), len(ALL_EDGES)
+KMAX = max(DEG.values())
+ONES = sum(1 for v in G0 if DEG[v] == 1)
+NHUBS = sum(1 for v in G0 if DEG[v] >= HUB)
+MEAN_D = nx.average_shortest_path_length(G0)
+WHITE = "255,255,255"            # the source: the explainer's near-black doesn't show on the dark canvas
+
+ECCS = nx.eccentricity(G0)
+DIAM = max(ECCS.values())
+SRC = min((v for v in G0 if ECCS[v] == DIAM), key=lambda v: (DEG[v], v))
+DFROM = nx.single_source_shortest_path_length(G0, SRC)
+DST = max(G0, key=lambda v: (DFROM[v], -DEG[v], v))
+PATH = nx.shortest_path(G0, SRC, DST)
+HOPS = len(PATH) - 1
+cur = {"mode": "blank"}
+
+
+def lab(v):
+    return f"AS{g.getNodeByName(v).label}"
+
+
+def quiet():
+    stopTimers("story")
+    clearMessages()
+
+
+def blank():
+    global mode
+    quiet()
+    trace.src, trace.dst, trace.ttl, trace.path = None, None, 0, []
+    clear_map()
+    mode = "One route"
+    cur["mode"] = "blank"
+
+
+# ---- one route ------------------------------------------------------------------------------------
+def set_trace():
+    global mode
+    clear_map()
+    mode = "One route"
+    s, d = g.getNodeByName(SRC), g.getNodeByName(DST)
+    trace.src, trace.dst, trace.ttl, trace.path = s, d, 0, list(PATH)
+    s.color, s.strokecolor, s.labelvisible = WHITE, "20,20,20", true
+    d.color, d.labelvisible = "40,120,220", true
+    cur["mode"] = "trace"
+
+
+def to_ttl(k):
+    """Send packets with TTL 1, 2, … one at a time until the step's TTL, from where the trace is."""
+    def enter():
+        quiet()
+        if cur["mode"] != "trace" or trace.ttl > k:
+            set_trace()
+
+        def tick():
+            if trace.ttl < k:
+                ttl_up()
+            return trace.ttl < k and k - trace.ttl + 1
+        if trace.ttl < k:
+            everyPaced(tick, slow=0.9, fast=0.5, ramp=2, name="story")
+    return enter
+
+
+# ---- a map from several sources ------------------------------------------------------------------------
+def to_map(srcs):
+    """Add the step's sources one at a time (a few at a time for long lists), from the map on screen
+    if it is a start of the same list, otherwise from an empty map."""
+    def enter():
+        global mode
+        quiet()
+        mode = "Build a map"
+        if cur["mode"] != "map" or sources != srcs[:len(sources)]:
+            trace.src, trace.dst, trace.ttl, trace.path = None, None, 0, []
+            clear_map()
+            cur["mode"] = "map"
+        chunk = max(1, -(-(len(srcs) - len(sources)) // 12))      # at most about 12 moves
+
+        def tick():
+            for v in srcs[len(sources):len(sources) + chunk]:
+                discover(v)
+            return len(sources) < len(srcs) and len(srcs) - len(sources) + 1
+        if len(sources) < len(srcs):
+            everyPaced(tick, slow=1.1, fast=0.5, ramp=2, name="story")
+        else:
+            draw_map()
+    return enter
+
+
+def kinds(links):
+    """Share of the links of each kind (two hubs, a hub and a smaller AS, two smaller ASes) that were found."""
+    out = {}
+    for name_, h in (("hh", 2), ("hs", 1), ("ss", 0)):
+        ks = [k for k in ALL_EDGES if sum(1 for v in k if DEG[v] >= HUB) == h]
+        out[name_] = 100 * sum(1 for k in ks if k in links) / len(ks)
+    return out
+
+
+def record(make):
+    """Run one of the explainer's map builders now, for the text; returns (sources, links found, coverage)."""
+    clear_map()
+    make()
+    rec = (list(sources), set(found), list(coverage))
+    clear_map()
+    return rec
+
+
+ONE = record(lambda: discover(SRC))
+SPREAD = record(spread_out)
+TOGETHER = record(clustered)
+
+
+def twenty():
+    for _ in range(20):
+        add_random()
+
+
+MANY = record(twenty)
+K1, K5, KT, K20 = kinds(ONE[1]), kinds(SPREAD[1]), kinds(TOGETHER[1]), kinds(MANY[1])
+FIFTH = len(SPREAD[1]) - len(record(lambda: [discover(v) for v in SPREAD[0][:4]])[1])
+C10, C20 = MANY[2][9][1], MANY[2][19][1]
+DEGS = [DEG[v] for v in PATH]
+TOP = DEGS.index(max(DEGS))
+HUBS_ON = sum(1 for k in DEGS if k >= HUB)
+
+
+def pc(x, of=E):
+    return f"{100 * x / of:.0f}%"
+
+
+def by_kind(k):
+    return (f"{k['hh']:.0f}% of the links between two hubs, {k['hs']:.0f}% of those between a hub and a "
+            f"smaller AS, and {k['ss']:.0f}% of those between two smaller ASes")
+
+
+degs = ", ".join(str(k) for k in DEGS[:-1]) + " and " + str(DEGS[-1])
+diff = len(TOGETHER[1]) - len(SPREAD[1])
+than = ("a few more than" if 0 < diff <= 0.1 * len(SPREAD[1]) else "more than" if diff > 0
+        else "about as many as" if diff == 0 else "fewer than")
+missing = 100 - C20
+miss = ("more than a third" if missing > 100 / 3 else "about a third" if missing > 30 else f"{missing:.0f}%")
+
+
+story = Story(
+    Step("ases", Markdown(f"""### Measuring a network nobody owns
+Nobody holds a map of the Internet, so it has to be measured. Here are {N} autonomous systems, or ASes,
+the networks that make up the Internet, and the {E:,} links between them, from Mark Newman's 2006
+snapshot of BGP routing tables. Node size shows degree, and the degrees are very uneven: {ONES} ASes
+have a single link, while the {NHUBS} hubs, the top tenth, have {HUB} or more and the largest has {KMAX}.
+
+In this story we pretend we can't see the network and measure it, by sending packets through it and
+watching where they go."""), onEnter=blank),
+    Step("ttl", Markdown(f"""### Time to live
+Every packet carries a number called its time to live, or TTL, which is lowered by one at each hop.
+When it reaches zero the packet is dropped, and the AS where that happened reports back.
+
+So a packet sent from {lab(SRC)} (white) towards {lab(DST)} (blue) with a TTL of 1 dies at the first
+hop, {lab(PATH[1])} (orange). Its report, the green dot, comes back to the source, which now knows the
+first step of the route."""), onEnter=to_ttl(1)),
+    Step("route", Markdown(f"""### The whole route
+Sending packets with a TTL of 2, 3 and so on reveals the route one hop further each time. This is
+traceroute. Here it takes {HOPS} packets, because the route from {lab(SRC)} to {lab(DST)} has {HOPS}
+hops, as many as between any two ASes in this network. Most pairs are much closer: the mean distance is
+{MEAN_D:.1f} hops.
+
+The ASes along the route have {degs} links. The route climbs from the small ASes at its ends up to
+{HUBS_ON} hubs in the middle and back down."""), onEnter=to_ttl(HOPS)),
+    Step("one", Markdown(f"""### A map from one source
+One route is a single path. To map the network, send packets from one source to every other AS and
+keep every link the routes use. From {lab(SRC)} the routes reach all {N} ASes, but each AS is reached
+by a single route, so together the routes form a tree of {len(ONE[1])} links. That is only
+{pc(len(ONE[1]))} of the {E:,}.
+
+The map has {by_kind(K1)}. Hubs have many links to one another, so between two hubs there are
+many alternative routes, and a source sees only one of them. Those links are the ones it sees least."""), onEnter=to_map(ONE[0])),
+    Step("spread", Markdown(f"""### Five sources, spread out
+More sources see more routes. Here there are five, chosen to be spread out: each new one is the AS
+farthest from those already chosen (orange). Together they find {len(SPREAD[1])} links, {pc(len(SPREAD[1]))}
+of the network, against {len(ONE[1])} for one source. The fifth source adds only {FIFTH} new
+{"link" if FIFTH == 1 else "links"}, since its routes run mostly over links the others had already seen.
+
+The map has {by_kind(K5)}."""), Chart(coverage_chart), onEnter=to_map(SPREAD[0])),
+    Step("together", Markdown(f"""### Five sources, close together
+Now the five sources are the best-connected hub and its four best-connected neighbours. They find
+{len(TOGETHER[1])} links, {pc(len(TOGETHER[1]))}, {than} the spread-out five.
+
+Where the sources sit matters more for which links are seen than for how many. Sources in the core
+see {KT['hh']:.0f}% of the links between two hubs, against {K5['hh']:.0f}% for the spread-out sources,
+and only {KT['ss']:.0f}% of those between two smaller ASes, against {K5['ss']:.0f}%."""),
+         Chart(coverage_chart), onEnter=to_map(TOGETHER[0])),
+    Step("many", Markdown(f"""### Twenty sources
+With 20 sources picked at random the map has {len(MANY[1]):,} links, {pc(len(MANY[1]))}. The first ten
+found {C10:.0f}% and the next ten added only {C20 - C10:.0f} percentage points more, so each source adds
+less, on average, than those before it. Even with 20, {miss} of the links are still missing.
+
+The same happens with BGP routing tables (Section 2.1.2). Each router's table lists its routes to every
+destination, so a map built from tables is a union of route trees too, and it misses links in the same
+way."""), Chart(coverage_chart), onEnter=to_map(MANY[0])),
+    Step("yours", Markdown("""### Your turn
+Click ASes to use them as sources, or use the buttons. The full explainer,
+[Mapping the Internet](?app=explainers/networks/ch02-traceroute/manifest.json), also lets you trace a
+route of your own, one TTL at a time."""),
+         Markdown(map_text),
+         Row(Button("Add a random source", onClick=add_random), Button("Clear", onClick=clear_map)),
+         Row(Button("5 spread-out sources", onClick=spread_out), Button("5 sources together", onClick=clustered)),
+         Chart(coverage_chart), onEnter=to_map([])),
+)
+
+
+def status_line():
+    if trace.path:
+        return f"{N} ASes · {E} links · traceroute {lab(SRC)} → {lab(DST)} · TTL {trace.ttl} of {HOPS}"
+    if sources:
+        return f"{N} ASes · {E} links · {len(sources)} sources · {len(found)} links found ({pc(len(found))})"
+    return f"{N} ASes · {E} links · nothing measured yet"
+
+
+blank()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status_line))

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Properties of power laws, as a story",
+  "description": "Scroll through values drawn from a power law: averages that jump with every record, an exponent that decides whether they settle at all, and a few hubs holding most of the links.",
+  "console": "toggle",
+  "script": ["../ch10-power-law-properties/main.gy", "story.gy"]
+}

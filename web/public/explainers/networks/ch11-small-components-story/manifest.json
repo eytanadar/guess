@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Small components, as a story",
+  "description": "Scroll through a random graph as its mean degree rises: its small components are trees, their sizes follow a formula, and their mean size spikes at c = 1, where the giant component appears.",
+  "console": "toggle",
+  "script": ["../ch11-small-components/main.gy", "story.gy"]
+}

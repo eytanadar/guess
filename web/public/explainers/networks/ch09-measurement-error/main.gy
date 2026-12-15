@@ -327,12 +327,13 @@ def sweep_text():
     worst = min(("mean degree", last["c"]), ("clustering", last["C"]), ("largest component", last["giant"]),
                 ("mean distance", last["dist"]), ("hubs found", last["hubs"]), key=lambda t: -abs(t[1] - 1))
     why = {"missed edges": "Missing edges lower the mean degree in proportion and lengthen paths, and each "
-                           "lost edge breaks the triangles it was in; yet the big hubs are still found, and the "
-                           "network holds together until most edges are gone.",
+                           "lost edge breaks the triangles it was in. The hubs get harder to pick out, since their counts fall "
+                           "with everyone else's, but the network holds together until most edges are gone.",
            "spurious edges": "Spurious edges are random, so they close almost no triangles: **clustering** falls "
                              "fast, and the new shortcuts make distances shrink. The mean degree rises in proportion.",
-           "nodes not surveyed": "Unsurveyed people take all their edges with them. Mean degree and clustering "
-                                 "hardly move (the sample is still typical), but the network breaks into pieces "
+           "nodes not surveyed": "Unsurveyed people take all their edges with them, so the people who did answer "
+                                 "lose their links to those who didn't and the mean degree falls. Clustering holds up "
+                                 "(a triangle survives when all three answered), but the network breaks into pieces "
                                  "and the hubs go missing when they are among the unsurveyed."}[sim["kind"]]
     return f"At 50% {sim['kind']}, the measure thrown off most is **{worst[0]}** ({worst[1]:.2f} × the truth). " + why
 

@@ -2242,7 +2242,10 @@ export class Renderer {
       shape(g, n);
       const fill = this.preview?.n.get(id) ?? n.c;
       g.fill({ color: fill, alpha });
-      g.stroke({ width: border, color: n.sc >= 0 && fill === n.c ? n.sc : darken(fill), alpha });
+      // on a dark canvas a near-black node, or a near-black outline set on purpose, is drawn with a light outline
+      const sc = n.sc >= 0 && fill === n.c ? n.sc : -1;
+      if (this.bgDark && (nearBlack(fill) || (sc >= 0 && nearBlack(sc)))) g.stroke({ width: Math.max(border, 1.5), color: 0xd8d8d8, alpha });
+      else g.stroke({ width: border, color: sc >= 0 ? sc : darken(fill), alpha });
     }
     fn.end(nf);
     for (const [id, m] of this.matrixBoxes) {
@@ -4259,6 +4262,11 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   const l2 = dx * dx + dy * dy || 1;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
   return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+/** Too dark to see on a dark background: luma under 60 of 255. */
+function nearBlack(c: number) {
+  return 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255) < 60;
 }
 
 function darken(c: number) {

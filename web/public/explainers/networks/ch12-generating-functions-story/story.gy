@@ -1,0 +1,304 @@
+# Generating functions, told as a scrolling story. Runs after ../ch12-generating-functions/main.gy (the
+# manifest lists both), reusing its networks, its tests of g₀, g₁ and g₀(g₁(z)) and its charts, and replaces
+# its tabs with a Story. Every network and every random run is drawn from a fixed seed, so the numbers
+# quoted in a step's text are worked out up front, for the state that step shows.
+# Globals here are lowercase or long: loading a network makes its node names variables (rule 14).
+
+POIS, EXPO, POWER, LESMIS, GRID = CHOICES
+G0, PAIRS, EXCESS, SECOND = "g₀ and its slope", "Adding degrees", "Excess degree g₁", "Second neighbours"
+Z_ONE = 0.6                                         # the chance of passing in the first test
+Z_ALL = (0.2, 0.4, 0.6, 0.8)
+SHOWN = 15                                          # pairs picked, or edges followed, on the left
+
+
+def show_net(choice):
+    """Put the network for these degrees on screen, drawn from the same seed every time."""
+    if net["choice"] != choice:
+        rnd.seed(11)
+        load(choice)
+
+
+def clear_runs():
+    passing.update(tested=0, ok=0, order=[], z=None, results=[])
+    pairs.update(sums={}, total=0, last=None)
+    walk.update(counts={}, total=0, last=None)
+    second.update(at=None, all=None)
+
+
+def at(choice, m, then=None):
+    def enter():
+        stopTimers("story")                        # a glide still running must not touch the next step
+        stop_all()
+        show_net(choice)
+        clear_runs()
+        switch(m)
+        if then:
+            then()
+    return enter
+
+
+# ---- the runs a step shows, each from its own seed --------------------------------------------------------
+def start_passing(z):
+    """The original's test of every node at chance z, in a seeded order."""
+    base()
+    rnd.seed(3)
+    names = [v.name for v in g.nodes]
+    rnd.shuffle(names)
+    passing.update(tested=0, ok=0, order=names, z=z)
+
+
+def passing_now(z):
+    start_passing(z)
+    while test_batch():
+        pass
+
+
+def passing_curve():
+    for z in Z_ALL:
+        passing_now(z)                             # the last one, z = 0.8, stays on screen
+
+
+def show_pair(i):
+    """Pick the i-th shown pair, leaving the 2,000 pairs in the chart as they are."""
+    keep = (dict(pairs["sums"]), pairs["total"])
+    rnd.seed(1000 + i)
+    pick_pair()
+    pairs["sums"], pairs["total"] = keep
+
+
+def show_end(i):
+    """Follow the i-th shown edge, leaving the 3,000 edges in the chart as they are."""
+    keep = (dict(walk["counts"]), walk["total"])
+    rnd.seed(end_seeds[i])
+    follow_one(True)
+    walk["counts"], walk["total"] = keep
+
+
+def glide(show):
+    """Show SHOWN picks, one at a time."""
+    i = [0]
+
+    def step():
+        show(i[0])
+        i[0] += 1
+        return i[0] < SHOWN
+    everyPaced(step, steps=SHOWN, slow=0.7, fast=0.25, ramp=2, name="story")
+
+
+def many_pairs():
+    rnd.seed(8)
+    pairs_many()
+
+
+def many_ends():
+    rnd.seed(9)
+    walk_many()
+
+
+def ks_gap(counts, coef):
+    """The largest gap between the cumulative shares of the counts and of a distribution's coefficients."""
+    tot = sum(counts.values())
+    a = b = gap = 0.0
+    for s in range(max(max(counts), len(coef)) + 1):
+        a += counts.get(s, 0) / tot
+        b += float(coef[s]) if s < len(coef) else 0.0
+        gap = max(gap, abs(a - b))
+    return gap
+
+
+def second_stats():
+    count_all()
+    got = dict(second["all"])
+    coef = compose(net["pk"], qk(), L=max(got) + 2)
+    own = sum(k * (k - 1) for k in net["k"].values()) / len(net["k"])
+    return {"mean": sum(c * v for c, v in got.items()) / sum(got.values()), "own": own,
+            "formula": mean_k2() - mean_k(), "gap": ks_gap(got, coef)}
+
+
+def reach(name):
+    """(neighbours, two-step paths, different second neighbours) of a node."""
+    first = {o for _e, o in net["adj"][name] if o != name}
+    two = {w for o in first for _f, w in net["adj"][o] if w != name and w not in first}
+    return len(first), paths2(name), len(two)
+
+
+# ---- each step's numbers, for its own state ---------------------------------------------------------------
+show_net(LESMIS)
+real_second = second_stats()
+real_net = {"n": len(g.nodes), "m": len(g.edges), "mean": mean_k(), "mean2": mean_k2()}
+
+show_net(POWER)
+
+
+def lands(seed, more=0):
+    """Whether the seed's edge leads to another node (not a self-loop) with at least `more` other edges."""
+    rnd.seed(seed)
+    _e, came, there = rnd.choice(net["ends"])
+    return came != there and net["k"][there] - 1 >= more
+
+
+end_seeds = [s_ for s_ in range(2000, 2200) if lands(s_)][:SHOWN - 1]
+end_seeds.append(next(s_ for s_ in range(2200, 2400) if lands(s_, 5)))    # the last one stays on screen: a busy node
+ks_power = list(net["k"].values())
+power = {"n": len(g.nodes), "mean": mean_k(), "mean2": mean_k2(), "top": max(ks_power),
+         "ones": sum(1 for k in ks_power if k == 1), "here": sum(ks_power) / len(ks_power),
+         "own": sum(k * (k - 1) for k in ks_power) / sum(ks_power)}
+many_ends()
+power["walk"] = sum(x * c for x, c in walk["counts"].items()) / walk["total"]
+power["exc"] = (power["mean2"] - power["mean"]) / power["mean"]
+show_end(SHOWN - 1)
+power["last"] = walk["last"]
+
+show_net(POIS)
+pk_pois = [float(x) for x in net["pk"]]
+pois = {"n": len(g.nodes), "m": len(g.edges), "mean": mean_k(), "mean2": mean_k2(),
+        "here": sum(net["k"].values()) / len(net["k"]), "zero": sum(1 for k in net["k"].values() if k == 0),
+        "top": max(net["k"].values())}
+passing_now(Z_ONE)
+one_ok, one_n = passing["ok"], passing["tested"]
+passing["results"] = []
+passing_curve()
+curve = {z: share for z, share in passing["results"]}
+many_pairs()
+pair_mean = sum(s * c for s, c in pairs["sums"].items()) / pairs["total"]
+pois_second = second_stats()
+reach_all = {nm: reach(nm) for nm in net["k"]}
+same_reach = sum(1 for _k, p, d in reach_all.values() if p == d)
+focus = min((nm for nm, (_k, p, d) in reach_all.items() if p != d),
+            key=lambda nm: (abs(reach_all[nm][1] - pois_second["mean"]), -reach_all[nm][0], nm))
+focus_k, focus_paths, focus_two = reach_all[focus]
+clear_runs()
+
+
+def worse(a, b):
+    r = a / b
+    return "about twice" if r < 2.5 else "about three times" if r < 3.5 else f"{r:.0f} times"
+
+
+degrees = Dropdown(CHOICES, label="Degrees", onChange=pick_dist)
+
+
+def yours():
+    at(POIS, G0)()
+    zs.value = 60
+    degrees.value = POIS
+
+
+story = Story(
+    Step("packed", Markdown(f"""### A list in one function
+A degree distribution is a list of numbers: p₀, the share of nodes with no edges, then p₁, p₂ and so on.
+The network on the left has {pois["n"]} nodes wired at random, with degrees drawn from a Poisson
+distribution with mean 3, so p₀ = {pk_pois[0]:.3f}, p₁ = {pk_pois[1]:.3f}, p₂ = p₃ = {pk_pois[2]:.3f}.
+Node size shows degree.
+
+A generating function packs the whole list into one function,
+
+g₀(z) = p₀ + p₁ z + p₂ z² + … = Σ pₖ zᵏ.
+
+Nothing is lost: pₖ is the k-th derivative at z = 0 divided by k!. And g₀(0) = p₀ is the share with no
+edges, here {pk_pois[0]:.3f}. Of the {pois["n"]} nodes on the left, {pois["zero"]} have none, against
+{pois["n"] * pk_pois[0]:.0f} expected. The chart shows the list, on a log scale."""), Chart(pk_chart),
+         onEnter=at(POIS, G0)),
+    Step("slope", Markdown(f"""### The slope is the mean
+At z = 1 every power of z is 1, so g₀(1) adds up the pₖ and equals 1. The slope there is
+g₀′(1) = Σ k pₖ, which is the mean degree ⟨k⟩ = {pois["mean"]:.2f}: the dashed tangent line. The network
+drawn from these degrees has a mean of {pois["here"]:.2f}.
+
+Differentiating again gives the other moments. Applying z d/dz twice and setting z = 1 gives
+⟨k²⟩ = {pois["mean2"]:.1f}. Every average of the degrees that later steps need comes out of g₀ this way."""),
+         Chart(g0_chart), onEnter=at(POIS, G0)),
+    Step("passing", Markdown(f"""### What z means
+g₀(z) also has a meaning of its own. Let each end of each edge pass a test with probability z, here
+z = {Z_ONE}. A node of degree k has all its edges pass with probability zᵏ, so a node chosen at random
+does with probability Σ pₖ zᵏ = g₀(z) = {g0(Z_ONE):.3f}.
+
+On the left every node takes the test. Yellow nodes passed; an edge turns red where one of its ends failed.
+In the end {one_ok} of the {one_n} nodes pass, a share of {one_ok / one_n:.3f}, the dot on the chart."""),
+         Chart(g0_chart), onEnter=at(POIS, G0, then=lambda: (start_passing(Z_ONE),
+              everyPaced(test_batch, slow=0.5, fast=0.06, ramp=2, name="story")))),
+    Step("curve", Markdown(f"""### The whole curve
+Repeat the test at other values of z and the dots trace out g₀:
+
+| z | g₀(z) | passed on the left |
+|---|---|---|
+""" + "\n".join(f"| {z} | {g0(z):.3f} | {curve[z]:.3f} |" for z in Z_ALL) + f"""
+
+At small z only nodes with few edges pass, and as z → 0 only those with none, the {pk_pois[0]:.3f} of
+g₀(0). The graph shows the test at z = {Z_ALL[-1]}."""),
+         Chart(g0_chart), onEnter=at(POIS, G0, then=passing_curve)),
+    Step("pairs", Markdown(f"""### Adding degrees
+Pick two nodes at random and add their degrees. The total is j + k with probability Σ pⱼ pₖ over all
+the ways of making it, and those sums are exactly the coefficients of g₀(z)² = Σⱼ Σₖ pⱼ pₖ zʲ⁺ᵏ. Adding
+independent numbers multiplies their generating functions.
+
+On the left, pairs are picked one at a time. The chart pools 2,000 pairs against the
+coefficients of g₀(z)² (dashed). The slope of g₀(z)² at 1 is 2 g₀′(1), so the mean total should be
+2⟨k⟩ = {2 * pois["mean"]:.1f}, and the 2,000 pairs give {pair_mean:.2f}."""),
+         Chart(pairs_chart), onEnter=at(POIS, PAIRS, then=lambda: (many_pairs(), glide(show_pair)))),
+    Step("excess", Markdown(f"""### Along an edge
+Follow an edge chosen at random. You arrive at a node with probability proportional to its degree, and
+the number of other edges it has, its excess degree, has the generating function
+g₁(z) = g₀′(z) / g₀′(1).
+
+The network on the left has power-law degrees: {power["ones"]} of its {power["n"]} nodes have degree 1,
+but one has {power["top"]}. Its mean degree is {power["here"]:.2f}. Following 3,000 edges finds a mean
+excess degree of {power["walk"]:.2f}, {power["walk"] / power["here"]:.0f} times as much, because an edge is
+more likely to lead to a node with many edges. The slope of g₁ at 1, (⟨k²⟩ − ⟨k⟩)/⟨k⟩, predicts
+{power["own"]:.2f} from the network's own degrees. From the power law's pₖ it is {power["exc"]:.2f}: this
+drawn network has more large degrees than the average one. The last edge shown arrives at a node with
+{power["last"][2]} other edge{"" if power["last"][2] == 1 else "s"}, in orange. The
+[excess degree story](?app=explainers/networks/ch12-excess-degree-story/manifest.json) follows this further."""),
+         Chart(walk_chart), onEnter=at(POWER, EXCESS, then=lambda: (many_ends(), glide(show_end)))),
+    Step("second", Markdown(f"""### Second neighbours
+Each of a node's k neighbours leads on to more nodes, with generating function g₁. Multiplying k of them
+and averaging over k gives Σ pₖ g₁(z)ᵏ = g₀(g₁(z)), the generating function for the number of second
+neighbours, two steps away. Its mean is g₀′(1) g₁′(1) = ⟨k²⟩ − ⟨k⟩ = {pois_second["formula"]:.1f}.
+
+Back on the Poisson network, the yellow node has {focus_k} neighbours (orange) and {focus_paths} two-step
+paths onward, which reach {focus_two} different second neighbours (green): two of the paths meet again.
+That takes a short loop, which random networks rarely have: for {same_reach} of the {pois["n"]} nodes the
+two counts are the same."""), onEnter=at(POIS, SECOND, then=lambda: show_second(focus))),
+    Step("shape", Markdown(f"""### The whole distribution
+Counting two-step paths for every node gives a mean of {pois_second["mean"]:.2f}. That is
+exactly Σ k(k − 1) / n over the network's own degrees, whatever the wiring, because each edge end is
+counted once from each side. The formula's {pois_second["formula"]:.1f} uses the Poisson pₖ, whose mean is
+{pois["mean"]:.0f} where the drawn network's is {pois["here"]:.2f}.
+
+The real test is the shape. The chart compares the counts with the coefficients of g₀(g₁(z)) (dashed).
+Added up from the left, the two never differ by more than {pois_second["gap"]:.2f}."""),
+         Chart(second_chart), onEnter=at(POIS, SECOND, then=count_all)),
+    Step("real", Markdown(f"""### A real network
+Les Misérables, {real_net["n"]} characters and {real_net["m"]} links, with pₖ taken from its own degrees.
+The mean number of two-step paths is {real_second["mean"]:.1f}, and ⟨k²⟩ − ⟨k⟩ is
+{real_second["formula"]:.1f}: equal, as they must be.
+
+The shape fits less well. Added up from the left, the counts and the coefficients of g₀(g₁(z)) differ by up to
+{real_second["gap"]:.2f}, {worse(real_second["gap"], pois_second["gap"])} as much as on the random network. A real network
+is not random wiring: its degrees are correlated and it has triangles, so the formula need not fit."""),
+         Chart(second_chart), onEnter=at(LESMIS, SECOND, then=count_all)),
+    Step("yours", Markdown("""### Your turn
+Pick the degrees, set z and test every node against g₀(z). The full explainer,
+[Generating functions](?app=explainers/networks/ch12-generating-functions/manifest.json), also lets you
+pick pairs, follow edges and count second neighbours on any of the five networks, and click a node to
+see its second neighbours."""),
+         degrees, zs,
+         Row(Button("Test every node", onClick=lambda: run_passing()),
+             Button("Test all at once", onClick=lambda: passing_all())),
+         Markdown(g0_text), Chart(g0_chart), onEnter=yours),
+)
+
+
+def status():
+    out = f"{net['choice'].split(',')[0].split(' (')[0]} · {len(g.nodes)} nodes · {mode}"
+    if mode == G0 and passing["tested"]:
+        out += f" · z = {passing['z']:.1f}: {passing['ok']} of {passing['tested']} passed"
+    elif mode == SECOND and second["all"]:
+        out += " · two-step paths counted"
+    elif mode == SECOND and second["at"]:
+        out += f" · around {short(second['at'])}"
+    return out
+
+
+at(POIS, G0)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

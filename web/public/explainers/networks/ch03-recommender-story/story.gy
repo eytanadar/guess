@@ -1,0 +1,308 @@
+# Recommendations, told as a scrolling story. Runs after ../ch03-recommender/main.gy (the manifest lists
+# both), reusing its people, films and ratings, similarity(), neighbours(), predict(), recommend() and the
+# hide-a-rating test, and replaces its panel with a Story. Each step paints the people and films it talks
+# about; the two steps that build a list light it one name at a time. The ratings are fixed by the
+# explainer's seed, so every number is worked out once, when the story loads.
+# Node names become variables when the network loads (Cal, Signal, Oops...), so names here are lower case.
+
+CYAN, YELLOW, GREEN, ORANGE = "70,200,240", "250,190,40", "60,170,80", "240,140,40"
+NUM_WORDS = ["no", "one", "two", "three", "four", "five"]
+
+
+def taste_of(p):
+    return G.nodes[p]["taste"]
+
+
+def genre_of(f):
+    return G.nodes[f]["genre"]
+
+
+def edge_of(p, f):
+    return next(e for e in g.edges if {e.node1.name, e.node2.name} == {p, f})
+
+
+def fmt_list(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- each step's numbers, for its own state -----------------------------------------------------------
+all_r = ratings()
+n_people, n_films, n_ratings = len(all_r), len(films), len(g.edges)
+n_likes = sum(1 for e in g.edges if e.rating > 0)
+
+hero = "Cal"
+hero_r = all_r[hero]
+hero_likes = sorted(f for f, r in hero_r.items() if r > 0)
+hero_dislikes = sorted(f for f, r in hero_r.items() if r < 0)
+hero_genres = taste_of(hero).split(" & ")
+likes_fit = all(genre_of(f) in hero_genres for f in hero_likes)
+dislikes_fit = all(genre_of(f) not in hero_genres for f in hero_dislikes)
+hero_near = neighbours(hero, all_r)
+same_taste = [q for _s, q in hero_near if taste_of(q) == taste_of(hero)]
+shared_genre = [q for _s, q in hero_near if set(taste_of(q).split(" & ")) & set(hero_genres)]
+hero_recs = recommend(hero, all_r)[:3]
+recs_fit = all(genre_of(f) in hero_genres for f, _s in hero_recs)
+top_film = hero_recs[0][0]
+top_guess, top_near = predict(hero, top_film, all_r)
+
+odd = "Sue"
+odd_r = all_r[odd]
+odd_film, odd_score = recommend(odd, all_r)[0]
+odd_guess, odd_near = predict(odd, odd_film, all_r)
+odd_helper = odd_near[0][1]
+odd_shared = sorted(set(odd_r) & set(all_r[odd_helper]))
+odd_best = neighbours(odd, all_r)[0]
+
+hide_edge = random.Random(1).choice([e for e in g.edges])         # the explainer's first "Hide a rating"
+hide_p, hide_f = (hide_edge.node1, hide_edge.node2) if hide_edge.node1.kind == "person" else (hide_edge.node2, hide_edge.node1)
+hide_p, hide_f, hide_rating = hide_p.name, hide_f.name, hide_edge.rating
+hide_edge.visible = false
+hide_r = ratings()
+hide_guess, hide_near = predict(hide_p, hide_f, hide_r)
+hide_top = [q for _s, q in neighbours(hide_p, hide_r)[:2]]
+hide_edge.visible = true
+hide_ok = hide_guess is not None and (hide_guess > 0) == (hide_rating > 0)
+
+if hide_ok:
+    hide_verdict = f"right: {hide_p} {'liked' if hide_rating > 0 else 'disliked'} it"
+    hide_why = ""
+else:
+    hide_verdict = (f"wrong: it says {hide_p} would {'dislike' if hide_rating > 0 else 'like'} a film {hide_p} "
+                    f"rated {format(hide_rating, '+d').replace('-', '−')}")
+    hide_why = ""
+    if all(hide_f not in hide_r[q] for q in hide_top):
+        hide_why += (f" The two people who agree with {hide_p} most once the rating is hidden, {fmt_list(hide_top)}, "
+                     f"haven't rated {hide_f}, so the recommender has to ask people who agree only a little.")
+
+tests["hit"], tests["miss"] = 0, 0
+many()                                                            # the explainer's "Test 50"
+fifty_hits = tests["hit"]
+fifty_edges = random.Random(42).sample(list(g.edges), 50)         # the ones many() hid, in its order
+tests["hit"], tests["miss"] = 0, 0
+test_note.text = ""
+
+
+# ---- painting and moving between steps -----------------------------------------------------------------
+cur = {"who": None, "near": 0, "recs": 0, "mode": "all"}
+
+
+def ekey(e):
+    return frozenset((e.node1.name, e.node2.name))
+
+
+def show(p=None, lit_people=(), lit_films=(), mark_film=None, hidden=None, keep=None):
+    """Paint the network: p in cyan, lit people yellow, lit films green. Only p's ratings and the edges in
+    keep are drawn strongly (all of them when neither is given); hidden is an edge to hide."""
+    unhide()
+    dress()
+    gone = ekey(hidden) if hidden is not None else None
+    kept = {ekey(e) for e in keep} if keep is not None else None
+    for e in g.edges:
+        e.visible = ekey(e) != gone
+        strong = (p is None and kept is None) or (p is not None and NODE[p] in e) or (kept is not None and ekey(e) in kept)
+        if not strong:
+            e.color = e.color.rsplit(",", 1)[0] + ",35"
+    for q in lit_people:
+        NODE[q].color = YELLOW
+    for f in lit_films:
+        NODE[f].color, NODE[f].size = GREEN, 20
+    if mark_film:
+        NODE[mark_film].color, NODE[mark_film].size = ORANGE, 20
+    if p is not None:
+        NODE[p].color, NODE[p].size = CYAN, 18
+
+
+def person_at(p, near, recs):
+    """Person p with the first `near` of their most similar people and the first `recs` recommendations lit."""
+    R = all_r
+    show(p, [q for _s, q in neighbours(p, R)[:near]], [f for f, _s in recommend(p, R)[:recs]])
+    cur.update(who=p, near=near, recs=recs, mode="person")
+
+
+def reset_tests():
+    tests["hit"], tests["miss"] = 0, 0
+    test_note.text = ""
+    unhide()
+
+
+def at(p=None, near=0, recs=0):
+    """A step's onEnter: stop what is running, then light p's similar people and recommendations one by one."""
+    def enter():
+        stopTimers("story")
+        reset_tests()
+        if p is None:
+            show()
+            cur.update(who=None, near=0, recs=0, mode="all")
+            return
+        same = cur["mode"] == "person" and cur["who"] == p
+        k = [min(cur["near"], near) if same else 0, min(cur["recs"], recs) if same else 0]
+        person_at(p, *k)
+
+        def tick():
+            if k[0] < near:
+                k[0] += 1
+            elif k[1] < recs:
+                k[1] += 1
+            else:
+                return False
+            person_at(p, *k)
+            return (near - k[0]) + (recs - k[1]) + 1
+        if k != [near, recs]:
+            everyPaced(tick, slow=0.6, fast=0.25, ramp=2, name="story")
+    return enter
+
+
+def at_odd():
+    stopTimers("story")
+    reset_tests()
+    show(odd, [odd_helper], [odd_film], keep=[edge_of(odd_helper, odd_film)])
+    cur.update(who=odd, near=0, recs=0, mode="odd")
+
+
+def at_hide():
+    stopTimers("story")
+    reset_tests()
+    show(hide_p, [q for _s, q in hide_near], mark_film=hide_f, hidden=hide_edge,
+         keep=[edge_of(q, hide_f) for _s, q in hide_near])
+    cur.update(who=hide_p, near=0, recs=0, mode="hide")
+
+
+def at_fifty():
+    stopTimers("story")
+    reset_tests()
+    show(keep=set(fifty_edges))
+    cur.update(who=None, near=0, recs=0, mode="fifty")
+
+
+def at_yours():
+    global chosen
+    stopTimers("story")
+    reset_tests()
+    chosen = None
+    show()
+    cur.update(who=None, near=0, recs=0, mode="yours")
+
+
+def mark_chosen():
+    """The explainer draws the chosen node near-black, which the dark theme hides: draw it in cyan."""
+    if chosen is not None:
+        chosen.color, chosen.size = CYAN, 18
+
+
+def click(n):
+    choose(n)
+    mark_chosen()
+
+
+def hide_and_mark():
+    hide_one()
+    mark_chosen()
+
+
+def status():
+    m = cur["mode"]
+    if m == "person":
+        return f"{cur['who']} · {cur['near']} similar people · {cur['recs']} recommendations"
+    if m == "odd":
+        return f"{odd}: {odd_film}, predicted from {odd_helper} alone"
+    if m == "hide":
+        return f"hidden: {hide_p}'s rating of {hide_f}"
+    if m == "fifty":
+        return "50 ratings hidden and predicted, one at a time"
+    return f"{n_people} people · {n_films} films · {n_ratings} ratings (invented)"
+
+
+def signed(x, fmt="+.1f"):
+    return format(x, fmt).replace("-", "−")
+
+
+def rated(p, f):
+    return signed(all_r[p][f], "+d")
+
+
+def plain(taste):
+    return taste.replace(" & ", " and ")
+
+
+story = Story(
+    Step("ratings", Markdown(f"""### People and films
+Here are {n_people} people on the left and {n_films} films on the right, and an edge for each rating a person has
+given a film: {n_ratings} ratings in all, on a scale from −2 to +2. Green edges are likes and red ones dislikes, and
+a thicker edge is a stronger opinion. {n_likes} of the ratings are likes and {n_ratings - n_likes} dislikes. The
+people, films and ratings are invented.
+
+This is a **bipartite** network: edges run only between a person and a film, never between two people or two
+films. The task in this story is to recommend films to a person, using nothing but this network."""), onEnter=at()),
+    Step("one", Markdown(f"""### One person's ratings
+Take {hero}, in cyan. {hero} has rated {len(hero_r)} films, and the edges that are not {hero}'s ratings are now
+faded. {hero} liked {NUM_WORDS[len(hero_likes)]} of them, {fmt_list(hero_likes)}, and disliked
+{NUM_WORDS[len(hero_dislikes)]}, {fmt_list(hero_dislikes)}.
+
+We know, because we invented the ratings, that {hero} likes {fmt_list(hero_genres)} films.
+{"Every film " + hero + " liked is one of these" if likes_fit else "Most of the films " + hero + " liked are one of these"}{", and every film " + hero + " disliked is not" if dislikes_fit else ""}.
+A recommender is not told anyone's taste. It has only the edges, and has to find {hero}'s taste from them."""),
+         onEnter=at(hero)),
+    Step("similar", Markdown(f"""### Similar people
+The recommender's idea is to find people whose ratings agree with {hero}'s. It scores each pair of people by
+the cosine similarity of their ratings: multiply their ratings of each film both have rated, add these up, and
+divide by the product of the two people's overall rating sizes (the square root of the sum of the squares of
+each person's ratings). Two people who like and dislike the same films score near 1, people who have rated no
+film in common score 0, and people who disagree score below 0.
+
+The five people most similar to {hero} light up in yellow, in order: {fmt_list(f"{q} ({s:.2f})" for s, q in hero_near)}.
+Of these, {NUM_WORDS[len(same_taste)]} like exactly the genres {hero} likes, and {"all five share" if len(shared_genre) == 5 else str(len(shared_genre)) + " share"} at least
+one of {hero}'s two genres. The recommender found {hero}'s taste without being told it."""), onEnter=at(hero, 5)),
+    Step("recommend", Markdown(f"""### What they liked
+Now the recommender looks at the films {hero} hasn't rated. For each one it takes the people most similar to
+{hero} who have rated it, up to five, and averages their ratings, weighting each by its similarity. The films
+with the highest predicted ratings are recommended, in green.
+
+The top three are {fmt_list(f"{f} ({signed(s)})" for f, s in hero_recs)}{", all " + genre_of(hero_recs[0][0]) + " films" if len({genre_of(f) for f, _s in hero_recs}) == 1 else ""}.
+{top_film} is predicted at {signed(top_guess)} because {fmt_list(f"{q} rated it {rated(q, top_film)}" for _s, q in top_near)}.
+{"Every recommendation is in a genre " + hero + " likes. " if recs_fit else ""}This is **collaborative filtering**:
+the people's ratings do all the work, and nothing about the films themselves, not even their genre, is used."""), onEnter=at(hero, 5, 3)),
+    Step("thin", Markdown(f"""### A thin recommendation
+It doesn't always go so well. {odd} has rated {len(odd_r)} films and likes {plain(taste_of(odd))} films. The first
+recommendation for {odd} is {odd_film}, a {genre_of(odd_film)} film, predicted at {signed(odd_score)}, the highest
+possible rating.
+
+The prediction rests on one person. Of the people whose similarity to {odd} is above zero, only {odd_helper} has
+rated {odd_film}, and {odd_helper}'s similarity to {odd} is just {odd_near[0][0]:.2f}: the two have rated
+{NUM_WORDS[len(odd_shared)]} film{"" if len(odd_shared) == 1 else "s"} in common. {odd_helper} rated it {rated(odd_helper, odd_film)}, so
+that is the prediction. {odd}'s most similar person, {odd_best[1]} ({odd_best[0]:.2f}), hasn't seen it. With a few
+ratings per person, a recommender often has little to go on, and a single rating can decide what it suggests."""),
+         onEnter=at_odd),
+    Step("hide", Markdown(f"""### Testing on a hidden rating
+How can we tell whether the predictions are any good? One way is to hide a rating we know, predict it from the
+others, and compare. Here {hide_p}'s rating of {hide_f} (orange), which was {hide_rating:+d}, has been hidden.
+
+The prediction uses the people who rated {hide_f} and whose similarity to {hide_p} is above zero, up to five of
+them. There {"is only one" if len(hide_near) == 1 else "are only " + NUM_WORDS[len(hide_near)]}, in yellow: {fmt_list(f"{q} ({rated(q, hide_f)})" for _s, q in hide_near)}.
+Weighted by similarity, their ratings average {signed(hide_guess)}, which is {hide_verdict}.{hide_why}"""),
+         onEnter=at_hide),
+    Step("fifty", Markdown(f"""### Fifty tests
+One test proves little, so the explainer's "Test 50" button repeats it for 50 ratings chosen at random, each
+hidden in turn and predicted from all the rest. The 50 are the edges drawn strongly here. The prediction has the
+right sign, like or dislike, for {fifty_hits} of the 50, or {100 * fifty_hits / 50:.0f}%.
+
+Is that good? Guessing "like" every time would be right for {100 * n_likes / n_ratings:.0f}% of all the ratings,
+and guessing "dislike" every time for {100 * (n_ratings - n_likes) / n_ratings:.0f}%. The recommender does better
+than either, but not by a wide margin: with only {n_people} people and about {n_ratings / n_people:.0f} ratings each,
+it often has few similar people to ask, as in the last two steps."""),
+         onEnter=at_fifty),
+    Step("yours", Markdown("""### Your turn
+Click a person to see the people most like them (yellow) and what they would be recommended (green), or click a
+film to see who liked it. The buttons hide ratings and predict them. The full explainer,
+[Recommendations](?app=explainers/networks/ch03-recommender/manifest.json), has the same network and buttons in a
+single panel."""),
+         Markdown(person_text),
+         Row(Button("Hide a rating and predict it", onClick=lambda *a: hide_and_mark()),
+             Button("Test 50", onClick=lambda *a: many())),
+         test_note, onEnter=at_yours),
+)
+
+graphevents.clickNode = click
+show()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

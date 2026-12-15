@@ -257,8 +257,8 @@ def top_text():
                   f"hold **{100 * p ** ((a - 2) / (a - 1)):.0f}%**.")
     lines.append("\n".join(rows))
     lines.append("The smaller α, the more **top-heavy**: in the whole 2006 Internet a few percent of the ASes hold "
-                 "half of the links, while in the power grid, with no heavy tail, the top 20% hold about 40%, not far from "
-                 "the 20% an even spread would give." + theory)
+                 "half of the links, while in the power grid, with no heavy tail, the top 20% hold about 40%: twice the 20% "
+                 "an even spread would give, but far from the Internet's few percent holding half." + theory)
     return "\n\n".join(lines)
 
 

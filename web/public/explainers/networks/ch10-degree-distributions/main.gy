@@ -325,8 +325,8 @@ def whole_text():
            "the power law with an exponential tail from the same k_min (the log-likelihood ratio per node; "
            "positive favours the power law). The **Internet** is a straight line over two decades, α ≈ 2.1, and "
            "the power law wins clearly. The **power grid** fits a power law from k = 3 only loosely, and the "
-           "exponential fits it better: a grid has no hubs. The **political blogs** are in between: a heavy tail, "
-           "but not clearly a power law.")
+           "exponential fits it better: a grid has no hubs. The **political blogs** have a heavy tail, "
+           "but the exponential edges out the power law (a ratio just below zero), so it isn't clearly a power law.")
     if sim["rows"]:
         out += ("\n\n**Simulate**: each dot fits α to a random sample of the Internet's nodes (their degrees in the "
                 "whole network). Small samples scatter widely around the full value (the dashed line); it takes "

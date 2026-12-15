@@ -1,0 +1,231 @@
+# Degree distributions, told as a scrolling story. Runs after ../ch10-degree-distributions/main.gy (the
+# manifest lists both), reusing its load(), base(), count_step(), log_bins(), best_fit(), the fits of the
+# whole networks and run_sim(), and replaces its tabs with a Story. Every number quoted is worked out
+# here, when the story loads, for the state the step shows.
+
+# node names become variables when a network loads (airports are ATL, DEN…; ASes AS3356…): lowercase names here
+air_choice, grid_choice, inet_choice = (next(c for c in DATA if c.startswith(p)) for p in ("US airports", "Power grid", "Internet"))
+inet_whole, grid_whole, blogs_whole = (next(w for w in WHOLE_NAMES if w.startswith(p))
+                                       for p in ("Internet", "US power grid", "Political blogs"))
+
+
+def measure(choice):
+    """Load a network and measure its degrees and its best power-law fit."""
+    load(choice)
+    ks = degs()
+    n = len(ks)
+    fit = fitPowerLaw(degree)
+    top = sorted(g.nodes, key=lambda v: -v.degree)
+    out = {"n": n, "m": len(g.edges), "mean": sum(ks) / n, "top": max(ks), "ks": ks, "fit": fit,
+           "lr": versus_exponential(ks, fit), "hubs": [(short(v), v.degree) for v in top[:3]]}
+    if choice == inet_choice:                      # only the AS sample has each node's degree in the whole Internet
+        out["full"] = [(v.name, v.degree, v.fulldegree) for v in top[:3]]
+    return out
+
+
+air = measure(air_choice)
+grid = measure(grid_choice)
+inet = measure(inet_choice)
+
+air_ks = air["ks"]
+air_below = sum(1 for k in air_ks if k <= air["mean"])
+air_ones = sum(1 for k in air_ks if k == 1)
+tail_ks = range(20, air["top"] + 1)
+tail_zero = sum(1 for k in tail_ks if air_ks.count(k) == 0)
+tail_one = sum(1 for k in tail_ks if air_ks.count(k) == 1)
+air_ten = sum(1 for k in air_ks if k >= 10)
+air_hundred = sum(1 for k in air_ks if k >= 100)
+
+sim.update(rows=[], k=0, plan=[(s, s * 10 + j) for s in (100, 300, 1000, 3000, 10000) for j in range(4)])
+while sim_step():
+    pass
+sample_rows = list(sim["rows"])
+sim.update(rows=[], k=0, plan=[])
+
+
+def sample_range(size):
+    vals = [x for s, x in sample_rows if s == size]
+    return min(vals), max(vals)
+
+
+small_lo, small_hi = sample_range(100)
+big_lo, big_hi = sample_range(10000)
+
+load(air_choice)
+air_bins = log_bins()
+wide_bins = sum(1 for k in air_ks if k >= 32)
+
+
+# ---- the steps' states ---------------------------------------------------------------------------
+def show_view(v):
+    count.update(order=[], i=0, hist={})          # a count left half-done would hold the chart
+    cur["view"] = v
+    base()
+
+
+def counting():
+    show_view(VIEWS[0])
+
+    def step():
+        left = count_step()
+        if not left:
+            base()                                 # clear the last batch's rings and flowing edges
+            return False
+        return left
+    everyPaced(step, slow=0.5, fast=0.12, ramp=2, name="story")
+
+
+def whole_curves():
+    whole.name = inet_whole
+    base()
+
+
+def at(choice, m, then):
+    def enter():
+        global mode
+        stopTimers("story")
+        stop_all()
+        if cur["choice"] != choice:
+            load(choice)
+        mode = m
+        sim.update(rows=[], k=0, plan=[])
+        then()
+    return enter
+
+
+net_menu = Dropdown(list(DATA), label="Network", onChange=load)
+view_menu = Dropdown(VIEWS, label="View", onChange=pick_view)
+
+
+def yours():
+    show_view(VIEWS[0])
+    net_menu.value, view_menu.value = air_choice, VIEWS[0]
+
+
+def status():
+    name = cur["choice"].split(" (")[0]
+    if mode == "Histograms":
+        n = len(count["order"])
+        view = f"counted {count['i']} of {n}" if count["hist"] and count["i"] < n else cur["view"].lower()
+    elif mode == "Fit a power law":
+        r = fit_state["result"]
+        view = f"fit from k ≥ {r['kmin']}" if r else "fit"
+    else:
+        view = f"samples fitted: {len(sim['rows'])} of 20" if sim["plan"] else "whole networks"
+    return f"{name} · {len(g.nodes)} nodes · {view}"
+
+
+def pc(x, of):
+    return f"{100 * x / of:.0f}%"
+
+
+def better(lr):
+    v = verdict(lr)
+    return {"power law": "the power law fits better", "exponential": "an exponential tail fits better",
+            "can't tell": "the two fit about as well"}[v]
+
+
+af, gf, nf = air["fit"], grid["fit"], inet["fit"]
+wi, wg, wb = FITS[inet_whole], FITS[grid_whole], FITS[blogs_whole]
+hub_names = ", ".join(f"{h} ({k})" for h, k in air["hubs"])
+top_as = inet["full"][0]
+
+story = Story(
+    Step("count", Markdown(f"""### Counting degrees
+Here are {air["n"]} US airports, joined by {air["m"]:,} routes, with each airport sized and coloured by
+its degree, the number of routes it has. To see how degrees are spread out, count them: each airport
+adds one to the bar for its degree, and the routes being counted light up. The result is the degree
+distribution p(k), the share of airports with degree k.
+
+It is strongly right-skewed. The mean degree is {air["mean"]:.1f}, but {pc(air_below, air["n"])} of
+airports are at or below it, and the tallest bar is at k = 1: {air_ones} airports have a single route.
+A few hubs have very many: {hub_names}. On these linear axes the hubs are a long, thin tail that is
+almost invisible."""), Chart(hist_chart), onEnter=at(air_choice, "Histograms", counting)),
+    Step("loglog", Markdown(f"""### Logarithmic axes
+Plotting the same counts on logarithmic axes spreads the tail out. If the distribution followed a power
+law, p(k) ∝ k^(−α), it would be a straight line on these axes, with slope −α.
+
+But the tail is noisy. Of the {len(tail_ks)} degrees from 20 to {air["top"]}, {tail_zero} have no airport
+at all and {tail_one} have exactly one, so the points out there jump between one airport and none. The
+zeros can't be shown on a logarithmic axis at all, and a line drawn through what is left would be
+little more than a guess."""), Chart(hist_chart), onEnter=at(air_choice, "Histograms", lambda: show_view(VIEWS[1]))),
+    Step("bins", Markdown(f"""### Logarithmic bins
+One cure is to make the bins wider as k grows: 1, then 2–3, 4–7, 8–15 and so on, each twice as wide as
+the last, and to divide each count by its bin's width. The airports need {len(air_bins)} such bins. The
+wide bins in the tail each collect several airports ({wide_bins} have 32 routes or more), so their
+averages are steadier than the single counts were.
+
+The price is that the bins are an arbitrary choice, and each wide bin throws away the detail of which
+degrees inside it were filled."""), Chart(hist_chart), onEnter=at(air_choice, "Histograms", lambda: show_view(VIEWS[2]))),
+    Step("cumulative", Markdown(f"""### The cumulative distribution
+A better cure needs no bins at all. Plot P(K ≥ k), the share of airports with degree k or more. Every
+airport contributes to every point to its left, so there are no empty bins and no noise from them:
+{pc(air_ten, air["n"])} of the airports have 10 routes or more, and only {air_hundred} have 100 or more.
+
+If p(k) is a power law with exponent α, the cumulative distribution is also a straight line on log–log
+axes, with slope −(α − 1). This is the plot to read a tail from."""), Chart(hist_chart),
+         onEnter=at(air_choice, "Histograms", lambda: show_view(VIEWS[3]))),
+    Step("fit", Markdown(f"""### Fitting α
+Even on the cumulative plot, α should not be found by drawing a line by eye. The usual estimate is by
+maximum likelihood, α = 1 + N / Σ ln(kᵢ / (k_min − ½)), over the N nodes with degree at least k_min,
+where the power law is taken to start. Choosing k_min to make the fitted curve as close to the data as
+possible gives k_min = {af["kmin"]} for the airports. The {af["n"]} airports in the tail have red rings.
+
+The fit gives α = {af["alpha"]:.2f} ± {af["sigma"]:.2f}, and the largest gap between the data and the
+fitted curve (the KS distance) is {af["ks"]:.3f}. A close fit is not proof, because another curve may
+fit as well. Compared with an exponential tail from the same k_min, {better(air["lr"])} here."""),
+         Chart(fit_chart), onEnter=at(air_choice, "Fit a power law", best_fit)),
+    Step("grid", Markdown(f"""### A network without hubs
+The same fit can be made to any network, power law or not. This is a region of a power grid,
+{grid["n"]} stations with a mean degree of {grid["mean"]:.2f}, and the best-connected station has only
+{grid["top"]} lines. The fit chooses k_min = {gf["kmin"]} and gives α = {gf["alpha"]:.2f} ±
+{gf["sigma"]:.2f}, a respectable-looking answer.
+
+But {better(grid["lr"])}. Power grids have no hubs, and the cumulative plot bends down rather than
+running straight, which is what an exponential tail looks like. A fitted α on its own says nothing about
+whether the distribution is a power law."""), Chart(fit_chart), onEnter=at(grid_choice, "Fit a power law", best_fit)),
+    Step("sample", Markdown(f"""### Too few nodes
+This is a sample of {inet["n"]} autonomous systems of the Internet, found by following links outwards
+from one of them. The fit chooses k_min = {nf["kmin"]}, which leaves only {nf["n"]} nodes in the tail,
+and gives α = {nf["alpha"]:.2f} ± {nf["sigma"]:.2f}. With so few nodes the error is large, and
+{better(inet["lr"])}.
+
+The sample has also lost most of the tail. Following links outwards collects mid-sized systems and cuts
+off most of each hub's links: the best-connected system here, {top_as[0]}, has {top_as[1]} links in the
+sample and {top_as[2]:,} in the whole Internet. Small networks, and samples of big ones, can't show a
+power law convincingly."""), Chart(fit_chart), onEnter=at(inet_choice, "Fit a power law", best_fit)),
+    Step("whole", Markdown(f"""### Whole networks
+With whole networks the picture is clearer. They are too big to draw here, but their degrees can still
+be fitted. The chart shows their cumulative distributions, with the fitted power law for the
+Internet drawn along its curve.
+
+| network | nodes | k_min | α | KS | better tail |
+|---|---|---|---|---|---|
+| Internet | {len(WHOLE[inet_whole]):,} | {wi["kmin"]} | {wi["alpha"]:.2f} ± {wi["sigma"]:.2f} | {wi["ks"]:.3f} | {verdict(LR[inet_whole])} |
+| US power grid | {len(WHOLE[grid_whole]):,} | {wg["kmin"]} | {wg["alpha"]:.2f} ± {wg["sigma"]:.2f} | {wg["ks"]:.3f} | {verdict(LR[grid_whole])} |
+| Political blogs | {len(WHOLE[blogs_whole]):,} | {wb["kmin"]} | {wb["alpha"]:.2f} ± {wb["sigma"]:.2f} | {wb["ks"]:.3f} | {verdict(LR[blogs_whole])} |
+
+The whole Internet is a straight line over two decades, with α = {wi["alpha"]:.2f}, and the power law
+wins clearly. The whole power grid, like its region, is better fitted by an exponential. The political
+blogs have a heavy tail, but it is not clearly a power law: their fit is the loosest of the three, and
+{better(LR[blogs_whole])}."""), Chart(whole_chart), onEnter=at(inet_choice, "Whole networks", whole_curves)),
+    Step("samples", Markdown(f"""### How many nodes a fit needs
+How much data does a fit need? Here α is fitted to random samples of the Internet's nodes, using each
+node's degree in the whole network, four samples of each size from 100 to 10,000 nodes. The dashed
+line is the value from all {len(WHOLE[inet_whole]):,} nodes, {wi["alpha"]:.2f}.
+
+The four samples of 100 nodes give α from {small_lo:.2f} to {small_hi:.2f}, and the four of 10,000 from
+{big_lo:.2f} to {big_hi:.2f}. Small samples scatter widely around the full value, and it takes
+thousands of nodes to pin α down to about ±0.1."""), Chart(whole_chart), onEnter=at(inet_choice, "Whole networks", run_sim)),
+    Step("yours", Markdown("""### Your turn
+Choose a network and a view, or count the degrees again node by node. The full explainer,
+[Degree distributions and power laws](?app=explainers/networks/ch10-degree-distributions/manifest.json),
+also lets you choose k_min for the fit yourself and compare the whole networks one by one."""),
+         net_menu, Row(view_menu, Button("Count, node by node", onClick=lambda: run_count())),
+         Markdown(hist_text), Chart(hist_chart), onEnter=at(air_choice, "Histograms", yours)),
+)
+
+mode = "Histograms"
+show_view(VIEWS[0])                     # the first step's state: no onEnter runs as the story opens
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})
