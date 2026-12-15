@@ -114,6 +114,44 @@ label, in the label's own font and size.
 - The box follows the node if the view pans or zooms while it is open.
 - Hidden labels aren't editable on the canvas (use the panel).
 
+## Select similar
+
+Find the items that look like (or share a value with) the one you have, as in
+Illustrator's Select → Same. It writes the Gython query, so the result is `sel`
+and the console shows how it was found.
+
+- **From a field.** Beside each field in Properties (next to the eyedropper), a
+  "select the same" button: `select(color == bob.color)`. Numbers get a
+  tolerance menu (exactly, ±10%, ±25%): `select((degree >= lo) & (degree <= hi))`.
+- **From several fields.** Tick fields in Properties (the same ticks the Brush
+  uses, shown in this mode) and "Select similar": the fields joined with `&`,
+  `select((color == bob.color) & (style == bob.style))`.
+- **Right-click → Select same →** colour, shape, size, label colour, and each user
+  field (dept, …), for the clicked item; Shift adds to the selection (`|`).
+- Nodes give nodes and edges give edges. With several items selected, "same as
+  any of them" (`color in (a.color, b.color)`).
+- Undo isn't needed (selecting isn't recorded), but Esc restores the previous
+  selection once.
+
+## Shapes (hulls) in the editor
+
+Shapes made by `createConvexHull`, `encircle` or the Cluster tool get the same
+treatment as nodes and edges while Edit is on.
+
+- **Select.** Click a shape's body or its label to select it (today a click on a
+  shape selects its nodes; in Edit mode that becomes double-click). Selected shapes
+  get the selection outline; Shift-click adds.
+- **Properties** shows the shape's look, the `_HULL_LOOK` fields: colour, shape
+  (hull, ellipse, box, blob, bubble), padding, outline colour and width, visible,
+  and its label (text, shown, colour, size, position, background, halo), with the
+  same mixed values, lists, eyedroppers and live colour as for nodes.
+  A change is `h.color = …` on the shape (`hull(3)` in the command).
+- **Brush** paints shapes too: colour and outline go on a shape you click.
+- **Delete** removes the selected shapes (`removeConvexHull`); Duplicate does not
+  apply. A live shape (made from a query) keeps its query; only its look changes.
+- Needs a "hulls" query for the panel (`panel_data("hulls", ids)`) and hull ids in
+  the selection message, kept apart like the edges.
+
 ## Edge selection
 
 Selection today holds nodes only (`renderer.selection`). It needs edges too:
@@ -128,7 +166,12 @@ Done: 1 (with Brush, Note and Cluster moved into the bar, the edge-kind flyout, 
 commands, quick tooltips) and 2 (selected edges: a band in the selection colour; `sel`
 holds them after the nodes; the box and lasso take edges with both ends inside; a drag from
 an edge does nothing, since moving an edge's ends has no clear meaning for the rest of the
-graph) and 3 (the Properties panel, `web/src/props.ts`; not yet: renaming a node from it).
+graph) and 3 (the Properties panel, `web/src/props.ts`; not yet: renaming a node from it),
+4 (per-field samplers; the Brush section and its eyedropper; `setStyle(items, **fields)` —
+not `brush`, which Altair code uses as a variable; new items take the last edited look via
+`styleLike`; skipped: hover preview of a sampler's source, "From selection") and 5
+(`duplicate(items, dx, dy)`, Ctrl/Cmd+D, a panel button and the right-click menu), 6 (the
+label box sits where the label is drawn) and 7 (the Editing section of the gestures guide).
 
 
 1. Edit button, Select / Add node / Add edge / Delete, keys, Delete-selection.
@@ -141,6 +184,8 @@ graph) and 3 (the Properties panel, `web/src/props.ts`; not yet: renaming a node
 6. Label editing on the canvas.
 7. Tests (add, connect, multi-edit, sample, duplicate, rename, undo, delete)
    and entries in the Mouse and gestures guide.
+8. Select similar (below).
+9. Shapes (hulls) in the editor (below).
 
 Not planned: named brush presets, copy and paste between sessions, and
 grouping.

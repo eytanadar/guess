@@ -29,6 +29,9 @@ const ICONS: Record<string, string> = {
   // a two-headed arrow, with a plus
   addbidirected: `<path d="M6.5 17.5 12.5 11.5"/><path class="f" d="m3.5 20.5 1.1-5.3 4.2 4.2z"/><path class="f" d="m15.5 8.5-1.1 5.3-4.2-4.2z"/><path d="M19 14v6M16 17h6"/>`,
   // a node struck out
+  // curved arrows: back and forward
+  undo: `<path d="M9 14 4 9l5-5"/><path class="f" d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
+  redo: `<path d="m15 14 5-5-5-5"/><path class="f" d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,
   // three sliders: the Properties panel
   props: `<path class="faint" d="M4 6h16M4 12h16M4 18h16"/><circle class="f" cx="9" cy="6" r="2.2"/><circle class="f" cx="15" cy="12" r="2.2"/><circle class="f" cx="7" cy="18" r="2.2"/>`,
   erase: `<circle class="f faint" cx="12" cy="12" r="7"/><path d="m5 5 14 14M19 5 5 19"/>`,

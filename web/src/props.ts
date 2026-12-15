@@ -24,6 +24,8 @@ export interface PropsHost {
   brushChanged(): void;
   /** the next node or edge clicked loads the Brush */
   sampleBrush(): void;
+  /** copy the selected nodes and the edges among them */
+  duplicate(): void;
 }
 
 /** the Brush: per field, whether it is applied and its value as typed */
@@ -120,7 +122,15 @@ export class PropsPanel {
     const title = nodes.length === 1 && !edges.length ? nd!.rows[0][1] : edges.length === 1 && !nodes.length ? ed!.rows[0][1] : null;
     const form = el("div", "pp-form");
     for (const f of fields) form.append(...this.row(f, nodes, edges));
-    this.root.replaceChildren(...brush, el("h3", "", `Properties · ${head}`), ...(title !== null ? [el("p", "pp-title", String(title))] : []), form);
+    const actions: HTMLElement[] = [];
+    if (nodes.length) {
+      const dup = el("button", "pp-dup", "Duplicate");
+      dup.type = "button";
+      dup.title = "Copy the selected nodes and the edges among them, a little down and right (Ctrl/Cmd+D)";
+      dup.onclick = () => this.host.duplicate();
+      actions.push(dup);
+    }
+    this.root.replaceChildren(...brush, el("h3", "", `Properties · ${head}`), ...(title !== null ? [el("p", "pp-title", String(title))] : []), form, ...actions);
     if (focused) this.root.querySelector<HTMLElement>(`[data-field="${focused}"]`)?.focus();
   }
 

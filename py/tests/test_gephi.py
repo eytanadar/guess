@@ -141,10 +141,10 @@ def test_shortest_path_heat_map_paint(s):
     assert s.run("paint(bob, green, 1)") and ev(s, "jane.color") == "green"
 
 
-def test_brush_and_style_like(s):
-    # brush sets what each item has: size on nodes, width on edges, style only on nodes
+def test_set_style_and_style_like(s):
+    # setStyle sets what each item has: size on nodes, width on edges, style only on nodes
     assert s.run("e0 = g.edges[0]; e1 = g.edges[1]")
-    assert s.run("brush((bob, e0), color=red, size=30, style='diamond', width=4)")
+    assert s.run("setStyle((bob, e0), color=red, size=30, style='diamond', width=4)")
     assert ev(s, "(bob.color, bob.width, bob.height, bob.style)") == ("red", 30.0, 30.0, "diamond")
     assert ev(s, "(e0.color, e0.width)") == ("red", 4.0)
     # styleLike copies the look, not the name or label
@@ -357,3 +357,15 @@ def test_api_reference_is_up_to_date(tmp_path, monkeypatch):
     mod.main()
     assert (tmp_path / "API.md").read_text() == (root / "docs" / "API.md").read_text(), \
         "docs/API.md is stale: cd py && .venv/bin/python tools/gen_api_docs.py"
+
+
+def test_duplicate_copies_nodes_and_the_edges_among_them(s):
+    assert s.run("bob.label = 'Bob B'; bob.color = red; jane.color = blue; e = g.edges[0]")
+    a, b = ev(s, "(e.node1.name, e.node2.name)")
+    assert s.run(f"cs = duplicate(({a}, {b}, bob), dx=5, dy=7)")
+    assert ev(s, "len(cs)") == len({a, b, "bob"})          # bob may be an end of e: copied once
+    assert ev(s, f"{a}_2.x - {a}.x") == 5 and ev(s, f"{a}_2.y - {a}.y") == 7
+    assert ev(s, f"len([x for x in g.edges if {{x.node1, x.node2}} == {{{a}_2, {b}_2}}])") == 1   # their edge came too
+    assert ev(s, "bob_2.label") == "Bob B" and ev(s, "bob_2.color") == "red"
+    assert s.run("duplicate(bob)") and ev(s, "g.getNodeByName('bob_3').name") == "bob_3"
+    assert s.run("undo()") and ev(s, "g.getNodeByName('bob_3')") is None

@@ -1675,10 +1675,9 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await page.waitForTimeout(700);
   await page.locator("#edit-mode").click();
   await page.locator('button[data-tool="paint"]').click();
-  await page.locator("#paint-color").evaluate((el: HTMLInputElement) => {
-    el.value = "#0000ff";
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await page.locator("#pb-color").fill("#0000ff");      // the Brush's colour, in the Properties panel
+  await page.locator("#pb-color").press("Enter");
+  await page.waitForTimeout(800);                         // the panel narrows the canvas; let the view settle
   const box = (await page.locator("#graph canvas").boundingBox())!;
   const at = (fx: number, fy: number) => [box.x + box.width * fx, box.y + box.height * fy] as const;
   // a box over the left half
@@ -1689,7 +1688,7 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await page.mouse.move(...at(0.5, 0.995), { steps: 4 });
   await page.mouse.up();
   await page.keyboard.up("Shift");
-  await expect(page.locator(".cell").last()).toContainText("brush(sel, color=");
+  await expect(page.locator(".cell").last()).toContainText("setStyle(sel, color=");
   expect(await lastError(page)).toBeNull();
   // in Edit mode the box also takes the edges inside: count the nodes it caught
   await run(page, "print(len([x for x in sel if type(x).__name__ == 'Node']), len([n for n in g.nodes if n.color == blue]), len(sel) < len(g.nodes) + len(g.edges))");

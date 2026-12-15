@@ -1200,4 +1200,11 @@ input[aria-label="Other code font"][hidden] { display: none; }
 .pp-note { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
 .sidebar-body button.pp-load { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; }
 #graph[data-sampling] canvas { cursor: copy !important; }
+.sidebar-body button.pp-dup { margin-top: 10px; }
+/* editing a label on the canvas (Edit mode: double-click it, or F2) */
+.canvas-label {
+  position: absolute; z-index: 20; transform: translate(-50%, -50%); min-width: 80px; max-width: 320px; field-sizing: content;
+  padding: 3px 6px; font: 13px system-ui, sans-serif; text-align: center;
+  background: var(--surface); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
 

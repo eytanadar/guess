@@ -825,8 +825,8 @@ def install(session):
         return field in (g.node_schema if isinstance(x, Node) else g.edge_schema)
 
     @cmd
-    def brush(items, **fields):
-        """brush(items, color=red, size=20, style="diamond", width=3, ...) sets the
+    def setStyle(items, **fields):
+        """setStyle(items, color=red, size=20, style="diamond", width=3, ...) sets the
         fields on every node and edge in items that has them: size sets a node's
         width and height, width an edge's width (a node's width is its size), and
         an edge skips node-only fields such as style. The Edit bar's Brush runs it."""

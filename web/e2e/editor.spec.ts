@@ -158,7 +158,11 @@ test("in Edit mode edges can be selected, by click, Shift-click and box, and del
   await blur(page);
   await page.keyboard.press("Delete");
   await expect.poll(() => counts(page)).toEqual([3, 0]);
-  await menu(page, "Edit", "Undo");
+  await page.locator("#tb-undo").click();             // the toolbar's undo
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+  await page.locator("#tb-redo").click();
+  await expect.poll(() => counts(page)).toEqual([3, 0]);
+  await page.locator("#tb-undo").click();
   await expect.poll(() => counts(page)).toEqual([3, 2]);
 
   // a box round a and b takes them and the edge between them
@@ -338,10 +342,65 @@ test("lists for shapes and label positions; the sampler; the Brush; new items lo
   await page.waitForTimeout(800);
   await clickNode(page, "c");
   await expect(hidden).toHaveCount(++edits);
-  await expect(page.locator(".cell.hidden-move").last()).toContainText("brush(c, color=green, size=33, width=5)");
+  await expect(page.locator(".cell.hidden-move").last()).toContainText("setStyle(c, color=green, size=33, width=5)");
   const [x1, y1] = await nodePoint(page, "b"), [x2, y2] = await nodePoint(page, "c");
   await page.mouse.click((x1 + x2) / 2, (y1 + y2) / 2);
   await expect(hidden).toHaveCount(++edits);
   expect(await out("print(c.color, c.width, c.height, (b - c).color, (b - c).width)")).toBe("green 33.0 33.0 green 5.0");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("Ctrl/Cmd+D duplicates the selected nodes and the edges among them, as one undo step", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0, color=red); addNode('b', x=300, y=0); addNode('c', x=300, y=220)\naddEdge(a, b); addEdge(b, c); center()");
+  await page.waitForTimeout(800);
+  await page.locator("#edit-mode").click();
+  await page.waitForTimeout(800);   // the console collapses and the view settles
+  await clickNode(page, "a");
+  await page.keyboard.down("Shift");
+  await clickNode(page, "b");
+  await page.keyboard.up("Shift");
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(() => counts(page)).toEqual([5, 3]);       // a_2, b_2 and the edge between them
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.selection].length)).toBe(2);
+  await run(page, "print(a_2.color, a_2.x > a.x, a_2.y > a.y, sel)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("True True");
+  await page.locator("#tb-undo").click();
+  await page.locator("#tb-undo").click();                      // the print, then the duplicate
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("in Edit mode a visible label is edited on the canvas: double-click or F2, Enter sets it, Esc cancels", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0, label='Alpha', labelvisible=true); addNode('b', x=300, y=0, labelvisible=false)\naddEdge(a, b); center()");
+  await page.locator("#edit-mode").click();
+  await page.waitForTimeout(800);
+  const box = page.locator(".canvas-label"), hidden = page.locator(".cell.hidden-move");
+  const edits = await hidden.count();
+  const [ax, ay] = await nodePoint(page, "a");
+  await page.mouse.dblclick(ax, ay);
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("Alpha");
+  await box.fill("Ant");
+  await box.press("Enter");
+  await expect(box).toHaveCount(0);
+  await expect(hidden).toHaveCount(edits + 1);
+  await expect(hidden.last()).toContainText('a.label = "Ant"');
+
+  // F2 with it selected; Esc changes nothing
+  await clickNode(page, "a");
+  await page.keyboard.press("F2");
+  await expect(box).toHaveValue("Ant");
+  await box.fill("Nope");
+  await box.press("Escape");
+  await expect(box).toHaveCount(0);
+  // a hidden label isn't edited on the canvas
+  await clickNode(page, "b");
+  await page.keyboard.press("F2");
+  await expect(box).toHaveCount(0);
+  await expect(page.locator("#status")).toContainText("isn't showing");
+  await run(page, "print(a.label, a.name)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("Ant a");
   expect(await lastError(page)).toBeNull();
 });

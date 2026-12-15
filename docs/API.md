@@ -9,9 +9,9 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (339)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (340)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
-- [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (21)
+- [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
 - [More measures: Katz, prestige, bridging, cliques, MDS, k-brace; field tools and generators](#more-measures-katz-prestige-bridging-cliques-mds-k-brace;-field-tools-and-generators) (13)
 - [More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities](#more-clustering-chinese-whispers-mcl-dbscan-mcode-overlapping-communities) (10)
@@ -1019,6 +1019,14 @@ unmatched by a maximum matching of the edges' heads to their tails.
 Edges should be directed (an undirected edge counts both ways). Marks
 them in the field driver (name= another), prints their share n_D and
 returns them.
+
+### `duplicate(items, dx=20, dy=20)`
+
+duplicate(items, dx=20, dy=20) copies the nodes in items, every field,
+dx and dy to the right and down, with the edges among them; it returns the
+copies. A copy of bob is bob_2 (or bob_3, ...); a label that was the name
+becomes the new name, one set by hand is kept. Edges to nodes outside items
+are not copied. Edit mode's Ctrl/Cmd+D runs it on the selection.
 
 ### `edgeBetween(a, b)`
 
@@ -4084,6 +4092,13 @@ makeGrowingNetwork's removed edges have) disappear again from that
 step on. Returns the nodes and edges that arrive at exactly this step
 (to highlight them).
 
+### `setStyle(items, **fields)`
+
+setStyle(items, color=red, size=20, style="diamond", width=3, ...) sets the
+fields on every node and edge in items that has them: size sets a node's
+width and height, width an edge's width (a node's width is its size), and
+an edge skips node-only fields such as style. The Edit bar's Brush runs it.
+
 ### `shortestPath(source, target, weight=None)`
 
 shortestPath(source, target): the nodes and edges of a shortest path
@@ -4103,6 +4118,14 @@ keeps the edges among them; a set with edges keeps just those edges
 and their endpoints, plus any nodes listed (showOnly(shortestPath(a, b))
 shows the path and nothing else). induced=true keeps every edge among
 the shown nodes instead. Undo with showAll(). As subgraph does.
+
+### `styleLike(items, source)`
+
+styleLike(items, source) gives the nodes (or edges) in items the look of
+source, a node (or an edge): colour, outline, shape, size and label style
+(an edge's colour, width, line, arrowhead and label style). Names, labels
+and other fields stay. New nodes and edges drawn in Edit mode take the look
+of the last one edited.
 
 ## Clustering and generators
 

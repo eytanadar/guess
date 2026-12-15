@@ -4412,7 +4412,8 @@ pressed tool is drawn in the accent colour.
 - **Path** (a route through nodes): click two nodes to colour a shortest path between them.
 - **Heat** (rings of nodes): click a node for a heat map of the distance from it: red near
   it, through violet, to blue for the farthest (grey: unreachable).
-- **Brush** (under **Edit**): click nodes to paint them with the colour next to the tools.
+- **Brush** (under **Edit**): click nodes or edges to paint them with the Brush's fields
+  (colour, size, shape, width, label style), ticked in the Properties panel's Brush section.
   Shift-click paints the neighbours too.
 - **Lens** (a circle with labels beside it; or press **L**, which switches between Select and Lens): an
   excentric labelling lens. A circle follows the pointer, and

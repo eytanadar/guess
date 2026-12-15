@@ -184,6 +184,8 @@ const renderer = new Renderer($("#graph"), {
   },
   // double-clicking a collapsed group expands it
   dblclick: (hit) => {
+    // Edit mode: a visible label is edited where it is
+    if (hit && editBtn.getAttribute("aria-pressed") === "true" && editLabel(hit.kind, hit.id)) return true;
     if (hit?.kind !== "n" || !renderer.nodes.get(hit.id)?.m) return false;
     void term.submit(`expand(${nodeExpr(hit.id)})`, QUIET);
     return true;
@@ -220,7 +222,6 @@ function hoodStep(d: number) {
 }
 let hoodWheelAt = 0;
 let pathStart: number | null = null;
-const paintColor = $<HTMLInputElement>("#paint-color");
 const PY_KEYWORDS = new Set(["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"]);
 
 /** Gython that refers to a node: its name when that is a plain identifier. */
@@ -407,6 +408,19 @@ document.addEventListener("keydown", (ev) => {
     void term.submit("select(g.nodes)", EDIT);
     return;
   }
+  if ((k === "f2" || k === "enter") && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+    const one: [ "n" | "e", number][] = [...[...renderer.selection].map((i) => ["n", i] as ["n", number]), ...[...renderer.edgeSelection].map((i) => ["e", i] as ["e", number])];
+    if (one.length === 1) {
+      ev.preventDefault();
+      if (!editLabel(...one[0])) status.textContent = "Its label isn't showing: edit it in Properties (P)";
+    }
+    return;
+  }
+  if ((ev.metaKey || ev.ctrlKey) && k === "d") {
+    ev.preventDefault();
+    void duplicateSelection();
+    return;
+  }
   if (ev.metaKey || ev.ctrlKey) return;
   if (k === "e" && ev.shiftKey) {   // Shift+E: the next kind of edge
     ev.preventDefault();
@@ -568,7 +582,7 @@ function onGraphClick(hit: Hit, shift: boolean) {
   }
   if (tool !== "select") {
     if (hit?.kind !== "n") return;
-    const c = colorExpr(paintColor.value);
+    const c = "orange";   // a path in a colour that reads on dark and light backgrounds alike
     if (tool === "path") {
       if (pathStart === null || pathStart === hit.id) {
         pathStart = hit.id;
@@ -1227,6 +1241,10 @@ function handle(m: FromWorker) {
       break;
     case "patch":
       renderer.applyPatch(m.nodes, m.edges, m.removedNodes, m.removedEdges, m.morph, m.pos, m.ncols, m.ecols);
+      if (pendingSelect) {
+        showSelected(pendingSelect);
+        pendingSelect = null;
+      }
       // deleted elements are struck through in the output (and restored by undo)
       if (m.removedNodes.length || m.removedEdges.length || (anyGone && (m.nodes.length || m.edges.length))) markGone();
       break;
@@ -1389,9 +1407,9 @@ function handle(m: FromWorker) {
       term.markUndone(m.cell, m.undone);
       break;
     case "select":
-      renderer.setSelection(m.nodes);
-      dataTable.setSelection(m.nodes, edgesAmong(m.nodes));
-      status.textContent = m.nodes.length ? `${m.nodes.length} selected` : "";
+      // select(addNode(...)): the new nodes come in the patch after this, so wait for it
+      if (m.nodes.some((id) => !renderer.nodes.has(id))) pendingSelect = m.nodes;
+      else showSelected(m.nodes);
       break;
     case "done":
     case "reply": {
@@ -1706,6 +1724,10 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
       const v = await ask({ title: "Edge width", label: "Width", value: "3", type: "number" });
       if (v && !isNaN(Number(v))) await runOn((t) => `${t}.width = ${Number(v)}`)();
     });
+  }
+  if (nodes) {
+    const ids = items.filter((i) => i[0] === "n").map((i) => i[1]);
+    act("Duplicate", () => void duplicateSelection(ids));
   }
   act("Hide", runOn((t) => `${t}.visible = false`));
   act("Delete", async () => {
@@ -2570,6 +2592,8 @@ document.addEventListener("keydown", (ev) => {
   void deleteSelection();
 });
 $("#undo").addEventListener("click", () => term.submit("undo()", QUIET));
+$("#tb-undo").addEventListener("click", () => term.submit("undo()", QUIET));
+$("#tb-redo").addEventListener("click", () => term.submit("redo()", QUIET));
 $("#redo").addEventListener("click", () => term.submit("redo()", QUIET));
 // Cmd/Ctrl+Z (and Shift+Cmd/Ctrl+Z or Ctrl+Y) undo commands when the code cell isn't focused
 document.addEventListener("keydown", (ev) => {
@@ -3191,6 +3215,76 @@ function fieldLit(field: string, value: string, type: string): string {
   return pyLit(value);
 }
 
+/** A text box over a node's or edge's label (Edit mode): Enter or clicking away sets it, Esc cancels.
+ *  False when the label isn't showing (then it is edited in Properties). */
+function editLabel(kind: "n" | "e", id: number): boolean {
+  const rec = kind === "n" ? renderer.nodes.get(id) : renderer.edges.get(id);
+  if (!rec?.lv || !rec.v) return false;
+  document.querySelector(".canvas-label")?.remove();
+  const box = document.createElement("input");
+  box.className = "canvas-label";
+  box.value = rec.l;
+  box.setAttribute("aria-label", `Label of ${kind === "n" ? nodeExpr(id) : "the edge"}`);
+  const graph = $("#graph"), canvas = graph.querySelector("canvas")!;
+  // centred on the node, or the edge's middle; it follows the view while open
+  const place = () => {
+    if (!box.isConnected) return;
+    let wx: number, wy: number, side = "inside";
+    if (kind === "n") {
+      const n = renderer.nodes.get(id);
+      if (!n) return box.remove();
+      [wx, wy] = [n.x + n.w / 2, n.y + n.h / 2];
+      // where the label is drawn: beside the node (right by default), or on it
+      side = n.lp ?? "right";
+      if (side === "right") wx = n.x + n.w;
+      else if (side === "left") wx = n.x;
+      else if (side === "above") wy = n.y;
+      else if (side === "below") wy = n.y + n.h;
+    } else {
+      const e = renderer.edges.get(id), a = e && renderer.nodes.get(e.s), b = e && renderer.nodes.get(e.t);
+      if (!a || !b) return box.remove();
+      [wx, wy] = [(a.x + a.w / 2 + b.x + b.w / 2) / 2, (a.y + a.h / 2 + b.y + b.h / 2) / 2];
+    }
+    const { sx, sy } = renderer.toScreen(wx, wy), c = canvas.getBoundingClientRect(), gr = graph.getBoundingClientRect();
+    box.style.left = `${c.left - gr.left + sx}px`;
+    box.style.top = `${c.top - gr.top + sy}px`;
+    box.style.transform = { right: "translate(6px, -50%)", left: "translate(calc(-100% - 6px), -50%)",
+      above: "translate(-50%, calc(-100% - 4px))", below: "translate(-50%, 4px)" }[side] ?? "translate(-50%, -50%)";
+    requestAnimationFrame(place);
+  };
+  let done = false;
+  const finish = (commit: boolean) => {
+    if (done) return;
+    done = true;
+    box.remove();
+    if (!commit || box.value === rec.l) return;
+    noteEdited(kind === "n" ? [id] : [], kind === "e" ? [id] : []);
+    void term.submit(`${kind === "n" ? nodeExpr(id) : edgeExpr(id)}.label = ${pyLit(box.value)}`, EDIT);
+  };
+  box.addEventListener("keydown", (ev) => {
+    ev.stopPropagation();                      // typing isn't a tool shortcut
+    if (ev.key === "Enter") finish(true);
+    else if (ev.key === "Escape") finish(false);
+  });
+  box.addEventListener("blur", () => finish(true));
+  graph.append(box);
+  place();
+  box.focus();
+  box.select();
+  return true;
+}
+
+/** Copy the selected nodes (and the edges among them) 20 screen pixels down and right; the copies become the selection. */
+async function duplicateSelection(nodes = [...renderer.selection]) {
+  if (!nodes.length) {
+    status.textContent = "Duplicate: select nodes first";
+    return;
+  }
+  const d = fmtNum(20 / renderer.getView()[2], false);
+  noteEdited(nodes, []);
+  await term.submit(`select(duplicate(${spellItems(nodes.map((i) => ["n", i] as Item))}, dx=${d}, dy=${d}))`, EDIT);
+}
+
 // new nodes and edges drawn in Edit mode take the look of the last one edited
 let lookNode: number | null = null, lookEdge: number | null = null;
 function noteEdited(nodes: number[], edges: number[]) {
@@ -3200,20 +3294,14 @@ function noteEdited(nodes: number[], edges: number[]) {
 
 // the Brush: the fields it sets (ticked) and their values; a new brush paints just the colour
 const brushState: Brush = Object.fromEntries(BRUSH_FIELDS.map(([n]) => [n, { on: n === "color", value: ({
-  color: paintColor.value, size: "20", style: "circle", strokecolor: "#ffffff", width: "2", labelcolor: "#ffffff",
+  color: "#e8384f", size: "20", style: "circle", strokecolor: "#ffffff", width: "2", labelcolor: "#ffffff",
   labelsize: "1", labelvisible: "true" } as Record<string, string>)[n] }]));
 try {
   const kept = JSON.parse(localStorage.getItem("guess.brush") ?? "{}");
   for (const n of Object.keys(brushState)) if (kept[n]) brushState[n] = { on: !!kept[n].on, value: String(kept[n].value) };
 } catch { /* storage unavailable */ }
 const saveBrush = () => { try { localStorage.setItem("guess.brush", JSON.stringify(brushState)); } catch { /* */ } };
-// the toolbar's colour is the brush's colour too
-for (const ev of ["input", "change"]) paintColor.addEventListener(ev, () => {
-  brushState.color = { on: true, value: paintColor.value };
-  saveBrush();
-  if (side === "props") void propsPanel.show();
-});
-/** brush(expr, the ticked fields); false when nothing is ticked */
+/** setStyle(expr, the ticked fields); false when nothing is ticked */
 function applyBrush(expr: string): boolean {
   const args = BRUSH_FIELDS.filter(([n]) => brushState[n].on).map(([n]) => {
     const v = brushState[n].value;
@@ -3223,7 +3311,7 @@ function applyBrush(expr: string): boolean {
     status.textContent = "Brush: tick a field to paint in the Properties panel";
     return false;
   }
-  void term.submit(`brush(${expr}, ${args.join(", ")})`, EDIT);
+  void term.submit(`setStyle(${expr}, ${args.join(", ")})`, EDIT);
   return true;
 }
 
@@ -3301,6 +3389,7 @@ const propsPanel = new PropsPanel($("#side-props"), {
   brush: () => (tool === "paint" ? brushState : null),
   brushChanged: saveBrush,
   sampleBrush: () => startSampling("brush"),
+  duplicate: () => void duplicateSelection(),
   preview: (hex, nodes, edges) => {
     if (!hex) return clearPreview();
     const c = parseInt(hex.slice(1), 16);
@@ -3345,6 +3434,15 @@ Object.defineProperty(dataTable, "visible", { get: () => !$("#table-pane").hidde
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
   });
+}
+
+/** a selection made in Python, on the display */
+let pendingSelect: number[] | null = null;
+function showSelected(nodes: number[]) {
+  renderer.setSelection(nodes);
+  dataTable.setSelection(nodes, edgesAmong(nodes));
+  status.textContent = nodes.length ? `${nodes.length} selected` : "";
+  if (side === "props") void propsPanel.show();
 }
 
 let refreshTimer = 0;

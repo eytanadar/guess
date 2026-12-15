@@ -561,6 +561,36 @@ def install(session):
         return n
 
     @cmd
+    def duplicate(items, dx=20, dy=20):
+        """duplicate(items, dx=20, dy=20) copies the nodes in items, every field,
+        dx and dy to the right and down, with the edges among them; it returns the
+        copies. A copy of bob is bob_2 (or bob_3, ...); a label that was the name
+        becomes the new name, one set by hand is kept. Edges to nodes outside items
+        are not copied. Edit mode's Ctrl/Cmd+D runs it on the selection."""
+        nodes = list(dict.fromkeys(x for x in elements_of(items) if isinstance(x, Node)))   # each once
+        copy = {}
+        for n in nodes:
+            k = 2
+            while g.getNodeByName(f"{n._name}_{k}") is not None:
+                k += 1
+            c = copyNode(n, f"{n._name}_{k}")
+            c.x, c.y = n.x + dx, n.y + dy
+            if n.label == n._name:
+                c.label = c._name
+            copy[n] = c
+        fields = [f for f in g.edge_schema.values() if not f.readonly and f.compute is None]
+        seen = set()
+        for n in nodes:
+            for e in n._inc.values():
+                if e._id in seen or e._n1 not in copy or e._n2 not in copy:
+                    continue
+                seen.add(e._id)
+                ce = g.addEdge(copy[e._n1], copy[e._n2], e._directed)
+                for f in fields:
+                    setattr(ce, f.name, getattr(e, f.name))
+        return GSet(copy.values(), "copies")
+
+    @cmd
     def averageEdgeColor(edges=None):
         """Color edges the average of their endpoint colors (all edges by default)."""
         for e in elements_of(g.edges if edges is None else edges):

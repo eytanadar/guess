@@ -489,7 +489,10 @@
       <span class="toolgroup" role="group" aria-label="Analysis tools">
         <button data-tool="path" aria-pressed="false" title="Click two nodes to colour a shortest path between them (shortestPath)">Path</button>
         <button data-tool="heat" aria-pressed="false" title="Click a node to colour every node by its distance from it (heatMap)">Heat</button>
-        <input type="color" id="paint-color" value="#e8384f" title="Colour for Path, and for the Brush under Edit" />
+      </span>
+      <span class="toolgroup" role="group" aria-label="Undo and redo">
+        <button id="tb-undo" data-toggle-icon="undo" title="Undo the last command (Cmd/Ctrl+Z) (undo())">Undo</button>
+        <button id="tb-redo" data-toggle-icon="redo" title="Redo (Shift+Cmd/Ctrl+Z) (redo())">Redo</button>
       </span>
       <button id="edit-mode" data-toggle-icon="edit" aria-pressed="false" title="Edit the graph by hand: add and delete nodes and edges, brush, notes, clusters">Edit</button>
       <button id="center-view" data-run="center()" data-toggle-icon="center" title="Fit the whole graph in the view (center())">Center</button>
