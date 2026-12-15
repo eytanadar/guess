@@ -80,6 +80,8 @@ export const GESTURE_SECTIONS: { title: string; items: Gesture[] }[] = [
         what: "labelCluster(sel, 4, \"cluster\") and a live shape around cluster 4: change a node's cluster in Properties to move it in or out. With nothing selected, Properties → Show clusters… draws a shape for each group of a field, such as dept." },
       { id: "align", title: "Line up nodes", how: "With Edit on: select two or more nodes · Properties → Align… (or right-click → Align…)",
         what: "Left, centre or right edges, top, middle or bottom (alignNodes), or spread evenly across or down (distributeNodes)." },
+      { id: "stamps", title: "Stamps", how: "With Edit on: right-click a node or edge → Save as stamp · Properties → Stamps: click one",
+        what: "A stamp keeps an item's look (colour, shape, size, outline, label style; an edge's colour, width, line, arrowhead) as a thumbnail. Clicking it gives the selected items that look, and new nodes or edges take it until you pick \"last\". The × removes it; stamps stay in this browser." },
       { id: "rename", title: "Rename a node", how: "With Edit on: select one node · Properties → name",
         what: "renameNode(bob, \"robert\"): the variable bob becomes robert, and a label that was the name follows. A name another node or a command has is refused; undo puts it back." },
       { id: "duplicate", title: "Duplicate", how: "Ctrl/Cmd+D with Edit on · Duplicate in Properties · Duplicate on the right-click menu",

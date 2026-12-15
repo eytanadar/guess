@@ -245,19 +245,17 @@ Access
       keep the console open for keyboard users.
 - [~] 18. Touch: long press (half a second, held still) opens the context menu (done); still open: a touch way to add to a selection (Shift-click has none).
 
-## Stamps (proposed)
+## Stamps (done)
 
-Save a node or edge as an exemplar and use it as a stamp for new ones, instead of only
-"the last one edited" (`styleLike`).
+Save a node or edge as an exemplar and use it as a stamp, instead of only "the last one
+edited" (`styleLike`).
 
-- Right-click a node or edge → Save as stamp… (a name, e.g. "hub", "weak tie"). It keeps the
-  look fields (`_LOOK`: colour, shape, size, outline, label look; for edges colour, width,
-  line style, arrowhead), not the data fields.
-- Add node and Add edge get a stamp list (Add edge's flyout already exists; Add node would get
-  one the same way): pick a stamp and new items take it; "Last edited" stays the default.
-- Properties → Apply stamp ▸ on the selection; the Brush could load from a stamp.
-- Gython: `saveStamp("hub", bob)`, `stamp(sel, "hub")`, `stamps()`; stored with the session
-  (so a saved session keeps its stamps), unlike the Brush.
-
-Open question: per session (travels with the file) or per browser (like the Brush)?
-
+- Right-click a node or edge → Save as stamp keeps its look fields (as `styleLike`: colour,
+  shape, size, outline, label look; for edges colour, width, line style, arrowhead), not its
+  data. No name: Properties shows it as a 32-pixel thumbnail drawn from those fields.
+- Properties → Stamps (nodes and/or edges, by what is selected; both with nothing selected):
+  a click gives the selected items of that kind the look and makes it the look of new ones;
+  "last" goes back to the last edited. × removes a stamp.
+- Kept in this browser (localStorage `guess.stamps`, like the Brush). Front end only: applying
+  writes plain assignments (`c.color = red; c.style = 12; ...`); a new edge is
+  `_stamped = addEdge(a, b); _stamped.color = ...`.

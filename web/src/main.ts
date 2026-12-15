@@ -16,6 +16,7 @@ import { BUILD, VERSION } from "./version";
 import { icon, iconizeToolbar } from "./icons";
 import { fastTips } from "./fasttips";
 import { BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, shapeName, type Brush } from "./props";
+import { loadStamps, saveStamps, STAMP_FIELDS, type Stamp } from "./stamps";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
 import { makeZip, uniqueName } from "./zip";
@@ -531,9 +532,62 @@ function freeNodeName(): string {
   return `n${i}`;
 }
 
-/** addNode for Add node: centred on (x, y) (x, y are the top-left corner), in the look of the last node edited. */
+// ---- stamps (stamps.ts): saved looks, picked in Properties for the selection and for new items ----
+let stamps: Stamp[] = loadStamps();
+/** the stamp new nodes / edges take (an index into stamps), or null: the last one edited */
+const stampFor: { n: number | null; e: number | null } = { n: null, e: null };
+
+async function saveStamp(kind: "n" | "e", id: number) {
+  const data = await request<TableData>((rid) => ({ type: "query", id: rid, what: "table", kind, ids: [id] }));
+  const row = data.rows[0];
+  if (!row) return;
+  const look: Stamp["look"] = {};
+  for (const f of STAMP_FIELDS[kind]) {
+    const i = data.fields.findIndex((x) => x.name === f);
+    if (i < 0) continue;
+    let v = row[i + 2];
+    const rgb = /color$/.test(f) && typeof v === "string" ? /^(\d+),(\d+),(\d+),255$/.exec(v) : null;   // opaque: as #rrggbb
+    if (rgb) v = "#" + rgb.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, "0")).join("");
+    look[f] = [v, data.fields[i].type];
+  }
+  stamps.push({ kind, look });
+  saveStamps(stamps);
+  stampFor[kind] = stamps.length - 1;
+  notice(`Saved as a stamp: new ${kind === "n" ? "nodes" : "edges"} take it; Properties → Stamps to pick another`);
+  if (side === "props") void propsPanel.show();
+}
+
+/** Gython giving expr the stamp's look. */
+const stampCode = (expr: string, s: Stamp) => Object.entries(s.look)
+  .map(([f, [v, type]]) => `${expr}.${f} = ${v === null || v === undefined ? "None" : fieldLit(f, String(v), type)}`).join("; ");
+
+/** Properties → Stamps: the stamp (or null: last edited) for new items of its kind, and on the selected ones of that kind. */
+function useStamp(kind: "n" | "e", i: number | null) {
+  stampFor[kind] = i;
+  const ids = [...(kind === "n" ? renderer.selection : renderer.edgeSelection)];
+  const s = i === null ? null : stamps[i];
+  if (s && ids.length) {
+    noteEdited(kind === "n" ? ids : [], kind === "e" ? ids : []);
+    void term.submit(stampCode(editTarget(ids.map((x) => [kind, x] as Item))!, s), EDIT);
+  } else notice(s ? `New ${kind === "n" ? "nodes" : "edges"} take this stamp` : `New ${kind === "n" ? "nodes" : "edges"} take the look of the last one edited`);
+  if (side === "props") void propsPanel.show();
+}
+
+function removeStamp(i: number) {
+  stamps.splice(i, 1);
+  saveStamps(stamps);
+  for (const k of ["n", "e"] as const) {
+    const cur = stampFor[k];
+    if (cur === i) stampFor[k] = null;
+    else if (cur !== null && cur > i) stampFor[k] = cur - 1;
+  }
+  if (side === "props") void propsPanel.show();
+}
+
+/** addNode for Add node: centred on (x, y) (x, y are the top-left corner), in the chosen stamp's look or the last node edited's. */
 function newNodeCode(v: string, x: number, y: number): string {
-  const look = lookNode !== null && renderer.nodes.has(lookNode) ? `styleLike(${v}, ${nodeExpr(lookNode)}); ` : "";
+  const st = stampFor.n !== null ? stamps[stampFor.n] : null;
+  const look = st ? `${stampCode(v, st)}; ` : lookNode !== null && renderer.nodes.has(lookNode) ? `styleLike(${v}, ${nodeExpr(lookNode)}); ` : "";
   return `addNode("${v}", x=${fmtNum(x, false)}, y=${fmtNum(y, false)}); ${look}${v}.x -= ${v}.width / 2; ${v}.y -= ${v}.height / 2`;
 }
 
@@ -607,6 +661,12 @@ document.addEventListener("pointerdown", (ev) => {
 });
 /** the Gython for an edge drawn with Add edge, by its kind; a bidirected edge is a pair of directed ones (one cell, one undo) */
 const edgeCommand = (a: string, b: string) => {
+  const st = stampFor.e !== null ? stamps[stampFor.e] : null;
+  if (st) {   // the chosen stamp: the new edge (or pair) in a variable, then its look
+    const add = tool !== "addedge" || edgeKind === "undirected" ? `addEdge(${a}, ${b})`
+      : edgeKind === "directed" ? `addDirectedEdge(${a}, ${b})` : `(addDirectedEdge(${a}, ${b}), addDirectedEdge(${b}, ${a}))`;
+    return `_stamped = ${add}; ${stampCode("_stamped", st)}`;
+  }
   const look = lookEdge !== null && renderer.edges.has(lookEdge) ? edgeExpr(lookEdge) : null;
   const add = tool !== "addedge" || edgeKind === "undirected" ? `addEdge(${a}, ${b})`
     : edgeKind === "directed" ? `addDirectedEdge(${a}, ${b})` : look ? `[addDirectedEdge(${a}, ${b}), addDirectedEdge(${b}, ${a})]`
@@ -1807,6 +1867,7 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     if (ids.length > 1) act("Align…", () => void alignSelection(ids));
   }
   act("Select similar…", () => void selectSimilar(items.filter((i) => i[0] === "n").map((i) => i[1]), items.filter((i) => i[0] === "e").map((i) => i[1])));
+  if (items.length === 1 && !opts.expr) act("Save as stamp", () => void saveStamp(items[0][0] as "n" | "e", items[0][1]));
   act("Hide", runOn((t) => `${t}.visible = false`));
   act("Delete", async () => {
     const ok = await runOn((t) => `remove(${t})`)();
@@ -3675,6 +3736,10 @@ const propsPanel = new PropsPanel($("#side-props"), {
   brushChanged: saveBrush,
   sampleBrush: () => startSampling("brush"),
   duplicate: () => void duplicateSelection(),
+  stamps: () => stamps,
+  stampFor: (kind) => stampFor[kind],
+  useStamp: (kind, i) => useStamp(kind, i),
+  removeStamp: (i) => removeStamp(i),
   align: () => void alignSelection(),
   rename: (id, name) => void term.submit(`renameNode(${nodeExpr(id)}, ${JSON.stringify(name)})`, EDIT),
   newCluster: () => void newCluster(),

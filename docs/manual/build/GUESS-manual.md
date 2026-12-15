@@ -78,7 +78,7 @@ Nothing you load leaves your computer. Files you open are read by the page
 itself, and your work is autosaved in the browser. If you close the tab and
 come back, the graph, the history and the display are where you left them.
 Python variables you defined are not kept, but the commands that made them
-are in the history. *File → Start fresh* forgets all of it (the saved
+are in the history. *Start fresh*, at the end of *Edit → Settings*, forgets all of it (the saved
 session, the history, your settings) and starts again with the sample graph.
 
 The data files used by the GUESS cookbooks are there too: open them by name,
@@ -110,10 +110,29 @@ The window has three parts:
   your graph and keeps the best. Longer menus group their items in submenus (▸): hover over one, or
   use the arrow keys. Some items, such as *File → Open from the web →
   Wikipedia links…*, put a command in the code cell for you to edit and run.
-  Then come the click tools (*Select*, *Lens*, *Path*, *Heat*, *Paint*,
-  *Cluster* and a paint colour), a *Search* box, *Stop*, and a status line.
+  Then come the toolbar icons (below), a *Search* box, *Stop*, and a
+  status line.
 
 ![The menus collect the commands you'd otherwise type. Every menu item runs a command, and the command shows up in the console, so you can learn the language by using the menus.](img/menus.png){width=70%}
+
+![The toolbar, from the left: Select, Lens, Fisheye, Neighbourhood; Path, Heat; Undo, Redo; Edit; Center; Search; Stop.](img/toolbar.png){width=100%}
+
+The icons pick what a click on the graph does. Hover over any of them for a
+description and the command it runs.
+
+| Icon | Name | What it does |
+|--------------|------------|------------------------------------------------|
+| pointer on a dot | **Select** | Click a node to highlight it; Shift-drag a box or Alt-drag a lasso to select (`sel`). The default. |
+| dot with lines | **Lens** | Lists the labels under the pointer, for crowded graphs (L toggles it). |
+| dotted circle | **Fisheye** | Spreads out the nodes near the pointer and squeezes the rest, with any tool; display only. |
+| hub with spokes | **Neighbourhood** | Point at a node to fade everything more than *k* hops away; + and − change *k*. |
+| path through dots | **Path** | Click two nodes to colour a shortest path between them. |
+| scattered dots | **Heat** | Click a node to colour every node by its distance from it. |
+| arrows | **Undo**, **Redo** | Undo or redo the last command (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z). |
+| pencil | **Edit** | Edit mode: the bar of drawing tools (section 13.7). |
+| corners | **Center** | Fit the whole graph in the view (`center()`). |
+| magnifier | **Search** | Commands, examples, nodes and values (Cmd/Ctrl+K). |
+| square | **Stop** | Interrupt a running command (Esc). |
 
 Most menu items simply run a Gython command and show it in the console. This
 is deliberate. If you lay out the graph from the *Layout* menu, the console
@@ -992,6 +1011,7 @@ select(dept == 'dept2')
 sel.color = orange
 center(sel)
 select()                       # clear it
+select(freq > 100, edges=True) # edges stay edges (in Edit mode they show as selected)
 ```
 
 How the selection and the hover highlight look (outline colours, fading the
@@ -3242,6 +3262,12 @@ Other structural commands:
 
 ```python
 copyNode(v128, 'v128copy', color=red)    # a copy with the same fields
+duplicate((v1, v2), dx=20, dy=20)        # copies, with the edges among them
+renameNode(v128copy, "hub")              # the variable v128copy becomes hub
+e = g.edges[0]
+reconnectEdge(e, e.node2, v3)            # move e's second end over to v3
+setStyle((v2, v3), color=red, size=12)   # several look fields at once
+styleLike((v5, v6), v1)                  # v1's look: colour, shape, size, outline, label style
 removeDisconnected()        # nodes with no edges
 removeLeaves()              # nodes with one edge
 removeSelfLoops()
@@ -4051,7 +4077,7 @@ note.color = red
 note.move(0, -10)
 ```
 
-The **Note** tool in the toolbar does this with the mouse: click to write a
+The **Note** tool (under **Edit**) does this with the mouse: click to write a
 note (clicked on a node or an edge, it is pinned to it), or drag to draw an
 arrow from the note to what it points at (pinned to the node or edge it ends
 on). With the Select tool, drag a note
@@ -4350,7 +4376,7 @@ The pointer shows what a click or drag would do before you press:
   the background (a drag pans).
 - Holding **Shift** or **Alt/Option** over the background turns it into +
   (a drag draws a box or a lasso).
-- The Path, Heat and Paint tools show + over the background and the
+- The Path, Heat and Brush tools show + over the background and the
   pointing hand over a node they can act on.
 - The Lens and Cluster tools show +.
 
@@ -4409,8 +4435,9 @@ pressed tool is drawn in the accent colour.
 - **Path** (a route through nodes): click two nodes to colour a shortest path between them.
 - **Heat** (rings of nodes): click a node for a heat map of the distance from it: red near
   it, through violet, to blue for the farthest (grey: unreachable).
-- **Paint** (a drop of colour): click nodes to paint them with the colour next to the tools.
-  Shift-click paints the neighbours too.
+- **Brush** (under **Edit**, section 13.7): click nodes, edges or shapes to give them the
+  Brush's fields (colour, size, shape, width, label style), ticked in the Properties panel's
+  Brush section. Shift-click paints the neighbours too.
 - **Lens** (a circle with labels beside it; or press **L**, which switches between Select and Lens): an
   excentric labelling lens. A circle follows the pointer, and
   the labels of the nodes under it are listed beside it, each joined to its
@@ -4443,7 +4470,7 @@ pressed tool is drawn in the accent colour.
   the focus. Only the display changes: x, y, layouts and the selection are
   untouched, and a node dragged under the lens lands where you drop it.
   `fisheyeLens(false)` turns it off.
-- **Cluster** (a hull around nodes): label clusters by hand. It first asks which field to use:
+- **Cluster** (a hull around nodes, under **Edit**): label clusters by hand. It first asks which field to use:
   `cluster`, or `cluster1`, `cluster2`, … when that is taken. The field is
   made if it doesn't exist. If you name one that already has values, it asks
   whether to clear it (`g.nodes.cluster = None`, undoable) or keep the values
@@ -4465,10 +4492,10 @@ pressed tool is drawn in the accent colour.
 ![The Heat tool: distance from the clicked node, red near it to blue far away.](../../web/public/help/heat.png){width=55%}
 
 Each click runs a command in the console
-(`shortestPath(v1, v14).color = "#e8384f"`, `heatMap(v3)`,
-`paint(v5, "#e8384f")`, or `paint(v5, "#e8384f", 1)` with Shift), so you can
+(`shortestPath(v1, v14).color = orange`, `heatMap(v3)`,
+`setStyle(v5, color=red)`, or `setStyle(egoNetwork(v5, 1), color=red)` with Shift), so you can
 edit it and run it again. A colour is written as its name when it has one
-(`red`), otherwise as `"#rrggbb"`. The
+(`red`), otherwise as `"#rrggbb"`. The Path tool's colour is set in *Edit → Settings → Tools*. The
 Cluster tool's lassos run `labelCluster(["v1", "v7", …], 3, "cluster")`
 as hidden cells, like node drags: they can be undone, and `history()` and
 `saveHistory()` include them.
@@ -4547,6 +4574,104 @@ things back. Unlike `selectionStyle`, these are real changes to the nodes:
 they aren't undo steps, and a session saved while something is selected
 keeps them. If the function fails, the console says so and its partial
 changes are put back.
+
+## 13.7 Edit mode: drawing and changing a graph by hand
+
+![Edit mode: the Edit bar beside the graph, Properties on the left, and a cluster drawn with Ctrl/Cmd+G.](img/editmode.png){width=100%}
+
+The **Edit** button (the pencil at the right of the toolbar) turns on Edit mode. A
+bar of tools appears beside the graph, the console folds away to make room (it comes
+back as it was when you leave; Ctrl+\` shows it at any time), and clicks and drags
+change the graph. Every change is an ordinary command, run as a hidden cell: it can be
+undone (Ctrl/Cmd+Z, or the undo button), it is in `history()`, and `saveHistory()`
+writes it out.
+
+**The tools** (hover for a description; the letter picks the tool):
+
+![The Edit bar, from the top: Select, Add node, Add edge, Brush, Note, Cluster, Delete, Properties.](img/editbar.png){width=12%}
+
+| Tool | Key | What it does |
+|------------|----|------------------------------------------------|
+| Select | V | click, Shift-click, box (Shift-drag) and lasso (Alt-drag) select nodes, **edges** and **shapes** |
+| Add node | N | click empty canvas: `addNode("n12", x=…, y=…)` |
+| Add edge | E | drag from node to node, or click one then another (a chain); hold or right-click the button for undirected, directed or bidirected (Shift+E cycles) |
+| Brush | B | click nodes, edges or shapes to give them the ticked fields of the Brush (`setStyle`) |
+| Note | T | click to write a note, drag to draw an arrow |
+| Cluster | C | each lasso labels the next cluster (section 13.4) |
+| Delete | D | click a node or edge to remove it; Delete/Backspace removes the selection |
+| Properties | P | the panel of the selection's fields |
+
+![Hold or right-click Add edge to choose the kind of edge it draws.](img/edgekinds.png){width=45%}
+
+**Drawing.** With Add edge, dragging from a node and letting go on empty canvas makes
+a new node there, joined to the first. With Select, an edge grabbed near one end can be
+dragged to another node: `reconnectEdge(e, old, new)` moves that end, keeping the
+edge's direction and look. New nodes and edges take the look of the last one you
+edited (`styleLike`), or of the stamp you picked (below).
+
+![Dragging the end of edge a–b from b to c. The circle around c shows where it will land.](img/reconnect.png){width=50%}
+
+**Properties** (P, or *View → Properties panel*) shows the fields of everything
+selected, under *Look*, *Label*, *Position* and *Data*, with plain names (hover one
+for its Gython name: *outline colour* is `strokecolor`). A field whose values differ
+says *mixed*; a value typed or picked is set on everything selected, as one undo step
+(`(v1, v2).color = red`, or `sel.color = red` for more than eight items). Colours have a
+picker that shows the change as it moves; shapes, label positions, line styles and
+arrowheads are lists; width and height are locked together (the link button). Drag a
+number's name sideways to change it, or press ↑/↓ in its box (Shift: ten steps). With
+one node selected, its **name** can be changed: `renameNode(v1, "hub")` renames the
+variable too, refuses a name a node or command already has, and a label that was the
+name follows it. *Add field…* makes a new field (text, number or yes/no) with a value
+for the selected. The **eyedropper** beside a field copies that field from the next
+node, edge or shape you click (it shows the value under the pointer first; Shift-click
+keeps sampling; Esc stops).
+
+**Stamps.** Right-click a node or edge → *Save as stamp* keeps its look (colour, shape,
+size, outline and label style; for an edge its colour, width, line and arrowhead), shown
+as a small picture under *Stamps* in Properties. Click one: the selected nodes (or
+edges) take that look, and so does every node (or edge) you draw until you pick *last*
+again. The × on a stamp removes it. Stamps are kept in this browser, like the Brush.
+
+![Stamps in the Properties panel: three node looks and two edge looks. *last* (outlined) means the look of the last item edited.](img/stamps.png){width=50%}
+
+**The Brush** (B) paints with a set of fields rather than one: tick colour, size, shape,
+outline, edge width or label fields in its section of Properties, set their values (or
+load them all from an item with its eyedropper), then click, Shift-click (with the
+neighbours) or drag a box over what to paint: `setStyle(sel, color=red, size=12)`.
+On a shape it sets the colour, outline and label fields.
+
+**More with the selection** (the buttons in Properties, or right-click):
+
+- *Duplicate* (Ctrl/Cmd+D): `duplicate(sel, dx, dy)` copies the nodes and the edges
+  among them, a little down and to the right, and selects the copies.
+- *New cluster* (Ctrl/Cmd+G): `labelCluster(sel, 4, "cluster")` and a live shape around
+  cluster 4. Changing a node's cluster in Properties moves it in or out of the shape.
+  With nothing selected, *Show clusters…* draws a shape around each group of a field
+  (`encircleBy`) and *Remove all shapes* clears them.
+- *Align…*: left, centre or right edges, tops, middles or bottoms (`alignNodes`), or
+  evenly spaced across or down (`distributeNodes`).
+- *Select similar…* (S): a dialog of the fields that tell items apart (never x, y or the
+  name, nor a field every item shares). Tick the ones to match; numbers can be matched
+  within 10, 25 or 50%. It runs a query such as
+  `select(g.nodes.where(lambda x: x.dept == v1.dept), edges=True)`.
+
+![Select similar for one node: tick dept to select every node in the same department.](img/similar.png){width=55%}
+
+**Labels and shapes.** Double-click a node or edge with a visible label (or press F2 or
+Enter with one selected) to edit the label where it is drawn; Enter keeps it, Esc
+doesn't. A click on a shape (a convex hull or cluster) selects the shape itself:
+Properties then edits its look and label, and Delete removes it but not its nodes.
+Double-click a shape to select its nodes instead.
+
+**Esc** undoes one step of what you are doing (a pending edge, a tool, the selection)
+and says which beside the pointer; it never leaves Edit mode. Messages such as
+"Duplicate: select nodes first" appear beside the pointer too. On a touch screen, a long
+press opens the right-click menu. Press **?** for the list of keys.
+
+**Saved scripts and `sel`.** A selection made with the mouse is not a command, so when
+a command uses `sel`, `saveHistory()` and `log()` first write the items it held,
+`sel = (v1, v2, v3)  # the selection on the display`, and the script does the same when
+replayed.
 
 \newpage
 
@@ -4938,7 +5063,7 @@ its script:
 and `app/?app=apps/interactome/manifest.json` runs it. `data` files
 (relative to the manifest) are copied into the session's folder first,
 then the script runs; its setup isn't an undo step. `console` is
-`"hidden"` (the default), `"toggle"` (hidden, but Ctrl+` shows it) or
+`"hidden"` (the default), `"toggle"` (hidden, but Ctrl+\` shows it) or
 `"shown"`; `theme` is `"light"`, `"dark"` or `"auto"`. Instead of
 `script`, short apps can give the code itself as `code`. If the script
 stops with an error, the console opens to show it. An app from another
@@ -6414,6 +6539,14 @@ unmatched by a maximum matching of the edges' heads to their tails.
 Edges should be directed (an undirected edge counts both ways). Marks
 them in the field driver (name= another), prints their share n_D and
 returns them.
+
+### `duplicate(items, dx=20, dy=20)`
+
+duplicate(items, dx=20, dy=20) copies the nodes in items, every field,
+dx and dy to the right and down, with the edges among them; it returns the
+copies. A copy of bob is bob_2 (or bob_3, ...); a label that was the name
+becomes the new name, one set by hand is kept. Edges to nodes outside items
+are not copied. Edit mode's Ctrl/Cmd+D runs it on the selection.
 
 ### `edgeBetween(a, b)`
 
@@ -8534,6 +8667,12 @@ keeps only matching rows. A row's set may list several, separated by
 readVector("sizes.vec") adds a Pajek vector as a DOUBLE node field, one
 value per vertex in Pajek order. name= names the field (default: the file's name).
 
+### `reconnectEdge(edge, end, node)`
+
+reconnectEdge(e, bob, jane) moves the end of edge e that is at bob over to
+jane, keeping its direction and fields (it is a new edge; e is removed).
+Returns the new edge. In Edit mode, dragging an edge's end runs it.
+
 ### `remove(seq)`
 
 Remove nodes and/or edges (a node takes its edges). Undo with add(...).
@@ -8578,6 +8717,13 @@ Its name still refers to it, so addNode(n) puts it back.
 ### `removeSelfLoops()`
 
 Remove (and return) all edges whose endpoints are the same node.
+
+### `renameNode(node, name)`
+
+renameNode(bob, "robert") gives a node another name: the variable bob
+becomes robert, and a label that was the name follows it. Refused when
+another node or a command already has that name. Undo puts it back.
+In Edit mode, the name field in Properties runs it.
 
 ### `report(filename=None, count=5)`
 
@@ -9479,6 +9625,13 @@ makeGrowingNetwork's removed edges have) disappear again from that
 step on. Returns the nodes and edges that arrive at exactly this step
 (to highlight them).
 
+### `setStyle(items, **fields)`
+
+setStyle(items, color=red, size=20, style="diamond", width=3, ...) sets the
+fields on every node and edge in items that has them: size sets a node's
+width and height, width an edge's width (a node's width is its size), and
+an edge skips node-only fields such as style. The Edit bar's Brush runs it.
+
 ### `shortestPath(source, target, weight=None)`
 
 shortestPath(source, target): the nodes and edges of a shortest path
@@ -9498,6 +9651,14 @@ keeps the edges among them; a set with edges keeps just those edges
 and their endpoints, plus any nodes listed (showOnly(shortestPath(a, b))
 shows the path and nothing else). induced=true keeps every edge among
 the shown nodes instead. Undo with showAll(). As subgraph does.
+
+### `styleLike(items, source)`
+
+styleLike(items, source) gives the nodes (or edges) in items the look of
+source, a node (or an edge): colour, outline, shape, size and label style
+(an edge's colour, width, line, arrowhead and label style). Names, labels
+and other fields stay. New nodes and edges drawn in Edit mode take the look
+of the last one edited.
 
 ## Clustering and generators
 
@@ -11443,12 +11604,13 @@ encircleBy; removeConvexHulls(shapes) removes the given ones.
 
 Remove one drawing (from drawLine, drawText, drawRect or drawCircle).
 
-### `select(seq=None)`
+### `select(seq=None, edges=False)`
 
 select(seq) selects these nodes on the display (edges select their
 endpoints) and binds them to `sel`, as a box, lasso or shift-click does;
-select() clears the selection. On the display: shift-drag draws a box,
-alt-drag a lasso, shift-click adds or removes one node.
+select() clears the selection. edges=True keeps edges selected as edges,
+as Edit mode does. On the display: shift-drag draws a box, alt-drag a
+lasso, shift-click adds or removes one node.
 
 ### `selectionStyle(color=None, width=None, dim=None, hideLabels=None)`
 

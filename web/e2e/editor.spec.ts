@@ -722,7 +722,7 @@ test("Edit mode: Align…, T/C/? keys, Esc says what it did, number fields step 
   await page.evaluate(() => { const r = (window as any).__guess.renderer; r.setSelection([...r.nodes.keys()]); r.events.selected([...r.nodes.keys()]); });
   await expect(panel.getByRole("button", { name: "Align…" })).toBeVisible();
   // grouped, with plain names (the Gython name in the tooltip)
-  await expect(panel.locator(".pp-group")).toHaveText(["Look", "Label", "Position", "Data"]);
+  await expect(panel.locator(".pp-form .pp-group")).toHaveText(["Look", "Label", "Position", "Data"]);
   await expect(panel.locator('label[for="pp-strokecolor"]')).toHaveText("outline colour");
   let edits = await hidden.count();
   await panel.getByRole("button", { name: "Align…" }).click();
@@ -771,7 +771,11 @@ test("Select similar on many values gathers them once from sel", async ({ page }
   await page.mouse.move(1000, 90);
   await page.keyboard.press("s");
   const dlg = page.locator(".similar-dialog");
-  await dlg.locator("input[type=checkbox][data-field]").evaluateAll((bs: HTMLInputElement[]) => bs.forEach((b) => { b.checked = b.dataset.field === "dept"; }));
+  await expect(dlg).toBeVisible();
+  for (const b of await dlg.locator("input[type=checkbox][data-field]").all()) {
+    if ((await b.getAttribute("data-field")) === "dept") await b.check();
+    else await b.uncheck();
+  }
   await dlg.getByRole("button", { name: "Select" }).click();
   await expect(page.locator(".cell.hidden-move").last()).toContainText("_like_n_dept = set(y.dept for y in sel); select(g.nodes.where(lambda x: x.dept in _like_n_dept)");
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.selection.size)).toBe(12);
@@ -800,5 +804,58 @@ test("touch: a long press opens the context menu; a moving press doesn't", async
   await page.waitForTimeout(700);
   await expect(page.locator("#menu")).toBeHidden();
   await touch("pointerup", 940, 470);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("stamps: save a node's or edge's look from the menu; its thumbnail gives it to the selection and to new items", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await page.evaluate(() => localStorage.removeItem("guess.stamps"));
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0, color=red, style=12, width=20, height=20); addNode('b', x=150, y=0); addNode('c', x=300, y=0)\ne = addEdge(a, b); e.color = blue; e.width = 4; center()");
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(900);
+  const hidden = page.locator(".cell.hidden-move"), panel = page.locator("#side-props");
+  // save a's look: right-click → Save as stamp
+  const [ax, ay] = await nodePoint(page, "a");
+  await page.mouse.click(ax, ay, { button: "right" });
+  await page.locator("#menu button", { hasText: "Save as stamp" }).click();
+  await expect(page.locator(".pointer-note.on")).toContainText("Saved as a stamp");
+  // and the edge's (the middle of a-b)
+  const [bx, by] = await nodePoint(page, "b");
+  await page.mouse.click((ax + bx) / 2, (ay + by) / 2, { button: "right" });
+  await page.locator("#menu button", { hasText: "Save as stamp" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("guess.stamps") ?? "[]").map((s: any) => s.kind))).toEqual(["n", "e"]);
+  // c selected: the node stamp's tile gives it a's look
+  await clickNode(page, "c");
+  await expect(panel.locator("h3").first()).toHaveText("Properties · 1 node");
+  const tile = panel.locator(".pp-stamps[aria-label='Stamps for nodes'] .pp-stamp").nth(1);
+  await expect(tile.locator("svg polygon")).toHaveCount(1);              // a diamond
+  let edits = await hidden.count();
+  await tile.click();
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("c.color = red");
+  await expect.poll(() => page.evaluate(() => { const n = [...(window as any).__guess.renderer.nodes.values()].find((m: any) => m.name === "c"); return [n.s, n.w]; })).toEqual([12, 20]);
+  // a new node takes the stamp too; an edge drawn takes the edge stamp
+  const [cx, cy] = await nodePoint(page, "c");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("n");
+  await page.mouse.click(800, 700);
+  await expect(hidden.last()).toContainText(".style = 12");
+  await page.keyboard.press("e");
+  await page.mouse.click(bx, by);
+  await page.mouse.click(cx, cy);
+  await expect(hidden.last()).toContainText("_stamped = addEdge(b, c); _stamped.color = blue");
+  // remove the node stamp: it's gone, and new nodes go back to the last edited
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(1000, 90);
+  await panel.locator(".pp-stamps[aria-label='Stamps for nodes'] .pp-stamp-x").first().click({ force: true });
+  await expect(panel.locator(".pp-stamps[aria-label='Stamps for nodes'] .pp-stamp")).toHaveCount(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("guess.stamps")!).length)).toBe(1);
+  // kept in the browser: still there after a reload
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__guess?.renderer);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("guess.stamps")!)[0].kind)).toBe("e");
   expect(await lastError(page)).toBeNull();
 });

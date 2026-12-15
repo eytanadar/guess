@@ -176,6 +176,88 @@ const SHOTS = {
     await sleep(900);
     await shotWindow("editmode");
   },
+  toolbar: async () => {
+    // the icons from the first tool group to Stop
+    const r = await page.evaluate(() => {
+      const a = document.querySelector("header .toolgroup").getBoundingClientRect(), b = document.querySelector("#stop").getBoundingClientRect();
+      return { x: a.left - 6, y: Math.min(a.top, b.top) - 6, width: b.right - a.left + 12, height: Math.max(a.height, b.height) + 12 };
+    });
+    const png = join(tmp, "toolbar.png");
+    await page.screenshot({ path: png, clip: r });
+    save(png, "toolbar", 1200);
+  },
+  editbar: async () => {
+    await page.locator("#edit-mode").click();
+    await sleep(600);
+    await shotEl("editbar", "#edit-tools", 8);
+  },
+  stamps: async () => {
+    await page.evaluate(() => localStorage.setItem("guess.stamps", JSON.stringify([
+      { kind: "n", look: { color: ["#e8384f", "VARCHAR"], style: [12, "INTEGER"], width: [20, "DOUBLE"], height: [20, "DOUBLE"], strokecolor: ["#5a1520", "VARCHAR"], strokewidth: [2, "DOUBLE"] } },
+      { kind: "n", look: { color: ["#2c7fb8", "VARCHAR"], style: [2, "INTEGER"], width: [8, "DOUBLE"], height: [8, "DOUBLE"] } },
+      { kind: "n", look: { color: ["#f5a623", "VARCHAR"], style: [3, "INTEGER"], width: [30, "DOUBLE"], height: [16, "DOUBLE"] } },
+      { kind: "e", look: { color: ["#2c7fb8", "VARCHAR"], width: [4, "DOUBLE"], linestyle: ["solid", "VARCHAR"], arrowhead: ["none", "VARCHAR"] } },
+      { kind: "e", look: { color: ["#e8384f", "VARCHAR"], width: [2, "DOUBLE"], linestyle: ["dashed", "VARCHAR"], arrowhead: ["triangle", "VARCHAR"] } },
+    ])));
+    await page.reload();
+    await page.locator(".console-out").getByText(/loaded 402/).first().waitFor({ timeout: 120000 });
+    await page.locator("#edit-mode").click();
+    await page.locator("#edit-props").click();
+    await sleep(900);
+    const r = await page.evaluate(() => {
+      const hs = [...document.querySelectorAll("#side-props .pp-group")].filter((h) => h.textContent.startsWith("Stamps"));
+      const rows = [...document.querySelectorAll("#side-props .pp-stamps")];
+      const a = hs[0].getBoundingClientRect(), b = rows[rows.length - 1].getBoundingClientRect(), side = document.querySelector("#side-props").getBoundingClientRect();
+      return { x: side.left, y: a.top - 8, width: side.width, height: b.bottom - a.top + 16 };
+    });
+    const png = join(tmp, "stamps.png");
+    await page.screenshot({ path: png, clip: r });
+    save(png, "stamps", 600);
+  },
+  similar: async () => {
+    await page.locator("#edit-mode").click();
+    await sleep(600);
+    await page.evaluate(() => { const r = window.__guess.renderer; const n = [...r.nodes.values()].find((m) => m.name === "v1"); r.setSelection([n.i]); r.events.selected([n.i]); });
+    await page.mouse.move(700, 60);
+    await page.keyboard.press("s");
+    await page.locator(".similar-dialog").waitFor();
+    await sleep(400);
+    await shotEl("similar", ".similar-dialog", 4);
+  },
+  edgekinds: async () => {
+    await page.locator("#edit-mode").click();
+    await sleep(600);
+    await page.locator('#edit-tools [data-tool="addedge"]').click({ button: "right" });
+    await sleep(400);
+    const r = await page.evaluate(() => {
+      const a = document.querySelector('#edit-tools [data-tool="addedge"]').getBoundingClientRect(), f = document.querySelector("#edit-tools .tool-flyout").getBoundingClientRect();
+      return { x: a.left - 8, y: Math.min(a.top, f.top) - 8, width: f.right - a.left + 16, height: Math.max(a.bottom, f.bottom) - Math.min(a.top, f.top) + 16 };
+    });
+    const png = join(tmp, "edgekinds.png");
+    await page.screenshot({ path: png, clip: r });
+    save(png, "edgekinds", 700);
+  },
+  reconnect: async () => {
+    await run("remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=240, y=0); addNode('c', x=200, y=170)\naddEdge(a, b); g.nodes.labelvisible = true; g.nodes.width = 22; g.nodes.height = 22; center()", 1200);
+    await page.locator("#edit-mode").click();
+    await sleep(900);
+    const pt = (name) => page.evaluate((name) => {
+      const r = window.__guess.renderer, n = [...r.nodes.values()].find((m) => m.name === name), c = r.app.canvas.getBoundingClientRect(), v = r.getView();
+      return [c.left + c.width / 2 + (n.x + n.w / 2 - v[0]) * v[2], c.top + c.height / 2 + (n.y + n.h / 2 - v[1]) * v[2]];
+    }, name);
+    const [ax, ay] = await pt("a"), [bx, by] = await pt("b"), [cx, cy] = await pt("c");
+    await page.mouse.move(ax + (bx - ax) * 0.8, ay + (by - ay) * 0.8);
+    await page.mouse.down();
+    await page.mouse.move((bx + cx) / 2, (by + cy) / 2, { steps: 5 });
+    await page.mouse.move(cx - 6, cy - 4, { steps: 5 });
+    await sleep(300);
+    const g = await page.locator("#graph").boundingBox();
+    const png = join(tmp, "reconnect.png");
+    const x0 = Math.min(ax, cx) - 80, y0 = Math.min(ay, cy) - 80;
+    await page.screenshot({ path: png, clip: { x: Math.max(g.x, x0), y: Math.max(g.y, y0), width: Math.max(bx, cx) - x0 + 160, height: Math.max(ay, cy) - y0 + 120 } });
+    await page.mouse.up();
+    save(png, "reconnect", 800);
+  },
   interface: async () => {
     await run("v1", 400);
     await shotWindow("interface");

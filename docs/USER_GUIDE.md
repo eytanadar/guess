@@ -103,15 +103,31 @@ the console, so you can edit and re-run them): click two nodes to colour a
 shortest path; click a node for a distance heat map; click nodes or edges to
 paint them with the Brush's fields, set in the Properties panel (Shift-click paints neighbours too).
 
-With **Edit** on you can also select edges (click one, Shift-click to add more; a box or
-lasso takes the edges with both ends inside), and **Properties** (P, or View → Properties
-panel) lists the selection's fields. A field whose values differ shows *mixed*; type a
-value, pick a colour or a shape, and it is set on everything selected, as one undo step.
-Read-only fields such as degree are greyed out. With nodes and edges selected together,
-only the fields both have are shown. The eyedropper beside a field copies that field from the
-next node or edge you click onto the selection. **Ctrl/Cmd+D** (or Duplicate in the panel)
-copies the selected nodes and the edges among them. New nodes and edges take the look of
-the last one you edited.
+## Editing a graph (Edit mode)
+
+The **Edit** button (the pencil in the toolbar) opens a bar of tools beside the graph and
+folds the console away. Every change is a command run as a hidden cell, so it can be undone
+and is in `history()`. The manual's section 13.7 has the details; in short:
+
+1. **Draw.** *Add node* (N): click empty canvas. *Add edge* (E): drag from node to node, or
+   click one then another; let go on empty canvas for a new, connected node. Hold the
+   button for directed or bidirected edges. Drag an edge's end to another node to move it.
+2. **Select.** Click, Shift-click, box (Shift-drag) or lasso (Alt-drag) nodes, **edges** and
+   **shapes**. Double-click a shape for its nodes. *Select similar* (S) picks items that match
+   on the fields you tick.
+3. **Change.** **Properties** (P) shows the selection's fields under Look, Label, Position
+   and Data; a change is set on all of them (*mixed* marks values that differ). Drag a
+   number's name or press ↑/↓ to change it; rename a single node in its *name* box; *Add
+   field…* adds your own. The eyedropper copies a field from the next item you click.
+4. **Paint and stamp.** The **Brush** (B) applies the fields ticked in its section to what
+   you click or box. Right-click an item → *Save as stamp* keeps its look as a thumbnail
+   under *Stamps*: click it to give the selection that look, and new items take it too.
+5. **Organise.** *Duplicate* (Ctrl/Cmd+D), *New cluster* (Ctrl/Cmd+G, with a shape that
+   follows the cluster field), *Align…*, and *Show clusters…* (with nothing selected).
+6. **Labels.** Double-click a label, or press F2, to edit it in place.
+
+Esc cancels one step and says what it did; **?** lists every key; on a touch screen a long
+press opens the right-click menu.
 
 ## Undo
 

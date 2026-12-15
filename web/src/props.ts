@@ -2,6 +2,7 @@
 // across the selection shows "mixed"; a change sets it on every selected item that has
 // the field, as one command. Nodes and edges together show only the fields both have.
 import type { TableData } from "./table";
+import { stampText, stampThumb, type Stamp } from "./stamps";
 
 export interface PropsHost {
   table(kind: "n" | "e", ids: number[]): Promise<TableData>;
@@ -18,6 +19,11 @@ export interface PropsHost {
   preview(hex: string | null, nodes: number[], edges: number[]): void;
   /** colour name -> "#rrggbb" */
   colors(): Record<string, string>;
+  /** saved looks (stamps.ts), the one new items of a kind take (null: the last edited), and picking or removing one */
+  stamps(): Stamp[];
+  stampFor(kind: "n" | "e"): number | null;
+  useStamp(kind: "n" | "e", i: number | null): void;
+  removeStamp(i: number): void;
   /** these fields were set on these items (new ones take the look of the last edited) */
   edited(nodes: number[], edges: number[]): void;
   /** the per-field sampler: the next node or edge clicked gives these fields to the selection */
@@ -187,7 +193,8 @@ export class PropsPanel {
         el("h3", "", "Clusters"),
         el("p", "pp-note", "Select nodes and press Ctrl/Cmd+G for a new cluster; a node's cluster field moves it between them."),
         act("Show clusters…", "A shape around each group of a field, such as cluster or dept (encircleBy)", () => this.host.showClusters()),
-        act("Remove all shapes", "removeConvexHulls()", () => this.host.clearShapes()));
+        act("Remove all shapes", "removeConvexHulls()", () => this.host.clearShapes()),
+        ...this.stampsSection(["n", "e"], false));
       return;
     }
     const nf = nd ? summarize(nd) : [], ef = ed ? summarize(ed) : [];
@@ -245,7 +252,8 @@ export class PropsPanel {
       form.prepend(label, input);
       named = [];
     }
-    this.root.replaceChildren(...brush, ...shapes, el("h3", "", `Properties · ${head}`), ...named, form, ...actions);
+    this.root.replaceChildren(...brush, ...shapes, el("h3", "", `Properties · ${head}`), ...named, form, ...actions,
+      ...this.stampsSection([...(nodes.length ? ["n" as const] : []), ...(edges.length ? ["e" as const] : [])], true));
     if (focused) this.root.querySelector<HTMLElement>(`[data-field="${focused}"]`)?.focus();
   }
 
@@ -383,6 +391,46 @@ export class PropsPanel {
     const cell = el("div", "pp-input");
     cell.append(input, ...extra);
     return [label, cell];
+  }
+
+  /** Stamps: a thumbnail per saved look of these kinds, and "last edited". Picking one sets the look of new
+   *  items of its kind, and (with some selected) gives the selected ones that look. */
+  private stampsSection(kinds: ("n" | "e")[], selected: boolean): HTMLElement[] {
+    const all = this.host.stamps(), colors = this.host.colors();
+    // GUESS's colour names, else any the browser knows (the table may not have loaded yet)
+    const hex = (v: unknown) => hexOf(v, colors) ?? (typeof v === "string" && CSS.supports("color", v) ? v : null);
+    const rows: HTMLElement[] = [];
+    for (const kind of kinds) {
+      const what = kind === "n" ? "nodes" : "edges", cur = this.host.stampFor(kind);
+      const row = el("div", "pp-stamps");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", `Stamps for ${what}`);
+      const tile = (i: number | null, label: string, art: Node) => {
+        const b = el("button", "pp-stamp");
+        b.type = "button";
+        b.title = label;
+        b.setAttribute("aria-label", label);
+        b.setAttribute("aria-pressed", String(cur === i));
+        b.append(art);
+        b.onclick = () => this.host.useStamp(kind, i);
+        return b;
+      };
+      row.append(tile(null, `New ${what}: the look of the last one edited`, document.createTextNode("last")));
+      all.forEach((s, i) => {
+        if (s.kind !== kind) return;
+        const text = stampText(s, shapeName);
+        const wrap = el("span", "pp-stamp-wrap");
+        const x = el("button", "pp-stamp-x", "×");
+        x.type = "button";
+        x.title = x.ariaLabel = `Remove this stamp (${text})`;
+        x.onclick = () => this.host.removeStamp(i);
+        wrap.append(tile(i, `${text}. Click: ${selected ? `give the selected ${what} this look, and ` : ""}new ${what} take it`, stampThumb(s, hex)), x);
+        row.append(wrap);
+      });
+      rows.push(el("h4", "pp-group", `Stamps · ${what}`), row);
+    }
+    if (rows.length && !all.length) rows.push(el("p", "pp-note", "Right-click a node or edge → Save as stamp to keep its look here."));
+    return rows;
   }
 
   /** the Brush's settings (while the Brush tool is on): a tick and a value per field */
