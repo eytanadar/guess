@@ -246,6 +246,20 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await run(page, "print(a.color, b.color); center()");
   await page.waitForTimeout(800);
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("green green");
+  // an inside label with no labelcolor contrasts with the previewed fill; the label colour previews too
+  await run(page, "a.labelpos = 'inside'; a.labelvisible = true; a.width = 40; a.height = 40; a.color = yellow");
+  const labelOf = () => page.evaluate(() => (window as any).__guess.renderer.placements.find((p: any) => p.text === "a")?.color ?? null);
+  await expect.poll(labelOf).toBe(0x1a1a1a);                // dark text on yellow
+  await pick.evaluate((p: HTMLInputElement) => { p.value = "#000080"; p.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect.poll(labelOf).toBe(0xffffff);                // white on the previewed navy
+  await page.evaluate(() => (window as any).__guess.renderer.setPreviewColors(null));
+  await expect.poll(labelOf).toBe(0x1a1a1a);
+  const lpick = panel.locator("#pp-labelcolor + .pp-pick");
+  await lpick.evaluate((p: HTMLInputElement) => { p.value = "#ff0000"; p.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect.poll(labelOf).toBe(0xff0000);
+  await lpick.evaluate((p: HTMLInputElement) => p.dispatchEvent(new Event("change", { bubbles: true })));
+  await run(page, "print(a.labelcolor)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("red");
 
   // an edge too: only the shared fields
   const [x1, y1] = await nodePoint(page, "a"), [x2, y2] = await nodePoint(page, "b");
@@ -256,7 +270,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await expect(panel.locator("#pp-degree")).toHaveCount(0);
   await expect(panel.locator("#pp-labelcolor")).toHaveCount(1);
   await panel.locator("#pp-visible").uncheck();
-  await expect(hidden).toHaveCount(edits + 5);
+  await expect(hidden).toHaveCount(edits + 6);       // + the label colour above
   await run(page, "print(a.visible, b.visible, (a - b).visible, c.visible)");
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("False False False True");
   expect(await lastError(page)).toBeNull();

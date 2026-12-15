@@ -3151,7 +3151,7 @@ function renderGraphTabs(names: string[], current: string) {
     b.textContent = name;
     b.title = name === current ? "Current graph (renameGraph(...) to rename)" : `Switch to ${name}`;
     b.onclick = () => {
-      if (name !== current) void term.submit(`use(${JSON.stringify(name)})`, QUIET);
+      if (name !== current) void term.submit(`use(${JSON.stringify(name)})`, EDIT);       // in history, not shown
     };
     tab.append(b);
     if (name !== current) {
@@ -3747,10 +3747,10 @@ const propsPanel = new PropsPanel($("#side-props"), {
   clearShapes: () => void term.submit("removeConvexHulls()", EDIT),
   similar: () => void selectSimilar(),
   addField: (nodes, edges) => void addFieldTo(nodes, edges),
-  preview: (hex, nodes, edges) => {
+  preview: (hex, nodes, edges, field) => {
     if (!hex) return clearPreview();
     const c = parseInt(hex.slice(1), 16);
-    renderer.setPreviewColors(new Map(nodes.map((i) => [i, c])), new Map(edges.map((i) => [i, c])));
+    renderer.setPreviewColors(new Map(nodes.map((i) => [i, c])), new Map(edges.map((i) => [i, c])), field);
   },
 });
 dataTable.root.hidden = false;

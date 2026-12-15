@@ -16,7 +16,7 @@ export interface PropsHost {
   lit(field: string, value: string, type: string): string;
   run(code: string): Promise<unknown>;
   /** show this fill colour on these items without changing them; null: the real colours */
-  preview(hex: string | null, nodes: number[], edges: number[]): void;
+  preview(hex: string | null, nodes: number[], edges: number[], field?: string): void;
   /** colour name -> "#rrggbb" */
   colors(): Record<string, string>;
   /** saved looks (stamps.ts), the one new items of a kind take (null: the last edited), and picking or removing one */
@@ -353,10 +353,10 @@ export class PropsPanel {
         pick.value = hexOf(f.value, this.host.colors()) ?? "#888888";
         pick.title = `Pick the ${f.name}`;
         pick.setAttribute("aria-label", `Pick the ${f.name}`);
-        // the fill colour shows on the display as the picker moves; the command runs when it settles
-        if (f.name === "color") pick.oninput = () => {
+        // the fill or label colour shows on the display as the picker moves; the command runs when it settles
+        if (f.name === "color" || f.name === "labelcolor") pick.oninput = () => {
           this.previewing = true;
-          this.host.preview(pick.value, nodes, edges);
+          this.host.preview(pick.value, nodes, edges, f.name);
         };
         pick.onchange = () => set(this.host.lit(f.name, pick.value, f.type), () => this.endPreview());
         extra.push(pick);

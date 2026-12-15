@@ -357,8 +357,10 @@ test("graph tabs, groups, watched cells, timeline, slides, find, exports, variab
   await run(page, "subgraph(dept == 'dept3', 'three')");
   await expect(page.locator(".graph-tab")).toHaveCount(2);
   await page.locator(".graph-tab button", { hasText: "main" }).click();
-  await expect(cells.last()).toContainText('use("main")');
   await expect(page.locator(".graph-tab.current")).toContainText("main");
+  await expect(cells.last()).toContainText('use("main")');      // in history, but not shown
+  await expect(cells.last()).toHaveClass(/hidden-move/);
+  await expect(cells.last()).toBeHidden();
   // collapse a group; double-click expands it
   await run(page, "m = collapse(dept == 'dept1', 'one')\ncenter(m)");
   await page.waitForTimeout(700);

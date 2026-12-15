@@ -1123,11 +1123,14 @@ export class Renderer {
 
   /** Temporary colours (hovering a field in code shows what colouring by it
    *  would look like); null puts the real colours back. Nothing is changed. */
-  private preview: { n: Map<number, number>; e: Map<number, number> } | null = null;
-  setPreviewColors(nodes: Map<number, number> | null, edges: Map<number, number> | null = null) {
-    this.preview = nodes || edges ? { n: nodes ?? new Map(), e: edges ?? new Map() } : null;
-    this.dirty = true;
-    this.needsRender = true;
+  private preview: { n: Map<number, number>; e: Map<number, number>; field: string } | null = null;
+  setPreviewColors(nodes: Map<number, number> | null, edges: Map<number, number> | null = null, field = "color") {
+    this.preview = nodes || edges ? { n: nodes ?? new Map(), e: edges ?? new Map(), field } : null;
+    this.invalidate(true);      // labels too: their colour, or the contrast with a new fill
+  }
+  /** the previewed value of a colour field, if that field is being previewed */
+  private pv(kind: "n" | "e", id: number, field = "color") {
+    return this.preview?.field === field ? this.preview[kind].get(id) : undefined;
   }
 
   highlight(nodes: Iterable<number>, edges: Iterable<number>, hulls: Iterable<number> = []) {
@@ -1912,7 +1915,7 @@ export class Renderer {
   }
 
   private edgeColor(e: EdgeRec, a: NodeRec, b: NodeRec): number {
-    const pv = this.preview?.e.get(e.i);
+    const pv = this.pv("e", e.i);
     if (pv !== undefined) return pv;
     switch (this.edgeColorMode) {
       case "source": return a.c;
@@ -2212,7 +2215,7 @@ export class Renderer {
       const kind = this.fast && !tex && !n.mx && !(this.pieColors && n.p) ? fastShape(n.s) : -1;
       if (kind >= 0) {
         // the GPU layer (under the Graphics one, so styled nodes draw above plain ones)
-        const k = nf++ * NODE_FLOATS, fill = this.preview?.n.get(id) ?? n.c;
+        const k = nf++ * NODE_FLOATS, fill = this.pv("n", id) ?? n.c;
         fd[k] = n.x + n.w / 2; fd[k + 1] = n.y + n.h / 2; fd[k + 2] = n.w / 2; fd[k + 3] = n.h / 2;
         putColor(fd, k + 4, fill, alpha);
         putColor(fd, k + 8, n.sc >= 0 && fill === n.c ? n.sc : darken(fill), alpha);
@@ -2252,7 +2255,7 @@ export class Renderer {
         continue;
       }
       shape(g, n);
-      const fill = this.preview?.n.get(id) ?? n.c;
+      const fill = this.pv("n", id) ?? n.c;
       g.fill({ color: fill, alpha });
       // on a dark canvas a near-black node, or a near-black outline set on purpose, is drawn with a light outline
       const sc = n.sc >= 0 && fill === n.c ? n.sc : -1;
@@ -2417,14 +2420,16 @@ export class Renderer {
         const fit = this.fitInside(text, n, scale);
         if (!fit) continue;
         const [, , vy] = insideBox(n.s);
-        const color = n.lc >= 0 ? n.lc : n.a >= 0.5 && n.s !== 7 ? contrastText(n.c) : this.labelColor;
+        const lc = this.pv("n", id, "labelcolor") ?? n.lc;
+        const color = lc >= 0 ? lc : n.a >= 0.5 && n.s !== 7 ? contrastText(this.pv("n", id) ?? n.c) : this.labelColor;
         const [w, h] = this.measure(fit.text);
         out.push({ key: `n${id}`, text: fit.text, x: n.x + n.w / 2, y: n.y + n.h * vy, ax: 0.5, ay: 0.5,
                    scale: fit.scale, color, rot: 0, pill: false, halo: false, priority: textStyle ? Math.max(priority, 1e9) : priority,
                    w: w * fit.scale, h: h * fit.scale });
         continue;
       }
-      const color = n.lc >= 0 ? n.lc : this.labelColor;
+      const lc = this.pv("n", id, "labelcolor") ?? n.lc;
+      const color = lc >= 0 ? lc : this.labelColor;
       if (pos === "outside") {
         outside.push({ n, text, color, scale, priority });
         continue;
@@ -2454,7 +2459,8 @@ export class Renderer {
       const [tw, th] = this.measure(e.l);
       const key = `e${e.i}`;
       items.push({ key, owner: -1 - e.i, priority: -1, w: tw * scale, h: th * scale, cands: edgeCandidates(p, this.labelAlong) });
-      meta.set(key, { text: e.l, color: e.lc >= 0 ? e.lc : this.labelColor, scale, pill: true, halo: false });
+      const lc = this.pv("e", e.i, "labelcolor") ?? e.lc;
+      meta.set(key, { text: e.l, color: lc >= 0 ? lc : this.labelColor, scale, pill: true, halo: false });
     }
     this.movable = new Set(items.map((it) => it.key));
     this.movableItems = items;
