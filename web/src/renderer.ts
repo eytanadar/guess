@@ -3877,7 +3877,7 @@ function minAreaRect(hull: [number, number][]): { a: number; x0: number; x1: num
   return best;
 }
 
-/** Outline of a group: "hull" (convex hull), "box" or "ellipse"; rotate turns
+/** Outline of a group: "hull" (convex hull), "box", "roundbox" or "ellipse"; rotate turns
  *  the box or ellipse to the group's smallest enclosing rectangle. The ellipse
  *  is the rectangle's, scaled just enough to contain every point. */
 export function groupOutline(points: [number, number][], shape: string, rotate: boolean): [number, number][] {
@@ -3891,6 +3891,18 @@ export function groupOutline(points: [number, number][], shape: string, rotate: 
   const c = Math.cos(r.a), s = Math.sin(r.a);
   const back = (u: number, v: number): [number, number] => [u * c - v * s, u * s + v * c];
   if (shape === "box") return [back(r.x0, r.y0), back(r.x1, r.y0), back(r.x1, r.y1), back(r.x0, r.y1)];
+  if (shape === "roundbox") {
+    // corners of radius a fifth of the shorter side (at most 24), each drawn with 8 segments
+    const rad = Math.min(24, 0.2 * Math.min(r.x1 - r.x0, r.y1 - r.y0));
+    const out: [number, number][] = [];
+    const corners: [number, number, number][] = [[r.x1 - rad, r.y1 - rad, 0], [r.x0 + rad, r.y1 - rad, 0.5], [r.x0 + rad, r.y0 + rad, 1], [r.x1 - rad, r.y0 + rad, 1.5]];
+    for (const [cu, cv, t0] of corners)
+      for (let i = 0; i <= 8; i++) {
+        const t = Math.PI * (t0 + i / 16);
+        out.push(back(cu + rad * Math.cos(t), cv + rad * Math.sin(t)));
+      }
+    return out;
+  }
   // ellipse: centred on the rectangle, its axes in the rectangle's ratio, grown to hold every point
   const cu = (r.x0 + r.x1) / 2, cv = (r.y0 + r.y1) / 2;
   const a0 = Math.max((r.x1 - r.x0) / 2, 1e-6), b0 = Math.max((r.y1 - r.y0) / 2, 1e-6);

@@ -1019,7 +1019,7 @@ test("streamFrom applies Gephi streaming events to the graph", async ({ page }) 
 
 test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
   await boot(page);
-  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept2', 'blob', connect=true, strokecolor=red, strokewidth=2)\nf = encircle(dept == 'dept5', 'bubble')");
+  await run(page, "center()\na = encircle(dept == 'dept1')\nb = encircle(dept == 'dept4', 'box')\nc = encircle(dept == 'dept6', 'box', rotate=false)\nd = encircle(dept == 'dept9', 'blob')\ne = encircle(dept == 'dept2', 'blob', connect=true, strokecolor=red, strokewidth=2)\nf = encircle(dept == 'dept5', 'bubble')\nr = encircle(dept == 'dept7', 'roundbox', rotate=false)");
   const shapes = await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     return r.hulls.map((h: any) => {
@@ -1046,6 +1046,7 @@ test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
     { sh: "blob", rot: true, points: true, all: true, upright: false, pieces: expect.any(Number) },
     { sh: "blob", rot: true, points: true, all: true, upright: false, pieces: 1 },
     { sh: "bubble", rot: true, points: true, all: true, upright: false, pieces: expect.any(Number) },
+    { sh: "roundbox", rot: false, points: 36, all: true, upright: false, pieces: 1 },
   ]);
   await page.screenshot({ path: test.info().outputPath("shapes.png") });
   // hovering a hull in the output highlights it (and its nodes)

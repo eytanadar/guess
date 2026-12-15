@@ -58,7 +58,7 @@ export type Seg =
 
 /** sh: the shape around the group (absent: convex hull; blob: metaballs; bubble: Bubble Sets); join: a blob in one piece;
  *  auto: a default colour, its opacity chosen for the background; sc/sa: outline colour and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
-export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "ellipse" | "blob" | "bubble"; rot?: boolean; pad?: number; auto?: boolean; join?: boolean; sc?: number; sa?: number; sw?: number;
+export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "roundbox" | "ellipse" | "blob" | "bubble"; rot?: boolean; pad?: number; auto?: boolean; join?: boolean; sc?: number; sa?: number; sw?: number;
   /** its label (encircle(..., label=)): text, colour, size, position, background shape; lo=false: no halo */
   lb?: string; lc?: number; lz?: number; lp?: "auto" | "top" | "bottom" | "left" | "right" | "center"; lsh?: "pill" | "box"; lo?: boolean;
   /** a label dragged by hand: its middle, from the middle of the shape */

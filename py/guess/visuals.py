@@ -15,13 +15,13 @@ from .model import NODE, Edge, GSet, GuessError, Node, elements_of
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
 
 
-HULL_SHAPES = ("hull", "box", "ellipse", "blob", "bubble")
+HULL_SHAPES = ("hull", "box", "roundbox", "ellipse", "blob", "bubble")
 
 
 def _hull_shape(shape):
     s = str(shape).lower()
     if s not in HULL_SHAPES:
-        raise GuessError('the shape around a group is "hull", "box", "ellipse", "blob" or "bubble"')
+        raise GuessError('the shape around a group is "hull", "box", "roundbox", "ellipse", "blob" or "bubble"')
     return s
 
 
@@ -639,7 +639,7 @@ def install(session):
     def encircle(seq, shape=None, color=None, **look):
         """encircle(seq) draws a shaded ellipse around a group of nodes (edges
         contribute their endpoints), turned to fit it; encircle(seq, "box") a
-        box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
+        box, encircle(seq, "roundbox") one with rounded corners, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
         outline hugging the nodes (metaballs), in one piece with connect=true
         (bridged along the shortest links between members), encircle(seq,
         "bubble") a Bubble Set (Collins et al. 2009): one outline that winds

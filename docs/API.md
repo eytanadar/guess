@@ -5829,7 +5829,7 @@ horizontal (the default).
 
 encircle(seq) draws a shaded ellipse around a group of nodes (edges
 contribute their endpoints), turned to fit it; encircle(seq, "box") a
-box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
+box, encircle(seq, "roundbox") one with rounded corners, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
 outline hugging the nodes (metaballs), in one piece with connect=true
 (bridged along the shortest links between members), encircle(seq,
 "bubble") a Bubble Set (Collins et al. 2009): one outline that winds

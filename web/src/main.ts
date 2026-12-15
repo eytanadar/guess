@@ -1940,7 +1940,7 @@ function openHullMenu(id: number, x: number, y: number) {
     await run(`${hull}.label = ${text ? JSON.stringify(text) : "None"}`);
   });
   act("Select its nodes", () => selectHull(id, false));
-  menuChips("Shape", ["hull", "ellipse", "box", "blob", "bubble"], rec?.sh ?? "hull", (v) => run(`${hull}.shape = "${v}"`));
+  menuChips("Shape", ["hull", "ellipse", "box", "roundbox", "blob", "bubble"], rec?.sh ?? "hull", (v) => run(`${hull}.shape = "${v}"`));
   if (label) {
     menuChips("Label", ["auto", "top", "bottom", "left", "right", "center"], rec?.la ? "" : rec?.lp ?? "auto",
       (v) => run(`${hull}.labelpos = "${v}"`));
