@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Two diseases: cross-immunity and coinfection, as a story",
+  "description": "Scroll through one disease reshaping the network for another: survivors of the first are immune to the second, which then has only what is left; or the second can infect only those who had the first.",
+  "console": "toggle",
+  "script": ["../ch16-two-diseases/main.gy", "story.gy"]
+}

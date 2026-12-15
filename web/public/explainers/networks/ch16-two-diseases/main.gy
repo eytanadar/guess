@@ -24,7 +24,7 @@ import math
 import random
 
 D1, D2, BOTH, NONE = "235,70,60", "60,125,235", "155,70,205", "205,210,220"
-D1_PALE = "245,190,185"
+D1_PALE = "150,80,75"   # dimmed red: set apart from the light grey of the untouched on both themes
 N, C_MEAN = 300, 3.0
 
 two = {"adj": {}, "u1": {}, "u2": {}, "edge": {}, "mode": "cross", "phase": "idle", "gens1": [], "gens2": [],
@@ -332,10 +332,11 @@ def cross_text():
     if res:
         k_res = sum(sum(1 for b in two["adj"][i] if b not in two["inf1"]) for i in res) / len(res)
         k_out = sum(len(two["adj"][i]) for i in range(N) if i in two["inf1"]) / max(1, len(two["inf1"]))
-        out.append(f"\n\nIts survivors are immune to disease 2 (pale), so disease 2 has only the **residual network**: "
+        out.append(f"\n\nIts survivors are immune to disease 2 (dim red), so disease 2 has only the **residual network**: "
                    f"{len(res)} people with mean degree **{k_res:.2f}** among themselves; theory c(1 − S₁) = "
-                   f"**{c * (1 - t1):.2f}**. Disease 1 took the hubs: the people it reached had mean degree "
-                   f"{k_out:.1f}.")
+                   f"**{c * (1 - t1):.2f}**. " + (f"Disease 1 took the hubs: the people it reached had mean degree "
+                   f"{k_out:.1f}, against {c:.2f} overall." if k_out > c else
+                   f"The people disease 1 reached had mean degree {k_out:.1f}, against {c:.2f} overall."))
     if two["phase"] in ("d2", "done") and two["start2"] is not None:
         out.append(f"\n\n**Disease 2** (blue, φ₂ = {p2:.2f}) from {linkTo(node_of(two['start2']))}: **{len(two['inf2'])}** "
                    f"people, {len(two['inf2']) / N:.0%} of everyone; theory **{t2:.0%}**.")

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Beyond communities, as a story",
+  "description": "Scroll through large-scale structure other than separate groups: circles that overlap, a dense core and a sparse periphery, a ladder that most contests run down, and points in a hidden space recovered from the edges alone.",
+  "console": "toggle",
+  "script": ["../ch14-other-structure/main.gy", "story.gy"]
+}

@@ -1,0 +1,327 @@
+# The graph Laplacian, told as a scrolling story. Runs after ../ch06-laplacian/main.gy (the manifest lists
+# both), reusing its network, cut_links(), paint_split(), walk_step(), solve() and paint_volts(), and replaces
+# its tabs with a Story. Every number quoted is worked out here when the story loads, for the state its
+# step shows, so the text stays true wherever networkx draws a slightly different network.
+
+cur = {"view": ""}
+ORIG = {n.name: (n.x, n.y) for n in g.nodes}         # the opening (force-directed) drawing
+M = G0.number_of_edges()
+KS = dict(G0.degree())
+
+
+def lap(H):
+    A = nx.to_numpy_array(H, nodelist=NAMES)
+    return np.diag(A.sum(axis=1)) - A
+
+
+L0 = lap(G0)
+VALS, VECS = np.linalg.eigh(L0)
+VALS = [0.0 if abs(x) < 1e-9 else float(x) for x in VALS]
+
+# cutting the links between the halves, in the order cut_links() takes them
+LAM2 = []
+H = G0.copy()
+for i in range(len(BETWEEN) + 1):
+    LAM2.append(float(np.linalg.eigvalsh(lap(H))[1]))
+    if i < len(BETWEEN):
+        H.remove_edge(*BETWEEN[i])
+PIECES = nx.number_connected_components(H)
+ZEROS = sum(1 for x in np.linalg.eigvalsh(lap(H)) if abs(x) < 1e-9)
+HALF_CUT = len(BETWEEN) // 2
+
+
+def cut_of(s):
+    v = np.array([s[nm] for nm in NAMES], float)
+    return sum(1 for u, w in G0.edges() if s[u] != s[w]), float(v @ L0 @ v / 4)
+
+
+_vs = NAMES[:]
+random.Random(3).shuffle(_vs)
+RAND_S = {nm: (1 if i < len(_vs) // 2 else -1) for i, nm in enumerate(_vs)}
+RAND_CUT, RAND_Q = cut_of(RAND_S)
+FIED_S = {nm: (1 if VECS[i, 1] >= 0 else -1) for i, nm in enumerate(NAMES)}
+FIED_CUT, FIED_Q = cut_of(FIED_S)
+_left = {nm for nm in NAMES if G0.nodes[nm]["half"] == "left"}
+_plus = {nm for nm in NAMES if FIED_S[nm] > 0}
+MISPLACED = min(len(_plus ^ _left), len(_plus ^ (set(NAMES) - _left)))
+
+
+def score(pos):
+    """xᵀLx/xᵀx + yᵀLy/yᵀy for a drawing, as the explainer's Drawing tab measures it."""
+    t = 0.0
+    for k in (0, 1):
+        c = np.array([pos[nm][k] for nm in NAMES], float)
+        c = c - c.mean()
+        t += float(c @ L0 @ c / (c @ c))
+    return t
+
+
+_r = random.Random(4)
+RAND_POS = {nm: (_r.uniform(0, 500), _r.uniform(0, 500)) for nm in NAMES}
+SPEC_POS = {nm: (float(VECS[i, 1]) * 1500, float(VECS[i, 2]) * 1500) for i, nm in enumerate(NAMES)}
+S_ORIG, S_RAND, S_SPEC = score(ORIG), score(RAND_POS), score(SPEC_POS)
+
+# the random walk the walk step plays, run once now for its numbers
+WALK_STEPS = 10000
+
+
+class Record:
+    """walk.rnd for the run at load: a seeded choice, remembered."""
+    def __init__(self):
+        self.r, self.path = random.Random(1), []
+
+    def choice(self, seq):
+        self.path.append(self.r.choice(seq))
+        return self.path[-1]
+
+
+class Replay:
+    """walk.rnd for the walk step: the remembered run again, whatever order the neighbours now come in
+    (cutting and restoring links reorders them)."""
+    def __init__(self, path):
+        self.path, self.i = path, 0
+
+    def choice(self, seq):
+        self.i += 1
+        return self.path[self.i - 1]
+
+
+def reset_walk(rnd):
+    walk.at, walk.steps, walk.rnd = NAMES[0], 0, rnd
+    walk.visits = {v: 0 for v in NAMES}
+
+
+reset_walk(Record())
+walk_step(WALK_STEPS)
+PATH = walk.rnd.path
+SHARE = {v: walk.visits[v] / WALK_STEPS for v in NAMES}
+reset_walk(random.Random(1))
+HUB = max(NAMES, key=lambda v: KS[v])
+LEAF = min(NAMES, key=lambda v: KS[v])
+WORST = max(abs(SHARE[v] - KS[v] / (2 * M)) for v in NAMES)
+
+# resistors: two pairs the same distance apart, with the lowest and the highest resistance
+_P = np.linalg.pinv(L0)
+
+
+def resist(u, w):
+    i, j = IDX[u], IDX[w]
+    return float(_P[i, i] + _P[j, j] - 2 * _P[i, j])
+
+
+_two = [(resist(u, w), u, w) for u in NAMES for w in NAMES
+        if IDX[u] < IDX[w] and nx.shortest_path_length(G0, u, w) == 2]
+R_LO, LO_S, LO_T = min(_two)
+R_HI, HI_S, HI_T = max(_two)
+PATHS_LO = nx.edge_connectivity(G0, LO_S, LO_T)
+PATHS_HI = nx.edge_connectivity(G0, HI_S, HI_T)
+
+
+def on(view, keep_pos=False):
+    """Start a step: stop the story's timers and the explainer's, put back cut links and, unless the step
+    moves the nodes itself, the opening drawing."""
+    stopTimers("story")
+    if walk.timer is not None:
+        play_walk()
+    if cutting.timer is not None and cutting.timer.running:
+        cutting.timer.stop()
+    if len(g.deleted):
+        add(g.deleted)
+    if not keep_pos:
+        place(ORIG)
+        center()
+    split.s, volt.s, volt.t, volt.V = None, None, None, None
+    view_mode.mode = "Spectrum"
+    base()
+    cur["view"] = view
+
+
+view_mode = view                                      # the explainer's State; `view` is a parameter below
+
+
+def place(pos):
+    for nm, (x, y) in pos.items():
+        nd = g.getNodeByName(nm)                      # by name: handles go stale after edges come back
+        nd.x, nd.y = x, y
+
+
+def amber_between():
+    for u, w in BETWEEN:
+        e = edgeBetween(u, w)
+        if e:
+            e[0].color, e[0].width = "250,190,60", 3
+
+
+def matrix_view():
+    on("L = D − A")
+    amber_between()
+
+
+def spectrum_view():
+    on("spectrum")
+    amber_between()
+
+
+def cut_view():
+    on("cutting")
+    amber_between()
+
+    def step():
+        left = cut_links()
+        cur["view"] = f"{len(BETWEEN) - (left or 0)} of {len(BETWEEN)} links cut"
+        return left
+    everyPaced(step, slow=0.7, fast=0.35, ramp=2, name="story")
+
+
+def split_view(s, how, view):
+    def enter():
+        on(view)
+        split.s, split.how = dict(s), how
+        paint_split()
+    return enter
+
+
+def drawing_view(pos, view):
+    """Glide every node from where it is to the drawing's positions."""
+    def enter():
+        on(view, keep_pos=True)
+        start = {n.name: (n.x, n.y) for n in g.nodes}
+        frames, f = 14, [0]
+
+        def tick():
+            f[0] += 1
+            t = f[0] / frames
+            place({nm: (x0 + (pos[nm][0] - x0) * t, y0 + (pos[nm][1] - y0) * t) for nm, (x0, y0) in start.items()})
+            if f[0] >= frames:
+                center()
+                return False
+            return frames - f[0]
+        everyPaced(tick, slow=0.12, fast=0.05, ramp=3, name="story")
+    return enter
+
+
+def walk_view():
+    on("walking")
+    reset_walk(Replay(PATH))
+
+    def tick():
+        if walk.steps >= WALK_STEPS:
+            return False
+        if walk.steps >= 40:                        # after a few steps one at a time, run ahead in batches
+            walk_step(min(500, WALK_STEPS - walk.steps - 1))
+        walk_step(1)
+        cur["view"] = f"{walk.steps} steps"
+        return max(1, (WALK_STEPS - walk.steps) // 500 + 1)
+    everyPaced(tick, slow=0.5, fast=0.08, ramp=3, name="story")
+
+
+def resistor_view():
+    on("resistors")
+    volt.s, volt.t = LO_S, LO_T
+    solve()
+    paint_volts()
+
+
+def yours():
+    on("your turn")
+    reset_walk(random.Random(1))
+    view_mode.mode = "Resistors"                    # clicks pick the two ends
+
+
+def num(x, d=3):
+    return f"{x:.{d}f}"
+
+
+if ZEROS == 2:
+    _pieces = "two zeros, one for each half, which are now separate components"
+else:
+    _pieces = f"{ZEROS} zeros: cutting them leaves {PIECES} components"
+if MISPLACED == 0:
+    _fied = "puts every node in its own half"
+elif MISPLACED == 1:
+    _fied = "puts every node but one in its own half"
+else:
+    _fied = f"puts all but {MISPLACED} nodes in their own half"
+
+if S_SPEC < S_ORIG:
+    _vs_orig = f"It beats the drawing we started with, at {S_ORIG:.2f}."
+else:
+    _vs_orig = (f"The drawing we started with scores {S_ORIG:.2f}, lower still, but only because its x and y "
+                "coordinates are correlated: squash a drawing onto a line and the sum can fall to 2λ₂.")
+story = Story(
+    Step("matrix", Markdown(f"""### One matrix
+The **Laplacian** of a network is L = D − A: each node's degree kᵢ on the diagonal, and −1 for every
+edge. Each row adds up to zero.
+
+The network on the left has two groups of 14 nodes, densely linked inside and joined by only
+{len(BETWEEN)} links (amber), with {M} edges in all. The same matrix will tell us how nearly the network
+splits, measure the cut between two groups, draw the network, say where a random walker spends its time,
+and send current through it as if each edge were a resistor."""), onEnter=matrix_view),
+    Step("spectrum", Markdown(f"""### Its eigenvalues
+The eigenvalues of L are never negative, and the smallest is always zero. The number of zero eigenvalues
+is the number of components: here there is just one.
+
+The second smallest, λ₂ = {num(VALS[1])}, is the **algebraic connectivity**. It is small when the
+network nearly splits in two, as this one does. The next is {num(VALS[2])}, and the largest
+{num(VALS[-1], 2)}."""), Chart(lambda: plotSpectrum()), onEnter=spectrum_view),
+    Step("cut", Markdown(f"""### Cutting the links
+On the left the {len(BETWEEN)} links between the halves are cut one at a time. With {HALF_CUT} of them cut,
+λ₂ has fallen from {num(LAM2[0])} to {num(LAM2[HALF_CUT])}; with one left it is {num(LAM2[-2])}. Once the
+last goes, the spectrum has {_pieces}."""), Chart(lambda: plotSpectrum()), onEnter=cut_view),
+    Step("cut size", Markdown(f"""### The size of a cut
+Divide the nodes into two groups, writing sᵢ = +1 for one group and −1 for the other. The number of edges
+running between the groups, the **cut size**, is R = ¼ sᵀLs.
+
+On the left is a random division into two groups of 14. It cuts {RAND_CUT} edges (dashed), and
+¼ sᵀLs = {RAND_Q:g}, the same number. Finding a small cut means finding an s that makes this quadratic
+form small."""), onEnter=split_view(RAND_S, "a random split into two halves", "random split")),
+    Step("fiedler", Markdown(f"""### Splitting by an eigenvector
+Spectral partitioning chooses s from the eigenvectors. Take the eigenvector of λ₂, the **Fiedler vector**,
+and put the nodes with positive entries in one group and the rest in the other.
+
+That split {_fied}, and cuts {FIED_CUT} edges, against {RAND_CUT} for the random division; again
+¼ sᵀLs = {FIED_Q:g}."""), onEnter=split_view(FIED_S, "the signs of the Fiedler vector", "Fiedler split")),
+    Step("random drawing", Markdown(f"""### Drawing a network
+The same quadratic form measures a drawing. With the nodes' x coordinates in a vector x, the sum of the
+squared lengths of the edges in the x direction is xᵀLx, and likewise for y. Dividing by xᵀx and yᵀy
+allows for the size of the drawing: smaller means shorter edges for the space used.
+
+For the nodes scattered at random, on the left, the sum is {S_RAND:.2f}. The drawing we started with
+scored {S_ORIG:.2f}."""), onEnter=drawing_view(RAND_POS, "random drawing")),
+    Step("spectral drawing", Markdown(f"""### The spectral drawing
+Among drawings whose x and y coordinates are uncorrelated, the smallest the sum can be is
+λ₂ + λ₃ = {S_SPEC:.2f}. It is reached by placing each node at its entries in the second and third
+eigenvectors of L, the **spectral drawing** on the left. {_vs_orig}"""), onEnter=drawing_view(SPEC_POS, "spectral drawing")),
+    Step("walk", Markdown(f"""### A random walker
+A walker steps from node to node, each time to a random neighbour. Each node grows with the number of
+times the walker has visited it. In the long run the walker is found at node i with probability
+kᵢ/2m, in proportion to its degree.
+
+After {WALK_STEPS:,} steps, node {HUB}, with {KS[HUB]} neighbours, has had {SHARE[HUB]:.1%} of the visits,
+against kᵢ/2m = {KS[HUB] / (2 * M):.1%}; node {LEAF}, with {KS[LEAF]}, has had {SHARE[LEAF]:.1%}, against
+{KS[LEAF] / (2 * M):.1%}. No node is more than {WORST:.1%} away from its share."""),
+         Chart(walk_chart), onEnter=walk_view),
+    Step("resistors", Markdown(f"""### A network of resistors
+Make every edge a 1-ohm resistor, push a current of 1 amp in at one node and take it out at another. The
+voltages V solve **LV = RI**. On the left a current flows from {LO_S} to {LO_T}: red nodes are at high
+voltage, blue at low, and wide edges carry more current.
+
+The voltage between them is the **effective resistance**, {R_LO:.3f} Ω: there are {PATHS_LO}
+independent paths between them. Nodes {HI_S} and {HI_T} are also two steps apart, but with
+{"just one path" if PATHS_HI == 1 else f"only {PATHS_HI} paths"} between them their resistance is
+{R_HI:.3f} Ω. More independent paths, less resistance."""), onEnter=resistor_view),
+    Step("yours", Markdown("""### Your turn
+Cut the links and watch the spectrum, split the network, redraw it, let the walker loose, or click two
+nodes to send a current between them. The full explainer,
+[The graph Laplacian](?app=explainers/networks/ch06-laplacian/manifest.json), has the same tools in tabs."""),
+         Row(Button("Cut the links", onClick=lambda: start_cutting()), Button("Restore", onClick=lambda: restore())),
+         Row(Button("Spectral split", onClick=lambda: spectral_split()), Button("Random split", onClick=lambda: random_split())),
+         Row(Button("Random", onClick=lambda: arrange("random")), Button("Spectral", onClick=lambda: arrange("spectral")),
+             Button("Force-directed", onClick=lambda: arrange("force"))),
+         Row(walk_btn, Button("10,000 steps at once", onClick=lambda: walk_step(10000))),
+         Markdown(volt_text), Chart(lambda: plotSpectrum()), onEnter=yours),
+)
+
+matrix_view()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges · λ₂ = {spectrum()[1]:.3f} · {cur['view']}"))

@@ -1,0 +1,235 @@
+# Two diseases: cross-immunity and coinfection, told as a scrolling story. Runs after
+# ../ch16-two-diseases/main.gy (the manifest lists both), reusing its network, plan()/step() runs, theory and
+# charts, and replaces its tabs with a Story. Every run is the explainer's own, fixed by the edges' random
+# numbers and the sliders; the numbers quoted are those runs and sweeps, worked out when the story loads.
+
+P1, P2 = 0.45, 0.8            # the explainer's default sliders
+P1_HI = 0.6                   # past the coexistence threshold of this network
+P2_LO = 0.5                   # a weaker disease 2, for the coinfection sweep
+cur = {"view": "run"}
+
+
+def setup(mode, p1, p2, view="run"):
+    """Stop everything and show a fresh run in this mode with these sliders."""
+    stopTimers("story")
+    stop()
+    for k in ("sweeptimer", "csweeptimer"):
+        if two[k] is not None:
+            two[k].stop()
+            two[k] = None
+    switch("Cross-immunity" if mode == "cross" else "Coinfection")
+    phi1.value, phi2.value = p1, p2
+    two["chosen"] = None
+    reset()
+    cur["view"] = view
+
+
+def d1_done():
+    return two["phase"] == "d1" and two["shown1"] == len(two["gens1"])
+
+
+def play(until):
+    """Reveal generations, paced, until until() holds (or the run ends)."""
+    def tick():
+        if until():
+            return False
+        return step() and not until()
+    everyPaced(tick, slow=0.6, fast=0.2, ramp=2, name="story")
+
+
+def show(mode, p1, p2, start="idle", until=None, view="run"):
+    """A step's onEnter: a run from `start` ("idle", "between" or "done") played on until until()."""
+    def enter():
+        setup(mode, p1, p2, view)
+        if start == "between":
+            disease_one_only()
+        elif start == "done":
+            to_end()
+        clearMessages()
+        redraw()
+        if until is not None:
+            play(until)
+    return enter
+
+
+def outcome(mode, p1, p2):
+    """The explainer's run for these settings: counts, and the residual network after disease 1."""
+    setup(mode, p1, p2)
+    disease_one_only()
+    inf1 = set(two["inf1"])
+    rest = [i for i in range(N) if i not in inf1]
+    adj = two["adj"]
+    top = sorted(range(N), key=lambda i: (-len(adj[i]), i))[:10]
+    out = {"n1": len(inf1), "rest": len(rest), "start": two["start1"],
+           "k_res": sum(sum(1 for b in adj[i] if b not in inf1) for i in rest) / max(1, len(rest)),
+           "k_in": sum(len(adj[i]) for i in inf1) / len(inf1),
+           "k_rest": sum(len(adj[i]) for i in rest) / max(1, len(rest)),
+           "top": sum(1 for i in top if i in inf1)}
+    to_end()
+    out["n2"] = len(two["inf2"])
+    return out
+
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+# ---- each step's numbers ------------------------------------------------------------------------------
+C = mean_degree()
+E = len(two["edge"])
+TH1 = 1 / C
+COEX = coexistence(C)
+A = outcome("cross", P1, P2)
+T1, T2 = cross_theory(C, P1, P2)
+NEED2 = 1 / (C * (1 - T1))                    # disease 2's threshold on the residual network
+HI = outcome("cross", P1_HI, P2)
+T1_HI = cross_theory(C, P1_HI, P2)[0]
+NEED2_HI = 1 / (C * (1 - T1_HI))
+CO = outcome("coinfection", P1, P2)
+CO_LO = outcome("coinfection", P1, P2_LO)
+
+SW = [(p, *sweep_point(r, p, P2, False), P2) for p in PHI1S for r in range(2)]
+two["sweep"] = SW
+ROWS = averaged(SW)
+AT = {p: (a, b) for p, a, b in ROWS}
+GONE = min(p for p, _a, b in ROWS if p > 0.3 and b == 0)          # disease 2 dies out from here on
+SIM_COEX = coexistence(SIM_C)
+
+
+def first_on(rows):
+    return min(p for p, _a, b in rows if b > 0.05)
+
+
+CSW = [(p, *sweep_point(r, p, P2_LO, True), P2_LO) for p in PHI1S for r in range(2)]
+two["csweep"] = CSW
+ON_LO = first_on(averaged(CSW))
+ON_HI = first_on(averaged([(p, *sweep_point(r, p, P2, True), P2) for p in PHI1S for r in range(2)]))
+setup("cross", P1, P2)
+
+
+def status():
+    if cur["view"] == "sweep":
+        return f"cross-immunity · sweep of φ₁ on two networks of {SIM_N:,} · φ₂ {phi2.value:.2f}"
+    if cur["view"] == "csweep":
+        return f"coinfection · sweep of φ₁ on two networks of {SIM_N:,} · φ₂ {phi2.value:.2f}"
+    head = ("cross-immunity" if two["mode"] == "cross" else "coinfection") + \
+        f" · φ₁ {phi1.value:.2f}, φ₂ {phi2.value:.2f} · "
+    ph = two["phase"]
+    if ph == "idle":
+        return head + "ready"
+    if ph == "d1":
+        return head + f"disease 1: {len(two['inf1'])} infected"
+    if ph == "between":
+        left = N - len(two["inf1"]) if two["mode"] == "cross" else len(two["inf1"])
+        return head + f"disease 1 over: {len(two['inf1'])} had it, {left} open to disease 2"
+    return head + f"disease 1: {len(two['inf1'])} · disease 2: {len(two['inf2'])}"
+
+
+def run_text():
+    return cross_text() if two["mode"] == "cross" else coinf_text()
+
+
+def pick_mode(title):
+    switch(title)
+
+
+mode_dd = Dropdown(["Cross-immunity", "Coinfection"], label="Second disease", onChange=pick_mode)
+
+
+def yours():
+    setup("cross", P1, P2)
+    mode_dd.value = "Cross-immunity"
+
+
+start = linkTo(node_of(A["start"]))
+
+story = Story(
+    Step("network", Markdown(f"""### One disease shapes the network for the other
+Here are {N} people joined at random by {E} contacts, a mean degree of c = {C:.2f}. Two diseases will pass
+through them, one after the other.
+
+Each person infected with a disease passes it along each of their contacts with probability φ, once. So
+whether a contact ever carries the disease is settled in advance, as if each edge were occupied with
+probability φ: this is bond percolation, and the outbreak is the cluster of occupied edges around the
+first case. An epidemic is possible only if φ is above 1/c = {TH1:.2f}."""), onEnter=show("cross", P1, P2)),
+    Step("first", Markdown(f"""### Disease 1 spreads
+Disease 1 (red) starts at {start}, ringed in yellow, and crosses each contact with probability
+φ₁ = {P1}. Generation by generation the new cases light up, and a dot runs along each edge the
+disease has just crossed.
+
+It reaches {A["n1"]} people, {pc(A["n1"] / N)} of everyone. The theory for a large random network with
+Poisson degrees, the size of the giant percolation cluster, gives {pc(T1)}."""), Chart(curve_chart),
+         onEnter=show("cross", P1, P2, until=d1_done)),
+    Step("residual", Markdown(f"""### What is left
+Suppose that having disease 1 makes a person immune to disease 2: cross-immunity. Disease 2 can then spread only among the {A["rest"]} people disease 1 never reached, along the
+contacts between them: the residual network. Survivors are now dim red, and the edges that touch them are
+faded.
+
+Disease 1 took the hubs. The people it reached have {A["k_in"]:.1f} contacts on average, the others
+{A["k_rest"]:.1f}, and {A["top"]} of the 10 best-connected people had it. Among themselves the people left
+have a mean degree of {A["k_res"]:.2f}. In a configuration model the residual network is again a
+configuration model; with Poisson degrees its mean is c(1 − S₁) = {C * (1 - T1):.2f}."""),
+         onEnter=show("cross", P1, P2, start="between")),
+    Step("second", Markdown(f"""### Disease 2 on the residual network
+Disease 2 (blue) crosses each contact with probability φ₂ = {P2}, but only between people who have not
+had disease 1. On the residual network it needs φ₂ > 1/(c(1 − S₁)) = {NEED2:.2f} to take off, and
+{P2} is above that.
+
+It reaches {A["n2"]} people, {pc(A["n2"] / N)} of everyone; the theory gives {pc(T2)}. On its own, with
+the whole network to itself, the same disease would reach {pc(giant(C, P2))} by the theory."""),
+         Chart(curve_chart), onEnter=show("cross", P1, P2, start="between", until=lambda: two["phase"] == "done")),
+    Step("starved", Markdown(f"""### Nothing left for disease 2
+Raise φ₁ to {P1_HI}. Disease 1 now reaches {HI["n1"]} people, {pc(HI["n1"] / N)} (theory {pc(T1_HI)}), and the
+{HI["rest"]} left have a mean degree of only {HI["k_res"]:.2f} among themselves: less than 1, so no
+giant cluster remains. Disease 2 reaches {HI["n2"]}, a small cluster, even with φ₂ = {P2}.
+
+Raising φ₂ would not help: on the residual network disease 2 would need φ₂ above 1/(c(1 − S₁)) =
+{NEED2_HI:.2f}, and no probability is more than 1. This happens once φ₁ passes the coexistence threshold ln c/(c − 1), here {COEX:.2f}."""), Chart(curve_chart),
+         onEnter=show("cross", P1_HI, P2, until=lambda: two["phase"] == "done")),
+    Step("thresholds", Markdown(f"""### Two thresholds, three regions
+The chart repeats this on two larger random networks of {SIM_N:,} people with c = 3, for φ₁ from 0 to 1 and
+φ₂ = {P2}. The dots are simulations, the dashed curves the theory. There are three regions, as in the
+book's Fig. 16.7:
+
+- below φ₁ = 1/c = {1 / SIM_C:.2f}, only disease 2 spreads, to {pc(AT[0.0][1])} of everyone at φ₁ = 0;
+- between that and the coexistence threshold, {SIM_COEX:.2f}, both do, disease 2 shrinking as disease 1
+  grows: at φ₁ = {P1} it reaches {pc(AT[P1][1])};
+- beyond it, only disease 1. In the simulations disease 2 is gone from φ₁ = {GONE:.2f}.
+
+A weaker disease 2 dies out at a smaller φ₁. The coexistence threshold is where it dies out even at
+φ₂ = 1."""), Chart(sweep_chart), onEnter=show("cross", P1_HI, P2, start="done", view="sweep")),
+    Step("coinfection", Markdown(f"""### Coinfection
+Now turn it around: disease 2 can infect only people who have **had** disease 1, as with opportunistic
+infections. With the first settings again, φ₁ = {P1} and φ₂ = {P2}, disease 1 reaches the same
+{CO["n1"]} people, and disease 2 (purple) then reaches {CO["n2"]} of them.
+
+Disease 1 picks out the network disease 2 lives on: the cluster of people it reached. That network is a
+single connected percolation cluster, not a configuration model, so the exact theory is long, and the
+book only cites it."""), Chart(curve_chart),
+         onEnter=show("coinfection", P1, P2, until=lambda: two["phase"] == "done")),
+    Step("needs", Markdown(f"""### A second threshold
+Disease 2 now needs disease 1 to build it a big enough network first. On this network, with
+φ₂ = {P2_LO}, disease 2 reaches {CO_LO["n2"]} of disease 1's {CO_LO["n1"]} people.
+
+The chart sweeps φ₁ on the larger networks with φ₂ = {P2_LO}. Disease 1's own threshold is
+1/c = {1 / SIM_C:.2f}, but disease 2 reaches 5% of everyone only once φ₁ is about {ON_LO:.2f}: a second
+threshold, the mirror image of the coexistence threshold. With φ₂ = {P2} the two nearly close up, and
+disease 2 reaches 5% from φ₁ = {ON_HI:.2f}."""), Chart(coinf_chart),
+         onEnter=show("coinfection", P1, P2_LO, start="done", view="csweep")),
+    Step("yours", Markdown("""### Your turn
+Choose how the second disease depends on the first, set φ₁ and φ₂, and run both. Click a person to start
+disease 1 there. The full explainer,
+[Two diseases: cross-immunity and coinfection](?app=explainers/networks/ch16-two-diseases/manifest.json),
+also runs the sweeps for any φ₂."""),
+         mode_dd, phi1, phi2,
+         Row(run_btn, Button("Both, to the end", onClick=lambda: to_end()),
+             Button("Start again", onClick=lambda: reset())),
+         Chart(curve_chart), Markdown(run_text), onEnter=yours),
+)
+
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

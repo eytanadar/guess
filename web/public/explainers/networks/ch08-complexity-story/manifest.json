@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Running time, as a story",
+  "description": "Scroll through how a calculation's running time grows with the size of the network: big-O, sparse networks, breadth-first search against checking every pair or triple, timings on log-log axes, and what a faster computer cannot fix.",
+  "console": "toggle",
+  "script": ["../ch08-complexity/main.gy", "story.gy"]
+}

@@ -20,10 +20,13 @@ date, 2.0.20261213 (on Windows, whose version numbers stop at 65535, 2.0.2026.12
 https://www.cond.org/guess/ (`main.cjs` sends `/`, `manuals/` and `landing/` links
 there), so deploy the site for those links to be current. The app is at `guess://app/app/`.
 
-**Signing.** Builds are unsigned unless a signing identity is set up, so macOS
-says the app "can't be opened" (right-click → Open, once) and Windows SmartScreen
-warns. To sign and notarize, see https://electron.build/code-signing; on a Mac
-without an identity, set `CSC_IDENTITY_AUTO_DISCOVERY=false` to skip the search.
+**Signing.** The Mac build is ad-hoc signed (`"identity": "-"` in package.json), so
+it runs on Apple silicon but isn't from an identified developer: macOS says the app
+"can't be opened" (right-click → Open, once). Windows builds are unsigned, so
+SmartScreen warns. An "Apple Development" certificate can't sign for distribution;
+to sign and notarize, get a "Developer ID Application" certificate, set
+`mac.identity` to it, turn `hardenedRuntime` back on, and see
+https://electron.build/code-signing.
 
 **Where things live.** Saved sessions, settings and the package cache are in the
 app's data folder (macOS: `~/Library/Application Support/GUESS`).

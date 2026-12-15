@@ -106,8 +106,10 @@ def text():
                  + (f"are **{len(paths)}** shortest paths (red), all of length {d}." if len(paths) > 1 else
                     f"is one shortest path (red)."))
         if counts[r - 1]:
+            simple = sum(1 for q in nx.all_simple_paths(G0, i, j, cutoff=r) if len(q) == r + 1)
             line += (f" A dot walks {min(5, counts[r - 1])} of the {counts[r - 1]} walks of length {r}, one after "
-                     "another" + (": watch it double back and revisit nodes." if r > d else "."))
+                     "another" + (f": only {simple} of them are paths, the rest double back and revisit nodes."
+                                  if simple < counts[r - 1] else "."))
     return line
 
 

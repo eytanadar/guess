@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Other random graph models, as a story",
+  "description": "Scroll through random networks built from different kinds of stub: a directed network's bow tie, people and groups and the cliques of their projection, an acyclic network, triangles built in, and planted groups that fade until no method can find them.",
+  "console": "toggle",
+  "script": ["../ch12-other-models/main.gy", "story.gy"]
+}

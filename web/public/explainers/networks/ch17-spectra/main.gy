@@ -390,8 +390,8 @@ def hub_text():
             f"k_max = {last[0]:.0f}, κ₁ = {last[1]:.2f} against √k_max = {math.sqrt(last[0]):.2f}. "
             f"⟨k²⟩/⟨k⟩ is a good guide only while no single node dominates: here it overshoots "
             f"({last[2]:.1f}), because one hub swells ⟨k²⟩ without giving the network many paths to circulate "
-            "on. (Networks with hubs are built with simple=true, so the hub ends up a little below its "
-            "target degree.) In real heavy-tailed networks (the Internet's biggest hub has "
+            "on. (Repeated links and self-loops are dropped to keep the network simple, and the hub, "
+            "with the most link ends to pair, loses the most: it can end well below its target degree.) In real heavy-tailed networks (the Internet's biggest hub has "
             "degree 2,390, so √k_max ≈ 49) the hubs set the top of the spectrum, and with it epidemic and "
             "stability thresholds that depend on κ₁.\n\n" + "\n".join(rows))
 

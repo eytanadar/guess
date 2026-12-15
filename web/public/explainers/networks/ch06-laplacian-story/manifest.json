@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The graph Laplacian, as a story",
+  "description": "Scroll through one matrix, L = D − A, and five things it measures: how many pieces a network has, how nearly it splits, the size of a cut, the edge lengths of a drawing, where a random walker spends its time and how current flows through resistors.",
+  "console": "toggle",
+  "script": ["../ch06-laplacian/main.gy", "story.gy"]
+}

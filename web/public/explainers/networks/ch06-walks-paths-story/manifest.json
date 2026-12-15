@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Walks, paths and powers of A, as a story",
+  "description": "Scroll through the powers of the adjacency matrix as they count walks of each length, find the distance as the first power that reaches, and count loops and triangles with the trace.",
+  "console": "toggle",
+  "script": ["../ch06-walks-paths/main.gy", "story.gy"]
+}

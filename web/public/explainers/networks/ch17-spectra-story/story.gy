@@ -1,0 +1,185 @@
+# Spectra of networks, told as a scrolling story. Runs after ../ch17-spectra/main.gy (the manifest lists
+# both), reusing its networks, decompose(), paint_vector(), grow_step(), hub_step() and charts, and
+# replaces its panel with a Story. Each step sets its network, its matrix and the eigenvector on the nodes;
+# the text quotes numbers worked out for that same state when the story is built (they can differ in the
+# browser, so nothing is fixed in advance, and nothing depends on an eigenvector's sign).
+
+
+def setup(net, mat, pos=0):
+    """A network, a matrix and the eigenvector at position pos of order(); pos="gap" is the first
+    eigenvector past the Laplacian's zeros (the spectral gap's)."""
+    stopTimers()                                # the story's glides and any simulation started in Your turn
+    stop_walk()
+    grow_btn.text, hub_btn.text = "Simulate: grow n", "Simulate: bigger and bigger hubs"
+    st["mat"] = mat
+    if st["net"] != net:
+        build(net)
+    else:
+        decompose()
+    paint_vector(zeros() if pos == "gap" else pos)
+
+
+def zeros():
+    return int((np.abs(st["vals"]) < 1e-8).sum())
+
+
+def crossing(pos):
+    """Share of links joining a node where the eigenvector at pos is positive to one where it is negative."""
+    v = st["vecs"][:, order()[pos]]
+    at_ = {nm: float(v[i]) for i, nm in enumerate(st["names"])}
+    return sum(1 for e in g.edges if at_[e.node1.name] * at_[e.node2.name] < 0) / max(1, len(g.edges))
+
+
+def at(net, mat, pos=0, glide=None):
+    """A step's onEnter: this network, matrix and eigenvector; glide is "grow" or "hubs" to play that simulation."""
+    def enter():
+        setup(net, mat, pos)
+        if glide == "grow":
+            st["grow"], st["growspec"] = [], None
+            grow_step()
+            everyPaced(grow_step, steps=len(GROW_N), slow=1.2, fast=0.6, ramp=1, name="story")
+        elif glide == "hubs":
+            st["hubs"] = []
+            hub_step()
+            everyPaced(hub_step, steps=len(HUB_KMAX), slow=1.0, fast=0.5, ramp=1, name="story")
+    return enter
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+# ---- each step's numbers, for its own state ----------------------------------------------------------
+setup("random", "A")
+N_R, M_R, C_R = len(st["names"]), len(g.edges), mean_degree()
+K1_R, K2_R = float(st["vals"][-1]), float(st["vals"][-2])
+RAD_R = 2 * math.sqrt(C_R)
+INSIDE_R = int((np.abs(st["vals"][:-1]) <= RAD_R).sum())
+LEAD = st["vecs"][:, -1]
+SAME = max(int((LEAD > 0).sum()), int((LEAD < 0).sum()))       # nodes on the leading eigenvector's bigger side
+SPREAD = float(np.abs(LEAD).max() / np.abs(LEAD).mean())
+CROSS_2 = crossing(1)
+
+st["grow"], st["growspec"] = [], None
+for _ in GROW_N:
+    grow_step()
+GROW = list(st["grow"])
+st["hubs"] = []
+for _ in HUB_KMAX:
+    hub_step()
+HUBRUN = sorted(st["hubs"])
+st["grow"], st["growspec"], st["hubs"] = [], None, []
+
+setup("powerlaw", "A")
+C_P, K1_P = mean_degree(), float(st["vals"][-1])
+KMAX_P = int(st["deg"].max())
+RATIO_P = float((st["deg"] ** 2).sum() / st["deg"].sum())
+BIG4 = np.argsort(-np.abs(st["vecs"][:, -1]))[:4]
+BIG4_DEG = sorted((int(st["deg"][i]) for i in BIG4), reverse=True)
+TOP4_DEG = sorted((int(k) for k in st["deg"]), reverse=True)[:4]
+ON_HUBS = ("the four best-connected nodes in the network, with " if BIG4_DEG == TOP4_DEG else "nodes with ") \
+    + ", ".join(str(k) for k in BIG4_DEG[:-1]) + f" and {BIG4_DEG[-1]} links"
+
+setup("random", "L", "gap")
+ZEROS_R, GAP_R, CROSS_R = zeros(), float(st["vals"][zeros()]), crossing(zeros())
+setup("smallworld", "L", "gap")
+C_S, GAP_S, CROSS_S = mean_degree(), float(st["vals"][zeros()]), crossing(zeros())
+setup("smallworld", "N", "gap")
+GAPN_S = float(st["vals"][zeros()])
+setup("random", "N", "gap")
+TOPN_R, GAPN_R = float(st["vals"][-1]), float(st["vals"][zeros()])
+RADN_R = 2 / math.sqrt(C_R)
+INSIDE_N = float((np.abs(st["vals"][zeros():] - 1) <= RADN_R).mean())
+
+
+def one_piece(z):
+    return "just one, since the network is in one piece" if z == 1 else f"{z}, since the network is in {z} pieces"
+
+
+def times(x):
+    return "about a third" if 0.25 < x < 0.4 else ("less than half" if x < 0.5 else f"{x:.0%}")
+
+
+net_dd = Dropdown(list(NETS), label="Network", onChange=pick_net)
+mat_dd = Dropdown(list(MATS), label="Matrix", onChange=pick_mat)
+
+
+def yours():
+    """Your turn: the random network, its adjacency matrix and leading eigenvector, nothing running."""
+    setup("random", "A")
+    net_dd.value, mat_dd.value = list(NETS)[0], list(MATS)[0]
+
+
+g800 = GROW[-1]
+story = Story(
+    Step("semicircle", Markdown(f"""### A semicircle and an outlier
+A network's matrices have eigenvalues that summarise its structure. Here is a random network of {N_R} nodes
+and {M_R} links, mean degree c = {C_R:.2f}, and the chart is the histogram of the {N_R} eigenvalues of its
+adjacency matrix A.
+
+Wigner's law says the bulk of them should fill a semicircle of radius 2√c = {RAD_R:.2f} centred on zero
+(dashed), and {INSIDE_R} of the {N_R - 1} below the top do. The largest, κ₁ = {K1_R:.2f}, sits well outside
+it, near c + 1 = {C_R + 1:.2f} (the orange dot). The next is only {K2_R:.2f}."""), Chart(hist_chart),
+         onEnter=at("random", "A")),
+    Step("leading", Markdown(f"""### The leading eigenvector
+On the nodes is the eigenvector of κ₁: colour its sign, size its magnitude.
+{"All " + str(N_R) if SAME == N_R else f"{SAME} of the {N_R}"} nodes have the same sign, and the largest
+entry is only {SPREAD:.1f} times the average, so this eigenvector is spread over the whole network. It is the eigenvector centrality of
+Chapter 7, and the gap between κ₁ and the bulk is why it is well defined.
+
+The eigenvectors of the bulk are different. The next one along has red and blue mixed, with
+{pc(CROSS_2)} of the links joining a node of one sign to a node of the other."""), Chart(hist_chart),
+         onEnter=at("random", "A")),
+    Step("grow", Markdown(f"""### Bigger and bigger
+The semicircle is a law for large networks. The charts draw random networks with mean degree 6 and
+n = 100, 200, 400 and 800 nodes in turn (the network on the left stays as it is). The histogram settles
+onto the semicircle while κ₁ stays apart from it, near c + 1. At n = {g800[0]}, κ₁ = {g800[1]:.2f}
+against c + 1 = {g800[3] + 1:.2f}, and the bulk ends at {g800[2]:.2f}, against 2√c = {2 * math.sqrt(g800[3]):.2f}."""),
+         Chart(grow_hist_chart), Chart(grow_chart), onEnter=at("random", "A", glide="grow")),
+    Step("hubs", Markdown(f"""### Hubs set the top
+Now a network whose degrees follow a power law: mean degree {C_P:.2f}, but a biggest hub with {KMAX_P}
+links. A random graph's rule would put κ₁ near c + 1 = {C_P + 1:.2f}. Instead κ₁ = {K1_P:.2f}.
+
+Here κ₁ is set by the hubs. It is never less than √k_max = {math.sqrt(KMAX_P):.2f}, and with many hubs
+it is close to ⟨k²⟩/⟨k⟩ = {RATIO_P:.2f}, as here. The leading eigenvector concentrates on the hubs: its
+four largest entries, labelled, sit on {ON_HUBS}."""), Chart(hist_chart), onEnter=at("powerlaw", "A")),
+    Step("one-hub", Markdown(f"""### One hub alone
+What does a single hub do? The chart follows networks of 600 nodes with small degrees and one hub whose
+degree grows (the network on the left stays as it is). Once the hub is big enough κ₁ follows √k_max; a
+star with k leaves has κ₁ = √k exactly. With the hub at {HUBRUN[-1][0]:.0f} links, κ₁ = {HUBRUN[-1][1]:.2f}
+against √k_max = {math.sqrt(HUBRUN[-1][0]):.2f}.
+
+Here ⟨k²⟩/⟨k⟩ overshoots, at {HUBRUN[-1][2]:.1f}: one hub swells ⟨k²⟩ without giving the network many
+paths to circulate on. It is a good guide only while no single node dominates."""), Chart(hub_chart),
+         onEnter=at("powerlaw", "A", glide="hubs")),
+    Step("laplacian", Markdown(f"""### The Laplacian
+Back to the random network, but now the Laplacian L = D − A, with the degrees on its diagonal. Its
+eigenvalues start at zero, one zero for each component: here {one_piece(ZEROS_R)}.
+
+The smallest non-zero eigenvalue, the **spectral gap**, is {GAP_R:.3f}. It says how well connected the
+network is. On the nodes is its eigenvector, and {pc(CROSS_R)} of the links join a red node to a blue one."""),
+         Chart(hist_chart), onEnter=at("random", "L", "gap")),
+    Step("bottleneck", Markdown(f"""### A bottleneck
+The small world is a ring with a few shortcuts. Its mean degree is about the same, {C_S:.2f} against
+{C_R:.2f}, but its spectral gap is {GAP_S:.3f}, {times(GAP_S / GAP_R)} of the random network's.
+
+A small gap means the network nearly falls into two pieces. The gap's eigenvector shows where: it divides
+the ring into a red part and a blue part, and only {pc(CROSS_S)} of the links join them, against
+{pc(CROSS_R)} on the random network."""), Chart(hist_chart), onEnter=at("smallworld", "L", "gap")),
+    Step("normalised", Markdown(f"""### The normalised Laplacian
+Divide each entry of L by √(k_i k_j) and every eigenvalue lies between 0 and 2; on the random network the
+largest is {TOPN_R:.2f}. The bulk sits around 1, in a semicircle of radius about 2/√c = {RADN_R:.2f}
+(dashed), which holds {"every eigenvalue" if INSIDE_N == 1 else pc(INSIDE_N) + " of the eigenvalues"} above zero.
+
+The gap tells the same story here: {GAPN_R:.3f} on the random network, {GAPN_S:.3f} on the small world."""),
+         Chart(hist_chart), onEnter=at("random", "N", "gap")),
+    Step("yours", Markdown("""### Your turn
+Pick a network and a matrix, then step through the eigenvectors on the nodes. The full explainer,
+[Spectra of networks](?app=explainers/networks/ch17-spectra/manifest.json), also lets you grow random
+networks and hubs yourself."""),
+         net_dd, mat_dd, Row(walk_btn, Button("Next eigenvector", onClick=lambda: show_next())),
+         Chart(hist_chart), Markdown(hist_text), onEnter=yours),
+)
+
+setup("random", "A")
+ui.layout(right=story, sizes={"right": 440})

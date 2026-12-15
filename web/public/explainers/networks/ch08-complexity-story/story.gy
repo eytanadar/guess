@@ -1,0 +1,137 @@
+# Running time, told as a scrolling story. Runs after ../ch08-complexity/main.gy (the manifest lists both),
+# reusing its network, show_size(), the four timed calculations, simulate() and its charts, and replaces its
+# tabs with a Story. Each step grows the drawing, a size at a time, to the number of nodes it talks about;
+# the timing step runs the explainer's own simulation.
+
+GROW = [25, 50, 100, 200]
+cur = {"n": None}
+
+
+def glide(n, after=None):
+    """Grow the drawing from where it is (or from 25 nodes, if it must shrink) to n nodes."""
+    stopTimers("story")
+    stopTimers("sim")
+    if cur["n"] is None or cur["n"] > n:
+        cur["n"] = GROW[0]
+        show_size(GROW[0])
+    todo = [s for s in GROW if cur["n"] < s <= n]
+
+    def step():
+        if todo:
+            cur["n"] = todo.pop(0)
+            show_size(cur["n"])
+        if not todo and after:
+            after()
+        return len(todo) or False
+    if todo:
+        everyPaced(step, slow=0.7, fast=0.4, ramp=2, name="story")
+    elif after:
+        after()
+
+
+def at(n, after=None):
+    return lambda: glide(n, after)
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+M_AT = {n: sum(1 for a, b in EDGES if b < n) for n in (25, 50, 100, 200, BIG)}
+D200 = bfs(SHOWN)
+DEEP = max(D200)
+NEAR = sum(1 for d in D200 if 0 < d <= 3)
+SMALL = 100
+PAIRS = SMALL * (SMALL - 1) // 2
+LINKED = every_pair(SMALL)
+TRIPLES = SMALL * (SMALL - 1) * (SMALL - 2) // 6
+NB = [set(w for w in NBR[u] if w < SMALL) for u in range(SMALL)]
+TRIS = [(i, j, k) for i in range(SMALL) for j in NB[i] if j > i for k in NB[i] & NB[j] if k > j]
+BIG_N = 10 ** 6
+SECS = {p: BIG_N ** p / 1e9 for p in (1, 2, 3)}             # at a billion steps a second, as the growth chart
+NLOGN = BIG_N * math.log2(BIG_N) / 1e9
+
+
+def mark_triangles():
+    for i, j, k in TRIS:
+        for a, b in ((i, j), (j, k), (i, k)):
+            e = next(x for x in g.edges if {x.node1.name, x.node2.name} == {f"n{a}", f"n{b}"})
+            e.color, e.width = "0,220,240", 4
+        for v in (i, j, k):
+            nd(v).strokecolor = "0,220,240"
+
+
+def timing():
+    stopTimers("story")
+    cur["n"] = None                     # the simulation regrows the drawing itself
+    simulate()
+
+
+story = Story(
+    Step("start", Markdown(f"""### How does the time grow?
+Network calculations are done with software: libraries such as networkx, igraph and graph-tool, or
+interactive tools such as Gephi, Cytoscape and this one. Whether a calculation is practical depends less
+on the speed of the computer than on how its running time grows as the network does.
+
+The network here grows the same way throughout: each new node links to two earlier ones. It starts with
+{GROW[0]} nodes, and the calculations will be timed on as many as {BIG:,}."""), onEnter=at(25)),
+    Step("bigo", Markdown("""### Big-O
+The number of steps a calculation takes, as a function of the number of nodes n and edges m, is its
+**complexity**, written O(…). Only the fastest-growing term counts, and constant factors are ignored.
+
+Doubling n doubles an O(n) time, quadruples an O(n²) one and multiplies an O(n³) one by eight. The chart
+shows how far apart these are by the time n reaches a million or so, at a billion steps a second."""),
+         Chart(growth_chart), onEnter=at(50)),
+    Step("sparse", Markdown(f"""### Sparse networks
+Most real networks are **sparse**: the number of edges grows in proportion to the number of nodes,
+m ∝ n. Ours is, by construction. With {50} nodes it has {M_AT[50]} edges, with {100} it has {M_AT[100]},
+and with {BIG:,} it has {M_AT[BIG]:,}, so m ≈ 2n at every size.
+
+On a sparse network a time of O(m + n) is as good as O(n), and stays practical for networks with
+millions of nodes."""), onEnter=at(100)),
+    Step("bfs", Markdown(f"""### A calculation in O(m + n)
+The drawing shows one such calculation, a breadth-first search from node 0, the largest node. Colour shows each node's distance from it, yellow near and blue far, and the orange edges are the
+tree the search found the nodes along. On these {SHOWN} nodes the farthest is {DEEP} steps away, and
+{NEAR} of the others are within three.
+
+The search looks at each node once and along each edge from both ends, so its time grows like m + n.
+Counting the degrees of the nodes, which reads each edge once, grows like m."""), onEnter=at(SHOWN)),
+    Step("pairs", Markdown(f"""### Checking every pair
+A naive program can do far more work than the answer needs. To find which nodes are joined it might check
+every pair of them. On {SMALL} nodes there are {PAIRS:,} pairs, and only {LINKED} of them are joined, the
+{LINKED} edges one could have read off directly.
+
+The number of pairs is n(n − 1)/2, so this check takes O(n²) time: twice the nodes, four times the
+work."""), onEnter=at(SMALL)),
+    Step("triples", Markdown(f"""### Checking every triple
+Worse still is a program that finds triangles by looking at every triple of nodes. On the same {SMALL}
+nodes there are {TRIPLES:,} triples, and just {len(TRIS)} of them are triangles (cyan).
+
+The number of triples is n(n − 1)(n − 2)/6, so the time is O(n³). Doubling the network multiplies the
+work by eight, and at {BIG:,} nodes there would be {BIG * (BIG - 1) * (BIG - 2) // 6:,} triples to
+check."""), onEnter=at(SMALL, mark_triangles)),
+    Step("time", Markdown(f"""### Timing them
+Now the four calculations are timed on the first n nodes of the network, for n = {SIZES[0]} up to
+{SIZES[-1]:,}, and the drawing grows as they go. On log–log axes a running time proportional to nᵇ is a
+straight line of slope b, so the slopes should come out near 1 for the degrees and the search, 2 for the
+pair check and 3 for the triple check.
+
+The measured times depend on the computer they run on."""),
+         Markdown(time_text), Chart(time_chart), onEnter=timing),
+    Step("faster", Markdown(f"""### A faster computer won't save you
+At a billion steps a second, a network of a million nodes needs {human(1000 * SECS[1])} for n steps and
+{human(1000 * NLOGN)} for n log n. But n² steps take {human(1000 * SECS[2])} and n³ steps take
+{human(1000 * SECS[3])}.
+
+A computer 1,000 times faster divides every time by the same factor, which brings the O(n³) calculation
+down to {human(SECS[3])}, but it only lets n grow tenfold in the same time. Choosing a better algorithm
+changes the exponent, and that matters far more."""), onEnter=at(SHOWN)),
+    Step("yours", Markdown("""### Your turn
+*Simulate* times the four calculations on this computer. Then choose a network size, and the table
+scales the measured times up to it by the expected power of n. The full explainer,
+[Running time](?app=explainers/networks/ch08-complexity/manifest.json), has the same controls in
+tabs."""),
+         Button("Simulate", onClick=lambda *a: timing()), Chart(time_chart), target,
+         Markdown(extrapolate_text), onEnter=at(GROW[0])),
+)
+
+cur["n"] = GROW[0]
+show_size(GROW[0])
+ui.layout(right=story, sizes={"right": 440})

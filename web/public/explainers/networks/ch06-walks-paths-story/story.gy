@@ -1,0 +1,139 @@
+# Walks, paths and powers of A, told as a scrolling story. Runs after ../ch06-walks-paths/main.gy (the
+# manifest lists both), reusing its network, Ar(), repaint() and the pick and power controls. Each Step's
+# onEnter picks the step's source and target and steps the walk length r, one at a time, to the step's r.
+
+DIAM = nx.diameter(G0)
+SRC = next(v for v in NAMES if nx.eccentricity(G0, v) == DIAM)      # one end of a longest distance
+DIST = nx.single_source_shortest_path_length(G0, SRC)
+DST = max((v for v in NAMES if DIST[v] == DIAM), key=lambda v: (len(list(nx.all_shortest_paths(G0, SRC, v))), -IDX[v]))
+NPATHS = len(list(nx.all_shortest_paths(G0, SRC, DST)))
+M = G0.number_of_edges()
+
+
+def row(r):
+    return [int(x) for x in Ar(r)[IDX[SRC]]]
+
+
+REACH = {r: sum(1 for x in row(r) if x) for r in range(1, 7)}
+BUSY = {r: max(row(r)) for r in range(1, 7)}
+DEG = G0.degree(SRC)
+TRI_NB = sum(1 for v in G0[SRC] if row(2)[IDX[v]])                  # neighbours reached in two steps, round a triangle
+ALL = min(r for r in range(1, 7) if REACH[r] == len(NAMES))
+COUNTS = [int(Ar(r)[IDX[SRC], IDX[DST]]) for r in range(1, 9)]
+LONG = DIAM + 1
+PATHS = [0] * 9                                                     # simple paths from SRC to DST, by length
+for p in nx.all_simple_paths(G0, SRC, DST, cutoff=LONG + 1):
+    PATHS[len(p) - 1] += 1
+
+
+def paths_text():
+    n, p = COUNTS[LONG - 1], PATHS[LONG]
+    if p == n:
+        first = f"all {n} of them are paths, just longer than the shortest ones"
+    elif p == 0:
+        first = "none of them is a path: each visits some node twice"
+    else:
+        first = f"{p} of them are paths, just longer than the shortest ones, and the rest visit some node twice"
+    return (f"One step longer, there are {n} walks of length {LONG} from {S} to {T}, and {first}. At "
+            f"r = {LONG + 1} there are {COUNTS[LONG]} walks, but only {PATHS[LONG + 1]} are paths.")
+TRACE = [int(np.trace(Ar(r))) for r in range(1, 7)]
+TRIS = sum(nx.triangles(G0).values()) // 3
+TRI_EDGES = {frozenset(p) for t in nx.enumerate_all_cliques(G0) if len(t) == 3 for p in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2]))}
+S, T = SRC[1:], DST[1:]
+
+
+def paint_triangles():
+    for e in g.edges:
+        if frozenset((e.node1.name, e.node2.name)) in TRI_EDGES:
+            e.color, e.width = "240,190,60", 4
+
+
+def glide(i, j, r, after=None):
+    """Pick source i and target j, then step the walk length to r, one at a time, from where it is."""
+    stopTimers("story")
+    clearMessages()
+    pick.i, pick.j = i, j
+
+    def show():
+        repaint()
+        if after:
+            after()
+
+    def step():
+        power.value = power.value + 1 if power.value < r else power.value - 1
+        show()
+        return abs(r - int(power.value)) or False
+    show()
+    if int(power.value) != r:
+        everyPaced(step, slow=0.9, fast=0.6, ramp=2, name="story")
+
+
+def at(i, j, r, after=None):
+    return lambda: glide(i, j, r, after)
+
+
+def nb_text():
+    if not TRI_NB:
+        return "None of its neighbours is reached: no two of them are joined."
+    if TRI_NB == 1:
+        return "One of its neighbours is reached too, round a triangle: out to another neighbour and across."
+    return (f"{TRI_NB} of its {DEG} neighbours are reached too, each round a triangle: out to another "
+            "neighbour and across.")
+
+
+story = Story(
+    Step("walk", Markdown(f"""### A walk
+A walk is any route through the network, one edge at a time, and its length is the number of steps. Unlike
+a path, a walk may go back and forth and visit the same node again.
+
+The walks of length 1 are just the edges. Node {S} (dark) has {DEG} neighbours, and each is reached by
+one walk, so the labels read ·1. These counts are the row of the adjacency matrix A for node {S}:
+[A]ᵢⱼ is 1 if there is an edge and 0 if not."""), onEnter=at(SRC, None, 1)),
+    Step("square", Markdown(f"""### Two steps: A²
+A walk of two steps from j to i goes to some node k and on to i, so the number of them is the sum of
+Aᵢₖ Aₖⱼ over all k. That is [A²]ᵢⱼ, an entry of the matrix A times itself.
+
+From node {S}, walks of length 2 reach {REACH[2]} nodes. One is node {S} itself, reached {DEG} times: out
+along each of its edges and straight back. {nb_text()}"""), onEnter=at(SRC, None, 2)),
+    Step("spread", Markdown(f"""### Higher powers
+In the same way, [Aʳ]ᵢⱼ counts the walks of length r. As r grows, the walks fan out (bigger, redder nodes
+have more). Walks of length {ALL} reach all {len(NAMES)} nodes, and the counts grow fast, since every
+extra step multiplies the choices: the busiest node is reached by {BUSY[1]}, {BUSY[2]}, {BUSY[3]} and then
+{BUSY[4]} walks for r from 1 to 4."""), onEnter=at(SRC, None, ALL)),
+    Step("distance", Markdown(f"""### The first power that reaches
+Now take a destination, node {T} (ringed in red). The number of walks from {S} to {T} is
+{", ".join(str(c) for c in COUNTS[:DIAM])} for r from 1 to {DIAM}. The first non-zero count is at
+r = {DIAM}, and that is the distance between them: the length of a shortest path.
+
+A walk that short has no room to go back or revisit, so each of the {COUNTS[DIAM - 1]} walks is a
+shortest path (red). There can be several shortest paths between two nodes, all the same length. A dot
+walks {min(5, NPATHS)} of them, one after another."""), onEnter=at(SRC, DST, DIAM)),
+    Step("longer", Markdown(f"""### Longer walks
+{paths_text()}
+
+Aʳ counts walks, and it cannot tell a path from a walk that doubles back. So beyond the distance the
+counts grow quickly but say nothing more about how far apart the nodes are: the distance is only the first
+r at which a count is non-zero."""), onEnter=at(SRC, DST, LONG)),
+    Step("loops", Markdown(f"""### Loops and the trace
+Walks that end where they started are loops, and the diagonal of Aʳ counts them. Adding it up, the trace
+Tr Aʳ counts every loop of length r, once for each starting point and direction.
+
+There are no loops of length 1, Tr A = {TRACE[0]}, since no node has an edge to itself. Tr A² =
+{TRACE[1]} = 2m, one out-and-back for each end of each of the {M} edges. Tr A³ = {TRACE[2]} counts each
+triangle six times, three starting points times two directions, so there are {TRIS} triangles (amber)."""),
+         onEnter=at(None, None, 3, paint_triangles)),
+    Step("yours", Markdown("""### Your turn
+Click a node to start walks there, then another as the destination. Move the slider, or press *r + 1*,
+to change the walk length. The full explainer,
+[Walks, paths and powers of A](?app=explainers/networks/ch06-walks-paths/manifest.json), keeps the
+table of traces beside the network."""),
+         Row(power, Button("r + 1", onClick=step_up)), Markdown(text),
+         onEnter=lambda: (stopTimers("story"), clearMessages(), setattr(pick, "i", None),
+                          setattr(pick, "j", None), setattr(power, "value", 1), repaint())),
+)
+
+pick.i, pick.j, power.value = None, None, 1
+repaint()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {M} edges · r = {int(power.value)}"
+                   + (f" · from {pick.i[1:]}" if pick.i else "") + (f" to {pick.j[1:]}" if pick.j else "")))

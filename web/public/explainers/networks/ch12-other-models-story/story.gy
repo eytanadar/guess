@@ -1,0 +1,300 @@
+# Other random graph models, told as a scrolling story. Runs after ../ch12-other-models/main.gy (the manifest
+# lists both), reusing its builders (directed_build, bip_build, acyc_build, clust_build, comm_build), its
+# simulations and charts, and replaces its tabs with a Story. Each step's onEnter switches to the original's
+# tab with the step's settings and seed 1, then glides: the mean degree rising, edges or cliques arriving,
+# the planted groups fading, or the simulation's rows appearing one by one. The numbers are worked out up front.
+
+DIR_C, DIR_START = 1.6, 0.6
+IN_A, OUT_B = 6.0, 1.0                    # the block model's planted groups: clear
+FAINT_A, FAINT_B = 3.0, 2.0               # and faint, below the detectability limit
+
+
+def ready(tab, **values):
+    """Stop the story's animations, put back seed 1 and the step's slider values, and open the tab
+    (rebuilding only if something changed)."""
+    stopTimers("story")
+    stop_timer()
+    st["sim"], st["simkey"] = [], None
+    changed = st["seed"] != 1 or mode != tab
+    st["seed"] = 1
+    for s, v in values.items():
+        w = {"c": dslider, "t": tslider, "a": inslider, "b": outslider}[s]
+        if abs(float(w.value) - v) > 1e-9:
+            w.value, changed = v, True
+    if changed:
+        switch(tab)
+
+
+def run(beats, then=None):
+    """Call beats() every beat until it returns False, then then()."""
+    def tick():
+        more = beats()
+        if not more:
+            if then:
+                then()
+            return False
+        return more
+    everyPaced(tick, slow=0.5, fast=0.12, ramp=2, name="story")
+
+
+def reveal(rows, key):
+    """Show a simulation's precomputed rows one per beat, as the original's Simulate button would."""
+    st["sim"], st["simkey"] = [], key
+
+    def beat():
+        st["sim"].append(rows[len(st["sim"])])
+        return len(rows) - len(st["sim"])
+    run(beat)
+
+
+def directed_to(c, then=None):
+    """Raise (or lower) the mean degree 0.2 at a time to c, rebuilding the directed network each beat."""
+    def enter():
+        start = float(dslider.value) if mode == "Directed" and st["seed"] == 1 else DIR_START
+        ready("Directed", c=start)
+
+        def beat():
+            now = float(dslider.value)
+            if abs(now - c) < 1e-9:
+                return False
+            dslider.value = round(now + max(-0.2, min(0.2, c - now)), 1)
+            directed_build()
+            return max(1, int(abs(c - float(dslider.value)) / 0.2 + 0.5))
+        run(beat, then)
+    return enter
+
+
+def people_groups():
+    st["bip_proj"] = False
+    proj_btn.text = "Project onto the people"
+    ready("Bipartite")
+    bip_build()
+
+
+def projection():
+    """Project onto the people, then let the ties arrive group by group: each group becomes a clique."""
+    st["bip_proj"] = True
+    proj_btn.text = "Back to people and groups"
+    ready("Bipartite")
+    bip_build()
+    g.edges.visible = false
+    todo = sorted({e.via for e in g.edges})
+
+    def beat():
+        j = todo.pop(0)
+        for e in g.edges:
+            if e.via == j:
+                e.visible = true
+        return len(todo)
+    run(beat)
+
+
+def acyclic():
+    """The nodes in order, then each node's edges to earlier ones, node by node."""
+    ready("Acyclic")
+    acyc_build()
+    g.edges.visible = false
+    upto = [0]
+
+    def beat():
+        upto[0] += 2
+        for e in g.edges:
+            e.visible = int(e.node1.name[1:]) <= upto[0]
+        return max(0, (AN - 1 - upto[0] + 1) // 2)
+    run(beat)
+
+
+def clustered():
+    ready("Clustered", t=1.0)
+    reveal(CSIM, "Clustered")
+
+
+def comm_to(a, b, then=None):
+    """Glide the block model to a neighbours inside and b outside, in six beats, rebuilding each beat."""
+    def enter():
+        if mode == "Communities" and st["seed"] == 1:
+            ready("Communities")
+        else:
+            ready("Communities", a=IN_A, b=OUT_B)
+        a0, b0 = float(inslider.value), float(outslider.value)
+        k = [0]
+
+        def beat():
+            if abs(float(inslider.value) - a) + abs(float(outslider.value) - b) < 1e-9:
+                return False
+            k[0] += 1
+            inslider.value = round(a0 + (a - a0) * k[0] / 6, 2)
+            outslider.value = round(b0 + (b - b0) * k[0] / 6, 2)
+            comm_build()
+            return 6 - k[0]
+        run(beat, then)
+    return enter
+
+
+def comm_limit():
+    comm_find()
+    reveal(MSIM, "Communities")
+
+
+# ---- each step's numbers, for its own state --------------------------------------
+dslider.value = DIR_C
+directed_build()
+PARTS = dict(st["parts"])
+st["sim"] = []
+while directed_sim_step():
+    pass
+DSIM = list(st["sim"])
+
+st["bip_proj"] = True
+switch("Bipartite")
+BIP = st["B"]
+PROJ = st["P"]
+BIP_C, BIP_CR = nx.transitivity(PROJ), config_C([d for _v, d in PROJ.degree()])
+GROUP_SIZES = sorted((BIP.degree(f"gr{j}") for j in range(NG)), reverse=True)
+st["bip_proj"] = False
+
+switch("Acyclic")
+ACYC_E, ACYC_L = st["A"].number_of_edges(), nx.dag_longest_path_length(st["A"])
+
+tslider.value = 1.0
+switch("Clustered")
+CLU_C, CLU_CR = nx.transitivity(st["G"]), config_C([d for _v, d in st["G"].degree()])
+st["sim"] = []
+while clust_sim_step():
+    pass
+CSIM = list(st["sim"])
+
+
+def found_at(a, b):
+    """Build the block model with a neighbours inside and b outside, run Louvain, and return what it found."""
+    inslider.value, outslider.value = a, b
+    switch("Communities")
+    comm_find()
+    f = st["found"]
+    n = sum(SIZES)
+    ap, bp = a * n / (SIZES[0] - 1), b * n / (n - SIZES[0])
+    return {"nmi": f["nmi"], "k": f["k"], "wrong": sum(1 for x in f["wrong"].values() if x),
+            "gap": ap - bp, "limit": 3 * math.sqrt((ap + 2 * bp) / 3)}
+
+
+CLEAR, FAINT = found_at(IN_A, OUT_B), found_at(FAINT_A, FAINT_B)
+RATIO = (FAINT_A / (SIZES[0] - 1)) / (FAINT_B / (sum(SIZES) - SIZES[0]))
+st["sim"] = []
+while comm_sim_step():
+    pass
+MSIM = list(st["sim"])
+LIMIT = sum(r[2] for r in MSIM) / len(MSIM)
+LOST = max(r[0] for r in MSIM if r[1] < 0.5)            # Louvain's agreement is below 0.5 from here down
+inslider.value, outslider.value = IN_A, OUT_B
+dslider.value = DIR_START
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+def at_c(c):
+    return next(r for r in DSIM if abs(r[0] - c) < 1e-9)
+
+
+REST = PARTS["tendril"] + PARTS["tube"] + PARTS["other"]
+D08, D12, D30 = at_c(0.8), at_c(1.2), at_c(3.0)
+PEAK = max(DSIM, key=lambda r: r[2] + r[3])
+
+
+def louvain_found(f):
+    return ("the three groups" if f["k"] == 3 else f"{f['k']} communities rather than three")
+
+
+story = Story(
+    Step("directed", Markdown(f"""### Directed stubs
+The configuration model pairs stubs at random. Change what the stubs are and we get random versions of
+other kinds of network. In a directed network each node has two kinds of stub, out-stubs for the edges
+it sends and in-stubs for the edges it receives, and every out-stub is paired with an in-stub chosen at
+random. Here {DN} nodes get random numbers of each, Poisson with mean c, and c rises from {DIR_START} to {DIR_C}.
+
+At c = {DIR_C} a **bow tie** has appeared. A core of {PARTS["core"]} nodes (purple) is strongly connected:
+each can reach every other along the arrows. Another {PARTS["in"]} (orange) can reach the core, and
+{PARTS["out"]} (green) can be reached from it. The other {REST} hang off the sides or are cut off. The Web
+has the same shape, and random wiring alone is enough to give it."""), onEnter=directed_to(DIR_C)),
+    Step("threshold", Markdown(f"""### When the core appears
+The chart builds networks of 1,000 nodes with c from {DSIM[0][0]} to {DSIM[-1][0]:.0f} and measures the three
+parts of the bow tie. Below c = 1 there is no core to speak of: {pc(D08[1])} of the nodes at c = 0.8. Once
+c passes 1 the core grows, slowly at first in a network of this size ({pc(D12[1])} at c = 1.2), then
+quickly, to {pc(at_c(DIR_C)[1])} at c = {DIR_C} and {pc(D30[1])} at c = 3.
+
+The in- and out-components grow with the core at first, to about {pc(PEAK[2])} of the nodes each near
+c = {PEAK[0]:.1f}. After that they shrink, because the core swallows more and more of the network."""),
+         Chart(directed_chart), onEnter=directed_to(DIR_C, then=lambda: reveal(DSIM, "Directed"))),
+    Step("bipartite", Markdown(f"""### People and groups
+A bipartite network has two kinds of node, here {NP} people (blue) and {NG} groups (orange squares), and
+edges only ever join a person to a group. In the bipartite configuration model each person gets between
+one and three membership stubs, and the stubs are dealt out to the groups at random. There are
+{BIP.number_of_edges()} memberships here; the biggest group has {GROUP_SIZES[0]} members and the smallest
+has {GROUP_SIZES[-1]}. Each person is placed under the groups they joined."""), onEnter=people_groups),
+    Step("projection", Markdown(f"""### Every group a clique
+Bipartite networks are often studied through their projection: join every two people who share a group.
+The ties arrive here one group at a time, coloured by group. A group of s members joins all of its
+s(s − 1)/2 pairs at once, so every group becomes a **clique**, with each member tied to every other. The
+{NP} people end up with {PROJ.number_of_edges()} ties.
+
+So the projection is full of triangles. Its clustering coefficient is C = {BIP_C:.2f}, against {BIP_CR:.2f}
+for random wiring with the same degrees. Networks of coauthors, film actors and company directors are
+projections like this, and they are clustered for this reason alone."""), onEnter=projection),
+    Step("acyclic", Markdown(f"""### No way back
+In a citation network papers cite older papers, never newer ones. To make a random network of this kind,
+number the nodes first, oldest first (0 at the top), and allow edges only from a node to earlier ones.
+Here each of the {AN} nodes arrives in turn and cites at least one of those before it, {ACYC_E} edges in all.
+
+Every edge points up the page, so no path can come back down: the network has no cycles. Its longest
+path runs {ACYC_L} steps. Random acyclic networks are built this way, by numbering the nodes first and
+then wiring in one direction only."""), onEnter=acyclic),
+    Step("clustered", Markdown(f"""### Triangles in the recipe
+In the configuration model clustering falls like 1/n, so a large random network has almost no triangles.
+One fix is to give the nodes a second kind of stub, a triangle corner. The corners are grouped in threes
+at random, and each group of three becomes a triangle (green). Single stubs are paired as usual (grey).
+Here each of {CN} nodes has on average one corner and one single stub, a mean degree near 3, and
+C = {CLU_C:.2f}, against {CLU_CR:.2f} for the configuration model with the same degrees.
+
+The chart grows the network from {CSIM[0][0]} nodes to {CSIM[-1][0]:,}. The configuration model's
+clustering falls about {CSIM[0][2] / CSIM[-1][2]:.0f}-fold, while this one's stays near
+{sum(r[1] for r in CSIM) / len(CSIM):.2f}: the triangles are part of the recipe, so they survive however
+big the network gets."""), Chart(clust_chart), onEnter=clustered),
+    Step("blocks", Markdown(f"""### Planted groups
+The stochastic block model puts the nodes in groups first, then joins two nodes with probability p_in if
+they are in the same group and p_out if they are not. Here are three groups of 40. Each node has on
+average {IN_A:.0f} neighbours in its own group and {OUT_B:.0f} in the other two (white edges). Ordered by
+group, the adjacency matrix shows three dense blocks.
+
+Can the groups be found from the edges alone? Louvain finds {louvain_found(CLEAR)}, and its agreement with
+the true groups (normalized mutual information, 1 for perfect) is {CLEAR["nmi"]:.2f}. Just {CLEAR["wrong"]}
+nodes land with the wrong group (big, with white rings)."""), Chart(comm_chart),
+         onEnter=comm_to(IN_A, OUT_B, then=comm_find)),
+    Step("faint", Markdown(f"""### Too faint to find
+Now move edges from inside the groups to outside, to {FAINT_A:.0f} neighbours inside and {FAINT_B:.0f}
+outside. The groups are still there: a node is {RATIO:.1f} times as likely to be joined to each member of
+its own group as to each outsider, and the blocks in the matrix are fainter but visible. Yet Louvain finds
+{louvain_found(FAINT)}, its agreement falls to {FAINT["nmi"]:.2f}, and {FAINT["wrong"]} of the 120 nodes
+land with the wrong group."""), Chart(comm_chart), onEnter=comm_to(FAINT_A, FAINT_B, then=comm_find)),
+    Step("limit", Markdown(f"""### The detectability limit
+This is not only Louvain's failing. For three equal groups no method can find them unless a′ − b′ > 3√c,
+where a′ = n p_in, b′ = n p_out and c = (a′ + 2b′)/3. Here a′ − b′ = {FAINT["gap"]:.1f}, below
+{FAINT["limit"]:.1f}: the structure is there, but invisible.
+
+The chart makes the same move in networks of 300 nodes with mean degree 8. The limit (dashed) is what the
+best possible method can reach. Louvain, a quick heuristic, loses the groups well before it: its agreement
+is below 0.5 already at a′ − b′ = {LOST:.1f}, {LOST / LIMIT:.1f} times the limit."""),
+         Chart(comm_chart), onEnter=comm_to(FAINT_A, FAINT_B, then=comm_limit)),
+    Step("yours", Markdown("""### Your turn
+Try the block model yourself: move edges between inside and outside, find the communities, or run the
+simulation. *Another random draw* builds a new network with the same settings. The full explainer,
+[Other random graph models](?app=explainers/networks/ch12-other-models/manifest.json), also has the
+directed, bipartite, acyclic and clustered models to play with."""),
+         Button("Another random draw", onClick=lambda: new_draw()), inslider, outslider,
+         Row(Button("Find the communities", onClick=lambda: comm_find()),
+             Button("Simulate: when can they be found?", onClick=lambda: comm_sim())),
+         Markdown(comm_text), Chart(comm_chart), onEnter=lambda: ready("Communities", a=IN_A, b=OUT_B)),
+)
+
+ready("Directed", c=DIR_START)
+ui.layout(right=story, sizes={"right": 440})

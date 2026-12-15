@@ -1,0 +1,190 @@
+# Structural and regular equivalence, told as a scrolling story. Runs after ../ch07-similarity/main.gy
+# (the manifest lists both), reusing its organisation, matrix(), scores(), recolour() and show_roles(),
+# and replaces its panel with a Story. Each Step's onEnter sets the node, the measure and α. Every number
+# in the text is computed here once, at load, for the state its step shows.
+# Globals start with sm_: node names become variables, and must not overwrite ours.
+
+sm_cos, sm_jac, sm_pea, sm_even, sm_all = MEASURES
+sm_alpha0, sm_alpha1 = 0.1, 0.9
+sm_glide = [round(sm_alpha0 + 0.05 * i, 2) for i in range(17)]      # 0.1, 0.15, … 0.9
+cur = {"view": ""}
+
+
+def sm_at(v, measure, al=sm_alpha1):
+    """Similarity of every other node to v, by measure, at α (as a share of its limit)."""
+    old = alpha.value
+    alpha.value = al
+    sc = scores(v, measure, live=True)
+    alpha.value = old
+    return {w: x for w, x in sc.items() if w != v}
+
+
+def sm_avg(measure):
+    """The averages of the explainer's Roles tab: (heads, staff of different departments, same department)."""
+    alpha.value = sm_alpha1
+    S = matrix(measure)
+    job = {w: ORG.nodes[w]["job"] for w in NAMES}
+    unit = {w: ORG.nodes[w]["unit"] for w in NAMES}
+    pairs = [(a, b) for a in NAMES for b in NAMES if a < b]
+
+    def mean(ps):
+        return sum(S[IDX[a], IDX[b]] for a, b in ps) / len(ps)
+    return (mean([(a, b) for a, b in pairs if job[a] == job[b] == "head"]),
+            mean([(a, b) for a, b in pairs if job[a] == job[b] == "staff" and unit[a] != unit[b]]),
+            mean([(a, b) for a, b in pairs if unit[a] == unit[b] != "board"]))
+
+
+sm_n, sm_m = len(ORG), ORG.number_of_edges()
+sm_heads = [p + "0" for p, _t, _v, _c in DEPTS]
+sm_c1, sm_cs0 = sm_at("s1", sm_cos), sm_at("s0", sm_cos)
+sm_j0 = sm_at("s0", sm_jac)
+sm_p0 = sm_at("s0", sm_pea)
+sm_p_low = min(sm_p0, key=sm_p0.get)
+sm_e0_lo, sm_e0 = sm_at("s0", sm_even, sm_alpha0), sm_at("s0", sm_even)
+sm_e1 = sm_at("s1", sm_even)
+sm_a0 = sm_at("s0", sm_all)
+sm_a_top = sorted(sm_a0, key=lambda w: -sm_a0[w])[:5]
+sm_rows = {m: sm_avg(m) for m in (sm_cos, sm_pea, sm_even, sm_all)}
+alpha.value = sm_alpha1
+
+
+def quiet():
+    stopTimers("story")
+
+
+def show(v, measure, label, al=sm_alpha1):
+    def enter():
+        quiet()
+        state.node, state.measure, alpha.value = v, measure, al
+        cur["view"] = label
+        recolour()
+        center()
+    return enter
+
+
+def roles():
+    quiet()
+    state.node, state.measure, alpha.value = "s0", sm_cos, sm_alpha1
+    cur["view"] = "roles"
+    show_roles()
+    center()
+
+
+def regular():
+    """Sales head by σ = αAσA + I, with α growing from 0.1 to 0.9 of its limit, one 0.05 at a time."""
+    show("s0", sm_even, "regular", sm_alpha0)()
+    left = list(sm_glide[1:])
+
+    def tick():
+        alpha.value = left.pop(0)
+        recolour()
+        return len(left) or False
+    everyPaced(tick, slow=0.5, fast=0.15, ramp=2, name="story")
+
+
+def yours():
+    show("s0", sm_cos, "your turn")()
+    sm_pick.value = sm_cos
+
+
+def status():
+    a = f" · α = {alpha.value:.2f} of its limit" if state.measure.startswith("Regular") else ""
+    return f"{lbl(state.node)} · {state.measure.split(' (')[0].split(':')[0]}{a} · {cur['view']}"
+
+
+def f3(x):
+    return f"{x:.3f}"
+
+
+sm_tie = sorted(w for w in sm_p0 if sm_p0[w] == sm_p0[sm_p_low])
+sm_low_txt = (f"the {lbl(sm_p_low)}, at **{f3(sm_p0[sm_p_low])}**" if len(sm_tie) == 1 else
+              " and ".join(f"the {lbl(w)}" for w in sm_tie) + f", both at **{f3(sm_p0[sm_p_low])}**")
+sm_pick = Dropdown(MEASURES, value=sm_cos, label="Measure", onChange=pick_measure)
+
+
+def sm_table():
+    rows = ["| pairs | cosine | Pearson | αAσA | αAσ |", "|---|---|---|---|---|"]
+    for i, what in enumerate(("heads of two departments", "staff of different departments", "same department")):
+        rows.append(f"| {what} | " + " | ".join(f3(sm_rows[m][i]) for m in (sm_cos, sm_pea, sm_even, sm_all)) + " |")
+    return "\n".join(rows)
+
+
+story = Story(
+    Step("org", Markdown(f"""### Who is like whom?
+An invented organisation of {sm_n} people: a director (grey), two vice-directors (purple), four
+department heads (orange) and their staff (blue). There are {sm_m} ties, each joining a person to the
+one they report to, so the network is a tree.
+
+Who is like whom here? Two answers are possible. People can be alike because they **share
+neighbours**, as workmates do: that is structural equivalence. Or they can be alike because they
+**do the same job**, as two department heads do, even when they share no one: that is regular
+equivalence."""), onEnter=roles),
+    Step("workmates", Markdown(f"""### Workmates
+Sales 1 is in yellow. Every other node is coloured by its **cosine similarity** to Sales 1: the
+number of neighbours they share, divided by √(kᵢkⱼ). More purple and bigger is more similar.
+
+Sales 2, 3 and 4 each have exactly the same neighbour as Sales 1, their head, so they score
+**{f3(sm_c1["s2"])}**, the most possible: they are **structurally equivalent**. Vice-director A shares
+that head too, and scores {f3(sm_c1["vpA"])}. Everyone else shares no neighbour with Sales 1 and scores
+**0**."""), onEnter=show("s1", sm_cos, "workmates")),
+    Step("heads", Markdown(f"""### Two heads, nothing shared
+Now the Sales head. By cosine, the person most like them is the **Director**
+({f3(sm_cs0["dir"])}), with whom they share Vice-director A. The Lab head, under the same vice-director,
+scores {f3(sm_cs0["l0"])}.
+
+The Shop and Office heads do the same job as the Sales head, but they report to Vice-director B and
+share no one with them, so they score **{f3(sm_cs0["h0"])}**. **Jaccard** similarity, shared neighbours
+over all the neighbours of either, gives the same picture: {f3(sm_j0["dir"])} for the Director,
+{f3(sm_j0["l0"])} for the Lab head and {f3(sm_j0["h0"])} for the Shop head."""),
+         onEnter=show("s0", sm_cos, "cosine")),
+    Step("pearson", Markdown(f"""### Below chance
+The **Pearson correlation** of two rows of the adjacency matrix is positive when two nodes share more
+neighbours than chance would give, and negative when they share fewer. So it can tell "less alike
+than chance" from "unrelated".
+
+For the Sales head the least similar node of all is {sm_low_txt}. The Lab head scores
+{f3(sm_p0["l0"])}. The chart plots each node's Pearson score against its cosine score."""),
+         Chart(chart), onEnter=show("s0", sm_pea, "Pearson")),
+    Step("regular", Markdown(f"""### Neighbours who are alike
+**Regular equivalence** asks a different question: are i's neighbours similar to j's neighbours?
+Newman's first definition, σ = αAσA + I, counts paths of even length between i and j, longer paths
+weighed down by α. α grows here from {sm_alpha0} to {sm_alpha1} of its largest allowed value.
+
+At α = {sm_alpha0} no score to the Sales head is above {f3(max(sm_e0_lo.values()))}. At
+{sm_alpha1} the **Lab head** is top, at **{f3(sm_e0["l0"])}**, sharing no neighbour with the Sales head.
+The Shop head scores {f3(sm_e0["h0"])}, and the Sales head's own staff score
+**{f3(sm_e0["s1"])}**: they are an odd number of steps away."""), Chart(chart), onEnter=regular),
+    Step("staff", Markdown(f"""### Staff across departments
+Back to Sales 1, with the same measure at α = {sm_alpha1}. By cosine, a member of the Lab staff scored
+0 with Sales 1, since they share no neighbour. Here Lab 1 scores **{f3(sm_e1["l1"])}** and Shop 1
+{f3(sm_e1["h1"])}: their neighbours, the heads, are alike.
+
+Sales 1's own workmates still score more, {f3(sm_e1["s2"])}, and Vice-director A, two steps up,
+most of all: {f3(sm_e1["vpA"])}."""), onEnter=show("s1", sm_even, "staff by roles")),
+    Step("close", Markdown(f"""### Paths of every length
+The simpler σ = αAσ + I, which is `similarTo(v, method="regular")`, counts paths of **every** length,
+so it also rewards being close. For the Sales head the top five are now its five neighbours:
+Vice-director A at **{f3(sm_a0["vpA"])}** and its four staff at **{f3(sm_a0["s1"])}**. The even-path
+measure gave all five {f3(sm_e0["vpA"])}.
+
+The Lab head scores **{f3(sm_a0["l0"])}**, as before: in this tree the two measures agree on anyone an
+even number of steps away."""), Chart(chart), onEnter=show("s0", sm_all, "every length")),
+    Step("roles", Markdown(f"""### Roles
+Colours show the jobs again. The table is the average similarity over all such pairs, at α = {sm_alpha1}.
+
+{sm_table()}
+
+By cosine, staff of different departments score **{f3(sm_rows[sm_cos][1])}**: structural equivalence finds
+**who works together**. By either regular measure they score {f3(sm_rows[sm_even][1])}, and heads of
+two departments {f3(sm_rows[sm_even][0])}, above their cosine {f3(sm_rows[sm_cos][0])}: regular
+equivalence finds **roles**."""), onEnter=roles),
+    Step("yours", Markdown("""### Your turn
+**Click** anyone to colour everyone by their similarity to them, pick a measure, and move α for the
+regular ones. The full explainer,
+[Structural and regular equivalence](?app=explainers/networks/ch07-similarity/manifest.json), also has
+the Roles tab live for each measure."""), sm_pick, alpha, Markdown(text), Chart(chart), onEnter=yours),
+)
+
+roles()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))

@@ -1,0 +1,381 @@
+# Beyond communities, told as a scrolling story. Runs after ../ch14-other-structure/main.gy (the manifest
+# lists both), reusing its networks and its buttons' functions (find_overlaps, clique_perc, one_each,
+# find_core, plain_sbm, rank_them, sim_rank_step), and replaces its tabs with a Story. Hierarchies have
+# their own story (hierarchical clustering), so this one leaves them out. Every number quoted is worked out
+# here when the story loads, for the state the step shows.
+
+story_st = {"note": ""}
+
+
+def stop_story():
+    """Stop anything still moving: the story's glide and the explainer's merge and simulation timers."""
+    stopTimers("story")
+    stopTimers("merge")
+    stopTimers("ranks")
+
+
+def where():
+    return {v.name: (v.x, v.y) for v in g.nodes}
+
+
+def put(pos):
+    for nm, (x, y) in pos.items():
+        v = g.getNodeByName(nm)                        # by name: handles from before a reload are stale
+        v.x, v.y = x, y
+
+
+def glide(start, end, frames=14):
+    """Move every node from `start` to `end` in a few frames."""
+    put(start)
+    j = [0]
+
+    def step():
+        j[0] += 1
+        t = j[0] / frames
+        put({nm: (x0 + (end[nm][0] - x0) * t, y0 + (end[nm][1] - y0) * t) for nm, (x0, y0) in start.items()})
+        if j[0] >= frames:
+            center()
+            return False
+        return frames - j[0]
+    everyPaced(step, slow=0.12, fast=0.06, ramp=2, name="story")
+
+
+def ring(names):
+    for nm in names:
+        v = g.getNodeByName(nm)
+        v.strokecolor, v.strokewidth = "250,170,40", 5         # amber: shows on light and dark
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- overlapping circles -------------------------------------------------------------------------------
+switch("Overlapping")
+OV_N, OV_M = len(g.nodes), len(g.edges)
+SHARED = sorted(v.name for v in g.nodes if "," in v.groups)
+SHARED_IN = {nm: g.getNodeByName(nm).groups.replace(", ", " and ") for nm in SHARED}
+CIRCLES = {frozenset(ms) for ms in OV.values()}
+
+
+def as_sets(found):
+    return {frozenset(v.name for v in c) for c in found}
+
+
+L_FOUND = linkCommunities()
+L_SAME = as_sets(L_FOUND) == CIRCLES
+L_MULTI = sorted(v.name for v in g.nodes if len([c for c in L_FOUND if v in c]) > 1)
+C_FOUND = cliquePercolationClusters(4)
+C_SAME = as_sets(C_FOUND) == CIRCLES
+C_MULTI = sorted(v.name for v in g.nodes if len([c for c in C_FOUND if v in c]) > 1)
+
+one_each()
+LV = {v.name: v.louvain_class for v in g.nodes}
+LV_K = len(set(LV.values()))
+ONLY = {k: [v for v in ms if v not in SHARED] for k, ms in OV.items()}
+LV_CLEAN = all(len({LV[v] for v in ms}) == 1 for ms in ONLY.values())   # each circle's own members kept together
+CHOSE = {nm: next(k for k, ms in ONLY.items() if LV[ms[0]] == LV[nm]) for nm in SHARED} if LV_CLEAN else {}
+LEFT_OUT = [k for k in OV if not any(c == k for c in CHOSE.values())]
+
+# ---- core and periphery -------------------------------------------------------------------------------
+PLANTED_NET, KARATE_NET = CP_NETS[0], CP_NETS[1]
+
+
+def core_numbers():
+    cn = sum(1 for v in g.nodes if v.core == 1)
+    pn = len(g.nodes) - cn
+    ins = [0, 0, 0]
+    for e in g.edges:
+        ins[e.node1.core + e.node2.core] += 1
+    return {"cn": cn, "pn": pn, "fit": cp["res"].fit, "cc": ins[2], "cp": ins[1], "pp": ins[0],
+            "dcc": ins[2] / (cn * (cn - 1) / 2), "dcp": ins[1] / (cn * pn), "dpp": ins[0] / (pn * (pn - 1) / 2)}
+
+
+cp["net"] = PLANTED_NET
+switch("Core and periphery")
+find_core()
+PL = core_numbers()
+PL_EXACT = all((v.core == 1) == (v.block == 0) for v in g.nodes)       # the planted core is block 0
+
+cp["net"] = KARATE_NET
+switch("Core and periphery")
+find_core()
+plain_sbm()
+KC = core_numbers()
+KC_CORE = sorted((v for v in g.nodes if v.core == 1), key=lambda v: -v.degree)
+KC_NAMES = [v.name[1:] for v in KC_CORE]
+KC_DEGS = [v.degree for v in KC_CORE]
+KC_TOP = sorted(v.degree for v in g.nodes)[-len(KC_CORE):] == sorted(KC_DEGS)
+KC_NMI = cp["sbm_nmi"]
+
+# ---- ranking ------------------------------------------------------------------------------------------
+RK["scrambled"] = False
+switch("Ranking")
+RANK_M = len(g.edges)
+rank_them()
+R_SHARE = RK["share"]
+R_UPS = len([e for e in g.edges if e.node1.rank < e.node2.rank])
+R_RHO = spearman({v.name: v.rank for v in g.nodes}, RK["strength"])
+RK["scrambled"] = True
+switch("Ranking")
+rank_them()
+S_SHARE = RK["share"]
+S_RHO = spearman({v.name: v.rank for v in g.nodes}, RK["strength"])
+RK["scrambled"] = False
+
+RK["sim"], RK["todo"] = [], [(s_, rep) for s_ in (0.0, 0.5, 1.0, 1.5, 2.5, 4.0, 6.0) for rep in range(4)]
+while sim_rank_step():                                 # the explainer's simulation, run once here
+    pass
+SIM = list(RK["sim"])
+
+
+def sim_mean(steep, i):
+    xs = [row[i] for row in SIM if row[0] == steep]
+    return sum(xs) / len(xs)
+
+
+COIN_RHO, COIN_DOWN = sim_mean(0.0, 1), sim_mean(0.0, 2)
+STEEP_RHO, STEEP_DOWN = sim_mean(6.0, 1), sim_mean(6.0, 2)
+
+# ---- latent space -------------------------------------------------------------------------------------
+switch("Latent space")
+LS_N, LS_M = len(g.nodes), len(g.edges)
+spot = random.Random(3)
+SCATTER = {v.name: (spot.random() * 500, spot.random() * 500) for v in g.nodes}
+HIDDEN = {nm: (x * 500, y * 500) for nm, (x, y) in LS["hidden"].items()}
+put(SCATTER)
+kkLayout()
+KK = where()
+
+
+def likeness(pos):
+    """Correlation of the drawing's distances with the hidden ones, as the explainer measures it."""
+    names = list(pos)
+    hid, now = [], []
+    for i, a_ in enumerate(names):
+        for b_ in names[i + 1:]:
+            hid.append(math.dist(LS["hidden"][a_], LS["hidden"][b_]))
+            now.append(math.dist(pos[a_], pos[b_]))
+    return float(np.corrcoef(hid, now)[0, 1])
+
+
+R_SCATTER, R_KK = likeness(SCATTER), likeness(KK)
+
+
+# ---- moving between steps -----------------------------------------------------------------------------
+def note(text):
+    story_st["note"] = text
+
+
+def overlap(view, label):
+    def enter():
+        stop_story()
+        switch("Overlapping")
+        note(label)
+        if view == "plain":
+            ring(SHARED)
+        elif view == "louvain":
+            one_each()
+        elif view == "link":
+            find_overlaps()
+        else:
+            clique_perc()
+    return enter
+
+
+def core_step(net, label, sbm=False):
+    def enter():
+        stop_story()
+        cp["net"] = net
+        switch("Core and periphery")
+        note(label)
+        start = where()
+        find_core()
+        if sbm:
+            plain_sbm()
+        glide(start, where())
+    return enter
+
+
+def ladder(scrambled, label):
+    def enter():
+        stop_story()
+        RK["scrambled"] = scrambled
+        scr_btn.text = "Real contests" if scrambled else "Scramble who won"
+        RK["sim"] = list(SIM)
+        switch("Ranking")
+        note(label)
+        start = where()
+        rank_them()
+        glide(start, where())
+    return enter
+
+
+def latent():
+    stop_story()
+    switch("Latent space")
+    note("drawn from the edges")
+    glide(SCATTER, KK, frames=20)
+
+
+def start_over():
+    stop_story()
+    switch("Overlapping")
+    yours_tabs.selected = "Overlapping"
+    note("your turn")
+
+
+def pick_tab(title):
+    stop_story()
+    cp["net"] = PLANTED_NET                            # the tab's network menu starts on the planted network
+    switch(title)
+
+
+def story_status():
+    return f"{mode.tab}: {len(g.nodes)} nodes · {len(g.edges)} edges · {story_st['note']}"
+
+
+# ---- wording that depends on the numbers --------------------------------------------------------------
+CIRCLE_NAME = {"Work": "workplace", "Family": "family", "Team": "team"}
+SHARED_TEXT = listing(f"{nm} ({SHARED_IN[nm]})" for nm in SHARED)
+if LV_CLEAN and LV_K == len(OV):
+    LV_TEXT = (f"It finds {LV_K} groups, the three circles, but each person in two circles is counted in only one: "
+               + listing(f"{nm} with the {CIRCLE_NAME[CHOSE[nm]]}" for nm in SHARED) + "."
+               + (f" The {listing(CIRCLE_NAME[k] for k in LEFT_OUT)} {'keeps' if len(LEFT_OUT) == 1 else 'keep'} neither of "
+                  f"{'its' if len(LEFT_OUT) == 1 else 'their'} two." if LEFT_OUT else ""))
+else:
+    LV_TEXT = (f"It finds {LV_K} groups, and each person in two circles is counted in only one of them.")
+L_TEXT = ("They are exactly the three circles" if L_SAME else "They are close to the three circles")
+C_TEXT = ("the same three circles" if C_SAME else "nearly the same three circles")
+BOTH_TEXT = ("finds the same people in two groups" if C_MULTI == L_MULTI == SHARED
+             else f"finds {listing(C_MULTI)} in more than one")
+PL_TEXT = ("These are exactly the 12 nodes the core was planted with." if PL_EXACT
+           else f"The planted core had 12 nodes.")
+if KC_TOP:
+    KC_TEXT = (f"They are members {listing(KC_NAMES)}, the club's {len(KC_CORE)} best-connected, with "
+               f"{listing(KC_DEGS)} friends.")
+else:
+    KC_TEXT = f"They are members {listing(KC_NAMES)}, with {listing(KC_DEGS)} friends."
+SBM_TEXT = ("finds exactly this split" if KC_NMI > 0.99 else f"agrees with this split, NMI {KC_NMI:.2f}")
+
+story = Story(
+    Step("circles", Markdown(f"""### Groups that overlap
+Dividing the nodes into separate groups is only one kind of large-scale structure. In a social network,
+the groups people belong to overlap: someone is in a family and in a workplace, and may play on a team as
+well.
+
+This network has three circles of people, a workplace (w), a family (f) and a team (t), with
+{OV_N} people and {OV_M} friendships. Three of them, ringed, belong to two circles each:
+{SHARED_TEXT}."""), onEnter=overlap("plain", "three circles")),
+    Step("one-each", Markdown(f"""### One group each
+A method that divides the nodes, such as Louvain, must put each person in exactly one group, so the people
+in two circles are forced to choose. {LV_TEXT}
+
+The red rings mark the three. Nothing about their friendships is wrong; the method simply has no way to
+say that a node belongs to two groups."""), onEnter=overlap("louvain", "Louvain: one group each")),
+    Step("link", Markdown(f"""### Clustering the edges
+Ahn, Bagrow and Lehmann's way round this is to cluster the *edges* instead of the nodes. A friendship
+belongs to one context, work or family, even if a person does not. Each node then belongs to every
+community its edges do.
+
+Link communities finds {len(L_FOUND)} communities here. {L_TEXT}, and {listing(L_MULTI)} belong to
+two. Each node is drawn as a pie with a slice per community it belongs to."""),
+         onEnter=overlap("link", "link communities")),
+    Step("cliques", Markdown(f"""### Clique percolation
+Palla and colleagues grow communities from small cliques instead. Two 4-cliques (four nodes all linked to
+each other) are in the same community if they share three nodes, and the community is everything reached
+by such steps. A node can be in cliques of two communities, and so belong to both.
+
+Clique percolation finds {len(C_FOUND)} communities, {C_TEXT}, and {BOTH_TEXT}. Both methods recover
+the circles and who is in two of them, which a division into separate groups cannot."""),
+         onEnter=overlap("cpm", "clique percolation")),
+    Step("core", Markdown(f"""### A core and a periphery
+Another kind of structure is a dense core that everyone links to, with a sparse periphery that links
+mostly to the core. This network was made with a core of 12 nodes and a periphery of 48. corePeriphery
+looks for the split that best matches the ideal pattern, where every pair involving a core node is linked
+and no pair of periphery nodes is.
+
+It puts {PL['cn']} nodes in the core (orange, moved to the middle) and {PL['pn']} in the periphery.
+{PL_TEXT}
+
+| | edges | density |
+|---|---|---|
+| core–core | {PL['cc']} | {PL['dcc']:.2f} |
+| core–periphery | {PL['cp']} | {PL['dcp']:.2f} |
+| periphery–periphery (purple) | {PL['pp']} | {PL['dpp']:.3f} |
+
+The fit to the ideal pattern is {PL['fit']:.2f}: far from 1, since the core does not link to every
+periphery node, but the densities fall step by step from core to periphery."""), Chart(core_matrix),
+         onEnter=core_step(PLANTED_NET, "planted core")),
+    Step("club", Markdown(f"""### The karate club's core
+In the karate club, {KC['cn']} of the {KC['cn'] + KC['pn']} members make up the core. {KC_TEXT}
+Pairs in the core are linked with density {KC['dcc']:.2f}, core and periphery {KC['dcp']:.2f}, and pairs in
+the periphery only {KC['dpp']:.3f}.
+
+A plain block model with two groups, with no correction for degree, {SBM_TEXT}. Core and periphery is
+itself a block structure, dense–dense, dense–sparse and sparse–sparse. That is why the plain model,
+fitted to a network with communities, often finds hubs and periphery instead."""),
+         onEnter=core_step(KARATE_NET, "karate core", sbm=True)),
+    Step("ladder", Markdown(f"""### A ladder
+Sometimes nodes sit on a ladder, with edges running mostly one way: dominance among animals, endorsement,
+hiring. Here are thirty animals and {RANK_M} contests, each an arrow from winner to loser. Each animal has
+a hidden strength, and the stronger usually, not always, wins.
+
+SpringRank treats each arrow as a spring pulling the winner one unit above the loser, and places every
+animal where the springs balance. On this ladder {R_SHARE:.0%} of the contests go downhill. The
+{R_UPS} red arrows point up: upsets. The ranks match the hidden strengths closely, with a Spearman
+correlation of {R_RHO:.2f}."""), onEnter=ladder(False, "real contests")),
+    Step("scrambled", Markdown(f"""### A ladder from coin tosses
+Now make each contest's winner a coin toss. SpringRank still builds a ladder, and {S_SHARE:.0%} of the
+arrows still run downhill, since the ladder is built to fit them. But it no longer matches strength:
+Spearman {S_RHO:.2f}.
+
+The chart repeats this with contests from murky to clear, four networks each. As the stronger animal
+wins more often, the share downhill rises from {COIN_DOWN:.0%} to {STEEP_DOWN:.0%} and the match with
+strength from {COIN_RHO:.2f} to {STEEP_RHO:.2f}. A ladder that most arrows run down is not by itself
+evidence of a pecking order."""), Chart(rank_chart), onEnter=ladder(True, "coin tosses")),
+    Step("space", Markdown(f"""### A hidden space
+Finally, nodes can be points in a hidden space, linked when they are close. These {LS_N} points were
+scattered in a square, and each nearby pair was linked with a probability that falls with distance,
+giving {LS_M} edges. The colours encode the hidden positions, left to right in red and top to bottom in
+blue.
+
+The nodes start scattered at random, where the drawing's distances have a correlation of
+{R_SCATTER:.2f} with the hidden ones. Kamada–Kawai then lays them out from the edges alone, placing nodes
+so that drawing distances follow the number of steps between them. Since links are short in the hidden
+space, steps track hidden distance, and the colours come out in smooth gradients: correlation
+{R_KK:.2f}. That is a crude way of inferring a latent space; statistical methods fit the hidden
+positions directly."""), onEnter=latent),
+    Step("yours", Markdown("""### Your turn
+Pick a kind of structure and try its buttons. The full explainer,
+[Beyond communities](?app=explainers/networks/ch14-other-structure/manifest.json), also builds a
+hierarchy of groups and offers the dolphins network for the core and periphery."""),
+         (yours_tabs := Tabs(
+             Tab("Overlapping",
+                 Row(Button("Link communities", onClick=lambda: find_overlaps()),
+                     Button("Clique percolation", onClick=lambda: clique_perc())),
+                 Button("One group each (Louvain)", onClick=lambda: one_each()),
+                 Markdown(overlap_text)),
+             Tab("Core and periphery",
+                 Dropdown(CP_NETS, label="Network", onChange=pick_core_net),
+                 Row(Button("Find core and periphery", onClick=lambda: find_core()),
+                     Button("Plain block model, 2 groups", onClick=lambda: plain_sbm())),
+                 Markdown(core_text), Chart(core_matrix)),
+             Tab("Ranking",
+                 Row(Button("Rank them", onClick=lambda: rank_them()), scr_btn),
+                 Markdown(rank_text),
+                 Button("Simulate: clearer and murkier contests", onClick=lambda: sim_ranks()),
+                 Chart(rank_chart)),
+             Tab("Latent space",
+                 Row(Button("Hidden positions", onClick=lambda: show_hidden()),
+                     Button("Scatter", onClick=lambda: scatter()),
+                     Button("Lay out from the edges", onClick=lambda: from_edges())),
+                 Markdown(latent_text)),
+             onChange=pick_tab)),
+         onEnter=start_over),
+)
+
+overlap("plain", "three circles")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(story_status))

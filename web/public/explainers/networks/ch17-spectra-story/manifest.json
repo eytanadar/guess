@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Spectra of networks, as a story",
+  "description": "Scroll through the eigenvalues of a network's matrices: a semicircle, one eigenvalue that stands apart, hubs that push it up, and the Laplacian's gap that finds a bottleneck.",
+  "console": "toggle",
+  "script": ["../ch17-spectra/main.gy", "story.gy"]
+}

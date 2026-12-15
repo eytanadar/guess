@@ -1,0 +1,221 @@
+# Correcting errors in network data, told as a scrolling story. Runs after ../ch09-correcting/main.gy (the
+# manifest lists both), reusing its Les Misérables network, scores(), predict(), simulate_methods(), the
+# invented coauthorship records and their split/merge fixes, and replaces its tabs with a Story. Every
+# number the text quotes is computed when the story loads (the hidings and tie-breaks are seeded).
+
+LP_TAB, DA_TAB = "Link prediction", "Disambiguation"
+AA_M, PA_M = METHODS[2], METHODS[4]
+LP_K = max(1, round(0.10 * len(EDGES0)))                     # edges hidden at 10%, as hide_edges() does
+LP_HID = random.Random(3).sample(EDGES0, LP_K)                # the hiding a fresh lp["rnd"] draws
+LP_PAIRS = len(G0) * (len(G0) - 1) // 2
+LP_BASE = LP_K / (LP_PAIRS - len(EDGES0) + LP_K)              # lp_text's chance of a random guess being right
+
+
+def lp_run(m):
+    """What predict() finds with method m on the story's hiding: its top guesses, hits and AUC."""
+    H = nx.Graph()
+    H.add_nodes_from(G0)
+    H.add_edges_from(p for p in EDGES0 if p not in set(LP_HID))
+    sc = scores(H, m, random.Random(1))
+    ranked = sorted(sc, key=lambda p: (-sc[p][0], sc[p][1]))[:LP_K]
+    return {"ranked": ranked, "hits": sum(1 for p in ranked if p in set(LP_HID)), "auc": auc(sc, LP_HID)}
+
+
+LP_RES = {m: lp_run(m) for m in (AA_M, PA_M)}
+LP_AA, LP_PA = LP_RES[AA_M], LP_RES[PA_M]
+LP_STAR = max(G0.degree(), key=lambda t: t[1])                # the character with the most co-appearances
+LP_STAR_N = sum(1 for p in LP_PA["ranked"] if LP_STAR[0] in p)
+LP_FIRST = LP_AA["ranked"][0]
+
+
+def fix_now(kind):
+    """Run the explainer's split or merge fixes at once, without the two-beat animation."""
+    start_fixes(kind)
+    if cur["timer"] is not None:
+        cur["timer"].stop()
+        cur["timer"] = None
+    while cur["queue"] or cur["phase"]:
+        da_step()
+
+
+# the records, then after each kind of fix (run once on the authors network, then put back)
+use("authors")
+DA_SUS = [(cur["lab"][v], [len(c) for c in grps]) for v, grps in suspects()]
+DA_DUP = [(cur["lab"][u], cur["lab"][v], j) for u, v, j in duplicates()]
+DA_TOP = (cur["lab"][RAWSTATS["top"][0]], RAWSTATS["top"][1])
+fix_now("split")
+DA_SPLIT = stats(cur["G"])
+DA_DUP2 = [(cur["lab"][u], cur["lab"][v], j) for u, v, j in duplicates()]
+fix_now("merge")
+DA_DONE = stats(cur["G"])
+da_reset()
+use("links")
+DA_KUMAR = next(j for a_, b_, j in DA_DUP2 if "Kumar" in a_)
+DA_LARSEN = next(j for a_, b_, j in DA_DUP2 if "Larsen" in a_)
+DA_MATCH = all(DA_DONE[k] == TRUTH[k] for k in ("n", "m", "dist", "C")) and DA_DONE["top"][1] == TRUTH["top"][1]
+
+
+# ---- moving between steps ------------------------------------------------------------------------------
+def stop_all():
+    """Stop whatever the explainer has running: predictions, the methods sweep, the fixes."""
+    stopTimers()
+    lp["timer"] = lp["sim_timer"] = None
+    cur["timer"] = None
+
+
+def to(tab):
+    if mode != tab:
+        stop_all()
+        switch(tab)
+
+
+def at_links(how, method=AA_M):
+    """Les Misérables: every edge shown, the story's 10% hidden, or hidden and then guessed back by `method`."""
+    def enter():
+        stop_all()
+        switch(LP_TAB)
+        lp.update(frac=0.10, method=method, rnd=random.Random(3), sims={})
+        if how == "all":
+            show_all_edges()
+        elif how == "sweep":
+            show_all_edges()
+            simulate_methods()
+        else:
+            hide_edges()
+            if how == "predict":
+                predict()
+    return enter
+
+
+def at_records(fixes=()):
+    """The coauthorship records as the database has them, with the given fixes made (the last one animated)."""
+    def enter():
+        stop_all()
+        switch(DA_TAB)
+        da_reset()
+        for kind in fixes[:-1]:
+            fix_now(kind)
+        cur["focus"] = None
+        da_base()
+        if fixes:
+            start_fixes(fixes[-1])
+    return enter
+
+
+def your_turn():
+    stop_all()
+    switch(DA_TAB)
+    da_reset()
+    lp.update(frac=0.10, method=AA_M, rnd=random.Random(3), sims={}, hidden=[], ranked=[], shown=0, hits=0, curve=[])
+
+
+# ---- wording chosen from the numbers --------------------------------------------------------------------
+def pct(x):
+    return f"{100 * x:.0f}%"
+
+
+aa_p, pa_p = LP_AA["hits"] / LP_K, LP_PA["hits"] / LP_K
+sus_txt = ", ".join(f"**{n}**" for n, _ in DA_SUS[:-1]) + f" and **{DA_SUS[-1][0]}**"
+
+
+def status():
+    shown_n = len([n for n in g.nodes if n.visible])
+    shown_m = len([e for e in g.edges if e.visible])
+    s = f"{mode}: {shown_n} nodes · {shown_m} edges shown"
+    if mode == LP_TAB and lp["ranked"]:
+        s += f" · {lp['method']}: {lp['hits']} of {lp['shown']} guesses right"
+    elif mode == DA_TAB and cur["log"]:
+        s += f" · {len(cur['log'])} fix{'es' if len(cur['log']) > 1 else ''} made"
+    return s
+
+
+story = Story(
+    Step("links", Markdown(f"""### Edges the data missed
+Measured networks are rarely complete. Here are the {len(G0)} characters of *Les Misérables*, joined
+when they appear in the same chapter: {len(EDGES0)} co-appearances in all. Suppose a careless reader had
+missed some of them. Could we guess which from the rest of the network?
+
+The idea is that two nodes with many neighbours in common are likely to be linked themselves. In a
+network with many triangles, like this one, that is often true."""), onEnter=at_links("all")),
+    Step("hide", Markdown(f"""### Hide some, then guess them back
+To test a method we hide edges we know about and see whether it puts them back. Here {LP_K} of the
+{len(EDGES0)} edges, 10%, are hidden at random. They are gone from the picture and from everything the
+method gets to see.
+
+There are {LP_PAIRS - len(EDGES0) + LP_K} pairs of characters that now look unlinked, and only {LP_K} of
+them are hidden edges, so a pair picked at random is a hidden edge only {100 * LP_BASE:.1f}% of the
+time. That is the bar a method must clear."""), onEnter=at_links("hide")),
+    Step("predict", Markdown(f"""### Shared neighbours
+The Adamic–Adar score adds up the neighbours two characters share, giving more weight to a shared
+neighbour who has few links of their own. The method ranks every unlinked pair by it and makes its
+{LP_K} best guesses, one at a time: green if the guess was a hidden edge, red if not.
+
+Its first guess is {LP_FIRST[0]}–{LP_FIRST[1]}. In all, {LP_AA['hits']} of its {LP_K} guesses are hidden
+edges, {pct(aa_p)}, about {aa_p / LP_BASE:.0f} times what random guessing would get. The dashed edges at
+the end are the hidden ones it never found. Its AUC, the chance that a hidden edge scores higher than a
+pair that really isn't linked, is {LP_AA['auc']:.3f}, where 1 is perfect and 0.5 is guessing."""),
+         Chart(lp_chart), onEnter=at_links("predict")),
+    Step("popular", Markdown(f"""### Popularity is not enough
+Preferential attachment scores a pair by the product of their degrees, kᵢkⱼ, so it guesses links
+between characters who appear with many others, whether or not they share any company. Here {LP_STAR_N}
+of its {LP_K} guesses involve {LP_STAR[0]}, who appears with {LP_STAR[1]} other characters.
+
+Only {LP_PA['hits']} of its guesses are right ({pct(pa_p)}), against {LP_AA['hits']} for Adamic–Adar,
+and its AUC is {LP_PA['auc']:.3f}. It still beats chance, because popular characters do have more links,
+but knowing who is popular is far less than knowing who shares company."""),
+         Chart(lp_chart), onEnter=at_links("predict", PA_M)),
+    Step("every method", Markdown("""### Every method, many times
+One hiding is one roll of the dice. The chart scores every method on five random hidings at each share
+hidden, from 5% to 40%, and plots its mistakes, 1 − AUC, on a log scale, so lower is better.
+
+With 10% or 40% hidden (the table), the four methods that count shared neighbours all beat preferential
+attachment, and it beats random guessing, which sits at an AUC of exactly 0.5. Every method but random
+guessing does worse with 40% hidden than with 10%: the more is hidden, the less there is to go on."""),
+         Chart(lp_chart), Markdown(sim_table), onEnter=at_links("sweep")),
+    Step("records", Markdown(f"""### Nodes the data got wrong
+Nodes can be wrong too. These are six research groups as a bibliographic database records them, one node
+per name, sized by the number of coauthors. Two people called J. Smith, two called Y. Wang and two called
+M. Garcia have each been merged into one node, and one person appears both as A. Kumar and as Anil Kumar.
+
+So the records show {RAWSTATS['n']} people where there are {TRUTH['n']}. A merged name is a false hub:
+**{DA_TOP[0]}** has {DA_TOP[1]} coauthors, where no real person has more than {TRUTH['top'][1]}. It is
+also a shortcut between two groups that never work together, so the mean distance between authors is
+{RAWSTATS['dist']:.2f} steps in the records against {TRUTH['dist']:.2f} in truth."""),
+         onEnter=at_records()),
+    Step("split", Markdown(f"""### Splitting a merged name
+A merged node gives itself away through its neighbourhood. The coauthors of {sus_txt} each fall into
+two separate groups (the colours) that never write papers with each other. One person's coauthors
+usually know one another, so each of these names is probably two people, and is split in two.
+
+After the three splits the records hold {DA_SPLIT['n']} names, and the shortcuts are gone: the mean
+distance is {DA_SPLIT['dist']:.2f} steps, close to the true {TRUTH['dist']:.2f}. The chart follows it
+fix by fix."""), Chart(da_chart), onEnter=at_records(("split",))),
+    Step("merge", Markdown(f"""### Joining one person's two names
+The opposite error is one person under two names. Here the names alone are not enough: the records
+also have a **Henrik Larsen** and an **H. Larsen**, and an **A. Kumar** and an **Anil Kumar**. What tells
+them apart is their coauthors. The two Kumars share many (a Jaccard similarity of {DA_KUMAR:.2f}), so they
+are probably one person, and are merged. The two Larsens share {'none' if DA_LARSEN == 0 else f'few ({DA_LARSEN:.2f})'},
+so they are left apart.
+
+After this last fix the records have {DA_DONE['n']} people and {DA_DONE['m']} coauthorships, and a mean
+distance of {DA_DONE['dist']:.2f} steps: {'every number now matches the truth' if DA_MATCH else 'close to the truth'}."""),
+         Chart(da_chart), onEnter=at_records(("split", "merge"))),
+    Step("yours", Markdown("""### Your turn
+Guess back hidden co-appearances with any method, or fix the coauthorship records yourself. The full
+explainer, [Correcting errors](?app=explainers/networks/ch09-correcting/manifest.json), shows both side
+by side in tabs."""),
+         Row(Dropdown(["5", "10", "20", "30"], label="Hide %", value="10",
+                      onChange=lambda v: (to(LP_TAB), pick_frac(v))),
+             Dropdown(METHODS, label="Score", value=AA_M, onChange=lambda v: (to(LP_TAB), pick_method(v)))),
+         Row(Button("Predict", onClick=lambda: (to(LP_TAB), predict())),
+             Button("Simulate: every method", onClick=lambda: (to(LP_TAB), simulate_methods()))),
+         Markdown(lp_text), Chart(lp_chart), Markdown(sim_table),
+         Row(Button("Split merged names", onClick=lambda: (to(DA_TAB), start_fixes("split"))),
+             Button("Merge duplicates", onClick=lambda: (to(DA_TAB), start_fixes("merge"))),
+             Button("Back to the records", onClick=lambda: (to(DA_TAB), da_reset()))),
+         Markdown(da_text), Chart(da_chart), onEnter=your_turn),
+)
+
+at_links("all")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(status))
