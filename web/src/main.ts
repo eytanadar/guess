@@ -180,6 +180,7 @@ const renderer = new Renderer($("#graph"), {
   // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
   dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt)
     : tool === "addedge" ? dragBehaviour(id, true) : null),
+  edgeEndDrag: (edge, end) => (tool === "select" ? edgeEndDrag(edge, end) : null),
   wheel: (ev) => {
     if (tool === "lens") return lens.wheel(ev);
     // Shift+wheel over a node changes k (one step per gesture burst); otherwise it zooms.
@@ -478,6 +479,11 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
   if (ev.metaKey || ev.ctrlKey) return;
+  if (ev.key === "?") {   // every Edit mode key and gesture: the gestures guide's Editing section
+    ev.preventDefault();
+    void openSide("help", "gestures:editkeys");
+    return;
+  }
   if (k === "e" && ev.shiftKey) {   // Shift+E: the next kind of edge
     ev.preventDefault();
     setEdgeKind(EDGE_KINDS[(EDGE_KINDS.indexOf(edgeKind) + 1) % EDGE_KINDS.length]);
@@ -489,7 +495,7 @@ document.addEventListener("keydown", (ev) => {
     void openSide(side === "props" ? null : "props");
     return;
   }
-  const pick = ({ v: "select", n: "addnode", e: "addedge", d: "erase", b: "paint" } as Record<string, Tool>)[k];
+  const pick = ({ v: "select", n: "addnode", e: "addedge", d: "erase", b: "paint", t: "note", c: "cluster" } as Record<string, Tool>)[k];
   if (pick) {
     ev.preventDefault();
     setTool(pick);
@@ -525,14 +531,17 @@ function freeNodeName(): string {
   return `n${i}`;
 }
 
+/** addNode for Add node: centred on (x, y) (x, y are the top-left corner), in the look of the last node edited. */
+function newNodeCode(v: string, x: number, y: number): string {
+  const look = lookNode !== null && renderer.nodes.has(lookNode) ? `styleLike(${v}, ${nodeExpr(lookNode)}); ` : "";
+  return `addNode("${v}", x=${fmtNum(x, false)}, y=${fmtNum(y, false)}); ${look}${v}.x -= ${v}.width / 2; ${v}.y -= ${v}.height / 2`;
+}
+
 async function onEditClick(hit: Hit, at?: { x: number; y: number }) {
   if (tool === "addnode") {
     if (hit || !at) return;
     const v = freeNodeName();
-    // centred where clicked (x, y are the top-left corner)
-    // the new node takes the look of the last one edited (Properties, the sampler, the Brush)
-    const look = lookNode !== null && renderer.nodes.has(lookNode) ? `styleLike(${v}, ${nodeExpr(lookNode)}); ` : "";
-    await term.submit(`addNode("${v}", x=${fmtNum(at.x, false)}, y=${fmtNum(at.y, false)}); ${look}${v}.x -= ${v}.width / 2; ${v}.y -= ${v}.height / 2; select(${v})`, EDIT);
+    await term.submit(`${newNodeCode(v, at.x, at.y)}; select(${v})`, EDIT);
     givenNames.delete(v);
   } else if (tool === "addedge") {
     if (hit?.kind !== "n") return;
@@ -638,7 +647,7 @@ function onGraphClick(hit: Hit, shift: boolean) {
   }
   if (tool !== "select") {
     if (hit?.kind !== "n") return;
-    const c = "orange";   // a path in a colour that reads on dark and light backgrounds alike
+    const c = pathColor === "#ffa500" ? "orange" : JSON.stringify(pathColor);   // Settings → Tools
     if (tool === "path") {
       if (pathStart === null || pathStart === hit.id) {
         pathStart = hit.id;
@@ -1795,6 +1804,7 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     const ids = items.filter((i) => i[0] === "n").map((i) => i[1]);
     act("Duplicate", () => void duplicateSelection(ids));
     act("New cluster", () => void newCluster(ids));
+    if (ids.length > 1) act("Align…", () => void alignSelection(ids));
   }
   act("Select similar…", () => void selectSimilar(items.filter((i) => i[0] === "n").map((i) => i[1]), items.filter((i) => i[0] === "e").map((i) => i[1])));
   act("Hide", runOn((t) => `${t}.visible = false`));
@@ -2053,17 +2063,26 @@ document.addEventListener("keydown", (ev) => {
   }
   if (renderer.cancelDrag()) return;
   if (!$("#console").contains(ev.target as Node)) {
+    // each Esc undoes one thing and, in Edit mode, says which (Esc never leaves Edit mode)
+    const editing = editBtn.getAttribute("aria-pressed") === "true";
+    const say = (text: string) => editing && notice(text);
     if (layoutLooping) { void term.submit("stopLayout()", QUIET); return; }
     if (tool === "lens" && lens.release()) return;
     if (tool === "addedge" && pathStart !== null) {   // drop the pending edge start, stay in the tool
       pathStart = null;
       renderer.setFocus(null);
       setTool("addedge");
+      say("Esc: edge start dropped (still adding edges)");
       return;
     }
-    if (tool !== "select") setTool("select");
-    else if (renderer.focused !== null) renderer.setFocus(null);
-    else if (renderer.selection.size) clearSelection();
+    if (tool !== "select") {
+      setTool("select");
+      say("Esc: back to Select");
+    } else if (renderer.focused !== null) renderer.setFocus(null);
+    else if (renderer.selection.size || renderer.edgeSelection.size || renderer.hullSelection.size) {
+      clearSelection();
+      say("Esc: selection cleared");
+    } else say("Nothing to cancel · the Edit button (top toolbar) leaves Edit mode");
   }
 });
 
@@ -2349,6 +2368,11 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
       apply();
     },
     background: () => renderer.background,
+    pathColor: () => pathColor,
+    setPathColor: (c) => {
+      pathColor = c;
+      localStorage.setItem("guess.pathColor", c);
+    },
     setBackground: (c) => void term.submit(`setDisplayBackground(${c ? `"${c}"` : "None"})`, QUIET),
     labelFont: () => renderer.labelFont,
     setLabelFont: (f, w) => void term.submit(f ? `labelFont(${JSON.stringify(f)}${w !== "normal" ? `, weight=${/^\d+$/.test(w) ? w : JSON.stringify(w)}` : ""})` : "labelFont()", QUIET),
@@ -2788,36 +2812,69 @@ $("#btn-timeline").addEventListener("click", () => {
 let dragCtx: DragContext = {};
 const fmtNum = (v: number, int: boolean) => (int ? String(Math.round(v)) : String(Math.round(v * 1000) / 1000));
 
+/** The visible node within 40 screen pixels of (px, py), nearest first, but not one of skip. */
+function snapTarget(px: number, py: number, skip: number[]): number | null {
+  let best = 40 / renderer.scale, target: number | null = null;
+  for (const m of renderer.nodes.values()) {
+    if (skip.includes(m.i) || !m.v) continue;
+    const d = Math.hypot(m.x + m.w / 2 - px, m.y + m.h / 2 - py);
+    if (d < best) { best = d; target = m.i; }
+  }
+  return target;
+}
+
+/** Edit mode: dragging an edge near one end moves that end to the node it is dropped on (reconnectEdge). */
+function edgeEndDrag(edgeId: number, endId: number): DragBehaviour | null {
+  const e = renderer.edges.get(edgeId), n = renderer.nodes.get(endId);
+  const fixed = e && renderer.nodes.get(e.s === endId ? e.t : e.s);
+  if (!e || !n || !fixed) return null;
+  const fx = fixed.x + fixed.w / 2, fy = fixed.y + fixed.h / 2;
+  let target: number | null = null;
+  return {
+    move(wx, wy): DragFrame {
+      const px = wx + n.w / 2, py = wy + n.h / 2;
+      target = snapTarget(px, py, [endId, fixed.i]);
+      const t = target !== null ? renderer.nodes.get(target)! : null;
+      const [ex, ey] = t ? [t.x + t.w / 2, t.y + t.h / 2] : [px, py];
+      return { x: n.x, y: n.y, line: [fx, fy, ex, ey], arrow: e.d && e.t === endId,
+               ring: t ? { x: ex, y: ey, r: Math.max(t.w, t.h) * 0.8 } : undefined,
+               hint: t ? `release to move this end from ${n.name} to ${t.name}` : `drag this end to another node (Esc: cancel)` };
+    },
+    drop() {
+      if (target !== null) void term.submit(`select(reconnectEdge(${spellItems([["e", edgeId]])}, ${nodeExpr(endId)}, ${nodeExpr(target)}), edges=True)`, EDIT);
+    },
+  };
+}
+
 function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
   const n = renderer.nodes.get(id);
   if (!n) return null;
   const expr = nodeExpr(id);
   const centre = (m: { x: number; y: number; w: number; h: number }) => [m.x + m.w / 2, m.y + m.h / 2] as const;
 
-  // Alt-drag from a node: a rubber-band edge that snaps to the nearest node
+  // Alt-drag from a node (or any drag with Add edge): a rubber-band edge that snaps to the nearest node;
+  // with Add edge, let go on empty canvas for a new node there, connected
   if (alt) {
     const [ax, ay] = centre(n);
-    let target: number | null = null;
+    let target: number | null = null, at = [ax, ay];
+    const make = tool === "addedge";
     return {
       move(wx, wy): DragFrame {
         const px = wx + n.w / 2, py = wy + n.h / 2;
-        const snap = 40 / renderer.scale;
-        target = null;
-        let best = snap;
-        for (const m of renderer.nodes.values()) {
-          if (m.i === id || !m.v) continue;
-          const [mx, my] = centre(m);
-          const d = Math.hypot(mx - px, my - py);
-          if (d < best) { best = d; target = m.i; }
-        }
+        at = [px, py];
+        target = snapTarget(px, py, [id]);
         const t = target !== null ? renderer.nodes.get(target)! : null;
         const [ex, ey] = t ? centre(t) : [px, py];
         return { x: n.x, y: n.y, line: [ax, ay, ex, ey], arrow: tool === "addedge" && edgeKind !== "undirected",
                  arrowStart: tool === "addedge" && edgeKind === "bidirected" ? Math.max(n.w, n.h) / 2 : undefined, ring: t ? { x: ex, y: ey, r: Math.max(t.w, t.h) * 0.8 } : undefined,
-                 hint: t ? `release to connect ${n.name} — ${t.name}` : "drag to another node to connect" };
+                 hint: t ? `release to connect ${n.name} — ${t.name}` : make ? "release for a new node here, connected · or drag to a node" : "drag to another node to connect" };
       },
       drop() {
         if (target !== null) void term.submit(edgeCommand(expr, nodeExpr(target)), EDIT);
+        else if (make && Math.hypot(at[0] - ax, at[1] - ay) > 20 / renderer.scale) {
+          const v = freeNodeName();
+          void term.submit(`${newNodeCode(v, at[0], at[1])}; ${edgeCommand(expr, v)}`, EDIT).then(() => givenNames.delete(v));
+        }
       },
     };
   }
@@ -3371,10 +3428,12 @@ async function selectSimilar(nodes = [...renderer.selection], edges = [...render
     note: "Tick what to match. Fields every item shares aren't listed: matching them would select everything.", groups });
   if (!res) return;
   const parts: string[] = [];
+  const before: string[] = [];
   for (const g of groups) {
     const want = res.fields[g.key];
     if (!want.length) continue;
     const spell = (id: number) => (g.key === "n" ? nodeExpr(id) : edgeExpr(id));
+    const items = g.data.rows.map((r) => [g.key, r[0] as number] as Item);
     const conds = want.map(({ name, tol }) => {
       const i = g.col.get(name)!;
       const vals = g.data.rows.map((r) => r[i]);
@@ -3387,6 +3446,11 @@ async function selectSimilar(nodes = [...renderer.selection], edges = [...render
       const reps = new Map<unknown, number>();
       g.data.rows.forEach((r) => { if (!reps.has(r[i])) reps.set(r[i], r[0] as number); });
       const by = [...reps.values()].map((id) => `${spell(id)}.${name}`);
+      if (by.length > 8) {   // many values: gathered once, from the items (sel when that's them), not listed
+        const v = `_like_${g.key}_${name}`;
+        before.push(`${v} = set(y.${name} for y in ${editTarget(items)})`);
+        return `x.${name} in ${v}`;
+      }
       return by.length === 1 ? `x.${name} == ${by[0]}` : `x.${name} in (${by.join(", ")})`;
     });
     parts.push(`g.${g.key === "n" ? "nodes" : "edges"}.where(lambda x: ${conds.join(" and ")})`);
@@ -3396,7 +3460,7 @@ async function selectSimilar(nodes = [...renderer.selection], edges = [...render
     return;
   }
   if (res.add) parts.unshift("sel");
-  await term.submit(`select(${parts.length === 1 ? parts[0] : parts.map((p) => `list(${p})`).join(" + ")}, edges=True)`, EDIT);
+  await term.submit(`${before.map((b) => b + "; ").join("")}select(${parts.length === 1 ? parts[0] : parts.map((p) => `list(${p})`).join(" + ")}, edges=True)`, EDIT);
 }
 
 /** Add a field (Properties): its name and kind, and a value for the selected items. */
@@ -3417,6 +3481,22 @@ async function addFieldTo(nodes: number[], edges: number[]) {
     if (ids.length) code.push(`${k === "n" ? "addNodeField" : "addEdgeField"}(${JSON.stringify(name)}, "${type}", None)`);
   if (value !== "") code.push(`${editTarget(nodeEdgeItems(nodes, edges))}.${name} = ${fieldLit(name, value, type)}`);
   await term.submit(code.join("; "), EDIT);
+}
+
+/** Line up or evenly space the selected nodes (alignNodes, distributeNodes), picked in a dialog. */
+async function alignSelection(nodes = [...renderer.selection]) {
+  if (nodes.length < 2) {
+    notice("Align: select two or more nodes first");
+    return;
+  }
+  const how = await choose({ title: `Line up ${nodes.length} nodes`, choices: [
+    { label: "Left edges", value: 'alignNodes("left"' }, { label: "Centres, in a column", value: 'alignNodes("center"' },
+    { label: "Right edges", value: 'alignNodes("right"' }, { label: "Top edges", value: 'alignNodes("top"' },
+    { label: "Middles, in a row", value: 'alignNodes("middle"' }, { label: "Bottom edges", value: 'alignNodes("bottom"' },
+    { label: "Spread evenly across", value: 'distributeNodes("x"' }, { label: "Spread evenly down", value: 'distributeNodes("y"' }] });
+  if (!how) return;
+  noteEdited(nodes, []);
+  await term.submit(`${how}, ${editTarget(nodeEdgeItems(nodes, []))})`, EDIT);
 }
 
 /** The selected nodes as the next cluster (the Cluster tool's field and numbering), with a live
@@ -3526,6 +3606,7 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && sampling) {
     ev.stopPropagation();
     stopSampling();
+    notice("Esc: sampling cancelled");
   }
 }, true);
 /** The Brush on a shape: the ticked fields a shape has (colour, outline colour, label colour, size, shown). */
@@ -3594,6 +3675,7 @@ const propsPanel = new PropsPanel($("#side-props"), {
   brushChanged: saveBrush,
   sampleBrush: () => startSampling("brush"),
   duplicate: () => void duplicateSelection(),
+  align: () => void alignSelection(),
   rename: (id, name) => void term.submit(`renameNode(${nodeExpr(id)}, ${JSON.stringify(name)})`, EDIT),
   newCluster: () => void newCluster(),
   showClusters: () => void showClusters(),
@@ -3654,6 +3736,9 @@ function showSelected(nodes: number[], edges: number[] = []) {
   status.textContent = nodes.length || edges.length ? `${nodes.length + edges.length} selected` : "";
   if (side === "props") void propsPanel.show();
 }
+
+/** the Path and Heat tools' colour (Settings → Tools); orange reads on dark and light backgrounds alike */
+let pathColor = localStorage.getItem("guess.pathColor") ?? "#ffa500";
 
 let refreshTimer = 0;
 /** After any command: refresh the open table (coalesced). */

@@ -626,3 +626,154 @@ test("clusters in the editor: Ctrl/Cmd+G makes one with a live shape; its field 
   await expect.poll(async () => (await shapes()).length).toBe(0);
   expect(await lastError(page)).toBeNull();
 });
+
+test("Edit mode: double-click a shape selects its nodes; messages show by the pointer; Properties renames a node", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=60, y=0); addNode('c', x=300, y=200)\naddEdge(a, b); encircle([a, b], shape='box', padding=30); center()");
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(900);
+  const [ax, ay] = await nodePoint(page, "a"), [bx] = await nodePoint(page, "b");
+  const sc = await page.evaluate(() => (window as any).__guess.renderer.getView()[2]);
+  await page.mouse.dblclick((ax + bx) / 2, ay + 22 * sc);
+  await expect(page.locator("#status")).toHaveText(/^2 selected \(shape/);
+  // a message from Duplicate with nothing selected shows near the pointer
+  await page.mouse.click(1000, 90);
+  await expect(page.locator("#status")).toHaveText("");
+  await page.keyboard.press("ControlOrMeta+d");
+  const note = page.locator(".pointer-note.on");
+  await expect(note).toHaveText("Duplicate: select nodes first");
+  const box = (await note.boundingBox())!;
+  expect(Math.abs(box.x - 1014)).toBeLessThan(20);
+  expect(Math.abs(box.y - 108)).toBeLessThan(20);
+  // rename c from Properties; undo puts it back
+  await clickNode(page, "c");
+  const name = page.locator("#side-props #pp-name");
+  await expect(name).toHaveValue("c");
+  await name.fill("carol");
+  await name.press("Enter");
+  await expect(page.locator(".cell.hidden-move").last()).toContainText('renameNode(c, "carol")');
+  await run(page, "print(carol.name, g.getNodeByName('c'))");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("carol None");
+  await page.locator("#tb-undo").click();
+  await run(page, "print(c.name)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("c");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("Edit mode: Add edge dropped on empty canvas makes a connected node; dragging an edge's end reconnects it", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=200, y=0); addNode('c', x=200, y=150)\naddEdge(a, b); center()");
+  await page.locator("#edit-mode").click();
+  await page.waitForTimeout(900);
+  const hidden = page.locator(".cell.hidden-move");
+  const edges = () => page.evaluate(() => { const r = (window as any).__guess.renderer; const nm = (i: number) => r.nodes.get(i).name;
+    return [...r.edges.values()].map((e: any) => [nm(e.s), nm(e.t)].sort().join("-")).sort(); });
+  // the end of a-b near b, dragged onto c
+  const [ax, ay] = await nodePoint(page, "a"), [bx, by] = await nodePoint(page, "b"), [cx, cy] = await nodePoint(page, "c");
+  let edits = await hidden.count();
+  await page.mouse.move(ax + (bx - ax) * 0.8, ay + (by - ay) * 0.8);
+  await page.mouse.down();
+  await page.mouse.move((bx + cx) / 2, (by + cy) / 2, { steps: 4 });
+  await page.mouse.move(cx, cy, { steps: 4 });
+  await page.mouse.up();
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("reconnectEdge((a - b), b, c)");
+  await expect.poll(edges).toEqual(["a-c"]);
+  // Add edge from b, let go on empty canvas: a new node there, joined to b
+  await page.keyboard.press("e");
+  await page.mouse.move(bx, by);
+  await page.mouse.down();
+  await page.mouse.move(bx - 150, by + 150, { steps: 5 });
+  await page.mouse.move(bx - 300, by + 300, { steps: 5 });
+  await page.mouse.up();
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("addEdge(b, n");
+  await expect.poll(async () => (await edges()).length).toBe(2);
+  const fresh = await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].find((n: any) => !["a", "b", "c"].includes(n.name)).name);
+  const [nx, ny] = await nodePoint(page, fresh);   // centred where the drag ended
+  expect(Math.abs(nx - (bx - 300))).toBeLessThan(8);
+  expect(Math.abs(ny - (by + 300))).toBeLessThan(8);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("Edit mode: Align…, T/C/? keys, Esc says what it did, number fields step and scrub, grouped fields, path colour setting", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=100, y=40); addNode('c', x=200, y=-30); addEdge(a, b); addEdge(b, c); center()");
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(900);
+  const hidden = page.locator(".cell.hidden-move"), panel = page.locator("#side-props");
+  // T and C pick Note and Cluster; Esc says it went back to Select
+  await page.mouse.click(1000, 90);
+  await page.keyboard.press("t");
+  await expect(page.locator('#edit-tools [data-tool="note"]')).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("c");                     // asks for the field first, as the button does
+  await page.locator("dialog input").press("Enter");
+  await expect(page.locator('#edit-tools [data-tool="cluster"]')).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pointer-note.on")).toHaveText("Esc: back to Select");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pointer-note.on")).toContainText("Nothing to cancel");
+  // all three selected: Align… → Top edges
+  await page.evaluate(() => { const r = (window as any).__guess.renderer; r.setSelection([...r.nodes.keys()]); r.events.selected([...r.nodes.keys()]); });
+  await expect(panel.getByRole("button", { name: "Align…" })).toBeVisible();
+  // grouped, with plain names (the Gython name in the tooltip)
+  await expect(panel.locator(".pp-group")).toHaveText(["Look", "Label", "Position", "Data"]);
+  await expect(panel.locator('label[for="pp-strokecolor"]')).toHaveText("outline colour");
+  let edits = await hidden.count();
+  await panel.getByRole("button", { name: "Align…" }).click();
+  await page.locator("dialog button", { hasText: "Top edges" }).click();
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText('alignNodes("top", (a, b, c))');
+  await run(page, "print(a.y == b.y == c.y)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("True");
+  // one node: ↑ in a number field steps it; dragging the name scrubs it
+  await clickNode(page, "b");
+  await expect(panel.locator("h3").first()).toHaveText("Properties · 1 node");
+  edits = await hidden.count();
+  await panel.locator("#pp-strokewidth").focus();
+  await panel.locator("#pp-strokewidth").press("ArrowUp");
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("b.strokewidth = 1");
+  const lab = (await panel.locator('label[for="pp-strokewidth"]').boundingBox())!;
+  await page.mouse.move(lab.x + 10, lab.y + lab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lab.x + 50, lab.y + lab.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(hidden).toHaveCount(++edits);
+  await expect(hidden.last()).toContainText("b.strokewidth = 11");
+  // ? opens the Edit keys card
+  await page.mouse.click(1000, 90);
+  await page.keyboard.press("?");
+  await expect(page.locator("#gesture-editkeys, .gesture.flash, [data-gesture=editkeys]").first()).toBeVisible();
+  // Settings → Tools: the Path colour
+  await menu(page, "Edit", "Settings…");
+  const dlg = page.locator(".settings-dialog");
+  await dlg.locator(".settings-row", { hasText: "Path colour" }).locator("input").fill("#1e90ff");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("guess.pathColor"))).toBe("#1e90ff");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("Select similar on many values gathers them once from sel", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNodeField('dept', VARCHAR, 'x')\nfor i in range(14): addNode('m%d' % i, x=i * 30, y=0, dept='d%d' % (i % 12))\ncenter()");
+  await page.locator("#edit-mode").click();
+  await page.waitForTimeout(800);
+  // m0–m9 (ten departments) selected: the same dept adds m12 and m13 (d0, d1), not m10, m11 (d10, d11)
+  await page.evaluate(() => { const r = (window as any).__guess.renderer; const ids = [...r.nodes.values()].filter((n: any) => +n.name.slice(1) < 10).map((n: any) => n.i);
+    r.setSelection(ids); r.events.selected(ids); });
+  await page.mouse.move(1000, 90);
+  await page.keyboard.press("s");
+  const dlg = page.locator(".similar-dialog");
+  await dlg.locator("input[type=checkbox][data-field]").evaluateAll((bs: HTMLInputElement[]) => bs.forEach((b) => { b.checked = b.dataset.field === "dept"; }));
+  await dlg.getByRole("button", { name: "Select" }).click();
+  await expect(page.locator(".cell.hidden-move").last()).toContainText("_like_n_dept = set(y.dept for y in sel); select(g.nodes.where(lambda x: x.dept in _like_n_dept)");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.selection.size)).toBe(12);
+  expect(await lastError(page)).toBeNull();
+});

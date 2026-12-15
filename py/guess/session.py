@@ -533,8 +533,9 @@ class Session:
         ns_before = dict(self.ns) if cell is not None and not quiet else None
         g.journal = Journal()
         self._history_op = False
+        self._recorded = self._pin_selection(source) + source if interactive and not quiet else source
         if interactive and not quiet:
-            self.executed.append(source)
+            self.executed.append(self._recorded)
         self._run_depth += 1
         try:
             ok = self._run(source, interactive, filename)
@@ -587,7 +588,7 @@ class Session:
                 DEADLINE[0] = (time.monotonic() + limit, limit) if limit else None
             exec(code, self.ns)
             if self.log_lines is not None and interactive:
-                self.log_lines.append(ai_redact(source))
+                self.log_lines.append(ai_redact(getattr(self, "_recorded", source)))
         except SyntaxError as e:
             ok = False
             self.emit(self._error_message(e, _format_syntax_error(e), filename, source=source))
@@ -642,9 +643,12 @@ class Session:
         for k, v in old.items():
             if k not in self.system and self.ns.get(k) is not v:
                 self.ns[k] = v
-        if self.executed and self.executed[-1] == lv["source"]:
-            self.executed.pop()
-        if self.log_lines and self.log_lines[-1] == ai_redact(lv["source"]):
+        def same(rec, src):   # a recorded command, maybe after its pinned `sel = ...` line
+            return rec == src or (rec.startswith(("sel = (", "# warning: sel")) and rec.split("\n", 1)[-1] == src)
+        if self.executed and same(self.executed[-1], lv["source"]):
+            if self.executed.pop() != lv["source"]:
+                self._pinned_sel = None       # the pin went with it: the next use pins again
+        if self.log_lines and same(self.log_lines[-1], ai_redact(lv["source"])):
             self.log_lines.pop()
         self.current_cell = cell
         return self.run(code)
@@ -852,13 +856,36 @@ class Session:
                 n.x, n.y = x, y
         self.flush()
 
+    _SEL_USE = re.compile(r"(?<![\w.])sel\b")
+
+    def _pin_selection(self, source):
+        """For saved history and logs: a command that uses `sel` while it holds a selection made on
+        the display (which no command records) is preceded once by `sel = (...)`, the items it
+        held, so the script does the same when replayed. Items that can't be named get a warning."""
+        cur = self.ns.get("sel")
+        if cur is None or cur is not getattr(self, "_display_sel", None) or cur is getattr(self, "_pinned_sel", None) \
+                or not self._SEL_USE.search(source):
+            return ""
+        self._pinned_sel = cur
+        from .outformats import node_code
+        parts = []
+        for x in cur:
+            if isinstance(x, Node):
+                parts.append(node_code(self, x))
+            elif isinstance(x, Edge):
+                twins = sum(1 for e in x._n1._inc.values() if {e._n1, e._n2} == {x._n1, x._n2})
+                if twins > 1:     # parallel edges: (a - b) can't say which
+                    return "# warning: sel was a selection made on the display that a script can't repeat; results may differ\n"
+                parts.append(f"({node_code(self, x._n1)} {'->' if x._directed else '-'} {node_code(self, x._n2)})")
+        return f"sel = ({', '.join(parts)}{',' if len(parts) == 1 else ''})  # the selection on the display\n"
+
     def set_selection(self, ids, edge_ids=()):
         """The display's selection (box/lasso/shift-click) as the variable `sel`:
         its nodes, then any edges selected in Edit mode."""
         g = self.graph
         items = [n for n in map(g.node_by_id, ids) if n is not None]
         items += [e for e in map(g.edge_by_id, edge_ids) if e is not None]
-        self.ns["sel"] = GSet(items, "selection")
+        self.ns["sel"] = self._display_sel = GSet(items, "selection")
         hook = getattr(self, "select_hook", None)
         if hook is not None:
             hook()                            # onSelect(): put back the last highlight, run the new one

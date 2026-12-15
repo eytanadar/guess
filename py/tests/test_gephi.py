@@ -384,3 +384,28 @@ def test_rename_node_moves_the_variable_and_label_and_undoes(s):
     assert not s.run("renameNode(robert, '')")
     assert s.run("undo()") and ev(s, "bob.name") == "bob" and ev(s, "bob.label") == "bob" and "robert" not in s.ns
     assert s.run("redo()") and ev(s, "robert.name") == "robert"
+
+
+def test_saved_history_pins_a_display_selection_that_commands_use(s):
+    ids = [s.graph.getNodeByName(n)._id for n in ("bob", "jane")]
+    s.set_selection(ids)
+    assert s.run("sel.color = red") and s.run("sel.width = 3") and s.run("print(1)")
+    s.set_selection(ids[:1])
+    assert s.run("sel.color = blue")
+    rec = s.executed[-4:]
+    assert rec[0] == "sel = (bob, jane)  # the selection on the display\nsel.color = red"
+    assert rec[1] == "sel.width = 3" and rec[2] == "print(1)"           # pinned once per selection
+    assert rec[3] == "sel = (bob,)  # the selection on the display\nsel.color = blue"
+    # replayed in a fresh session (nothing selected), the script does the same
+    assert s.run("bob.color = green; jane.color = green") and s.run("\n".join(rec))
+    assert ev(s, "(bob.color, jane.color)") == ("blue", "red")
+
+
+def test_reconnect_edge_moves_one_end_and_keeps_its_look(s):
+    a, b = ev(s, "(g.edges[0].node1.name, g.edges[0].node2.name)")
+    c = next(n for n in ev(s, "[n.name for n in g.nodes]") if n not in (a, b))
+    assert s.run(f"e = g.edges[0]; e.color = red; e.width = 4; n = len(g.edges); e2 = reconnectEdge(e, {b}, {c})")
+    assert ev(s, "(e2.node1.name, e2.node2.name)") == (a, c)
+    assert ev(s, "(e2.color, e2.width, len(g.edges) == n)") == ("red", 4, True)
+    assert not s.run(f"reconnectEdge(e2, {b}, {c})")          # b isn't an end of e2
+    assert s.run("undo()") and ev(s, "len([x for x in g.edges if {x.node1.name, x.node2.name} == {'%s', '%s'}])" % (a, b)) == 1

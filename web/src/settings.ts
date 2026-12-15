@@ -52,6 +52,9 @@ export interface SettingsHost {
              typingHelp: boolean; setTypingHelp(on: boolean): void;
              codeFont: string; setCodeFont(font: string): void;
              codeSize: number; setCodeSize(px: number): void };
+  /** the Path and Heat tools' colour (#rrggbb) */
+  pathColor(): string;
+  setPathColor(c: string): void;
   /** forget everything saved in this browser and reload (asks first) */
   startFresh(): void;
 }
@@ -388,7 +391,19 @@ const resetSection: Section = {
   },
 };
 
-const SECTIONS: Section[] = [themeSection, labelSection, tetherSection, consoleSection, modelSection, resetSection];
+const toolSection: Section = {
+  group: "Appearance",
+  title: "Tools",
+  build() {
+    const root = el("section", "settings-section");
+    const c0 = host?.pathColor() ?? "#ffa500";
+    const colour = Object.assign(el("input") as HTMLInputElement, { type: "color", value: c0 });
+    root.append(row("Path colour", colour, "The colour the Path tool (shortestPath) and the Heat map's start node are painted. Orange reads well in the dark and the light theme."));
+    return { root, save: () => { if (colour.value !== c0) host?.setPathColor(colour.value); } };
+  },
+};
+
+const SECTIONS: Section[] = [themeSection, labelSection, toolSection, tetherSection, consoleSection, modelSection, resetSection];
 
 /** Open the settings dialog; resolves when it closes (true if saved). */
 export function openSettings(): Promise<boolean> {

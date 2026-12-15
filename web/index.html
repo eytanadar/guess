@@ -528,7 +528,7 @@
           </aside>
           <div id="graph" class="graph"><div id="legends" class="legends"></div>
             <div id="edit-tools" class="edit-tools" role="toolbar" aria-orientation="vertical" aria-label="Edit tools" hidden>
-              <button data-tool="select" aria-pressed="true" title="Select and move nodes (V)">Select</button>
+              <button data-tool="select" aria-pressed="true" title="Select and move nodes (V) · ? lists every key">Select</button>
               <button data-tool="addnode" aria-pressed="false" title="Click empty canvas to add a node there (N) (addNode)">Add node</button>
               <div class="flyout-host">
                 <button data-tool="addedge" class="has-flyout" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" title="Drag from node to node, or click one then another, to connect them (E; Shift+E: next kind; hold or right-click for the kinds) (addEdge)">Add edge</button>
@@ -538,9 +538,9 @@
                   <button role="menuitemradio" data-edge-kind="bidirected" aria-pressed="false"><span class="fly-mark"></span><span class="fly-icon" data-icon="addbidirected"></span>Add bidirected edge<kbd>E</kbd></button>
                 </div>
               </div>
-              <button data-tool="paint" aria-pressed="false" title="Click nodes or edges, or drag a box or lasso, to paint them; shift-click adds neighbours (B) (paint)">Brush</button>
-              <button data-tool="note" aria-pressed="false" title="Click to write a note (on a node, it follows the node); drag to draw an arrow (drawText, drawLine)">Note</button>
-              <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso makes the next cluster (labelCluster)">Cluster</button>
+              <button data-tool="paint" aria-pressed="false" title="Click nodes, edges or shapes, or drag a box or lasso, to give them the Brush's look; shift-click adds neighbours (B) (setStyle)">Brush</button>
+              <button data-tool="note" aria-pressed="false" title="Click to write a note (on a node, it follows the node); drag to draw an arrow (T) (drawText, drawLine)">Note</button>
+              <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso makes the next cluster (C); or select nodes and press Ctrl/Cmd+G (labelCluster)">Cluster</button>
               <button data-tool="erase" aria-pressed="false" title="Click a node or edge to delete it; Delete removes the selection (D) (remove)">Delete</button>
               <button id="edit-props" data-toggle-icon="props" aria-pressed="false" title="Properties panel: the selection's fields, to edit (P)">Properties</button>
             </div><div id="paused-note" class="paused-note" hidden role="status">Display paused: changes appear when you resume. <button id="resume-display" type="button">Resume</button></div>

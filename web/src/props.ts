@@ -29,6 +29,8 @@ export interface PropsHost {
   sampleBrush(): void;
   /** copy the selected nodes and the edges among them */
   duplicate(): void;
+  /** line up or space out the selected nodes (alignNodes / distributeNodes) */
+  align(): void;
   /** renameNode(node, name) */
   rename(id: number, name: string): void;
   /** the selected nodes as a new cluster with a live shape (Ctrl/Cmd+G) */
@@ -90,6 +92,24 @@ function hexOf(v: unknown, names: Record<string, string>): string | null {
   return m ? "#" + m.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : null;
 }
 
+/** Plain names for the drawn fields (the Gython name is in each row's tooltip). */
+const FRIENDLY: Record<string, string> = {
+  color: "colour", style: "shape", strokecolor: "outline colour", strokewidth: "outline width", visible: "shown",
+  labelvisible: "label shown", labelcolor: "label colour", labelsize: "label size", labelpos: "label position",
+  labelshape: "label background", labeloutline: "label halo", linestyle: "line style", arc: "curve", fixed: "pinned",
+  rotate: "turned to fit", connect: "in one piece",
+};
+/** Which heading each field goes under, in this order; any other field is Data, in its own order. */
+const ORDER = {
+  Look: ["color", "style", "shape", "width", "height", "strokecolor", "strokewidth", "linestyle", "arrowhead", "arc", "image", "rotate", "padding", "connect", "visible"],
+  Label: ["label", "labelvisible", "labelcolor", "labelsize", "labelpos", "labelshape", "labeloutline"],
+  Position: ["x", "y", "fixed"],
+};
+const GROUP: Record<string, string> = Object.fromEntries(Object.entries(ORDER).flatMap(([g, names]) => names.map((n) => [n, g])));
+const rank = (n: string) => Object.values(ORDER).flat().indexOf(n);
+const GROUPS = ["Look", "Label", "Position", "Data"];
+const NUMERIC = /INT|DOUBLE|FLOAT|REAL|NUMERIC|DECIMAL/i;
+
 /** Fields of the rows (each [id, name, ...values]) with one value each, or mixed. */
 export function summarize(data: TableData): Field[] {
   return data.fields.map((f, i) => {
@@ -103,6 +123,11 @@ const LOCK_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" s
 
 export class PropsPanel {
   private seq = 0;
+  /** the selection the panel just edited one field of: the reload that edit causes is skipped (the field already shows it) */
+  private skipFor: string | null = null;
+  private selKey() {
+    return JSON.stringify(this.host.selection());
+  }
   private previewing = false;
   private endPreview() {
     if (this.previewing) this.host.preview(null, [], []);
@@ -115,6 +140,11 @@ export class PropsPanel {
   }
 
   async show() {
+    if (this.skipFor !== null && this.skipFor === this.selKey()) {
+      this.skipFor = null;
+      return;
+    }
+    this.skipFor = null;
     const seq = ++this.seq;
     const { nodes, edges, hulls } = this.host.selection();
     this.endPreview();
@@ -166,7 +196,12 @@ export class PropsPanel {
 
     const title = nodes.length === 1 && !edges.length ? nd!.rows[0][1] : edges.length === 1 && !nodes.length ? ed!.rows[0][1] : null;
     const form = el("div", "pp-form");
-    for (const f of fields) form.append(...this.row(f, nodes, edges));
+    // grouped under Look, Label, Position and Data, each in its usual order
+    for (const g of GROUPS) {
+      const these = fields.filter((f) => (GROUP[f.name] ?? "Data") === g);
+      if (g !== "Data") these.sort((a, b) => rank(a.name) - rank(b.name));
+      if (these.length) form.append(el("h4", "pp-group", g), ...these.flatMap((f) => this.row(f, nodes, edges)));
+    }
     const actions: HTMLElement[] = [];
     const button = (text: string, title: string, run: () => void) => {
       const b = el("button", "pp-act", text);
@@ -184,6 +219,7 @@ export class PropsPanel {
       dup.onclick = () => this.host.duplicate();
       actions.push(dup);
       button("New cluster", "The selected nodes as the next cluster, with a shape around them (Ctrl/Cmd+G)", () => this.host.newCluster());
+      if (nodes.length > 1) button("Align…", "Line up the selected nodes, or space them evenly (alignNodes, distributeNodes)", () => this.host.align());
     }
     // one node: its name can be changed (renameNode); anything else shows its name
     let named: HTMLElement[] = title !== null ? [el("p", "pp-title", String(title))] : [];
@@ -209,7 +245,8 @@ export class PropsPanel {
   private row(f: Field, nodes: number[], edges: number[], hulls: number[] = []): HTMLElement[] {
     const id = hulls.length ? `pp-h-${f.name}` : `pp-${f.name}`;
     const choices = hulls.length ? HULL_CHOICES : CHOICES;
-    const label = el("label", "pp-label", f.name);
+    const label = el("label", "pp-label", FRIENDLY[f.name] ?? f.name);
+    label.title = f.name;
     label.htmlFor = id;
     // nodes only: width and height may be locked together
     const pair = nodes.length && !edges.length && f.editable ? ({ width: "height", height: "width" } as Record<string, string>)[f.name] : undefined;
@@ -221,7 +258,14 @@ export class PropsPanel {
         .flatMap((who) => names.map((n) => `${who}.${n} = ${lit}`)).join("; ");
       if (code) {
         this.host.edited(nodes, edges);
-        void this.host.run(code).then(after);
+        if (names.length === 1) this.skipFor = this.selKey();
+        void this.host.run(code).then((ok) => {
+          if (ok === false) {                           // refused: show what the field really holds
+            this.skipFor = null;
+            void this.show();
+          }
+          after?.();
+        });
       }
     };
     let input: HTMLInputElement | HTMLSelectElement;
@@ -250,7 +294,38 @@ export class PropsPanel {
         if (f.mixed && t.value === "") return;           // leaving a mixed field empty keeps the values
         set(this.host.lit(f.name, t.value, f.type));
       };
+      const numeric = NUMERIC.test(f.type) && f.editable;
+      const step = () => {
+        const a = Math.abs(Number(t.value));             // 1 for most sizes, 10 from 100, 0.1 below 1
+        return f.type.toUpperCase().includes("INT") ? 1 : a >= 100 ? 10 : a >= 1 || a === 0 ? 1 : 0.1;
+      };
+      if (numeric) {
+        // drag the field's name sideways to change the number; one command when let go
+        label.classList.add("pp-scrub");
+        label.title = `${f.name} · drag sideways to change, or ↑/↓ in the box`;
+        label.onpointerdown = (ev) => {
+          if (f.mixed || t.value === "" || isNaN(Number(t.value))) return;
+          ev.preventDefault();
+          label.setPointerCapture(ev.pointerId);
+          const x0 = ev.clientX, v0 = Number(t.value), s = step();
+          label.onpointermove = (m) => {
+            const v = v0 + Math.round((m.clientX - x0) / 4) * s;
+            t.value = String(Math.round(v * 100) / 100);
+          };
+          label.onpointerup = () => {
+            label.onpointermove = label.onpointerup = null;
+            if (Number(t.value) !== v0) set(this.host.lit(f.name, t.value, f.type));
+            else t.focus();                                 // a plain click on the name: into the box
+          };
+        };
+      }
       t.onkeydown = (ev) => {
+        if (numeric && (ev.key === "ArrowUp" || ev.key === "ArrowDown") && t.value !== "" && !isNaN(Number(t.value))) {
+          ev.preventDefault();
+          const v = Number(t.value) + (ev.key === "ArrowUp" ? 1 : -1) * step() * (ev.shiftKey ? 10 : 1);
+          t.value = String(Math.round(v * 100) / 100);
+          set(this.host.lit(f.name, t.value, f.type));
+        }
         if (ev.key === "Enter") t.blur();
         if (ev.key === "Escape") { t.value = f.mixed || f.value == null ? "" : String(f.value); t.blur(); }
         ev.stopPropagation();                            // typing here isn't a tool shortcut

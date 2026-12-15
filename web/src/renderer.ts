@@ -65,6 +65,8 @@ export interface RendererEvents {
   clickedAt?(x: number, y: number): void;
   /** pointer down on a node: a semantic drag behaviour, or null for a plain move */
   dragBehaviour?(id: number, alt: boolean): DragBehaviour | null;
+  /** Edit mode, pointer down on an edge near its end `end`: a drag that moves that end, or null */
+  edgeEndDrag?(edge: number, end: number): DragBehaviour | null;
   /** nodes being dragged, as [id, x, y, ...], on every move; done on release */
   held?(pos: number[], done: boolean): void;
   /** hint text while dragging (null when done) */
@@ -3274,6 +3276,21 @@ export class Renderer {
             : { mode: "pan", hit, lx: sx, ly: sy, moved: false, hull: hu };
           el.style.cursor = owned ? "move" : "grabbing";
           return;
+        }
+      }
+      // Edit mode: pressing an edge in its outer thirds picks up that end (a drag moves it to another node)
+      if (this.selectEdges && hit?.kind === "e") {
+        const e = this.edges.get(hit.id), a = e && this.nodes.get(e.s), b = e && this.nodes.get(e.t);
+        if (e && a && b) {
+          const w = this.toWorld(sx, sy), ax = a.x + a.w / 2, ay = a.y + a.h / 2, dx = b.x + b.w / 2 - ax, dy = b.y + b.h / 2 - ay;
+          const t = ((w.x - ax) * dx + (w.y - ay) * dy) / (dx * dx + dy * dy || 1);
+          const end = t < 1 / 3 ? a : t > 2 / 3 ? b : null;
+          const beh = end ? this.events.edgeEndDrag?.(hit.id, end.i) ?? null : null;
+          if (end && beh) {
+            drag = { mode: "node", id: end.i, hit, lx: sx, ly: sy, moved: false, beh, grab: [end.w / 2, end.h / 2], saved: new Map([[end.i, [end.x, end.y]]]) };
+            el.style.cursor = "crosshair";
+            return;
+          }
         }
       }
       drag = hit?.kind === "n"

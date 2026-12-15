@@ -567,6 +567,25 @@ def install(session):
         return n
 
     @cmd
+    def reconnectEdge(edge, end, node):
+        """reconnectEdge(e, bob, jane) moves the end of edge e that is at bob over to
+        jane, keeping its direction and fields (it is a new edge; e is removed).
+        Returns the new edge. In Edit mode, dragging an edge's end runs it."""
+        if not isinstance(edge, Edge):
+            raise GuessError("reconnectEdge: the first argument is an edge, e.g. (bob - jane)")
+        end = g.getNodeByName(end) if isinstance(end, str) else end
+        node = g.getNodeByName(node) if isinstance(node, str) else node
+        if not isinstance(node, Node) or end not in (edge._n1, edge._n2):
+            raise GuessError("reconnectEdge(edge, end, node): end is one of the edge's nodes, node the one to move it to")
+        a, b = (node, edge._n2) if end is edge._n1 else (edge._n1, node)
+        new = g.addEdge(a, b, edge._directed)
+        for f in g.edge_schema.values():
+            if not f.readonly and f.compute is None:
+                setattr(new, f.name, getattr(edge, f.name))
+        g.removeEdge(edge)
+        return new
+
+    @cmd
     def copyNode(template, name, **extra):
         """Create node `name` with all field values copied from `template`."""
         if not isinstance(template, Node):
