@@ -117,7 +117,7 @@ test("gephi statistics, layouts, label options and click tools", async ({ page }
   await expect(cells.last()).toContainText("heatMap(v14)");
   await expect(cells.last()).not.toHaveClass(/running/);
   expect(await lastError(page)).toBeNull();
-  await page.click("[data-tool=select]");
+  await page.click("header [data-tool=select]");
   await expect(page.locator("#status")).toHaveText("");
   // selecting a node focuses it (no console command)
   const n = await cells.count();
@@ -872,7 +872,7 @@ test("excentric lens lists, filters and selects the nodes under it", async ({ pa
   await page.keyboard.press("Escape");
   await expect(page.locator(".lens-panel.stuck")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.locator("button[data-tool=select]")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("header button[data-tool=select]")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".lens-layer")).toBeHidden();
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
@@ -887,10 +887,10 @@ test("lens: L toggles it from the toolbar's Select, no hover popups while on", a
   for (let k = 0; k < 6; k++) await page.mouse.move(box.x + box.width * (0.3 + k * 0.08), box.y + box.height * 0.5);
   await expect(page.locator("#tip")).toBeHidden();
   await page.locator("button[data-tool=lens]").click();                 // the active Lens button: back to Select
-  await expect(page.locator("button[data-tool=select]")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("header button[data-tool=select]")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("l");
   await page.keyboard.press("l");
-  await expect(page.locator("button[data-tool=select]")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("header button[data-tool=select]")).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
 
@@ -1259,7 +1259,7 @@ test("settings choose a language model; keys stay out of the console", async ({ 
   await expect(dlg).toBeVisible();
   await expect(dlg.locator(".settings-status")).toContainText("key set for this session");
   // a tree of groups on the left; search keeps only what matches
-  await expect(dlg.locator(".settings-nav summary")).toHaveText(["Appearance", "Console", "Assistant"]);
+  await expect(dlg.locator(".settings-nav summary")).toHaveText(["Appearance", "Console", "Assistant", "Reset"]);
   await dlg.locator(".settings-search").fill("vim");
   await expect(dlg.locator(".settings-item:visible")).toHaveCount(1);
   await expect(dlg.locator(".settings-link:visible")).toHaveText(["Code cell"]);
@@ -1673,7 +1673,8 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await boot(page);
   await run(page, "g.nodes.color = gray\ncenter()");
   await page.waitForTimeout(700);
-  await page.locator('[data-tool="paint"]').click();
+  await page.locator("#edit-mode").click();
+  await page.locator('button[data-tool="paint"]').click();
   await page.locator("#paint-color").evaluate((el: HTMLInputElement) => {
     el.value = "#0000ff";
     el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1690,7 +1691,8 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await page.keyboard.up("Shift");
   await expect(page.locator(".cell").last()).toContainText("sel.color = ");
   expect(await lastError(page)).toBeNull();
-  await run(page, "print(len(sel), len([n for n in g.nodes if n.color == blue]), len(sel) < len(g.nodes))");
+  // in Edit mode the box also takes the edges inside: count the nodes it caught
+  await run(page, "print(len([x for x in sel if type(x).__name__ == 'Node']), len([n for n in g.nodes if n.color == blue]), len(sel) < len(g.nodes) + len(g.edges))");
   const [selected, blue, part] = (await page.locator(".cell").last().locator(".cell-out").innerText()).trim().split(/\s+/);
   expect(Number(selected)).toBeGreaterThan(0);
   expect(blue).toBe(selected);                       // exactly the caught nodes were painted
@@ -2099,13 +2101,14 @@ test("shapes, their labels and notes can be handled on the canvas", async ({ pag
   await page.locator("#menu .menu-chips button", { hasText: "box" }).click();
   await expect(page.locator(".cell-code").last()).toHaveText(/getConvexHull\(\d+\)\.shape = "box"/);
   // a note: written with the Note tool, dragged, then deleted from its menu
-  await page.locator('[data-tool="note"]').click();
+  await page.locator("#edit-mode").click();
+  await page.locator('button[data-tool="note"]').click();
   const [nx, ny] = await screen(450, -150);
   await page.mouse.click(nx, ny);
   await page.locator("dialog.ask-dialog[open] input").fill("look here");
   await page.locator("dialog.ask-dialog[open] input").press("Enter");
   await expect(page.locator(".cell-code").last()).toHaveText(/drawText\([-\d.]+, [-\d.]+, "look here"\)/);
-  await page.locator('[data-tool="select"]').click();
+  await page.locator('header [data-tool="select"]').click();
   await drag(nx, ny, 40, 0);
   await expect(page.locator(".cell-code").last()).toHaveText(/getDrawing\(\d+\)\.move\(/);
   await page.waitForTimeout(300);
@@ -2140,7 +2143,8 @@ test("a note written on an edge is pinned to it and follows it", async ({ page }
     const wx = ns.reduce((t, n) => t + n.x + n.w / 2, 0) / 2, wy = ns.reduce((t, n) => t + n.y + n.h / 2, 0) / 2;
     return [c.left + wx * r.scale + r.world.x, c.top + wy * r.scale + r.world.y];
   });
-  await page.locator('[data-tool="note"]').click();
+  await page.locator("#edit-mode").click();
+  await page.locator('button[data-tool="note"]').click();
   await page.mouse.click(mid[0], mid[1]);
   await page.locator("dialog.ask-dialog[open] input").fill("busy link");
   await page.locator("dialog.ask-dialog[open] input").press("Enter");

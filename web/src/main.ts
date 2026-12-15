@@ -13,7 +13,9 @@ import { AppChrome, regionHandles, type AppManifest } from "./app";
 import { ask, choose, pickFields, showCode, showGallery } from "./dialog";
 import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
-import { iconizeToolbar } from "./icons";
+import { icon, iconizeToolbar } from "./icons";
+import { fastTips } from "./fasttips";
+import { PropsPanel } from "./props";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
 import { makeZip, uniqueName } from "./zip";
@@ -43,6 +45,9 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as
 /** term.submit option for commands from the canvas, toolbar and menus: leave focus where it is
  *  (focusing the console would swallow Esc, Delete and L meant for the graph) */
 const QUIET = { focus: false };
+/** Edit-mode actions run like node drags: hidden cells, still in undo, history() and saved logs
+ *  (Settings → Console → Show hidden commands shows them) */
+const EDIT = { focus: false, hidden: true };
 
 // ?load=<url> opens a graph or session file; &app=1 hides the console (applet-style deployment)
 const params = new URLSearchParams(location.search);
@@ -135,19 +140,21 @@ const renderer = new Renderer($("#graph"), {
     });
     pendingMoves.push(...fisheyeTrue([ident, x, y]));
   },
-  click: (hit, shift, alt) => {
-    if (alt && hit) void insertItems([[hit.kind, hit.id]]);
+  click: (hit, shift, alt, at) => {
+    if (EDIT_TOOLS.includes(tool)) void onEditClick(hit, at);
+    else if (alt && hit) void insertItems([[hit.kind, hit.id]]);
     else onGraphClick(hit, shift);
   },
   selected: (ids, add) => {
     if (tool === "cluster") return clusterTool.selected(ids, !!add);
     syncSelection(ids);
     // Paint: a box or lasso paints everything it caught (one command, so one undo)
-    if (tool === "paint" && ids.length) void term.submit(`sel.color = ${colorExpr(paintColor.value)}`, QUIET);
+    if (tool === "paint" && ids.length) void term.submit(`sel.color = ${colorExpr(paintColor.value)}`, EDIT);
   },
   clickedAt: (x, y) => send({ type: "click", x, y }),
   // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
-  dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt) : null),
+  dragBehaviour: (id, alt) => (tool === "select" && (alt || !fisheye.isActive()) ? dragBehaviour(id, alt)
+    : tool === "addedge" ? dragBehaviour(id, true) : null),
   wheel: (ev) => {
     if (tool === "lens") return lens.wheel(ev);
     // Shift+wheel over a node changes k (one step per gesture burst); otherwise it zooms.
@@ -184,14 +191,18 @@ const renderer = new Renderer($("#graph"), {
 
 /** Tell Python about a selection made on the display (bound to `sel`). */
 function syncSelection(ids: number[]) {
+  const edges = [...renderer.edgeSelection];
   term.selectionChanged();
-  send({ type: "select", nodes: ids });
-  dataTable.setSelection(ids, edgesAmong(ids));
-  status.textContent = ids.length ? `${ids.length} selected — sel in the console` : "";
+  send({ type: "select", nodes: ids, edges });
+  dataTable.setSelection(ids, [...new Set([...edgesAmong(ids), ...edges])]);
+  const what = [ids.length && `${ids.length} node${ids.length === 1 ? "" : "s"}`, edges.length && `${edges.length} edge${edges.length === 1 ? "" : "s"}`].filter(Boolean).join(", ");
+  status.textContent = what ? `${edges.length ? what : ids.length} selected — sel in the console` : "";
+  if (side === "props") void propsPanel.show();
 }
 
 // ---- click tools (Gephi's toolbar: neighbourhood highlight, shortest path, heat map, painter) ----
-type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood" | "note";
+type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood" | "note" | "addnode" | "addedge" | "erase";
+const EDIT_TOOLS: Tool[] = ["addnode", "addedge", "erase"];
 let tool: Tool = "select";
 /** the Neighbourhood tool's k (hops), 1–4 */
 let hoodK = 1;
@@ -231,7 +242,10 @@ function setTool(t: Tool) {
   status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Paint: click nodes (shift-click: with neighbours; shift-drag a box or Alt-drag a lasso: all inside)",
     lens: "Lens: point at nodes to list them · wheel resizes · Shift+wheel scrolls · click pins it, then select or filter · L or Esc: back to Select",
     cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select", hood: HOOD_HELP,
-    note: "Note: click to write a note (on a node: pinned to it) · drag to draw an arrow, its note at the start · Esc: back to Select" }[t];
+    note: "Note: click to write a note (on a node: pinned to it) · drag to draw an arrow, its note at the start · Esc: back to Select",
+    addnode: "Add node: click empty canvas · Esc: back to Select",
+    addedge: "Add edge: drag from node to node, or click one then another · Esc: back to Select",
+    erase: "Delete: click a node or edge · Delete key removes the selection · Esc: back to Select" }[t];
   lens.setActive(t === "lens");
 }
 
@@ -331,10 +345,58 @@ const lensLoop = () => {
 requestAnimationFrame(lensLoop);
 
 iconizeToolbar();
+fastTips();
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
   // the active Lens or Neighbourhood button switches back to Select
   b.addEventListener("click", () => setTool((b.dataset.tool === "lens" || b.dataset.tool === "hood") && tool === b.dataset.tool ? "select" : b.dataset.tool as Tool));
 }
+// Edit: shows the edit tools; off, back to Select. Apps bring their own tools.
+const editBtn = $<HTMLButtonElement>("#edit-mode");
+editBtn.hidden = appMode;
+editBtn.addEventListener("click", () => {
+  const on = editBtn.getAttribute("aria-pressed") !== "true";
+  editBtn.setAttribute("aria-pressed", String(on));
+  $("#edit-tools").hidden = !on;
+  renderer.selectEdges = on;
+  if (!on && renderer.edgeSelection.size) {   // selected edges belong to Edit mode
+    renderer.setSelection([...renderer.selection]);
+    syncSelection([...renderer.selection]);
+  }
+  // a graph whose edges are all directed draws directed edges to start with
+  const es = [...renderer.edges.values()];
+  if (on) setEdgeKind(es.length > 0 && es.every((e) => e.d) ? "directed" : "undirected");
+  else edgeFlyout(false);
+  if (!on && (EDIT_TOOLS.includes(tool) || tool === "paint" || tool === "note" || tool === "cluster")) setTool("select");
+});
+// while editing: V N E D pick a tool, Delete/Backspace removes the selection, Cmd/Ctrl+A selects all
+document.addEventListener("keydown", (ev) => {
+  if (editBtn.getAttribute("aria-pressed") !== "true" || ev.altKey) return;
+  const t = ev.target as HTMLElement | null;
+  if (t?.closest(".cm-editor, input, textarea, select, [contenteditable=true], dialog, #console")) return;
+  const k = ev.key.toLowerCase();
+  if ((ev.metaKey || ev.ctrlKey) && k === "a") {
+    ev.preventDefault();
+    void term.submit("select(g.nodes)", EDIT);
+    return;
+  }
+  if (ev.metaKey || ev.ctrlKey) return;
+  if (k === "e" && ev.shiftKey) {   // Shift+E: the next kind of edge
+    ev.preventDefault();
+    setEdgeKind(EDGE_KINDS[(EDGE_KINDS.indexOf(edgeKind) + 1) % EDGE_KINDS.length]);
+    setTool("addedge");
+    return;
+  }
+  if (k === "p" && !ev.shiftKey && !ev.altKey) {
+    ev.preventDefault();
+    void openSide(side === "props" ? null : "props");
+    return;
+  }
+  const pick = ({ v: "select", n: "addnode", e: "addedge", d: "erase", b: "paint" } as Record<string, Tool>)[k];
+  if (pick) {
+    ev.preventDefault();
+    setTool(pick);
+  }   // Delete/Backspace: the global handler (deleteSelection) removes nodes and edges
+});
 // L switches between plain selection and the excentric lens (outside text fields)
 document.addEventListener("keydown", (ev) => {
   if (ev.key.toLowerCase() !== "l" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -352,6 +414,103 @@ document.addEventListener("keydown", (ev) => {
   ev.preventDefault();
   hoodStep(d);
 });
+
+// ---- the Edit tools (docs/EDITOR_PLAN.md): every edit is a Gython command, one undo step ----
+/** names handed out but maybe not drawn yet (clicks can come faster than the commands run) */
+const givenNames = new Set<string>();
+/** The next free name n0, n1, … */
+function freeNodeName(): string {
+  const names = new Set([...renderer.nodes.values()].map((n) => n.name));
+  let i = renderer.nodes.size;
+  while (names.has(`n${i}`) || givenNames.has(`n${i}`)) i++;
+  givenNames.add(`n${i}`);
+  return `n${i}`;
+}
+
+async function onEditClick(hit: Hit, at?: { x: number; y: number }) {
+  if (tool === "addnode") {
+    if (hit || !at) return;
+    const v = freeNodeName();
+    // centred where clicked (x, y are the top-left corner)
+    await term.submit(`addNode("${v}", x=${fmtNum(at.x, false)}, y=${fmtNum(at.y, false)}); ${v}.x -= ${v}.size / 2; ${v}.y -= ${v}.size / 2; select(${v})`, EDIT);
+    givenNames.delete(v);
+  } else if (tool === "addedge") {
+    if (hit?.kind !== "n") return;
+    if (pathStart === null || pathStart === hit.id) {
+      pathStart = hit.id;
+      renderer.setFocus(hit.id);
+      status.textContent = `Edge from ${renderer.nodes.get(hit.id)?.name}: click the other end · Esc: cancel`;
+      return;
+    }
+    const from = pathStart;
+    pathStart = hit.id;   // the next edge starts here, so a path can be chained
+    renderer.setFocus(hit.id);
+    status.textContent = `Edge from ${renderer.nodes.get(hit.id)?.name}: click the next node · Esc: stop`;
+    await term.submit(edgeCommand(nodeExpr(from), nodeExpr(hit.id)), EDIT);
+  } else if (tool === "erase" && hit) {
+    await removeItems([[hit.kind, hit.id]]);
+  }
+}
+
+// Add edge's kinds, chosen in its flyout (hold or right-click the button, → on it) or cycled with Shift+E
+type EdgeKind = "undirected" | "directed" | "bidirected";
+const EDGE_KINDS: EdgeKind[] = ["undirected", "directed", "bidirected"];
+const EDGE_ICON: Record<EdgeKind, string> = { undirected: "addedge", directed: "adddirected", bidirected: "addbidirected" };
+const EDGE_LABEL: Record<EdgeKind, string> = { undirected: "Add edge", directed: "Add directed edge", bidirected: "Add bidirected edge" };
+let edgeKind: EdgeKind = "undirected";
+const edgeBtn = $<HTMLButtonElement>('#edit-tools [data-tool="addedge"]');
+const edgeFly = $<HTMLElement>("#edit-tools .tool-flyout");
+for (const sp of edgeFly.querySelectorAll<HTMLElement>(".fly-icon")) sp.append(icon(sp.dataset.icon!, 18)!);
+function setEdgeKind(k: EdgeKind) {
+  edgeKind = k;
+  for (const b of edgeFly.querySelectorAll<HTMLButtonElement>("[data-edge-kind]")) b.setAttribute("aria-pressed", String(b.dataset.edgeKind === k));
+  edgeBtn.querySelector(".ticon")?.replaceWith(icon(EDGE_ICON[k])!);
+  const lbl = edgeBtn.querySelector(".tool-label");
+  if (lbl) lbl.textContent = EDGE_LABEL[k];
+  edgeBtn.setAttribute("aria-label", EDGE_LABEL[k]);
+}
+function edgeFlyout(open: boolean) {
+  edgeFly.hidden = !open;
+  edgeBtn.setAttribute("aria-expanded", String(open));
+  if (open) edgeFly.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+}
+let edgeHold = 0;
+edgeBtn.addEventListener("pointerdown", () => (edgeHold = window.setTimeout(() => edgeFlyout(true), 400)));
+for (const t of ["pointerup", "pointerleave"]) edgeBtn.addEventListener(t, () => clearTimeout(edgeHold));
+edgeBtn.addEventListener("contextmenu", (ev) => { ev.preventDefault(); edgeFlyout(true); });
+edgeBtn.addEventListener("keydown", (ev) => { if (ev.key === "ArrowRight") { ev.preventDefault(); edgeFlyout(true); } });
+edgeFly.addEventListener("click", (ev) => {
+  const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-edge-kind]");
+  if (!b) return;
+  setEdgeKind(b.dataset.edgeKind as EdgeKind);
+  setTool("addedge");
+  edgeFlyout(false);
+  edgeBtn.focus();
+});
+edgeFly.addEventListener("keydown", (ev) => {
+  const items = [...edgeFly.querySelectorAll<HTMLButtonElement>("[data-edge-kind]")];
+  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (ev.key === "Escape" || ev.key === "ArrowLeft") { ev.preventDefault(); ev.stopPropagation(); edgeFlyout(false); edgeBtn.focus(); }
+  else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+});
+document.addEventListener("pointerdown", (ev) => {
+  if (!edgeFly.hidden && !edgeFly.contains(ev.target as Node) && ev.target !== edgeBtn && !edgeBtn.contains(ev.target as Node)) edgeFlyout(false);
+});
+/** the Gython for an edge drawn with Add edge, by its kind; a bidirected edge is a pair of directed ones (one cell, one undo) */
+const edgeCommand = (a: string, b: string) => tool !== "addedge" || edgeKind === "undirected" ? `addEdge(${a}, ${b})`
+  : edgeKind === "directed" ? `addDirectedEdge(${a}, ${b})` : `addDirectedEdge(${a}, ${b}); addDirectedEdge(${b}, ${a})`;
+
+/** remove(...) the items, clearing them from the selection. */
+async function removeItems(items: Item[]) {
+  const expr = spellItems(items);
+  if (!expr) return;
+  const sel = items.some((i) => i[0] === "n" && renderer.selection.has(i[1]));
+  const ok = await term.submit(`remove(${expr})`, EDIT);
+  if (ok && sel) {
+    renderer.setSelection([]);
+    syncSelection([]);
+  }
+}
 
 function onGraphClick(hit: Hit, shift: boolean) {
   if (tool === "hood") {
@@ -384,7 +543,7 @@ function onGraphClick(hit: Hit, shift: boolean) {
     } else if (tool === "heat") {
       term.submit(`heatMap(${nodeExpr(hit.id)})`, QUIET);
     } else {
-      term.submit(`paint(${nodeExpr(hit.id)}, ${c}${shift ? ", 1" : ""})`, QUIET);
+      term.submit(`paint(${nodeExpr(hit.id)}, ${c}${shift ? ", 1" : ""})`, EDIT);
     }
     return;
   }
@@ -401,12 +560,19 @@ function onGraphClick(hit: Hit, shift: boolean) {
     syncSelection(renderer.toggleSelected(hit.id));
     return;
   }
+  // Edit mode: edges are selectable too (shift-click adds or removes one)
+  if (renderer.selectEdges && hit?.kind === "e") {
+    if (shift) renderer.toggleEdgeSelected(hit.id);
+    else renderer.setSelection([], [hit.id]);
+    syncSelection([...renderer.selection]);
+    return;
+  }
   // a plain click on a node selects just it (and focuses it, below)
   if (hit?.kind === "n" && !(renderer.selection.size === 1 && renderer.selection.has(hit.id))) {
     renderer.setSelection([hit.id]);
     syncSelection([hit.id]);
   }
-  if (!hit && renderer.selection.size) {
+  if (!hit && (renderer.selection.size || renderer.edgeSelection.size)) {
     renderer.setSelection([]);
     syncSelection([]);
   }
@@ -1425,7 +1591,7 @@ function spellItems(items: Item[]): string | null {
 
 /** The current selection spelled out (null when nothing is selected). */
 function selectionExpr(): string | null {
-  return spellItems([...renderer.selection].map((id) => ["n", id] as Item));
+  return spellItems([...[...renderer.selection].map((id) => ["n", id] as Item), ...[...renderer.edgeSelection].map((id) => ["e", id] as Item)]);
 }
 
 /** Gython that names these elements, for "insert as code": the elements
@@ -1702,7 +1868,7 @@ async function writeNote(from: [number, number], to: [number, number] | null, fr
     if (!text) return;
     const t = JSON.stringify(text);
     const on = fromHit ? spellItems([[fromHit.kind, fromHit.id]]) : null;   // on a node or edge: pinned to it
-    await term.submit(on ? `drawText(${on}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`, QUIET);
+    await term.submit(on ? `drawText(${on}, ${t})` : `drawText(${fmtNum(from[0], false)}, ${fmtNum(from[1], false)}, ${t})`, EDIT);
     return;
   }
   if (text === undefined) return;
@@ -1730,7 +1896,7 @@ async function writeNote(from: [number, number], to: [number, number] | null, fr
   // the note sits just beyond the arrow's tail
   const len = Math.hypot(x1 - x2, y1 - y2) || 1;
   if (text) lines.push(`drawText(${f(x1 + ((x1 - x2) / len) * 12)}, ${f(y1 + ((y1 - y2) / len) * 12)}, ${JSON.stringify(text)}${on})`);
-  await term.submit(lines.join("\n"), QUIET);
+  await term.submit(lines.join("\n"), EDIT);
 }
 
 function closeMenu() {
@@ -1758,6 +1924,12 @@ document.addEventListener("keydown", (ev) => {
   if (!$("#console").contains(ev.target as Node)) {
     if (layoutLooping) { void term.submit("stopLayout()", QUIET); return; }
     if (tool === "lens" && lens.release()) return;
+    if (tool === "addedge" && pathStart !== null) {   // drop the pending edge start, stay in the tool
+      pathStart = null;
+      renderer.setFocus(null);
+      setTool("addedge");
+      return;
+    }
     if (tool !== "select") setTool("select");
     else if (renderer.focused !== null) renderer.setFocus(null);
     else if (renderer.selection.size) clearSelection();
@@ -2033,6 +2205,7 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
   };
   system.addEventListener("change", apply);
   setSettingsHost({
+    startFresh: () => void freshStart(),
     theme: () => theme,
     setTheme: (t) => {
       theme = t;
@@ -2330,11 +2503,11 @@ $("#open-settings").addEventListener("click", () => void openSettings());
 
 // Delete selected nodes: Edit menu, or Delete/Backspace when no text field has focus
 async function deleteSelection() {
-  if (!renderer.selection.size) {
+  if (!renderer.selection.size && !renderer.edgeSelection.size) {
     status.textContent = "Nothing selected: shift-drag a box or Alt-drag a lasso first";
     return;
   }
-  if (await term.submit(`remove(${selectionExpr()})`, QUIET)) {
+  if (await term.submit(`remove(${selectionExpr()})`, renderer.selectEdges ? EDIT : QUIET)) {
     renderer.setSelection([]);
     syncSelection([]);
   }
@@ -2350,7 +2523,7 @@ document.addEventListener("keydown", (ev) => {
   if ((ev.key !== "Delete" && ev.key !== "Backspace") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   const t = ev.target as HTMLElement | null;
   if (t?.closest(".cm-editor, input, textarea, select, [contenteditable=true], dialog")) return;
-  if (!renderer.selection.size) return;
+  if (!renderer.selection.size && !renderer.edgeSelection.size) return;
   ev.preventDefault();
   void deleteSelection();
 });
@@ -2503,11 +2676,12 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
         }
         const t = target !== null ? renderer.nodes.get(target)! : null;
         const [ex, ey] = t ? centre(t) : [px, py];
-        return { x: n.x, y: n.y, line: [ax, ay, ex, ey], ring: t ? { x: ex, y: ey, r: Math.max(t.w, t.h) * 0.8 } : undefined,
+        return { x: n.x, y: n.y, line: [ax, ay, ex, ey], arrow: tool === "addedge" && edgeKind !== "undirected",
+                 arrowStart: tool === "addedge" && edgeKind === "bidirected" ? Math.max(n.w, n.h) / 2 : undefined, ring: t ? { x: ex, y: ey, r: Math.max(t.w, t.h) * 0.8 } : undefined,
                  hint: t ? `release to connect ${n.name} — ${t.name}` : "drag to another node to connect" };
       },
       drop() {
-        if (target !== null) void term.submit(`addEdge(${expr}, ${nodeExpr(target)})`, QUIET);
+        if (target !== null) void term.submit(edgeCommand(expr, nodeExpr(target)), EDIT);
       },
     };
   }
@@ -2905,22 +3079,25 @@ const varsPanel = new VarsPanel($("#side-vars"), {
   submit: (code) => void term.submit(code),
 });
 
-type Side = "help" | "style" | "filter" | "vars";
+type Side = "help" | "style" | "filter" | "vars" | "props";
 let side: Side | null = null;
 async function openSide(which: Side | null, topic: string | null = null) {
   side = which;
   $("#sidebar").hidden = which === null;
-  for (const s of ["help", "style", "filter", "vars"] as Side[]) {
+  for (const s of ["help", "style", "filter", "vars", "props"] as Side[]) {
     $(`#side-${s}`).hidden = s !== which;
     $(`#btn-${s}`).setAttribute("aria-pressed", String(s === which));
   }
+  $("#edit-props").setAttribute("aria-pressed", String(which === "props"));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-side]")) b.setAttribute("aria-selected", String(b.dataset.side === which));
   if (which === "help") await helpPanel.show(topic);
   else if (which === "style") await stylePanel.show();
   else if (which === "filter") await filterPanel.show();
   else if (which === "vars") await varsPanel.show();
+  else if (which === "props") await propsPanel.show();
 }
-for (const s of ["help", "style", "filter", "vars"] as Side[]) {
+$("#edit-props").addEventListener("click", () => void openSide(side === "props" ? null : "props"));
+for (const s of ["help", "style", "filter", "vars", "props"] as Side[]) {
   $(`#btn-${s}`).addEventListener("click", () => void openSide(side === s ? null : s));
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-side]")) b.addEventListener("click", () => void openSide(b.dataset.side as Side));
@@ -2952,17 +3129,25 @@ const dataTable = new DataTable($("#table-body"), {
   },
   hover: (kind, id) => highlightItems(id === null ? null : [[kind, id]]),
   center: (kind, id) => renderer.center(kind === "n" ? [id] : [], kind === "e" ? [id] : []),
-  edit: (kind, id, field, value, type) => {
-    const target = kind === "n" ? nodeExpr(id) : edgeExpr(id);
-    let lit: string;
-    const v = value.trim();
-    if (v === "") lit = "None";
-    else if (type === "BOOLEAN") lit = /^(true|1|yes|t)$/i.test(v) ? "true" : "false";
-    else if ((type === "DOUBLE" || type === "INTEGER") && !isNaN(Number(v))) lit = String(Number(v));
-    else if (/color$/.test(field) && (/^#[0-9a-f]{6}$/i.test(v) || v.toLowerCase() in term.colors)) lit = colorExpr(v);
-    else lit = pyLit(value);
-    void term.submit(`${target}.${field} = ${lit}`);
-  },
+  edit: (kind, id, field, value, type) => void term.submit(`${kind === "n" ? nodeExpr(id) : edgeExpr(id)}.${field} = ${fieldLit(field, value, type)}`),
+});
+
+/** A Gython literal for a value typed into a field of this type (the data table, Properties). */
+function fieldLit(field: string, value: string, type: string): string {
+  const v = value.trim();
+  if (v === "") return "None";
+  if (type === "BOOLEAN") return /^(true|1|yes|t)$/i.test(v) ? "true" : "false";
+  if ((type === "DOUBLE" || type === "INTEGER") && !isNaN(Number(v))) return String(Number(v));
+  if (/color$/.test(field) && (/^#[0-9a-f]{6}$/i.test(v) || v.toLowerCase() in term.colors)) return colorExpr(v);
+  return pyLit(value);
+}
+
+const propsPanel = new PropsPanel($("#side-props"), {
+  table: (kind, ids) => request<TableData>((id) => ({ type: "query", id, what: "table", kind, ids })),
+  selection: () => ({ nodes: [...renderer.selection], edges: [...renderer.edgeSelection] }),
+  spell: (kind, ids) => spellItems(ids.map((i) => [kind, i] as Item)),
+  lit: fieldLit,
+  run: (code) => void term.submit(code, EDIT),
 });
 dataTable.root.hidden = false;
 
@@ -3011,6 +3196,7 @@ function afterRun() {
   refreshTimer = window.setTimeout(() => {
     void dataTable.refresh();
     if (side === "vars") void varsPanel.show();
+    if (side === "props") void propsPanel.show();
   }, 150);
 }
 
@@ -3087,7 +3273,7 @@ async function onReady() {
   } else if (loadUrl) {
     await openUrl(loadUrl);
   } else if (await restoreAutosave()) {
-    term.note("Restored your previous session (variables are not restored). File → Start fresh forgets it.");
+    term.note("Restored your previous session (variables are not restored). Settings → Start fresh forgets it.");
   } else {
     showWelcome();
     await term.submit(`makeFromGDF("sample.gdf")`);
@@ -3112,7 +3298,7 @@ function showWelcome() {
   ]);
 }
 
-/** File → Start fresh (or ?fresh): forget what GUESS saved in this browser (the
+/** Settings → Start fresh (or ?fresh): forget what GUESS saved in this browser (the
  * autosaved session in IndexedDB, and history, settings and panel sizes in
  * localStorage) and reload with nothing but the sample graph. */
 async function freshStart(confirmFirst = true) {
@@ -3135,7 +3321,6 @@ async function freshStart(confirmFirst = true) {
   } catch { /* storage unavailable */ }
   location.replace(pageUrl());               // no ?load, #s= or ?fresh: a clean start
 }
-$("#fresh-start").addEventListener("click", () => void freshStart());
 
 /** File → Files…: upload documents for this session (kept in memory only, gone on
  *  reload or Start fresh), list them and remove them. Uploading doesn't open them. */
@@ -3144,7 +3329,7 @@ function filesDialog() {
   dlg.className = "ask-dialog files-dialog";
   dlg.innerHTML = `<h3>Files</h3>
     <p>Files for this session, read by name, e.g. <code>makeFromSentences("notes.txt")</code> or
-    <code>open("notes.txt").read()</code>. They stay in this tab only: reloading or File → Start fresh removes them.</p>
+    <code>open("notes.txt").read()</code>. They stay in this tab only: reloading or Settings → Start fresh removes them.</p>
     <ul class="files-list"></ul>
     <div class="ask-actions"><input type="file" multiple hidden />
     <button type="button" class="files-upload">Upload…</button><button type="button" class="primary files-close">Close</button></div>`;

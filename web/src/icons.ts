@@ -18,6 +18,20 @@ const ICONS: Record<string, string> = {
   center: `<path d="M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5"/><path class="faint" d="m12 12-3.2 2.6M12 12l3.2-2.4"/><circle class="dot" cx="12" cy="12" r="2.2"/><circle class="dot" cx="8.6" cy="14.8" r="1.4"/><circle class="dot" cx="15.4" cy="9.4" r="1.4"/>`,
   search: `<circle class="f" cx="10.5" cy="10.5" r="6"/><circle class="dot" cx="10.5" cy="10.5" r="1.8"/><path d="m15 15 5 5"/>`,
   stop: `<rect class="f" x="6.5" y="6.5" width="11" height="11" rx="2"/>`,
+  // a pencil drawing an edge to a node
+  edit: `<path class="f" d="m14.5 4.5 5 5L9 20H4v-5z"/><path class="faint" d="m12.5 6.5 5 5"/><circle class="dot" cx="19" cy="19.5" r="1.8"/><path class="faint" d="M9 20h8"/>`,
+  // a node with a plus
+  addnode: `<circle class="f" cx="10" cy="13" r="6"/><path d="M18.5 3.5v6M15.5 6.5h6"/>`,
+  // two nodes joined, with a plus
+  addedge: `<circle class="dot" cx="5.5" cy="18.5" r="2.4"/><circle class="dot" cx="15" cy="9" r="2.4"/><path d="M7.3 16.7 13.2 10.8"/><path d="M19 15v6M16 18h6"/>`,
+  // an arrow from a node, with a plus
+  adddirected: `<circle class="dot" cx="4.5" cy="19.5" r="2.2"/><path d="M6.3 17.7 13.5 10.5"/><path class="f" d="m16 8-1.1 5.3-4.2-4.2z"/><path d="M19 14v6M16 17h6"/>`,
+  // a two-headed arrow, with a plus
+  addbidirected: `<path d="M6.5 17.5 12.5 11.5"/><path class="f" d="m3.5 20.5 1.1-5.3 4.2 4.2z"/><path class="f" d="m15.5 8.5-1.1 5.3-4.2-4.2z"/><path d="M19 14v6M16 17h6"/>`,
+  // a node struck out
+  // three sliders: the Properties panel
+  props: `<path class="faint" d="M4 6h16M4 12h16M4 18h16"/><circle class="f" cx="9" cy="6" r="2.2"/><circle class="f" cx="15" cy="12" r="2.2"/><circle class="f" cx="7" cy="18" r="2.2"/>`,
+  erase: `<circle class="f faint" cx="12" cy="12" r="7"/><path d="m5 5 14 14M19 5 5 19"/>`,
 };
 
 /** An icon as an <svg> element (size in px), or null if there is none by that name. */
@@ -33,7 +47,7 @@ export function icon(name: string, size = 20): SVGSVGElement | null {
  *  visually hidden label (so search, app toolbars and screen readers still
  *  find it) and leads the tooltip. Search and Stop get an icon before their text. */
 export function iconizeToolbar(root: ParentNode = document) {
-  for (const b of root.querySelectorAll<HTMLButtonElement>("header.toolbar [data-tool]")) {
+  for (const b of root.querySelectorAll<HTMLButtonElement>("header.toolbar [data-tool], .edit-tools [data-tool]")) {
     const name = b.dataset.tool!;
     const svg = icon(name);
     if (!svg || b.querySelector(".ticon")) continue;
@@ -47,7 +61,7 @@ export function iconizeToolbar(root: ParentNode = document) {
     if (b.title && !b.title.startsWith(label)) b.title = `${label}: ${b.title}`;
   }
   // on/off toggles beside the tools (not one of the exclusive click tools)
-  for (const b of root.querySelectorAll<HTMLButtonElement>("header.toolbar [data-toggle-icon]")) {
+  for (const b of root.querySelectorAll<HTMLButtonElement>("header.toolbar [data-toggle-icon], .edit-tools [data-toggle-icon]")) {
     const svg = icon(b.dataset.toggleIcon!);
     if (!svg || b.querySelector(".ticon")) continue;
     const label = (b.textContent ?? "").trim();

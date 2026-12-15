@@ -191,7 +191,7 @@ test("the cookbooks' datasets are there by name, fetched on first use", async ({
   }
 });
 
-test("File → Start fresh forgets the autosave, history and settings", async ({ page }) => {
+test("Settings → Start fresh forgets the autosave, history and settings", async ({ page }) => {
   await boot(page);
   const cells = page.locator(".cell");
   const n = await cells.count();
@@ -203,7 +203,8 @@ test("File → Start fresh forgets the autosave, history and settings", async ({
   await page.reload();
   await expect(page.locator(".console-out")).toContainText("Restored your previous session", { timeout: 60000 });
   page.once("dialog", (d) => void d.accept());
-  await menu(page, "File", "#fresh-start");
+  await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
+  await page.locator(".settings-dialog #fresh-start").click();
   await page.waitForURL((u) => !u.search && !u.hash);
   await expect(page.locator(".console-out").getByText(/loaded 402/).first()).toBeVisible({ timeout: 60000 });
   await expect(page.locator(".console-out")).not.toContainText("Restored your previous session");
@@ -267,13 +268,26 @@ test("Help → About GUESS shows the author and version 2.<build date>", async (
 test("the click tools are icon buttons with names for search and screen readers", async ({ page }) => {
   await boot(page);
   const tools = page.locator("header.toolbar [data-tool]");
-  await expect(tools).toHaveCount(8);
-  for (const name of ["Select", "Lens", "Neighbourhood", "Path", "Heat", "Paint", "Note", "Cluster"]) {
-    const b = page.getByRole("button", { name, exact: true });
+  await expect(tools).toHaveCount(5);
+  for (const name of ["Select", "Lens", "Neighbourhood", "Path", "Heat"]) {
+    const b = page.locator("header.toolbar").getByRole("button", { name, exact: true });
     await expect(b.locator("svg.ticon")).toHaveCount(1);
     await expect(b).toHaveAttribute("title", new RegExp(`^${name}: `));
   }
-  await page.getByRole("button", { name: "Path", exact: true }).click();
+  // the quick tooltip: shown well before the browser's own (about a second)
+  await page.locator("header.toolbar").getByRole("button", { name: "Heat", exact: true }).hover();
+  await expect(page.locator(".fast-tip")).toBeVisible({ timeout: 600 });
+  await expect(page.locator(".fast-tip")).toHaveText(/^Heat: /);
+  await page.mouse.move(600, 500);
+  await expect(page.locator(".fast-tip")).toBeHidden();
+  // the Edit bar's tools are icons too, with names
+  await page.locator("#edit-mode").click();
+  for (const name of ["Add node", "Add edge", "Brush", "Note", "Cluster", "Delete"]) {
+    const b = page.locator("#edit-tools").getByRole("button", { name, exact: true });
+    await expect(b.locator("svg.ticon")).toHaveCount(1);
+  }
+  await page.locator("#edit-mode").click();
+  await page.locator("header.toolbar").getByRole("button", { name: "Path", exact: true }).click();
   await expect(page.locator("button[data-tool=path]")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await page.locator("#search").click();

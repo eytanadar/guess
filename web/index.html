@@ -21,6 +21,7 @@
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">File</button>
 <div class="menu-pop" role="menu" hidden>
+<button role="menuitem" data-run="newGraph()" title="Start an empty graph to build by hand; the current one stays in the session (newGraph, use)">New blank graph</button>
 <button role="menuitem" id="open" title="Open a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, CSV, Excel, Cytoscape, RDF…), a .py script or an image">Open…<kbd>⌘O</kbd></button>
 <button role="menuitem" id="paste-data" title="Paste an edge table, node table, adjacency matrix or list">Paste a table…</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Sample graphs</button>
@@ -88,8 +89,6 @@
 <button role="menuitem" data-insert='streamFrom("http://localhost:8080/workspace1?operation=getGraph")' title="Follow a live graph stream in Gephi's streaming format, over HTTP or a ws:// WebSocket (streamFrom; stopStream() stops)">Live stream (Gephi streaming)…</button>
 </div></div>
 <button role="menuitem" id="files" title="Upload documents (text, tables, images) for this session, see them and remove them; reloading removes them">Files…</button>
-<button role="menuitem" data-run='makeFromFolder(".")' title="your uploaded files and folders as a tree (makeFromFolder)">Files as a tree</button>
-<button role="menuitem" id="fresh-start" title="Forget everything GUESS saved in this browser (the autosaved session, command history, settings) and reload empty">Start fresh…</button>
 <hr />
 <button role="menuitem" id="save" title="Download a .guess session file (graph, fields, states, hulls, legends)">Save session<kbd>⌘S</kbd></button>
 <button role="menuitem" data-run='saveHistory("history.py")'>Save commands as script</button>
@@ -161,6 +160,7 @@
 <button role="menuitemcheckbox" id="btn-table" aria-pressed="false" title="Data table of nodes and edges (table())">Data table</button>
 <button role="menuitemcheckbox" id="btn-style" aria-pressed="false" title="Map fields to colours, sizes, labels and shapes; saved styles">Style panel</button>
 <button role="menuitemcheckbox" id="btn-filter" aria-pressed="false" title="Filter what is shown with live sliders">Filter panel</button>
+<button role="menuitemcheckbox" id="btn-props" aria-pressed="false" title="The selection's fields, to edit by hand (P with Edit on)">Properties panel</button>
 <button role="menuitemcheckbox" id="btn-vars" aria-pressed="false" title="Your variables, saved states and styles">Variables</button>
 <button role="menuitemcheckbox" id="btn-present" aria-pressed="false" title="Step through saved views with notes (← →)">Presentation</button>
 <button role="menuitemcheckbox" id="btn-timeline" aria-pressed="false" title="Scrub or play through time (ranges or a field such as year)">Timeline</button>
@@ -479,19 +479,19 @@
 </div>
 </nav>
       <input id="file" type="file" accept=".guess,.gdf,.bib,.tgf,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.mmd,.mermaid,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
-      <span class="toolgroup" role="group" aria-label="Click tool">
+      <span class="toolgroup" role="group" aria-label="Selection tools">
         <button data-tool="select" aria-pressed="true" title="Click a node to highlight it; shift-drag a box or Alt-drag a lasso to select (sel)">Select</button>
         <button data-tool="lens" aria-pressed="false" title="Excentric lens: lists the labels under the pointer; L toggles it (excentricLens)">◎ Lens</button>
+        <button id="fisheye-tool" data-toggle-icon="fisheye" aria-pressed="false" title="Fisheye: spreads out the nodes near the pointer and squeezes the rest, with any tool; display only (fisheyeLens)">Fisheye</button>
         <button data-tool="hood" aria-pressed="false" title="Point at a node to fade all beyond k hops; +/− sets k (select(egoNetwork(node, k)))">Neighbourhood</button>
+      </span>
+      <span class="toolgroup" role="group" aria-label="Analysis tools">
         <button data-tool="path" aria-pressed="false" title="Click two nodes to colour a shortest path between them (shortestPath)">Path</button>
         <button data-tool="heat" aria-pressed="false" title="Click a node to colour every node by its distance from it (heatMap)">Heat</button>
-        <button data-tool="paint" aria-pressed="false" title="Click nodes, or drag a box or lasso, to paint them; shift-click adds neighbours (paint)">Paint</button>
-        <button data-tool="note" aria-pressed="false" title="Click to write a note (on a node, it follows the node); drag to draw an arrow (drawText, drawLine)">Note</button>
-        <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso makes the next cluster (labelCluster)">Cluster</button>
-        <input type="color" id="paint-color" value="#e8384f" title="Colour for Path and Paint" />
+        <input type="color" id="paint-color" value="#e8384f" title="Colour for Path, and for the Brush under Edit" />
       </span>
+      <button id="edit-mode" data-toggle-icon="edit" aria-pressed="false" title="Edit the graph by hand: add and delete nodes and edges, brush, notes, clusters">Edit</button>
       <button id="center-view" data-run="center()" data-toggle-icon="center" title="Fit the whole graph in the view (center())">Center</button>
-      <button id="fisheye-tool" data-toggle-icon="fisheye" aria-pressed="false" title="Fisheye: spreads out the nodes near the pointer and squeezes the rest, with any tool; display only (fisheyeLens)">Fisheye</button>
       <button id="search" class="search-btn" title="Search commands, examples, nodes and values (Cmd/Ctrl+K)">Search<kbd>⌘K</kbd></button>
       <button id="stop" disabled title="Interrupt the running command (Esc)">Stop</button>
       <button id="app-source" class="app-source" hidden title="See the code that builds this app">&lt;/&gt; Source</button>
@@ -512,6 +512,7 @@
                 <button data-side="style" role="tab">Style</button>
                 <button data-side="filter" role="tab">Filter</button>
                 <button data-side="vars" role="tab">Variables</button>
+                <button data-side="props" role="tab">Properties</button>
               </span>
               <button class="sidebar-close" title="Close" aria-label="Close panel">✕</button>
             </div>
@@ -519,8 +520,26 @@
             <div id="side-style" class="sidebar-body" hidden></div>
             <div id="side-filter" class="sidebar-body" hidden></div>
             <div id="side-vars" class="sidebar-body" hidden></div>
+            <div id="side-props" class="sidebar-body" hidden></div>
           </aside>
-          <div id="graph" class="graph"><div id="legends" class="legends"></div><div id="paused-note" class="paused-note" hidden role="status">Display paused: changes appear when you resume. <button id="resume-display" type="button">Resume</button></div>
+          <div id="graph" class="graph"><div id="legends" class="legends"></div>
+            <div id="edit-tools" class="edit-tools" role="toolbar" aria-orientation="vertical" aria-label="Edit tools" hidden>
+              <button data-tool="select" aria-pressed="true" title="Select and move nodes (V)">Select</button>
+              <button data-tool="addnode" aria-pressed="false" title="Click empty canvas to add a node there (N) (addNode)">Add node</button>
+              <div class="flyout-host">
+                <button data-tool="addedge" class="has-flyout" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" title="Drag from node to node, or click one then another, to connect them (E; Shift+E: next kind; hold or right-click for the kinds) (addEdge)">Add edge</button>
+                <div class="tool-flyout" role="menu" aria-label="Kind of edge" hidden>
+                  <button role="menuitemradio" data-edge-kind="undirected" aria-pressed="true"><span class="fly-mark"></span><span class="fly-icon" data-icon="addedge"></span>Add edge<kbd>E</kbd></button>
+                  <button role="menuitemradio" data-edge-kind="directed" aria-pressed="false"><span class="fly-mark"></span><span class="fly-icon" data-icon="adddirected"></span>Add directed edge<kbd>E</kbd></button>
+                  <button role="menuitemradio" data-edge-kind="bidirected" aria-pressed="false"><span class="fly-mark"></span><span class="fly-icon" data-icon="addbidirected"></span>Add bidirected edge<kbd>E</kbd></button>
+                </div>
+              </div>
+              <button data-tool="paint" aria-pressed="false" title="Click nodes or edges, or drag a box or lasso, to paint them; shift-click adds neighbours (B) (paint)">Brush</button>
+              <button data-tool="note" aria-pressed="false" title="Click to write a note (on a node, it follows the node); drag to draw an arrow (drawText, drawLine)">Note</button>
+              <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso makes the next cluster (labelCluster)">Cluster</button>
+              <button data-tool="erase" aria-pressed="false" title="Click a node or edge to delete it; Delete removes the selection (D) (remove)">Delete</button>
+              <button id="edit-props" data-toggle-icon="props" aria-pressed="false" title="Properties panel: the selection's fields, to edit (P)">Properties</button>
+            </div><div id="paused-note" class="paused-note" hidden role="status">Display paused: changes appear when you resume. <button id="resume-display" type="button">Resume</button></div>
             <div id="tipcard" class="tipcard" hidden><span class="tipcard-text"></span><button class="tipcard-show">Show me</button><button class="tipcard-close" aria-label="Dismiss">✕</button></div>
             <div id="present" class="present" hidden>
               <button id="slide-prev" title="Previous slide (←)">◀</button>

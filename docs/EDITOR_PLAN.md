@@ -1,9 +1,12 @@
 # Editor toolbar
 
-An **Edit** toggle in the top bar shows a second row of tools for building and
-editing a graph by hand. Every edit writes Gython, like the right-click menu
-does, so undo, history(), saved sessions and the console keep working. One
-gesture is one undo step.
+An **Edit** toggle in the top bar shows a vertical bar of tools on the canvas's
+left edge, for building and editing a graph by hand. The tools are icons with
+tooltips: Select, Add node, Add edge (with its kinds), Brush, Note, Cluster,
+Delete. Every edit writes Gython, run the way a node drag is: as a hidden cell, so the
+console isn't cluttered, but undo, history(), saved logs and sessions keep
+working (Settings → Console → Show hidden commands shows them). One gesture is
+one undo step.
 
 Hidden in apps (explainers and other `ui.layout` pages), which bring their own
 toolbars.
@@ -19,8 +22,9 @@ Edit is on and the canvas has focus, never while typing in the console.
 |---|---|---|---|
 | Select | V | Click a node or an edge to select it; Shift-click adds or removes one. A box or lasso selects the nodes inside and the edges with both ends inside. Background click clears. Dragging still moves nodes. | `select(...)` |
 | Add node | N | Click empty canvas: a node named `n17` (the next free name) appears there and becomes the selection. The tool stays on. | `n17 = addNode("n17"); n17.x, n17.y = …` |
-| Add edge | E | Drag node to node (the Alt-drag rubber band, no Alt), or click A then B. After click-click, B is the next start, so a path can be chained; Esc drops the start. Directed graphs get directed edges. | `addEdge(a, b)` |
+| Add edge | E | Drag node to node (the Alt-drag rubber band, no Alt), or click A then B. After click-click, B is the next start, so a path can be chained; Esc drops the start. Three kinds, in a flyout (hold or right-click the button, or → on it; Shift+E cycles): undirected, directed (first node to second; the rubber band shows an arrowhead) and bidirected (a pair of directed edges, arrowheads at both ends). It starts on directed when every edge in the graph is directed. | `addEdge(a, b)` / `addDirectedEdge(a, b)` / both directions |
 | Delete | D | Click a node or edge to delete it (a node takes its edges). | `remove(x)` |
+| Brush | B | Applies the brush's properties (below) to what you click: a node or edge, Shift-click a node for it and its neighbours, a box or lasso for everything inside. | `(a, b).color = …; (a, b).size = …` |
 | Properties | P | Shows or hides the Properties panel. | |
 
 In every edit tool:
@@ -30,6 +34,26 @@ In every edit tool:
 - **Ctrl/Cmd+D** duplicates the selected nodes (below).
 - **Double-click a visible label** edits it on the canvas (below). In Edit
   mode this replaces double-click's zoom-to-node.
+
+## Brush
+
+Replaces the Paint tool in the top toolbar (the colour picker stays there for
+Path). A brush holds a set of properties and stamps all of them at once.
+
+- **Setting it.** The Brush section of the Properties panel lists the style
+  fields (colour, size, shape, width, label shown, label colour, label size),
+  each with a checkbox and a value. Only checked fields are applied. A new
+  brush has just colour checked, which behaves like the old Paint.
+- **Loading it from an object.** An eyedropper in the Brush section: click a
+  node or edge and the brush takes its values for every field it has, and
+  checks them. "From selection" does the same from a single selected item.
+- **Applying.** With the Brush tool, click a node or edge, Shift-click a node
+  to include its neighbours, or drag a box or lasso. One command per gesture,
+  so one undo step. Each object gets only the fields it has: an edge takes
+  colour and width, a node colour, size and shape.
+- The brush is kept with the session.
+- The per-field samplers stay: they copy one field from one object onto the
+  selection, where the brush copies several fields onto whatever you paint.
 
 ## Duplicate
 
@@ -66,8 +90,7 @@ fields. Edge fields: colour, width, label, visible, user fields.
 
 ### Sampler
 
-An eyedropper button beside each editable field, and one in the panel header
-for "all style fields".
+An eyedropper button beside each editable field.
 
 - Click it: the pointer becomes an eyedropper and the status line says
   "Click a node or edge to copy its colour (Esc: cancel)".
@@ -78,9 +101,6 @@ for "all style fields".
 - The source doesn't change the selection.
 - If the source has no such field (an edge's width onto a node), the status
   line says so and the sampler stays on.
-- The header's eyedropper copies the style fields (colour, size, shape, width,
-  label shown, and label colour and size if present), not names, labels or
-  data fields.
 - Hovering a candidate source previews its value in the field.
 
 ## Editing labels on the canvas
@@ -104,14 +124,21 @@ read the selection.
 
 ## Order
 
+Done: 1 (with Brush, Note and Cluster moved into the bar, the edge-kind flyout, hidden
+commands, quick tooltips) and 2 (selected edges: a band in the selection colour; `sel`
+holds them after the nodes; the box and lasso take edges with both ends inside).
+
+
 1. Edit button, Select / Add node / Add edge / Delete, keys, Delete-selection.
+   Paint moves out of the top toolbar into the Edit bar as Brush, colour only
+   for now (today's behaviour).
 2. Edge selection.
 3. Properties panel with mixed values and multi-item edits.
-4. Sampler.
+4. Sampler, and the full Brush (property set, loading it from an object).
 5. Duplicate.
 6. Label editing on the canvas.
 7. Tests (add, connect, multi-edit, sample, duplicate, rename, undo, delete)
    and entries in the Mouse and gestures guide.
 
-Not planned: a format painter outside the panel (the header eyedropper does
-that), copy and paste between sessions, and grouping.
+Not planned: named brush presets, copy and paste between sessions, and
+grouping.

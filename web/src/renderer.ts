@@ -41,6 +41,8 @@ export interface DragFrame {
   others?: Map<number, [number, number]>;       // preview positions of other nodes
   ring?: { x: number; y: number; r: number; color?: number };  // highlight circle (world)
   line?: [number, number, number, number];      // rubber band (world)
+  arrow?: boolean;                              // the rubber band is a directed edge: an arrowhead at its end
+  arrowStart?: number;                          // and one at its start too (bidirected), backed off this far (world)
   hint?: string;
 }
 export interface DragBehaviour {
@@ -52,7 +54,8 @@ export interface RendererEvents {
   hover(hit: Hit, clientX: number, clientY: number): void;
   context(hit: Hit, clientX: number, clientY: number): void;
   moved(id: number, x: number, y: number): void;
-  click(hit: Hit, shift: boolean, alt?: boolean): void;
+  /** at: where, in graph coordinates */
+  click(hit: Hit, shift: boolean, alt?: boolean, at?: { x: number; y: number }): void;
   /** the selection changed by a box or lasso gesture (add: Cmd/Ctrl held, extending it) */
   selected(ids: number[], add?: boolean): void;
   /** double-click; return true if handled (otherwise it zooms) */
@@ -358,6 +361,10 @@ export class Renderer {
   private cullKey = "";
   /** selected nodes (box, lasso, shift-click, select()) */
   readonly selection = new Set<number>();
+  /** selected edges (Edit mode): kept apart from the node selection, which much of the app reads */
+  readonly edgeSelection = new Set<number>();
+  /** Edit mode: a box or lasso also selects the edges with both ends inside */
+  selectEdges = false;
   /** box / lasso being drawn, in world coordinates */
   private marquee: { mode: "box" | "lasso"; pts: number[] } | null = null;
   /** a tool that selects by dragging (Cluster): a plain drag on the background
@@ -2804,10 +2811,21 @@ export class Renderer {
     }
   }
 
-  setSelection(ids: Iterable<number>) {
+  /** Replace the selection: these nodes, and these edges (none unless given). */
+  setSelection(ids: Iterable<number>, edges: Iterable<number> = []) {
     this.selection.clear();
     for (const id of ids) if (this.nodes.has(id)) this.selection.add(id);
+    this.edgeSelection.clear();
+    for (const id of edges) if (this.edges.has(id)) this.edgeSelection.add(id);
     this.selChanged();
+  }
+
+  /** Add or remove one edge; returns the selected edges. */
+  toggleEdgeSelected(id: number): number[] {
+    if (this.edgeSelection.has(id)) this.edgeSelection.delete(id);
+    else this.edgeSelection.add(id);
+    this.selChanged();
+    return [...this.edgeSelection];
   }
 
   /** selectionStyle(dim=, hideLabels=): 1 for a node (or an edge, by its ends) that keeps
@@ -2848,6 +2866,17 @@ export class Renderer {
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
       g.stroke({ width: this.selStyle.width * px, color: this.selStyle.color, alpha: 1 });
     }
+    // selected edges: a band in the selection colour along the edge (straight, centre to centre)
+    for (const id of this.edgeSelection) {
+      const e = this.edges.get(id), a = e && this.nodes.get(e.s), b = e && this.nodes.get(e.t);
+      if (!e || !a || !b) {
+        this.edgeSelection.delete(id);
+        continue;
+      }
+      if (!e.v || !a.v || !b.v) continue;
+      g.moveTo(a.x + a.w / 2, a.y + a.h / 2).lineTo(b.x + b.w / 2, b.y + b.h / 2);
+      g.stroke({ width: Math.max(5, this.selStyle.width + 3) * px, color: this.selStyle.color, alpha: 0.6, cap: "round" });
+    }
     const df = this.dragOverlay;
     if (df?.ring) {
       g.circle(df.ring.x, df.ring.y, df.ring.r);
@@ -2855,8 +2884,22 @@ export class Renderer {
       g.stroke({ width: 2 * px, color: df.ring.color ?? SELECT, alpha: 0.85 });
     }
     if (df?.line) {
-      g.moveTo(df.line[0], df.line[1]).lineTo(df.line[2], df.line[3]);
+      const [x1, y1, x2, y2] = df.line;
+      g.moveTo(x1, y1).lineTo(x2, y2);
       g.stroke({ width: 2 * px, color: SELECT, alpha: 0.9 });
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      if (df.arrow && len > 1) {
+        // the tip sits on the target's ring when snapped, else at the pointer
+        const back = Math.min(df.ring?.r ?? 0, len / 2), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+        const tx = x2 - ux * back, ty = y2 - uy * back, s = 10 * px;
+        g.poly([tx, ty, tx - ux * s - uy * s * 0.5, ty - uy * s + ux * s * 0.5, tx - ux * s + uy * s * 0.5, ty - uy * s - ux * s * 0.5]);
+        g.fill({ color: SELECT, alpha: 0.9 });
+        if (df.arrowStart !== undefined) {
+          const b2 = Math.min(df.arrowStart, len / 2), sx = x1 + ux * b2, sy = y1 + uy * b2;
+          g.poly([sx, sy, sx + ux * s - uy * s * 0.5, sy + uy * s + ux * s * 0.5, sx + ux * s + uy * s * 0.5, sy + uy * s - ux * s * 0.5]);
+          g.fill({ color: SELECT, alpha: 0.9 });
+        }
+      }
     }
     if (this.notePreview) {
       const [x1, y1, x2, y2] = this.notePreview;
@@ -3078,7 +3121,7 @@ export class Renderer {
       /** note: where it started; drawing: the grab point; hlabel: the label's middle less the grab point */
       from?: [number, number];
       /** pressed on this shape: a click selects its nodes */
-      hull?: number } | null = null;
+      hull?: number; still?: boolean } | null = null;
     const local = (ev: PointerEvent | WheelEvent | MouseEvent) => {
       const r = el.getBoundingClientRect();
       return { sx: ev.clientX - r.left, sy: ev.clientY - r.top };
@@ -3106,7 +3149,10 @@ export class Renderer {
     const ext = (ev: PointerEvent) => ev.shiftKey || ev.metaKey || ev.ctrlKey;
     // the second click of a double-click is the dblclick's: it does not toggle again
     const click = (hit: Hit, ev: PointerEvent) => {
-      if (press.clicks < 2) this.events.click(hit, ext(ev), ev.altKey);
+      if (press.clicks < 2) {
+        const { sx, sy } = local(ev);
+        this.events.click(hit, ext(ev), ev.altKey, this.toWorld(sx, sy));
+      }
     };
     const savedPos = (id: number) => {
       const m = new Map<number, [number, number]>();
@@ -3206,7 +3252,7 @@ export class Renderer {
       }
       drag = hit?.kind === "n"
         ? { mode: "node", id: hit.id, hit, lx: sx, ly: sy, moved: false, saved: savedPos(hit.id) }
-        : { mode: "pan", hit, lx: sx, ly: sy, moved: false };
+        : { mode: "pan", hit, lx: sx, ly: sy, moved: false, still: this.selectEdges && hit?.kind === "e" };
       if (drag.mode === "node" && (altBeh || !(this.selection.has(hit!.id) && this.selection.size > 1))) {
         const beh = altBeh ?? this.events.dragBehaviour?.(hit!.id, false) ?? null;
         if (beh) {
@@ -3217,7 +3263,8 @@ export class Renderer {
           drag.saved = new Map([[n.i, [n.x, n.y]]]);
         }
       }
-      el.style.cursor = drag.mode === "pan" ? "grabbing" : "move";
+      // Edit mode: an edge isn't dragged (nor does a drag from it pan), it is only clicked
+      el.style.cursor = drag.still ? "" : drag.mode === "pan" ? "grabbing" : "move";
     });
     el.addEventListener("pointermove", (ev) => {
       const { sx, sy } = local(ev);
@@ -3258,6 +3305,7 @@ export class Renderer {
             this.invalidate(true);
           }
         } else if (drag.mode === "pan") {
+          if (drag.still) return;
           this.world.position.set(this.world.x + dx, this.world.y + dy);
           this.needsRender = true;
         } else if (drag.beh) {
@@ -3377,8 +3425,15 @@ export class Renderer {
         this.marquee = null;
         if (drag.moved) {
           const inside = this.nodesInside(m.mode, m.pts);
-          if (!drag.add) this.selection.clear();
+          if (!drag.add) {
+            this.selection.clear();
+            this.edgeSelection.clear();
+          }
           for (const id of inside) this.selection.add(id);
+          if (this.selectEdges) {
+            const set = new Set(inside);
+            for (const e of this.edges.values()) if (e.v && set.has(e.s) && set.has(e.t)) this.edgeSelection.add(e.i);
+          }
           this.events.selected([...this.selection], drag.add);
         } else {
           // a click (Shift or Alt held, or a selecting tool): on whatever was under the pointer

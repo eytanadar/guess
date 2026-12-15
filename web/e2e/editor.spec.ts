@@ -1,0 +1,228 @@
+import { expect, test, type Page } from "@playwright/test";
+import { boot, clickNode, lastError, menu, nodePoint, run } from "./helpers";
+
+const counts = (page: Page) => page.evaluate(() => {
+  const r = (window as any).__guess.renderer;
+  return [r.nodes.size, r.edges.size];
+});
+const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+test("the Edit tools add, connect and delete, each one undo step", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(g.nodes)");
+  await expect(page.locator("#edit-tools")).toBeHidden();
+  await page.locator("#edit-mode").click();
+  await expect(page.locator("#edit-tools")).toBeVisible();
+
+  // + Node: three clicks on empty canvas, three nodes where they were clicked
+  await page.locator('button[data-tool="addnode"]').click();
+  const box = (await page.locator("#graph").boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  for (const [dx, dy] of [[-150, 0], [150, 0], [0, 120]]) await page.mouse.click(cx + dx, cy + dy);
+  await expect.poll(() => counts(page)).toEqual([3, 0]);
+  const [x0] = await nodePoint(page, "n0");
+  expect(Math.abs(x0 - (cx - 150))).toBeLessThan(15);
+
+  // + Edge: click, click, click chains n0–n1–n2; a drag adds n0–n2
+  await page.locator('button[data-tool="addedge"]').click();
+  for (const n of ["n0", "n1", "n2"]) await clickNode(page, n);
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+  await blur(page);
+  await page.keyboard.press("Escape");                  // drops the pending start, stays in the tool
+  await expect(page.locator('button[data-tool="addedge"]')).toHaveAttribute("aria-pressed", "true");
+  const [ax, ay] = await nodePoint(page, "n0"), [bx, by] = await nodePoint(page, "n2");
+  await page.mouse.move(ax, ay);
+  await page.mouse.down();
+  await page.mouse.move((ax + bx) / 2, (ay + by) / 2, { steps: 5 });
+  await page.mouse.move(bx, by, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => counts(page)).toEqual([3, 3]);
+  await menu(page, "Edit", "Undo");
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+
+  // the flyout (right-click Add edge): Add directed edge, then a drag from n1 to n0 runs n1 → n0
+  const edgeBtn = page.locator('#edit-tools button[data-tool="addedge"]');
+  await edgeBtn.click({ button: "right" });
+  const fly = page.locator("#edit-tools .tool-flyout");
+  await expect(fly).toBeVisible();
+  await fly.getByRole("menuitemradio", { name: /Add directed edge/ }).click();
+  await expect(fly).toBeHidden();
+  await expect(edgeBtn).toHaveAttribute("aria-label", "Add directed edge");
+  const directed = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const name = (i: number) => r.nodes.get(i)?.name;
+    return [...r.edges.values()].filter((e: any) => e.d).map((e: any) => `${name(e.s)}>${name(e.t)}`).sort();
+  });
+  const [px, py] = await nodePoint(page, "n1"), [qx, qy] = await nodePoint(page, "n0");
+  await page.mouse.move(px, py);
+  await page.mouse.down();
+  await page.mouse.move((px + qx) / 2, (py + qy) / 2, { steps: 5 });
+  await page.mouse.move(qx, qy, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(directed).toEqual(["n1>n0"]);
+  await menu(page, "Edit", "Undo");
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+
+  // Shift+E: the next kind, bidirected; n0 then n2 makes both n0 → n2 and n2 → n0, one undo step
+  await blur(page);
+  await page.keyboard.press("Shift+E");
+  await expect(edgeBtn).toHaveAttribute("aria-label", "Add bidirected edge");
+  await clickNode(page, "n0");
+  await clickNode(page, "n2");
+  await expect.poll(directed).toEqual(["n0>n2", "n2>n0"]);
+  await menu(page, "Edit", "Undo");
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+  await blur(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+E");                  // back round to undirected
+  await expect(edgeBtn).toHaveAttribute("aria-label", "Add edge");
+
+  // Delete: clicking n2 removes it and its edge
+  await page.locator('button[data-tool="erase"]').click();
+  await clickNode(page, "n2");
+  await expect.poll(() => counts(page)).toEqual([2, 1]);
+
+  // keys: V for Select, then Delete removes the selection
+  await blur(page);
+  await page.keyboard.press("v");
+  await expect(page.locator('#edit-tools button[data-tool="select"]')).toHaveAttribute("aria-pressed", "true");
+  await clickNode(page, "n0");
+  await page.keyboard.press("Shift+a");                 // not a tool key: nothing happens
+  await run(page, "select(n0)");
+  await blur(page);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => counts(page)).toEqual([1, 0]);
+  expect(await lastError(page)).toBeNull();
+
+  // Edit off: the tools hide and Select is back
+  await page.locator('button[data-tool="addnode"]').click();
+  await page.locator("#edit-mode").click();
+  await expect(page.locator("#edit-tools")).toBeHidden();
+  await expect(page.locator('#edit-tools button[data-tool="select"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("apps have no Edit button", async ({ page }) => {
+  await page.goto("/app/?app=explainers/networks/ch06-walks-paths/manifest.json");
+  await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90_000 });
+  await expect(page.locator("#edit-mode")).toBeHidden();
+});
+
+test("File → New blank graph starts empty and keeps the old graph", async ({ page }) => {
+  await boot(page);
+  const before = await counts(page);
+  await menu(page, "File", "New blank graph");
+  await expect.poll(() => counts(page)).toEqual([0, 0]);
+  await run(page, "use(graphNames()[1])");
+  await expect.poll(() => counts(page)).toEqual(before);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("in Edit mode edges can be selected, by click, Shift-click and box, and deleted", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=300, y=0); addNode('c', x=300, y=220)\naddEdge(a, b); addEdge(b, c); center()");
+  await page.waitForTimeout(800);
+  const sel = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return [r.selection.size, r.edgeSelection.size];
+  });
+  const mid = async (p: string, q: string) => {
+    const [x1, y1] = await nodePoint(page, p), [x2, y2] = await nodePoint(page, q);
+    return [(x1 + x2) / 2, (y1 + y2) / 2];
+  };
+  // outside Edit mode an edge click doesn't select it
+  const [abx, aby] = await mid("a", "b");
+  await page.mouse.click(abx, aby);
+  expect(await sel()).toEqual([0, 0]);
+
+  await page.locator("#edit-mode").click();
+  await page.mouse.click(abx, aby);
+  await expect.poll(sel).toEqual([0, 1]);
+  // a drag from an edge neither moves it nor pans the view
+  const view = () => page.evaluate(() => { const w = (window as any).__guess.renderer.world; return [w.x, w.y]; });
+  const before = await view();
+  await page.mouse.move(abx, aby);
+  await page.mouse.down();
+  await page.mouse.move(abx + 80, aby + 60, { steps: 5 });
+  await page.mouse.up();
+  expect(await view()).toEqual(before);
+  await expect.poll(sel).toEqual([0, 1]);
+  const [bcx, bcy] = await mid("b", "c");
+  await page.keyboard.down("Shift");
+  await page.mouse.click(bcx, bcy);
+  await page.keyboard.up("Shift");
+  await expect.poll(sel).toEqual([0, 2]);
+  await run(page, "print(len(sel), sorted(type(x).__name__ for x in sel))");
+  await expect(page.locator(".stdout").last()).toHaveText("2 ['Edge', 'Edge']");
+
+  // Delete removes the selected edges, not their nodes; one undo puts them back
+  await blur(page);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => counts(page)).toEqual([3, 0]);
+  await menu(page, "Edit", "Undo");
+  await expect.poll(() => counts(page)).toEqual([3, 2]);
+
+  // a box round a and b takes them and the edge between them
+  const [ax, ay] = await nodePoint(page, "a"), [bx, by] = await nodePoint(page, "b");
+  await page.keyboard.down("Shift");
+  await page.mouse.move(ax - 30, ay - 30);
+  await page.mouse.down();
+  await page.mouse.move(bx + 30, by + 30, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect.poll(sel).toEqual([2, 1]);
+
+  // turning Edit off drops the edges from the selection, keeps the nodes
+  await page.locator("#edit-mode").click();
+  await expect.poll(sel).toEqual([2, 0]);
+  expect(await lastError(page)).toBeNull();
+});
+
+test("the Properties panel shows the selection's fields, mixed ones, and sets one on all", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0, color=red); addNode('b', x=300, y=0, color=blue); addNode('c', x=300, y=220, color=blue)\naddEdge(a, b); addEdge(b, c); center()");
+  await page.waitForTimeout(800);
+  await page.locator("#edit-mode").click();
+  await blur(page);
+  await page.keyboard.press("p");
+  const panel = page.locator("#side-props");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".pp-empty")).toBeVisible();
+  await page.waitForTimeout(800);   // the canvas narrows for the panel and the view settles
+  await expect(page.locator("#edit-props")).toHaveAttribute("aria-pressed", "true");
+
+  // one node: its values; degree is read-only
+  await clickNode(page, "b");
+  await expect(panel.locator("h3")).toHaveText("Properties · 1 node");
+  await expect(panel.locator("#pp-color")).toHaveValue("0,0,255");
+  await expect(panel.locator("#pp-degree")).toBeDisabled();
+
+  // two nodes with different colours: mixed; a value set on both, as one hidden command
+  const cells = await page.locator(".cell").count();
+  await page.keyboard.down("Shift");
+  await clickNode(page, "a");
+  await page.keyboard.up("Shift");
+  await expect(panel.locator("h3")).toHaveText("Properties · 2 nodes");
+  await expect(panel.locator("#pp-color")).toHaveValue("");
+  await expect(panel.locator("#pp-color")).toHaveAttribute("placeholder", "mixed");
+  await panel.locator("#pp-width").fill("40");
+  await panel.locator("#pp-width").press("Enter");
+  await run(page, "print(a.width, b.width, c.width)");
+  await expect(page.locator(".stdout").last()).toHaveText("40.0 40.0 26.0");
+  await panel.locator("#pp-style").selectOption("diamond");
+  await run(page, "print(a.style, b.style)");
+  await expect(page.locator(".stdout").last()).toHaveText("diamond diamond");
+  expect(await page.locator(".cell").count()).toBe(cells + 2);   // only the two prints show
+
+  // an edge too: only the shared fields
+  const [x1, y1] = await nodePoint(page, "a"), [x2, y2] = await nodePoint(page, "b");
+  await page.keyboard.down("Shift");
+  await page.mouse.click((x1 + x2) / 2, (y1 + y2) / 2);
+  await page.keyboard.up("Shift");
+  await expect(panel.locator("h3")).toHaveText("Properties · 2 nodes, 1 edge");
+  await expect(panel.locator("#pp-degree")).toHaveCount(0);
+  await expect(panel.locator("#pp-labelcolor")).toHaveCount(1);
+  await panel.locator("#pp-visible").uncheck();
+  await run(page, "print(a.visible, b.visible, (a - b).visible, c.visible)");
+  await expect(page.locator(".stdout").last()).toHaveText("False False False True");
+  expect(await lastError(page)).toBeNull();
+});

@@ -97,8 +97,8 @@ Selecting writes no code, so the menus that act on the selection name its
 nodes (`showOnly((v1, v2))`, `(v1, v2).color = red`), and a saved history
 replays without it.
 
-The **Select**, **Lens**, **Path**, **Heat**, **Paint** and **Cluster** tools
-are the icons in the toolbar. Path, Heat, Paint and Cluster turn clicks into commands (shown in
+The **Select**, **Lens**, **Path** and **Heat** tools
+are the icons in the toolbar; **Brush**, **Note** and **Cluster** are in the bar the **Edit** button opens on the left of the canvas. Path, Heat, Brush and Cluster turn clicks into commands (shown in
 the console, so you can edit and re-run them): click two nodes to colour a
 shortest path; click a node for a distance heat map; click to paint nodes with
 the colour next to the tools (Shift-click paints neighbours too).

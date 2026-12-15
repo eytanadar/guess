@@ -848,10 +848,13 @@ class Session:
                 n.x, n.y = x, y
         self.flush()
 
-    def set_selection(self, ids):
-        """The display's selection (box/lasso/shift-click) as the variable `sel`."""
+    def set_selection(self, ids, edge_ids=()):
+        """The display's selection (box/lasso/shift-click) as the variable `sel`:
+        its nodes, then any edges selected in Edit mode."""
         g = self.graph
-        self.ns["sel"] = GSet((n for n in map(g.node_by_id, ids) if n is not None), "selection")
+        items = [n for n in map(g.node_by_id, ids) if n is not None]
+        items += [e for e in map(g.edge_by_id, edge_ids) if e is not None]
+        self.ns["sel"] = GSet(items, "selection")
         hook = getattr(self, "select_hook", None)
         if hook is not None:
             hook()                            # onSelect(): put back the last highlight, run the new one

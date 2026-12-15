@@ -387,7 +387,7 @@ export type ToWorker =
   | { type: "live"; id: number; chart: string; on: boolean }
   | { type: "assign"; id: number; name: string; items: ["n" | "e", number][] }
   /** nodes dragged on the display, as [id, x, y, id, x, y, ...] (one undo step) */
-  | { type: "select"; nodes: number[] }
+  | { type: "select"; nodes: number[]; edges?: number[] }
   /** nodes being dragged, as [id, x, y, ...]: a continuous layout holds them there; done = released */
   | { type: "hold"; pos: number[]; done: boolean }
   | { type: "install"; name: string }

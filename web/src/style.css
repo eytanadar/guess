@@ -94,11 +94,48 @@ body { display: flex; flex-direction: column; }
 .toolbar button[aria-pressed=true] { background: var(--pressed); border-color: var(--accent); }
 .toolbar button[disabled] { opacity: 0.45; cursor: default; }
 .toolgroup { display: inline-flex; align-items: center; }
+.toolgroup[hidden] { display: none; }
+/* the Edit tools: a vertical bar on the canvas's left edge */
+.edit-tools {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%); z-index: 6;
+  display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.edit-tools[hidden] { display: none; }
+.edit-tools button {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); cursor: pointer;
+}
+.edit-tools button:hover { border-color: var(--hover-border); }
+.edit-tools button[aria-pressed=true] { background: var(--pressed); border-color: var(--accent); color: var(--accent); }
+.edit-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* a tool with variants (Add edge): a corner triangle, and a flyout to the right (as in Photoshop) */
+.flyout-host { position: relative; }
+.edit-tools button.has-flyout::after {
+  content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent;
+  border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.7;
+}
+.edit-tools button.has-flyout { position: relative; }
+.tool-flyout {
+  position: absolute; left: calc(100% + 8px); top: -5px; z-index: 7; display: flex; flex-direction: column; padding: 4px; min-width: 220px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+.tool-flyout[hidden] { display: none; }
+.edit-tools .tool-flyout button {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; justify-content: flex-start; white-space: nowrap; font: inherit;
+}
+.tool-flyout button[aria-pressed=true] { background: none; border-color: transparent; color: var(--text); }
+.tool-flyout button:hover, .tool-flyout button:focus-visible { background: var(--pressed); }
+.tool-flyout .fly-mark { width: 6px; height: 6px; flex: none; }
+.tool-flyout button[aria-pressed=true] .fly-mark { background: currentColor; }
+.tool-flyout .fly-icon { display: grid; place-items: center; width: 20px; }
+.tool-flyout kbd { margin-left: auto; padding-left: 16px; opacity: 0.7; font: inherit; }
 /* toolbar icons (src/icons.ts): one stroke, round ends, current colour */
 .ticon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ticon .dot { fill: currentColor; stroke: none; }
 .ticon .faint { opacity: 0.45; }
 .toolbar button.icon-tool { display: inline-grid; place-items: center; padding: 1px 5px; color: var(--text); }
+.toolbar button[hidden] { display: none; }   /* after .icon-tool, which sets display */
 .toolbar button.icon-tool[aria-pressed=true] { color: var(--accent); }
 .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .toolbar #search .ticon, .toolbar #stop .ticon { margin-right: -2px; }
@@ -1114,3 +1151,24 @@ input[aria-label="Other code font"][hidden] { display: none; }
 .live-hist rect.kept { fill: var(--accent); opacity: 0.9; }
 /* copying a run of cells takes the code and output, not the buttons, times or numbers */
 .cell-actions, .cell-time, .cell-num { user-select: none; -webkit-user-select: none; }
+/* Settings → Start fresh: a destructive button, set apart */
+.settings-section button.settings-danger { align-self: flex-start; margin-top: 6px; padding: 5px 12px; border-color: var(--error); background: none; color: var(--error); }
+.settings-section button.settings-danger:hover { background: var(--error); color: #fff; }
+/* quick toolbar tooltips (fasttips.ts) */
+.fast-tip {
+  position: fixed; z-index: 1000; max-width: 320px; padding: 4px 8px; border-radius: 5px; pointer-events: none;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  font-size: 12px; line-height: 1.35;
+}
+.fast-tip[hidden] { display: none; }
+/* the Properties panel (props.ts) */
+.pp-form { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; align-items: center; }
+.pp-label { color: var(--muted); font-size: 12px; }
+.pp-input { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.pp-input input:not([type=checkbox]):not([type=color]), .pp-input select { flex: 1; min-width: 0; }
+.pp-input input::placeholder { font-style: italic; }
+.pp-input :disabled { opacity: 0.55; }
+.pp-pick { width: 28px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; flex: none; }
+.pp-title { font-weight: 600; margin: 0 0 8px; }
+.pp-empty { color: var(--muted); }
+

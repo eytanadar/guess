@@ -52,6 +52,8 @@ export interface SettingsHost {
              typingHelp: boolean; setTypingHelp(on: boolean): void;
              codeFont: string; setCodeFont(font: string): void;
              codeSize: number; setCodeSize(px: number): void };
+  /** forget everything saved in this browser and reload (asks first) */
+  startFresh(): void;
 }
 let host: SettingsHost | null = null;
 export function setSettingsHost(h: SettingsHost) {
@@ -367,7 +369,26 @@ const consoleSection: Section = {
   },
 };
 
-const SECTIONS: Section[] = [themeSection, labelSection, tetherSection, consoleSection, modelSection];
+// Start fresh: kept here, last, so it is hard to reach by accident
+const resetSection: Section = {
+  group: "Reset",
+  title: "Start fresh",
+  build() {
+    const root = el("section", "settings-section");
+    root.append(el("p", "", "Forget everything GUESS has saved in this browser: the autosaved session (your graph and " +
+      "its changes), the command history, every setting on this page and the panel sizes. Files uploaded this session " +
+      "are removed; files you have downloaded are not touched. The page then reloads with the sample graph. " +
+      "This cannot be undone; save the session first (File → Save session) if you may want it back."));
+    const b = el("button", "settings-danger", "Start fresh…") as HTMLButtonElement;
+    b.type = "button";
+    b.id = "fresh-start";
+    b.addEventListener("click", () => host?.startFresh());
+    root.append(b);
+    return { root, save() {} };
+  },
+};
+
+const SECTIONS: Section[] = [themeSection, labelSection, tetherSection, consoleSection, modelSection, resetSection];
 
 /** Open the settings dialog; resolves when it closes (true if saved). */
 export function openSettings(): Promise<boolean> {

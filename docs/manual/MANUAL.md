@@ -78,7 +78,7 @@ Nothing you load leaves your computer. Files you open are read by the page
 itself, and your work is autosaved in the browser. If you close the tab and
 come back, the graph, the history and the display are where you left them.
 Python variables you defined are not kept, but the commands that made them
-are in the history. *File → Start fresh* forgets all of it (the saved
+are in the history. *Start fresh*, at the end of *Edit → Settings*, forgets all of it (the saved
 session, the history, your settings) and starts again with the sample graph.
 
 The data files used by the GUESS cookbooks are there too: open them by name,
@@ -110,8 +110,11 @@ The window has three parts:
   your graph and keeps the best. Longer menus group their items in submenus (▸): hover over one, or
   use the arrow keys. Some items, such as *File → Open from the web →
   Wikipedia links…*, put a command in the code cell for you to edit and run.
-  Then come the click tools (*Select*, *Lens*, *Path*, *Heat*, *Paint*,
-  *Cluster* and a paint colour), a *Search* box, *Stop*, and a status line.
+  Then come the click tools (*Select*, *Lens*, *Path*, *Heat*,
+  a colour for Path and the Brush), *Edit*, which shows the
+  editing tools in a bar on the left of the canvas (add and delete nodes
+  and edges, Brush, Note, Cluster), a *Search* box,
+  *Stop*, and a status line.
 
 ![The menus collect the commands you'd otherwise type. Every menu item runs a command, and the command shows up in the console, so you can learn the language by using the menus.](img/menus.png){width=70%}
 
@@ -4051,7 +4054,7 @@ note.color = red
 note.move(0, -10)
 ```
 
-The **Note** tool in the toolbar does this with the mouse: click to write a
+The **Note** tool (under **Edit**) does this with the mouse: click to write a
 note (clicked on a node or an edge, it is pinned to it), or drag to draw an
 arrow from the note to what it points at (pinned to the node or edge it ends
 on). With the Select tool, drag a note
@@ -4350,7 +4353,7 @@ The pointer shows what a click or drag would do before you press:
   the background (a drag pans).
 - Holding **Shift** or **Alt/Option** over the background turns it into +
   (a drag draws a box or a lasso).
-- The Path, Heat and Paint tools show + over the background and the
+- The Path, Heat and Brush tools show + over the background and the
   pointing hand over a node they can act on.
 - The Lens and Cluster tools show +.
 
@@ -4409,7 +4412,7 @@ pressed tool is drawn in the accent colour.
 - **Path** (a route through nodes): click two nodes to colour a shortest path between them.
 - **Heat** (rings of nodes): click a node for a heat map of the distance from it: red near
   it, through violet, to blue for the farthest (grey: unreachable).
-- **Paint** (a drop of colour): click nodes to paint them with the colour next to the tools.
+- **Brush** (under **Edit**): click nodes to paint them with the colour next to the tools.
   Shift-click paints the neighbours too.
 - **Lens** (a circle with labels beside it; or press **L**, which switches between Select and Lens): an
   excentric labelling lens. A circle follows the pointer, and
@@ -4443,7 +4446,7 @@ pressed tool is drawn in the accent colour.
   the focus. Only the display changes: x, y, layouts and the selection are
   untouched, and a node dragged under the lens lands where you drop it.
   `fisheyeLens(false)` turns it off.
-- **Cluster** (a hull around nodes): label clusters by hand. It first asks which field to use:
+- **Cluster** (a hull around nodes, under **Edit**): label clusters by hand. It first asks which field to use:
   `cluster`, or `cluster1`, `cluster2`, … when that is taken. The field is
   made if it doesn't exist. If you name one that already has values, it asks
   whether to clear it (`g.nodes.cluster = None`, undoable) or keep the values

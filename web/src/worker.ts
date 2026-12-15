@@ -374,8 +374,8 @@ function handle(msg: ToWorker) {
       py!.runPython("session.hold_nodes(*json.loads(__hold))");
       break;
     case "select":
-      py!.globals.set("__sel", JSON.stringify(msg.nodes));
-      py!.runPython("session.set_selection(json.loads(__sel))");
+      py!.globals.set("__sel", JSON.stringify([msg.nodes, msg.edges ?? []]));
+      py!.runPython("session.set_selection(*json.loads(__sel))");
       break;
     case "query": {
       py!.globals.set("__q", JSON.stringify([msg.what, msg.kind ?? "n", msg.ids ?? null]));

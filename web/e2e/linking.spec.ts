@@ -264,7 +264,8 @@ test("the table filters with Gython and its rows have the element menu", async (
 
 test("the Cluster tool labels one lasso per cluster and shows what's left", async ({ page }) => {
   await boot(page);
-  await page.locator("[data-tool=cluster]").click();
+  await page.locator("#edit-mode").click();
+  await page.locator("button[data-tool=cluster]").click();
   await expect(page.locator(".ask-dialog input")).toHaveValue("cluster");
   await page.locator(".ask-dialog button.primary").click();
   const bar = page.locator(".cluster-bar");
@@ -282,7 +283,7 @@ test("the Cluster tool labels one lasso per cluster and shows what's left", asyn
     }
     await page.mouse.up();
   };
-  await lasso(0.02, 0.5);
+  await lasso(0.08, 0.5);   // right of the Edit bar on the canvas's left edge
   await expect(bar.locator(".cluster-next")).toHaveValue("2");
   await expect(bar.locator(".cluster-counts")).toContainText("1 cluster ·");
   await expect(bar.locator(".cluster-bar input[type=checkbox], input[type=checkbox]").first()).toBeChecked();
@@ -303,8 +304,8 @@ test("the Cluster tool labels one lasso per cluster and shows what's left", asyn
   await page.locator("#graph canvas").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();
-  // again: "cluster" is taken, so it suggests cluster1
-  await page.locator("[data-tool=cluster]").click();
+  // again (Edit is still on): "cluster" is taken, so it suggests cluster1
+  await page.locator("button[data-tool=cluster]").click();
   await expect(page.locator(".ask-dialog input")).toHaveValue("cluster1");
   // choosing the existing field asks whether to clear it
   await page.locator(".ask-dialog input").fill("cluster");
