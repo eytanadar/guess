@@ -16,9 +16,9 @@ npm run prepare-site  # just rebuild app/site from ../web
 ```
 
 The app's version is the bundle's: `web/package.json`'s major.minor and the build
-date, 2.0.20261213 (on Windows, whose version numbers stop at 65535, 2.0.2026.1213). The PDF and EPUB manuals and cookbooks are not
-bundled: their links open the copies committed on GitHub (`docs/manual/build/`,
-`cookbooks/build/`), so push those for the links to be current.
+date, 2.0.20261213 (on Windows, whose version numbers stop at 65535, 2.0.2026.1213). Docs aren't bundled: the front page, manual and cookbooks open in the browser at
+https://www.cond.org/guess/ (`main.cjs` sends `/`, `manuals/` and `landing/` links
+there), so deploy the site for those links to be current. The app is at `guess://app/app/`.
 
 **Signing.** Builds are unsigned unless a signing identity is set up, so macOS
 says the app "can't be opened" (right-click → Open, once) and Windows SmartScreen

@@ -1,0 +1,185 @@
+# Navigable small worlds, told as a scrolling story. Runs after ../ch18-kleinberg/main.gy (the manifest
+# lists both), reusing its grid, build(), hop() and charts, and replaces its panel with a Story. Each
+# step draws the grid's contacts for its own α (seed 1, so the same contacts every time) and passes the
+# same message, from one corner towards the other, hop by hop up to the step's count.
+
+SRC, DST = (0, 2), (14, 13)
+
+
+def contacts_at(al):
+    """Everyone's long-range contact at α = al, drawn as build() draws them for seed 1."""
+    rnd = random.Random(1)
+    return {(i, j): draw_contact(i, j, L_DRAWN, al, rnd) for i in range(L_DRAWN) for j in range(L_DRAWN)}
+
+
+def route(al):
+    """The greedy route from SRC to DST at α = al: (the people it visits, the hops taken by a shortcut)."""
+    c, p, short = contacts_at(al), [SRC], 0
+    while p[-1] != DST:
+        nxt = greedy_next(p[-1], DST, L_DRAWN, c[p[-1]])
+        short += nxt not in lattice(p[-1][0], p[-1][1], L_DRAWN)
+        p.append(nxt)
+    return p, short
+
+
+def setup(al):
+    """Stop everything, draw the contacts for α = al (only if they changed) and put the message at the start."""
+    stopTimers("story")
+    stop_message()
+    if net["alpha"] != al or net["seed"] != 1:
+        net["alpha"], net["seed"] = al, 1
+        aslider.value = al
+        build()
+    reset_message(SRC, DST)
+
+
+def at(al, hops=0, then=None):
+    """A step's onEnter: draw α's contacts, then pass the message one hop at a time, up to `hops` hops."""
+    def enter():
+        setup(al)
+
+        def tick():
+            if len(msg["path"]) - 1 >= hops or not hop():
+                return False
+            return hops - (len(msg["path"]) - 1)
+        if hops:
+            everyPaced(tick, steps=hops, slow=0.8, fast=0.3, ramp=3, name="story")
+        if then:
+            then()
+    return enter
+
+
+def ints(xs):
+    return ", ".join(str(x) for x in xs[:-1]) + f" and {xs[-1]}"
+
+
+def share(al, lo, hi, far=1000):
+    """The share of contacts at distance lo..hi on an endless grid, counting distances up to far."""
+    w = lambda r: 4 * r * r ** -al
+    return sum(w(r) for r in range(lo, hi + 1)) / sum(w(r) for r in range(1, far + 1))
+
+
+def near(al):
+    """How many of the 225 drawn contacts at α = al are one step away, and how many 8 or more."""
+    c = contacts_at(al)
+    return sum(1 for p, q in c.items() if dist(p, q) == 1), sum(1 for p, q in c.items() if dist(p, q) >= 8)
+
+
+N = L_DRAWN * L_DRAWN
+D0 = dist(SRC, DST)
+R2, S2 = route(2.0)
+R0, S0 = route(0.0)
+R3, S3 = route(3.0)
+D2 = [dist(p, DST) for p in R2]
+JUMP = max(range(1, len(D2)), key=lambda k: D2[k - 1] - D2[k])     # the hop that gained most
+N0, F0 = near(0.0)
+N3, F3 = near(3.0)
+N2, F2 = near(2.0)
+BANDS = [(1, 9), (10, 99), (100, 999)]
+TABLE = "\n".join(f"| α = {al:g} | " + " | ".join(f"{100 * share(al, lo, hi):.0f}%" for lo, hi in BANDS) + " |"
+                  for al in (0.0, 2.0, 3.0))
+
+BIG = "n = 10⁸ (10,000 × 10,000)"
+
+
+def best_text():
+    if sweep["i"] < len(ALPHAS):
+        return "*…sending messages…*" if sweep["rows"] else ""
+    rows = sweep["rows"]
+    small = [t for a, t in rows["n = 10⁴ (100 × 100)"] if a <= 2]
+    big = dict(rows[BIG])
+    best = min(rows[BIG], key=lambda p: p[1])
+    return (f"On the smallest grid every α from 0 to 2 delivers in {min(small):.0f} to {max(small):.0f} hops. "
+            f"On the largest, α = 0 takes {big[0.0]:.0f} hops on average and α = 3 takes {big[3.0]:,.0f}, while the "
+            f"fastest, α = {best[0]:g}, takes {best[1]:.0f} and α = 2 takes {big[2.0]:.0f}.")
+
+
+def grows_text():
+    if scale["i"] < len(SCALE_L):
+        return "*…growing the grid…*" if scale["rows"] else ""
+    r = {a: dict(p) for a, p in scale["rows"].items()}
+    top = SCALE_L[-1] ** 2
+    return (f"From 100 people to a hundred million, α = 2 goes from {r[2.0][100]:.0f} hops to {r[2.0][top]:.0f}, "
+            f"α = 0 from {r[0.0][100]:.0f} to {r[0.0][top]:.0f}, and α = 3 from {r[3.0][100]:.0f} to "
+            f"{r[3.0][top]:,.0f}.")
+
+
+story = Story(
+    Step("grid", Markdown(f"""### People on a grid
+In Milgram's experiments letters reached their targets in about six steps, which shows that short chains
+of acquaintances exist. It also shows something less obvious: people found those chains, knowing only
+who their own friends were. Kleinberg built a model to ask when that is possible.
+
+Here {N} people live on a {L_DRAWN} × {L_DRAWN} grid. Each knows the people next to them on the grid, and each has
+one long-range contact further away (the faint arrows). A message starts at the person marked "start"
+and must reach the target, {D0} steps away along the grid. Every holder does the obvious thing: they pass it
+to whichever of their contacts is closest to the target."""), onEnter=at(2.0)),
+    Step("greedy", Markdown(f"""### Passing the message
+Here the contacts were drawn so that a contact at distance r is chosen with probability proportional
+to r^−2, which is α = 2 in Kleinberg's notation. The message arrives in {len(R2) - 1} hops, against the
+{D0} it would take along the grid alone, and {S2} of those hops are made through someone's long-range
+contact.
+
+The chart follows the distance still to go. Most hops gain one step, as on the grid, but now and then the
+holder knows someone far closer to the target, and the distance drops: the best of these, at hop {JUMP},
+takes it from {D2[JUMP - 1]} to {D2[JUMP]}. Nobody planned the route. Each person only chose among their
+own handful of contacts."""), Chart(message_chart), onEnter=at(2.0, len(R2) - 1)),
+    Step("random", Markdown(f"""### Contacts anywhere
+Now set α = 0, so that a long-range contact is equally likely to be anyone on the grid. Most contacts then
+land far away: {F0} of the {N} are 8 or more steps from their owner, and only {N0} are next door. On this
+grid the message gets through in {len(R0) - 1} hops, faster than at α = 2.
+
+That is not the end of the story, because the grid is small. Random contacts are good for covering large
+distances fast, and on a {L_DRAWN} × {L_DRAWN} grid there are no very large distances to cover. The
+trouble comes near the target, where a long jump to a random place is no help at all, and the message has
+to walk."""), Chart(message_chart), onEnter=at(0.0, len(R0) - 1)),
+    Step("near", Markdown(f"""### Contacts close by
+At α = 3 the opposite happens. Contacts are mostly near their owners: {N3} of the {N} are
+just one step away, which is no better than a grid neighbour, and only {F3} are 8 or more steps away. The
+message takes {len(R3) - 1} hops, nearly all of them along the grid.
+
+So contacts that are too far away are hard to steer with, and contacts that are too close don't go
+anywhere. Is there something in between that works for messages of every length?"""),
+         Chart(message_chart), onEnter=at(3.0, len(R3) - 1)),
+    Step("scales", Markdown(f"""### Every scale at once
+There is: α = 2, the dimension of the grid. The table gives the share of contacts at distances
+1 to 9, 10 to 99 and 100 to 999, on a grid large enough to ignore its edges.
+
+| | 1–9 | 10–99 | 100–999 |
+|---|---|---|---|
+{TABLE}
+
+Why α = 2? The number of people at distance r grows like r, and at α = 2 the chance of choosing each of
+them falls like r^−2, so the chance of a contact at distance r falls like 1/r. Added up over a band ten times
+wider than the last, 1/r gives the same total each time, so every band gets about the same share. In other words, wherever the
+message is, the holder has a fair chance of a contact that roughly halves the distance to the target, and
+the delivery time grows only like (log n)² with the number of people n. Kleinberg proved that for any other α
+it grows like a power of n. On the left, the α = 2 grid again, where the
+contacts are {N2} next door and {F2} at 8 or more."""), onEnter=at(2.0)),
+    Step("best", Markdown("""### Which α is fastest?
+To see the difference we need bigger grids. The chart sends 30 messages between random people at each α,
+on grids of ten thousand, a million and a hundred million people. (Contacts are drawn only for the people a
+message visits, so even the largest grid costs little.)"""), Chart(sweep_chart), Markdown(best_text),
+         Markdown("""The dip deepens as the grid grows, and its bottom moves towards 2. Kleinberg's result is
+about very large grids. On any finite one an α a little below 2 does slightly better, because contacts a
+little longer than ideal still help when the grid has an edge."""),
+         onEnter=at(2.0, then=start_sweep)),
+    Step("grows", Markdown("""### As the grid grows
+Here α is held at 0, 2 and 3 and the grid grows from 100 people to a hundred million. Both axes are
+logarithmic, so a power of n is a straight line. The dashed lines are Kleinberg's predictions."""),
+         Chart(scale_chart), Markdown(grows_text),
+         Markdown("""α = 0 and α = 3 climb steadily, as powers of n do, while α = 2 bends over. On small grids α =
+0 is a little faster, as on the grid on the left, but α = 2 overtakes it at around a hundred thousand
+people and keeps pulling away."""), onEnter=at(2.0, then=start_scale)),
+    Step("yours", Markdown("""### Your turn
+The slider sets α and draws new contacts, and *Send a message* passes the message along. Click a person to
+start there, then another for the target. The full explainer,
+[Navigable small worlds](?app=explainers/networks/ch18-kleinberg/manifest.json), also has the histogram of 400
+messages on this grid."""),
+         aslider, Row(run_btn, Button("One hop", onClick=lambda *a: (stop_message(), hop())),
+                      Button("New contacts", onClick=lambda *a: new_contacts())),
+         Chart(message_chart), Markdown(message_text), onEnter=at(2.0)),
+)
+
+setup(2.0)
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Louvain and the resolution limit, as a story",
+  "description": "Scroll through the Louvain algorithm moving nodes and merging communities, then watch modularity join a ring of cliques that plainly belong apart.",
+  "console": "toggle",
+  "script": ["../ch14-louvain-resolution/main.gy", "story.gy"]
+}

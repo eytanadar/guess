@@ -3,13 +3,13 @@
 // app/site is already there (npm start).
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const web = resolve(here, "../web");
 const app = join(here, "app");
-if (process.argv.includes("--if-missing") && existsSync(join(app, "site", "index.html"))) process.exit(0);
+if (process.argv.includes("--if-missing") && existsSync(join(app, "site", "app", "index.html"))) process.exit(0);
 
 const out = join(here, "build");
 rmSync(out, { recursive: true, force: true });
@@ -21,27 +21,8 @@ const version = built.slice("guess-web-".length, -"-offline".length);
 
 rmSync(app, { recursive: true, force: true });
 cpSync(join(out, built), join(app, "site"), { recursive: true });
-// the PDF and EPUB manuals and cookbooks stay on GitHub (they are committed there):
-// drop the local copies and point their links at github.com
-const REPO = "https://github.com/eytanadar/guess/blob/main/";
-const manuals = join(app, "site", "manuals");
-const onGitHub = (rel) => REPO + (rel.startsWith("cookbooks/") ? "cookbooks/build/" + rel.slice(10) : "docs/manual/build/" + rel);
-let dropped = 0, relinked = 0;
-for (const f of readdirSync(manuals, { recursive: true })) {
-  const file = join(manuals, f);
-  if (/\.(pdf|epub)$/i.test(f)) {
-    rmSync(file);
-    dropped++;
-  } else if (/\.html$/i.test(f)) {
-    const dir = posix.dirname(f.split(sep).join("/"));
-    const html = readFileSync(file, "utf8").replace(/href="([^":#?]+\.(?:pdf|epub))"/gi, (_, href) => {
-      relinked++;
-      return `href="${onGitHub(posix.normalize(posix.join(dir, href)))}"`;
-    });
-    writeFileSync(file, html);
-  }
-}
-console.log(`manuals: ${dropped} PDF/EPUB files left on GitHub, ${relinked} links pointed there`);
+// docs (manuals, cookbooks, the front page) aren't bundled: main.cjs opens them on the web site
+for (const d of ["manuals", "landing", "index.html"]) rmSync(join(app, "site", d), { recursive: true, force: true });
 
 // where Pyodide packages that aren't bundled (scipy, pandas…) come from on first use
 const cdn = readFileSync(join(web, "scripts", "bundle.mjs"), "utf8").match(/const PYODIDE = "([^"]+)"/)?.[1];

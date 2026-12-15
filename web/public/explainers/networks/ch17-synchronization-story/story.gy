@@ -1,0 +1,231 @@
+# Synchronization, told as a scrolling story. Runs after ../ch17-synchronization/main.gy (the manifest
+# lists both), reusing its networks, advance(), show() and charts, and replaces its panel with a Story.
+# Each step starts its network from the same scattered phases and plays the oscillators forward to
+# time T_END at the step's coupling; the text quotes that same run, worked out when the story is built.
+
+CHUNK = 10                          # Euler steps per frame
+T_END = 40.0
+FRAMES = int(round(T_END / (CHUNK * DT)))
+TH0 = np.random.default_rng(11).uniform(0, 2 * math.pi, N)
+OM = np.random.default_rng(7).normal(0.0, SIGMA, N)       # the frequencies build() gives every network
+LABEL = {v: k for k, v in NETS.items()}
+
+AS = {}
+for net in ("ring", "smallworld", "powerlaw", "random"):   # each drawn network once, for its matrix
+    build(net)
+    AS[net] = osc["A"]
+
+
+def run(net, K):
+    """The run a step plays: (time, r) after each frame, the final phases, and each oscillator's
+    average turning rate over the last ten time units."""
+    th, rs, turned = TH0, [(0.0, order_param(TH0))], np.zeros(N)
+    for f in range(1, FRAMES + 1):
+        nxt = advance(th, OM, AS[net], K, CHUNK)
+        if f * CHUNK * DT > T_END - 10:
+            turned += np.angle(np.exp(1j * (nxt - th)))   # a frame turns well under half a circle
+        th = nxt
+        rs.append((round(f * CHUNK * DT, 3), order_param(th)))
+    return dict(rs=rs, th=th, rate=turned / 10, r=sum(r for t, r in rs if t > T_END - 10) / 20)
+
+
+def at(net, K, frames=FRAMES):
+    """A step's onEnter: this network, coupling K, the starting phases, then play the run."""
+    def enter():
+        stopTimers("story")
+        stop_run()
+        if osc["net"] != net:
+            build(net)
+        k_sl.value = K
+        osc["theta"], osc["t"], osc["rs"] = TH0.copy(), 0.0, [(0.0, order_param(TH0))]
+        show()
+        f = [0]
+
+        def tick():
+            if f[0] >= frames:
+                return False
+            osc["theta"] = advance(osc["theta"], osc["omega"], osc["A"], K, CHUNK)
+            f[0] += 1
+            osc["t"] = round(f[0] * CHUNK * DT, 3)
+            osc["rs"].append((osc["t"], order_param(osc["theta"])))
+            show()
+            return frames - f[0]
+        if frames:
+            everyPaced(tick, slow=0.5, fast=0.1, ramp=3, name="story")
+    return enter
+
+
+# ---- each step's numbers, for its own run ----------------------------------------------------------
+def deg(net):
+    return degrees(AS[net])
+
+
+def local(th, net):
+    """How alike neighbours' phases are: the mean of cos(θ_j − θ_i) over the links (1 = identical)."""
+    i, j = np.nonzero(np.triu(AS[net]))
+    return float(np.cos(th[j] - th[i]).mean())
+
+
+def lam(net):
+    v = np.linalg.eigvalsh(np.diag(deg(net)) - AS[net])
+    return float(v[1]), float(v[-1])
+
+
+R0 = order_param(TH0)
+KR = k_crit(AS["random"])
+KP = k_crit(AS["powerlaw"])
+KG = k_crit(AS["ring"])
+ALONE = run("random", 0.0)
+PULL = run("random", 0.25)
+WEAK = run("random", 0.08)
+CLUSTER = run("random", 0.16)
+HUBS = run("powerlaw", 0.1)
+HUBS_R = run("random", 0.1)
+RING = run("ring", 0.3)
+TOP = run("random", 0.4)
+SMALL = run("smallworld", 0.3)
+LAP_RING, LAP_SW = lam("ring"), lam("smallworld")
+LAG = 2 * math.pi / (OM.max() - OM.min())          # how long the fastest takes to lap the slowest
+
+rate = CLUSTER["rate"]
+med = float(np.median(rate))
+LOCKED = np.abs(rate - med) < 0.05                  # turning at the common rate
+N_LOCKED = int(LOCKED.sum())
+W_IN, W_OUT = float(np.abs(OM[LOCKED]).mean()), float(np.abs(OM[~LOCKED]).mean())
+
+kp = deg("powerlaw")
+HUB_IDX = np.argsort(-kp)[:15]
+REST_IDX = np.argsort(-kp)[15:]
+R_HUBS, R_REST = order_param(HUBS["th"][HUB_IDX]), order_param(HUBS["th"][REST_IDX])
+
+osc["sweep"] = {}                                   # the explainer's coupling sweep, run once now for the text
+osc["sweepA"] = {net: sweep_adjacency(net) for net in SWEEP_NETS}
+osc["sweepq"] = [(net, K) for K in SWEEP_K for net in SWEEP_NETS]
+while sweep_step():
+    pass
+SW = {net: sorted(osc["sweep"][net]) for net in SWEEP_NETS}
+
+
+def first_half(net):
+    return next((K for K, r in SW[net] if r > 0.5), None)
+
+
+def r_of(net, K):
+    return dict(SW[net])[K]
+
+
+story = Story(
+    Step("clocks", Markdown(f"""### A network of clocks
+Put a clock on every node of a network: here {N} nodes and {len(g.edges)} links, joined at random. The
+clocks are not very good ones. Each turns at its own natural rate, some a little fast and some a little
+slow, the rates being drawn from a normal distribution with spread {SIGMA}. Pendulum clocks on a shared
+wall behave like this, and so do fireflies flashing, cells in the heart's pacemaker, and generators on
+a power grid. In the jargon each clock is an **oscillator**, and where it is in its cycle is its
+**phase**.
+
+Colour shows phase, going round a colour wheel as the clock goes round its cycle. The chart puts every
+oscillator on a circle at its phase. They start scattered all the way round. How much they agree is
+measured by the **order parameter** r, the length of the average of the dots: 0 when they point every
+which way and 1 when they all point the same way. Here r = {R0:.2f}."""), Chart(wheel_chart),
+         onEnter=at("random", 0.0, frames=0)),
+    Step("alone", Markdown(f"""### Each at its own pace
+Set the clocks going with no connection between them. Each turns at its own rate, so the colours keep
+changing and never agree. The fastest clock laps the slowest every {LAG:.1f} time units.
+
+The chart follows r over time. It wanders but stays low, averaging {ALONE["r"]:.2f} over the last ten time
+units. That is about what chance alone gives: for {N} phases thrown at random r is typically about
+1/√{N} ≈ {1 / math.sqrt(N):.2f}, never quite zero."""), Chart(r_chart), onEnter=at("random", 0.0)),
+    Step("pull", Markdown(f"""### Neighbours pull together
+Now let neighbours in the network nudge each other. If my neighbour is a little ahead of me I speed up a
+little, and if behind I slow down, by an amount proportional to the sine of the difference between our
+phases. This is the Kuramoto model on a network:
+dθ_i/dt = ω_i + K Σ_j A_ij sin(θ_j − θ_i), where ω_i is node i's natural rate and the coupling K says
+how hard neighbours pull.
+
+At K = 0.25 one colour spreads over the network and the dots on the circle bunch together. Over the last
+ten time units r averages {PULL["r"]:.2f}. The orange links, flowing, are the ones joining neighbours that
+are furthest out of step, which pull hardest."""),
+         Chart(wheel_chart), onEnter=at("random", 0.25)),
+    Step("weak", Markdown(f"""### Too weak to matter
+Turn the coupling down to K = 0.08 and nothing much happens. The pull is there, but it is not enough to
+hold together clocks whose rates differ, and r averages {WEAK["r"]:.2f}, no better than with no coupling
+at all.
+
+There is a threshold. For a network whose degrees are uncorrelated, the coupling needed is roughly
+K_c = 2⟨k⟩ / (π g(0) ⟨k²⟩), where ⟨k⟩ and ⟨k²⟩ are the mean and mean square degree and g(0) is the height
+of the distribution of natural rates at its middle. The formula treats the network as well mixed, so it is
+an estimate, not a law. For this network it gives K_c = {KR:.3f}, and 0.08 is below it."""),
+         Chart(r_chart), onEnter=at("random", 0.08)),
+    Step("cluster", Markdown(f"""### Partly in step
+Just above the threshold, at K = 0.16, the network splits in two. A cluster of {N_LOCKED} oscillators turns
+at a common rate, and the other {N - N_LOCKED} carry on at their own, drifting past the cluster again and
+again. Over the last ten time units r averages {CLUSTER["r"]:.2f}.
+
+Who are the stragglers? Mostly the clocks that were furthest from the crowd to begin with. Their natural
+rates differ from the middle by {W_OUT:.2f} on average, against {W_IN:.2f} for the clocks in the cluster. A
+clock that runs very fast or very slow needs a stronger pull to be brought into line, and as K rises more
+of them are."""), Chart(wheel_chart), onEnter=at("random", 0.16)),
+    Step("hubs", Markdown(f"""### Hubs help
+The threshold formula has ⟨k²⟩ underneath, so a network with hubs, whose degrees vary widely, should fall
+into step more easily. Here is one with a few more links, {int(AS["powerlaw"].sum() / 2)} against
+{int(AS["random"].sum() / 2)}, but with degrees drawn from a power law. Its best-connected node has
+{int(kp.max())} links, and ⟨k²⟩ = {(kp * kp).mean():.1f} against {(deg("random") ** 2).mean():.1f} for the
+random network, so K_c = {KP:.3f}, against {KR:.3f}.
+
+At K = 0.1, between the two thresholds, this network's r averages {HUBS["r"]:.2f}, against
+{HUBS_R["r"]:.2f} for the random one. The hubs do it. A hub feels the pull of many neighbours at once, so
+it is locked into step quickly, and then it pulls all its neighbours with it. At the end of the run the
+15 largest hubs have r = {R_HUBS:.2f} among themselves, and the other {N - 15} nodes {R_REST:.2f}."""),
+         Chart(wheel_chart), onEnter=at("powerlaw", 0.1)),
+    Step("ring", Markdown(f"""### A ring never gets there
+Now take a ring, each node linked to its three nearest neighbours on either side. Every node has degree 6,
+so the formula gives K_c = {KG:.3f}, about the same as for the random network. Yet at K = 0.3, more than
+twice that, r averages only {RING["r"]:.2f}.
+
+The colours show why. Neighbours do agree: the mean of cos(θ_j − θ_i) over the links is
+{local(RING["th"], "ring"):.2f}, where 1 would mean identical phases. But the colour changes gradually as one
+goes round the ring, like a rainbow, so nodes on opposite sides are out of step. Each node only hears from
+its neighbours, and on this ring the far side is {N // 6} steps away. The formula assumes a well-mixed
+network, and a ring is about as far from that as a network can be."""), Chart(r_chart),
+         onEnter=at("ring", 0.3)),
+    Step("sweep", Markdown(f"""### The coupling sweep
+The chart runs the oscillators to a steady state at each of {len(SWEEP_K)} couplings, for three new
+networks built the same way as these, and plots r; the dashed lines are each network's K_c. The table gives
+the first coupling at which r passes 0.5.
+
+| network | K_c (formula) | r > 0.5 from |
+|---|---|---|
+| hubs | {k_crit(osc["sweepA"]["powerlaw"]):.3f} | K = {first_half("powerlaw")} |
+| random | {k_crit(osc["sweepA"]["random"]):.3f} | K = {first_half("random")} |
+| ring | {k_crit(osc["sweepA"]["ring"]):.3f} | never, up to K = {max(SWEEP_K)} |
+
+The network with hubs locks first and the random one follows. Both pass 0.5 somewhat above their
+thresholds, because r grows gradually once K passes K_c rather than jumping straight to 1.
+The ring stays low throughout, at r = {r_of("ring", max(SWEEP_K)):.2f} even at K = {max(SWEEP_K)}. On the left
+is the random network at K = 0.4, where r averages {TOP["r"]:.2f}."""), Chart(sweep_chart),
+         onEnter=at("random", 0.4)),
+    Step("shortcuts", Markdown(f"""### Shortcuts
+Rewire a tenth of the ring's links at random, to make a small-world network. Every node still has degree 6
+on average, and the formula hardly changes, but at the same K = 0.3 r now averages {SMALL["r"]:.2f}, against
+{RING["r"]:.2f} for the ring.
+
+For identical clocks there is a sharper way to see this. Whether perfect synchrony is stable depends on the
+eigenvalues of the graph Laplacian: for many kinds of oscillator it is stable only when all of them, times
+the coupling, fall inside a window, so the smaller the ratio of the largest eigenvalue to the smallest
+non-zero one, λ₂, the easier the network is to synchronize. For the ring λ₂ = {LAP_RING[0]:.3f} and the
+ratio is {LAP_RING[1] / LAP_RING[0]:.0f}. The shortcuts raise λ₂ to {LAP_SW[0]:.3f} and cut the ratio to
+{LAP_SW[1] / LAP_SW[0]:.0f}. In other words, a few long-range links do more for synchrony than many short ones."""),
+         Chart(wheel_chart), onEnter=at("smallworld", 0.3)),
+    Step("yours", Markdown("""### Your turn
+Pick a network, set the coupling, and run the oscillators; "Scramble the phases" starts them again from
+new random phases. The full explainer,
+[Synchronization](?app=explainers/networks/ch17-synchronization/manifest.json), also runs the coupling
+sweep and lists the Laplacian eigenvalues of all four networks."""),
+         Dropdown(list(NETS), value=LABEL["random"], label="Network", onChange=pick_net), k_sl,
+         Row(go_btn, Button("Jump ahead", onClick=lambda: jump_ahead()),
+             Button("Scramble the phases", onClick=lambda: scramble())),
+         Chart(wheel_chart), Chart(r_chart), Markdown(run_text), onEnter=at("random", 0.25, frames=0)),
+)
+
+at("random", 0.0, frames=0)()
+ui.layout(right=story, sizes={"right": 440})

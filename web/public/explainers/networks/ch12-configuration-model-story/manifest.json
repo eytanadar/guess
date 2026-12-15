@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The configuration model, as a story",
+  "description": "Scroll through a network built by pairing stubs at random: the self-loops and repeated edges it makes, why it keeps them, how likely any two nodes are to be joined, and what happens as networks grow.",
+  "console": "toggle",
+  "script": ["../ch12-configuration-model/main.gy", "story.gy"]
+}

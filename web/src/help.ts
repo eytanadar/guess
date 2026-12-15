@@ -347,7 +347,13 @@ export class HelpPanel {
   private renderCookbook(target = "") {
     const books = this.recipes.books;
     if (!books.length) {
-      this.body.append(el("p", "help-intro", "The cookbooks aren't built here (cookbooks/tools/build.py)."));
+      const p = el("p", "help-intro", "The cookbooks aren't included in this copy of GUESS. Read them at ");
+      const a = el("a", "", "cond.org/guess") as HTMLAnchorElement;
+      a.href = "https://www.cond.org/guess/manuals/cookbooks/";
+      a.target = "_blank";
+      a.rel = "noopener";
+      p.append(a, ".");
+      this.body.append(p);
       return;
     }
     const [want, anchor] = target.split("#");

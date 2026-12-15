@@ -15,6 +15,7 @@
 :root {
   color-scheme: light;
   --surface: #ffffff;
+  --button: #ffffff; --button-hover: #f1f0ec;   /* panel buttons: raised off the panel */
   --console-bg: #fbfbfa;
   --hover-border: #b5b3ac;
   --pressed: #fff0f5;
@@ -44,7 +45,7 @@
     color-scheme: dark;
     --bg: #18181a; --panel: #212124; --border: #38383d; --text: #e6e5e1; --muted: #9a9993;
     --accent: #ff4f8b; --error: #ff6b6b;
-    --surface: #26262a; --console-bg: #1c1c1f; --hover-border: #5b5b62; --pressed: #3a2230;
+    --surface: #26262a; --console-bg: #1c1c1f; --hover-border: #5b5b62; --pressed: #3a2230; --button: #34343a; --button-hover: #3e3e45;
     --cell-sep: #2c2c30; --running-bg: #2b2716; --in-border: #4d6bb3; --gutter: #8aa2dc;
     --hint: #6f6e69; --doc: #c4c3bd; --echo: #d6d5cf; --link-node: #7aa7ff; --link-edge: #b794ff;
     --legend-bg: rgba(30, 30, 33, 0.92); --selection: #2f4366;
@@ -56,7 +57,7 @@
   color-scheme: dark;
   --bg: #18181a; --panel: #212124; --border: #38383d; --text: #e6e5e1; --muted: #9a9993;
   --accent: #ff4f8b; --error: #ff6b6b;
-  --surface: #26262a; --console-bg: #1c1c1f; --hover-border: #5b5b62; --pressed: #3a2230;
+  --surface: #26262a; --console-bg: #1c1c1f; --hover-border: #5b5b62; --pressed: #3a2230; --button: #34343a; --button-hover: #3e3e45;
   --cell-sep: #2c2c30; --running-bg: #2b2716; --in-border: #4d6bb3; --gutter: #8aa2dc;
   --hint: #6f6e69; --doc: #c4c3bd; --echo: #d6d5cf; --link-node: #7aa7ff; --link-edge: #b794ff;
   --legend-bg: rgba(30, 30, 33, 0.92); --selection: #2f4366;
@@ -418,8 +419,9 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .panel.folded > .panel-body { display: none; }
 .panel-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; font-size: 13px; }
 .panel-body.vertical { flex-direction: column; align-items: stretch; }
-.panel-body button { font: inherit; padding: 3px 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); cursor: pointer; }
-.panel-body button:hover:not([disabled]) { border-color: var(--hover-border); }
+.panel-body button { font: inherit; font-weight: 500; padding: 4px 12px; border: 1px solid var(--hover-border); border-radius: 5px; background: var(--button); color: var(--text); cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
+.panel-body button:hover:not([disabled]) { background: var(--button-hover); border-color: var(--muted); }
+.panel-body button:active:not([disabled]) { box-shadow: none; transform: translateY(1px); }
 .w-slider { display: flex; align-items: center; gap: 6px; }
 .w-slider input { width: 180px; }
 .w-slider output { font-family: var(--mono); font-size: 12px; min-width: 3ch; }

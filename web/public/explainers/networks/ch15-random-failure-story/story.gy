@@ -1,0 +1,204 @@
+# Random failure, told as a scrolling story. Runs after ../ch15-random-failure/main.gy (the manifest
+# lists both), reusing its two networks, show(phi), pieces(), the theory and the charts, and replaces
+# its tabs with a Story. Each Step's onEnter picks the step's network and glides φ, the share of nodes
+# kept, to the step's value: nodes fade (the last to go flashes red) or come back as it moves.
+
+POIS, POW = MODELS
+PHIS = [k / 100 for k in range(101)]
+
+
+def sizes_now():
+    """Piece sizes (largest first) at every φ in PHIS, for the network built now."""
+    return {phi: [len(c) for c in pieces(present(phi))] for phi in PHIS}
+
+
+def moments(pk):
+    ks = np.arange(len(pk))
+    return float((ks * pk).sum()), float((ks * ks * pk).sum())
+
+
+def snapshot():
+    """What the text quotes about the network built now: piece sizes, degrees and threshold."""
+    deg = [len(x) for x in st["nbrs"]]
+    return {"sizes": sizes_now(), "pk": st["pk"], "pc": threshold(st["pk"]), "m": moments(st["pk"]),
+            "kmax": max(deg), "kmin": min(deg), "alone": sum(1 for k in deg if k == 0), "links": len(st["edges"])}
+
+
+build(POW)
+NET = {POW: snapshot()}
+build(POIS)                      # the story opens on the Poisson network, as the explainer does
+NET[POIS] = snapshot()
+
+
+def fill_trace():
+    """The chart's dots for every φ, so the curve doesn't depend on where the reader has scrolled."""
+    for phi, s in NET[st["model"]]["sizes"].items():
+        st["trace"][round(phi, 4)] = s[0] / N if s and s[0] > 1 else 0.0
+
+
+fill_trace()
+
+
+def glide(model, phi):
+    """Move φ to `phi` a little at a time; on the way down the node that has just failed flashes red."""
+    stopTimers("story")
+    stop_all()
+    if st["model"] != model:
+        build(model)
+        fill_trace()
+    start = st["phi"]
+    n = max(1, min(25, int(round(abs(phi - start) / 0.02))))
+    k = [0]
+
+    def step():
+        k[0] += 1
+        was, now = st["phi"], round(start + (phi - start) * k[0] / n, 3)
+        gone = [i for i, u in enumerate(st["u"]) if now <= u < was]
+        st["failing"] = max(gone, key=lambda i: st["u"][i]) if gone and k[0] < n else None
+        phislider.value = round(now, 2)
+        show(now)
+        return False if k[0] >= n else n - k[0]
+    everyPaced(step, steps=n, slow=0.3, fast=0.06, ramp=2, name="story")
+
+
+def at(model, phi, tab="Fail nodes"):
+    def enter():
+        mode.tab = tab
+        network.value = model
+        glide(model, phi)
+    return enter
+
+
+# ---- each step's numbers, for its own network and φ ------------------------------------------------
+def kept(phi):
+    return sum(present(phi))
+
+
+def big(phi, model=POIS):
+    s = NET[model]["sizes"][phi]
+    return s[0] if s else 0
+
+
+def second(phi, model=POIS):
+    s = NET[model]["sizes"][phi]
+    return s[1] if len(s) > 1 else 0
+
+
+def count(phi, model=POIS):
+    return len(NET[model]["sizes"][phi])
+
+
+def theory_n(phi, model=POIS):
+    return N * theory_S(NET[model]["pk"], phi)
+
+
+def pc(x, of):
+    return f"{100 * x / of:.0f}%"
+
+
+P = NET[POIS]
+K1, K2 = P["m"]
+Q1, Q2 = NET[POW]["m"]
+PC, PCW = P["pc"], NET[POW]["pc"]
+TAILS = {name: threshold(pk) for name, pk in real_degrees().items()}
+NET_PC, GRID_PC, BLOG_PC = (TAILS[k] for k in ("Internet (ASes 2006)", "US power grid", "Political blogs"))
+
+
+def cut_pc(kmax):
+    ks = np.arange(2, kmax + 1, dtype=float)
+    pk = ks ** -2.5
+    pk /= pk.sum()
+    m1, m2 = float((ks * pk).sum()), float((ks * ks * pk).sum())
+    return m1 / (m2 - m1)
+
+
+network = Dropdown(MODELS, label="Network", onChange=pick_model)
+
+story = Story(
+    Step("intact", Markdown(f"""### Every node working
+Here are {N} nodes joined by {P["links"]} links, wired at random by the configuration model. Each node's
+degree, its number of links, was drawn from a Poisson distribution with mean 4, so most nodes have between two
+and five links and none has more than {P["kmax"]}. Node size shows degree.
+
+Now let nodes fail at random, as routers in a network or people in a vaccinated population drop out. Give
+every node its own random number between 0 and 1, and keep the node only while its number is below some
+value φ, the occupation probability. At φ = 1 every node is kept. The orange nodes are the giant component,
+the one large connected piece: it has {big(1.0)} of the {N} nodes. The other {N - big(1.0)} are nodes that
+happened to get no links at all."""), onEnter=at(POIS, 1.0)),
+    Step("fewer", Markdown(f"""### A fifth gone
+At φ = 0.8 each node survives with probability 0.8, and here {kept(0.8)} of them do. The ones that failed
+fade but stay in place, so you can see where they were.
+
+The giant still has {big(0.8)} nodes, or {pc(big(0.8), kept(0.8))} of the ones that are left. Losing a node
+rarely disconnects anything, because its neighbours can usually still reach one another by some other
+route. The giant has lost {big(1.0) - big(0.8)} nodes, little more than the {N - kept(0.8)} that failed."""),
+         onEnter=at(POIS, 0.8)),
+    Step("half", Markdown(f"""### Half gone
+At φ = 0.5 there are {kept(0.5)} nodes left, and the giant has {big(0.5)} of them, {pc(big(0.5), kept(0.5))}.
+Now the giant is shrinking faster than the network. Every failure takes some routes with it, and with
+fewer routes left a node is more likely to be the only link between two parts of the giant, so that losing
+it cuts a piece off. The pale blue nodes are those pieces: there are {count(0.5) - 1} of them now,
+against {count(0.8) - 1} at φ = 0.8."""), onEnter=at(POIS, 0.5)),
+    Step("gone", Markdown(f"""### No giant
+At φ = 0.25 the {kept(0.25)} surviving nodes are in {count(0.25)} separate pieces, and the largest has
+just {big(0.25)} nodes. There is no giant component any more, only small clusters.
+
+There is a simple argument for where this happens. Follow a link to a node. Apart from the link you
+arrived by, that node has on average (⟨k²⟩ − ⟨k⟩) / ⟨k⟩ other links, where ⟨k⟩ and ⟨k²⟩ are the mean degree
+and the mean square degree. Each one leads to a node that is present with probability φ. If φ times that
+number is more than 1, a walk out through present nodes tends to keep going and there is a giant; if it
+is less than 1, it peters out. So the giant vanishes at the percolation threshold
+φ_c = ⟨k⟩ / (⟨k²⟩ − ⟨k⟩). For this network ⟨k⟩ = {K1:.2f} and ⟨k²⟩ = {K2:.2f}, which gives
+φ_c = {PC:.3f}, just above where we are now."""), onEnter=at(POIS, 0.25)),
+    Step("return", Markdown(f"""### Coming back
+Now run it the other way and let nodes come back, from φ = 0.25 up to 0.4. Just above the threshold the
+small clusters start to join up. At φ = 0.3 the largest piece has {big(0.3)} nodes and the second
+has {second(0.3)}. At φ = 0.4 the largest has {big(0.4)}, while the second has only {second(0.4)}: as the giant
+grows it swallows the other big pieces, so that there is only ever one large piece at a time.
+
+Between φ = 0.3 and 0.4 another {kept(0.4) - kept(0.3)} nodes come back, and the giant
+gains {big(0.4) - big(0.3)}. Each returning node can link up several clusters at once, which is why the giant
+grows so much faster than the number of nodes near the threshold."""), onEnter=at(POIS, 0.4)),
+    Step("theory", Markdown(f"""### The whole curve
+For the configuration model the giant's size can be worked out exactly. Let u be the probability that a
+link leads to a node that is not connected to the giant. Then u = 1 − φ + φ g₁(u): either the node at the
+end has failed, or it is present but none of its other links leads to the giant. The share of the network in the
+giant is S = φ (1 − g₀(u)), where g₀ and g₁ are the generating functions of the degree distribution and the
+excess degree distribution.
+
+The dashed line solves these equations for this network's degrees, and the dots are the network itself at
+every φ. At φ = 0.6, where the network is now, the giant has {big(0.6)} nodes and the theory
+says {theory_n(0.6):.0f}. The two agree well for large φ. Near the threshold, a network of {N} nodes is too
+small to show the sharp corner of the theory: just below φ_c it still has a largest piece of
+{big(0.25)}, where the theory says zero."""), Chart(fail_chart), onEnter=at(POIS, 0.6)),
+    Step("hubs", Markdown(f"""### A network with hubs
+Here is a second network with the same number of nodes and about the same mean degree, {Q1:.2f} against
+{K1:.2f}, but with degrees drawn from a power law, p_k ∝ k^(−2.5) for k ≥ {NET[POW]["kmin"]}. Most nodes
+have two or three links and a few hubs have many, the largest {NET[POW]["kmax"]}. The nodes get the same
+random numbers as before, and φ is again 0.25.
+
+This time the largest piece has {big(0.25, POW)} nodes, against {big(0.25)} for the Poisson network. The
+hubs raise the mean square degree to ⟨k²⟩ = {Q2:.1f}, against {K2:.1f}, so the threshold falls to
+φ_c = {PCW:.3f}. A random failure seldom hits a hub, because there are so few of them, and while the hubs
+survive they hold the network together."""), onEnter=at(POW, 0.25)),
+    Step("tails", Markdown(f"""### Heavy tails
+The threshold is small when ⟨k²⟩ is big, which is what a heavy-tailed degree distribution does. The chart
+solves the same equations with the degrees of three real networks. The US power grid, with no hubs, needs
+φ above {GRID_PC:.2f} to keep a giant. A network of political blogs needs only {BLOG_PC:.3f}, and the
+Internet, with a few enormous hubs, {NET_PC:.4f}: it keeps a giant component until all but a fraction of a
+per cent of its nodes have failed.
+
+For a pure power law with exponent below 3, ⟨k²⟩ grows without limit as the largest degree grows, so
+φ_c goes to zero. With exponent 2.5 and the largest degree 100, φ_c is {cut_pc(100):.3f}; with the
+largest degree 100,000 it is {cut_pc(100000):.4f}. A big enough network of this kind survives almost any
+amount of random failure. (It is a different matter when the failures are not random, and the hubs go
+first.)"""), Chart(tails_chart), onEnter=at(POW, 0.15, tab="Heavy tails")),
+    Step("yours", Markdown("""### Your turn
+Pick a network, drag φ, or fail the nodes one at a time from wherever φ is. The full explainer,
+[Random failure](?app=explainers/networks/ch15-random-failure/manifest.json), also simulates networks of
+4,000 nodes to check the theory, and [Removing the hubs](?app=explainers/networks/ch15-targeted-attack/manifest.json)
+shows what happens when the failures are not random."""),
+         network, phislider, fail_btn, Markdown(fail_text), Chart(fail_chart), onEnter=at(POIS, 1.0)),
+)
+
+ui.layout(right=story, sizes={"right": 440})

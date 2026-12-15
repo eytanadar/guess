@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Random failure, as a story",
+  "description": "Scroll while nodes fail at random: the giant component shrinks, vanishes at a threshold that theory predicts, comes back as nodes return, and holds out longer when the network has hubs.",
+  "console": "toggle",
+  "script": ["../ch15-random-failure/main.gy", "story.gy"]
+}

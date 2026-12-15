@@ -1,0 +1,233 @@
+# Louvain and the resolution limit, told as a scrolling story. Runs after
+# ../ch14-louvain-resolution/main.gy (the manifest lists both), reusing its planted network, lv_step(),
+# show_collapsed(), the ring of cliques and the charts, and replaces its tabs with a Story. The Louvain
+# steps replay the explainer's own seeded run to a given number of steps; the ring steps grow or shrink
+# the ring one clique at a time.
+
+N = len(ORDER)
+M = G0.number_of_edges()
+SIZES = [sum(1 for v in ORDER if G0.nodes[v]["group"] == b) for b in range(4)]
+K = 5                                       # nodes per clique in every ring step
+LIMIT = K * (K - 1) + 2
+
+# ---- the Louvain run, once, so each step can quote its own numbers ---------------------------------
+def snap():
+    gs = groups_now()
+    return {"visits": lv["visits"], "level": lv["level"], "passno": lv["passno"], "comms": len(gs),
+            "big": sum(1 for m in gs.values() if len(m) > 1), "moves": lv["moves"], "q": current_q(), "hn": lv["H"].number_of_nodes(),
+            "sizes": sorted((len(m) for m in gs.values()), reverse=True)}
+
+
+lv_reset()
+SNAP = [snap()]
+while lv_step():
+    SNAP.append(snap())
+SNAP.append(snap())                         # the call that found nothing left to do
+FINAL = groups_now()
+DONE = len(SNAP) - 1
+PASS1 = next(i for i, s in enumerate(SNAP) if s["visits"] == N)              # every node considered once
+MERGE = next(i for i, s in enumerate(SNAP) if s["level"] == 1)                 # phase 2: the first merge
+LEVEL0 = MERGE - 1
+PASSES0 = SNAP[LEVEL0]["passno"]
+MOVES0 = SNAP[LEVEL0]["moves"]
+LEVEL1 = next(i for i, s in enumerate(SNAP) if s["level"] == 2) - 1
+SUPER = SNAP[MERGE]["sizes"]
+
+
+def stray():
+    """The node Louvain puts outside its planted group: (name, its group, the group it joins, its degree)."""
+    for mem in FINAL.values():
+        grp = [G0.nodes[v]["group"] for v in mem]
+        for v in mem:
+            if len(mem) > 1 and grp.count(G0.nodes[v]["group"]) == 1:
+                return v, G0.nodes[v]["group"], max(set(grp), key=grp.count), G0.degree(v)
+
+
+STRAY, FROM, TO, STRAY_K = stray()
+lv_reset()
+lv_stop()
+cur = {"calls": 0}
+
+
+def louvain_at(t, then=None):
+    """Replay Louvain to its t-th step: forward a few steps per tick (the node moved is ringed), back at once."""
+    stopTimers("story")
+    stopTimers("ring")
+    lv_stop()
+    mode.tab = "Louvain"
+    moved = graphNames()[0] != "louvain"
+    back_to_nodes()
+    if moved:
+        center(g.nodes)
+    if t < cur["calls"]:
+        lv_reset()
+        for _ in range(t):
+            lv_step()
+        cur["calls"] = t
+        lv_stop()
+        repaint()
+    if cur["calls"] == t:
+        if then:
+            then()
+        return
+    chunk = max(1, -(-(t - cur["calls"]) // 12))      # at most about 12 moves
+
+    def step():
+        for _ in range(min(chunk, t - cur["calls"])):
+            lv_step()
+            cur["calls"] += 1
+        if cur["calls"] >= t:
+            lv_stop()
+            if then:
+                then()
+            return False
+        return t - cur["calls"]
+    everyPaced(step, slow=0.35, fast=0.06, ramp=2, name="story")
+
+
+# ---- the ring of cliques ------------------------------------------------------------------------------
+def ring_stats(nc, res):
+    """(communities Louvain finds, how many span several cliques, most cliques in one, Q apart, Q paired)."""
+    G = ring_graph(nc, K)
+    found = nx.community.louvain_communities(G, resolution=res, seed=1)
+    span = [len({G.nodes[v]["clique"] for v in s}) for s in found]
+    return (len(found), sum(1 for x in span if x > 1), max(span),
+            nx.community.modularity(G, ring_parts(G, nc, K, False), resolution=res),
+            nx.community.modularity(G, ring_parts(G, nc, K, True), resolution=res))
+
+
+BIG, SMALL, RAISED = ring_stats(24, 1), ring_stats(16, 1), ring_stats(24, 1.5)
+ksl.value, rsl.value = K, 1
+ring["rows"] = []
+while ring_sim_step():
+    pass
+ROWS = ring["rows"]
+ring["rows"] = []
+ABOVE = [r for n, r in ROWS if n > LIMIT]
+
+
+def ring_at(nc, res, then=None):
+    """Show a ring of nc cliques at this resolution, adding or removing a clique (or 0.05 of resolution) a tick."""
+    stopTimers("story")
+    stopTimers("ring")
+    lv_stop()
+    mode.tab = "Resolution limit"
+    ksl.value = K
+    if ring["G"] is None or graphNames()[0] != "ring":
+        ring_build()
+
+    def step():
+        if int(ncl.value) != nc:
+            ncl.value = int(ncl.value) + (1 if nc > ncl.value else -1)
+        elif abs(rsl.value - res) > 1e-9:
+            rsl.value = round(rsl.value + (0.05 if res > rsl.value else -0.05), 2)
+        else:
+            if then:
+                then()
+            return False
+        ring_build()
+        return abs(nc - int(ncl.value)) + round(abs(res - rsl.value) / 0.05) + 1
+    everyPaced(step, slow=0.4, fast=0.1, ramp=2, name="story")
+
+
+def pc(x):
+    return f"{100 * x:.0f}%"
+
+
+story = Story(
+    Step("start", Markdown(f"""### Everyone on their own
+Here are {N} people and {M} friendships between them. The network was made with four groups planted in
+it, of {", ".join(str(s) for s in SIZES[:3])} and {SIZES[3]} people: two people in the same group are
+friends with probability 0.35, and two in different groups with probability 0.025. The question is
+whether an algorithm can find the groups again from the links alone.
+
+The Louvain algorithm, published by Blondel and colleagues in 2008 (they worked at the University of
+Louvain), looks for the division with the highest modularity Q: the fraction of links that fall inside
+communities, minus the fraction one would expect if the links were placed at random. It starts with every
+node in a community of its own, drawn grey, where Q = {SNAP[0]["q"]:.3f}. The four planted groups score
+Q = {PLANTED_Q:.3f}."""), onEnter=lambda: louvain_at(0)),
+    Step("first", Markdown(f"""### One node at a time
+Louvain now takes the nodes one by one, in turn. For each it asks which neighbouring community would raise
+Q most if the node joined it, and moves it there, or leaves it where it is if no move helps. The node
+being considered is ringed, and a move is drawn in orange.
+
+After one pass over all {N} nodes there are {SNAP[PASS1]["comms"]} communities, {SNAP[PASS1]["big"]} of them
+with more than one member, and Q has risen to {SNAP[PASS1]["q"]:.3f}. Each move looks only at a node's own
+neighbours, which is why the algorithm is fast: a pass costs about as much as reading the list of links
+once."""), onEnter=lambda: louvain_at(PASS1)),
+    Step("level", Markdown(f"""### Until nothing moves
+A node moved early may want to move again once its neighbours have, so Louvain makes further passes, until
+a whole pass goes by in which nobody moves. Here that takes {PASSES0} passes and {MOVES0} moves in all. The
+result is {SNAP[LEVEL0]["comms"]} communities, of {", ".join(str(s) for s in SNAP[LEVEL0]["sizes"][:-1])}
+and {SNAP[LEVEL0]["sizes"][-1]} nodes, with Q = {SNAP[LEVEL0]["q"]:.3f}.
+
+That is more than the four planted groups. The chart shows Q climbing with every
+move and then levelling off. Moving single nodes has done all it can: to join two of these communities
+Louvain would have to move many nodes at once, and no single move does that."""), Chart(lv_chart),
+         onEnter=lambda: louvain_at(LEVEL0)),
+    Step("merged", Markdown(f"""### Merge, and start again
+So Louvain changes the network. Each community becomes a single node, a super-node, and the links between
+two communities become one link whose weight counts them. The links inside a community are kept too, as a
+loop from the super-node to itself, so that Q is still computed correctly. Here the {N} nodes become
+{SNAP[MERGE]["hn"]} super-nodes, labelled with the number of nodes they stand for and the links inside.
+
+Then the first phase runs again on this much smaller network, now moving whole communities at a time. In
+other words, a merge of two communities is just a move of one super-node."""),
+         onEnter=lambda: louvain_at(MERGE, then=show_collapsed)),
+    Step("done", Markdown(f"""### Four communities
+On the merged network the {SNAP[LEVEL1]["hn"]} super-nodes join up into
+{SNAP[LEVEL1]["comms"]} communities with Q = {SNAP[LEVEL1]["q"]:.3f}. Louvain merges again, finds that
+nothing more moves, and stops. It took {SNAP[DONE]["visits"]} looks at a node or super-node in all.
+
+The four communities are the four planted groups, with one exception. Node {STRAY} was planted in group
+{FROM + 1}, yet its one link goes to a member of group {TO + 1}, and Louvain puts it there. That division scores
+a little higher than the planted groups, {SNAP[DONE]["q"]:.3f} against {PLANTED_Q:.3f}, so by modularity's
+lights Louvain has done better than the truth (which is as it should be, since nothing in the links says
+where {STRAY} was planted)."""), Chart(lv_chart), onEnter=lambda: louvain_at(DONE)),
+    Step("ring", Markdown(f"""### A ring of cliques
+Modularity has a blind spot, though. Here are 24 cliques of {K} nodes, each node joined to the other
+{K - 1} in its clique, and each clique joined to the next around the ring by a single link. Anyone looking
+at this would say there are 24 communities.
+
+Maximising Q says otherwise. Keeping every clique apart scores Q = {BIG[3]:.4f}, but putting neighbouring
+cliques together in pairs scores {BIG[4]:.4f}, which is higher. Louvain finds {BIG[0]} communities, and
+{BIG[1]} of them take in two cliques (their joining links in red). This is the resolution limit, pointed
+out by Fortunato and Barthélemy in 2007."""), onEnter=lambda: ring_at(24, 1)),
+    Step("why", Markdown(f"""### Why it happens
+Merging two neighbouring cliques gains the one link between them, a fraction 1/m of all m links. It also
+costs the links one would expect between them at random, which is d²/2m², where d = k(k − 1) + 2 =
+{LIMIT} is the total degree of a clique of k = {K}. The gain shrinks as 1/m but the cost shrinks as 1/m²,
+so in a big enough network merging always wins: for a ring of n cliques this happens once
+n > k(k − 1) + 2 = {LIMIT}.
+
+With 16 cliques, below the limit, keeping them apart scores {SMALL[3]:.4f} against {SMALL[4]:.4f} for
+pairs, and Louvain finds all {SMALL[0]} cliques. The cliques themselves have not changed. Only the size of
+the rest of the network has, and that alone decides whether they count as communities."""),
+         onEnter=lambda: ring_at(16, 1)),
+    Step("curve", Markdown(f"""### Bigger and bigger rings
+The chart runs Louvain on rings of 4 to {ROWS[-1][0]} cliques and plots how many cliques end up in each
+community it finds. Up to the limit at {LIMIT} cliques the answer is one, every clique on its own. Above it
+the answer jumps to between {min(ABOVE):.1f} and {max(ABOVE):.1f}, a mix of pairs, single cliques and the
+odd group of three. Louvain is not exact (it finds a high value of Q, not always the highest) so the points scatter
+around the theory's 2, but the jump comes where the theory says it should."""), Chart(ring_chart),
+         onEnter=lambda: ring_at(24, 1, then=ring_sim)),
+    Step("resolution", Markdown(f"""### Turning the resolution up
+One fix is to multiply the expected-links term in Q by a number γ, the resolution. With γ above 1, links
+expected at random count for more, so small communities are favoured, and the limit moves up to
+n > γ(k(k − 1) + 2). Here γ = 1.5 puts the limit at {1.5 * LIMIT:g}, and the ring of 24 cliques is back to
+{RAISED[0]} communities, one per clique.
+
+This doesn't remove the problem, only moves it. A ring of {int(1.5 * LIMIT) + 1} or more cliques merges
+again, and with γ too high real communities split. There is no single γ that is right for every network,
+so in practice one tries several and looks at what comes out."""), onEnter=lambda: ring_at(24, 1.5)),
+    Step("yours", Markdown("""### Your turn
+The sliders set the number of cliques, their size and the resolution, and the button runs Louvain on rings
+of every size. The full explainer,
+[Louvain and the resolution limit](?app=explainers/networks/ch14-louvain-resolution/manifest.json), also
+lets you run Louvain node by node on the planted network and look at the merged network at each level."""),
+         ncl, ksl, rsl, Button("Simulate: rings of 4 to 49 cliques", onClick=lambda: ring_sim()),
+         Chart(ring_chart), Markdown(ring_text), onEnter=lambda: ring_at(24, 1)),
+)
+
+repaint()
+ui.layout(right=story, sizes={"right": 440})

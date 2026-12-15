@@ -1,0 +1,246 @@
+# The configuration model, told as a scrolling story. Runs after ../ch12-configuration-model/main.gy (the
+# manifest lists both), reusing its network of 30 nodes with a few hubs, pair_one(), make_simple() and its
+# charts, and replaces its tabs with a Story. Each Step's onEnter switches to the original's tab and pairs
+# stubs (or unpairs them) up to the step's count. The text quotes seed 8's pairing, worked out up front.
+
+HUBS = "A few hubs (30 nodes)"
+KS = SEQS[HUBS]
+N = len(KS)
+M = sum(KS) // 2
+SEED = 8                                  # a pairing near the average: a self-loop and a repeat early on
+
+
+def ready(tab):
+    """Stop the story's animation; put back the hub sequence and SEED if Your turn changed them; open the tab."""
+    stopTimers("story")
+    if st["name"] != HUBS or st["seed"] != SEED:
+        picker.value = HUBS
+        build(HUBS, SEED)
+        prob_reset()
+    if st["simple"]:
+        start_over()                      # make_simple hid edges; bring them back
+    switch(tab)
+
+
+def pairs_to(k, then=None):
+    """A Pair-the-stubs step: pair stubs, a few per beat, until k pairs are made (from the start if past k)."""
+    def enter():
+        ready("Pair the stubs")
+        st["chart"] = "progress"
+        if st["step"] > k:
+            start_over()
+        chunk = max(1, -(-(k - st["step"]) // 20))       # at most about 20 beats
+
+        def tick():
+            for _ in range(min(chunk, k - st["step"])):
+                pair_one()
+            if st["step"] >= k:
+                if then:
+                    then()
+                return False
+            return k - st["step"]
+        if st["step"] < k:
+            everyPaced(tick, slow=0.6, fast=0.12, ramp=2, name="story")
+        elif then:
+            then()
+    return enter
+
+
+def probability():
+    ready("Edge probability")
+    prob["pick"] = 0                      # the biggest hub, as if clicked
+    run_prob()
+
+
+def expected_degree():
+    cl["draw"] = 0                        # draw_chung_lu adds one: seed 1, the draw the text quotes
+    ready("Expected degree")
+
+
+def bigger():
+    ready("Bigger networks")
+    run_grow()
+
+
+build(HUBS, SEED)
+
+
+# ---- each step's numbers, for its own state --------------------------------------
+def counts(t):
+    """(self-loops, parallel pairs) after the first t pairs."""
+    P = st["pairs"][:t]
+    return sum(1 for (a, _), (b, _) in P if a == b), parallel_pairs(P)
+
+
+FIRST = 10
+LOOPS10, PAR10 = counts(FIRST)
+LOOPS, PAR = counts(M)
+E_LOOPS, E_PAR = expected_loops(KS), expected_repeats(KS)
+make_simple()
+GONE, SHORT = st["simple"]["removed"], [st["nodes"].index(n) for n in st["simple"]["short"]]
+start_over()
+simulate_pairings()
+SIM = dict(st["sim"])
+st["chart"] = "progress"
+
+prob_reset()
+while prob_batch(100):
+    pass
+GAP = max(abs(measured(i, j) - predicted(i, j)) for i in range(N) for j in range(i + 1, N))
+P01, M01 = predicted(0, 1), measured(0, 1)
+PLAST = predicted(N - 2, N - 1)
+P00 = predicted(0, 0)
+prob_reset()
+prob["pick"] = 0
+
+CL = chung_lu_edges(1)
+CL_DEG = [sum(1 for a, b in CL if i in (a, b)) for i in range(N)]
+CL_EXACT = sum(1 for i in range(N) if CL_DEG[i] == KS[i])
+simulate_cl()
+CL_TOP = cl["sim"]["top"]
+
+grow.update(rows=[], i=0)
+while grow_step():
+    pass
+ROWS = list(grow["rows"])
+grow.update(rows=[], i=0)
+
+PAIRS = st["pairs"]
+LOOP_T = next(t for t, ((a, _), (b, _)) in enumerate(PAIRS, 1) if a == b)
+LOOP_K = KS[PAIRS[LOOP_T - 1][0][0]]
+REP_T = next(t for t in range(1, M + 1) if is_extra(t))
+REP_A, REP_B = sorted((PAIRS[REP_T - 1][0][0], PAIRS[REP_T - 1][1][0]))
+REP_FIRST = next(t for t in range(1, REP_T) if {PAIRS[t - 1][0][0], PAIRS[t - 1][1][0]} == {REP_A, REP_B})
+
+
+def simple_degree(i):
+    """Node i's degree once self-loops and repeats are deleted: its number of distinct neighbours."""
+    return len({b if a == i else a for (a, _), (b, _) in PAIRS if i in (a, b) and a != b})
+
+
+GOT = {i: simple_degree(i) for i in SHORT}
+NO_LOOP = SIM["dl"][0][1]                  # share of the 1,000 pairings with no self-loop
+NO_REP = SIM["dr"][0][1]
+ONE = [i for i in range(N) if KS[i] == 1]
+P11 = predicted(ONE[0], ONE[1])
+P02 = predicted(0, 2)
+SELF = KS[0] ** 2 / sum(KS)                                         # the hub's share with itself, which Chung-Lu leaves out
+CAP = sum(max(0, KS[0] * k / sum(KS) - 1) for k in KS[1:])          # and what capping its probabilities at 1 takes off
+R50, R3200 = ROWS[0], ROWS[-1]
+R1600 = ROWS[-2]
+
+
+def pc(x):
+    return f"{100 * x:.1f}%" if x < 0.1 else f"{100 * x:.0f}%"
+
+
+def degree_list():
+    return ", ".join(f"{KS[i]}→{GOT[i]}" for i in SHORT)
+
+
+story = Story(
+    Step("stubs", Markdown(f"""### Stubs
+Suppose we know how many links each node of a network has, its degree, and nothing else. Here are
+{N} nodes, each labelled with its degree. One has {KS[0]}, a few have between {KS[4]} and {KS[1]}, and
+{KS.count(1)} have just one. What would a typical network with these degrees look like?
+
+The configuration model answers this in the simplest way one can think of. Give each node one stub, or
+half-edge, for every link it should have (the orange spokes). There are {2 * M} stubs here, so they will
+make {M} edges. Then pick two stubs at random, join them, and repeat until none are left. Every way of
+pairing the stubs is equally likely."""), onEnter=pairs_to(0)),
+    Step("first", Markdown(f"""### The first ten pairs
+Here are the first {FIRST} pairs, with each new edge flashing orange as it is made. Already there are two
+things that a network of friends or routers would not normally have. The {"first" if LOOP_T == 1 else f"pair numbered {LOOP_T}"}
+pair joined two stubs of the same node, the one with {LOOP_K} links, making a **self-loop** (red). And
+pairs {REP_FIRST} and {REP_T} both joined the node with {KS[REP_A]} links to the node with {KS[REP_B]},
+making two edges between the same two nodes, a **multiedge** (also red).
+
+Neither is a mistake. Nothing in the recipe stops a stub from being paired with another stub on the same
+node, or with a stub on a node it is already joined to. It is the hubs that do it: a node with many stubs
+has many chances to meet itself, and many chances to meet the same partner twice."""),
+         onEnter=pairs_to(FIRST)),
+    Step("all", Markdown(f"""### Every stub paired
+With all {M} pairs made, every node has exactly the degree it was given, counting a self-loop as two
+links. This pairing has {LOOPS} self-loop{"" if LOOPS == 1 else "s"} and {PAR} pair{"" if PAR == 1 else "s"}
+of parallel edges.
+
+How many should we expect? Node i's k_i stubs can be paired among themselves in k_i(k_i − 1)/2 ways,
+and each of those pairs is made with probability 1/(2m − 1), where 2m = {2 * M} is the number of stubs.
+Summing over the nodes, the expected number of self-loops is Σ k_i(k_i − 1) / 2(2m − 1) = {E_LOOPS:.2f}.
+A similar sum gives {E_PAR:.2f} pairs of parallel edges. This pairing, then, has about one fewer of each than
+average. The chart shows the two counts rising as the pairs are made, with the expected totals dashed."""),
+         Chart(pairing_chart), onEnter=pairs_to(M)),
+    Step("average", Markdown(f"""### A thousand pairings
+To check the sums, the chart pairs the same stubs {SIM["runs"]:,} times and counts. The pairings have
+{SIM["loops"]:.2f} self-loops and {SIM["repeats"]:.2f} pairs of parallel edges on average, against
+{E_LOOPS:.2f} and {E_PAR:.2f} from the formulas. Only {100 * NO_LOOP:.0f}% of them have no self-loop at all,
+and only {100 * NO_REP:.0f}% have no parallel edges.
+
+So with degrees like these, self-loops and multiedges are the usual thing rather than a rare accident.
+Much of it comes from the hub. Its {KS[0]} stubs are only {100 * KS[0] / (2 * M):.0f}% of all the stubs,
+but k(k − 1) grows like the square of the degree, and the hub alone accounts for
+{KS[0]}×{KS[0] - 1} / 2(2m − 1) = {P00:.2f} of the {E_LOOPS:.2f} self-loops expected, about half."""),
+         Chart(pairing_chart), onEnter=pairs_to(M, then=lambda: simulate_pairings())),
+    Step("simple", Markdown(f"""### Why not just delete them?
+One could tidy the network up by deleting every self-loop and every extra copy of a repeated edge. Here
+that removes {GONE} edges, and the nodes they touched now have fewer links than they were given (red,
+labelled asked→got: {degree_list()}). The degrees are no longer the ones we asked for.
+
+Deleting them, or throwing a pairing away and starting again until one comes out clean, has a subtler
+cost as well. It no longer gives every network with these degrees the same chance, and the simple
+formulas of the next step stop being exact. For that reason the configuration model is usually left as it
+is, loops and all, and the extra edges are dealt with when it matters. In large networks, as we will see,
+it often doesn't."""), onEnter=pairs_to(M, then=lambda: make_simple())),
+    Step("chance", Markdown(f"""### How likely are two nodes to be joined?
+Take the hub, in yellow, with its {KS[0]} stubs. Each one is paired with one of the other 2m − 1 = {2 * M - 1}
+stubs, and {KS[1]} of those belong to the node with {KS[1]} links. So on average the two are joined by
+k_i k_j / (2m − 1) = {KS[0]} × {KS[1]} / {2 * M - 1} = {P01:.2f} edges. That is more than one, which is
+another way of seeing why the hub collects multiedges. Two nodes with one link each are joined by only
+1/{2 * M - 1} = {P11:.3f} edges on average, which is then just the probability that they are joined at all.
+The other nodes are coloured by how many edges they share with the hub, deeper orange for more.
+
+The chart pairs the stubs 2,000 times and checks k_i k_j / (2m − 1) against the counts, with the pairs of
+nodes grouped by k_i k_j. The dots lie on the line. No pair of nodes is out by more than {GAP:.2f} edges.
+In large networks 2m − 1 is as good as 2m, and the probability of an edge between i and j is usually
+written k_i k_j / 2m. Much of the theory of the configuration model rests on this one formula."""),
+         Chart(prob_chart), onEnter=probability),
+    Step("expected", Markdown(f"""### Expected degrees
+The formula suggests a different model. Forget the stubs and join every pair of nodes independently,
+with probability k_i k_j / 2m (or 1, if that is bigger). This is the expected-degree model of Chung and
+Lu. Each pair is decided on its own, which makes calculations easier, and there are no self-loops or
+multiedges.
+
+The price is that the degrees come out right only on average. Labels read asked→got, orange for more
+and blue for fewer, and in this draw only {CL_EXACT} of the {N} nodes got exactly the degree they asked
+for. The hub asked for {KS[0]} and got {CL_DEG[0]}. Over 200 draws (the chart) it averages {CL_TOP:.1f},
+short of {KS[0]}. Most of the shortfall is the edge it would have had with itself, k_i k_i / 2m =
+{SELF:.1f}, which the model leaves out, and a little ({CAP:.1f}) is lost because its probability of
+joining the node with {KS[1]} links comes out above 1 and is cut back to 1."""), Chart(cl_chart), onEnter=expected_degree),
+    Step("bigger", Markdown(f"""### Bigger networks
+So far the network has had just {N} nodes. The chart builds configuration models with n = {R50["n"]} to
+{R3200["n"]:,} nodes, 20 of each size, and plots the share of edges that are self-loops or extra copies
+of a repeated edge.
+
+When the degrees are Poisson with mean 4, the number of these stays about the same as n grows,
+{R50["poisson"][2] + R50["poisson"][3]:.1f} per network at n = {R50["n"]} and
+{R3200["poisson"][2] + R3200["poisson"][3]:.1f} at n = {R3200["n"]:,}, so their share falls roughly as 1/n,
+from {pc(R50["poisson"][0])} of the edges to {pc(R3200["poisson"][0])}. In a large network of this kind they
+can be ignored. A power law is another matter. Bigger networks have bigger hubs, Σ k² keeps growing, and
+the share falls much more slowly, from {pc(R50["hubs"][0])} at n = {R50["n"]} to {pc(R3200["hubs"][0])} at
+n = {R3200["n"]:,}, and jumps about on the way ({pc(R1600["hubs"][0])} at n = {R1600["n"]:,}) with the luck of how
+big the largest hubs came out. For networks with hubs the self-loops and multiedges may need attention
+even when n is large."""),
+         Chart(grow_chart), onEnter=bigger),
+    Step("yours", Markdown("""### Your turn
+Pair the stubs yourself: all at once, one pair at a time, or at a steady pace. *New shuffle* pairs them
+another way, and *Make it simple* deletes the self-loops and repeats. The menu also has a dozen nodes and
+the degrees of the karate club. The full explainer,
+[The configuration model](?app=explainers/networks/ch12-configuration-model/manifest.json), also lets
+you click any node to see its likeliest partners and draw more expected-degree networks."""),
+         picker, Row(go, Button("One pair", onClick=lambda: one_pair()), Button("All at once", onClick=lambda: all_pairs())),
+         Row(Button("New shuffle", onClick=lambda: new_shuffle()), Button("Make it simple", onClick=lambda: make_simple())),
+         Markdown(pairing_text), Chart(pairing_chart), onEnter=pairs_to(0)),
+)
+
+ready("Pair the stubs")
+ui.layout(right=story, sizes={"right": 440})

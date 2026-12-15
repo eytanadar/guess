@@ -10,6 +10,13 @@ const { pathToFileURL } = require("node:url");
 const SITE = path.join(__dirname, "app", "site");
 const { pyodideCdn } = JSON.parse(fs.readFileSync(path.join(__dirname, "app", "config.json"), "utf8"));
 const ORIGIN = "guess://app";
+// docs aren't bundled (prepare.mjs): the front page, manual and cookbooks open on the web site
+const SITE_URL = "https://www.cond.org/guess/";
+const online = (url) => {
+  if (!url.startsWith(ORIGIN + "/")) return null;
+  const u = new URL(url);
+  return /^\/(index\.html)?$|^\/(manuals|landing)\//.test(u.pathname) ? SITE_URL + u.pathname.slice(1) + u.search + u.hash : null;
+};
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "guess", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -61,18 +68,22 @@ function createWindow() {
     backgroundColor: "#1c1c1e",
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  // GUESS's own pages (the manual, cookbooks) open in another app window; web links in the browser
+  // GUESS's own pages (explainers) open in another app window; docs and web links in the browser
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(ORIGIN + "/")) return { action: "allow" };
+    const web = online(url);
+    if (web) void shell.openExternal(web);
+    else if (url.startsWith(ORIGIN + "/")) return { action: "allow" };
     if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (ev, url) => {
-    if (url.startsWith(ORIGIN + "/")) return;
+    const web = online(url);
+    if (!web && url.startsWith(ORIGIN + "/")) return;
     ev.preventDefault();
-    if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
+    if (web) void shell.openExternal(web);
+    else if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
   });
-  void win.loadURL(ORIGIN + "/index.html");
+  void win.loadURL(ORIGIN + "/app/index.html");
 }
 
 app.whenReady().then(() => {
