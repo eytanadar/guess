@@ -2,10 +2,11 @@
 // with the cross-origin isolation headers Pyodide's worker needs (the web version
 // fakes them with coi-serviceworker.js). Pyodide packages that aren't bundled are
 // fetched from the Pyodide CDN on first use and kept in the user's data folder.
-const { app, BrowserWindow, net, protocol, shell } = require("electron");
+const { app, BrowserWindow, dialog, net, protocol, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { isNewer, newestVersion } = require("./update.cjs");
 
 const SITE = path.join(__dirname, "app", "site");
 const { pyodideCdn } = JSON.parse(fs.readFileSync(path.join(__dirname, "app", "config.json"), "utf8"));
@@ -84,11 +85,36 @@ function createWindow() {
     else if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
   });
   void win.loadURL(ORIGIN + "/app/index.html");
+  return win;
+}
+
+// Downloads live on one GitHub release; the installers' names carry the version.
+const RELEASE_API = "https://api.github.com/repos/eytanadar/guess/releases/tags/desktop";
+const RELEASE_PAGE = "https://github.com/eytanadar/guess/releases/tag/desktop";
+
+/** Once per launch: if the release has a newer version, offer to open its page. Offline or any error: say nothing. */
+async function checkForUpdate(win) {
+  try {
+    const res = await net.fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) return;
+    const latest = newestVersion(((await res.json()).assets || []).map((a) => a.name));
+    if (!latest || !isNewer(latest, app.getVersion()) || win.isDestroyed()) return;
+    const { response } = await dialog.showMessageBox(win, {
+      type: "info",
+      buttons: ["Download", "Later"],
+      defaultId: 0,
+      cancelId: 1,
+      message: "A new version of GUESS is available",
+      detail: `Version ${latest} is out; you have ${app.getVersion()}. Download opens the release page, where you can install it over this one.`,
+    });
+    if (response === 0) void shell.openExternal(RELEASE_PAGE);
+  } catch {}
 }
 
 app.whenReady().then(() => {
   protocol.handle("guess", serve);
-  createWindow();
+  const win = createWindow();
+  win.webContents.once("did-finish-load", () => void checkForUpdate(win));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

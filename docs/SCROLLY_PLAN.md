@@ -7,7 +7,7 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-Sixty-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
+Seventy-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
 
 | Story | Told over | Steps |
 |---|---|---|
@@ -73,6 +73,16 @@ Sixty-two stories are built. The step text follows `styleguides/style-guide-newm
 | `ch14-measuring-performance-story` | `ch14-measuring-performance` | benchmarks; NMI; blurring groups; comparing measures; collapse; real networks' metadata |
 | `ch02-traceroute-story` | `ch02-traceroute` | time to live; a route hop by hop; one source's tree; more sources; what the map misses |
 | `ch03-recommender-story` | `ch03-recommender` | ratings as a bipartite network; similar people; recommendations; thin evidence; testing |
+| `ch16-two-diseases-story` | `ch16-two-diseases` | percolation; disease 1 takes the hubs; the residual network; starving disease 2; thresholds; coinfection |
+| `ch17-spectra-story` | `ch17-spectra` | the semicircle; the leading eigenvector; hubs set κ₁; Laplacian gap; bottlenecks; normalised spectrum |
+| `ch12-other-models-story` | `ch12-other-models` | directed bow ties; bipartite projections; acyclic networks; clustered model; block models and their limit |
+| `ch14-other-structure-story` | `ch14-other-structure` | overlapping circles; link communities; cliques; core and periphery; ranking; latent space |
+| `ch07-clustering-story` | `ch07-clustering` | triangles over triples; tight groups and hubs; clustering by degree; degree-preserving shuffles |
+| `ch07-similarity-story` | `ch07-similarity` | structural equivalence; cosine, Jaccard, Pearson; regular equivalence; roles |
+| `ch09-correcting-story` | `ch09-correcting` | hiding links; Adamic–Adar; preferential attachment; every method; splitting and merging names |
+| `ch06-laplacian-story` | `ch06-laplacian` | L = D − A; λ₂ and cuts; the Fiedler split; spectral drawing; random walks; resistors |
+| `ch06-walks-paths-story` | `ch06-walks-paths` | walks as matrix powers; distance as the first non-zero count; paths against walks; loops and triangles |
+| `ch08-complexity-story` | `ch08-complexity` | O(…); sparse networks; search; pairs and triples; measured times; what faster computers buy |
 
 Open them from `/explainers/networks/index.html` ("Read as a story"), or
 `/?app=explainers/networks/<id>-story/manifest.json`.

@@ -9,6 +9,7 @@
     "prepare-site": "node prepare.mjs",
     "start": "node prepare.mjs --if-missing && electron .",
     "dist": "node prepare.mjs && electron-builder",
+    "test": "node --test update.test.cjs",
     "dist:mac": "node prepare.mjs && electron-builder --mac",
     "dist:win": "node prepare.mjs && electron-builder --win",
     "dist:linux": "node prepare.mjs && electron-builder --linux"
@@ -18,6 +19,7 @@
     "productName": "GUESS",
     "files": [
       "main.cjs",
+      "update.cjs",
       "app/**"
     ],
     "directories": {

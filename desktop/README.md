@@ -30,3 +30,9 @@ https://electron.build/code-signing.
 
 **Where things live.** Saved sessions, settings and the package cache are in the
 app's data folder (macOS: `~/Library/Application Support/GUESS`).
+
+**Updates.** Installers go on the GitHub release tagged `desktop`
+(https://github.com/eytanadar/guess/releases/tag/desktop); replace its files for each
+new version. On startup the app reads that release's file names, and if one carries a
+newer version than its own (`version` in package.json), it offers to open the release
+page. Offline, it says nothing. `npm test` checks the version comparison.
