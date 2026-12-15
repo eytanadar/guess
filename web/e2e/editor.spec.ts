@@ -178,6 +178,7 @@ test("in Edit mode edges can be selected, by click, Shift-click and box, and del
 });
 
 test("the Properties panel shows the selection's fields, mixed ones, and sets one on all", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });   // room for the panel and the nodes
   await boot(page);
   await run(page, "remove(g.nodes); addNode('a', x=0, y=0, color=red); addNode('b', x=300, y=0, color=blue); addNode('c', x=300, y=220, color=blue)\naddEdge(a, b); addEdge(b, c); center()");
   await page.waitForTimeout(800);
@@ -193,25 +194,54 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   // one node: its values; degree is read-only
   await clickNode(page, "b");
   await expect(panel.locator("h3")).toHaveText("Properties · 1 node");
-  await expect(panel.locator("#pp-color")).toHaveValue("0,0,255");
+  await expect(panel.locator("#pp-color")).toHaveValue("blue");
+  await expect(panel.locator("#pp-color + .pp-pick")).toHaveValue("#0000ff");
   await expect(panel.locator("#pp-degree")).toBeDisabled();
 
   // two nodes with different colours: mixed; a value set on both, as one hidden command
-  const cells = await page.locator(".cell").count();
+  const shown = page.locator(".cell:not(.hidden-move)"), hidden = page.locator(".cell.hidden-move");
+  const cells = await shown.count(), edits = await hidden.count();
   await page.keyboard.down("Shift");
   await clickNode(page, "a");
   await page.keyboard.up("Shift");
   await expect(panel.locator("h3")).toHaveText("Properties · 2 nodes");
   await expect(panel.locator("#pp-color")).toHaveValue("");
   await expect(panel.locator("#pp-color")).toHaveAttribute("placeholder", "mixed");
+  // width and height are locked together to start with
+  await expect(panel.locator(".pp-lock").first()).toHaveAttribute("aria-pressed", "true");
   await panel.locator("#pp-width").fill("40");
   await panel.locator("#pp-width").press("Enter");
-  await run(page, "print(a.width, b.width, c.width)");
-  await expect(page.locator(".stdout").last()).toHaveText("40.0 40.0 26.0");
+  await expect(hidden).toHaveCount(edits + 1);
+  await run(page, "print(a.width, b.width, c.width, a.height)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("40.0 40.0 10.0 40.0");
   await panel.locator("#pp-style").selectOption("diamond");
+  await expect(hidden).toHaveCount(edits + 2);
   await run(page, "print(a.style, b.style)");
-  await expect(page.locator(".stdout").last()).toHaveText("diamond diamond");
-  expect(await page.locator(".cell").count()).toBe(cells + 2);   // only the two prints show
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("diamond diamond");
+  expect(await shown.count()).toBe(cells + 2);   // only the two prints show
+  // unlocked, the height alone
+  await panel.locator(".pp-lock").first().click();
+  await panel.locator("#pp-height").fill("15");
+  await panel.locator("#pp-height").press("Enter");
+  await expect(hidden).toHaveCount(edits + 3);
+  await run(page, "print(a.width, a.height)");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("40.0 15.0");
+  // the colour picker previews on the display as it moves, and sets the colour when it settles
+  const pick = panel.locator("#pp-color + .pp-pick");
+  await pick.evaluate((p: HTMLInputElement) => { p.value = "#00ff00"; p.dispatchEvent(new Event("input", { bubbles: true })); });
+  const previewOf = (name: string) => page.evaluate((name) => {
+    const r = (window as any).__guess.renderer;
+    const n = [...r.nodes.values()].find((m: any) => m.name === name);
+    return r.preview?.n.get(n.i) ?? null;
+  }, name);
+  expect(await previewOf("a")).toBe(0x00ff00);
+  expect(await previewOf("c")).toBeNull();
+  await pick.evaluate((p: HTMLInputElement) => p.dispatchEvent(new Event("change", { bubbles: true })));
+  await expect(hidden).toHaveCount(edits + 4);
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.preview)).toBeNull();
+  await run(page, "print(a.color, b.color); center()");
+  await page.waitForTimeout(800);
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("green green");
 
   // an edge too: only the shared fields
   const [x1, y1] = await nodePoint(page, "a"), [x2, y2] = await nodePoint(page, "b");
@@ -222,7 +252,96 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await expect(panel.locator("#pp-degree")).toHaveCount(0);
   await expect(panel.locator("#pp-labelcolor")).toHaveCount(1);
   await panel.locator("#pp-visible").uncheck();
+  await expect(hidden).toHaveCount(edits + 5);
   await run(page, "print(a.visible, b.visible, (a - b).visible, c.visible)");
-  await expect(page.locator(".stdout").last()).toHaveText("False False False True");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("False False False True");
+  expect(await lastError(page)).toBeNull();
+});
+
+test("the console collapses: by hand, and while Edit is on", async ({ page }) => {
+  await boot(page);
+  const collapsed = () => page.evaluate(() => document.body.classList.contains("console-collapsed"));
+  await page.locator("#console-collapse").click();
+  expect(await collapsed()).toBe(true);
+  await expect(page.locator("#console")).toBeHidden();
+  await page.locator("#console-expand").click();
+  expect(await collapsed()).toBe(false);
+  await page.keyboard.press("Control+`");
+  expect(await collapsed()).toBe(true);
+  await page.keyboard.press("Control+`");
+  expect(await collapsed()).toBe(false);
+  // Edit collapses it and puts it back
+  await page.locator("#edit-mode").click();
+  expect(await collapsed()).toBe(true);
+  await page.locator("#edit-mode").click();
+  expect(await collapsed()).toBe(false);
+  // collapsed before Edit: stays collapsed after
+  await page.locator("#console-collapse").click();
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-mode").click();
+  expect(await collapsed()).toBe(true);
+});
+
+test("lists for shapes and label positions; the sampler; the Brush; new items look like the last edited", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0, color=red); addNode('b', x=300, y=0, color=blue, style='diamond'); addNode('c', x=300, y=220)\naddEdge(a, b); addEdge(b, c); center()");
+  await page.waitForTimeout(800);
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(800);
+  const panel = page.locator("#side-props"), hidden = page.locator(".cell.hidden-move");
+  const out = async (code: string) => {
+    await run(page, code + "; center()");
+    await page.waitForTimeout(800);
+    return (await page.locator(".cell").last().locator(".cell-out").innerText()).replace(/\s+/g, " ").trim();   // colour swatches break lines
+  };
+
+  // labelpos and the shape are lists
+  await clickNode(page, "a");
+  await expect(panel.locator("select#pp-labelpos option")).toHaveText(["right", "left", "above", "below", "inside", "outside"]);
+  await expect(panel.locator("select#pp-style")).toHaveValue("circle");
+  let edits = await hidden.count();
+  await panel.locator("#pp-labelpos").selectOption("inside");
+  await expect(hidden).toHaveCount(++edits);
+
+  // the sampler: a's colour and shape from b
+  await panel.locator("#pp-color ~ .pp-sample").click();
+  await expect(page.locator("#graph")).toHaveAttribute("data-sampling", "");
+  await clickNode(page, "b");
+  await expect(hidden).toHaveCount(++edits);
+  await expect(page.locator("#graph")).not.toHaveAttribute("data-sampling", "");
+  expect(await out("print(a.color, a.labelpos)")).toBe("blue inside");
+
+  // a new node takes the look of the last edited (a): blue, label inside
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-props").click();
+  await page.waitForTimeout(800);
+  await page.keyboard.press("n");
+  const box = (await page.locator("#graph canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.85);
+  await expect(hidden).toHaveCount(++edits);
+  expect(await out("print(n0.color, n0.labelpos)")).toBe("blue inside");
+
+  // the Brush: its fields in the panel; colour and size on a node, colour and width on an edge
+  await page.locator("#edit-mode").click();
+  await page.locator("#edit-mode").click();
+  await page.keyboard.press("b");
+  await expect(panel.locator("h3").first()).toHaveText("Brush");
+  await panel.locator("#pb-color").fill("green");
+  await panel.locator("#pb-color").press("Enter");
+  await panel.locator("#pb-size").fill("33");
+  await panel.locator("#pb-size").press("Enter");
+  await panel.locator("#pb-width").fill("5");
+  await panel.locator("#pb-width").press("Enter");
+  await page.waitForTimeout(800);
+  await clickNode(page, "c");
+  await expect(hidden).toHaveCount(++edits);
+  await expect(page.locator(".cell.hidden-move").last()).toContainText("brush(c, color=green, size=33, width=5)");
+  const [x1, y1] = await nodePoint(page, "b"), [x2, y2] = await nodePoint(page, "c");
+  await page.mouse.click((x1 + x2) / 2, (y1 + y2) / 2);
+  await expect(hidden).toHaveCount(++edits);
+  expect(await out("print(c.color, c.width, c.height, (b - c).color, (b - c).width)")).toBe("green 33.0 33.0 green 5.0");
   expect(await lastError(page)).toBeNull();
 });

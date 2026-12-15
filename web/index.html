@@ -160,6 +160,7 @@
 <button role="menuitemcheckbox" id="btn-table" aria-pressed="false" title="Data table of nodes and edges (table())">Data table</button>
 <button role="menuitemcheckbox" id="btn-style" aria-pressed="false" title="Map fields to colours, sizes, labels and shapes; saved styles">Style panel</button>
 <button role="menuitemcheckbox" id="btn-filter" aria-pressed="false" title="Filter what is shown with live sliders">Filter panel</button>
+<button role="menuitemcheckbox" id="btn-console" aria-pressed="true" title="Show or collapse the Gython console (Ctrl+`)">Console</button>
 <button role="menuitemcheckbox" id="btn-props" aria-pressed="false" title="The selection's fields, to edit by hand (P with Edit on)">Properties panel</button>
 <button role="menuitemcheckbox" id="btn-vars" aria-pressed="false" title="Your variables, saved states and styles">Variables</button>
 <button role="menuitemcheckbox" id="btn-present" aria-pressed="false" title="Step through saved views with notes (← →)">Presentation</button>
@@ -565,8 +566,9 @@
         </section>
         <div id="dock-bottom" class="dock dock-bottom" hidden></div>
       </div>
-      <div class="divider" id="divider" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+      <div class="divider" id="divider" role="separator" aria-orientation="vertical" title="Drag to resize"><button id="console-collapse" class="console-collapse" title="Collapse the console (Ctrl+`)" aria-label="Collapse the console">›</button></div>
       <section id="console"></section>
+      <button id="console-expand" class="console-expand" title="Show the console (Ctrl+`)" aria-label="Show the console">‹ Console</button>
     </main>
     <footer id="app-statusbar" class="app-statusbar" hidden></footer>
     <dialog id="paste-dialog" class="paste-dialog">
@@ -591,9 +593,18 @@
           <dt>Author</dt><dd>Eytan Adar</dd>
           <dt>Version</dt><dd><span id="about-version-2"></span> (version 2, built <span id="about-date"></span>)</dd>
           <dt>Original</dt><dd>GUESS 1 (Java, 2006). E. Adar, “GUESS: A Language and Interface for Graph Exploration,” CHI 2006.</dd>
+          <dt>Cite</dt><dd>Optional. If GUESS helps your work, you can cite the software:<pre id="about-bib" class="about-bib">@misc{adar2026guess,
+  author       = {Adar, Eytan},
+  title        = {{GUESS}: The Graph Exploration System},
+  year         = {2026},
+  note         = {Software, version 2},
+  howpublished = {\url{https://www.cond.org/guess/}},
+  url          = {https://www.cond.org/guess/}
+}</pre></dd>
           <dt>Runs on</dt><dd>Pyodide (Python in the browser), PixiJS, CodeMirror, Vega-Lite, Graphviz (WebAssembly) and the Eclipse Layout Kernel (elkjs)</dd>
         </dl>
         <div class="about-actions">
+          <button type="button" id="about-copy-bib" title="Copy the BibTeX citation">Copy BibTeX</button>
           <button type="button" id="about-copy" title="Copy the version, for a bug report">Copy version</button>
           <button value="close" class="primary" autofocus>Close</button>
         </div>

@@ -731,9 +731,11 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .about-dialog h3 { margin: 0; font-size: 15px; }
 .about-version { margin: 2px 0 0; color: var(--muted); font: 12.5px var(--mono); }
 .about-dialog p { font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
-.about-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 12.5px; margin: 0 0 14px; }
+.about-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 12.5px; margin: 0 0 14px; }
 .about-facts dt { color: var(--muted); }
 .about-facts dd { margin: 0; }
+.about-bib { margin: 6px 0 0; padding: 6px 8px; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow-x: auto; user-select: all;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 5px; }
 .about-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .about-actions button { font: inherit; font-size: 12.5px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .about-actions .primary { border-color: var(--accent); }
@@ -998,6 +1000,25 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .app-toolbar .toolgroup { display: inline-flex; }
 .app-statusbar { display: flex; align-items: center; gap: 12px; padding: 3px 10px; border-top: 1px solid var(--border); background: var(--panel); font-size: 12px; color: var(--muted); }
 body.console-hidden .split > #console, body.console-hidden #divider { display: none; }
+/* the console collapsed to a strip (View → Console, Ctrl+`; Edit mode collapses it) */
+.console-expand { display: none; }
+body.console-collapsed:not(.console-hidden):not(.app) .console-expand {
+  display: block; flex: 0 0 26px; border: 0; border-left: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  font: 500 12px system-ui, sans-serif; cursor: pointer; writing-mode: vertical-rl; padding: 10px 0;
+}
+.console-expand:hover { color: var(--text); background: var(--button-hover); }
+body.console-collapsed .split > #console, body.console-collapsed #divider { display: none; }
+body.console-collapsed .view-col { flex: 1 1 auto; }
+.divider { position: relative; }
+.console-collapse {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 14px; height: 32px; padding: 0; z-index: 2;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--muted); font-size: 12px; line-height: 1; cursor: pointer;
+}
+.console-collapse:hover { color: var(--text); border-color: var(--hover-border); }
+@media (max-width: 760px) {
+  body.console-collapsed:not(.console-hidden):not(.app) .console-expand { writing-mode: horizontal-tb; flex-basis: 28px; border-left: 0; border-top: 1px solid var(--border); }
+  .console-collapse { width: 32px; height: 14px; }
+}
 body.console-hidden .view-col { flex: 1 1 auto; }
 body.no-menus .menubar { display: none; }
 .brand-sub { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; letter-spacing: 0; }
@@ -1171,4 +1192,12 @@ input[aria-label="Other code font"][hidden] { display: none; }
 .pp-pick { width: 28px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; flex: none; }
 .pp-title { font-weight: 600; margin: 0 0 8px; }
 .pp-empty { color: var(--muted); }
+.sidebar-body button.pp-lock { flex: none; width: 28px; height: 24px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.sidebar-body button.pp-lock[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+.sidebar-body button.pp-sample { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.sidebar-body button.pp-sample:hover { color: var(--text); }
+.pp-brush .pp-label { display: flex; align-items: center; gap: 4px; }
+.pp-note { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+.sidebar-body button.pp-load { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; }
+#graph[data-sampling] canvas { cursor: copy !important; }
 

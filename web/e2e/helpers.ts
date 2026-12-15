@@ -13,6 +13,10 @@ export async function boot(page: Page, path = "/app/") {
 
 /** Put code in the working cell. */
 export async function type(page: Page, code: string) {
+  if (await page.locator("body.console-collapsed").count()) {   // Edit mode collapses the console
+    await page.locator("#console-expand").click();
+    await page.waitForTimeout(400);   // the canvas widens and the view settles
+  }
   await page.locator(input).click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.locator(input).fill(code);

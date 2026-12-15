@@ -1689,7 +1689,7 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await page.mouse.move(...at(0.5, 0.995), { steps: 4 });
   await page.mouse.up();
   await page.keyboard.up("Shift");
-  await expect(page.locator(".cell").last()).toContainText("sel.color = ");
+  await expect(page.locator(".cell").last()).toContainText("brush(sel, color=");
   expect(await lastError(page)).toBeNull();
   // in Edit mode the box also takes the edges inside: count the nodes it caught
   await run(page, "print(len([x for x in sel if type(x).__name__ == 'Node']), len([n for n in g.nodes if n.color == blue]), len(sel) < len(g.nodes) + len(g.edges))");

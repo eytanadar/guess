@@ -821,6 +821,42 @@ def install(session):
         for n in egoNetwork(node, depth):
             n.color = color
 
+    def _has(x, field):
+        return field in (g.node_schema if isinstance(x, Node) else g.edge_schema)
+
+    @cmd
+    def brush(items, **fields):
+        """brush(items, color=red, size=20, style="diamond", width=3, ...) sets the
+        fields on every node and edge in items that has them: size sets a node's
+        width and height, width an edge's width (a node's width is its size), and
+        an edge skips node-only fields such as style. The Edit bar's Brush runs it."""
+        for x in elements_of(items):
+            for k, v in fields.items():
+                if k == "size":
+                    if isinstance(x, Node):
+                        x.width = x.height = v
+                elif k == "width" and isinstance(x, Node):
+                    continue
+                elif _has(x, k):
+                    setattr(x, k, v)
+
+    _LOOK = {NODE: ("color", "strokecolor", "strokewidth", "style", "width", "height", "labelcolor",
+                    "labelvisible", "labelpos", "labelsize"),
+             EDGE: ("color", "width", "linestyle", "arrowhead", "labelcolor", "labelvisible", "labelsize")}
+
+    @cmd
+    def styleLike(items, source):
+        """styleLike(items, source) gives the nodes (or edges) in items the look of
+        source, a node (or an edge): colour, outline, shape, size and label style
+        (an edge's colour, width, line, arrowhead and label style). Names, labels
+        and other fields stay. New nodes and edges drawn in Edit mode take the look
+        of the last one edited."""
+        kind = NODE if isinstance(source, Node) else EDGE
+        for x in elements_of(items):
+            if isinstance(x, Node) == (kind == NODE):
+                for f in _LOOK[kind]:
+                    setattr(x, f, getattr(source, f))
+
 
 def _positive_weights(G):
     """Louvain/modularity need non-negative weights; zero or negative become tiny."""

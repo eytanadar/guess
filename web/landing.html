@@ -168,6 +168,9 @@
 
   footer { padding: 32px 0 48px; color: var(--muted); font-size: var(--t-sm); }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; }
+  footer .cite { flex-basis: 100%; min-width: 0; max-width: 100%; font-size: 0.9em; }
+  footer .cite summary { cursor: pointer; width: max-content; }
+  footer .cite pre { margin: 8px 0 0; padding: 10px 12px; overflow-x: auto; font-size: 12px; line-height: 1.45; border: 1px solid currentColor; border-radius: 6px; opacity: 0.85; user-select: all; }
   footer ul { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
   footer a { color: var(--muted); }
   footer a:hover { color: var(--ink); }
@@ -497,6 +500,18 @@ colorize(louvain_class)</pre></div></div>
       <li><a href="https://github.com/eytanadar/guess/releases/tag/desktop">Desktop</a></li>
       <li><a href="https://github.com/eytanadar/guess">GitHub</a></li>
     </ul>
+    <details class="cite">
+      <summary>Cite GUESS (BibTeX)</summary>
+      <p>Optional. If GUESS helps your work, you can cite the software:</p>
+      <pre>@misc{adar2026guess,
+  author       = {Adar, Eytan},
+  title        = {{GUESS}: The Graph Exploration System},
+  year         = {2026},
+  note         = {Software, version 2},
+  howpublished = {\url{https://www.cond.org/guess/}},
+  url          = {https://www.cond.org/guess/}
+}</pre>
+    </details>
   </div>
 </footer>
 <script>

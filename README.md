@@ -230,6 +230,21 @@ history, Esc interrupts. Executed cells stack up above with their output: click
 Hover output to highlight the matching nodes and edges. Right-click a node, an
 edge, or console output for a context menu.
 
+## Citing GUESS
+
+Citing is optional. If GUESS helps your work, you can cite the software:
+
+```bibtex
+@misc{adar2026guess,
+  author       = {Adar, Eytan},
+  title        = {{GUESS}: The Graph Exploration System},
+  year         = {2026},
+  note         = {Software, version 2},
+  howpublished = {\url{https://www.cond.org/guess/}},
+  url          = {https://www.cond.org/guess/}
+}
+```
+
 ## Third-party components
 
 GUESS runs Python in the browser with [Pyodide](https://pyodide.org) (MPL-2.0)

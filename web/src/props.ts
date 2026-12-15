@@ -10,13 +10,46 @@ export interface PropsHost {
   spell(kind: "n" | "e", ids: number[]): string | null;
   /** a Gython literal for what was typed into a field */
   lit(field: string, value: string, type: string): string;
-  run(code: string): void;
+  run(code: string): Promise<unknown>;
+  /** show this fill colour on these items without changing them; null: the real colours */
+  preview(hex: string | null, nodes: number[], edges: number[]): void;
+  /** colour name -> "#rrggbb" */
+  colors(): Record<string, string>;
+  /** these fields were set on these items (new ones take the look of the last edited) */
+  edited(nodes: number[], edges: number[]): void;
+  /** the per-field sampler: the next node or edge clicked gives these fields to the selection */
+  sample(fields: string[], nodes: number[], edges: number[]): void;
+  /** the Brush's settings while the Brush tool is on, else null */
+  brush(): Brush | null;
+  brushChanged(): void;
+  /** the next node or edge clicked loads the Brush */
+  sampleBrush(): void;
 }
+
+/** the Brush: per field, whether it is applied and its value as typed */
+export type Brush = Record<string, { on: boolean; value: string }>;
+/** the Brush's fields: name, what it is, which items take it */
+export const BRUSH_FIELDS: [string, "color" | "number" | "shape" | "bool", string][] = [
+  ["color", "color", "nodes and edges"], ["size", "number", "nodes"], ["style", "shape", "nodes"],
+  ["strokecolor", "color", "nodes"], ["width", "number", "edges"], ["labelcolor", "color", "nodes and edges"],
+  ["labelsize", "number", "nodes and edges"], ["labelvisible", "bool", "nodes and edges"]];
+export const BRUSH_TYPE: Record<string, string> = { color: "VARCHAR", size: "DOUBLE", style: "VARCHAR", strokecolor: "VARCHAR",
+  width: "DOUBLE", labelcolor: "VARCHAR", labelsize: "DOUBLE", labelvisible: "BOOLEAN" };
 
 type Field = { name: string; type: string; editable: boolean; value: unknown; mixed: boolean };
 
-const SHAPES: [string, number][] = [["circle", 2], ["rectangle", 1], ["rounded", 3], ["triangle", 11], ["diamond", 12],
-  ["hexagon", 13], ["octagon", 14], ["pentagon", 105]];
+// py/guess/model.py: STYLE_NAMES (the first name of each number), LABEL_POSITIONS, LINE_STYLES, ARROWHEADS
+export const SHAPES: [string, number][] = [["rectangle", 1], ["circle", 2], ["rounded", 3], ["image", 7], ["triangle", 11],
+  ["diamond", 12], ["hexagon", 13], ["octagon", 14], ["pentagon", 105], ["heptagon", 107], ["nonagon", 109], ["decagon", 110]];
+const CHOICES: Record<string, string[]> = {
+  labelpos: ["right", "left", "above", "below", "inside", "outside"],
+  linestyle: ["solid", "dashed", "dotted", "taper", "wave", "double", "fuzzy", "gradient", "flow", "fade"],
+  arrowhead: ["triangle", "swept", "open", "diamond", "circle", "tee", "none"],
+};
+/** a node's style (a number, or a name) as its shape's name */
+export const shapeName = (v: unknown) => SHAPES.find(([name, n]) => n === v || name === v)?.[0] ?? null;
+
+const DROPPER_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7 3 3"/><path d="M5 19l1-4 9-9a2.1 2.1 0 0 1 3 3l-9 9z"/><path d="M15 4l5 5"/></svg>`;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
   const e = document.createElement(tag);
@@ -25,10 +58,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") 
   return e;
 };
 
-/** "r,g,b" or "#rrggbb" as "#rrggbb" for a colour picker, else null */
-function hexOf(v: unknown): string | null {
+/** a colour name, "r,g,b" or "#rrggbb" as "#rrggbb" for a colour picker, else null */
+function hexOf(v: unknown, names: Record<string, string>): string | null {
   if (typeof v !== "string") return null;
   if (/^#[0-9a-f]{6}$/i.test(v)) return v;
+  if (names[v.toLowerCase()]) return names[v.toLowerCase()];
   const m = v.match(/^(\d+),\s*(\d+),\s*(\d+)/);
   return m ? "#" + m.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : null;
 }
@@ -42,8 +76,17 @@ export function summarize(data: TableData): Field[] {
   });
 }
 
+const LOCK_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>`;
+
 export class PropsPanel {
   private seq = 0;
+  private previewing = false;
+  private endPreview() {
+    if (this.previewing) this.host.preview(null, [], []);
+    this.previewing = false;
+  }
+  /** nodes: width and height set together (on to start with) */
+  private locked = true;
   constructor(readonly root: HTMLElement, private host: PropsHost) {
     root.classList.add("pp");
   }
@@ -51,12 +94,14 @@ export class PropsPanel {
   async show() {
     const seq = ++this.seq;
     const { nodes, edges } = this.host.selection();
+    this.endPreview();
     const [nd, ed] = await Promise.all([nodes.length ? this.host.table("n", nodes) : null, edges.length ? this.host.table("e", edges) : null]);
     if (seq !== this.seq) return;                        // a newer selection already asked
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".pp [data-field]")?.dataset.field;
     const head = [nodes.length && `${nodes.length} node${nodes.length === 1 ? "" : "s"}`, edges.length && `${edges.length} edge${edges.length === 1 ? "" : "s"}`].filter(Boolean).join(", ");
+    const brush = this.brushSection();
     if (!head) {
-      this.root.replaceChildren(el("h3", "", "Properties"),
+      this.root.replaceChildren(...brush, el("h3", "", "Properties"),
         el("p", "pp-empty", "Nothing selected. Click a node, shift-drag a box or Alt-drag a lasso; with Edit on, click an edge."));
       return;
     }
@@ -75,7 +120,7 @@ export class PropsPanel {
     const title = nodes.length === 1 && !edges.length ? nd!.rows[0][1] : edges.length === 1 && !nodes.length ? ed!.rows[0][1] : null;
     const form = el("div", "pp-form");
     for (const f of fields) form.append(...this.row(f, nodes, edges));
-    this.root.replaceChildren(el("h3", "", `Properties · ${head}`), ...(title !== null ? [el("p", "pp-title", String(title))] : []), form);
+    this.root.replaceChildren(...brush, el("h3", "", `Properties · ${head}`), ...(title !== null ? [el("p", "pp-title", String(title))] : []), form);
     if (focused) this.root.querySelector<HTMLElement>(`[data-field="${focused}"]`)?.focus();
   }
 
@@ -84,11 +129,17 @@ export class PropsPanel {
     const id = `pp-${f.name}`;
     const label = el("label", "pp-label", f.name);
     label.htmlFor = id;
-    const set = (lit: string) => {
+    // nodes only: width and height may be locked together
+    const pair = nodes.length && !edges.length && f.editable ? ({ width: "height", height: "width" } as Record<string, string>)[f.name] : undefined;
+    const set = (lit: string, after?: () => void) => {
+      const names = pair && this.locked ? [f.name, pair] : [f.name];
       const code = ([["n", nodes], ["e", edges]] as const)
         .map(([k, ids]) => ids.length ? this.host.spell(k, ids) : null).filter(Boolean)
-        .map((who) => `${who}.${f.name} = ${lit}`).join("; ");
-      if (code) this.host.run(code);
+        .flatMap((who) => names.map((n) => `${who}.${n} = ${lit}`)).join("; ");
+      if (code) {
+        this.host.edited(nodes, edges);
+        void this.host.run(code).then(after);
+      }
     };
     let input: HTMLInputElement | HTMLSelectElement;
     const extra: HTMLElement[] = [];
@@ -98,11 +149,14 @@ export class PropsPanel {
       c.checked = f.value === true;
       c.indeterminate = f.mixed;
       c.onchange = () => set(c.checked ? "true" : "false");
-    } else if (f.name === "style" && nodes.length && !edges.length) {
+    } else if ((f.name === "style" && nodes.length && !edges.length) || CHOICES[f.name]) {
+      // a shape, a label position, a line style or an arrowhead: from a list
       const s = input = el("select");
-      if (f.mixed) s.append(new Option("mixed", "", true, true));
-      for (const [name, n] of SHAPES) s.append(new Option(name, String(n), false, f.value === n));
-      s.onchange = () => s.value && set(JSON.stringify(SHAPES.find(([, n]) => String(n) === s.value)![0]));
+      const names = f.name === "style" ? SHAPES.map(([n]) => n) : CHOICES[f.name];
+      const cur = f.name === "style" ? shapeName(f.value) : f.value;
+      if (f.mixed || cur === null) s.append(new Option(f.mixed ? "mixed" : "", "", true, true));
+      for (const name of names) s.append(new Option(name, name, false, !f.mixed && cur === name));
+      s.onchange = () => s.value && set(JSON.stringify(s.value));
     } else {
       const t = input = el("input");
       t.type = f.type === "DOUBLE" || f.type === "INTEGER" ? "number" : "text";
@@ -122,12 +176,40 @@ export class PropsPanel {
         const pick = el("input");
         pick.type = "color";
         pick.className = "pp-pick";
-        pick.value = hexOf(f.value) ?? "#888888";
+        pick.value = hexOf(f.value, this.host.colors()) ?? "#888888";
         pick.title = `Pick the ${f.name}`;
         pick.setAttribute("aria-label", `Pick the ${f.name}`);
-        pick.onchange = () => set(this.host.lit(f.name, pick.value, f.type));
+        // the fill colour shows on the display as the picker moves; the command runs when it settles
+        if (f.name === "color") pick.oninput = () => {
+          this.previewing = true;
+          this.host.preview(pick.value, nodes, edges);
+        };
+        pick.onchange = () => set(this.host.lit(f.name, pick.value, f.type), () => this.endPreview());
         extra.push(pick);
       }
+    }
+    if (pair) {
+      const lock = el("button", "pp-lock");
+      lock.type = "button";
+      lock.innerHTML = LOCK_ICON;
+      lock.title = "Width and height together (click to set them apart)";
+      lock.setAttribute("aria-label", "Lock width and height together");
+      lock.setAttribute("aria-pressed", String(this.locked));
+      lock.onclick = () => {
+        this.locked = !this.locked;
+        for (const b of this.root.querySelectorAll(".pp-lock")) b.setAttribute("aria-pressed", String(this.locked));
+      };
+      extra.push(lock);
+    }
+    if (f.editable) {
+      // the sampler: copy this field from another node or edge onto the selection
+      const drop = el("button", "pp-sample");
+      drop.type = "button";
+      drop.innerHTML = DROPPER_ICON;
+      drop.title = `Copy the ${f.name} of the next node or edge you click onto the selection`;
+      drop.setAttribute("aria-label", `Sample the ${f.name}`);
+      drop.onclick = () => this.host.sample(pair && this.locked ? [f.name, pair] : [f.name], nodes, edges);
+      extra.push(drop);
     }
     input.id = id;
     input.dataset.field = f.name;
@@ -135,5 +217,83 @@ export class PropsPanel {
     const cell = el("div", "pp-input");
     cell.append(input, ...extra);
     return [label, cell];
+  }
+
+  /** the Brush's settings (while the Brush tool is on): a tick and a value per field */
+  private brushSection(): HTMLElement[] {
+    const b = this.host.brush();
+    if (!b) return [];
+    const form = el("div", "pp-form pp-brush");
+    for (const [name, kind, who] of BRUSH_FIELDS) {
+      const st = b[name];
+      const on = el("input");
+      on.type = "checkbox";
+      on.checked = st.on;
+      on.id = `pb-on-${name}`;
+      on.setAttribute("aria-label", `Brush sets ${name}`);
+      const label = el("label", "pp-label");
+      label.htmlFor = on.id;
+      label.title = `For ${who}`;
+      label.append(on, ` ${name}`);
+      const changed = (v: string) => {
+        st.value = v;
+        st.on = on.checked = true;                       // a value given is a value wanted
+        this.host.brushChanged();
+      };
+      on.onchange = () => {
+        st.on = on.checked;
+        this.host.brushChanged();
+      };
+      const cell = el("div", "pp-input");
+      if (kind === "bool") {
+        const c = el("input");
+        c.type = "checkbox";
+        c.checked = st.value === "true";
+        c.id = `pb-${name}`;
+        c.setAttribute("aria-label", `${name} value`);
+        c.onchange = () => changed(String(c.checked));
+        cell.append(c);
+      } else if (kind === "shape") {
+        const s = el("select");
+        s.id = `pb-${name}`;
+        s.setAttribute("aria-label", `${name} value`);
+        for (const [n] of SHAPES) s.append(new Option(n, n, false, st.value === n));
+        s.onchange = () => changed(s.value);
+        cell.append(s);
+      } else {
+        const t = el("input");
+        t.id = `pb-${name}`;
+        t.setAttribute("aria-label", `${name} value`);
+        t.type = kind === "number" ? "number" : "text";
+        if (kind === "number") t.step = "any";
+        t.value = st.value;
+        t.onchange = () => changed(t.value);
+        t.onkeydown = (ev) => {
+          if (ev.key === "Enter") t.blur();
+          ev.stopPropagation();
+        };
+        cell.append(t);
+        if (kind === "color") {
+          const pick = el("input");
+          pick.type = "color";
+          pick.className = "pp-pick";
+          pick.value = hexOf(st.value, this.host.colors()) ?? "#888888";
+          pick.setAttribute("aria-label", `Pick the brush's ${name}`);
+          pick.onchange = () => {
+            t.value = pick.value;
+            changed(pick.value);
+          };
+          cell.append(pick);
+        }
+      }
+      form.append(label, cell);
+    }
+    const load = el("button", "pp-load");
+    load.type = "button";
+    load.innerHTML = DROPPER_ICON;
+    load.append(" Load from a node or edge");
+    load.title = "Click a node or edge next: the brush takes its values and ticks them";
+    load.onclick = () => this.host.sampleBrush();
+    return [el("h3", "", "Brush"), el("p", "pp-note", "Click a node or edge to apply the ticked fields, Shift-click a node for its neighbours too, or drag a box or lasso."), form, load];
   }
 }

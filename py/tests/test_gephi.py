@@ -141,6 +141,18 @@ def test_shortest_path_heat_map_paint(s):
     assert s.run("paint(bob, green, 1)") and ev(s, "jane.color") == "green"
 
 
+def test_brush_and_style_like(s):
+    # brush sets what each item has: size on nodes, width on edges, style only on nodes
+    assert s.run("e0 = g.edges[0]; e1 = g.edges[1]")
+    assert s.run("brush((bob, e0), color=red, size=30, style='diamond', width=4)")
+    assert ev(s, "(bob.color, bob.width, bob.height, bob.style)") == ("red", 30.0, 30.0, "diamond")
+    assert ev(s, "(e0.color, e0.width)") == ("red", 4.0)
+    # styleLike copies the look, not the name or label
+    assert s.run("styleLike(jane, bob)")
+    assert ev(s, "(jane.style, jane.width, jane.color, jane.name)") == ("diamond", 30.0, "red", "jane")
+    assert s.run("styleLike(e1, e0)") and ev(s, "e1.width") == 4.0
+
+
 # ---- appearance --------------------------------------------------------------
 
 def test_distinct_palette():

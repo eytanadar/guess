@@ -103,6 +103,13 @@ the console, so you can edit and re-run them): click two nodes to colour a
 shortest path; click a node for a distance heat map; click to paint nodes with
 the colour next to the tools (Shift-click paints neighbours too).
 
+With **Edit** on you can also select edges (click one, Shift-click to add more; a box or
+lasso takes the edges with both ends inside), and **Properties** (P, or View → Properties
+panel) lists the selection's fields. A field whose values differ shows *mixed*; type a
+value, pick a colour or a shape, and it is set on everything selected, as one undo step.
+Read-only fields such as degree are greyed out. With nodes and edges selected together,
+only the fields both have are shown.
+
 ## Undo
 
 *Edit → Undo* / *Redo*, Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z (or Ctrl+Y)

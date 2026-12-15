@@ -126,7 +126,9 @@ read the selection.
 
 Done: 1 (with Brush, Note and Cluster moved into the bar, the edge-kind flyout, hidden
 commands, quick tooltips) and 2 (selected edges: a band in the selection colour; `sel`
-holds them after the nodes; the box and lasso take edges with both ends inside).
+holds them after the nodes; the box and lasso take edges with both ends inside; a drag from
+an edge does nothing, since moving an edge's ends has no clear meaning for the rest of the
+graph) and 3 (the Properties panel, `web/src/props.ts`; not yet: renaming a node from it).
 
 
 1. Edit button, Select / Add node / Add edge / Delete, keys, Delete-selection.

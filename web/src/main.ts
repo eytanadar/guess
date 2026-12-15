@@ -15,7 +15,7 @@ import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
 import { icon, iconizeToolbar } from "./icons";
 import { fastTips } from "./fasttips";
-import { PropsPanel } from "./props";
+import { BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, shapeName, type Brush } from "./props";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
 import { makeZip, uniqueName } from "./zip";
@@ -141,7 +141,8 @@ const renderer = new Renderer($("#graph"), {
     pendingMoves.push(...fisheyeTrue([ident, x, y]));
   },
   click: (hit, shift, alt, at) => {
-    if (EDIT_TOOLS.includes(tool)) void onEditClick(hit, at);
+    if (sampling) void takeSample(hit, shift);
+    else if (EDIT_TOOLS.includes(tool)) void onEditClick(hit, at);
     else if (alt && hit) void insertItems([[hit.kind, hit.id]]);
     else onGraphClick(hit, shift);
   },
@@ -149,7 +150,7 @@ const renderer = new Renderer($("#graph"), {
     if (tool === "cluster") return clusterTool.selected(ids, !!add);
     syncSelection(ids);
     // Paint: a box or lasso paints everything it caught (one command, so one undo)
-    if (tool === "paint" && ids.length) void term.submit(`sel.color = ${colorExpr(paintColor.value)}`, EDIT);
+    if (tool === "paint" && ids.length) applyBrush("sel");
   },
   clickedAt: (x, y) => send({ type: "click", x, y }),
   // the snapping drags (rings, axes) work in true positions: plain drags under the fisheye
@@ -239,7 +240,7 @@ function setTool(t: Tool) {
   renderer.setFocus(null);
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === t));
   $("#graph").dataset.tool = t;
-  status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Paint: click nodes (shift-click: with neighbours; shift-drag a box or Alt-drag a lasso: all inside)",
+  status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Brush: click nodes or edges (shift-click a node: with neighbours; shift-drag a box or Alt-drag a lasso: all inside) · its fields are in Properties",
     lens: "Lens: point at nodes to list them · wheel resizes · Shift+wheel scrolls · click pins it, then select or filter · L or Esc: back to Select",
     cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select", hood: HOOD_HELP,
     note: "Note: click to write a note (on a node: pinned to it) · drag to draw an arrow, its note at the start · Esc: back to Select",
@@ -247,6 +248,11 @@ function setTool(t: Tool) {
     addedge: "Add edge: drag from node to node, or click one then another · Esc: back to Select",
     erase: "Delete: click a node or edge · Delete key removes the selection · Esc: back to Select" }[t];
   lens.setActive(t === "lens");
+  // the Brush's settings are in the Properties panel (after the module has loaded: openSide is below)
+  queueMicrotask(() => {
+    if (t === "paint" && side !== "props") void openSide("props");
+    else if (side === "props") void propsPanel.show();
+  });
 }
 
 // the Cluster tool (src/cluster.ts): label clusters by hand, one lasso per cluster
@@ -350,6 +356,25 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
   // the active Lens or Neighbourhood button switches back to Select
   b.addEventListener("click", () => setTool((b.dataset.tool === "lens" || b.dataset.tool === "hood") && tool === b.dataset.tool ? "select" : b.dataset.tool as Tool));
 }
+// The console collapses to a strip (View → Console, Ctrl+`, the divider's button); Edit mode collapses it
+function collapseConsole(on: boolean) {
+  document.body.classList.toggle("console-collapsed", on);
+  $("#btn-console").setAttribute("aria-pressed", String(!on));
+  if (!on) requestAnimationFrame(() => term.focus());
+}
+const consoleCollapsed = () => document.body.classList.contains("console-collapsed");
+$("#console-collapse").addEventListener("pointerdown", (ev) => ev.stopPropagation());   // not a divider drag
+$("#console-collapse").addEventListener("click", () => collapseConsole(true));
+$("#console-expand").addEventListener("click", () => collapseConsole(false));
+$("#btn-console").addEventListener("click", () => collapseConsole(!consoleCollapsed()));
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "`" && ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    ev.preventDefault();
+    collapseConsole(!consoleCollapsed());
+  }
+});
+let collapsedBeforeEdit = false;
+
 // Edit: shows the edit tools; off, back to Select. Apps bring their own tools.
 const editBtn = $<HTMLButtonElement>("#edit-mode");
 editBtn.hidden = appMode;
@@ -358,6 +383,9 @@ editBtn.addEventListener("click", () => {
   editBtn.setAttribute("aria-pressed", String(on));
   $("#edit-tools").hidden = !on;
   renderer.selectEdges = on;
+  // the console makes room for editing, and comes back as it was
+  if (on) collapsedBeforeEdit = consoleCollapsed();
+  collapseConsole(on || collapsedBeforeEdit);
   if (!on && renderer.edgeSelection.size) {   // selected edges belong to Edit mode
     renderer.setSelection([...renderer.selection]);
     syncSelection([...renderer.selection]);
@@ -432,7 +460,9 @@ async function onEditClick(hit: Hit, at?: { x: number; y: number }) {
     if (hit || !at) return;
     const v = freeNodeName();
     // centred where clicked (x, y are the top-left corner)
-    await term.submit(`addNode("${v}", x=${fmtNum(at.x, false)}, y=${fmtNum(at.y, false)}); ${v}.x -= ${v}.size / 2; ${v}.y -= ${v}.size / 2; select(${v})`, EDIT);
+    // the new node takes the look of the last one edited (Properties, the sampler, the Brush)
+    const look = lookNode !== null && renderer.nodes.has(lookNode) ? `styleLike(${v}, ${nodeExpr(lookNode)}); ` : "";
+    await term.submit(`addNode("${v}", x=${fmtNum(at.x, false)}, y=${fmtNum(at.y, false)}); ${look}${v}.x -= ${v}.width / 2; ${v}.y -= ${v}.height / 2; select(${v})`, EDIT);
     givenNames.delete(v);
   } else if (tool === "addedge") {
     if (hit?.kind !== "n") return;
@@ -497,8 +527,13 @@ document.addEventListener("pointerdown", (ev) => {
   if (!edgeFly.hidden && !edgeFly.contains(ev.target as Node) && ev.target !== edgeBtn && !edgeBtn.contains(ev.target as Node)) edgeFlyout(false);
 });
 /** the Gython for an edge drawn with Add edge, by its kind; a bidirected edge is a pair of directed ones (one cell, one undo) */
-const edgeCommand = (a: string, b: string) => tool !== "addedge" || edgeKind === "undirected" ? `addEdge(${a}, ${b})`
-  : edgeKind === "directed" ? `addDirectedEdge(${a}, ${b})` : `addDirectedEdge(${a}, ${b}); addDirectedEdge(${b}, ${a})`;
+const edgeCommand = (a: string, b: string) => {
+  const look = lookEdge !== null && renderer.edges.has(lookEdge) ? edgeExpr(lookEdge) : null;
+  const add = tool !== "addedge" || edgeKind === "undirected" ? `addEdge(${a}, ${b})`
+    : edgeKind === "directed" ? `addDirectedEdge(${a}, ${b})` : look ? `[addDirectedEdge(${a}, ${b}), addDirectedEdge(${b}, ${a})]`
+    : `addDirectedEdge(${a}, ${b}); addDirectedEdge(${b}, ${a})`;
+  return look ? `styleLike(${add}, ${look})` : add;
+};
 
 /** remove(...) the items, clearing them from the selection. */
 async function removeItems(items: Item[]) {
@@ -523,6 +558,12 @@ function onGraphClick(hit: Hit, shift: boolean) {
   }
   if (tool === "cluster") {
     if (hit?.kind === "n") clusterTool.click(hit.id);
+    return;
+  }
+  if (tool === "paint") {
+    if (!hit) return;
+    const expr = hit.kind === "e" ? edgeExpr(hit.id) : shift ? `egoNetwork(${nodeExpr(hit.id)}, 1)` : nodeExpr(hit.id);
+    if (applyBrush(expr)) noteEdited(hit.kind === "n" ? [hit.id] : [], hit.kind === "e" ? [hit.id] : []);
     return;
   }
   if (tool !== "select") {
@@ -2372,6 +2413,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
     b.title = `${b.title ? b.title + ". " : ""}Puts the code in the console to edit`;
     b.addEventListener("click", () => {
       document.body.classList.remove("console-hidden");
+      collapseConsole(false);
       term.insert(b.dataset.insert!, true);
       status.textContent = "Edit the values, then Shift+Enter to run";
     });
@@ -2752,6 +2794,13 @@ $("#btn-about").addEventListener("click", () => {
   $("#about-version-2").textContent = VERSION;
   $("#about-date").textContent = date;
   dlg.showModal();
+});
+$("#about-copy-bib").addEventListener("click", (ev) => {
+  const b = ev.currentTarget as HTMLButtonElement;
+  void navigator.clipboard?.writeText($("#about-bib").textContent ?? "").then(() => {
+    b.textContent = "Copied";
+    setTimeout(() => (b.textContent = "Copy BibTeX"), 1200);
+  });
 });
 $("#about-copy").addEventListener("click", (ev) => {
   const b = ev.currentTarget as HTMLButtonElement;
@@ -3142,12 +3191,121 @@ function fieldLit(field: string, value: string, type: string): string {
   return pyLit(value);
 }
 
+// new nodes and edges drawn in Edit mode take the look of the last one edited
+let lookNode: number | null = null, lookEdge: number | null = null;
+function noteEdited(nodes: number[], edges: number[]) {
+  if (nodes.length) lookNode = nodes[0];
+  if (edges.length) lookEdge = edges[0];
+}
+
+// the Brush: the fields it sets (ticked) and their values; a new brush paints just the colour
+const brushState: Brush = Object.fromEntries(BRUSH_FIELDS.map(([n]) => [n, { on: n === "color", value: ({
+  color: paintColor.value, size: "20", style: "circle", strokecolor: "#ffffff", width: "2", labelcolor: "#ffffff",
+  labelsize: "1", labelvisible: "true" } as Record<string, string>)[n] }]));
+try {
+  const kept = JSON.parse(localStorage.getItem("guess.brush") ?? "{}");
+  for (const n of Object.keys(brushState)) if (kept[n]) brushState[n] = { on: !!kept[n].on, value: String(kept[n].value) };
+} catch { /* storage unavailable */ }
+const saveBrush = () => { try { localStorage.setItem("guess.brush", JSON.stringify(brushState)); } catch { /* */ } };
+// the toolbar's colour is the brush's colour too
+for (const ev of ["input", "change"]) paintColor.addEventListener(ev, () => {
+  brushState.color = { on: true, value: paintColor.value };
+  saveBrush();
+  if (side === "props") void propsPanel.show();
+});
+/** brush(expr, the ticked fields); false when nothing is ticked */
+function applyBrush(expr: string): boolean {
+  const args = BRUSH_FIELDS.filter(([n]) => brushState[n].on).map(([n]) => {
+    const v = brushState[n].value;
+    return `${n}=${n === "style" ? JSON.stringify(v) : fieldLit(n, v, BRUSH_TYPE[n])}`;
+  });
+  if (!args.length) {
+    status.textContent = "Brush: tick a field to paint in the Properties panel";
+    return false;
+  }
+  void term.submit(`brush(${expr}, ${args.join(", ")})`, EDIT);
+  return true;
+}
+
+// the sampler: the next node or edge clicked gives fields to the selection, or loads the Brush
+let sampling: { fields: string[]; nodes: number[]; edges: number[] } | "brush" | null = null;
+function startSampling(s: NonNullable<typeof sampling>) {
+  sampling = s;
+  $("#graph").dataset.sampling = "";
+  status.textContent = s === "brush" ? "Click a node or edge to load the Brush from it (Esc: cancel)"
+    : `Click a node or edge to copy its ${s.fields.join(" and ")} (Shift-click: keep sampling · Esc: cancel)`;
+}
+function stopSampling() {
+  sampling = null;
+  delete $("#graph").dataset.sampling;
+  status.textContent = "";
+}
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && sampling) {
+    ev.stopPropagation();
+    stopSampling();
+  }
+}, true);
+async function takeSample(hit: Hit, shift: boolean) {
+  const s = sampling;
+  if (!s) return;
+  if (!hit) {
+    status.textContent = "Click a node or edge to sample (Esc: cancel)";
+    return;
+  }
+  const data = await request<TableData>((id) => ({ type: "query", id, what: "table", kind: hit.kind, ids: [hit.id] }));
+  const names = data.fields.map((f) => f.name), row = data.rows[0] ?? [];
+  const val = (f: string) => (names.includes(f) ? row[names.indexOf(f) + 2] : undefined);
+  const what = hit.kind === "n" ? "node" : "edge";
+  if (s === "brush") {
+    for (const [n] of BRUSH_FIELDS) {
+      const from = n === "size" ? (hit.kind === "n" ? "width" : null) : n === "width" ? (hit.kind === "e" ? "width" : null)
+        : (n === "style" || n === "strokecolor") && hit.kind === "e" ? null : n;
+      const v = from ? val(from) : undefined;
+      if (v === undefined || v === null) continue;
+      brushState[n] = { on: true, value: n === "style" ? shapeName(v) ?? "circle" : String(v) };
+    }
+    saveBrush();
+    status.textContent = `Brush loaded from the ${what}`;
+  } else {
+    const missing = s.fields.find((f) => !names.includes(f));
+    if (missing) {
+      status.textContent = `That ${what} has no ${missing}: click another, or Esc`;
+      return;
+    }
+    const src = spellItems([[hit.kind, hit.id]]);
+    const code = ([["n", s.nodes], ["e", s.edges]] as const)
+      .map(([k, ids]) => ids.length ? spellItems(ids.map((i) => [k, i] as Item)) : null).filter(Boolean)
+      .flatMap((who) => s.fields.map((f) => `${who}.${f} = ${src}.${f}`)).join("; ");
+    if (code) {
+      noteEdited(s.nodes, s.edges);
+      await term.submit(code, EDIT);
+    }
+  }
+  if (!shift) {
+    sampling = null;
+    delete $("#graph").dataset.sampling;
+  }
+  if (side === "props") void propsPanel.show();
+}
+
 const propsPanel = new PropsPanel($("#side-props"), {
   table: (kind, ids) => request<TableData>((id) => ({ type: "query", id, what: "table", kind, ids })),
   selection: () => ({ nodes: [...renderer.selection], edges: [...renderer.edgeSelection] }),
   spell: (kind, ids) => spellItems(ids.map((i) => [kind, i] as Item)),
   lit: fieldLit,
-  run: (code) => void term.submit(code, EDIT),
+  run: (code) => term.submit(code, EDIT),
+  colors: () => term.colors,
+  edited: noteEdited,
+  sample: (fields, nodes, edges) => startSampling({ fields, nodes, edges }),
+  brush: () => (tool === "paint" ? brushState : null),
+  brushChanged: saveBrush,
+  sampleBrush: () => startSampling("brush"),
+  preview: (hex, nodes, edges) => {
+    if (!hex) return clearPreview();
+    const c = parseInt(hex.slice(1), 16);
+    renderer.setPreviewColors(new Map(nodes.map((i) => [i, c])), new Map(edges.map((i) => [i, c])));
+  },
 });
 dataTable.root.hidden = false;
 
