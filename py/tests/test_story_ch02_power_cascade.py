@@ -27,8 +27,8 @@ def test_steps_set_their_state(a):
     enter(a, "grid")
     assert shows(a, None, 0) and a["NODE"][a["BUSIEST"]].label == "busiest" and a["NODE"][a["BUSIEST"]].labelvisible
     seen = {a.ev("story_status()")}
-    for title, key, k in (("chance", C, last(C)), ("first", B, 1), ("cascade", B, last(B)), ("small", S, last(S)),
-                          ("spare", R, last(R)), ("first", B, 1), ("chance", C, last(C))):   # and back up again
+    for title, key, k in (("chance", C, 0), ("first", B, 1), ("cascade", B, last(B)), ("small", S, last(S)),
+                          ("spare", R, last(R)), ("first", B, 1), ("chance", C, 0)):   # and back up again
         enter(a, title)
         assert shows(a, key, k), title
         assert a["NODE"][key[0]].labelvisible and sum(1 for n in a["g"].nodes if n.labelvisible) == 1

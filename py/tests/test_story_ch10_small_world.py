@@ -21,7 +21,7 @@ def test_steps_set_their_state(a):
     L, Gd, A, R = a["L"], a["Gd"], a["A"], a["R"]
     assert len(story_of(a)._children) == 7
     assert state(a) == (a["LESMIS"], "Rings", L["hub"])                            # as the story opens
-    assert all(v.color != "215,215,215" for v in a["g"].nodes)                     # every ring drawn
+    assert all(str(v.color) != "215,215,215" for v in a["g"].nodes)                     # every ring drawn
     enter(a, "rings")
     assert state(a) == (a["LESMIS"], "Rings", L["hub"])
     assert sum(1 for v in a["g"].nodes if v.labelvisible) >= L["rings"][-1]        # the last ring is labelled

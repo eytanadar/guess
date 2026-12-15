@@ -56,15 +56,14 @@ ENDS_PATH = nx.shortest_path(L["G"], *ENDS)
 # ---- the power grid: rings from one end of its longest shortest path -----------------------------
 Gd = stats(GRID)
 Hg = Gd["G"].subgraph(Gd["giant"])
-ecc = nx.eccentricity(Hg)
-Gd["end"] = min(v for v in Hg if ecc[v] == Gd["diam"])
+far_of = lambda Hx, v: max(nx.single_source_shortest_path_length(Hx, v).values())     # eccentricity of one node
+Gd["end"] = next(v for v in sorted(Hg) if far_of(Hg, v) == Gd["diam"])
 Gd["rings"], Gd["end_ell"] = ring_sizes(Gd["G"], Gd["end"])
 
 # ---- US airports: rings from the most remote airport with a single route ---------------------------
 A = stats(AIRPORTS)
 Ha = A["G"].subgraph(A["giant"])
-ecc = nx.eccentricity(Ha)
-A["far"] = max(sorted(v for v in Ha if Ha.degree(v) == 1), key=lambda v: ecc[v])
+A["far"] = max(sorted(v for v in Ha if Ha.degree(v) == 1), key=lambda v: far_of(Ha, v))
 A["via"] = next(iter(Ha[A["far"]]))
 A["rings"], A["far_ell"] = ring_sizes(A["G"], A["far"])
 A["hub"] = max(sorted(Ha), key=lambda v: Ha.degree(v))

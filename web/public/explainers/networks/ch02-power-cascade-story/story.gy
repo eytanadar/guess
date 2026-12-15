@@ -147,7 +147,7 @@ it must find another way, and the dots run from it to its neighbours, who take o
 Here nothing more happens. This station has {G0.degree[CHANCE]} line{'s' if G0.degree[CHANCE] != 1 else ''}
 and carried {L0[CHANCE]:,.0f} paths of other stations, so there is no load to pass on. In all,
 {C_LOST} of the {N} stations {'is' if C_LOST == 1 else 'are'} down. Most stations are like this one:
-losing them costs only the station itself."""), onEnter=at((CHANCE, ALPHA), len(H[(CHANCE, ALPHA)]) - 1, "chosen by lot")),
+losing them costs only the station itself."""), onEnter=at((CHANCE, ALPHA), 0, "chosen by lot")),
     Step("first", Markdown(f"""### The busiest station fails
 Now the busiest station fails instead. Its {L0[BUSIEST]:,.0f} paths move to other routes at once, and
 the stations along those routes are suddenly carrying far more than usual. In the first round
