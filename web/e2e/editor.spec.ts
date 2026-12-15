@@ -322,7 +322,7 @@ test("lists for shapes and label positions; the sampler; the Brush; new items lo
   const box = (await page.locator("#graph canvas").boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.85);
   await expect(hidden).toHaveCount(++edits);
-  expect(await out("print(n0.color, n0.labelpos)")).toBe("blue inside");
+  expect(await out("print(g.nodes[-1].color, g.nodes[-1].labelpos)")).toBe("blue inside");
 
   // the Brush: its fields in the panel; colour and size on a node, colour and width on an edge
   await page.locator("#edit-mode").click();
