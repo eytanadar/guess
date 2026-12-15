@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (340)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (342)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -3147,6 +3147,12 @@ keeps only matching rows. A row's set may list several, separated by
 readVector("sizes.vec") adds a Pajek vector as a DOUBLE node field, one
 value per vertex in Pajek order. name= names the field (default: the file's name).
 
+### `reconnectEdge(edge, end, node)`
+
+reconnectEdge(e, bob, jane) moves the end of edge e that is at bob over to
+jane, keeping its direction and fields (it is a new edge; e is removed).
+Returns the new edge. In Edit mode, dragging an edge's end runs it.
+
 ### `remove(seq)`
 
 Remove nodes and/or edges (a node takes its edges). Undo with add(...).
@@ -3191,6 +3197,13 @@ Its name still refers to it, so addNode(n) puts it back.
 ### `removeSelfLoops()`
 
 Remove (and return) all edges whose endpoints are the same node.
+
+### `renameNode(node, name)`
+
+renameNode(bob, "robert") gives a node another name: the variable bob
+becomes robert, and a label that was the name follows it. Refused when
+another node or a command already has that name. Undo puts it back.
+In Edit mode, the name field in Properties runs it.
 
 ### `report(filename=None, count=5)`
 
@@ -6071,12 +6084,13 @@ encircleBy; removeConvexHulls(shapes) removes the given ones.
 
 Remove one drawing (from drawLine, drawText, drawRect or drawCircle).
 
-### `select(seq=None)`
+### `select(seq=None, edges=False)`
 
 select(seq) selects these nodes on the display (edges select their
 endpoints) and binds them to `sel`, as a box, lasso or shift-click does;
-select() clears the selection. On the display: shift-drag draws a box,
-alt-drag a lasso, shift-click adds or removes one node.
+select() clears the selection. edges=True keeps edges selected as edges,
+as Edit mode does. On the display: shift-drag draws a box, alt-drag a
+lasso, shift-click adds or removes one node.
 
 ### `selectionStyle(color=None, width=None, dim=None, hideLabels=None)`
 

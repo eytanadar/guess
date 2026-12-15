@@ -110,6 +110,14 @@ const rank = (n: string) => Object.values(ORDER).flat().indexOf(n);
 const GROUPS = ["Look", "Label", "Position", "Data"];
 const NUMERIC = /INT|DOUBLE|FLOAT|REAL|NUMERIC|DECIMAL/i;
 
+/** A value as the panel shows it: an opaque "r,g,b,255" colour as #rrggbb, a long decimal to two
+ *  places. Only the display: nothing is written unless the field is changed. */
+function shown(name: string, v: unknown): string {
+  if (typeof v === "number" && !Number.isInteger(v)) return String(Math.round(v * 100) / 100);
+  const rgb = /color$/.test(name) && typeof v === "string" ? /^(\d+),(\d+),(\d+)(?:,255)?$/.exec(v) : null;
+  return rgb ? "#" + rgb.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : String(v);
+}
+
 /** Fields of the rows (each [id, name, ...values]) with one value each, or mixed. */
 export function summarize(data: TableData): Field[] {
   return data.fields.map((f, i) => {
@@ -288,7 +296,7 @@ export class PropsPanel {
       const t = input = el("input");
       t.type = f.type === "DOUBLE" || f.type === "INTEGER" ? "number" : "text";
       if (t.type === "number") t.step = "any";
-      t.value = f.mixed || f.value === null || f.value === undefined ? "" : String(f.value);
+      t.value = f.mixed || f.value === null || f.value === undefined ? "" : shown(f.name, f.value);
       t.placeholder = f.mixed ? "mixed" : "";
       t.onchange = () => {
         if (f.mixed && t.value === "") return;           // leaving a mixed field empty keeps the values

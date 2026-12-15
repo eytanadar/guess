@@ -156,6 +156,26 @@ async function settle(maxMs = 60000) {
 const click = (sel) => page.evaluate((sel) => document.querySelector(sel).click(), sel);
 
 const SHOTS = {
+  editmode: async () => {
+    await run([
+      "makeGeometricRandom(14, 0.45, seed=3)",
+      "colorize(totaldegree)",
+      "g.nodes.labelvisible = true",
+      "springLayout(); center()",
+    ].join("\n"), 1500);
+    await page.locator("#edit-mode").click();
+    await page.locator("#edit-props").click();
+    await sleep(900);
+    // two nodes made a cluster (Ctrl/Cmd+G), then one of them selected for Properties
+    const ids = await page.evaluate(() => [...window.__guess.renderer.nodes.values()].filter((n) => ["nd0", "nd1", "nd3"].includes(n.name)).map((n) => n.i));
+    await page.evaluate((ids) => { const r = window.__guess.renderer; r.setSelection(ids); r.events.selected(ids); }, ids);
+    await sleep(500);
+    await page.keyboard.press("ControlOrMeta+g");
+    await sleep(900);
+    await page.evaluate((ids) => { const r = window.__guess.renderer; r.setSelection([ids[0]]); r.events.selected([ids[0]]); }, ids);
+    await sleep(900);
+    await shotWindow("editmode");
+  },
   interface: async () => {
     await run("v1", 400);
     await shotWindow("interface");

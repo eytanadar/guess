@@ -171,7 +171,15 @@ graph) and 3 (the Properties panel, `web/src/props.ts`; not yet: renaming a node
 not `brush`, which Altair code uses as a variable; new items take the last edited look via
 `styleLike`; skipped: hover preview of a sampler's source, "From selection") and 5
 (`duplicate(items, dx, dy)`, Ctrl/Cmd+D, a panel button and the right-click menu), 6 (the
-label box sits where the label is drawn) and 7 (the Editing section of the gestures guide).
+label box sits where the label is drawn), 7 (the Editing section of the gestures guide) and
+8 (Select similar as a dialog, since the console is collapsed in Edit mode: S, a panel button,
+the right-click menu; x, y, the name and fields every item shares aren't offered; non-visual
+fields are; numbers take a tolerance; `select(..., edges=True)` keeps edges as edges. Also
+Add field… in Properties: `addNodeField` / `addEdgeField` and a value for the selection) and
+9 (shapes: a click selects one in Edit mode, outlined; Properties edits its look through a
+"hulls" panel query; Delete removes it; the Brush paints a shape's colour, outline and label
+fields; samplers take values from shapes too). The samplers also preview the hovered node's or
+edge's value in their field. All nine steps are done.
 
 
 1. Edit button, Select / Add node / Add edge / Delete, keys, Delete-selection.
@@ -189,3 +197,67 @@ label box sits where the label is drawn) and 7 (the Editing section of the gestu
 
 Not planned: named brush presets, copy and paste between sessions, and
 grouping.
+
+## After the audit (next edits)
+
+An audit of Edit mode after step 9, worst first. Ticked items are done.
+
+Speed on big graphs
+- [x] 1. Commands name the selection (`sel.color = red`) instead of spelling every item,
+      whenever they act on the whole selection: Properties, Delete, Duplicate, samplers,
+      Brush on a box. Long tuples slow parsing and bloat history, undo and saved sessions.
+      Done above 8 items (`editTarget`); shorter ones stay spelled out. Saved history and
+      logs (saveHistory, log/stopLog) pin a display selection: the first command using `sel`
+      after a selection is made is preceded by `sel = (a, b, ...)`, so a replayed script does
+      the same; parallel edges, which `(a - b)` can't tell apart, get a warning comment instead.
+- [x] 2. Selected edges and shapes are cheap to draw: the overlay is redrawn on every pan
+      and zoom. One stroke for all selected nodes and one for all edges: 0.6 ms for 2000 of
+      each. Shape outlines are still recomputed per frame (few are ever selected).
+- [x] 3. Properties doesn't reload after its own edits.
+- [x] 4. Select similar with many values writes a long `in (...)` tuple. Over 8 values:
+      `_like_n_dept = set(y.dept for y in sel)`, then `x.dept in _like_n_dept`.
+
+Missing
+- [x] 5. Rename a node (name field in Properties; refuse clashes with commands and nodes).
+- [x] 6. Drag an edge's end to another node; Add edge dropped on empty canvas makes a node.
+- [x] 7. Clusters: Ctrl/Cmd+G (also a Properties button and the right-click menu) labels
+      the selected nodes as the next cluster (`labelCluster`) and draws a live shape,
+      `encircle("cluster == 4")`, so editing a node's cluster field moves it in or out.
+      With nothing selected, Properties offers Show clusters… (`encircleBy` on a field with
+      a few values) and Remove all shapes. Not done: adding to a shape made from a fixed
+      list of nodes (only live shapes follow their field).
+- [x] 8. Align and distribute: Align… (Properties, right-click) with alignNodes / distributeNodes.
+- [x] (dropped) 9. Copy and paste: Duplicate covers it; it would only matter with Cut (left out on purpose so far).
+- [x] 10. A shortcut sheet ("?"), and the key in every Edit bar tooltip.
+
+Confusing
+- [x] 11. Double-click a shape selects its nodes (today only the right-click menu does).
+- [x] 12. Esc: say what it did; it never leaves Edit mode.
+- [x] 13. Properties: friendly names and groups (Look, Label, Position, Data), dragging
+      numbers (and ↑/↓). No size field: width and height are locked together already.
+- [x] 14. Messages ("that edge has no width", sampler prompts) near the pointer, not
+      only in the status line.
+- [x] (kept as is) 15. The Brush is saved in the browser, not the session.
+- [x] 16. Path colour (Settings → Tools) can't be changed without the console.
+
+Access
+- [ ] (skipped for now) 17. Keyboard: arrow keys on the Edit bar; walking between nodes with the keys; or
+      keep the console open for keyboard users.
+- [~] 18. Touch: long press (half a second, held still) opens the context menu (done); still open: a touch way to add to a selection (Shift-click has none).
+
+## Stamps (proposed)
+
+Save a node or edge as an exemplar and use it as a stamp for new ones, instead of only
+"the last one edited" (`styleLike`).
+
+- Right-click a node or edge → Save as stamp… (a name, e.g. "hub", "weak tie"). It keeps the
+  look fields (`_LOOK`: colour, shape, size, outline, label look; for edges colour, width,
+  line style, arrowhead), not the data fields.
+- Add node and Add edge get a stamp list (Add edge's flyout already exists; Add node would get
+  one the same way): pick a stamp and new items take it; "Last edited" stays the default.
+- Properties → Apply stamp ▸ on the selection; the Brush could load from a stamp.
+- Gython: `saveStamp("hub", bob)`, `stamp(sel, "hub")`, `stamps()`; stored with the session
+  (so a saved session keeps its stamps), unlike the Brush.
+
+Open question: per session (travels with the file) or per browser (like the Brush)?
+

@@ -777,3 +777,28 @@ test("Select similar on many values gathers them once from sel", async ({ page }
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.selection.size)).toBe(12);
   expect(await lastError(page)).toBeNull();
 });
+
+test("touch: a long press opens the context menu; a moving press doesn't", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page);
+  await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=100, y=0); addEdge(a, b); center()");
+  const [ax, ay] = await nodePoint(page, "a");
+  const touch = (type: string, x: number, y: number) => page.evaluate(([type, x, y]) => {
+    const c = (window as any).__guess.renderer.app.canvas as HTMLCanvasElement;
+    c.dispatchEvent(new PointerEvent(type as string, { clientX: x as number, clientY: y as number, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, buttons: 1, bubbles: true }));
+  }, [type, x, y] as const);
+  await touch("pointerdown", ax, ay);
+  await page.waitForTimeout(700);
+  await expect(page.locator("#menu")).toBeVisible();
+  await expect(page.locator("#menu")).toContainText("Select similar…");       // the node's menu
+  await touch("pointerup", ax, ay);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#menu")).toBeHidden();
+  // a press that moves (a pan) doesn't open it
+  await touch("pointerdown", 900, 450);
+  await touch("pointermove", 940, 470);
+  await page.waitForTimeout(700);
+  await expect(page.locator("#menu")).toBeHidden();
+  await touch("pointerup", 940, 470);
+  expect(await lastError(page)).toBeNull();
+});

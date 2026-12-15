@@ -3212,9 +3212,26 @@ export class Renderer {
       dragging = false;
       return true;
     };
+    // touch and pen: a long press (still, half a second) opens the context menu, as a right-click does
+    let longPress = 0, longAt = [0, 0], menuAt = 0;
+    const stopLong = () => {
+      clearTimeout(longPress);
+      longPress = 0;
+    };
     el.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0) return;
       const { sx, sy } = local(ev);
+      stopLong();
+      if (ev.pointerType !== "mouse" && ev.isPrimary) {
+        longAt = [ev.clientX, ev.clientY];
+        longPress = window.setTimeout(() => {
+          longPress = 0;
+          if (pinch || drag?.moved) return;
+          navigator.vibrate?.(10);
+          el.dispatchEvent(new MouseEvent("contextmenu", { clientX: longAt[0], clientY: longAt[1], bubbles: true, cancelable: true }));
+          menuAt = performance.now();
+        }, 500);
+      }
       if (ev.isPrimary) {
         pointers.clear();
         pinch = null;
@@ -3312,6 +3329,7 @@ export class Renderer {
       el.style.cursor = drag.still ? "" : drag.mode === "pan" ? "grabbing" : "move";
     });
     el.addEventListener("pointermove", (ev) => {
+      if (longPress && Math.hypot(ev.clientX - longAt[0], ev.clientY - longAt[1]) > 8) stopLong();
       const { sx, sy } = local(ev);
       const p = pointers.get(ev.pointerId);
       if (p) Object.assign(p, { sx, sy });
@@ -3495,6 +3513,7 @@ export class Renderer {
     };
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
+    for (const t of ["pointerup", "pointercancel"]) el.addEventListener(t, stopLong);
     el.addEventListener("pointerleave", () => {
       hoverEv = null;
       if (!drag) rest = null;
@@ -3534,6 +3553,7 @@ export class Renderer {
     });
     el.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
+      if (ev.isTrusted && performance.now() - menuAt < 800) return;   // Android's own long-press menu, after ours
       // no menu mid-drag; a Mac Ctrl+click opens it (on press) and is no click afterwards
       if (drag?.moved || pinch) return;
       this.cancelDrag();

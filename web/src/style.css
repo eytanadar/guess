@@ -1228,3 +1228,5 @@ input[aria-label="Other code font"][hidden] { display: none; }
 .pp-form .pp-group:first-child { margin-top: 0; }
 .pp-scrub { cursor: ew-resize; user-select: none; touch-action: none; }
 
+
+#graph canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* a long press is our menu, not iOS's */

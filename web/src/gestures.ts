@@ -87,7 +87,7 @@ export const GESTURE_SECTIONS: { title: string; items: Gesture[] }[] = [
       { id: "label", title: "Edit a label in place", how: "With Edit on: double-click a node or edge whose label shows · or select one and press F2 or Enter",
         what: "A text box over the label: Enter or clicking away sets x.label, Esc cancels." },
       { id: "editkeys", title: "Edit keys", how: "V Select · N Add node · E Add edge (Shift+E: its kind) · D Delete · B Brush · T Note · C Cluster · P Properties · S Select similar · F2 or Enter: edit the label · Cmd/Ctrl+A select all · Cmd/Ctrl+D duplicate · Cmd/Ctrl+G new cluster · Delete/Backspace remove · Esc: cancel one step · ? this card · Ctrl+` console",
-        what: "Letters work when the focus isn't in a text box. Edit commands run hidden in the console, like node drags (still in undo and history()). The console collapses while Edit is on." },
+        what: "On a touch screen, a long press opens the right-click menu. Letters work when the focus isn't in a text box. Edit commands run hidden in the console, like node drags (still in undo and history()). The console collapses while Edit is on." },
     ],
   },
   {
