@@ -5326,16 +5326,17 @@ title.</p>
 <span id="cb140-5"><a href="#cb140-5" aria-hidden="true" tabindex="-1"></a>removeConvexHull(h)</span>
 <span id="cb140-6"><a href="#cb140-6" aria-hidden="true" tabindex="-1"></a>removeConvexHulls()</span></code></pre></div>
 <p>Hulls follow their nodes when you move them or run a layout.</p>
-<p>A group can also be marked by a box or an ellipse (the default):
-<code>&quot;box&quot;</code> or <code>&quot;ellipse&quot;</code>, turned to fit the group
-(the smallest box at any angle, and the ellipse around it) or, with
-<code>rotate=false</code>, upright. Without a colour each shape gets one
-of its own, faint on a light background and stronger on a dark one (a
-colour you give is used as it is); <code>encircleBy</code> draws one
-shape per value of a field, and keeps following it: after recolouring or
-clustering again, a new value gets a shape, one that has gone loses it,
-and the shapes take in their new members. The shape, rotation and
-padding can be changed later:</p>
+<p>A group can also be marked by a box, a box with rounded corners or an
+ellipse (the default): <code>&quot;box&quot;</code>, <code>&quot;roundbox&quot;</code> or
+<code>&quot;ellipse&quot;</code>, turned to fit the group (the smallest box at any
+angle, and the ellipse around it) or, with <code>rotate=false</code>,
+upright. Without a colour each shape gets one of its own, faint on a
+light background and stronger on a dark one (a colour you give is used
+as it is); <code>encircleBy</code> draws one shape per value of a field,
+and keeps following it: after recolouring or clustering again, a new
+value gets a shape, one that has gone loses it, and the shapes take in
+their new members. The shape, rotation and padding can be changed
+later:</p>
 <div class="sourceCode" id="cb141"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb141-1"><a href="#cb141-1" aria-hidden="true" tabindex="-1"></a>e <span class="op">=</span> encircle(dept <span class="op">==</span> <span class="st">&#39;dept4&#39;</span>)                 <span class="co"># a turned ellipse</span></span>
 <span id="cb141-2"><a href="#cb141-2" aria-hidden="true" tabindex="-1"></a>encircle(dept <span class="op">==</span> <span class="st">&#39;dept6&#39;</span>, <span class="st">&quot;box&quot;</span>)              <span class="co"># a turned box</span></span>
 <span id="cb141-3"><a href="#cb141-3" aria-hidden="true" tabindex="-1"></a>encircle(dept <span class="op">==</span> <span class="st">&#39;dept9&#39;</span>, <span class="st">&quot;box&quot;</span>, rotate<span class="op">=</span>false)   <span class="co"># an upright box</span></span>
@@ -12794,25 +12795,26 @@ horizontal (the default).</p>
 <h3 id="encircleseq-shapenone-colornone-look"><code>encircle(seq, shape=None, color=None, **look)</code></h3>
 <p>encircle(seq) draws a shaded ellipse around a group of nodes (edges
 contribute their endpoints), turned to fit it; encircle(seq, “box”) a
-box, encircle(seq, “hull”) the convex hull, encircle(seq, “blob”) a soft
-outline hugging the nodes (metaballs), in one piece with connect=true
-(bridged along the shortest links between members), encircle(seq,
-“bubble”) a Bubble Set (Collins et al. 2009): one outline that winds
-around the nodes not in the group, so it doesn’t take them in. Also as a
-set’s method: (dept == ‘dept3’).encircle(“blob”). Settings: rotate=false
-keeps a box or ellipse upright; padding= is the room left around the
-nodes; strokecolor= (default a darker fill) and strokewidth= (0: none)
-style the outline; visible=false hides it. label=“Core” names it, shown
-just outside the shape in an empty spot (towards the outer edge of the
-graph, clear of other shapes); labelpos=, labelsize=, labelcolor=,
-labelshape= (“pill”, “box”) and labeloutline= style the label as for
-node labels. Without a color, each group gets its own (light) colour. A
-query as a string, encircle(“dept == ‘dept3’”, “blob”), makes a live
-shape: its nodes are whatever the query matches as the graph changes.
-Encircling the same nodes (or the same query) again changes that shape
-instead of adding another: only the settings given change. Returns the
-shape: .color, .strokecolor, .strokewidth, .shape, .rotate, .padding,
-.connect and .visible change it; removeConvexHull(hull) removes it and
+box, encircle(seq, “roundbox”) one with rounded corners, encircle(seq,
+“hull”) the convex hull, encircle(seq, “blob”) a soft outline hugging
+the nodes (metaballs), in one piece with connect=true (bridged along the
+shortest links between members), encircle(seq, “bubble”) a Bubble Set
+(Collins et al. 2009): one outline that winds around the nodes not in
+the group, so it doesn’t take them in. Also as a set’s method: (dept ==
+‘dept3’).encircle(“blob”). Settings: rotate=false keeps a box or ellipse
+upright; padding= is the room left around the nodes; strokecolor=
+(default a darker fill) and strokewidth= (0: none) style the outline;
+visible=false hides it. label=“Core” names it, shown just outside the
+shape in an empty spot (towards the outer edge of the graph, clear of
+other shapes); labelpos=, labelsize=, labelcolor=, labelshape= (“pill”,
+“box”) and labeloutline= style the label as for node labels. Without a
+color, each group gets its own (light) colour. A query as a string,
+encircle(“dept == ‘dept3’”, “blob”), makes a live shape: its nodes are
+whatever the query matches as the graph changes. Encircling the same
+nodes (or the same query) again changes that shape instead of adding
+another: only the settings given change. Returns the shape: .color,
+.strokecolor, .strokewidth, .shape, .rotate, .padding, .connect and
+.visible change it; removeConvexHull(hull) removes it and
 removeConvexHulls() removes them all.</p>
 <h3 id="encirclebyfield-shapeellipse-smallest2-look"><code>encircleBy(field, shape=&#39;ellipse&#39;, smallest=2, **look)</code></h3>
 <p>encircleBy(field) draws one shape around each group of nodes that

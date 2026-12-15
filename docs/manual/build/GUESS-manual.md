@@ -3893,8 +3893,8 @@ removeConvexHulls()
 
 Hulls follow their nodes when you move them or run a layout.
 
-A group can also be marked by a box or an ellipse (the default):
-`"box"` or `"ellipse"`, turned to fit the group (the smallest box at any
+A group can also be marked by a box, a box with rounded corners or an ellipse (the default):
+`"box"`, `"roundbox"` or `"ellipse"`, turned to fit the group (the smallest box at any
 angle, and the ellipse around it) or, with `rotate=false`, upright. Without
 a colour each shape gets one of its own, faint on a light background and
 stronger on a dark one (a colour you give is used as it is); `encircleBy` draws one shape per
@@ -11349,7 +11349,7 @@ horizontal (the default).
 
 encircle(seq) draws a shaded ellipse around a group of nodes (edges
 contribute their endpoints), turned to fit it; encircle(seq, "box") a
-box, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
+box, encircle(seq, "roundbox") one with rounded corners, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
 outline hugging the nodes (metaballs), in one piece with connect=true
 (bridged along the shortest links between members), encircle(seq,
 "bubble") a Bubble Set (Collins et al. 2009): one outline that winds
