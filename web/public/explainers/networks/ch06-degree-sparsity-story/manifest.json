@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Degree, density and sparsity, as a story",
+  "description": "Scroll through degree and density: degrees adding up to 2m, the mean degree, density, sparse real networks, in- and out-degrees, and two ways a network can grow.",
+  "console": "toggle",
+  "script": ["../ch06-degree-sparsity/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Asking people who their friends are, as a story",
+  "description": "Scroll through a survey of an invented school: nominations as arrows, nominations not returned, and how a limit on names hides the most sociable students.",
+  "console": "toggle",
+  "script": ["../ch04-name-generator/main.gy", "story.gy"]
+}

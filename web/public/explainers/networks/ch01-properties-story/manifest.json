@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Three things to measure, as a story",
+  "description": "Scroll through Zachary's karate club: degree and its two hubs, chains of friends and the small-world effect, and the communities that foretold the club's split.",
+  "console": "toggle",
+  "script": ["../ch01-properties/main.gy", "story.gy"]
+}

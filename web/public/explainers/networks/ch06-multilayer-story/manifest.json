@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Multilayer and temporal networks, as a story",
+  "description": "Scroll through a city's bus, train and air layers, ten people tied three ways, and an infection that can only travel forward in time.",
+  "console": "toggle",
+  "script": ["../ch06-multilayer/main.gy", "story.gy"]
+}

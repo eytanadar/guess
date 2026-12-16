@@ -1,0 +1,181 @@
+# Asking people who their friends are, told as a scrolling story. Runs after ../ch04-name-generator/main.gy
+# (the manifest lists both), reusing its invented school, the two questions, survey() and the limit slider,
+# and replaces its panel with a Story. Each step sets the question and glides the limit on names one at a time
+# to the step's value, re-running the survey each time, then marks what the step talks about.
+# Student names (s0 ... s119) become variables, so story names start with ng_.
+
+ng_YELLOW, ng_AMBER = "250,220,40", "240,160,40"
+ng_FRIENDS, ng_ADVICE = list(TRUE)
+ng_view = {"step": "a list of names", "mark": None}
+
+
+def ng_record(q, cap):
+    """Run the survey for a question and limit (11 = none) and measure it; leaves that survey on screen."""
+    global question
+    question = q
+    limit.value = cap
+    survey()
+    outs = {n.name: n.outdegree for n in g.nodes}
+    ins = {n.name: n.indegree for n in g.nodes}
+    return {"m": len(g.edges), "out_max": max(outs.values()), "in_max": max(ins.values()),
+            "most_named": max(STUDENTS, key=lambda s: (ins[s], -STUDENTS.index(s))),
+            "recip": reciprocity(), "never": sum(1 for v in ins.values() if v == 0),
+            "outs": outs, "ins": ins, "top5": [outs[s] for s in ng_TOP5]}
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+ng_TRUE_DEG = dict(true_friends.degree())
+ng_TOP5 = sorted(STUDENTS, key=lambda s: -ng_TRUE_DEG[s])[:5]          # as the explainer picks them
+ng_TRUE_M = true_friends.number_of_edges()
+ng_MEDIAN_TRUE = sorted(ng_TRUE_DEG.values())[N // 2]
+ng_FREE = ng_record(ng_FRIENDS, 11)
+ng_ONE = min((s for s in STUDENTS if ng_FREE["outs"][s] == ng_MEDIAN_TRUE), key=STUDENTS.index,
+             default=STUDENTS[0])
+ng_EIGHT = ng_record(ng_FRIENDS, 8)
+ng_THREE = ng_record(ng_FRIENDS, 3)
+ng_ADV = ng_record(ng_ADVICE, 11)
+ng_ADV_TOP = ng_ADV["most_named"]
+ng_CUT3 = sum(1 for v in ng_FREE["outs"].values() if v > 3)
+ng_record(ng_FRIENDS, 11)
+
+
+def ng_listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- marks ---------------------------------------------------------------------------------------------
+def ng_dim():
+    g.edges.color = "140,140,140,40"
+
+
+def ng_mark_one():
+    ng_dim()
+    NODE[ng_ONE].color = ng_YELLOW
+    for e in NODE[ng_ONE].getOutEdges():
+        e.color, e.width = ng_AMBER, 2.5
+
+
+def ng_mark_unreturned():
+    pairs = {(e.node1.name, e.node2.name) for e in g.edges}
+    for e in g.edges:
+        if (e.node2.name, e.node1.name) in pairs:
+            e.color = "140,140,140,40"
+        else:
+            e.color, e.width = ng_AMBER, 2
+
+
+def ng_mark_top5():
+    for s in ng_TOP5:
+        NODE[s].color = ng_YELLOW
+
+
+def ng_mark_most_named():
+    ng_dim()
+    NODE[ng_ADV_TOP].color = ng_YELLOW
+    for e in NODE[ng_ADV_TOP].getInEdges():
+        e.color, e.width = ng_AMBER, 2
+
+
+def ng_at(step, q, cap, mark=None):
+    """A step's onEnter: the step's question, then the limit glided one name at a time to cap."""
+    def again():
+        survey()
+        if mark:
+            mark()
+
+    def tick():
+        now = int(limit.value)
+        if now == cap:
+            return False
+        limit.value = now + (1 if cap > now else -1)
+        again()
+
+    def enter():
+        global question
+        stopTimers("story")
+        ng_view["step"] = step
+        if question != q:
+            question = q
+        ng_pick.value = q
+        again()
+        if int(limit.value) != cap:
+            everyPaced(tick, steps=abs(cap - int(limit.value)), slow=0.6, fast=0.25, ramp=2, name="story")
+    return enter
+
+
+def ng_status():
+    cap = "no limit" if limit.value >= 11 else f"at most {int(limit.value)} names"
+    q = "friends" if question == ng_FRIENDS else "advice"
+    return f"{q} · {cap} · {ng_view['step']} · {len(g.nodes)} students · {len(g.edges)} nominations (invented)"
+
+
+def ng_ask(choice):
+    ng_view["step"] = "your turn"
+    ask(choice)
+
+
+ng_pick = Dropdown(list(TRUE), label="Question", onChange=ng_ask)
+ng_F, ng_8, ng_3, ng_A = ng_FREE, ng_EIGHT, ng_THREE, ng_ADV
+
+story = Story(
+    Step("names", Markdown(f"""### A list of names
+The usual way to find out who is friends with whom is to ask. A survey's **name generator** is a question
+such as "Who are your best friends?", and each person answers with a list of names. This school, its
+{N} students and their friendships are all invented, so we can compare the survey with the truth.
+
+Each name given is an arrow from the one naming to the one named. Student {ng_ONE} (yellow) named
+{ng_F["outs"][ng_ONE]} friends (amber arrows). The number of arrows leaving a student is their
+**out-degree**, shown by colour; the number arriving, how often they were named, is their **in-degree**,
+shown by size."""), onEnter=ng_at("a list of names", ng_FRIENDS, 11, ng_mark_one)),
+    Step("returned", Markdown(f"""### Not always returned
+Because each name is an arrow, the survey gives a **directed** network, even though friendship itself goes
+both ways. People forget: here each friend is left off a list 15% of the time, so some nominations go
+unanswered. The amber arrows are the ones not returned.
+
+Here {100 * ng_F["recip"]:.0f}% of nominations are returned and the other {100 - round(100 * ng_F["recip"])}% are not. In a real survey one would also have to
+decide whether an unreturned nomination is a friendship at all."""),
+         onEnter=ng_at("unreturned nominations", ng_FRIENDS, 11, ng_mark_unreturned)),
+    Step("hubs", Markdown(f"""### The most sociable students
+With no limit on names, the survey does a fair job of finding the students with the most friends. The five
+with most (yellow) really have {ng_listing(ng_TRUE_DEG[s] for s in ng_TOP5)} friends, and the survey
+records {ng_listing(ng_F["top5"])}, never more, since some friends are forgotten. The longest list has
+{ng_F["out_max"]} names, while the median student has {ng_MEDIAN_TRUE} friends."""),
+         onEnter=ng_at("the most sociable", ng_FRIENDS, 11, ng_mark_top5)),
+    Step("eight", Markdown(f"""### A limit on names
+Many surveys allow only a fixed number of names, partly to keep the interview short. Here the limit slides
+down to eight. Now the same five students record {ng_listing(ng_8["top5"])}: everyone who would have named more
+than eight gives exactly eight, and the hubs among those **naming** are hidden.
+
+In-degree is not capped, since anyone can be named by many. The most-named student is still named
+{ng_8["in_max"]} times, against {ng_F["in_max"]} with no limit."""),
+         onEnter=ng_at("limit of eight", ng_FRIENDS, 8, ng_mark_top5)),
+    Step("three", Markdown(f"""### Three names
+With only three names allowed, {ng_CUT3} of the {N} students had more names to give than the survey takes,
+and the network has {ng_3["m"]} nominations instead of {ng_F["m"]}. Friendships that didn't make anyone's
+list of three vanish, so only {100 * ng_3["recip"]:.0f}% of nominations are returned, and {ng_3["never"]} students are
+never named at all.
+
+The charts show it: out-degree (left) piles up at the cap, while in-degree (right) still spreads out, the
+most-named student named {ng_3["in_max"]} times. A network from a fixed-choice survey looks more even than
+it is."""), Row(Chart(lambda: plotFrequency(outdegree)), Chart(lambda: plotFrequency(indegree))),
+         onEnter=ng_at("limit of three", ng_FRIENDS, 3)),
+    Step("advice", Markdown(f"""### Asking for advice
+Some questions are directed from the start. Asked "Whom do you ask for advice?", each student names the few
+they think know best, and those few are asked by many: student {ng_ADV_TOP} (yellow) is named
+{ng_A["in_max"]} times, while no one names more than {ng_A["out_max"]}. Only {100 * ng_A["recip"]:.0f}% of
+nominations are returned; advice mostly runs one way.
+
+Asking several questions of the same people gives several networks over the same nodes, which is called a
+**multiplex** network."""), onEnter=ng_at("advice", ng_ADVICE, 11, ng_mark_most_named)),
+    Step("yours", Markdown("""### Your turn
+Choose a question and slide the limit on names. The full explainer,
+[Asking people who their friends are](?app=explainers/networks/ch04-name-generator/manifest.json), has the
+same controls."""), ng_pick, limit, Markdown(survey_text),
+         Row(Chart(lambda: plotFrequency(outdegree)), Chart(lambda: plotFrequency(indegree))),
+         onEnter=ng_at("your turn", ng_FRIENDS, 8)),
+)
+
+ng_at("a list of names", ng_FRIENDS, 11, ng_mark_one)()
+ui.statusbar(Label(ng_status))
+ui.layout(right=story, sizes={"right": 440})

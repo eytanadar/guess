@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Affiliation networks, as a story",
+  "description": "Scroll through the Southern Women and a coauthorship network as people linked to groups, what projecting onto one side keeps, and what it throws away.",
+  "console": "toggle",
+  "script": ["../ch04-affiliation/main.gy", "story.gy"]
+}

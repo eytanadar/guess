@@ -1,0 +1,191 @@
+# Cliques, cores and k-components, told as a scrolling story. Runs after ../ch07-groups/main.gy (the manifest
+# lists both), reusing its dolphins, the cliques, peel_step(), show_cores(), show_kcomp() and the two rings,
+# and replaces its tabs with a Story. Cliques come first here, as the strictest kind of group, before the
+# looser cores and k-components. Each step's onEnter sets its own graph and look; the numbers are worked out
+# once, when the story loads. Globals start with gr_: each dolphin's name is a variable, and must not
+# overwrite ours.
+
+gr_n, gr_m = G0.number_of_nodes(), G0.number_of_edges()
+gr_NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+
+
+def gr_list(names):
+    names = list(names)
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+
+
+# ---- cliques ----------------------------------------------------------------------------------------------
+gr_sizes = {}
+for gr_c in CLIQUES:
+    gr_sizes[len(gr_c)] = gr_sizes.get(len(gr_c), 0) + 1
+gr_big = len(CLIQUES[0])
+gr_bigs = [c for c in CLIQUES if len(c) == gr_big]
+gr_pair = max(((c, d) for i, c in enumerate(gr_bigs) for d in gr_bigs[i + 1:]), key=lambda p: len(set(p[0]) & set(p[1])))
+gr_shared = sorted(set(gr_pair[0]) & set(gr_pair[1]))
+gr_odd = sorted(set(gr_pair[0]) ^ set(gr_pair[1]))
+gr_six = len(gr_shared) == gr_big - 1 and len(gr_odd) == 2 and not G0.has_edge(*gr_odd)
+gr_size_words = gr_list(f"{gr_sizes[s]} of {gr_NUM.get(s, s)}" for s in sorted(gr_sizes, reverse=True))
+
+# ---- cores: the peeling for k = 3, replayed off screen ----------------------------------------------------
+gr_k = 3
+gr_core = {k: sum(1 for v in G0 if CORE[v] >= k) for k in range(1, KMAX + 1)}
+gr_leaves = sorted(v for v in G0 if G0.degree(v) == 1)
+kslider.value = gr_k
+peel_reset()
+peel_all()
+gr_gone = list(peel.gone)
+gr_cascade = [v for v in gr_gone if G0.degree(v) >= gr_k]
+gr_left = gr_n - len(gr_gone)
+peel_reset()
+gr_deep = gr_core[KMAX]
+gr_deep_words = "more than half" if gr_deep > gr_n / 2 else "fewer than half"
+
+# ---- k-components ----------------------------------------------------------------------------------------
+gr_comp1 = [len(c) for c in ksets(1)]
+gr_bi = max(ksets(2), key=len)
+gr_tri = max(ksets(3), key=len)
+gr_cuts = sorted(nx.articulation_points(G0))
+gr_out = sorted(set(G0) - set(gr_bi))
+gr_hang = all(G0.degree(v) == 1 and next(iter(G0[v])) in gr_cuts for v in gr_out)
+gr_same2 = set(gr_bi) == {v for v in G0 if CORE[v] >= 2}
+gr_same3 = set(gr_tri) == {v for v in G0 if CORE[v] >= 3}
+gr_agree = ("the two agree: the bicomponent is exactly the 2-core, and the tricomponent exactly the 3-core"
+            if gr_same2 and gr_same3 else "the two differ")
+gr_ntri = len(ksets(3))
+gr_tri_words = ("There is one tricomponent" if gr_ntri == 1 else f"There are {gr_ntri} tricomponents, the largest") + \
+               f", in which every pair has three separate routes: {len(gr_tri)} dolphins (red)."
+
+gr_cur = {"view": ""}
+
+
+def gr_main(label):
+    stopTimers()
+    if graphNames()[0] != "main":
+        use("main")
+    peel_reset()
+    clq.i, kc.k = -1, None
+    gr_cur["view"] = label
+    center()
+
+
+def gr_at(label, then=None):
+    def enter():
+        gr_main(label)
+        if then:
+            then()
+    return enter
+
+
+def gr_one_clique():
+    clq.i = 0
+    show_clique(CLIQUES[0])
+
+
+def gr_peel():
+    gr_main("peeling")
+    kslider.value = gr_k
+    peel_reset()
+    peel_play()
+
+
+def gr_rings(how, label):
+    def enter():
+        stopTimers()
+        peel_reset()
+        use("rings")
+        how()
+        gr_cur["view"] = label
+        center()
+    return enter
+
+
+def gr_yours():
+    gr_main("your turn")
+    kslider.value = gr_k
+    show_cores()
+
+
+def gr_status():
+    return f"{len(g.nodes)} nodes · {len(g.edges)} edges · {gr_cur['view']}"
+
+
+story = Story(
+    Step("dolphins", Markdown(f"""### A community of dolphins
+These are {gr_n} bottlenose dolphins living in Doubtful Sound, New Zealand, with an edge between two that
+were often seen together: {gr_m} edges in all.
+
+Looking at a network like this, one wants to know whether it holds groups, sets of individuals more tied to
+one another than to the rest, and to say precisely what a group is. There is more than one way to say it,
+and they don't always agree."""), onEnter=gr_at("dolphins", base)),
+    Step("clique", Markdown(f"""### Cliques
+The strictest kind of group is a **clique**: a set of nodes each joined to every other. The purple group,
+{gr_list(CLIQUES[0])}, is a clique of {gr_NUM.get(gr_big, gr_big)}: each of them has been seen with each of
+the other {gr_NUM.get(gr_big - 1, gr_big - 1)}. No clique in this network is bigger."""),
+         onEnter=gr_at("a clique", gr_one_clique)),
+    Step("overlap", Markdown(f"""### Cliques overlap
+Counting only cliques that can't be grown by adding another member, and only those of three or more, the
+dolphins have {gr_size_words}. The {gr_NUM.get(len(gr_bigs), len(gr_bigs))} largest are drawn here, one
+colour each.
+
+Two of them share {gr_NUM.get(len(gr_shared), len(gr_shared))} members, {gr_list(gr_shared)}, and differ only in
+{gr_odd[0]} and {gr_odd[1]}, who were never seen together. One missing edge, and a group of
+{gr_NUM.get(gr_big + 1, gr_big + 1)} falls apart into two overlapping cliques. Real data are full of missing
+edges, which makes the clique too strict a test for most purposes."""),
+         onEnter=gr_at("largest cliques", largest_cliques)),
+    Step("peel", Markdown(f"""### Peeling to the 3-core
+A looser group is the **k-core**: the largest set of nodes in which each has at least k neighbours inside the
+set. To find it, remove a node with fewer than k links to those still left (red), and look again, since
+each removal takes a link from the node's neighbours. Here k = {gr_k}.
+
+The first {len(gr_leaves)} to go are the dolphins with a single link. Then the peeling cascades:
+{gr_list(gr_cascade)} had {gr_k} or more links at the start, but lost some as their neighbours went, and
+went too. After {len(gr_gone)} removals nobody has fewer than {gr_k} left, and the {gr_left} who remain
+(green) are the 3-core."""), Chart(peel_chart), onEnter=gr_peel),
+    Step("cores", Markdown(f"""### Every core at once
+A dolphin's **core number** is the largest k for which it is in the k-core. Colour shows it here (pale blue
+1, blue 2, orange 3, red 4), and the deeper a dolphin, the bigger. The cores nest: all {gr_core[1]} are in
+the 1-core, {gr_core[2]} in the 2-core, {gr_core[3]} in the 3-core and {gr_core[4]} in the 4-core. There is
+no 5-core.
+
+{gr_deep_words.capitalize()} of the dolphins, {gr_deep} of {gr_n}, are in the deepest core, so here the cores
+pick out one large central group rather than small tight ones."""),
+         onEnter=gr_at("core numbers", show_cores)),
+    Step("bicomponents", Markdown(f"""### Separate routes
+Another way to loosen the clique counts routes rather than links. A **k-component** is a group in which
+every two members are joined by at least k paths that share no nodes but their ends. For k = 1 these are
+the ordinary components, and the dolphins make just one.
+
+For k = 2 they are **bicomponents**. The largest has {len(gr_bi)} dolphins (orange). The {len(gr_out)} left
+out are the dolphins with a single link, each hanging on through one of the {len(gr_cuts)} **cut nodes**
+ringed in red: remove a cut node and the dolphins hanging on it are cut off."""),
+         onEnter=gr_at("bicomponents", lambda: show_kcomp(2))),
+    Step("tricomponents", Markdown(f"""### Three routes
+{gr_tri_words} Every tricomponent lies inside a bicomponent, which lies inside a component.
+
+A k-component always lies inside the k-core, since k separate routes out of a node need at least k links.
+In this network {gr_agree}. That is a fact about these dolphins, not a rule."""),
+         onEnter=gr_at("tricomponents", lambda: show_kcomp(3))),
+    Step("rings core", Markdown("""### One core…
+A small made-up example shows how they can differ. Two rings of five are joined by a single link, a0–b0.
+Every node has at least two neighbours, so peeling with k = 2 removes nothing: the whole network, all ten
+nodes, is a single 2-core (green)."""), onEnter=gr_rings(rings_core, "the 2-core")),
+    Step("rings components", Markdown("""### …two components
+Yet it makes two bicomponents. Within a ring, any two nodes have two separate routes, one each way round.
+Between the rings there is only one, through the dashed link, and removing a0 or b0 cuts it. So each ring
+is a 2-component of its own.
+
+Having k links is not the same as having k separate routes. When the question is how easily a group can be
+split, the k-component is the better guide (and the slower one to compute)."""),
+         onEnter=gr_rings(rings_comps, "the 2-components")),
+    Step("yours", Markdown("""### Your turn
+Choose k and press *Peel* to watch the k-core emerge, or *Colour by core* to see every core number at
+once. The full explainer, [Cliques, cores and k-components](?app=explainers/networks/ch07-groups/manifest.json),
+also steps through the cliques one at a time and shows the k-components nested."""),
+         kslider, Row(peel_btn, Button("All at once", onClick=peel_all), Button("Colour by core", onClick=show_cores)),
+         Markdown(peel_text), Chart(peel_chart), onEnter=gr_yours),
+)
+
+gr_main("dolphins")
+base()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(gr_status))

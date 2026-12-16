@@ -1,0 +1,162 @@
+# Affiliation networks, told as a scrolling story. Runs after ../ch04-affiliation/main.gy (the manifest
+# lists both), reusing its two datasets, setup(), pick_view() and notes, and replaces its panel with a Story.
+# Each step loads its dataset and view, and marks what it talks about.
+# Node names (Evelyn, E8, a_Peter_Eades, ...) become variables, so story names avoid them.
+
+SW, CO = list(DATA)
+YELLOW = "250,190,40"
+view = {"step": "two-mode"}
+
+
+def pairs(k):
+    return k * (k - 1) // 2
+
+
+def listing(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def record(data):
+    """Load a dataset and measure its two-mode network and both projections."""
+    setup(data)
+    r = {"people": [n.name for n in g.nodes if n.side == "people"],
+         "groups": [n.name for n in g.nodes if n.side == "groups"], "edges": len(g.edges),
+         "members": {n.name: sorted(m.name for m in n.getNeighbors()) for n in g.nodes if n.side == "groups"},
+         "label": {n.name: n.label for n in g.nodes}, "biggest": dict(BIGGEST)}
+    pick_view(VIEWS[1])
+    r["p_edges"] = len(g.edges)
+    r["comm"] = {n.name: n.louvain_class for n in g.nodes}
+    r["w"] = {frozenset((e.node1.name, e.node2.name)): e.weight for e in g.edges}
+    pick_view(VIEWS[2])
+    r["g_edges"] = len(g.edges)
+    pick_view(VIEWS[0])
+    return r
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+R = record(CO)
+R2 = record(SW)
+WOMEN, EVENTS = len(R2["people"]), len(R2["groups"])
+ATT = {p: sum(1 for m in R2["members"].values() if p in m) for p in R2["people"]}
+BIG_EVENT = max(R2["groups"], key=lambda e: (len(R2["members"][e]), e))
+BIG_N = len(R2["members"][BIG_EVENT])
+NEVER = pairs(WOMEN) - R2["p_edges"]
+ALL_PAIRS = sum(pairs(len(m)) for m in R2["members"].values())
+W = R2["w"]
+HEAVY = sum(1 for x in W.values() if x >= 3)
+COMM = R2["comm"]
+GROUPS = sorted({COMM[p] for p in R2["people"]})
+CIRCLES = [[R2["label"][p].split()[0] for p in R2["people"] if COMM[p] == c] for c in GROUPS]
+same = [x for k, x in W.items() if len({COMM[p] for p in k}) == 1]
+across = [x for k, x in W.items() if len({COMM[p] for p in k}) == 2]
+W_IN, W_OUT = sum(same) / len(same), sum(across) / len(across)
+ORDER = R2["people"]                                      # the data's order, as in Davis and colleagues' table
+FIRST7, LAST9 = ORDER[:7], ORDER[9:]
+DAVIS = (len(GROUPS) == 2 and len({COMM[p] for p in FIRST7}) == 1 and len({COMM[p] for p in LAST9}) == 1
+         and COMM[FIRST7[0]] != COMM[LAST9[0]])
+BUSIEST = R2["biggest"]["people"]
+TIED = sum(1 for x in ATT.values() if x == BUSIEST[1])
+
+AUTHORS, PAPERS = len(R["people"]), len(R["groups"])
+TOP_AUTHOR = R["biggest"]["people"]
+TOP_PAPER = R["biggest"]["groups"]
+DENS_SW = 100 * R2["p_edges"] / pairs(WOMEN)
+DENS_CO = 100 * R["p_edges"] / pairs(AUTHORS)
+CO_COMMS = len(set(R["comm"].values()))
+SOLO = sum(1 for p in R["people"] if all(len(m) == 1 for m in R["members"].values() if p in m))
+
+
+def at(data, v=0, mark=None):
+    """A step's onEnter: the step's dataset and view; mark is "clique" (the biggest event's pairs) or "weights"."""
+    def enter():
+        stopTimers("story")
+        if current != data:
+            setup(data)
+        pick_view(VIEWS[v])
+        view_pick.value = VIEWS[v]
+        view["step"] = mark or ("two-mode", "people", "groups")[v]
+        if mark == "clique":
+            inside = set(R2["members"][BIG_EVENT])
+            for e in g.edges:
+                if e.node1.name in inside and e.node2.name in inside:
+                    e.color, e.width = YELLOW, 2
+                else:
+                    e.color = "150,150,150,40"
+        elif mark == "weights":
+            for e in g.edges:
+                e.width = 0.5 + 1.2 * e.weight
+                e.color = "150,150,150,200" if e.weight >= 3 else "150,150,150,50"
+    return enter
+
+
+def status():
+    name = "Southern Women" if current == SW else "graph-drawing coauthors"
+    return f"{name} · {graphNames()[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges"
+
+
+story = Story(
+    Step("two-mode", Markdown(f"""### People and the groups they belong to
+In the 1930s Davis and colleagues recorded which of {WOMEN} women in a town in Mississippi went to which of
+{EVENTS} social events. Here the women are orange circles and the events blue squares, with an edge for
+each woman at each event: {R2["edges"]} in all. Hover over a node to see its name.
+
+This is an *affiliation network*: people joined to the groups they belong to. Its edges only ever join a
+woman to an event, never two women, so it is bipartite, or *two-mode*. The women went to between
+{min(ATT.values())} and {max(ATT.values())} events each, and the largest event, {BIG_EVENT}, drew {BIG_N} of the {WOMEN}."""),
+         onEnter=at(SW, 0)),
+    Step("women", Markdown(f"""### Projecting onto the women
+What we usually want to know is who is connected to whom, so the network is *projected* onto the women:
+two women are joined if they went to at least one event together. The events disappear.
+
+The projection has {R2["p_edges"]} edges. There are only {pairs(WOMEN)} possible pairs of women, so
+{"just " + str(NEVER) if NEVER < 0.2 * pairs(WOMEN) else str(NEVER)} pairs never met at an event, and nearly every woman is joined to nearly every
+other. Node size shows degree, and colours show communities, which we come back to."""),
+         onEnter=at(SW, 1)),
+    Step("cliques", Markdown(f"""### What projection throws away
+Each event becomes a *clique* in the projection, every pair of its women joined. {BIG_EVENT}, with
+{BIG_N} women, alone accounts for the {pairs(BIG_N)} yellow edges. In the projection these look just like
+{pairs(BIG_N)} separate meetings between pairs; the information that it was one gathering is gone.
+
+Over all {EVENTS} events the cliques add up to {ALL_PAIRS} pairs, but many pairs met at more than one event,
+so they collapse into the {R2["p_edges"]} edges of the projection."""), onEnter=at(SW, 1, "clique")),
+    Step("weights", Markdown(f"""### Counting shared events
+Some of what is lost can be kept as a weight on each edge, the number of events the two women shared. Here
+edge width shows it; {HEAVY} of the {R2["p_edges"]} pairs shared three or more, drawn darker.
+
+With the weights, the projection is no longer a near-complete blur. Community detection (the Louvain method,
+using the weights) splits the women into {len(GROUPS)} groups: {"; and ".join(listing(c) for c in CIRCLES)}.
+Pairs in the same group shared {W_IN:.1f} events on average and pairs in different groups {W_OUT:.1f}.
+{"These are close to the two circles of friends Davis and colleagues described, with Evelyn's group and Nora's apart; Pearl and Ruth, whom different analyses place differently, are split between them." if DAVIS and COMM[ORDER[7]] != COMM[ORDER[8]] else "These are close to the two circles of friends Davis and colleagues described, with Evelyn's group and Nora's apart." if DAVIS else ""}"""),
+         onEnter=at(SW, 1, "weights")),
+    Step("events", Markdown(f"""### Projecting onto the events
+The same network can be projected the other way, joining two events if some woman went to both. Now each
+woman becomes a clique: {BUSIEST[0]}, who went to {BUSIEST[1]} events, alone makes {pairs(BUSIEST[1])} edges{", and " + str(TIED - 1) + " other women went to as many" if TIED > 1 else ""}.
+The projection has {R2["g_edges"]} edges, out of {pairs(EVENTS)} possible pairs of events.
+
+Neither projection holds everything the two-mode network does, which is why it is often better to work with
+the two-mode network directly when one can."""), onEnter=at(SW, 2)),
+    Step("papers", Markdown(f"""### Authors and papers
+Coauthorship is one of the most studied affiliation networks: authors joined to the papers they wrote. Here are
+{AUTHORS} authors of papers on graph drawing (orange) and {PAPERS} of their papers (blue), keeping authors
+with at least three papers in the data and the largest connected piece. There are {R["edges"]} edges.
+
+The most prolific author, {TOP_AUTHOR[0]}, has {TOP_AUTHOR[1]} papers here, and the paper with most authors
+has {TOP_PAPER[1]}."""), onEnter=at(CO, 0)),
+    Step("coauthors", Markdown(f"""### The coauthorship network
+Projected onto the authors, this is a coauthorship network: {AUTHORS} authors and {R["p_edges"]} edges,
+joining any two who wrote a paper together. Unlike the Southern Women it is sparse: {DENS_CO:.1f}% of the
+possible pairs are joined, against {DENS_SW:.0f}% among the women, because a paper has only a few authors.
+
+Cliques are still there: the {TOP_PAPER[1]}-author paper alone makes {pairs(TOP_PAPER[1])} edges. The colours show {CO_COMMS}
+communities, groups of authors who tend to write with one another more than with the rest."""), onEnter=at(CO, 1)),
+    Step("yours", Markdown("""### Your turn
+Choose a dataset and a view. In a projection, click an edge to see what the two share. The full explainer,
+[Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json), also lets you weight the
+projection's edges in two other ways."""),
+         Dropdown(list(DATA), label="Data", onChange=setup), view_pick, note, note2, onEnter=at(SW, 0)),
+)
+
+at(SW, 0)()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

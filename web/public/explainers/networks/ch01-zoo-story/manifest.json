@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "What is a network?, as a story",
+  "description": "Scroll from a network of eight nodes to four real ones: airports, papers citing papers, a karate club and a food web.",
+  "console": "toggle",
+  "script": ["../ch01-zoo/main.gy", "story.gy"]
+}

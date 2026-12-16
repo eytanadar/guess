@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The shape of the Internet, as a story",
+  "description": "Scroll from the backbone out to the end users, follow data up and down the tiers, then see the same network as routers, subnets, domains and autonomous systems.",
+  "console": "toggle",
+  "script": ["../ch02-internet-tiers/main.gy", "story.gy"]
+}

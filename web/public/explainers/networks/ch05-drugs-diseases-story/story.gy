@@ -1,0 +1,224 @@
+# Drug, target and protein networks, told as a scrolling story. Runs after ../ch05-drugs-diseases/main.gy
+# (the manifest lists both), reusing its drugs and targets, drug_view(), protein() and the contact slider,
+# and replaces its tabs with a Story. Each step shows its view and marks the drugs, targets or contacts it
+# talks about; the protein steps glide the contact cutoff half an angstrom at a time.
+# Globals start with dd_: drug, target and residue names (aspirin, KIT, MET1, ...) become variables.
+
+DD_YELLOW, DD_CYAN, DD_AMBER = "250,200,40", "80,210,230", "245,160,40"
+DD_DIM = "90,90,90,110"
+dd = {"step": "drugs"}
+
+
+def dd_list(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def dd_contacts():
+    return [e for e in g.edges if e.kind == "contact"]
+
+
+def dd_far():
+    return [e for e in dd_contacts() if abs(e.node1.seq - e.node2.seq) >= DD_GAP]
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+DD_GAP = 10                                                    # residues this far apart in the chain are "far"
+DD_DRUGS = sorted(TARGETS)
+DD_TARGETS = sorted({t for ts in TARGETS.values() for t in ts})
+DD_LINKS = sum(len(ts) for ts in TARGETS.values())
+DD_KINDS = len(set(CLASS.values()))
+DD_COX_BOTH = sorted(d for d, ts in TARGETS.items() if {"PTGS1", "PTGS2"} <= set(ts))
+DD_COX2 = sorted(d for d, ts in TARGETS.items() if ts == ["PTGS2"])
+DD_OPIOIDS = sorted(d for d, ts in TARGETS.items() if "OPRM1" in ts)
+DD_CANCER = sorted(d for d in TARGETS if CLASS[d] == "cancer")
+DD_KINASES = sorted({t for d in DD_CANCER for t in TARGETS[d]})
+DD_MOST = max(DD_DRUGS, key=lambda d: (len(TARGETS[d]), d))
+DD_ONE = sum(1 for d in DD_DRUGS if len(TARGETS[d]) == 1)
+
+DD_WIDTH = g.edges[0].width
+drug_view(VIEWS[1])
+DD_P_EDGES = len(g.edges)
+DD_ALONE = sorted(n.name for n in g.nodes if n.degree == 0)
+dd_heavy = max(g.edges, key=lambda e: (e.weight, e.node1.name))
+DD_HEAVY = (sorted((dd_heavy.node1.name, dd_heavy.node2.name)), int(dd_heavy.weight))
+DD_BETA = "propranolol"
+DD_BETA_NB = sorted(m.name for m in g.getNodeByName(DD_BETA).getNeighbors())
+DD_BETA_APART = not any({e.node1.name, e.node2.name} == set(DD_BETA_NB) for e in g.edges)
+
+drug_view(VIEWS[2])
+DD_T_EDGES = len(g.edges)
+dd_groups = {}
+for n in g.nodes:
+    dd_groups.setdefault(n.louvain_class, []).append(n.name)
+DD_BLOCK = sorted(max(dd_groups.values(), key=len))
+DD_T_ALONE = sum(1 for n in g.nodes if n.degree == 0)
+
+
+def dd_measure(c):
+    cut.value = c
+    protein()
+    ch = dd_contacts()
+    return len(g.nodes), len(ch), 2 * len(g.edges) / len(g.nodes)
+
+
+DD_LO, DD_MID, DD_HI = 6, 8, 12
+DD_RES, DD_C6, DD_K6 = dd_measure(DD_LO)
+DD_RES, DD_C12, DD_K12 = dd_measure(DD_HI)
+DD_RES, DD_C8, DD_K8 = dd_measure(DD_MID)
+DD_FAR = len(dd_far())
+DD_FAR_STRAND = sum(1 for e in dd_far() if e.node1.structure == e.node2.structure == "strand")
+DD_STRANDS = sum(1 for n in g.nodes if n.structure == "strand")
+drug_view(VIEWS[0])
+
+
+def dd_mark(names, colour):
+    """Dim everything but the named nodes and the edges among them; those edges take the colour."""
+    keep = set(names)
+    for n in g.nodes:
+        if n.name not in keep:
+            n.color = DD_DIM
+    for e in g.edges:
+        if e.node1.name in keep and e.node2.name in keep:
+            e.color, e.width = colour, 3
+        else:
+            e.color = DD_DIM
+
+
+def dd_drugs(v, what, mark=None):
+    def enter():
+        stopTimers("story")
+        dd["step"] = what
+        drug_view(VIEWS[v])
+        view_pick.value = VIEWS[v]
+        if v == 0:
+            g.edges.width = DD_WIDTH            # look_drugs() leaves widths alone
+        hoverFields("treats")
+        if mark == "cox":
+            dd_mark(DD_COX_BOTH + DD_COX2 + ["PTGS1", "PTGS2"], DD_YELLOW)
+            for t in ("PTGS1", "PTGS2"):
+                g.getNodeByName(t).color = DD_YELLOW
+        elif mark == "kinase":
+            dd_mark(DD_CANCER + DD_KINASES, DD_CYAN)
+            for t in DD_KINASES:
+                g.getNodeByName(t).color = DD_CYAN
+        elif mark == "weights":
+            g.edges.width = lambda e: 1.5 * e.weight
+        elif mark == "beta":
+            dd_mark([DD_BETA] + DD_BETA_NB, DD_YELLOW)
+            g.getNodeByName(DD_BETA).strokecolor = DD_YELLOW
+        elif mark == "block":
+            dd_mark(DD_BLOCK, DD_CYAN)
+    return enter
+
+
+def dd_protein(c, what, mark=None):
+    """Glide the cutoff to c, rebuilding the contact network at each half angstrom."""
+    def enter():
+        stopTimers("story")
+        dd["step"] = what
+        protein()
+
+        def step():
+            if cut.value == c:
+                if mark == "far":
+                    for e in dd_far():
+                        e.color, e.width = DD_AMBER, 2
+                return False
+            cut.value += 0.5 if c > cut.value else -0.5
+            protein()
+            return int(abs(c - cut.value) * 2) + 1
+        if cut.value == c:
+            step()
+        else:
+            everyPaced(step, slow=0.6, fast=0.15, name="story")
+    return enter
+
+
+def dd_status():
+    if graphNames()[0] == "protein":
+        return f"ubiquitin · {len(g.nodes)} amino acids · {len(dd_contacts())} contacts within {cut.value:g} Å"
+    what = {"drugs": "drugs and targets", "projection": "projection"}[graphNames()[0]]
+    return f"{what} · {len(g.nodes)} nodes · {len(g.edges)} edges"
+
+
+story = Story(
+    Step("drugs", Markdown(f"""### Drugs and what they act on
+Most drugs work by binding to a particular molecule in the body, usually a protein, and changing what it
+does. That molecule is the drug's *target*. Here are {len(DD_DRUGS)} well-known drugs (circles, coloured by
+what they treat) and {len(DD_TARGETS)} targets (grey squares, named by their genes), with an edge from each drug
+to each of its main targets: {DD_LINKS} edges.
+
+No edge joins two drugs or two targets, so the network is bipartite, like the affiliation networks of
+Chapter 4. The set is small and simplified for illustration; real drug–target databases list thousands of
+drugs and, for many of them, far more targets than this."""), onEnter=dd_drugs(0, "drugs")),
+    Step("painkillers", Markdown(f"""### Painkillers
+{dd_list(DD_COX_BOTH).capitalize()} all act on the same two enzymes, COX-1 and COX-2 (genes PTGS1 and PTGS2,
+in yellow). {dd_list(DD_COX2).capitalize()} acts on COX-2 alone, which is what it was designed to do.
+
+Drugs used for the same purpose needn't share a target, though. {dd_list(DD_OPIOIDS).capitalize()} also relieve
+pain, but they act on an opioid receptor (OPRM1) and sit in a separate piece of the network."""),
+         onEnter=dd_drugs(0, "painkillers", "cox")),
+    Step("kinases", Markdown(f"""### Drugs with many targets
+Most drugs here have a single target ({DD_ONE} of {len(DD_DRUGS)}), but the cancer drugs are different. The
+{len(DD_CANCER)} in cyan act on {len(DD_KINASES)} targets between them, all of them *kinases*, enzymes that switch
+other proteins on and off by attaching phosphate groups to them, and {DD_MOST} alone acts on {len(TARGETS[DD_MOST])}.
+
+Hitting several targets can help a cancer drug, or cause side effects, and both are reasons to want the
+whole network rather than one drug at a time."""), onEnter=dd_drugs(0, "kinases", "kinase")),
+    Step("drug-pairs", Markdown(f"""### Drugs that share a target
+Projecting onto the drugs joins two drugs whenever they act on a common target: {len(DD_DRUGS)} drugs and
+{DD_P_EDGES} edges. Edge width shows how many targets the two share; {dd_list(DD_HEAVY[0])} share
+{DD_HEAVY[1]}, the most of any pair. {dd_list(DD_ALONE).capitalize()} {"has" if len(DD_ALONE) == 1 else "have"} no target in common with any other
+drug here, and {"is" if len(DD_ALONE) == 1 else "are"} left on {"its" if len(DD_ALONE) == 1 else "their"} own.
+
+Two drugs on the same target may add to each other's effect or interfere, so a projection like this is one
+place to look for drug interactions."""), onEnter=dd_drugs(1, "drug-pairs", "weights")),
+    Step("opposite", Markdown(f"""### What an edge doesn't say
+{DD_BETA.capitalize()} (outlined) is joined to {dd_list(DD_BETA_NB)}{", which are not joined to each other" if DD_BETA_APART else ""}.
+Propranolol and metoprolol are both beta blockers, which slow the heart by blocking beta-adrenergic
+receptors: metoprolol mainly ADRB1, propranolol ADRB2 as well. Salbutamol, an asthma inhaler, opens the airways by *stimulating* ADRB2.
+
+So one edge joins two drugs that act alike, and the other two that work against each other, which is why
+propranolol is generally avoided in people with asthma. The projection records only that they share a
+target; what each does there has to come from somewhere else."""),
+         onEnter=dd_drugs(1, "opposite", "beta")),
+    Step("targets", Markdown(f"""### Targets that share a drug
+The other projection joins two targets if some drug acts on both: {len(DD_TARGETS)} targets and {DD_T_EDGES}
+edges. The largest group the community detection finds (cyan) is {"exactly the " + str(len(DD_KINASES)) + " kinases" if DD_BLOCK == DD_KINASES else dd_list(DD_BLOCK)}, held together by
+the cancer drugs that act on several of them at once, while {DD_T_ALONE} targets stand alone, because every drug
+here that acts on them acts on nothing else.
+
+Proteins that the same drugs act on often turn out to be related, as the kinases are."""),
+         onEnter=dd_drugs(2, "targets", "block")),
+    Step("protein", Markdown(f"""### A protein as a network
+A protein is itself a chain of amino acids, folded into a particular shape. Here is ubiquitin, a small
+protein found in nearly all of our cells, from its measured structure (PDB entry 1UBQ): {DD_RES} amino acids,
+each placed where it sits in the folded protein and coloured by the shape of the chain there (helix, strand
+or coil).
+
+Thick edges join neighbours along the chain, {DD_RES - 1} of them. Thin edges join amino acids that the fold
+brings within {DD_MID} Å of each other (measured between their central carbon atoms): {DD_C8} contacts, giving a
+mean degree of {DD_K8:.1f}."""), onEnter=dd_protein(DD_MID, "protein")),
+    Step("far", Markdown(f"""### Contacts far along the chain
+The amber contacts join amino acids at least {DD_GAP} places apart in the chain: {DD_FAR} of the {DD_C8}. A chain
+stretched out straight would have none of these; they are there because of the fold. {DD_FAR_STRAND} of them join two amino acids in strands, although strands make
+up only {DD_STRANDS} of the {DD_RES} amino acids, because the strands of a β-sheet lie side by side, each
+touching the next along its length."""), onEnter=dd_protein(DD_MID, "far", "far")),
+    Step("cutoff", Markdown(f"""### Where to draw the line
+What counts as a contact is a choice. Raise the cutoff to {DD_HI} Å and there are {DD_C12} contacts, with mean
+degree {DD_K12:.1f}; lower it to {DD_LO} Å and there are only {DD_C6}.
+
+As with brain networks built from correlations, the network depends on a threshold the researcher picks, and
+any measurement made on it should be checked at more than one."""), onEnter=dd_protein(DD_HI, "cutoff")),
+    Step("yours", Markdown("""### Your turn
+Choose a view of the drugs and targets, or move the cutoff for the protein. The full explainer,
+[Drug, target and protein networks](?app=explainers/networks/ch05-drugs-diseases/manifest.json), has the
+same controls on two tabs."""),
+         view_pick, drug_note, Button("Back to the drugs", onClick=lambda: drug_view(view_pick.value)),
+         cut, Markdown(protein_text), onEnter=dd_drugs(0, "yours")),
+)
+
+dd_drugs(0, "drugs")()
+ui.statusbar(Label(dd_status))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Independent paths, cuts and flows, as a story",
+  "description": "Scroll through Menger's theorem and max-flow/min-cut on two groups joined by a few links: independent paths, the cut sets that match them, and capacities.",
+  "console": "toggle",
+  "script": [
+    "../ch06-cuts-flows/main.gy",
+    "story.gy"
+  ]
+}

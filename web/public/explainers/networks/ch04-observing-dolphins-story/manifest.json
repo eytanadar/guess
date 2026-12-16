@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Building a network by watching, as a story",
+  "description": "Scroll through simulated sightings of real dolphin pairs as they add up to a network, and see how the threshold decides which ties count.",
+  "console": "toggle",
+  "script": ["../ch04-observing-dolphins/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Centralities, clustering and mixing compared, as a story",
+  "description": "Scroll through the measures of Chapter 7 on real networks: skewed centralities, clustering above chance and falling with degree, eleven networks compared, and hubs that do or don't link to hubs.",
+  "console": "toggle",
+  "script": ["../ch10-centrality-clustering-mixing/main.gy", "story.gy"]
+}

@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Protein interactions and noisy experiments, as a story",
+  "description": "Scroll through a simulated experiment on 134 yeast proteins: what missed and false interactions do to the communities and hubs, and how a pull-down of a whole complex is turned into pairs.",
+  "console": "toggle",
+  "script": [
+    "../ch05-ppi-errors/main.gy",
+    "story.gy"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Components, weak and strong, as a story",
+  "description": "Scroll through components: block-diagonal adjacency matrices, then weakly and strongly connected components and the in- and out-components of a node in a directed network.",
+  "console": "toggle",
+  "script": [
+    "../ch06-components/main.gy",
+    "story.gy"
+  ]
+}

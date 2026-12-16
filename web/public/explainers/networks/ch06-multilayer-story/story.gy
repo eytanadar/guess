@@ -1,0 +1,258 @@
+# Multilayer and temporal networks, told as a scrolling story. Runs after ../ch06-multilayer/main.gy (the
+# manifest lists both), reusing its three graphs, plan(), stack(), infect() and show_spread(), and replaces
+# its tabs with a Story. Each step's onEnter switches to its own graph and sets its look; the trips, layers
+# and the spread are worked out here once, when the story loads, so the text can quote them.
+# Globals start with ml_: loading a network makes each node name a variable, and must not overwrite ours.
+
+# ---- transport: the same network as transport(), in networkx, for the trips the text quotes -------------
+ml_G = nx.Graph()
+for ml_a, ml_b, ml_m in ROUTES:
+    ml_G.add_edge(ml_a, ml_b, weight=ml_m, kind="ride")
+for ml_a, ml_b, ml_m in TRANSFERS:
+    ml_G.add_edge(ml_a, ml_b, weight=ml_m, kind="transfer")
+ml_stops = {lay: sum(1 for s in STOPS.values() if s[0] == lay) for lay in LAYERS}
+ml_rides = {lay: sum(1 for a, b, m in ROUTES if STOPS[a][0] == lay) for lay in LAYERS}
+
+
+def ml_trip(a, b, G=None):
+    G = G or ml_G
+    p = nx.shortest_path(G, a, b, weight="weight")
+    es = list(zip(p, p[1:]))
+    mins = sum(G[u][v]["weight"] for u, v in es)
+    changes = [(u, v) for u, v in es if G[u][v]["kind"] == "transfer"]
+    return p, mins, changes
+
+
+def ml_list(names):
+    names = list(names)
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+
+
+ml_p1, ml_min1, ml_ch1 = ml_trip("Old Town", "Faraway")
+ml_chmin1 = sum(ml_G[u][v]["weight"] for u, v in ml_ch1)
+ml_p2, ml_min2, ml_ch2 = ml_trip("Old Town", "East")
+ml_H = ml_G.copy()
+ml_H.remove_edge(*ml_ch2[0])                      # without the change the quickest trip makes
+ml_p3, ml_min3, ml_ch3 = ml_trip("Old Town", "East", ml_H)
+ml_where2 = ml_ch2[0][0] if STOPS[ml_ch2[0][0]][0] == "bus" else ml_ch2[0][1]
+ml_where3 = ml_ch3[0][0] if STOPS[ml_ch3[0][0]][0] == "bus" else ml_ch3[0][1]
+
+# ---- the people: pairs, kinds, layers ----------------------------------------------------------------
+use("people")
+ml_kinds = {}
+for e in g.edges:
+    ml_kinds.setdefault(frozenset((e.node1.name, e.node2.name)), set()).add(e.kind)
+ml_pairs = len(ml_kinds)
+ml_multi = sorted(tuple(sorted(p)) for p, k in ml_kinds.items() if len(k) > 1)
+ml_ex = ml_multi[0]
+ml_ex_kinds = ml_list(k for k in ("friends", "work", "family") if k in ml_kinds[frozenset(ml_ex)])
+ml_layers_of = {p: set() for p in PEOPLE}
+for p, k in ml_kinds.items():
+    for u in p:
+        ml_layers_of[u] |= k
+ml_copies = sum(len(k) for k in ml_layers_of.values())
+ml_all3 = [p for p in PEOPLE if len(ml_layers_of[p]) == 3]
+ml_one = [p for p in PEOPLE if len(ml_layers_of[p]) == 1]
+
+# ---- contacts: who falls ill when, and who is missed ------------------------------------------------
+ml_ill, ml_static = infect()
+ml_missed = sorted(set(ml_static) - set(ml_ill))
+ml_who = ml_missed[0] if ml_missed else None
+ml_met = {}
+for ml_a, ml_b, ml_d in CONTACTS:
+    if ml_who in (ml_a, ml_b):
+        ml_met.setdefault(ml_b if ml_a == ml_who else ml_a, []).append(ml_d)
+ml_met_words = ml_list(f"{u} on day{'s' if len(set(ds)) > 1 else ''} {ml_list(str(d) for d in sorted(set(ds)))}"
+                       for u, ds in sorted(ml_met.items(), key=lambda kv: (min(kv[1]), kv[0])))
+ml_met_last = max(d for ds in ml_met.values() for d in ds) if ml_met else 0
+ml_met_ill = sorted(set(ml_ill.get(u, 99) for u in ml_met))
+ml_NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+
+
+def ml_days_words():
+    out = []
+    for d in range(2, DAYS + 1):
+        who = sorted(u for u, t in ml_ill.items() if t == d)
+        if who:
+            out.append((ml_list(who) if len(who) <= 2 else f"{ml_NUM.get(len(who), len(who))} more") + f" on day {d}")
+    return ml_list(out)
+
+
+ml_reach = "all ten" if len(ml_static) == len(PEOPLE) else f"{len(ml_static)} of the ten"
+
+# ---- each graph as it was built, to come back to ---------------------------------------------------------
+ml_look = {}
+for gr in ("transport", "contacts"):
+    use(gr)
+    ml_look[gr] = ({n.name: (n.color, n.size, n.label, n.strokecolor) for n in g.nodes},
+                   [(e.color, e.width, e.linestyle, e.label, e.labelvisible) for e in g.edges])
+
+ml_cur = {"view": ""}
+
+
+def ml_reset(gr, label):
+    stopTimers()
+    if gr == "layers":
+        stack()
+    else:
+        use(gr)
+    if gr in ml_look:
+        nodes, edges = ml_look[gr]
+        for n in g.nodes:
+            n.color, n.size, n.label, n.strokecolor = nodes[n.name]
+        for e, (c, w, ls, lb, lv) in zip(g.edges, edges):
+            e.color, e.width, e.linestyle, e.label, e.labelvisible = c, w, ls, lb, lv
+    trip[:] = []
+    ml_cur["view"] = label
+    center()
+
+
+def ml_at(gr, label):
+    return lambda: ml_reset(gr, label)
+
+
+def ml_route(a, b, label):
+    """The quickest trip, lit up one edge at a time."""
+    def enter():
+        ml_reset("transport", label)
+        g.edges.width, g.edges.color = 1.5, "150,150,150"
+        trip[:] = [g.getNodeByName(a.replace(" ", "_")), g.getNodeByName(b.replace(" ", "_"))]
+        es = [u for u in shortestPath(trip[0], trip[1], weight="weight") if hasattr(u, "node1")]
+        k = {"i": 0}
+
+        def tick():
+            e = es[k["i"]]
+            e.color, e.width, e.linestyle = "230,80,40", 5, "flow"
+            k["i"] += 1
+            return len(es) - k["i"] or False
+        everyPaced(tick, slow=0.5, fast=0.3, ramp=1, name="story")
+    return enter
+
+
+def ml_plain():
+    for n in g.nodes:
+        n.color, n.size, n.label = "170,180,200", 18, n.name
+    for e in g.edges:
+        e.color, e.width, e.linestyle = "150,150,150", 1.5, "solid"
+        e.label, e.labelvisible = f"day {e.day}", true
+
+
+def ml_contacts():
+    ml_reset("contacts", "contacts")
+    ml_plain()
+
+
+def ml_paint(d):
+    """show_spread() as it stood at the end of day d."""
+    if d >= DAYS:
+        show_spread()
+        return
+    for n in g.nodes:
+        on = n.name in ml_ill and ml_ill[n.name] <= d
+        n.color, n.size = ("230,60,50", 26) if on else ("170,180,200", 18)
+        n.label = f"{n.name} (day {ml_ill[n.name]})" if on else n.name
+    for e in g.edges:
+        a, b = e.node1.name, e.node2.name
+        used = (e.day <= d and a in ml_ill and b in ml_ill and ml_ill[a] <= e.day and ml_ill[b] <= e.day and
+                (ml_ill[a] == e.day or ml_ill[b] == e.day))
+        e.color, e.width, e.linestyle = ("230,60,50", 3.5, "flow") if used else ("150,150,150,120", 1.2, "solid")
+        e.label, e.labelvisible = f"day {e.day}", e.day <= d
+
+
+def ml_spread():
+    ml_reset("contacts", "day 1")
+    k = {"d": 1}
+    ml_paint(1)
+
+    def tick():
+        k["d"] += 1
+        ml_paint(k["d"])
+        ml_cur["view"] = f"day {k['d']}"
+        return DAYS - k["d"] or False
+    everyPaced(tick, slow=1.0, fast=0.8, ramp=1, name="story")
+
+
+def ml_missed_step():
+    ml_reset("contacts", "missed")
+    show_spread()
+    if ml_who:
+        n = g.getNodeByName(ml_who)
+        n.strokecolor, n.size = "250,220,60", 30
+        for e in g.edges:
+            if n in e:
+                e.color, e.width, e.linestyle = "0,220,240", 3.5, "solid"
+
+
+def ml_status():
+    return f"{graphNames()[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges · {ml_cur['view']}"
+
+
+ml_alone = "everyone else turns up in two" if not ml_one else f"{ml_list(ml_one)} in only one"
+
+story = Story(
+    Step("layers", Markdown(f"""### Three layers
+Getting about in this (invented) city uses three networks: {ml_stops['bus']} bus stops joined by
+{ml_rides['bus']} bus routes, {ml_stops['train']} train stations joined by {ml_rides['train']} lines, and a
+single flight from the City airport to Faraway. Each is drawn as its own **layer**, bus at the bottom and air
+at the top.
+
+The layers are joined where you can change from one to another, by {len(TRANSFERS)} **interlayer edges**
+(dashed): the walk from the Central bus stop to Central station, for instance. A network built of layers
+like this is a **multilayer network**. Every edge, the changes included, is labelled with the minutes it
+takes."""), onEnter=ml_at("transport", "three layers")),
+    Step("trip", Markdown(f"""### A trip across the layers
+The quickest trip from Old Town to Faraway takes **{ml_min1} minutes**, by way of {ml_list(ml_p1[1:-1])}.
+That is {len(ml_p1) - 1 - len(ml_ch1)} rides and {len(ml_ch1)} changes of layer, and the changes alone take
+{ml_chmin1} of the minutes.
+
+To find it, a route planner treats a change as an edge like any other, with a cost of its own. Leave the
+changes out and no trip from the bus layer to the air layer exists at all."""),
+         onEnter=ml_route("Old Town", "Faraway", "Old Town to Faraway")),
+    Step("change", Markdown(f"""### Where to change
+From Old Town to East the quickest trip takes **{ml_min2} minutes**, and it changes to the train straight
+away, at {ml_where2}. Staying on the bus and changing at {ml_where3.replace(" bus", "")} instead would take {ml_min3}.
+
+Neither the bus network nor the train network holds this trip on its own. It exists only in the network
+with both layers and the edges between them."""), onEnter=ml_route("Old Town", "East", "Old Town to East")),
+    Step("people", Markdown(f"""### Three kinds of tie
+Now ten people, with three kinds of tie between them: friends (green), colleagues (blue) and family
+(orange). In one picture, {ml_pairs} pairs of them are tied, and {len(ml_multi)} of those pairs in more than
+one way: {ml_ex[0]} and {ml_ex[1]}, for one, are {ml_ex_kinds}.
+
+When every layer holds the same nodes, one per person here, the network is called **multiplex**."""),
+         onEnter=ml_at("people", "one picture")),
+    Step("stacked", Markdown(f"""### One layer per kind
+Pulled apart, each kind of tie makes a network of its own: friends at the bottom, then work, then family. A
+person appears in every layer where they have a tie, which makes {ml_copies} copies of the ten people, and
+the copies of one person are joined by interlayer edges.
+
+{ml_NUM.get(len(ml_all3), len(ml_all3)).capitalize()} people, {ml_list(ml_all3)}, turn up in all three
+layers; {ml_alone}."""), onEnter=ml_at("layers", "stacked")),
+    Step("contacts", Markdown(f"""### Contacts with dates
+Last, a network that changes over time. The same ten people meet over {DAYS} days, {len(CONTACTS)}
+contacts in all, and each edge is labelled with its day. Throw the dates away and the contacts join
+everyone into one piece: from Ana you can reach {ml_reach}.
+
+In a **temporal network** every edge has a time. One can think of it as a layer per day, with interlayer
+edges that point only forward, since what happens on day 3 can't change day 2."""), onEnter=ml_contacts),
+    Step("spread", Markdown(f"""### An infection, day by day
+Ana falls ill on day 1. She passes it to anyone she meets from then on, and they do the same. It reaches
+{ml_days_words()}: by day {DAYS}, **{len(ml_ill)}** of the ten are ill (red), and the red edges are the
+contacts that carried it."""), onEnter=ml_spread),
+    Step("missed", Markdown(f"""### The one who got away
+{ml_who} (ringed in yellow) is in the same piece as everyone else, yet never falls ill. {ml_who} met {ml_met_words},
+all before day {ml_met_ill[0]}, the first day any of them was ill. To reach {ml_who}, the infection would have had to
+travel back in time.
+
+So on a temporal network a path has to run forward in time, and who can reach whom is a different
+question from the one the undated network answers."""), onEnter=ml_missed_step),
+    Step("yours", Markdown("""### Your turn
+Click two stops to find the quickest trip between them, and the number of changes it makes. The full
+explainer, [Multilayer and temporal networks](?app=explainers/networks/ch06-multilayer/manifest.json),
+also lets you stack and unstack the people's layers."""),
+         Markdown(trip_text), onEnter=ml_at("transport", "your turn")),
+)
+
+ml_reset("transport", "three layers")
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(ml_status))

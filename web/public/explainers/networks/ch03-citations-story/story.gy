@@ -1,0 +1,210 @@
+# Citations point back in time, told as a scrolling story. Runs after ../ch03-citations/main.gy (the
+# manifest lists both), reusing its papers, loops(), related(), build() and main_path(), and replaces its
+# tabs with a Story. Steps on the citation network switch back to it; the cocitation and coupling steps
+# build their network the first time and switch to it after that.
+
+from collections import Counter as _Counter
+
+NP, NE = len(G), G.number_of_edges()
+AMBER = "250,200,40"
+FORWARD = sum(1 for u, v in G.edges if NODE[u].year < NODE[v].year)
+CYC = findCycles(5)
+CYC_SIZES = _Counter(len([x for x in c if not hasattr(x, "node1")]) for c in CYC)
+NEVER = sum(1 for v in G if G.in_degree(v) == 0)
+TOP_PAPER = max(G, key=lambda v: G.in_degree(v))
+CITES = sorted(NODE[v].cites for v in G)
+MEDIAN = CITES[len(CITES) // 2]
+THOUSANDS = sum(1 for c in CITES if c >= 1000)
+
+PAPER = "W1594340659"                     # Drawing Graphs with Right Angle Crossings (2009)
+CO, CP = related(PAPER)
+BOTH = set(CO) & set(CP)
+CO1, CP1 = CO.most_common(1)[0], CP.most_common(1)[0]
+
+
+def pairs_of(kind):
+    """The explainer's cocitation or coupling network, counted without drawing it: its papers and the
+    number of pairs with weight 2 or more."""
+    w = _Counter()
+    for v in G:
+        grp = sorted(G.successors(v)) if kind == "cocitation" else sorted(G.predecessors(v))
+        for i in range(len(grp)):
+            for j in range(i + 1, len(grp)):
+                w[(grp[i], grp[j])] += 1
+    kept = [p for p, k in w.items() if k >= 2]
+    return {x for p in kept for x in p}, len(kept)
+
+
+COC = pairs_of("cocitation")
+COU = pairs_of("coupling")
+OLD = [v for v in G if NODE[v].year < 2000]
+NEW = [v for v in G if NODE[v].year >= 2000]
+
+
+def share_in(papers, net):
+    return 100 * sum(1 for v in papers if v in net) / len(papers)
+
+
+def mean_year(net):
+    return sum(NODE[v].year for v in net) / len(net)
+
+
+RARE = sum(1 for v in G if G.in_degree(v) <= 2)
+GAP1 = sum(1 for u, v in G.edges if NODE[v].year - NODE[u].year == 1)
+MP = [x.name for x in mainPath() if not hasattr(x, "node1")]
+MP_YEARS = [NODE[v].year for v in MP]
+cur = {"what": "the citations"}
+
+
+def quiet():
+    stopTimers("story")
+
+
+def title(v, k=60):
+    return tidy_title(NODE[v], k)
+
+
+def on_main(fn=None, what="the citations"):
+    """Back on the citation network, plain, then fn() to light it up."""
+    def enter():
+        global pick
+        quiet()
+        back()
+        pick = None
+        cur["what"] = what
+        if fn:
+            fn()
+    return enter
+
+
+def show_related(which):
+    def light():
+        global pick
+        pick = NODE[PAPER]
+        g.nodes.color = "220,220,220,90"
+        co = which in ("co", "both")
+        cp = which in ("cp", "both")
+        for w in CO if co else []:
+            NODE[w].color = "240,140,30"
+        for w in CP if cp else []:
+            NODE[w].color = "200,60,140" if (co and w in CO) else "150,100,240"
+        p = NODE[PAPER]
+        p.color, p.labelvisible, p.size = "250,60,60", true, 22
+        top = CO1[0] if co else CP1[0]
+        NODE[top].labelvisible = true
+        NODE[top].strokecolor = AMBER
+    return light
+
+
+def label_top():
+    n = NODE[TOP_PAPER]
+    n.labelvisible, n.strokecolor = true, AMBER
+
+
+def path_amber():
+    main_path()
+    for x in mainPath():
+        x.color = AMBER
+
+
+def network(kind):
+    def enter():
+        quiet()
+        cur["what"] = f"the {kind} network"
+        if kind in graphNames():
+            use(kind)
+            center()
+        else:
+            build(kind)
+    return enter
+
+
+def status_line():
+    return f"{cur['what']} · {len(g.nodes)} papers · {len(g.edges)} edges · data: OpenAlex (CC0)"
+
+
+def pc(a, b):
+    return f"{100 * a / b:.0f}%"
+
+
+loop_words = ", ".join(f"{v} of length {k}" for k, v in sorted(CYC_SIZES.items()))
+
+story = Story(
+    Step("papers", Markdown(f"""### A network of papers
+Here are {NP:,} papers on graph drawing and network visualisation, from OpenAlex, with an arrow from
+each paper to every paper in the set that it cites, {NE:,} arrows in all. Left to right is time, from
+{Y0} to {Y1}, and colour shows the year too. A node's size shows how often it is cited by the other
+papers here.
+
+A paper can cite only what has already been written, so the arrows point to the left, back in time.
+Citation networks are directed, and, very nearly, they have no loops at all."""), onEnter=on_main()),
+    Step("loops", Markdown(f"""### Very nearly
+Nearly, but not quite. Of the {NE:,} citations, {FORWARD} ({pc(FORWARD, NE)}) point to a paper dated
+later than the paper citing it, and there are {len(CYC)} short loops ({loop_words}), drawn in red.
+
+They come from papers that appeared at about the same time and cite each other, or whose dates are
+recorded inconsistently: {GAP1} of the {FORWARD} forward citations reach only a year ahead. Everything else points back in time, so
+the network is, to a good approximation, acyclic."""), onEnter=on_main(loops, f"{len(CYC)} short loops in red")),
+    Step("uneven", Markdown(f"""### Most papers are rarely cited
+Citations are spread very unevenly. Within this set, {pc(RARE, NP)} of the papers are cited twice or
+less and {pc(NEVER, NP)} never, while the most cited, *{title(TOP_PAPER, 50)}* ({NODE[TOP_PAPER].year}, outlined in amber), is
+cited by {G.in_degree(TOP_PAPER)} of them.
+
+The chart counts the citations each paper has received from the whole literature, on logarithmic
+scales. Half the papers have fewer than {MEDIAN}, while {THOUSANDS} have a thousand or more, and the
+most cited has {CITES[-1]:,}."""),
+         Chart(lambda: plotFrequency(cites, log=true, cumulative=true)), onEnter=on_main(label_top, "the most cited outlined")),
+    Step("cocited", Markdown(f"""### Cited together
+Two papers cited by the same later paper are probably about related things. Take *{title(PAPER)}*
+({NODE[PAPER].year}, in red). {len(CO)} papers (orange) are cited together with it, by at least one
+paper that cites both. The one cited with it most often, *{title(CO1[0], 50)}* (outlined), is cited
+alongside it by {CO1[1]} papers.
+
+This is cocitation, and the number of papers citing both is a measure of how closely two papers are
+related, in the eyes of the people citing them."""), onEnter=on_main(show_related("co"), "cocited with one paper")),
+    Step("coupled", Markdown(f"""### Citing the same things
+The other way round, two papers that cite the same earlier work are probably on related topics too. {len(CP)}
+papers (purple) share at least one reference with *{title(PAPER, 50)}*, and
+*{title(CP1[0], 50)}* shares {CP1[1]}. This is bibliographic coupling. {len(BOTH)} papers are related both ways (pink).
+
+Coupling is fixed once a paper is published, since its references don't change. Cocitation keeps
+growing as long as people go on citing the two papers together."""), onEnter=on_main(show_related("both"), "coupled with one paper")),
+    Step("cocitation", Markdown(f"""### The cocitation network
+Joining every pair of papers cited together, by at least 2 papers to keep only the stronger ties, gives a
+new network, undirected because the relation is symmetric. It has {len(COC[0])} papers and {COC[1]:,} pairs;
+the rest of the {NP:,} papers are cited together with nothing twice.
+
+The colours are communities found by the Louvain method, which tend to be topics: groups of papers that
+the field cites as a set. The network leans towards older papers, which have had longer to be cited
+together: it holds {share_in(OLD, COC[0]):.0f}% of the papers from before 2000, but only
+{share_in(NEW, COC[0]):.0f}% of the later ones."""), onEnter=network("cocitation")),
+    Step("coupling", Markdown(f"""### The coupling network
+Joining every pair of papers that share at least 2 references gives the coupling network: {len(COU[0])}
+papers and {COU[1]:,} pairs, {"more" if COU[1] > COC[1] else "fewer"} than cocitation's {COC[1]:,}. A
+long reference list ties a paper to many others at once, and the papers here from 2000 on cite
+{sum(G.out_degree(v) for v in NEW) / len(NEW):.1f} others in the set on average, against
+{sum(G.out_degree(v) for v in OLD) / len(OLD):.1f} for older ones. So the coupling network is the younger of
+the two: its papers date from {mean_year(COU[0]):.0f} on average, against {mean_year(COC[0]):.0f} for
+cocitation.
+
+Patents and legal opinions cite one another too, and their networks can be analysed in just the same
+ways."""), onEnter=network("coupling")),
+    Step("mainpath", Markdown(f"""### The main path
+Back on the citation network, one more thing we can follow is the chain of citations that the most
+chains run through, the main path of Hummon and Doreian. Here it runs through {len(MP)} papers (amber),
+from *{title(MP[0], 50)}* ({MP_YEARS[0]}) back to *{title(MP[-1], 50)}* ({MP_YEARS[-1]}), passing
+*{title(TOP_PAPER, 50)}* on the way. It is a rough history of the field written by its citations."""),
+         onEnter=on_main(path_amber, "the main path")),
+    Step("yours", Markdown("""### Your turn
+Click any paper to see the papers cocited and coupled with it, or build the networks yourself. The full
+explainer, [Citations point back in time](?app=explainers/networks/ch03-citations/manifest.json), has the
+same controls."""),
+         Markdown(paper_text),
+         Row(Button("Cocitation network", onClick=lambda: build("cocitation")),
+             Button("Coupling network", onClick=lambda: build("coupling"))),
+         Row(Button("Main path", onClick=main_path), Button("Back to the citations", onClick=back)),
+         net_note, onEnter=on_main()),
+)
+
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

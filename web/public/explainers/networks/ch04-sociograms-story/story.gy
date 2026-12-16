@@ -1,0 +1,139 @@
+# Sociograms and what an edge means, told as a scrolling story. Runs after ../ch04-sociograms/main.gy (the
+# manifest lists both), reusing its invented class, its three kinds of tie, show() and the two saved layouts,
+# and replaces its panel with a Story. Each step glides to its layout (morph also restores the saved look,
+# so every step starts clean) and shows its kind of tie. Globals start with so_: the children's node names
+# (b0, g7, ...) become variables.
+
+SO_YELLOW = "250,200,40"
+SO_PLACES = ["Drawn as a sociogram (friends together)", "Seats in the classroom"]
+so_cur = {"tie": "best friends", "place": "sociogram"}
+
+
+def so_mix(pairs):
+    """(boy-boy, girl-girl, boy-girl, assortativity by sex) for a set of ties, as mixing() counts them."""
+    bb = sum(1 for p in pairs if all(gender[k] == "boy" for k in p))
+    gg = sum(1 for p in pairs if all(gender[k] == "girl" for k in p))
+    bg = len(pairs) - bb - gg
+    m = len(pairs)
+    e_bb, e_gg, e_bg = bb / m, gg / m, bg / (2 * m)
+    a2 = (e_bb + e_bg) ** 2 + (e_gg + e_bg) ** 2
+    return bb, gg, bg, ((e_bb + e_gg) - a2) / (1 - a2)
+
+
+def so_r(x):
+    return f"{x:+.2f}".replace("-", "−")
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+SO_KIDS = len(KIDS)
+SO_BOYS = sum(1 for k in KIDS if gender[k] == "boy")
+SO_F = so_mix(friends)
+SO_CROSS = sorted(tuple(sorted(p)) for p in friends if len({gender[k] for k in p}) == 2)
+SO_CROSS_NAMES = [NODE[k].label for k in SO_CROSS[0]] if SO_CROSS else []
+SO_S = so_mix(near)
+SO_P = so_mix(play)
+SO_FRIENDS_NEAR = len(friends & near)
+SO_ALL = len(friends) + len(near) + len(play)
+SO_PAIRS = len(friends | near | play)
+SO_TWICE = SO_ALL - SO_PAIRS
+SO_A = so_mix(list(friends) + list(near) + list(play))
+
+
+def so_at(tie, place="sociogram", mark=None):
+    """A step's onEnter: glide to the layout, then show the step's kind of tie."""
+    def enter():
+        stopTimers("story")
+        so_cur["tie"], so_cur["place"] = tie, place
+        morph(place, 900)                     # also restores the saved look, clearing any earlier highlight
+        so_show(tie)
+        if mark == "cross":
+            for e in g.edges:
+                if e.visible and e.node1.gender != e.node2.gender:
+                    e.color, e.width = SO_YELLOW, 5
+                    for n in (e.node1, e.node2):
+                        n.size = 28
+    return enter
+
+
+def so_show(tie):
+    """The explainer's show(), with best friends drawn light so they show on a dark background."""
+    so_cur["tie"] = tie
+    show(tie)
+    g.edges.color = lambda e: "215,215,215" if e.tie == "best friends" else COLOUR[e.tie]
+
+
+def so_place(choice):
+    so_cur["place"] = "classroom" if choice.startswith("Seats") else "sociogram"
+    arrange(choice)
+    so_show(so_cur["tie"])                    # morph restored the saved look; show the chosen tie again
+
+
+def so_status():
+    shown = sum(1 for e in g.edges if e.visible)
+    where = "seating chart" if so_cur["place"] == "classroom" else "sociogram"
+    return f"{so_cur['tie']} · {where} · {shown} ties shown · triangles: boys · circles: girls"
+
+
+so_cross_words = (f"just one crosses between the sexes, the friendship of {SO_CROSS_NAMES[0]} and {SO_CROSS_NAMES[1]} (yellow)"
+                  if len(SO_CROSS) == 1 else f"{len(SO_CROSS)} cross between the sexes (yellow)")
+so_seat_words = "close to zero" if abs(SO_S[3]) < 0.15 else f"{so_r(SO_S[3])}"
+
+story = Story(
+    Step("sociogram", Markdown(f"""### A sociogram
+In 1934 the psychiatrist Jacob Moreno drew the friendships in a school class as points joined by lines,
+with boys as triangles and girls as circles. He called the picture a *sociogram*, and pictures like it
+did much to persuade sociologists that the pattern of ties between people was worth studying.
+
+This class is invented: {SO_KIDS} children, {SO_BOYS} boys and {SO_KIDS - SO_BOYS} girls, each with a couple of
+best friends, {len(friends)} friendships in all. It is drawn the way a sociogram usually is, with friends
+placed near one another, and one look shows two clusters, one of triangles and one of circles."""),
+         onEnter=so_at("best friends")),
+    Step("crossing", Markdown(f"""### Ties that cross
+Of the {len(friends)} friendships, {SO_F[0]} join two boys and {SO_F[1]} two girls; {so_cross_words}.
+
+A single number captures this, the *assortativity* by sex. It is 1 if no tie ever crosses, 0 if ties
+cross as often as they would if friends were chosen at random, and negative if ties prefer to cross.
+For the friendships it is {so_r(SO_F[3])}, about as high as it can be without reaching 1."""),
+         onEnter=so_at("best friends", mark="cross")),
+    Step("seats", Markdown(f"""### Seat neighbours
+Now the same children are placed where they sit, five rows of six, and joined if their desks are side by
+side or one behind the other: {len(near)} pairs. The teacher chose the seats (here, at random), so these
+ties take no notice of sex. {SO_S[2]} of the {len(near)} join a boy and a girl, and the assortativity is
+{so_seat_words}.
+
+Nothing about the children has changed; only what we decided an edge should mean."""),
+         onEnter=so_at("seat neighbours", "classroom")),
+    Step("friends-seated", Markdown(f"""### Friends in their seats
+Here are the best friends again, drawn in the classroom. Only {SO_FRIENDS_NEAR} of the {len(friends)}
+friendships join children who sit next to each other, and the rest stretch across the room.
+
+The picture looks nothing like the sociogram, though the network is the same one. Where a drawing puts its
+nodes is a choice too, and a sociogram puts friends together precisely so that groups like these show."""),
+         onEnter=so_at("best friends", "classroom")),
+    Step("recess", Markdown(f"""### Playmates at recess
+A third kind of tie: who plays with whom at recess, in games of five. Children mostly
+play with their own sex, but not always: {SO_P[2]} of the {len(play)} ties cross, and the assortativity is
+{so_r(SO_P[3])}, between the friendships and the seats.
+
+Playing together is partly chosen and partly not (a game needs enough players), and the number sits
+in between accordingly."""), onEnter=so_at("recess playmates")),
+    Step("all", Markdown(f"""### All three at once
+Putting every kind of tie into one network gives {SO_ALL} edges, but only {SO_PAIRS} pairs of children,
+because {SO_TWICE} pairs are joined in more than one way. A network with several kinds of edge like this is
+sometimes called *multiplex*. Lumped together, the assortativity is {so_r(SO_A[3])}, a blend that describes
+none of the three kinds of tie on its own.
+
+Which network you should study depends on the question you are asking: friendship for whom a child confides
+in, seating perhaps for who catches whose cold."""), onEnter=so_at("all three")),
+    Step("yours", Markdown("""### Your turn
+Choose the kind of tie and where the children are placed. The full explainer,
+[Sociograms and what an edge means](?app=explainers/networks/ch04-sociograms/manifest.json), has the same
+controls in a single panel."""),
+         Dropdown(TIES, label="Show ties", onChange=so_show),
+         Dropdown(SO_PLACES, label="Place children", onChange=so_place),
+         Markdown(mixing), onEnter=so_at("best friends")),
+)
+
+so_at("best friends")()
+ui.statusbar(Label(so_status))
+ui.layout(right=story, sizes={"right": 440})

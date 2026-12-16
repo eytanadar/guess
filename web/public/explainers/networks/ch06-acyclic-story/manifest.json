@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Directed and acyclic networks, as a story",
+  "description": "Scroll through the test for an acyclic network: peel off nodes with no outgoing edges, watch the matrix turn triangular, then add one edge and watch the peeling get stuck.",
+  "console": "toggle",
+  "script": [
+    "../ch06-acyclic/main.gy",
+    "story.gy"
+  ]
+}

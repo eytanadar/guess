@@ -1,0 +1,195 @@
+# Building a network by watching, told as a scrolling story. Runs after ../ch04-observing-dolphins/main.gy
+# (the manifest lists both), reusing its dolphins, sighting rates, watch(), observed(), the threshold slider
+# and both charts, and replaces its panel with a Story. Each step watches up to its number of days (one day
+# or five at a time, so the network fills in) or slides the threshold to its value. The sightings are
+# re-seeded whenever watching starts again, so a step's network is the same however it is reached.
+# Globals start with od_: each dolphin's name (Five, Web, Zap, ...) becomes a variable.
+
+OD_REAL = "120,180,240"                  # real ties, light enough for a dark background
+od = {"step": "truth"}
+od_draw = redraw
+
+
+def redraw():
+    """The explainer's redraw, with real ties drawn light blue (the watch buttons and slider call this one)."""
+    od_draw()
+    for e in g.edges:
+        if e.linestyle == "solid":
+            e.color = OD_REAL
+
+
+cut.onChange = lambda v: redraw()
+
+
+def od_restart(pct):
+    """Day 0 at threshold pct, with the sightings drawn afresh from the same seed."""
+    cut.value = pct
+    sim.seed(9)
+    reset()
+
+
+def od_count():
+    obs = observed()
+    return len(obs & TRUE), len(obs - TRUE)
+
+
+def od_run(n, pct):
+    """Found and false ties after n days at pct, watched from the start (for the text)."""
+    od_restart(pct)
+    watch(n)
+    return od_count()
+
+
+def od_truth():
+    remove(list(g.edges))
+    for k in TRUE:
+        a_, b_ = sorted(k)
+        e = addEdge(NODE[a_], NODE[b_])
+        e.color, e.width = OD_REAL, 1.6
+    g.nodes.color = "170,190,215"
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+OD_N, OD_M = len(NAMES), len(TRUE)
+OD_DAY1 = od_run(1, 10)
+OD_DAY10 = od_run(10, 10)
+od_run(100, 10)
+OD_DAY100 = od_count()
+OD_PEAK = max(progress, key=lambda p: p[2])                       # (day, % found, false) when false ties peaked
+OD_LOW_PCT, OD_HIGH_PCT = 2, 30
+cut.value = OD_LOW_PCT
+OD_LOW = od_count()
+OD_POD_RATE = 100 * max(r for k, r in RATE.items() if k not in TRUE)
+OD_STRANGER_RATE = 100 * min(RATE.values())
+OD_LOW_POD = sum(1 for k in observed() - TRUE if len({pod[v] for v in k}) == 1)
+cut.value = OD_HIGH_PCT
+OD_HIGH = od_count()
+OD_WEAK = sum(1 for k in TRUE if RATE[k] < OD_HIGH_PCT / 100)
+sweep_threshold()
+OD_CLEAN = next(t for t, f in SWEEP["false"] if f == 0)           # lowest threshold with no false ties
+OD_CLEAN_FOUND = dict(SWEEP["found"])[OD_CLEAN]
+OD_TEN_FOUND, OD_TEN_FALSE = dict(SWEEP["found"])[10], dict(SWEEP["false"])[10]
+OD_DAY30 = od_run(30, OD_CLEAN)
+od_restart(10)
+
+
+def od_glide(n, pct):
+    """Watch on to day n at threshold pct, or, if already at day n, slide the threshold to pct."""
+    if days == n and n:
+        redraw()
+
+        def slide():
+            if cut.value == pct:
+                return False
+            cut.value += 1 if pct > cut.value else -1
+            redraw()
+            return abs(pct - cut.value)
+        everyPaced(slide, slow=0.5, fast=0.08, name="story")
+        return
+    if days > n or cut.value != pct:
+        od_restart(pct)
+    redraw()
+
+    def more():
+        if days >= n:
+            return False
+        watch(min(n - days, 1 if days < 10 else 5))
+        return days < n
+    everyPaced(more, slow=0.6, fast=0.12, name="story")
+
+
+def od_at(n, pct, what):
+    def enter():
+        stopTimers("story")
+        od["step"] = what
+        if what == "truth":
+            od_truth()
+        else:
+            od_glide(n, pct)
+    return enter
+
+
+def od_status():
+    if od["step"] == "truth":
+        return f"the real network: {OD_N} dolphins · {OD_M} ties"
+    found, false = od_count()
+    return (f"day {days} · tied if together on {cut.value:.0f}% of days or more · "
+            f"{found} of {OD_M} real ties found · {false} false (red, dashed)")
+
+
+def od_pct(x):
+    return f"{100 * x / OD_M:.0f}%"
+
+
+od_more_false = "more false ties than real ones" if OD_DAY10[1] > OD_DAY10[0] else "a great many false ties"
+
+story = Story(
+    Step("truth", Markdown(f"""### Who swims with whom?
+Animals can't fill in questionnaires, so their networks are built by watching them. In Doubtful Sound, New
+Zealand, Lusseau and colleagues followed a community of {OD_N} bottlenose dolphins for several years and
+recorded which pairs were often seen together. Their network, {OD_M} ties, is drawn here.
+
+In this story we take that network as the hidden truth and pretend to watch the dolphins day by day. Each
+simulated day, each pair of real associates is seen together with some chance between 15% and 60%, and
+any other pair now and then by chance, more often if they belong to the same group."""),
+         onEnter=od_at(0, 10, "truth")),
+    Step("day1", Markdown(f"""### One day of watching
+After a single day the observers must decide which pairs are tied. The rule here is to call a pair tied if
+they were seen together on at least 10% of the days watched, which after one day means any pair seen
+together at all.
+
+That finds {OD_DAY1[0]} of the {OD_M} real ties ({od_pct(OD_DAY1[0])}), and adds {OD_DAY1[1]} false ones (red, dashed)
+from pairs that happened to meet. Edge thickness shows how often a pair has been seen together."""),
+         onEnter=od_at(1, 10, "day1")),
+    Step("day10", Markdown(f"""### Ten days
+After ten days nearly all the real ties have turned up: {OD_DAY10[0]} of {OD_M}. But so have {OD_DAY10[1]} false
+ones, {od_more_false}.
+
+The rule is the reason. Ten percent of ten days is one day, so a single chance meeting is still enough to
+make a tie, and in ten days a good many pairs meet by chance once."""), onEnter=od_at(10, 10, "day10")),
+    Step("day100", Markdown(f"""### A hundred days
+Keep watching and the false ties drain away. After 100 days, 10% means ten days together, which chance
+meetings rarely reach, while real associates pass it easily. Now {"all " + str(OD_M) if OD_DAY100[0] == OD_M else str(OD_DAY100[0]) + " of the " + str(OD_M)} real ties are found
+and {OD_DAY100[1]} {"is" if OD_DAY100[1] == 1 else "are"} false.
+
+The chart follows both numbers day by day. False ties climb at first, peaking at {OD_PEAK[2]} on day {OD_PEAK[0]},
+and then fall as the evidence builds up."""),
+         Chart(progress_chart), onEnter=od_at(100, 10, "day100")),
+    Step("low", Markdown(f"""### Too low a threshold
+The same 100 days, with the threshold slid down to {OD_LOW_PCT}%. The real ties are all still there, but now
+{OD_LOW[1]} false ones have crept in. Here dolphins of the same group meet by chance on {OD_POD_RATE:g}% of days and
+other pairs on {OD_STRANGER_RATE:g}%, so in 100 days plenty of pairs meet twice, which is all that {OD_LOW_PCT}% asks;
+{OD_LOW_POD} of the false ties are within a group.
+
+However long one watches, a threshold below the rate of chance meetings lets them in."""),
+         onEnter=od_at(100, OD_LOW_PCT, "low")),
+    Step("high", Markdown(f"""### Too high a threshold
+Slide it up to {OD_HIGH_PCT}% instead. {"The false ties are all gone" if OD_HIGH[1] == 0 else "Only " + str(OD_HIGH[1]) + " false ties remain"}, but so are many real
+ones: only {OD_HIGH[0]} of the {OD_M} are found. In this simulation {OD_WEAK} real pairs have less than a {OD_HIGH_PCT}%
+chance of being seen together on any one day, and a threshold that high treats their weaker ties as no ties at all.
+
+So the threshold trades one kind of error against the other, and the right choice depends on how often
+real associates and strangers are actually seen together, which in a real study can only be estimated."""),
+         onEnter=od_at(100, OD_HIGH_PCT, "high")),
+    Step("sweep", Markdown(f"""### Choosing the threshold
+The chart tries every threshold after 30 simulated days. At low thresholds false ties pour in, and at high
+ones real ties are steadily lost. At 10% about {OD_TEN_FOUND:.0f}% of the real ties are found, with false ones
+amounting to {OD_TEN_FALSE:.0f}% of the real number, while {OD_CLEAN}% is the lowest threshold with no false ties
+at all, and finds {OD_CLEAN_FOUND:.0f}%.
+
+The network shows another 30-day watch at {OD_CLEAN}%: {OD_DAY30[0]} real ties and {OD_DAY30[1]} false{"" if OD_DAY30[1] == 0 else " (a different watch, with different luck)"}. Watching
+longer narrows the trade-off, as the hundred days showed."""),
+         Chart(sweep_chart), onEnter=od_at(30, OD_CLEAN, "sweep")),
+    Step("yours", Markdown("""### Your turn
+Watch for as many days as you like and move the threshold. The full explainer,
+[Building a network by watching](?app=explainers/networks/ch04-observing-dolphins/manifest.json), has the
+same controls and lets you run the threshold sweep again."""),
+         Row(Button("Watch 1 day", onClick=lambda: watch(1)), Button("Watch 10 days", onClick=lambda: watch(10)),
+             Button("Watch 100 days", onClick=lambda: watch(100))),
+         cut, Button("Start again", onClick=lambda: od_restart(cut.value)), Markdown(result), Chart(progress_chart),
+         onEnter=od_at(0, 10, "yours")),
+)
+
+od_at(0, 10, "truth")()
+ui.statusbar(Label(od_status))
+ui.layout(right=story, sizes={"right": 440})

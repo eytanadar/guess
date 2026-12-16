@@ -1,0 +1,199 @@
+# Pollinators and nestedness, told as a scrolling story. Runs after ../ch05-mutualism/main.gy (the manifest
+# lists both), reusing its generated networks, make(), surviving() and chart(), and replaces its panel with a
+# Story. Each step builds its network (same seed, so the same one comes back) and shows what its text says.
+# Node names (plant1, bee2, fly1) become variables, so story names avoid them.
+
+import contextlib, io
+
+YELLOW, CYAN, RED = "250,220,40", "70,210,230", "235,80,60"
+USUAL, NESTED, RANDOM = 0.85, 1.0, 0.0
+HALF = ANIMALS // 2
+cur = {"step": "", "nodf": 0}
+
+
+def nodf():
+    with contextlib.redirect_stdout(io.StringIO()):     # nestedness() also prints
+        return nestedness(side, rows="plant")[0]
+
+
+def built(order):
+    order_.value, seed[0] = order, 1
+    make()
+    cur["nodf"] = nodf()
+
+
+def partners(n):
+    return {m.name for m in n.neighbors()}
+
+
+def by_degree():
+    """Pollinators, most partners first (ties by name), as simulate() orders them."""
+    return [n.name for n in sorted((n for n in g.nodes if n.side == "pollinator"), key=lambda n: (-n.degree, n.name))]
+
+
+def left_after(lost):
+    """Plants still visited by some pollinator once the pollinators in lost are gone."""
+    return sorted(n.name for n in g.nodes if n.side == "plant" and partners(n) - set(lost))
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+built(USUAL)
+LINKS = len(g.edges)
+USUAL_NODF = cur["nodf"]
+ORDER = by_degree()
+GEN, SPEC = ORDER[0], ORDER[-1]
+GEN_K, SPEC_K = len(partners(g.getNodeByName(GEN))), len(partners(g.getNodeByName(SPEC)))
+INSIDE = partners(g.getNodeByName(SPEC)) <= partners(g.getNodeByName(GEN))
+
+
+def subset_share():
+    """Of every pair of pollinators with different numbers of partners, how often the smaller one's plants
+    all lie among the bigger one's."""
+    pol = [g.getNodeByName(x) for x in by_degree()]
+    pairs = [(u, v) for i, u in enumerate(pol) for v in pol[i + 1:] if u.degree > v.degree]
+    return sum(1 for u, v in pairs if partners(v) <= partners(u)) / len(pairs)
+
+
+SUBSET_SHARE = subset_share()
+KEEP_SPEC = len(left_after(ORDER[-HALF:]))
+KEEP_LATE = len(left_after(ORDER[2:]))     # all but the two best-connected pollinators gone
+KEEP_GEN = len(left_after(ORDER[:HALF]))
+built(NESTED)
+NESTED_NODF = cur["nodf"]
+built(RANDOM)
+RANDOM_NODF = cur["nodf"]
+RANDOM_LINKS = len(g.edges)
+R_ORDER = by_degree()
+R_KEEP_GEN = len(left_after(R_ORDER[:HALF]))
+R_KEEP_SPEC = len(left_after(R_ORDER[-HALF:]))
+R_KEEP_LATE = len(left_after(R_ORDER[2:]))
+R_SUBSET_SHARE = subset_share()
+built(USUAL)
+
+
+def show_loss(lost):
+    gone = set(lost)
+    for n in g.nodes:
+        if n.name in gone:
+            n.visible = false
+        elif n.side == "plant" and not partners(n) - gone:
+            n.color, n.strokecolor = RED, "250,250,250"
+
+
+def at(order, what=None, keep=()):
+    def enter():
+        stopTimers("story")
+        built(order)
+        cur["step"] = what or ""
+        if what == "roles":
+            for x, c in ((GEN, YELLOW), (SPEC, CYAN)):
+                n = g.getNodeByName(x)
+                n.color, n.strokecolor = c, "250,250,250"
+                for e in n.edges:
+                    e.color, e.width = c + ",230", 2.5
+        elif what in ("specialists lost", "generalists lost", "random, generalists lost"):
+            simulate()
+            for k in list(curves):
+                if k not in keep:
+                    del curves[k]
+            o = by_degree()
+            show_loss(o[-HALF:] if what == "specialists lost" else o[:HALF])
+    return enter
+
+
+def yours():
+    at(USUAL)()
+    cur["step"] = "your turn"
+
+
+def status():
+    pol = sum(1 for n in g.nodes if n.side == "pollinator" and n.visible)
+    visited = sum(1 for n in g.nodes if n.side == "plant" and any(m.visible for m in n.neighbors()))
+    what = f" · {cur['step']}" if cur["step"] else ""
+    return (f"how nested {order_.value:.2f} · NODF {cur['nodf']:.0f} · {pol} of {ANIMALS} pollinators · "
+            f"{visited} of {PLANTS} plants pollinated{what}")
+
+
+def plants_word(k):
+    return "all " + str(PLANTS) if k == PLANTS else f"{k} of the {PLANTS}"
+
+
+matrix_chart = Chart(lambda: showMatrix(order=rank))
+_spec = "visits only one plant" if SPEC_K == 1 else f"visits only {SPEC_K} plants"
+_inside = (("which is also on the generalist's list" if SPEC_K == 1 else "and every one of them is also on the generalist's list")
+           if INSIDE else "not all of them on the generalist's list")
+_gen_r = ("more" if R_KEEP_GEN > KEEP_GEN else "the same number" if R_KEEP_GEN == KEEP_GEN else "fewer")
+
+story = Story(
+    Step("pollinators", Markdown(f"""### Who pollinates whom
+Plants and the insects that pollinate them help each other: the insect gets food and the plant gets its
+pollen carried. Here are {PLANTS} plants (green squares) and {ANIMALS} pollinators (orange circles),
+with an edge wherever an insect visits a plant, {LINKS} in all. The network is generated, not observed,
+but it is built to share the main feature of real ones.
+
+Since the benefit runs both ways the edges have no direction, and since plants link only to animals and
+animals only to plants, the network is *bipartite*. Node size shows the number of partners."""),
+         onEnter=at(USUAL)),
+    Step("generalists", Markdown(f"""### Generalists and specialists
+Some pollinators visit almost everything. {GEN} (yellow) visits {GEN_K} of the {PLANTS} plants. Others
+are fussy: {SPEC} (cyan) {_spec}, {_inside}.
+
+This is common in real networks of this kind: the specialists tend to visit plants that the generalists
+visit too, rather than plants of their own. Here, of all pairs of pollinators with different numbers of
+partners, the smaller one's plants lie wholly inside the bigger one's in {100 * SUBSET_SHARE:.0f}% of
+cases, against {100 * R_SUBSET_SHARE:.0f}% if the same number of links were placed at random. A network
+with this property is called *nested*."""), onEnter=at(USUAL, "roles")),
+    Step("nested", Markdown(f"""### Perfectly nested
+Here is a network with the same number of links made as nested as it can be: each pollinator visits
+the plants at the top of a common list, the specialists only the first few. In the adjacency matrix,
+with plants and pollinators sorted by their number of partners, the links fill a triangle in one corner.
+
+A standard measure of this, called NODF, runs from 0 for no nestedness to 100 for perfect. This
+network scores {NESTED_NODF:.0f}, and the first one {USUAL_NODF:.0f}."""), matrix_chart,
+         onEnter=at(NESTED, "perfectly nested")),
+    Step("random", Markdown(f"""### Not nested
+At the other extreme, the same {RANDOM_LINKS} links placed at random. The triangle has gone and the
+links are scattered across the matrix. NODF is {RANDOM_NODF:.0f}, not 0: with this many links some
+overlap between pollinators happens by chance.
+
+Many real plant–pollinator networks have been found to be more nested than random ones of the same size,
+though how much more varies a good deal from one study to another."""),
+         Chart(lambda: showMatrix(order=rank)), onEnter=at(RANDOM, "random")),
+    Step("specialists lost", Markdown(f"""### Losing the specialists
+Nestedness matters when pollinators disappear. Back in the first network, remove the {HALF} pollinators
+with the fewest partners (now hidden). {plants_word(KEEP_SPEC).capitalize()} plants are still visited,
+because the plants the specialists visited are visited by generalists too.
+
+The chart follows the share of plants still pollinated as pollinators are removed, specialists first,
+against removing them in a random order."""), Chart(chart),
+         onEnter=at(USUAL, "specialists lost", ("specialists lost first", "at random (20 runs)"))),
+    Step("generalists lost", Markdown(f"""### Losing the generalists
+Remove the {HALF} pollinators with the most partners instead, and only {KEEP_GEN} of the {PLANTS} plants
+are still visited. The other {PLANTS - KEEP_GEN} (red) have lost every pollinator they had.
+
+So the generalists hold a nested network together. It loses no plants at all when half its pollinators
+go specialists first, but {PLANTS - KEEP_GEN} when they go generalists first."""), Chart(chart),
+         onEnter=at(USUAL, "generalists lost",
+                    ("generalists lost first", "specialists lost first", "at random (20 runs)"))),
+    Step("random network", Markdown(f"""### Without the nesting
+Do the same to the random network. Losing its {HALF} best-connected pollinators leaves {R_KEEP_GEN} of
+the {PLANTS} plants visited, {_gen_r} than the {KEEP_GEN} of the nested network. Losing the
+least-connected first, the difference shows only near the end: with all but the two best-connected
+pollinators gone, {plants_word(R_KEEP_LATE)} plants are still visited here, against
+{plants_word(KEEP_LATE)} in the nested network.
+
+Nestedness, in other words, buys safety against losing specialists at the price of more danger from
+losing generalists. Which matters more depends on which pollinators are actually at risk."""), Chart(chart),
+         onEnter=at(RANDOM, "random, generalists lost",
+                    ("generalists lost first", "specialists lost first", "at random (20 runs)"))),
+    Step("yours", Markdown("""### Your turn
+Change how nested the network is, or ask for another one, and simulate the losses. The full explainer,
+[Pollinators and nestedness](?app=explainers/networks/ch05-mutualism/manifest.json), has the same
+controls."""),
+         order_, Button("Another network", onClick=another), Markdown(nested_text),
+         Button("Simulate losses", onClick=simulate), Chart(chart), onEnter=yours),
+)
+
+at(USUAL)()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

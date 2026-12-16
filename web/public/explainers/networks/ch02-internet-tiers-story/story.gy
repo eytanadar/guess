@@ -1,0 +1,155 @@
+# The shape of the Internet, told as a scrolling story. Runs after ../ch02-internet-tiers/main.gy (the
+# manifest lists both), reusing its made-up network, dress() and show_level(), and replaces its panel
+# with a Story. One step sends data between two end users, a link at a time; the others show the network
+# at coarser and coarser levels of detail.
+
+N, M = len(G), G.number_of_edges()
+COUNT = {t: sum(1 for v in G if G.nodes[v]["tier"] == t) for t in TIERS}
+ORGS_ = len({G.nodes[v]["domain"] for v in users})
+BLOCKS = len({G.nodes[v]["subnet"] for v in users})
+YELLOW = "250,220,40"
+SEEN = {}                     # level -> (nodes, edges) shown
+
+
+def shown():
+    vis = [n for n in g.nodes if n.visible]
+    edges = [e for e in g.edges if e.visible and e.node1.visible and e.node2.visible]
+    return len(vis), len(edges)
+
+
+for lv in LEVELS:
+    show_level(lv)
+    SEEN[lv] = shown()
+show_level("Everything")
+
+# the farthest pair of end users (first by name), and two users on local ISPs under the same regional router
+DIST = dict(nx.all_pairs_shortest_path_length(G))
+FAR_A, FAR_B = min(((a, b) for a in users for b in users if a < b), key=lambda p: (-DIST[p[0]][p[1]], p))
+FAR = nx.shortest_path(G, FAR_A, FAR_B)
+NEAR_A, NEAR_B = min(((a, b) for a in users for b in users if a < b and home[a] != home[b]
+                      and home[home[a]] == home[home[b]]), key=lambda p: (DIST[p[0]][p[1]], p))
+NEAR = nx.shortest_path(G, NEAR_A, NEAR_B)
+TOP = max(len(nx.shortest_path(G, a, b)) - 1 for a in users for b in users if a < b and home[a] == home[b])
+cur = {"path": None, "k": 0}
+
+
+def tiers_of(path):
+    return " → ".join(G.nodes[v]["tier"] for v in path)
+
+
+def quiet():
+    stopTimers("story")
+
+
+def draw_path(path, k):
+    """The first k links of the path, in green, with its ends marked."""
+    route[:] = []
+    dress()
+    for v in (path[0], path[-1]):
+        n = g.getNodeByName(v)
+        n.color, n.size, n.strokecolor = YELLOW, 14, "120,90,0"
+    for u, v in zip(path[:k], path[1:k + 1]):
+        e = edgeBetween(u, v)
+        e.color, e.width, e.linestyle = "40,200,90", 4, "flow"
+    cur["path"], cur["k"] = path, k
+
+
+def send(path):
+    """Show the level Everything and light the path a link at a time, from where it is."""
+    def enter():
+        quiet()
+        if level != "Everything":
+            show_level("Everything")
+        if cur["path"] != path or cur["k"] > len(path) - 1:
+            draw_path(path, 0)
+
+        def tick():
+            draw_path(path, cur["k"] + 1)
+            return cur["k"] < len(path) - 1 and len(path) - 1 - cur["k"] + 1
+        if cur["k"] < len(path) - 1:
+            everyPaced(tick, slow=0.7, fast=0.4, ramp=2, name="story")
+    return enter
+
+
+def at(choice):
+    def enter():
+        quiet()
+        cur["path"], cur["k"] = None, 0
+        show_level(choice)
+    return enter
+
+
+def status_line():
+    n, m = shown()
+    if cur["path"] and level == "Everything":
+        p = cur["path"]
+        return f"{level} · {n} nodes · {m} edges · data {p[0]} → {p[-1]} · {cur['k']} of {len(p) - 1} hops"
+    return f"{level} · {n} nodes · {m} edges"
+
+
+R, S, D, A = (SEEN[k] for k in ("Routers only (no end users)", "Class C subnets", "Domains", "Autonomous systems"))
+users_pc = 100 * COUNT["end user"] / N
+
+story = Story(
+    Step("tiers", Markdown(f"""### Backbone, ISPs and users
+The Internet has no central map, but it does have a shape. In the middle is the backbone (red), a few
+long-distance, high-bandwidth links run by large providers. Around it sit regional ISPs (orange), then
+local ISPs (blue), and on the outside the end users (grey), the computers of homes and companies.
+
+This network is made up, but it has that shape: {COUNT['backbone']} backbone routers,
+{COUNT['regional ISP']} regional and {COUNT['local ISP']} local ISP routers, and {COUNT['end user']} end
+users, {N} nodes in all and {M} links. Most of the nodes, {users_pc:.0f}%, are on the outside."""),
+         onEnter=at("Everything")),
+    Step("far", Markdown(f"""### Up to the backbone and down again
+Data sent from {FAR_A} to {FAR_B} (yellow) has to climb all the way in. Its route, in green, is
+{len(FAR) - 1} hops long: {tiers_of(FAR)}.
+
+No pair of end users here is farther apart. The regional ISPs are linked to one another only within
+their own region, so data going from one region to another normally crosses the backbone, and here it
+spends {sum(1 for v in FAR if G.nodes[v]['tier'] == 'backbone') - 1} of its hops there."""), onEnter=send(FAR)),
+    Step("near", Markdown(f"""### Only as far as it must
+Data between neighbours doesn't go near the backbone. {NEAR_A} and {NEAR_B} are on different local ISPs,
+but the two ISPs hang from the same regional router, so the route turns round there: {len(NEAR) - 1}
+hops, {tiers_of(NEAR)}. Two users on the same local ISP are closer still, {TOP} hops apart.
+
+In other words, data climbs the tiers only as far as it needs to and then comes back down. That is
+much of the reason for building the network in tiers: the busy, expensive links in the middle carry
+only the traffic that has to travel far."""), onEnter=send(NEAR)),
+    Step("routers", Markdown(f"""### Routers only
+Anyone measuring the Internet has to decide what a node is. Most studies leave out the end users, which
+only start and finish journeys, and keep the routers that pass data along. That removes
+{COUNT['end user']} of the {N} nodes and leaves {R[0]} routers and {R[1]} links between them.
+
+It is a much smaller network, and it keeps every route between ISPs, but it no longer says how many
+people each ISP serves."""), onEnter=at("Routers only (no end users)")),
+    Step("subnets", Markdown(f"""### Class C subnets
+A coarser view groups addresses by their first three numbers, the class C subnet: 64.103.1.10 and
+64.103.1.11 are in the same one. The computers on a subnet usually belong to one organisation, so each
+subnet becomes one node (shown dark, with its name). Here the {COUNT['end user']} end users sit on
+{BLOCKS} subnets, and the whole network shrinks to {S[0]} nodes and {S[1]} edges.
+
+The grouping is only roughly right. Of the {ORGS_} organisations here, {BLOCKS - ORGS_} own two blocks of
+addresses, and so appear as two nodes."""), onEnter=at("Class C subnets")),
+    Step("domains", Markdown(f"""### Domains
+Grouping by domain name (acme3.org, isp7.com) fixes that: a reverse DNS lookup turns each address into
+a name, and everything under one name becomes a node. The {ORGS_} organisations now appear once each,
+and the network has {D[0]} nodes and {D[1]} edges, fewer than the {S[0]} subnets."""),
+         onEnter=at("Domains")),
+    Step("as", Markdown(f"""### Autonomous systems
+The coarsest view is by autonomous system, a network that routes its own traffic and is usually run
+by one company. Each ISP is one, and its customers fall inside it. BGP routing tables, the second way of
+mapping the Internet, are written in terms of autonomous systems, so this is the level at which the
+Internet is most often studied.
+
+Here the {N} nodes collapse into {A[0]} autonomous systems with {A[1]} links between them. The end users
+are folded into their ISPs' systems, and with them go {100 - 100 * A[0] / N:.0f}% of the nodes."""), onEnter=at("Autonomous systems")),
+    Step("yours", Markdown("""### Your turn
+Pick a level of detail, or, in the Everything view, click two end users to send data between them. The
+full explainer, [The shape of the Internet](?app=explainers/networks/ch02-internet-tiers/manifest.json),
+has the same controls."""),
+         Dropdown(list(LEVELS), label="Show", onChange=show_level), Markdown(route_text), Markdown(level_text),
+         onEnter=at("Everything")),
+)
+
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Searching a peer-to-peer network, as a story",
+  "description": "Scroll through a query flooding out from one peer hop by hop, the messages it costs, and how supernodes find the same file with far fewer.",
+  "console": "toggle",
+  "script": ["../ch03-p2p-search/main.gy", "story.gy"]
+}

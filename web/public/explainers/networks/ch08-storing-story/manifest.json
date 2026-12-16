@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Storing a network, as a story",
+  "description": "Scroll through the adjacency matrix and the adjacency list: listing neighbours, finding an edge, adding and removing one, memory, and lookups on bigger networks.",
+  "console": "toggle",
+  "script": ["../ch08-storing/main.gy", "story.gy"]
+}

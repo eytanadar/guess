@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Cliques, cores and k-components, as a story",
+  "description": "Scroll through the cliques of a dolphin community, peel it down to its 3-core, count separate routes between pairs, and see why a core and a k-component can differ.",
+  "console": "toggle",
+  "script": ["../ch07-groups/main.gy", "story.gy"]
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Components and the bow tie, as a story",
+  "description": "Scroll through the one big piece that nearly every network has, then the bow tie of a directed network of political blogs: its core, in- and out-components, and what a blog can reach.",
+  "console": "toggle",
+  "script": ["../ch10-components/main.gy", "story.gy"]
+}

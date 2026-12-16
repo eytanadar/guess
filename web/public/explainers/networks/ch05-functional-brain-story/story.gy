@@ -1,0 +1,187 @@
+# Brain networks from correlations, told as a scrolling story. Runs after ../ch05-functional-brain/main.gy
+# (the manifest lists both), reusing its simulated regions and correlations, rebuild(), the threshold slider,
+# the activity chart, the matrix and the threshold sweep, and replaces its panel with a Story. Each step glides
+# the threshold 0.05 at a time to its value, so edges thin out or fill in, then marks what it talks about.
+# Globals start with fb_: region names (vis1, mot3, ...) become variables.
+
+FB_YELLOW, FB_CYAN, FB_AMBER = "250,200,40", "80,210,230", "245,160,40"
+fb = {"step": "regions"}
+FB_PAIRS = N * (N - 1) // 2
+
+
+def fb_cross():
+    return [e for e in g.edges if e.node1.system != e.node2.system]
+
+
+def fb_measure(t):
+    """Edges, % of pairs, communities, NMI with the systems, cross-system and motor-auditory edges at t."""
+    cut.value = t
+    rebuild()
+    m = len(g.edges)
+    cross = fb_cross()
+    ma = sum(1 for e in cross if {e.node1.system, e.node2.system} == {"motor", "auditory"})
+    alone = sum(1 for n in g.nodes if n.degree == 0)
+    if not m:
+        return {"m": 0, "pct": 0, "groups": N, "nmi": 0.0, "cross": 0, "ma": 0, "alone": N}
+    return {"m": m, "pct": 100 * m / FB_PAIRS, "groups": len(set(n.louvain_class for n in g.nodes)),
+            "nmi": compareClusters(louvain_class, system), "cross": len(cross), "ma": ma, "alone": alone}
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+FB_T = 240                                                     # time points in each region's record (T)
+FB_SIZE = {s: sum(1 for r in regions if r[1] == s) for s in SYSTEMS}
+FB_PICK = picked
+fb_i = IDX[FB_PICK]
+FB_NEAR = regions[max((k for k in range(N) if k != fb_i), key=lambda k: C[fb_i, k])][0]
+FB_FAR = regions[min(range(N), key=lambda k: C[fb_i, k])][0]
+FB_R_NEAR, FB_R_FAR = float(C[fb_i, IDX[FB_NEAR]]), float(C[fb_i, IDX[FB_FAR]])
+FB_MID, FB_LOWER, FB_LOW, FB_HIGH, FB_GOOD = 0.5, 0.3, 0.1, 0.6, 0.4
+FB = {t: fb_measure(t) for t in (FB_MID, FB_LOWER, FB_LOW, FB_HIGH, FB_GOOD)}
+run_sweep()
+FB_EXACT = [round(t, 2) for t, _d, q in sweep if q > 99.5]     # thresholds where plain communities = systems
+FB_SW0 = sweep[0][2]
+cut.value = FB_MID
+rebuild()
+
+
+def fb_dress():
+    colorize(system)
+    g.nodes.size = 16
+    g.nodes.labelvisible = true
+
+
+def fb_glide(t, then=None):
+    """Slide the threshold to t, 0.05 at a time, rebuilding as it goes; then() once it's there."""
+    rebuild()
+
+    def step():
+        if abs(cut.value - t) < 1e-9:
+            if then:
+                then()
+            return False
+        cut.value = round(cut.value + (0.05 if t > cut.value else -0.05), 2)
+        rebuild()
+        return int(round(abs(t - cut.value) / 0.05)) + 1
+    if abs(cut.value - t) < 1e-9:
+        step()
+    else:
+        everyPaced(step, slow=0.5, fast=0.12, name="story")
+
+
+def fb_mark_cross():
+    for e in fb_cross():
+        e.color, e.width = FB_AMBER, 2
+
+
+def fb_at(t, what, then=None):
+    def enter():
+        stopTimers("story")
+        fb["step"] = what
+        fb_dress()
+        if t is None:                                          # no edges: just the regions
+            remove(list(g.edges))
+            if then:
+                then()
+        else:
+            fb_glide(t, then)
+    return enter
+
+
+def fb_activity():
+    for n in g.nodes:
+        n.color = "110,110,110,140"
+    for nm, col in ((FB_PICK, FB_YELLOW), (FB_NEAR, FB_CYAN), (FB_FAR, FB_AMBER)):
+        NODE[nm].color, NODE[nm].size = col, 26
+    pick(NODE[FB_PICK])
+
+
+def fb_status():
+    if not len(g.edges):
+        return f"{N} regions in four systems · no edges yet · activity simulated"
+    return f"threshold {cut.value:.2f} · {len(g.edges)} edges · {100 * len(g.edges) / FB_PAIRS:.0f}% of pairs · activity simulated"
+
+
+def fb_groups(r):
+    if r["groups"] == 4 and r["nmi"] > 0.99:
+        return "community detection finds exactly the four systems"
+    return (f"community detection finds {r['groups']} groups, which match the four systems only in part (normalized "
+            f"mutual information {r['nmi']:.2f}, where 1 is a perfect match)")
+
+
+def fb_range(ts):
+    return f"{ts[0]:.2f} to {ts[-1]:.2f}" if len(ts) > 1 else f"{ts[0]:.2f}"
+
+
+fb_mid, fb_lower, fb_low, fb_high = FB[FB_MID], FB[FB_LOWER], FB[FB_LOW], FB[FB_HIGH]
+fb_sys = ", ".join(list(SYSTEMS)[:-1]) + " and " + list(SYSTEMS)[-1]
+
+story = Story(
+    Step("regions", Markdown(f"""### Edges you infer, not see
+Functional MRI records how active each small region of a living brain is, moment by moment. It does not see
+the wiring between regions. A *functional* brain network instead joins two regions whose activity rises and
+falls together.
+
+The activity here is simulated: {N} regions in four systems ({fb_sys}), {FB_SIZE["visual"]} in each,
+recorded at {FB_T} moments. The regions of each system share a slow signal of their own, and the whole
+brain shares a weaker one. There are no edges yet, because we have still to decide what "together" means."""),
+         onEnter=fb_at(None, "regions")),
+    Step("activity", Markdown(f"""### Rising and falling together
+The chart shows the activity of {FB_PICK} (yellow) and two other regions, drawn one above another. Its
+partner in the same system, {FB_NEAR} (cyan), follows it {"closely" if FB_R_NEAR > 0.8 else "fairly closely"}: their *correlation coefficient* is
+{FB_R_NEAR:.2f}, where 1 would mean perfectly in step and 0 no relation at all. {FB_FAR} (amber), in the
+{regions[IDX[FB_FAR]][1]} system, goes its own way, with a correlation of only {FB_R_FAR:.2f}.
+
+Every pair of regions has such a number, {FB_PAIRS} of them in all."""),
+         Chart(series_chart), onEnter=fb_at(None, "activity", fb_activity)),
+    Step("threshold", Markdown(f"""### A threshold
+The usual way to turn correlations into a network is to pick a threshold and join every pair whose
+correlation is at least that large. At {FB_MID}, there are {fb_mid["m"]} edges, {fb_mid["pct"]:.0f}% of all pairs,
+{"none of them between systems" if not fb_mid["cross"] else str(fb_mid["cross"]) + " of them between systems"}, and {fb_groups(fb_mid)}.
+
+Nothing in the data says that {FB_MID} is the right number, though. It is a choice, and the network changes with it."""),
+         onEnter=fb_at(FB_MID, "threshold")),
+    Step("lower", Markdown(f"""### Lower: ties between systems
+Slide the threshold down to {FB_LOWER} and there are {fb_lower["m"]} edges. Now {fb_lower["cross"]} join different systems
+(amber), and {fb_lower["ma"]} of these join a motor region to an auditory one.
+
+That is no accident: in this simulation the motor regions pick up a little of the auditory system's
+signal as well as their own. A moderate threshold can show such a link between systems, which a strict
+one hides."""), onEnter=fb_at(FB_LOWER, "lower", fb_mark_cross)),
+    Step("low", Markdown(f"""### Too low
+At {FB_LOW}, {fb_low["m"]} edges join {fb_low["pct"]:.0f}% of all pairs, and {fb_low["cross"]} of them, most of the
+edges, run between systems, carried by the weak signal the whole brain shares. The picture has become a
+tangle in which the four systems no longer show.
+
+{"Community detection, which weighs each edge by its correlation, still finds the four systems, but only because the weights keep what the threshold threw away." if fb_low["groups"] == 4 and fb_low["nmi"] > 0.99 else fb_groups(fb_low).capitalize() + "."}"""),
+         onEnter=fb_at(FB_LOW, "low")),
+    Step("high", Markdown(f"""### Too high
+At {FB_HIGH} the opposite happens. Only {fb_high["m"]} edges are left, {fb_high["alone"]} regions have none at all,
+and {fb_groups(fb_high)}. The systems have broken into fragments.
+
+So a threshold too low joins everything and one too high joins almost nothing, and the structure we care about
+shows only in between."""), onEnter=fb_at(FB_HIGH, "high")),
+    Step("matrix", Markdown(f"""### The matrix
+Another way to look at the network at {FB_LOWER}: its adjacency matrix, with the regions in order of system,
+a filled cell for each edge. Each system is a dense block on the diagonal, and the {fb_lower["ma"]} motor–auditory
+edges make a sparser block off it."""),
+         Chart(lambda: showMatrix(order=system)), onEnter=fb_at(FB_LOWER, "matrix")),
+    Step("sweep", Markdown(f"""### Trying every threshold
+The chart builds the network at every threshold from 0 to 0.9 and finds communities in it, this time
+treating every edge alike, without weights. The match with the four systems is exact for thresholds from
+{fb_range(FB_EXACT)}, and falls off on both sides: at 0, with nearly every pair joined, it is only
+{FB_SW0:.0f} out of 100.
+
+The network shows {FB_GOOD}, inside the good range. With real brains there is no list of true systems to check
+against, which is why researchers report results at several thresholds, or keep the correlations as
+weights instead."""),
+         Chart(sweep_chart), onEnter=fb_at(FB_GOOD, "sweep")),
+    Step("yours", Markdown("""### Your turn
+Move the threshold and click a region to see its activity. The full explainer,
+[Brain networks from correlations](?app=explainers/networks/ch05-functional-brain/manifest.json), has the
+same controls with the matrix and the sweep on tabs."""),
+         cut, Markdown(network_text), Chart(series_chart), onEnter=fb_at(FB_MID, "yours")),
+)
+
+fb_at(None, "regions")()
+ui.statusbar(Label(fb_status))
+ui.layout(right=story, sizes={"right": 440})

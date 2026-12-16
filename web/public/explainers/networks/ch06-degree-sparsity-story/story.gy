@@ -1,0 +1,194 @@
+# Degree, density and sparsity, told as a scrolling story. Runs after ../ch06-degree-sparsity/main.gy (the
+# manifest lists both), reusing its networks, load(), numbers(), build_final(), start_growing() and the
+# density chart, and replaces its tabs with a Story. A guided tour: each step loads its network and lights
+# up one thing, or grows a network under one rule. Every number quoted is worked out when the story loads.
+# Globals start with sp_: loading a network makes each node name a variable, and must not overwrite ours.
+
+sp_NAMES = list(DATA)
+sp_KARATE, sp_POWER, sp_WORM = sp_NAMES[0], sp_NAMES[2], sp_NAMES[5]
+sp_AMBER, sp_CYAN = "250,190,40", "60,210,230"
+
+
+# ---- every network's counts --------------------------------------------------------------------------
+def sp_counts():
+    n, m = len(g.nodes), len(g.edges)
+    return {"n": n, "m": m, "c": 2 * m / n, "rho": 2 * m / (n * (n - 1)), "ks": [v.degree for v in g.nodes]}
+
+
+sp_nets = {}
+for sp_ch in sp_NAMES:
+    load(sp_ch)
+    sp_nets[sp_ch] = sp_counts()
+sp_worm = sp_nets[sp_WORM]
+sp_in = sorted(((v.indegree, v.outdegree, v.label or v.name) for v in g.nodes), reverse=True)[0]
+sp_out = sorted(((v.outdegree, v.indegree, v.label or v.name) for v in g.nodes), reverse=True)[0]
+sp_in_sum = sum(v.indegree for v in g.nodes)
+sp_out_sum = sum(v.outdegree for v in g.nodes)
+
+load(sp_KARATE)
+sp_k = sp_nets[sp_KARATE]
+sp_hub = max(g.nodes, key=lambda v: (v.degree, v.name)).name
+sp_hub_label = g.getNodeByName(sp_hub).label or sp_hub
+sp_hub_k = g.getNodeByName(sp_hub).degree
+sp_pairs = sp_k["n"] * (sp_k["n"] - 1) // 2
+sp_below = sum(1 for k in sp_k["ks"] if k < sp_k["c"])
+sp_p = sp_nets[sp_POWER]
+sp_und = [sp_nets[ch] for ch in sp_NAMES if ch != sp_WORM]
+sp_cs = [x["c"] for x in sp_und]
+sp_big_rho = max(x["rho"] for x in sp_und if x["n"] > 100)
+sp_cap = int(100 * sp_big_rho) + 1                                    # "under 4%"
+
+
+# ---- the two growth rules: the explainer's own network, built once for each --------------------------
+def sp_grown(rule):
+    grow.rule = rule
+    build_final()
+    born = [e.born for e in g.edges]
+    use("main")
+
+    def at(n):
+        m = sum(1 for b in born if b < n)
+        return {"n": n, "m": m, "c": 2 * m / n, "rho": 2 * m / (n * (n - 1))}
+    return at(30), at(GROW_N)
+
+
+sp_few = sp_grown(RULES[1])
+sp_fixed = sp_grown(RULES[0])
+grow.rule = RULES[0]
+sp_drop = sp_fixed[0]["rho"] / sp_fixed[1]["rho"]
+sp_drop_words = ("about a quarter" if 3.5 <= sp_drop < 4.5 else f"about 1/{sp_drop:.0f}")
+
+sp_cur = {"view": ""}
+
+
+# ---- each step's state ---------------------------------------------------------------------------------
+def sp_count(choice, label, then=None):
+    def enter():
+        stopTimers()
+        view.mode = "count"
+        if graphNames()[0] == "growing":
+            use("main")
+        load(choice)                                     # the file's own positions: only the colours change
+        g.nodes.labelvisible = false
+        sp_cur["view"] = label
+        if then:
+            then()
+    return enter
+
+
+def sp_label_degrees():
+    for v in g.nodes:
+        v.label = str(v.degree)
+    g.nodes.labelvisible = true
+
+
+def sp_light_hub():
+    sp_label_degrees()
+    hub = g.getNodeByName(sp_hub)
+    hub.color, hub.strokecolor = sp_AMBER, "140,90,0"
+    for e in g.edges:
+        if hub in e:
+            e.color, e.width = sp_AMBER, 2.5
+
+
+def sp_light_worm():
+    for k, (lab, col) in enumerate(((sp_in[2], sp_AMBER), (sp_out[2], sp_CYAN))):
+        v = next(x for x in g.nodes if (x.label or x.name) == lab)
+        v.color, v.strokecolor = col, "40,40,40"
+        v.labelvisible = true
+
+
+def sp_grow(rule, label):
+    def enter():
+        stopTimers()
+        view.mode = "grow"
+        grow.rule = rule
+        start_growing()
+        sp_cur["view"] = label
+    return enter
+
+
+def sp_yours():
+    sp_count(sp_KARATE, "your turn")()
+
+
+def sp_status():
+    shown = len([v for v in g.nodes if v.visible])
+    lines = len([e for e in g.edges if e.visible])
+    return f"{sp_cur['view']} · {shown} nodes · {lines} edges shown"
+
+
+story = Story(
+    Step("degrees", Markdown(f"""### Degree
+Here are the {sp_k['n']} members of a university karate club, with an edge between two of them if they
+were friends outside the club: {sp_k['m']} friendships in all. A node's **degree** is simply the number of
+edges attached to it, which here is the number of friends a member has, and each node is labelled with
+its degree.
+
+Most members have only a handful of friends in the club, and the degrees run
+from {min(sp_k['ks'])} to {max(sp_k['ks'])}."""), onEnter=sp_count(sp_KARATE, "degrees", sp_label_degrees)),
+    Step("two ends", Markdown(f"""### Every edge has two ends
+Member {sp_hub_label} (amber) has the most friends, {sp_hub_k}. Each of those edges adds one to
+{sp_hub_label}'s degree and one to the degree of the member at the other end.
+
+The same goes for every edge, so adding up all the degrees counts each edge exactly twice. The degrees
+here add up to {sum(sp_k['ks'])} = 2 × {sp_k['m']}. In symbols, Σk = 2m, a small fact that turns out to
+be used over and over."""), onEnter=sp_count(sp_KARATE, "two ends", sp_light_hub)),
+    Step("density", Markdown(f"""### Mean degree and density
+Dividing by n gives the **mean degree**, c = 2m/n = {sp_k['c']:.2f}. A few well-connected members pull
+the mean up: {sp_below} of the {sp_k['n']} have fewer friends than that.
+
+The **density** is the share of all possible pairs that are joined. There are {sp_pairs} pairs of
+members, and {sp_k['m']} of them are friends, so ρ = c/(n − 1) = {sp_k['rho']:.3f}, about
+{100 * sp_k['rho']:.0f}%."""), Chart(lambda: plotFrequency(degree) if view.mode == "count" else None),
+         onEnter=sp_count(sp_KARATE, "mean degree and density")),
+    Step("sparse", Markdown(f"""### Real networks are sparse
+The karate club is small. Here is part of a regional power grid, {sp_p['n']} nodes joined by
+{sp_p['m']} transmission lines. Its mean degree is lower, {sp_p['c']:.2f}, but with so many more nodes its density is
+only {sp_p['rho']:.4f}: {100 * sp_p['rho']:.1f}% of the possible pairs are joined.
+
+Across the undirected networks in the full explainer the mean degree stays between {min(sp_cs):.1f}
+and {max(sp_cs):.1f}, while every one with more than 100 nodes has a density under {sp_cap}%. A network
+in which the density is small like this is called **sparse**, and most real networks are."""),
+         onEnter=sp_count(sp_POWER, "a sparse network")),
+    Step("directed", Markdown(f"""### In and out
+In a directed network each edge has a tail and a head, so a node has an **in-degree** and an
+**out-degree**. These are the {sp_worm['n']} neurons of the worm *C. elegans*, with {sp_worm['m']:,}
+directed connections. Every edge leaves one neuron and enters another, so the in-degrees add up to
+{sp_in_sum:,} and the out-degrees to {sp_out_sum:,}, both m, and the mean in-degree and mean
+out-degree are the same, m/n = {sp_worm['m'] / sp_worm['n']:.2f}.
+
+Individual neurons need not balance at all. Neuron {sp_in[2]} (amber), the one with the most coming in, has {sp_in[0]} edges in
+and {sp_in[1]} out; neuron {sp_out[2]} (cyan), the one with the most going out, has {sp_out[0]} out and
+{sp_out[1]} in."""), onEnter=sp_count(sp_WORM, "in- and out-degrees", sp_light_worm)),
+    Step("fixed friends", Markdown(f"""### Growing, with a fixed number of friends
+Why are real networks sparse? Suppose people join one at a time, and each newcomer (orange) makes
+friends with 3 people already there. After {GROW_N} arrivals there are {sp_fixed[1]['m']} friendships
+and the mean degree is {sp_fixed[1]['c']:.1f}, close to 6 because each friendship has two ends.
+
+The mean degree hardly moves ({sp_fixed[0]['c']:.1f} at 30 people), but the number of possible pairs grows like n², so the density falls like
+1/n: {sp_fixed[0]['rho']:.3f} at 30 people and {sp_fixed[1]['rho']:.3f} at {GROW_N}, {sp_drop_words} as
+much. On log–log axes that is a falling straight line."""), Chart(density_chart),
+         onEnter=sp_grow(RULES[0], "3 friends each")),
+    Step("a share", Markdown(f"""### Growing, with a fixed share
+Now let each newcomer befriend 10% of everyone already there. The mean degree now grows with n:
+{sp_few[0]['c']:.1f} at 30 people and {sp_few[1]['c']:.1f} at {GROW_N}, with {sp_few[1]['m']} friendships
+in all. The density stays near 0.1 ({sp_few[0]['rho']:.3f} and {sp_few[1]['rho']:.3f}), so this network is
+**dense**.
+
+Real social networks look like the first rule, not the second. Nobody keeps up with 10% of a city,
+however sociable (and the chart's flat line would mean a million friends in a town of ten million)."""),
+         Chart(density_chart), onEnter=sp_grow(RULES[1], "10% of everyone")),
+    Step("yours", Markdown("""### Your turn
+Choose a network to count its degrees, mean degree and density. The full explainer,
+[Degree, density and sparsity](?app=explainers/networks/ch06-degree-sparsity/manifest.json), also grows
+the two networks with its own controls."""),
+         Dropdown(sp_NAMES, label="Network", onChange=load),
+         Markdown(numbers), Chart(lambda: plotFrequency(degree) if view.mode == "count" else None),
+         onEnter=sp_yours),
+)
+
+sp_count(sp_KARATE, "degrees", sp_label_degrees)()
+constantLabelSize(size=14)
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(sp_status))

@@ -1,0 +1,144 @@
+# Components, weak and strong, told as a scrolling story. Runs after ../ch06-components/main.gy (the
+# manifest lists both), reusing its two networks, plain_directed(), pick() and dir_text(), and replaces its
+# tabs with a Story. Every number quoted is worked out here when the story loads.
+
+cur = {"view": ""}
+
+use("undirected")
+SIZES = sorted((len(grp) for grp in groupsOf("component")), reverse=True)
+UND_NODES, UND_EDGES = len(g.nodes), len(g.edges)
+UND_EDGE_COLOR = list(g.edges)[0].color
+_comp = {n.name: n.component for n in g.nodes}
+ACROSS = sum(1 for e in g.edges if _comp[e.node1.name] != _comp[e.node2.name])
+
+use("directed")
+DIR_EDGE_COLOR = list(g.edges)[0].color
+DG = toNetworkX()
+WEAK = sorted((sorted(c) for c in nx.weakly_connected_components(DG)), key=len, reverse=True)
+STRONG = sorted((sorted(c) for c in nx.strongly_connected_components(DG)), key=lambda c: (-len(c), c))
+BIG_STRONG = [c for c in STRONG if len(c) > 1]
+OUTS = {v: sorted(nx.descendants(DG, v) | {v}) for v in DG}
+INS = {v: sorted(nx.ancestors(DG, v) | {v}) for v in DG}
+PICK = min(DG, key=lambda v: (-(len(OUTS[v]) + len(INS[v])), v))     # the node that reaches and is reached most
+OVERLAP = sorted(set(OUTS[PICK]) & set(INS[PICK]))
+
+
+def on(view, graph):
+    stopTimers("story")
+    use(graph)
+    view_state.picked = None
+    if graph == "directed":
+        g.edges.color, g.edges.linestyle = DIR_EDGE_COLOR, "solid"
+    else:
+        g.edges.color = UND_EDGE_COLOR
+    center()
+    cur["view"] = view
+
+
+view_state = view                                     # the explainer's State; `view` is a parameter below
+
+
+def undirected_view(ordered):
+    def enter():
+        on("matrix by component" if ordered else "matrix in a random order", "undirected")
+        view_state.ordered = ordered
+    return enter
+
+
+def directed_view(show, picked=False):
+    def enter():
+        on("in- and out-components" if picked else show + "ly connected components", "directed")
+        view_state.show = show
+        plain_directed()
+        if picked:
+            pick(g.getNodeByName(PICK))
+    return enter
+
+
+def yours():
+    on("your turn", "directed")
+    view_state.show = "strong"
+    plain_directed()
+
+
+def und_matrix(order, title):
+    return lambda: showMatrix(order=order, title=title) if graphNames()[0] == "undirected" else None
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+            "twelve"][k] if k <= 12 else str(k)
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+_sizes = listing(SIZES)
+_single = (" One node sits on its own: a single node with no edges is a component too." if SIZES[-1] == 1
+           else "")
+_singles = len(STRONG) - len(BIG_STRONG)
+
+story = Story(
+    Step("pieces", Markdown(f"""### Pieces of a network
+A **component** is a piece of a network in which every node can reach every other along edges, and that
+can reach nothing outside. A network with more than one is **disconnected**: no path joins a node in one
+piece to a node in another.
+
+The network on the left has {UND_NODES} nodes in {words(len(SIZES))} components (colours), of
+{_sizes} nodes.{_single}"""), onEnter=undirected_view(False)),
+    Step("random order", Markdown(f"""### The matrix, unsorted
+Here is the adjacency matrix of the same network, with a row and a column per node and a dark cell for each
+edge. The nodes are numbered in a random order, so the {UND_EDGES} edges are scattered across it and
+nothing shows that the network falls into pieces."""),
+         Chart(und_matrix("shuffled", "A, nodes in a random order")), onEnter=undirected_view(False)),
+    Step("block diagonal", Markdown(f"""### Block diagonal
+Now number the nodes component by component. Every edge joins two nodes of the same component, so all the
+dark cells fall in square blocks along the diagonal, one block per component, and everything outside the
+blocks is zero. The matrix is **block diagonal**.
+
+Nothing about the network has changed, only the order of its rows and columns. But the form is useful:
+the eigenvalues of a block diagonal matrix, for instance, are just those of its blocks put together, so
+many calculations can be done one component at a time."""),
+         Chart(und_matrix("component", "A, ordered by component")), onEnter=undirected_view(True)),
+    Step("weak", Markdown(f"""### Directed networks: weak components
+With arrows on the edges, "can reach" is no longer symmetric. One way out is to ignore the arrows: a
+**weakly connected component** is a component of the network with the directions thrown away.
+
+The directed network on the left has {len(DG)} nodes and {DG.number_of_edges()} edges, and
+{words(len(WEAK))} weakly connected components (colours), of {listing([len(c) for c in WEAK])} nodes."""),
+         onEnter=directed_view("weak")),
+    Step("strong", Markdown(f"""### Strong components
+A **strongly connected component** is stricter: every node in it can reach every other along the arrows,
+in both directions. By that test the network breaks into {words(len(STRONG))} strongly connected
+components. Only {words(len(BIG_STRONG))} have more than one node (shaded): {"; ".join(listing(c) for c in BIG_STRONG)}.
+The other {words(_singles)} are single nodes.
+
+A strongly connected component with two or more nodes always contains a cycle, since a node can go out
+along the arrows and come back. So an acyclic network has only single-node strong components."""),
+         onEnter=directed_view("strong")),
+    Step("in and out", Markdown(f"""### In and out
+For a single node, its **out-component** is every node it can reach along the arrows, including itself,
+and its **in-component** every node that can reach it. For node {PICK} the out-component (green) has
+{len(OUTS[PICK])} nodes and the in-component (orange) {len(INS[PICK])}.
+
+The two overlap in {words(len(OVERLAP))} nodes, {listing(OVERLAP)} (purple). That overlap is exactly
+{PICK}'s strongly connected component: the nodes it can both reach and be reached from."""),
+         onEnter=directed_view("strong", picked=True)),
+    Step("yours", Markdown("""### Your turn
+Click a node for its in- and out-components, or change the colouring. The buttons switch between the two
+networks. The full explainer,
+[Components, weak and strong](?app=explainers/networks/ch06-components/manifest.json), has the same tools
+in tabs."""),
+         Row(Button("Undirected", onClick=lambda: (use("undirected"), center())),
+             Button("Directed", onClick=lambda: (use("directed"), plain_directed(), center()))),
+         Dropdown(["Nodes in a random order", "By component"], label="Matrix", onChange=set_order),
+         Dropdown(["Strongly connected components", "Weakly connected components"], label="Colour",
+                  onChange=set_show),
+         Markdown(dir_text), Chart(matrix), onEnter=yours),
+)
+
+undirected_view(False)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{graphNames()[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges · {cur['view']}"))

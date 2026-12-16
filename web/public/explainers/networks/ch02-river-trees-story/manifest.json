@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Rivers are trees, as a story",
+  "description": "Scroll through a river basin grown as a tree: streams large and small, one route from any point to the outlet, what a loop would do, and measuring the rivers' length by counting crossings.",
+  "console": "toggle",
+  "script": ["../ch02-river-trees/main.gy", "story.gy"]
+}

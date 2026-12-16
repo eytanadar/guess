@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Circuit switching, as a story",
+  "description": "Scroll through a three-tier telephone network: a local call, a long-distance call holding a circuit on every trunk it crosses, and how thin trunks block calls unless most calls stay local.",
+  "console": "toggle",
+  "script": ["../ch02-telephone/main.gy", "story.gy"]
+}

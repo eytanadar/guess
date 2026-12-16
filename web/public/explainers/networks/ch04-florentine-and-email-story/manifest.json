@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Networks from records, as a story",
+  "description": "Scroll through the marriages of Renaissance Florence, where the Medici held the families together, and a month of email whose network changes from week to week.",
+  "console": "toggle",
+  "script": ["../ch04-florentine-and-email/main.gy", "story.gy"]
+}

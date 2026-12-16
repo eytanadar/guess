@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "The wiring of C. elegans, as a story",
+  "description": "Scroll through the worm's nervous system: its 297 neurons, its biggest hub, and a toy model of firing that spreads, settles or dies out depending on the threshold.",
+  "console": "toggle",
+  "script": [
+    "../ch05-worm-brain/main.gy",
+    "story.gy"
+  ]
+}

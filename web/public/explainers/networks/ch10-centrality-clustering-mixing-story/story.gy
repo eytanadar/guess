@@ -1,0 +1,239 @@
+# Centralities, clustering and mixing compared, told as a scrolling story. Runs after
+# ../ch10-centrality-clustering-mixing/main.gy (the manifest lists both), reusing its networks, stats(), the
+# painters for each measure, the comparison table and the charts, and replaces its tabs with a Story. A guided
+# tour: each step paints one measure on one network, or lights up one character. Every number quoted is
+# worked out when the story loads.
+# Globals start with cm_: loading a network makes each node name a variable (Valjean, Myriel ...), and must
+# not overwrite ours.
+
+cm_CYAN, cm_YELLOW = "60,210,230", "250,220,60"
+cm_LESMIS, cm_KARATE, cm_YEAST = "Les Misérables", "Karate club", "Yeast proteins"
+
+
+def cm_list(items):
+    items = list(items)
+    return ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+
+
+# ---- the comparison: every network, now rather than in the background -----------------------------------
+for cm_nm in list(todo):
+    stats_by_net[cm_nm] = stats(read_gdf(NETS[cm_nm][0]))
+del todo[:]
+stopTimers()
+cm_table = compare_text().split("\n\n")[0]
+cm_ratio = {nm: s["C"] / s["Cconf"] for nm, s in stats_by_net.items()}
+cm_above = [nm for nm, x in cm_ratio.items() if x >= 1.5]
+cm_social = [nm for nm, (_, kd) in NETS.items() if kd == "social"]
+cm_r_soc = sum(stats_by_net[nm]["r"] for nm in cm_social) / len(cm_social)
+cm_r_rest = sum(stats_by_net[nm]["r"] for nm in NETS if nm not in cm_social) / (len(NETS) - len(cm_social))
+cm_neg = [nm for nm, s in stats_by_net.items() if s["r"] < 0]
+
+
+# ---- one network's numbers for each measure ----------------------------------------------------------------
+def cm_centrality(field):
+    vals = {n.name: float(getattr(n, field)) for n in g.nodes}
+    ranked = sorted(vals, key=lambda k: -vals[k])
+    tot = sum(vals.values())
+    k = max(1, round(0.1 * len(vals)))
+    return {"top": ranked[:5], "first": vals[ranked[0]] / (tot / len(vals)), "share": sum(vals[x] for x in ranked[:k]) / tot,
+            "zeros": sum(1 for v in vals.values() if v == 0), "rank": {x: i for i, x in enumerate(ranked)}}
+
+
+load(cm_KARATE)
+simulate_mixing()
+cm_kar = {"r": assortativity(), "sim": mix.sim, "cut": hub_cut()}
+load(cm_YEAST)
+simulate_mixing()
+cm_yst = {"r": assortativity(), "sim": mix.sim, "cut": hub_cut()}
+mix.sim = None
+
+
+def cm_hubs_joined(info):
+    """Edges joining two hubs, and how many random pairing of edge ends would give."""
+    cut = info["cut"]
+    es = [e for e in g.edges if e.node1 is not e.node2]
+    hh = sum(1 for e in es if e.node1.degree >= cut and e.node2.degree >= cut)
+    ends = [n.degree for n in g.nodes]
+    share = sum(k for k in ends if k >= cut) / sum(ends)
+    return hh, len(es) * share ** 2
+
+
+cm_yst["hh"], cm_yst["exp"] = cm_hubs_joined(cm_yst)
+load(cm_KARATE)
+cm_kar["hh"], cm_kar["exp"] = cm_hubs_joined(cm_kar)
+
+shown.name = cm_LESMIS
+load()
+cm_n, cm_m = len(g.nodes), len(g.edges)
+cm_deg = cm_centrality("degree")
+cm_eig = cm_centrality("eigenvector")
+cm_bet = cm_centrality("betweenness")
+cm_k = {n.name: n.degree for n in g.nodes}
+cm_top = cm_deg["top"][0]                                             # Valjean
+# among the five highest by eigenvector centrality, the one with the fewest edges
+cm_quiet = max(cm_eig["top"][1:], key=lambda x: (cm_deg["rank"][x], x))
+cm_quiet_nbrs = sorted((x for x in cm_eig["top"] if x != cm_quiet and
+                        g.getNodeByName(x) in [e.node2 if e.node1.name == cm_quiet else e.node1
+                                               for e in g.edges if cm_quiet in (e.node1.name, e.node2.name)]))
+cm_broker = cm_bet["top"][1]                                          # second by betweenness
+cm_broker_only = sorted(
+    x.name for x in g.nodes if x.degree == 1 and any(cm_broker in (e.node1.name, e.node2.name) for e in g.edges
+                                                     if x in e))
+cm_les = stats(nx.Graph(toNetworkX(directed=False)))
+cm_by = sorted((n for n in g.nodes if n.degree >= 2), key=lambda n: n.degree)
+cm_q = max(1, len(cm_by) // 4)
+cm_low = sum(n.clustering for n in cm_by[:cm_q]) / cm_q
+cm_high = sum(n.clustering for n in cm_by[-cm_q:]) / cm_q
+cm_hub = g.getNodeByName(cm_top)
+cm_hub_k, cm_hub_c = cm_hub.degree, cm_hub.clustering
+cm_hub_pairs = cm_hub_k * (cm_hub_k - 1) // 2
+cm_hub_tri = round(cm_hub_c * cm_hub_pairs)
+cm_times = cm_les["C"] / cm_les["Cconf"]
+cm_times_words = "about twice" if 1.8 <= cm_times < 2.3 else f"{cm_times:.1f} times"
+
+
+def cm_inside(info):
+    fake = info["sim"][1]
+    return min(fake) <= info["r"] <= max(fake)
+
+
+cm_cur = {"view": ""}
+
+
+# ---- each step's state ---------------------------------------------------------------------------------
+def cm_ring():
+    """The explainer rings its picks in near-black, which doesn't show on the dark canvas."""
+    if mode == "Centralities":
+        vals = values(measure)
+        for n in sorted(g.nodes, key=lambda n: -vals[n.name])[:5]:
+            n.strokecolor = cm_CYAN
+    elif mode == "Clustering" and picked.node:
+        g.getNodeByName(picked.node).strokecolor = cm_YELLOW
+
+
+def cm_at(net, mode_, label, measure_=None, pick=None):
+    def enter():
+        global mode, measure
+        stopTimers()
+        mode = mode_
+        if measure_:
+            measure = measure_
+        picked.node = pick
+        cent.sim = None
+        mix.sim = None
+        if shown.name != net:
+            load(net)                                    # restyles for the mode
+        else:
+            restyle()
+        cm_ring()
+        cm_cur["view"] = label
+    return enter
+
+
+def cm_click(n):
+    click(n)
+    cm_ring()
+
+
+def cm_pick_network(v):
+    pick_network(v)
+    cm_ring()
+
+
+def cm_status():
+    return f"{shown.name}: {len(g.nodes)} nodes · {len(g.edges)} edges · {cm_cur['view']}"
+
+
+cm_why = f", because {cm_quiet} is joined to {cm_list(cm_quiet_nbrs)}" if cm_quiet_nbrs else ""
+cm_kar_lo, cm_kar_hi = min(cm_kar["sim"][1]), max(cm_kar["sim"][1])
+cm_yst_mean = sum(cm_yst["sim"][1]) / len(cm_yst["sim"][1])
+
+story = Story(
+    Step("degree", Markdown(f"""### A few central characters
+Here are the {cm_n} characters of *Les Misérables*, with an edge between two of them if they appear in
+the same chapter: {cm_m} edges. Each node is coloured and sized by its **degree**, darker and bigger for
+more edges, and the five highest are ringed in cyan and named.
+
+{cm_top} has {cm_k[cm_top]} edges, {cm_deg['first']:.1f} times the mean, and the top 10% of characters
+hold {cm_deg['share']:.0%} of all the degree. Like degrees in most networks, centralities are
+**right-skewed**: most nodes have little, a few have a great deal."""), Chart(centrality_chart),
+         onEnter=cm_at(cm_LESMIS, "Centralities", "degree", "degree")),
+    Step("eigenvector", Markdown(f"""### Well-connected friends
+**Eigenvector centrality** gives a node credit for being joined to nodes that are themselves central.
+The skew is stronger: the top 10% now hold {cm_eig['share']:.0%} of the total.
+
+{cm_top} still comes first, but {cm_quiet}, with only {cm_k[cm_quiet]} edges ({"rank " + str(cm_deg['rank'][cm_quiet] + 1)}
+by degree), is now among the top five{cm_why}."""), Chart(centrality_chart),
+         onEnter=cm_at(cm_LESMIS, "Centralities", "eigenvector", "eigenvector")),
+    Step("betweenness", Markdown(f"""### Standing in between
+**Betweenness** counts the shortest paths between other pairs that pass through a node. It is the most
+skewed of the three: {cm_bet['zeros']} of the {cm_n} characters lie on no such path at all, {cm_top}'s
+score is {cm_bet['first']:.0f} times the mean, and the top 10% hold {cm_bet['share']:.0%}.
+
+Second comes {cm_broker}, with only {cm_k[cm_broker]} edges, and of those, {len(cm_broker_only)} lead to
+characters who appear with nobody else, so every path to those characters passes through
+{cm_broker}."""), Chart(centrality_chart),
+         onEnter=cm_at(cm_LESMIS, "Centralities", "betweenness", "betweenness")),
+    Step("triangles", Markdown(f"""### More triangles than chance
+Now colour each character by its **local clustering**, the share of pairs of its neighbours that are
+themselves joined: blue for high, yellow for low. For the whole network the clustering coefficient is
+C = {cm_les['C']:.3f}.
+
+Is that a lot? A network with the same degrees but its edges placed at random would have about
+(⟨k²⟩ − ⟨k⟩)² / n⟨k⟩³ = {cm_les['Cconf']:.3f}, so the real one has {cm_times_words} as many triangles as
+chance gives. Characters who share chapters with the same people tend to share chapters with each
+other."""), onEnter=cm_at(cm_LESMIS, "Clustering", "clustering")),
+    Step("a hub", Markdown(f"""### A hub's triangles
+{cm_top} (ringed in yellow) has {cm_hub_k} neighbours, so {cm_hub_pairs} pairs of them, but only about
+{cm_hub_tri} of those pairs are joined (green), a local clustering of {cm_hub_c:.2f}. Orange edges run
+to the rest.
+
+That is low because {cm_top} appears with several circles of characters, and the members of different
+circles mostly never meet."""), onEnter=cm_at(cm_LESMIS, "Clustering", "a hub's triangles", pick=cm_top)),
+    Step("by degree", Markdown(f"""### Clustering falls with degree
+{cm_top} is the extreme case of a general pattern. Among characters with at least two edges, the quarter with fewest have an
+average local clustering of {cm_low:.2f}, the best-connected quarter {cm_high:.2f}. The chart plots every
+character's local clustering against its degree, with the average for each degree dashed.
+
+The same fall is seen in many networks: a node with few neighbours usually knows one group, a hub
+several."""), Chart(clustering_chart), onEnter=cm_at(cm_LESMIS, "Clustering", "by degree")),
+    Step("eleven networks", Markdown(f"""### Eleven networks
+The table does the same sums for {len(NETS)} networks. {len(cm_above)} of them have at least 1.5 times
+the clustering random edges would give: {cm_list(cm_above)}. Others don't, and for small networks with big hubs, such as the airports, the formula for
+random edges says more than the real value. It assumes ⟨k²⟩ is small next to n⟨k⟩², and there it is
+not.
+
+{cm_table}"""), Chart(real_vs_random_chart), onEnter=cm_at(cm_LESMIS, "Compare", "eleven networks")),
+    Step("hubs and small nodes", Markdown(f"""### Do hubs link to hubs?
+Back to the karate club, coloured for **mixing by degree**: about the top fifth by degree (red, degree ≥
+{cm_kar['cut']}) are the hubs, red edges join two hubs and orange edges a hub to a small node. Only
+{cm_kar['hh']} edges join two hubs, against about {cm_kar['exp']:.0f} if edge ends were paired at random,
+and the assortativity is r = {cm_kar['r']:+.2f}: **disassortative**.
+
+Part of that is forced. With so few hubs, a simple network can't join them to each other very often,
+and 20 shuffles that keep everyone's degree give r between {cm_kar_lo:+.2f} and {cm_kar_hi:+.2f}. The
+real value is {"inside that range" if cm_inside(cm_kar) else "below even that" if cm_kar['r'] < cm_kar_lo else "above it"}."""),
+         Chart(mixing_scatter), onEnter=cm_at(cm_KARATE, "Mixing", "hubs and small nodes")),
+    Step("hubs with hubs", Markdown(f"""### Hubs with hubs
+The yeast proteins go the other way: {cm_yst['hh']} edges join two hubs (degree ≥ {cm_yst['cut']}),
+against about {cm_yst['exp']:.0f} by chance, and r = {cm_yst['r']:+.2f}, strongly **assortative**.
+Shuffled, it averages {cm_yst_mean:+.2f}. The network is built from protein complexes, and the members
+of a big complex, presumably all joined to one another, all have high degree together.
+
+Across the {len(NETS)} networks the social ones average r = {cm_r_soc:+.2f} and the rest
+{cm_r_rest:+.2f}, so these small networks don't show the split often reported for large ones (social
+networks assortative, others disassortative)."""),
+         Chart(mixing_scatter), onEnter=cm_at(cm_YEAST, "Mixing", "hubs with hubs")),
+    Step("yours", Markdown("""### Your turn
+Pick a network and click a character, or any node, to see its triangles. The full explainer,
+[Centralities, clustering and mixing compared](?app=explainers/networks/ch10-centrality-clustering-mixing/manifest.json),
+also paints the centralities and the mixing for each network and compares them with shuffled copies."""),
+         Dropdown(list(NETS), label="Network", value=cm_LESMIS, onChange=cm_pick_network),
+         Markdown(lambda: clustering_text() if mode == "Clustering" else ""), Chart(clustering_chart),
+         onEnter=cm_at(cm_LESMIS, "Clustering", "your turn")),
+)
+
+graphevents.clickNode = cm_click
+cm_at(cm_LESMIS, "Centralities", "degree", "degree")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(cm_status))

@@ -1,0 +1,127 @@
+# Which network is the rail network?, told as a scrolling story. Runs after ../ch02-rail-spaces/main.gy
+# (the manifest lists both), reusing its railway, the three networks and repaint(), and replaces its panel
+# with a Story. Each step picks its network (the layout morphs to it) and its trip.
+
+YELLOW = "250,220,40"
+NST = len(STOPS)
+NBIP = BIP.number_of_edges()
+
+
+def legs(a, b):
+    """Stops, trains and bipartite distances from a to b, and the stations where the traveller changes."""
+    tp = nx.shortest_path(TRAINS, a, b)
+    lines_ = [TRAINS.edges[u, v]["route"] for u, v in zip(tp, tp[1:])]
+    return (nx.shortest_path_length(STOPS, a, b), len(tp) - 1, nx.shortest_path_length(BIP, a, b),
+            tp[1:-1], lines_)
+
+
+PAIRS = [(u, v) for u in sorted(STOPS) for v in sorted(STOPS) if u < v]
+DS = {p: nx.shortest_path_length(STOPS, *p) for p in PAIRS}
+DT = {p: nx.shortest_path_length(TRAINS, *p) for p in PAIRS}
+# the trip: farthest by stops among the pairs that need two trains; the contrast: more stops would be
+# expected to mean more trains, but this one has fewer stops and needs three
+TRIP = max((p for p in PAIRS if DT[p] == 2), key=lambda p: (DS[p], p))
+OTHER = max((p for p in PAIRS if DT[p] == 3 and DS[p] < DS[TRIP]), key=lambda p: (DS[p], p))
+T_STOPS, T_TRAINS, T_BIP, T_CHANGE, T_LINES = legs(*TRIP)
+O_STOPS, O_TRAINS, O_BIP, O_CHANGE, O_LINES = legs(*OTHER)
+MEAN_S = sum(DS.values()) / len(PAIRS)
+MEAN_T = sum(DT.values()) / len(PAIRS)
+ONE_TRAIN = sum(1 for p in PAIRS if DT[p] == 1)
+VALE_LINES = [ln for ln, s in LINES.items() if any(station[c] == T_CHANGE[0] for c in s)]
+NAME_OF = {v: k for k, v in VIEWS.items()}
+cur = {"trip": None}
+
+
+def quiet():
+    stopTimers("story")
+
+
+def at(kind, trip=None, mark=None):
+    def enter():
+        global view
+        quiet()
+        moved = view != kind and (view == "member" or kind == "member")
+        view = kind
+        ends[:] = [g.getNodeByName(v) for v in trip] if trip else []
+        cur["trip"] = trip
+        if moved:
+            morph("bipartite" if kind == "member" else "map", 800)
+        repaint()
+        for x in ends:                                 # the explainer's near-black doesn't show on the dark canvas
+            x.color, x.strokecolor = YELLOW, "120,90,0"
+        for e in g.edges:
+            if e.visible and e.color == "30,30,30":
+                e.color = YELLOW
+        if mark:
+            n = g.getNodeByName(mark)
+            n.color, n.strokecolor = YELLOW, "120,90,0"
+    return enter
+
+
+def status_line():
+    t = cur["trip"]
+    trip = f" · {t[0]} → {t[1]}" if t else ""
+    return f"{NAME_OF[view]} · {counts()}{trip}"
+
+
+def changes(where, lines_):
+    if not where:
+        return "no change"
+    return "changing at " + " and ".join(f"{w} ({lines_[i]} line to {lines_[i + 1]})" for i, w in enumerate(where))
+
+
+story = Story(
+    Step("stops", Markdown(f"""### A railway as a map
+The obvious network for a railway is its map: stations as nodes, and an edge between each station and
+the next stop along a line. This invented railway has {NST} stations on {len(LINES)} lines, each line
+in its own colour, and {len(STOPS.edges)} links between stops. Some stations are served by two lines,
+and one, {T_CHANGE[0]}, by {len(VALE_LINES)}."""), onEnter=at("stop")),
+    Step("trip", Markdown(f"""### A trip by stops
+Take a trip from {TRIP[0]} to {TRIP[1]} (yellow). On the map the shortest route has {T_STOPS} edges,
+one for each stretch between stops, and no other trip on this railway is longer.
+
+But this is not how a traveller measures a journey. Passing through a station without getting off
+costs little. What matters is how many trains you have to take, and how many times you have to change."""),
+         onEnter=at("stop", TRIP)),
+    Step("trains", Markdown(f"""### Stations joined by a train
+So Sen and colleagues, studying the railways of India, used a different network: two stations are
+joined if a single train runs between them. Distance in this network is the number of trains.
+
+Every line becomes a clique, with each of its stations joined to all the others, and the railway now
+has {len(TRAINS.edges)} edges instead of {len(STOPS.edges)}. The trip from {TRIP[0]} to {TRIP[1]} is
+{T_TRAINS} edges: two trains, {changes(T_CHANGE, T_LINES)}."""), onEnter=at("train", TRIP)),
+    Step("compare", Markdown(f"""### Nearer on the map, farther by train
+The two networks also disagree about which trips are long. From
+{OTHER[0]} to {OTHER[1]} is {O_STOPS} stops, fewer than the trip before, but it takes {O_TRAINS}
+trains, {changes(O_CHANGE, O_LINES)}.
+
+Over all pairs of stations, the mean distance is {MEAN_S:.1f} stops but only {MEAN_T:.1f} trains, and
+{ONE_TRAIN} of the {len(PAIRS)} pairs are joined by a single train. The longest trip by stops is
+{max(DS.values())}, by train {max(DT.values())}."""), onEnter=at("train", OTHER)),
+    Step("bipartite", Markdown(f"""### Stations and lines
+A fuller description has two kinds of node, stations (white) and lines (squares), with an edge joining
+each station to every line that serves it. A network of this kind, with edges only between the two
+kinds, is called bipartite. Here it has {NST + len(LINES)} nodes and {NBIP} edges.
+
+A trip in it alternates between stations and lines, so half its edges lead to a line, and each line
+visited is a train. {TRIP[0]} to {TRIP[1]} is {T_BIP} edges, which is {T_BIP // 2} trains."""),
+         onEnter=at("member", TRIP)),
+    Step("projection", Markdown(f"""### Projecting
+Joining every two stations that share a line, and then dropping the lines, turns the bipartite network
+into the trains network of before. This is called a projection, and it loses information: in the
+projection the cliques of different lines are glued together, and nothing in the network itself says
+that {T_CHANGE[0]}'s {TRAINS.degree(T_CHANGE[0])} neighbours are reached by {len(VALE_LINES)} different
+lines (here the colours remember it for us, and {T_CHANGE[0]} is in yellow).
+
+Which network is the rail network, then? The one that answers the question being asked. For how far
+the tracks run, the map. For how many trains a trip takes, the bipartite network or its projection."""),
+         onEnter=at("train", mark=T_CHANGE[0])),
+    Step("yours", Markdown("""### Your turn
+Choose a network and click two stations to plan a trip. The full explainer,
+[Which network is the rail network?](?app=explainers/networks/ch02-rail-spaces/manifest.json), has the
+same controls."""),
+         Dropdown(list(VIEWS), label="Network", onChange=show), Markdown(trip_text), onEnter=at("stop")),
+)
+
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

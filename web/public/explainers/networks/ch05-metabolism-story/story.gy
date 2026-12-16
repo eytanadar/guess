@@ -1,0 +1,215 @@
+# Five ways to draw a metabolic network, told as a scrolling story. Runs after ../ch05-metabolism/main.gy
+# (the manifest lists both), reusing its glycolysis data, build() and counts(), and replaces its panel with a
+# Story. Each step draws one view and lights up what its text talks about. Node names (m_ATP, r5, e5)
+# become variables, so story names avoid them.
+
+YELLOW = "250,220,40"
+SHORT = dict(zip(VIEWS, ["metabolites and reactions", "with the enzymes", "metabolites, undirected",
+                         "metabolites, substrate → product", "reactions only"]))
+cur = {"step": ""}
+GAP = 5                                         # reaction 6, GAPDH: three substrates, two products
+GAP_ENZ, GAP_S, GAP_P = REACTIONS[GAP]
+GAP_ALL = GAP_S + GAP_P
+
+
+def drawn(view, currency):
+    state.view, state.currency = view, currency
+    build(view, currency)
+
+
+def top(view, currency, k=None):
+    """(degree, label) of every node of the kind the view is about, best connected first."""
+    drawn(view, currency)
+    return sorted(((n.degree, n.label) for n in g.nodes if n.kind != "reaction" or view == VIEWS[4]),
+                  key=lambda x: (-x[0], x[1]))[:k]
+
+
+def size_of(view, currency):
+    drawn(view, currency)
+    return len(g.nodes), len(g.edges)
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+NMET = len(set(m for _e, s_, p_ in REACTIONS for m in s_ + p_))
+BIP = size_of(VIEWS[0], True)
+TRI = size_of(VIEWS[1], True)
+UND = size_of(VIEWS[2], True)
+DIRN = size_of(VIEWS[3], True)
+UND_TOP = top(VIEWS[2], True)
+CUR_HUBS = [lb for d, lb in UND_TOP if d == UND_TOP[0][0]]
+MAIN_MAX = max(d for d, lb in UND_TOP if lb not in CURRENCY)
+BARE = size_of(VIEWS[2], False)
+BARE_TOP = top(VIEWS[2], False)
+BARE_MAX = BARE_TOP[0][0]
+RX = size_of(VIEWS[4], True)
+RX_TOP = top(VIEWS[4], True)
+RX_HUBS = [lb for d, lb in RX_TOP if d == RX_TOP[0][0]]
+RX_BARE = size_of(VIEWS[4], False)
+RX_HUB_BARE = {lb: d for d, lb in top(VIEWS[4], False)}
+
+
+def fade():
+    for n in g.nodes:
+        n.color = "95,100,115"
+    g.edges.color = "120,120,130,70"
+
+
+def light(nodes=(), edges=()):
+    for n in nodes:
+        n.color, n.size, n.strokecolor = YELLOW, 22, "250,250,250"
+    for e in edges:
+        e.color, e.width = YELLOW + ",230", 3
+
+
+def node_of(m):
+    return g.getNodeByName(key(m))
+
+
+def at(view, currency=True, what=None):
+    def enter():
+        stopTimers("story")
+        drawn(view, currency)
+        cur["step"] = what or ""
+        if what == "ends":
+            fade()
+            light([node_of("glucose"), node_of("pyruvate")])
+        elif what == "reaction":
+            fade()
+            r = g.getNodeByName(f"r{GAP}")
+            light([r] + [node_of(m) for m in GAP_ALL], [e for e in g.edges if r in (e.node1, e.node2)])
+        elif what == "enzyme":
+            fade()
+            r, z = g.getNodeByName(f"r{GAP}"), g.getNodeByName(f"e{GAP}")
+            light([r, z] + [node_of(m) for m in GAP_ALL], [e for e in g.edges if r in (e.node1, e.node2)])
+        elif what == "clique":
+            fade()
+            mine = {key(m) for m in GAP_ALL}
+            light([node_of(m) for m in GAP_ALL],
+                  [e for e in g.edges if e.node1.name in mine and e.node2.name in mine])
+        elif what == "arrows":
+            fade()
+            ins, outs = {key(m) for m in GAP_S}, {key(m) for m in GAP_P}
+            light([node_of(m) for m in GAP_ALL], [e for e in g.edges if e.node1.name in ins and e.node2.name in outs])
+        elif what == "hubs":
+            fade()
+            hubs = [n for n in g.nodes if n.label in CUR_HUBS]
+            light(hubs, [e for e in g.edges if e.node1 in hubs or e.node2 in hubs])
+        elif what == "bare":
+            fade()
+            light([n for n in g.nodes if n.degree == BARE_MAX])
+            g.edges.color = "150,150,160,200"
+        elif what == "rxhubs":
+            fade()
+            hubs = [n for n in g.nodes if n.label in RX_HUBS]
+            light(hubs, [e for e in g.edges if e.node1 in hubs or e.node2 in hubs])
+    return enter
+
+
+def yours():
+    at(VIEWS[0])()
+    cur["step"] = "your turn"
+
+
+def status():
+    what = f" · {STEP_NAME.get(cur['step'], cur['step'])}" if cur["step"] else ""
+    return (f"{SHORT[state.view]} · currency metabolites {'in' if state.currency else 'left out'} · "
+            f"{len(g.nodes)} nodes · {len(g.edges)} edges{what}")
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][k] if k <= 10 else str(k)
+
+
+def listing(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+_rx_names = [lb.split(": ", 1)[1] for lb in RX_HUBS]
+_bare = sorted(RX_HUB_BARE[lb] for lb in RX_HUBS)
+_rx_bare = (f"{words(_bare[0])} each" if _bare[0] == _bare[-1]
+            else listing([words(RX_HUB_BARE[lb]) for lb in RX_HUBS]) + " respectively")
+STEP_NAME = {"ends": "glucose and pyruvate", "reaction": "reaction 6", "enzyme": "reaction 6 and its enzyme",
+             "clique": "reaction 6's metabolites", "arrows": "reaction 6's arrows", "hubs": "the best connected",
+             "bare": "the best connected", "rxhubs": "the best connected"}
+
+story = Story(
+    Step("glycolysis", Markdown(f"""### Glycolysis
+Glycolysis is the chain of {words(len(REACTIONS))} reactions by which a cell breaks a molecule of glucose
+down into two of pyruvate (both in yellow), and it appears in every biochemistry textbook. It takes in
+{NMET} different metabolites along the way, counting small molecules such as ATP and water.
+
+The most complete way to draw it as a network uses two kinds of node: metabolites (circles) and
+reactions (grey squares). Each metabolite a reaction uses has an arrow into the reaction, and each one
+it makes has an arrow out. Here that gives {BIP[0]} nodes and {BIP[1]} edges, and little about the
+chemistry is lost (how many molecules of each kind take part, for one thing)."""), onEnter=at(VIEWS[0], what="ends")),
+    Step("reaction", Markdown(f"""### One reaction
+Take reaction {GAP + 1}, catalysed by the enzyme {GAP_ENZ}. As written here, it has {words(len(GAP_S))} inputs,
+{listing(GAP_S)}, and {words(len(GAP_P))} outputs, {listing(GAP_P)}. In the drawing, the
+{words(len(GAP_S))} arrows into its square and the {words(len(GAP_P))} out of it (yellow) say exactly
+that.
+
+A network with two kinds of node, and edges only between nodes of different kinds, is called
+*bipartite*. Metabolic networks are naturally bipartite, though they are not often drawn that way."""),
+         onEnter=at(VIEWS[0], what="reaction")),
+    Step("enzymes", Markdown(f"""### Adding the enzymes
+The enzymes (green triangles) can be added as a third kind of node, making the network *tripartite*.
+An enzyme isn't used up by its reaction, only makes it go, so its edge to the reaction has no direction.
+There are now {TRI[0]} nodes and {TRI[1]} edges.
+
+In glycolysis each reaction has its own enzyme, so the extra nodes add little here. In a whole cell
+one enzyme can catalyse several reactions, and then they matter more."""),
+         onEnter=at(VIEWS[1], what="enzyme")),
+    Step("projection", Markdown(f"""### Metabolites only
+Most published pictures leave out the reactions and join two metabolites if they take part in the same
+reaction. This is a *projection* of the bipartite network onto the metabolites: {UND[0]} nodes and
+{UND[1]} edges.
+
+It is simpler, but something has gone. Reaction {GAP + 1}'s {words(len(GAP_ALL))} metabolites become
+{words(len(GAP_ALL) * (len(GAP_ALL) - 1) // 2)} edges (yellow), one between every pair, and nothing in the
+picture says which of them went in and which came out, or even that they all belong to one
+reaction."""), onEnter=at(VIEWS[2], what="clique")),
+    Step("wall chart", Markdown(f"""### Substrate to product
+The familiar wall chart does a little better: an arrow from each input of a reaction to each of its
+outputs, {DIRN[1]} arrows in all. Now the direction is kept.
+
+But reaction {GAP + 1} still turns into {words(len(GAP_S) * len(GAP_P))} separate arrows (yellow), some of them
+misleading. There is an arrow from Pi to NADH, for instance, although the phosphate ends up in
+1,3-bisphosphoglycerate and none of it in NADH."""), onEnter=at(VIEWS[3], what="arrows")),
+    Step("false hubs", Markdown(f"""### False hubs
+Look at which metabolites are best connected in the projection: {listing(CUR_HUBS)}, with
+{UND_TOP[0][0]} neighbours each (yellow), against at most {MAIN_MAX} for anything on the main chain
+from glucose to pyruvate.
+
+These are *currency metabolites*, small molecules that carry energy or atoms from one reaction to
+another and so turn up in reaction after reaction. They become hubs because of the way the projection
+is made, not because the pathway is organised around them, and a measure such as degree, taken at
+face value, would get them wrong."""), onEnter=at(VIEWS[2], what="hubs")),
+    Step("without currency", Markdown(f"""### Leaving them out
+A common remedy is to leave the currency metabolites out. The projection then has {BARE[0]} nodes and
+{BARE[1]} edges, and the pathway appears as it is usually taught: a chain from glucose to pyruvate, with
+one triangle where the six-carbon sugar splits into two three-carbon ones. No metabolite has more than
+{words(BARE_MAX)} neighbours.
+
+Which molecules count as currency is a judgment call, though, and different studies draw the line in
+different places."""), onEnter=at(VIEWS[2], False, what="bare")),
+    Step("reactions only", Markdown(f"""### Reactions only
+The bipartite network can also be projected the other way, joining two reactions if they share a
+metabolite: {RX[0]} nodes and {RX[1]} edges. The currency metabolites distort this too. Here
+{listing(_rx_names)}, which both use ATP and ADP, have {RX_TOP[0][0]} neighbours each (yellow).
+Without the currency metabolites the network has {RX_BARE[1]} edges and they have {_rx_bare}.
+
+Every one of these five pictures is drawn from the same {words(len(REACTIONS))} reactions, but only
+from the bipartite and tripartite ones can the reactions be read back off again."""), onEnter=at(VIEWS[4], what="rxhubs")),
+    Step("yours", Markdown("""### Your turn
+Choose a way to draw glycolysis, with or without the currency metabolites. The full explainer,
+[Five ways to draw a metabolic network](?app=explainers/networks/ch05-metabolism/manifest.json), has
+the same controls."""),
+         Dropdown(VIEWS, label="Draw as", onChange=pick),
+         Checkbox("include currency metabolites", checked=true, onChange=currency_on),
+         Markdown(counts), onEnter=yours),
+)
+
+at(VIEWS[0], what="ends")()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

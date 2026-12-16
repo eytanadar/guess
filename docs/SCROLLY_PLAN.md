@@ -7,7 +7,7 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-Seventy-two stories are built. The step text follows `styleguides/style-guide-newman.md`.
+All 108 explainers have a story. The step text follows `styleguides/style-guide-newman.md`.
 
 | Story | Told over | Steps |
 |---|---|---|
@@ -83,6 +83,42 @@ Seventy-two stories are built. The step text follows `styleguides/style-guide-ne
 | `ch06-laplacian-story` | `ch06-laplacian` | L = D − A; λ₂ and cuts; the Fiedler split; spectral drawing; random walks; resistors |
 | `ch06-walks-paths-story` | `ch06-walks-paths` | walks as matrix powers; distance as the first non-zero count; paths against walks; loops and triangles |
 | `ch08-complexity-story` | `ch08-complexity` | O(…); sparse networks; search; pairs and triples; measured times; what faster computers buy |
+| `ch02-internet-tiers-story` | `ch02-internet-tiers` | backbone, ISPs and users; up and down again; only as far as needed; routers; subnets; domains; autonomous systems |
+| `ch02-river-trees-story` | `ch02-river-trees` | one path down; every stream; main rivers; one route; a loop; river lengths; many directions |
+| `ch02-telephone-story` | `ch02-telephone` | three tiers; local and long-distance calls; calls coming in; thin trunks; keeping calls local; how many circuits |
+| `ch02-rail-spaces-story` | `ch02-rail-spaces` | a map; trips by stops; stations joined by trains; nearer on the map, farther by train; stations and lines; projecting |
+| `ch03-citations-story` | `ch03-citations` | papers; nearly acyclic; rarely cited; cocitation; coupling; the two networks; the main path |
+| `ch03-p2p-search-story` | `ch03-p2p-search` | peers; asking; passing it on; flooding; the odds; two tiers; comparing |
+| `ch03-keyword-index-story` | `ch03-keyword-index` | the index; an entry; shared words; LSA; alike without sharing words |
+| `ch04-ego-networks-story` | `ch04-ego-networks` | a town; one interview; ten; a hundred; names; scale-up lists |
+| `ch04-affiliation-story` | `ch04-affiliation` | two-mode; the women; cliques; weights; events; papers; coauthors |
+| `ch05-food-webs-story` | `ch05-food-webs` | a web; trophic levels; sources; sinks; acyclic; loops; lumping species |
+| `ch05-ppi-errors-story` | `ch05-ppi-errors` | the truth; misses; false positives; worse screens; pull-downs; the matrix model; a tight complex |
+| `ch05-gene-regulation-story` | `ch05-gene-regulation` | edges; memory; a clock; delay; the pheromone pathway |
+| `ch06-components-story` | `ch06-components` | pieces; random order; block diagonal; weak; strong; in- and out-components |
+| `ch06-cuts-flows-story` | `ch06-cuts-flows` | two groups; edge-independent paths; the edge cut; node-independent paths; bottlenecks; capacities |
+| `ch06-acyclic-story` | `ch06-acyclic` | arrows; peeling; acyclic; triangular; a loop |
+| `ch06-trees-planar-story` | `ch06-trees-planar` | a tree; paths; roots; a loop; tangled and untangled; K5; K3,3; a map; four colours |
+| `ch06-multilayer-story` | `ch06-multilayer` | layers; a trip; changing lines; people; stacking; contacts; spread; who is missed |
+| `ch07-groups-story` | `ch07-groups` | dolphins; cliques; overlap; peeling; cores; bicomponents; tricomponents; cores against components |
+| `ch08-degrees-clustering-story` | `ch08-degrees-clustering` | degrees; a hub; every node; an even network; why; bigger networks |
+| `ch10-components-story` | `ch10-components` | blogs; citations; comparing; the bow tie; a path; leaning; reaching the core and out |
+| `ch01-properties-story` | `ch01-properties` | the club; degree; hubs; a chain; rings of distance; the small world; communities; the real split |
+| `ch01-zoo-story` | `ch01-zoo` | a small network; airports; papers; the karate club; a food web |
+| `ch04-florentine-and-email-story` | `ch04-florentine-and-email` | families; the Medici; betweenness; without the Medici; without the Strozzi; email; week 1; week 3; the weeks |
+| `ch04-name-generator-story` | `ch04-name-generator` | names; returned nominations; hubs undercounted; a limit of eight; of three; advice |
+| `ch04-observing-dolphins-story` | `ch04-observing-dolphins` | the real network; one day; ten days; a hundred days; too low a threshold; too high; choosing it |
+| `ch04-sociograms-story` | `ch04-sociograms` | a sociogram; ties that cross; seat neighbours; friends in their seats; playmates; multiplex ties |
+| `ch05-drugs-diseases-story` | `ch05-drugs-diseases` | drugs and targets; painkillers; many targets; shared targets; what an edge doesn't say; target groups; a protein; long-range contacts; the cutoff |
+| `ch05-functional-brain-story` | `ch05-functional-brain` | inferred edges; correlated activity; a threshold; lower; too low; too high; the matrix; every threshold |
+| `ch05-metabolism-story` | `ch05-metabolism` | glycolysis; a reaction; enzymes; the projection; the wall chart; false hubs; without currency metabolites; reactions only |
+| `ch05-mutualism-story` | `ch05-mutualism` | pollinators; generalists; nestedness; random; losing specialists; losing generalists; a random network |
+| `ch05-worm-brain-story` | `ch05-worm-brain` | the wiring; a hub; firing; spreading; on the edge; dying out; the sweep |
+| `ch06-adjacency-matrix-story` | `ch06-adjacency-matrix` | the matrix; a row; symmetry; a multiedge; a self-edge; weights |
+| `ch06-degree-sparsity-story` | `ch06-degree-sparsity` | degrees; two ends of an edge; density; sparse networks; directed degrees; fixed friends; a share |
+| `ch06-hypergraphs-story` | `ch06-hypergraphs` | groups; one person in several; bipartite; the projection; what is lost; P = BᵀB; a fifth group |
+| `ch08-storing-story` | `ch08-storing` | the matrix; the list; neighbours; is there an edge; adding; removing; memory; hybrids; bigger networks |
+| `ch10-centrality-clustering-mixing-story` | `ch10-centrality-clustering-mixing` | degree; eigenvector; betweenness; triangles; a hub; clustering by degree; eleven networks; hubs and small nodes; hubs with hubs |
 
 Open them from `/explainers/networks/index.html` ("Read as a story"), or
 `/?app=explainers/networks/<id>-story/manifest.json`.

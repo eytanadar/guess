@@ -1,0 +1,181 @@
+# Circuit switching, told as a scrolling story. Runs after ../ch02-telephone/main.gy (the manifest lists
+# both), reusing its network, route(), step(), draw(), run_model() and charts, and replaces its panel with
+# a Story. Each running step resets the network, seeds the calls, and plays its own steps one at a time.
+
+N_LD = sum(1 for v in G if G.nodes[v]["kind"] == "long-distance office")
+N_X = sum(1 for v in G if G.nodes[v]["kind"] == "local exchange")
+TRUNKS = sum(1 for k in E if E[k].trunk)
+STEPS = 30
+SEED = 2
+LOCAL_CALL = ("S000", "S003")                 # two subscribers on the same exchange
+LONG_CALL = ("S000", "S300")                  # and two in different regions
+LOCAL_PATH = route(*LOCAL_CALL)
+LONG_PATH = route(*LONG_CALL)
+
+
+def trunks_on(path):
+    return sum(1 for k in zip(path, path[1:]) if E[frozenset(k)].trunk)
+
+
+SCEN = {"easy": (3, 0.6), "thin": (1, 0.3), "local": (1, 0.9)}       # circuits per trunk, share local
+cur = {"key": None}
+
+
+def quiet():
+    stopTimers("story")
+    go.pause()
+    if SIM.timer is not None:
+        SIM.timer.stop()
+        SIM.timer = None
+
+
+def clean(cap=3, loc=0.6):
+    """No calls, no history, the explainer's settings unless given."""
+    reset()
+    capacity.value, local.value, rate.value = cap, loc, 2
+    clock.steps = 0
+    flash[:] = []
+    cur["key"] = None
+    draw()
+
+
+def start(key):
+    clean(*SCEN[key])
+    rnd.seed(SEED)
+    cur["key"] = key
+
+
+# each running step's numbers: the same calls the step plays, worked out now
+RES = {}
+for key_ in SCEN:
+    start(key_)
+    for _ in range(STEPS):
+        step()
+    RES[key_] = dict(stats, calls=len(calls), tried=stats["connected"] + stats["blocked"])
+clean()
+
+SIM.rows = {f"{int(100 * l)}% local": [] for l in SHARES}           # the explainer's simulation, run now
+for c in range(1, 7):
+    for l in SHARES:
+        runs = [run_model(c, l, 3, 50, seed) for seed in range(3)]
+        SIM.rows[f"{int(100 * l)}% local"].append((c, sum(runs) / len(runs)))
+BLOCK = {k: dict(v) for k, v in SIM.rows.items()}
+NONE_FROM = min(c for c in range(1, 7) if all(BLOCK[k][c] == 0 for k in BLOCK))
+
+
+def one_call(pair):
+    def enter():
+        quiet()
+        clean()
+        a, b = pair
+        path = route(a, b)
+        keys = [frozenset(p) for p in zip(path, path[1:])]
+        for k in keys:
+            load[k] += 1
+        calls.append({"a": a, "b": b, "keys": keys, "left": 5, "long": a[1] != b[1]})
+        draw()
+        for v in (a, b):
+            g.getNodeByName(v).labelvisible = true
+    return enter
+
+
+def run(key):
+    """Play the step's calls a step at a time, from where they are if it is the same run."""
+    def enter():
+        quiet()
+        if cur["key"] != key or clock.steps > STEPS:
+            start(key)
+
+        def tick():
+            step()
+            return clock.steps < STEPS and STEPS - clock.steps + 1
+        if clock.steps < STEPS:
+            everyPaced(tick, slow=0.6, fast=0.3, ramp=2, name="story")
+    return enter
+
+
+def blank():
+    quiet()
+    clean()
+
+
+def pc(a, b):
+    return f"{100 * a / b:.0f}%" if b else "0%"
+
+
+def status_line():
+    return (f"{capacity.value} circuit{'s' if capacity.value > 1 else ''} per trunk · "
+            f"{100 * local.value:.0f}% local · step {clock.steps} · {len(calls)} call{'' if len(calls) == 1 else 's'} in progress · "
+            f"{stats['blocked']} blocked")
+
+
+E_, T_, L_ = RES["easy"], RES["thin"], RES["local"]
+LONG_TRUNKS = trunks_on(LONG_PATH)
+
+story = Story(
+    Step("tiers", Markdown(f"""### A three-tier telephone network
+An old-fashioned telephone network has three tiers. Each subscriber (a small dot) has a line of their
+own to a local exchange (rounded square). Exchanges are joined to long-distance offices (large squares),
+and the long-distance offices to each other, by trunk lines, which carry many calls at once.
+
+This network is made up: {len(SUBS)} subscribers on {N_X} exchanges, in {N_LD} regions with a
+long-distance office each, and {TRUNKS} trunk lines in all."""), onEnter=blank),
+    Step("local", Markdown(f"""### A local call
+A call between {LOCAL_CALL[0]} and {LOCAL_CALL[1]}, two subscribers on the same exchange, goes in to
+the exchange and straight back out: {len(LOCAL_PATH) - 1} lines, both of them the subscribers' own. It
+uses no trunk line at all.
+
+In a real telephone network a large share of calls are of this kind, between people who live near one
+another."""),
+         onEnter=one_call(LOCAL_CALL)),
+    Step("long", Markdown(f"""### A long-distance call
+A call from {LONG_CALL[0]} to {LONG_CALL[1]}, in another region, climbs through the tiers: to the
+local exchange, to the long-distance office, across to the other region's office and back down, {len(LONG_PATH) - 1}
+lines in all.
+
+The old telephone network was circuit switched: a call holds a circuit on every line it crosses, all
+the way from caller to callee, for as long as it lasts. This one holds a circuit on each of
+{LONG_TRUNKS} trunk lines (green), and nobody else can use those circuits until the callers hang up."""),
+         onEnter=one_call(LONG_CALL)),
+    Step("easy", Markdown(f"""### Calls coming in
+Now calls arrive, two at each step, each lasting between 3 and 8 steps. Here {pc(SCEN['easy'][1], 1)} of them are
+local, and every trunk line has {SCEN['easy'][0]} circuits. A trunk turns orange when it is half full
+and red when it is full.
+
+In {STEPS} steps, {E_['placed']} calls were placed and {E_['connected']} got through. {"Not one" if E_['blocked'] == 0 else f"Only {E_['blocked']}"}
+{"was" if E_['blocked'] <= 1 else "were"} blocked for want of a free circuit. The other {E_['busy']} found the
+person they called already on the phone."""), Chart(live_chart), onEnter=run("easy")),
+    Step("thin", Markdown(f"""### Thin trunks
+Cut every trunk to a single circuit and make most calls long-distance: only {pc(SCEN['thin'][1], 1)}
+are now local. A red subscriber is one whose call couldn't get through.
+
+Of the {T_['tried']} calls that found the other person free, {T_['blocked']} ({pc(T_['blocked'], T_['tried'])})
+were blocked, {"every one of them" if T_['long_blocked'] == T_['blocked'] else f"{T_['long_blocked']} of them"}
+long-distance. A local call never needs a trunk, so it cannot be blocked."""), Chart(live_chart),
+         onEnter=run("thin")),
+    Step("local-calls", Markdown(f"""### Keeping calls local
+The same thin trunks, one circuit each, but now {pc(SCEN['local'][1], 1)} of calls are local. This time
+{"none" if L_['blocked'] == 0 else L_['blocked']} of the {L_['tried']} calls {"was" if L_['blocked'] == 1 else "were"} blocked.
+
+This is why the network is built in tiers. Most calls never leave their exchange, so the expensive
+trunk lines need to carry only the rest, and they can be much thinner than if every call crossed
+them."""), Chart(live_chart), onEnter=run("local")),
+    Step("simulate", Markdown(f"""### How many circuits?
+The chart repeats the experiment, for 50 steps at three calls a step, averaged over three runs, for every
+trunk capacity from 1 to 6 circuits and three shares of local calls.
+
+With one circuit and 30% local calls, {BLOCK['30% local'][1]:.0f}% of calls are blocked; with 90%
+local, {BLOCK['90% local'][1]:.0f}%. Adding circuits helps
+quickly, and from {NONE_FROM} circuits per trunk no call is blocked in any of the runs. A telephone
+company has to choose between the cost of more circuits and the annoyance of blocked calls, and the
+share of local calls decides how many it needs."""), Chart(sim_chart), onEnter=blank),
+    Step("yours", Markdown("""### Your turn
+Run the network, place a burst of calls, and change the settings. The full explainer,
+[Circuit switching](?app=explainers/networks/ch02-telephone/manifest.json), also lets you rerun the
+simulation."""),
+         Row(go, Button("Place 20 calls now", onClick=burst), Button("Reset", onClick=reset)),
+         capacity, local, rate, Markdown(call_report), Chart(live_chart), onEnter=blank),
+)
+
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "A book index is a network, as a story",
+  "description": "Scroll through the index of a Sherlock Holmes story as a network of words and pages, pages that share words, and latent semantic analysis finding pages that are alike with hardly a word in common.",
+  "console": "toggle",
+  "script": ["../ch03-keyword-index/main.gy", "story.gy"]
+}

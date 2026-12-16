@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Computing degrees and clustering, as a story",
+  "description": "Scroll through the cost of degrees and clustering: free degrees from adjacency lists, a hub's pairs checked one by one, every node, an even network, and why hubs make the work grow faster than the network.",
+  "console": "toggle",
+  "script": ["../ch08-degrees-clustering/main.gy", "story.gy"]
+}

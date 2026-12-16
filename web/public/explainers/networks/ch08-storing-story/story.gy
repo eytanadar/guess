@@ -1,0 +1,188 @@
+# Storing a network, told as a scrolling story. Runs after ../ch08-storing/main.gy (the manifest lists
+# both), reusing its ten nodes, their adjacency list, show_neighbours(), look_click(), toggle(), the memory
+# table, the simulation and the charts, and replaces its tabs with a Story. Each step puts the network back
+# as it started, then lights up or changes one thing. Every number quoted is worked out when the story loads.
+# Globals start with sg_: node names (n01 ...) become variables, and must not overwrite ours.
+
+sg_AMBER = "250,190,40"
+sg_NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine",
+          10: "ten"}
+sg_ORD = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh"}
+
+# ---- the network as it starts, to put back at every step ---------------------------------------------------
+sg_ADJ = {i: list(adj[i]) for i in NUM}
+sg_EDGES = sorted(tuple(sorted(e)) for e in G0.edges())
+sg_n, sg_m = len(NUM), len(sg_EDGES)
+sg_entries = sum(len(l) for l in sg_ADJ.values())
+sg_table = list_text().split("\n\n", 1)[1]
+
+# neighbours: the node with the shortest list
+sg_low = min(NUM, key=lambda i: (len(sg_ADJ[i]), i))
+sg_low_k = len(sg_ADJ[sg_low])
+# finding an edge: the longest list, asked about the last node on it
+sg_hub = min(NUM, key=lambda i: (-len(sg_ADJ[i]), i))
+sg_hub_k = len(sg_ADJ[sg_hub])
+sg_far = sg_ADJ[sg_hub][-1]
+sg_back = sg_ADJ[sg_far].index(sg_hub) + 1                   # reads from the other end
+# adding: the first pair of nodes not joined
+sg_add = next((i, j) for i in NUM for j in NUM if i < j and (i, j) not in sg_EDGES)
+# removing: the edge that takes the most reads to find in both lists
+sg_rm = max(sg_EDGES, key=lambda e: (sg_ADJ[e[0]].index(e[1]) + sg_ADJ[e[1]].index(e[0]), e))
+sg_rm_reads = sg_ADJ[sg_rm[0]].index(sg_rm[1]) + 1 + sg_ADJ[sg_rm[1]].index(sg_rm[0]) + 1
+
+# memory, for a million nodes of mean degree 4 (the explainer's sums)
+sg_N, sg_C = 10 ** 6, 4
+sg_mem = (human(sg_N * sg_N / 8), human((sg_C * sg_N + sg_N) * 4), human((2 * sg_C * sg_N + sg_N) * 4))
+sg_menu = memory_text().split("\n\n")[1]
+
+# bigger networks: the explainer's own simulation, run once here (it is seeded)
+sim.rows, sim.k = [], 0
+while sim_step():
+    pass
+sg_rows = list(sim.rows)
+sim.rows, sim.k = [], 0
+sg_even = [a_ for _, a_, _ in sg_rows]
+sg_hubs = [b_ for _, _, b_ in sg_rows]
+
+sg_cur = {"view": ""}
+
+
+# ---- each step's state ---------------------------------------------------------------------------------
+def sg_reset(mode, label):
+    """Every step: no timers, the starting network and lists, nothing picked."""
+    stopTimers()
+    st.mode = mode
+    st.a, st.b, st.pos, st.found = None, None, 0, None
+    pick.a = None
+    del oplog[:]
+    have = {tuple(sorted((num(e.node1), num(e.node2)))): e for e in g.edges}
+    for k, e in have.items():
+        if k not in sg_EDGES:
+            remove(e)
+    for i, j in sg_EDGES:
+        if (i, j) not in have:
+            addEdge(nd(i), nd(j))
+    for i in NUM:
+        adj[i][:] = sg_ADJ[i]
+    base()
+    sg_cur["view"] = label
+
+
+def sg_at(mode, label, then=None):
+    def enter():
+        sg_reset(mode, label)
+        if then:
+            then()
+    return enter
+
+
+def sg_find():
+    look_click(nd(sg_hub))
+    look_click(nd(sg_far))
+
+
+def sg_adding():
+    toggle(*sg_add)
+    for x in sg_add:
+        nd(x).color, nd(x).strokecolor = sg_AMBER, "140,90,0"
+    e = edgeBetween(nd(sg_add[0]), nd(sg_add[1]))
+    e.color, e.width, e.linestyle = sg_AMBER, 5, "flow"
+
+
+def sg_removing():
+    toggle(*sg_rm)
+    for x in sg_rm:
+        nd(x).color, nd(x).strokecolor = sg_AMBER, "140,90,0"
+
+
+def sg_status():
+    return f"{sg_cur['view']} · {len(g.nodes)} nodes · {len(g.edges)} edges"
+
+
+sg_rise = ("rises" if sg_hubs[-1] > sg_hubs[0] else "changes")
+
+story = Story(
+    Step("matrix", Markdown(f"""### The adjacency matrix
+A program has to keep a network in memory somehow, and how it does so decides which questions are cheap
+to answer. Here are {sg_NUM[sg_n]} nodes, numbered 1 to {sg_n} as a program would number them, and
+{sg_m} edges.
+
+The plainest way to store them is the **adjacency matrix**: a table with a row and a column for every
+node, and a 1 in row i, column j if i and j are joined. That is {sg_n * sg_n} cells. Each edge appears
+twice, once on each side of the diagonal, so {2 * sg_m} cells hold a 1 and the other
+{sg_n * sg_n - 2 * sg_m} hold a 0."""), Chart(matrix_chart), onEnter=sg_at("Look things up", "the matrix")),
+    Step("list", Markdown(f"""### The adjacency list
+Most of the matrix is zeros, and in a big sparse network almost all of it would be. The **adjacency
+list** keeps only the ones: for each node, a list of its neighbours, in the order the edges were added.
+Again each edge appears twice, once in each of its ends' lists, so there are {sg_entries} entries
+against the matrix's {sg_n * sg_n} cells.
+
+{sg_table}"""), onEnter=sg_at("Look things up", "the list")),
+    Step("neighbours", Markdown(f"""### Listing the neighbours
+Many calculations start by asking for a node's neighbours. Node {sg_low} (yellow) has
+{sg_NUM[sg_low_k]} (green), and its list hands {"it" if sg_low_k == 1 else "them"} over in
+{sg_NUM[sg_low_k]} read{"" if sg_low_k == 1 else "s"}. The matrix has to read the whole of row {sg_low},
+all {sg_n} cells, zeros and all.
+
+In general the list takes k reads and the matrix n. In a network of a million nodes where people have
+a few dozen friends, that is the difference between a few dozen steps and a million."""),
+         onEnter=sg_at("Look things up", "neighbours", lambda: show_neighbours(sg_low))),
+    Step("is there an edge", Markdown(f"""### Is there an edge?
+Now the other common question: are nodes {sg_hub} and {sg_far} joined? The matrix answers in one read,
+the cell in row {sg_hub}, column {sg_far}. The list has to go through {sg_hub}'s neighbours one by one
+(white for no, green for yes), and {sg_far} is the {sg_ORD.get(sg_hub_k, str(sg_hub_k) + "th")} and
+last of them: {sg_hub_k} reads.
+
+On average a scan reads about half a list, k/2 entries, or all k when the answer is no. It helps to scan
+the shorter list: {sg_far}'s has {len(sg_ADJ[sg_far])} entries, and {sg_hub} turns up in {sg_back}
+read{"" if sg_back == 1 else "s"}."""),
+         onEnter=sg_at("Look things up", "is there an edge?", sg_find)),
+    Step("adding", Markdown(f"""### Adding an edge
+Adding the edge {sg_add[0]}–{sg_add[1]} (amber) costs the matrix two writes, a 1 in each of the two
+cells. The list is just as quick: {sg_add[1]} goes on the end of {sg_add[0]}'s list and {sg_add[0]} on
+the end of {sg_add[1]}'s, two appends, however long the lists are. Both are O(1)."""),
+         Chart(matrix_chart), onEnter=sg_at("Add and remove", "adding an edge", sg_adding)),
+    Step("removing", Markdown(f"""### Removing one
+Removing is where the list pays. For the edge {sg_rm[0]}–{sg_rm[1]} the matrix again writes two cells,
+but the list has to find {sg_rm[1]} in {sg_rm[0]}'s list and {sg_rm[0]} in {sg_rm[1]}'s first,
+{sg_rm_reads} reads in all. Then it fills each hole by moving the list's last entry into it, which is
+quick, since the order of a list doesn't matter.
+
+The edge has gone from the drawing (its two ends are amber) and from the matrix. Finding it was O(k),
+the same cost as asking whether it was there."""),
+         Chart(matrix_chart), onEnter=sg_at("Add and remove", "removing an edge", sg_removing)),
+    Step("memory", Markdown(f"""### Memory
+For a large network the bigger worry is space. The matrix needs n² cells, the lists 2m entries. With a
+million nodes of mean degree {sg_C}, packing the matrix one bit to a cell takes **{sg_mem[0]}**. The
+lists, with 4-byte entries, take **{sg_mem[1]}**.
+
+The chart shows the two growing with n: the matrix like n², the lists like m, which in a sparse network
+is like n."""), Chart(memory_chart), onEnter=sg_at("Memory", "memory")),
+    Step("hybrids", Markdown(f"""### Better than either
+Neither is best at everything, and one can mix them. Keeping both a matrix and a list gives fast lists of
+neighbours and fast lookups, at the matrix's cost in memory. Keeping each node's neighbours in a sorted
+tree instead of a list makes finding one take log k steps; keeping them in a **hash table** makes it take
+about one, for roughly twice the list's memory ({sg_mem[2]} for the million nodes).
+
+{sg_menu}
+
+Each entry is the order of the time for a node of degree k."""), onEnter=sg_at("Memory", "data structures")),
+    Step("bigger", Markdown(f"""### Bigger networks
+The chart asks 1,500 random "is there an edge?" questions of bigger networks, all of mean degree 4, and
+counts the list reads. The matrix always needs one.
+
+Without hubs the list needs about {sum(sg_even) / len(sg_even):.1f} reads whatever the size, from
+{min(sg_even):.1f} to {max(sg_even):.1f} between n = {sg_rows[0][0]} and {sg_rows[-1][0]:,}: in a sparse
+network the cost depends on the degrees, not on n. With hubs it is higher, and {sg_rise} from
+{sg_hubs[0]:.1f} to {sg_hubs[-1]:.1f}, because the long lists of the hubs are asked about often and
+the biggest hubs grow with the network."""), Chart(sim_chart), onEnter=sg_at("Simulate", "bigger networks", simulate)),
+    Step("yours", Markdown("""### Your turn
+Click a node to list its neighbours, then another to ask whether the two are joined, and watch the list
+being scanned. The full explainer, [Storing a network](?app=explainers/networks/ch08-storing/manifest.json),
+also adds and removes edges and works out the memory for any size."""),
+         Markdown(list_text), Chart(matrix_chart), onEnter=sg_at("Look things up", "your turn")),
+)
+
+sg_reset("Look things up", "the matrix")
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(sg_status))

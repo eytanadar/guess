@@ -1,0 +1,239 @@
+# Three things to measure, told as a scrolling story. Runs after ../ch01-properties/main.gy (the manifest
+# lists both), reusing its karate club, degree_view(), community_view(), show_real() and pick(), and
+# replaces its tabs with a Story: a guided tour of one network. The "rings" step glides into a radial
+# layout around member 1 and the next step glides back. Node names (m1 ... m34) become variables, so story
+# names start with kp_.
+
+import networkx as nx
+
+kp_YELLOW, kp_AMBER, kp_CYAN, kp_BLUE = "250,220,40", "240,160,40", "80,200,220", "70,120,210"
+kp_DIM = "150,150,150,50"
+kp_view = {"step": "the club", "radial": False}
+saveState("kp_base")
+
+kp_G = toNetworkX()
+kp_N, kp_M = kp_G.number_of_nodes(), kp_G.number_of_edges()
+kp_num = {v: g.getNodeByName(v).member for v in kp_G}
+kp_side = {v: g.getNodeByName(v).club for v in kp_G}
+kp_deg = dict(kp_G.degree())
+
+
+def kp_name(v):
+    return f"member {kp_num[v]}"
+
+
+def kp_list(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+kp_ks = sorted(kp_deg.values())
+kp_MEDIAN = kp_ks[len(kp_ks) // 2]
+kp_FEW = sum(1 for k in kp_ks if k <= 4)
+kp_H1, kp_H2 = sorted(kp_G, key=lambda v: (-kp_deg[v], int(kp_num[v])))[:2]
+kp_REACH = set(kp_G[kp_H1]) | set(kp_G[kp_H2]) | {kp_H1, kp_H2}
+kp_BOTH = sorted(set(kp_G[kp_H1]) & set(kp_G[kp_H2]), key=lambda v: int(kp_num[v]))
+kp_HUBS_TIED = kp_G.has_edge(kp_H1, kp_H2)
+kp_THIRD = sorted(kp_ks, reverse=True)[2]
+
+# two of the quietest members, one from each side of the later split
+kp_QA = min((v for v in kp_G if kp_side[v] == kp_side[kp_H2]), key=lambda v: (kp_deg[v], int(kp_num[v])))
+kp_QB = min((v for v in kp_G if kp_side[v] != kp_side[kp_QA]), key=lambda v: (kp_deg[v], int(kp_num[v])))
+kp_QPATH = nx.shortest_path(kp_G, kp_QA, kp_QB)
+kp_QLEN = len(kp_QPATH) - 1
+
+kp_RING = nx.single_source_shortest_path_length(kp_G, kp_H2)
+kp_RINGS = [sum(1 for d in kp_RING.values() if d == r) for r in range(max(kp_RING.values()) + 1)]
+
+kp_AVG = nx.average_shortest_path_length(kp_G)
+kp_DIAM = nx.diameter(kp_G)
+kp_LONG = [(u, v) for u in kp_G for v in kp_G if int(kp_num[u]) < int(kp_num[v])
+           and nx.shortest_path_length(kp_G, u, v) == kp_DIAM]
+kp_FA, kp_FB = sorted(kp_LONG, key=lambda p: (int(kp_num[p[0]]), int(kp_num[p[1]])))[0]
+kp_FPATH = nx.shortest_path(kp_G, kp_FA, kp_FB)
+kp_IN_ALL = [v for v in kp_G if all(v in p for p in kp_LONG)]
+kp_PAIRS = kp_N * (kp_N - 1) // 2
+kp_NEAR = sum(1 for u in kp_G for v, d in nx.single_source_shortest_path_length(kp_G, u).items()
+              if kp_num[u] < kp_num[v] and d <= 3) / kp_PAIRS
+
+community_view()
+kp_COMM = {n.name: n.louvain_class for n in g.nodes}
+kp_GROUPS = sorted(set(kp_COMM.values()))
+kp_NG = len(kp_GROUPS)
+kp_NMI = compareClusters(louvain_class, club)
+kp_MAJOR = {c: max(set(kp_side.values()), key=lambda s: sum(1 for v in kp_G if kp_COMM[v] == c and kp_side[v] == s))
+            for c in kp_GROUPS}
+kp_ODD = sorted((v for v in kp_G if kp_side[v] != kp_MAJOR[kp_COMM[v]]), key=lambda v: int(kp_num[v]))
+kp_WHOLE = sum(1 for c in kp_GROUPS if all(kp_side[v] == kp_MAJOR[c] for v in kp_G if kp_COMM[v] == c))
+kp_HUBS_APART = kp_COMM[kp_H1] != kp_COMM[kp_H2] and kp_side[kp_H1] != kp_side[kp_H2]
+plain()
+
+
+# ---- looks ---------------------------------------------------------------------------------------------
+def kp_dim_edges():
+    g.edges.color = kp_DIM
+
+
+def kp_path(nodes):
+    """Mark a chain of members (yellow ends, amber between) and its edges."""
+    kp_dim_edges()
+    for i, v in enumerate(nodes):
+        g.getNodeByName(v).color = kp_YELLOW if i in (0, len(nodes) - 1) else kp_AMBER
+    for a_, b_ in zip(nodes, nodes[1:]):
+        for e in g.getNodeByName(a_).getIncidentEdges():
+            if b_ in (e.node1.name, e.node2.name):
+                e.color, e.width = kp_YELLOW, 4
+
+
+def kp_look_club():
+    plain()
+
+
+def kp_look_hubs():
+    degree_view()
+    kp_dim_edges()
+    for v in (kp_H1, kp_H2):
+        n = g.getNodeByName(v)
+        n.color = kp_YELLOW
+        for e in n.getIncidentEdges():
+            e.color, e.width = kp_AMBER, 2.5
+
+
+def kp_look_quiet():
+    plain()
+    kp_path(kp_QPATH)
+
+
+def kp_look_rings():
+    plain()
+    kp_dim_edges()
+    shades = [kp_YELLOW, kp_AMBER, kp_CYAN, kp_BLUE, "60,80,160"]
+    for n in g.nodes:
+        n.color = shades[min(kp_RING[n.name], len(shades) - 1)]
+
+
+def kp_look_far():
+    plain()
+    kp_path(kp_FPATH)
+
+
+def kp_look_split():
+    community_view()
+    real.checked = true
+    show_real(True)
+
+
+def kp_look_yours():
+    path_view()
+
+
+def kp_at(step, look, radial=False, how="Degree"):
+    """A step's onEnter: glide to the step's layout (radial around member 1, or the club's own), then its look."""
+    def enter():
+        global mode
+        stopTimers("story")
+        picked[:] = []
+        if radial and not kp_view["radial"]:
+            recenter(g.getNodeByName(kp_H2), 1200)
+            after(1.3, center, name="story")      # the rings take a different space: fit them once they land
+        elif not radial and kp_view["radial"]:
+            morph("kp_base", 1200)
+            after(1.3, center, name="story")
+        kp_view["radial"] = radial
+        mode = how
+        look()
+        kp_view["step"] = step
+    return enter
+
+
+def kp_status():
+    return f"Karate club · {kp_view['step']} · {len(g.nodes)} members · {len(g.edges)} friendships"
+
+
+kp_both = (f"{len(kp_BOTH)} members ({kp_list(kp_num[v] for v in kp_BOTH)}) are friends with both"
+           if kp_BOTH else "no one is friends with both")
+kp_reach = ("All but " + str(kp_N - len(kp_REACH)) if len(kp_REACH) > kp_N / 2 else "Only " + str(len(kp_REACH)))
+kp_far_who = (f" Every one of those pairs includes {kp_name(kp_IN_ALL[0])}, tucked away on the edge of the club."
+              if len(kp_LONG) > 1 and kp_IN_ALL else "")
+kp_odd_words = ("" if not kp_ODD else
+                f" Only {kp_name(kp_ODD[0])} breaks the pattern: grouped with the other side's friends, this member went "
+                f"with {'the instructor' if kp_side[kp_ODD[0]] == kp_side[kp_H2] else 'the officers'}."
+                if len(kp_ODD) == 1 else
+                f" The exceptions are members {kp_list(kp_num[v] for v in kp_ODD)}.")
+
+story = Story(
+    Step("club", Markdown(f"""### A karate club
+In the 1970s the sociologist Wayne Zachary recorded the friendships among the {kp_N} members of a
+university karate club, counting two members as friends if they met outside the club. Here each member is
+a node, numbered as Zachary numbered them, and each of the {kp_M} friendships is an edge.
+
+A picture like this shows a good deal, but it is hard to say exactly what it shows, and impossible once a
+network has thousands of nodes. So we measure. We look at three measures here, all on this one club."""),
+         onEnter=kp_at("the club", kp_look_club)),
+    Step("degree", Markdown(f"""### Degree
+The simplest measure of a node is its **degree**, the number of edges attached to it. Here each member is
+labelled with their degree, and bigger, darker nodes have more friends.
+
+Most members have only a few friends: the median is {kp_MEDIAN}, and {kp_FEW} of the {kp_N} have four or
+fewer. The chart counts how many members have each degree."""), Chart(lambda: plotFrequency(degree)),
+         onEnter=kp_at("degree", degree_view)),
+    Step("hubs", Markdown(f"""### Hubs
+Two members stand far above the rest: {kp_name(kp_H1)} with {kp_deg[kp_H1]} friends and {kp_name(kp_H2)}
+with {kp_deg[kp_H2]} (yellow, their friendships in amber). The next has {kp_THIRD}. Nodes of unusually
+high degree like these are called **hubs**.
+
+Member 1 was the club's karate instructor and member 34 one of its officers. They are
+{"friends" if kp_HUBS_TIED else "not friends with each other"}, and {kp_both}. {kp_reach} of the {kp_N}
+members are one of the two or a friend of one, so between them the two hubs touch nearly the whole club."""),
+         onEnter=kp_at("hubs", kp_look_hubs)),
+    Step("chain", Markdown(f"""### A chain of friends
+How far apart are two members? We count the steps in the shortest chain of friends between them, the
+**distance**. Take two of the least connected members, {kp_name(kp_QA)} with {kp_deg[kp_QA]}
+friend{"s" if kp_deg[kp_QA] != 1 else ""} and {kp_name(kp_QB)} with {kp_deg[kp_QB]}, who
+later joined opposite sides of the club. The shortest chain between them runs through {kp_list(kp_name(v) for v in kp_QPATH[1:-1])}:
+{kp_QLEN} steps."""), onEnter=kp_at("a chain", kp_look_quiet, how="Small world")),
+    Step("rings", Markdown(f"""### Rings of distance
+Now the network is laid out around {kp_name(kp_H2)}, with each member placed on a ring by their distance
+from it: {kp_RINGS[1]} at distance 1 (amber), {kp_RINGS[2]} at distance 2 (cyan) and
+{sum(kp_RINGS[3:])} at distance {"3" if len(kp_RINGS) == 4 else "3 or more"} (blue).
+
+{"No one" if len(kp_RINGS) == 4 else "Almost no one"} is more than three steps from the instructor. A hub is a
+good place to stand if you want to reach people: from it, a message needs only a step or two to reach most of
+the club."""), onEnter=kp_at("distance from member 1", kp_look_rings, radial=True, how="Small world")),
+    Step("far", Markdown(f"""### The small-world effect
+Averaged over all {kp_PAIRS} pairs of members, the distance is only {kp_AVG:.2f}, and {100 * kp_NEAR:.0f}% of
+pairs are three steps apart or fewer. The longest distance in the club, its **diameter**, is {kp_DIAM}: from
+{kp_name(kp_FA)} to {kp_name(kp_FB)}, drawn here. {len(kp_LONG)} pairs are that far apart.{kp_far_who}
+
+Short distances like these turn up in almost every network, even ones with billions of nodes. This is the
+**small-world effect**, and it is why news (and disease) can cross a network in a few steps."""),
+         onEnter=kp_at("the farthest pair", kp_look_far, how="Small world")),
+    Step("communities", Markdown(f"""### Communities
+Many networks break into groups of nodes with many edges inside each group and few between them, called
+**communities**. A community detection method (here Louvain modularity optimisation) finds {kp_NG} in the
+club, shown by colour and shaded areas.
+
+{"The two hubs sit in different communities." if kp_COMM[kp_H1] != kp_COMM[kp_H2] else "The two hubs share a community."}
+The communities are found from the friendships alone; nothing about the members went in."""),
+         onEnter=kp_at("communities", community_view)),
+    Step("split", Markdown(f"""### The club splits
+During Zachary's study the instructor and the officers fell out, and the club split in two. Shapes now show
+which side each member joined.
+
+The communities foretold the split closely: {kp_WHOLE} of the {kp_NG} went entirely to one side.{kp_odd_words}
+The agreement, measured by normalized mutual information (1 for a perfect match, 0 for none), is
+{kp_NMI:.2f}, lower than {"one exception" if len(kp_ODD) == 1 else "a few exceptions"} would suggest because it also
+counts against the method for finding {kp_NG} groups where the club split into two. {"The two hubs ended up leading the two halves." if kp_HUBS_APART else ""}"""),
+         onEnter=kp_at("the split", kp_look_split)),
+    Step("yours", Markdown("""### Your turn
+Click two members to see the shortest chain of friends between them, or show the farthest pair. The full
+explainer, [Three things to measure](?app=explainers/networks/ch01-properties/manifest.json), also has the
+degree chart and the communities to explore."""),
+         Markdown(path_text), Button("Show the farthest pair", onClick=farthest),
+         onEnter=kp_at("your turn", kp_look_yours, how="Small world")),
+)
+
+kp_at("the club", kp_look_club)()
+ui.statusbar(Label(kp_status))
+ui.layout(right=story, sizes={"right": 440})

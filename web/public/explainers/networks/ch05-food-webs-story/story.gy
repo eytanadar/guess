@@ -1,0 +1,198 @@
+# Who eats whom, told as a scrolling story. Runs after ../ch05-food-webs/main.gy (the manifest lists both),
+# reusing its niche-model webs, show(), loops() and lump(), and replaces its panel with a Story. Each step
+# builds its web (only when the web on screen is a different one) and picks the species it talks about.
+# Node names (s1, s29, ...) become variables, so story names avoid them.
+
+PLAIN = (30, 0.12, 1)            # species asked for, connectance, seed: the explainer's first web
+DENSE = (30, 0.20, 1)
+cur = {"size": None, "step": "web"}
+
+
+def make(spec):
+    """The web for spec, rebuilt only if a different web (or a lumped or edited one) is on screen."""
+    if (SPECIES.value, CONNECT.value, web.seed) != spec or (len(g.nodes), len(g.edges)) != cur["size"]:
+        SPECIES.value, CONNECT.value, web.seed = spec
+        new_web()
+        cur["size"] = (len(g.nodes), len(g.edges))
+    web.pick = None
+    loop_note.text = lump_note.text = ""
+    dress()
+
+
+def by_name(nm):
+    return g.getNodeByName(nm)
+
+
+def prey_of(n):
+    return [e.node1 for e in g.edges if e.node2 is n and e.node1 is not n]
+
+
+def same_roles():
+    roles = {}
+    for n in g.nodes:
+        prey = frozenset(e.node1.name for e in g.edges if e.node2 is n)
+        eaters = frozenset(e.node2.name for e in g.edges if e.node1 is n)
+        roles.setdefault((prey, eaters), []).append(n.name)
+    return [sorted(grp) for grp in roles.values() if len(grp) > 1]
+
+
+def listing(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def count(k, one, many):
+    return f"{k} {one if k == 1 else many}"
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+make(PLAIN)
+NS, NL = len(g.nodes), len(g.edges)
+BASAL = sum(1 for n in g.nodes if n.role == "basal")
+TOPS = sum(1 for n in g.nodes if n.role == "top")
+LEVELS = sorted(n.trophic for n in g.nodes)
+OMNI = min((n for n in g.nodes if abs(n.trophic - round(n.trophic)) > 0.01), key=lambda n: (n.trophic, n.name)).name
+OMNI_PREY = sorted((round(m.trophic, 2), m.name) for m in prey_of(by_name(OMNI)))
+OMNI_LEVEL = by_name(OMNI).trophic
+PLANT = max((n for n in g.nodes if n.role == "basal"), key=lambda n: (len(descendants(n)), n.name)).name
+PLANT_N = len(descendants(by_name(PLANT)))
+PLANT_EATERS = len([e for e in g.edges if e.node1.name == PLANT])
+APEX = max((n for n in g.nodes if n.role == "top"), key=lambda n: (n.trophic, n.name)).name
+APEX_N = len(ancestors(by_name(APEX)))
+APEX_LEVEL = by_name(APEX).trophic
+APEX_BASAL = sum(1 for m in ancestors(by_name(APEX)) if m.role == "basal")
+PLAIN_CYCLES = len(findCycles(6))
+PLAIN_UP = all(e.node2.trophic > e.node1.trophic for e in g.edges)
+LUMPS = same_roles()
+LUMPED = NS - sum(len(x) - 1 for x in LUMPS)
+
+make(DENSE)
+DN, DL = len(g.nodes), len(g.edges)
+CYC = findCycles(6)
+DC = len(CYC)
+DSELF = sum(1 for e in g.edges if e.node1 is e.node2)
+DBACK = sum(1 for e in g.edges if e.node2.trophic <= e.node1.trophic)
+MUTUAL = sorted({tuple(sorted((e.node1.name, e.node2.name))) for e in g.edges
+                 if e.node1 is not e.node2 and any(f.node1 is e.node2 and f.node2 is e.node1 for f in g.edges)})
+LONGEST = max(len([x for x in c if not hasattr(x, "node1")]) for c in CYC) if CYC else 0
+make(PLAIN)
+
+
+def at(spec, what=None, who=None):
+    def enter():
+        stopTimers("story")
+        make(spec)
+        cur["step"] = what or "web"
+        if what in ("source", "sink"):
+            web.mode = what
+            web.pick = by_name(who)
+            show()
+        elif what == "omni":
+            n = by_name(who)
+            prey = prey_of(n)
+            for m in g.nodes:
+                if m is not n and m not in prey:
+                    m.color, m.size = "200,200,200,90", 9
+            for m in prey + [n]:
+                m.size, m.labelvisible = 20, true
+            n.size, n.strokecolor = 28, "250,250,250"
+            for e in g.edges:
+                if e.node2 is n:
+                    e.color, e.width = "250,250,250,220", 2.5
+        elif what == "loops":
+            loops()
+        elif what == "lump":
+            lump()
+    return enter
+
+
+def status():
+    s = cur["step"]
+    base = f"{len(g.nodes)} species · {len(g.edges)} links · connectance {CONNECT.value:.2f}"
+    if s in ("source", "sink") and web.pick is not None:
+        return f"{base} · {s} web of {web.pick.name}"
+    return base + {"loops": " · loops in red", "lump": " · trophic species lumped"}.get(s, "")
+
+
+def yours():
+    at(PLAIN)()
+    web.mode = "source"
+    cur["step"] = "yours"
+
+
+mutual_words = ("" if not MUTUAL else f", in {'one' if len(MUTUAL) == 1 else len(MUTUAL)} of which two species eat each other ("
+                + "; ".join(f"{a_} and {b_}" for a_, b_ in MUTUAL) + ")")
+omni_levels = listing(f"{lv:g}" for lv, _nm in OMNI_PREY)
+
+story = Story(
+    Step("web", Markdown(f"""### A food web
+A food web records which species eat which. Here are {NS} species and {NL} links between them, from the
+*niche model* of Williams and Martinez, which gives each species a place on a line and has it eat the
+species in a stretch below its own. Webs made in this way resemble real ones in many of their statistics.
+
+Ecologists draw each arrow from prey to predator, the way energy flows, so a link means "is eaten by". At
+the bottom, in green, are {BASAL} *basal* species, which eat nothing in the web: plants, algae, plankton.
+At the top, in red, are {TOPS} top predators, which nothing in the web eats."""), onEnter=at(PLAIN)),
+    Step("levels", Markdown(f"""### Trophic levels
+The height of each species is its *trophic level*. Basal species are at level 1. Every other species is
+one level above the average level of what it eats, so a grazer that eats only plants is at level 2 and
+a species eating only grazers at level 3.
+
+Many species eat at several levels. {OMNI}, outlined in white, eats {count(len(OMNI_PREY), "species", "species")},
+at levels {omni_levels}, whose average is {sum(lv for lv, _nm in OMNI_PREY) / len(OMNI_PREY):.2f}, so it sits at
+{OMNI_LEVEL:.2f}. Species of this kind, *omnivores*, are why the levels aren't whole numbers. The highest level
+here is {LEVELS[-1]:.2f}."""),
+         Chart(lambda: plotHistogram(trophic, 6)), onEnter=at(PLAIN, "omni", OMNI)),
+    Step("source", Markdown(f"""### What depends on a plant
+Pick a basal species, {PLANT}, and follow the arrows up. Everything reachable is its *source web*: the
+species that get energy from it, directly or through others. {PLANT} is eaten by {count(PLANT_EATERS, "species", "species")},
+but its source web holds {PLANT_N} of the other {NS - 1}.
+
+So losing one plant could matter far beyond the few species that eat it directly, though a predator
+with other food would probably survive."""), onEnter=at(PLAIN, "source", PLANT)),
+    Step("sink", Markdown(f"""### What a predator depends on
+Follow the arrows down instead, from the top predator {APEX} at level {APEX_LEVEL:.2f}. Everything it gets energy
+from, directly or not, is its *sink web*: {APEX_N} of the other {NS - 1} species, among them
+{"all " + str(BASAL) if APEX_BASAL == BASAL else str(APEX_BASAL) + " of the " + str(BASAL)} basal species.
+
+A top predator depends, one way or another, on most of the web below it, though it eats only
+{count(len(prey_of(by_name(APEX))), "species", "species")} directly."""), onEnter=at(PLAIN, "sink", APEX)),
+    Step("acyclic", Markdown(f"""### No loops
+If every arrow pointed upward, there could be no loop: no way to follow arrows from a species back to
+itself. In this web {"that is exactly the case. Every one of the " + str(NL) + " links runs from a lower level to a higher one, so the web is *acyclic*" if PLAIN_UP and not PLAIN_CYCLES else "almost every link runs upward"}.
+
+An acyclic network can always be drawn with every arrow pointing the same way, which is what the levels
+do here. Real food webs come close to this but usually not all the way."""),
+         onEnter=at(PLAIN, "loops")),
+    Step("loops", Markdown(f"""### A few loops
+A denser web, with connectance {DENSE[1]} instead of {PLAIN[1]}: {DN} species and {DL} links. Now there are
+{count(DC, "short loop", "short loops")} (red){mutual_words}{", and the longest takes in " + str(LONGEST) + " species" if LONGEST > 2 else ""}.
+Besides these, {count(DSELF, "species is a cannibal", "species are cannibals")}, eating {"its" if DSELF == 1 else "their"} own kind.
+
+Altogether {DBACK} of the {DL} links don't point up a level, so {100 * (1 - DBACK / DL):.0f}% do. A web
+like this is only *nearly* acyclic, as real webs are. (Real webs also leave out decomposers, which would
+close loops from the top back to the bottom.)"""), onEnter=at(DENSE, "loops")),
+    Step("lump", Markdown(f"""### Trophic species
+Back to the first web. Some species have exactly the same prey and exactly the same predators, and as
+far as the network is concerned they are interchangeable. Here {"one set does" if len(LUMPS) == 1 else str(len(LUMPS)) + " sets do"}:
+{"; ".join(listing(x) for x in LUMPS)}.
+
+Lumping each set into a single node, a *trophic species*, takes the web from {NS} to {LUMPED} nodes
+without losing anything about who eats whom. Ecologists often do this, since how finely a web
+divides its species depends on how hard the people who compiled it looked."""),
+         onEnter=at(PLAIN, "lump")),
+    Step("yours", Markdown("""### Your turn
+Change the number of species or the connectance, or ask for another web. Click a species to see its
+source web, or its sink web with the menu. The full explainer, [Who eats whom](?app=explainers/networks/ch05-food-webs/manifest.json),
+has the same controls in a single panel."""),
+         Group("The web", SPECIES, CONNECT, Button("Another web", onClick=another)),
+         Dropdown(["Source web: who gets energy from it", "Sink web: where its energy comes from"],
+                  label="Click shows", onChange=set_mode),
+         Markdown(info),
+         Row(Button("Find loops", onClick=loops), Button("Lump trophic species", onClick=lump)),
+         loop_note, lump_note, onEnter=yours),
+)
+
+at(PLAIN)()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,177 @@
+# The wiring of C. elegans, told as a scrolling story. Runs after ../ch05-worm-brain/main.gy (the manifest
+# lists both), reusing its network, the firing model (next_firing, stimulate, step, reach) and its charts,
+# and replaces its panel with a Story. The firing steps play the model forward from the same five neurons.
+# Node names (n1, n305) become variables, so story names avoid them.
+
+CYAN = "70,210,230"
+LIMIT = 30                                         # steps a firing run is played for
+cur = {"step": ""}
+
+
+def run_model(th, seeds):
+    """The model played forward from seeds: neurons firing at each step, how many ever fired, and the length
+    of the cycle it settles into (0 if it dies out or hasn't repeated by LIMIT)."""
+    firing, resting, ever = set(seeds), set(), set(seeds)
+    counts, seen, period = [len(firing)], {(frozenset(firing), frozenset()): 0}, 0
+    for t in range(1, LIMIT + 1):
+        firing, resting = next_firing(firing, resting, th), firing
+        ever |= firing
+        counts.append(len(firing))
+        if not firing:
+            break
+        k = (frozenset(firing), frozenset(resting))
+        if k in seen and not period:
+            period = t - seen[k]
+        seen.setdefault(k, t)
+    return counts, len(ever), period
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+NN, NE = len(G), G.number_of_edges()
+WSUM = int(sum(d.get("weight", 1) for _u, _v, d in G.edges(data=True)))
+HUB = max(G, key=lambda v: (G.in_degree(v), v))
+HUB_IN, HUB_OUT = G.in_degree(HUB), G.out_degree(HUB)
+NEXT_IN = sorted((G.in_degree(v) for v in G), reverse=True)[1]
+SILENT = sum(1 for v in G if G.out_degree(v) == 0)
+FIVE = sorted(G, key=lambda v: (-G.out_degree(v), v))[:5]
+FIVE_OUT = [G.out_degree(v) for v in FIVE]
+LOW, MID, HIGH = 3, 4, 5
+RUN = {th: run_model(th, FIVE) for th in (LOW, MID, HIGH)}
+_r = random.Random(1)                              # exactly what the explainer's sweep button computes
+SWEEP = []
+for _th in range(1, 13):
+    _runs = [reach(_th, _r.sample(sorted(G), 5)) for _ in range(15)]
+    SWEEP.append((_th, 100 * sum(_runs) / len(_runs)))
+SW = dict(SWEEP)
+DROP = max(range(1, 12), key=lambda t: SW[t] - SW[t + 1])      # the threshold after which it falls fastest
+UNDER10 = min(t for t in SW if SW[t] < 10)
+
+
+def quiet():
+    stopTimers("story")
+    if go.playing:
+        go.pause()
+    if sweeping.timer is not None:
+        sweeping.timer.stop()
+        sweeping.timer = None
+
+
+def at(what, th=MID):
+    def enter():
+        quiet()
+        theta.value = th
+        cur["step"] = what
+        if what in ("plain", "hub", "sweep"):
+            stimulate([])
+            if what == "hub":
+                h = NODE[HUB]
+                h.color, h.size, h.strokecolor = CYAN, 26, "250,250,250"
+                for e in g.edges:
+                    if e.node2 is h:
+                        e.color, e.width = CYAN + ",150", 1.4
+            if what == "sweep":
+                sweep[:] = SWEEP
+        else:
+            stimulate(FIVE)
+            if what == "run":
+                everyPaced(step, steps=len(RUN[th][0]) - 1, slow=0.6, fast=0.15, name="story")
+    return enter
+
+
+def yours():
+    at("plain")()
+    sweep[:] = []
+    cur["step"] = "your turn"
+
+
+def status_line():
+    if cur["step"] in ("plain", "hub", "sweep"):
+        return f"{NN} neurons · {NE:,} connections" + (f" · neuron {HUB[1:]} and its inputs" if cur["step"] == "hub" else "")
+    return (f"threshold {theta.value:g} · step {sim.t} · {len(sim.firing)} firing · "
+            f"{len(sim.ever)} of {NN} have fired")
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def fate(th):
+    counts, ever, period = RUN[th]
+    if counts[-1] == 0:
+        return f"dies out after {len(counts) - 2} steps, by which time {ever} neurons have fired"
+    if period:
+        return (f"settles into a cycle, the same pattern of firing every {period} steps, and {ever} neurons "
+                f"have fired by step {LIMIT}")
+    return f"is still going at step {LIMIT}, by which time {ever} of the {NN} neurons have fired"
+
+
+_low, _mid, _high = RUN[LOW][0], RUN[MID][0], RUN[HIGH][0]
+_dip = min(_mid[1:])
+_dip_at = _mid.index(_dip)
+_names = listing(v[1:] for v in FIVE)
+SILENT_W = ["no", "one", "two", "three", "four", "five"][SILENT] if SILENT <= 5 else str(SILENT)
+
+story = Story(
+    Step("wiring", Markdown(f"""### A whole nervous system
+The worm *Caenorhabditis elegans* is about a millimetre long and has a few hundred neurons, wired in
+the same way in every individual. In the 1980s White and colleagues traced every one of their
+connections through electron micrographs, which makes it one of the very few nervous systems mapped
+completely.
+
+The version here has {NN} neurons and {NE:,} directed connections, from the neuron that sends a signal to
+the one that receives it. Each connection has a weight, the number of synapses it is made of, {WSUM:,}
+in all. On average a neuron sends to about {NE / NN:.0f} others."""), onEnter=at("plain")),
+    Step("hub", Markdown(f"""### A hub
+The degrees are far from even. Neuron {HUB[1:]} (cyan) receives connections from {HUB_IN} others, nearly
+half the network, while the next most popular receives from {NEXT_IN}. It sends to {"none" if HUB_OUT == 0 else HUB_OUT}.
+
+In a directed network, in-degree and out-degree are separate numbers and need not be alike. Neuron
+{HUB[1:]} is one of {SILENT_W} neurons here that send to nobody in this data, though they presumably pass their
+signals on to something, such as muscles, that the network leaves out."""), onEnter=at("hub")),
+    Step("firing", Markdown(f"""### A toy model of firing
+What does the wiring do? A real neuron is a complicated thing, but a crude model already says something.
+At each step, a neuron fires if the total weight of its connections from neurons that fired on the step
+before reaches a *threshold*. After firing, it rests for one step.
+
+Start with the five neurons that send to the most others, {_names} (yellow), sending to
+{listing(FIVE_OUT)} neurons each, and a threshold of {MID}."""), onEnter=at("still", MID)),
+    Step("spreading", Markdown(f"""### Spreading
+With a low threshold, {LOW}, activity spreads fast. On the first step {_low[1]} neurons fire, and after
+that the number firing rises and falls but doesn't stop: the run {fate(LOW)}.
+
+The chart counts the neurons firing at each step."""),
+         Chart(firing_chart), onEnter=at("run", LOW)),
+    Step("on the edge", Markdown(f"""### On the edge
+At threshold {MID}, the first step still lights up {_mid[1]} neurons, but then the activity nearly
+dies: at step {_dip_at} only {_dip} {"neuron fires" if _dip == 1 else "neurons fire"}. Those few are
+enough to start it again, and the run {fate(MID)}.
+
+Whether activity lasts can hang on a handful of neurons."""), Chart(firing_chart), onEnter=at("run", MID)),
+    Step("dying out", Markdown(f"""### Dying out
+Raise the threshold by one, to {HIGH}, and the start is much the same, {_high[1]} neurons on the first
+step, but the run {fate(HIGH)}.
+
+A small change in how easily neurons fire is the difference between activity that lasts and activity
+that doesn't."""), Chart(firing_chart), onEnter=at("run", HIGH)),
+    Step("sweep", Markdown(f"""### Every threshold
+To see this more widely, start from five neurons picked at random, 15 times for each threshold from 1 to
+12, and record how much of the network ever fires. At threshold 1 activity reaches {SW[1]:.0f}% of the
+neurons on average, at 3 it reaches {SW[3]:.0f}% and at 5 only {SW[5]:.0f}%. It falls fastest between
+{DROP} and {DROP + 1}, and from {UNDER10} up it is under 10%.
+
+The model is a toy, and the numbers say more about the network than about the worm, which moves and
+feeds using signals far richer than these."""),
+         Chart(sweep_chart), onEnter=at("sweep")),
+    Step("yours", Markdown("""### Your turn
+Click neurons to fire them, or fire five at random, then play the model forward at any threshold. The
+full explainer, [The wiring of C. elegans](?app=explainers/networks/ch05-worm-brain/manifest.json), has
+the same controls."""),
+         theta, Row(Button("Fire 5 at random", onClick=random_five), go, Button("Step", onClick=step)),
+         Markdown(status), Chart(firing_chart),
+         Button("Sweep the threshold", onClick=run_sweep), Chart(sweep_chart), onEnter=yours),
+)
+
+at("plain")()
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

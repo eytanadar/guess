@@ -1,0 +1,182 @@
+# Rivers are trees, told as a scrolling story. Runs after ../ch02-river-trees/main.gy (the manifest lists
+# both), reusing its basin, dress(), trace(), add_loop() and Buffon's lines, and replaces its panel with a
+# Story. Each step glides the threshold to its own value, or lays its lines one direction at a time.
+
+NPTS, NSEG = len(g.nodes), len(g.edges)
+START = NODE[key((3, 4))]                  # the point the explainer's "Add a loop" starts from
+ANGLES = ["0° (horizontal)", "45°", "90° (vertical)", "135°"]
+LEAVES = sum(1 for e in g.edges if e.drains == 1)
+
+
+def set_threshold(t):
+    threshold.value = t
+    lines.results = {}
+    clearDrawings()
+    dress()
+
+
+def visible_at(t):
+    return sum(1 for e in g.edges if not e.loop and e.drains >= t)
+
+
+# each step's numbers, at the explainer's starting threshold of 4
+set_threshold(4)
+SHOWN4 = visible_at(4)
+TRUE4 = sum(math.dist(p, q) for p, q in segments())
+CROSS = {c: crossings(math.radians(int(c.split("°")[0])), false) for c in ANGLES}
+
+
+def est(n):
+    return math.pi * SPACING * n / 2
+
+
+EST0 = est(CROSS[ANGLES[0]])
+EST_ALL = est(sum(CROSS.values()) / len(CROSS))
+trace(START)
+ONE_PATH = nx.shortest_path(current_net(), START.name, OUT.name)
+add_loop()
+LOOP_ROUTES = len(list(nx.all_simple_paths(current_net(), START.name, OUT.name)))
+remove_loop()
+picked = None
+set_threshold(4)
+
+
+def off(x):
+    d = 100 * (x - TRUE4) / TRUE4
+    return f"{abs(d):.0f}% too {'low' if d < 0 else 'high'}"
+
+
+SMALL = (NSEG - SHOWN4) / NSEG
+SMALL_WORDS = ("about half" if 0.45 <= SMALL <= 0.55 else "more than half" if SMALL > 0.5
+               else f"{100 * SMALL:.0f}%")
+
+
+def quiet():
+    stopTimers("story")
+
+
+def plain(t):
+    """No loop, nothing picked, no lines, at threshold t."""
+    global picked
+    quiet()
+    picked = None
+    if extra:
+        for e in extra:
+            removeEdge(e)
+        extra[:] = []
+    set_threshold(t)
+
+
+def glide(t):
+    """Move the threshold to t a few cells at a time, widening or thinning the streams shown."""
+    def enter():
+        global picked
+        quiet()
+        picked = None
+        if extra:
+            remove_loop()
+        lines.results = {}
+        clearDrawings()
+        dress()
+        step = max(1, abs(t - threshold.value) // 10)
+
+        def tick():
+            v = threshold.value
+            threshold.value = min(t, v + step) if t > v else max(t, v - step)
+            dress()
+            return threshold.value != t and abs(t - threshold.value) // step + 2
+        if threshold.value != t:
+            everyPaced(tick, slow=0.5, fast=0.25, ramp=2, name="story")
+    return enter
+
+
+def one_route(loop):
+    def enter():
+        plain(4)
+        trace(START)
+        if loop:
+            add_loop()
+    return enter
+
+
+def lay(choices):
+    """Lay the lines one direction at a time, counting the crossings of each."""
+    def enter():
+        plain(4)
+        left = list(choices)
+
+        def tick():
+            measure(left.pop(0))
+            return bool(left) and len(left) + 1
+        everyPaced(tick, slow=1.2, fast=0.9, ramp=1, name="story")
+    return enter
+
+
+def status_line():
+    shown = sum(1 for e in g.edges if e.visible)
+    tail = f" · lines at {lines.angle}°" if lines.angle is not None and lines.results else ""
+    return (f"{NPTS} points · {len(g.edges)} stream segments · {shown} shown "
+            f"(draining at least {threshold.value} cell{'s' if threshold.value > 1 else ''}){tail}")
+
+
+story = Story(
+    Step("basin", Markdown(f"""### Water drains by one path
+A river network collects water rather than distributing it. Small streams join to make bigger ones,
+and everything leaves the basin by one outlet (the large blue node at the bottom). This basin is made
+up: it was grown as a random tree on a grid of {NPTS} points, each standing for a cell of land.
+
+A stream's width shows how many cells drain through it. The outlet drains all {area[OUTLET]} of them.
+Only streams draining at least 4 cells are drawn, {SHOWN4} of the {NSEG} segments."""), onEnter=glide(4)),
+    Step("every", Markdown(f"""### Every stream
+Lowering the threshold to 1 draws every segment, and the basin fills with small streams. There are
+{NSEG} of them joining {NPTS} points, exactly one fewer than the points. That is the mark of a tree, a
+network with no loops: each point except the outlet has one stream leading downhill from it, and no
+more.
+
+Many of these streams are small: {NSEG - SHOWN4} of the {NSEG}, {SMALL_WORDS}, drain fewer than 4
+cells, and {LEAVES} drain only the cell they start in."""),
+         onEnter=glide(1)),
+    Step("rivers", Markdown(f"""### The main rivers
+Raise the threshold to 40 cells and only {visible_at(40)} segments are left, the trunks of the network,
+widening as they approach the outlet. The picture is a branching
+one: a main river, its tributaries, their tributaries, and so on down to the smallest streams of the
+last step."""), onEnter=glide(40)),
+    Step("one", Markdown(f"""### Exactly one route
+Pick any point, say the one in red, and follow its water downhill. It reaches the outlet after
+{len(ONE_PATH) - 1} stretches of stream, and there is no other way for it to go. In a tree there is
+exactly one path between any two points, so the network says precisely where the water from each
+point ends up, and how much water each stream carries."""), onEnter=one_route(false)),
+    Step("loop", Markdown(f"""### A loop
+Now add one link (orange) between two branches, part-way down. The network is no longer a tree, and
+water from the red point has {LOOP_ROUTES} routes to the outlet. The network alone no longer says which
+way the water goes, or how much flows down each branch.
+
+Real rivers have few loops (an island in midstream makes one, at least for a stretch), so for
+most purposes a river network can be treated as a tree."""), onEnter=one_route(true)),
+    Step("lines", Markdown(f"""### How long are the rivers?
+Measuring the total length of every stream directly would be arduous. There is a quicker way. Lay
+parallel lines a distance d apart over the basin, here d = {SPACING:.0f}, and count the places n where
+the streams cross them (red dots). For lines laid in a random direction, the total length is about
+π·d·n/2, a cousin of the needle problem of Buffon, which is used to measure the roots of plants.
+
+Horizontal lines cross the {SHOWN4} streams shown {CROSS[ANGLES[0]]} times, giving a length
+of {EST0:,.0f}. The true length is {TRUE4:,.0f}, so the estimate is {off(EST0)}. The streams here
+run mostly across and down the grid, and horizontal lines miss every stretch that runs across."""),
+         onEnter=lay(ANGLES[:1])),
+    Step("directions", Markdown(f"""### Many directions
+The formula assumes the lines lie at a random angle to the streams. Laying them in four directions in
+turn, the crossings number {", ".join(str(CROSS[c]) for c in ANGLES[:-1])} and {CROSS[ANGLES[-1]]}. The
+average gives a length of {EST_ALL:,.0f}, {off(EST_ALL)}, much
+closer than one direction alone. More directions, or a randomly turned set of lines, should do better
+still, on average."""), onEnter=lay(ANGLES)),
+    Step("yours", Markdown("""### Your turn
+Click any point to follow its water, add a loop, change the threshold or lay lines of your own. The full
+explainer, [Rivers are trees](?app=explainers/networks/ch02-river-trees/manifest.json), has the same
+controls."""),
+         threshold, Markdown(routes_text), Row(Button("Add a loop", onClick=add_loop), Button("Remove it", onClick=remove_loop)),
+         Dropdown(["no lines"] + ANGLES, label="Lines", onChange=measure), Markdown(buffon_text),
+         onEnter=lambda: plain(4)),
+)
+
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

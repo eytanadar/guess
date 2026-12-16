@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Sociograms, as a story",
+  "description": "Scroll through a class drawn the way Moreno drew it, and watch the network change with the kind of tie.",
+  "console": "toggle",
+  "script": ["../ch04-sociograms/main.gy", "story.gy"]
+}

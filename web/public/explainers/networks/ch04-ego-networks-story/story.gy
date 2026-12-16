@@ -1,0 +1,184 @@
+# Ego-centred surveys, told as a scrolling story. Runs after ../ch04-ego-networks/main.gy (the manifest
+# lists both), reusing its invented town, interview(), choose(), scale_up() and many_lists(), and replaces
+# its panel with a Story. The interview steps add people ten at a time; the scale-up steps pick one person
+# and read out name lists. Node names (p57, ...) become variables, so story names avoid them.
+
+import statistics as _st
+
+CYAN = "70,200,240"          # the explainer's near-black chosen person doesn't show on the dark canvas
+ALL_N = 100
+view = {"mode": "town"}
+
+
+def egos_at(k):
+    """The explainer's interviews, ten at a time from the start, up to k people."""
+    restart()
+    while len(egos) < k:
+        interview(10)
+
+
+def one(v):
+    restart()
+    egos.append(v)
+    interview(0)                 # paints the ego, its contacts and the ties among them, and records the estimate
+
+
+def nice(x, d=1):
+    return f"{x:.{d}f}"
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+E = G.number_of_edges()
+KMAX = max(d for _v, d in G.degree())
+egos_at(10)
+TEN = list(egos)
+TEN_K, TEN_C = estimates[-1][1], estimates[-1][2]
+EGO = min((v for v in TEN if G.degree(v) >= 5), key=lambda v: (abs(nx.clustering(G, v) - TRUE_C), v))
+EGO_K = G.degree(EGO)
+EGO_T = nx.triangles(G, EGO)
+EGO_PAIRS = EGO_K * (EGO_K - 1) // 2
+egos_at(ALL_N)
+RUN = [(n, k, c) for n, k, c in estimates]
+K_LO, K_HI = min(k for _n, k, _c in RUN), max(k for _n, k, _c in RUN)
+C_LO, C_HI = min(c for _n, _k, c in RUN), max(c for _n, _k, c in RUN)
+K_END, C_END = RUN[-1][1], RUN[-1][2]
+TOP10 = sorted((d for _v, d in G.degree()), reverse=True)[:10]
+MISSED = sum(1 for v in G if G.degree(v) > max(G.degree(u) for u in egos))
+CV_K = _st.stdev([d for _v, d in G.degree()]) / TRUE_K
+CV_C = _st.stdev(nx.clustering(G).values()) / TRUE_C
+restart()
+
+KNOWN = {v: len(acquaintances(v)) for v in G}
+MED = _st.median(KNOWN.values())
+WHO = min(G, key=lambda v: (abs(KNOWN[v] - MED), v))          # someone who knows a typical number of people
+share.value = 10
+person = g.getNodeByName(WHO)
+EST, TRUE_N, HITS, _names, COVER = scale_up(person)
+SPREAD = {}
+for _s in (2, 10, 30):
+    share.value = _s
+    many_lists()
+    SPREAD[_s] = (_st.mean(trials), _st.stdev(trials))
+share.value = 10
+person = None
+trials[:] = []
+COMMON_N = max(sum(1 for n in g.nodes if n.surname == s_) for s_ in SURNAMES)
+
+
+def at(mode, k=0):
+    def enter():
+        global person
+        stopTimers("story")
+        share.value = 10
+        person = None
+        trials[:] = []
+        if mode == "batches":
+            if view["mode"] != "batches" or len(egos) > k or len(egos) % 10:
+                egos_at(10)
+
+            def tick():
+                interview(10)
+                return len(egos) < k and (k - len(egos)) // 10 + 1
+            if len(egos) < k:
+                everyPaced(tick, slow=0.8, fast=0.3, ramp=2, name="story")
+        elif mode == "one":
+            one(EGO)
+        elif mode in ("names", "lists"):
+            restart()
+            person = g.getNodeByName(WHO)
+            choose(person)
+            person.color = CYAN
+            if mode == "lists":
+                many_lists()
+        else:
+            restart()
+        view["mode"] = mode
+    return enter
+
+
+def yours():
+    global mode
+    at("town")()
+    mode = "How many people do you know?"        # the explainer's click picks a person in this mode
+    view["mode"] = "yours"
+
+
+def click_person(n):
+    choose(n)
+    n.color = CYAN
+    view["mode"] = "person"
+
+
+def status():
+    m = view["mode"]
+    if m in ("names", "lists", "person") and person is not None:
+        return f"{person.name} knows {len(acquaintances(person.name))} people · names cover {share.value}% of the town"
+    if egos:
+        return f"{len(egos)} people interviewed · estimates: degree {estimates[-1][1]:.1f}, clustering {estimates[-1][2]:.2f}"
+    return f"{N} people · {E} ties (invented)"
+
+
+story = Story(
+    Step("town", Markdown(f"""### A town nobody can see
+Here is an invented town of {N} people and the {E:,} ties between them. On average each person has
+{TRUE_K:.1f} contacts, though one has {KMAX}, and the clustering, the chance that two of a person's
+contacts know each other, averages {TRUE_C:.2f}.
+
+A real study can't see the whole network: asking all {N} people about all their ties would be quite
+arduous, and in a city of a million it would be out of the question. An *ego-centred* study asks a
+random sample of people instead."""), onEnter=at("town")),
+    Step("one", Markdown(f"""### One interview
+The person interviewed is called the **ego** (red), and the people they name are their **alters**
+(orange). This ego names {EGO_K} contacts. We also ask which of those know each other: of the
+{EGO_PAIRS} pairs of alters, {EGO_T} {"do" if EGO_T != 1 else "does"} (blue ties), so this ego's clustering is
+{EGO_T} ÷ {EGO_PAIRS} = {EGO_T / EGO_PAIRS:.2f}.
+
+That is all one interview gives: the ego's degree and the ties around them, but nothing about
+the people further away."""), onEnter=at("one")),
+    Step("ten", Markdown(f"""### Ten interviews
+Ten egos, chosen at random. Averaging their answers gives an estimate of the mean degree of
+{TEN_K:.1f}, against a true {TRUE_K:.1f}, and of the clustering of {TEN_C:.2f}, against a true {TRUE_C:.2f}.
+{"The clustering is close and the degree some way off: with only ten people, chance matters. " if abs(TEN_K - TRUE_K) > 0.15 * TRUE_K and abs(TEN_C - TRUE_C) < 0.03 else ""}Averages
+over the whole population can be estimated in this way from a random sample, as in any survey,
+without ever seeing most of the network."""), onEnter=at("batches", 10)),
+    Step("hundred", Markdown(f"""### A hundred interviews
+More interviews, ten at a time, up to {ALL_N}. The clustering estimate stays between {C_LO:.2f} and
+{C_HI:.2f} throughout, but the degree estimate wanders, from {K_LO:.1f} to {K_HI:.1f}, and ends at
+{K_END:.1f}.
+
+Degrees vary much more from person to person than clustering does: relative to their averages, their
+spread is {CV_K / CV_C:.1f} times as large. A few people have very many contacts (the ten best connected
+have {TOP10[-1]} to {TOP10[0]}), and whether a sample happens to include them moves its average.
+{"Here " + str(MISSED) + " people have more contacts than anyone in the sample, so the estimate comes out low." if K_END < TRUE_K and MISSED else ""}"""),
+         Chart(ego_chart), onEnter=at("batches", ALL_N)),
+    Step("names", Markdown(f"""### How many people do you know?
+A survey can't ask people to list everyone they know: nobody could. Bernard and colleagues found a way
+round this, the *scale-up method*. Read out a list of surnames and ask how many people the respondent
+knows with those names. If the names cover 1% of the population, multiply the answer by 100.
+
+Here the person in cyan knows {TRUE_N} people, counting friends of friends (pale). The list's names cover
+{100 * COVER:.0f}% of the town, and {len(HITS)} of the people this person knows have one of them (red), so
+the estimate is {len(HITS)} ÷ {COVER:.3f} = {EST:.0f}{", well short" if EST < 0.85 * TRUE_N else ", too many" if EST > 1.15 * TRUE_N else ""}."""), onEnter=at("names")),
+    Step("lists", Markdown(f"""### Many lists
+A different list of names gives a different answer. Over 30 lists covering about 10% of the town, the
+estimates for the same person average {SPREAD[10][0]:.0f}, against the true {TRUE_N}, with a standard deviation
+of {SPREAD[10][1]:.0f}. The method is right on average, but any one list is off by a good deal.
+
+Longer lists help. Lists covering 2% of the town give a standard deviation of {SPREAD[2][1]:.0f}, and
+lists covering 30% one of {SPREAD[30][1]:.0f}. A short list rests on a handful of acquaintances, and one more
+or one fewer changes the estimate a lot. (The names here are also far from equally common: the commonest
+is shared by {COMMON_N} people, {100 * COMMON_N / N:.0f}% of the town.)"""),
+         onEnter=at("lists")),
+    Step("yours", Markdown("""### Your turn
+Interview people ten at a time, or click someone to estimate how many people they know from a list of
+names. The full explainer, [Ego-centred surveys](?app=explainers/networks/ch04-ego-networks/manifest.json),
+keeps the two in separate tabs."""),
+         Row(Button("Interview 10 more", onClick=lambda: interview(10)), Button("Start again", onClick=restart)),
+         Markdown(ego_text), Chart(ego_chart), share, Markdown(scale_text),
+         Button("Try 30 different name lists", onClick=many_lists), onEnter=yours),
+)
+
+graphevents.clickNode = lambda n: click_person(n) if mode == "How many people do you know?" else None
+at("town")()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

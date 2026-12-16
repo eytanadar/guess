@@ -1,0 +1,202 @@
+# Switching genes on and off, told as a scrolling story. Runs after ../ch05-gene-regulation/main.gy (the
+# manifest lists both), reusing its circuits, load(), step(), toggle() and activity chart, and replaces its
+# panel with a Story. Each step plays a fixed script (steps, and genes held on or let go) with the random
+# update order seeded, so the run is the same every time; it is played once here when the story loads, and
+# the text quotes that run.
+
+cur = {"view": ""}
+TOGGLE, CLOCK, FFL, PATHWAY = list(CIRCUITS)
+SEED = 1
+
+
+def act(a):
+    """One move of a script: "s" is a step, anything else a gene to hold on or let go."""
+    if a == "s":
+        step()
+    else:
+        toggle(g.getNodeByName(a))
+
+
+def play(circuit, script):
+    """Play a script now and return the state at the start and after each move."""
+    load(circuit)
+    rnd.seed(SEED)
+    log = [("", 0, dict(sim.on))]
+    for a in script:
+        act(a)
+        log.append((a, sim.t, dict(sim.on)))
+    return log
+
+
+SCRIPTS = {
+    "memory": (TOGGLE, ["s"] * 3 + ["B"] + ["s"] * 3 + ["B"] + ["s"] * 4),
+    "clock": (CLOCK, ["s"] * 24),
+    "delay": (FFL, ["s"] * 2 + ["X"] + ["s"] * 4 + ["X"] + ["s"] * 3),
+    "pathway": (PATHWAY, ["s"] * 2 + ["STE2"] + ["s"] * 16),
+}
+LOG = {k: play(*v) for k, v in SCRIPTS.items()}
+
+
+def first(log, after, test):
+    """The first step (sim.t) at or after move `after` whose state passes test."""
+    return next((t for i, (a, t, s) in enumerate(log) if i >= after and test(s)), None)
+
+
+def move(log, a, n=1):
+    """Where in the log the n-th move `a` (a gene held or let go) was made."""
+    return [i for i, m in enumerate(log) if m[0] == a][n - 1]
+
+
+def ons(log, gene):
+    """How many times gene switches on during the run."""
+    states = [s[gene] for a, t, s in log]
+    return sum(1 for was, now in zip(states, states[1:]) if now and not was)
+
+
+# memory: hold B, and A goes off; let go, and B stays on
+_m = LOG["memory"]
+HOLD_M, LET_M = move(_m, "B"), move(_m, "B", 2)
+A_OFF = first(_m, HOLD_M, lambda s: not s["A"]) - _m[HOLD_M][1]
+STAYS = all(s["B"] and not s["A"] for a, t, s in _m[LET_M:])
+BEFORE = all(s["A"] and not s["B"] for a, t, s in _m[:HOLD_M])
+
+# clock: no state lasts, and each gene comes on again and again
+_c = LOG["clock"]
+CLOCK_GENES = sorted(_c[0][2])
+TURNS = {v: ons(_c, v) for v in CLOCK_GENES}
+_states = [tuple(sorted(s.items())) for a, t, s in _c]
+_run, LONGEST = 1, 1
+for was, now in zip(_states, _states[1:]):
+    _run = _run + 1 if was == now else 1
+    LONGEST = max(LONGEST, _run)
+CLOCK_STEPS = _c[-1][1]
+
+# delay: hold X, then Y, then Z; let go, and Z drops
+_d = LOG["delay"]
+HOLD_D, LET_D = move(_d, "X"), move(_d, "X", 2)
+Y_ON = first(_d, HOLD_D, lambda s: s["Y"]) - _d[HOLD_D][1]
+Z_ON = first(_d, HOLD_D, lambda s: s["Z"]) - _d[HOLD_D][1]
+Z_OFF = first(_d, LET_D, lambda s: not s["Z"]) - _d[LET_D][1]
+
+# pathway: hold the receptor; the signal reaches STE12, and the feedback pushes back
+_p = LOG["pathway"]
+HOLD_P = move(_p, "STE2")
+P_START = _p[HOLD_P][1]
+RESP = first(_p, HOLD_P, lambda s: s["STE12"]) - P_START
+ARREST = first(_p, HOLD_P, lambda s: not s["CDC28"]) - P_START
+GPA_ON = first(_p, HOLD_P, lambda s: s["GPA1"]) - P_START
+_after_gpa = next(i for i, (a, t, s) in enumerate(_p) if t - P_START >= GPA_ON and s["GPA1"])
+STE4_OFF = first(_p, _after_gpa, lambda s: not s["STE4"]) - P_START
+PULSES = ons(_p[HOLD_P:], "STE12")
+P_STEPS = _p[-1][1] - P_START
+
+
+def on(view):
+    stopTimers("story")
+    stop()
+    cur["view"] = view
+
+
+def at(key):
+    """Load the step's circuit and play its script, one move per tick."""
+    circuit, script = SCRIPTS[key]
+
+    def enter():
+        on(key)
+        load(circuit)
+        rnd.seed(SEED)
+        i = [0]
+
+        def tick():
+            act(script[i[0]])
+            i[0] += 1
+            return len(script) - i[0] or False
+        everyPaced(tick, slow=0.8, fast=0.35, ramp=2, name="story")
+    return enter
+
+
+def start():
+    on("edges")
+    load(TOGGLE)
+
+
+def yours():
+    on("your turn")
+    load(TOGGLE)
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][k] if k <= 10 else str(k)
+
+
+def steps(k):
+    return "a single step" if k == 1 else f"{words(k)} steps"
+
+
+def times(k):
+    return "once" if k == 1 else "twice" if k == 2 else f"{words(k)} times"
+
+
+_turns = (f"each gene comes on again and again: lacI {times(TURNS['lacI'])}, tetR "
+          f"{times(TURNS['tetR'])} and cI {times(TURNS['cI'])}")
+_longest = ("no state lasts more than a single step" if LONGEST == 1
+            else f"no state lasts more than {words(LONGEST)} steps")
+_pulses = (f"In {P_STEPS} steps of holding STE2 on, STE12 has come on {times(PULSES)}: the response comes in "
+           "pulses rather than staying on." if PULSES > 1 else
+           f"STE12 comes on once in {P_STEPS} steps, and the feedback keeps trying to shut it off.")
+
+story = Story(
+    Step("edges", Markdown(f"""### Genes that switch genes
+Genes are read off to make proteins, and some of those proteins, the **transcription factors**, bind to DNA
+near other genes and turn them on or off. So genes regulate genes, and the result is a directed network with
+two kinds of edge: **promoting** (green arrows) and **inhibiting** (red bars).
+
+We'll treat each gene as simply on (big, yellow) or off, a **Boolean network**. Each step every gene
+looks at its inputs, in a random order: it is on if some gene promoting it is on and none inhibiting it is
+(a gene with only inhibitors is on when none of them is, and one with no inputs keeps its state).
+Edges from a gene that is on are drawn bold and moving. On the left are two genes, A and B, that each
+inhibit the other, with A on."""), onEnter=start),
+    Step("memory", Markdown(f"""### A switch that remembers
+Left alone, this pair stays as it is: A is on, so B stays off, and with B off nothing stops A. On the left
+the network steps along, and nothing changes.
+
+Then we hold B on (a red ring), as a signal from outside might. Within {steps(A_OFF)} A goes off. Now let
+B go: {"B stays on and A stays off" if STAYS else "the state drifts back"}. The switch has flipped, and
+it stays flipped after the signal has gone. A circuit like this is a simple **memory**, and cells are thought to use
+such switches to commit to one fate or another."""), Chart(activity), onEnter=at("memory")),
+    Step("clock", Markdown(f"""### A clock
+Three genes in a loop, each inhibiting the next: lacI shuts off tetR, tetR shuts off cI, and cI shuts off
+lacI. No state can last. A gene that is on shuts off the next gene, which lets the one after that come
+on, and that one shuts off the first. So the genes take turns.
+
+Over the {CLOCK_STEPS} steps on the left, {_longest}, and {_turns}. The rhythm is ragged, because
+the genes are updated in a random order. The circuit is the **repressilator**, which Elowitz and Leibler
+built into E. coli in 2000 as an oscillator."""), Chart(activity), onEnter=at("clock")),
+    Step("delay", Markdown(f"""### A delay
+In a **feed-forward loop** X promotes Y, and both promote Z. Suppose Z needs both of them on. Hold X on
+(red ring) and Y comes on after {steps(Y_ON)}, and Z only after {steps(Z_ON)}, once Y is there too.
+
+Let X go and Z drops within {steps(Z_OFF)}. So Z waits for a signal that lasts, but stops as soon as it
+ends. A flicker of X lasting one step gets through to Z only if Y happens to be updated before Z in that
+step, so the loop filters out some of the noise in its input."""), Chart(activity), onEnter=at("delay")),
+    Step("pathway", Markdown(f"""### A real pathway
+Yeast cells find a mate by sensing a **pheromone**. The network on the left is a simplified version of the
+pathway that responds. We hold the receptor STE2 on, as if pheromone were present.
+
+The signal passes down a chain of kinases (STE11, STE7, FUS3) and reaches the transcription factor STE12
+after {steps(RESP)}. STE12 turns on the mating gene FUS1, and FAR1, switched on by FUS3 and STE12, shuts
+off CDC28 and so stops the cell cycle (after {steps(ARREST)}). But STE12 also turns on SST2 and MSG5, which push back. SST2 turns on
+GPA1, which shuts off STE4, near the top of the chain. {_pulses}"""), onEnter=at("pathway")),
+    Step("yours", Markdown("""### Your turn
+Choose a circuit, then play it or step it. Click a gene to hold it on, and again to let go. The full
+explainer, [Switching genes on and off](?app=explainers/networks/ch05-gene-regulation/manifest.json), has
+the same controls."""),
+         Dropdown(list(CIRCUITS), label="Circuit", onChange=load),
+         Row(go, Button("Step", onClick=step)),
+         Markdown(state_text), Chart(activity), onEnter=yours),
+)
+
+start()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} genes · {len(g.edges)} regulatory links · step {sim.t} · "
+                   + f"{sum(1 for v in sim.on.values() if v)} on · {cur['view']}"))

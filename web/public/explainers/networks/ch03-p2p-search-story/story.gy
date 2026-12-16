@@ -1,0 +1,212 @@
+# Searching a peer-to-peer network, told as a scrolling story. Runs after ../ch03-p2p-search/main.gy (the
+# manifest lists both), reusing its two invented networks, build(), start(), spread_one(), flood() and the
+# simulation, and replaces its panel with a Story. Each step builds its network and sends its own search,
+# hop by hop, from the same peer. Node names (peer0, super3, ...) become variables, so story names avoid them.
+
+import networkx as _nx
+
+CYAN = "70,200,240"          # the explainer's near-black origin doesn't show on the dark canvas
+SIM_T = 6                    # the simulation's hop limits, 1 to 6
+cur = {"kind": "flat", "ttl": 0}
+
+
+def quiet():
+    stopTimers("story")
+    stop()
+    clearMessages()
+
+
+def searched(kind, origin, k):
+    """The explainer's search from origin with hop limit k, run to the end at once: (trace, found)."""
+    build(kind)
+    ttl.value = k
+    start(g.getNodeByName(origin))
+    while spread_one() is not False:
+        pass
+    return list(search.trace), search.found
+
+
+# ---- each step's numbers, for its own search ------------------------------------------------------------
+build("two")
+HT = NET.G
+INDEXED = {next(iter(HT[h])) for h in NET.holders}           # supernodes that know of a copy
+build("flat")
+HF = NET.G
+N, E = len(HF), HF.number_of_edges()
+DEGS = dict(HF.degree())
+TWO_LINKS = sum(1 for v in HF if DEGS[v] == 2)
+KMAX = max(DEGS.values())
+DIST = {}
+for h in NET.holders:
+    for v, d in _nx.single_source_shortest_path_length(HF, h).items():
+        DIST[v] = min(DIST.get(v, 99), d)
+NEAR2 = sum(1 for v in HF if DIST[v] <= 2)
+# a peer three hops from a copy, with few links, whose supernode in the two-tier network doesn't know of one
+ORIGIN = min((v for v in HF if v not in NET.holders and v in HT),
+             key=lambda v: (abs(DIST[v] - 3), next(iter(HT[v])) in INDEXED, DEGS[v], v))
+HOPS = DIST[ORIGIN]
+FULL_TTL = min(8, max(_nx.single_source_shortest_path_length(HF, ORIGIN).values()) + 1)
+
+T1, _f = searched("flat", ORIGIN, 1)
+TF, FOUND_F = searched("flat", ORIGIN, HOPS)
+TA, _f = searched("flat", ORIGIN, FULL_TTL)
+MSG1, REACH1 = T1[-1][1], T1[-1][2]
+MSGF, REACHF = TF[-1][1], TF[-1][2]
+MSGA, REACHA = TA[-1][1], TA[-1][2]
+EVERY = 2 * E - (N - 1)              # every peer passes it on: tree links carry it once, the rest both ways
+
+SIM.nets = {}
+for _kind, _maker in (("flat", flat), ("supernodes", two_tier)):
+    _H = _maker()
+    _peers = sorted(v for v in _H if _H.nodes[v]["tier"] == "peer")
+    SIM.nets[_kind] = (_H, set(random.Random(9).sample(_peers, COPIES)), _peers)
+SIM.ttl, SIM.rows = 1, {"flat": [], "supernodes": []}
+for _t in range(SIM_T):                    # the explainer's "Run the simulation", for hop limits 1 to 6
+    simulate_one()
+ROWS = {k: {t: (f, m) for t, f, m in v} for k, v in SIM.rows.items()}
+FL, SU = ROWS["flat"], ROWS["supernodes"]
+ALL_T = min(t for t in FL if FL[t][0] == 100 and SU[t][0] == 100)
+
+build("two")
+SUP_LINKS = sum(1 for a_, b_ in HT.edges() if HT.nodes[a_]["tier"] == HT.nodes[b_]["tier"] == "supernode")
+MY_SUPER = next(iter(HT[ORIGIN]))
+TT, FOUND_T = searched("two", ORIGIN, HOPS)
+MSGT, REACHT = TT[-1][1], TT[-1][2]
+results[:] = []
+
+
+# ---- moving between steps -------------------------------------------------------------------------------
+def at(kind, k=0):
+    """A step's onEnter: the step's network, and a search from ORIGIN with hop limit k (none when k is 0)."""
+    def enter():
+        quiet()
+        if mode != kind:
+            build(kind)
+        else:
+            dress()
+        results[:] = []
+        search.trace, search.origin, search.found, search.hop, search.messages = [], None, None, 0, 0
+        search.reached = {}
+        cur.update(kind=kind, ttl=k)
+        if k:
+            ttl.value = k
+            o = g.getNodeByName(ORIGIN)
+            start(o)
+            o.color = CYAN
+        else:
+            ttl.value = 4
+    return enter
+
+
+def yours():
+    at("flat")()
+    cur["ttl"] = None
+
+
+def pick(choice):
+    pick_network(choice)
+    cur["kind"] = mode
+
+
+def click(n):
+    start(n)
+    if n.tier == "peer":
+        n.color = CYAN
+        cur["ttl"] = None
+
+
+def sim_chart(kinds, col, title, ylabel):
+    def draw():
+        plotLine({k: [(t, ROWS[k][t][col]) for t in sorted(ROWS[k])] for k in kinds}, title=title,
+                 xlabel="hop limit (TTL)", ylabel=ylabel, dots=true)
+    return draw
+
+
+def status():
+    net = "flat network" if cur["kind"] == "flat" else "two tiers"
+    if search.trace:
+        f = search.found
+        return (f"{net} · TTL {ttl.value} · hop {search.hop} · {search.messages} messages · "
+                f"{len(search.reached)} reached · file {'found at hop ' + str(f[1]) if f else 'not found'}")
+    return f"{net} · {len(g.nodes)} computers · {len(g.edges)} links · {COPIES} copies of the file"
+
+
+def times(r):
+    return "about twice" if 1.7 <= r < 2.5 else f"about {r:.0f} times"
+
+
+hub_word = "hubs" if KMAX >= 5 * 2 * E / N else "well-connected peers"
+found_t = (f"Its supernode doesn't know of a copy, so it passes the question to its neighbours, and the file "
+           f"turns up at hop {FOUND_T[1]}" if FOUND_T and FOUND_T[0] != MY_SUPER else
+           "Its own supernode already knows a peer with the file" if FOUND_T else
+           f"Within {HOPS} hops the question doesn't reach a supernode that knows of the file")
+
+story = Story(
+    Step("peers", Markdown(f"""### No index
+Here are {N} computers in an invented peer-to-peer network, joined by {E} links. Each computer, or peer,
+holds some files, and three of them, the squares, hold a copy of the file we want. No one keeps a list of
+who has what. The links are uneven: {TWO_LINKS} peers have just two, while a few {hub_word} have many,
+the largest {KMAX}.
+
+So to find a file a peer has to ask around. It asks its neighbours, and any that don't have the file
+pass the question on to theirs, up to a hop limit, or *time to live* (TTL)."""), onEnter=at("flat")),
+    Step("ask", Markdown(f"""### Asking the neighbours
+The peer in cyan wants the file. With a hop limit of 1 it can ask only its own neighbours: {MSG1} messages
+go out, one along each of its links, and with the peer itself {REACH1} computers have now seen the
+question. None of them has the file, which is {HOPS} hops away."""), onEnter=at("flat", 1)),
+    Step("spread", Markdown(f"""### Passing it on
+With a hop limit of {HOPS}, the neighbours pass the question on, and their neighbours do the same. Colour
+shows the hop at which each peer first heard it, red early and blue late. The file is found at hop
+{FOUND_F[1]}, in green. By then {MSGF} messages have been sent and {REACHF} of the {N} peers have seen
+the question.
+
+The numbers grow quickly from hop to hop because some of the peers reached are well connected, and each
+passes the question to all its neighbours."""), Chart(search_chart), onEnter=at("flat", HOPS)),
+    Step("flood", Markdown(f"""### Too many messages
+A search can't stop when the file is found, since the peers far away don't know it has been. With a hop
+limit of {FULL_TTL} the question reaches {"all " + str(REACHA) if REACHA == N else str(REACHA) + " of the " + str(N)} peers and
+costs {MSGA} messages, {MSGA - MSGF} of them sent after the file had already been found.
+
+That is more messages than there are links. A message is sent even to a peer that has already been asked,
+so {"every link carries the question. The " + str(N - 1) + " links along which peers first heard it carry it once, and the other " + str(E - N + 1) + " carry it both ways, one message in each direction" if MSGA == EVERY else "many links carry it both ways"}."""),
+         Chart(search_chart), onEnter=at("flat", FULL_TTL)),
+    Step("odds", Markdown(f"""### Choosing a hop limit
+So how should the hop limit be set? The charts average 40 searches, each from a peer chosen at random, for
+each hop limit from 1 to {SIM_T}. A limit of 2 finds the file {FL[2][0]:.0f}% of the time, and a limit of
+3 {FL[3][0]:.0f}%. To find it every time takes a limit of {min(t for t in FL if FL[t][0] == 100)}, at
+{FL[min(t for t in FL if FL[t][0] == 100)][1]:.0f} messages a search.
+
+A low limit misses files and a high one floods the network. Real flat networks such as early Gnutella
+had exactly this trouble as they grew, since every search costs every peer something."""),
+         Chart(sim_chart(["flat"], 0, "Searches that find the file", "% found")),
+         Chart(sim_chart(["flat"], 1, "Messages per search", "messages")), onEnter=at("flat")),
+    Step("two", Markdown(f"""### Supernodes
+Many later peer-to-peer networks have two tiers instead. Here {SUPERS} of the computers are supernodes, in the
+middle ring, joined to one another by {SUP_LINKS} links. Each of the other {N - SUPERS} is an ordinary peer
+with a single link, to its supernode, which keeps a list of the files its own peers hold.
+
+The same peer, in cyan, now asks only its supernode, and only supernodes pass the question on. With the
+same hop limit of {HOPS} as before (the first hop is the one to the supernode), the search sends {MSGT}
+messages, against {MSGF} in the flat network. {found_t}{"." if FOUND_T else ""}"""),
+         Chart(search_chart), onEnter=at("two", HOPS)),
+    Step("compare", Markdown(f"""### The two side by side
+The same 40 random searches per hop limit, on both networks. With a hop limit of {ALL_T} both find the file
+every time, but the flat network sends {FL[ALL_T][1]:.0f} messages a search, {times(FL[ALL_T][1] / SU[ALL_T][1])} as
+many as the two-tier network's {SU[ALL_T][1]:.0f}. With a hop limit of {SIM_T} the two-tier search sends {SU[SIM_T][1]:.0f} on
+average, and the flat one {FL[SIM_T][1]:.0f}.
+
+The saving comes from the index: a supernode answers for its peers, so the question needs to visit only
+the {SUPERS} supernodes, not all {N} computers. The price is that the supernodes do most of the work."""),
+         Chart(found_chart), Chart(cost_chart), onEnter=at("two")),
+    Step("yours", Markdown("""### Your turn
+Choose a network and a hop limit, then click an ordinary peer to search from it. The full explainer,
+[Searching a peer-to-peer network](?app=explainers/networks/ch03-p2p-search/manifest.json), also runs the
+simulation for both networks."""),
+         Dropdown(["Flat (every peer equal)", "Two tiers (supernodes)"], label="Network", onChange=pick),
+         ttl, Markdown(now_text), Chart(search_chart), Markdown(results_list), onEnter=yours),
+)
+
+graphevents.clickNode = click
+at("flat")()
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

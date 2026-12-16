@@ -1,0 +1,193 @@
+# Independent paths, cuts and flows, told as a scrolling story. Runs after ../ch06-cuts-flows/main.gy (the
+# manifest lists both), reusing its network G0, base(), show() and text(), and replaces its panel with a
+# Story. Every number quoted is worked out here when the story loads, for the two ends its step uses.
+
+cur = {"view": ""}
+AMBER = "250,190,60"
+OLD_B = ends["B"]                                  # the explainer's own pair ends at a node with few edges
+LINKS = sorted(tuple(sorted((u, v))) for u, v in G0.edges() if u[0] != v[0])
+LINKSET = {frozenset(p) for p in LINKS}
+_at = {}
+for p in LINKS:
+    for v in p:
+        _at[v] = _at.get(v, 0) + 1
+SHARED = sorted(v for v, k in _at.items() if k > 1)
+
+
+def capacity_graph():
+    D = nx.DiGraph()
+    for u, v, d in G0.edges(data=True):
+        D.add_edge(u, v, capacity=d["cap"])
+        D.add_edge(v, u, capacity=d["cap"])
+    return D
+
+
+def pair_ok(s, t):
+    """Two ends whose smallest edge cut is the links between the groups, and that fewer nodes can cut."""
+    if s[0] == t[0] or G0.has_edge(s, t):
+        return False
+    cut = {frozenset(e) for e in nx.minimum_edge_cut(G0, s, t)}
+    return cut == LINKSET and len(nx.minimum_node_cut(G0, s, t)) < len(cut)
+
+
+SRC = ends["A"]
+# of the ends that qualify, the one that can take the biggest flow
+DST = max((t for t in sorted(G0) if pair_ok(SRC, t)),
+          key=lambda t: nx.maximum_flow_value(capacity_graph(), SRC, t))
+EPATHS = list(nx.edge_disjoint_paths(G0, SRC, DST))
+NPATHS = list(nx.node_disjoint_paths(G0, SRC, DST))
+NCUT = sorted(nx.minimum_node_cut(G0, SRC, DST))
+OLD_K = len(list(nx.edge_disjoint_paths(G0, SRC, OLD_B)))
+OLD_CUT = [tuple(e) for e in nx.minimum_edge_cut(G0, SRC, OLD_B)]
+OLD_AT_END = all(OLD_B in e for e in OLD_CUT) and len(OLD_CUT) == G0.degree(OLD_B)
+FLOW = nx.maximum_flow_value(capacity_graph(), SRC, DST)
+CUT_VALUE, (_S, _T) = nx.minimum_cut(capacity_graph(), SRC, DST)
+CROSS = sorted(tuple(sorted((u, v))) for u, v in G0.edges() if (u in _S) != (v in _S))
+LINK_CAP = sum(G0.edges[u, v]["cap"] for u, v in LINKS)
+
+
+view_state = view                                     # the explainer's State; `view` is a parameter below
+
+
+def on_step(v, b=DST, mode="Edge-independent paths", weighted=False):
+    stopTimers("story")
+    ends["A"], ends["B"], ends["next"] = SRC, b, "A"
+    view_state.mode, view_state.weighted = mode, weighted
+    cur["view"] = v
+
+
+def amber_links():
+    for u, v in LINKS:
+        e = edgeBetween(u, v)[0]
+        e.color, e.width = AMBER, 3
+
+
+def groups_view():
+    on_step("two groups")
+    base()
+    amber_links()
+
+
+def paths_view():
+    """The edge-independent paths appear one at a time."""
+    on_step("edge-independent paths")
+    base()
+    k = [0]
+
+    def tick():
+        for e in pathEdges(EPATHS[k[0]]):
+            e.color, e.width, e.linestyle = PATHCOL[k[0] % len(PATHCOL)], 4, "flow"
+        k[0] += 1
+        return len(EPATHS) - k[0] or False
+    everyPaced(tick, slow=0.9, fast=0.6, ramp=2, name="story")
+
+
+def shown(v, **kw):
+    def enter():
+        on_step(v, **kw)
+        show()
+    return enter
+
+
+def yours():
+    on_step("your turn")
+    show()
+
+
+def set_weighted(w):
+    view_state.weighted = w
+    show()
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][k] if k < 10 else str(k)
+
+
+def caps(edges):
+    return " + ".join(str(G0.edges[u, v]["cap"]) for u, v in edges)
+
+
+_K, _NL = len(EPATHS), len(LINKS)
+if _K == _NL:
+    _bound = (f"Every path from {SRC} to {DST} has to cross between the groups, so there can't be more than "
+              f"{words(_NL)} of them, and here there are exactly {words(_K)}.")
+else:
+    _bound = (f"Every path from {SRC} to {DST} has to cross between the groups, so there can't be more than "
+              f"{words(_NL)} of them; here there are {words(_K)}.")
+if len(SHARED) == 1:
+    _shared = f"two of the links between the groups meet at {SHARED[0]}"
+else:
+    _shared = f"some of the links between the groups share an end ({', '.join(SHARED)})"
+if OLD_AT_END:
+    _old = (f"the {words(len(OLD_CUT))} edges at {OLD_B} itself. Node {OLD_B} has only {words(len(OLD_CUT))} edges, "
+            "so no more independent paths can reach it, however well the groups are joined. Here the narrowest "
+            "place is not between the groups at all.")
+else:
+    _old = f"{words(len(OLD_CUT))} edges, fewer than the {words(_NL)} links between the groups."
+if set(map(frozenset, CROSS)) == LINKSET:
+    _cut = f"the {words(_NL)} links between the groups, with capacities {caps(CROSS)} = {CUT_VALUE:g}."
+else:
+    _cut = f"the red dashed edges, with capacities {caps(CROSS)} = {CUT_VALUE:g}."
+if set(map(frozenset, CROSS)) == LINKSET:
+    _links = ""
+elif LINK_CAP == CUT_VALUE:
+    _links = (f"\n\nThe {words(_NL)} links between the groups also add up to {LINK_CAP:g}: a cheapest cut need "
+              "not be the only one.")
+else:
+    _links = (f"\n\nThe {words(_NL)} links between the groups add up to {LINK_CAP:g}, more than that, so with "
+              "capacities they are no longer the bottleneck.")
+
+story = Story(
+    Step("two groups", Markdown(f"""### How well connected are two nodes?
+The network on the left has {len(G0)} nodes in two groups, each well knit inside, joined by just
+{words(_NL)} links (amber). Take a node in each group, {SRC} and {DST} (black). They are connected, but
+how well? One answer is the number of separate routes between them: if a road or a cable fails, is there
+another way round?"""), onEnter=groups_view),
+    Step("edge-independent paths", Markdown(f"""### Independent paths
+Two paths are **edge-independent** if they share no edge (they may pass through the same node). On the
+left the paths from {SRC} to {DST} appear one at a time, each in its own colour, until no more will fit:
+{words(_K)} of them.
+
+{_bound}"""), onEnter=paths_view),
+    Step("edge cut", Markdown(f"""### The cut that matches
+Turn the question round: what is the fewest edges whose removal leaves no path at all from {SRC} to
+{DST}? Such a set is a **cut set**, and the smallest one here is the {words(_NL)} links between the
+groups (red, dashed).
+
+That is {words(_NL)} again, the same as the number of paths, and no accident. **Menger's theorem**
+says the most edge-independent paths between two nodes always equals the size of the smallest edge cut
+set between them. Each path must lose at least one edge to a cut, and the theorem says there is always a
+cut that takes just one edge from each."""), onEnter=shown("edge cut")),
+    Step("node-independent", Markdown(f"""### Sharing no nodes
+A stricter notion: **node-independent** paths share no node except their two ends. There are only
+{words(len(NPATHS))} of these from {SRC} to {DST}, since {_shared}, and two paths through the same node
+are no longer independent.
+
+The matching cut set is now a set of nodes: remove {", ".join(NCUT[:-1])} and {NCUT[-1]} (red rings)
+and no path is left. Menger's theorem holds for nodes too: {words(len(NPATHS))} paths, {words(len(NCUT))}
+nodes."""), onEnter=shown("node-independent", mode="Node-independent paths")),
+    Step("bottleneck", Markdown(f"""### The narrowest place
+The bottleneck isn't always where one expects. From {SRC} to {OLD_B} there are only {words(OLD_K)}
+edge-independent paths, and the smallest cut set is {_old}"""), onEnter=shown("bottleneck", b=OLD_B)),
+    Step("capacities", Markdown(f"""### Pipes and flow
+Now give each edge a **capacity** (the numbers, also shown as widths), as if it were a pipe that can carry
+at most that much water a second, in either direction. What is the most that can flow from {SRC} to {DST}?
+
+The answer is {FLOW:g} (blue, moving). The cheapest cut, the set of edges of least total capacity whose
+removal separates the two, is {_cut} The two are equal: the **max-flow/min-cut theorem**, which is Menger's
+theorem again with every edge counted by its capacity instead of as one.{_links}"""),
+         onEnter=shown("capacities", weighted=True)),
+    Step("yours", Markdown("""### Your turn
+Click a node to choose A, then another for B, and compare the counts. The full explainer,
+[Independent paths, cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json), has the same
+tools in tabs."""),
+         Dropdown(["Edge-independent paths", "Node-independent paths"], label="Count", onChange=pick_mode),
+         Row(Button("Paths and cuts", onClick=lambda: set_weighted(False)),
+             Button("Capacities and flow", onClick=lambda: set_weighted(True))),
+         Markdown(text), onEnter=yours),
+)
+
+groups_view()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges · from {ends['A']} to {ends['B']}"
+                   + f" · {cur['view']}"))

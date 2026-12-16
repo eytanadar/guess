@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Citations point back in time, as a story",
+  "description": "Scroll through 1,044 papers on graph drawing: citations running back in time, the few loops, how unevenly papers are cited, cocitation and bibliographic coupling, and the main path through the field.",
+  "console": "toggle",
+  "script": ["../ch03-citations/main.gy", "story.gy"]
+}

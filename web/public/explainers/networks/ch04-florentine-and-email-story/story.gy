@@ -1,0 +1,232 @@
+# Networks from records, told as a scrolling story. Runs after ../ch04-florentine-and-email/main.gy (the
+# manifest lists both), reusing its two networks, florence_look(), drop(), restore() and show_week(), and
+# replaces its tabs with a Story: a tour of the Florentine marriages, then of the email log week by week.
+# Family names (Medici, ...) and people (d0, b3, s6, ...) become variables, so story names start with fl_.
+
+fl_YELLOW, fl_AMBER, fl_CYAN = "250,220,40", "240,160,40", "80,200,220"
+fl_PLAIN = "150,170,200"
+fl_view = {"step": "the families"}
+
+
+def fl_list(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- Florence's numbers --------------------------------------------------------------------------------
+fl_N, fl_M = F.number_of_nodes(), F.number_of_edges()
+fl_DEG = dict(F.degree())
+fl_BY_DEG = sorted(F, key=lambda v: (-fl_DEG[v], v))
+fl_NEXT_DEG = fl_DEG[fl_BY_DEG[1]]
+fl_NEXT_FAMS = [v for v in F if fl_DEG[v] == fl_NEXT_DEG]
+fl_MED_NB = sorted(F["Medici"])
+fl_BY_BC = sorted(F, key=lambda v: -BC[v])
+fl_BC_NEXT = fl_BY_BC[1]
+fl_HALF = 0.45 < BC["Medici"] < 0.55
+
+
+def fl_without(family):
+    H = F.copy()
+    H.remove_node(family)
+    return sorted((sorted(c) for c in nx.connected_components(H)), key=lambda c: (-len(c), c))
+
+
+fl_NO_MED = fl_without("Medici")
+fl_CUT = [v for c in fl_NO_MED[1:] for v in c]          # families cut off from the largest group
+fl_NO_STR = fl_without("Strozzi")
+fl_MEAN_D = nx.average_shortest_path_length(F)
+
+# ---- the email log's numbers -----------------------------------------------------------------------------
+def fl_week(wk):
+    """Emails, pairs and cross-team pairs in a week (0 = the whole month)."""
+    es = [(u, v) for u, v, d in E.edges(data=True) if wk == 0 or d["week"] == wk]
+    pairs = {frozenset(p) for p in es}
+    cross = sum(1 for p in pairs if len({TEAM_OF[v] for v in p}) > 1)
+    return {"emails": len(es), "pairs": len(pairs), "cross": cross}
+
+
+fl_WK = {wk: fl_week(wk) for wk in range(5)}
+fl_PEOPLE = E.number_of_nodes()
+fl_PAIR_WEEKS = {}
+for _u, _v, _d in E.edges(data=True):
+    fl_PAIR_WEEKS.setdefault(frozenset((_u, _v)), set()).add(_d["week"])
+fl_ONE_WEEK = sum(1 for w in fl_PAIR_WEEKS.values() if len(w) == 1)
+
+
+# ---- looks ---------------------------------------------------------------------------------------------
+def fl_florence(look):
+    def go():
+        if graphNames()[0] != FLOR:
+            use(FLOR)
+        restore()
+        look()
+    return go
+
+
+def fl_email(wk, mark_cross=True, play=False):
+    def go():
+        if graphNames()[0] != "email":
+            restore()
+            use("email")
+        fl_show_week(wk, mark_cross)
+        if play:
+            fl_play()
+    return go
+
+
+def fl_show_week(wk, mark_cross=True):
+    week_pick.value = wk
+    show_week()
+    if mark_cross:
+        for e in g.edges:
+            if e.visible and TEAM_OF[e.node1.name] != TEAM_OF[e.node2.name]:
+                e.color = fl_AMBER
+
+
+def fl_play():
+    """Step through the four weeks, one a second, ending on week 4."""
+    def tick():
+        wk = int(week_pick.value) + 1
+        if wk > 4:
+            return False
+        fl_show_week(wk)
+        fl_view["step"] = f"week {wk}"
+    fl_show_week(1)
+    fl_view["step"] = "week 1"
+    everyPaced(tick, steps=3, slow=1.4, fast=1.2, ramp=1, name="story")
+
+
+def fl_plain():
+    g.nodes.size = 18
+    g.nodes.color = fl_PLAIN
+    g.edges.color = "140,140,140"
+    g.edges.width = 2
+
+
+def fl_medici():
+    fl_plain()
+    g.getNodeByName("Medici").color = fl_YELLOW
+    for e in g.getNodeByName("Medici").getIncidentEdges():
+        e.color, e.width = fl_AMBER, 3
+
+
+def fl_drop(family, cut_off):
+    def look():
+        florence_look()
+        drop(family)
+        for v in cut_off:
+            g.getNodeByName(v).color = fl_CYAN
+    return look
+
+
+def fl_at(step, go):
+    """A step's onEnter: stop the week player, then show the step's network and look."""
+    def enter():
+        stopTimers("story")
+        go()
+        fl_view["step"] = step
+        center()
+    return enter
+
+
+def fl_status():
+    shown = len([e for e in g.edges if e.visible])
+    if graphNames()[0] == "email":
+        return f"Email (invented) · {fl_view['step']} · {len(g.nodes)} people · {shown} emails shown"
+    return f"Florence · {fl_view['step']} · {len(g.nodes)} families · {shown} marriages"
+
+
+# ---- the "your turn" controls, which work from either network ------------------------------------------------
+def fl_try_drop(family):
+    fl_florence(florence_look)()
+    drop(family)
+    fl_view["step"] = f"without the {family}"
+
+
+def fl_try_restore():
+    fl_florence(florence_look)()
+    fl_view["step"] = "your turn"
+
+
+def fl_try_week(v):
+    fl_email(int(v))()
+    fl_view["step"] = "the whole month" if int(v) == 0 else f"week {int(v)}"
+
+
+def fl_live():
+    return email_text() if graphNames()[0] == "email" else florence_text()
+
+
+fl_slider = Slider(0, 4, 0, 1, label="email: week (0 = the whole month)", onChange=fl_try_week)
+fl_w = fl_WK
+
+story = Story(
+    Step("families", Markdown(f"""### Marriages in Renaissance Florence
+Old records can rebuild networks long gone. Padgett and Ansell went through the records of marriages among
+the leading families of Florence in the early fifteenth century. Here are {fl_N} of those families, with an edge
+for each pair joined by marriage: {fl_M} in all.
+
+Marriages between such families were alliances, so the network says something about who could call on whom.
+Which family looks most important?"""), onEnter=fl_at("the families", fl_florence(fl_plain))),
+    Step("medici", Markdown(f"""### The Medici
+The Medici (yellow) have the most marriage ties, {fl_DEG["Medici"]}, to the {fl_list(fl_MED_NB)} (amber). The
+next most married, the {fl_list(fl_NEXT_FAMS)}, have {fl_NEXT_DEG} each.
+
+That is more, but not overwhelmingly more. Counting ties misses the Medici's real advantage, which is where
+their ties lead."""), onEnter=fl_at("the Medici", fl_florence(fl_medici))),
+    Step("between", Markdown(f"""### In between
+Now node size shows **betweenness**, how often a family lies on the shortest chains of marriages between other
+families. The Medici score {BC["Medici"]:.2f}: {"about half" if fl_HALF else "a large share"} of the shortest chains
+between other pairs of families pass through them. The next family, the {fl_BC_NEXT}, scores {BC[fl_BC_NEXT]:.2f}.
+
+Padgett and Ansell argued that this position in the middle, linking families who had no ties to one another,
+helps explain how the Medici came to dominate the city."""), onEnter=fl_at("betweenness", fl_florence(florence_look))),
+    Step("without", Markdown(f"""### Without the Medici
+Take the Medici away and the network falls into {len(fl_NO_MED)} pieces, of {fl_list(str(len(c)) for c in fl_NO_MED)}
+families. The {fl_list(fl_CUT)} (cyan) were tied to the rest only through the Medici.
+
+The largest piece still holds most of the families, but {len(fl_CUT)} families depended on a single house for
+any link to the rest."""), onEnter=fl_at("without the Medici", fl_florence(fl_drop("Medici", fl_CUT)))),
+    Step("strozzi", Markdown(f"""### Without the Strozzi
+The Strozzi have {fl_DEG["Strozzi"]} marriage ties, {"as many as any family but the Medici" if fl_DEG["Strozzi"] == fl_NEXT_DEG else "fewer only than the Medici and a few others"}. Take
+them away instead, and {"the other " + str(fl_N - 1) + " families still hang together in one piece" if len(fl_NO_STR) == 1 else "the network splits into " + str(len(fl_NO_STR)) + " pieces"}.
+Their ties ran to families that were already connected another way. Having many ties is not the same as
+holding a network together."""), onEnter=fl_at("without the Strozzi", fl_florence(fl_drop("Strozzi", [])))),
+    Step("email", Markdown(f"""### A month of email
+Modern records do more: an email server logs who wrote to whom, and *when*. Here is an invented log for
+{fl_PEOPLE} people in {len(TEAMS)} teams ({fl_list(TEAMS)}, by colour), over four weeks: {fl_w[0]["emails"]}
+emails between {fl_w[0]["pairs"]} pairs of people, {fl_w[0]["cross"]} of those pairs in different teams (amber).
+
+This is how such data are usually shown, as one network for the whole period. But no one ever saw this
+network: it is a sum of four different weeks."""), onEnter=fl_at("the whole month", fl_email(0))),
+    Step("week1", Markdown(f"""### Week 1
+In the first week everyone wrote within their own team: {fl_w[1]["emails"]} emails between {fl_w[1]["pairs"]}
+pairs, {"and not one" if fl_w[1]["cross"] == 0 else str(fl_w[1]["cross"])} across teams. Seen alone, this
+week's network falls apart along team lines, with no way for news to pass from one team to another."""), onEnter=fl_at("week 1", fl_email(1))),
+    Step("week3", Markdown(f"""### Week 3
+In week 3 (in the invented story, the week of a launch) sales was suddenly at the centre: {fl_w[3]["cross"]} of the {fl_w[3]["pairs"]}
+pairs who wrote were in different teams (amber). A study of this week alone would find a very different
+organisation from a study of week 1."""), onEnter=fl_at("week 3", fl_email(3))),
+    Step("weeks", Markdown(f"""### Week by week
+Here the weeks play in turn. Week 1 kept within teams, week 2 joined design and build
+({fl_w[2]["cross"]} cross-team pairs), week 3 brought in sales ({fl_w[3]["cross"]}), and week 4 was quiet
+({fl_w[4]["emails"]} emails, {fl_w[4]["cross"]} across teams).
+
+Of the {fl_w[0]["pairs"]} pairs in the month's network, {fl_ONE_WEEK} wrote to each other in only one week.
+Adding the weeks up gives a network that never existed at any single moment, and a chain of contacts in it
+may run backwards in time: news that reaches someone in week 3 cannot be passed on by an email they sent in
+week 1. Data with times in them are often better studied as a
+network that changes, a *temporal network*."""), onEnter=fl_at("week by week", fl_email(1, play=True))),
+    Step("yours", Markdown("""### Your turn
+Remove a family from Florence, or step through the weeks of email. The full explainer,
+[Networks from records](?app=explainers/networks/ch04-florentine-and-email/manifest.json), has the same
+controls."""),
+         Row(Button("Remove the Medici", onClick=lambda: fl_try_drop("Medici")),
+             Button("Remove the Strozzi", onClick=lambda: fl_try_drop("Strozzi")),
+             Button("Restore", onClick=fl_try_restore)),
+         fl_slider, Markdown(fl_live), onEnter=fl_at("your turn", fl_florence(florence_look))),
+)
+
+fl_at("the families", fl_florence(fl_plain))()
+ui.statusbar(Label(fl_status))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,153 @@
+# A book index is a network, told as a scrolling story. Runs after ../ch03-keyword-index/main.gy (the
+# manifest lists both), reusing its pages, words, choose(), the two similarities and the two saved
+# drawings, and replaces its panel with a Story. Each step morphs to its drawing and picks its word or page.
+# Node names (page3, w_irene, ...) become variables, so story names avoid them.
+
+import numpy as _np
+
+view = {"layout": "index", "pick": None}
+WORD = "photograph"                        # the word the plot turns on
+PURPLE = "120,40,160"
+
+
+def words_of(i):
+    return [w for w in terms if words_by_page[i][w]]
+
+
+def shared_words(i, j):
+    return [w for w in terms if words_by_page[i][w] and words_by_page[j][w]]
+
+
+def listing(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ---- each step's numbers ---------------------------------------------------------------------------
+E = len(g.edges)
+WORD_PAGES = sorted(i + 1 for i, c in enumerate(words_by_page) if c[WORD])
+COMMONEST = max(terms, key=lambda w: (df[w], w))
+# the page whose closest page by shared words is closest of all
+PW = max(range(P), key=lambda i: (round(SIM_WORDS[i, top(SIM_WORDS, i)[0]], 6), -i))
+PW_TOP = top(SIM_WORDS, PW)
+PW_BEST = PW_TOP[0]
+PW_SHARED = shared_words(PW, PW_BEST)
+# the page whose closest page by LSA shares the fewest index words with it
+PL = min(range(P), key=lambda i: (len(shared_words(i, top(SIM_LSA, i)[0])), -SIM_LSA[i, top(SIM_LSA, i)[0]], i))
+PL_BEST = top(SIM_LSA, PL)[0]
+PL_SHARED = shared_words(PL, PL_BEST)
+PL_WORDS_TOP = top(SIM_WORDS, PL)
+PL_RANK = sorted(range(P), key=lambda j: -SIM_WORDS[PL, j]).index(PL_BEST)    # its place among PL's word matches (PL is 0)
+SHARE1 = 100 * S[0] ** 2 / _np.sum(S ** 2)
+LENGTH_R = abs(_np.corrcoef(_np.abs(Vt[0]), [len(words_of(i)) for i in range(P)])[0, 1])
+ORDER2 = _np.argsort(U[:, 1])
+END_A = [terms[j] for j in ORDER2[:4]]
+END_B = [terms[j] for j in ORDER2[-4:]][::-1]
+
+
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def page(i):
+    return NODE[f"page{i + 1}"]
+
+
+def at(layout, pick=None, lsa_marks=True):
+    """A step's onEnter: morph to the step's drawing, then pick its word or page (none if pick is None)."""
+    def enter():
+        global chosen
+        stopTimers("story")
+        if view["layout"] != layout:
+            morph(layout, 1200)
+            view["layout"] = layout
+        chosen = None
+        dress()
+        view["pick"] = None if pick is None else f"word: {pick}" if isinstance(pick, str) else f"page {pick + 1}"
+        if pick is None:
+            return
+        n = NODE[f"w_{pick}"] if isinstance(pick, str) else page(pick)
+        choose(n)
+        if not lsa_marks:                     # this step is about shared words only
+            for j in top(SIM_LSA, pick):
+                page(j).strokecolor, page(j).width = "90,90,90", 16
+    return enter
+
+
+def click(n):
+    choose(n)
+    view["pick"] = f"{n.kind}: {n.label}"
+
+
+def status():
+    where = "index drawing" if view["layout"] == "index" else "placed by LSA"
+    what = "" if view["pick"] is None else " · " + view["pick"]
+    return f"{P} pages · {len(terms)} words · {E} index entries · {where}{what}"
+
+
+def again(view_name):
+    def go():
+        view["layout"] = view_name
+        to_lsa() if view_name == "lsa" else to_index()
+    return go
+
+
+story = Story(
+    Step("index", Markdown(f"""### An index
+The index at the back of a book lists words and the pages they appear on. That makes it a network, of
+two kinds of node: words (blue) and pages (white), with an edge whenever a word is on a page. No edge
+joins two words, or two pages, so the network is **bipartite**.
+
+The book here is Conan Doyle's *A Scandal in Bohemia*, cut into {P} pages of about 1,800 characters, in
+order along the bottom. The {len(terms)} words are those on at least three pages, leaving out the
+commonest English words and any word on more than 60% of pages. They make {E} edges, and the word on the
+most pages, *{COMMONEST}*, is on {df[COMMONEST]}."""), onEnter=at("index")),
+    Step("entry", Markdown(f"""### One entry
+A word's edges are its index entry. Here is *{WORD}*, in red, whose edges run to the pages it appears on:
+{ranges(WORD_PAGES)}. That is {len(WORD_PAGES)} of the {P} pages, and none of the first {WORD_PAGES[0] - 1}.
+
+The words are drawn in the order of the average page they appear on, so words of the opening scenes are on
+the left and those of the hunt for the {WORD} on the right. An index is only this network written out as a
+list."""),
+         onEnter=at("index", WORD)),
+    Step("shared", Markdown(f"""### Pages that share words
+Two pages that share many words are probably about the same thing. A fair score is the number of index
+words they share, divided by the square root of the product of their numbers of index words (the cosine
+similarity). Page {PW + 1}, in red, has {len(words_of(PW))} index words and page {PW_BEST + 1} has
+{len(words_of(PW_BEST))}, and they share {len(PW_SHARED)}, for a score of {SIM_WORDS[PW, PW_BEST]:.2f}. That is the
+highest of any pair in the book.
+
+The words they share are {listing(f"*{w}*" for w in PW_SHARED)}. The three pages most like page
+{PW + 1}, in yellow, are {listing(str(j + 1) for j in sorted(PW_TOP))}."""), onEnter=at("index", PW, lsa_marks=False)),
+    Step("lsa", Markdown(f"""### Latent semantic analysis
+Counting shared words misses pages that use different words for the same scene. *Latent semantic
+analysis* (LSA) looks for patterns in the whole table of words and pages, groups of words that tend to
+turn up on the same pages, using the singular value decomposition of the table. It keeps the strongest
+{K} patterns and compares pages by those.
+
+The strongest pattern, {SHARE1:.0f}% of the whole, is little more than how many index words a page has. So
+here every page and word is placed by the second and third. Along the second, at one end are words such as
+{listing(END_A)}, and at the other {listing(END_B)}. Pages from the same part of the story now sit
+together, with the words they use."""), onEnter=at("lsa")),
+    Step("hidden", Markdown(f"""### Alike without sharing words
+Page {PL + 1}, in red, has {len(words_of(PL))} index words. By shared words, its closest pages are
+{listing(str(j + 1) for j in PL_WORDS_TOP)} (yellow). By LSA, its closest is page {PL_BEST + 1} (purple outline),
+with a score of {SIM_LSA[PL, PL_BEST]:.2f}, though the two share only {"one index word, *" + PL_SHARED[0] + "*" if len(PL_SHARED) == 1 else str(len(PL_SHARED)) + " index words"}.
+By shared words page {PL_BEST + 1} came only {ordinal(PL_RANK)}.
+
+The two pages belong to the same scene, in Holmes's rooms at Baker Street, and each shares words with the
+pages around them. LSA picks up the link through those other pages. This is the idea behind using LSA in
+search: a page can match a query even when it uses none of the query's words."""),
+         onEnter=at("lsa", PL)),
+    Step("yours", Markdown("""### Your turn
+Click a word to see its index entry, or a page to see the pages most like it. The full explainer,
+[A book index is a network](?app=explainers/networks/ch03-keyword-index/manifest.json), lists what each
+pair of pages shares."""),
+         Markdown(chosen_text),
+         Row(Button("Place by LSA", onClick=again("lsa")), Button("Back to the index", onClick=again("index"))),
+         onEnter=at("index")),
+)
+
+graphevents.clickNode = click
+ui.statusbar(Label(status))
+ui.layout(right=story, sizes={"right": 440})

@@ -1,0 +1,216 @@
+# Protein interactions and noisy experiments, told as a scrolling story. Runs after ../ch05-ppi-errors/main.gy
+# (the manifest lists both), reusing its network, screen() and pulldown(), and replaces its panel with a
+# Story. Every number quoted is worked out here when the story loads, for the error rates or the complex its
+# step shows.
+
+cur = {"view": ""}
+SPOKE, MATRIX = "Spoke: bait to each prey", "Matrix: every pair"
+G_TRUE = nx.Graph([tuple(p) for p in TRUE])
+HUBS0 = sorted(G_TRUE, key=lambda v: -G_TRUE.degree(v))[:10]
+SIZE = {m: sum(1 for v in NAMES if NODE[v].module == m) for m in MODULES}
+
+
+def measure(m, f):
+    """Run the simulated screen at these error rates and return what the text quotes."""
+    miss.value, fake.value = m, f
+    screen()
+    G = nx.Graph([tuple(p) for p in measured])
+    hubs = sorted(G, key=lambda v: -G.degree(v))[:10]
+    return {"reported": len(measured), "found": len(measured & TRUE), "wrong": len(measured - TRUE),
+            "nmi": compareClusters(louvain_class, module), "groups": len({n.louvain_class for n in g.nodes}),
+            "hubs": len(set(hubs) & set(HUBS0))}
+
+
+RATES = {"truth": (0.0, 0.0), "misses": (0.3, 0.0), "false positives": (0.3, 0.5), "worse": (0.5, 0.7)}
+AT = {k: measure(*mf) for k, mf in RATES.items()}
+
+
+def pulled_pairs(mod, how):
+    model_pick.value = how
+    pulldown(mod)
+    return {"bait": pulled.bait, "edges": len(pulled.model), "real": len(pulled.real),
+            "hit": len(pulled.real & pulled.model)}
+
+
+PULL = {(m, how): pulled_pairs(m, how) for m in MODULES for how in (SPOKE, MATRIX)}
+# the complex where a matrix invents the largest share of pairs, and the biggest where it invents none
+LOOSE = max(MODULES, key=lambda m: (1 - PULL[(m, MATRIX)]["hit"] / PULL[(m, MATRIX)]["edges"], m))
+TIGHT = max((m for m in MODULES if PULL[(m, MATRIX)]["hit"] == PULL[(m, MATRIX)]["edges"]), key=lambda m: SIZE[m])
+
+
+def on(view):
+    stopTimers("story")
+    cur["view"] = view
+
+
+def show_all():
+    g.nodes.visible = true
+    g.nodes.labelvisible = false
+    pulled.module = None
+
+
+def screen_at(key):
+    """Move both error rates 0.05 at a time from where they are to the step's, re-running the screen."""
+    m, f = RATES[key]
+
+    def enter():
+        on(key)
+        if pulled.module:                             # a pull-down is showing: back to the whole screen
+            show_all()
+            screen()
+            center()
+
+        def tick():
+            miss.value = round(miss.value + max(-0.05, min(0.05, m - miss.value)), 2)
+            fake.value = round(fake.value + max(-0.05, min(0.05, f - fake.value)), 2)
+            screen()
+            left = max(abs(m - miss.value), abs(f - fake.value))
+            return int(round(left / 0.05)) or False
+        if (miss.value, fake.value) != (m, f):
+            everyPaced(tick, slow=0.5, fast=0.2, ramp=2, name="story")
+    return enter
+
+
+def pull_at(mod, how):
+    def enter():
+        on(f"{mod}, {how.split(':')[0].lower()}")
+        show_all()
+        model_pick.value = how
+        pulldown(mod)
+    return enter
+
+
+def yours():
+    on("your turn")
+    show_all()
+    miss.value, fake.value = RATES["false positives"]
+    screen()
+    center()
+
+
+def rescreen(v=None):
+    show_all()
+    screen()
+    center()
+
+
+miss.onChange = rescreen
+fake.onChange = rescreen
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][k] if k <= 10 else str(k)
+
+
+def pct(x):
+    return f"{100 * x:.0f}%"
+
+
+def nmi_text(k):
+    x = AT[k]["nmi"]
+    return f"{x:.2f}"
+
+
+def hubs_text(k):
+    h = AT[k]["hubs"]
+    return f"{'all ten' if h == 10 else words(h)} of the ten best-connected proteins"
+
+
+T, M_, F_, W_ = AT["truth"], AT["misses"], AT["false positives"], AT["worse"]
+if T["nmi"] > 0.995 and T["groups"] == len(MODULES):
+    _truth = (f"Run a community-finding method (Louvain) on it and it finds the {words(len(MODULES))} groups "
+              f"exactly. We'll score how well its communities match the groups by their normalised mutual "
+              f"information, which is 1 for a perfect match, as here, and near 0 when they are unrelated.")
+else:
+    _truth = (f"Run a community-finding method (Louvain) on it and its communities match the real groups with a "
+              f"normalised mutual information of {nmi_text('truth')} (1 is a perfect match, near 0 none).")
+if M_["hubs"] == 10:
+    _miss_hubs = "The hubs survive too: all ten best-connected proteins are still the top ten."
+else:
+    _miss_hubs = (f"The hubs fare worse: only {hubs_text('misses')} in the real network are still among the ten "
+                  "best-connected in the measured one, since a hub that loses a few edges can fall behind the next.")
+if M_["nmi"] > 0.9:
+    _miss_comm = f"The communities barely notice: they still match the groups at {nmi_text('misses')}."
+else:
+    _miss_comm = f"The communities suffer: they now match the groups at only {nmi_text('misses')}."
+_drop = M_["nmi"] - F_["nmi"]
+_fp_comm = (f"The communities hold up less well, at {nmi_text('false positives')}"
+            if _drop > 0.02 else f"The communities still match the groups at {nmi_text('false positives')}")
+if W_["nmi"] < 0.5:
+    _worse = (f"the communities match the groups at just {nmi_text('worse')}, and only {hubs_text('worse')} in the "
+              "real network are still among the top ten. Little of the network's structure survives.")
+else:
+    _worse = (f"the communities still match the groups at {nmi_text('worse')}, and {hubs_text('worse')} in the "
+              "real network are still among the top ten.")
+
+LS, LM = PULL[(LOOSE, SPOKE)], PULL[(LOOSE, MATRIX)]
+TM = PULL[(TIGHT, MATRIX)]
+_fake_share = 1 - LM["hit"] / LM["edges"]
+
+story = Story(
+    Step("truth", Markdown(f"""### Who binds to whom
+Proteins do much of their work by sticking to one another, and a network of these **protein–protein
+interactions** has a node for each protein and an edge for each pair that binds. The network on the left is
+{len(NAMES)} yeast proteins from {words(len(MODULES))} well-studied complexes and pathways (colours), with
+the {len(TRUE):,} interactions that the STRING database lists with high confidence. We'll treat these as
+the truth, and simulate the experiments that try to find them.
+
+{_truth}"""), onEnter=screen_at("truth")),
+    Step("misses", Markdown(f"""### Missed interactions
+A **two-hybrid screen** tests pairs of proteins for binding. It is cheap and fast, and it makes mistakes
+both ways. First, it misses some real interactions: **false negatives**. On the left
+{pct(RATES['misses'][0])} of the real interactions have been missed, leaving {M_['found']:,} of
+the {len(TRUE):,}.
+
+{_miss_comm} {_miss_hubs}"""), onEnter=screen_at("misses")),
+    Step("false positives", Markdown(f"""### Interactions that aren't there
+Second, a screen reports pairs that never bind in the cell: **false positives**. By some estimates as much
+as half of what two-hybrid screens report is wrong. In the network on the left, half the reported interactions
+are false (red, dashed): the screen reports {F_['reported']:,}, of which {F_['wrong']:,} are false.
+
+{_fp_comm}, since the false edges join proteins at random and so cut across the groups. Of the
+ten best-connected proteins, {words(F_['hubs'])} are still the real hubs."""),
+         onEnter=screen_at("false positives")),
+    Step("worse", Markdown(f"""### A poor screen
+With {pct(RATES['worse'][0])} of real interactions missed and {pct(RATES['worse'][1])} of those reported
+false, the screen finds {W_['found']:,} real interactions and {W_['wrong']:,} false ones. Now
+{_worse}
+
+Real screens are better than this one, but every measurement made on their networks, a degree, a hub or
+a community, carries the experiment's errors with it."""), onEnter=screen_at("worse")),
+    Step("pull-down", Markdown(f"""### Pulling down a complex
+A second method, **affinity purification**, tags one protein, the **bait**, and pulls it out of the cell
+along with everything stuck to it: a whole complex at once. On the left the bait is {LS['bait']} and the
+pull-down finds all {SIZE[LOOSE]} members of the {LOOSE} group.
+
+That says who is in the complex but not who binds whom, and the result has to be turned into pairs somehow.
+The **spoke** model joins the bait to each protein found: {LS['edges']} edges here, all of them real
+(green). But it leaves out {LS['real'] - LS['hit']} of the {LS['real']} real interactions among the
+members."""), onEnter=pull_at(LOOSE, SPOKE)),
+    Step("matrix", Markdown(f"""### Every pair
+The **matrix** model goes the other way and joins every pair of members: {LM['edges']} edges. It misses
+no real interaction, but {LM['edges'] - LM['hit']} of its edges, {pct(_fake_share)}, are pairs that don't
+bind (red, dashed). The {LOOSE} proteins work together but don't all touch, and the matrix model fills in the
+group as if they did."""), onEnter=pull_at(LOOSE, MATRIX)),
+    Step("tight complex", Markdown(f"""### A tight complex
+For a tightly packed complex the matrix model does much better. The {TIGHT} has {SIZE[TIGHT]} members, and
+in the real network all {TM['edges']} pairs of them interact, so the matrix model, with bait {TM['bait']},
+is exactly right. Which model to trust depends on what kind of group was pulled down, and that is just
+what the experiment doesn't tell you."""), onEnter=pull_at(TIGHT, MATRIX)),
+    Step("yours", Markdown("""### Your turn
+Set the error rates of a screen, or choose a complex to pull down and how to record it. The full explainer,
+[Protein interactions and noisy experiments](?app=explainers/networks/ch05-ppi-errors/manifest.json), has
+the same controls in tabs."""),
+         miss, fake,
+         Dropdown(MODULES, label="Complex", onChange=pulldown), model_pick,
+         Markdown(lambda: pull_text() if pulled.module else screen_text()), onEnter=yours),
+)
+
+miss.value, fake.value = RATES["truth"]
+show_all()
+screen()
+screen_at("truth")()
+center()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(NAMES)} proteins · {sum(1 for e in g.edges)} interactions shown · {cur['view']}"
+                   + " · data: STRING v12 (CC BY 4.0), experiments simulated"))

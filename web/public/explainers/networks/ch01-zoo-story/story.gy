@@ -1,0 +1,191 @@
+# What is a network?, told as a scrolling story. Runs after ../ch01-zoo/main.gy (the manifest lists both),
+# reusing its five networks and show(), and replaces its panel with a Story: a tour from a toy network to
+# one real network from each of the book's four families. Each step loads its network and marks one node.
+# Node names (ATL, s36, n0, ...) become variables, so story names start with zo_.
+
+import networkx as nx
+
+zo_YELLOW, zo_AMBER, zo_CYAN = "250,220,40", "240,160,40", "80,200,220"
+zo_TOY, zo_AIR, zo_PAP, zo_KAR, zo_FOOD = list(BUILD)
+zo_view = {"step": "a small network"}
+
+
+def zo_pieces(G):
+    return list(nx.weakly_connected_components(G) if G.is_directed() else nx.connected_components(G))
+
+
+def zo_measure(choice):
+    """Load a network and measure what its step says about it."""
+    show(choice)
+    G = toNetworkX()
+    deg = dict(G.degree())
+    ks = sorted(deg.values())
+    r = {"n": len(g.nodes), "m": len(g.edges), "median": ks[len(ks) // 2], "mean": sum(ks) / len(ks),
+         "directed": G.is_directed(), "pieces": len(zo_pieces(G)), "big": max(len(c) for c in zo_pieces(G)),
+         "alone": sum(1 for k in ks if k == 0),
+         "top": max(G, key=lambda v: (deg[v], v)), "deg": deg}
+    if G.is_directed():
+        ind = dict(G.in_degree())
+        r["cited"] = max(G, key=lambda v: (ind[v], v))
+        r["in"] = ind
+        r["never"] = sum(1 for v in G if ind[v] == 0)
+    return r, G
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+zo_T, zo_TG = zo_measure(zo_TOY)
+zo_HUB = "D"
+zo_HUB_NB = sorted(zo_TG[zo_HUB])
+zo_LONE = [v for v in zo_TG if zo_TG.degree(v) == 0]
+
+zo_A, zo_AG = zo_measure(zo_AIR)
+zo_ATOP = g.getNodeByName(zo_A["top"])
+zo_ATOP_CITY = zo_ATOP.city
+zo_FEW = sum(1 for k in zo_A["deg"].values() if k <= 5)
+zo_HUNDRED = sum(1 for k in zo_A["deg"].values() if k >= 100)
+
+zo_P, zo_PG = zo_measure(zo_PAP)
+zo_PTOP = g.getNodeByName(zo_P["cited"])
+zo_PTOP_TITLE, zo_PTOP_YEAR, zo_PTOP_LABEL = zo_PTOP.title, zo_PTOP.year, zo_PTOP.label
+zo_YEARS = (min(n.year for n in g.nodes), max(n.year for n in g.nodes))
+
+zo_K, zo_KG = zo_measure(zo_KAR)
+zo_SIDES = sorted({n.club for n in g.nodes})
+zo_SIDE_N = {s: sum(1 for n in g.nodes if n.club == s) for s in zo_SIDES}
+zo_KTOP = sorted(zo_KG, key=lambda v: (-zo_KG.degree(v), v))[:2]
+zo_KTOP_SIDES = [g.getNodeByName(v).club for v in zo_KTOP]
+
+zo_F, zo_FG = zo_measure(zo_FOOD)
+zo_TROPH = {n.name: n.trophic for n in g.nodes}
+zo_BASAL = sorted(v for v in zo_FG if zo_FG.in_degree(v) == 0)
+zo_FTOP = max(zo_FG, key=lambda v: (zo_TROPH[v], v))
+zo_FTOP_PREY = sorted(u for u in zo_FG.predecessors(zo_FTOP) if u != zo_FTOP)
+zo_UNEATEN = [v for v in zo_FG if not any(w != v for w in zo_FG.successors(v))]
+
+show(zo_TOY)
+
+
+# ---- looks ---------------------------------------------------------------------------------------------
+def zo_mark(name, colour=zo_YELLOW, edges="all"):
+    """Colour a node and its edges ("all", "in" or none)."""
+    n = g.getNodeByName(name)
+    n.color = colour
+    if edges:
+        for e in (n.getInEdges() if edges == "in" else n.getIncidentEdges()):
+            e.color, e.width = zo_AMBER, 2.5
+
+
+def zo_look_toy():
+    g.nodes.color = "160,180,210"
+    zo_mark(zo_HUB)
+    for v in zo_LONE:
+        g.getNodeByName(v).color = zo_CYAN
+
+
+def zo_look_air():
+    zo_mark(zo_A["top"], edges="all")
+
+
+def zo_look_pap():
+    zo_mark(zo_P["cited"], edges="in")
+
+
+def zo_look_kar():
+    for v in zo_KTOP:
+        g.getNodeByName(v).strokecolor = zo_YELLOW
+        g.getNodeByName(v).size = 26
+
+
+def zo_look_food():
+    zo_mark(zo_FTOP, edges="in")
+    for v in zo_BASAL:
+        g.getNodeByName(v).color = zo_CYAN
+
+
+def zo_at(step, choice, look=None, fresh=False):
+    """A step's onEnter: load the step's network (unless it is already showing) and mark its node."""
+    def enter():
+        stopTimers("story")
+        if fresh or current != choice or zo_view["step"] == "your turn":
+            show(choice)
+            picker.value = choice
+        if look:
+            look()
+        zo_view["step"] = step
+    return enter
+
+
+def zo_status():
+    return f"{current} · {zo_view['step']} · {len(g.nodes)} nodes · {len(g.edges)} edges"
+
+
+def zo_list(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+zo_table = "\n".join(
+    ["| | nodes | edges | mean degree |", "|---|---|---|---|"]
+    + [f"| {nm} | {r['n']} | {r['m']} | {r['mean']:.1f} |" for nm, r in
+       (("airports", zo_A), ("papers", zo_P), ("karate club", zo_K), ("food web", zo_F))])
+
+story = Story(
+    Step("small", Markdown(f"""### Nodes and edges
+A network is, in its simplest form, a set of points joined together in pairs by lines. The points are
+called **nodes** and the lines **edges**. This one has {zo_T["n"]} nodes and {zo_T["m"]} edges.
+
+Node {zo_HUB} (yellow) is joined by its {len(zo_HUB_NB)} edges (amber) to {zo_list(zo_HUB_NB)}. Node
+{zo_list(zo_LONE)} (cyan) has no edges at all, which is allowed: a node need not be joined to anything. Hover
+over a node or an edge to see what it is."""), onEnter=zo_at("a small network", zo_TOY, zo_look_toy)),
+    Step("airports", Markdown(f"""### A technological network: airports
+Almost anything made of parts that interact can be drawn this way. Here the nodes are {zo_A["n"]} US
+airports, placed on the map, and the {zo_A["m"]} edges are scheduled routes between them.
+
+The airport with most routes is {zo_A["top"]} in {zo_ATOP_CITY}, with {zo_A["deg"][zo_A["top"]]} (yellow, its
+routes in amber). Only {zo_HUNDRED} airports have a hundred or more; the median airport has {zo_A["median"]},
+and {zo_FEW} of the {zo_A["n"]} have five or fewer. A few hubs and many small airports is a pattern we
+will meet again and again."""), onEnter=zo_at("airports", zo_AIR, zo_look_air)),
+    Step("papers", Markdown(f"""### An information network: papers citing papers
+Here the nodes are {zo_P["n"]} papers on graph drawing and network visualisation, from {zo_YEARS[0]} to
+{zo_YEARS[1]}, and the {zo_P["m"]} edges are citations. A citation goes from one paper to another and not
+back, so the edges have a **direction**, shown by arrows, and the network is **directed**. Colour is the year,
+light for older and dark for newer.
+
+The most cited paper here, by {zo_P["in"][zo_P["cited"]]} of the others, is {zo_PTOP_LABEL}, "{zo_PTOP_TITLE}"
+(yellow). Most papers are cited far less, and {zo_P["never"]} are not cited by any paper in this set. The
+network is also in pieces: {zo_P["pieces"]} of them, the largest with {zo_P["big"]} papers, and
+{zo_P["alone"]} papers that cite, and are cited by, none of the others."""),
+         onEnter=zo_at("papers", zo_PAP, zo_look_pap)),
+    Step("karate", Markdown(f"""### A social network: a karate club
+In social networks the nodes are usually people. These are the {zo_K["n"]} members of a university karate club
+studied by Wayne Zachary in the 1970s, with {zo_K["m"]} edges joining members who met outside the club.
+
+The club later split in two over a dispute, and the colours show which side each member joined,
+{zo_SIDE_N[zo_SIDES[0]]} and {zo_SIDE_N[zo_SIDES[1]]}. The two members with most friends (ringed in yellow)
+{"ended up on opposite sides" if zo_KTOP_SIDES[0] != zo_KTOP_SIDES[1] else "ended up on the same side"}: they
+were the club's instructor and one of its officers, the two whose quarrel split it."""),
+         onEnter=zo_at("karate club", zo_KAR, zo_look_kar)),
+    Step("food", Markdown(f"""### A biological network: a food web
+In a food web the nodes are species, and an edge runs from each species to the ones that eat it. This one is
+not a real lake but a model of one (the niche model), with {zo_F["n"]} species and {zo_F["m"]} edges.
+
+Height is the trophic level, roughly how many steps up the food chain a species is. The {len(zo_BASAL)} species
+at the bottom (cyan) eat none of the others; in a real lake they would be the plants and plankton. {zo_FTOP} sits highest, at
+level {zo_TROPH[zo_FTOP]:.1f}, and eats {len(zo_FTOP_PREY)} other species (amber).
+{"" if zo_UNEATEN else "Even it is eaten by something: in this model every species is food for another."}"""),
+         onEnter=zo_at("food web", zo_FOOD, zo_look_food)),
+    Step("yours", Markdown(f"""### Your turn
+The four networks differ in size, in direction and in what their edges mean, but they are the same kind of
+object, and we can ask the same questions of each: how many edges a node has, how far apart two nodes are,
+whether the network falls into groups.
+
+{zo_table}
+
+Pick a network, then hover over nodes and edges, scroll to zoom and drag the background to pan. The full
+explainer is [What is a network?](?app=explainers/networks/ch01-zoo/manifest.json)."""),
+         picker, Markdown(caption), onEnter=zo_at("your turn", zo_TOY, fresh=True)),
+)
+
+zo_at("a small network", zo_TOY, zo_look_toy)()
+ui.statusbar(Label(zo_status))
+ui.layout(right=story, sizes={"right": 440})

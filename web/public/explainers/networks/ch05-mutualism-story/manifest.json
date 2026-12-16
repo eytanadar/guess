@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Pollinators and nestedness, as a story",
+  "description": "Scroll through a plant-pollinator network: generalists and specialists, nested and random networks, and what happens to the plants as pollinators disappear.",
+  "console": "toggle",
+  "script": [
+    "../ch05-mutualism/main.gy",
+    "story.gy"
+  ]
+}

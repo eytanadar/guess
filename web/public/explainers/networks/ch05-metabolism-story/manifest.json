@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Five ways to draw a metabolic network, as a story",
+  "description": "Scroll through glycolysis drawn five ways: metabolites and reactions, enzymes, the projections most wall charts use, and the false hubs that currency metabolites make.",
+  "console": "toggle",
+  "script": [
+    "../ch05-metabolism/main.gy",
+    "story.gy"
+  ]
+}

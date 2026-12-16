@@ -1,0 +1,257 @@
+# Trees and planar networks, told as a scrolling story. Runs after ../ch06-trees-planar/main.gy (the
+# manifest lists both), reusing its tree, reroot(), add_loop(), planar_graph(), untangle(), mark_crossings()
+# and the map colouring, and replaces its tabs with a Story. Each step's onEnter switches to its own graph
+# and sets it up; the numbers in the text are worked out here, once, when the story loads.
+# Globals start with tp_: loading a network makes each node name a variable, and must not overwrite ours.
+
+import math
+
+# ---- the tree ---------------------------------------------------------------------------------------
+use("tree")
+tp_T = toNetworkX()
+tp_n, tp_m = tp_T.number_of_nodes(), tp_T.number_of_edges()
+tp_ecc = nx.eccentricity(tp_T)
+tp_d0 = tp_ecc["t0"]
+tp_diam = max(tp_ecc.values())
+tp_u = min(v for v in tp_T if tp_ecc[v] == tp_diam)
+tp_v = max(tp_T, key=lambda v: (nx.shortest_path_length(tp_T, tp_u, v), v))
+tp_path = nx.shortest_path(tp_T, tp_u, tp_v)
+tp_mid = sorted(nx.center(tp_T))
+tp_c = tp_mid[0]
+tp_dc = tp_ecc[tp_c]
+tp_mid_words = "one of the two middle nodes" if len(tp_mid) == 2 else "the middle node"
+
+# add_loop() picks its edge with a seeded draw; the same draw here says which edge it will be
+tp_r = random.Random(len(tp_T))
+while true:
+    tp_a, tp_b = tp_r.sample(sorted(tp_T), 2)
+    if not tp_T.has_edge(tp_a, tp_b) and nx.shortest_path_length(tp_T, tp_a, tp_b) >= 3:
+        break
+tp_ab = nx.shortest_path_length(tp_T, tp_a, tp_b)
+
+# ---- the map, as loaded, and its colouring ---------------------------------------------------------
+use("map")
+tp_M = toNetworkX()
+tp_ns, tp_nm = tp_M.number_of_nodes(), tp_M.number_of_edges()
+tp_map_cross = edgeCrossings()
+tp_map_look = ({nd.name: (nd.color, nd.size) for nd in g.nodes}, [(e.color, e.width) for e in g.edges])
+colour_map()
+while colour_one():
+    pass
+stopTimers()
+tp_done = dict(col.done)
+tp_used = len(set(tp_done.values()))
+tp_first = next(iter(tp_done))
+tp_first_k = tp_M.degree(tp_first)
+tp_fourth = sorted(v for v in tp_done if tp_done[v] == 3)
+tp_nv = sorted(tp_M["Nevada"])
+tp_nv_ring = all(d == 2 for _, d in tp_M.subgraph(tp_nv).degree()) and nx.is_connected(tp_M.subgraph(tp_nv))
+
+
+def tp_list(names):
+    names = list(names)
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+
+
+tp_used_words = {3: "three", 4: "four", 5: "five"}.get(tp_used, str(tp_used))
+
+# ---- the planar shapes: a seeded tangle, its flat drawing, K5 as a pentagon, K3,3 in two rows -------
+planar_graph(SHAPES[0])
+tp_pn, tp_pm = len(g.nodes), len(g.edges)
+tp_rr = random.Random(4)
+tp_tangle = {nd: (tp_rr.uniform(0, 500), tp_rr.uniform(0, 400)) for nd in sorted(nd.name for nd in g.nodes)}
+
+def tp_place(pos):
+    for nd in g.nodes:
+        nd.x, nd.y = pos[nd.name]
+    mark_crossings()
+
+
+tp_place(tp_tangle)
+tp_cross0 = edgeCrossings()
+untangle()
+tp_flat = {nd.name: (nd.x, nd.y) for nd in g.nodes}
+tp_cross1 = edgeCrossings()
+
+tp_pent = {f"k{i}": (200 * math.sin(2 * math.pi * i / 5), -200 * math.cos(2 * math.pi * i / 5)) for i in range(5)}
+tp_rows = {nm: (150 * (i % 3), 0 if i < 3 else 250)
+           for i, nm in enumerate(["house1", "house2", "house3", "water", "gas", "power"])}
+planar_graph(SHAPES[1])
+tp_place(tp_pent)
+tp_k5_cross = edgeCrossings()
+planar_graph(SHAPES[2])
+tp_place(tp_rows)
+tp_k33_cross = edgeCrossings()
+
+# ---- moving between steps ------------------------------------------------------------------------------
+tp_cur = {"view": ""}
+
+
+def tp_tree(root="t0", path=False, loop=False):
+    def enter():
+        stopTimers()
+        use("tree")
+        drop_loop()
+        view.root = root
+        treeLayout(g.getNodeByName(root))
+        tree_look()
+        if path:
+            for x, y in zip(tp_path, tp_path[1:]):
+                e = edgeBetween(x, y)
+                e.color, e.width = "0,220,240", 5
+            for x in (tp_u, tp_v):
+                g.getNodeByName(x).color = "0,220,240"
+        if loop:
+            add_loop()
+        tp_cur["view"] = ("the loop" if loop else "one path" if path else f"rooted at {root}")
+        center()
+    return enter
+
+
+def tp_shape(i, pos, label):
+    def enter():
+        stopTimers()
+        planar_graph(SHAPES[i])
+        tp_place(pos)
+        tp_cur["view"] = label
+        center()
+    return enter
+
+
+def tp_untangle():
+    tp_shape(0, tp_tangle, "untangling")()
+    k = {"i": 0}
+
+    def tick():
+        k["i"] += 1
+        f = k["i"] / 12
+        for nd in g.nodes:
+            (x0, y0), (x1, y1) = tp_tangle[nd.name], tp_flat[nd.name]
+            nd.x, nd.y = x0 + f * (x1 - x0), y0 + f * (y1 - y0)
+        mark_crossings()
+        center()
+        if k["i"] >= 12:
+            tp_cur["view"] = "untangled"
+            return False
+        return 12 - k["i"]
+    everyPaced(tick, slow=0.3, fast=0.12, ramp=2, name="story")
+
+
+def tp_map(colour=False):
+    def enter():
+        stopTimers()
+        use("map")
+        cols, ecols = tp_map_look
+        for nd in g.nodes:
+            nd.color, nd.size = cols[nd.name]
+        for e, (c, w) in zip(g.edges, ecols):
+            e.color, e.width = c, w
+        col.done = {}
+        tp_cur["view"] = "colouring" if colour else "the map"
+        center()
+        if colour:
+            colour_map()
+    return enter
+
+
+def tp_yours():
+    stopTimers()
+    planar_graph(SHAPES[0])
+    tp_cur["view"] = "your turn"
+
+
+def tp_status():
+    return f"{graphNames()[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges · {edgeCrossings()} crossings · {tp_cur['view']}"
+
+
+tp_cross_words = "none do" if tp_map_cross == 0 else f"only {tp_map_cross} do"
+
+story = Story(
+    Step("tree", Markdown(f"""### A tree
+A **tree** is a connected network with no loops. This one has {tp_n} nodes and {tp_m} edges, and the count
+is no accident: a tree with n nodes always has exactly n − 1 edges. Take any edge away and it falls into
+two pieces; add any edge and it closes a loop.
+
+It is drawn hanging from node t0, the yellow **root**, with each node one level below the node it hangs
+from. The deepest nodes are {tp_d0} levels down."""), onEnter=tp_tree()),
+    Step("path", Markdown(f"""### Exactly one path
+With no loops there is no way round anything, so between any two nodes there is exactly one path. The
+cyan path joins {tp_u} and {tp_v}, a pair as far apart as any in this tree, {tp_diam} steps away from each other.
+
+Every one of the {tp_diam - 1} nodes between them is a bottleneck: remove it, and the two ends are cut off.
+This is also what makes trees easy to compute on, since a question about paths has only one path to
+look at."""), onEnter=tp_tree(path=True)),
+    Step("root", Markdown(f"""### Any node can be the root
+Nothing in the network says which node is the root. Here the same {tp_m} edges hang from {tp_c} instead,
+{tp_mid_words} of the longest path, and the deepest nodes are only {tp_dc} levels down, against {tp_d0}
+from t0.
+
+In a family tree or a file system the root is fixed by what the tree means. In the network itself it is
+just a choice of where to start drawing."""),
+         onEnter=tp_tree(root=tp_c)),
+    Step("loop", Markdown(f"""### One edge too many
+Now add one more edge, between {tp_a} and {tp_b}, which were {tp_ab} steps apart. That makes {tp_m + 1}
+edges on {tp_n} nodes, one more than a tree can have, and it closes a **loop** (red) of {tp_ab + 1} edges:
+the old path from {tp_a} to {tp_b}, plus the new edge.
+
+Any two nodes on the loop now have two paths between them, one each way round, so the network is no
+longer a tree. A connected network with n − 1 edges is always a tree; with any more it must have a
+loop."""), onEnter=tp_tree(loop=True)),
+    Step("tangled", Markdown(f"""### Crossings
+Here is a different network, {tp_pn} nodes and {tp_pm} edges, with its nodes thrown down at random. The
+drawing has **{tp_cross0}** places where two edges cross, marked in red.
+
+A network that *can* be drawn with no edges crossing is called **planar**. That is a fact about the
+network, not about any one drawing of it, and this tangle is in fact planar."""),
+         onEnter=tp_shape(0, tp_tangle, "tangled")),
+    Step("untangled", Markdown(f"""### Untangled
+The nodes slide to a drawing of the same {tp_pn} nodes and {tp_pm} edges with **{tp_cross1}** crossings.
+Nobody's neighbours have changed, only where they sit.
+
+Finding such a drawing by hand is slow work (try it at the end), but a computer can test whether a network
+is planar, and find a flat drawing if it is, in time proportional to the number of nodes."""),
+         onEnter=tp_untangle),
+    Step("K5", Markdown(f"""### Five nodes, all joined
+Not every network can be untangled. This is **K5**, five nodes each joined to the other four, drawn as a
+pentagon with a star inside it: {tp_k5_cross} crossings.
+
+Moving the nodes about can bring that down to one, but never to none. Whatever you do, some pair of edges
+has to cross, so K5 is not planar."""), onEnter=tp_shape(1, tp_pent, "K5")),
+    Step("K33", Markdown(f"""### Three houses, three utilities
+An old puzzle asks for pipes from each of three houses to the water, gas and power works, with no two
+pipes crossing. That is the network **K3,3**, here with the houses in one row and the utilities in the
+other: {tp_k33_cross} crossings. As with K5, the best any drawing can do is one.
+
+These two are the smallest non-planar networks, and in a sense the only ones. **Kuratowski's theorem**
+says that a network is non-planar exactly when it contains K5 or K3,3, perhaps with some of their edges
+stretched into longer paths by extra nodes along the way."""), onEnter=tp_shape(2, tp_rows, "K3,3")),
+    Step("map", Markdown(f"""### A map is planar
+Maps give planar networks. Here each of the {tp_ns} contiguous states is a node, placed on the map, with an
+edge when two states share a border: {tp_nm} edges. Each edge can run from one state across the shared
+border into the other, so no two of them need cross, and in this drawing {tp_cross_words}."""),
+         onEnter=tp_map()),
+    Step("colour", Markdown(f"""### Four colours
+Colour each state so that no two neighbours match: how few colours will do? The rule here goes one state at
+a time, always taking the state with the most differently coloured neighbours and giving it the first
+colour none of them has. It starts with {tp_first}, which has {tp_first_k} neighbours.
+
+It finishes with {tp_used_words} colours, and the last of them is needed only for {tp_list(tp_fourth)}.
+Some state had to have a fourth: Nevada's neighbours, {tp_list(tp_nv)}, form a ring of five, and a ring of
+odd length takes three colours by itself, so the ring and Nevada between them need four.
+
+The **four colour theorem** (Appel and Haken, 1976) says that four are always enough, for any map and any
+planar network. Its proof leaned on a computer to check close to two thousand cases (to the discomfort of
+some mathematicians)."""), onEnter=tp_map(colour=True)),
+    Step("yours", Markdown("""### Your turn
+Choose a network, drag its nodes to remove crossings, or press *Untangle*. *Shuffle* throws the nodes down
+again. The full explainer, [Trees and planar networks](?app=explainers/networks/ch06-trees-planar/manifest.json),
+also lets you reroot the tree, add a loop to it and colour the map yourself."""),
+         Dropdown(SHAPES, label="Network", onChange=planar_graph),
+         Row(Button("Shuffle", onClick=lambda: (shuffle(), mark_crossings(), center())), Button("Untangle", onClick=untangle),
+             Button("Mark crossings", onClick=mark_crossings)),
+         Markdown(planar_text), onEnter=tp_yours),
+)
+
+tp_tree()()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(tp_status))

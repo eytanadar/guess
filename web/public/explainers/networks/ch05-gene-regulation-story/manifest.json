@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "Switching genes on and off, as a story",
+  "description": "Scroll through four small regulatory circuits run as Boolean networks: a switch that remembers, a loop that ticks like a clock, a feed-forward loop that waits, and the yeast pheromone pathway.",
+  "console": "toggle",
+  "script": [
+    "../ch05-gene-regulation/main.gy",
+    "story.gy"
+  ]
+}

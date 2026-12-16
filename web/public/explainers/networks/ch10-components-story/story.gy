@@ -1,0 +1,181 @@
+# Components and the bow tie, told as a scrolling story. Runs after ../ch10-components/main.gy (the manifest
+# lists both), reusing its networks, show_network(), compare_all(), paint_tie(), follow_path(), start_reach()
+# and the charts, and replaces its tabs with a Story. Each step's onEnter sets the explainer's mode, its graph
+# and its look; the numbers are worked out once, when the story loads.
+# Globals start with cc_: loading a network makes each node name a variable, and must not overwrite ours.
+
+cc_NUM = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten",
+          11: "eleven"}
+
+
+def cc_list(items):
+    items = list(items)
+    return ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+
+
+# ---- many networks: every row of the comparison, worked out now ------------------------------------------
+cc_rows = {nm: describe(nm, read_gdf(p)) for nm, p in NETS}
+cc_BLOGS, cc_CITES, cc_AIR = NETS[0][0], NETS[1][0], "US airports"
+cc_b, cc_c, cc_a = cc_rows[cc_BLOGS], cc_rows[cc_CITES], cc_rows[cc_AIR]
+cc_b_rest = ("Every other component is a single blog" if all(s == 1 for s in cc_b["sizes"][1:]) else
+             "Nearly every other component is a single blog")
+cc_c_next = cc_list(str(s) for s in cc_c["sizes"][1:4])
+cc_one_piece = [nm for nm, r in cc_rows.items() if r["count"] == 1]
+cc_sampled = [nm for nm in cc_one_piece if nm in SAMPLED]
+cc_min_share = min(r["big"] / r["n"] for r in cc_rows.values())
+cc_a_rest = cc_list(str(s) for s in cc_a["sizes"][1:])
+
+# ---- the bow tie ---------------------------------------------------------------------------------------
+cc_n = len(B)
+cc_core = SIZES["core"]
+cc_web_core = BRODER["core"]
+mode = "Bow tie"
+cc_table = tie_text().split("\n\nFrom any")[0]
+mode = "Many networks"
+
+# follow_path() draws its path with a seeded Random; the same draw here says which path it will be
+cc_r = random.Random(3)
+cc_ins = sorted(v for v in B if PART[v] == "in")
+cc_outs = sorted(v for v in B if PART[v] == "out")
+cc_path = []
+for cc_i in range(50):
+    cc_s, cc_t = cc_r.choice(cc_ins), cc_r.choice(cc_outs)
+    try:
+        cc_path = nx.shortest_path(B, cc_s, cc_t)
+        break
+    except nx.NetworkXNoPath:
+        continue
+cc_mid = [v for v in cc_path if PART[v] == "core"]
+cc_back = nx.has_path(B, cc_path[-1], cc_path[0])
+
+cc_lean = {k: sum(1 for v in B if LEAN[v] == k) for k in ("liberal", "conservative")}
+cc_m = B.number_of_edges()
+cc_same = sum(1 for u, v in B.edges() if LEAN[u] == LEAN[v]) / cc_m
+
+# ---- reach: one core blog, one out blog -----------------------------------------------------------------
+cc_hub = max((v for v in B if PART[v] == "core"), key=lambda v: (B.degree(v), v))
+cc_hub_out = len(nx.descendants(B, cc_hub)) + 1
+cc_hub_in = len(nx.ancestors(B, cc_hub)) + 1
+cc_dead = min(cc_outs, key=lambda v: (-len(nx.descendants(B, v)), -B.degree(v), v))
+cc_dead_out = len(nx.descendants(B, cc_dead))
+cc_dead_in = len(nx.ancestors(B, cc_dead))
+cc_sinks = sum(1 for v in cc_outs if B.out_degree(v) == 0)
+
+cc_cur = {"view": ""}
+
+
+def cc_quiet(m):
+    global mode
+    stopTimers()
+    cmp_["timer"] = None
+    mode = m
+
+
+def cc_pieces(choice, label, compare=False):
+    def enter():
+        cc_quiet("Many networks")
+        if compare:
+            cmp_["rows"] = {}
+        show_network(choice)
+        if compare:
+            compare_all()
+        cc_cur["view"] = label
+    return enter
+
+
+def cc_blogs(m, label, then):
+    def enter():
+        cc_quiet(m)
+        use("blogs")
+        constantLabelSize(size=14)
+        tie.update(path=[], i=0, note="", picked=None)
+        reach["src"] = None
+        cc_cur["view"] = label
+        then()
+        center()
+    return enter
+
+
+def cc_yours():
+    cc_blogs("Reach", "your turn", paint_reach_base)()
+
+
+def cc_status():
+    return f"{graphNames()[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges · {cc_cur['view']}"
+
+
+story = Story(
+    Step("blogs", Markdown(f"""### One big piece
+Here are {cc_b['n']} political blogs from the run-up to the 2004 US election, a sample of a larger set, with an
+edge where one links to another. A **component** is a set of nodes that can all reach one another through
+the network, ignoring for now which way the links point.
+
+The largest component (blue) holds {cc_b['big']} of the {cc_b['n']} blogs, {cc_b['big'] / cc_b['n']:.0%}.
+{cc_b_rest}, {cc_b['isolated']} of them in all (orange), that neither links to nor is linked from any other
+blog in the sample."""), onEnter=cc_pieces(cc_BLOGS, "blogs")),
+    Step("citations", Markdown(f"""### And a scattering of small ones
+Citations among {cc_c['n']:,} papers on visualisation show a more usual pattern. The largest component has
+{cc_c['big']} papers, {cc_c['big'] / cc_c['n']:.0%}. Next come pieces of {cc_c_next} papers, then a long run
+of small ones, {cc_c['isolated']} of them single papers that cite nothing in the set and are cited by nothing.
+
+The chart counts the components of each size: many tiny ones, a few middling, and one far bigger than the
+rest."""), Chart(sizes_chart), onEnter=cc_pieces(cc_CITES, "citations")),
+    Step("compare", Markdown(f"""### Nearly always one
+The table, filled in one network at a time, does the same for {cc_NUM.get(len(NETS), len(NETS))} networks. In
+every one the largest component holds at least {cc_min_share:.0%} of the nodes, and
+{cc_NUM.get(len(cc_one_piece), len(cc_one_piece))} of them are a single piece (though {cc_NUM.get(len(cc_sampled), len(cc_sampled))}
+of those were sampled by growing outward from one node, so they are connected by construction). The US
+airports on screen have {cc_a['big']} of {cc_a['n']} in one piece, and the other
+{cc_a['n'] - cc_a['big']} in {cc_NUM.get(cc_a['count'] - 1, cc_a['count'] - 1)} small groups of {cc_a_rest}.
+
+Why so? Two large components would have to sit side by side with not a single edge between any of their
+many pairs of nodes, which is unlikely unless something keeps them apart."""),
+         Markdown(compare_table), onEnter=cc_pieces(cc_AIR, "eleven networks", compare=True)),
+    Step("bowtie", Markdown(f"""### A bow tie
+Now let direction count. Following the links the way they point, a set of blogs that can all reach one
+another is a **strongly connected component**. The largest, the **core** (purple, middle), has {cc_core}
+blogs. Its **in-component** (orange, left) is the {SIZES['in']} blogs that can reach the core but can't be
+reached from it, and its **out-component** (green, right) is the {SIZES['out']} that the core reaches but that
+can't reach back. {SIZES['tendril']} **tendrils** (above) hang off these without passing through the core,
+and the {SIZES['other']} unlinked blogs sit below.
+
+The shape was first described for the Web. In a crawl of 1999 the core held about {cc_web_core:.0f}% of the
+pages; here it holds {cc_core / cc_n:.0%} of the blogs."""), Markdown(cc_table),
+         onEnter=cc_blogs("Bow tie", "the bow tie", lambda: pick_colour("Part of the bow tie"))),
+    Step("path", Markdown(f"""### From in to out
+The yellow path starts at {ADDR[cc_path[0]]}, in the in-component, crosses the core by way of
+{cc_NUM.get(len(cc_mid), len(cc_mid))} blogs, and ends at {ADDR[cc_path[-1]]}, in the out-component:
+{len(cc_path) - 1} links in all.
+
+There is no path back. If there were, every blog on the way would be in one strongly connected component,
+and both ends would belong to the core."""),
+         onEnter=cc_blogs("Bow tie", "a path", lambda: (pick_colour("Part of the bow tie"), follow_path()))),
+    Step("leaning", Markdown(f"""### Two sides
+Coloured by politics instead, there are {cc_lean['liberal']} liberal blogs (blue) and
+{cc_lean['conservative']} conservative ones (red). Of the {cc_m:,} links, {cc_same:.0%} join two blogs on the
+same side. The bow tie says who can reach whom; who links to whom mostly follows the politics."""),
+         onEnter=cc_blogs("Bow tie", "leaning", lambda: pick_colour("Political leaning"))),
+    Step("reach core", Markdown(f"""### What a core blog reaches
+Start from one blog in the core, {ADDR[cc_hub]}, and follow its links outward layer by layer (green), then
+backward (orange). Counting itself, it reaches {cc_hub_out} blogs: the {cc_core} of the core and the
+{SIZES['out']} of the out-component. It is reached by {cc_hub_in}, the core and the {SIZES['in']} of the
+in-component.
+
+The two sets overlap (purple) in exactly the core. That is what a strongly connected component is: the
+blogs that are both in a node's out-component and in its in-component."""), Chart(reach_chart),
+         onEnter=cc_blogs("Reach", "from the core", lambda: start_reach(cc_hub))),
+    Step("reach out", Markdown(f"""### A dead end
+A blog in the out-component is a dead end by comparison. {ADDR[cc_dead]} reaches only {cc_dead_out} other
+blogs, though {cc_dead_in} can reach it, the core and the in-component among them. And it does better than
+most: {cc_sinks} of the {SIZES['out']} blogs in the out-component link to no blog at all."""),
+         Chart(reach_chart), onEnter=cc_blogs("Reach", "from the out-component", lambda: start_reach(cc_dead))),
+    Step("yours", Markdown("""### Your turn
+Click any blog to follow its links outward, then backward, and see its out- and in-components. The full
+explainer, [Components and the bow tie](?app=explainers/networks/ch10-components/manifest.json), also shows
+each of the eleven networks in pieces."""),
+         Markdown(reach_text), Chart(reach_chart), onEnter=cc_yours),
+)
+
+cc_pieces(cc_BLOGS, "blogs")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(cc_status))

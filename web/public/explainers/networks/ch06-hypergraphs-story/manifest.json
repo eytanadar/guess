@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Hypergraphs and projections, as a story",
+  "description": "Scroll through groups of people drawn three ways: as hyperedges, as a bipartite network with its incidence matrix, and projected onto the people, and what the projection loses.",
+  "console": "toggle",
+  "script": ["../ch06-hypergraphs/main.gy", "story.gy"]
+}

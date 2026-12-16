@@ -1,0 +1,192 @@
+# Hypergraphs and projections, told as a scrolling story. Runs after ../ch06-hypergraphs/main.gy (the
+# manifest lists both), reusing its people, groups, draw(), matrix_view() and p_table(), and replaces its
+# panel with a Story. A guided tour: each step draws the groups one way, the people gliding from where they
+# were, and lights up one person, pair or group. Every number quoted is worked out when the story loads.
+# Globals start with hg_: node names (Ann, G1, ...) become variables, and must not overwrite ours.
+
+hg_AMBER, hg_CYAN = "250,190,40", "60,210,230"
+hg_HYPER, hg_BIP, hg_PROJ = VIEWS
+hg_NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine",
+          10: "ten", 11: "eleven", 12: "twelve"}
+
+
+def hg_list(items):
+    items = list(items)
+    return ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+
+
+def hg_pairs(G):
+    """How many groups each pair of people shares (pairs sharing none left out)."""
+    out = {}
+    for members in G.values():
+        for i, p in enumerate(members):
+            for q in members[i + 1:]:
+                key = tuple(sorted((p, q)))
+                out[key] = out.get(key, 0) + 1
+    return out
+
+
+hg_G = dict(GROUPS)
+hg_sizes = [len(m) for m in hg_G.values()]
+hg_in = {p: [gn for gn, m in hg_G.items() if p in m] for p in PEOPLE}
+hg_star = max(PEOPLE, key=lambda p: (len(hg_in[p]), -PEOPLE.index(p)))
+hg_ends = sum(hg_sizes)
+hg_P = hg_pairs(hg_G)
+hg_twice = sorted(k for k, w in hg_P.items() if w > 1)
+hg_biggest = max(hg_G, key=lambda gn: len(hg_G[gn]))
+hg_big_k = len(hg_G[hg_biggest])
+# a group lying wholly inside another leaves no trace of its own in the projection
+hg_inside = [(a, b) for a in hg_G for b in hg_G if a != b and set(hg_G[a]) < set(hg_G[b])]
+hg_small, hg_large = hg_inside[0]
+hg_pair = tuple(sorted(hg_G[hg_small])) if len(hg_G[hg_small]) == 2 else None
+
+hg_G5 = dict(GROUPS, **extra)
+hg_new = list(extra)[0]
+hg_P5 = hg_pairs(hg_G5)
+hg_k5 = len(extra[hg_new])
+hg_old_pairs = sorted(k for k in hg_pairs(extra) if k in hg_P)
+hg_p_table = "\n\n".join(p_table().split("\n\n")[1:])                # the matrix, without the view's note
+
+hg_cur = {"view": "", "pick": ""}
+
+
+# ---- each step's state -----------------------------------------------------------------------------------
+def hg_glide(before):
+    """Put the people back where they were and glide them to where draw() put them."""
+    after_ = {p: (g.getNodeByName(p).x, g.getNodeByName(p).y) for p in PEOPLE}
+    if not before or before == after_:
+        return
+    for p in PEOPLE:
+        g.getNodeByName(p).x, g.getNodeByName(p).y = before[p]
+    hg_step = {"i": 0}
+    frames = 16
+
+    def move():
+        hg_step["i"] += 1
+        t = hg_step["i"] / frames
+        t = t * t * (3 - 2 * t)
+        for p in PEOPLE:
+            (x0, y0), (x1, y1) = before[p], after_[p]
+            v = g.getNodeByName(p)
+            v.x, v.y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        return frames - hg_step["i"]
+    everyPaced(move, steps=frames, slow=0.05, fast=0.04, ramp=1, name="story")
+
+
+def hg_at(view_, label, big=False, then=None):
+    def enter():
+        stopTimers()
+        before = {p: (g.getNodeByName(p).x, g.getNodeByName(p).y) for p in PEOPLE if g.getNodeByName(p)}
+        st.big = big
+        draw(view_)
+        hg_cur["view"], hg_cur["pick"] = label, ""
+        if then:
+            then()
+        hg_glide(before)
+    return enter
+
+
+def hg_light(*names):
+    for nm in names:
+        v = g.getNodeByName(nm)
+        v.color, v.strokecolor = hg_AMBER, "140,90,0"
+    hg_cur["pick"] = hg_list(names)
+
+
+def hg_light_star():
+    hg_light(hg_star)
+
+
+def hg_light_pair():
+    hg_light(*hg_pair)
+    e = edgeBetween(g.getNodeByName(hg_pair[0]), g.getNodeByName(hg_pair[1]))
+    e.color = hg_AMBER
+
+
+def hg_light_new():
+    members = extra[hg_new]
+    for e in g.edges:
+        if e.node1.name in members and e.node2.name in members:
+            e.color = hg_CYAN
+    hg_cur["pick"] = "group " + hg_new
+
+
+def hg_yours():
+    hg_at(hg_HYPER, "your turn")()
+
+
+def hg_status():
+    return f"{hg_cur['view']} · {len(PEOPLE)} people · {len(groups())} groups · {len(g.edges)} edges" + (
+        f" · {hg_cur['pick']}" if hg_cur["pick"] else "")
+
+
+story = Story(
+    Step("groups", Markdown(f"""### Groups, not pairs
+An ordinary edge joins two nodes. But many ties come in groups: a family, the authors of a paper, the
+cast of a film. Here are {hg_NUM[len(PEOPLE)]} people and the {hg_NUM[len(hg_G)]} groups they belong to,
+each group a shaded loop round its members. The groups have {hg_list(str(k) for k in hg_sizes)} members.
+
+An edge that joins any number of nodes is called a **hyperedge**, and a network of them a
+**hypergraph**. That is the most faithful picture of groups, but it is awkward to draw and to compute
+with once the groups overlap much."""), onEnter=hg_at(hg_HYPER, "hyperedges")),
+    Step("one person", Markdown(f"""### Belonging to several
+Groups overlap because people belong to more than one. {hg_star} (amber) is in
+{hg_NUM[len(hg_in[hg_star])]} of them, {hg_list(hg_in[hg_star])}, more than anyone else. In a
+hypergraph the degree of a node is the number of hyperedges it belongs to, so the degree of
+{hg_star} is {len(hg_in[hg_star])}."""), onEnter=hg_at(hg_HYPER, "hyperedges", then=hg_light_star)),
+    Step("bipartite", Markdown(f"""### Two kinds of node
+The same thing can be drawn as an ordinary network with two kinds of node: people (circles, gliding to
+the bottom row) and groups (squares, above), with an edge from each group to each of its members. No edge
+joins two people, or two groups, and a network like that is called **bipartite**.
+
+Nothing is lost. There are {hg_ends} edges, one for each membership, and {hg_star} has
+{len(hg_in[hg_star])}, one for each of its groups. The chart is the **incidence matrix** B, with a row for
+each group and a column for each person, and a 1 wherever a person belongs to a group."""),
+         Chart(matrix_view), onEnter=hg_at(hg_BIP, "bipartite", then=hg_light_star)),
+    Step("projection", Markdown(f"""### Projecting onto the people
+Often one wants a network of the people alone. The usual way is to join two people if they share a
+group, which is called a **projection** of the bipartite network. Each group becomes a set of people all
+joined to one another: the biggest, {hg_biggest}, with {hg_big_k} members, makes
+{hg_big_k * (hg_big_k - 1) // 2} edges by itself.
+
+There are {len(hg_P)} edges in all, each labelled with how many groups the pair shares.
+{hg_NUM[len(hg_twice)].capitalize()} pairs share two groups:
+{hg_list(f"{p}–{q}" for p, q in hg_twice)}."""), onEnter=hg_at(hg_PROJ, "projection")),
+    Step("what is lost", Markdown(f"""### What the projection loses
+The projection is simpler, but it throws information away. Group {hg_small}, {hg_list(hg_G[hg_small])},
+lies wholly inside group {hg_large}, so in the projection it leaves no trace except that the edge
+{hg_pair[0]}–{hg_pair[1]} (amber) is labelled 2 instead of 1.
+
+Nor can the projection tell a group from a set of pairs. Group {hg_large}'s {len(hg_G[hg_large])}
+members are all joined to one another, which is just what one would see if they had met as
+{hg_NUM[len(hg_G[hg_large]) * (len(hg_G[hg_large]) - 1) // 2]} separate pairs and never all
+together."""), onEnter=hg_at(hg_PROJ, "projection", then=hg_light_pair)),
+    Step("P = BᵀB", Markdown(f"""### The projection as a matrix
+Multiplying the incidence matrix by its own transpose gives the projection in one go. The element of
+P = BᵀB in row i and column j counts the groups to which both i and j belong, which is the label on the
+edge between them, and 0 if there is no edge.
+
+The diagonal is different: it counts the groups each person is in, {len(hg_in[hg_star])} for
+{hg_star}. One usually sets it aside, since a person sharing a group with themselves is not an edge.
+
+{hg_p_table}"""), onEnter=hg_at(hg_PROJ, "projection", then=hg_light_star)),
+    Step("a fifth group", Markdown(f"""### One big group
+Add a fifth group, {hg_new}, of {hg_NUM[hg_k5]} people. In the projection it makes all
+{hg_k5 * (hg_k5 - 1) // 2} of its pairs (cyan), but {hg_NUM[len(hg_old_pairs)]} of them were joined
+already and only get a heavier label, so the edges go from {len(hg_P)} to {len(hg_P5)}.
+
+One large group can thus fill a projection with edges. A film with a cast of a hundred adds nearly five
+thousand edges to a network of actors, all of them closing triangles, which is one reason projected networks are
+full of triangles."""),
+         onEnter=hg_at(hg_PROJ, "projection", big=True, then=hg_light_new)),
+    Step("yours", Markdown("""### Your turn
+Draw the groups any of the three ways, and add the fifth group to see what changes. The full explainer is
+[Hypergraphs and projections](?app=explainers/networks/ch06-hypergraphs/manifest.json)."""),
+         Dropdown(VIEWS, label="Draw as", onChange=draw),
+         Checkbox("add a fifth group of five people", onChange=toggle_big),
+         Chart(matrix_view), Markdown(p_table), onEnter=hg_yours),
+)
+
+hg_at(hg_HYPER, "hyperedges")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(hg_status))

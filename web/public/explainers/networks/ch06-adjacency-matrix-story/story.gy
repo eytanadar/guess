@@ -1,0 +1,187 @@
+# The adjacency matrix, told as a scrolling story. Runs after ../ch06-adjacency-matrix/main.gy (the manifest
+# lists both), reusing its network, build(), dress(), weights() and matrix(), and replaces its panel with a
+# Story. Each step rebuilds the six-node network and makes its one change. Node names (n1 ... n6) become
+# variables, so story names avoid them.
+
+AMBER = "250,200,60"
+cur = {"step": ""}
+PAIR = ("n1", "n2")                         # the edge that gets doubled
+LOOP = "n6"                                 # the node that gets a self-edge
+
+
+def node(nm):
+    return g.getNodeByName(nm)
+
+
+def cells():
+    """A as a dict {(i, j): value}, worked out from the edges as the book defines it."""
+    names = sorted(n.name for n in g.nodes)
+    A = {(i, j): 0 for i in names for j in names}
+    for e in g.edges:
+        i, j, w = e.node1.name, e.node2.name, (e.weight if state.weighted else 1)
+        if i == j:
+            A[(i, i)] += 2 * w
+        else:
+            A[(i, j)] += w
+            A[(j, i)] += w
+    return A
+
+
+def row(A, i):
+    return sum(v for (r, _c), v in A.items() if r == i)
+
+
+def setup(what):
+    """The network for a step: the explainer's six nodes and seven edges, plus the step's one change."""
+    state.first, state.weighted = None, False
+    build()
+    if what == "double":
+        addEdge(node(PAIR[0]), node(PAIR[1]))
+    elif what == "loop":
+        addEdge(node(LOOP), node(LOOP))
+    elif what == "weights":
+        weights(True)
+    dress()
+
+
+# ---- each step's numbers -------------------------------------------------------------------------------
+setup("plain")
+N, M = len(g.nodes), len(g.edges)
+A0 = cells()
+ONES = sum(1 for v in A0.values() if v)
+FOCUS = max(sorted(n.name for n in g.nodes), key=lambda i: row(A0, i))          # the busiest node
+FOCUS_ROW = [A0[(FOCUS, j)] for j in sorted(n.name for n in g.nodes)]
+FOCUS_NB = sorted(m.name for m in node(FOCUS).neighbors())
+SYMMETRIC = all(A0[(i, j)] == A0[(j, i)] for i, j in A0)
+TOTAL0 = sum(A0.values())
+setup("double")
+A2 = cells()
+M2, TOTAL2 = len(g.edges), sum(A2.values())
+setup("loop")
+AL = cells()
+LOOP_ROW = row(AL, LOOP)
+LOOP_BEFORE = row(A0, LOOP)
+setup("weights")
+AW = cells()
+FOCUS_W = sorted((round(e.weight, 1), (e.node2 if e.node1.name == FOCUS else e.node1).name)
+                 for e in g.edges if FOCUS in (e.node1.name, e.node2.name))
+STRENGTH = row(AW, FOCUS)
+TOTALW = sum(AW.values())
+WSUM = sum(e.weight for e in g.edges)
+setup("plain")
+
+
+def light(edges):
+    for e in edges:
+        e.color, e.width = AMBER, 5
+
+
+def at(what, change="plain"):
+    def enter():
+        stopTimers("story")
+        setup(change)
+        cur["step"] = what
+        if what in ("row", "weights"):
+            state.first = node(FOCUS)
+            dress()
+            light(e for e in g.edges if FOCUS in (e.node1.name, e.node2.name))
+        elif what == "symmetric":
+            light(edgeBetween(node(PAIR[0]), node(PAIR[1])))
+        elif what == "multiedge":
+            light(edgeBetween(node(PAIR[0]), node(PAIR[1])))
+        elif what == "self-edge":
+            state.first = node(LOOP)
+            dress()
+            light(e for e in g.edges if e.node1 is e.node2)
+    return enter
+
+
+def yours():
+    at("your turn")()
+
+
+def status_line():
+    A = cells()
+    what = f" · {cur['step']}" if cur["step"] else ""
+    return f"{len(g.nodes)} nodes · {len(g.edges)} edges · the cells of A add up to {sum(A.values()):g}{what}"
+
+
+def listing(xs):
+    xs = [str(x) for x in xs]
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"][k] if k <= 8 else str(k)
+
+
+def sub(digits):
+    return digits.translate(str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉"))
+
+
+_i, _j = PAIR[0][1:], PAIR[1][1:]
+_f = FOCUS[1:]
+_row = " ".join(str(v) for v in FOCUS_ROW)
+
+story = Story(
+    Step("matrix", Markdown(f"""### A network as a table
+A network can be written down as a table of numbers. Number the nodes 1 to {N} (n1 to n{N} on the left), and make a square
+table with a row and a column for each. In row *i*, column *j*, put a 1 if nodes *i* and *j* are joined
+by an edge and a 0 if they are not. This table is the *adjacency matrix* **A** of the network.
+
+The network on the left has {N} nodes and {M} edges, so its matrix has {N * N} cells, of which
+{ONES} hold a 1 and the other {N * N - ONES} are zero. Most networks have far more zeros than this,
+since most pairs of nodes aren't joined."""), Chart(matrix), onEnter=at("matrix")),
+    Step("row", Markdown(f"""### A row is a node
+Each row lists one node's neighbours. Row {_f} reads {_row}: there are 1s in the columns of
+nodes {listing(v[1:] for v in FOCUS_NB)}, the nodes that {_f} (yellow) is joined to.
+
+So adding up a row gives the number of edges attached to the node, its *degree*. Node {_f} has
+degree {row(A0, FOCUS)}, the most in this network."""), Chart(matrix), onEnter=at("row")),
+    Step("symmetric", Markdown(f"""### Every edge twice
+The edge between nodes {_i} and {_j} (amber) puts a 1 in row {_i}, column {_j}, and another in row {_j},
+column {_i}. In an undirected network an edge joins its two ends both ways, so Aᵢⱼ =
+Aⱼᵢ for every pair: the matrix is {"*symmetric*" if SYMMETRIC else "not symmetric"}, the same
+when flipped about its diagonal.
+
+It also means each edge is counted twice when we add up the whole matrix. The cells here add up to
+{TOTAL0:g}, which is 2 × {M}: twice the number of edges. Equivalently, the degrees of all the nodes add
+up to twice the number of edges."""), Chart(matrix), onEnter=at("symmetric")),
+    Step("multiedge", Markdown(f"""### A multiedge
+Some networks have more than one edge between the same pair of nodes, a *multiedge*. Two roads between
+the same towns, or two papers written by the same pair of coauthors, would do it. Add a second edge
+between nodes {_i} and {_j} (amber), and A{sub(_i + _j)} becomes {A2[PAIR]}: each cell now counts the
+edges between its pair, not just whether there are any.
+
+Nothing else changes. There are {M2} edges, and the cells add up to {TOTAL2:g}, still twice the number
+of edges."""), Chart(matrix), onEnter=at("multiedge", "double")),
+    Step("self-edge", Markdown(f"""### A self-edge
+An edge can also join a node to itself, a *self-edge*. Give node {LOOP[1:]} one (amber). Its diagonal
+cell A{sub(LOOP[1:] * 2)} becomes {AL[(LOOP, LOOP)]}, not 1, because both ends of the edge
+are at node {LOOP[1:]}.
+
+With that convention the rules of before still hold. Row {LOOP[1:]} adds up to {LOOP_ROW}, which was
+{LOOP_BEFORE}, so the self-edge adds {LOOP_ROW - LOOP_BEFORE} to the degree, one for each end, and the
+whole matrix still adds up to twice the number of edges."""), Chart(matrix), onEnter=at("self-edge", "loop")),
+    Step("weights", Markdown(f"""### Weights
+In many networks the edges differ in strength: the amount of traffic on a road, or how often two
+people talk. Then Aᵢⱼ can hold the weight of the edge instead of a 1. Here each edge has a
+weight between 0.5 and 3 (thicker lines are heavier).
+
+Row {_f} now adds up to {STRENGTH:g}, the total weight of node {_f}'s edges
+({" + ".join(f"{w:g}" for w, _nm in FOCUS_W)}). This sum is sometimes called the node's *strength*, and
+it plays the part that degree plays in an unweighted network."""), Chart(matrix),
+         onEnter=at("weights", "weights")),
+    Step("yours", Markdown("""### Your turn
+Click two nodes to add an edge between them, or to take it away. Click one node to pick it, then double
+one of its edges or give it a self-edge, and watch the matrix and the sums change. The full explainer,
+[The adjacency matrix](?app=explainers/networks/ch06-adjacency-matrix/manifest.json), has the same
+controls."""),
+         Row(Button("Double an edge", onClick=double_edge), Button("Add a self-edge", onClick=self_edge)),
+         Checkbox("weighted edges", onChange=weights),
+         Chart(matrix), Markdown(facts), onEnter=yours),
+)
+
+at("matrix")()
+ui.statusbar(Label(status_line))
+ui.layout(right=story, sizes={"right": 440})

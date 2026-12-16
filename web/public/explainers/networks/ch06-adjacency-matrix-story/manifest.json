@@ -1,0 +1,10 @@
+{
+  "guess-app": 1,
+  "name": "The adjacency matrix, as a story",
+  "description": "Scroll through a small network and its adjacency matrix: rows that add up to degrees, symmetry, multiedges, self-edges and weights.",
+  "console": "toggle",
+  "script": [
+    "../ch06-adjacency-matrix/main.gy",
+    "story.gy"
+  ]
+}

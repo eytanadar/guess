@@ -1,0 +1,140 @@
+# Directed and acyclic networks, told as a scrolling story. Runs after ../ch06-acyclic/main.gy (the manifest
+# lists both), reusing its network, build(), step() and status(), and replaces its panel with a Story. The
+# peeling is run once here when the story loads, with and without the extra edge, so every number quoted is
+# the one its step shows.
+
+cur = {"view": ""}
+
+
+def peel(loop):
+    """Build the network (with or without the edge that closes a loop) and peel it to the end."""
+    st.loop = loop
+    build()
+    counts = []
+    while not st.stuck and remaining():
+        counts.append(len(sinks()))
+        step()
+    return counts
+
+
+SINKS = peel(False)
+ORDER = sorted(st.number, key=lambda v: st.number[v])
+BELOW = sum(1 for a, b in EDGES if st.number[a] > st.number[b])
+peel(True)
+LOOP_DONE = len(st.number)
+LOOP_LEFT = len(remaining())
+_cycles = findCycles(N)
+CYC = sorted(x.name for x in _cycles[0] if hasattr(x, "name"))
+N_CYCLES = len(_cycles)
+
+
+def on(view):
+    stopTimers("story")
+    if st.timer is not None and st.timer.running:
+        st.timer.stop()
+    cur["view"] = view
+
+
+def at(k, loop=False):
+    """Peel until k nodes are numbered (or the peeling sticks), from where the network is if it can."""
+    def enter():
+        on(f"{k} to number" if not loop else "with the extra edge")
+        if st.loop != loop or st.stuck or len(st.number) > k:
+            st.loop = loop
+            build()
+            center()
+
+        def tick():
+            if len(st.number) >= k or st.stuck or not remaining():
+                center()
+                return False
+            step()
+            return max(1, k - len(st.number))
+        everyPaced(tick, slow=0.8, fast=0.3, ramp=2, name="story")
+    return enter
+
+
+def yours():
+    on("your turn")
+    st.loop = False
+    build()
+    center()
+
+
+def words(k):
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+            "twelve"][k] if k <= 12 else str(k)
+
+
+if SINKS[0] == 1:
+    _start = f"Only one node, {ORDER[0]} (yellow), has no outgoing edges; every other has at least one."
+else:
+    _start = f"{words(SINKS[0]).capitalize()} nodes (yellow) have no outgoing edges."
+_most = max(SINKS)
+if _most == 1:
+    _choice = "At every stage just one node was yellow, so the order was forced."
+else:
+    _choice = (f"Over the whole run up to {words(_most)} nodes are yellow at once. Any of them may go next "
+               "(here the first by name), so the order is not unique.")
+_feed = LOOP_LEFT - len(CYC)
+
+story = Story(
+    Step("arrows", Markdown(f"""### Arrows one way
+In a directed network each edge has a direction, from one node to another. A **cycle** is a route along the
+arrows that comes back to where it started. A network with no cycles at all is **acyclic**. A citation
+network is roughly one: papers cite older papers, so a loop of citations would need a paper to cite one
+written after it.
+
+The network on the left has {N} nodes and {len(EDGES)} edges. Is it acyclic? Looking for a loop by eye is
+hopeless even at this size. {_start}"""), onEnter=at(0)),
+    Step("peel", Markdown(f"""### Peeling off nodes
+There is a simple test. An acyclic network must have a node with no outgoing edges, since a walk along
+the arrows can't go on for ever without
+returning to a node it has already visited, and that would be a cycle. So find such a node, give it the next
+number and set it aside. Then repeat on what is left.
+
+On the left {ORDER[0]} goes first, then {ORDER[1]}, then {ORDER[2]}. Removing a node takes its incoming
+edges with it, and that can leave other nodes with no outgoing edges: they turn yellow. {_choice}"""),
+         onEnter=at(3)),
+    Step("acyclic", Markdown(f"""### Every node removed
+Carry on, and all {N} nodes are numbered and set aside: the network is acyclic. Had there been a cycle, its
+nodes could never have been removed, because each of them always has an outgoing edge to the next.
+
+The numbered nodes stack up from the bottom in removal order, and in that drawing every arrow points
+down, from a later number to an earlier one."""), onEnter=at(N)),
+    Step("triangular", Markdown(f"""### A triangular matrix
+Number the rows and columns of the adjacency matrix in the same order. Every edge runs from a node to one
+numbered before it, so all {BELOW} ones lie below the diagonal, and the diagonal
+itself is empty: the matrix is **strictly triangular**. Conversely, any network whose matrix can be put
+in this form is acyclic.
+
+(Here a row is the node an edge comes from. The book writes Aᵢⱼ for an edge from j to i, which puts the
+ones above the diagonal instead.)"""),
+         Chart(lambda: showMatrix(order=number, numbers=true, title="A, rows and columns in removal order")),
+         onEnter=at(N)),
+    Step("a loop", Markdown(f"""### One more edge
+Now add a single edge, from {BAD[0]} to {BAD[1]}, and start again. After {words(LOOP_DONE)}
+removal{"s" if LOOP_DONE != 1 else ""} the peeling is stuck with {LOOP_LEFT} nodes left, every one of them
+with an outgoing edge.
+
+Only {words(len(CYC))} of them, {" and ".join(CYC)}, lie on the cycle (red). The other {words(_feed)} are
+stuck because each still has an arrow to another node left, and following those arrows leads, sooner or
+later, into the cycle. One extra edge is enough to stop the
+whole test, and the test says only that a cycle exists, not how much of the network it involves."""),
+         onEnter=at(N, loop=True)),
+    Step("yours", Markdown("""### Your turn
+Step through the peeling yourself or let it run, then tick the box to add the edge that closes a loop. The
+full explainer, [Directed and acyclic networks](?app=explainers/networks/ch06-acyclic/manifest.json), has
+the same controls."""),
+         Row(Button("Step", onClick=step), Button("Run", onClick=run_all),
+             Button("Start again", onClick=lambda: (build(), center()))),
+         Checkbox("add one edge that closes a loop", onChange=loop_on),
+         Markdown(status),
+         Chart(lambda: showMatrix(order=number, numbers=true, title="A, rows and columns in removal order")),
+         onEnter=yours),
+)
+
+at(0)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} directed edges · {len(st.number)} numbered"
+                   + (" · stuck" if st.stuck else "") + f" · {cur['view']}"))

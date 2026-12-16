@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Who eats whom, as a story",
+  "description": "Scroll through a food web: trophic levels, the species that depend on a plant and those a predator depends on, why webs are nearly free of loops, and lumping species into trophic species.",
+  "console": "toggle",
+  "script": ["../ch05-food-webs/main.gy", "story.gy"]
+}

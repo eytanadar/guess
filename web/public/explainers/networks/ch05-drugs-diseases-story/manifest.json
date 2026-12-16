@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Drug, target and protein networks, as a story",
+  "description": "Scroll through drugs and the proteins they act on, the networks projected from them, and a protein drawn as a network of contacts.",
+  "console": "toggle",
+  "script": ["../ch05-drugs-diseases/main.gy", "story.gy"]
+}

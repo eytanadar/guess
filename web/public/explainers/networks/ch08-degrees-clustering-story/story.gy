@@ -1,0 +1,155 @@
+# Computing degrees and clustering, told as a scrolling story. Runs after ../ch08-degrees-clustering/main.gy
+# (the manifest lists both), reusing its two networks, load(), pick(), play_one(), play_every(), the cost
+# table, simulate() and the charts, and replaces its tabs with a Story. Each step's onEnter loads its network
+# if needed and starts its own animation; the numbers are worked out once, when the story loads (the networks
+# and the simulation are seeded).
+# Globals start with ds_: node names become variables, and must not overwrite ours.
+
+import math
+
+ds_NAMES = list(NETS)
+ds_NUM = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+def ds_list(items):
+    items = list(items)
+    return ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+
+
+def ds_stats(G):
+    ks = sorted((d for _, d in G.degree()), reverse=True)
+    n = len(ks)
+    checks = sum(k * (k - 1) // 2 for k in ks)
+    tri = sum(nx.triangles(G).values()) // 3
+    return {"n": n, "m": G.number_of_edges(), "ks": ks, "checks": checks, "tri": tri, "C": 3 * tri / checks,
+            "k1": sum(ks) / n, "k2": sum(k * k for k in ks) / n}
+
+
+ds_h = ds_stats(make_hubs())
+ds_e = ds_stats(make_even())
+
+# the hub: the node play_one() starts with
+ds_hub = max(net.G, key=k_of)
+ds_hk = k_of(ds_hub)
+ds_hp = ds_hk * (ds_hk - 1) // 2
+ds_ht = nx.triangles(net.G, ds_hub)
+ds_hc = ds_ht / ds_hp
+
+# every node: how much of the work the biggest hubs take
+ds_top = ds_h["ks"][:4]
+ds_top_checks = sum(k * (k - 1) // 2 for k in ds_top)
+ds_top_share = ds_top_checks / ds_h["checks"]
+ds_top_words = ("almost two thirds" if 0.6 <= ds_top_share < 2 / 3 else
+                "about two thirds" if 2 / 3 <= ds_top_share < 0.7 else f"{ds_top_share:.0%}")
+ds_twos = sum(1 for k in ds_h["ks"] if k == 2)
+ds_ratio = ds_e["checks"] / ds_h["checks"]
+ds_sq = ds_hk * ds_hk // 4                                   # how many degree-2 nodes match the hub's k²
+
+# the bigger networks: the explainer's own simulation, run once here (it is seeded)
+sim.rows = []
+while sim_step():
+    pass
+ds_rows = list(sim.rows)
+sim.rows = []
+(ds_n0, ds_e0, ds_b0, ds_x0), (ds_n1, ds_e1, ds_b1, ds_x1) = ds_rows[0], ds_rows[-1]
+ds_f = ds_n1 // ds_n0
+ds_slope_b = math.log(ds_b1 / ds_b0) / math.log(ds_f)
+ds_slope_x = math.log(ds_x1 / ds_x0) / math.log(ds_f)
+ds_table = cost_table().split("\n\n", 1)[1]          # the table, without its opening sentence
+
+ds_cur = {"view": ""}
+
+
+def ds_use(i, label):
+    """Network i, with nothing checked yet."""
+    stopTimers()
+    if net.name != ds_NAMES[i] or len(g.nodes) != N_NODES:
+        load(ds_NAMES[i])
+    else:
+        one.node, one.pairs, one.i, one.closed, one.opened = None, [], 0, [], []
+        allpass.done, allpass.checks, allpass.scans, allpass.tri = [], 0, 0, 0
+        base()
+    sim.rows = []
+    view.mode = "One node"
+    ds_cur["view"] = label
+    center()
+
+
+def ds_at(i, label, then=None):
+    def enter():
+        ds_use(i, label)
+        if then:
+            then()
+    return enter
+
+
+def ds_hub_pairs():
+    pick(g.getNodeByName(ds_hub))
+    play_one()
+
+
+def ds_status():
+    return f"{net.name.split(':')[0]}: {len(g.nodes)} nodes · {len(g.edges)} edges · {ds_cur['view']}"
+
+
+story = Story(
+    Step("degrees", Markdown(f"""### Degrees for free
+Here is a network of {ds_h['n']} nodes and {ds_h['m']} edges, grown by preferential attachment, so that a
+few nodes have become hubs. Each node is labelled with its degree.
+
+Stored as an **adjacency list**, a network keeps for each node the list of its neighbours. A node's degree is
+then just the length of its list, which the computer has to hand: reading it takes a single step, O(1), and
+all {ds_h['n']} degrees take O(n)."""), onEnter=ds_at(0, "degrees")),
+    Step("hub", Markdown(f"""### Clustering takes work
+A node's local clustering is the share of pairs of its neighbours that are joined to each other, and to
+find it there is nothing for it but to check the pairs. The biggest hub, {ds_hub} (yellow), has {ds_hk}
+neighbours (orange), so k(k − 1)/2 = {ds_hp} pairs. Joined pairs turn green; the rest are red dashes.
+
+Only {ds_ht} of the {ds_hp} pairs are joined, so {ds_hub}'s local clustering is {ds_ht} / {ds_hp} =
+**{ds_hc:.3f}**. A node with two neighbours, by contrast, needs a single check."""),
+         Chart(one_chart), onEnter=ds_at(0, "one node", ds_hub_pairs)),
+    Step("every", Markdown(f"""### Every node
+Doing the same for every node takes Σ k(k − 1)/2 checks, one for each connected triple: **{ds_h['checks']}**
+here. Most of them belong to a few nodes. The {ds_NUM.get(len(ds_top), len(ds_top))} biggest hubs, with
+{ds_list(str(k) for k in ds_top)} neighbours, take {ds_top_checks} checks, {ds_top_words} of the total, while
+the {ds_twos} nodes with two neighbours need one check each.
+
+Each triangle turns up three times, once from each corner. That gives {ds_h['tri']} triangles and a
+clustering coefficient C = 3 × {ds_h['tri']} / {ds_h['checks']} = **{ds_h['C']:.3f}**."""),
+         Chart(every_chart), onEnter=ds_at(0, "every node", play_every)),
+    Step("even", Markdown(f"""### An even network
+Now a network of the same size in which every node has exactly 4 neighbours: {ds_e['n']} nodes and
+{ds_e['m']} edges, a few more than before. Every node needs 4 × 3 / 2 = 6 checks, **{ds_e['checks']}** in all.
+
+That is only {ds_ratio:.0%} of the {ds_h['checks']} checks the network with hubs needed, though this one has
+more edges. So the number of edges is not what sets the cost."""),
+         Chart(every_chart), onEnter=ds_at(1, "every node", play_every)),
+    Step("why", Markdown(f"""### Why hubs cost more
+Adding up k(k − 1)/2 over the nodes gives n(⟨k²⟩ − ⟨k⟩)/2, so the cost depends on the **mean square
+degree** ⟨k²⟩. The mean degrees of the two networks are close, {ds_h['k1']:.2f} and {ds_e['k1']:.2f}, but
+the mean squares are {ds_h['k2']:.1f} and {ds_e['k2']:.1f}.
+
+Squaring weighs the hubs heavily: {ds_hub} alone adds {ds_hk}² = {ds_hk * ds_hk} to the sum of the k², more
+than {ds_sq} nodes with two neighbours together."""), Markdown(ds_table), onEnter=ds_at(0, "the cost")),
+    Step("bigger", Markdown(f"""### Bigger networks
+The chart counts the checks for bigger networks of three kinds, from n = {ds_n0} to
+{ds_n1:,}, a factor of {ds_f}. With every degree 4, the checks grow exactly in step: {ds_e1 // ds_e0} times as many. Preferential
+attachment needs {ds_b1 / ds_b0:.0f} times as many, faster than n, because its ⟨k²⟩ creeps up with
+n (in theory like log n).
+
+A network whose degrees follow a power law with exponent 2.2 needs {ds_x1 / ds_x0:,.0f} times as many: its
+biggest hubs keep growing with n, and the work grows roughly like n to the power {ds_slope_x:.1f}. On these log–log axes
+that exponent is the slope of the line."""), Chart(sim_chart), onEnter=ds_at(0, "bigger networks", simulate)),
+    Step("yours", Markdown("""### Your turn
+Choose a network and click a node to check its pairs, one at a time or all at once. The full explainer,
+[Computing degrees and clustering](?app=explainers/networks/ch08-degrees-clustering/manifest.json), also
+runs every node and the simulation with their own buttons."""),
+         Dropdown(ds_NAMES, label="Network", onChange=load),
+         Row(Button("Check its pairs", onClick=lambda *a: play_one()),
+             Button("All pairs at once", onClick=lambda *a: all_one())),
+         Markdown(one_text), Chart(one_chart), onEnter=ds_at(0, "your turn")),
+)
+
+ds_use(0, "degrees")
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(ds_status))

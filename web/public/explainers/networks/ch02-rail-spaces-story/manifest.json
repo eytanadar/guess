@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Which network is the rail network?, as a story",
+  "description": "Scroll through one invented railway as three networks: stops in sequence, stations joined by a single train, and stations and lines as a bipartite network, and see which one counts a traveller's changes.",
+  "console": "toggle",
+  "script": ["../ch02-rail-spaces/main.gy", "story.gy"]
+}

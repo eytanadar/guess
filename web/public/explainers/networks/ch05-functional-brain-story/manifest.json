@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Brain networks from correlations, as a story",
+  "description": "Scroll through brain regions joined when their activity rises and falls together, and watch the threshold change the network.",
+  "console": "toggle",
+  "script": ["../ch05-functional-brain/main.gy", "story.gy"]
+}
