@@ -375,3 +375,19 @@ test("figure() sizes the whole graph for print; Print… and File → Export fig
   await expect(page.locator(".cell").last()).toContainText('figure("figure.png", width=3, legends="bottom")');
   expect(errors).toEqual([]);
 });
+
+test("a figure's labels take the ink for its background, and the display keeps its own", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "g.nodes.labelvisible = true\nsetDisplayBackground(white)");
+  const fills = (bg?: number) => page.evaluate((bg) => {
+    const svg = (window as any).__guess.renderer.exportSVG(bg) as string;
+    return [...new Set([...svg.matchAll(/<text[^>]*fill="([^"]+)"/g)].map((m) => m[1]))];
+  }, bg);
+  const onWhite = await fills();
+  const onBlack = await fills(0x000000);
+  expect(onWhite).toContain("#222222");
+  expect(onBlack).toContain("#e6e5e1");
+  expect(onBlack).not.toContain("#222222");
+  expect(await fills()).toEqual(onWhite);            // the display's own export is unchanged afterwards
+  expect(errors).toEqual([]);
+});

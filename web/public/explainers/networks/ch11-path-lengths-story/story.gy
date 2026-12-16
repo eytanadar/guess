@@ -117,7 +117,7 @@ def missing(view):
 def status():
     out = f"{len(g.nodes)} nodes · {len(g.edges)} edges"
     if mode == "Rings" and ring["centre"] is not None:
-        return out + f" · from {ring['center']}: rings out to s = {ring['layer']}"
+        return out + f" · from {ring['centre']}: rings out to s = {ring['layer']}"
     if mode == "What's missing":
         return out + f" · {cmp_state['choice']}: {cmp_state['view'].lower()}"
     return out

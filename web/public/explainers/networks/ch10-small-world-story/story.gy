@@ -131,7 +131,7 @@ def glide(moves):
 
 def ring_at(centre, d):
     show_rings(g.getNodeByName(centre), d)
-    cur["view"] = f"distances from {lab(center)}, out to {d}"
+    cur["view"] = f"distances from {lab(centre)}, out to {d}"
 
 
 def rings_from(centre):
@@ -176,7 +176,7 @@ def yours():
 
 def status():
     name = "a random network" if net["choice"] == "random" else net["choice"].split(" (")[0]
-    view = f"distances from {lab(rings['center'])}" if mode == "Rings" and rings["centre"] else cur["view"]
+    view = f"distances from {lab(rings['centre'])}" if mode == "Rings" and rings["centre"] else cur["view"]
     return f"{name} · {net['n']} nodes in the largest component · {view}"
 
 
@@ -260,7 +260,7 @@ reaches airports like it the rings grow very fast."""), Chart(rings_chart),
 Why are distances so short? In a random network each ring is bigger than the last by a factor of
 roughly the mean degree c, until the network runs out, so reaching everyone takes about ln n / ln c
 steps. On the left is a random network of {R["n"]} nodes with c = {R["c"]:.1f}, colored by distance from
-node {R["center"]}. Its first rings hold {Rr[1]}, {Rr[2]} and {Rr[3]} nodes, each about c times the
+node {R["centre"]}. Its first rings hold {Rr[1]}, {Rr[2]} and {Rr[3]} nodes, each about c times the
 last. The next holds {Rr[4]}, and after that the network runs out. Its mean distance is {R["ell"]:.2f},
 against ln n / ln c = {math.log(R["n"]) / math.log(R["c"]):.2f}.
 

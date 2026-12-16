@@ -692,9 +692,28 @@ export class Console {
     return true;
   }
 
+  /** Move the working cell's caret to a screen point (a drop); false if it isn't over the code.
+   *  The next insertAtCursor then keeps a space from the words either side. */
+  caretAt(x: number, y: number): boolean {
+    // the nearest place in the code: a point on the hint line or just above the box goes to the closest line
+    const r = this.view.contentDOM.getBoundingClientRect();
+    const pos = this.view.posAtCoords({ x: Math.min(Math.max(x, r.left + 1), r.right - 1), y: Math.min(Math.max(y, r.top + 1), r.bottom - 1) }, false);
+    if (pos === null) return false;
+    this.view.dispatch({ selection: { anchor: pos } });
+    this.padNext = true;
+    return true;
+  }
+  private padNext = false;
+
   /** Put text at the caret of the working cell (replacing any selection). */
   insertAtCursor(text: string) {
     const sel = this.view.state.selection.main;
+    if (this.padNext) {
+      this.padNext = false;
+      const doc = this.view.state.doc;
+      if (/[^\s([{.]$/.test(doc.sliceString(Math.max(0, sel.from - 1), sel.from))) text = " " + text;
+      if (/^[\w(]/.test(doc.sliceString(sel.to, sel.to + 1)) && /[\w)\]]$/.test(text)) text = text + " ";
+    }
     this.view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text },
                          selection: { anchor: sel.from + text.length }, scrollIntoView: true });
     this.focus();
@@ -858,12 +877,16 @@ export class Console {
     const head = el("div", "cell-head");
     const num = el("button", "cell-num");
     num.textContent = `[${n}]`;
-    num.title = "Collapse/expand output · hover: what this cell changed";
+    num.title = "Click: hide the output, then fold the cell to one line, then open it · hover: what this cell changed";
     num.onmouseenter = () => this.host.cellHover?.(n);
     num.onmouseleave = () => this.host.cellHover?.(null);
+    // open → output hidden → folded to one line → open (a cell without output skips the middle step)
     num.onclick = () => {
       if (root.classList.contains("minimized")) setHidden(false);
-      else root.classList.toggle("collapsed");
+      else if (root.classList.contains("collapsed") || root.classList.contains("empty")) {
+        root.classList.remove("collapsed");
+        setHidden(true);
+      } else root.classList.add("collapsed");
     };
     const src = el("div", "cell-code echo");
     src.dataset.code = code;
@@ -896,16 +919,12 @@ export class Console {
     pin.textContent = "Pin";
     pin.title = "Show this watched cell's live output in a side panel";
     pin.onclick = () => this.togglePin(root);
-    const hide = el("button", "cell-hide");
     const setHidden = (h: boolean) => {
       root.classList.toggle("minimized", h);
-      hide.textContent = h ? "Unfold" : "Fold";
-      hide.title = h ? "Unfold this cell" : "Fold this cell: shrink it to one line (click the line to unfold it)";
       src.title = h ? "Folded: click to unfold" : "Double-click to edit";
     };
-    hide.onclick = () => setHidden(!root.classList.contains("minimized"));
     setHidden(false);
-    actions.append(editBtn, rerun, watch, pin, hide);
+    actions.append(editBtn, rerun, watch, pin);
     // the actions open from a ⋯ beside the number, so they never cover the code
     const menu = el("span", "cell-menu");
     const more = el("button", "cell-more");

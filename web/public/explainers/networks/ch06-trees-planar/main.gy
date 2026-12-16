@@ -189,7 +189,7 @@ def map_text():
     done = col.done
     used = len(set(done.values())) if done else 0
     return (f"**48** states, joined when they share a border. Colored so far: **{len(done)}**, using **{used}** "
-            "colour" + ("s" if used != 1 else "") + ". The four color theorem (Appel and Haken, 1976) says four are "
+            "color" + ("s" if used != 1 else "") + ". The four color theorem (Appel and Haken, 1976) says four are "
             "always enough for a map; this greedy method usually manages with four too.")
 
 

@@ -241,7 +241,6 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .cell.minimized .cell-out { display: none; }
 .cell.minimized .cell-code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 1.45em; color: var(--muted); cursor: pointer; font-size: 0.92em; }
 .cell.minimized .cell-code * { color: inherit !important; }
-.cell.minimized .cell-actions > :not(.cell-hide) { display: none; }
 .cell.minimized:hover { opacity: 1; }
 .cell.collapsed .cell-num::after { content: " …"; }
 .log { padding: 3px 10px 4px 10px; }
@@ -1261,3 +1260,11 @@ input[aria-label="Other code font"][hidden] { display: none; }
 .pp-stamp-wrap:hover .pp-stamp-x, .pp-stamp-x:focus-visible { opacity: 1; }
 
 @media (hover: none) { .pp-stamp-x { opacity: 1; } }   /* no hover on touch: always show remove */
+/* Cmd/Ctrl-drag to the console (carry.ts): the chip under the pointer, and the input as a drop target */
+.carry-chip {
+  position: fixed; z-index: 1000; pointer-events: none; max-width: 320px; white-space: nowrap; overflow: hidden;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 7px; border-radius: 4px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--link-node); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+body.carrying, body.carrying * { cursor: copy !important; user-select: none; }
+.console-in.drop-target { outline: 2px dashed var(--link-node); outline-offset: -2px; }

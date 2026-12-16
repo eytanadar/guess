@@ -1293,6 +1293,11 @@ export class Renderer {
     this.tween = { from: [this.world.x, this.world.y, this.scale], to, t0: performance.now(), ms: Math.max(450, left) };
   }
 
+  /** The visible nodes a shape (hull) draws around. */
+  hullNodes(id: number): number[] {
+    return (this.hulls.find((h) => h.i === id)?.nodes ?? []).filter((n) => this.nodes.get(n)?.v);
+  }
+
   /** The shape (hull) under a screen point: its label first (labels sit outside the
    *  shape), then the shapes themselves, the one drawn last (on top) first. */
   hullAt(sx: number, sy: number): number | null {
@@ -3699,7 +3704,18 @@ export class Renderer {
     return out;
   }
 
-  exportSVG(): string {
+  /** The graph as SVG; with `bg`, labels and marks take the ink for that background
+   *  (a figure on black from a light display), without changing the display. */
+  exportSVG(bg?: number): string {
+    if (bg === undefined) return this.svgNow();
+    const keep: [number, boolean] = [this.labelColor, this.bgDark];
+    const lum = 0.2126 * ((bg >> 16) & 255) + 0.7152 * ((bg >> 8) & 255) + 0.0722 * (bg & 255);
+    this.labelColor = lum < 128 ? 0xe6e5e1 : 0x222222;
+    this.bgDark = lum < 128;
+    try { return this.svgNow(); } finally { [this.labelColor, this.bgDark] = keep; }
+  }
+
+  private svgNow(): string {
     const vis = [...this.nodes.values()].filter((n) => n.v);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const n of vis) {

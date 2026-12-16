@@ -103,7 +103,7 @@ Boston. They could pass it only to someone they knew on first-name terms, who pa
 The chains that were completed averaged about six steps.
 
 On the left is a society small enough to watch. {len(people)} invented people live on a map, and between
-them they have {E} acquaintances, {2 * E / len(people):.1f} each on average. Of these, {KINDS["neighbor"]} are
+them they have {E} acquaintances, {2 * E / len(people):.1f} each on average. Of these, {KINDS["neighbour"]} are
 neighbors on the map, {KINDS["colleague"]} are colleagues with the same job, and {KINDS["far"]} are people
 farther away. Letters start from the {len(STARTERS)} people in the blue corner, and the target is a
 stockbroker (red) near the opposite corner, with {G.degree(TARGET)} acquaintances of their own."""),

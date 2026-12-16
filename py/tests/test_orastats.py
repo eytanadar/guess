@@ -73,7 +73,7 @@ def test_fit_distribution_recovers_exponential_rate():
     x = (1 + np.random.default_rng(1).exponential(2.0, 3000)).round(6).tolist()
     r = val(_graph(TRIANGLE), f"fitDistribution({x}, xmin=1)")
     assert r["exponential"]["rate"] == pytest.approx(0.5, rel=0.05)
-    assert {c["pair"]: c["favours"] for c in r["compare"]}["powerlaw vs exponential"] == "exponential"
+    assert {c["pair"]: c["favors"] for c in r["compare"]}["powerlaw vs exponential"] == "exponential"
 
 
 def test_ks_identical_and_different():

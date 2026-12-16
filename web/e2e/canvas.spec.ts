@@ -150,3 +150,87 @@ test("the Center toolbar button fits the graph in view again", async ({ page }) 
   await expect(page.locator("#center-view .ticon")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Cmd/Ctrl-drag carries a node, a selection or a console item into the input as code", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "center([v1, v2])");
+  const editor = page.locator(".console-in .cm-content");
+  const drag = async (x: number, y: number) => {
+    const box = (await editor.boundingBox())!;
+    await page.keyboard.down("ControlOrMeta");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, y + 20, { steps: 3 });
+    await expect(page.locator(".carry-chip")).toBeVisible();
+    await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2, { steps: 5 });
+    await expect(page.locator(".console-in")).toHaveClass(/drop-target/);
+    await page.mouse.up();
+    await page.keyboard.up("ControlOrMeta");
+    await expect(page.locator(".carry-chip")).toHaveCount(0);
+  };
+  // a node: its name, at the drop point, with a space after the + before it
+  await editor.click();
+  await page.keyboard.type("x2 = 1 +");
+  const [x, y] = await nodePoint(page, "v1");
+  const before = await nodeXY(page, "v1");
+  await drag(x, y);
+  await expect(editor).toHaveText("x2 = 1 + v1");
+  expect(await nodeXY(page, "v1")).toEqual(before);            // the node didn't move
+  expect(await sel(page)).toBe(0);                              // and the release didn't select it
+  // a node in a cell's output: its name
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await run(page, "dept == 'dept1'");
+  const item = page.locator(".cell").last().locator('.cell-out [data-k="n"]').first();
+  const name = (await item.innerText()).trim();
+  const ib = (await item.boundingBox())!;
+  await editor.click();
+  await drag(ib.x + ib.width / 2, ib.y + ib.height / 2);
+  await expect(editor).toHaveText(name);
+  // a cell's code: the whole cell, or the part selected in it
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  const code = page.locator(".cell").last().locator(".cell-code");
+  const cb = (await code.boundingBox())!;
+  await drag(cb.x + 10, cb.y + cb.height / 2);
+  await expect(editor).toHaveText("dept == 'dept1'");
+  // a legend row: its query
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await run(page, "dept >> color >> legend");
+  const row = page.locator("#legends .live").first();
+  await expect(row).toBeVisible();
+  const rb = (await row.boundingBox())!;
+  await editor.click();
+  await drag(rb.x + rb.width / 2, rb.y + rb.height / 2);
+  await expect(editor).toContainText("dept ==");
+  // a near miss: the hint line under the code, or just above the box, still drops
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  const inBox = (await page.locator(".console-in").boundingBox())!;
+  for (const [hx, hy] of [[inBox.x + 60, inBox.y + inBox.height - 4], [inBox.x + 60, inBox.y - 10]]) {
+    await page.keyboard.down("ControlOrMeta");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, y + 20, { steps: 3 });
+    await page.mouse.move(hx, hy, { steps: 5 });
+    await expect(page.locator(".console-in")).toHaveClass(/drop-target/);
+    await page.mouse.up();
+    await page.keyboard.up("ControlOrMeta");
+  }
+  await expect(editor).toHaveText("v1 v1");
+  // Esc mid-drag cancels: nothing is inserted
+  const text = await editor.innerText();
+  await page.keyboard.down("ControlOrMeta");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y + 30, { steps: 3 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".carry-chip")).toHaveCount(0);
+  const box = (await editor.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + box.height / 2, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up("ControlOrMeta");
+  await expect(editor).toHaveText(text);
+  expect(errors).toEqual([]);
+});

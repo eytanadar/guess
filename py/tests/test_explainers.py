@@ -354,7 +354,7 @@ def test_affiliation_projections_and_shared_groups():
 def test_milgram_letters_and_bias():
     a = App("ch04-milgram")
     a.press("Send 96")
-    assert "letters arrived" in a.markdown() and "Funnelling" in a.markdown()
+    assert "letters arrived" in a.markdown() and "Funneling" in a.markdown()
     assert len(a.ev("getMessages()")) == 96                  # every letter travels
 
 

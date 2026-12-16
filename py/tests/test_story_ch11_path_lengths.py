@@ -15,7 +15,7 @@ def a():
 
 
 def ring_state(a):
-    return a.ev("(ring['center'], ring['layer'], float(cnow.value), len(g.nodes), len(g.edges))")
+    return a.ev("(ring['centre'], ring['layer'], float(cnow.value), len(g.nodes), len(g.edges))")
 
 
 def test_steps_set_their_state(a):

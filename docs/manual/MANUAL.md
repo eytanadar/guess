@@ -3435,9 +3435,9 @@ The file's ending picks the format: `.pdf` and `.svg` are vector, `.png` and
 `.jpg` are drawn at `dpi` dots per inch (300 unless you say). `width` and
 `height` are in `units` (`"in"`, the default, `"cm"`, `"mm"`, `"pt"` or `"px"`);
 give both and the figure fits inside them, keeping its shape. `fontsize` is the
-legends' text size in points (8 unless you say). `background="white"` replaces
-the display's background and `"none"` makes PNG and SVG transparent; for label
-colors that suit a white page, run `setDisplayBackground(white)` first. Only
+legends' text size in points (8 unless you say). `background="white"` or
+`"black"` (or any color) replaces the display's background, and the labels and
+legends take colors that suit it; `"none"` makes PNG and SVG transparent. Only
 the legends are sized in points: node labels keep their size relative to the
 graph, so on a small figure make them larger beforehand.
 
@@ -4790,6 +4790,7 @@ replayed.
 | **Watch** | re-run it whenever the graph changes, or when you select nodes on the display (if the code uses `sel`) |
 | **Pin** (a watched cell) | show its live output in a side panel, which stays in view as the console scrolls; close the panel to put it back |
 | `[n]` | click to hide the output, again to fold the cell to one muted line (to keep the console tidy), and again to open it; clicking a folded line also opens it. Hover it to highlight everything that cell changed |
+| Cmd/Ctrl-drag into the input | carry something to the code as you write it: a node, edge or shape on the display (or the selection, from an empty spot), a node or set in a cell's output, a legend row, a chart's bar or point, or a cell's code (the part selected in it, else all of it). It drops where you let go, as the node's name, the set's query, or a new variable for a large set; Esc cancels. Alt-click inserts the same at the caret |
 | `;` at the end of a line | don't print its value (`louvainClusters();`) |
 
 *Edit → Settings → Console → Vim keys* switches the editor to vim bindings.

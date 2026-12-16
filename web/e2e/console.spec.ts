@@ -243,15 +243,22 @@ test("cells fold to one line and unfold again", async ({ page }) => {
   await boot(page);
   await run(page, "dept == 'dept1'");
   const cell = page.locator(".cell").last();
-  await cell.hover();
-  await expect(cell.locator(".cell-hide")).toHaveText("Fold");
-  await cell.locator(".cell-more").hover();
-  await cell.locator(".cell-hide").click();
-  await expect(cell).toHaveClass(/minimized/);
+  const num = cell.locator(".cell-num");
+  // the number cycles: output hidden, then folded to one line, then open
+  await num.click();
+  await expect(cell).toHaveClass(/collapsed/);
   await expect(cell.locator(".cell-out")).toBeHidden();
-  await expect(cell.locator(".cell-edit")).toBeHidden();
-  await expect(cell.locator(".cell-hide")).toHaveText("Unfold");
-  // clicking its line shows it again
+  await expect(cell.locator(".cell-code")).toBeVisible();
+  await num.click();
+  await expect(cell).toHaveClass(/minimized/);
+  await expect(cell).not.toHaveClass(/collapsed/);
+  await num.click();
+  await expect(cell).not.toHaveClass(/minimized/);
+  await expect(cell.locator(".cell-out")).toBeVisible();
+  // clicking a folded line opens it too
+  await num.click();
+  await num.click();
+  await expect(cell).toHaveClass(/minimized/);
   await cell.locator(".cell-code").click();
   await expect(cell).not.toHaveClass(/minimized/);
   await expect(cell.locator(".cell-out")).toBeVisible();

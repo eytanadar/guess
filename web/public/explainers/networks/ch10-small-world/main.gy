@@ -163,7 +163,7 @@ def rings_chart():
     for d in rings["dist"].values():
         counts[d] = counts.get(d, 0) + 1
     return plotLine({"nodes at this distance": sorted(counts.items())},
-                    title=f"Nodes at each distance from {rings['center']}", xlabel="distance (hops)",
+                    title=f"Nodes at each distance from {rings['centre']}", xlabel="distance (hops)",
                     ylabel="nodes", dots=true)
 
 

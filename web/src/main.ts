@@ -3,6 +3,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
 import { Console, colorExpr, groupTip, type Item } from "./console";
 import type { FigureOpts, DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
+import { installCarry } from "./carry";
 import { Renderer, type DragBehaviour, type DragFrame, type Hit } from "./renderer";
 import { Dock } from "./dock";
 import { HistoryPanel, type HistoryStep } from "./history";
@@ -1810,6 +1811,29 @@ async function insertItems(items: Item[], expr?: string | null) {
   if (code) term.insertAtCursor(code);
 }
 
+// Cmd/Ctrl-drag a node, edge, shape or the selection (or anything Alt-click inserts) into the console's input
+installCarry({
+  input: $("#console").querySelector<HTMLElement>(".console-in")!,
+  caretAt: (x, y) => term.caretAt(x, y),
+  insertText: (text) => term.insertAtCursor(text),
+  canvas: $("#graph"),
+  cancelCanvasDrag: () => void renderer.cancelDrag(),
+  canvasCarry: (ev) => {
+    const r = $("#graph").getBoundingClientRect(), sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    const hit = renderer.hitTest(sx, sy), sel = [...renderer.selection].map((id) => ["n", id] as Item);
+    let items: Item[];
+    if (hit) items = hit.kind === "n" && renderer.selection.has(hit.id) && sel.length > 1 ? sel : [[hit.kind, hit.id]];
+    else {
+      const h = renderer.hullAt(sx, sy);
+      items = h !== null ? renderer.hullNodes(h).map((id) => ["n", id] as Item) : sel;
+    }
+    if (!items.length) return null;
+    const kind = items[0][0] === "n" ? "node" : "edge";
+    const label = items.length <= 12 ? spellItems(items) ?? `${items.length} ${kind}s` : `${items.length} ${kind}s`;
+    return { label, insert: () => void insertItems(items) };
+  },
+});
+
 /** The code a menu action acts on: the menu's query (a legend row, a chart
  *  bar) or the elements themselves, spelled out (see spellItems). */
 async function targetExpr(items: Item[]): Promise<string> {
@@ -2863,7 +2887,7 @@ async function figureSVG<T>(o: FigureOpts, transparentOK: boolean, use: (svg: SV
     }
     if (o.background === "none" && transparentOK) back.remove();
     return use(svg, k);
-  });
+  }, o.background === "none" ? (transparentOK ? undefined : "#ffffff") : o.background);
 }
 
 /** figure("….pdf" / svg / png / jpg, …): a file. */
@@ -2956,7 +2980,7 @@ function figureDialog() {
       <label>Legends <select name="legends">${opt([["", "none"], ["right", "right of the graph"], ["left", "left of the graph"],
         ["top", "above the graph"], ["bottom", "below the graph"], ["inside", "inside, top right (as on screen)"]], v.legends)}</select></label>
       <label>Legend text <span class="figure-unit"><input name="fontsize" type="number" min="1" step="0.5"> pt</span></label>
-      <label>Background <select name="background">${opt([["", "as on screen"], ["white", "white"], ["none", "transparent (PNG, SVG)"]], v.background)}</select></label>
+      <label>Background <select name="background">${opt([["", "as on screen"], ["white", "white"], ["black", "black"], ["none", "transparent (PNG, SVG)"]], v.background)}</select></label>
       <code class="figure-code" aria-live="polite"></code>
       <div class="ask-actions"><button type="button" class="figure-cancel">Cancel</button><button type="submit" class="primary">Export</button></div>
     </form>`;
@@ -3029,10 +3053,10 @@ window.addEventListener(FONT_NOTE_EVENT, (ev) => { status.textContent = (ev as C
 
 /** The graph's SVG export, laid out offscreen with its frame grown to everything drawn
  *  (hulls, labels, arrows reach past the nodes it was sized from); `use` gets the element. */
-async function fittedSVG<T>(use: (svg: SVGSVGElement) => T | Promise<T>): Promise<T> {
+async function fittedSVG<T>(use: (svg: SVGSVGElement) => T | Promise<T>, bg?: string): Promise<T> {
   const holder = document.createElement("div");
   holder.style.cssText = "position:fixed;left:-100000px;top:0";
-  holder.innerHTML = renderer.exportSVG();
+  holder.innerHTML = renderer.exportSVG(bg && /^#[0-9a-f]{6}$/i.test(bg) ? parseInt(bg.slice(1), 16) : undefined);
   document.body.append(holder);
   try {
     const svg = holder.querySelector("svg")!;

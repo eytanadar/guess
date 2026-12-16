@@ -1358,9 +1358,9 @@ def install(session):
         with both, the figure fits inside them, keeping its shape; with neither, one
         point per unit of the graph. legends="right" ("left", "top", "bottom") puts
         the legends beside the graph, "inside" over its top-right corner; fontsize is
-        their text size in points (8 when a size is given). background="white" (any
-        color, or "none" for transparent PNG and SVG) replaces the display's; for
-        labels and default colors that suit it, use setDisplayBackground(white) first.
+        their text size in points (8 when a size is given). background="white",
+        "black" (any color), or "none" for transparent PNG and SVG, replaces the
+        display's; labels and legends take colors that suit it.
             figure("fig1.pdf", width=8.5, units="cm", legends="right")
             figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
         File → Export figure… sets all of this in a dialog."""

@@ -196,7 +196,7 @@ def paint_harmonic():
 def story_status():
     s = cur["step"]
     if view.mode == "Closeness":
-        return f"closeness from {view.center} · {len(g.nodes)} characters"
+        return f"closeness from {view.centre} · {len(g.nodes)} characters"
     if view.mode == "Paths through a node":
         return f"shortest paths {pair.a} → {pair.b}"
     if view.mode == "Adding up":
