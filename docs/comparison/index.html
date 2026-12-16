@@ -644,8 +644,7 @@ UNION
 CALL gds.leiden.stats('g') YIELD modularity
 RETURN 'leiden' AS method, modularity`,
   gr: `// TinkerPop has only peerPressure() and no modularity score: nothing to rank`,
-  guess: `bestClusters()     # consensus=true also ranks the methods combined
-best_class >> color`,
+  guess: `bestClusters() >> table >> color     # consensus=true also ranks the methods combined`,
   note: "The libraries keep the highest modularity. bestClusters() tries seven methods and, since modularity favors the methods that maximize it, also scores conductance, singletons, stability across seeds and agreement with the other methods." },
 
 { id: "compare-clusters", title: "How much do two groupings agree?",

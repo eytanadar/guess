@@ -10,7 +10,7 @@ async function pyXY(page: import("@playwright/test").Page, name: string) {
 
 test("fisheye lens distorts the display only, and hit tests follow it", async ({ page }) => {
   await boot(page);
-  // a visible node near the middle of the view, and its true centre on screen
+  // a visible node near the middle of the view, and its true center on screen
   const pick = await page.waitForFunction(() => {
     const r = (window as any).__guess.renderer;
     if (r.tween) return null;

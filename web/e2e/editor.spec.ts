@@ -202,7 +202,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await expect(panel.locator("#pp-color + .pp-pick")).toHaveValue("#0000ff");
   await expect(panel.locator("#pp-degree")).toBeDisabled();
 
-  // two nodes with different colours: mixed; a value set on both, as one hidden command
+  // two nodes with different colors: mixed; a value set on both, as one hidden command
   const shown = page.locator(".cell:not(.hidden-move)"), hidden = page.locator(".cell.hidden-move");
   const cells = await shown.count(), edits = await hidden.count();
   await page.keyboard.down("Shift");
@@ -230,7 +230,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await expect(hidden).toHaveCount(edits + 3);
   await run(page, "print(a.width, a.height)");
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("40.0 15.0");
-  // the colour picker previews on the display as it moves, and sets the colour when it settles
+  // the color picker previews on the display as it moves, and sets the color when it settles
   const pick = panel.locator("#pp-color + .pp-pick");
   await pick.evaluate((p: HTMLInputElement) => { p.value = "#00ff00"; p.dispatchEvent(new Event("input", { bubbles: true })); });
   const previewOf = (name: string) => page.evaluate((name) => {
@@ -246,7 +246,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await run(page, "print(a.color, b.color); center()");
   await page.waitForTimeout(800);
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("green green");
-  // an inside label with no labelcolor contrasts with the previewed fill; the label colour previews too
+  // an inside label with no labelcolor contrasts with the previewed fill; the label color previews too
   await run(page, "a.labelpos = 'inside'; a.labelvisible = true; a.width = 40; a.height = 40; a.color = yellow");
   const labelOf = () => page.evaluate(() => (window as any).__guess.renderer.placements.find((p: any) => p.text === "a")?.color ?? null);
   await expect.poll(labelOf).toBe(0x1a1a1a);                // dark text on yellow
@@ -270,7 +270,7 @@ test("the Properties panel shows the selection's fields, mixed ones, and sets on
   await expect(panel.locator("#pp-degree")).toHaveCount(0);
   await expect(panel.locator("#pp-labelcolor")).toHaveCount(1);
   await panel.locator("#pp-visible").uncheck();
-  await expect(hidden).toHaveCount(edits + 6);       // + the label colour above
+  await expect(hidden).toHaveCount(edits + 6);       // + the label color above
   await run(page, "print(a.visible, b.visible, (a - b).visible, c.visible)");
   await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText("False False False True");
   expect(await lastError(page)).toBeNull();
@@ -312,7 +312,7 @@ test("lists for shapes and label positions; the sampler; the Brush; new items lo
   const out = async (code: string) => {
     await run(page, code + "; center()");
     await page.waitForTimeout(800);
-    return (await page.locator(".cell").last().locator(".cell-out").innerText()).replace(/\s+/g, " ").trim();   // colour swatches break lines
+    return (await page.locator(".cell").last().locator(".cell-out").innerText()).replace(/\s+/g, " ").trim();   // color swatches break lines
   };
 
   // labelpos and the shape are lists
@@ -323,7 +323,7 @@ test("lists for shapes and label positions; the sampler; the Brush; new items lo
   await panel.locator("#pp-labelpos").selectOption("inside");
   await expect(hidden).toHaveCount(++edits);
 
-  // the sampler: a's colour and shape from b
+  // the sampler: a's color and shape from b
   await panel.locator("#pp-color ~ .pp-sample").click();
   await expect(page.locator("#graph")).toHaveAttribute("data-sampling", "");
   await clickNode(page, "b");
@@ -342,7 +342,7 @@ test("lists for shapes and label positions; the sampler; the Brush; new items lo
   await expect(hidden).toHaveCount(++edits);
   expect(await out("print(g.nodes[-1].color, g.nodes[-1].labelpos)")).toBe("blue inside");
 
-  // the Brush: its fields in the panel; colour and size on a node, colour and width on an edge
+  // the Brush: its fields in the panel; color and size on a node, color and width on an edge
   await page.locator("#edit-mode").click();
   await page.locator("#edit-mode").click();
   await page.keyboard.press("b");
@@ -526,7 +526,7 @@ test("the Brush paints shapes; a sampler takes from a shape and previews the hov
     return [(ax + bx) / 2, ay + 22 * sc] as const;
   };
 
-  // hover preview: c's sampler for colour, hovering a shows a's colour in the field
+  // hover preview: c's sampler for color, hovering a shows a's color in the field
   await clickNode(page, "c");
   await expect(panel.locator("#pp-color")).toHaveValue("green");
   await panel.locator("#pp-color ~ .pp-sample").click();
@@ -536,13 +536,13 @@ test("the Brush paints shapes; a sampler takes from a shape and previews the hov
   await expect(panel.locator("#pp-color")).not.toHaveValue("green");
   await page.mouse.move(5, 300);
   await expect(panel.locator("#pp-color")).toHaveValue("green");
-  // ... and clicking the shape takes the shape's colour
+  // ... and clicking the shape takes the shape's color
   let edits = await hidden.count();
   await page.mouse.click(...(await inShape()));
   await expect(hidden).toHaveCount(++edits);
   await expect(hidden.last()).toContainText("c.color = getConvexHull(");
 
-  // the Brush paints the shape's colour
+  // the Brush paints the shape's color
   await blur(page);
   await page.keyboard.press("b");
   await panel.locator("#pb-color").fill("blue");
@@ -707,13 +707,13 @@ test("Edit mode: Add edge dropped on empty canvas makes a connected node; draggi
   await expect(hidden.last()).toContainText("addEdge(b, n");
   await expect.poll(async () => (await edges()).length).toBe(2);
   const fresh = await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].find((n: any) => !["a", "b", "c"].includes(n.name)).name);
-  const [nx, ny] = await nodePoint(page, fresh);   // centred where the drag ended
+  const [nx, ny] = await nodePoint(page, fresh);   // centered where the drag ended
   expect(Math.abs(nx - (bx - 300))).toBeLessThan(8);
   expect(Math.abs(ny - (by + 300))).toBeLessThan(8);
   expect(await lastError(page)).toBeNull();
 });
 
-test("Edit mode: Align…, T/C/? keys, Esc says what it did, number fields step and scrub, grouped fields, path colour setting", async ({ page }) => {
+test("Edit mode: Align…, T/C/? keys, Esc says what it did, number fields step and scrub, grouped fields, path color setting", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await boot(page);
   await run(page, "remove(g.nodes); addNode('a', x=0, y=0); addNode('b', x=100, y=40); addNode('c', x=200, y=-30); addEdge(a, b); addEdge(b, c); center()");
@@ -737,7 +737,7 @@ test("Edit mode: Align…, T/C/? keys, Esc says what it did, number fields step 
   await expect(panel.getByRole("button", { name: "Align…" })).toBeVisible();
   // grouped, with plain names (the Gython name in the tooltip)
   await expect(panel.locator(".pp-form .pp-group")).toHaveText(["Look", "Label", "Position", "Data"]);
-  await expect(panel.locator('label[for="pp-strokecolor"]')).toHaveText("outline colour");
+  await expect(panel.locator('label[for="pp-strokecolor"]')).toHaveText("outline color");
   let edits = await hidden.count();
   await panel.getByRole("button", { name: "Align…" }).click();
   await page.locator("dialog button", { hasText: "Top edges" }).click();
@@ -764,10 +764,10 @@ test("Edit mode: Align…, T/C/? keys, Esc says what it did, number fields step 
   await page.mouse.click(1000, 90);
   await page.keyboard.press("?");
   await expect(page.locator("#gesture-editkeys, .gesture.flash, [data-gesture=editkeys]").first()).toBeVisible();
-  // Settings → Tools: the Path colour
+  // Settings → Tools: the Path color
   await menu(page, "Edit", "Settings…");
   const dlg = page.locator(".settings-dialog");
-  await dlg.locator(".settings-row", { hasText: "Path colour" }).locator("input").fill("#1e90ff");
+  await dlg.locator(".settings-row", { hasText: "Path color" }).locator("input").fill("#1e90ff");
   await dlg.getByRole("button", { name: "Save" }).click();
   expect(await page.evaluate(() => localStorage.getItem("guess.pathColor"))).toBe("#1e90ff");
   expect(await lastError(page)).toBeNull();

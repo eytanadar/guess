@@ -913,6 +913,19 @@ class Session:
         Inside a call it also offers the function's keyword names (`palette=`)
         and, after `palette=` or an opening quote, the values in self.choices."""
         call = _call_context(text)
+        from . import channels
+        if call and re.search(r">>\s*(?:Node\.|Edge\.)?" + re.escape(call[0]) + r"$", text[:text.rfind(call[0] + "(") + len(call[0])]):
+            ch = channels.as_channel(self.ns.get(call[0])) or channels.as_channel(getattr(self.ns.get("Node"), call[0], None))
+            if ch is not None and not isinstance(ch, channels._NotChannel):
+                return self._channel_completions(ch.name, call[1], text)
+        if not call:
+            m = re.search(r">>\s*([A-Za-z_]\w*)?$", text)
+            if m:           # after >>: the channels and formats first
+                part = m.group(1) or ""
+                chans = ["color", "size", "shape", "width", "labelsize", "legend"]
+                first = [n for n in chans + sorted(getattr(self, "out_formats", {})) if n.startswith(part)]
+                rest = [i for i in self._names(text)["items"] if i not in first] if part else []
+                return {"prefix": part, "items": first + rest}
         if call:
             fn = self.ns.get(call[0])
             arg = call[1]
@@ -932,6 +945,25 @@ class Session:
                 out["items"] = kws + [i for i in out["items"] if i + "=" not in kws]
             return out
         return self._names(text)
+
+    def _channel_completions(self, ch, arg, text):
+        """Inside size(…), color(…) after >>: that channel's options, and their values."""
+        from . import channels
+        m = re.match(r"\s*(?:([A-Za-z_]\w*)\s*=(?!=)\s*)?((['\"]?)([\w\-]*))$", arg)
+        if m and m.group(1):
+            vals = self._choices(channels.COMMANDS[ch], m.group(1))
+            if vals is not None:
+                q, part = m.group(3) or '"', m.group(4)
+                return {"prefix": m.group(2), "items": [f"{q}{v}{q}" for v in vals if str(v).startswith(part)][:200]}
+            if m.group(1) == "legend":
+                return {"prefix": m.group(2), "items": [v for v in ("true", "false") if v.startswith(m.group(4))]}
+        out = self._names(text)
+        w = re.match(r"\s*([A-Za-z_]\w*)$", arg)
+        if w:
+            given = set(re.findall(r"[(,]\s*([A-Za-z_]\w*)\s*=(?!=)", text[text.rfind("("):]))
+            kws = [k + "=" for k in (*channels.OPTIONS[ch], "legend", "title") if k.startswith(w.group(1)) and k not in given]
+            out["items"] = kws + [i for i in out["items"] if i + "=" not in kws]
+        return out
 
     def _choices(self, func, param):
         if not param:

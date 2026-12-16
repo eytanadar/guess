@@ -187,7 +187,7 @@ function colorWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) =>
   input.type = "color";
   const cur = help.colorOf(spot.text);
   input.value = cur && /^#[0-9a-f]{6}$/i.test(cur) ? cur : "#888888";
-  input.setAttribute("aria-label", "Colour");
+  input.setAttribute("aria-label", "Color");
   const label = document.createElement("span");
   label.className = "live-bounds";
   label.textContent = spot.text;

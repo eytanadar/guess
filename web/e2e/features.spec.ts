@@ -78,7 +78,7 @@ test("app mode runs the bundled demo", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("curved edges and edge colour modes", async ({ page }) => {
+test("curved edges and edge color modes", async ({ page }) => {
   await boot(page);
   await run(page, 'setEdgeColorMode("mixed")');
   await menu(page, "View", "#curved");
@@ -228,6 +228,7 @@ test("undo / redo, clickable printed nodes, theme toggle", async ({ page }) => {
   // "Run again" adds a new cell at the bottom; history() lists every run
   const n = await page.locator(".cell").count();
   await page.locator(".cell").nth(n - 2).hover();
+  await page.locator(".cell").nth(n - 2).locator(".cell-more").hover();
   await page.locator(".cell").nth(n - 2).locator(".cell-rerun").click();
   await expect(page.locator(".cell")).toHaveCount(n + 1);
   await expect(page.locator(".cell").last().locator(".cell-code")).toContainText("print('node', n)");
@@ -237,14 +238,14 @@ test("undo / redo, clickable printed nodes, theme toggle", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg).toBe("rgb(24, 24, 26)");
-  await setting(page, "Colour theme", "light");
+  await setting(page, "Color theme", "light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.evaluate(() => localStorage.getItem("guess.theme"))).toBe("light");
-  await setting(page, "Colour theme", "auto");
+  await setting(page, "Color theme", "auto");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
   await page.reload();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
-  await setting(page, "Colour theme", "dark");
+  await setting(page, "Color theme", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => localStorage.getItem("guess.theme"))).toBeNull();
   expect(errors).toEqual([]);
@@ -334,7 +335,7 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await page.keyboard.press("Enter");
   await expect(cells.last().locator(".cell-code")).toContainText('= "boss"');
   await expect(cells.last()).not.toHaveClass(/failed/);
-  // style panel: map dept to colour
+  // style panel: map dept to color
   await menu(page, "View", "#btn-style");
   await page.locator("#side-style select").nth(2).selectOption("dept");
   await page.locator("#side-style .pf-apply").click();
@@ -372,11 +373,13 @@ test("graph tabs, groups, watched cells, timeline, slides, find, exports, variab
   await run(page, "print(len(g.nodes))");
   const watched = cells.nth((await cells.count()) - 1);
   await watched.hover();
+  await watched.locator(".cell-more").hover();
   await watched.locator(".cell-watch").click();
   await expect(watched).toHaveClass(/watched/);
   await run(page, "addNode('extra1')");
   await expect(watched.locator(".cell-out")).toContainText("403");
   await watched.hover();
+  await watched.locator(".cell-more").hover();
   await watched.locator(".cell-watch").click();
   // variables panel
   await run(page, "hubs = (totaldegree > 10)");
@@ -750,7 +753,7 @@ center()`);
   });
   let P = await pl();
   const byName = (name: string) => P.find((p: any) => p.node?.name === name);
-  // inside: fits the node, contrasting colour, wrapped when long
+  // inside: fits the node, contrasting color, wrapped when long
   for (const p of P.filter((q: any) => q.node && q.node.name !== "Strozzi" && q.node.name !== "Albizzi")) {
     expect(p.w).toBeLessThanOrEqual(p.node.w + 0.01);
   }
@@ -856,7 +859,7 @@ test("excentric lens lists, filters and selects the nodes under it", async ({ pa
   await labels.nth(0).click();
   await run(page, "print([n.name for n in sel])");
   await expect(page.locator(".cell").last()).toContainText(`['${first}']`);
-  // pin it: filter by a colour bar, then select what's shown
+  // pin it: filter by a color bar, then select what's shown
   await page.mouse.move(pos[0], pos[1]);
   await page.mouse.click(pos[0], pos[1]);
   await expect(page.locator(".lens-panel.stuck")).toBeVisible();
@@ -1024,7 +1027,7 @@ test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
     const r = (window as any).__guess.renderer;
     return r.hulls.map((h: any) => {
       const rings = r.hullOutline(h), out = rings[0];
-      // every member's centre is inside the outline (crossing-number test over all rings)
+      // every member's center is inside the outline (crossing-number test over all rings)
       const inside = (x: number, y: number) => {
         let k = false;
         for (const ring of rings)
@@ -1272,7 +1275,7 @@ test("settings choose a language model; keys stay out of the console", async ({ 
   // console options live here now; saved, they apply and are remembered
   await setting(page, "Vim keys", true);
   expect(await page.evaluate(() => localStorage.getItem("guess.vim"))).toBe("1");
-  // an own background colour sets the graph's background, and the theme to suit it
+  // an own background color sets the graph's background, and the theme to suit it
   await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
   await dlg.locator(".settings-check", { hasText: "Own background" }).locator("input").check();
   await dlg.locator(".settings-row", { hasText: "Background" }).locator("input[type=color]").fill("#f4ecd8");
@@ -1300,14 +1303,14 @@ test("Option/Alt+Enter asks the language model for code, checks it, and leaves i
     return route.fulfill({ json: { choices: [{ message: { role: "assistant", content } }] } });
   });
   await run(page, 'useModel("ollama", "tiny")');
-  await type(page, "colour department 3 red");
+  await type(page, "color department 3 red");
   await page.keyboard.press("Alt+Enter");
   await expect(page.locator(".ask-note")).toContainText("Suggested by tiny");
   await expect(page.locator("#console .cm-content").first()).toContainText("(dept == 'dept3').color = red");
   expect(asked).toHaveLength(2);                                   // one fix after the check
   expect(asked[0].system).toContain("Commands (names;");          // local: the compact index
   expect(asked[0].user).toContain("dept (varchar)");              // this graph's fields
-  expect(asked[0].user).toContain("colour department 3 red");
+  expect(asked[0].user).toContain("color department 3 red");
   // nothing ran; Shift+Enter runs it, marked as the model's
   const cells = page.locator(".cell");
   const before = await cells.count();
@@ -1359,7 +1362,7 @@ test("plain nodes and straight edges are drawn by the GPU; styled ones fall back
   });
   await expect.poll(async () => { const c = await counts(); return c.fast && c.nodes === c.vis - 1; }).toBe(true);   // the triangle falls back
   expect((await counts()).edges).toBeGreaterThan(500);
-  // the shader really draws: the red node's centre is red in an export of the view
+  // the shader really draws: the red node's center is red in an export of the view
   await page.evaluate(() => (window as any).__guess.renderer.settled());
   const px = await page.evaluate(async () => {
     const r = (window as any).__guess.renderer;
@@ -1504,7 +1507,7 @@ test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges o
   // placed by date, earliest at the source end, within the middle 80% of the line from x = 5 to 305:
   // 1, 2, 3 and 5 March
   expect(ticks.map((m: RegExpMatchArray) => Math.round(Number(m[1]))).sort((p: number, q: number) => p - q)).toEqual([35, 95, 155, 275]);
-  expect(new Set(ticks.map((m: RegExpMatchArray) => m[2])).size).toBe(2);   // in the edges' own colours (red, blue)
+  expect(new Set(ticks.map((m: RegExpMatchArray) => m[2])).size).toBe(2);   // in the edges' own colors (red, blue)
   // expand="hover": open only while the pointer is on the pair
   await run(page, "multiEdges('badge', expand='hover')");
   await expect.poll(async () => (await state()).away).toBe(5);
@@ -1539,7 +1542,7 @@ test("Best → Layout asks which layouts to try, then prints their scores as a t
   const dlg = page.locator("dialog.pick-fields");
   await expect(dlg.locator('input[data-field="kkLayout()"]')).toBeChecked();          // the defaults are ticked
   await expect(dlg.locator('input[data-field="spectralLayout()"]')).not.toBeChecked();
-  await dlg.getByRole("button", { name: "Cancel" }).click();                          // cancelling runs nothing
+  await dlg.getByRole("button", { name: "Cancel" }).click();                          // canceling runs nothing
   await expect(dlg).toHaveCount(0);
   // the defaults as they are: plain bestLayout()
   await menu(page, "Best", "Layout");
@@ -1659,7 +1662,7 @@ test("nodeTrix draws communities as matrices with edges at their sides; expandAl
     return { count: mats.length, ends: onBorder(a, p[0], p[1]) && onBorder(b, p[p.length - 2], p[p.length - 1]), first: mats[0].name };
   });
   expect(info.count).toBe(4);
-  expect(info.ends).toBe(true);                      // edges meet the matrices' sides, not their centres
+  expect(info.ends).toBe(true);                      // edges meet the matrices' sides, not their centers
   await run(page, "expandAll()");
   await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.mx).length)).toBe(0);
 });
@@ -1678,7 +1681,7 @@ test("the Paint tool paints every node in a box or lasso, as one undo step", asy
   await page.waitForTimeout(700);
   await page.locator("#edit-mode").click();
   await page.locator('button[data-tool="paint"]').click();
-  await page.locator("#pb-color").fill("#0000ff");      // the Brush's colour, in the Properties panel
+  await page.locator("#pb-color").fill("#0000ff");      // the Brush's color, in the Properties panel
   await page.locator("#pb-color").press("Enter");
   await page.waitForTimeout(800);                         // the panel narrows the canvas; let the view settle
   const box = (await page.locator("#graph canvas").boundingBox())!;
@@ -1866,7 +1869,7 @@ test("selectionStyle fades what isn't selected; onSelect runs your highlight and
   expect(await lastError(page)).toBeNull();
 });
 
-test("hoverStyle colours the highlight and fades the rest, keeping a node's neighbours", async ({ page }) => {
+test("hoverStyle colors the highlight and fades the rest, keeping a node's neighbors", async ({ page }) => {
   await boot(page);
   await run(page, "center()\nhoverStyle(color=yellow, width=4, dim=0.2)");
   const state = () => page.evaluate(() => {
@@ -1874,7 +1877,7 @@ test("hoverStyle colours the highlight and fades the rest, keeping a node's neig
     const ids = [...r.nodes.keys()];
     return { color: r.hoverStyle.color, kept: ids.filter((i: number) => r.hlFade(i) === 1).length, all: ids.length };
   });
-  // hover a node with neighbours, as the pointer does
+  // hover a node with neighbors, as the pointer does
   await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     const e = [...r.edges.values()].find((x: any) => x.s !== x.t);
@@ -1882,7 +1885,7 @@ test("hoverStyle colours the highlight and fades the rest, keeping a node's neig
   });
   const s = await state();
   expect(s.color).toBe(0xffff00);
-  expect(s.kept).toBeGreaterThanOrEqual(2);                 // the node and at least one neighbour
+  expect(s.kept).toBeGreaterThanOrEqual(2);                 // the node and at least one neighbor
   expect(s.kept).toBeLessThan(s.all);                       // the rest fade
   await run(page, "hoverStyle(neighbors=false)");
   await expect.poll(async () => (await state()).kept).toBe(1);
@@ -2228,9 +2231,9 @@ test("cookbooks in Help: the list first, and ?cookbook= links", async ({ page })
   expect(errors).toEqual([]);
 });
 
-test("chord diagrams: chordLayout after a recolour in the same cell, and plotChord", async ({ page }) => {
+test("chord diagrams: chordLayout after a recolor in the same cell, and plotChord", async ({ page }) => {
   const errors = await boot(page);
-  // recolouring and moving in one cell: the display gets the new positions too
+  // recoloring and moving in one cell: the display gets the new positions too
   await run(page, "colorize(dept)\nchordLayout(dept)\nprint('at', v1.x, v1.y)");
   await expect(page.locator(".cell").last()).toContainText("at ");
   const want = (await page.locator(".cell").last().textContent())!.match(/at ([\d.]+) ([\d.]+)/)!.slice(1).map(Number);
@@ -2324,7 +2327,7 @@ test("hover lines join console text to the graph, both ways, when turned on", as
   }));
   await page.locator(".result .grp").first().hover({ position: { x: 3, y: 5 } });
   expect(await level()).not.toContain(true);              // bundled, the default
-  // Settings → Display: style, colour, width and bundling, applied at once
+  // Settings → Display: style, color, width and bundling, applied at once
   await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
   const dlg = page.locator(".settings-dialog");
   await dlg.locator("select.settings-tether").selectOption("dotted");
@@ -2544,7 +2547,7 @@ test("dragging a value's slider keeps the console still while the result changes
   expect(await lastError(page)).toBeNull();
 });
 
-test("a number compared with a field gets a scented slider: its histogram, the kept part in colour", async ({ page }) => {
+test("a number compared with a field gets a scented slider: its histogram, the kept part in color", async ({ page }) => {
   await boot(page);
   await run(page, "freq <= 35");
   await page.locator(".cell-code .live-val").filter({ hasText: "35" }).last().click();

@@ -771,7 +771,7 @@ def install(session):
                     "viridis", "sequential", "d3", scales.SCALES["viridis"][2].split()[8:])
                 colorBy(field, palette=sc, transform=t, midpoint=0 if kind == "diverging" else None)
                 print(f"colorize({field.name}): numbers, so a {pal} gradient ({t}); legendFor({field.name}) "
-                      f"explains it; colorize({field.name}, transform=...) or a palette changes it")
+                      f"explains it; {field.name} >> color(transform=..., palette=...) changes it")
                 return
             groups = sorted(group_by(field.elements(), field), key=len, reverse=True)
             for grp, c in zip(groups, colors.distinctColors(len(groups))):
@@ -863,7 +863,7 @@ def install(session):
         if smallest is None or largest is None or transform is None:
             how = "by rank" if kind == "categorical" or t == "rank" else t
             print(f"resize({field.name}): {how}, {'sizes' if nodes else 'widths'} {lo:.3g} to {hi:.3g}"
-                  f" (resize({field.name}, smallest, largest, transform=...) to choose)")
+                  f" ({field.name} >> {'size' if nodes else 'width'}(smallest, largest, transform=...) to choose)")
 
     def _default_sizes(nodes):
         """Sizes that suit the drawing: node sizes from the typical spacing

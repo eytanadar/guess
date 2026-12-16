@@ -12,7 +12,7 @@ test("an app from ?app= arranges the window and its controls work", async ({ pag
   await expect(page.locator("#console")).toBeHidden();
   // regions: tabs on the left, the data table below, toolbar and status bar
   const tabs = page.locator("#dock-left .w-tabbar button");
-  await expect(tabs).toHaveText(["Explore", "Colour", "Filter"]);
+  await expect(tabs).toHaveText(["Explore", "Color", "Filter"]);
   await expect(page.locator("#dock-bottom #table-body")).toBeVisible();
   await expect(page.locator("#app-toolbar .toolgroup")).toBeVisible();
   await expect(page.locator("header.toolbar #search")).toBeHidden();

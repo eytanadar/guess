@@ -51,7 +51,7 @@ ui.layout(
             Group("Selected", Markdown(selected_info)),
             Group("Layout", Row(Button("Stars and rings", onClick=stars), Button("Forces", onClick=forces)), outlines),
             Group("Confidence", Slider(0, 1, 0, 0.05, label="minimum MI score", onChange=min_score))),
-        Tab("Colour", Row(Button("Complexes (MCODE)", onClick=complexes), Button("Communities", onClick=communities)),
+        Tab("Color", Row(Button("Complexes (MCODE)", onClick=complexes), Button("Communities", onClick=communities)),
             View("style")),
         Tab("Filter", View("filter"))),
     bottom=View("table"),

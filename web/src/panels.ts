@@ -138,8 +138,8 @@ export class StylePanel {
       const fields = (kind === "n" ? nf : ef).filter((f) => !skip.has(f.name) || f.name === "totaldegree");
       const p = prop.value;
       prop.replaceChildren(...(kind === "n"
-        ? [["color", "Colour"], ["size", "Size"], ["label", "Label"], ["labelsize", "Label size"], ["shape", "Shape"]]
-        : [["color", "Colour"], ["size", "Width"], ["label", "Label"], ["labelsize", "Label size"],
+        ? [["color", "Color"], ["size", "Size"], ["label", "Label"], ["labelsize", "Label size"], ["shape", "Shape"]]
+        : [["color", "Color"], ["size", "Width"], ["label", "Label"], ["labelsize", "Label size"],
            ["linestyle", "Line style"], ["arrowhead", "Arrowhead"]]).map(([v, t]) => {
         const o = el("option") as HTMLOptionElement;
         o.value = v;

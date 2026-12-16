@@ -24,7 +24,7 @@ def test_steps_set_their_state(a):
     enter(a, "odd")
     assert a["st"]["moved"] == a["ODD"]
     enter(a, "optimise")
-    assert a["mode"].tab == "Optimise" and a["st"]["side"] == a["OPT_FINAL"] and a["st"]["hist"] == a["OPT_HIST"]
+    assert a["mode"].tab == "Optimize" and a["st"]["side"] == a["OPT_FINAL"] and a["st"]["hist"] == a["OPT_HIST"]
     assert ev("opt_chart()") is not None
     enter(a, "starts")
     assert len(a["st"]["starts"]) == 20 and ev("starts_chart()") is not None

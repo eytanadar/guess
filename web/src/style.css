@@ -205,21 +205,29 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .cell-num:hover { color: var(--text); }
 .cell-code { flex: 1; min-width: 0; white-space: pre-wrap; cursor: text; }
 .cell-time { flex: none; color: var(--muted); font-size: 11px; padding-top: 1px; }
-/* the buttons float over the code's top-right corner on hover, so they don't take width from the code */
+/* a ⋯ beside the number shows on hover; pointing at it opens the actions below it, so they never cover the code by accident */
+.cell-menu { position: relative; flex: none; width: 1.5ch; }
+.cell-more {
+  font: inherit; color: var(--muted); background: none; border: 0; padding: 0; width: 100%;
+  cursor: pointer; opacity: 0; line-height: inherit;
+}
+.cell:hover .cell-more, .cell-menu:focus-within .cell-more { opacity: 1; }
+.cell-more:hover, .cell-menu:focus-within .cell-more { color: var(--text); }
 .cell-actions {
-  position: absolute; top: -1px; right: 0; display: flex; gap: 4px; opacity: 0; pointer-events: none;
-  padding-left: 10px; background: linear-gradient(to right, transparent, var(--console-bg) 10px);
+  position: absolute; top: 100%; left: 0; z-index: 5; display: flex; flex-direction: column; gap: 2px;
+  padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); opacity: 0; pointer-events: none;
 }
 /* opacity, not visibility: hidden buttons stay reachable by Tab, and show when focused */
-.cell:hover .cell-actions, .cell-actions:focus-within { opacity: 1; pointer-events: auto; }
+.cell-menu:hover .cell-actions, .cell-menu:focus-within .cell-actions { opacity: 1; pointer-events: auto; }
 .cell-actions button {
-  font: 11px system-ui, sans-serif; padding: 1px 7px; border: 1px solid var(--border);
-  border-radius: 4px; background: var(--surface); cursor: pointer; color: var(--muted);
+  font: 11px system-ui, sans-serif; padding: 3px 10px; border: 0; text-align: left; white-space: nowrap;
+  border-radius: 4px; background: none; cursor: pointer; color: var(--muted);
 }
-.cell-actions button:hover { color: var(--text); border-color: var(--hover-border); }
+.cell-actions button:hover, .cell-actions button:focus-visible { color: var(--text); background: var(--hover-bg, rgba(127, 127, 127, 0.15)); }
 .cell-out {
   /* output, set off from the code above: a ↳ in the number column and a faint rule */
-  position: relative; margin-top: 2px; padding-left: calc(4ch + 6px);
+  position: relative; margin-top: 2px; padding-left: calc(5.5ch + 12px);
   background: linear-gradient(var(--border), var(--border)) no-repeat calc(4ch - 1px) 2px / 1px calc(100% - 4px);
 }
 .cell-out::before {

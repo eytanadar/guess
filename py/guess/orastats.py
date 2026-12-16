@@ -592,7 +592,7 @@ def install(session):
         node alone connects its group to (0 for most nodes) and returns the
         spanners. Direction is ignored.
             boundarySpanners(dept)
-            colorize(spanner)"""
+            spanner >> color"""
         gr = g()
         f = as_field(gr, field, "boundarySpanners", (NODE,))
         links = {}                               # (own group, other group) -> members of own group with such a tie

@@ -134,7 +134,7 @@ in tabs."""),
          Row(Button("Undirected", onClick=lambda: (use("undirected"), center())),
              Button("Directed", onClick=lambda: (use("directed"), plain_directed(), center()))),
          Dropdown(["Nodes in a random order", "By component"], label="Matrix", onChange=set_order),
-         Dropdown(["Strongly connected components", "Weakly connected components"], label="Colour",
+         Dropdown(["Strongly connected components", "Weakly connected components"], label="Color",
                   onChange=set_show),
          Markdown(dir_text), Chart(matrix), onEnter=yours),
 )

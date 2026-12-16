@@ -280,7 +280,7 @@ def install(session):
         across each pair of results, the share of the nodes grouped with it
         in one that are grouped with it in the other too. 1 = the results
         agree where it belongs; low values are boundary nodes the methods
-        dispute (colorize(agreement) shows them). Returns the mean."""
+        dispute (agreement >> color shows them). Returns the mean."""
         fs = fields_of(fields, "clusterAgreement")
         nodes = g()._nodes_list()
         if not nodes:

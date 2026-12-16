@@ -18,10 +18,10 @@ def test_modularity_by_hand_optimise_and_partitioning():
     a.call("all_alone()")
     assert a.ev("q_of(st['side'])") < 0
     # the node-moving algorithm, paced: Q never ends lower than it started and reaches the karate optimum
-    a.tab("Optimise")
+    a.tab("Optimize")
     a.press("New random start")
     q0 = a.ev("q_of(st['side'])")
-    a.press("Optimise")
+    a.press("Optimize")
     a.tick(40)
     assert a.ev("st['run']['steps']") >= 30 and a.ev("opt_chart()") is not None
     a.press("To the end")

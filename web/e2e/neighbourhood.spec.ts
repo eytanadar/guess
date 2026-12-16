@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { boot, lastError } from "./helpers";
 
-test("neighbourhood tool fades all but the k-hop neighbourhood of the hovered node", async ({ page }) => {
+test("neighborhood tool fades all but the k-hop neighborhood of the hovered node", async ({ page }) => {
   await boot(page);
-  // a visible node with neighbours, near the middle of the view, and its BFS neighbourhoods for k = 1, 2
+  // a visible node with neighbors, near the middle of the view, and its BFS neighborhoods for k = 1, 2
   const pick = await page.waitForFunction(() => {
     const r = (window as any).__guess.renderer;
     if (r.tween) return null;
@@ -50,7 +50,7 @@ test("neighbourhood tool fades all but the k-hop neighbourhood of the hovered no
   await page.keyboard.press("-");
   await expect.poll(focus).toEqual({ id: p.id, n: p.k1 });
 
-  // clicking selects the neighbourhood through the console
+  // clicking selects the neighborhood through the console
   await page.mouse.click(p.x, p.y);
   await expect(page.locator(".cell").last()).toContainText("egoNetwork(");
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);

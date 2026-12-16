@@ -82,7 +82,7 @@ def test_ch10_components_tables_bow_tie_and_reach():
     path = a.ev("tie['path']")
     parts = a.ev("PART")
     assert parts[path[0]] == "in" and parts[path[-1]] == "out" and a.ev("tie['i']") == len(path)
-    a.set("dropdown", "Colour", "Political leaning")
+    a.set("dropdown", "Color", "Political leaning")
     a.click(path[0])
     assert path[0] == a.ev("tie['picked']")
     # reach from a blog in the in-component: it reaches the core and all of out

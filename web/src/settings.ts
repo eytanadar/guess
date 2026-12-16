@@ -270,7 +270,7 @@ const tetherSection: Section = {
     const width = Object.assign(el("input") as HTMLInputElement, { type: "number", min: "0.5", max: "8", step: "any", value: String(st.width) });
     const color = Object.assign(el("input") as HTMLInputElement, { type: "color", value: st.color });
     for (const x of [dash, width, color]) x.classList.add("settings-tether");
-    root.append(onRow, bundleRow, row("Line", dash, "Dashed, dotted, solid or dash-dot."), row("Width", width, "In pixels, 0.5 to 8."), row("Colour", color));
+    root.append(onRow, bundleRow, row("Line", dash, "Dashed, dotted, solid or dash-dot."), row("Width", width, "In pixels, 0.5 to 8."), row("Color", color));
     return {
       root,
       save: () => {

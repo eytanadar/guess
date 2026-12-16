@@ -188,7 +188,9 @@ test("a pinned watched cell shows live output in a side panel and follows the se
   await run(page, "print(len(sel), 'selected')");
   const cell = page.locator(".cell").last();
   await cell.hover();
+  await cell.locator(".cell-more").hover();
   await cell.locator(".cell-watch").click();
+  await cell.locator(".cell-more").hover();
   await cell.locator(".cell-pin").click();
   const pane = page.locator(".panel-body.watch-body");
   await expect(pane).toContainText("0 selected");
@@ -295,7 +297,7 @@ test("the Cluster tool labels one lasso per cluster and shows what's left", asyn
   const [a, b] = (await page.locator(".stdout").last().innerText()).split(" ").map(Number);
   expect(a).toBe(b);
   expect(a).toBeGreaterThan(300);
-  await expect(bar.locator(".cluster-counts")).toContainText(`${a} labelled`);
+  await expect(bar.locator(".cluster-counts")).toContainText(`${a} labeled`);
   // overriding the id: text ids count up too
   await bar.locator(".cluster-next").fill("10");
   await run(page, "undo()");
@@ -628,7 +630,7 @@ test("a matrix piped to heatmap draws a chart, not a table", async ({ page }) =>
   expect(await lastError(page)).toBeNull();
 });
 
-test("colours print as swatches whose tooltip gives the rgb value and name", async ({ page }) => {
+test("colors print as swatches whose tooltip gives the rgb value and name", async ({ page }) => {
   await boot(page);
   await run(page, "[red, '10,20,30', v4.color]");
   const sw = page.locator(".result").last().locator(".swatch");
@@ -636,13 +638,13 @@ test("colours print as swatches whose tooltip gives the rgb value and name", asy
   await expect(sw.nth(0)).toHaveAttribute("title", "red — rgb(255, 0, 0)");
   await expect(sw.nth(1)).toHaveAttribute("title", "10,20,30 — rgb(10, 20, 30)");
   expect(await sw.nth(0).evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("rgb(255, 0, 0)");
-  // colours in code get a swatch too: names (2006 and CSS) and colour strings
+  // colors in code get a swatch too: names (2006 and CSS) and color strings
   await run(page, "v1.color = blue; v2.color = dandelion; v3.color = '#ff8800'; v5.color = 'navy'; x9 = 5");
   const code = page.locator(".cell-code").last();
   await expect(code.locator(".code-swatch")).toHaveCount(4);
   await expect(code.locator(".code-swatch").first()).toHaveAttribute("title", /^blue: #/);
   await expect(code).toHaveAttribute("data-code", "v1.color = blue; v2.color = dandelion; v3.color = '#ff8800'; v5.color = 'navy'; x9 = 5");
-  // a field's colour stays linked to the nodes with it
+  // a field's color stays linked to the nodes with it
   await run(page, "v4.color");
   await page.locator(".result").last().locator(".grp").hover();
   await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size)).toBeGreaterThan(1);
@@ -688,7 +690,7 @@ test("the numbers in a mixing matrix point at the edges they count", async ({ pa
   await table.screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/mixing.png" });
 });
 
-test("showMotifs draws every pattern in a grid, labelled with its count", async ({ page }) => {
+test("showMotifs draws every pattern in a grid, labeled with its count", async ({ page }) => {
   await boot(page);
   await expect.poll(async () => {        // motif counting needs igraph, which loads in the background
     await run(page, "try:\n    import igraph\n    print('igraph ready')\nexcept ImportError:\n    print('still loading')");

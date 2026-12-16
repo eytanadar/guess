@@ -55,7 +55,7 @@ test("completion offers a function's keyword names and their values", async ({ p
   await page.keyboard.type('multiEdges("');                 // a positional value
   await expect(list).toContainText('"lanes"');
   await page.keyboard.press("Escape");
-  // a scale named in code gets a strip of its colours; a colour keeps its square
+  // a scale named in code gets a strip of its colors; a color keeps its square
   await run(page, 'colorize(dept, palette="Set2")\ncolorBy(freq, "white", "darkred")');
   const code = page.locator(".cell").last().locator(".cell-code");
   await expect(code.locator(".palette-swatch")).toHaveCount(1);
@@ -79,6 +79,7 @@ test("cells: Enter adds a line, Shift+Enter runs, Edit and Run again reuse a cel
   await expect(page.locator(".console-in .cm-placeholder")).toBeVisible(); // cell emptied
   // pull it back, change it, run again
   await cells.last().hover();
+  await cells.last().locator(".cell-more").hover();
   await cells.last().locator(".cell-edit").click();
   await expect(page.locator(".console-in .cm-line")).toHaveText(["k = 2", "print(k * 21)"]);
   await page.keyboard.press("ControlOrMeta+a");
@@ -87,6 +88,7 @@ test("cells: Enter adds a line, Shift+Enter runs, Edit and Run again reuse a cel
   await expect(cells).toHaveCount(before + 2);
   await expect(cells.last().locator(".cell-out")).toHaveText("100");
   await cells.last().hover();
+  await cells.last().locator(".cell-more").hover();
   await cells.last().locator(".cell-rerun").click();
   await expect(cells).toHaveCount(before + 3);
   await expect(cells.last().locator(".cell-out")).toHaveText("100");
@@ -243,6 +245,7 @@ test("cells fold to one line and unfold again", async ({ page }) => {
   const cell = page.locator(".cell").last();
   await cell.hover();
   await expect(cell.locator(".cell-hide")).toHaveText("Fold");
+  await cell.locator(".cell-more").hover();
   await cell.locator(".cell-hide").click();
   await expect(cell).toHaveClass(/minimized/);
   await expect(cell.locator(".cell-out")).toBeHidden();
@@ -269,7 +272,7 @@ test("the click tools are icon buttons with names for search and screen readers"
   await boot(page);
   const tools = page.locator("header.toolbar [data-tool]");
   await expect(tools).toHaveCount(5);
-  for (const name of ["Select", "Lens", "Neighbourhood", "Path", "Heat"]) {
+  for (const name of ["Select", "Lens", "Neighborhood", "Path", "Heat"]) {
     const b = page.locator("header.toolbar").getByRole("button", { name, exact: true });
     await expect(b.locator("svg.ticon")).toHaveCount(1);
     await expect(b).toHaveAttribute("title", new RegExp(`^${name}: `));
@@ -300,7 +303,7 @@ test("the last cell's values change through widgets, replacing the cell in place
   const cells = page.locator(".cell");
   const code = () => cells.last().locator(".cell-code");
   const pop = page.locator(".live-pop");
-  // a colour: a picker; the cell is undone and re-run in place
+  // a color: a picker; the cell is undone and re-run in place
   await run(page, "(dept == 'dept4').color = red");
   const n = await cells.count();
   await code().locator(".live-val", { hasText: "red" }).click();

@@ -1450,7 +1450,7 @@ export class Dock {
     const marks: { el: SVGElement; keys: Set<string> }[] = [];
     const items = (lo: number, hi: number): Item[] => leaves.slice(lo, hi + 1).map((l) => ["n", l.id] as Item);
     // the color of a branch: its cut group's, if it lies inside one below the cut
-    const colour = (lo: number, hi: number, y: number) => {
+    const color = (lo: number, hi: number, y: number) => {
       const gp = groups.find(([a, b, , h]) => lo >= a && hi <= b && y <= h + 1e-9);
       return gp ? hex(gp[2]) : "var(--muted, #8a8a8a)";
     };

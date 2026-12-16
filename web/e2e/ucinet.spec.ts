@@ -64,7 +64,7 @@ const CMDS = [
   "print(metaMatrix('agent', 'task')[0].shape)",
   "composeNetworks('agent', 'task', 'knowledge')",
   "composeNetworks('agent', 'task', 'agent', tab=true)",
-  // ORA organisation design (orgdesign.py)
+  // ORA organization design (orgdesign.py)
   "makeSample('org')",
   "congruence()",
   "workload()",

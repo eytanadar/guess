@@ -630,7 +630,7 @@ def install(session):
         need, those that join the smallest pieces first (Braunstein et al.
         2016): it lowers the count for every method.
         Stores the order of removal in the node field attack_order (1 =
-        first; colorize(attack_order) shows it; name= another), charts the
+        first; attack_order >> color shows it; name= another), charts the
         largest piece against the share removed, and returns {"nodes":
         removed nodes in order, "removed": how many, "share": as a share of
         all nodes, "auc": area under the curve up to the target (lower

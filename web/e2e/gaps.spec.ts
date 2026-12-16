@@ -79,7 +79,7 @@ test("linkTo chips in a Markdown panel highlight and select their node", async (
   await expect(page.locator(".console-out").last()).toContainText("['v2']");
 });
 
-test("showDendrogram draws a linked tree and colours a cut", async ({ page }) => {
+test("showDendrogram draws a linked tree and colors a cut", async ({ page }) => {
   const errors = await boot(page);
   await run(page, "newGraph('d')\nfor v in 'abcdef':\n    addNode(v)\nshowDendrogram([(0, 1), (2, 3), (6, 7), (4, 5), (8, 9)], cut=2, field='hc')");
   const svg = page.locator("svg.dendrogram").last();

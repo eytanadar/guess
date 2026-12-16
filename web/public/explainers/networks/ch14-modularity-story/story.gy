@@ -112,7 +112,7 @@ def on(net, tab):
         netpick.value = net
     mode.tab = tab
     st["note"] = ""
-    if tab != "Optimise":
+    if tab != "Optimize":
         st["run"], st["hist"], st["starts"] = None, [], []
 
 
@@ -144,7 +144,7 @@ def at(net, tab, target, last=None):
 
 def play_optimiser():
     """Start from the seeded random split and replay the optimizer's run, about 30 frames."""
-    on(KARATE, "Optimise")
+    on(KARATE, "Optimize")
     set_side(RANDOM)
     st["hist"] = OPT_HIST[:1]
     j = [0]
@@ -164,7 +164,7 @@ def play_optimiser():
 
 
 def show_starts():
-    on(KARATE, "Optimise")
+    on(KARATE, "Optimize")
     st["starts"] = list(STARTS)
     glide(OPT_FINAL)
 

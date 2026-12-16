@@ -143,7 +143,7 @@ test("the Center toolbar button fits the graph in view again", async ({ page }) 
   const fitted = await view();
   const box = (await page.locator("#graph canvas").boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
-  await page.mouse.wheel(0, -600);                       // zoom in off-centre
+  await page.mouse.wheel(0, -600);                       // zoom in off-center
   await expect.poll(view).not.toEqual(fitted);
   await page.locator("#center-view").click();
   await expect.poll(view).toEqual(fitted);

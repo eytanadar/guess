@@ -834,7 +834,7 @@ export class Console {
       if (secs >= 0.5) {
         const t = el("span", "cell-time");
         t.textContent = secs < 60 ? `${secs.toFixed(1)}s` : `${Math.floor(secs / 60)}m${Math.round(secs % 60)}s`;
-        cell.root.querySelector(".cell-actions")!.before(t);
+        cell.root.querySelector(".cell-head")!.append(t);
       }
       if (!cell.out.childElementCount) cell.root.classList.add("empty");
       this.lastCellText = cell.out.innerText;
@@ -906,7 +906,14 @@ export class Console {
     hide.onclick = () => setHidden(!root.classList.contains("minimized"));
     setHidden(false);
     actions.append(editBtn, rerun, watch, pin, hide);
-    head.append(num, src, actions);
+    // the actions open from a ⋯ beside the number, so they never cover the code
+    const menu = el("span", "cell-menu");
+    const more = el("button", "cell-more");
+    more.textContent = "⋯";
+    more.title = "Cell actions";
+    more.setAttribute("aria-haspopup", "true");
+    menu.append(more, actions);
+    head.append(num, menu, src);
     const out = el("div", "cell-out");
     root.append(head, out);
     this.out.append(root);

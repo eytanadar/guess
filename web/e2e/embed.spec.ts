@@ -27,7 +27,7 @@ test("exportHTML page: legend filter, slider, states", async ({ page, context })
   await p.setContent(files["g.html"]);
   await expect(p.locator("guess-graph .states span")).toHaveText("a");
 
-  // a legend entry hides the nodes of its colour, and shows them again
+  // a legend entry hides the nodes of its color, and shows them again
   const hiddenCount = async () => (await nodes(p)).filter((n: any) => n.ok === false).length;
   await p.locator("guess-graph .le").click();
   expect(await hiddenCount()).toBeGreaterThan(0);
@@ -70,7 +70,7 @@ test("exportEmbed: <guess-graph src> in another page", async ({ page, context })
   await expect(p.locator("guess-graph .info")).toBeVisible();
   expect(await picked).toBe("v1");
 
-  // the camera: zoomTo centres on a node, setCamera moves and zooms, 0 ms jumps
+  // the camera: zoomTo centers on a node, setCamera moves and zooms, 0 ms jumps
   const cam = () => p.evaluate(() => (document.querySelector("guess-graph") as any).camera);
   const v1 = await p.evaluate(() => (document.querySelector("guess-graph") as any).data.nodes.find((n: any) => n.name === "v1"));
   await p.evaluate(() => (document.querySelector("guess-graph") as any).zoomTo("v1", 0));

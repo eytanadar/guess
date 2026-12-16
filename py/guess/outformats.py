@@ -72,6 +72,7 @@ class Formatted:
     """A value paired with the format to show it in (what x >> table gives)."""
 
     piped = False      # made by >> (shown, then passed on when another >> follows)
+    stands_for = None  # what >> channel uses instead of the rows (bestClusters' winning field)
 
     def __init__(self, value, fmt):
         self.value, self.fmt = value, fmt
@@ -870,6 +871,7 @@ def _reformat(v, fmt):
     """v shown in fmt; a value that already has a format (compareClusters' table) takes the new one."""
     out = Formatted(v.value if isinstance(v, Formatted) else v, fmt)
     out.piped = True
+    out.stands_for = getattr(v, "stands_for", None) if isinstance(v, Formatted) else None
     return out
 
 
@@ -879,7 +881,10 @@ def gpipe(session, a, b):
     from . import channels
     if isinstance(a, Formatted) and a.piped:
         session.display(a)                 # x >> table >> color: show the table, pass x on
-        a = a.value
+        a = a.stands_for or a.value
+    if isinstance(a, Formatted) and a.stands_for is not None and (
+            isinstance(b, channels.LegendTarget) or channels.as_channel(b) is not None):
+        a = a.stands_for
     if isinstance(b, channels.LegendTarget):
         return channels.to_legend(session, a, b)
     if isinstance(a, channels.Mapping):

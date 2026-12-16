@@ -463,7 +463,7 @@ def install(session):
         """louvainClusters() finds communities by Louvain modularity optimization
         (Gephi's Modularity statistic) using edge weights, stores each node's
         community in the louvain_class field (0 = largest; name= another) and returns the
-        communities. Try colorize(louvain_class). resolution > 1 gives more,
+        communities. louvainClusters() >> color colors by them. resolution > 1 gives more,
         smaller communities; seed=None varies the result between runs."""
         nx = _nx()
         G = to_networkx(g, directed=False)

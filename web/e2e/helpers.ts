@@ -50,7 +50,7 @@ export async function menu(page: Page, title: string, item: string) {
 
 /** Click a node by name: waits for the camera to settle, then clicks a point
  *  inside the node that the renderer's own hit test gives to that node (so a
- *  bigger neighbour drawn on top can't steal the click). */
+ *  bigger neighbor drawn on top can't steal the click). */
 export async function clickNode(page: Page, name: string) {
   const [x, y] = await nodePoint(page, name);
   await page.mouse.click(x, y);

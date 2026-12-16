@@ -38,7 +38,7 @@ test("plotParallel draws a line per node and brushes on its axes select nodes, A
   await run(page, "print(len(sel))");
   const one = Number(await page.locator(".stdout").last().innerText());
   expect(one).toBeGreaterThan(0);
-  // lines outside the box are greyed
+  // lines outside the box are grayed
   const grey = () => page.evaluate(() => [...document.querySelectorAll(".vega-body svg g.concat_1_marks line")]
     .filter((l) => l.getAttribute("stroke") === "#bbb").length);
   await expect.poll(grey).toBeGreaterThan(0);

@@ -256,7 +256,7 @@ def opt_text():
 
 
 def opt_chart():
-    if mode.tab != "Optimise" or len(st["hist"]) < 2:
+    if mode.tab != "Optimize" or len(st["hist"]) < 2:
         return None
     last = st["hist"][-1][0]
     return plotLine({"Q as nodes move": st["hist"], st["truth_name"]: [(0, st["qtrue"]), (last, st["qtrue"])]},
@@ -284,7 +284,7 @@ def one_start():
 
 
 def starts_chart():
-    if mode.tab != "Optimise" or not st["starts"]:
+    if mode.tab != "Optimize" or not st["starts"]:
         return None
     n = len(st["starts"])
     return plotLine({"final Q from each random start": [(i, q) for i, q, _a in st["starts"]],
@@ -394,8 +394,8 @@ Colors are groups; red dashed edges run between groups."""),
                 Row(Button("Everyone together", onClick=lambda: one_group()),
                     Button("Everyone alone", onClick=lambda: all_alone())),
                 Markdown(hand_text)),
-            Tab("Optimise",
-                Row(Button("Optimise", onClick=lambda: opt_play()), Button("To the end", onClick=lambda: opt_all()),
+            Tab("Optimize",
+                Row(Button("Optimize", onClick=lambda: opt_play()), Button("To the end", onClick=lambda: opt_all()),
                     Button("New random start", onClick=lambda: opt_restart())),
                 Markdown(opt_text), Chart(opt_chart),
                 Button("Simulate: 20 random starts", onClick=lambda: sim_starts()),

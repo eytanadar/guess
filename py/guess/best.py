@@ -757,10 +757,13 @@ def install(session):
             f.categorical = True
             for v, c in zip(nodes, labs[best["method"]]):
                 f.set(v, int(c))
-            print(f"best: {best['method']} ({best['clusters']} clusters) -> {f.name}; colorize({f.name}) shows it")
+            print(f"best: {best['method']} ({best['clusters']} clusters) -> {f.name}; {f.name} >> color shows it")
         if any("_run" in r for r in rows):
             print("click a method's name to color by its clusters")
-        return table(session, rows, "method")
+        out = table(session, rows, "method")
+        if apply:
+            out.stands_for = f          # bestClusters() >> color: the winner's field
+        return out
 
     def _consensus_row(methods, again, seeds, truth_lab, n, pairs, w, gr, nodes, labs):
         from .clustercompare import consensus_of

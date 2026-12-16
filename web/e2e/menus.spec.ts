@@ -27,7 +27,7 @@ test("the node menu works from the keyboard and gives focus back", async ({ page
   await expect(m).toHaveAttribute("role", "menu");
   const items = m.locator(":scope > button");
   await expect(items.first()).toHaveAttribute("role", "menuitem");
-  await expect(items.first()).toBeFocused();                // the first command, not a colour swatch
+  await expect(items.first()).toBeFocused();                // the first command, not a color swatch
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press("End");

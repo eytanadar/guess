@@ -464,7 +464,7 @@ ui.layout(
                 Markdown("""600 political blogs and the links between them, arranged by
 `bowTie()`: **in** (left), the strongly connected **core** (middle), **out**
 (right), tendrils above, and blogs outside the large component below."""),
-                Dropdown(["Part of the bow tie", "Political leaning"], label="Colour", onChange=pick_colour),
+                Dropdown(["Part of the bow tie", "Political leaning"], label="Color", onChange=pick_colour),
                 Button("Follow a path from in to out", onClick=lambda: follow_path()),
                 Markdown(tie_text)),
             Tab("Reach",
