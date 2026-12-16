@@ -1313,7 +1313,12 @@ export class Console {
 
   /** An error: the one-line summary, with the full traceback behind "details";
    *  `line` marks that line of the running cell. */
-  error(t: string, summary?: string, line?: number, segs?: Seg[], gid?: number, col?: number, end?: number) {
+  /** The code of the cell that is running (or ran last). */
+  get runningCode() {
+    return this.currentCode;
+  }
+
+  error(t: string, summary?: string, line?: number, segs?: Seg[], gid?: number, col?: number, end?: number): HTMLElement {
     const d = el("div", "error");
     const short = summary && summary.trim() !== t.trim() ? summary : null;
     const multi = !!(line && this.currentCell && this.currentCode.split("\n").length > 1);
@@ -1356,6 +1361,7 @@ export class Console {
       if (lineEl && col !== undefined) markColumns(lineEl, col, end ?? col);
     }
     this.append(d);
+    return d;
   }
 
   note(t: string) {

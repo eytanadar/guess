@@ -22,7 +22,7 @@ import sys
 import time
 import traceback
 
-from . import colors, compiler, multiedges, runtime
+from . import colors, compiler, multiedges, runtime, sandbox
 from . import colors as colors_mod
 from .model import (DEADLINE, EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal,
                     Node, TimeLimitReached, check_time)
@@ -1009,6 +1009,9 @@ class Session:
             if hint and "did you mean" not in summary.lower():
                 summary += f" — did you mean {hint}?"
         msg = {"type": "error", "text": text, "summary": summary}
+        if isinstance(e, FileNotFoundError) and e.filename and not getattr(e, "plain", False):
+            msg["missing"] = str(e.filename)   # the browser app offers to upload it
+            msg["summary"] = f"No file named '{e.filename}'"
         if line:
             msg["line"] = line
             if col is not None:
@@ -2604,6 +2607,9 @@ def _plain_error(e):
     text, with its type and traceback, stays behind "details")."""
     if isinstance(e, GuessError):
         return str(e)
+    plain = sandbox.hint(e)          # what Python in the browser can't do
+    if plain:
+        return plain
     if type(e) is NameError and getattr(e, "name", None):
         return f"Unknown name '{e.name}'"
     if isinstance(e, KeyError) and e.args:

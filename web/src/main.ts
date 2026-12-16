@@ -1379,9 +1379,11 @@ function handle(m: FromWorker) {
     case "text":
       term.text(m.text);
       break;
-    case "error":
-      term.error(m.text, m.summary, m.line, m.segs, m.gid, m.col, m.end);
+    case "error": {
+      const d = term.error(m.text, m.summary, m.line, m.segs, m.gid, m.col, m.end);
+      if (m.missing) offerUpload(d, m.missing, term.runningCode);
       break;
+    }
     case "help":
       void openSide("help", m.topic);
       break;
@@ -3936,6 +3938,37 @@ async function freshStart(confirmFirst = true) {
     for (const k of Object.keys(localStorage)) if (k.startsWith("guess.")) localStorage.removeItem(k);
   } catch { /* storage unavailable */ }
   location.replace(pageUrl());               // no ?load, #s= or ?fresh: a clean start
+}
+
+/** A file the code asked for wasn't found: GUESS can't read the computer's disk,
+ *  so offer to upload it and put the cell back with the uploaded name in its place. */
+function offerUpload(d: HTMLElement, missing: string, code: string) {
+  const p = document.createElement("div");
+  p.className = "missing-file";
+  const base = missing.split(/[\\/]/).pop() || missing;
+  p.append(location.protocol === "guess:"            // the desktop app reads real paths (worker.ts)
+    ? `Check the path, or upload a copy of ${base} to this session and use its name alone, e.g. "${base}". `
+    : `GUESS can't open files on your computer by their path. Upload ${base} to this session, then use its name alone, e.g. "${base}". `);
+  const input = document.createElement("input");
+  input.type = "file";
+  input.hidden = true;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = `Upload ${base}…`;
+  b.onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const name = file.name.replace(/[^\w.\-]/g, "_");    // as File → Files… names it
+    const data = new Uint8Array(await file.arrayBuffer());
+    await request((id) => ({ type: "writeFile", id, name, data }));
+    b.disabled = true;
+    b.textContent = `Uploaded ${name}`;
+    // the same cell, reading the uploaded copy: ready to run
+    term.edit(code.split(JSON.stringify(missing)).join(JSON.stringify(name)).split(`'${missing}'`).join(`"${name}"`));
+  };
+  p.append(b, input);
+  d.append(p);
 }
 
 /** File → Files…: upload documents for this session (kept in memory only, gone on

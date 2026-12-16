@@ -28,7 +28,7 @@ Then, in GUESS, choose *File → Connect AI assistant* or run
 **Safety.**
 
 - The bridge listens on 127.0.0.1 only.
-- It accepts WebSocket connections only from GUESS pages: localhost ports 5173, 5318 and 4173 by default.
+- It accepts WebSocket connections only from GUESS pages: localhost ports 5173, 5318 and 4173, and the desktop app, by default.
 - For a GUESS you host, set `GUESS_ORIGINS=https://guess.example.org` (comma-separated for several).
 - `GUESS_MCP_PORT` changes the port (default 7777); pass the same number to `connectAssistant(port)`.
 - What the tools return (output, summaries, screenshots) goes to the assistant's service.

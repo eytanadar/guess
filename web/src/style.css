@@ -648,6 +648,8 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .code-line.err-line { background: color-mix(in srgb, var(--error) 14%, transparent); text-decoration: underline wavy var(--error); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .error-summary { font-weight: 500; }
 .error-more { font: 11px system-ui, sans-serif; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--muted); cursor: pointer; padding: 0 6px; margin-left: 4px; }
+.missing-file { font: 12px system-ui, sans-serif; color: var(--text); margin-top: 4px; white-space: normal; }
+.missing-file button { font: inherit; margin-left: 4px; cursor: pointer; }
 .error-full { margin-top: 4px; padding: 4px 6px; border-left: 2px solid var(--error); opacity: 0.85; }
 .error-full[hidden] { display: none; }
 .cm-sig { font-family: var(--mono); font-size: 12px; padding: 3px 8px; }

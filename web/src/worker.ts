@@ -33,6 +33,23 @@ type Py = {
 };
 
 let py: Py | null = null;
+
+// The desktop app (served at guess://, desktop/main.cjs) makes web requests itself, so
+// servers needn't allow cross-origin requests: send Python's (fetch, XMLHttpRequest) there.
+const DESKTOP = self.location.protocol === "guess:";
+if (DESKTOP) {
+  const viaApp = (u: string) => {
+    const url = new URL(u, self.location.href);
+    return /^https?:$/.test(url.protocol) ? `${self.location.origin}/__net__?u=${encodeURIComponent(url.href)}` : u;
+  };
+  const fetch0 = self.fetch.bind(self);
+  self.fetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    input instanceof Request ? fetch0(new Request(viaApp(input.url), input), init) : fetch0(viaApp(String(input)), init);
+  const open0 = XMLHttpRequest.prototype.open as (this: XMLHttpRequest, ...a: unknown[]) => void;
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
+    open0.call(this, method, viaApp(String(url)), ...rest);
+  } as typeof XMLHttpRequest.prototype.open;
+}
 /** files in /data that come with the app (samples, cookbook datasets), left out of the Files list */
 const bundled = new Set<string>(["autosave.guess", "shared.guess"]);
 let session: any = null;
@@ -79,6 +96,9 @@ sys.path.insert(0, "/guess_py")
 os.chdir("/data")
 from guess import Session
 session = Session(lambda m: __js_emit(json.dumps(m)))
+from guess import sandbox
+sandbox.install()
+${DESKTOP ? `from guess import hostfs\nhostfs.install(${JSON.stringify(self.location.origin + "/__disk__")})` : ""}
 session.bundled_files = (set(json.loads(${JSON.stringify(JSON.stringify([...bundled]))})), "/data")
 `);
   session = py.globals.get("session");
@@ -262,6 +282,13 @@ function flushStreams() {
   }
 }
 
+/** After a cell, in the desktop app: save the files it wrote on the computer (py/guess/hostfs.py). */
+function saveToDisk() {
+  if (!DESKTOP) return;
+  const failed = py!.runPython("from guess import hostfs as __h\njson.dumps(__h.flush())") as string;
+  for (const f of JSON.parse(failed) as string[]) post({ type: "error", text: f[0].toUpperCase() + f.slice(1) });
+}
+
 function handle(msg: ToWorker) {
   switch (msg.type) {
     case "run": {
@@ -274,12 +301,14 @@ function handle(msg: ToWorker) {
           ok = call("run", msg.code) as boolean;
         } finally {
           runningCell = false;
+          saveToDisk();
         }
         post({ type: "done", id: msg.id, ok });
       };
       // packages it imports load first (a few seconds, once); then it runs
       loadImports(msg.code).then(go, (e) => {
-        post({ type: "error", text: `could not load a package: ${String(e).split("\n").filter(Boolean).pop()}` });
+        post({ type: "error", text: `could not load a package: ${String(e).split("\n").filter(Boolean).pop()} ` +
+          "(packages that don't come with GUESS download the first time they're imported: is this computer online?)" });
         go();
       });
       break;
@@ -295,6 +324,7 @@ function handle(msg: ToWorker) {
           ok = call("replace_last", msg.cell, msg.code) as boolean;
         } finally {
           runningCell = false;
+          saveToDisk();
         }
         post({ type: "done", id: msg.id, ok });
       };

@@ -10,14 +10,14 @@
 // No dependencies: Node 18+. Settings (environment variables):
 //   GUESS_MCP_PORT     the WebSocket port (default 7777)
 //   GUESS_ORIGINS      comma-separated page origins allowed to connect
-//                      (default: GUESS on localhost ports 5173, 5318, 4173)
+//                      (default: GUESS on localhost ports 5173, 5318, 4173, and the desktop app)
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 
 const PORT = Number(process.env.GUESS_MCP_PORT || 7777);
 const ORIGINS = new Set((process.env.GUESS_ORIGINS ||
-  "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5318,http://127.0.0.1:5318,http://localhost:4173,http://127.0.0.1:4173")
+  "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5318,http://127.0.0.1:5318,http://localhost:4173,http://127.0.0.1:4173,guess://app")
   .split(",").map((s) => s.trim()).filter(Boolean));
 const log = (...a) => process.stderr.write(`[guess-mcp] ${a.join(" ")}\n`);
 

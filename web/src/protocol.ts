@@ -312,7 +312,9 @@ export type FromWorker =
       /** syntax errors: where on the line (0-based columns of the code as typed; end == col: something missing there) */
       col?: number; end?: number;
       /** the summary with the nodes and edges it names linked; gid: the graph they belong to */
-      segs?: Seg[]; gid?: number }
+      segs?: Seg[]; gid?: number;
+      /** a file that wasn't found (FileNotFoundError): the app offers to upload it */
+      missing?: string }
   | { type: "help"; topic: string | null }
   | { type: "source"; title: string; parts: { where: string; code: string }[]; note: string }
   | { type: "gallery"; title: string; items: { state: string; caption: string }[] }

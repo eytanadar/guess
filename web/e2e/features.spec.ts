@@ -2628,3 +2628,32 @@ test("settings can turn off command help while typing; Tab still completes", asy
   await expect(page.locator(".cm-sig")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("guess.typingHelp"))).toBe("0");
 });
+
+test("a missing local file offers an upload and rewrites the command", async ({ page }) => {
+  await boot(page);
+  await run(page, 'makeFromPajek("e:/data/foo.net")');
+  const err = page.locator(".error").last();
+  await expect(err.locator(".missing-file")).toContainText("foo.net");
+  await err.locator(".missing-file input[type=file]").setInputFiles({
+    name: "foo.net", mimeType: "text/plain", buffer: Buffer.from("*Vertices 2\n1 \"a\"\n2 \"b\"\n*Edges\n1 2\n") });
+  await expect(err.locator(".missing-file button")).toHaveText("Uploaded foo.net");
+  await expect(page.locator(".console-out .error-summary").last()).toHaveText("No file named 'e:/data/foo.net'");
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".cell").last()).toContainText('makeFromPajek("foo.net")');
+  await expect(page.locator(".console-out")).toContainText("loaded 2 nodes, 1 edges from foo.net");
+});
+
+test("what Python in the browser can't do is said plainly", async ({ page }) => {
+  await boot(page);
+  const cases: [string, string][] = [
+    ["import subprocess\nsubprocess.run(['ls'])", "can't start other programs"],
+    ["import os\nos.system('ls')", "can't start other programs"],
+    ["import threading\nthreading.Thread(target=print).start()", "can't start threads"],
+    ["import socket\nsocket.create_connection(('example.com', 80))", "can't open network sockets"],
+    ["import nosuchmodulex", 'installPackage("nosuchmodulex")'],
+  ];
+  for (const [code, says] of cases) {
+    await run(page, code);
+    await expect(page.locator(".cell").last().locator(".error-summary"), code).toContainText(says);
+  }
+});

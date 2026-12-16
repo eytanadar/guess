@@ -4,6 +4,7 @@
 // fetched from the Pyodide CDN on first use and kept in the user's data folder.
 const { app, BrowserWindow, dialog, net, protocol, shell } = require("electron");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { isNewer, newestVersion } = require("./update.cjs");
@@ -31,8 +32,60 @@ function inside(root, urlPath) {
   return file === root || file.startsWith(root + path.sep) ? file : null;
 }
 
+/** The computer's own files, for Python's file functions in the app (py/guess/hostfs.py).
+ *  ?op= home | stat | list | read (GET), write (PUT), mkdir | remove | rmdir | rename (POST);
+ *  "~" is the home folder. Errors: {code, message} with Node's code (ENOENT, EACCES…).
+ *  Only GUESS's own pages can ask: no CORS headers. */
+async function disk(request, q) {
+  const op = q.get("op");
+  const where = (p) => path.resolve((p ?? "").replace(/^~(?=$|[\\/])/, os.homedir()));
+  const file = where(q.get("p"));
+  const info = (f) => { const s = fs.statSync(f); return { dir: s.isDirectory(), size: s.size, mtime: s.mtimeMs / 1000 }; };
+  const json = (v) => new Response(JSON.stringify(v), { headers: { "Content-Type": "application/json" } });
+  try {
+    switch (op) {
+      case "home": return json(os.homedir());
+      case "stat": return json(info(file));
+      case "list": return json(fs.readdirSync(file).map((name) => {
+        try { return { name, ...info(path.join(file, name)) }; } catch { return { name, dir: false, size: 0, mtime: 0 }; }   // a broken link
+      }));
+      case "read": return new Response(fs.readFileSync(file));
+      case "write": fs.writeFileSync(file, Buffer.from(await request.arrayBuffer())); break;
+      case "mkdir": fs.mkdirSync(file); break;
+      case "remove": fs.unlinkSync(file); break;
+      case "rmdir": fs.rmdirSync(file); break;
+      case "rename": fs.renameSync(file, where(q.get("to"))); break;
+      default: return new Response(JSON.stringify({ code: "EINVAL", message: `unknown op ${op}` }), { status: 400 });
+    }
+    return new Response(null, { status: 204 });
+  } catch (e) {
+    return new Response(JSON.stringify({ code: e.code ?? "EIO", message: e.message }), { status: 400 });
+  }
+}
+
+/** Web requests from Python, made here so the server needn't allow cross-origin requests (web/src/worker.ts). */
+async function relay(request, u) {
+  if (!/^https?:\/\//.test(u ?? "")) return new Response("not a web address", { status: 400 });
+  const headers = new Headers(request.headers);
+  for (const k of [...headers.keys()]) if (/^(origin|referer|host|cookie|sec-)/i.test(k)) headers.delete(k);
+  try {
+    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
+    const res = await net.fetch(u, { method: request.method, headers, body });
+    const out = new Headers(res.headers);
+    out.delete("content-encoding");                 // net.fetch has already decoded it
+    out.delete("content-length");
+    out.set("Cross-Origin-Resource-Policy", "same-origin");
+    const empty = [101, 204, 205, 304].includes(res.status);
+    return new Response(empty ? null : res.body, { status: res.status, statusText: res.statusText, headers: out });
+  } catch (e) {
+    return new Response(`could not reach ${u}: ${e.message}`, { status: 502 });
+  }
+}
+
 async function serve(request) {
   const url = new URL(request.url);
+  if (url.pathname === "/__disk__") return disk(request, url.searchParams);
+  if (url.pathname === "/__net__") return relay(request, url.searchParams.get("u"));
   let file = inside(SITE, url.pathname === "/" ? "/index.html" : url.pathname);
   if (!file) return new Response("Forbidden", { status: 403 });
   if (!fs.existsSync(file) && url.pathname.startsWith("/pyodide/")) file = await pyodidePackage(url.pathname.slice("/pyodide/".length));
