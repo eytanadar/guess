@@ -29,7 +29,7 @@ from .model import DOUBLE, EDGE, INT, NODE, Field, Graph, GuessError
 # ---- curvature ---------------------------------------------------------------
 
 def _simple(graph):
-    """{node: set of neighbours} with direction, parallels and self-loops dropped."""
+    """{node: set of neighbors} with direction, parallels and self-loops dropped."""
     nb = {n: set() for n in graph._nodes_list()}
     for e in graph._edges_list():
         a, b = e._n1, e._n2
@@ -69,7 +69,7 @@ def _masses(alpha):
 
 def _w1(nx, a, b, nb, cost, p, q):
     """Earth mover's distance between m_a and m_b (m_x = alpha on x and
-    (1 - alpha)/deg(x) on each neighbour), in units of the whole-number
+    (1 - alpha)/deg(x) on each neighbor), in units of the whole-number
     `cost(x, y)`; solved exactly by networkx's network simplex."""
     da, db = len(nb[a]), len(nb[b])
     scale = q * da * db                       # every mass becomes a whole number
@@ -100,7 +100,7 @@ def ollivier_ricci(graph, alpha=0.5):
     p, q = _masses(alpha)
     near = {}
 
-    def dist_from(x):           # hop distances up to 3 (the most two neighbourhoods can be apart)
+    def dist_from(x):           # hop distances up to 3 (the most two neighborhoods can be apart)
         if x not in near:
             d, frontier = {x: 0}, [x]
             for k in (1, 2, 3):

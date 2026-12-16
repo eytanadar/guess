@@ -36,7 +36,7 @@ def test_forbid_removes_overlaps_and_keeps_the_shape():
         for i in range(len(C)):
             for j in range(i + 1, len(C)):
                 assert math.dist(C[i], C[j]) >= r[i] + r[j] + 2 - 1e-6
-        # displacement after removing translation and scale (normalised Procrustes)
+        # displacement after removing translation and scale (normalized Procrustes)
         A = np.array([before[k][:2] for k in names])
         A, B = A - A.mean(0), C - C.mean(0)
         B *= (A * B).sum() / (B * B).sum()
@@ -83,7 +83,7 @@ def test_bubble_tree_keeps_subtrees_in_their_bubbles():
     assert s.run("addNode('lone')\nbubbleTreeLayout()"), s.rec.of("error")
     L = _layout(s)
     C = {k: np.array(v[:2]) for k, v in L.items()}
-    # children of a are closer to a than to any other child bubble's centre
+    # children of a are closer to a than to any other child bubble's center
     for c in "abc":
         d = [math.dist(C[c], C[c + str(k)]) for k in range(3)]
         assert max(d) - min(d) < 1e-6                # on one ring around their parent

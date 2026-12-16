@@ -159,7 +159,7 @@ def result_text():
     return (f"**Finished.** The crawl found **{found}** of {len(G)} pages "
             f"(**{100 * found / len(G):.0f}%**). Of the {len(missed)} it never saw, "
             f"**{len(nolinks)}** have no incoming links at all, and the rest are linked to only "
-            "from pages the crawler could not reach (the grey ones).")
+            "from pages the crawler could not reach (the gray ones).")
 
 
 def every_start():
@@ -172,7 +172,7 @@ def every_start():
     best, worst = max(reach.values()), min(reach.values())
     many = sum(1 for v in reach if reach[v] == best)
     core = sum(1 for v in reach if reach[v] >= 0.9 * best)
-    every_note.text = (f"Colour = how many pages a crawl starting there would find: between **{worst}** "
+    every_note.text = (f"Color = how many pages a crawl starting there would find: between **{worst}** "
                        f"and **{best}**. **{core}** of the {len(G)} start pages find at least 90% of "
                        f"the most any start finds ({many} find exactly {best}). Almost every page "
                        "links, eventually, into the well-linked core, and a crawl finds what the core "
@@ -199,7 +199,7 @@ The Web is a **directed** network: a link from A to B says nothing about B to
 A. A **crawler** downloads a page, puts every new URL it finds in a **store**,
 then takes the oldest URL from the store and repeats.
 
-Red: downloading now · blue: downloaded · yellow: in the store · grey: not
+Red: downloading now · blue: downloaded · yellow: in the store · gray: not
 seen."""),
         Row(go, Button("Step", onClick=step), Button("Finish", onClick=finish)),
         Markdown(store_text),

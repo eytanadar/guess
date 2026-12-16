@@ -594,6 +594,6 @@ def test_histogram_of_a_list_phase_colours_and_kleinberg_grid():
     assert s.run("plotHistogram(degree, 5)") and _charts(s)[-1]["title"] == "Histogram of degree"
     assert s.run("Node.phase = 0.0\nfor i, n in enumerate(g.nodes):\n    n.phase = i * 0.1\ncolorByPhase(phase)"), s.rec.of("error")
     assert s.run(f"v1.phase = 0.3\nv2.phase = 0.3 + {2 * math.pi}\ncolorByPhase(phase)")
-    assert ev(s, "v1.color") == ev(s, "v2.color")                      # a whole period apart: same colour
+    assert ev(s, "v1.color") == ev(s, "v2.color")                      # a whole period apart: same color
     assert s.run("makeKleinbergRandom(6, 2)"), s.rec.of("error")
     assert ev(s, "sorted({(n.gx, n.gy) for n in g.nodes})") == [(i, j) for i in range(6) for j in range(6)]

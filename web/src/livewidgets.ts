@@ -1,5 +1,5 @@
 // The live cell's widgets: clicking a value in the last console cell opens one
-// (a slider, a colour picker or a list) and every change rewrites that value.
+// (a slider, a color picker or a list) and every change rewrites that value.
 // Which widget, and its bounds or choices, come from Python (py/guess/livecell.py).
 
 export interface LiveSpot {
@@ -13,7 +13,7 @@ export interface LiveSpot {
   max?: number;
   step?: number;
   integer?: boolean;
-  /** the quote a picked colour is written with when it has no name */
+  /** the quote a picked color is written with when it has no name */
   quote?: string;
   /** options are font names: each is shown in its own font */
   font?: boolean;
@@ -22,9 +22,9 @@ export interface LiveSpot {
 }
 
 export interface WidgetHelp {
-  /** a colour's name, if it has one ("#ff0000" -> "red") */
+  /** a color's name, if it has one ("#ff0000" -> "red") */
   colorName(hex: string): string | null;
-  /** the CSS colour a colour token stands for */
+  /** the CSS color a color token stands for */
   colorOf(text: string): string | null;
   /** a palette strip's CSS background for a quoted palette name */
   palette(text: string): string | null;
@@ -121,7 +121,7 @@ function numberWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) =
     root.append(range, box, bounds);
     return;
   }
-  // a scented slider: the field's histogram over it, the bars the filter keeps in colour
+  // a scented slider: the field's histogram over it, the bars the filter keeps in color
   const scent = scentedHistogram(spot.dist, spot.min!, spot.max!, !!spot.integer);
   const col = document.createElement("div");
   col.className = "live-scent";
@@ -142,7 +142,7 @@ const TESTS: Record<string, (x: number, v: number) => boolean> = {
   ">=": (x, v) => x >= v, "==": (x, v) => x === v, "!=": (x, v) => x !== v,
 };
 
-/** The histogram over a slider: update(v) colours the bars the comparison keeps at v
+/** The histogram over a slider: update(v) colors the bars the comparison keeps at v
  *  and returns how many values it keeps. */
 function scentedHistogram(dist: { values: number[]; op: string }, lo: number, hi: number, integer: boolean) {
   const SVG = "http://www.w3.org/2000/svg", W = 180, H = 30;

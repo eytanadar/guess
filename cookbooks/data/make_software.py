@@ -3,7 +3,7 @@ numbers: the live packages change between versions).
 
     cd py && .venv/bin/python ../cookbooks/data/make_software.py
 
-networkx-imports.gdf   the networkx package (BSD licence) as installed here
+networkx-imports.gdf   the networkx package (BSD license) as installed here
 guess-imports.gdf      GUESS's own Python package, at the time of the snapshot
 """
 import sys

@@ -10,13 +10,13 @@ Jure Leskovec), after
 
 Every node gets ReFeX features: local ones (degree, in/out degree when
 directed, weighted degree), egonet ones (edges inside its ego network, edges
-leaving it) and, recursively, the sum and mean of its neighbours' features.
+leaving it) and, recursively, the sum and mean of its neighbors' features.
 After each round the features are log-binned (bottom half of the nodes bin 0,
 half of the rest bin 1, ...) and a new feature is dropped when its bins are
 within the round's tolerance of an earlier feature's (SNAP's pruning). The
 node x feature matrix (raw counts, as SNAP) is then factored by non-negative
-matrix factorisation (KL multiplicative updates, as SNAP) into node x role
-memberships and role x feature loadings; the number of roles minimises a
+matrix factorization (KL multiplicative updates, as SNAP) into node x role
+memberships and role x feature loadings; the number of roles minimizes a
 description length (bits to store the factors + reconstruction error).
 """
 import numpy as np
@@ -50,7 +50,7 @@ def _features(graph, iterations):
         nbrs[a].add(b)
         nbrs[b].add(a)
     deg = np.array([len(s) for s in nbrs], float)
-    # edges among each node's neighbours (triangles through it)
+    # edges among each node's neighbors (triangles through it)
     tri = np.array([sum(len(nbrs[v] & s) for v in s) / 2 for s in nbrs], float)
     inside = deg + tri
     leaving = np.array([sum(deg[v] for v in s) for s in nbrs]) + deg - 2 * inside
@@ -70,7 +70,7 @@ def _features(graph, iterations):
             np.add.at(S, src, last[dst])
         M = S / np.where(deg > 0, deg, 1)[:, None]
         new = np.stack([c for j in range(last.shape[1]) for c in (S[:, j], M[:, j])], 1)
-        new_names = [f"neighbours' {how} {nm if it == 0 else '(' + nm + ')'}" for nm in last_names for how in ("total", "mean")]
+        new_names = [f"neighbors' {how} {nm if it == 0 else '(' + nm + ')'}" for nm in last_names for how in ("total", "mean")]
         allX = np.hstack([X, new])
         keep = [j - X.shape[1] for j in _prune(_bins(allX), it, X.shape[1])]
         if not keep:
@@ -113,7 +113,7 @@ def _prune(B, tolerance, first_new):
 
 
 def _nmf(V, r, rng, iters=NMF_ITERS):
-    """KL non-negative factorisation V ~ W H (Lee & Seung updates, as SNAP)."""
+    """KL non-negative factorization V ~ W H (Lee & Seung updates, as SNAP)."""
     n, f = V.shape
     W, H = rng.random((n, r)) + 0.1, rng.random((r, f)) + 0.1
     for _ in range(iters):
@@ -123,9 +123,9 @@ def _nmf(V, r, rng, iters=NMF_ITERS):
 
 
 def _description_length(V, W, H):
-    """Bits for the factors (each value quantised to b bits, the best b in
+    """Bits for the factors (each value quantized to b bits, the best b in
     1..8) + KL reconstruction error in bits, as RolX's MDL criterion.
-    shortcut: uniform quantisation instead of the paper's Lloyd-Max; fine for picking r."""
+    shortcut: uniform quantization instead of the paper's Lloyd-Max; fine for picking r."""
     best = np.inf
     for b in range(1, 9):
         q = lambda M: np.round(M / (M.max() or 1) * (2 ** b - 1)) / (2 ** b - 1) * (M.max() or 1)
@@ -146,7 +146,7 @@ def _describe(X, names, clust, main, k):
     for r in range(k):
         ratio = (allX[main == r].mean(0) + 1e-9) / (avg + 1e-9) if (main == r).any() else np.ones(len(alln))
         order = sorted(range(len(alln)), key=lambda j: (depth[j], -abs(np.log(ratio[j]))))
-        # readable first: own counts and one level of neighbours; deeper ones only if nothing simpler stands out
+        # readable first: own counts and one level of neighbors; deeper ones only if nothing simpler stands out
         plain = [j for j in order if depth[j] <= 1]
         high = [alln[j] for j in plain if ratio[j] >= 1.5][:3] or [alln[j] for j in order if ratio[j] >= 1.5][:2]
         low = [alln[j] for j in plain if ratio[j] <= 1 / 1.5][:3] or [alln[j] for j in order if ratio[j] <= 1 / 1.5][:2]
@@ -213,7 +213,7 @@ def rolx(graph, count=None, iterations=3, seed=0):
         if not 2 <= r <= len(nodes):
             raise GuessError("rolxRoles needs 2 <= count <= the number of nodes")
         W, H = _nmf(V, r, np.random.default_rng(seed))
-    # roles' scale lives in H; move it into W so rows compare, then normalise
+    # roles' scale lives in H; move it into W so rows compare, then normalize
     W = W * H.sum(1)
     tot = W.sum(1, keepdims=True)
     memb = np.where(tot > 0, W / np.where(tot > 0, tot, 1), 1.0 / r)
@@ -225,9 +225,9 @@ def install(session):
         """rolxRoles() finds structural roles that explain themselves (RolX,
         Henderson et al. 2012, as in SNAP): every node is described by
         ReFeX features (degree, edges inside and leaving its ego network,
-        and the totals and means of its neighbours' features, recursively
+        and the totals and means of its neighbors' features, recursively
         for up to `iterations` rounds, dropping near-duplicates), and those
-        are split by non-negative matrix factorisation into roles. Each node
+        are split by non-negative matrix factorization into roles. Each node
         belongs to every role in some share: its main role is in field rolx
         (0 = the largest role) and its shares in rolx0, rolx1, ... (0..1,
         summing to 1), so pieChart([rolx0, rolx1, rolx2]) draws them.

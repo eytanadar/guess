@@ -1,5 +1,5 @@
 """Tools for the mathematics of networks (Newman, Networks, ch. 6): region
-adjacency networks from maps, graph colouring, edge crossings, expanding a
+adjacency networks from maps, graph coloring, edge crossings, expanding a
 multiplex network into layers, and spectra."""
 import math
 
@@ -22,8 +22,8 @@ def install(session):
         for countries.
         Nodes get `abbrev`, `latitude`, `longitude` (and `continent` for
         countries) and are placed on a map. Such networks are planar (when
-        each region is one piece of land), which is why four colours always
-        suffice to colour a map. Data: Natural Earth 1:50m, public domain."""
+        each region is one piece of land), which is why four colors always
+        suffice to color a map. Data: Natural Earth 1:50m, public domain."""
         from . import regiondata
         key = str(region).lower()
         data = {"usa": regiondata.USA, "us": regiondata.USA, "world": regiondata.WORLD}.get(key)
@@ -47,12 +47,12 @@ def install(session):
             session.ns["geoLayout"](projection="equirectangular", map="world")
 
     def colorGraph(strategy="DSATUR", show=True, name="color_class"):
-        """colorGraph() gives every node a colour class (color_class, 0, 1,
-        2, ...; name= another field) so that no two neighbours share one,
-        using as few as it can find (greedy colouring; strategy "DSATUR"
+        """colorGraph() gives every node a color class (color_class, 0, 1,
+        2, ...; name= another field) so that no two neighbors share one,
+        using as few as it can find (greedy coloring; strategy "DSATUR"
         (default), "largest_first", "smallest_last" or "random_sequential");
-        show=true also colours the nodes by class. Returns the classes (as
-        groups, largest first: len(colorGraph()) is the number of colours).
+        show=true also colors the nodes by class. Returns the classes (as
+        groups, largest first: len(colorGraph()) is the number of colors).
         Planar networks (maps) never need more than four, though greedy
         methods sometimes use five."""
         import networkx as nx
@@ -68,7 +68,7 @@ def install(session):
         for k, v in col.items():
             if str(k) in gr._nodes:
                 classes.setdefault(v, []).append(gr._nodes[str(k)])
-        out = store_partition(gr, classes.values(), name, "colour class")
+        out = store_partition(gr, classes.values(), name, "color class")
         if show:
             session.ns["colorize"](gr.node_schema[str(getattr(name, "name", name))])
         return out
@@ -182,7 +182,7 @@ def install(session):
     def spectrum(matrix="laplacian"):
         """spectrum() returns the eigenvalues of the graph Laplacian L = D - A,
         smallest first; spectrum("adjacency") those of A (largest first),
-        spectrum("normalized") of the normalised Laplacian I - D^-1/2 A D^-1/2.
+        spectrum("normalized") of the normalized Laplacian I - D^-1/2 A D^-1/2.
         Direction and weights are ignored (edges count once each way). The
         Laplacian has as many zero eigenvalues as the network has
         components; the second smallest is the algebraic connectivity."""
@@ -216,7 +216,7 @@ def install(session):
         to count components; a small second eigenvalue means the network
         nearly splits in two."""
         vals = spectrum(matrix)
-        name = {"laplacian": "Laplacian", "adjacency": "adjacency matrix"}.get(str(matrix).lower(), "normalised Laplacian")
+        name = {"laplacian": "Laplacian", "adjacency": "adjacency matrix"}.get(str(matrix).lower(), "normalized Laplacian")
         return session.ns["plotLine"]([(i + 1, v) for i, v in enumerate(vals)], title=f"Eigenvalues of the {name}",
                                       xlabel="rank", ylabel="eigenvalue", dots=True)
 

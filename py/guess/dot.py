@@ -229,7 +229,7 @@ _RESERVED_E = {"node1", "node2", "directed", "source", "destination", "color", "
 
 
 def _color(v):
-    """A Graphviz colour: name, #rrggbb[aa], "h,s,v" or "h s v" (0..1), or a list "red:blue"."""
+    """A Graphviz color: name, #rrggbb[aa], "h,s,v" or "h s v" (0..1), or a list "red:blue"."""
     from . import colors
     v = v.split(":")[0].split(";")[0].strip()
     m = re.fullmatch(r"([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)", v)
@@ -330,7 +330,7 @@ def read_dot(graph, text):
             except (KeyError, ValueError):
                 pass
         if pos:
-            # Graphviz gives the centre in points, y up; GUESS keeps the top-left corner
+            # Graphviz gives the center in points, y up; GUESS keeps the top-left corner
             n.x = float(pos.group(1)) / PT - float(n.width) / 2
             n.y = -float(pos.group(2)) / PT - float(n.height) / 2
             has_pos = True
@@ -435,7 +435,7 @@ def _num(v):
 
 def write_dot(graph, clusters="cluster", layout=True):
     """The graph as Graphviz DOT: positions (points, y up, ! when fixed),
-    sizes, shapes, colours, labels, visibility and every user field; nodes
+    sizes, shapes, colors, labels, visibility and every user field; nodes
     grouped into cluster subgraphs by the `clusters` field when it exists."""
     edges = graph._edges_list()
     directed = any(e._directed for e in edges)

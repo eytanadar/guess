@@ -8,7 +8,7 @@ textbook distributions.
                                       (Dekker, Krackhardt and Snijders 2007);
                                       logistic=true for 0/1 ties
     permutationTest(measure, field)   eiIndex, assortativity or modularity
-                                      against random relabellings of the nodes
+                                      against random relabelings of the nodes
     nodeTTest(y, group), nodeAnova(y, group), nodeRegression(y, [x1, ...])
                                       node-level tests, p by permuting y
     autocorrelation(field)            Moran's I (1950) and Geary's C (1954) over the ties
@@ -45,7 +45,7 @@ def _is_numeric(f):
 
 def _result(key, obs, null, perms, greater=False):
     """Observed value, null mean, 95% range and p: the upper tail, or
-    two-sided (twice the smaller tail). The observed labelling counts as one
+    two-sided (twice the smaller tail). The observed labeling counts as one
     of the permutations, so p is never 0."""
     null = np.asarray(null, float)
     tail = lambda hits: (1 + hits.sum()) / (len(null) + 1)  # noqa: E731
@@ -209,7 +209,7 @@ def install(session):
         "edges", an edge field, another graph's name, a matrix
         (communication(...), readMatrix(...)), or a node field made
         dyadic: (field, "same"), (field, "difference"), (field, "sender") or
-        (field, "receiver"). The p-value comes from relabelling the nodes of
+        (field, "receiver"). The p-value comes from relabeling the nodes of
         y at random (QAP, Krackhardt 1988), which keeps each relation's
         structure intact; permutations= how many, seed= for repeatable
         results. Returns {"r", "nullMean", "range95", "p", "permutations"}."""
@@ -486,9 +486,9 @@ def install(session):
     def autocorrelation(field, permutations=1000, seed=0):
         """autocorrelation(field) measures whether tied nodes have similar
         values of a numeric node field: Moran's I (like a correlation across
-        the ties: above its expected value -1/(n-1) when neighbours are
+        the ties: above its expected value -1/(n-1) when neighbors are
         alike) and Geary's C (from squared differences across the ties: below
-        1 when neighbours are alike). p-values from shuffling the values
+        1 when neighbors are alike). p-values from shuffling the values
         among the nodes. Returns {"moran": {...}, "geary": {...}}, each with
         observed, expected, nullMean, range95 and p."""
         k = count(permutations)

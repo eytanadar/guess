@@ -5,7 +5,7 @@
 # Globals here are lowercase or long: loading a network makes its node names variables (rule 14).
 
 POIS, EXPO, POWER, LESMIS, GRID = CHOICES
-G0, PAIRS, EXCESS, SECOND = "g₀ and its slope", "Adding degrees", "Excess degree g₁", "Second neighbours"
+G0, PAIRS, EXCESS, SECOND = "g₀ and its slope", "Adding degrees", "Excess degree g₁", "Second neighbors"
 Z_ONE = 0.6                                         # the chance of passing in the first test
 Z_ALL = (0.2, 0.4, 0.6, 0.8)
 SHOWN = 15                                          # pairs picked, or edges followed, on the left
@@ -116,7 +116,7 @@ def second_stats():
 
 
 def reach(name):
-    """(neighbours, two-step paths, different second neighbours) of a node."""
+    """(neighbors, two-step paths, different second neighbors) of a node."""
     first = {o for _e, o in net["adj"][name] if o != name}
     two = {w for o in first for _f, w in net["adj"][o] if w != name and w not in first}
     return len(first), paths2(name), len(two)
@@ -249,13 +249,13 @@ drawn network has more large degrees than the average one. The last edge shown a
 {power["last"][2]} other edge{"" if power["last"][2] == 1 else "s"}, in orange. The
 [excess degree story](?app=explainers/networks/ch12-excess-degree-story/manifest.json) follows this further."""),
          Chart(walk_chart), onEnter=at(POWER, EXCESS, then=lambda: (many_ends(), glide(show_end)))),
-    Step("second", Markdown(f"""### Second neighbours
-Each of a node's k neighbours leads on to more nodes, with generating function g₁. Multiplying k of them
+    Step("second", Markdown(f"""### Second neighbors
+Each of a node's k neighbors leads on to more nodes, with generating function g₁. Multiplying k of them
 and averaging over k gives Σ pₖ g₁(z)ᵏ = g₀(g₁(z)), the generating function for the number of second
-neighbours, two steps away. Its mean is g₀′(1) g₁′(1) = ⟨k²⟩ − ⟨k⟩ = {pois_second["formula"]:.1f}.
+neighbors, two steps away. Its mean is g₀′(1) g₁′(1) = ⟨k²⟩ − ⟨k⟩ = {pois_second["formula"]:.1f}.
 
-Back on the Poisson network, the yellow node has {focus_k} neighbours (orange) and {focus_paths} two-step
-paths onward, which reach {focus_two} different second neighbours (green): two of the paths meet again.
+Back on the Poisson network, the yellow node has {focus_k} neighbors (orange) and {focus_paths} two-step
+paths onward, which reach {focus_two} different second neighbors (green): two of the paths meet again.
 That takes a short loop, which random networks rarely have: for {same_reach} of the {pois["n"]} nodes the
 two counts are the same."""), onEnter=at(POIS, SECOND, then=lambda: show_second(focus))),
     Step("shape", Markdown(f"""### The whole distribution
@@ -279,8 +279,8 @@ is not random wiring: its degrees are correlated and it has triangles, so the fo
     Step("yours", Markdown("""### Your turn
 Pick the degrees, set z and test every node against g₀(z). The full explainer,
 [Generating functions](?app=explainers/networks/ch12-generating-functions/manifest.json), also lets you
-pick pairs, follow edges and count second neighbours on any of the five networks, and click a node to
-see its second neighbours."""),
+pick pairs, follow edges and count second neighbors on any of the five networks, and click a node to
+see its second neighbors."""),
          degrees, zs,
          Row(Button("Test every node", onClick=lambda: run_passing()),
              Button("Test all at once", onClick=lambda: passing_all())),

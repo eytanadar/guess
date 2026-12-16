@@ -158,7 +158,7 @@ watching where they go."""), onEnter=blank),
 Every packet carries a number called its time to live, or TTL, which is lowered by one at each hop.
 When it reaches zero the packet is dropped, and the AS where that happened reports back.
 
-So a packet sent from {lab(SRC)} (white) towards {lab(DST)} (blue) with a TTL of 1 dies at the first
+So a packet sent from {lab(SRC)} (white) toward {lab(DST)} (blue) with a TTL of 1 dies at the first
 hop, {lab(PATH[1])} (orange). Its report, the green dot, comes back to the source, which now knows the
 first step of the route."""), onEnter=to_ttl(1)),
     Step("route", Markdown(f"""### The whole route
@@ -185,7 +185,7 @@ of the network, against {len(ONE[1])} for one source. The fifth source adds only
 
 The map has {by_kind(K5)}."""), Chart(coverage_chart), onEnter=to_map(SPREAD[0])),
     Step("together", Markdown(f"""### Five sources, close together
-Now the five sources are the best-connected hub and its four best-connected neighbours. They find
+Now the five sources are the best-connected hub and its four best-connected neighbors. They find
 {len(TOGETHER[1])} links, {pc(len(TOGETHER[1]))}, {than} the spread-out five.
 
 Where the sources sit matters more for which links are seen than for how many. Sources in the core

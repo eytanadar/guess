@@ -133,7 +133,7 @@ ui.title("Who eats whom", "Networks, Section 5.3.1")
 ui.layout(
     right=Column(
         Markdown("""### A food web
-Arrows run from **prey to predator**, the way energy flows. Height and colour
+Arrows run from **prey to predator**, the way energy flows. Height and color
 show the **trophic level**: green at the bottom (plants, plankton), red at the
 top (top predators)."""),
         Group("The web", SPECIES, CONNECT, Button("Another web", onClick=another)),

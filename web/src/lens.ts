@@ -1,12 +1,12 @@
-// Excentric labelling lens (Fekete & Plaisant 1999; extended as in Bertini,
+// Excentric labeling lens (Fekete & Plaisant 1999; extended as in Bertini,
 // Rigamonti & Lalanne, "Extended Excentric Labeling", EuroVis 2009).
 //
 // A circle follows the pointer. The labels of the nodes inside it are listed
 // in two columns beside it, ordered radially so the lines joining labels to
-// nodes don't cross; labels take their node's colour and (within bounds) its
+// nodes don't cross; labels take their node's color and (within bounds) its
 // size. When there are more than fit, the lists scroll (Shift+wheel). The
 // wheel resizes the lens, or it sizes itself to the density under it. A bar
-// chart under the lens counts the nodes by colour (the categories after
+// chart under the lens counts the nodes by color (the categories after
 // colorize). Clicking pins the lens ("detail state"): the bars then filter the
 // labels, and the lens selects — click a label to select its node (Shift:
 // add/remove), or "Select" for everything in the lens.
@@ -32,7 +32,7 @@ function hex(c: number) {
   return "#" + c.toString(16).padStart(6, "0");
 }
 
-/** The node colour, darkened enough to read as text on a light panel. */
+/** The node color, darkened enough to read as text on a light panel. */
 function inkFor(c: number, dark: boolean) {
   const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
@@ -288,7 +288,7 @@ export class ExcentricLens {
     column(left, "left");
     column(right, "right");
 
-    // summary: nodes under the lens by colour; pinned, the bars filter
+    // summary: nodes under the lens by color; pinned, the bars filter
     this.panel.replaceChildren();
     const counts = new Map<number, number>();
     for (const it of this.inside) counts.set(it.n.c, (counts.get(it.n.c) ?? 0) + 1);
@@ -352,8 +352,8 @@ export class ExcentricLens {
 }
 
 // Graphical fisheye (Sarkar & Brown, "Graphical Fisheye Views of Graphs",
-// CHI 1992; Pajek's Draw > FishEye). Each node's centre is moved away from the
-// focus by G(u) = (d+1)u / (du+1) on its distance normalised by the lens
+// CHI 1992; Pajek's Draw > FishEye). Each node's center is moved away from the
+// focus by G(u) = (d+1)u / (du+1) on its distance normalized by the lens
 // radius (or by the distance to the edge of the view): radially ("polar") or
 // per axis ("cartesian"). Display only: the distorted boxes are written into
 // the renderer's display copies of the nodes (so edges, labels, hulls, hit
@@ -505,7 +505,7 @@ export class FisheyeLens {
     }
     const r = Math.hypot(dx, dy);
     if (!r) return [0, 0, D + 1, D + 1];
-    // the whole view: normalise by the distance to its edge along this ray
+    // the whole view: normalize by the distance to its edge along this ray
     const R = this.radius || r * Math.min(
       dx > 0 ? (W - fx) / dx : dx < 0 ? -fx / dx : Infinity,
       dy > 0 ? (H - fy) / dy : dy < 0 ? -fy / dy : Infinity);

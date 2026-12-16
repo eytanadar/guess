@@ -22,7 +22,7 @@ class Counts(list):
 
 
 def contacts(gr, beta, weight=None, follow_direction=True):
-    """({node: [(neighbour, chance per step)]}, {node: [nodes that reach it]}).
+    """({node: [(neighbor, chance per step)]}, {node: [nodes that reach it]}).
     With a weight field, an edge of weight w transmits with chance
     1 - (1 - beta)**w per step (beta per unit of weight: per minute, say)."""
     out = {n: [] for n in gr._nodes_list()}

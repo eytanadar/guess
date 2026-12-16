@@ -1,4 +1,4 @@
-"""ORA organisation-design measures (orgdesign): hand-computed values on a tiny
+"""ORA organization-design measures (orgdesign): hand-computed values on a tiny
 meta-network, sanity on makeSample("org"), free class names, keyEntities."""
 import math
 

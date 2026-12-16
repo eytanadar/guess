@@ -5,7 +5,7 @@
 // Helvetica or Courier. Either way it is stretched to the width the browser measured. Covers what the charts draw:
 // rect, circle, ellipse, line, polyline, polygon, path (all commands, arcs too) and
 // text, with fill, stroke, dashes, opacity, transforms and rectangular/path clips.
-// shortcut: gradients are filled with their stops' average colour; upgrade to PDF
+// shortcut: gradients are filled with their stops' average color; upgrade to PDF
 // axial shadings if a chart needs a visible gradient in print.
 
 /** Shown when a font couldn't be embedded (main puts it in the status bar). */
@@ -84,7 +84,7 @@ function colour(css: string): [number, number, number, number] | null {
   return a <= 0 ? null : [p[0] / 255, p[1] / 255, p[2] / 255, a];
 }
 
-/** A gradient's stops averaged into one colour. */
+/** A gradient's stops averaged into one color. */
 function gradientColour(root: SVGSVGElement, ref: string): [number, number, number, number] | null {
   const id = ref.match(/url\(["']?#([^"')]+)/)?.[1];
   const g = id ? root.querySelector(`#${CSS.escape(id)}`) : null;
@@ -102,7 +102,7 @@ function gradientColour(root: SVGSVGElement, ref: string): [number, number, numb
 
 // ---- path data -> PDF path operators -------------------------------------------------
 function arcToCubics(x1: number, y1: number, rx: number, ry: number, phi: number, large: boolean, sweep: boolean, x2: number, y2: number): number[][] {
-  // SVG endpoint arc -> centre form -> one cubic per quarter turn at most (SVG spec F.6)
+  // SVG endpoint arc -> center form -> one cubic per quarter turn at most (SVG spec F.6)
   if (!rx || !ry) return [[x1, y1, x2, y2, x2, y2]];
   rx = Math.abs(rx); ry = Math.abs(ry);
   const c = Math.cos(phi), s = Math.sin(phi);
@@ -219,7 +219,7 @@ function encode(s: string): number[] {
 }
 
 /** A one-page vector PDF of the chart `root`, framed as the export is: the drawing units
- *  [x0, x1] x [y0, y1] at k points per unit, on a background colour. */
+ *  [x0, x1] x [y0, y1] at k points per unit, on a background color. */
 export async function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: number; x1: number; y1: number; k: number }, bg: string): Promise<Blob> {
   const { x0, y0, x1, y1, k } = frame;
   // the fonts the text uses, read before the (synchronous) walk

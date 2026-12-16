@@ -29,7 +29,7 @@ def test_steps_set_their_state(a):
     enter(a, "everywhere")
     assert a["compare"]["rows"] == a["ROWS"]                             # the comparison ran, as quoted
     enter(a, "second")
-    assert a["mode"] == "Second neighbours" and a["picked"] == a["EGO_V"].name and not a["net"]["random"]
+    assert a["mode"] == "Second neighbors" and a["picked"] == a["EGO_V"].name and not a["net"]["random"]
     assert a.ev("by(EGO).color") == "255,215,40"                         # the live node is highlighted
     assert a.ev("sum(1 for v in g.nodes if v.color == '110,200,110')") == a["EGO_2"]
     enter(a, "rewired")

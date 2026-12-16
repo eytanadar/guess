@@ -9,7 +9,7 @@ motifs and community tracking.
     temporalMotifs(time, 3600)       the 36 three-event motifs within an hour
     trackCommunities(community)      communities matched across saved states
 
-Ported from / modelled on SNAP (BSD-3, Copyright (c) 2007-2019 Jure
+Ported from / modeled on SNAP (BSD-3, Copyright (c) 2007-2019 Jure
 Leskovec): snap-core timenet.h / examples/netevol (statistics over time),
 anf.cpp CalcEffDiam (effective diameter), snap-adv temporalmotifs.cpp (the
 fast star, triangle and two-node temporal motif counters), cmty.h
@@ -220,8 +220,8 @@ def _count3(seq, times, delta, size):
 
 
 def _stars(evs, T, K, delta, pre_c, pos_c, mid_c):
-    """SNAP ThreeTEdgeStarCounter at one centre. evs: [(rank, nbr, dir)] sorted;
-    dir 0 = out of the centre. Counts flattened as i*4 + j*2 + k."""
+    """SNAP ThreeTEdgeStarCounter at one center. evs: [(rank, nbr, dir)] sorted;
+    dir 0 = out of the center. Counts flattened as i*4 + j*2 + k."""
     pre_n = [[0] * K, [0] * K]
     pos_n = [[0] * K, [0] * K]
     pre_s = [0] * 4
@@ -703,7 +703,7 @@ def install(session):
         new ones. The ids are stored in the node field `name` (community_track)
         in every state (community_track[2000], and loadState/morph show them)
         and, for the latest state, on the graph now: colorize(community_track)
-        colours a community the same in every state. Prints the events
+        colors a community the same in every state. Prints the events
         (pointing at a community shows its nodes), plots community sizes
         across states and returns the events."""
         gr = g()
@@ -871,12 +871,12 @@ def install(session):
                                     if vals.get("visible", True) and vals.get(fname, f.default) is not None},
                                 snap.nodes))
             what = "state"
-        live = {}                                       # a group's colour now (colorize after tracking)
+        live = {}                                       # a group's color now (colorize after tracking)
         for v in gr._nodes_list():
             for fx in (fs if what == "method" else [f]):
                 live.setdefault((fx.name, fx.get(v)), v.color)
         if what == "method":
-            # distinct colours down the first column; a later group takes the colour of the
+            # distinct colors down the first column; a later group takes the color of the
             # first-column community most of its members came from, so matches look alike
             first = defaultdict(list)
             for v, val in columns[0][1].items():

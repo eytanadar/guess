@@ -1,16 +1,16 @@
 # Epidemic models on networks  (Newman, Networks, Section 16.2)
 # In a fully mixed population anyone can infect anyone. On a network,
 # infection travels only along edges: an infected node passes the disease to
-# each susceptible neighbour with probability beta per step, and recovers
+# each susceptible neighbor with probability beta per step, and recovers
 # (for good) with probability gamma per step. Who you are connected to then
 # matters: a node with k contacts is reached about k times as often, so hubs
 # are infected early and spread widely, and the same beta and gamma give
 # different outbreaks on networks with the same number of edges.
 #
 # Three contact networks are built once, each in its own graph, and kept in
-# place; an outbreak only changes colours. The step function below follows
+# place; an outbreak only changes colors. The step function below follows
 # the same rules as GUESS's spread(model="SIR"): this step's infectious nodes
-# try each susceptible neighbour, then each of them recovers with
+# try each susceptible neighbor, then each of them recovers with
 # probability gamma, then the newly infected become infectious.
 
 import math
@@ -24,7 +24,7 @@ I_COL, I_LINE = "235,60,50", "90,0,0"
 R_COL = "175,178,185"
 NEW_EDGE, OLD_EDGE, BASE_EDGE = "255,90,40", "235,110,80,150", "150,150,165,90"
 
-adj = {}            # graph name -> {node name: [neighbour names]}
+adj = {}            # graph name -> {node name: [neighbor names]}
 deg = {}            # graph name -> {node name: degree}
 sim = {"net": "random", "state": {}, "when": {}, "t": 0, "fresh": set(), "tree": set(), "curve": [],
        "newdeg": [], "timer": None, "seed": None, "rnd": random.Random(1), "chosen": None,
@@ -104,7 +104,7 @@ def excess(net):
 
 # ---- one outbreak, step by step -------------------------------------------------------------------
 def T_of(b, c):
-    """Transmissibility: the chance an infected node infects a given neighbour before recovering
+    """Transmissibility: the chance an infected node infects a given neighbor before recovering
     (it tries once a step, then recovers with probability c)."""
     return b / (1 - (1 - c) * (1 - b)) if b > 0 else 0.0
 
@@ -329,9 +329,9 @@ def outbreak_text():
     b, c = beta_sl.value, gamma_sl.value
     T = T_of(b, c)
     head = (f"**{n}** people, mean degree **{mean_degree(net):.1f}**. Each step an infected person (red) "
-            f"infects each susceptible contact (blue) with probability β = {b:.2f}, then recovers (grey) with "
+            f"infects each susceptible contact (blue) with probability β = {b:.2f}, then recovers (gray) with "
             f"probability γ = {c:.2f}. So each contact is infected with chance **T = {T:.2f}** in all. "
-            "The edges each new infection travelled along flash orange, with a dot running from the infector, "
+            "The edges each new infection traveled along flash orange, with a dot running from the infector, "
             "and the trail stays. Bigger nodes have "
             "more contacts. *Click a person* to start there.")
     if not sim["curve"]:
@@ -559,7 +559,7 @@ ui.title("Epidemics on networks", "Networks, Section 16.2")
 ui.layout(
     right=Column(
         Markdown("""### Infection travels along edges
-SIR on a contact network. Blue: susceptible. Red: infected. Grey: recovered."""),
+SIR on a contact network. Blue: susceptible. Red: infected. Gray: recovered."""),
         Dropdown(list(NETS), label="Network", onChange=pick_net),
         beta_sl, gamma_sl,
         Tabs(

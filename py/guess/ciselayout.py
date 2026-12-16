@@ -6,7 +6,7 @@ Group's (Bilkent University) cytoscape.js-cise (src/CiSE/*.js, src/layout/CiSE.j
 its AVSDF circular ordering (avsdf-base: He & Sykora's AVSDF) and the CoSE spring
 embedder it extends (cose-base 2.2 / layout-base 2.0.1, fd/FDLayout.js).
 
-Everything is in node-centre coordinates. A cluster is a rigid circle: a centre,
+Everything is in node-center coordinates. A cluster is a rigid circle: a center,
 a radius and one angle per on-circle node; the spring embedder moves the
 "bodies" (circles and unclustered nodes) and turns the circles.
 """
@@ -73,8 +73,8 @@ def _nw_score(a, b, match=20, mismatch=-1, gap=-2):
 
 def _avsdf(m, ea, eb, diag, sep):
     """AVSDF on one cluster (local ids 0..m-1, intra edges ea-eb): AVSDFLayout.layout
-    (DFS from the smallest-degree node, neighbours by degree), the He & Sykora
-    post-processing (move a node next to a neighbour when that cuts its
+    (DFS from the smallest-degree node, neighbors by degree), the He & Sykora
+    post-processing (move a node next to a neighbor when that cuts its
     crossings), then correctAngles. Returns order, angle per node, radius."""
     deg = np.bincount(ea, minlength=m) + np.bincount(eb, minlength=m)
     nbrs = [[] for _ in range(m)]          # getNeighborsList, in edge order
@@ -141,7 +141,7 @@ def _segments_cross(p1, p2, p3, p4):
 
 
 def _repulse(C, H, rep, nch, pa, pb):
-    """FDLayout.calcRepulsionForce for pairs pa-pb of rectangles (centres C,
+    """FDLayout.calcRepulsionForce for pairs pa-pb of rectangles (centers C,
     half sizes H): overlap separation (x childrenConstant) or inverse-square
     repulsion on the clipped distance, scaled by noOfChildren."""
     F = np.zeros_like(C)
@@ -726,14 +726,14 @@ def install(session):
         Steps: AVSDF orders each circle to cut crossings; a CoSE spring embedder
         places the circles (as big nodes) and the free nodes; then springs on
         inter-cluster edges move and turn the circles, circles are reversed
-        when that aligns them better with their neighbours, and neighbouring
+        when that aligns them better with their neighbors, and neighboring
         nodes on a circle swap when that does not add crossings.
 
         nodeSeparation (12.5) is the gap between nodes on a circle;
         idealInterClusterEdgeLengthCoefficient (1.4) scales the 50 px ideal
         length of inter-cluster edges; allowNodesInsideCircle=true lets up to
         maxRatioOfNodesInsideCircle (0.1) of a circle's nodes that only link to
-        their circle neighbours move inside it; springCoeff (0.45),
+        their circle neighbors move inside it; springCoeff (0.45),
         nodeRepulsion (4500), gravity (0.25) and gravityRange (3.8) tune the
         spring embedder; seed= the random start of the circle placement.
 

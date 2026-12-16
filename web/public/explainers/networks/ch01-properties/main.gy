@@ -119,8 +119,8 @@ def community_text():
     agree = compareClusters(louvain_class, club)
     whole = sum(1 for c in set(n.louvain_class for n in g.nodes)
                 if len(set(n.club for n in g.nodes if n.louvain_class == c)) == 1)
-    return (f"Louvain modularity optimisation finds **{groups}** groups of members who are "
-            "friends mostly with one another (the colours and shaded areas). Networks often "
+    return (f"Louvain modularity optimization finds **{groups}** groups of members who are "
+            "friends mostly with one another (the colors and shaded areas). Networks often "
             "break into **communities** like these. Some months later the club really did split "
             f"in two. Tick the box to compare: **{whole}** of the {groups} groups went entirely "
             f"to one side, and the groups agree with the split at NMI **{agree:.2f}** "

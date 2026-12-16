@@ -114,7 +114,7 @@ The largest component (blue) holds {cc_b['big']} of the {cc_b['n']} blogs, {cc_b
 {cc_b_rest}, {cc_b['isolated']} of them in all (orange), that neither links to nor is linked from any other
 blog in the sample."""), onEnter=cc_pieces(cc_BLOGS, "blogs")),
     Step("citations", Markdown(f"""### And a scattering of small ones
-Citations among {cc_c['n']:,} papers on visualisation show a more usual pattern. The largest component has
+Citations among {cc_c['n']:,} papers on visualization show a more usual pattern. The largest component has
 {cc_c['big']} papers, {cc_c['big'] / cc_c['n']:.0%}. Next come pieces of {cc_c_next} papers, then a long run
 of small ones, {cc_c['isolated']} of them single papers that cite nothing in the set and are cited by nothing.
 
@@ -151,7 +151,7 @@ There is no path back. If there were, every blog on the way would be in one stro
 and both ends would belong to the core."""),
          onEnter=cc_blogs("Bow tie", "a path", lambda: (pick_colour("Part of the bow tie"), follow_path()))),
     Step("leaning", Markdown(f"""### Two sides
-Coloured by politics instead, there are {cc_lean['liberal']} liberal blogs (blue) and
+Colored by politics instead, there are {cc_lean['liberal']} liberal blogs (blue) and
 {cc_lean['conservative']} conservative ones (red). Of the {cc_m:,} links, {cc_same:.0%} join two blogs on the
 same side. The bow tie says who can reach whom; who links to whom mostly follows the politics."""),
          onEnter=cc_blogs("Bow tie", "leaning", lambda: pick_colour("Political leaning"))),

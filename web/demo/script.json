@@ -154,7 +154,7 @@
     },
     {
       "id": "queries",
-      "narration": "This network shows who emails whom, and how often. Queries are part of the language. One line finds every edge with more than a hundred messages and picks it out in a warm tone. Queries combine, so we can ask for everyone in department three or nine. And one command gives each department its own colour from a soft palette, with a legend to explain it.",
+      "narration": "This network shows who emails whom, and how often. Queries are part of the language. One line finds every edge with more than a hundred messages and picks it out in a warm tone. Queries combine, so we can ask for everyone in department three or nine. And one command gives each department its own color from a soft palette, with a legend to explain it.",
       "actions": [
         {
           "at": 3
@@ -332,7 +332,7 @@
     },
     {
       "id": "layout-analysis",
-      "narration": "Layouts and network algorithms are a command away. ForceAtlas2 arranges the graph. Louvain finds communities, which we colour, and we size each person by PageRank. Every result is an ordinary field, so the five most central people are one more line.",
+      "narration": "Layouts and network algorithms are a command away. ForceAtlas2 arranges the graph. Louvain finds communities, which we color, and we size each person by PageRank. Every result is an ordinary field, so the five most central people are one more line.",
       "actions": [
         {
           "at": 2
@@ -381,7 +381,7 @@
     },
     {
       "id": "both-ways",
-      "narration": "The connection runs both ways. Pointing at a node in the graph marks every line of output that mentions it. With hover lines on, a line joins each mention to its node. Earlier code stays live too: pointing at an old query highlights what it matches today, and pointing at a field previews colouring by it, without changing anything. Pointing at a cell's number shows everything that cell changed. Groups can be drawn as shapes as well: one line outlines every large community with its own hull.",
+      "narration": "The connection runs both ways. Pointing at a node in the graph marks every line of output that mentions it. With hover lines on, a line joins each mention to its node. Earlier code stays live too: pointing at an old query highlights what it matches today, and pointing at a field previews coloring by it, without changing anything. Pointing at a cell's number shows everything that cell changed. Groups can be drawn as shapes as well: one line outlines every large community with its own hull.",
       "actions": [
         {
           "at": 2

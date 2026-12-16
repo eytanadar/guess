@@ -1,4 +1,4 @@
-"""Gython conveniences: field creation by assignment, colours, `;`, compact
+"""Gython conveniences: field creation by assignment, colors, `;`, compact
 groups, where(), mismatch notes, scratch(), fast membership, louvain_class."""
 from pathlib import Path
 
@@ -63,7 +63,7 @@ def test_web_colour_names_work_and_2006_names_win():
     assert ev(s, "v1.color == '70,130,180'") is True and ev(s, "v2.color == '255,99,71'") is True
     assert ev(s, "green == '0,255,0'") is True          # the 2006 green, not CSS's 0,128,0
     s.run("addNodeField('tan', INTEGER, 3)")
-    assert s.is_protected("tan") == "field"              # a field outranks a colour name
+    assert s.is_protected("tan") == "field"              # a field outranks a color name
 
 def test_semicolon_hides_the_echo():
     s = _s()

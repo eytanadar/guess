@@ -210,7 +210,7 @@ cob = {"u": [0.0]}
 
 
 def cob_paint():
-    """Colour each node by its chance of being in the giant component, 1 - u^k, for the current u."""
+    """Color each node by its chance of being in the giant component, 1 - u^k, for the current u."""
     u = cob["u"][-1]
     for v in g.nodes:
         t = 1 - u ** v.stubs
@@ -253,7 +253,7 @@ def cob_text():
            "the chart) climb to the smallest solution.")
     if len(cob["u"]) > 1:
         out += (f"\n\nAfter **{len(cob['u']) - 1}** steps: u = **{u:.4f}**, so S = 1 − g₀(u) = **{S:.3f}** "
-                f"(the answer: u = {ut:.4f}, S = {St:.3f}). Colour shows each node's chance of being in the giant "
+                f"(the answer: u = {ut:.4f}, S = {St:.3f}). Color shows each node's chance of being in the giant "
                 "component, 1 − u^k: degree-3 nodes fill in faster than degree-1 nodes.")
     return out
 
@@ -367,7 +367,7 @@ def run_dist():
 
 
 def rings_from_hub():
-    """Distances from a best-connected node of the giant component, by colour."""
+    """Distances from a best-connected node of the giant component, by color."""
     if not shown["giant"]:
         return
     hub = max(shown["giant"], key=lambda v: shown["k"].get(v, 0))
@@ -387,7 +387,7 @@ def dist_text():
            f"so the mean distance grows like **ln n / ln(c₂/c₁)**: a straight line against log n. For nodes of degree 1 "
            f"and 3 (p₃ = 0.6) c₂/c₁ = {c2 / c1:.2f}. With power-law degrees (α = 2.5) c₂/c₁ itself grows with n, "
            "and distances grow even more slowly. *Simulate* builds both at n = 100 to 6,400 and measures the mean "
-           "distance in the giant component (from 15 sources). The drawing is coloured by distance from a "
+           "distance in the giant component (from 15 sources). The drawing is colored by distance from a "
            "best-connected node (yellow): red near, blue far.")
     if dist["rows"]:
         rows = ["| n | degrees 1 and 3 | power law α = 2.5 |", "|---|---|---|"]

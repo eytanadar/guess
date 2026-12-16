@@ -81,7 +81,7 @@ def _num(v, default=None, kind=float):
 
 
 def _hex(c):
-    """A colour from KGML/GPML ("#BFFFBF", "BFFFBF", "Transparent") or None."""
+    """A color from KGML/GPML ("#BFFFBF", "BFFFBF", "Transparent") or None."""
     if not c:
         return None
     c = str(c).strip()
@@ -1197,7 +1197,7 @@ def install(session):
     def makeFromSBML(filename, reactions="nodes"):
         """makeFromSBML("model.xml") opens a systems biology model (SBML level
         2 or 3). Species become nodes (`compartment`, `initial` amount or
-        concentration, `sbo`); each reaction becomes a small grey node, with
+        concentration, `sbo`); each reaction becomes a small gray node, with
         directed edges from its reactants and modifiers and to its products
         (`role`, `stoichiometry`). reactions="edges" draws each reaction as
         edges from reactants (and modifiers) to products instead. A species
@@ -1231,7 +1231,7 @@ def install(session):
     def makeFromKGML(filename):
         """makeFromKGML("hsa04115.xml") opens a KEGG pathway map (KGML), drawn
         as on KEGG: genes, compounds and linked maps at their positions, in
-        their colours and shapes, labelled with the first name. Relations
+        their colors and shapes, labeled with the first name. Relations
         become directed edges with `kind` (PPrel, GErel, ECrel, PCrel) and
         `subtype` (activation, inhibition, phosphorylation, …); reactions
         become edges from substrates to products with the `enzyme`. Entries
@@ -1241,7 +1241,7 @@ def install(session):
     def makeFromGPML(filename):
         """makeFromGPML("WP707.gpml") opens a WikiPathways pathway (GPML 2013a
         or 2021), drawn as on WikiPathways: data nodes at their positions,
-        with their colours, shapes and database references (`xref_db`,
+        with their colors, shapes and database references (`xref_db`,
         `xref_id`). Interactions become edges with their `arrow`
         (mim-conversion, mim-catalysis, mim-inhibition, Arrow, TBar, …). An
         interaction that ends on another one (a catalysis on a conversion)
@@ -1286,7 +1286,7 @@ __all__ = ["install", "read_pdb", "read_mitab", "read_psimi", "read_sbml", "read
 
 
 # --------------------------------------------------------------------------
-# recognising a download (makeFromURL)
+# recognizing a download (makeFromURL)
 # --------------------------------------------------------------------------
 
 LOADERS = [(".mitab", "makeFromMITAB"), (".psimitab", "makeFromMITAB"), (".mif", "makeFromPSIMI"),

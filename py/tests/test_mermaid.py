@@ -43,7 +43,7 @@ def test_read_flowchart(tmp_path):
     assert not edges["Hex", "Start"]._directed and edges["Hex", "Lean"].arrowhead == "circle"
     assert ("Done", "Circle") in edges and ("Store", "Circle") in edges          # & groups
     assert ("Spacer", "Start") not in edges                                       # ~~~ is invisible
-    # LR: laid out left to right, and the subgraph is a labelled hull
+    # LR: laid out left to right, and the subgraph is a labeled hull
     assert n["Start"].x < n["Check"].x < n["Done"].x
     assert [h._look["label"] for h in s.view.hulls.values()] == ["Group one"]
 

@@ -145,7 +145,7 @@ out many of its properties. Real networks are not made this way, as we will see,
 the usual yardstick against which they are measured."""), onEnter=at(0)),
     Step("coin", Markdown(f"""### Choosing p
 A node can be joined to any of the other {N0 - 1}, each with probability p, so on average it has
-c = (n − 1)p neighbours. This number c is the mean degree. We want c = {C0:g}, so p = {C0:g}/{N0 - 1},
+c = (n − 1)p neighbors. This number c is the mean degree. We want c = {C0:g}, so p = {C0:g}/{N0 - 1},
 about {P:.3f}, and the expected number of edges is p × {PAIRS:,} = {P * PAIRS:.0f}.
 
 For this network the coin came up heads {M} times. The number of edges is itself random, with a
@@ -187,9 +187,9 @@ out close to {C0:g}."""), Markdown(many_text), Chart(degree_chart),
     Step("triangles", Markdown(f"""### Hardly any triangles
 In most social networks two of your friends are quite likely to be friends with each other. One
 measures this with the clustering coefficient C, the fraction of paths of length two (a node and two
-of its neighbours) that are closed into a triangle.
+of its neighbors) that are closed into a triangle.
 
-In the random graph nothing makes two neighbours of a node more likely to be joined than any other
+In the random graph nothing makes two neighbors of a node more likely to be joined than any other
 pair. Their coin is tossed like everyone else's, so C = p = c/(n − 1), here {P:.3f}. This network
 has {triangles()} triangles, whose edges are in green, and C = {C_of():.3f}. That is a little below p,
 which is no surprise when the count is so small: the expected number of triangles is the number of

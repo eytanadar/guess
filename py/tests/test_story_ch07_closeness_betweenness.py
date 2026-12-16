@@ -1,4 +1,4 @@
-"""The 'Closeness and betweenness' story: each step sets the centre, pair, sources or removal it
+"""The 'Closeness and betweenness' story: each step sets the center, pair, sources or removal it
 describes, a step left mid-glide doesn't run on, and the claims fixed in its text hold."""
 import re
 

@@ -52,7 +52,7 @@ def _forbid(C0, reach, mov, iters=60):
             dist[dist == 0] = 1e-9
             if k % 5 == 4 and not overlaps(X):
                 break
-            # overlapping pairs push hard; the rest pull weakly towards their distance, so
+            # overlapping pairs push hard; the rest pull weakly toward their distance, so
             # the layout keeps its shape but a crowd can spread into the room the scaling made
             w = np.where(dist < need, 1.0, SHAPE_W)
             step = d * (w * (target - dist) / (2 * dist))[:, None]
@@ -193,10 +193,10 @@ def install(session):
     def forbidLayout(margin=5):
         """forbidLayout() removes node overlaps while keeping the layout's shape
         (FORBID, Giovannangeli et al. 2022): it finds the smallest enlargement of
-        the layout from which a stress minimisation can separate the nodes,
+        the layout from which a stress minimization can separate the nodes,
         moving overlapping pairs just apart (margin between them) and keeping
         the distances of the others. Nodes are treated as discs; fixed nodes
-        stay put. Compared with noverlapLayout(), neighbourhoods and relative
+        stay put. Compared with noverlapLayout(), neighborhoods and relative
         positions change less."""
         s = lay.snap()
         if s.n < 2:
@@ -261,9 +261,9 @@ def install(session):
     def bubbleTreeLayout(root=None):
         """bubbleTreeLayout() draws each component as a Bubble Tree (Grivet et
         al. 2006) of its breadth-first spanning tree (from the best-connected
-        node, or from root): every node sits at the centre of a circle (its
+        node, or from root): every node sits at the center of a circle (its
         bubble) holding its subtree, with its children's bubbles on a ring
-        around it, leaving an opening towards its parent, so edges stay short
+        around it, leaving an opening toward its parent, so edges stay short
         and subtrees never overlap. The bubbles are outlined; any later layout
         removes them."""
         s = lay.snap()

@@ -6,9 +6,9 @@ groups, yEd folding).
     matrixGroup(sel); nodeTrix()         the same, drawn as adjacency matrices (NodeTrix)
     expand(group1); expandAll()          bring the members back
 
-A meta-node sits at its members' centre, is sized by how many it holds, takes
-their most common colour, and has the field `members` (the count). Edges to the
-outside are merged into one edge per neighbour (weight = sum of weights, width
+A meta-node sits at its members' center, is sized by how many it holds, takes
+their most common color, and has the field `members` (the count). Edges to the
+outside are merged into one edge per neighbor (weight = sum of weights, width
 grows with the count). Members and their edges are kept (as with remove) and
 come back where they were, shifted if the meta-node was moved. Double-click a
 meta-node to expand it. Collapsing and expanding are ordinary undo steps.
@@ -26,7 +26,7 @@ CELL = 12   # a matrix cell's side, for groups of up to 60 (bigger ones fit in 7
 
 def install(session):
     g = session.graph
-    groups = session.groups = {}   # meta node id -> {"members", "edges", "centre"}
+    groups = session.groups = {}   # meta node id -> {"members", "edges", "center"}
 
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -96,13 +96,13 @@ def install(session):
           "each"       every underlying link, from its member's row or column
                        (the default; shows who links the groups)
           "merged"     the same links drawn thick (width=, default 6), so links
-                       leaving neighbouring rows blend into bands whose
+                       leaving neighboring rows blend into bands whose
                        thickness counts them
           "bundled"    every link, but those between the same two groups leave
                        their rows or columns square to the side, gather into
                        one band, and fan out again at the other end
           "aggregate"  one link per pair of groups, as wide as the number of
-                       links it stands for, labelled with that number (shows
+                       links it stands for, labeled with that number (shows
                        how groups interact, not who)
         width= sets the links' width in any mode. Layouts straighten bundled
         links again (removeBundles() too)."""
@@ -219,7 +219,7 @@ def install(session):
         if matrix:
             meta.labelpos = "below"          # member names run along the top
             return _matrix(meta, members, inside, cx, cy)
-        # merge edges to the outside: one per (neighbour, direction)
+        # merge edges to the outside: one per (neighbor, direction)
         boundary = {}
         removed_edges, seen = [], set()
         for n in members:
@@ -375,7 +375,7 @@ def install(session):
 
 def matrix_order(members):
     """Members in reverse Cuthill-McKee order (breadth-first from the least
-    connected, neighbours by degree, reversed): edges gather near the
+    connected, neighbors by degree, reversed): edges gather near the
     diagonal, so communities inside the group show as blocks."""
     inside = set(members)
     nb = {n: sorted({e.opposite(n) for e in n._inc.values()} & inside - {n}, key=lambda x: x._id) for n in members}
@@ -399,7 +399,7 @@ def matrix_order(members):
 def port_point(node, k, size, ox, oy):
     """NodeTrix: where an edge meets a matrix node of `size` members: member
     k's row (left or right side) or column (top or bottom), on the side that
-    faces (ox, oy), the other end's centre; with the side's outward normal.
+    faces (ox, oy), the other end's center; with the side's outward normal.
     As matrixPort in the renderer."""
     x, y, w, h = _num(node.x), _num(node.y), _num(node.width), _num(node.height)
     dx, dy = ox - (x + w / 2), oy - (y + h / 2)

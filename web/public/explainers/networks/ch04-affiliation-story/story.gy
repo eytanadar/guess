@@ -111,7 +111,7 @@ two women are joined if they went to at least one event together. The events dis
 
 The projection has {R2["p_edges"]} edges. There are only {pairs(WOMEN)} possible pairs of women, so
 {"just " + str(NEVER) if NEVER < 0.2 * pairs(WOMEN) else str(NEVER)} pairs never met at an event, and nearly every woman is joined to nearly every
-other. Node size shows degree, and colours show communities, which we come back to."""),
+other. Node size shows degree, and colors show communities, which we come back to."""),
          onEnter=at(SW, 1)),
     Step("cliques", Markdown(f"""### What projection throws away
 Each event becomes a *clique* in the projection, every pair of its women joined. {BIG_EVENT}, with
@@ -148,7 +148,7 @@ Projected onto the authors, this is a coauthorship network: {AUTHORS} authors an
 joining any two who wrote a paper together. Unlike the Southern Women it is sparse: {DENS_CO:.1f}% of the
 possible pairs are joined, against {DENS_SW:.0f}% among the women, because a paper has only a few authors.
 
-Cliques are still there: the {TOP_PAPER[1]}-author paper alone makes {pairs(TOP_PAPER[1])} edges. The colours show {CO_COMMS}
+Cliques are still there: the {TOP_PAPER[1]}-author paper alone makes {pairs(TOP_PAPER[1])} edges. The colors show {CO_COMMS}
 communities, groups of authors who tend to write with one another more than with the rest."""), onEnter=at(CO, 1)),
     Step("yours", Markdown("""### Your turn
 Choose a dataset and a view. In a projection, click an edge to see what the two share. The full explainer,

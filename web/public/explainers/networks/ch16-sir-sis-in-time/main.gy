@@ -1,8 +1,8 @@
 # SIR and SIS in time  (Newman, Networks, Sections 16.6-16.7)
 # On a network, how an epidemic unfolds depends on degrees. The degree-based
 # approximation follows one group of nodes per degree k: x_k is the share of
-# degree-k nodes infected, and a node's neighbour is infected with
-# probability theta = sum_k k p_k x_k / <k> (a neighbour is reached in
+# degree-k nodes infected, and a node's neighbor is infected with
+# probability theta = sum_k k p_k x_k / <k> (a neighbor is reached in
 # proportion to its degree). For SIR it gives the epidemic curve; for SIS it
 # gives an endemic state in which each degree class has its own prevalence:
 # the hubs are infected almost all the time. The epidemic threshold is
@@ -10,7 +10,7 @@
 # networks with heavy-tailed degrees.
 #
 # The simulation's rules (the same as GUESS's spread()): in each step every
-# infected node infects each susceptible neighbour with probability beta,
+# infected node infects each susceptible neighbor with probability beta,
 # then recovers with probability gamma (to R in SIR, back to S in SIS), then
 # the newly infected become infectious. The theory curves are the same rules
 # applied to degree classes, step by step.
@@ -30,7 +30,7 @@ NEW_EDGE, BASE_EDGE = "255,110,30", "150,150,165,80"
 CURVE_COL = {"infected": I_COL, "infected (degree-based theory)": I_COL,
              "recovered": "120,120,130", "recovered (degree-based theory)": "120,120,130"}
 
-adjl = {}                     # network -> {node name: [neighbour names]}
+adjl = {}                     # network -> {node name: [neighbor names]}
 degs = {}                     # network -> {node name: degree}
 run = {"net": "poisson", "model": "SIR", "st": {}, "t": 0, "curve": [], "theory": [], "lit": [], "newly": [],
        "timer": None, "rnd": random.Random(2), "prev": None, "prevrun": None,
@@ -126,7 +126,7 @@ def theory_curve(net, model, beta, gamma, x0, steps):
     s = 1 - x
     rr = np.zeros(len(k))
     out = [(0, float((pk * x).sum()), 0.0)]
-    # SIR: an infected neighbour caught it along one of its edges, so only its other k - 1 can pass it on
+    # SIR: an infected neighbor caught it along one of its edges, so only its other k - 1 can pass it on
     w = (k - 1) if model == "SIR" else k
     for t in range(1, steps + 1):
         theta = (w * pk * x).sum() / mk
@@ -291,10 +291,10 @@ def time_text():
             f"β = {b:.2f}, γ = {c:.2f}; threshold β/γ = ⟨k⟩/⟨k²⟩ gives β_c ≈ **{beta_c(net, c):.3f}** here.")
     if model == "SIR":
         body = ("\n\nIn **SIR** each node is infected at most once. The approximation tracks each degree class: "
-                "high-degree nodes are infected first and fastest, and the curve rises and falls. A neighbour who is "
+                "high-degree nodes are infected first and fastest, and the curve rises and falls. A neighbor who is "
                 "infected caught it along one of its own edges, so only its other k − 1 edges count. Even so the "
                 "approximation runs a little ahead of the simulation (on 30 runs here it predicts 74% recovered "
-                "against 68%): it ignores that neighbours of the same node share their luck.")
+                "against 68%): it ignores that neighbors of the same node share their luck.")
     else:
         k, xk, tot = endemic_by_degree(list(degs[net].values()), b, c)
         j = next((i for i, kk in enumerate(k) if kk > 0), 0)        # the least connected (but connected) nodes
@@ -325,7 +325,7 @@ def long_sis():
         shares[v.name] = v.prevalence
     run["prev"] = shares
     run["prevrun"] = (net, b, c)
-    for v in g.nodes:                              # colour by the share of time infected
+    for v in g.nodes:                              # color by the share of time infected
         p = shares[v.name]
         v.color = f"{int(90 + 145 * p)},{int(150 - 90 * p)},{int(235 - 185 * p)}"
         v.strokecolor, v.strokewidth = (I_LINE, 2.5) if p > 0.6 else (S_LINE, 0.6)
@@ -357,7 +357,7 @@ def prevalence_text():
     lo = sum(run["prev"][v] for v in order[-q:]) / q
     chips = " ".join(linkTo(g.getNodeByName(v), f"{v} k={d[v]}: {run['prev'][v]:.0%}") for v in top)
     return (f"β = {b:.2f}, γ = {c:.2f}. The best-connected quarter of the nodes were infected **{hi:.0%}** of the "
-            f"time, the least connected quarter **{lo:.0%}**. A hub has so many neighbours that one of them is "
+            f"time, the least connected quarter **{lo:.0%}**. A hub has so many neighbors that one of them is "
             f"nearly always passing it on.\n\nThe five biggest hubs: {chips}")
 
 

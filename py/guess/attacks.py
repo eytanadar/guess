@@ -12,7 +12,7 @@ Algorithms, reimplemented from the papers:
   non-backtracking threshold 1/lambda_max;
 - Motter-Lai overload cascades (Phys. Rev. E 2002);
 - explosive percolation by the product rule (Achlioptas, D'Souza and Spencer 2009);
-- robustness R and its optimisation by degree-preserving swaps (Schneider et al.,
+- robustness R and its optimization by degree-preserving swaps (Schneider et al.,
   PNAS 2011).
 Direction is ignored throughout; parallel edges and self-loops don't count.
 """
@@ -622,7 +622,7 @@ def install(session):
           "ci"           collective influence (Morone and Makse 2015), l=2
                          steps out, recomputed as nodes go
           "corehd"       the highest degree in the 2-core until there is no
-                         core, then trees cut at their centres (Zdeborova
+                         core, then trees cut at their centers (Zdeborova
                          et al. 2016); fast and among the best
           "random"       failures, for comparison
           or a node field (highest first).
@@ -682,7 +682,7 @@ def install(session):
         CoreHD and random failures. methods= your own list, as dismantle
         calls (paramGrid(dismantle, method=["ci", "corehd"], reinsert=[false,
         true])). Each attack's order is kept in the field attack_1,
-        attack_2, ...; click a method's name to colour by it. weights= as
+        attack_2, ...; click a method's name to color by it. weights= as
         in bestLayout. The graph isn't changed."""
         from .best import label_of, quiet, rank, run, table, weights_for, _with_arg
         cands = (ATTACKS if methods is None else [methods] if isinstance(methods, str) else list(methods))
@@ -706,7 +706,7 @@ def install(session):
             except Exception as e:  # noqa: BLE001 - one failing attack shouldn't stop the comparison
                 rows.append({"method": label, "error": str(e).split("\n")[0]})
         rank(rows, wts, ATTACK_MEASURES)
-        print(f"click a method's name to colour by its attack order (attack_1, ...); target {float(target):.0%}")
+        print(f"click a method's name to color by its attack order (attack_1, ...); target {float(target):.0%}")
         return table(session, rows, "method")
 
     @cmd
@@ -937,7 +937,7 @@ def install(session):
     def bootstrapPercolation(k=2, trials=10, seed=0, show=True):
         """bootstrapPercolation(k) asks how much of the network ends up active
         when a random share f of the nodes starts active and any node with
-        at least k active neighbours becomes active too, until nothing
+        at least k active neighbors becomes active too, until nothing
         changes. Returns [(f, final active share)] for f from 0 to 1 and
         charts it: for k >= 2 the jump to (nearly) everything is sudden, a
         discontinuous transition (Artime et al. 2024, Fig. 1d). Averaged
@@ -978,7 +978,7 @@ def install(session):
         keeping every node's degree (Schneider et al. 2011): it picks two
         edges a-b and c-d at random, tries a-d and c-b instead, and keeps
         the swap if the robustness R against a degree attack goes up. Tries
-        `swaps` swaps; the result tends towards an "onion": hubs linked to
+        `swaps` swaps; the result tends toward an "onion": hubs linked to
         each other, rings of lower degree around them. Prints R before and
         after and returns {"before", "after", "accepted"}. Changes the
         graph's edges (undo() takes it back); swapped edges lose their field

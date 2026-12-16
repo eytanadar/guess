@@ -67,7 +67,7 @@ def at(net, sign, nvars, bv, play=True, mode=False):
 
 
 net_dd = Dropdown(NETWORKS, label="Network", onChange=pick_net)
-sign_dd = Dropdown(["Excitation (neighbours push the same way)", "Inhibition (neighbours push the opposite way)"],
+sign_dd = Dropdown(["Excitation (neighbors push the same way)", "Inhibition (neighbors push the opposite way)"],
                    label="Coupling", onChange=pick_sign)
 vars_dd = Dropdown(["One variable per node", "Two variables per node"], label="Model", onChange=pick_vars)
 
@@ -116,13 +116,13 @@ story = Story(
     Step("kick", Markdown(f"""### Kick one node
 Here is a network of {N} nodes and {M} links, joined at random. On every node sits a number x, which might
 be the activity of a neuron, the concentration of a chemical or the price in a market. Left to itself each
-x relaxes back to zero at rate a = 1. But neighbours push each other: dx_i/dt = −a x_i + b Σ_j A_ij tanh(x_j),
-so a node is pushed upwards when its neighbours are above zero, by an amount set by the coupling b. The
-tanh keeps any one neighbour's push from growing without limit.
+x relaxes back to zero at rate a = 1. But neighbors push each other: dx_i/dt = −a x_i + b Σ_j A_ij tanh(x_j),
+so a node is pushed upwards when its neighbors are above zero, by an amount set by the coupling b. The
+tanh keeps any one neighbor's push from growing without limit.
 
 Everything at zero is a **fixed point**: nothing pushes anything, so nothing changes. The question is
 whether it is stable. Here b = 0.15 and the busiest node, with {KICK["deg"]} links, has been kicked to
-x = 0.5 (ringed in yellow). Its neighbours feel the push and rise a little, red meaning above zero, but
+x = 0.5 (ringed in yellow). Its neighbors feel the push and rise a little, red meaning above zero, but
 everyone is relaxing faster than they are pushed, and the disturbance has died away by t = {KICK["t"]:.0f}.
 The chart follows its size on a log scale."""), Chart(kick_chart), onEnter=at(RANDOM, EXC, 1, 0.15)),
     Step("slower", Markdown(f"""### Slower to die
@@ -145,9 +145,9 @@ x = {GROW["mine"][-1]:.2f}, and the size of the whole disturbance is {GROW["size
 enough to move the entire network to a different state."""), Chart(kick_chart),
          onEnter=at(RANDOM, EXC, 1, 0.24)),
     Step("modes", Markdown(f"""### The mode that grows
-On the left is the eigenvector of κ₁, with size and colour showing each node's share. It is largest at
+On the left is the eigenvector of κ₁, with size and color showing each node's share. It is largest at
 {PEAK}, a node with {PEAK_DEG} links, rather than at the busiest node with {KICK["deg"]}, because the
-eigenvector rewards having well-connected neighbours as well as many of them. (It is the eigenvector
+eigenvector rewards having well-connected neighbors as well as many of them. (It is the eigenvector
 centrality of Chapter 7.)
 
 The chart puts each of the network's {N} eigenvalues on the line −a + bκ for b = 0.24. Only
@@ -155,16 +155,16 @@ The chart puts each of the network's {N} eigenvalues on the line −a + bκ for 
 pattern the kick grew into: its final state matches this eigenvector closely (correlation
 {GROW["corr"]:.2f})."""), Chart(mode_chart), onEnter=at(RANDOM, EXC, 1, 0.24, mode=True)),
     Step("inhibit", Markdown(f"""### Pushing the other way
-Now change the sign, so that a node above zero pushes its neighbours below: −b instead of b. Neurons that
-inhibit their neighbours behave like this. The rate of the mode with eigenvalue κ is now −a − bκ, so the
+Now change the sign, so that a node above zero pushes its neighbors below: −b instead of b. Neurons that
+inhibit their neighbors behave like this. The rate of the mode with eigenvalue κ is now −a − bκ, so the
 dangerous mode is the one with the most negative eigenvalue, κₙ = {KN:.2f}, and the fixed point is stable
 while b < a/|κₙ| = {INHIB["th"]:.3f}.
 
 That is a higher threshold than {GROW["th"]:.3f}. At the same b = 0.24 that made the network light up a
 moment ago, the kick now dies away, if slowly: at t = 60 it is down to {INHIB["size"]:.4f}. Look at the
-colours. What is left is a pattern of reds and blues, with {pc(INHIB["opposite"])} of the links joining a node
+colors. What is left is a pattern of reds and blues, with {pc(INHIB["opposite"])} of the links joining a node
 above zero to one below."""), Chart(kick_chart), onEnter=at(RANDOM, INH, 1, 0.24)),
-    Step("alternate", Markdown(f"""### Neighbours take opposite sides
+    Step("alternate", Markdown(f"""### Neighbors take opposite sides
 At b = 0.35, above the inhibitory threshold, the kick grows again, to a size of {ALT["size"]:.1f}. But the
 pattern it grows into is the eigenvector of κₙ, whose signs alternate: {pc(ALT["opposite"])} of the links
 now join a red node to a blue one.

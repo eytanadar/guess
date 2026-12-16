@@ -17,7 +17,7 @@ interface Anim {
 const GOING = 0xe5484d, COMING = 0x30a46c;   // staged morph: removed elements redden, added ones start green
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 /** a node's top-left part way (k) from `from` to `to`: in a straight line, or along an arc about a
- *  centre moving from c[0] to c[1] (radius and angle interpolated, the short way round) */
+ *  center moving from c[0] to c[1] (radius and angle interpolated, the short way round) */
 function moveNode(n: NodeRec, from: NodeRec, to: NodeRec, k: number, c?: [[number, number], [number, number]]) {
   n.w = lerp(from.w, to.w, k); n.h = lerp(from.h, to.h, k);
   if (!c) { n.x = lerp(from.x, to.x, k); n.y = lerp(from.y, to.y, k); return; }
@@ -63,7 +63,7 @@ export interface RendererEvents {
   dblclick?(hit: Hit, hull?: number): boolean;
   /** any click on the graph, in graph coordinates */
   clickedAt?(x: number, y: number): void;
-  /** pointer down on a node: a semantic drag behaviour, or null for a plain move */
+  /** pointer down on a node: a semantic drag behavior, or null for a plain move */
   dragBehaviour?(id: number, alt: boolean): DragBehaviour | null;
   /** Edit mode, pointer down on an edge near its end `end`: a drag that moves that end, or null */
   edgeEndDrag?(edge: number, end: number): DragBehaviour | null;
@@ -108,7 +108,7 @@ const DEFAULT_FONT = "Helvetica, Arial, sans-serif";
 const LABEL_STYLE = { fontFamily: DEFAULT_FONT, fontSize: 40, fill: 0xffffff, fontWeight: "normal" as TextStyleFontWeight };
 const LABEL_SCALE = 0.25;
 const THEME_BG = { light: 0xffffff, dark: 0x18181a };
-// the same glyphs with a thick stroke, drawn underneath in the background colour; installed
+// the same glyphs with a thick stroke, drawn underneath in the background color; installed
 // once by name (a stroked style passed directly would make Pixi build a font per label)
 const HALO_STYLE = { fontFamily: "guess-label-halo", fontSize: 40 };
 function installHaloFont() {
@@ -132,9 +132,9 @@ export interface LabelPlacement {
   scale: number;               // BitmapText scale (LABEL_SCALE x labelsize)
   color: number;
   rot: number;                 // radians (edge labels along their edge)
-  pill: boolean;               // a background-coloured pill behind (edge labels)
+  pill: boolean;               // a background-colored pill behind (edge labels)
   box?: boolean;               // the background is a box with small corners, not a pill (hull labels)
-  frame?: number;              // the background's outline colour (hull labels: the shape's colour)
+  frame?: number;              // the background's outline color (hull labels: the shape's color)
   halo: boolean;               // may get the outline halo (not for labels inside nodes)
   haloAlways?: boolean;        // the halo even when labelOutlines() is off (hull labels have their own setting)
   priority: number;
@@ -233,7 +233,7 @@ function insideBox(s: number): [number, number, number] {
   }
 }
 
-/** Black or white text, whichever reads better on a fill colour. */
+/** Black or white text, whichever reads better on a fill color. */
 function contrastText(fill: number) {
   const r = (fill >> 16) & 255, g = (fill >> 8) & 255, b = fill & 255;
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? 0x1a1a1a : 0xffffff;
@@ -383,16 +383,16 @@ export class Renderer {
   private bgDark = false;
   private pieColors: number[] | null = null;
   private borderWidth = 0.75;
-  /** default label colour: dark on light backgrounds, light on dark ones */
+  /** default label color: dark on light backgrounds, light on dark ones */
   private labelColor = 0x222222;
-  /** a clicked node whose neighbourhood stays bright while the rest dims */
+  /** a clicked node whose neighborhood stays bright while the rest dims */
   private focus: { id: number; k: number; nodes: Set<number>; edges: Set<number> } | null = null;
   /** selectionStyle(): the selection's outline, and how much the rest fades (dim 1 = not at all) */
   private selStyle = { color: SELECT, width: 2, dim: 1, hideLabels: false };
-  /** hoverStyle(): the highlight's colour and outline width (px), the rest's opacity while
-   *  something is highlighted, and whether a node's neighbours stay bright with it */
+  /** hoverStyle(): the highlight's color and outline width (px), the rest's opacity while
+   *  something is highlighted, and whether a node's neighbors stay bright with it */
   private hoverStyle = { color: HIGHLIGHT, width: 2.5, dim: 1, neighbors: true };
-  /** what stays bright while dimming for a highlight (the highlight, plus neighbours) */
+  /** what stays bright while dimming for a highlight (the highlight, plus neighbors) */
   private hlKeep: { nodes: Set<number>; edges: Set<number> } | null = null;
   /** node id → incident edge ids, for the focus BFS; null after the edges change */
   private adj: Map<number, number[]> | null = null;
@@ -421,7 +421,7 @@ export class Renderer {
   private arrowWidth: number | null = null;
   /** Gephi-style curvature for all edges (0 = straight) */
   curvature = 0;
-  /** where edge colours come from (Gephi's preview edge colour modes) */
+  /** where edge colors come from (Gephi's preview edge color modes) */
   private edgeColorMode: "original" | "source" | "target" | "mixed" = "original";
   private textures = new Map<string, Texture>();
   private bgKey = "";
@@ -525,7 +525,7 @@ export class Renderer {
 
   /** Pictures of the graph with the nodes at each of `layouts` ([id, x, y, ...]),
    *  fitted, as the display draws them, at most `width` px wide; the display goes
-   *  back to where it was afterwards. */
+   *  back to where it was afterward. */
   async snapshots(layouts: number[][], width = 480): Promise<string[]> {
     await this.settled(5000);                  // a camera move still running would be restored half-way
     this.finishAnim();
@@ -583,9 +583,9 @@ export class Renderer {
     this.previewFrom = null;
   }
 
-  /** GUESS's classic default colours (pale cyan nodes, pale yellow edges) suit a dark
+  /** GUESS's classic default colors (pale cyan nodes, pale yellow edges) suit a dark
    *  background; on a light one they are drawn in darker versions, swapped back for a dark one.
-   *  shortcut: matches the colour, not "is the default", so a node set to exactly that colour swaps too */
+   *  shortcut: matches the color, not "is the default", so a node set to exactly that color swaps too */
   private themeDefaults(nodes: Iterable<NodeRec>, edges: Iterable<EdgeRec>) {
     const [nf, nt, ef, et] = this.bgDark ? [0x2b8cbe, 0x9ceefd, 0xb8860b, 0xfcd870] : [0x9ceefd, 0x2b8cbe, 0xfcd870, 0xb8860b];
     for (const n of nodes) if (n.c === nf) n.c = nt;
@@ -654,7 +654,7 @@ export class Renderer {
   }
 
   /** Move the nodes and edges whose appearance changes in this patch to the top of
-   *  the drawing order, keeping their order among themselves (so colouring
+   *  the drawing order, keeping their order among themselves (so coloring
    *  everything changes nothing). Moves alone (x, y, bends) don't count. */
   private raise(nodes: NodeRec[], edges: EdgeRec[]) {
     const differs = (a: object, b: object, skip: Set<string>) => {
@@ -946,7 +946,7 @@ export class Renderer {
     this.applyBackground();
   }
 
-  /** The display's background colour now (the user's, or the theme's). */
+  /** The display's background color now (the user's, or the theme's). */
   bgColor(): number {
     return this.userBg ?? (this.dark ? THEME_BG.dark : THEME_BG.light);
   }
@@ -1046,13 +1046,13 @@ export class Renderer {
       const s = e && this.nodes.get(e.s), d = e && this.nodes.get(e.t);
       if (!e || !a || !b || !s || !d || !e.v || !a.v || !b.v) continue;
       let pts = this.edgePoints(e, s, d);
-      if (e.s !== a.i) {               // travelling against the edge's own direction
+      if (e.s !== a.i) {               // traveling against the edge's own direction
         const back: number[] = [];
         for (let i = pts.length - 2; i >= 0; i -= 2) back.push(pts[i], pts[i + 1]);
         pts = back;
       }
       const r = m.s ?? Math.max(4 * px, Math.min(a.w, a.h, b.w, b.h) * 0.45);
-      // the default stands out from nodes and edges of any colour: white on dark, near-black on light
+      // the default stands out from nodes and edges of any color: white on dark, near-black on light
       const col = m.c ?? (this.bgDark ? 0xffffff : 0x1a1a1a), alpha = m.a ?? 1;
       for (let j = 4; j >= 1; j--) {   // a short fading trail
         const q = f - j * 0.04;
@@ -1113,7 +1113,7 @@ export class Renderer {
         }
       ring = next;
     }
-    // k > 1: also keep the edges among the outermost ring, so the whole neighbourhood reads as one piece
+    // k > 1: also keep the edges among the outermost ring, so the whole neighborhood reads as one piece
     if (f.k > 1)
       for (const id of ring)
         for (const ei of adj.get(id) ?? []) {
@@ -1122,14 +1122,14 @@ export class Renderer {
         }
   }
 
-  /** Temporary colours (hovering a field in code shows what colouring by it
-   *  would look like); null puts the real colours back. Nothing is changed. */
+  /** Temporary colors (hovering a field in code shows what coloring by it
+   *  would look like); null puts the real colors back. Nothing is changed. */
   private preview: { n: Map<number, number>; e: Map<number, number>; field: string } | null = null;
   setPreviewColors(nodes: Map<number, number> | null, edges: Map<number, number> | null = null, field = "color") {
     this.preview = nodes || edges ? { n: nodes ?? new Map(), e: edges ?? new Map(), field } : null;
-    this.invalidate(true);      // labels too: their colour, or the contrast with a new fill
+    this.invalidate(true);      // labels too: their color, or the contrast with a new fill
   }
-  /** the previewed value of a colour field, if that field is being previewed */
+  /** the previewed value of a color field, if that field is being previewed */
   private pv(kind: "n" | "e", id: number, field = "color") {
     return this.preview?.field === field ? this.preview[kind].get(id) : undefined;
   }
@@ -1376,7 +1376,7 @@ export class Renderer {
     return this.drawingRecs.find((d) => d.i === id);
   }
 
-  /** The camera as [centre x, centre y, zoom] in graph coordinates. */
+  /** The camera as [center x, center y, zoom] in graph coordinates. */
   getView(): number[] {
     const W = this.app.screen.width / 2, H = this.app.screen.height / 2;
     return [(W - this.world.x) / this.scale, (H - this.world.y) / this.scale, this.scale];
@@ -1456,7 +1456,7 @@ export class Renderer {
 
   private lastSize = [0, 0];
 
-  /** Land/borders fill and line colours for the map: given, or from the theme. */
+  /** Land/borders fill and line colors for the map: given, or from the theme. */
   private mapColors(): [number, number] {
     const bg = this.app.renderer.background.color.toNumber();
     const lum = 0.2126 * ((bg >> 16) & 255) + 0.7152 * ((bg >> 8) & 255) + 0.0722 * (bg & 255);
@@ -1518,7 +1518,7 @@ export class Renderer {
   }
 
   /** densityMap(): splat each visible node (weighted) with a smooth kernel onto a grid
-   *  over the graph, then draw the grid as a coloured image and its contour lines. */
+   *  over the graph, then draw the grid as a colored image and its contour lines. */
   private drawDensity() {
     const d = this.density;
     if (!d) {
@@ -1579,7 +1579,7 @@ export class Renderer {
       const old = this.densityHeat.texture;
       this.densityHeat.texture = Texture.from(cv, true);
       if (old && old !== Texture.EMPTY) old.destroy(true);
-      // each pixel is a grid point: centre it on its point
+      // each pixel is a grid point: center it on its point
       this.densityBox = { x: gx - cell / 2, y: gy - cell / 2, w: nx * cell, h: ny * cell };
       this.densityHeat.position.set(this.densityBox.x, this.densityBox.y);
       this.densityHeat.scale.set(cell);
@@ -1612,7 +1612,7 @@ export class Renderer {
       const t = new BitmapText({ text: gd.label, style: LABEL_STYLE });
       t.scale.set(LABEL_SCALE * 1.6);
       t.tint = ink;
-      // centred on the axis direction, just past its end
+      // centered on the axis direction, just past its end
       t.anchor.set(0.5 - (0.5 * dx) / len, 0.5 - (0.5 * dy) / len);
       t.position.set(gd.x2 + (dx / len) * 8, gd.y2 + (dy / len) * 8);
       this.guideLabels.addChild(t);
@@ -1698,7 +1698,7 @@ export class Renderer {
     return [groupOutline(pts, h.sh ?? "hull", !!h.rot)];
   }
 
-  /** A hull's fill opacity: its own, or for a default colour (auto) one that
+  /** A hull's fill opacity: its own, or for a default color (auto) one that
    *  reads on the background: faint on light, stronger on dark. */
   private hullAlpha(h: HullRec): number {
     return h.auto && this.bgDark ? Math.max(h.a, 0.42) : h.a;
@@ -1729,7 +1729,7 @@ export class Renderer {
     g.clear();
     if (this.curvesDirty) this.computeCurves();
     if (this.curvature > 0) this.chooseCurveSides();
-    // batch edges sharing colour, width and opacity into one stroke (one draw
+    // batch edges sharing color, width and opacity into one stroke (one draw
     // call per style instead of per edge: big graphs draw much faster)
     const batches = new Map<string, { c: number; w: number; a: number; edges: [EdgeRec, NodeRec, NodeRec][] }>();
     const styled: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
@@ -1846,7 +1846,7 @@ export class Renderer {
     }
   }
 
-  /** Whether the GPU layer can draw an edge: a straight line between centres, solid, or the default
+  /** Whether the GPU layer can draw an edge: a straight line between centers, solid, or the default
    *  taper of a directed edge; no bends, curves, arcs, self-loops, line styles or arrowheads. */
   private fastEdge(e: EdgeRec, a: NodeRec, b: NodeRec): boolean {
     if (a === b || e.st || e.ah || (e.b && e.b.length >= 2) || e.k || this.curvature > 0 || this.curveOffset.get(e.i)) return false;
@@ -2106,7 +2106,7 @@ export class Renderer {
     return [a.x + a.w / 2, a.y - r * 0.6, r];
   }
 
-  /** Polyline (centre coordinates) for an edge between distinct nodes. */
+  /** Polyline (center coordinates) for an edge between distinct nodes. */
   edgePoints(e: EdgeRec, a: NodeRec, b: NodeRec): number[] {
     let ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
     let na = [0, 0], nb = [0, 0];
@@ -2405,7 +2405,7 @@ export class Renderer {
       let text: string;
       let priority = n.w * n.h;
       if (focus) {
-        // the focused neighbourhood is labelled (by name if it has no label); the rest is not
+        // the focused neighborhood is labeled (by name if it has no label); the rest is not
         if (!focus.nodes.has(id)) continue;
         text = n.l || n.name;
         if (!text) continue;
@@ -2562,8 +2562,8 @@ export class Renderer {
 
   /** encircle(..., label=): each shape's label. "auto" (the default) tries spots all
    *  round the shape, just outside it, and takes the emptiest: clear of other shapes,
-   *  nodes and the labels placed so far, towards the outer edge of the graph, above
-   *  when it's a tie. "top", "bottom", "left" and "right" fix the side (centred over
+   *  nodes and the labels placed so far, toward the outer edge of the graph, above
+   *  when it's a tie. "top", "bottom", "left" and "right" fix the side (centered over
    *  the shape's own extreme, not its box); "center" sits on the middle of its nodes.
    *  Bigger groups choose first; hull labels go in before node labels, so nothing hides them. */
   private hullLabelPlacements(): LabelPlacement[] {
@@ -2629,7 +2629,7 @@ export class Renderer {
           }
           for (const n of near) if (overlaps(r, [n.x, n.y, n.x + n.w, n.y + n.h])) cost += 3;   // over a node
           for (const q of placed) if (overlaps(r, q)) cost += 40;                         // over another group's name
-          // towards the outer edge of the drawing; above, when it's a tie
+          // toward the outer edge of the drawing; above, when it's a tie
           const ox = (lx - gx) / spread, oy = (ly - gy) / spread;
           cost -= 2 * Math.hypot(ox, oy);
           cost += 0.3 * (dy + 1);
@@ -2889,7 +2889,7 @@ export class Renderer {
     }
     // one stroke for all: this runs every frame the view moves, and a stroke per item is slow for thousands
     if (this.selection.size) g.stroke({ width: this.selStyle.width * px, color: this.selStyle.color, alpha: 1 });
-    // selected shapes: their outline in the selection colour
+    // selected shapes: their outline in the selection color
     for (const id of this.hullSelection) {
       const h = this.hulls.find((x) => x.i === id);
       if (!h) {
@@ -2901,7 +2901,7 @@ export class Renderer {
         g.stroke({ width: Math.max(3, this.selStyle.width + 1) * px, color: this.selStyle.color, alpha: 0.9 });
       }
     }
-    // selected edges: a band in the selection colour along the edge (straight, centre to centre)
+    // selected edges: a band in the selection color along the edge (straight, center to center)
     for (const id of this.edgeSelection) {
       const e = this.edges.get(id), a = e && this.nodes.get(e.s), b = e && this.nodes.get(e.t);
       if (!e || !a || !b) {
@@ -2953,7 +2953,7 @@ export class Renderer {
       g.fill({ color: SELECT, alpha: 0.08 });
       g.stroke({ width: 1.25 * px, color: SELECT, alpha: 0.9 });
     }
-    // a hull hovered in the console: its outline, traced in the highlight colour
+    // a hull hovered in the console: its outline, traced in the highlight color
     for (const h of this.hulls) {
       if (!this.hl.hulls.has(h.i)) continue;
       for (const r of this.hullOutline(h)) {
@@ -3041,7 +3041,7 @@ export class Renderer {
       }
       return { kind: "n", id: n.i };
     }
-    // tiny nodes: the nearest centre within 6 screen px still counts (before the edges that end there)
+    // tiny nodes: the nearest center within 6 screen px still counts (before the edges that end there)
     let near = -1, nearD = 6 / this.scale;
     for (const n of this.nodes.values()) {
       if (!n.v) continue;
@@ -3113,7 +3113,7 @@ export class Renderer {
       if (ev.key === "Shift" || ev.key === "Alt" || ev.code === "Space") setRestCursor(ev.shiftKey, ev.altKey);
     });
     // the view from the keyboard: +/− zoom, 0 fits, arrows pan, Shift+arrows nudge the selection, Cmd/Ctrl+A selects all
-    // (a handler that took the key first, like the Neighbourhood tool's +/−, prevents its default)
+    // (a handler that took the key first, like the Neighborhood tool's +/−, prevents its default)
     window.addEventListener("keydown", (ev) => {
       if (ev.defaultPrevented || ev.altKey || typing(ev.target) || !el.offsetParent   // a hidden view (a closed side-by-side pane) leaves keys to the shown one
         || (ev.target as HTMLElement | null)?.closest?.("[role=menu], [role=menubar], [role=tablist], [role=listbox], [role=dialog]")) return;
@@ -3561,7 +3561,7 @@ export class Renderer {
     el.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
       if (ev.isTrusted && performance.now() - menuAt < 800) return;   // Android's own long-press menu, after ours
-      // no menu mid-drag; a Mac Ctrl+click opens it (on press) and is no click afterwards
+      // no menu mid-drag; a Mac Ctrl+click opens it (on press) and is no click afterward
       if (drag?.moved || pinch) return;
       this.cancelDrag();
       const { sx, sy } = local(ev);
@@ -3608,7 +3608,7 @@ export class Renderer {
     this.invalidate(true);
   }
 
-  /** Visible nodes whose centre lies in the box (corner points) or lasso polygon. */
+  /** Visible nodes whose center lies in the box (corner points) or lasso polygon. */
   private nodesInside(mode: "box" | "lasso", pts: number[]): number[] {
     const out: number[] = [];
     if (pts.length < 4) return out;
@@ -3904,7 +3904,7 @@ export function groupOutline(points: [number, number][], shape: string, rotate: 
       }
     return out;
   }
-  // ellipse: centred on the rectangle, its axes in the rectangle's ratio, grown to hold every point
+  // ellipse: centered on the rectangle, its axes in the rectangle's ratio, grown to hold every point
   const cu = (r.x0 + r.x1) / 2, cv = (r.y0 + r.y1) / 2;
   const a0 = Math.max((r.x1 - r.x0) / 2, 1e-6), b0 = Math.max((r.y1 - r.y0) / 2, 1e-6);
   let k = 1;
@@ -4032,7 +4032,7 @@ function contours(f: Float32Array, nx: number, ny: number, x0: number, y0: numbe
       if (v3 !== v2) e.push(cross(i, j + 1, false));
       if (v0 !== v3) e.push(cross(i, j, true));
       if (e.length === 2) link(e[0], e[1]);
-      else if (e.length === 4) {   // a saddle: the centre decides which corners join
+      else if (e.length === 4) {   // a saddle: the center decides which corners join
         const centreIn = (at(i, j) + at(i + 1, j) + at(i + 1, j + 1) + at(i, j + 1)) / 4 >= T;
         if (centreIn === v0) { link(e[0], e[1]); link(e[2], e[3]); } else { link(e[3], e[0]); link(e[1], e[2]); }
       }
@@ -4063,7 +4063,7 @@ type Pt = [number, number];
  *  around the members that keeps out the other nodes where it can.
  *  - A backbone of virtual edges joins the members, starting from the one
  *    nearest the centroid; each joins the already-joined member that
- *    minimises distance × (1 + non-members crossed).
+ *    minimizes distance × (1 + non-members crossed).
  *  - Virtual edges that cross a non-member are bent around a corner of its
  *    box, offset by a buffer that shrinks when the bend still crosses
  *    (a simplified Algorithm 2).
@@ -4187,7 +4187,7 @@ function segHitsBox(a: Pt, b: Pt, o: Box): boolean {
   return t0 < t1;
 }
 
-/** Prim's minimum spanning tree over circle centres, as index pairs. */
+/** Prim's minimum spanning tree over circle centers, as index pairs. */
 function spanningTree(c: [number, number, number][]): [number, number][] {
   const n = c.length, best = new Float64Array(n).fill(Infinity), from = new Int32Array(n), done = new Uint8Array(n), out: [number, number][] = [];
   let cur = 0;
@@ -4329,7 +4329,7 @@ export function arcPoints(ax: number, ay: number, bx: number, by: number, k: num
 }
 
 /** NodeTrix: where an edge meets a matrix node: its member's row (left or right side) or column
- *  (top or bottom), on the side facing (ox, oy), the other end's centre, so the links between two
+ *  (top or bottom), on the side facing (ox, oy), the other end's center, so the links between two
  *  groups leave from one side; [x, y, normal x, normal y] (as port_point in groups.py). */
 export function matrixPort(n: NodeRec, k: number, ox: number, oy: number): [number, number, number, number] {
   const size = n.mx!.o.length || 1, dx = ox - (n.x + n.w / 2), dy = oy - (n.y + n.h / 2);
@@ -4380,7 +4380,7 @@ function boundaryDistance(n: NodeRec, ux: number, uy: number) {
   }
   const poly = polyPoints({ x: -rx, y: -ry, w: n.w, h: n.h, s: n.s });
   if (poly) {
-    // the ray from the centre along (ux, uy) meets the outline: nearest crossing of any side
+    // the ray from the center along (ux, uy) meets the outline: nearest crossing of any side
     let best = Infinity;
     for (let i = 0; i < poly.length; i += 2) {
       const ax = poly[i], ay = poly[i + 1], bx = poly[(i + 2) % poly.length], by = poly[(i + 3) % poly.length];

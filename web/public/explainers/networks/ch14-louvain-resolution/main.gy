@@ -1,7 +1,7 @@
 # The Louvain algorithm and the resolution limit  (Newman, Networks, Sections 14.2.5-14.2.6)
-# Louvain maximises modularity in two phases. Phase 1: every node starts in a
+# Louvain maximizes modularity in two phases. Phase 1: every node starts in a
 # community of its own; take the nodes one at a time and move each to the
-# neighbouring community that raises Q the most (or leave it), and repeat
+# neighboring community that raises Q the most (or leave it), and repeat
 # until no move helps. Phase 2: merge each community into a single
 # "super-node" (edges between communities add up; edges inside become a
 # self-loop) and run phase 1 again on that smaller network. Stop when a level
@@ -11,10 +11,10 @@
 # the size of the whole network, so in a big enough network two small groups
 # joined by a single edge score higher merged than apart. A ring of n cliques
 # of k nodes, each joined to the next by one edge, shows it: once
-# n > k(k - 1) + 2, putting neighbouring cliques together raises Q, even though
+# n > k(k - 1) + 2, putting neighboring cliques together raises Q, even though
 # every clique is plainly a community of its own. The resolution parameter
 # (louvainClusters(resolution=), modularity(field, resolution=)) scales the
-# expected-edges term: above 1 it favours smaller communities.
+# expected-edges term: above 1 it favors smaller communities.
 
 import math
 import random
@@ -94,7 +94,7 @@ def m2():
 
 
 def colour_of(label, size):
-    """A community keeps its colour while it lives; single nodes are grey."""
+    """A community keeps its color while it lives; single nodes are gray."""
     if size < 2:
         return LONE
     col = lv["color"].get(label)
@@ -106,8 +106,8 @@ def colour_of(label, size):
 
 
 def tidy_colours():
-    """Drop the colours of communities that are gone, and give a free colour to any community sharing
-    one (early on there are more small communities than colours)."""
+    """Drop the colors of communities that are gone, and give a free color to any community sharing
+    one (early on there are more small communities than colors)."""
     live = {c: len(m) for c, m in groups_now().items()}
     for c in list(lv["color"]):
         if live.get(c, 0) < 2:
@@ -307,7 +307,7 @@ def repaint():
 
 
 def show_collapsed():
-    """Draw the current level's network: one node per super-node, at the centre of its members."""
+    """Draw the current level's network: one node per super-node, at the center of its members."""
     lv_stop()
     H = lv["H"]
     C = nx.Graph()
@@ -361,15 +361,15 @@ def lv_text():
         return head + "\n\n" + lv["note"] + merged_note()
     last = lv.get("last")
     if not last:
-        return (head + "\n\nEvery node starts alone (grey). **Run Louvain** takes the nodes one at a time "
-                "and moves each to the neighbouring community that raises Q most; **One node** steps.")
+        return (head + "\n\nEvery node starts alone (gray). **Run Louvain** takes the nodes one at a time "
+                "and moves each to the neighboring community that raises Q most; **One node** steps.")
     mem = last["members"]
     if graphNames()[0] == "louvain":
         who = " ".join(linkTo(g.getNodeByName(v)) for v in mem[:6]) + (f" … ({len(mem)} nodes)" if len(mem) > 6 else "")
     else:
         who = f"{len(mem)} nodes"
     if last["to"] == last["from"]:
-        what = f"stays put: no neighbouring community would raise Q."
+        what = f"stays put: no neighboring community would raise Q."
     else:
         what = (f"moves to the community of {len([v for v in ORDER if lv['comm'][lv['hnode'][v]] == last['to']]) - len(mem)} "
                 f"others (orange links), raising Q by **{last['gain']:.4f}**.")
@@ -381,7 +381,7 @@ def lv_text():
 def merged_note():
     if graphNames()[0] != "collapsed":
         return ""
-    return ("\n\n**The merged network:** one node per community, at the centre of its members. Labels read "
+    return ("\n\n**The merged network:** one node per community, at the center of its members. Labels read "
             "*nodes · edges inside* (Louvain keeps the inside edges as a self-loop of that weight); the numbers "
             "on links count the edges between two communities. Phase 1 runs on this network next.")
 
@@ -488,12 +488,12 @@ def ring_text():
     qf = nx.community.modularity(G, ring["found"], resolution=res)
     multi = sum(1 for s in ring["found"] if len({G.nodes[v]["clique"] for v in s}) > 1)
     nstar = threshold(k, res)
-    verdict = ("**Pairing neighbouring cliques scores higher** than keeping them apart, so maximising Q has to "
+    verdict = ("**Pairing neighboring cliques scores higher** than keeping them apart, so maximizing Q has to "
                "merge cliques that are plainly separate communities." if q2 > q1 else
                "Keeping every clique on its own scores higher, as it should.")
     return (f"**{nc} cliques of {k}**, each joined to the next by one link: m = {m} edges. Resolution = {res:g}.\n\n"
             f"| partition | Q |\n|---|---|\n| one community per clique | {q1:.4f} |\n"
-            f"| neighbouring cliques in pairs | {q2:.4f} |\n| what Louvain finds ({len(ring['found'])} communities) | {qf:.4f} |\n\n"
+            f"| neighboring cliques in pairs | {q2:.4f} |\n| what Louvain finds ({len(ring['found'])} communities) | {qf:.4f} |\n\n"
             f"{verdict} Louvain put **{multi}** of its communities across two or more cliques (merging links in red).\n\n"
             f"Why: merging two cliques gains the one link between them (1/m) but costs the expected edges "
             f"between them, d²/2m² with d = k(k−1) + 2 = {k * (k - 1) + 2} the cliques' total degree. "
@@ -571,7 +571,7 @@ ui.title("Louvain and the resolution limit", "Networks, Sections 14.2.5–14.2.6
 ui.layout(
     right=Column(
         Markdown("""### Move, merge, repeat
-Louvain maximises modularity Q: move single nodes between neighbouring communities while Q rises, then
+Louvain maximizes modularity Q: move single nodes between neighboring communities while Q rises, then
 merge each community into one super-node and do it again on the smaller network."""),
         Tabs(
             Tab("Louvain",

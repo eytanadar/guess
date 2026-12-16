@@ -20,7 +20,7 @@ NETS = {"Karate club": ("karate.gdf", "social"), "Dolphins": ("dolphins.gdf", "s
         "C. elegans neurons": ("celegans-neural.gdf", "biological"),
         "Yeast proteins": ("yeast-modules.gdf", "biological"),
         "Political blogs (sample)": ("polblogs-sample.gdf", "information"),
-        "Visualisation papers": ("vis-papers.gdf", "information")}
+        "Visualization papers": ("vis-papers.gdf", "information")}
 GEO = {"US airports"}                          # positions are places: never repacked
 KINDCOL = {"social": "228,26,28", "technological": "55,126,184", "biological": "77,175,74", "information": "152,78,163"}
 
@@ -264,7 +264,7 @@ def simulate_centrality():
 def sim_chart():
     if mode != "Centralities" or cent.sim is None:
         return None
-    return plotLine(cent.sim, title=f"{measure}: real against randomised", xlabel=measure,
+    return plotLine(cent.sim, title=f"{measure}: real against randomized", xlabel=measure,
                     ylabel="fraction with this value or more", log=true)
 
 
@@ -305,13 +305,13 @@ def clustering_text():
     low = sum(n.clustering for n in by[:q]) / q
     high = sum(n.clustering for n in by[-q:]) / q
     out = (f"**{shown.name}**: C = **{st['C']:.3f}**, against **{st['Cconf']:.3f}** for random edges with the same "
-           f"degrees. Colour is each node's local clustering (blue high, yellow low). The quarter of nodes with the "
+           f"degrees. Color is each node's local clustering (blue high, yellow low). The quarter of nodes with the "
            f"fewest links average **{low:.2f}**, the best-connected quarter **{high:.2f}**: local clustering **falls "
            "with degree**. Hubs join different groups whose members don't know each other.")
     nd = g.getNodeByName(picked.node) if picked.node else None
     if nd is not None:
         out += (f"\n\n**{name_of(nd)}**: degree {nd.degree}, local clustering **{nd.clustering:.2f}** (green: links "
-                "between its neighbours, each closing a triangle).")
+                "between its neighbors, each closing a triangle).")
     else:
         out += "\n\n*Click a node* to see its triangles."
     return out

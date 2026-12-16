@@ -2,7 +2,7 @@
 # Milgram asked people in Nebraska to get a "passport" to a stockbroker in
 # Boston by passing it only to someone they knew on first-name terms. The
 # completed chains averaged about six steps. Here an invented society lives
-# on a map: people know their neighbours, some colleagues in the same
+# on a map: people know their neighbors, some colleagues in the same
 # occupation, and a few people far away. Each holder passes the letter to the
 # acquaintance who seems closest to the target, by place or by job, and some
 # letters are simply lost along the way.
@@ -122,7 +122,7 @@ def stats():
                 "long chains are the likeliest to break, so the survivors look shorter." if len(done) < 96 else "")
         lines.append(f"Completed chains took **{sum(done) / len(done):.1f}** steps on average.{bias} The shortest "
                      f"possible routes average **{shortest:.1f}** steps; people don't always find them.")
-        lines.append(f"**Funnelling:** {100 * top3 / len(done):.0f}% arrived through just 3 of the target's "
+        lines.append(f"**Funneling:** {100 * top3 / len(done):.0f}% arrived through just 3 of the target's "
                      f"{G.degree(TARGET)} acquaintances.")
     return "\n\n".join(lines)
 
@@ -178,7 +178,7 @@ ui.title("The small-world experiment", "Networks, Section 4.6")
 ui.layout(
     right=Column(
         Markdown("""### Six degrees?
-**400** invented people live on a map. Each knows a few neighbours, a few
+**400** invented people live on a map. Each knows a few neighbors, a few
 colleagues with the same job, and one or two people farther away. A letter
 starts in the blue corner and must reach the **stockbroker** (red), passed
 only between acquaintances. Each holder picks whoever seems closest to the
@@ -193,7 +193,7 @@ those that do took shorter routes."""),
                  Button("Sweep the drop-out chance", onClick=sweep_loss), Chart(sweep_charts))),
         Markdown("""*Milgram's 1967 study:* 18 of 96 letters arrived, after 5.9 steps on
 average. A 2003 email version (Dodds et al.) found similar lengths, but no
-funnelling.""")),
+funneling.""")),
     sizes={"right": 360},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))

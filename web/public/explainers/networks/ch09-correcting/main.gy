@@ -1,11 +1,11 @@
 # Correcting errors: link prediction and node disambiguation  (Newman, Networks, Section 9.4)
 # Measured networks miss edges and get nodes wrong. Missing edges can be
-# guessed from structure: two nodes with many neighbours in common are likely
+# guessed from structure: two nodes with many neighbors in common are likely
 # to be linked. A method is tested by hiding some edges it knows and seeing
 # whether it puts them back (precision; AUC = the chance that a hidden edge
 # scores higher than a pair that really isn't linked). Nodes go wrong when two
 # people share a name (merged into one false hub, a shortcut between groups) or
-# one person appears under two names (split). Their neighbourhoods tell them
+# one person appears under two names (split). Their neighborhoods tell them
 # apart: a merged node's coauthors fall into separate groups that never work
 # together; a split person's two records share most of their coauthors.
 
@@ -22,7 +22,7 @@ Edge.pred = 0                                   # 1 on an edge added by a predic
 G0 = toNetworkX(directed=False)
 G0.remove_edges_from(list(nx.selfloop_edges(G0)))
 EDGES0 = sorted(tuple(sorted(e)) for e in G0.edges())
-METHODS = ["Shared neighbours", "Jaccard", "Adamic–Adar", "Resource allocation",
+METHODS = ["Shared neighbors", "Jaccard", "Adamic–Adar", "Resource allocation",
            "Preferential attachment (kᵢkⱼ)", "Random guessing"]
 lp = {"hidden": [], "frac": 0.10, "method": METHODS[2], "ranked": [], "shown": 0, "hits": 0,
       "timer": None, "rnd": random.Random(3), "curve": [], "sims": {}, "sim_timer": None, "sim_todo": []}
@@ -42,7 +42,7 @@ def scores(Gobs, method, rnd):
             if v in nb[u]:
                 continue
             common = nb[u] & nb[v]
-            if method == "Shared neighbours":
+            if method == "Shared neighbors":
                 sc = len(common)
             elif method == "Jaccard":
                 both = nb[u] | nb[v]
@@ -279,7 +279,7 @@ def sim_table():
         a40 = per.get(40, [])
         rows.append(f"| {m} | {sum(a10) / len(a10):.3f} | " if a10 else f"| {m} | … | ")
         rows[-1] += f"{sum(a40) / len(a40):.3f} |" if a40 else "… |"
-    return ("\n".join(rows) + "\n\nShared-neighbour methods beat chance by far in a network with many triangles; "
+    return ("\n".join(rows) + "\n\nShared-neighbor methods beat chance by far in a network with many triangles; "
             "preferential attachment only knows who is popular. The more is hidden, the less there is to go on.")
 
 
@@ -326,7 +326,7 @@ def build_truth():
             if T.degree(pid) < 3:
                 for w in r.sample([w for w in ids if w != pid and not T.has_edge(pid, w)], 3 - T.degree(pid)):
                     T.add_edge(pid, w)
-    kumar = ident[(1, "Anil Kumar")]                 # enough coauthors to recognise him under both names
+    kumar = ident[(1, "Anil Kumar")]                 # enough coauthors to recognize him under both names
     for w in [p for p in T if p.startswith("p1") and p != kumar]:
         if T.degree(kumar) >= 5:
             break
@@ -472,7 +472,7 @@ def da_step():
                     e = edgeBetween(v, w)
                     e.color, e.width, e.linestyle = cols[k % 3], 4, "flow"
             cur["focus"] = (f"**{cur['lab'][v]}**: coauthors in {len(groups)} groups that never write with each other "
-                            f"(colours). Probably {len(groups)} different people.")
+                            f"(colors). Probably {len(groups)} different people.")
         else:
             u, v, jac = job[1], job[2], job[3]
             for w in (u, v):

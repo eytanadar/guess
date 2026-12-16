@@ -91,7 +91,7 @@ def _cond_entropy(X, Y, n):
 
 
 def onmi(X, Y):
-    """Overlapping NMI, with McDaid, Greene & Hurley's (2011) max normalisation:
+    """Overlapping NMI, with McDaid, Greene & Hurley's (2011) max normalization:
     1 = the same communities, 0 = unrelated."""
     n = X.shape[0]
     if not X.shape[1] and not Y.shape[1]:

@@ -29,7 +29,7 @@ class Recorder:
         self.msgs = []
 
     def __call__(self, msg):
-        json.dumps(msg)  # every message must be JSON-serialisable
+        json.dumps(msg)  # every message must be JSON-serializable
         self.msgs.append(msg)
 
     def of(self, kind):
@@ -133,7 +133,7 @@ def test_patch_emitted_for_visual_changes(s):
     s.run("(freq > 10).color = blue")
     patches = s.rec.of("patch")
     assert len(patches) == 1
-    # a colour-only change goes as columns, not whole records
+    # a color-only change goes as columns, not whole records
     assert patches[0]["edges"] == [] and patches[0]["ecols"]["c"] == [0x0000FF]
     assert set(patches[0]["ecols"]) == {"i", "c", "a"}
 

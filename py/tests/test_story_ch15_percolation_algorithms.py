@@ -50,7 +50,7 @@ def test_claims_match_the_numbers(a):
     NN, M, EV = a["NN"], a["M"], a["EV"]
     # nothing: "a mean degree of 3"
     assert round(2 * M / NN) == 3 == a["MEAN_DEG"]
-    # first: the first ones came back with "no neighbour present"; the FIRSTth has "a neighbour", one, and they make 2
+    # first: the first ones came back with "no neighbor present"; the FIRSTth has "a neighbor", one, and they make 2
     F = a["FIRST"]
     assert all(not e["links"] for e in EV[:F - 1]) and len(EV[F - 1]["links"]) == 1 and EV[F - 1]["size"] == 2
     # roots: "next to ... nodes in two different clusters", three pieces become one, the largest (in red); not its own root

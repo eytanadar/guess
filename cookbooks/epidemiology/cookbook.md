@@ -55,7 +55,7 @@ legendFor(room)
 [(grp[0].room, len(grp)) for grp in groupBy(room)][:3]
 ```
 
-![A school's contact network: one colour per class, teachers as squares](img/epi-school.png)
+![A school's contact network: one color per class, teachers as squares](img/epi-school.png)
 
 **How it works.** Each node is a person, and each edge a pair who were in
 close contact during the day. `room` is the class (`1A` to `5B`), `grade`
@@ -111,7 +111,7 @@ for n in infected_by != "":    # each infection, from the person who passed it o
     sendMessage(g.getNodeByName(n.infected_by), n, at=0.15 * (n.infected_at - 1), duration=0.15)
 ```
 
-![One simulated outbreak, coloured by the day each person was infected (yellow early, red late, grey never)](img/epi-outbreak.png)
+![One simulated outbreak, colored by the day each person was infected (yellow early, red late, gray never)](img/epi-outbreak.png)
 
 **How it works.** `spread` runs an SIR model: each day, each infected
 person infects each susceptible contact with probability `beta`, and
@@ -555,7 +555,7 @@ center()
 for e in g.edges: sendMessage(e, at=0.1 * e.node1.onset, duration=0.1 * (e.node2.onset - e.node1.onset))
 ```
 
-![The transmission tree: edges coloured by setting, cases by onset day, sized by how many they infected](img/epi-tree.png)
+![The transmission tree: edges colored by setting, cases by onset day, sized by how many they infected](img/epi-tree.png)
 
 **How it works.** The transmissions table is an edge list (Source
 infected Target), and the cases table adds each case's fields, including
@@ -728,7 +728,7 @@ total from the origin and marks the tree of shortest routes in
 
 To an epidemic, Madrid is as close to Mexico City as Guadalajara, and
 Los Angeles closer than either. The drawing puts each airport at its
-effective distance from the centre: the world reorganises into rings,
+effective distance from the center: the world reorganizes into rings,
 and arrival dates follow the rings.
 
 **Pitfalls.** The weights here count airline route listings, not
@@ -770,7 +770,7 @@ for COVID-19.
 the winter: vaccinate some pupils (whom?), keep classes apart, or both.
 This recipe builds a small control room:
 
-- the school drawn by class, each person coloured by their risk of
+- the school drawn by class, each person colored by their risk of
   infection under the current plan;
 - a drop-down for the strategy and sliders for vaccine coverage and how
   contagious the infection is;
@@ -844,10 +844,10 @@ center()
   between-class contacts if *class bubbles* is ticked, and chooses whom
   to vaccinate with the same strategies as the recipe above.
 - **The button.** `run()` calls `outbreaks` with the vaccinated people
-  as `immune`, colours everyone by `risk` (vaccinated people blue), and
+  as `immune`, colors everyone by `risk` (vaccinated people blue), and
   adds a line to the log. The outbreak-size chart updates in place.
 - **Clicking.** `graphevents.clickNode = one_outbreak` starts a single
-  outbreak from the clicked person under the current plan, coloured by
+  outbreak from the clicked person under the current plan, colored by
   day of infection, with its epidemic curve in the chart panel.
 
 **Variations.**

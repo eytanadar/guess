@@ -1,4 +1,4 @@
-"""Built-in colour scales: ColorBrewer, viridis, turbo, categorical schemes."""
+"""Built-in color scales: ColorBrewer, viridis, turbo, categorical schemes."""
 from guess import scales
 from guess._colorscales import SCALES
 from tests.test_linked_output import _s
@@ -38,7 +38,7 @@ def test_commands_take_scales():
     assert s.run("colorBy(degree, 'RdBu', midpoint=3)")
     assert s.run("colorize(dept, 'Set2')")
     big = max(ev(s, "groupBy(dept)"), key=len)
-    assert big[0].color == "102,194,165"                    # the largest group gets the first colour
+    assert big[0].color == "102,194,165"                    # the largest group gets the first color
     assert s.run("colorize(dept, 'YlGnBu')")
     assert ev(s, "generateColors('Blues', 3)") == ["222,235,247", "158,202,225", "49,130,189"]
     assert ev(s, "colorScale('magma').colors(2)") == ["0,0,4", "252,253,191"]
@@ -46,7 +46,7 @@ def test_commands_take_scales():
     assert lg._ramp["min"] == 0 and lg._ramp["max"] == 10 and len(lg._ramp["stops"]) == 17
     assert s.run("heatMap(v1, palette='turbo')")
     assert s.run("pieChart([degree, x], palette='Dark2')")
-    assert s.run("colorBy(degree, red, blue)")              # colours still work
+    assert s.run("colorBy(degree, red, blue)")              # colors still work
 
 
 def test_scales_print_as_swatches():

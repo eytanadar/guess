@@ -1,7 +1,7 @@
 # A hierarchical model for messages  (Newman, Networks, Section 18.3.2)
 # Watts, Dodds and Newman's model of why Milgram's letters arrived. Everyone
 # belongs to a small group at the bottom of a hierarchy: groups make up
-# bigger groups, and so on up (a neighbourhood in a town in a region; a team
+# bigger groups, and so on up (a neighborhood in a town in a region; a team
 # in a department in a company). The distance between two people in a
 # hierarchy is the height of the lowest group that contains them both. People
 # belong to several such hierarchies at once (where they live, what they do),
@@ -133,7 +133,7 @@ def node_xy(i):
 
 
 def tree_xy(level, idx):
-    """Tree node at `level` (0 = leaf groups) and index idx: centred over its leaves, LEVEL_DY per level up."""
+    """Tree node at `level` (0 = leaf groups) and index idx: centered over its leaves, LEVEL_DY per level up."""
     span = 2 ** level
     x = (idx * span + (span - 1) / 2) * GROUP_DX
     return x, -LEVEL_DY * (level + 0.6)
@@ -488,7 +488,7 @@ ui.layout(
     right=Column(
         Markdown("""### Why the letters arrived
 128 people in 16 small groups (circles), nested two by two into bigger
-groups (the tree). Colours: the four biggest groups. People also belong to
+groups (the tree). Colors: the four biggest groups. People also belong to
 other hierarchies, placed at random."""),
         aslider, hslider, pslider,
         Tabs(

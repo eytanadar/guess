@@ -43,7 +43,7 @@ function polygon(style: number, cx: number, cy: number, rx: number, ry: number):
   }).join(" ");
 }
 
-/** A 32×32 picture of the stamp: the node's shape in its colours and proportions, or the edge's line. */
+/** A 32×32 picture of the stamp: the node's shape in its colors and proportions, or the edge's line. */
 export function stampThumb(s: Stamp, hex: (v: unknown) => string | null): SVGSVGElement {
   const svg = svgEl("svg", { viewBox: "0 0 32 32", width: 32, height: 32, "aria-hidden": "true" }) as SVGSVGElement;
   const v = (f: string) => s.look[f]?.[0];
@@ -74,6 +74,6 @@ export function stampThumb(s: Stamp, hex: (v: unknown) => string | null): SVGSVG
 export function stampText(s: Stamp, shapeName: (n: unknown) => string | null): string {
   const v = (f: string) => s.look[f]?.[0];
   return s.kind === "n"
-    ? `Node: ${v("color") ?? "default colour"}, ${shapeName(v("style")) ?? "shape"}, ${v("width")}×${v("height")}`
-    : `Edge: ${v("color") ?? "default colour"}, width ${v("width")}, ${v("linestyle") ?? "solid"}${v("arrowhead") && v("arrowhead") !== "none" ? `, ${v("arrowhead")} arrow` : ""}`;
+    ? `Node: ${v("color") ?? "default color"}, ${shapeName(v("style")) ?? "shape"}, ${v("width")}×${v("height")}`
+    : `Edge: ${v("color") ?? "default color"}, width ${v("width")}, ${v("linestyle") ?? "solid"}${v("arrowhead") && v("arrowhead") !== "none" ? `, ${v("arrowhead")} arrow` : ""}`;
 }

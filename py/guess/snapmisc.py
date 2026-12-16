@@ -7,7 +7,7 @@ Jure Leskovec):
   Raghavan, Rajagopalan and Tomkins, "Trawling the Web for emerging
   cyber-communities" (WWW 1999).
 - signedTriads: the signed triad census with surprise values, and the 16
-  contextualised links tested against balance and status theory, as in
+  contextualized links tested against balance and status theory, as in
   Leskovec, Huttenlocher and Kleinberg, "Signed networks in social media"
   (CHI 2010).
 """
@@ -133,13 +133,13 @@ def triad_census(gr, field):
 
 
 def _status(arrow_out, s):
-    """Status of X's neighbour n relative to X from the edge between them:
+    """Status of X's neighbor n relative to X from the edge between them:
     X +-> n or n --> X: n is higher (+1); X --> n or n +-> X: n is lower (-1)."""
     return s if arrow_out else -s
 
 
 def contextual_links(gr, field):
-    """Leskovec et al.'s 16 contextualised links: for each directed edge A -> B
+    """Leskovec et al.'s 16 contextualized links: for each directed edge A -> B
     and each X linked to both, the type is the direction and sign of the A-X
     edge and of the X-B edge. Returns {type: [(edge A->B, edge A-X, edge X-B)]},
     the generative baseline (share of each node's out-links that are positive)
@@ -209,7 +209,7 @@ def install(session):
         are two), items those of the value(s) `items` (default: every other
         value). With no field, a directed graph's sources are members of the
         nodes they point to (Kumar et al.'s trawling), and an undirected
-        graph's nodes are members of their neighbours. Only maximal groups
+        graph's nodes are members of their neighbors. Only maximal groups
         are kept: adding a member or an item breaks them. Marks the field
         shared_group (0 = the biggest group, -1 = none; a node in several
         keeps the biggest) and shared_group_role ("member" or "item"), and

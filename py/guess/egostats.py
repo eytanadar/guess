@@ -32,7 +32,7 @@ MODES = ("both", "out", "in")
 # ---- adjacency --------------------------------------------------------------
 
 def _adj(graph, mode="out"):
-    """{node: set of neighbours}: "out" follows directed edges forwards, "in"
+    """{node: set of neighbors}: "out" follows directed edges forwards, "in"
     backwards, "both" either way (undirected edges count both ways)."""
     if mode not in MODES:
         raise GuessError('mode should be "both", "out" or "in"')
@@ -181,7 +181,7 @@ def install(session):
         star = {"degree": (n - 1) * (n - 2), "totaldegree": (n - 1) * (n - 2),
                 "indegree": (n - 1) ** 2 if directed else (n - 1) * (n - 2),
                 "outdegree": (n - 1) ** 2 if directed else (n - 1) * (n - 2),
-                # raw betweenness: the star centre lies on all (n-1)(n-2)/2 pairs (twice that directed)
+                # raw betweenness: the star center lies on all (n-1)(n-2)/2 pairs (twice that directed)
                 "betweenness": (n - 1) ** 2 * (n - 2) / (1 if directed else 2),
                 "closeness": (n - 1) * (n - 2) / (2 * n - 3),
                 "eigenvector": (n - 1 - math.sqrt(n - 1)) / math.sqrt(2),
@@ -326,7 +326,7 @@ def install(session):
     @cmd
     def egoStats(field=None, nodes=None, mode="both", write=False, name="ego"):
         """egoStats() describes every node's ego network (the node, its alters =
-        neighbours, and the ties among them), one row per ego, as UCINET's Ego
+        neighbors, and the ties among them), one row per ego, as UCINET's Ego
         Networks does (Burt 1984; Marsden 1987):
           size        number of alters
           ties        pairs of alters tied to each other (either direction)

@@ -24,7 +24,7 @@ import math
 import random
 
 D1, D2, BOTH, NONE = "235,70,60", "60,125,235", "155,70,205", "205,210,220"
-D1_PALE = "150,80,75"   # dimmed red: set apart from the light grey of the untouched on both themes
+D1_PALE = "150,80,75"   # dimmed red: set apart from the light gray of the untouched on both themes
 N, C_MEAN = 300, 3.0
 
 two = {"adj": {}, "u1": {}, "u2": {}, "edge": {}, "mode": "cross", "phase": "idle", "gens1": [], "gens2": [],
@@ -35,7 +35,7 @@ two = {"adj": {}, "u1": {}, "u2": {}, "edge": {}, "mode": "cross", "phase": "idl
 
 # ---- the network ------------------------------------------------------------------------------
 def poisson_network(n, c, rnd):
-    """A random network with Poisson(c) degrees, by pairing stubs: {i: set of neighbours}."""
+    """A random network with Poisson(c) degrees, by pairing stubs: {i: set of neighbors}."""
     stubs = []
     for i in range(n):
         lim, k, p = math.exp(-c), 0, 1.0
@@ -223,7 +223,7 @@ def step():
             two["fresh"], two["fresh_edges"] = set(), set()
     two["curve"].append((len(two["curve"]), len(two["inf1"]), len(two["inf2"])))
     redraw()
-    clearMessages()                     # a dot in the disease's colour along each edge it just crossed
+    clearMessages()                     # a dot in the disease's color along each edge it just crossed
     col = D1 if two["phase"] == "d1" else (D2 if two["mode"] == "cross" else BOTH)
     for key in two["fresh_edges"]:
         b = key[0] if key[0] in two["fresh"] else key[1]
@@ -569,7 +569,7 @@ ui.layout(
         Markdown("""### One disease shapes the network for the other
 Each infected person passes a disease along each contact with probability φ,
 so each outbreak is a percolation cluster (edges flash as it spreads, and a
-dot in the disease's colour runs along each one)."""),
+dot in the disease's color runs along each one)."""),
         phi1, phi2,
         Tabs(
             Tab("Cross-immunity",

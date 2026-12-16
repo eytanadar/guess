@@ -24,7 +24,7 @@ def test_steps_set_their_state(a):
     assert all(str(v.color) != "215,215,215" for v in a["g"].nodes)                     # every ring drawn
     enter(a, "rings")
     assert state(a) == (a["LESMIS"], "Rings", L["hub"])
-    assert sum(1 for v in a["g"].nodes if v.labelvisible) >= L["rings"][-1]        # the last ring is labelled
+    assert sum(1 for v in a["g"].nodes if v.labelvisible) >= L["rings"][-1]        # the last ring is labeled
     enter(a, "pairs")
     assert a["net"]["choice"] == a["LESMIS"] and a["mode"] == "All pairs"
     assert a["pairs"]["counts"] == a["FORTY"]["counts"] and a["pairs"]["i"] == 40

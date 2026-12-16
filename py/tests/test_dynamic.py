@@ -73,9 +73,9 @@ def test_polar_morph_and_recenter():
                  "_b = (v1.x + v1.width / 2, v1.y + v1.height / 2)\n_n = [n for n in v1.neighbors() if n is not v1][0]\n"
                  "_d = math.atan2(v1.y - _n.y, v1.x - _n.x)\nrecenter(_n)\n_e = math.atan2(v1.y - _n.y, v1.x - _n.x)\n"
                  "_c = (_n.x + _n.width / 2, _n.y + _n.height / 2)")
-    assert max(abs(p - q) for p, q in zip(s.ns["_a"], s.ns["_b"])) < 1e-6       # the first centre stays put
+    assert max(abs(p - q) for p, q in zip(s.ns["_a"], s.ns["_b"])) < 1e-6       # the first center stays put
     assert max(abs(p - q) for p, q in zip(s.ns["_c"], s.ns["_b"])) < 1e-6       # the new one takes its place
-    assert abs(math.remainder(s.ns["_d"] - s.ns["_e"], 2 * math.pi)) < 1e-6      # the old centre keeps its bearing
+    assert abs(math.remainder(s.ns["_d"] - s.ns["_e"], 2 * math.pi)) < 1e-6      # the old center keeps its bearing
 
 
 def test_layout_states_groups_keep_communities_together():

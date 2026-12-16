@@ -119,11 +119,11 @@ def hubs_text(k):
 T, M_, F_, W_ = AT["truth"], AT["misses"], AT["false positives"], AT["worse"]
 if T["nmi"] > 0.995 and T["groups"] == len(MODULES):
     _truth = (f"Run a community-finding method (Louvain) on it and it finds the {words(len(MODULES))} groups "
-              f"exactly. We'll score how well its communities match the groups by their normalised mutual "
+              f"exactly. We'll score how well its communities match the groups by their normalized mutual "
               f"information, which is 1 for a perfect match, as here, and near 0 when they are unrelated.")
 else:
     _truth = (f"Run a community-finding method (Louvain) on it and its communities match the real groups with a "
-              f"normalised mutual information of {nmi_text('truth')} (1 is a perfect match, near 0 none).")
+              f"normalized mutual information of {nmi_text('truth')} (1 is a perfect match, near 0 none).")
 if M_["hubs"] == 10:
     _miss_hubs = "The hubs survive too: all ten best-connected proteins are still the top ten."
 else:
@@ -151,7 +151,7 @@ story = Story(
     Step("truth", Markdown(f"""### Who binds to whom
 Proteins do much of their work by sticking to one another, and a network of these **protein–protein
 interactions** has a node for each protein and an edge for each pair that binds. The network on the left is
-{len(NAMES)} yeast proteins from {words(len(MODULES))} well-studied complexes and pathways (colours), with
+{len(NAMES)} yeast proteins from {words(len(MODULES))} well-studied complexes and pathways (colors), with
 the {len(TRUE):,} interactions that the STRING database lists with high confidence. We'll treat these as
 the truth, and simulate the experiments that try to find them.
 

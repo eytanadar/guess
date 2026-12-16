@@ -140,7 +140,7 @@ class Session:
         orastats.install(self)
         from . import metanet                          # ORA meta-networks: node classes, blocks, composition
         metanet.install(self)
-        from . import orgdesign                        # ORA organisation-design measures on meta-networks
+        from . import orgdesign                        # ORA organization-design measures on meta-networks
         orgdesign.install(self)
         from . import ai
         ai.install(self)
@@ -340,7 +340,7 @@ class Session:
             if cur is None:
                 continue
             self._shadowed[name] = cur
-            what = {"command": f"the command {name}()", "color": f"the colour {name}",
+            what = {"command": f"the command {name}()", "color": f"the color {name}",
                     "field": f"the field {name} (still Node.{name} / Edge.{name})",
                     "node": f"the node {name} (still g.getNodeByName({name!r}))"}.get(cur[1], name)
             self.emit({"type": "text", "text": f"note: {name} is now your import, not {what}; "
@@ -416,7 +416,7 @@ class Session:
 
     def _refresh_live(self, ids=None):
         """Recompute live charts from their recipes. Isolated: whatever a chart
-        command changes in the graph (spread colours nodes, say) is put back, and
+        command changes in the graph (spread colors nodes, say) is put back, and
         only chart messages get out."""
         ids = [c for c in (ids if ids is not None else list(self.live_charts)) if c in self.chart_recipes]
         if not ids or self._refreshing is not None:
@@ -605,7 +605,7 @@ class Session:
             if self._run_depth <= 1:
                 try:
                     self.view.refresh_hull_groups() # encircleBy shapes follow their field
-                    self.view.refresh_legends()     # legendFor legends follow the colours
+                    self.view.refresh_legends()     # legendFor legends follow the colors
                 except Exception:   # noqa: BLE001 - a stale legend must never break a command
                     pass
                 if any(h._query for h in self.view.hulls.values()):
@@ -660,14 +660,14 @@ class Session:
     UNDO_BUDGET = 3_000_000     # recorded values/ops kept across the whole stack
 
     def _edge_colour_hint(self, journal):
-        """Setting edge colours has no visible effect while edges are drawn in
-        their endpoints' colours: say so (once per command)."""
+        """Setting edge colors has no visible effect while edges are drawn in
+        their endpoints' colors: say so (once per command)."""
         mode = getattr(self.view, "edge_color", "original")
         if mode == "original" or journal is None:
             return
         if any(name == "color" and isinstance(elem, Edge) for elem, name, _old in journal.values.values()):
-            self.emit({"type": "text", "text": f"note: edges are drawn in their nodes' colours (setEdgeColorMode(\"{mode}\")), "
-                                               f"so their own colour doesn't show; setEdgeColorMode(\"original\") shows it\n"})
+            self.emit({"type": "text", "text": f"note: edges are drawn in their nodes' colors (setEdgeColorMode(\"{mode}\")), "
+                                               f"so their own color doesn't show; setEdgeColorMode(\"original\") shows it\n"})
 
     def _undo_snapshot(self):
         g = self.graph
@@ -1260,13 +1260,13 @@ class Session:
         return states.get(name) or next((v for k, v in states.items() if str(k) == str(name)), None)
 
     def color_table(self):
-        """Every colour name GUESS knows (the 2006 names and the CSS ones) as
-        "#rrggbb", so the console can show a swatch beside a colour in code."""
+        """Every color name GUESS knows (the 2006 names and the CSS ones) as
+        "#rrggbb", so the console can show a swatch beside a color in code."""
         return {name: "#%02x%02x%02x" % tuple(c[:3]) for name, c in colors_mod.COLORS.items()}
 
     def scale_table(self):
-        """name -> [kind, up to 9 "#rrggbb" stops] for every colour scale, so the
-        console can show a palette's colours beside its name."""
+        """name -> [kind, up to 9 "#rrggbb" stops] for every color scale, so the
+        console can show a palette's colors beside its name."""
         from . import scales
         out = {}
         for name in scales.SCALES:
@@ -1445,7 +1445,7 @@ class Session:
         pie = self.view.pie
         if pie["mode"] == "members":
             # showOverlaps: one slice per community the node is in (nodes in one
-            # or none have all-zero slices and are drawn in their own colour)
+            # or none have all-zero slices and are drawn in their own color)
             out = [0] * len(pie["labels"])
             for k in pie["members"].get(n._name, ()):
                 if 0 <= k < len(out):
@@ -1746,7 +1746,7 @@ class Session:
         return True, value
 
     def cluster_info(self, field):
-        """For the Cluster tool: the nodes labelled in `field` ([[id, value], ...]),
+        """For the Cluster tool: the nodes labeled in `field` ([[id, value], ...]),
         the field's type, and the next numeric id (one past the largest)."""
         f = self.graph.node_schema.get(str(field))
         if f is None:
@@ -1769,7 +1769,7 @@ class Session:
 
     def suggestions(self, limit=12):
         """Short commands worth trying on the graph showing now, for the code
-        box's rotating hint: they use its own fields (a category to colour by,
+        box's rotating hint: they use its own fields (a category to color by,
         a number to rank by) and node names, so each one works as written."""
         import random
         g = self.graph
@@ -1932,7 +1932,7 @@ class Session:
         return {"title": f"{expr} = {_safe_repr(value)[:200]}", "lines": [], "items": []}
 
     def _peek_field(self, expr, f):
-        """A field: what's in it, and the colours colouring by it would give (shown
+        """A field: what's in it, and the colors coloring by it would give (shown
         while hovering, never applied)."""
         elems = f.elements()
         vals = [(e, f.get(e)) for e in elems]
@@ -1955,7 +1955,7 @@ class Session:
                     t = (v - lo) / (hi - lo) if hi > lo else 0.5
                     rgb = [round(a + (b - a) * t) for a, b in zip(yel, red)]
                     colors.append([e._id, (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]])
-            lines.append("shown: coloured by it, yellow (low) to red (high)")
+            lines.append("shown: colored by it, yellow (low) to red (high)")
         else:
             order = sorted(groups.items(), key=lambda kv: -len(kv[1]))
             palette = colors_mod.distinctColors(len(order)) if order else []
@@ -1966,7 +1966,7 @@ class Session:
             lines += [f"{_safe_repr(v)}: {len(m)}" for v, m in order[:8]]
             if len(order) > 8:
                 lines.append(f"… {len(order) - 8} more values")
-            lines.append("shown: a colour per value")
+            lines.append("shown: a color per value")
         return {"title": f"{expr}: {f.type.lower()} {kind} field, {len(groups)} distinct value{'s' * (len(groups) != 1)}",
                 "lines": lines, "items": [], "colors": {kind[0]: colors}}
 
@@ -2055,7 +2055,7 @@ _COLOR_NAMES = {}
 
 
 def _color_name(rgba):
-    """The colour's name, if it has one (255,0,0 -> red)."""
+    """The color's name, if it has one (255,0,0 -> red)."""
     if not _COLOR_NAMES:
         from .colors import COLORS
         from ._colortable import NAMED
@@ -2067,8 +2067,8 @@ def _color_name(rgba):
 
 
 def _color_seg(value, hint=False):
-    """A colour printed as a swatch: a Color (red, n.color), text like
-    "255,0,0" or "#ff0000", or (hint: a colour field's value) any colour."""
+    """A color printed as a swatch: a Color (red, n.color), text like
+    "255,0,0" or "#ff0000", or (hint: a color field's value) any color."""
     if not isinstance(value, str) or len(value) > 40:
         return None
     from .colors import Color, parse
@@ -2107,7 +2107,7 @@ def segment(value, depth=0, limit=MAX_ITEMS):
         return hook(value)
     if isinstance(value, ColorScale):
         sw = [s for s in (_color_seg(c) for c in value.preview()) if s]
-        return {"g": [f"{value.label} ", *sw], "a": f"{value.label}: {value.kind} colour scale ({value.source})"}
+        return {"g": [f"{value.label} ", *sw], "a": f"{value.label}: {value.kind} color scale ({value.source})"}
     if isinstance(value, str) and not isinstance(value, LinkedStr):
         cs = _color_seg(value)
         if cs is not None:

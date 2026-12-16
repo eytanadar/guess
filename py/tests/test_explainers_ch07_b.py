@@ -25,7 +25,7 @@ def test_closeness_betweenness():
     a.click("Gavroche")
     paths = list(nx.all_shortest_paths(a["G0"], "Napoleon", "Gavroche"))
     assert f"**{len(paths)}** shortest path" in a.markdown()
-    assert a.node("Myriel").label.startswith("Myriel · ")          # Napoleon's only neighbour
+    assert a.node("Myriel").label.startswith("Myriel · ")          # Napoleon's only neighbor
     assert any(e.linestyle == "flow" for e in a.s.graph._edges_list())
     _tab(a, "Adding up")
     a.press("Add up over all pairs")
@@ -58,7 +58,7 @@ def test_groups():
     a.set("slider", "k", a["KMAX"] + 1)
     a.press("All at once")
     assert "no " in a.markdown() and len(a.ev("peel.gone")) == len(G0)
-    a.press("Colour by core")
+    a.press("Color by core")
     _tab(a, "Cliques")
     a.press("Next clique")
     c = a.ev("CLIQUES[0]")

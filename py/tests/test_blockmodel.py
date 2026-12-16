@@ -48,7 +48,7 @@ def test_noisy_structure_has_small_error():
     k, allowed, _ = parse_model("structural", 3)
     err, got, img = fit(A, k, allowed, restarts=10, seed=0)
     assert err <= 4
-    # the planted partition, up to relabelling
+    # the planted partition, up to relabeling
     assert len({(a, b) for a, b in zip(labels, got)}) == 3
 
 

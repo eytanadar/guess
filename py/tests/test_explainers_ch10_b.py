@@ -46,7 +46,7 @@ def test_cross_network_table_centralities_clustering_mixing():
     st = a.ev("stats_by_net")
     assert abs(st["Karate club"]["r"] - nx.degree_assortativity_coefficient(nx.karate_club_graph())) < 1e-9
     assert st["Yeast proteins"]["C"] > 3 * st["Yeast proteins"]["Cconf"]
-    # centralities: the top five are ringed; the randomised comparison runs
+    # centralities: the top five are ringed; the randomized comparison runs
     a.s.dispatch(_tabs(a)._id, "change", "Centralities")
     a.set("dropdown", "Measure", "betweenness")
     assert a.ev("len([n for n in g.nodes if n.strokewidth == 3])") == 5
@@ -66,5 +66,5 @@ def test_cross_network_table_centralities_clustering_mixing():
     assert len(a.ev("mix.sim[1]")) == 20 and "20 shuffles" in a.markdown()
     # a network in many pieces is packed; the centrality text copes with mostly-zero betweenness
     a.s.dispatch(_tabs(a)._id, "change", "Centralities")
-    a.set("dropdown", "Network", "Visualisation papers")
+    a.set("dropdown", "Network", "Visualization papers")
     assert a.ev("len(g.nodes)") == 1044 and "score 0" in a.markdown()

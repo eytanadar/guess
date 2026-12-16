@@ -19,7 +19,7 @@ MAX_THRESHOLDS = 200
 
 
 def _neighbours(gr):
-    """Node list, index and undirected neighbour sets (no self-loops, no duplicates)."""
+    """Node list, index and undirected neighbor sets (no self-loops, no duplicates)."""
     nodes = gr._nodes_list()
     idx = {n: i for i, n in enumerate(nodes)}
     adj = [set() for _ in nodes]
@@ -76,7 +76,7 @@ def _bfs(adj, start):
 
 
 def _centre(adj, start):
-    """The middle of a longest BFS path (double sweep): the centre of a tree,
+    """The middle of a longest BFS path (double sweep): the center of a tree,
     a near-central node otherwise."""
     far = list(_bfs(adj, start))[-1]
     parent = _bfs(adj, far)
@@ -88,7 +88,7 @@ def _centre(adj, start):
 
 def edge_strengths(adj, pairs):
     """Auber et al. (2003) strength of each undirected pair (u, v): with W the
-    common neighbours and Mu, Mv the other neighbours of u and of v,
+    common neighbors and Mu, Mv the other neighbors of u and of v,
     |W| / (|Mu| + |Mv| + |W|)  (3-cycles through the edge)
     + the edge densities between Mu and Mv, Mu and W, Mv and W, and within W
     (4-cycles through the edge)."""
@@ -130,11 +130,11 @@ def install(session):
         the graph hanging below it is (Horton 1945, Strahler 1952): a leaf is 1, a
         node takes its largest child's number, plus one when two children share
         that largest number. Big numbers mark the trunk, small ones twigs, so it
-        is a good size or colour for exploring big trees (Auber 2002). On a
+        is a good size or color for exploring big trees (Auber 2002). On a
         directed acyclic graph the children are a node's successors. Any other
         graph is read as a tree: a breadth-first spanning tree of each connected
         part, rooted at root= (a node) or else at the middle of its longest
-        shortest path (the centre, for a tree); edges outside that tree are
+        shortest path (the center, for a tree); edges outside that tree are
         ignored. Stored in strahler_number (name=...); returns the field."""
         gr = g()
         f = gr.addNodeField(fname(name), INT, None)
@@ -243,7 +243,7 @@ def install(session):
 
     @cmd
     def edgeStrength(name="edge_strength"):
-        """edgeStrength() measures how embedded each edge is in its neighbourhood
+        """edgeStrength() measures how embedded each edge is in its neighborhood
         (Auber, Chiricota, Jourdan and Melancon 2003): it counts the triangles
         and squares through the edge, relative to how many there could be. Edges
         inside dense groups score high; a bridge between groups scores 0, so

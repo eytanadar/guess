@@ -137,7 +137,7 @@ def show_size(n):
     dist = bfs(shown)
     far = max(dist) or 1
     parent = {}
-    for u in sorted(range(shown), key=lambda q: dist[q]):  # each node's first neighbour one step nearer
+    for u in sorted(range(shown), key=lambda q: dist[q]):  # each node's first neighbor one step nearer
         for w in NBR[u]:
             if w < shown and dist[w] == dist[u] - 1 and dist[u] > 0:
                 parent[u] = w
@@ -209,7 +209,7 @@ def time_text():
     if not any(sim.rows.values()):
         return ("**Simulate** times four calculations on the first n nodes of one network (each new node links "
                 "to two earlier ones, so m ≈ 2n), for n = 25 to 1,600, and grows the drawing as it goes. "
-                "The drawing shows the breadth-first search from node 0 (black), coloured by distance.")
+                "The drawing shows the breadth-first search from node 0 (black), colored by distance.")
     n = SIZES[sim.k - 1]
     lines = [f"n = **{n:,}** (m = {sum(1 for a, b in EDGES if b < n):,}). On log–log axes a running time ∝ nᵇ is a "
              "straight line of slope b:", "", "| calculation | expected slope | measured |", "|---|---|---|"]

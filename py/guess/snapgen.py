@@ -134,9 +134,9 @@ def netinf(cascades, N, k, delay, alpha):
 
 
 def netrate(cascades, N, delay, horizon, iters=2000, tol=1e-7):
-    """NetRate: each node's incoming rates maximise its convex log-likelihood (survival of
+    """NetRate: each node's incoming rates maximize its convex log-likelihood (survival of
     the nodes that didn't infect it, hazard of those that might have). Solved per node
-    by the EM / minorise-maximise fixed point a <- a * H'(1 / Ha) / Psi, which keeps rates
+    by the EM / minorise-maximize fixed point a <- a * H'(1 / Ha) / Psi, which keeps rates
     non-negative and climbs to the same optimum as SNAP's projected gradient.
     Returns {(src, dst): rate}."""
     ends = [(t[-1] if horizon is None else t[0] + horizon) for _n, t in cascades]
@@ -266,7 +266,7 @@ def install(session):
           "nodes"       n nodes chosen at random and the edges among them
                         (sparser than the original)
           "edges"       random edges and their ends, until about n nodes
-                        (keeps only the chosen edges; favours hubs)
+                        (keeps only the chosen edges; favors hubs)
         and the schemes of survey and measurement studies (Crane 2018, ch. 3):
           "snowball"    from `seeds` random people, ask each for their
                         contacts, then ask those, wave by wave, until about
@@ -291,7 +291,7 @@ def install(session):
         rnd = random.Random(seed)
         all_edges = [e for e in gr._edges_list()]
         nbrs = {v._id: [] for v in nodes}
-        via = {v._id: {} for v in nodes}         # neighbour -> an edge id joining them
+        via = {v._id: {} for v in nodes}         # neighbor -> an edge id joining them
         for e in all_edges:
             if e._n1 is not e._n2:
                 nbrs[e._n1._id].append(e._n2._id)
@@ -503,7 +503,7 @@ def install(session):
                      horizon=None, name="inferred"):
         """inferNetwork(cascades) guesses who infected whom (or who copied
         whom) from nothing but when each node was infected, in many
-        cascades (outbreaks, rumours, adoptions, citations of one idea). It
+        cascades (outbreaks, rumors, adoptions, citations of one idea). It
         opens a new tab, `name` ("inferred"), with the current graph's nodes
         (and any new names in the data) and the inferred directed edges, from
         likely infector to infected, with `weight` (see below) and `rank`

@@ -165,7 +165,7 @@ def install(session):
         network: an island is a connected group whose internal ties (a spanning
         tree of them) are all stronger than any tie leaving it. With an edge
         field they are line islands; with a node field, vertex islands (every
-        member's value above that of any neighbour outside). Islands nest; this
+        member's value above that of any neighbor outside). Islands nest; this
         keeps the largest ones with between `smallest` and `largest` members
         (default: up to a third of the nodes), so each node is in at most one.
         Stores island (0 = the largest, -1 = in none) and returns the islands."""
@@ -380,7 +380,7 @@ def install(session):
         nodes = gr._nodes_list()
         idx = {x: i for i, x in enumerate(nodes)}
         n = len(nodes)
-        nbr = [defaultdict(float) for _ in range(n)]          # ties that count for i: neighbour -> weight
+        nbr = [defaultdict(float) for _ in range(n)]          # ties that count for i: neighbor -> weight
         for e in gr._edges_list():
             a, b = idx[e._n1], idx[e._n2]
             if a == b:
@@ -428,7 +428,7 @@ def install(session):
         """twoModeCore(kind, k1, k2) finds the (k1, k2)-core of a two-mode network
         (Ahmed, Batagelj et al. 2007): the largest part in which every node of the
         first kind (the first value of field, in sorted order) has at least k1
-        neighbours and every node of the second at least k2. Ties within a kind
+        neighbors and every node of the second at least k2. Ties within a kind
         are ignored. Marks members with the boolean field twomode_core and
         returns them; showOnly(twomode_core) shows the core."""
         f = node_field(field, "twoModeCore")
@@ -646,7 +646,7 @@ def install(session):
     @cmd
     def spectralLayout():
         """spectralLayout() places the nodes by the eigenvectors of the
-        normalised Laplacian with the smallest non-zero eigenvalues (Hall 1970;
+        normalized Laplacian with the smallest non-zero eigenvalues (Hall 1970;
         Pajek's Layout/EigenValues): connected nodes land close and clusters
         separate, with no randomness. Each component is laid out on its own,
         then they are packed (binPackLayout). Exact eigenvectors: up to a few
@@ -699,7 +699,7 @@ def install(session):
     def signedClusters(count=2, sign="sign", alpha=0.5, restarts=20, seed=0, name="signed_class"):
         """signedClusters(count) divides a signed network (an edge field `sign`,
         positive for friendly ties and negative for hostile ones) into `count`
-        groups as balanced as possible (Doreian and Mrvar 1996): it minimises
+        groups as balanced as possible (Doreian and Mrvar 1996): it minimizes
         alpha x (negative ties inside groups) + (1 - alpha) x (positive ties
         between groups), weighted by |sign|, by moving nodes between groups from
         `restarts` random starts. 0 error: a perfectly balanced (count-clusterable)

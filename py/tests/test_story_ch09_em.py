@@ -75,7 +75,7 @@ def test_claims_match_the_numbers(a):
     # guess: Q rises with E
     q0 = a["Q0_BY_E"]
     assert all(x < y for x, y in zip(q0, q0[1:]))
-    # update: one round moves every estimate towards the truth
+    # update: one round moves every estimate toward the truth
     assert abs(a["A1"] - 0.7) > abs(a["AC"] - 0.7) and a["B1"] < 0.3 and a["R1"] < 0.4
     # converge: "worked out how reliable the logs were": within a few points of the truth
     assert abs(a["AC"] - 0.70) < 0.03 and abs(a["BC"] - 0.05) < 0.02 and abs(a["RC"] - a["RHO_TRUE"]) < 0.02

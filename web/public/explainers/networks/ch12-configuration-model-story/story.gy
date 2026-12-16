@@ -114,7 +114,7 @@ REP_FIRST = next(t for t in range(1, REP_T) if {PAIRS[t - 1][0][0], PAIRS[t - 1]
 
 
 def simple_degree(i):
-    """Node i's degree once self-loops and repeats are deleted: its number of distinct neighbours."""
+    """Node i's degree once self-loops and repeats are deleted: its number of distinct neighbors."""
     return len({b if a == i else a for (a, _), (b, _) in PAIRS if i in (a, b) and a != b})
 
 
@@ -141,7 +141,7 @@ def degree_list():
 story = Story(
     Step("stubs", Markdown(f"""### Stubs
 Suppose we know how many links each node of a network has, its degree, and nothing else. Here are
-{N} nodes, each labelled with its degree. One has {KS[0]}, a few have between {KS[4]} and {KS[1]}, and
+{N} nodes, each labeled with its degree. One has {KS[0]}, a few have between {KS[4]} and {KS[1]}, and
 {KS.count(1)} have just one. What would a typical network with these degrees look like?
 
 The configuration model answers this in the simplest way one can think of. Give each node one stub, or
@@ -184,7 +184,7 @@ but k(k − 1) grows like the square of the degree, and the hub alone accounts f
     Step("simple", Markdown(f"""### Why not just delete them?
 One could tidy the network up by deleting every self-loop and every extra copy of a repeated edge. Here
 that removes {GONE} edges, and the nodes they touched now have fewer links than they were given (red,
-labelled asked→got: {degree_list()}). The degrees are no longer the ones we asked for.
+labeled asked→got: {degree_list()}). The degrees are no longer the ones we asked for.
 
 Deleting them, or throwing a pairing away and starting again until one comes out clean, has a subtler
 cost as well. It no longer gives every network with these degrees the same chance, and the simple
@@ -197,7 +197,7 @@ stubs, and {KS[1]} of those belong to the node with {KS[1]} links. So on average
 k_i k_j / (2m − 1) = {KS[0]} × {KS[1]} / {2 * M - 1} = {P01:.2f} edges. That is more than one, which is
 another way of seeing why the hub collects multiedges. Two nodes with one link each are joined by only
 1/{2 * M - 1} = {P11:.3f} edges on average, which is then just the probability that they are joined at all.
-The other nodes are coloured by how many edges they share with the hub, deeper orange for more.
+The other nodes are colored by how many edges they share with the hub, deeper orange for more.
 
 The chart pairs the stubs 2,000 times and checks k_i k_j / (2m − 1) against the counts, with the pairs of
 nodes grouped by k_i k_j. The dots lie on the line. No pair of nodes is out by more than {GAP:.2f} edges.

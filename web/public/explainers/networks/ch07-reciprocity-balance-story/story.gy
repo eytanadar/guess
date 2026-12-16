@@ -214,7 +214,7 @@ def flipped_one():
         SIGN[key(*CROSS)] *= -1
         bal.focus, bal.flipped = [], CROSS
         paint_signed()
-        for n in g.nodes:                 # keep the camps' colours, so the reader can see who is where
+        for n in g.nodes:                 # keep the camps' colors, so the reader can see who is where
             n.color = "240,170,60" if n.name in CAMPS[0] else "140,110,220"
     center()
 
@@ -265,14 +265,14 @@ NUM = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eig
 
 story = Story(
     Step("names", Markdown(f"""### Who names whom
-Here are {N_ST} students in three classes of eight, coloured by class. Each was asked to name some
+Here are {N_ST} students in three classes of eight, colored by class. Each was asked to name some
 friends, and each named between {LOW} and {HIGH}, which gives {M} nominations in all. A nomination is a
 directed edge, drawn wide at the student who names and narrow at the one named. Most of them,
 {IN_CLASS} of the {M}, go to someone in the same class.
 
 A nomination is one person's statement about a friendship, and nothing obliges the person named to
 agree. The question of this story's first half is how often they do."""),
-         onEnter=noms_at(REAL, plain=True, label="all grey")),
+         onEnter=noms_at(REAL, plain=True, label="all gray")),
     Step("returned", Markdown(f"""### Returned nominations
 Now the nominations that are returned are drawn in green: I name you and you name me. There are
 {MUTUAL} of them out of {M}, so {MUTUAL // 2} pairs of students name each other.
@@ -352,6 +352,6 @@ also lets you shuffle the nominations and click students to see whom they name."
          Markdown(balance_text), Chart(balance_chart), onEnter=yours),
 )
 
-noms_at(REAL, plain=True, label="all grey")()
+noms_at(REAL, plain=True, label="all gray")()
 ui.layout(right=story, sizes={"right": 440})
 ui.statusbar(Label(status))

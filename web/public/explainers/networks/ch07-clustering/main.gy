@@ -2,8 +2,8 @@
 # "The friend of my friend is also my friend." Count the connected triples
 # (paths of two edges, u-v-w) and see how many close into triangles: the
 # clustering coefficient C = 3 x triangles / connected triples. The local
-# clustering of node i is the share of pairs of its neighbours that are
-# neighbours of each other; it is often lower for nodes of high degree. Social
+# clustering of node i is the share of pairs of its neighbors that are
+# neighbors of each other; it is often lower for nodes of high degree. Social
 # networks have far more triangles than a random network with the same degrees:
 # shuffle the edges, keeping every degree, and C falls.
 
@@ -102,7 +102,7 @@ def triangle_text():
     pairs = k * (k - 1) // 2
     t = nx.triangles(G, name)
     more = "" if pairs <= 150 else " (too many open pairs to draw)"
-    return (head + f"\n\n**{name}** has {k} neighbours (orange), so {pairs} pairs of them. **{t}** of those pairs "
+    return (head + f"\n\n**{name}** has {k} neighbors (orange), so {pairs} pairs of them. **{t}** of those pairs "
             f"know each other (green edges: each closes a triangle); the other {pairs - t} don't (red dashes{more}). "
             f"Local clustering C = {t} / {pairs} = **{(t / pairs if pairs else 0):.3f}**.")
 
@@ -158,7 +158,7 @@ def rewire_step(show=True):
     rw.swaps += 1
     rw.hist.append((rw.swaps, global_c(G)))
     if show:
-        for e in rw.last:                  # the previous swap fades back to grey
+        for e in rw.last:                  # the previous swap fades back to gray
             try:
                 e.color, e.width = "200,160,110,110", 1.2
             except Exception:
@@ -215,7 +215,7 @@ def restore():
 
 
 def simulate():
-    """Twenty fully randomised copies (10 swaps per edge each): C for each."""
+    """Twenty fully randomized copies (10 swaps per edge each): C for each."""
     r = random.Random(len(rw.sims) + 11)
     for _ in range(20):
         H = G0.copy()
@@ -238,8 +238,8 @@ def sim_chart():
         return None
     c0 = global_c(G0)
     pts = [(i + 1, c) for i, c in enumerate(rw.sims)]
-    return plotScatter({"randomised copies": pts}, line=[(0, c0), (len(pts) + 1, c0)],
-                       title="C of randomised copies (dashed: the real network)", xlabel="copy", ylabel="C")
+    return plotScatter({"randomized copies": pts}, line=[(0, c0), (len(pts) + 1, c0)],
+                       title="C of randomized copies (dashed: the real network)", xlabel="copy", ylabel="C")
 
 
 def rewire_text():
@@ -251,7 +251,7 @@ def rewire_text():
             f"**{c:.3f}** (it was {global_c(G0):.3f}). For a random network with these degrees, "
             f"C ≈ (⟨k²⟩ − ⟨k⟩)² / n⟨k⟩³ = **{expected_c(G0):.3f}**.")
     if sims:
-        line += (f"\n\n{len(sims)} randomised copies: C from {min(sims):.3f} to {max(sims):.3f}, average "
+        line += (f"\n\n{len(sims)} randomized copies: C from {min(sims):.3f} to {max(sims):.3f}, average "
                  f"**{sum(sims) / len(sims):.3f}**. The real network's triangles are no accident of its degrees.")
     return line
 
@@ -285,7 +285,7 @@ appear in the same chapter."""),
         Tabs(
             Tab("Triangles", Markdown(triangle_text)),
             Tab("Clustering and degree",
-                Markdown("""Colour shows each character's local clustering (blue high, yellow low); size
+                Markdown("""Color shows each character's local clustering (blue high, yellow low); size
 shows degree. In the chart each dot is a character and the dashed line is the average
 for each degree: the big characters, who meet many people from different parts of
 the story, have low clustering; minor characters in one episode have C near 1."""),
@@ -294,7 +294,7 @@ the story, have low clustering; minor characters in one episode have C near 1.""
                 Row(rewire_btn, Button("200 swaps at once", onClick=fast_forward), Button("Restore", onClick=restore)),
                 Markdown(rewire_text),
                 Chart(rewire_chart),
-                Row(Button("Simulate: 20 randomised copies", onClick=simulate)),
+                Row(Button("Simulate: 20 randomized copies", onClick=simulate)),
                 Chart(sim_chart)),
             onChange=switch)),
     sizes={"right": 400},

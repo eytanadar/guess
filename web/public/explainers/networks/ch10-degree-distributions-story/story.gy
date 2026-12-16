@@ -132,7 +132,7 @@ top_as = inet["full"][0]
 
 story = Story(
     Step("count", Markdown(f"""### Counting degrees
-Here are {air["n"]} US airports, joined by {air["m"]:,} routes, with each airport sized and coloured by
+Here are {air["n"]} US airports, joined by {air["m"]:,} routes, with each airport sized and colored by
 its degree, the number of routes it has. To see how degrees are spread out, count them: each airport
 adds one to the bar for its degree, and the routes being counted light up. The result is the degree
 distribution p(k), the share of airports with degree k.

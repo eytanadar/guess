@@ -1,6 +1,6 @@
 # Trees and planar networks, told as a scrolling story. Runs after ../ch06-trees-planar/main.gy (the
 # manifest lists both), reusing its tree, reroot(), add_loop(), planar_graph(), untangle(), mark_crossings()
-# and the map colouring, and replaces its tabs with a Story. Each step's onEnter switches to its own graph
+# and the map coloring, and replaces its tabs with a Story. Each step's onEnter switches to its own graph
 # and sets it up; the numbers in the text are worked out here, once, when the story loads.
 # Globals start with tp_: loading a network makes each node name a variable, and must not overwrite ours.
 
@@ -29,7 +29,7 @@ while true:
         break
 tp_ab = nx.shortest_path_length(tp_T, tp_a, tp_b)
 
-# ---- the map, as loaded, and its colouring ---------------------------------------------------------
+# ---- the map, as loaded, and its coloring ---------------------------------------------------------
 use("map")
 tp_M = toNetworkX()
 tp_ns, tp_nm = tp_M.number_of_nodes(), tp_M.number_of_edges()
@@ -206,7 +206,7 @@ network, not about any one drawing of it, and this tangle is in fact planar.""")
          onEnter=tp_shape(0, tp_tangle, "tangled")),
     Step("untangled", Markdown(f"""### Untangled
 The nodes slide to a drawing of the same {tp_pn} nodes and {tp_pm} edges with **{tp_cross1}** crossings.
-Nobody's neighbours have changed, only where they sit.
+Nobody's neighbors have changed, only where they sit.
 
 Finding such a drawing by hand is slow work (try it at the end), but a computer can test whether a network
 is planar, and find a flat drawing if it is, in time proportional to the number of nodes."""),
@@ -230,22 +230,22 @@ Maps give planar networks. Here each of the {tp_ns} contiguous states is a node,
 edge when two states share a border: {tp_nm} edges. Each edge can run from one state across the shared
 border into the other, so no two of them need cross, and in this drawing {tp_cross_words}."""),
          onEnter=tp_map()),
-    Step("colour", Markdown(f"""### Four colours
-Colour each state so that no two neighbours match: how few colours will do? The rule here goes one state at
-a time, always taking the state with the most differently coloured neighbours and giving it the first
-colour none of them has. It starts with {tp_first}, which has {tp_first_k} neighbours.
+    Step("colour", Markdown(f"""### Four colors
+Color each state so that no two neighbors match: how few colors will do? The rule here goes one state at
+a time, always taking the state with the most differently colored neighbors and giving it the first
+color none of them has. It starts with {tp_first}, which has {tp_first_k} neighbors.
 
-It finishes with {tp_used_words} colours, and the last of them is needed only for {tp_list(tp_fourth)}.
-Some state had to have a fourth: Nevada's neighbours, {tp_list(tp_nv)}, form a ring of five, and a ring of
-odd length takes three colours by itself, so the ring and Nevada between them need four.
+It finishes with {tp_used_words} colors, and the last of them is needed only for {tp_list(tp_fourth)}.
+Some state had to have a fourth: Nevada's neighbors, {tp_list(tp_nv)}, form a ring of five, and a ring of
+odd length takes three colors by itself, so the ring and Nevada between them need four.
 
-The **four colour theorem** (Appel and Haken, 1976) says that four are always enough, for any map and any
+The **four color theorem** (Appel and Haken, 1976) says that four are always enough, for any map and any
 planar network. Its proof leaned on a computer to check close to two thousand cases (to the discomfort of
 some mathematicians)."""), onEnter=tp_map(colour=True)),
     Step("yours", Markdown("""### Your turn
 Choose a network, drag its nodes to remove crossings, or press *Untangle*. *Shuffle* throws the nodes down
 again. The full explainer, [Trees and planar networks](?app=explainers/networks/ch06-trees-planar/manifest.json),
-also lets you reroot the tree, add a loop to it and colour the map yourself."""),
+also lets you reroot the tree, add a loop to it and color the map yourself."""),
          Dropdown(SHAPES, label="Network", onChange=planar_graph),
          Row(Button("Shuffle", onClick=lambda: (shuffle(), mark_crossings(), center())), Button("Untangle", onClick=untangle),
              Button("Mark crossings", onClick=mark_crossings)),

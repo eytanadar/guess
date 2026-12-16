@@ -1,6 +1,6 @@
 # Synchronization  (Newman, Networks, Section 17.5)
 # Put an oscillator on every node: each has a phase theta_i that turns at its
-# own natural frequency omega_i, and neighbours pull each other's phases
+# own natural frequency omega_i, and neighbors pull each other's phases
 # together (the Kuramoto model on a network):
 #     d theta_i / dt = omega_i + K sum_j A_ij sin(theta_j - theta_i).
 # With weak coupling everyone runs at their own pace; past a threshold the
@@ -22,7 +22,7 @@ import numpy as np
 N = 150
 SIGMA = 0.5                    # spread of the natural frequencies
 DT = 0.05
-NETS = {"Random (Poisson, mean degree 6)": "random", "Ring (each linked to 6 neighbours)": "ring",
+NETS = {"Random (Poisson, mean degree 6)": "random", "Ring (each linked to 6 neighbors)": "ring",
         "Small world (ring with 10% shortcuts)": "smallworld", "Hubs (power-law degrees)": "powerlaw"}
 PULL_EDGE, BASE_EDGE = "255,140,40", "150,150,160,70"
 R_COL, KC_COL = "78,121,167", "225,87,89"
@@ -134,7 +134,7 @@ def show():
         v.cx = float(math.cos(th[i]))
         v.cy = float(math.sin(th[i]))
     colorByPhase(phase)
-    # edges: where neighbours are out of step they pull hardest; light those up
+    # edges: where neighbors are out of step they pull hardest; light those up
     for e in osc["lit"]:
         e.color, e.width, e.linestyle = BASE_EDGE, 1.0, "solid"
     idx = {nm: i for i, nm in enumerate(osc["names"])}
@@ -195,7 +195,7 @@ def r_chart():
 
 
 def wheel_chart():
-    """Every oscillator as a dot on the unit circle at its phase, in its node's colour."""
+    """Every oscillator as a dot on the unit circle at its phase, in its node's color."""
     ring = [(math.cos(2 * math.pi * i / 60), math.sin(2 * math.pi * i / 60)) for i in range(61)]
     th = osc["theta"]
     return plotScatter(cx, cy, title="Phases on the circle", xlabel="cos θ", ylabel="sin θ",
@@ -217,8 +217,8 @@ def run_text():
     return (f"Coupling **K = {K:.3f}**; for this network the mean-field threshold is K_c = 2⟨k⟩/(π g(0) ⟨k²⟩) = "
             f"**{kc:.3f}** (⟨k⟩ = {k.mean():.2f}, ⟨k²⟩ = {(k * k).mean():.1f}). "
             f"{'Above' if K > kc else 'Below'} it. Time {osc['t']:.1f}: r = **{r:.2f}**, {state}. "
-            f"Colours are phases on a colour wheel, so synchrony shows as one colour spreading; orange flowing "
-            f"edges join neighbours far out of step, which pull hardest. In the circle chart each dot is an "
+            f"Colors are phases on a color wheel, so synchrony shows as one color spreading; orange flowing "
+            f"edges join neighbors far out of step, which pull hardest. In the circle chart each dot is an "
             f"oscillator; when they bunch up, r is the length of their average (here pointing at "
             f"{math.degrees(math.atan2(zc.imag, zc.real)) % 360:.0f}°).")
 
@@ -370,7 +370,7 @@ ui.title("Synchronization", "Networks, Section 17.5")
 ui.layout(
     right=Column(
         Markdown("""### Coupled oscillators
-Every node is an oscillator; its colour is its phase. Neighbours pull each
+Every node is an oscillator; its color is its phase. Neighbors pull each
 other into step."""),
         Dropdown(list(NETS), label="Network", onChange=pick_net),
         k_sl,

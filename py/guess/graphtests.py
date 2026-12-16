@@ -99,7 +99,7 @@ def _triconnected(adj):
 
 # ---- Left-Right planarity test ----------------------------------------------
 # Ported from NetworkX (networkx/algorithms/planarity.py, iterative LRPlanarity,
-# BSD licence), after Brandes, "The Left-Right Planarity Test" (2009). Only the
+# BSD license), after Brandes, "The Left-Right Planarity Test" (2009). Only the
 # test is kept; the embedding phase is dropped.
 
 class _Interval:

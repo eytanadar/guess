@@ -3,7 +3,7 @@ the data table. The style panel in the page writes these commands.
 
     labelBy(dept)                      labels from a field
     shapeBy(dept)                      a node shape per value
-    legendFor(dept)                    a legend for the current colouring
+    legendFor(dept)                    a legend for the current coloring
     defineStyle("dept view", ["colorize(dept)", "legendFor(dept)"])
     applyStyle("dept view")            run a style's commands (one undo step)
     table(dept == 'dept3')             show elements in the data table
@@ -51,7 +51,7 @@ def install(session):
         field of group numbers such as louvain_class) get the most distinct
         shapes first: circle, triangle, square, diamond, hexagon, rounded
         square, octagon, then repeating, the most common value first; past
-        five, shapes get hard to tell apart, so colour is the better choice.
+        five, shapes get hard to tell apart, so color is the better choice.
         Numbers get polygons with more sides for higher values: triangle,
         square, pentagon, ... up to `levels` steps (default: one per value,
         at most 6, i.e. up to an octagon), the values binned evenly after
@@ -129,9 +129,9 @@ def install(session):
         """lineStyleBy(field) gives each value of an edge field its own line
         style (solid, dashed, dotted, double, wave, taper, fuzzy, then
         repeating), the most common value first. One edge: e.linestyle = "dashed";
-        the styles are solid, dashed, dotted, taper (narrows towards the
-        target), wave, double, fuzzy, gradient (source colour to target colour)
-        and flow (dashes moving towards the target)."""
+        the styles are solid, dashed, dotted, taper (narrows toward the
+        target), wave, double, fuzzy, gradient (source color to target color)
+        and flow (dashes moving toward the target)."""
         per_value(field, "lineStyleBy", "linestyle", LINE_BY)
 
     @cmd
@@ -182,17 +182,17 @@ def install(session):
     @cmd
     def legendFor(field, title=None, encoding="auto", order="auto", reverse=False):
         """legendFor(field) adds a legend explaining what the field shows on the
-        graph, as the last command that used it set it up: the colours after
+        graph, as the last command that used it set it up: the colors after
         colorize or colorBy (one entry per value, or a gradient for numbers),
         the node sizes (edge widths) after resize, with each row its node at
         that size, or the shapes after shapeBy. encoding="color", "size",
-        "width" or "shape" picks one instead (a field nothing has used: colours). The legend follows the graph: run
+        "width" or "shape" picks one instead (a field nothing has used: colors). The legend follows the graph: run
         colorize, resize or the like again and it updates (until you add or
         remove entries yourself).
         order="value" lists the rows by value (text in natural order: dept2
         before dept10), order="count" the largest group first; reverse=true
-        turns either around. By default sizes and colour scales go by value and
-        one-colour-per-category legends by count."""
+        turns either around. By default sizes and color scales go by value and
+        one-color-per-category legends by count."""
         return field_legend(field, title, "auto", "legendFor", encoding, order, reverse)
 
     def field_legend(field, title=None, mode="auto", what="legendFor", encoding="auto", order="auto", reverse=False):
@@ -249,7 +249,7 @@ def install(session):
     @cmd
     def defineStyle(name, commands):
         """defineStyle(name, [command, ...]) saves a named style: Gython lines that
-        set colours, sizes, labels, legends or display settings. Styles are saved
+        set colors, sizes, labels, legends or display settings. Styles are saved
         with the session; the style panel builds them for you."""
         if isinstance(commands, str):
             commands = [commands]
@@ -342,8 +342,8 @@ def _order(rows, value, size, order, reverse):
 
 
 def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", reverse=False):
-    """(Re)build a legend's entries from the current colours of field f: a ramp
-    when the colours follow the values smoothly, otherwise one entry per value
+    """(Re)build a legend's entries from the current colors of field f: a ramp
+    when the colors follow the values smoothly, otherwise one entry per value
     (the 12 largest and "… N more" when there are many). mode="gradient" always
     makes the ramp (numbers only), mode="values" always lists the values."""
     elems = f.elements()
@@ -362,8 +362,8 @@ def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", rever
                     "min": _num(lo[1]), "max": _num(hi[1])}
         if title or mode == "gradient":
             lg._ramp["title"] = str(title or f.name)
-        # the colours actually used, sampled at evenly spaced values, so a
-        # midpoint colour or an uneven scale shows in the ramp as it does on the graph
+        # the colors actually used, sampled at evenly spaced values, so a
+        # midpoint color or an uneven scale shows in the ramp as it does on the graph
         span = hi[1] - lo[1]
         if span > 0:
             ordered = sorted(vals, key=lambda p: p[1])
@@ -375,8 +375,8 @@ def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", rever
                 stops.append([round((ordered[k][1] - lo[1]) / span, 4), colors.to_rgba_int(ordered[k][0].color)[0]])
             lg._ramp["stops"] = stops
         return
-    # by default colours that run along the values (a sequential palette, colorBy) go in
-    # value order; one colour per category (colorize): the largest group first
+    # by default colors that run along the values (a sequential palette, colorBy) go in
+    # value order; one color per category (colorize): the largest group first
     if order == "auto":
         order = "value" if len(groups) >= 3 and _looks_like_gradient(groups, f) else "count"
     groups = _order(groups, lambda grp: f.get(grp[0]), len, order, reverse)
@@ -412,10 +412,10 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
     edge = f.kind != NODE
     ik = "e" if edge else "n"
     look = (lambda x: x.width) if edge else (lambda x: x.size)
-    # one colour when the elements share it, else a neutral grey (the colour is some other encoding)
+    # one color when the elements share it, else a neutral gray (the color is some other encoding)
     cols = {colors.to_rgba_int(x.color)[0] for x, _v in vals[:2000]}
     c = cols.pop() if len(cols) == 1 else 0x9a9a9a
-    # unless this field drives the colours too (colorBy(degree); resize(degree)): each row in its own
+    # unless this field drives the colors too (colorBy(degree); resize(degree)): each row in its own
     own_color = "color" in getattr(f, "graph", None).encodings.get((f.kind, f.name), []) if getattr(f, "graph", None) else False
     shapes = {x.style for x, _v in vals[:2000]} if not edge else set()
     from .model import style_number
@@ -481,10 +481,10 @@ def _node_schema(f):
 
 
 def _looks_like_gradient(groups, f):
-    """Do the colours follow the values smoothly (colorBy) rather than jump
-    between unrelated colours (colorize)? Walking the values in order, a
-    gradient's colours trace a short path (lowest → [middle →] highest); one
-    colour per category zigzags all over the colour space."""
+    """Do the colors follow the values smoothly (colorBy) rather than jump
+    between unrelated colors (colorize)? Walking the values in order, a
+    gradient's colors trace a short path (lowest → [middle →] highest); one
+    color per category zigzags all over the color space."""
     def rgb(x):
         c, _a = colors.to_rgba_int(x.color)
         return ((c >> 16) & 255, (c >> 8) & 255, c & 255)

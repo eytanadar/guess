@@ -67,7 +67,7 @@ def power_region(folder, size=400):
 
 def as_sample(folder, size=300, seed=7):
     """About `size` autonomous systems snowball-sampled from the 2006 snapshot:
-    from a mid-sized AS, each AS reached adds up to four random neighbours,
+    from a mid-sized AS, each AS reached adds up to four random neighbors,
     breadth-first; the result keeps every link among the sampled ASes."""
     G = fetch("as-22july06", folder)
     rnd = random.Random(seed)

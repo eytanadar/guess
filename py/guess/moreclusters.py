@@ -18,7 +18,7 @@ Overlapping communities (a node can be in several):
     nonBacktrackingClusters()      spectral clustering that works in sparse -> nb_class
                                    networks and counts the groups
                                    (Krzakala et al. 2013)
-    showOverlaps(communities)      a colour per community; nodes in several
+    showOverlaps(communities)      a color per community; nodes in several
                                    drawn as pies with a slice per community
 
 Single-membership commands store the community of each node in an INT field
@@ -65,7 +65,7 @@ def _weight(e, field="weight"):
 
 
 def _adjacency(g, weighted=True):
-    """{node: {neighbour: weight}} ignoring direction and self loops. weighted
+    """{node: {neighbor: weight}} ignoring direction and self loops. weighted
     is True (the `weight` field), False/None (every edge 1) or a field name."""
     wf = "weight" if weighted is True else (str(getattr(weighted, "name", weighted)) if weighted else None)
     adj = {n: {} for n in g._nodes_list()}
@@ -314,7 +314,7 @@ def mcode(adj, degree_cutoff=2, score_cutoff=0.2, haircut=True, fluff=False, flu
 
 def link_communities(g, threshold=None):
     """Ahn, Bagrow & Lehmann (2010): edges clustered by the similarity of their
-    endpoints' neighbourhoods; returns ({edge: community}, best threshold, D)."""
+    endpoints' neighborhoods; returns ({edge: community}, best threshold, D)."""
     edges = [e for e in g._edges_list() if e._n1 is not e._n2]
     # one edge per pair of nodes (parallel edges share their pair's community)
     pair_edges = defaultdict(list)
@@ -447,7 +447,7 @@ def nonbacktracking(adj, count=None, seed=0):
 def slpa(adj, iterations=20, threshold=0.1, seed=0):
     """Speaker-listener label propagation (Xie, Szymanski & Liu 2011): every node
     remembers the labels it has heard; each round every node hears one label from
-    each neighbour (drawn by how often that neighbour has heard it) and remembers the
+    each neighbor (drawn by how often that neighbor has heard it) and remembers the
     most common. Labels making up at least `threshold` of a node's memory are its
     communities. Returns ({label: nodes}, {node: memory counts})."""
     rng = random.Random(seed)
@@ -517,7 +517,7 @@ def install(session):
     def chineseWhispersClusters(iterations=20, weight="weight", seed=0, name="cw_class"):
         """chineseWhispersClusters() finds communities by Chinese Whispers
         (Biemann 2006): every node starts in its own class and repeatedly takes
-        the class with the most (weighted) ties among its neighbours. Fast and
+        the class with the most (weighted) ties among its neighbors. Fast and
         parameter-free; the number of communities isn't chosen in advance.
         Stores cw_class (0 = largest; name= another field) and returns the
         communities. weight= is the edge field read as tie strength (None:
@@ -603,10 +603,10 @@ def install(session):
         """mcodeClusters() finds densely connected regions with MCODE (Bader &
         Hogue 2003), made for protein complexes in interaction networks. Each
         node is weighted by the density of the highest k-core of its
-        neighbourhood; complexes grow from the heaviest seeds through
-        neighbours weighing at least (1 - scoreCutoff) of the seed's. Defaults
+        neighborhood; complexes grow from the heaviest seeds through
+        neighbors weighing at least (1 - scoreCutoff) of the seed's. Defaults
         are the paper's: degreeCutoff 2, scoreCutoff 0.2, haircut (keep only
-        the 2-core) on, fluff (add dense neighbours, fluffDensity) off, kCore 2,
+        the 2-core) on, fluff (add dense neighbors, fluffDensity) off, kCore 2,
         maxDepth 100. Stores mcode_class (0 = best scoring, -1 = in none;
         name= another field) and
         mcode_score (the node weight); returns the complexes, best first, and
@@ -715,7 +715,7 @@ def install(session):
     def linkCommunities(threshold=None, smallest=2):
         """linkCommunities() finds overlapping communities by clustering edges
         (Ahn, Bagrow & Lehmann 2010): two edges sharing a node are similar when
-        their other ends have similar neighbourhoods; edges are merged by
+        their other ends have similar neighborhoods; edges are merged by
         single linkage and the dendrogram is cut where partition density is
         highest (or at similarity `threshold`, 0-1). Each edge gets link_class;
         a node belongs to the communities of its edges (link_classes "0;3",
@@ -746,7 +746,7 @@ def install(session):
     def egoSplitClusters(resolution=1.0, smallest=2, seed=0):
         """egoSplitClusters() finds overlapping communities by ego-splitting
         (Epasto, Lattanzi and Paes Leme, KDD 2017): each node is split into
-        one copy per group of its neighbours that know each other (family,
+        one copy per group of its neighbors that know each other (family,
         work, school), each edge joins the right copies, Louvain clusters the
         copies (resolution= as louvainClusters), and a node belongs to every
         community one of its copies lands in. Unlike clique percolation,
@@ -757,7 +757,7 @@ def install(session):
         nx = _nx()
         G = to_networkx(session.graph, directed=False)
         G.remove_edges_from(list(nx.selfloop_edges(G)))
-        persona = {}                                     # (node, neighbour) -> the node's copy facing it
+        persona = {}                                     # (node, neighbor) -> the node's copy facing it
         owner = []
         for v in G:
             for comp in nx.connected_components(G.subgraph(G[v])):
@@ -812,10 +812,10 @@ def install(session):
     @cmd
     def showOverlaps(communities, hulls=False, unassigned="lightgray", palette=None):
         """showOverlaps(communities) shows overlapping communities: each gets
-        its own colour (palette= a colour scale or a list of colours to use
-        instead), a node in one takes that colour, a node in several is drawn
+        its own color (palette= a color scale or a list of colors to use
+        instead), a node in one takes that color, a node in several is drawn
         as a pie with a slice per community, and nodes in none are lightgray
-        (unassigned= another colour). communities: the result of
+        (unassigned= another color). communities: the result of
         cliquePercolationClusters()/linkCommunities(), any set of sets, or a
         field listing them (cpm_classes, link_classes, or a class field).
         hulls=True also shades each community. removePies() goes back to

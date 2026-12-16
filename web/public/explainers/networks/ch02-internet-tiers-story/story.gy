@@ -94,7 +94,7 @@ story = Story(
     Step("tiers", Markdown(f"""### Backbone, ISPs and users
 The Internet has no central map, but it does have a shape. In the middle is the backbone (red), a few
 long-distance, high-bandwidth links run by large providers. Around it sit regional ISPs (orange), then
-local ISPs (blue), and on the outside the end users (grey), the computers of homes and companies.
+local ISPs (blue), and on the outside the end users (gray), the computers of homes and companies.
 
 This network is made up, but it has that shape: {COUNT['backbone']} backbone routers,
 {COUNT['regional ISP']} regional and {COUNT['local ISP']} local ISP routers, and {COUNT['end user']} end
@@ -108,7 +108,7 @@ No pair of end users here is farther apart. The regional ISPs are linked to one 
 their own region, so data going from one region to another normally crosses the backbone, and here it
 spends {sum(1 for v in FAR if G.nodes[v]['tier'] == 'backbone') - 1} of its hops there."""), onEnter=send(FAR)),
     Step("near", Markdown(f"""### Only as far as it must
-Data between neighbours doesn't go near the backbone. {NEAR_A} and {NEAR_B} are on different local ISPs,
+Data between neighbors doesn't go near the backbone. {NEAR_A} and {NEAR_B} are on different local ISPs,
 but the two ISPs hang from the same regional router, so the route turns round there: {len(NEAR) - 1}
 hops, {tiers_of(NEAR)}. Two users on the same local ISP are closer still, {TOP} hops apart.
 
@@ -124,15 +124,15 @@ It is a much smaller network, and it keeps every route between ISPs, but it no l
 people each ISP serves."""), onEnter=at("Routers only (no end users)")),
     Step("subnets", Markdown(f"""### Class C subnets
 A coarser view groups addresses by their first three numbers, the class C subnet: 64.103.1.10 and
-64.103.1.11 are in the same one. The computers on a subnet usually belong to one organisation, so each
+64.103.1.11 are in the same one. The computers on a subnet usually belong to one organization, so each
 subnet becomes one node (shown dark, with its name). Here the {COUNT['end user']} end users sit on
 {BLOCKS} subnets, and the whole network shrinks to {S[0]} nodes and {S[1]} edges.
 
-The grouping is only roughly right. Of the {ORGS_} organisations here, {BLOCKS - ORGS_} own two blocks of
+The grouping is only roughly right. Of the {ORGS_} organizations here, {BLOCKS - ORGS_} own two blocks of
 addresses, and so appear as two nodes."""), onEnter=at("Class C subnets")),
     Step("domains", Markdown(f"""### Domains
 Grouping by domain name (acme3.org, isp7.com) fixes that: a reverse DNS lookup turns each address into
-a name, and everything under one name becomes a node. The {ORGS_} organisations now appear once each,
+a name, and everything under one name becomes a node. The {ORGS_} organizations now appear once each,
 and the network has {D[0]} nodes and {D[1]} edges, fewer than the {S[0]} subnets."""),
          onEnter=at("Domains")),
     Step("as", Markdown(f"""### Autonomous systems

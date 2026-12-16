@@ -21,14 +21,14 @@ INFO = {
         "hundreds of routes; most have a handful.",
         "airports", "routes"),
     "Information: papers citing papers": (
-        "Papers on graph drawing and network visualisation, with an edge from each "
+        "Papers on graph drawing and network visualization, with an edge from each "
         "paper to every earlier paper it cites. Edges have a **direction**, shown by "
-        "arrows; colour is the year (light: older, dark: newer).",
+        "arrows; color is the year (light: older, dark: newer).",
         "papers", "citations"),
     "Social: a karate club": (
         "Zachary's karate club: 34 members of a university club in the 1970s, "
         "joined when they met outside the club. The club later split in two; the "
-        "colours show which side each member joined.",
+        "colors show which side each member joined.",
         "members", "friendships"),
     "Biological: a food web": (
         "Species in a simulated lake (the niche model), with an edge from each food "

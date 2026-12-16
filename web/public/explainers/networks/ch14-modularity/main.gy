@@ -164,7 +164,7 @@ def hand_text():
     return "\n\n".join(out)
 
 
-# ---- optimise ----------------------------------------------------------------------------------
+# ---- optimize ----------------------------------------------------------------------------------
 def opt_reset():
     q = q_of(st["side"])
     st["run"] = {"round": 1, "unmoved": set(st["names"]), "best": (q, dict(st["side"])),
@@ -246,7 +246,7 @@ def opt_text():
     agree = sum(1 for nm in st["names"] if side[nm] == st["truth"][nm])
     agree = max(agree, len(st["names"]) - agree)              # the group names are arbitrary
     run = st["run"]
-    head = ("Start from a random split, then **Optimise**: each step moves the one node whose move raises Q most "
+    head = ("Start from a random split, then **Optimize**: each step moves the one node whose move raises Q most "
             "(or lowers it least). Moving the best node even when Q falls lets a round escape a local peak; at "
             "the end of the round it goes back to the best state it saw.")
     if run is None:
@@ -351,7 +351,7 @@ def cmp_text():
             f"| {st['truth_name']} | {' + '.join(map(str, sizes))} | {cut} | {st['qtrue']:.3f} | all |"]
     for what, sz, c, q, ag in cmp_state["rows"]:
         rows.append(f"| {what} | {sz} | {c} | {q:.3f} | {ag} of {len(st['names'])} |")
-    msg = ("**Graph partitioning** is told how many groups and how big (here two equal halves) and minimises "
+    msg = ("**Graph partitioning** is told how many groups and how big (here two equal halves) and minimizes "
            "the edges cut: right for dividing work between processors. **Community detection** asks what "
            "groups the network itself has, any number and any size.")
     if st["net"].startswith("Planted"):
@@ -384,7 +384,7 @@ ui.title("Dividing networks and modularity", "Networks, Sections 14.1–14.2.2")
 ui.layout(
     right=Column(
         Markdown("""### Groups with more edges inside than chance
-Colours are groups; red dashed edges run between groups."""),
+Colors are groups; red dashed edges run between groups."""),
         netpick,
         Tabs(
             Tab("By hand",

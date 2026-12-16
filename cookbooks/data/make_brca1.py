@@ -1,10 +1,10 @@
-"""brca1-intact.gdf: BRCA1's interaction neighbourhood from IntAct (EMBL-EBI,
+"""brca1-intact.gdf: BRCA1's interaction neighborhood from IntAct (EMBL-EBI,
 CC BY 4.0), taken from the Cytoscape export that LUMINA ships as demo data
 (github.com/intact-portal/sub-structure-cyto-layout, demo/data/BRCA1.cyjs).
 
 Repeated evidence for the same pair is merged into one edge (IntAct's summary
 edges); `miscore` is IntAct's MI score for the pair, `evidence` the number of
-summarised interactions.
+summarized interactions.
 
     python make_brca1.py path/to/BRCA1.cyjs
 """

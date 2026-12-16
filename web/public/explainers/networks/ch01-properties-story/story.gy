@@ -173,7 +173,7 @@ network has thousands of nodes. So we measure. We look at three measures here, a
          onEnter=kp_at("the club", kp_look_club)),
     Step("degree", Markdown(f"""### Degree
 The simplest measure of a node is its **degree**, the number of edges attached to it. Here each member is
-labelled with their degree, and bigger, darker nodes have more friends.
+labeled with their degree, and bigger, darker nodes have more friends.
 
 Most members have only a few friends: the median is {kp_MEDIAN}, and {kp_FEW} of the {kp_N} have four or
 fewer. The chart counts how many members have each degree."""), Chart(lambda: plotFrequency(degree)),
@@ -211,8 +211,8 @@ Short distances like these turn up in almost every network, even ones with billi
          onEnter=kp_at("the farthest pair", kp_look_far, how="Small world")),
     Step("communities", Markdown(f"""### Communities
 Many networks break into groups of nodes with many edges inside each group and few between them, called
-**communities**. A community detection method (here Louvain modularity optimisation) finds {kp_NG} in the
-club, shown by colour and shaded areas.
+**communities**. A community detection method (here Louvain modularity optimization) finds {kp_NG} in the
+club, shown by color and shaded areas.
 
 {"The two hubs sit in different communities." if kp_COMM[kp_H1] != kp_COMM[kp_H2] else "The two hubs share a community."}
 The communities are found from the friendships alone; nothing about the members went in."""),

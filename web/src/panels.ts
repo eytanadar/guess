@@ -169,7 +169,7 @@ export class StylePanel {
         return;
       }
       if (prop.value === "color") {
-        const mode = select([["cat", "A colour per value"], ["grad", "Gradient by value"]], info.numeric && (info.distinct ?? 99) > 12 ? "grad" : "cat");
+        const mode = select([["cat", "A color per value"], ["grad", "Gradient by value"]], info.numeric && (info.distinct ?? 99) > 12 ? "grad" : "cat");
         if (!info.numeric) mode.disabled = true;
         const c1 = colorInput("#fff3b0"), c2 = colorInput("#d7263d");
         const mid = el("input") as HTMLInputElement;
@@ -324,7 +324,7 @@ export class StylePanel {
 
   private displaySection() {
     const box = el("div", "pf-form");
-    const mode = select([["original", "own colour"], ["source", "source node"], ["target", "target node"], ["mixed", "mix of both"]]);
+    const mode = select([["original", "own color"], ["source", "source node"], ["target", "target node"], ["mixed", "mix of both"]]);
     mode.onchange = () => this.host.submit(`setEdgeColorMode(${JSON.stringify(mode.value)})`);
     this.display.mode = mode;
     const toggle = (key: keyof DisplayState, label: string, cmd: string) => {
@@ -334,7 +334,7 @@ export class StylePanel {
       this.display.boxes[key] = b;
       return labelled(label, b);
     };
-    box.append(labelled("edge colours", mode),
+    box.append(labelled("edge colors", mode),
       toggle("curved", "curved edges", "curvedEdges"),
       toggle("outline", "label outlines", "labelOutlines"),
       toggle("cull", "hide overlapping labels", "hideOverlappingLabels"),
@@ -488,7 +488,7 @@ export class FilterPanel {
       const n = numberInput(f.k, "1");
       n.min = "1";
       n.onchange = () => { f.k = Math.max(1, Math.round(Number(n.value))); changed(); };
-      card.append(labelled("at least k neighbours", n));
+      card.append(labelled("at least k neighbors", n));
     } else if (f.type === "ego") {
       const node = el("input") as HTMLInputElement;
       node.value = f.node;

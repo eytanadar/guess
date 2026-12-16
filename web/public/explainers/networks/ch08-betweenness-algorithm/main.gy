@@ -3,7 +3,7 @@
 # more. The fast algorithm (Brandes; Newman) takes one breadth-first search per
 # source s:
 #   forward:  sigma(s) = 1, and each node's number of shortest paths from s is the
-#             sum over its predecessors (neighbours one step closer to s);
+#             sum over its predecessors (neighbors one step closer to s);
 #   backward: from the farthest nodes inwards, each node w sends to each
 #             predecessor u the share  sigma(u)/sigma(w) * (1 + delta(w)),
 #             where delta(w) is what w has collected from beyond it.
@@ -110,7 +110,7 @@ def backward_step():
     touched = []
     for u in st.preds.get(w, []):
         c = st.sigma[u] / st.sigma[w] * (1 + st.delta[w])
-        if u != st.src:                         # the source's own paths don't count towards its betweenness
+        if u != st.src:                         # the source's own paths don't count toward its betweenness
             st.delta[u] += c
         touched.append((u, w, c))
     st.touched = touched

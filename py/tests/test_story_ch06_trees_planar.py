@@ -51,7 +51,7 @@ def test_steps_set_their_state(a):
 
 
 def test_leaving_mid_glide_is_safe(a):
-    """Rule 10: leave the untangling or the colouring part-way for another graph; nothing carries on."""
+    """Rule 10: leave the untangling or the coloring part-way for another graph; nothing carries on."""
     enter(a, "untangled", ticks=3)
     assert a["tp_cur"]["view"] == "untangling"
     enter(a, "tree", ticks=30)
@@ -79,7 +79,7 @@ def test_claims_match_the_numbers(a):
     # map: 48 contiguous states, planar, none of the drawn edges cross
     M = a["tp_M"]
     assert a["tp_ns"] == 48 and nx.check_planarity(M)[0] and a["tp_cross_words"] == "none do"
-    # colour: a proper colouring; starts at the most-bordered state; Nevada's neighbours are a ring of five
+    # color: a proper coloring; starts at the most-bordered state; Nevada's neighbors are a ring of five
     done = a["tp_done"]
     assert all(done[u] != done[v] for u, v in M.edges()) and a["tp_used"] == 4
     assert a["tp_first_k"] == max(d for _, d in M.degree()) and len(a["tp_fourth"]) <= 5

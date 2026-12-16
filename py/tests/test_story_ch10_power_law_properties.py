@@ -77,7 +77,7 @@ def test_claims_match_the_numbers(a):
     assert abs(a["STEEP"][N][1] - a["STEEP"][100][1]) < 0.2 < ev("limit(3.5, 2)") - a["STEEP"][N][1]
     # shallow: no limit for the mean; one value is a large share of the total
     assert ev("limit(1.8, 1)") is None and a["SHALLOW_TOP_SHARE"] > 0.1
-    # long: below 3 the mean square keeps climbing; at 3.5 it "creeps up towards" its limit
+    # long: below 3 the mean square keeps climbing; at 3.5 it "creeps up toward" its limit
     for alpha in (2.2, 2.5, 2.6):
         assert ev(f"sim_at({alpha}, 100000)") > 2 * ev(f"sim_at({alpha}, 1000)")
     assert ev("sim_at(3.5, 1000)") < ev("sim_at(3.5, 100000)") < ev("limit(3.5, 2)")

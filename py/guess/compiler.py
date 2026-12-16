@@ -182,7 +182,7 @@ def _thunk(expr):
 _WHAT = {
     "command": "'{n}' is the GUESS command {n}(); call yours something else ({n}_, say), "
                "or import your own explicitly (from module import {n})",
-    "color": "'{n}' is a GUESS colour; call yours something else ({n}_, say)",
+    "color": "'{n}' is a GUESS color; call yours something else ({n}_, say)",
     "field": "'{n}' is a field of this graph (n.{n} on a node, Node.{n} for the field); "
              "call yours something else",
     "node": "'{n}' is a node of this graph (write {n}.color = red to change it); call yours something else",

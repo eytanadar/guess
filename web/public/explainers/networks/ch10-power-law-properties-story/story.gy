@@ -1,7 +1,7 @@
 # Properties of power laws, told as a scrolling story. Runs after ../ch10-power-law-properties/main.gy
 # (the manifest lists both), reusing its sample of 300 values, reveal_one(), the Internet sample, the
 # degree sequences and the charts, and replaces its tabs with a Story. The Moments steps reveal values a
-# few at a time until the step's count; the Top-heavy steps colour the best-connected ASes. Every number
+# few at a time until the step's count; the Top-heavy steps color the best-connected ASes. Every number
 # quoted is worked out here, once, for the state its step shows.
 # Globals are long names: loading a network makes node names (x0, AS7018 ...) into variables.
 
@@ -132,7 +132,7 @@ exponent.onChange = lambda v=None: on_sample(lambda: exponent_changed(v))()
 story = Story(
     Step("ten", Markdown(f"""### Values with a heavy tail
 Each node on the left is one value drawn from the power law p(x) ∝ x^−{BASE_ALPHA:g}, for x ≥ 1. Size and
-colour show the value, and the largest so far are labelled. Ten values have been drawn: {TEN_SMALL} of them
+color show the value, and the largest so far are labeled. Ten values have been drawn: {TEN_SMALL} of them
 are below 2, the mean is {TEN[0]:.2f} and the largest is {TEN[2]:.1f}.
 
 So far nothing looks strange. Most values from a power law are small, because p(x) is largest at x = 1. The
@@ -177,7 +177,7 @@ the curves for α below 3 climb in jumps as records arrive, while the curve for 
                 f"{'none' if limit(a, 2) is None else f'{limit(a, 2):g}'} |" for a in (2.2, 2.5, 2.6, 3.5)) + f"""
 
 At α = {BASE_ALPHA:g}, a hundred times as many values give {sim_at(BASE_ALPHA, 100000) / sim_at(BASE_ALPHA, 1000):.1f}
-times as large a mean square. At α = 3.5 the mean square creeps up towards its limit of
+times as large a mean square. At α = 3.5 the mean square creeps up toward its limit of
 {limit(3.5, 2):g}, reaching {sim_at(3.5, 100000):.1f}."""), Chart(sim_chart), onEnter=at(BASE_ALPHA, N_DRAW, sim=True)),
     Step("top", Markdown(f"""### Top-heavy
 Power laws are also top-heavy: a few nodes hold a large share of the links. The network on the left is a
@@ -203,7 +203,7 @@ Now only the top 5% are orange. In this sample they hold {pc(w_of_p(AS_DEGREES, 
 In the whole 2006 Internet the top 5% hold {pc(INTERNET[1][0.05])}, and half of all the edge ends belong to
 just {100 * HALF_INTERNET:.1f}% of the ASes. The power grid, which has no heavy tail, needs
 {pc(HALF_GRID)} of its stations to reach half. The smaller α is, the more top-heavy the network: as α falls
-towards 2, the exponent (α−2)/(α−1) falls towards 0, and the share held by the top P approaches all of
+toward 2, the exponent (α−2)/(α−1) falls toward 0, and the share held by the top P approaches all of
 it."""), onEnter=top(0.05)),
     Step("yours", Markdown("""### Your turn
 Set the exponent and draw values one by one, all at once, or as a new sample, and watch the averages. The

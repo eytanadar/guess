@@ -135,7 +135,7 @@ Measured networks are rarely complete. Here are the {len(G0)} characters of *Les
 when they appear in the same chapter: {len(EDGES0)} co-appearances in all. Suppose a careless reader had
 missed some of them. Could we guess which from the rest of the network?
 
-The idea is that two nodes with many neighbours in common are likely to be linked themselves. In a
+The idea is that two nodes with many neighbors in common are likely to be linked themselves. In a
 network with many triangles, like this one, that is often true."""), onEnter=at_links("all")),
     Step("hide", Markdown(f"""### Hide some, then guess them back
 To test a method we hide edges we know about and see whether it puts them back. Here {LP_K} of the
@@ -145,9 +145,9 @@ method gets to see.
 There are {LP_PAIRS - len(EDGES0) + LP_K} pairs of characters that now look unlinked, and only {LP_K} of
 them are hidden edges, so a pair picked at random is a hidden edge only {100 * LP_BASE:.1f}% of the
 time. That is the bar a method must clear."""), onEnter=at_links("hide")),
-    Step("predict", Markdown(f"""### Shared neighbours
-The Adamic–Adar score adds up the neighbours two characters share, giving more weight to a shared
-neighbour who has few links of their own. The method ranks every unlinked pair by it and makes its
+    Step("predict", Markdown(f"""### Shared neighbors
+The Adamic–Adar score adds up the neighbors two characters share, giving more weight to a shared
+neighbor who has few links of their own. The method ranks every unlinked pair by it and makes its
 {LP_K} best guesses, one at a time: green if the guess was a hidden edge, red if not.
 
 Its first guess is {LP_FIRST[0]}–{LP_FIRST[1]}. In all, {LP_AA['hits']} of its {LP_K} guesses are hidden
@@ -168,7 +168,7 @@ but knowing who is popular is far less than knowing who shares company."""),
 One hiding is one roll of the dice. The chart scores every method on five random hidings at each share
 hidden, from 5% to 40%, and plots its mistakes, 1 − AUC, on a log scale, so lower is better.
 
-With 10% or 40% hidden (the table), the four methods that count shared neighbours all beat preferential
+With 10% or 40% hidden (the table), the four methods that count shared neighbors all beat preferential
 attachment, and it beats random guessing, which sits at an AUC of exactly 0.5. Every method but random
 guessing does worse with 40% hidden than with 10%: the more is hidden, the less there is to go on."""),
          Chart(lp_chart), Markdown(sim_table), onEnter=at_links("sweep")),
@@ -183,8 +183,8 @@ also a shortcut between two groups that never work together, so the mean distanc
 {RAWSTATS['dist']:.2f} steps in the records against {TRUTH['dist']:.2f} in truth."""),
          onEnter=at_records()),
     Step("split", Markdown(f"""### Splitting a merged name
-A merged node gives itself away through its neighbourhood. The coauthors of {sus_txt} each fall into
-two separate groups (the colours) that never write papers with each other. One person's coauthors
+A merged node gives itself away through its neighborhood. The coauthors of {sus_txt} each fall into
+two separate groups (the colors) that never write papers with each other. One person's coauthors
 usually know one another, so each of these names is probably two people, and is split in two.
 
 After the three splits the records hold {DA_SPLIT['n']} names, and the shortcuts are gone: the mean

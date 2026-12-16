@@ -312,7 +312,7 @@ ui.layout(
         Markdown("""### Who was really friends with whom?
 Thirty students carry phones that log who is near whom. Each day of scans is
 one measurement: friends are usually seen together, other pairs now and then
-by chance. Colours are the six real friendship groups (unknown to EM)."""),
+by chance. Colors are the six real friendship groups (unknown to EM)."""),
         Tabs(
             Tab("Observations",
                 scans, alpha_true, beta_true,

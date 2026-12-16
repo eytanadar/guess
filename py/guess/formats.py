@@ -3,7 +3,7 @@ and UCINET DL, and a GraphML writer.
 
 Pajek handling follows com/hp/hpl/guess/pajek/GuessPajekReader.java
 (node names are "pajek<id>", label from the quoted name, coordinates scaled
-by 1000, ``ic``/``lc``/``x_fact``/``y_fact``/shape honoured).
+by 1000, ``ic``/``lc``/``x_fact``/``y_fact``/shape honored).
 """
 import html
 import random
@@ -472,7 +472,7 @@ def _xml_val(v):
 
 
 # --------------------------------------------------------------------------
-# GML (Graph Modelling Language: networkx, igraph, yEd, Cytoscape, Gephi)
+# GML (Graph Modeling Language: networkx, igraph, yEd, Cytoscape, Gephi)
 #   graph [ directed 1  node [ id 1 label "a" graphics [ x 0 y 0 fill "#ff0000" ] ]
 #           edge [ source 1 target 2 weight 3 ] ]
 # --------------------------------------------------------------------------

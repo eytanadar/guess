@@ -3,7 +3,7 @@
 # class with boys as triangles and girls as circles showed at a glance that
 # friendships rarely crossed between them. What counts as a tie, though, is a
 # choice. This invented class of 30 has three kinds: best friends, seat
-# neighbours and recess playmates.
+# neighbors and recess playmates.
 
 import random
 import networkx as nx
@@ -24,7 +24,7 @@ for k in KIDS:
     for j in rnd.sample(same, 2):
         friends.add(frozenset((k, j)))
 friends.add(frozenset(("b3", "g7")))
-# seat neighbours: the seating chart, five rows of six, mixed
+# seat neighbors: the seating chart, five rows of six, mixed
 seats = KIDS[:]
 rnd.shuffle(seats)
 seat = {k: (i % 6, i // 6) for i, k in enumerate(seats)}
@@ -38,7 +38,7 @@ play = set()
 for i in range(0, 30, 5):
     grp = pool[i:i + 5]
     play |= {frozenset((a, b)) for a in grp for b in grp if a < b and rnd.random() < 0.8}
-for kind_, pairs in (("best friends", friends), ("seat neighbours", near), ("recess playmates", play)):
+for kind_, pairs in (("best friends", friends), ("seat neighbors", near), ("recess playmates", play)):
     for p in pairs:
         a, b = sorted(p)
         G.add_edge(a, b, tie=kind_)
@@ -59,8 +59,8 @@ for k, n in NODE.items():
     n.x, n.y = seat[k][0] * 120, seat[k][1] * 110
 saveState("classroom")
 morph("sociogram", 0)
-TIES = ["best friends", "seat neighbours", "recess playmates", "all three"]
-COLOUR = {"best friends": "60,60,60", "seat neighbours": "200,150,40", "recess playmates": "60,160,110"}
+TIES = ["best friends", "seat neighbors", "recess playmates", "all three"]
+COLOUR = {"best friends": "60,60,60", "seat neighbors": "200,150,40", "recess playmates": "60,160,110"}
 showing = "best friends"
 
 
@@ -107,7 +107,7 @@ differently by friendship, by where they sit, and by whom they play with."""),
         Dropdown(TIES, label="Tie", onChange=show),
         Dropdown(["Drawn as a sociogram (friends together)", "Seats in the classroom"], label="Place", onChange=arrange),
         Markdown(mixing),
-        Markdown("""*Try:* seat neighbours mix freely, because the teacher chose the seats.
+        Markdown("""*Try:* seat neighbors mix freely, because the teacher chose the seats.
 The network you study depends on the question you ask.""")),
     sizes={"right": 330},
 )

@@ -9,7 +9,7 @@ ONE = (4, 4)                   # the letter followed on its own: it uses all thr
 
 
 def kind(p, q):
-    """How p knows q: a neighbour on the map, a colleague with the same job, or someone far away."""
+    """How p knows q: a neighbor on the map, a colleague with the same job, or someone far away."""
     if max(abs(p[0] - q[0]), abs(p[1] - q[1])) == 1:
         return "neighbour"
     return "colleague" if G.nodes[p]["job"] == G.nodes[q]["job"] else "far"
@@ -83,7 +83,7 @@ def row(p):
 
 
 def hop_list():
-    words = {"neighbour": "a neighbour", "colleague": "a colleague", "far": "someone far away"}
+    words = {"neighbour": "a neighbor", "colleague": "a colleague", "far": "someone far away"}
     return ", ".join(words[h] for h in HOPS[:-1]) + f" and finally {words[HOPS[-1]]}"
 
 
@@ -103,8 +103,8 @@ Boston. They could pass it only to someone they knew on first-name terms, who pa
 The chains that were completed averaged about six steps.
 
 On the left is a society small enough to watch. {len(people)} invented people live on a map, and between
-them they have {E} acquaintances, {2 * E / len(people):.1f} each on average. Of these, {KINDS["neighbour"]} are
-neighbours on the map, {KINDS["colleague"]} are colleagues with the same job, and {KINDS["far"]} are people
+them they have {E} acquaintances, {2 * E / len(people):.1f} each on average. Of these, {KINDS["neighbor"]} are
+neighbors on the map, {KINDS["colleague"]} are colleagues with the same job, and {KINDS["far"]} are people
 farther away. Letters start from the {len(STARTERS)} people in the blue corner, and the target is a
 stockbroker (red) near the opposite corner, with {G.degree(TARGET)} acquaintances of their own."""),
          onEnter=at()),
@@ -115,7 +115,7 @@ acquaintance who seems closest to the target, by place, with a bonus for being a
 Here is one letter, from the person marked "start". It goes to {hop_list()}, and arrives after
 {len(HOPS)} steps. The shortest chain from the same person is {TRUE_DIST[ONE]} steps, but finding it would
 need knowledge that nobody holding the letter has. Only the last two steps, close to the target, go from
-neighbour to neighbour."""), onEnter=at(0, one=True)),
+neighbor to neighbor."""), onEnter=at(0, one=True)),
     Step("all", Markdown(f"""### Ninety-six letters
 Milgram sent 96 letters from Nebraska, so here are 96, each from a person picked at random in the corner,
 and for now nobody drops one. All {ALL} arrive. The orange links are the routes they took, thicker where
@@ -135,16 +135,16 @@ These are the same 96 letters as before, which averaged {ALL_MEAN:.1f} steps whe
 completed chains are shorter because every step is another chance to be dropped, so a long chain is more
 likely to break than a short one. The letters that survive are the ones that happened to need few steps,
 which makes the world look a little smaller than it is."""), Chart(length_chart), onEnter=at(0.25)),
-    Step("funnel", Markdown(f"""### Funnelling
+    Step("funnel", Markdown(f"""### Funneling
 Look at who handed the letters to the target in the end. The stockbroker has {G.degree(TARGET)}
 acquaintances, but of the {LOST} letters that arrived, {sum(c for _p, c in TOP3)} came through just three of
-them, labelled on the left, and {TOP3[0][1]} through one person alone. With no letters dropped, all 96 came
+them, labeled on the left, and {TOP3[0][1]} through one person alone. With no letters dropped, all 96 came
 through {len(LAST0)} of the {G.degree(TARGET)}.
 
 This happens because everyone uses the same rule. Letters from different starting points converge on the
 few people who look closest to the target, and those people are the ones who hand it over. The 2003 email
 version of the experiment, by Dodds and colleagues, found chains of similar length but no such
-funnelling."""), onEnter=at(0.25, funnel=True)),
+funneling."""), onEnter=at(0.25, funnel=True)),
     Step("sweep", Markdown(f"""### More losses, shorter chains
 The chart repeats the experiment for chances of dropping a letter from 0 to 0.5, with 288 letters at each.
 As the chance rises the share of letters that arrive falls, from {row(0)[1]:.0f}% to {row(0.5)[1]:.0f}%, and

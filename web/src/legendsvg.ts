@@ -1,7 +1,7 @@
 // Legends as SVG for image exports (exportPNG/SVG/PDF(…, legends="right")): the same
 // rows the on-screen legends show (main.ts renderLegends), drawn with plain shapes and
-// text so the PDF export keeps them as vectors. Colour ramps are thin strips, not a
-// gradient (svgpdf.ts fills gradients with one colour).
+// text so the PDF export keeps them as vectors. Color ramps are thin strips, not a
+// gradient (svgpdf.ts fills gradients with one color).
 import type { LegendEntry, LegendRec } from "./protocol";
 
 export type LegendSide = "right" | "left" | "top" | "bottom" | "inside";
@@ -60,7 +60,7 @@ function swatch(e: LegendEntry, x: number, cy: number, zmax: number): string {
   return `<rect x="${sx}" y="${sy}" width="${d}" height="${d}"${s === 3 ? ` rx="${d / 4}"` : ""} ${fill} ${edge}/>`;
 }
 
-/** The ramp's colour at t (0…1), as CSS's linear-gradient would mix it. */
+/** The ramp's color at t (0…1), as CSS's linear-gradient would mix it. */
 function rampColor(r: NonNullable<LegendRec["ramp"]>, t: number): string {
   const stops = r.stops?.length ? r.stops : [[0, r.from], [1, r.to]] as [number, number][];
   let i = 0;

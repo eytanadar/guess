@@ -1,6 +1,6 @@
 """sql(): SQL over the graph's fields (the original exposed its HSQLDB tables).
 
-Two tables are materialised in an in-memory SQLite database on each call:
+Two tables are materialized in an in-memory SQLite database on each call:
 
     nodes(name, <every node field>)
     edges(__edgeid, node1, node2, directed, <every edge field>)

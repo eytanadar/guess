@@ -390,13 +390,13 @@ def real_text():
     r = fitPowerLaw(real["indeg"])
     alp, sgp, _k = fit_shifted(real["price"], 1.0)
     zero = sum(1 for x in real["indeg"] if x == 0)
-    return (f"**{n:,}** papers on graph drawing and network visualisation, with **{m:,}** citations among them "
+    return (f"**{n:,}** papers on graph drawing and network visualization, with **{m:,}** citations among them "
             f"(c = {c:.2f} per paper); {zero} are never cited from inside the set. Their in-degrees fit "
             f"**α = {r['alpha']:.2f} ± {r['sigma']:.2f}** from k ≥ {r['kmin']}. A Price network with the same n and c, "
             f"and a = 1, gives α = {alp:.2f} ± {sgp:.2f} (theory {2 + 1 / c:.2f}).\n\n"
             "The shapes are close, but this is one field's papers: citations from outside the set are missing, "
-            "the set was collected by topic, and real citing favours recent work, which pure cumulative advantage "
-            "ignores (Section 13.3 and later sections add ageing). Price measured α ≈ 3 for whole citation databases.")
+            "the set was collected by topic, and real citing favors recent work, which pure cumulative advantage "
+            "ignores (Section 13.3 and later sections add aging). Price measured α ≈ 3 for whole citation databases.")
 
 
 def real_chart():

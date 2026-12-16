@@ -149,13 +149,13 @@ group, which is called a **projection** of the bipartite network. Each group bec
 joined to one another: the biggest, {hg_biggest}, with {hg_big_k} members, makes
 {hg_big_k * (hg_big_k - 1) // 2} edges by itself.
 
-There are {len(hg_P)} edges in all, each labelled with how many groups the pair shares.
+There are {len(hg_P)} edges in all, each labeled with how many groups the pair shares.
 {hg_NUM[len(hg_twice)].capitalize()} pairs share two groups:
 {hg_list(f"{p}–{q}" for p, q in hg_twice)}."""), onEnter=hg_at(hg_PROJ, "projection")),
     Step("what is lost", Markdown(f"""### What the projection loses
 The projection is simpler, but it throws information away. Group {hg_small}, {hg_list(hg_G[hg_small])},
 lies wholly inside group {hg_large}, so in the projection it leaves no trace except that the edge
-{hg_pair[0]}–{hg_pair[1]} (amber) is labelled 2 instead of 1.
+{hg_pair[0]}–{hg_pair[1]} (amber) is labeled 2 instead of 1.
 
 Nor can the projection tell a group from a set of pairs. Group {hg_large}'s {len(hg_G[hg_large])}
 members are all joined to one another, which is just what one would see if they had met as

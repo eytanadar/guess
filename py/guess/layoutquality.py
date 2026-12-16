@@ -45,7 +45,7 @@ CACHE_BYTES = 64 << 20  # and at most this much of positions (a browser tab has 
 
 def _data_key(graph):
     """A digest of everything a layout could read except positions: the nodes and edges,
-    their sizes, flags and data fields (not colours and line styles)."""
+    their sizes, flags and data fields (not colors and line styles)."""
     import hashlib
     h = hashlib.sha1()
     for group in (graph._nodes_list(), graph._edges_list()):
@@ -121,7 +121,7 @@ def _overlaps(c, r):
 
 
 def _stress(c, E, n):
-    """Normalised stress against hop distances, at the best uniform scale (0 = distances exact)."""
+    """Normalized stress against hop distances, at the best uniform scale (0 = distances exact)."""
     adj = [[] for _ in range(n)]
     for a, b in E.tolist():
         adj[a].append(b)
@@ -179,8 +179,8 @@ def _crossing_angle(pairs):
 
 
 def _neighborhood(c, E, n):
-    """Mean Jaccard similarity of each node's graph neighbours and its k nearest nodes on
-    screen (k = its degree): 1 when every node's neighbours are the nodes drawn closest to it."""
+    """Mean Jaccard similarity of each node's graph neighbors and its k nearest nodes on
+    screen (k = its degree): 1 when every node's neighbors are the nodes drawn closest to it."""
     adj = [set() for _ in range(n)]
     for a, b in E.tolist():
         adj[a].add(b)
@@ -345,7 +345,7 @@ def score(rows, weights):
 def install(session):
     def layoutStats():
         """layoutStats() measures how readable the current drawing is (visible
-        nodes and edges; edges as straight lines between node centres, except
+        nodes and edges; edges as straight lines between node centers, except
         crossings, which follow edges as drawn: curved or routed through bends):
           crossings          pairs of edges that cross (lower is better)
           crossingAngle      mean angle at which edges cross, in degrees; 70-90 reads
@@ -354,10 +354,10 @@ def install(session):
           nodeEdgeOverlaps   edges passing through a node that isn't one of their ends (lower)
           stress             how far distances on screen are from the number of
                              hops between nodes, at the best scale (lower)
-          neighborhoodPreservation  how many of each node's neighbours are the
+          neighborhoodPreservation  how many of each node's neighbors are the
                              nodes drawn nearest to it, 0-1 (higher)
           nodeSpreadCV       how unevenly nodes are spread: the spread of each node's
-                             distance to its nearest neighbour, std / mean (lower)
+                             distance to its nearest neighbor, std / mean (lower)
           edgeLength         mean edge length as a share of the drawing's diagonal (lower)
           edgeLengthCV       spread of edge lengths: standard deviation / mean (lower)
           angularResolution  how evenly each node's edges spread around it, 0-1 (higher)
@@ -406,7 +406,7 @@ def install(session):
         whole graph as it was during the search).
         Runs are remembered: running the same layout again from the same
         positions, on a graph whose nodes, edges and data haven't changed
-        (colours don't count), reuses the result, so changing weights= or
+        (colors don't count), reuses the result, so changing weights= or
         adding layouts to the list only runs what's new. Running bestLayout
         again on the drawing the last search left starts from where that
         search started, so the layouts are compared from the same place. cache=false runs

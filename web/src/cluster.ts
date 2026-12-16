@@ -1,7 +1,7 @@
 // The Cluster tool: label nodes by hand, one lasso (or box) per cluster.
 // Each selection becomes labelCluster([...], id, field) — an ordinary, undoable
-// command — and the ids count up. While the tool is on, labelled nodes show in
-// their cluster's colour and the rest in grey (a preview: nothing is recoloured).
+// command — and the ids count up. While the tool is on, labeled nodes show in
+// their cluster's color and the rest in gray (a preview: nothing is recoloured).
 import type { Renderer } from "./renderer";
 
 export interface ClusterInfo {
@@ -21,12 +21,12 @@ export interface ClusterHost {
   nodeName(id: number): string | undefined;
   hover(ids: number[] | null): void;
   center(ids: number[]): void;
-  /** ask for a field name (null: cancelled) */
+  /** ask for a field name (null: canceled) */
   askField(current: string): Promise<string | null>;
   done(): void;
 }
 
-// categorical colours for the preview (repeat after 12)
+// categorical colors for the preview (repeat after 12)
 const PALETTE = [0x4e79a7, 0xf28e2b, 0xe15759, 0x76b7b2, 0x59a14f, 0xedc948, 0xb07aa1, 0xff9da7, 0x9c755f, 0x17becf, 0xbcbd22, 0x8c564b];
 const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
 
@@ -78,7 +78,7 @@ export class ClusterTool {
     relabel.title = "On: nodes a new selection catches move to the new cluster, even if they had one. Off: they keep the cluster they have, so quick lassos can overlap.";
     this.counts.className = "cluster-counts";
     this.left.className = "cluster-left";
-    this.left.title = "Hover: show the nodes not labelled yet · click: zoom to them";
+    this.left.title = "Hover: show the nodes not labeled yet · click: zoom to them";
     this.left.onmouseenter = () => this.h.hover(this.unlabelled());
     this.left.onmouseleave = () => this.h.hover(null);
     this.left.onclick = () => {
@@ -86,8 +86,8 @@ export class ClusterTool {
       if (ids.length) this.h.center(ids);
     };
     const colour = document.createElement("button");
-    colour.textContent = "Colour by it";
-    colour.title = "colorize(field): keep these colours after the tool is off";
+    colour.textContent = "Color by it";
+    colour.title = "colorize(field): keep these colors after the tool is off";
     colour.onclick = () => this.h.submit(`${this.field} >> color`);
     const done = document.createElement("button");
     done.textContent = "Done";
@@ -134,7 +134,7 @@ export class ClusterTool {
     this.labels = new Map(info.labels);
     const seen = new Set<string | number>();
     for (const [, v] of info.labels) seen.add(v);
-    // keep earlier clusters' colours stable: first-seen order, new ones at the end
+    // keep earlier clusters' colors stable: first-seen order, new ones at the end
     this.order = [...this.order.filter((v) => seen.has(v)), ...[...seen].filter((v) => !this.order.includes(v))];
     // a numeric next id that is now taken (e.g. after undo/redo elsewhere) moves on
     const nv = this.nextValue();
@@ -201,7 +201,7 @@ export class ClusterTool {
     this.swatch.classList.toggle("existing", this.labelsHave(v));
   }
 
-  /** Labelled nodes in their cluster's colour, the rest grey; the counts. */
+  /** Labeled nodes in their cluster's color, the rest gray; the counts. */
   private paint() {
     const dark = document.documentElement.dataset.theme === "dark" ||
       (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -213,9 +213,9 @@ export class ClusterTool {
     }
     this.renderer.setPreviewColors(colors);
     const n = this.labels.size;
-    this.counts.textContent = `${this.order.length} cluster${this.order.length === 1 ? "" : "s"} · ${n} labelled`;
+    this.counts.textContent = `${this.order.length} cluster${this.order.length === 1 ? "" : "s"} · ${n} labeled`;
     const rest = this.total - n;
-    this.left.textContent = rest ? `${rest} left` : "all labelled ✓";
+    this.left.textContent = rest ? `${rest} left` : "all labeled ✓";
     this.left.classList.toggle("finished", rest === 0);
     this.paintSwatch();
   }

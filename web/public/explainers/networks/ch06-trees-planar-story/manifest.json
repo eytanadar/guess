@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Trees and planar networks, as a story",
-  "description": "Scroll through a tree and its single paths, untangle a planar network, meet K5 and K3,3, and colour a map of the states with four colours.",
+  "description": "Scroll through a tree and its single paths, untangle a planar network, meet K5 and K3,3, and color a map of the states with four colors.",
   "console": "toggle",
   "script": ["../ch06-trees-planar/main.gy", "story.gy"]
 }

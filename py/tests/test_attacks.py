@@ -16,7 +16,7 @@ def test_curves_track_the_two_largest_pieces():
 
 
 def test_ci_and_corehd_on_small_graphs():
-    # star with 3 leaves plus a tail: CI at l=1 is (k-1) * sum over neighbours of (k-1)
+    # star with 3 leaves plus a tail: CI at l=1 is (k-1) * sum over neighbors of (k-1)
     adj = [[1, 2, 3], [0], [0], [0, 4], [3]]
     assert attacks.ci_scores(5, adj, [True] * 5, 1) == [2, 0, 0, 2, 0]
     # a 6-cycle: CoreHD takes one node from the core, then cuts the path left at its middle

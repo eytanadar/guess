@@ -144,12 +144,12 @@ whole network. So each edge the next newcomer brings lands on it with probabilit
 {pct(D2[TOP2[0]], ENDS2)}, which is {D2[TOP2[0]] // M0} times the chance for a node that has just arrived with {M0}. Every edge
 the hub gains raises its chance of gaining the next one.
 
-The five largest nodes, labelled with their degrees, all arrived among the first
+The five largest nodes, labeled with their degrees, all arrived among the first
 {max(TOP2) + 1} of the {K2 + M0 + 1}. That is partly the effect of the rule and partly just age: an
 old node has been offered more chances than a young one."""), onEnter=at(K2)),
     Step("whole", Markdown(f"""### The whole network
 All {N0} nodes are in now. The biggest hub has {D3[ORDER3[0]]} edges, though the mean degree is only {sum(D3) / N0:.2f}. The mean is easy to work out. Each newcomer adds {M0} edges and each edge adds 2 to
-the total degree, so the mean creeps up towards 2m = {2 * M0}.
+the total degree, so the mean creeps up toward 2m = {2 * M0}.
 
 Age is not the whole story. The second-largest hub, with {D3[SECOND3]} edges, is the
 {ordinal(PREF[0][SECOND3])} newcomer, and it has overtaken {["no", "one", "two", "all"][len(BEATEN3)]}

@@ -13,7 +13,7 @@ france-passes.csv
     every accurate pass France made at the 2018 World Cup (7 matches, from the
     group to the final), one row per pass: game (1-7), opponent, stage, half,
     minute, possession, seq, Source (passer), Target (receiver), end, and
-    x1, y1, x2, y2 (where the pass started and ended, metres on a 105 x 68
+    x1, y1, x2, y2 (where the pass started and ended, meters on a 105 x 68
     pitch, attacking left to right, y from the top touchline).
     Wyscout doesn't record who received a pass: the receiver is the next
     France player on the ball within the same possession. A possession is a
@@ -24,8 +24,8 @@ france-passes.csv
 france-players.csv
     the France players with events: Id (short name), name, role
     (Goalkeeper, Defender, Midfielder, Forward), games (matches with events),
-    px, py (average position of their events, metres) and x, y (where GUESS
-    draws them on pitch.svg, 10 px per metre).
+    px, py (average position of their events, meters) and x, y (where GUESS
+    draws them on pitch.svg, 10 px per meter).
 premier-league-2017-18.csv
     the 380 results of the 2017/18 Premier League: matchday, home, away,
     home_goals, away_goals.

@@ -77,7 +77,7 @@ _SHAPES = {1: "box", 2: "ellipse", 3: "box", 4: "box", 5: "ellipse", 6: "box",
 def build_dot(snap, edges, *, directed, graph_attrs, clusters=None, with_pos=False, len_field=None):
     """DOT text for laying out the snapshot's nodes: sizes and shapes, no
     labels (so labels don't change node sizes), pinned nodes for engines that
-    honour `pin`, optional cluster subgraphs and edge lengths."""
+    honor `pin`, optional cluster subgraphs and edge lengths."""
     out = [f"{'digraph' if directed else 'graph'} {{"]
     for k, v in graph_attrs.items():
         if v is not None:
@@ -161,8 +161,8 @@ def _bezier(points, steps=4):
 
 
 def routes(result):
-    """{edge id: [bend points in GUESS centre coordinates]} from the edges'
-    spline control points (the ends are dropped: edges run from node centres)."""
+    """{edge id: [bend points in GUESS center coordinates]} from the edges'
+    spline control points (the ends are dropped: edges run from node centers)."""
     out = {}
     for e in result.get("edges", []):
         pos, eid = e.get("pos"), str(e.get("id", ""))
@@ -247,7 +247,7 @@ def install(session):
     @cmd
     def dotLayout(rankdir="TB", clusters=None, nodesep=0.25, ranksep=0.5, route=True):
         """dotLayout() draws the graph in layers with Graphviz's dot: edges point
-        down (rankdir="LR": left to right; "BT", "RL"), crossings are minimised
+        down (rankdir="LR": left to right; "BT", "RL"), crossings are minimized
         and long edges are routed around nodes as smooth bends (route=False:
         straight edges). clusters=dept keeps each value's nodes together in a
         box. nodesep and ranksep are spacings in inches. Best for hierarchies,
@@ -287,7 +287,7 @@ def install(session):
     def circoLayout(mindist=0.5):
         """circoLayout() puts the biconnected parts of the graph on circles,
         chained together: shows rings and cycles (pathways, loops).
-        mindist= the space between neighbours on a circle, in inches (0.5:
+        mindist= the space between neighbors on a circle, in inches (0.5:
         edges about as long as frLayout's; Graphviz's own default, 1, spreads
         the drawing about twice as wide)."""
         run_layout("circo", {"overlap": "false", "mindist": float(mindist)})

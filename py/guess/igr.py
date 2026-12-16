@@ -15,7 +15,7 @@ New commands (igraph only):
     drlLayout, lglLayout, umapLayout, dhLayout, bipartiteLayout
     similarTo, predictLinks, findPattern, minCut, maxFlow,
     personalizedPagerank, dominatorTree, largestCliques, maxMatching
-and the node field knn (average degree of the neighbours).
+and the node field knn (average degree of the neighbors).
 Pure-Python helpers here too: simplify, rewire.
 """
 import sys
@@ -177,7 +177,7 @@ def components(graph, strong=False):
 
 
 def knn(graph):
-    """Average degree of each node's neighbours (0 for isolated nodes)."""
+    """Average degree of each node's neighbors (0 for isolated nodes)."""
     ig = module()
     if ig is None:
         from .algorithms import _nx, to_networkx
@@ -367,7 +367,7 @@ def install(session):
     @cmd
     def labelPropagationClusters(field=None, seed=0, name="lpa_class"):
         """labelPropagationClusters() finds communities very fast (linear time) by
-        letting each node adopt its neighbours' most common label; good for very
+        letting each node adopt its neighbors' most common label; good for very
         large graphs, rougher than Leiden. labelPropagationClusters(field)
         starts from the values of a field and keeps those nodes fixed, filling in
         the rest (semi-supervised). Stored in lpa_class."""
@@ -445,7 +445,7 @@ def install(session):
         """spinglassClusters() finds communities by simulated annealing of a spin
         model (Reichardt-Bornholdt); handles negative edge weights (signed
         networks). Slow: for graphs up to about 2,000 nodes. spins is the most
-        communities allowed, gamma > 1 favours smaller ones. Stored in
+        communities allowed, gamma > 1 favors smaller ones. Stored in
         spinglass_class. Needs a connected graph."""
         need("spinglassClusters")
         I = undirected()
@@ -543,7 +543,7 @@ def install(session):
         import warnings
         if not I.G.is_connected():
             print("lglLayout: the graph is in pieces, which LGL lays out on top of each other; "
-                  "binPackLayout() afterwards separates them")
+                  "binPackLayout() afterward separates them")
         with _Seeded(seed), warnings.catch_warnings():
             warnings.simplefilter("ignore")
             layout = I.G.layout_lgl(root=r)
@@ -600,7 +600,7 @@ def install(session):
         lay.apply(s, P)
 
     def _bipartite_barycenter(f):
-        """Two rows; each node placed at the mean position of its neighbours in the
+        """Two rows; each node placed at the mean position of its neighbors in the
         other row, alternating rows for a few sweeps (Sugiyama's barycenter rule)."""
         s = lay.snap()
         nodes = list(s.nodes)
@@ -636,14 +636,14 @@ def install(session):
     # ---- similarity and link prediction --------------------------------------
     @cmd
     def similarTo(node, method="jaccard", count=10, alpha=0.9, name="similarity"):
-        """similarTo(v1) scores every node by how much its neighbourhood overlaps
+        """similarTo(v1) scores every node by how much its neighborhood overlaps
         v1's, stores the score in the field similarity (name= another) and
-        returns the `count` most similar nodes. method: "jaccard" (shared neighbours / all
-        neighbours of either), "dice" (2 x shared / sum of degrees), or
-        "adamic_adar" (shared neighbours, rare ones counting more), or
+        returns the `count` most similar nodes. method: "jaccard" (shared neighbors / all
+        neighbors of either), "dice" (2 x shared / sum of degrees), or
+        "adamic_adar" (shared neighbors, rare ones counting more), or
         "regular": regular equivalence (Leicht, Holme and Newman), where nodes
-        are similar if their neighbours are similar, so nodes with the same
-        role score high even with no neighbours in common; alpha (below 1)
+        are similar if their neighbors are similar, so nodes with the same
+        role score high even with no neighbors in common; alpha (below 1)
         weighs longer paths, or "role": GraphWave signatures (as roleEmbed),
         so nodes in the same kind of position match wherever they are, scored
         1 / (1 + distance) (up to 2000 nodes). Direction is ignored."""
@@ -677,7 +677,7 @@ def install(session):
         if m not in ("jaccard", "dice", "adamic_adar", "adamicadar", "aa"):
             raise GuessError('method should be "jaccard", "dice", "adamic_adar", "regular" or "role"')
         scores = {}
-        for z in mine:                                   # only nodes sharing a neighbour score > 0
+        for z in mine:                                   # only nodes sharing a neighbor score > 0
             for other in nbrs.get(z, ()):
                 if other is not me:
                     scores.setdefault(other, 0.0)
@@ -700,9 +700,9 @@ def install(session):
     def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None,
                      fields=None):
         """predictLinks() lists likely missing edges: pairs of nodes that aren't
-        linked but share neighbours, scored by "adamic_adar" (shared neighbours,
+        linked but share neighbors, scored by "adamic_adar" (shared neighbors,
         rare ones counting more), "jaccard", "common" (count of shared
-        neighbours) or "resource" (resource allocation). A node's neighbours
+        neighbors) or "resource" (resource allocation). A node's neighbors
         never include itself, so self-loops are ignored (networkx and igraph
         count a loop as 2 in degree, and differ unless loops are dropped).
         Returns the `count` pairs as (node, node, score), best first. add=true also adds them as
@@ -710,17 +710,17 @@ def install(session):
         (name= another; showOnly(predicted != None) shows them; undo() takes
         them away).
         In a two-mode network the two ends of a missing link share no
-        neighbours, so give the side field: predictLinks(twoMode=kind) scores
+        neighbors, so give the side field: predictLinks(twoMode=kind) scores
         only pairs across the sides, by "l3" (paths of length 3, each counted
         1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; the default)
-        or "sinh" (the odd part of the exponential of the normalised network,
+        or "sinh" (the odd part of the exponential of the normalized network,
         Kunegis et al. 2010).
         fields=[dept, office] also counts shared attribute values as shared
         items, as in Adamic & Adar's original Friends and Neighbors (2003):
         nodes with the same value of a field share that value, and with
         adamic_adar each shared value adds 1/log(how many nodes have it), so a
-        rare value counts more, the same as a rare neighbour. Pairs then need
-        a shared neighbour or a shared value.
+        rare value counts more, the same as a rare neighbor. Pairs then need
+        a shared neighbor or a shared value.
         evaluateLinks() tests how well a method would have predicted."""
         if twoMode is not None and fields is not None:
             raise GuessError("predictLinks: give twoMode= or fields=, not both")
@@ -989,7 +989,7 @@ def install(session):
 
     @cmd
     def rewire(times=None, name=None, seed=0, keep=None):
-        """rewire() makes a randomised copy of the graph in a new tab keeping
+        """rewire() makes a randomized copy of the graph in a new tab keeping
         every node's degree (repeated swaps of edge ends, 10 x edges by
         default): the null model for "is this structure more than chance?".
         Compare e.g. transitivity() or modularity here and there. Edge weights

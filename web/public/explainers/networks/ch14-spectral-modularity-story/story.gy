@@ -80,7 +80,7 @@ def on(net, tab):
 
 
 def reveal(order, side, view):
-    """Colour the nodes by side a few at a time, in the given order; the split's cut edges come last."""
+    """Color the nodes by side a few at a time, in the given order; the split's cut edges come last."""
     show_vector()
     cur["view"] = view
     chunk = max(1, -(-len(order) // 10))
@@ -193,12 +193,12 @@ The trick is to relax the problem. Instead of requiring every sᵢ to be ±1, al
 only the length of s fixed. The relaxed problem is easy: sᵀBs is largest when s is the eigenvector of B
 with the largest eigenvalue. For the karate club that eigenvalue is β₁ = {K["beta"]:.2f}.
 
-On the left each member is coloured by their entry uᵢ in that eigenvector, orange for positive and blue
+On the left each member is colored by their entry uᵢ in that eigenvector, orange for positive and blue
 for negative, and sized by how far the entry is from zero. The chart lists the entries in order."""),
          Chart(vector_chart), onEnter=vector_view),
     Step("signs", Markdown(f"""### Round to the nearest split
 The eigenvector is not a division, but its signs are. Put the positive entries in one group and the
-negative ones in the other, as on the left, where the members with the largest entries are coloured first.
+negative ones in the other, as on the left, where the members with the largest entries are colored first.
 The groups have {K["pos"]} and {K["n"] - K["pos"]} members and are cut by {K["cut1"]} friendships
 (dashed), with Q = {K["q1"]:.3f}.
 
@@ -238,7 +238,7 @@ Back on the karate club, the same procedure makes {len(K["parts"])} groups, of
 
 Louvain, which moves single nodes and merges groups, finds {K["lou"][0]} groups with
 Q = {K["lou"][1]:.3f}. The difference is that repeated bisection never revisits a split: a member put on
-the wrong side early stays there. A common remedy, left out here, is to tidy each split afterwards by
+the wrong side early stays there. A common remedy, left out here, is to tidy each split afterward by
 moving single nodes.
 
 {tbl(K)}"""), onEnter=bisect_view(KARATE, K, "Compare")),
@@ -252,13 +252,13 @@ tries to split.
 {tbl(D)}"""), onEnter=bisect_view(DOLPHINS, D, "Compare")),
     Step("harder", Markdown(f"""### When the groups fade
 How well do the two methods find groups that are really there? The chart plants three groups of 20 nodes,
-each with 8 neighbours on average, and moves neighbours out of the groups until a node has as many outside
+each with 8 neighbors on average, and moves neighbors out of the groups until a node has as many outside
 its own group as in it, and then more. It plots how well each method recovers the groups (NMI 1 is
 perfect, 0 no better than guessing), averaged over three networks at each point.
 
-Louvain finds the groups perfectly until the difference falls to {LOU_FIRST:g} neighbours, the spectral
+Louvain finds the groups perfectly until the difference falls to {LOU_FIRST:g} neighbors, the spectral
 method only until {SP_FIRST:g}. From a difference of {TOGETHER:g} down they do about equally well, and by
-{HALF_SP:g} both are down to about half. With as many neighbours outside as in, the NMIs are only
+{HALF_SP:g} both are down to about half. With as many neighbors outside as in, the NMIs are only
 {AT0[0]:.2f} and {AT0[1]:.2f}: the methods are mostly finding groups that chance put there. The graph on the
 left still shows the 45-node planted network."""), Chart(sim_chart), onEnter=simulate),
     Step("yours", Markdown("""### Your turn

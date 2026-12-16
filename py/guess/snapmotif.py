@@ -39,14 +39,14 @@ _ARCS = {
     "M12": [(0, 1), (1, 0), (2, 0)],
     "M13": [(0, 1), (1, 0), (0, 2), (2, 0)],
 }
-# each motif's arc set under every relabelling of its nodes
+# each motif's arc set under every relabeling of its nodes
 _FORMS = {m: {frozenset((p[a], p[b]) for a, b in arcs) for p in itertools.permutations(range(3))}
           for m, arcs in _ARCS.items()}
 MOTIFS = ["edge", "triangle"] + list(_ARCS) + ["bifan"]
 
 
 def _arcs(graph):
-    """Nodes, index, out-neighbour sets and undirected neighbour sets (undirected edges go both ways)."""
+    """Nodes, index, out-neighbor sets and undirected neighbor sets (undirected edges go both ways)."""
     nodes = graph._nodes_list()
     idx = {n._id: i for i, n in enumerate(nodes)}
     out = [set() for _ in nodes]
@@ -222,7 +222,7 @@ def install(session):
         motifs rather than the fewest edges (Benson, Gleich & Leskovec,
         Science 2016). Each pair of nodes is weighted by the number of motif
         instances containing both; the Fiedler vector of that weighted graph's
-        normalised Laplacian orders the nodes, and the prefix of lowest motif
+        normalized Laplacian orders the nodes, and the prefix of lowest motif
         conductance (motifs cut / motifs touching the smaller side) is one
         cluster. count > 2 bisects again, each time the cluster with the most
         motif volume, so clusters come from recursive bisection, not k-means.

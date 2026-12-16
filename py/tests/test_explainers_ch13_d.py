@@ -1,4 +1,4 @@
-"""Batch 9 explainers: node copying, and networks designed by optimisation."""
+"""Batch 9 explainers: node copying, and networks designed by optimization."""
 from tests.test_explainers import App, _in_data_folder  # noqa: F401  (the fixture runs in the data folder)
 
 
@@ -54,7 +54,7 @@ def test_optimization_models_star_and_hubs():
     a = App("ch13-optimization-models")
     assert len(a.s.graph._nodes_list()) == 25
     pos = _positions(a)
-    a.press("Optimise: hill climb")
+    a.press("Optimize: hill climb")
     a.tick(80)
     assert a.ev("net.tried") > 300
     # at the default lambda (10^-1.5, above 2/(n^2+2)) the climber reaches the star: 24 edges, one hub

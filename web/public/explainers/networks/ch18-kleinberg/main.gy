@@ -2,7 +2,7 @@
 # Milgram's letters reached their targets in about six steps, so short chains
 # exist; but people found them knowing only their own contacts. Kleinberg's
 # model asks when that is possible. People live on an L x L grid, linked to
-# their lattice neighbours, and each has one long-range contact chosen with
+# their lattice neighbors, and each has one long-range contact chosen with
 # probability proportional to r^-alpha, r the lattice (Manhattan) distance.
 # A message moves greedily: each holder passes it to whichever of their
 # contacts is closest to the target. Kleinberg proved that the delivery time
@@ -81,7 +81,7 @@ def dist(p, q):
 
 
 def greedy_next(at, dst, L, contact):
-    """The contact (lattice neighbour or long-range) closest to the target."""
+    """The contact (lattice neighbor or long-range) closest to the target."""
     options = lattice(at[0], at[1], L) + [contact]
     return min(options, key=lambda p: (dist(p, dst), p))
 
@@ -279,7 +279,7 @@ def message_text():
     state = ("**Delivered** in **%d** hops (the grid alone would take %d)." % (hops, d0)
              if msg["at"] == msg["dst"] else
              f"Hop **{hops}**: **{dist(msg['at'], msg['dst'])}** steps of grid still to go. The holder (yellow) "
-             "looks at their four neighbours and their long-range contact (blue) and passes the message to "
+             "looks at their four neighbors and their long-range contact (blue) and passes the message to "
              "whichever is closest to the target (red).")
     return (f"α = **{a:g}**: long-range contacts at distance r are chosen with probability ∝ r^−{a:g}. "
             + {True: "Shortcuts are spread across every distance, which is what greedy routing needs.",
@@ -339,7 +339,7 @@ def sweep_text():
     done = sweep["i"] >= len(ALPHAS)
     return ("\n".join(out) + ("\n\nTwo things to see. The dip deepens as n grows: far from α = 2 delivery time "
                               "explodes (at α = 3 it grows like a power of n), near it only like (log n)². And the "
-                              "fastest α creeps *up towards 2* as n grows. Kleinberg's theorem is about the limit "
+                              "fastest α creeps *up toward 2* as n grows. Kleinberg's theorem is about the limit "
                               "of very large n; on finite grids a slightly smaller α wins, because shortcuts a "
                               "little longer than ideal still help when the grid isn't infinite."
                               if done else "\n\n*…running…*"))

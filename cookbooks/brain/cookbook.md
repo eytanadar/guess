@@ -7,13 +7,13 @@ subtitle: "The connectome as a network: hubs, modules and small worlds, how sign
 
 Brain regions talk to each other through bundles of axons, the white
 matter. Map those bundles for a whole brain and you have a *connectome*:
-a network with regions as nodes and fibre bundles as edges. Network
+a network with regions as nodes and fiber bundles as edges. Network
 neuroscience asks what that wiring does:
 
 - Which regions are hubs, and do the hubs form a club?
 - Does the brain split into modules, and which regions join them up?
 - How might a signal get from one region to another that it isn't wired to?
-- Which model of that signalling best explains the activity we measure?
+- Which model of that signaling best explains the activity we measure?
 - Where would stimulating a region reach, and what does losing one break?
 
 This book follows the review of Seguin, Sporns and Zalesky, *Brain
@@ -29,14 +29,14 @@ The data are one healthy adult from the Human Connectome Project, as
 processed by Barjuan, Soriano and Serrano (*NeuroImage*, 2024; CC BY
 4.0) from diffusion MRI with tractography:
 
-- **Nodes are 128 grey-matter regions** of the Lausanne parcellation,
+- **Nodes are 128 gray-matter regions** of the Lausanne parcellation,
   with `hemisphere`, `region` (the anatomical area, split into numbered
-  parcels such as `lh_precuneus_1`), `lobe`, and the region's centre in
+  parcels such as `lh_precuneus_1`), `lobe`, and the region's center in
   millimetres (`cx` left to right, `cy` back to front, `cz` bottom to
   top). `x` and `y` draw the brain seen from above, front at the top.
-- **Edges are white-matter connections**, with `weight` (fibre density,
+- **Edges are white-matter connections**, with `weight` (fiber density,
   how strong) and `fiber_length` (millimetres, how far).
-- Tractography finds some fibres between almost half of all pairs,
+- Tractography finds some fibers between almost half of all pairs,
   mostly a handful each. The file keeps the strongest 1,200 connections
   (15% of pairs), plus whatever is needed so no region is cut off, the
   usual clean-up before analysis.
@@ -52,7 +52,7 @@ findings about the brain.
 
 ## Load and draw the connectome [Basic]{.level}
 
-**You want** to see the network: regions in place, coloured by lobe,
+**You want** to see the network: regions in place, colored by lobe,
 sized by how strongly they are wired, with the strong connections on
 top.
 
@@ -71,12 +71,12 @@ g.edges.color = "90,90,90,90"
 center()
 ```
 
-![The human connectome seen from above: regions coloured by lobe and sized by strength, with the 300 strongest connections](img/brain-connectome.png)
+![The human connectome seen from above: regions colored by lobe and sized by strength, with the 300 strongest connections](img/brain-connectome.png)
 
 **How it works.** The file's `x` and `y` place each region where it sits
 in the head, seen from above, so don't run a layout: the positions are
 data. `strength` is the sum of a region's edge weights (here, its total
-fibre density); `resize` turns it into node size, and the edge weights
+fiber density); `resize` turns it into node size, and the edge weights
 into widths. Hiding connections below 0.0035 leaves the strongest 300.
 
 Two things stand out. The strongest region is not cortex: the caudate
@@ -88,8 +88,8 @@ one side. The mean connection is 41 mm long.
 
 **Pitfalls.**
 
-- Tractography favours short, straight, thick bundles, so deep regions
-  packed with fibres (the basal ganglia) look like super-hubs. Treat
+- Tractography favors short, straight, thick bundles, so deep regions
+  packed with fibers (the basal ganglia) look like super-hubs. Treat
   their strength as partly a property of the method.
 - `x` and `y` are drawing positions. Running a layout moves them, but
   `cx`, `cy` and `cz` keep the anatomy. In Gython, don't name a loop
@@ -109,7 +109,7 @@ inside one module and which link several.
 ```python
 makeFromFile("human-connectome.gdf")
 louvainClusters() >> table
-g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 louvain_class >> color
 print(compareClusters(louvain_class, lobe))
@@ -196,12 +196,12 @@ spe = communication("spe")
 spl = communication("spl", length=fiber_length)
 hops = communication("hops")
 spl.row(lh_precuneus_1, "mm_from_precuneus")
-g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 mm_from_precuneus >> color
 ```
 
-![Distance along fibres from the left precuneus, in millimetres](img/brain-spl.png)
+![Distance along fibers from the left precuneus, in millimetres](img/brain-spl.png)
 
 **How it works.** `communication(measure)` computes a communication
 matrix: a value for every ordered pair of the 128 regions (16,256
@@ -218,11 +218,11 @@ pairs), and prints its mean. A path measure needs each connection's
 the length itself; `"hops"` the fewest steps, ignoring weights (2.16 on
 average: most regions are two steps apart). The matrix `m` can put one
 row into a node field: `spl.row(v, name)` holds the shortest distance,
-along fibres, from the precuneus to every region, ready for `colorize`.
+along fibers, from the precuneus to every region, ready for `colorize`.
 `m.at(a, b)` gives one value and `m.mean()` the average.
 
 **Pitfalls.** Shortest paths assume someone knows the whole map: each
-region would need to know which of its neighbours lies on the best
+region would need to know which of its neighbors lies on the best
 route to every target. That is the review's main objection to them as
 a model of the brain. They remain the benchmark the other models are
 measured against.
@@ -230,7 +230,7 @@ measured against.
 ## Navigation: routing without a map [Intermediate]{.level}
 
 **You want** a routing model with only local knowledge: each region
-passes the signal to its neighbour that is closest, in space, to the
+passes the signal to its neighbor that is closest, in space, to the
 target.
 
 ::: ingredients
@@ -246,7 +246,7 @@ print(len(lost), lost[:3])
 ```
 
 **How it works.** Navigation is greedy routing: from the source, step to
-whichever neighbour is nearest the target in the head (the centres
+whichever neighbor is nearest the target in the head (the centers
 `cx`, `cy`, `cz`), and repeat. It needs to know only where the target
 is, not the whole map. It can fail, by going round in a loop; then the
 pair gets `None`. It prints the *success ratio*, the share of pairs it
@@ -283,7 +283,7 @@ cmy = communication("communicability")
 cmy.show(order=lobe)
 ```
 
-**How it works.** Four diffusion-flavoured measures:
+**How it works.** Four diffusion-flavored measures:
 
 - `"mfpt"`, the *mean first passage time*: how many steps a random
   walker, choosing each next connection in proportion to its weight,
@@ -297,14 +297,14 @@ cmy.show(order=lobe)
   can rejoin it.
 - `"communicability"`: all walks between two regions, the short ones
   counting more (each walk of length k weighted by 1/k!). It models
-  *broadcasting*, every region passing the signal to all its neighbours
+  *broadcasting*, every region passing the signal to all its neighbors
   at once.
 
 `m.show(order=lobe)` draws the matrix with the regions grouped by lobe:
 the blocks on the diagonal show that regions of the same lobe and side
 communicate best, and the off-diagonal blocks which lobes talk to which.
 
-**Pitfalls.** Communicability normalises each connection by its two
+**Pitfalls.** Communicability normalizes each connection by its two
 regions' strengths (Crofts and Higham), so a weak region's few links
 still count. Compare matrices from the same preprocessing only.
 
@@ -354,7 +354,7 @@ with 200 permutations, the smallest possible).
   correlations (0.2 to 0.5) and, in published comparisons, diffusion
   measures such as search information and communicability beating
   shortest paths.
-- Correlations over all pairs treat neighbouring pairs as independent
+- Correlations over all pairs treat neighboring pairs as independent
   data points, which they aren't: use QAP for a p-value, not the
   textbook test.
 
@@ -377,7 +377,7 @@ si.column(target, "si_to_target")
 two = [v for v in g.nodes if hops.at(v, target) == 2]
 for v in sorted(two, key=lambda v: v.si_to_target)[:3]: print(v.name, round(v.si_to_target, 1))
 for v in sorted(two, key=lambda v: v.si_to_target)[-3:]: print(v.name, round(v.si_to_target, 1))
-g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 si_to_target >> color
 ```
@@ -415,14 +415,14 @@ the most communication.
 ```python
 makeFromFile("human-connectome.gdf")
 d = lesion([v for v in g.nodes if v.region == "Hippocampus"])
-g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
+g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 lesion_effect >> color
 for v in lowest(lesion_effect, 3): print(v.name, round(v.lesion_effect, 2))
 d = lesion([v for v in g.nodes if v.region == "Amygdala"], measure="spe")
 ```
 
-![Losing both hippocampi: the regions coloured by how much communication they lose](img/brain-lesion.png)
+![Losing both hippocampi: the regions colored by how much communication they lose](img/brain-lesion.png)
 
 **How it works.** `lesion(regions)` computes a communication matrix with
 and without the regions and leaves the graph alone. It prints the
@@ -432,7 +432,7 @@ region, the change in its total communication with the others
 communicability by 1.9% overall, but the left parahippocampal gyrus
 loses 49% of its communicability with the rest, the right
 parahippocampal 31%, and the entorhinal cortices about 12%: the
-neighbours that relied on the hippocampus as their route out. This is
+neighbors that relied on the hippocampus as their route out. This is
 how Grayson et al. (2016) explained the far-reaching changes in a
 monkey's brain activity after its amygdala was silenced.
 
@@ -454,7 +454,7 @@ look, not as predicted deficits.
 click a region and see where a stimulus there would reach, under the
 model of their choice, with the most-reached regions named.
 
-- the connectome seen from above, coloured by communication from the clicked region;
+- the connectome seen from above, colored by communication from the clicked region;
 - a drop-down for the model: communicability, shortest path efficiency, diffusion efficiency or path transitivity;
 - the clicked region drawn large, the top three receivers in the status bar.
 
@@ -501,15 +501,15 @@ center()
   clicking only reads a row of it.
 - **The row is the stimulus.** `state.m.row(v, "reach")` stores how well
   `v` reaches every region in the field `reach`, which `colorize` turns
-  into colour. All four models are "higher is better", so the brightest
+  into color. All four models are "higher is better", so the brightest
   regions are the most reached.
 - **Clicking.** `graphevents.clickNode` calls `clicked` with the region;
   the status bar names the top three receivers.
 
 **Variations.**
 
-- Add `"search"` with the colours reversed (fewer bits is better).
-- Read a real functional matrix with `readMatrix` and colour by the
+- Add `"search"` with the colors reversed (fewer bits is better).
+- Read a real functional matrix with `readMatrix` and color by the
   clicked region's row of it next to the model's, to see where they
   disagree.
 - `exportApp()` shares the explorer as a page.

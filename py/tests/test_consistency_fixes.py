@@ -1,5 +1,5 @@
 """Wrong answers that came with no error: >> lifting, not >>, formats in
-queries, colour spellings, set equality and +, `or "x"`, f-strings and table()."""
+queries, color spellings, set equality and +, `or "x"`, f-strings and table()."""
 import pytest
 
 from guess.outformats import Formatted
@@ -81,7 +81,7 @@ def test_colour_queries_compare_colours_not_spellings():
     red_groups = [grp for grp in groups if any(n._name in reds for n in grp)]
     assert len(red_groups) == 1 and {n._name for n in red_groups[0]} == reds
     d = ev(s, "color.distinct")
-    assert len(d) == 2                                     # the default colour and red
+    assert len(d) == 2                                     # the default color and red
     assert str(d[1]) == "#ff0000"                          # shown as first written
     assert {n._name for n in d.groups()[d[1]]} == reds
     assert len(ev(s, "g.nodes.color.distinct")) == 2

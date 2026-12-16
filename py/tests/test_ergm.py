@@ -37,7 +37,7 @@ class _G:
 
 @pytest.mark.parametrize("directed", [False, True])
 def test_every_term_agrees_with_itself(directed):
-    """The vectorised change statistics (MPLE) equal the one-dyad ones (simulation),
+    """The vectorized change statistics (MPLE) equal the one-dyad ones (simulation),
     and the statistics are the sum of the changes."""
     rng = np.random.default_rng(1)
     n = 14

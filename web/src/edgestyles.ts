@@ -3,7 +3,7 @@
  * screen (PixiJS) and SVG export draw them the same way.
  *
  * Line styles: solid, dashed, dotted, taper (wide at the source, a point at the
- * target), wave, double, fuzzy, gradient (source colour to target colour) and
+ * target), wave, double, fuzzy, gradient (source color to target color) and
  * flow (dashes moving from source to target), fade (dark at the source, light at
  * the target: the intensity cue of Holten & van Wijk 2009). Arrowheads: triangle, swept,
  * open, diamond, circle, tee and none.
@@ -65,7 +65,7 @@ function offset(p: number[], d: number): number[] {
   return out;
 }
 
-/** Dash pieces [polyline, ...] along p, shifted by phase (for flow). on = 0: dot centres. */
+/** Dash pieces [polyline, ...] along p, shifted by phase (for flow). on = 0: dot centers. */
 export function dashes(p: number[], on: number, off: number, phase = 0): number[][] {
   const cum = lengths(p), total = cum[cum.length - 1];
   const period = on + off;
@@ -95,7 +95,7 @@ export function dashes(p: number[], on: number, off: number, phase = 0): number[
 
 /**
  * The primitives for one edge's line. p: the polyline from source to target
- * (centre coordinates); c0/c1: the source and target node colours (gradient).
+ * (center coordinates); c0/c1: the source and target node colors (gradient).
  */
 export function linePrims(style: string, p: number[], w: number, c: number, a: number, c0: number, c1: number,
                           bg = 0xffffff): Prim[] {
@@ -122,7 +122,7 @@ export function linePrims(style: string, p: number[], w: number, c: number, a: n
       const n = pts.length / 2, out: number[] = [];
       for (let k = 0; k < n; k++) {
         const s = (total * k) / (n - 1);
-        // fade the wave in and out so it starts and ends on the nodes' centres
+        // fade the wave in and out so it starts and ends on the nodes' centers
         const fade = Math.min(1, s / wl, (total - s) / wl);
         const d = Math.sin((2 * Math.PI * s) / wl) * amp * fade;
         out.push(pts[2 * k] - dirs[2 * k + 1] * d, pts[2 * k + 1] + dirs[2 * k] * d);
@@ -217,7 +217,7 @@ export function trimEnd(p: number[], d: number): number[] {
   return out;
 }
 
-/** Mix two 0xRRGGBB colours. */
+/** Mix two 0xRRGGBB colors. */
 export function mix(c0: number, c1: number, t: number): number {
   const r = ((c0 >> 16) & 255) * (1 - t) + ((c1 >> 16) & 255) * t;
   const g = ((c0 >> 8) & 255) * (1 - t) + ((c1 >> 8) & 255) * t;
@@ -225,7 +225,7 @@ export function mix(c0: number, c1: number, t: number): number {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
 }
 
-/** Split a polyline into n pieces with their colours along a gradient. */
+/** Split a polyline into n pieces with their colors along a gradient. */
 export function gradientPieces(p: number[], c0: number, c1: number, n = 16): [number[], number][] {
   const cum = lengths(p), total = cum[cum.length - 1];
   const out: [number[], number][] = [];

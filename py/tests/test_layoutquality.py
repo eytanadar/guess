@@ -66,7 +66,7 @@ def test_crossing_angle_neighbourhood_displacement_tries_and_states():
                  "addEdge(a, b)\naddEdge(c, d)"), s.rec.of("error")
     st = ev(s, "layoutStats()")
     assert st["crossings"] == 1 and st["crossingAngle"] == 90
-    assert st["neighborhoodPreservation"] == 0            # each node's nearest is not its neighbour
+    assert st["neighborhoodPreservation"] == 0            # each node's nearest is not its neighbor
     assert s.run("b.x = 100; b.y = 5")
     assert ev(s, "layoutStats()['crossingAngle']") < 90
     P = np.array([[0, 0], [1, 0], [0, 2], [3, 1]], float)
@@ -177,7 +177,7 @@ def test_best_layout_reuses_runs_until_the_graph_changes():
     again = {r["layout"]: r for r in ev(s, f"bestLayout({cands}, apply=false)").value}
     assert all(again[k]["crossings"] == first[k]["crossings"] and again[k]["stress"] == first[k]["stress"] for k in first)
     assert s.run("g.nodes[0].color = red") and s.run(f"bestLayout({cands}, apply=false)")
-    assert s.rec.text().count("reused 2 of 2 runs") == 3                    # colours don't matter
+    assert s.rec.text().count("reused 2 of 2 runs") == 3                    # colors don't matter
     assert s.run("addEdge(g.nodes[0], g.nodes[5])") and s.run(f"bestLayout({cands}, apply=false)")
     assert s.rec.text().count("reused") == 3                                 # an edge does
     assert s.run(f"bestLayout({cands}, apply=false, cache=false)") and s.rec.text().count("reused") == 3

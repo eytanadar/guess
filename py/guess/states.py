@@ -165,7 +165,7 @@ def install(session):
         path="polar" moves nodes along arcs around center (a node: from
         where it is to where it goes; by default the middle of the graph)
         instead of in straight lines: easier to follow when a radial or
-        circular layout turns or changes its centre (recenter does this)."""
+        circular layout turns or changes its center (recenter does this)."""
         if path not in ("straight", "polar"):
             raise GuessError(f'morph path= is "straight" or "polar", not {path!r}')
         snap = lookup(state)
@@ -190,10 +190,10 @@ def install(session):
     def recenter(node, duration=1000):
         """recenter(node) lays the graph out as a radial tree around node
         (radialLayout) and animates there along arcs, so the move reads as the
-        tree turning about its centre rather than everything flying across
+        tree turning about its center rather than everything flying across
         (Yee, Fisher, Dhamija and Hearst, Animated exploration of dynamic
-        graphs with radial layout, 2001). The new centre takes the old one's
-        place on screen, and the old centre stays in the same direction from
+        graphs with radial layout, 2001). The new center takes the old one's
+        place on screen, and the old center stays in the same direction from
         it, so a series of recenter() calls walks through the graph
         without losing your bearings."""
         import math
@@ -203,11 +203,11 @@ def install(session):
         old = getattr(session, "radial_focus", None)
         old = old if old is not None and g._nodes.get(old._name) is old else None
         before = {n: (n._vals.get("x", 0.0), n._vals.get("y", 0.0)) for n in g._nodes_list()}
-        anchor = _centre(old if old is not None else v)       # where the centre sits on screen
+        anchor = _centre(old if old is not None else v)       # where the center sits on screen
         bearing = None
         if old is not None and old is not v:
             a, b = _centre(old), _centre(v)
-            bearing = math.atan2(a[1] - b[1], a[0] - b[0])     # old centre as seen from the new one, now
+            bearing = math.atan2(a[1] - b[1], a[0] - b[0])     # old center as seen from the new one, now
         from .layouts import _Snapshot, _radial_positions
         snap = _Snapshot(g)
         snap.write(_radial_positions(snap, g, v))       # radialLayout without its flush: the morph starts from the screen
@@ -256,7 +256,7 @@ def install(session):
         online=true lays out the states one after another instead, each
         starting where the one before left off and pulled toward it, the
         harder the longer a node has been there (a new node starts among its
-        neighbours): for long sequences or ones still growing, and graphs
+        neighbors): for long sequences or ones still growing, and graphs
         too big to lay out all at once. groups=community_track (a node
         field, best one from trackCommunities) gives each group one place
         for the whole sequence and pulls members toward it, so a group
@@ -310,7 +310,7 @@ def install(session):
             age = np.zeros(len(union))
         else:
             R = stress(len(union), set().union(*(pairs(sn, uidx) for sn in snaps)), None)
-        # pixels per hop and the centre: from the states as they are now
+        # pixels per hop and the center: from the states as they are now
         lens, cs = [], []
         for sn, vs in zip(snaps, vis):
             c = {n: (sn.nodes[n].get("x", 0.0) + (sn.nodes[n].get("width", 0.0) or 0.0) / 2,
@@ -351,7 +351,7 @@ def install(session):
                         nb.setdefault(i, []).append(j)
                         nb.setdefault(j, []).append(i)
                     spread = float(np.ptp(X0[old], 0).max()) or 1.0
-                    for i in np.flatnonzero(~old):            # a newcomer: among its placed neighbours
+                    for i in np.flatnonzero(~old):            # a newcomer: among its placed neighbors
                         known = [j for j in nb.get(i, []) if old[j]]
                         X0[i] = (X0[known].mean(0) if known else X0[old].mean(0)) + rng.normal(0, 0.05 * spread, 2)
                     wt = np.where(old, st ** (1 / np.maximum(age[loc], 1)), 0.0)   # older: stiffer
@@ -372,7 +372,7 @@ def install(session):
                 Q, t = fit_rotation(R[loc], X)
                 X = X @ Q + t
             if ref is None:
-                ref = X.mean(0)                           # online: the first state sets the centre
+                ref = X.mean(0)                           # online: the first state sets the center
             P = (X - ref) * unit + centre
             for n, (x, y) in zip(vs, P):
                 v = sn.nodes[n]
@@ -411,7 +411,7 @@ def install(session):
         return setter, getter
 
     class _Scratch:
-        """`with scratch(): ...` — try something out; the graph goes back afterwards."""
+        """`with scratch(): ...` — try something out; the graph goes back afterward."""
 
         def __enter__(self):
             gr = session.graph
@@ -472,7 +472,7 @@ def install(session):
         states. analysis: a command (pagerank, betweenness, louvainClusters)
         or any function of no arguments (lambda: pagerank(damping=0.9)).
         states= the names (all saved states by default). The graph goes back
-        to how it was afterwards."""
+        to how it was afterward."""
         if isinstance(analysis, Field):                  # a computed field (pagerank): read it, so it is recomputed
             f = analysis
             run = lambda: [f.get(x) for x in (g._nodes_list() if f.kind == "node" else g._edges_list())]  # noqa: E731
@@ -507,7 +507,7 @@ def install(session):
     def sideBySide(right=None, left=None):
         """sideBySide("before") splits the display in two: the live graph on the
         left, the saved state "before" on the right, each drawn as it was saved
-        (positions, colours, sizes, which nodes and edges exist). Pointing at a
+        (positions, colors, sizes, which nodes and edges exist). Pointing at a
         node or edge on one side highlights the same one on the other; clicking
         one on the right selects it in the live graph. sideBySide("a", "b")
         shows state "b" on the left instead of the live graph. sideBySide()

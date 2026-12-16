@@ -14,7 +14,7 @@ import random
 import networkx as nx
 
 # ---- the networks to compare -----------------------------------------------------------------------
-NETS = [("Political blogs (sample)", "polblogs-sample.gdf"), ("Citations (visualisation papers)", "vis-papers.gdf"),
+NETS = [("Political blogs (sample)", "polblogs-sample.gdf"), ("Citations (visualization papers)", "vis-papers.gdf"),
         ("US airports", "us-airports.gdf"), ("Karate club", "karate.gdf"), ("Dolphins", "dolphins.gdf"),
         ("Les Misérables", "lesmis.gdf"), ("Southern women (two-mode)", "southern-women.gdf"),
         ("Power grid region", "power-grid-region.gdf"), ("Internet (300 ASes)", "internet-as-sample.gdf"),
@@ -297,7 +297,7 @@ def tie_text():
             web = f"{BRODER['tendril']:.0f}% (with tubes)"
         rows.append(f"| {names[k]} | {SIZES[k]} | {100 * SIZES[k] / n:.0f}% | {web} |")
     txt = ("\n".join(rows) + "\n\nFrom any blog in **in** you can follow links into the core and on to every blog "
-           "in **out**, but never back. Edge colours: orange in → core, green core → out, faint purple inside the core.")
+           "in **out**, but never back. Edge colors: orange in → core, green core → out, faint purple inside the core.")
     if tie["picked"]:
         v = tie["picked"]
         txt += f"\n\nSelected: {linkTo(g.getNodeByName(v), text=ADDR[v])}: **{PART[v]}**, {LEAN[v]}."

@@ -1,5 +1,5 @@
 # Interactome Explorer: an example GUESS app (biology).
-# BRCA1's interaction neighbourhood from IntAct (CC BY 4.0), laid out by structure.
+# BRCA1's interaction neighborhood from IntAct (CC BY 4.0), laid out by structure.
 
 makeFromFile("brca1-intact.gdf")
 g.nodes.size = 9

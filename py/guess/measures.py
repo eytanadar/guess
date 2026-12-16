@@ -53,7 +53,7 @@ def _spectral_radius(n, src, dst):
 
 
 def _apply(n, src, dst, x):
-    """(A^T x): each node gets the sum over its in-neighbours."""
+    """(A^T x): each node gets the sum over its in-neighbors."""
     y = np.zeros(n)
     np.add.at(y, dst, x[src])
     return y
@@ -221,7 +221,7 @@ def attribute_groups(graph, fields, nodes, who):
 
 def link_scores(nbrs, method, groups=()):
     """{(a, b): score} for unlinked pairs a < b sharing an item; nbrs is a list
-    of neighbour sets indexed 0..n-1, and each neighbour is an item shared by
+    of neighbor sets indexed 0..n-1, and each neighbor is an item shared by
     the nodes it links to. groups adds more items (attribute_groups), scored
     the same way, so adamic_adar sums 1/log(how many share it) over both."""
     m = str(method).lower()
@@ -324,7 +324,7 @@ def install(session):
         shortest paths prefer strong ties. Stores weighted betweenness (raw,
         direction ignored) x bridging_coef in `wbridging` (or name=...). Edges
         with weight 0 or less are left out. The weighted betweenness on its
-        own is the computed field `wbetweenness` (normalised, following
+        own is the computed field `wbetweenness` (normalized, following
         direction)."""
         nx = _nx()
         g = gr()
@@ -440,7 +440,7 @@ def install(session):
     def geoVectors(edges=None, lat=None, lon=None):
         """geoVectors() stores each edge's compass bearing (degrees from north,
         from node1 to node2) in `bearing` and its great-circle length in `km`,
-        and summarises the edges (all, or the given ones): their mean length and
+        and summarizes the edges (all, or the given ones): their mean length and
         its standard deviation, and the resultant vector (the edges added up
         as arrows, as east and north kilometres) with its size and bearing.
         Latitude and longitude fields are found as geoLayout finds them, or
@@ -498,14 +498,14 @@ def install(session):
         out = {"edges": len(lengths), "mean_km": mean, "sd_km": sd, "east_km": east, "north_km": north,
                "resultant_km": size, "resultant_bearing": direction}
         print(f"{len(lengths)} edges: mean length {mean:.1f} km (sd {sd:.1f}); "
-              f"resultant {size:.1f} km towards {direction:.0f}°")
+              f"resultant {size:.1f} km toward {direction:.0f}°")
         return out
 
     # ---- k-brace -------------------------------------------------------------------
     @cmd
     def kBrace(k=2):
         """kBrace(k) is the k-brace: what's left after repeatedly removing every
-        edge whose two ends have fewer than k neighbours in common (an edge's
+        edge whose two ends have fewer than k neighbors in common (an edge's
         embeddedness), ignoring direction. Weakly embedded ties go; the dense
         core stays. showOnly(kBrace(2)) shows it. (It equals the (k+2)-truss:
         each remaining edge lies in at least k triangles.) Returns the edges."""
@@ -674,21 +674,21 @@ def install(session):
 
     @cmd
     def copyColors(fromGraph, field="name"):
-        """copyColors("other") gives each node the colour of the node with the
+        """copyColors("other") gives each node the color of the node with the
         same name (or the same value of field=...) in another graph of this
         session, so the same people look the same in both (Gephi's Node Color
-        Manager). Nodes with no match keep their colour. One undo step."""
+        Manager). Nodes with no match keep their color. One undo step."""
         ws = getattr(session, "workspaces", None)
         src = str(fromGraph)
         if ws is None or src not in ws["stored"]:
             if ws is not None and src == ws["current"]:
-                raise GuessError(f"{src!r} is the graph you're in; copyColors takes colours from another one")
+                raise GuessError(f"{src!r} is the graph you're in; copyColors takes colors from another one")
             names = [ws["current"], *ws["stored"]] if ws else []
             raise GuessError(f"no graph {src!r} (graphs: {', '.join(map(repr, names))})")
         g = gr()
         f = field_of(field, (NODE,), "copyColors")
         data = ws["stored"][src]
-        default = g.node_schema["color"].default      # a colour never set is the default
+        default = g.node_schema["color"].default      # a color never set is the default
         colours = {}
         for rec in data.get("nodes", []):
             if not rec.get("alive", True):
@@ -704,7 +704,7 @@ def install(session):
             if v is not None and str(v) in colours:
                 cf.set(n, colours[str(v)])
                 done += 1
-        print(f"coloured {done} of {len(g._nodes)} nodes from {src!r}")
+        print(f"colored {done} of {len(g._nodes)} nodes from {src!r}")
 
     # ---- generators ----------------------------------------------------------------
     def make_from(G, label, positions=None):
@@ -747,7 +747,7 @@ def install(session):
     def makeWattsStrogatz(n, k, p, seed=0):
         """makeWattsStrogatz(n, k, p) replaces the graph with a Watts-Strogatz
         small world: n nodes on a ring, each linked to its k nearest
-        neighbours, then each edge rewired with probability p (0 keeps the
+        neighbors, then each edge rewired with probability p (0 keeps the
         ring lattice; 1 is close to random). Nodes are drawn on the ring."""
         nx = _nx()
         n, k, p = int(n), int(k), float(p)
@@ -765,7 +765,7 @@ def install(session):
         network in which old nodes lose their appeal: each new node links to m
         existing ones, chosen with probability proportional to degree x
         age^-aging (age in steps since the node arrived). aging=0 is plain
-        Barabási-Albert; larger values favour recent nodes (Dorogovtsev and
+        Barabási-Albert; larger values favor recent nodes (Dorogovtsev and
         Mendes' model). The field `born` records the step each node and edge
         arrived (0 for the starting clique), for revealUpTo."""
         nx = _nx()

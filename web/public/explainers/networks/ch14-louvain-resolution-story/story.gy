@@ -144,32 +144,32 @@ whether an algorithm can find the groups again from the links alone.
 The Louvain algorithm, published by Blondel and colleagues in 2008 (they worked at the University of
 Louvain), looks for the division with the highest modularity Q: the fraction of links that fall inside
 communities, minus the fraction one would expect if the links were placed at random. It starts with every
-node in a community of its own, drawn grey, where Q = {SNAP[0]["q"]:.3f}. The four planted groups score
+node in a community of its own, drawn gray, where Q = {SNAP[0]["q"]:.3f}. The four planted groups score
 Q = {PLANTED_Q:.3f}."""), onEnter=lambda: louvain_at(0)),
     Step("first", Markdown(f"""### One node at a time
-Louvain now takes the nodes one by one, in turn. For each it asks which neighbouring community would raise
+Louvain now takes the nodes one by one, in turn. For each it asks which neighboring community would raise
 Q most if the node joined it, and moves it there, or leaves it where it is if no move helps. The node
 being considered is ringed, and a move is drawn in orange.
 
 After one pass over all {N} nodes there are {SNAP[PASS1]["comms"]} communities, {SNAP[PASS1]["big"]} of them
 with more than one member, and Q has risen to {SNAP[PASS1]["q"]:.3f}. Each move looks only at a node's own
-neighbours, which is why the algorithm is fast: a pass costs about as much as reading the list of links
+neighbors, which is why the algorithm is fast: a pass costs about as much as reading the list of links
 once."""), onEnter=lambda: louvain_at(PASS1)),
     Step("level", Markdown(f"""### Until nothing moves
-A node moved early may want to move again once its neighbours have, so Louvain makes further passes, until
+A node moved early may want to move again once its neighbors have, so Louvain makes further passes, until
 a whole pass goes by in which nobody moves. Here that takes {PASSES0} passes and {MOVES0} moves in all. The
 result is {SNAP[LEVEL0]["comms"]} communities, of {", ".join(str(s) for s in SNAP[LEVEL0]["sizes"][:-1])}
 and {SNAP[LEVEL0]["sizes"][-1]} nodes, with Q = {SNAP[LEVEL0]["q"]:.3f}.
 
 That is more than the four planted groups. The chart shows Q climbing with every
-move and then levelling off. Moving single nodes has done all it can: to join two of these communities
+move and then leveling off. Moving single nodes has done all it can: to join two of these communities
 Louvain would have to move many nodes at once, and no single move does that."""), Chart(lv_chart),
          onEnter=lambda: louvain_at(LEVEL0)),
     Step("merged", Markdown(f"""### Merge, and start again
 So Louvain changes the network. Each community becomes a single node, a super-node, and the links between
 two communities become one link whose weight counts them. The links inside a community are kept too, as a
 loop from the super-node to itself, so that Q is still computed correctly. Here the {N} nodes become
-{SNAP[MERGE]["hn"]} super-nodes, labelled with the number of nodes they stand for and the links inside.
+{SNAP[MERGE]["hn"]} super-nodes, labeled with the number of nodes they stand for and the links inside.
 
 Then the first phase runs again on this much smaller network, now moving whole communities at a time. In
 other words, a merge of two communities is just a move of one super-node."""),
@@ -189,12 +189,12 @@ Modularity has a blind spot, though. Here are 24 cliques of {K} nodes, each node
 {K - 1} in its clique, and each clique joined to the next around the ring by a single link. Anyone looking
 at this would say there are 24 communities.
 
-Maximising Q says otherwise. Keeping every clique apart scores Q = {BIG[3]:.4f}, but putting neighbouring
+Maximizing Q says otherwise. Keeping every clique apart scores Q = {BIG[3]:.4f}, but putting neighboring
 cliques together in pairs scores {BIG[4]:.4f}, which is higher. Louvain finds {BIG[0]} communities, and
 {BIG[1]} of them take in two cliques (their joining links in red). This is the resolution limit, pointed
 out by Fortunato and Barthélemy in 2007."""), onEnter=lambda: ring_at(24, 1)),
     Step("why", Markdown(f"""### Why it happens
-Merging two neighbouring cliques gains the one link between them, a fraction 1/m of all m links. It also
+Merging two neighboring cliques gains the one link between them, a fraction 1/m of all m links. It also
 costs the links one would expect between them at random, which is d²/2m², where d = k(k − 1) + 2 =
 {LIMIT} is the total degree of a clique of k = {K}. The gain shrinks as 1/m but the cost shrinks as 1/m²,
 so in a big enough network merging always wins: for a ring of n cliques this happens once
@@ -213,7 +213,7 @@ around the theory's 2, but the jump comes where the theory says it should."""), 
          onEnter=lambda: ring_at(24, 1, then=ring_sim)),
     Step("resolution", Markdown(f"""### Turning the resolution up
 One fix is to multiply the expected-links term in Q by a number γ, the resolution. With γ above 1, links
-expected at random count for more, so small communities are favoured, and the limit moves up to
+expected at random count for more, so small communities are favored, and the limit moves up to
 n > γ(k(k − 1) + 2). Here γ = 1.5 puts the limit at {1.5 * LIMIT:g}, and the ring of 24 cliques is back to
 {RAISED[0]} communities, one per clique.
 

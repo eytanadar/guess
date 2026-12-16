@@ -44,7 +44,7 @@ def test_steps_set_their_state(a):
 
 
 def test_leaving_mid_search(a):
-    enter(a, "flood", ticks=1)                                     # messages still travelling
+    enter(a, "flood", ticks=1)                                     # messages still traveling
     enter(a, "two", ticks=0)
     enter(a, "peers")
     assert a["mode"] == "flat" and a["search"].trace == []
@@ -55,7 +55,7 @@ def test_claims_match_the_numbers(a):
     N, E = a["N"], a["E"]
     # peers: "a few hubs have many"
     assert a["hub_word"] == "hubs" and a["TWO_LINKS"] > N / 3
-    # ask: none of the neighbours has it; the file is three hops away
+    # ask: none of the neighbors has it; the file is three hops away
     assert a["HOPS"] == 3 and a["MSG1"] == ev("DEGS[ORIGIN]")
     # spread: found at the last hop; some peers reached before it are well connected
     assert a["FOUND_F"][1] == a["HOPS"]

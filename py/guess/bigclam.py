@@ -17,9 +17,9 @@ nodes link with probability 1 - exp(-eps - F_u . F_v) (CoDA: sender strengths
 F_u against receiver strengths H_v). The strengths are fitted by projected
 gradient ascent with a backtracking line search per node (SNAP's step rule:
 alpha 0.05, beta 0.3, ten tries, gradients clipped at +-10), starting from
-the "locally minimal" neighbourhoods of SNAP (Gleich & Seshadhri KDD 2012).
+the "locally minimal" neighborhoods of SNAP (Gleich & Seshadhri KDD 2012).
 Unlike SNAP, which updates one node at a time, every node's step is taken
-at once against the others' current strengths (vectorised over the edge
+at once against the others' current strengths (vectorized over the edge
 list); for undirected models the joint move is then halved until the whole
 likelihood improves, so the fit only ever gets better. CoDA alternates the
 sender and receiver strengths, whose rows are independent, as SNAP does.
@@ -64,7 +64,7 @@ def _rsum(ptr, vals):
 
 
 def _side(n, rows, nbrs, hrows, hnbrs):
-    """Arcs (row -> neighbour) sorted by row, plus the hidden pairs per row."""
+    """Arcs (row -> neighbor) sorted by row, plus the hidden pairs per row."""
     o, h = np.lexsort((nbrs, rows)), np.lexsort((hnbrs, hrows))
     rows, nbrs, hrows, hnbrs = rows[o], nbrs[o], hrows[h], hnbrs[h]
     at = np.arange(n + 1)
@@ -142,7 +142,7 @@ def _ascend(X, Y, side, eps, maxval, restrict, attr=None, alpha=0.0):
     B = Y.sum(0) - Y - _rsum(ptr, Yn)
     if len(hnbrs):
         B -= _rsum(hptr, Y[hnbrs])
-    if restrict:          # SNAP: only communities a neighbour belongs to
+    if restrict:          # SNAP: only communities a neighbor belongs to
         allowed = _rsum(ptr, (Yn > 0).astype(float)) > 0
         X = np.where(allowed, X, 0.0)
     wg = 1.0 - alpha if attr is not None else 1.0
@@ -198,7 +198,7 @@ class _Net:
         both = np.concatenate([und, und[:, ::-1]])
         o = np.lexsort((both[:, 1], both[:, 0]))
         self.ptr = np.searchsorted(both[o, 0], np.arange(self.n + 1))
-        self.adj = both[o, 1]                          # undirected neighbour lists (CSR)
+        self.adj = both[o, 1]                          # undirected neighbor lists (CSR)
         self.deg = np.diff(self.ptr)
         self.outdeg = np.bincount(self.E[:, 0], minlength=self.n)
         self.indeg = np.bincount(self.E[:, 1], minlength=self.n)
@@ -212,7 +212,7 @@ class _Net:
         return -math.log1p(-1.0 / max(self.n, 2))
 
     def conductance(self):
-        """Conductance of each node's closed neighbourhood (degree < 5: 1)."""
+        """Conductance of each node's closed neighborhood (degree < 5: 1)."""
         n, deg = self.n, self.deg
         m2 = 2 * len(self.und)
         a, b = self.und[:, 0], self.und[:, 1]
@@ -228,8 +228,8 @@ class _Net:
 
     def init(self, k, rng, phi):
         """SNAP's NeighborComInit: seed communities from nodes whose
-        neighbourhood is locally best (lowest conductance), each with its
-        neighbours; communities left empty get 10 random nodes."""
+        neighborhood is locally best (lowest conductance), each with its
+        neighbors; communities left empty get 10 random nodes."""
         F = np.zeros((self.n, k))
         H = np.zeros((self.n, k)) if self.directed else None
         invalid = np.zeros(self.n, bool)

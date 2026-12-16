@@ -1,7 +1,7 @@
 """demo(): a guided tour of GUESS for newcomers, from selecting nodes to a
 what-if analysis, a contagion model and a small app. Each step explains an
 idea, shows the code and runs it as an ordinary console cell (so it can be
-edited, undone and run again). The steps use the sample organisation
+edited, undone and run again). The steps use the sample organization
 (sample.gdf: 402 people, their departments and who works with whom).
 """
 from .model import GuessError
@@ -11,7 +11,7 @@ LEVELS = ("Basic", "Intermediate", "Advanced")
 STEPS = [
     # ---- Basic ------------------------------------------------------------------
     dict(level="Basic", title="Meet the graph",
-         text="This network is an organisation: each dot is a person, each line a working tie. "
+         text="This network is an organization: each dot is a person, each line a working tie. "
               "GUESS is driven by code: type Gython (Python with graph shortcuts) in the console "
               "and press Shift+Enter, or press *Run it* below to run each step for you.",
          code='makeFromGDF("sample.gdf")\ncenter()\nlen(g.nodes), len(g.edges)',
@@ -35,12 +35,12 @@ STEPS = [
          code="busy = (dept == 'dept3') and (degree > 6)\nbusy.color = blue\nlen(busy), len(3 < degree < 6)",
          notice="`busy` is an ordinary variable holding a set: hover it in the code to light it up. "
                 "`3 < degree < 6` is a range in one go."),
-    dict(level="Basic", title="Colour and size by data",
-         text="Rather than colour sets one by one, map a field to colour or size. A legend explains "
-              "the colours.",
+    dict(level="Basic", title="Color and size by data",
+         text="Rather than color sets one by one, map a field to color or size. A legend explains "
+              "the colors.",
          code="colorize(dept)\nresize(degree, 5, 30, transform='rank')\ncenter()",
          notice="Hover a legend entry to light up its department. Hover `dept` in the code to preview "
-                "colouring by it without changing anything."),
+                "coloring by it without changing anything."),
     dict(level="Basic", title="Output is linked to the graph",
          text="Anything printed that refers to nodes or edges is linked: hover it to highlight, click to "
               "select, Alt-click to put it in your code.",
@@ -93,7 +93,7 @@ STEPS = [
               "    remove(highest(betweenness, 10))\n"
               "    print('without the top 10 brokers:', len(weakComponentClusters()), 'pieces')\n"
               "print('with them:', len(weakComponentClusters()), 'pieces')",
-         notice="The graph is untouched afterwards. `robustness()` runs this kind of experiment "
+         notice="The graph is untouched afterward. `robustness()` runs this kind of experiment "
                 "systematically and charts the result."),
     dict(level="Advanced", title="Your own chart, with Altair",
          text="For charts GUESS has no command for, use Altair. `nodeData` gives one row per node, "
@@ -104,11 +104,11 @@ STEPS = [
          notice="Drag a box over the chart: the people inside are selected in the graph. Hover a point "
                 "to find that person. (The first Altair chart takes a few seconds to load.)"),
     dict(level="Advanced", title="Simulate a contagion",
-         text="`spread` runs an epidemic (or rumour) model over the ties and records when each person "
+         text="`spread` runs an epidemic (or rumor) model over the ties and records when each person "
               "was reached.",
          code='spread([v73], "SIR", beta=0.2, gamma=0.1, seed=3)\n'
               "colorBy(infected_at, yellow, red)\n(infected_at < 0).color = lightgray",
-         notice="Yellow was reached early, red late, grey never. Point at the chart to see who had been "
+         notice="Yellow was reached early, red late, gray never. Point at the chart to see who had been "
                 "reached by each step; click to select them."),
     dict(level="Advanced", title="Build a small tool",
          text="Panels, sliders and buttons turn an analysis into a tool for others. Here, a slider "

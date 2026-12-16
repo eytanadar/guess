@@ -142,7 +142,7 @@ def install(session):
         """makeFromURL(url) downloads a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, DL, CSV,
         RDF (Turtle, N-Triples, RDF/XML), Cytoscape's SIF, NNF, Cytoscape.js JSON, CX/CX2 and XGMML, PSI-MI TAB or XML, SBML, BioPAX, KEGG KGML, WikiPathways GPML, a .guess
         session or a .py script) and opens it; format=".gexf" etc. when the URL doesn't end in the extension (the
-        biological formats are also recognised by their content)."""
+        biological formats are also recognized by their content)."""
         text = http(url)
         path = urllib.parse.urlparse(url).path
         ext = (format or os.path.splitext(path)[1] or "").lower()
@@ -309,7 +309,7 @@ def install(session):
         page, up to `limit` articles it links to, and every link among them
         (directed: linking page -> linked page). Node `hop` is 0 for the start
         page and 1 for the others; `indegree` then shows which linked
-        articles the neighbourhood itself points to most (identifier pages
+        articles the neighborhood itself points to most (identifier pages
         such as "Doi (identifier)", linked by citation templates, are left
         out). lang= picks the
         language edition ("de", "fr", ...). Wikipedia text is CC BY-SA; the
@@ -367,7 +367,7 @@ def install(session):
     @cmd
     def makeFromOpenAlex(search, limit=200, mode="citations"):
         """makeFromOpenAlex("graph drawing") searches OpenAlex (the open
-        catalogue of scholarly works, CC0) for works with those words in the
+        catalog of scholarly works, CC0) for works with those words in the
         title, takes the `limit` most cited, and opens their citation network
         (citing -> cited) with `title`, `year`, `cites` (citations from
         anywhere), `venue` and `firstauthor`. mode="authors" opens a two-mode

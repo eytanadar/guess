@@ -144,7 +144,7 @@ def directed_text():
     rows = ["| part | nodes | share |", "|---|---|---|"]
     for k, name in (("core", "core (strongly connected, purple)"), ("in", "in: reach the core (orange)"),
                     ("out", "out: reached from it (green)"), ("tendril", "tendrils and tubes (yellow)"),
-                    ("other", "outside (grey)")):
+                    ("other", "outside (gray)")):
         cnt = sz.get(k, 0) + (sz.get("tube", 0) if k == "tendril" else 0)
         rows.append(f"| {name} | {cnt} | {100 * cnt / n:.0f}% |")
     c = float(dslider.value)
@@ -284,7 +284,7 @@ def bip_text():
     P = st["P"]
     C = nx.transitivity(P)
     Cr = config_C([d for _v, d in P.degree()])
-    return (head + f"\n\nThe **projection**: {P.number_of_nodes()} people, {P.number_of_edges()} ties (coloured by "
+    return (head + f"\n\nThe **projection**: {P.number_of_nodes()} people, {P.number_of_edges()} ties (colored by "
             f"the group that made them). Every group becomes a **clique**, so triangles are everywhere: "
             f"C = **{C:.2f}**, against **{Cr:.2f}** for random wiring with the same degrees. Projected networks "
             "(coauthors, actors, board members) are clustered for this reason alone.")
@@ -387,7 +387,7 @@ def clust_text():
     Cr = config_C([d for _v, d in G.degree()])
     t = float(tslider.value)
     return (f"{CN} nodes. Each has on average **{t:.1f}** triangle corners (grouped in threes at random: green "
-            "triangles) plus single stubs (paired at random, grey), so the mean degree stays near 3.\n\n"
+            "triangles) plus single stubs (paired at random, gray), so the mean degree stays near 3.\n\n"
             f"Clustering **C = {C:.2f}**, against **{Cr:.2f}** for the configuration model with the same degrees. "
             "In the configuration model C falls like 1/n; here the triangles are part of the recipe, so C stays "
             "put however big the network gets (see *Simulate*).")
@@ -483,7 +483,7 @@ def comm_text():
         return ""
     a, b = float(inslider.value), float(outslider.value)
     c = a + b
-    out = (f"Three groups of 40 (colours). Each node has on average **{a:.1f}** neighbours in its own group and "
+    out = (f"Three groups of 40 (colors). Each node has on average **{a:.1f}** neighbors in its own group and "
            f"**{b:.1f}** in the other two (white edges): a **stochastic block model**. Mean degree {c:.1f}.")
     if st["found"] is not None:
         f = st["found"]
@@ -573,9 +573,9 @@ dslider = Slider(0.4, 3, 1.6, 0.1, label="mean degree c")
 dslider.onChange = directed_build
 tslider = Slider(0, 1.5, 1.0, 0.1, label="triangle corners per node")
 tslider.onChange = clust_build
-inslider = Slider(1, 12, 6, 0.5, label="neighbours inside the group")
+inslider = Slider(1, 12, 6, 0.5, label="neighbors inside the group")
 inslider.onChange = comm_build
-outslider = Slider(0, 8, 1, 0.25, label="neighbours outside it")
+outslider = Slider(0, 8, 1, 0.25, label="neighbors outside it")
 outslider.onChange = comm_build
 proj_btn = Button("Project onto the people", onClick=lambda: bip_toggle())
 directed_build()

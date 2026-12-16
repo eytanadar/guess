@@ -1,6 +1,6 @@
 """Messages: small dots that travel from node to node along edges, animated
 by the page with its own clock (play, pause, scrub, speed), so a broadcast,
-a rumour or a packet route can be watched as it happens.
+a rumor or a packet route can be watched as it happens.
 
 sendMessage records a message on the display (like drawings and hulls: undo
 and saving keep them); the page draws each one moving along the edges' drawn
@@ -10,7 +10,7 @@ from .model import Edge, GSet, GuessError, Node, elements_of
 
 
 class Message:
-    """A message travelling along a path of edges. .nodes and .edges are its
+    """A message traveling along a path of edges. .nodes and .edges are its
     route; .start, .duration (per hop), .color and .size can be changed;
     removeMessage(m) takes it away. Hovering it in the console highlights
     its route."""
@@ -153,7 +153,7 @@ def install(session):
     def sendMessage(*path, at=0, duration=1, color=None, size=None):
         """sendMessage(a, b) sends a message (a small dot) from node a to node
         b along the edge between them, or along a shortest path if they
-        aren't neighbours. It also takes an edge (node1 to node2), several
+        aren't neighbors. It also takes an edge (node1 to node2), several
         nodes or edges in order, or a path: sendMessage(shortestPath(v1, v9)).
         at= when it leaves (seconds), duration= the time per edge; color= and
         size= (default: from the theme and the nodes). The page plays the

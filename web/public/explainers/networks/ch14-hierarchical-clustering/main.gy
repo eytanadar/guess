@@ -1,6 +1,6 @@
 # Hierarchical clustering  (Newman, Networks, Section 14.5.2)
 # Choose a measure of how similar two nodes are (here: cosine similarity of
-# their neighbourhoods, how much their friends overlap), start with every
+# their neighborhoods, how much their friends overlap), start with every
 # node in a group of its own, and repeatedly merge the two most similar
 # groups. How similar two *groups* are needs a rule: single linkage uses the
 # most similar pair of members, complete linkage the least similar pair,
@@ -13,7 +13,7 @@ import networkx as nx
 
 NETS = ["Karate club (34 members)", "Planted groups: 3 × 12 (block model)"]
 LINKS = ["average linkage", "single linkage", "complete linkage"]
-SIMS = ["cosine, counting each node as its own neighbour", "cosine of the neighbour lists"]
+SIMS = ["cosine, counting each node as its own neighbor", "cosine of the neighbor lists"]
 COLS = ["240,140,60", "80,150,230", "120,190,90", "200,110,200", "230,200,70", "100,200,200",
         "220,110,110", "160,160,230", "190,150,100", "150,210,160"]
 hc = {"net": NETS[0], "link": LINKS[0], "sim": SIMS[0], "names": [], "S": None, "merges": [], "heights": [],
@@ -25,7 +25,7 @@ def short(nm):
     return "".join(c for c in nm if c.isdigit())
 
 
-# the dendrogram chart's colours for a cut into k groups, so the network matches the tree: the same
+# the dendrogram chart's colors for a cut into k groups, so the network matches the tree: the same
 # palette, and the groups in the same order (largest first) as showDendrogram assigns them
 DPAL = ["78,121,167", "225,87,89", "89,161,79", "242,142,43", "118,183,178", "176,122,161", "237,201,72",
         "255,157,167", "156,117,95", "134,188,182"]
@@ -147,7 +147,7 @@ def cut(k):
 
 def colour(groups, focus=()):
     nm = hc["names"]
-    t = len(nm) - len(groups)                     # groups after t merges: the tree's colours for that cut
+    t = len(nm) - len(groups)                     # groups after t merges: the tree's colors for that cut
     cols = dendro_colours(hc["merges"][:t], len(nm), len(groups))
     for grp in groups:
         for x in grp:
@@ -368,7 +368,7 @@ def sim_chart():
         for d, v in rows:
             by.setdefault(d, []).append(v)
         series[rule.split()[0]] = sorted((d, sum(v) / len(v)) for d, v in by.items())
-    return plotLine(series, title="Finding planted groups (best-Q cut)", xlabel="neighbours inside − outside",
+    return plotLine(series, title="Finding planted groups (best-Q cut)", xlabel="neighbors inside − outside",
                     ylabel="NMI", dots=true, yrange=(0, 1.05))
 
 
@@ -419,7 +419,7 @@ ui.title("Hierarchical clustering", "Networks, Section 14.5.2")
 ui.layout(
     right=Column(
         Markdown("""### Merge the most similar, repeat
-Similarity: how much two nodes' neighbourhoods overlap."""),
+Similarity: how much two nodes' neighborhoods overlap."""),
         Dropdown(NETS, label="Network", onChange=pick_net),
         Dropdown(LINKS, label="Groups compared by", onChange=pick_link),
         Dropdown(SIMS, label="Similarity", onChange=pick_sim),

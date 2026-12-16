@@ -67,7 +67,7 @@ def install(session):
     @cmd
     def findDuplicates(field=None, threshold=0.85, among=None, count=50, show=True):
         """findDuplicates(name) lists pairs of nodes whose values of a text
-        field look like the same entity: compared after normalising (case,
+        field look like the same entity: compared after normalizing (case,
         accents, punctuation, word order, company suffixes and titles like
         Ltd, Inc, Mr), scored 0..1 by string similarity, best first, at least
         `threshold`. among=nodes restricts the search (e.g. one kind of
@@ -82,7 +82,7 @@ def install(session):
             v = f.get(n)
             if v not in (None, ""):
                 norm[n] = normalize_name(v)
-        # block by the first letters of the normalised words to keep it fast
+        # block by the first letters of the normalized words to keep it fast
         blocks = {}
         for n, s in norm.items():
             for w in set(s.split()):

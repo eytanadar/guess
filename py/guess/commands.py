@@ -104,9 +104,9 @@ def install(session):
 
     @cmd
     def makeFromGML(filename):
-        """Replace the current graph with a GML file (Graph Modelling Language, as
+        """Replace the current graph with a GML file (Graph Modeling Language, as
         written by networkx, igraph, yEd and Cytoscape: labels, graphics x/y,
-        fill colour, size and shape, and every other attribute as a field). For
+        fill color, size and shape, and every other attribute as a field). For
         compatibility with GUESS 2006, a GraphML (XML) file works too."""
         with open(filename, encoding="utf-8", errors="replace") as fh:
             xml = fh.read(4096).lstrip().startswith("<")
@@ -134,8 +134,8 @@ def install(session):
         """makeFromMermaid("chart.mmd") replaces the current graph with a Mermaid
         flowchart (flowchart/graph TD, LR, ...): node shapes and labels, every link
         form (-->, ---, -.->, ==>, --o, <-->, with labels), chains and & groups,
-        subgraphs (a `cluster` field, drawn as labelled hulls), style, classDef
-        and class colours. Mermaid has no positions, so the chart is laid out in
+        subgraphs (a `cluster` field, drawn as labeled hulls), style, classDef
+        and class colors. Mermaid has no positions, so the chart is laid out in
         layers in its own direction (layout=false scatters the nodes instead)."""
         from . import mermaid
         from .model import scatter_position
@@ -166,7 +166,7 @@ def install(session):
     @cmd
     def makeFromGEXF(filename):
         """Replace the current graph with a GEXF file (Gephi's format): attributes,
-        colours, positions, sizes, edge weights and thickness."""
+        colors, positions, sizes, edge weights and thickness."""
         _load(filename, gexf.read_gexf, "GEXF")
 
     @cmd
@@ -268,7 +268,7 @@ def install(session):
     @cmd
     def exportGML(filename):
         """Write the graph as GML (networkx, igraph, yEd, Cytoscape and Gephi read
-        it): fields, positions, colours and sizes. Offered as a download."""
+        it): fields, positions, colors and sizes. Offered as a download."""
         text = formats.write_gml(g)
         with open(filename, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -277,7 +277,7 @@ def install(session):
     @cmd
     def exportDOT(filename="graph.dot", clusters="cluster", layout=True):
         """exportDOT("graph.dot") writes the graph for Graphviz: positions (fixed
-        nodes pinned with !), sizes, shapes, colours, labels, hidden elements and
+        nodes pinned with !), sizes, shapes, colors, labels, hidden elements and
         every user field; nodes are grouped into cluster subgraphs by the field
         named by clusters= (default `cluster`, e.g. clusters="louvain_class").
         layout=False leaves positions out so Graphviz lays the graph out itself.
@@ -292,7 +292,7 @@ def install(session):
     def exportTikZ(filename="graph.tex", width=8):
         """exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
         `width` cm wide, from the node and edge fields: positions, sizes, shapes,
-        colours, visible labels, line styles, arrows and arcs (hidden elements are
+        colors, visible labels, line styles, arrows and arcs (hidden elements are
         left out). Include it with `\\input{fig.tex}` after `\\usepackage{tikz}` and
         `\\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
         (bundled edges, hulls) are not drawn; use the SVG export for those.
@@ -305,7 +305,7 @@ def install(session):
         """exportMermaid("graph.mmd") writes the graph as a Mermaid flowchart, to
         paste into Markdown (GitHub, GitLab, Notion, Obsidian) or the Mermaid
         live editor: node labels and shapes, directed (-->) and undirected (---)
-        links with labels, dotted and thick lines, and colours as classDef
+        links with labels, dotted and thick lines, and colors as classDef
         classes. direction= is TB, BT, LR or RL; nodes are grouped into
         subgraphs by the field named by clusters= (default `cluster`). Mermaid
         lays the chart out itself, so positions are not kept. Hidden elements
@@ -417,9 +417,9 @@ def install(session):
     def labelCluster(nodes, value, field="cluster", relabel=True):
         """labelCluster(nodes, value, field="cluster") puts `value` in `field` for
         each of the nodes (a set, or a list of node names), making the field if
-        needed: INTEGER for a number, VARCHAR for text; nodes not labelled hold
+        needed: INTEGER for a number, VARCHAR for text; nodes not labeled hold
         None. relabel=False leaves nodes that already have a value alone. The
-        Cluster tool writes one of these per selection. Returns the nodes labelled."""
+        Cluster tool writes one of these per selection. Returns the nodes labeled."""
         if not str(field).isidentifier():
             raise GuessError(f"invalid field name: {field!r}")
         members = []
@@ -480,7 +480,7 @@ def install(session):
 
     @cmd
     def shortcutNodes():
-        """Repeatedly replace degree-2 nodes by an edge between their neighbours.
+        """Repeatedly replace degree-2 nodes by an edge between their neighbors.
         Returns [removed, added]."""
         removed, added = GSet(annotation="removed"), GSet(annotation="added")
         while True:
@@ -729,23 +729,23 @@ def install(session):
     # ---- visual mapping ---------------------------------------------------------
     @cmd
     def colorize(field, *cs, palette=None, transform=None):
-        """colorize(field) picks colours to suit the field: each value its own
-        clearly different colour for text, true/false and group ids (louvain_class
+        """colorize(field) picks colors to suit the field: each value its own
+        clearly different color for text, true/false and group ids (louvain_class
         and the like; the largest group first, see distinctColors), a gradient
         for numbers (viridis; diverging around 0 when the values cross it, and
         a sqrt or log transform when they are skewed; transform= overrides it,
         "linear", "log", "sqrt" or "rank"). colorize(field, start, end) or
         colorize(field, start, middle, end) a gradient over the sorted values.
-        colorize(field, palette="Set2") uses a colour scale (see colorScales;
+        colorize(field, palette="Set2") uses a color scale (see colorScales;
         colorize(field, "Set2") is the same): a categorical one ("Set2",
-        "tableau10") gives the largest group its first colour; a sequential or
+        "tableau10") gives the largest group its first color; a sequential or
         diverging one ("Blues", "viridis", "RdBu") runs over the sorted
         values."""
         field = _field(field)
         encoded(field, "color")
         if palette is not None:
             if cs:
-                raise TypeError("colorize(field, palette=...) takes no other colours")
+                raise TypeError("colorize(field, palette=...) takes no other colors")
             cs = (palette,)
         if len(cs) == 1:
             from . import scales
@@ -753,7 +753,7 @@ def install(session):
             if sc.categorical:
                 groups = sorted(group_by(field.elements(), field), key=len, reverse=True)
                 if len(groups) > len(sc.stops):
-                    print(f"note: {len(groups)} values but {sc.name} has {len(sc.stops)} colours; "
+                    print(f"note: {len(groups)} values but {sc.name} has {len(sc.stops)} colors; "
                           f"they repeat (colorize({field.name}) gives each its own)")
             else:
                 groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
@@ -945,9 +945,9 @@ def install(session):
 
     @cmd
     def colorByPhase(field, period=None, saturation=0.75, lightness=0.55):
-        """colorByPhase(phase) colours elements around a colour wheel by a cyclic
+        """colorByPhase(phase) colors elements around a color wheel by a cyclic
         value such as an oscillator's phase or an angle, so values a whole
-        period apart get the same colour and nearby values similar ones (unlike
+        period apart get the same color and nearby values similar ones (unlike
         colorBy, whose ends differ). period= is the length of one cycle (default
         2*pi; 360 for degrees, 24 for hours)."""
         import colorsys
@@ -964,13 +964,13 @@ def install(session):
 
     @cmd
     def colorBy(field, start=None, end=None, middle=None, palette=None, transform="linear", midpoint=None):
-        """colorBy(field, start, end) colours elements along a gradient in
+        """colorBy(field, start, end) colors elements along a gradient in
         proportion to a numeric field's value; colorBy(field, palette="viridis")
-        uses a colour scale instead (see colorScales; colorBy(field, "viridis")
+        uses a color scale instead (see colorScales; colorBy(field, "viridis")
         is the same; "RdBu" with midpoint=0 for diverging data). transform may
         be "linear", "log", "sqrt" or "rank"; middle=color adds a midpoint
-        colour. midpoint=value makes a diverging gradient: that value gets the
-        middle colour (white unless given) and the ends are equally far from
+        color. midpoint=value makes a diverging gradient: that value gets the
+        middle color (white unless given) and the ends are equally far from
         it, so equal changes up and down look equally strong, e.g.
         colorBy(lfc, blue, red, midpoint=0) for fold changes. Compare
         colorize, which spaces distinct values evenly."""
@@ -980,14 +980,14 @@ def install(session):
         cscale = None
         if palette is not None:
             if start is not None or end is not None:
-                raise GuessError("colorBy takes start and end colours or palette=, not both")
+                raise GuessError("colorBy takes start and end colors or palette=, not both")
             start = palette
         if start is None:
             raise GuessError("colorBy(field, start, end) or colorBy(field, palette=...)")
         if end is None:
-            cscale = scales.get(start, "colour scale (or give colorBy(field, start, end))")
+            cscale = scales.get(start, "color scale (or give colorBy(field, start, end))")
             if middle is not None:
-                raise GuessError("colorBy with a colour scale takes no middle= colour")
+                raise GuessError("colorBy with a color scale takes no middle= color")
         vals = _numeric(field)
         scale = transform
         if midpoint is not None:
@@ -1021,7 +1021,7 @@ def install(session):
     def pauseDisplay(on=True):
         """pauseDisplay() stops sending changes to the graph view while you work
         on a large graph: layouts stop animating (they run faster and send
-        nothing until they finish), and colouring, sizing and filtering update
+        nothing until they finish), and coloring, sizing and filtering update
         nothing on screen. The console works as usual. pauseDisplay(false), or
         the Resume button over the view, sends everything that changed in one
         go and fits the view if a layout asked to. View → Pause display
@@ -1034,7 +1034,7 @@ def install(session):
         if session.display_paused:
             session._center_pending = True         # done when the display is resumed
             return
-        session.flush()     # the display must know about new nodes before it centres on them
+        session.flush()     # the display must know about new nodes before it centers on them
         if not d:
             session.emit({"type": "center", "nodes": [], "edges": []})
             return

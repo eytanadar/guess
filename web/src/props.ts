@@ -15,9 +15,9 @@ export interface PropsHost {
   /** a Gython literal for what was typed into a field */
   lit(field: string, value: string, type: string): string;
   run(code: string): Promise<unknown>;
-  /** show this fill colour on these items without changing them; null: the real colours */
+  /** show this fill color on these items without changing them; null: the real colors */
   preview(hex: string | null, nodes: number[], edges: number[], field?: string): void;
-  /** colour name -> "#rrggbb" */
+  /** color name -> "#rrggbb" */
   colors(): Record<string, string>;
   /** saved looks (stamps.ts), the one new items of a kind take (null: the last edited), and picking or removing one */
   stamps(): Stamp[];
@@ -89,7 +89,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") 
   return e;
 };
 
-/** a colour name, "r,g,b" or "#rrggbb" as "#rrggbb" for a colour picker, else null */
+/** a color name, "r,g,b" or "#rrggbb" as "#rrggbb" for a color picker, else null */
 function hexOf(v: unknown, names: Record<string, string>): string | null {
   if (typeof v !== "string") return null;
   if (/^#[0-9a-f]{6}$/i.test(v)) return v;
@@ -100,8 +100,8 @@ function hexOf(v: unknown, names: Record<string, string>): string | null {
 
 /** Plain names for the drawn fields (the Gython name is in each row's tooltip). */
 const FRIENDLY: Record<string, string> = {
-  color: "colour", style: "shape", strokecolor: "outline colour", strokewidth: "outline width", visible: "shown",
-  labelvisible: "label shown", labelcolor: "label colour", labelsize: "label size", labelpos: "label position",
+  color: "colour", style: "shape", strokecolor: "outline color", strokewidth: "outline width", visible: "shown",
+  labelvisible: "label shown", labelcolor: "label color", labelsize: "label size", labelpos: "label position",
   labelshape: "label background", labeloutline: "label halo", linestyle: "line style", arc: "curve", fixed: "pinned",
   rotate: "turned to fit", connect: "in one piece",
 };
@@ -116,7 +116,7 @@ const rank = (n: string) => Object.values(ORDER).flat().indexOf(n);
 const GROUPS = ["Look", "Label", "Position", "Data"];
 const NUMERIC = /INT|DOUBLE|FLOAT|REAL|NUMERIC|DECIMAL/i;
 
-/** A value as the panel shows it: an opaque "r,g,b,255" colour as #rrggbb, a long decimal to two
+/** A value as the panel shows it: an opaque "r,g,b,255" color as #rrggbb, a long decimal to two
  *  places. Only the display: nothing is written unless the field is changed. */
 function shown(name: string, v: unknown): string {
   if (typeof v === "number" && !Number.isInteger(v)) return String(Math.round(v * 100) / 100);
@@ -353,7 +353,7 @@ export class PropsPanel {
         pick.value = hexOf(f.value, this.host.colors()) ?? "#888888";
         pick.title = `Pick the ${f.name}`;
         pick.setAttribute("aria-label", `Pick the ${f.name}`);
-        // the fill or label colour shows on the display as the picker moves; the command runs when it settles
+        // the fill or label color shows on the display as the picker moves; the command runs when it settles
         if (f.name === "color" || f.name === "labelcolor") pick.oninput = () => {
           this.previewing = true;
           this.host.preview(pick.value, nodes, edges, f.name);
@@ -397,7 +397,7 @@ export class PropsPanel {
    *  items of its kind, and (with some selected) gives the selected ones that look. */
   private stampsSection(kinds: ("n" | "e")[], selected: boolean): HTMLElement[] {
     const all = this.host.stamps(), colors = this.host.colors();
-    // GUESS's colour names, else any the browser knows (the table may not have loaded yet)
+    // GUESS's color names, else any the browser knows (the table may not have loaded yet)
     const hex = (v: unknown) => hexOf(v, colors) ?? (typeof v === "string" && CSS.supports("color", v) ? v : null);
     const rows: HTMLElement[] = [];
     for (const kind of kinds) {
@@ -508,6 +508,6 @@ export class PropsPanel {
     load.append(" Load from a node or edge");
     load.title = "Click a node or edge next: the brush takes its values and ticks them";
     load.onclick = () => this.host.sampleBrush();
-    return [el("h3", "", "Brush"), el("p", "pp-note", "Click a node or edge to apply the ticked fields, Shift-click a node for its neighbours too, or drag a box or lasso."), form, load];
+    return [el("h3", "", "Brush"), el("p", "pp-note", "Click a node or edge to apply the ticked fields, Shift-click a node for its neighbors too, or drag a box or lasso."), form, load];
   }
 }

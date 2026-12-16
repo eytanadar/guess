@@ -136,7 +136,7 @@ def times(r):
 
 
 hub_word = "hubs" if KMAX >= 5 * 2 * E / N else "well-connected peers"
-found_t = (f"Its supernode doesn't know of a copy, so it passes the question to its neighbours, and the file "
+found_t = (f"Its supernode doesn't know of a copy, so it passes the question to its neighbors, and the file "
            f"turns up at hop {FOUND_T[1]}" if FOUND_T and FOUND_T[0] != MY_SUPER else
            "Its own supernode already knows a peer with the file" if FOUND_T else
            f"Within {HOPS} hops the question doesn't reach a supernode that knows of the file")
@@ -148,20 +148,20 @@ holds some files, and three of them, the squares, hold a copy of the file we wan
 who has what. The links are uneven: {TWO_LINKS} peers have just two, while a few {hub_word} have many,
 the largest {KMAX}.
 
-So to find a file a peer has to ask around. It asks its neighbours, and any that don't have the file
+So to find a file a peer has to ask around. It asks its neighbors, and any that don't have the file
 pass the question on to theirs, up to a hop limit, or *time to live* (TTL)."""), onEnter=at("flat")),
-    Step("ask", Markdown(f"""### Asking the neighbours
-The peer in cyan wants the file. With a hop limit of 1 it can ask only its own neighbours: {MSG1} messages
+    Step("ask", Markdown(f"""### Asking the neighbors
+The peer in cyan wants the file. With a hop limit of 1 it can ask only its own neighbors: {MSG1} messages
 go out, one along each of its links, and with the peer itself {REACH1} computers have now seen the
 question. None of them has the file, which is {HOPS} hops away."""), onEnter=at("flat", 1)),
     Step("spread", Markdown(f"""### Passing it on
-With a hop limit of {HOPS}, the neighbours pass the question on, and their neighbours do the same. Colour
+With a hop limit of {HOPS}, the neighbors pass the question on, and their neighbors do the same. Color
 shows the hop at which each peer first heard it, red early and blue late. The file is found at hop
 {FOUND_F[1]}, in green. By then {MSGF} messages have been sent and {REACHF} of the {N} peers have seen
 the question.
 
 The numbers grow quickly from hop to hop because some of the peers reached are well connected, and each
-passes the question to all its neighbours."""), Chart(search_chart), onEnter=at("flat", HOPS)),
+passes the question to all its neighbors."""), Chart(search_chart), onEnter=at("flat", HOPS)),
     Step("flood", Markdown(f"""### Too many messages
 A search can't stop when the file is found, since the peers far away don't know it has been. With a hop
 limit of {FULL_TTL} the question reaches {"all " + str(REACHA) if REACHA == N else str(REACHA) + " of the " + str(N)} peers and

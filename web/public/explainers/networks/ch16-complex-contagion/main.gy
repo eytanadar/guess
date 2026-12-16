@@ -2,7 +2,7 @@
 # Two diseases can help each other: someone already ill with one is easier
 # to infect with the other. Then the two spread together, and the outbreak
 # size can jump suddenly, rather than grow smoothly, as transmission rises.
-# Ideas and behaviours often spread differently from diseases: people adopt
+# Ideas and behaviors often spread differently from diseases: people adopt
 # them only after hearing from several contacts (complex contagion). Then
 # clustering helps, because friends of friends reinforce each other, and
 # random shortcuts, which speed up a disease, no longer help at all.
@@ -25,7 +25,7 @@ cx = {"adj": {}, "adopted": {}, "fresh": set(), "edges": set(), "step": 0, "curv
 
 
 def poisson_network(n, c, rnd):
-    """Configuration-model style random network with Poisson(c) degrees: {i: set of neighbours}."""
+    """Configuration-model style random network with Poisson(c) degrees: {i: set of neighbors}."""
     stubs = []
     for i in range(n):
         L, k, p = math.exp(-c), 0, 1.0
@@ -67,7 +67,7 @@ def build_coinfection():
 
 
 def send_dots(batches):
-    """Dots along this step's edges, from the side that had it to the new one: [(edges, new, colour)]."""
+    """Dots along this step's edges, from the side that had it to the new one: [(edges, new, color)]."""
     clearMessages()
     for edges, new, col in batches:
         for k in edges:
@@ -228,7 +228,7 @@ def co_text():
     txt = (f"Two diseases, red and blue, start from the same person (yellow ring) in a random network of "
            f"{CO_N} people with mean degree {CO_C:g}. Each newly infected person gets one try at each contact: "
            f"the chance of passing a disease on is **p = {p:.2f}**, and {how}. People with both are purple and "
-           "outlined. The edges a disease crossed this generation flash in its colour, and a dot of that colour "
+           "outlined. The edges a disease crossed this generation flash in its color, and a dot of that color "
            "carries it along.")
     if co["curve"]:
         g_, a_, b_, both = co["curve"][-1]
@@ -246,7 +246,7 @@ def co_text():
 def co_chart():
     if mode.tab != "Two diseases" or not co["curve"]:
         return None
-    # in this order the palette draws each disease in its own colour
+    # in this order the palette draws each disease in its own color
     return plotLine({"blue": [(g_, b_) for g_, a_, b_, bo in co["curve"]],
                      "red": [(g_, a_) for g_, a_, b_, bo in co["curve"]],
                      "both": [(g_, bo) for g_, a_, b_, bo in co["curve"]]},
@@ -327,8 +327,8 @@ REWIRES = {"Clustered ring (no shortcuts)": 0.0, "A few shortcuts (5% rewired)":
 
 
 def ring_network(n, k, p, rnd):
-    """A ring where each node links to its k nearest neighbours; each link's far end is then moved to a
-    random node with probability p (no self-links or repeats). {i: set of neighbours}."""
+    """A ring where each node links to its k nearest neighbors; each link's far end is then moved to a
+    random node with probability p (no self-links or repeats). {i: set of neighbors}."""
     adj = {i: set() for i in range(n)}
     edges = [(i, (i + j) % n) for i in range(n) for j in range(1, k // 2 + 1)]
     for a, b in edges:
@@ -383,7 +383,7 @@ def cx_seed(start=None):
     cx_reset()
     s_ = cx["start"] if start is None else start
     cx["start"] = s_
-    for d in range(4):                          # four neighbours along the ring adopt first
+    for d in range(4):                          # four neighbors along the ring adopt first
         cx["adopted"][(s_ + d) % CX_N] = True
     cx["fresh"] = {(s_ + d) % CX_N for d in range(4)}
     cx["curve"].append((0, 4))
@@ -462,8 +462,8 @@ def cx_text():
     m = int(m_sl.value)
     rule = ("one contact who has it is enough (simple contagion, like a disease)" if m == 1 else
             f"a person adopts only after **{m}** of their contacts have")
-    txt = (f"{CX_N} people on a ring, each knowing their {CX_K} nearest neighbours; blue lines are shortcuts "
-           f"made by rewiring. Four neighbours start with an idea (orange); {rule}. Each step, the edges "
+    txt = (f"{CX_N} people on a ring, each knowing their {CX_K} nearest neighbors; blue lines are shortcuts "
+           f"made by rewiring. Four neighbors start with an idea (orange); {rule}. Each step, the edges "
            "from the people who convinced a new adopter flash, and a dot runs along each: a new adopter "
            "receives as many dots as it has adopting contacts.")
     if cx["curve"]:
@@ -474,7 +474,7 @@ def cx_text():
                 txt += f" Everyone, in {s_} steps."
             elif s_ > 0 and not cx["fresh"]:
                 txt += " It has **stalled**: nobody else has enough adopting contacts."
-    txt += ("\n\nOn the clustered ring, neighbours of adopters share several adopting contacts, so the idea "
+    txt += ("\n\nOn the clustered ring, neighbors of adopters share several adopting contacts, so the idea "
             "creeps around the ring. Shortcuts speed up a simple contagion, but with a threshold of 2 they "
             "lead to strangers who have only one adopting contact, and the idea stalls. *Click a person* to "
             "start there.")
@@ -529,10 +529,10 @@ def cx_sweep_step():
 
 
 def cx_sweep_text():
-    txt = ("Rings of 400 people (each knowing 6 neighbours), rewired a share p, four tries each. **Simple "
+    txt = ("Rings of 400 people (each knowing 6 neighbors), rewired a share p, four tries each. **Simple "
            "contagion** (one contact is enough) always reaches everyone, and shortcuts make it much faster. "
            "**Complex contagion** (two contacts needed) needs the ring's clustering: as shortcuts replace "
-           "neighbours it stops reaching everyone.")
+           "neighbors it stops reaching everyone.")
     if cx["sweep"]:
         rows = ["| p rewired | steps to 90%, simple | share reached, two contacts |", "|---|---|---|"]
         rows += [f"| {p:g} | {('–' if t is None else f'{t:.0f}')} | {f2:.0%} |" for p, f2, t in cx["sweep"]]

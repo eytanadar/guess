@@ -64,7 +64,7 @@ def largest(events, k):
 
 def pieces(k):
     """Sizes of the clusters step k joined (in the story's random site order): the newcomer, then the
-    clusters of its neighbours already there, largest first."""
+    clusters of its neighbors already there, largest first."""
     e = EV[k - 1]
     before = clusters_at(k - 1)
     size = {i: len(m) for m in before.values() for i in m}
@@ -76,7 +76,7 @@ def joined(k):
     return " + ".join(str(x) for x in pieces(k))
 
 
-FIRST = next(k for k, e in enumerate(EV, 1) if e["links"])        # the first newcomer with a neighbour there
+FIRST = next(k for k, e in enumerate(EV, 1) if e["links"])        # the first newcomer with a neighbor there
 F_EV = EV[FIRST - 1]
 ROOTS = next(k for k in range(1, NN + 1) if len(pieces(k)) == 3 and min(pieces(k)[1:]) >= 3)   # two real clusters
 R_EV = EV[ROOTS - 1]
@@ -130,13 +130,13 @@ question round. Start with nothing and put the nodes back one at a time, in rand
 track of the clusters as they go. One pass then gives the answer for every φ at once.
 
 Here is a random network of {NN} nodes and {M} edges, a mean degree of {2 * M / NN:.0f}, with every node taken away."""), onEnter=at(0)),
-    Step("first", Markdown(f"""### The first neighbours
-The first {FIRST - 1} nodes to come back landed with no neighbour present, so each is a cluster of one,
-in grey. The {FIRST}th, {nm(F_EV["item"])}, is the first with a neighbour already there,
+    Step("first", Markdown(f"""### The first neighbors
+The first {FIRST - 1} nodes to come back landed with no neighbor present, so each is a cluster of one,
+in gray. The {FIRST}th, {nm(F_EV["item"])}, is the first with a neighbor already there,
 {nm(F_EV["links"][0][1])}. The edge between them comes back with it, shown in orange, and the two
 become a cluster of {F_EV["size"]}.
 
-That is the whole algorithm. A newcomer looks at its neighbours, and every one already present brings
+That is the whole algorithm. A newcomer looks at its neighbors, and every one already present brings
 its cluster into the newcomer's. The only question is how to merge clusters quickly."""),
          onEnter=at(FIRST)),
     Step("roots", Markdown(f"""### Pointers to a root
@@ -163,7 +163,7 @@ The solid line is this one order. The dashed line averages 200 random orders, wh
 To merge, the algorithm first has to find each cluster's root, by following pointers. Merging the
 smaller cluster into the larger keeps the trees shallow, and the algorithm also shortens the paths it
 follows, pointing each node it passes at its grandparent. So the walks stay short. The most work in this
-run comes at step {HK}: {nm(H_EV["item"])} comes back with {len(H_EV["links"])} neighbours present,
+run comes at step {HK}: {nm(H_EV["item"])} comes back with {len(H_EV["links"])} neighbors present,
 and finding all their roots takes {MAXH} pointer steps in all. {FEW_HOPS} of the {NN} steps need one pointer step or none.
 
 Over the whole run the roots took {TOTAL_HOPS} pointer steps, and each of the {M} edges is looked at once,

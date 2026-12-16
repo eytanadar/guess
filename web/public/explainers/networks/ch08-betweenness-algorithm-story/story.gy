@@ -134,7 +134,7 @@ search per node."""), onEnter=plain("Network")),
 Pick a source, node {n(SRC)} (black), and run a breadth-first search from it, as in the breadth-first
 search explainer. Along the way, count σ, the number of different shortest paths from the source to each
 node. The source has σ = 1, and every other node's σ is the sum of the σ of its predecessors, the
-neighbours one step closer to the source (the dark edges lead back to them).
+neighbors one step closer to the source (the dark edges lead back to them).
 
 Node 4, for instance, can be reached from {n(SRC)} through 2 or through 3, so σ = {F["sigma"]["n4"]}. Node 7
 has σ = {F["sigma"]["n7"]}, {F["sigma"]["n5"]} paths coming through 5 and {F["sigma"]["n6"]} through 6, and
@@ -157,7 +157,7 @@ the shortest paths from {n(SRC)} to 8, 9, 10, 11 and 12 all run through 7.
 
 Half of the shortest paths to 7 come through 5 (σ = {S7["sigma"]["n5"]} out of {S7["sigma"]["n7"]}) and half
 through 6. So 7 sends half of 1 + {nice(S7["delta"]["n7"])} back to each, {nice(SHARE7["n5"])} apiece (the
-purple edges, labelled with their shares)."""), onEnter=at(SRC, K_SEVEN)),
+purple edges, labeled with their shares)."""), onEnter=at(SRC, K_SEVEN)),
     Step("done", Markdown(f"""### One source done
 When the sweep reaches the source, every node has its δ, shown by its size. Node {n(TOP1)} has the
 largest, {nice(D1[TOP1])}: every shortest path from {n(SRC)} to 5, 6, 7 and the five nodes beyond passes

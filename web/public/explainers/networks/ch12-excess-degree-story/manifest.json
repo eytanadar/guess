@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Excess degree and the friendship paradox, as a story",
-  "description": "Scroll through Les Misérables to see why following an edge leads to hubs, why your friends have more friends than you, and what this means for second neighbours and clustering.",
+  "description": "Scroll through Les Misérables to see why following an edge leads to hubs, why your friends have more friends than you, and what this means for second neighbors and clustering.",
   "console": "toggle",
   "script": ["../ch12-excess-degree/main.gy", "story.gy"]
 }

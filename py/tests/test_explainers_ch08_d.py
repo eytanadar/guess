@@ -42,7 +42,7 @@ def test_augmenting_paths_reach_the_min_cut():
 
 def test_bad_first_path_gets_cancelled():
     a = App("ch08-maxflow")
-    a.set("dropdown", "Network", "Flow that has to be cancelled")
+    a.set("dropdown", "Network", "Flow that has to be canceled")
     assert "straight through the middle" in a.markdown()
     a.press("Step")
     a.press("Step")                                   # 5 units along S-A-B-T
@@ -50,7 +50,7 @@ def test_bad_first_path_gets_cancelled():
     a.press("Step")                                   # the next path goes backwards from B to A
     assert "goes **backwards** from B to A" in a.markdown()
     a.press("Step")
-    assert a.ev("NETS['flow']['flow'][('A', 'B')]") == 0 and "**cancelled** 5" in a.markdown()
+    assert a.ev("NETS['flow']['flow'][('A', 'B')]") == 0 and "**canceled** 5" in a.markdown()
     a.press("Run")
     a.tick(20)
     assert a.ev("NETS['flow']['value']") == 10
@@ -92,11 +92,11 @@ def test_adjacent_ends_count_the_direct_link_once():
     a = App("ch08-maxflow")
     _tab(a, "Node-independent paths")
     a.click("v0o")
-    a.click("v1i")                                    # neighbours
+    a.click("v1i")                                    # neighbors
     a.press("All at once")
     base = a.ev("BASE")
     H = base.copy()
     H.remove_edge("v0", "v1")
     expect = 1 + nx.node_connectivity(H, "v0", "v1")
     assert a.ev("NETS['split']['value']") == expect
-    assert "They are neighbours" in a.markdown()
+    assert "They are neighbors" in a.markdown()

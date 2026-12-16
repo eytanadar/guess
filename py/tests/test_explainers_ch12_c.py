@@ -49,9 +49,9 @@ def test_generating_functions():
     assert abs(mean_exc - (m2 - m1) / m1) < 0.25                             # the network's own excess degree
     assert a.ev("walk_chart()") is not None
 
-    _tab(a, "Second neighbours")
+    _tab(a, "Second neighbors")
     a.press("Random node")
-    assert "different second neighbours" in a.markdown()
+    assert "different second neighbors" in a.markdown()
     a.press("Count for every node")
     assert "the formula's value exactly" in a.markdown()
     coef = a.ev("compose(net['pk'], qk())")

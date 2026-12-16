@@ -97,23 +97,23 @@ def install(session):
         """project(kind, "woman") turns a two-mode network (people and the
         events, groups or papers they belong to) into a one-mode network of
         just the nodes whose `kind` is "woman": two are linked when they share
-        a neighbour of the other kind. It opens as a new graph (the two-mode
+        a neighbor of the other kind. It opens as a new graph (the two-mode
         one stays; use() goes back), keeping fields and positions. Each edge
-        gets `shared` (how many neighbours in common) and `weight`, by method:
+        gets `shared` (how many neighbors in common) and `weight`, by method:
           "count"    the number shared (default)
-          "jaccard"  shared / neighbours of either (0..1; removes the size
+          "jaccard"  shared / neighbors of either (0..1; removes the size
                      effect of very active nodes)
-          "newman"   each shared neighbour adds 1/(its degree - 1), so a
+          "newman"   each shared neighbor adds 1/(its degree - 1), so a
                      small event counts more than a crowded one
         Each kept node also gets `affiliations`: its number of other-kind
-        neighbours. E.g. project(kind, "event") gives the event network.
-        backbone= keeps only the links whose number of shared neighbours is
+        neighbors. E.g. project(kind, "event") gives the event network.
+        backbone= keeps only the links whose number of shared neighbors is
         higher than chance (one-sided p < alpha, no correction for testing
         many pairs), and stores p in each edge's field p:
-          "hypergeometric"  given the two nodes' numbers of neighbours
+          "hypergeometric"  given the two nodes' numbers of neighbors
                             (Tumminello et al. 2011)
           "fdsm"            against `samples` random networks keeping every
-                            node's number of neighbours exactly (curveball
+                            node's number of neighbors exactly (curveball
                             swaps, seed=; Zweig and Kaufmann 2011)
           "sdsm"            against the bipartite configuration model, which
                             keeps them on average (Neal 2014)"""
@@ -130,7 +130,7 @@ def install(session):
         if not kept:
             raise GuessError(f"no nodes have {f.name} == {keep!r} (values: {', '.join(map(repr, f.distinct))})")
         kept_ids = {n._id for n in kept}
-        nbrs = {}        # kept node id -> set of other-kind neighbour ids
+        nbrs = {}        # kept node id -> set of other-kind neighbor ids
         pairs = {}       # (id, id) -> [shared count, newman weight]
         for o in gr._nodes_list():
             if o._id in kept_ids:

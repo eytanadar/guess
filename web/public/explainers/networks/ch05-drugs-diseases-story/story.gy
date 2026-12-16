@@ -73,7 +73,7 @@ drug_view(VIEWS[0])
 
 
 def dd_mark(names, colour):
-    """Dim everything but the named nodes and the edges among them; those edges take the colour."""
+    """Dim everything but the named nodes and the edges among them; those edges take the color."""
     keep = set(names)
     for n in g.nodes:
         if n.name not in keep:
@@ -145,8 +145,8 @@ def dd_status():
 story = Story(
     Step("drugs", Markdown(f"""### Drugs and what they act on
 Most drugs work by binding to a particular molecule in the body, usually a protein, and changing what it
-does. That molecule is the drug's *target*. Here are {len(DD_DRUGS)} well-known drugs (circles, coloured by
-what they treat) and {len(DD_TARGETS)} targets (grey squares, named by their genes), with an edge from each drug
+does. That molecule is the drug's *target*. Here are {len(DD_DRUGS)} well-known drugs (circles, colored by
+what they treat) and {len(DD_TARGETS)} targets (gray squares, named by their genes), with an edge from each drug
 to each of its main targets: {DD_LINKS} edges.
 
 No edge joins two drugs or two targets, so the network is bipartite, like the affiliation networks of
@@ -194,10 +194,10 @@ Proteins that the same drugs act on often turn out to be related, as the kinases
     Step("protein", Markdown(f"""### A protein as a network
 A protein is itself a chain of amino acids, folded into a particular shape. Here is ubiquitin, a small
 protein found in nearly all of our cells, from its measured structure (PDB entry 1UBQ): {DD_RES} amino acids,
-each placed where it sits in the folded protein and coloured by the shape of the chain there (helix, strand
+each placed where it sits in the folded protein and colored by the shape of the chain there (helix, strand
 or coil).
 
-Thick edges join neighbours along the chain, {DD_RES - 1} of them. Thin edges join amino acids that the fold
+Thick edges join neighbors along the chain, {DD_RES - 1} of them. Thin edges join amino acids that the fold
 brings within {DD_MID} Å of each other (measured between their central carbon atoms): {DD_C8} contacts, giving a
 mean degree of {DD_K8:.1f}."""), onEnter=dd_protein(DD_MID, "protein")),
     Step("far", Markdown(f"""### Contacts far along the chain

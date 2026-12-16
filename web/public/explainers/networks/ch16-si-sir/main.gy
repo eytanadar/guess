@@ -197,7 +197,7 @@ def outbreak_chart():
         data["R (equations)"] = [(t, r) for t, _s, _x, r in th]
     return plotLine(data, title=f"{ep['model']}: shares over time", xlabel="step", ylabel="share of people",
                     yrange=(0, 1), xrange=(0, h), dashed=["S (equations)", "I (equations)", "R (equations)"],
-                    palette={name: COL[name[0]] for name in data})      # each theory curve in its compartment's colour
+                    palette={name: COL[name[0]] for name in data})      # each theory curve in its compartment's color
 
 
 def outbreak_text():
@@ -304,7 +304,7 @@ ui.layout(
     right=Column(
         Markdown("""### A fully mixed population
 144 people (dots). Each step every **infected** person (red) meets one
-person at random: a **red arrow** passes the infection on, a grey dashed
+person at random: a **red arrow** passes the infection on, a gray dashed
 line is a contact that didn't (the other was immune or already ill, or
 chance said no). **Blue**: susceptible; **green**: recovered."""),
         model_dd, beta_sl, gamma_sl,

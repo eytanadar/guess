@@ -1,8 +1,8 @@
 # Structural and regular equivalence  (Newman, Networks, Section 7.6)
-# Two nodes are structurally equivalent if they share many neighbours:
-# cosine similarity (shared neighbours / sqrt(k_i k_j)), Jaccard (shared /
+# Two nodes are structurally equivalent if they share many neighbors:
+# cosine similarity (shared neighbors / sqrt(k_i k_j)), Jaccard (shared /
 # all), or the Pearson correlation of their rows of A. Two nodes are
-# regularly equivalent if their neighbours are themselves similar, even when
+# regularly equivalent if their neighbors are themselves similar, even when
 # they share none: the heads of two departments, say. Newman's first
 # definition is sigma = alpha A sigma A + I (paths of even length); the
 # simpler sigma = alpha A sigma + I (similarTo(v, method="regular")) counts
@@ -11,7 +11,7 @@
 import numpy as np
 import networkx as nx
 
-# ---- an invented organisation: a director, two vice-directors, four departments ----------------
+# ---- an invented organization: a director, two vice-directors, four departments ----------------
 DEPTS = [("s", "Sales", "vpA", 4), ("l", "Lab", "vpA", 3), ("h", "Shop", "vpB", 4), ("o", "Office", "vpB", 3)]
 ORG = nx.Graph()
 ORG.add_node("dir", label="Director", job="director", unit="board")
@@ -44,7 +44,7 @@ A = nx.to_numpy_array(ORG, nodelist=NAMES)
 KAPPA = float(max(abs(np.linalg.eigvals(A))))
 JOBS = ["director", "vice-director", "head", "staff"]
 JOBCOL = {"director": "90,90,90", "vice-director": "150,110,190", "head": "230,140,50", "staff": "90,150,210"}
-MEASURES = ["Cosine (shared neighbours)", "Jaccard (shared / all neighbours)", "Pearson correlation",
+MEASURES = ["Cosine (shared neighbors)", "Jaccard (shared / all neighbors)", "Pearson correlation",
             "Regular: σ = αAσA + I", "Regular: σ = αAσ + I (similarTo)"]
 state = State(node="s0", measure=MEASURES[0])
 alpha = Slider(0.1, 0.99, 0.9, 0.01, label="α, as a share of its limit")
@@ -116,7 +116,7 @@ def recolour(_=None):
         elif best in (a, b):
             e.color, e.width = "240,150,30", 4           # the best match's ties
         if (a in mine and b == best) or (b in mine and a == best):
-            e.color, e.width = "150,60,170", 5           # a neighbour they share
+            e.color, e.width = "150,60,170", 5           # a neighbor they share
 
 
 def click(n):
@@ -137,22 +137,22 @@ def text():
     v, measure = state.node, state.measure
     sc = scores(v, measure, live=True)
     ranked = sorted((w for w in NAMES if w != v), key=lambda w: -sc[w])[:6]
-    rows = ["| most similar | score | shared neighbours |", "|---|---|---|"]
+    rows = ["| most similar | score | shared neighbors |", "|---|---|---|"]
     for w in ranked:
         rows.append(f"| {lbl(w)} | {sc[w]:.3f} | {len(set(ORG[v]) & set(ORG[w]))} |")
     why = {
-        "Cosine": "counts shared neighbours, scaled by √(kᵢkⱼ): **0 for anyone who shares none**.",
-        "Jaccard": "shared neighbours over all neighbours of either: also **0 without a shared neighbour**.",
-        "Pearson": "the correlation of the two rows of A: positive with more shared neighbours than chance would give, "
+        "Cosine": "counts shared neighbors, scaled by √(kᵢkⱼ): **0 for anyone who shares none**.",
+        "Jaccard": "shared neighbors over all neighbors of either: also **0 without a shared neighbor**.",
+        "Pearson": "the correlation of the two rows of A: positive with more shared neighbors than chance would give, "
                    "negative with fewer.",
-        "Regular: σ = αAσA": "i and j are similar if their *neighbours* are similar (paths of even length). The heads "
-                             "share no neighbour, yet score high with each other, and low with their own staff.",
-        "Regular: σ = αAσ +": "i is similar to j if i's neighbours are similar to j: paths of every length count, so "
+        "Regular: σ = αAσA": "i and j are similar if their *neighbors* are similar (paths of even length). The heads "
+                             "share no neighbor, yet score high with each other, and low with their own staff.",
+        "Regular: σ = αAσ +": "i is similar to j if i's neighbors are similar to j: paths of every length count, so "
                               "nodes close by score high too.",
     }
     key = next(k for k in why if measure.startswith(k))
     return (f"Similarity to **{lbl(v)}** (yellow), by **{measure}**: more purple and bigger is more similar. Its own ties are "
-            f"red, the best match's orange, and ties to a neighbour they share purple.\n\n" + "\n".join(rows) +
+            f"red, the best match's orange, and ties to a neighbor they share purple.\n\n" + "\n".join(rows) +
             f"\n\nThis measure {why[key]}")
 
 
@@ -160,7 +160,7 @@ def chart():
     if state.measure.startswith("Cosine"):
         return None
     return plotScatter(simcos, simnow, title=f"Similarity to {lbl(state.node)}",
-                       xlabel="cosine (shared neighbours)", ylabel=state.measure.split(" (")[0])
+                       xlabel="cosine (shared neighbors)", ylabel=state.measure.split(" (")[0])
 
 
 # ---- roles: average similarity within and between jobs and departments -------------------------------
@@ -183,10 +183,10 @@ def roles_text():
             f"| staff of two different departments | **{staff_out:.3f}** |",
             f"| two people in the same department | **{inside:.3f}** |"]
     if measure.startswith("Regular"):
-        note = ("Staff in different departments share no neighbour, yet score above zero: their neighbours (their "
+        note = ("Staff in different departments share no neighbor, yet score above zero: their neighbors (their "
                 "heads) are alike. Regular equivalence finds **roles**.")
     else:
-        note = ("Staff in different departments share no neighbour, so they score zero (or below): structural "
+        note = ("Staff in different departments share no neighbor, so they score zero (or below): structural "
                 "equivalence finds **who works together**, not who does the same job.")
     return f"Average **{measure}**:\n\n" + "\n".join(rows) + "\n\n" + note
 
@@ -221,12 +221,12 @@ ui.layout(
     right=Column(
         Markdown("""### Who is like whom?
 A director, two vice-directors and four departments, each a head and staff.
-**Click** anyone and every node is coloured by its similarity to them."""),
+**Click** anyone and every node is colored by its similarity to them."""),
         Dropdown(MEASURES, label="Measure", onChange=pick_measure),
         alpha,
         Tabs(
             Tab("Similar to…", Markdown(text), Chart(chart)),
-            Tab("Roles", Markdown("""Colours now show jobs: director (grey), vice-directors
+            Tab("Roles", Markdown("""Colors now show jobs: director (gray), vice-directors
 (purple), heads (orange), staff (blue). Change the measure above."""), Markdown(roles_text)),
             onChange=switch)),
     sizes={"right": 410},

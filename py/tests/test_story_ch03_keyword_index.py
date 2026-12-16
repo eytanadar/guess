@@ -59,7 +59,7 @@ def test_claims_match_the_numbers(a):
     assert sw[pw, best] == pytest.approx(off.max())
     # lsa: the first pattern is "little more than how many index words a page has"
     assert a["LENGTH_R"] > 0.8
-    # lsa: pages from the same part of the story sit together (neighbours in the book are close in the drawing)
+    # lsa: pages from the same part of the story sit together (neighbors in the book are close in the drawing)
     enter(a, "lsa")
     xy = [(page(a, i).x, page(a, i).y) for i in range(P)]
     d = lambda i, j: np.hypot(xy[i][0] - xy[j][0], xy[i][1] - xy[j][1])

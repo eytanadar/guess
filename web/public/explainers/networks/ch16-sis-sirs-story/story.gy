@@ -135,7 +135,7 @@ susceptible pool, so the supply never runs out."""), onEnter=at("SIS", B, G, upt
 Instead the infection settles at a level where new infections balance recoveries. If x is the share
 infected and s = 1 − x the share susceptible, new cases arrive at a rate βsx and recoveries at γx. The
 two are equal when s = γ/β = 1/R₀, which means x∗ = 1 − 1/R₀ = {X_SIS:.0%} of the population, or about
-{X_SIS * N:.0f} people (the grey line on the chart).
+{X_SIS * N:.0f} people (the gray line on the chart).
 
 Our run follows the equations (dashed) up and then wanders around this level. From step 50 to step
 {SIS['t']} the number infected averaged {SIS_MEAN:.0f} and never left the range {min(SIS_TAIL)} to {max(SIS_TAIL)}.
@@ -180,10 +180,10 @@ in waves like these, though seasons and births play a part too."""),
          Chart(run_chart), onEnter=at("SIRS", B, G, upto=SIRS["t"])),
     Step("spiral", Markdown("""### The spiral
 Another way to see the same thing is to plot the share infected against the share susceptible. Each
-step moves the point (s, x). In the equations (dashed) it spirals in towards the steady state (large
+step moves the point (s, x). In the equations (dashed) it spirals in toward the steady state (large
 dot), one turn per wave: many infected use up the susceptible, the infection falls, immunity wanes, the
 susceptible pile up again, and the next wave starts. Our run (solid) goes round the same way but
-never reaches the centre."""),
+never reaches the center."""),
          Chart(phase_chart), onEnter=at("SIRS", B, G, upto=SIRS["t"])),
     Step("latent", Markdown(f"""### A latent stage
 Many infections are not passed on at once. In the SEIR model a newly infected person is first exposed

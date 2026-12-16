@@ -95,14 +95,14 @@ A single number captures this, the *assortativity* by sex. It is 1 if no tie eve
 cross as often as they would if friends were chosen at random, and negative if ties prefer to cross.
 For the friendships it is {so_r(SO_F[3])}, about as high as it can be without reaching 1."""),
          onEnter=so_at("best friends", mark="cross")),
-    Step("seats", Markdown(f"""### Seat neighbours
+    Step("seats", Markdown(f"""### Seat neighbors
 Now the same children are placed where they sit, five rows of six, and joined if their desks are side by
 side or one behind the other: {len(near)} pairs. The teacher chose the seats (here, at random), so these
 ties take no notice of sex. {SO_S[2]} of the {len(near)} join a boy and a girl, and the assortativity is
 {so_seat_words}.
 
 Nothing about the children has changed; only what we decided an edge should mean."""),
-         onEnter=so_at("seat neighbours", "classroom")),
+         onEnter=so_at("seat neighbors", "classroom")),
     Step("friends-seated", Markdown(f"""### Friends in their seats
 Here are the best friends again, drawn in the classroom. Only {SO_FRIENDS_NEAR} of the {len(friends)}
 friendships join children who sit next to each other, and the rest stretch across the room.

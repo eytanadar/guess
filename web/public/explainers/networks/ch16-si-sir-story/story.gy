@@ -106,12 +106,12 @@ but could. In the language of epidemiology the blue ones are susceptible and the
 
 We will start with the simplest assumption one can make about who meets whom, which is that anyone is
 as likely to meet anyone else. Such a population is called fully mixed. There is no network here
-yet, and the grid is only a convenient way to lay people out on the screen: neighbours on it are no
+yet, and the grid is only a convenient way to lay people out on the screen: neighbors on it are no
 more likely to meet than people at opposite corners. The rules are these. At each time step every
 infected person meets one other person, chosen at random, and if that person is susceptible the disease
 passes to them with probability β = {B}."""), onEnter=at("SI", B, G)),
     Step("first", Markdown(f"""### The first few steps
-Here are the first four steps. Each red arrow is a contact that passed the disease on, and each grey
+Here are the first four steps. Each red arrow is a contact that passed the disease on, and each gray
 dashed line one that didn't. After four steps there are {FIRST['ill'][-1]} infected people. Between them
 they have made {FIRST['made']} contacts, and {FIRST['passed']} of them passed the disease on,
 {about_half(FIRST['passed'] / FIRST['made'])} of the total.
@@ -190,7 +190,7 @@ people still susceptible falls by a factor e^(−R₀) for every whole populatio
 so s = e^(−R₀ r), where r is the share recovered. When the outbreak is over nobody is ill, s = 1 − r,
 and so r = 1 − e^(−R₀ r). Readers of the
 [giant component story](?app=explainers/networks/ch11-giant-component-story/manifest.json) will
-recognise the equation: it is the one for the size of the giant component, with R₀ in place of c.
+recognize the equation: it is the one for the size of the giant component, with R₀ in place of c.
 
 The chart compares the curve with outbreaks among 1,000 people, four at each R₀. Below R₀ = 1 the
 largest reached {100 * SW_LOW:.1f}% of the population. At R₀ = 2 and above they reached between

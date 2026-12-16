@@ -80,7 +80,7 @@ def test_dot(tmp_path):
     names = sorted(n._name for n in g.nodes)
     assert names == ["a", "b", "c", "d", "e", "f", "g", "h", "multipart"]
     a = g.getNodeByName("a")
-    # pos is the centre in points (1 unit = 3 points), y up; x, y are the top-left corner
+    # pos is the center in points (1 unit = 3 points), y up; x, y are the top-left corner
     assert (a.x + a.width / 2, a.y + a.height / 2) == (24.0, -48.0)
     assert a.style == 1 and a.rank == 3 and a.width == 24.0
     assert g.getNodeByName("g").label == "Gee" and g.getNodeByName("g").cluster == "left"

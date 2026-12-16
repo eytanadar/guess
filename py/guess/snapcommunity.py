@@ -30,7 +30,7 @@ CLOSENESS_MAX = 5000      # keyPlayers(goal="closeness") keeps an n x n distance
 
 
 def _simple(graph):
-    """Nodes, and undirected neighbour weights (parallel edges merged, loops dropped)."""
+    """Nodes, and undirected neighbor weights (parallel edges merged, loops dropped)."""
     nodes = graph._nodes_list()
     idx = {n._id: i for i, n in enumerate(nodes)}
     adj = [dict() for _ in nodes]
@@ -195,7 +195,7 @@ def install(session):
         separated) is kept, as in Leskovec et al.'s network community
         profile (2009). alpha is the chance of jumping back at each step:
         larger keeps the community smaller and tighter. motif="triangle"
-        weights each edge by the triangles it is in and minimises triangle
+        weights each edge by the triangles it is in and minimizes triangle
         conductance instead (MAPPR, Yin, Benson, Leskovec & Gleich 2017), so
         the group cuts as few triangles as possible; the seeds must then be in
         a triangle. Marks the members in the field local (name= another),
@@ -275,7 +275,7 @@ def install(session):
     def motifCensus(size=3, trials=20, seed=0, directed=None):
         """motifCensus() counts every connected pattern of 3 nodes (size=4: of
         4 nodes; up to 6 in undirected networks) in the network, as induced
-        subgraphs, and compares each count with `trials` randomised copies that
+        subgraphs, and compares each count with `trials` randomized copies that
         keep every node's degree (edge swaps): z = (count - random mean) /
         random sd. A large positive z marks a motif, a pattern far more common
         than chance (Milo et al. 2002). Counting by igraph's RAND-ESU. Motif
@@ -316,10 +316,10 @@ def install(session):
     def showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side="right"):
         """showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
         undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
-        each labelled with how often it occurs in the network as an induced
+        each labeled with how often it occurs in the network as an induced
         subgraph (igraph's RAND-ESU), and its name when it has one. trials=20
         adds each count's z-score against that many degree-keeping rewirings
-        (as motifCensus does), and colours the patterns by it: red far more
+        (as motifCensus does), and colors the patterns by it: red far more
         common than chance, blue far rarer. Patterns are in igraph's
         isomorphism-class order, so grids of different networks line up. The
         nodes of each pattern carry `motif` (its id), `count` and `z`. use()
@@ -333,7 +333,7 @@ def install(session):
             from .clusterview import emit_tiles
 
             def tint(z):
-                # blue (rarer than chance) - grey - red (commoner), as the grid's colorize
+                # blue (rarer than chance) - gray - red (commoner), as the grid's colorize
                 if z is None:
                     return 0x6495ED
                 t = max(-1.0, min(1.0, z / 3))
@@ -391,7 +391,7 @@ def install(session):
         (Borgatti's key player problem, 2006), greedily one at a time as SNAP's
         MaxCPGreedyBetter does: each pick is the node that improves the set's
         score most. goal="reach" (default): reach the most nodes in one step
-        (the set plus its neighbours: group degree, e.g. who to tell so news
+        (the set plus its neighbors: group degree, e.g. who to tell so news
         spreads). goal="fragment": break the network apart the most when the
         set is removed, scored by the share of the remaining node pairs that
         can no longer reach each other (Borgatti's F; 1 = all cut off). goal=

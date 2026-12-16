@@ -26,7 +26,7 @@ def test_spread_models():
     assert s.run("spread([p0], 'SIR', beta=1.0, gamma=1.0)")
     assert all(n.state == "R" for n in g.nodes)     # infected then recovered, every step
     assert s.run("spread([p0], 'threshold', threshold=0.6)")
-    # p1 has 2 neighbours, 1 infected: 0.5 < 0.6, so nothing spreads
+    # p1 has 2 neighbors, 1 infected: 0.5 < 0.6, so nothing spreads
     assert sorted(n.name for n in g.nodes if n.infected_at >= 0) == ["p0"]
     assert s.run("spread([p0], 'cascade', beta=0.0)")
     assert sorted(n.name for n in g.nodes if n.infected_at >= 0) == ["p0"]

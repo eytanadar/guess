@@ -80,17 +80,17 @@ def install(session):
         Science, section 7.6). Methods, from sparsest to densest:
           "mst"       minimum spanning tree: the shortest edges that connect
                       everything
-          "relative"  relative neighbourhood graph: i and j are linked unless
+          "relative"  relative neighborhood graph: i and j are linked unless
                       some k is nearer to both of them than they are to each
                       other (Toussaint 1980)
           "beta"      beta skeleton, beta >= 1 (beta=): an empty region
                       between i and j, the bigger beta the sparser (beta=1 is
-                      the Gabriel graph, beta=2 the relative neighbourhood
+                      the Gabriel graph, beta=2 the relative neighborhood
                       graph; Kirkpatrick and Radke 1985)
           "gabriel"   i and j are linked when the circle with them at the
                       ends of its diameter holds no other node (Gabriel and
                       Sokal 1969)
-          "delaunay"  the Delaunay triangulation: neighbours across the
+          "delaunay"  the Delaunay triangulation: neighbors across the
                       edges of their Voronoi (Thiessen) cells
           "knn"       each node to its k nearest (k=3); a link either way
           "distance"  every pair within distance= of each other
@@ -125,7 +125,7 @@ def install(session):
         else:
             b = {"gabriel": 1.0, "relative": 2.0}.get(m, float(beta))
             if b < 1:
-                raise GuessError("proximityGraph: beta should be at least 1 (1 = Gabriel, 2 = relative neighbourhood)")
+                raise GuessError("proximityGraph: beta should be at least 1 (1 = Gabriel, 2 = relative neighborhood)")
             pairs = _skeleton(P, D, b)
         gr = g()
         gr.remove([e for e in gr._edges_list()])
@@ -153,7 +153,7 @@ def install(session):
                       exp(-beta d); W then grows where more arrives
                       (dW = 0.01 (inflow - W)) until it settles. Places that
                       take in more than their own largest outflow are
-                      "terminals", the centres the model finds without being
+                      "terminals", the centers the model finds without being
                       told any sizes
           "radiation" Simini et al. (2012): T_ij = m_i n_j / ((m_i + s_ij)
                       (m_i + n_j + s_ij)), s_ij the size of everything nearer
@@ -263,16 +263,16 @@ def _mst(D):
 
 def _skeleton(P, D, beta):
     """Lune-based beta skeleton (beta >= 1): i, j are linked when no other point lies in the
-    intersection of the two circles of radius beta d/2 centred on the line through them."""
+    intersection of the two circles of radius beta d/2 centered on the line through them."""
     n = len(P)
     pairs = set()
     for i in range(n - 1):
         js = np.arange(i + 1, n)
         dij = D[i, js]
         r = beta * dij / 2
-        c1 = (1 - beta / 2) * P[i] + (beta / 2) * P[js]            # one centre per pair, (m, 2)
+        c1 = (1 - beta / 2) * P[i] + (beta / 2) * P[js]            # one center per pair, (m, 2)
         c2 = (beta / 2) * P[i] + (1 - beta / 2) * P[js]
-        d1 = np.sqrt(((P[None, :, :] - c1[:, None, :]) ** 2).sum(-1))   # (m, n): every point to each centre
+        d1 = np.sqrt(((P[None, :, :] - c1[:, None, :]) ** 2).sum(-1))   # (m, n): every point to each center
         d2 = np.sqrt(((P[None, :, :] - c2[:, None, :]) ** 2).sum(-1))
         inside = (d1 < r[:, None] - 1e-12) & (d2 < r[:, None] - 1e-12)
         inside[:, i] = False

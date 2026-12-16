@@ -80,7 +80,7 @@ def test_claims_match_the_numbers(a):
     # below: no giant, ⟨s⟩ = 1 + c/(1 − c), loops "only" a few
     assert P8["giant"] == 0 and P8["small_nodes"] == N
     assert abs(P8["th"]["mean_s"] - (1 + 0.8 / 0.2)) < 1e-6 and P8["loops"] < 0.02 * P8["small"]
-    # transition: infinite in theory; the simulated peak at ⟨k⟩ = 1, finite; falls back towards 1 above it
+    # transition: infinite in theory; the simulated peak at ⟨k⟩ = 1, finite; falls back toward 1 above it
     assert math.isinf(P10["th"]["mean_s"]) and P10["mean_here"] > 2 * P8["mean_here"]
     assert abs(a["PEAK_C"] - 1.0) < 0.21 and math.isfinite(a["PEAK"])
     sw = dict(a["SWEEP"])

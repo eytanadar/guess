@@ -152,7 +152,7 @@ story = Story(
 Here are {N} nodes wired at random, with Poisson degrees and mean degree ⟨k⟩ = {C15:.1f}. The network
 is the configuration model, and like any random network above ⟨k⟩ = 1 it has a giant component,
 drawn in blue, here with {P15["giant"]} nodes. The other {P15["small_nodes"]} nodes are in
-{P15["small"]} small components, coloured by size: grey for single nodes, yellow for pairs, orange for
+{P15["small"]} small components, colored by size: gray for single nodes, yellow for pairs, orange for
 three, red for four or five, purple for more.
 
 {f'Every one of the {P15["small"]} small components is a tree' if P15["loops"] == 0 else
@@ -160,7 +160,7 @@ three, red for four or five, purple for more.
 nodes and no loops. That is what makes them easy to count. This story works out, from the degree distribution
 alone, how many nodes should be in small components of each size."""), onEnter=at(POIS, 15, ITER)),
     Step("follow", Markdown(f"""### Following an edge
-Start at the node labelled on the left and follow one of its edges. The node at the far end has some
+Start at the node labeled on the left and follow one of its edges. The node at the far end has some
 other edges besides the one you arrived on, its excess degree, and each of them leads off into its own
 part of the tree, independent of the rest. In the configuration model the excess degree k is drawn
 from q_k, whose generating function is g₁(z).
@@ -228,7 +228,7 @@ a node's component is {P10["mean_here"]:.1f}, up from {P8["mean_here"]:.1f} at �
 
 The chart's dots are random networks of {NSIM:,} nodes, three at each mean degree. They peak at
 ⟨k⟩ = {PEAK_C:.1f}, at {PEAK:.1f}{" (off the top of the chart)" if PEAK > 20 else ""}, and do not go to infinity: a finite network cannot hold an infinite
-component. Above the transition ⟨s⟩ falls back towards 1, because the giant component swallows the
+component. Above the transition ⟨s⟩ falls back toward 1, because the giant component swallows the
 larger small ones."""), Chart(mean_chart), onEnter=mean_step(10)),
     Step("exponential", Markdown(f"""### Other degrees
 The same equations work for any degree distribution. Here are exponential degrees, p_k ∝ a^k, with the

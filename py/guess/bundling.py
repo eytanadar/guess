@@ -6,7 +6,7 @@ edge, a list of points from the first end to the second (ends included).
 MINGLE (Gansner, Hu, North, Scheidegger: Multilevel Agglomerative Edge
 Bundling for Visualizing Large Graphs, PacificVis 2011). Ported from the
 JavaScript implementation by Nicolas Garcia Belmonte,
-https://github.com/philogb/mingle (MIT licence):
+https://github.com/philogb/mingle (MIT license):
 
     Copyright (c) 2013 Twitter - Author: Nicolas Garcia Belmonte
     Permission is hereby granted, free of charge, to any person obtaining a
@@ -166,7 +166,7 @@ def mingle(edges, neighbors=10, angle_strength=1.2, max_levels=30):
                     gain_total += gain
             if gain_total <= 1e-9:
                 break
-            # coalesce each group into one node; it inherits its members' neighbours
+            # coalesce each group into one node; it inherits its members' neighbors
             new_nodes, seen = [], set()
             for n in nodes:
                 grp = group[id(n)]
@@ -184,7 +184,7 @@ def mingle(edges, neighbors=10, angle_strength=1.2, max_levels=30):
                 adj[id(b)] = {y for x in g for y in adj.pop(id(x), ()) if y not in ids}
                 by_id[id(b)] = b
                 new_nodes.append(b)
-            # neighbours now point at the bundles that replaced them
+            # neighbors now point at the bundles that replaced them
             for n in new_nodes:
                 fixed = set()
                 for y in adj.get(id(n), ()):

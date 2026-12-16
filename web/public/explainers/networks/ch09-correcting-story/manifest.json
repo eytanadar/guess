@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Correcting errors in network data, as a story",
-  "description": "Scroll through two repairs: guessing back hidden co-appearances in Les Misérables from shared neighbours, then splitting merged authors and joining one author recorded under two names.",
+  "description": "Scroll through two repairs: guessing back hidden co-appearances in Les Misérables from shared neighbors, then splitting merged authors and joining one author recorded under two names.",
   "console": "toggle",
   "script": ["../ch09-correcting/main.gy", "story.gy"]
 }

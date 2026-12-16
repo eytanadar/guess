@@ -60,7 +60,7 @@ def test_claims_match_the_numbers(a):
     assert a["home"][near[0]] != a["home"][near[-1]]
     assert [tier(v) for v in near] == ["end user", "local ISP", "regional ISP", "local ISP", "end user"]
     assert a["TOP"] == 2
-    # subnets: the organisations with two blocks appear as two nodes; domains: once each
+    # subnets: the organizations with two blocks appear as two nodes; domains: once each
     orgs = {}
     for v in users:
         orgs.setdefault(G.nodes[v]["domain"], set()).add(G.nodes[v]["subnet"])

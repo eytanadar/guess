@@ -338,13 +338,13 @@ evidence of a pecking order."""), Chart(rank_chart), onEnter=ladder(True, "coin 
     Step("space", Markdown(f"""### A hidden space
 Finally, nodes can be points in a hidden space, linked when they are close. These {LS_N} points were
 scattered in a square, and each nearby pair was linked with a probability that falls with distance,
-giving {LS_M} edges. The colours encode the hidden positions, left to right in red and top to bottom in
+giving {LS_M} edges. The colors encode the hidden positions, left to right in red and top to bottom in
 blue.
 
 The nodes start scattered at random, where the drawing's distances have a correlation of
 {R_SCATTER:.2f} with the hidden ones. Kamada–Kawai then lays them out from the edges alone, placing nodes
 so that drawing distances follow the number of steps between them. Since links are short in the hidden
-space, steps track hidden distance, and the colours come out in smooth gradients: correlation
+space, steps track hidden distance, and the colors come out in smooth gradients: correlation
 {R_KK:.2f}. That is a crude way of inferring a latent space; statistical methods fit the hidden
 positions directly."""), onEnter=latent),
     Step("yours", Markdown("""### Your turn

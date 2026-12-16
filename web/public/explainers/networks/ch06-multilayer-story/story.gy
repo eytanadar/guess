@@ -198,7 +198,7 @@ at the top.
 
 The layers are joined where you can change from one to another, by {len(TRANSFERS)} **interlayer edges**
 (dashed): the walk from the Central bus stop to Central station, for instance. A network built of layers
-like this is a **multilayer network**. Every edge, the changes included, is labelled with the minutes it
+like this is a **multilayer network**. Every edge, the changes included, is labeled with the minutes it
 takes."""), onEnter=ml_at("transport", "three layers")),
     Step("trip", Markdown(f"""### A trip across the layers
 The quickest trip from Old Town to Faraway takes **{ml_min1} minutes**, by way of {ml_list(ml_p1[1:-1])}.
@@ -230,7 +230,7 @@ the copies of one person are joined by interlayer edges.
 layers; {ml_alone}."""), onEnter=ml_at("layers", "stacked")),
     Step("contacts", Markdown(f"""### Contacts with dates
 Last, a network that changes over time. The same ten people meet over {DAYS} days, {len(CONTACTS)}
-contacts in all, and each edge is labelled with its day. Throw the dates away and the contacts join
+contacts in all, and each edge is labeled with its day. Throw the dates away and the contacts join
 everyone into one piece: from Ana you can reach {ml_reach}.
 
 In a **temporal network** every edge has a time. One can think of it as a layer per day, with interlayer

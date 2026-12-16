@@ -70,7 +70,7 @@ def test_retail_model_finds_centres_and_gravity_is_symmetric():
           "    v = addNode('p%d' % i)\n    v.lat = _r.random()\n    v.lon = _r.random()")      # places over about 110 km
     m = ev(s, 'interactionModel("retail", alpha=1.15, beta=0.05)')
     terminals = [v for v in s.graph.nodes if v.terminal]
-    assert 1 <= len(terminals) < 15                                 # a few centres emerge
+    assert 1 <= len(terminals) < 15                                 # a few centers emerge
     W = sorted(v.W for v in s.graph.nodes)
     assert W[-1] > 3 * W[len(W) // 2]                               # and take most of the flow
     assert len(s.graph.edges) == 30 and all(e.directed for e in s.graph.edges)

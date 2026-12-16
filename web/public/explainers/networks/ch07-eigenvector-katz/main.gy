@@ -1,6 +1,6 @@
 # Eigenvector and Katz centrality  (Newman, Networks, Sections 7.1.1-7.1.3)
-# Degree counts a node's neighbours. Eigenvector centrality counts important
-# neighbours: each node's score is the sum of its neighbours' scores, x = A x / kappa1,
+# Degree counts a node's neighbors. Eigenvector centrality counts important
+# neighbors: each node's score is the sum of its neighbors' scores, x = A x / kappa1,
 # found by starting anywhere and repeating x <- A x (the power iteration).
 # In a directed network a node no one points to gets zero, and so does every
 # node that only it points to. Katz centrality gives every node a free amount
@@ -83,7 +83,7 @@ def reset_power(how="all ones"):
         power.timer = None
     x = np.ones(len(KNAMES)) if how == "all ones" else np.zeros(len(KNAMES))
     if how.startswith("one node"):
-        x[KNAMES.index("k12")] = 1.0                 # a node with one neighbour: the score has to travel
+        x[KNAMES.index("k12")] = 1.0                 # a node with one neighbor: the score has to travel
     power.x, power.t, power.changes, power.kappa, power.start = x, 0, [], [], how
     plain()
     show_sizes(KNAMES, x)
@@ -137,7 +137,7 @@ def power_text():
     k_est = power.kappa[-1][1] if power.kappa else float("nan")
     err = float(np.abs(x - VEC).max())
     return (f"Step **{t}** (start: {power.start}). Each step replaces every score by the **sum of its "
-            f"neighbours' scores** (then rescales so the top is 1). The ratio of sizes before and after is "
+            f"neighbors' scores** (then rescales so the top is 1). The ratio of sizes before and after is "
             f"**{k_est:.3f}**, heading for κ₁ = **{KAPPA:.3f}**, the largest eigenvalue of A. Distance from the "
             f"eigenvector: **{err:.4f}**.\n\nTop five now: **{', '.join(top_e)}**; by degree: {', '.join(top_d)}. "
             "The orange node is the one that gained most this step; its edges carry the gain.")
@@ -311,7 +311,7 @@ ui.layout(
     right=Column(
         Markdown("""### Important friends count more
 Zachary's karate club. A node's **eigenvector centrality** is proportional
-to the sum of its neighbours' centralities; **Katz** adds a little for free."""),
+to the sum of its neighbors' centralities; **Katz** adds a little for free."""),
         Tabs(
             Tab("Power iteration",
                 Row(iter_btn, Button("Step", onClick=power_step),

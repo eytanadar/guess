@@ -69,4 +69,4 @@ def test_matrices_take_shared_fields_so_colorize_reaches_them():
     mats = list(s.ns["m"])
     assert len(mats) > 1
     assert sorted(cls.get(t) for t in mats) == sorted({cls.get(t) for t in mats})   # one community each
-    assert len({repr(col.get(t)) for t in mats}) == len(mats)                       # and its own colour
+    assert len({repr(col.get(t)) for t in mats}) == len(mats)                       # and its own color

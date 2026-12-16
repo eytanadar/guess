@@ -130,7 +130,7 @@ body { display: flex; flex-direction: column; }
 .tool-flyout button[aria-pressed=true] .fly-mark { background: currentColor; }
 .tool-flyout .fly-icon { display: grid; place-items: center; width: 20px; }
 .tool-flyout kbd { margin-left: auto; padding-left: 16px; opacity: 0.7; font: inherit; }
-/* toolbar icons (src/icons.ts): one stroke, round ends, current colour */
+/* toolbar icons (src/icons.ts): one stroke, round ends, current color */
 .ticon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ticon .dot { fill: currentColor; stroke: none; }
 .ticon .faint { opacity: 0.45; }
@@ -270,7 +270,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .cm-doc-sig { font-weight: 600; }
 .cm-doc-body { margin-top: 3px; color: var(--doc); font-family: system-ui, sans-serif; font-size: 12px; }
 
-/* syntax colours (shared by the editor and executed cells) */
+/* syntax colors (shared by the editor and executed cells) */
 .tok-keyword { color: var(--tok-keyword); }
 .tok-string, .tok-string2 { color: var(--tok-string); }
 .tok-number, .tok-bool, .tok-atom { color: var(--tok-number); }
@@ -301,7 +301,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .grp.foldable.collapsed > .list-body, .grp.foldable:not(.collapsed) > .list-short { display: none; }
 .list-short { color: inherit; }
 .grp-label { color: var(--muted); font-style: italic; }
-/* colours in the output: a swatch (over a checkerboard, for transparency) */
+/* colors in the output: a swatch (over a checkerboard, for transparency) */
 .swatch { display: inline-block; position: relative; width: 0.9em; height: 0.9em; vertical-align: -0.12em; margin: 0 1px;
   border: 1px solid var(--border); border-radius: 2px; cursor: help;
   background: linear-gradient(var(--swatch), var(--swatch)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 6px 6px; }
@@ -332,7 +332,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 /* a name or query in executed code under the pointer */
 .cell-code .code-fold { color: var(--muted); cursor: pointer; font-style: italic; }
 .cell-code .code-swatch { width: 0.8em; height: 0.8em; margin: 0 2px 0 4px; vertical-align: -0.05em; user-select: none; }
-/* a colour scale: a strip of its colours (in code and in the completion list) */
+/* a color scale: a strip of its colors (in code and in the completion list) */
 .swatch.palette-swatch, .cell-code .palette-swatch { width: 2.6em; background: var(--swatch); }
 .cm-tooltip-autocomplete li:has(> .code-swatch) { display: flex; align-items: center; }
 .cm-tooltip-autocomplete li > .code-swatch { width: 0.8em; height: 0.8em; margin: 0 0 0 auto; padding: 0; flex: none; }
@@ -853,7 +853,7 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .ramp-ticks span { position: absolute; top: 0; width: 1px; height: 5px; background: var(--muted); }
 .menu-sep { border-top: 1px solid var(--border); margin: 4px 0; }
 
-/* excentric labelling lens (src/lens.ts) */
+/* excentric labeling lens (src/lens.ts) */
 .lens-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 .lens-svg { position: absolute; inset: 0; }
 .lens-circle { fill: color-mix(in srgb, var(--bg) 18%, transparent); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
@@ -1133,7 +1133,7 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 .split-pane[hidden], .split-head[hidden], .split-canvas[hidden] { display: none; }
 
 /* the cluster viewer (clusterView): a scrolling grid of small drawings */
-.tiles-body { display: block; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; flex: 1 1 auto; }   /* block: a centring flex body would push the top of a tall grid out of reach */
+.tiles-body { display: block; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; flex: 1 1 auto; }   /* block: a centering flex body would push the top of a tall grid out of reach */
 .dock .panel.tiles-panel { flex: 1 1 0; min-height: 220px; }   /* the viewer runs down the dock */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; padding: 4px; }
 .tile { margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 3px; cursor: pointer; background: var(--bg, transparent); }

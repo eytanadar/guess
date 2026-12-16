@@ -327,7 +327,7 @@ const SHOTS = {
   },
   parallel: async () => {
     await run("dept >> color\nplotParallel(degree, pagerank, betweenness)", 2500);
-    // a box on the degree axis (its upper part): those lines keep their colour and the nodes are selected
+    // a box on the degree axis (its upper part): those lines keep their color and the nodes are selected
     const axis = (await page.locator(".vega-body").last().locator("svg g.concat_0_group path.background").first().boundingBox());
     const x = axis.x + axis.width / 2;
     await page.mouse.move(x, axis.y + axis.height * 0.05);
@@ -520,7 +520,7 @@ const SHOTS = {
     saveData(await grid(parts, 3), "multiedges", 1400);
   },
   colorscales: async () => {
-    // nodes in a grid, ordered by pagerank: how much of the range each scale colours
+    // nodes in a grid, ordered by pagerank: how much of the range each scale colors
     await run([GIANT, "g.edges.visible = false",
       "ns = sorted(g.nodes, key=lambda n: n.pagerank)",
       "for i, n in enumerate(ns):",
@@ -678,7 +678,7 @@ const SHOTS = {
 async function theme(t) {
   await click("#open-settings");
   const dlg = page.locator(".settings-dialog");
-  await dlg.locator(".settings-row", { hasText: "Colour theme" }).locator("select").selectOption(t);
+  await dlg.locator(".settings-row", { hasText: "Color theme" }).locator("select").selectOption(t);
   await dlg.getByRole("button", { name: "Save" }).click();
   await sleep(500);
 }

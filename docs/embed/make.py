@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 OUT = ROOT / "docs" / "manual" / "build" / "embed"
 sys.path.insert(0, str(ROOT / "py"))
 
-# The Gython that prepares the graph: communities as colours, a legend named
+# The Gython that prepares the graph: communities as colors, a legend named
 # after each community's best-connected character, and three saved states.
 SCRIPT = """
 makeFromGDF(%(data)r)

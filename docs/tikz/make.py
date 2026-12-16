@@ -67,7 +67,7 @@ DOC = r"""\documentclass[11pt]{article}
 \maketitle
 
 \texttt{exportTikZ("fig.tex")} writes the graph as a TikZ picture: one \verb|\node| per
-node and one \verb|\draw| per edge, with positions, sizes, shapes, colours, labels, arrows,
+node and one \verb|\draw| per edge, with positions, sizes, shapes, colors, labels, arrows,
 dashes and curved edges taken from the GUESS fields. The figure is plain text, so it can be
 edited by hand, kept under version control, and its labels are set in the document's own
 font. Every figure below was made by the GUESS code printed with it.
@@ -85,7 +85,7 @@ and \verb|\input{fig.tex}| where it should appear, usually inside a \texttt{figu
   \begin{lstlisting}[language=Python]
 %(lesmis)s
 \end{lstlisting}
-  \caption{Who meets whom in \emph{Les Mis\'erables}: communities as colours,
+  \caption{Who meets whom in \emph{Les Mis\'erables}: communities as colors,
   size by the number of characters each one meets.}
 \end{figure}
 
@@ -107,7 +107,7 @@ and \verb|\input{fig.tex}| where it should appear, usually inside a \texttt{figu
 %(pipeline)s
 \end{lstlisting}
   \caption{A small directed graph built in code: labels inside the nodes, arrowheads,
-  and a curved, dashed, labelled edge (\texttt{arc} and \texttt{linestyle}).}
+  and a curved, dashed, labeled edge (\texttt{arc} and \texttt{linestyle}).}
 \end{figure}
 
 The width is set with \texttt{exportTikZ("fig.tex", width=12)} (in centimetres). Screen-only
@@ -162,7 +162,7 @@ and, because the PDF already has its printed size, it is placed without scaling:
   \centering
   \includegraphics{lesmis-legend.pdf}
   \caption{The \emph{Les Mis\'erables} network with its legend: \texttt{legendFor} names each
-  community's colour, and \texttt{figure(\ldots, legends="right")} puts it beside the graph, at
+  community's color, and \texttt{figure(\ldots, legends="right")} puts it beside the graph, at
   4.5 inches wide with 8-point legend text.}
 \end{figure}
 

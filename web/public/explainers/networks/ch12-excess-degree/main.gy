@@ -5,7 +5,7 @@
 # average <k^2>/<k> rather than <k>). Your friends have more friends than you.
 # The number of edges a node has other than the one you came along, its excess
 # degree, has distribution q_k = (k+1) p_{k+1} / <k>. In the configuration model
-# (random wiring with these degrees) this gives the number of second neighbours,
+# (random wiring with these degrees) this gives the number of second neighbors,
 # <k^2> - <k>, and the clustering, (<k^2> - <k>)^2 / (n <k>^3), which vanishes as
 # n grows: such networks are locally tree-like.
 
@@ -181,7 +181,7 @@ def walk_text():
     if walk["total"]:
         got = sum(net["k"][v] * c for v, c in walk["counts"].items()) / walk["total"]
         out += (f"\n\nAfter **{walk['total']}** edges followed, the nodes reached have **{got:.2f}** edges on "
-                "average. Colour shows how often each node has been reached: hubs fill in first.")
+                "average. Color shows how often each node has been reached: hubs fill in first.")
     out += (f"\n\nNot counting the edge you arrived along, the node's other edges are its **excess degree**, "
             f"with distribution q_k = (k+1) p_(k+1) / ⟨k⟩ and mean (⟨k²⟩ − ⟨k⟩)/⟨k⟩ = "
             f"**{(k2 - mean) / mean if mean else 0:.2f}**.")
@@ -324,7 +324,7 @@ def paradox_chart():
                        xlabel="degree k", ylabel="friends' mean degree")
 
 
-# ---- second neighbours and clustering ---------------------------------------------------------------
+# ---- second neighbors and clustering ---------------------------------------------------------------
 sim = {"rows": [], "sizes": [100, 200, 400, 800, 1600, 3200], "i": 0, "rnd": random.Random(9)}
 
 
@@ -383,7 +383,7 @@ stats_cache = {}
 
 
 def second_text():
-    if mode != "Second neighbours":
+    if mode != "Second neighbors":
         return ""
     G = net["G"]
     n, mean, k2 = net["n"], net["mean"], net["k2"]
@@ -395,8 +395,8 @@ def second_text():
     what = "a random rewiring of the" if net["random"] else "the real"
     pred = k2 - mean
     close = c2 >= 0.85 * pred
-    out = (f"This is {what} network. Second neighbours: **{c2:.1f}** on average; the configuration model predicts "
-           f"⟨k²⟩ − ⟨k⟩ = **{pred:.1f}** (each first neighbour leads on to its excess degree). ")
+    out = (f"This is {what} network. Second neighbors: **{c2:.1f}** on average; the configuration model predicts "
+           f"⟨k²⟩ − ⟨k⟩ = **{pred:.1f}** (each first neighbor leads on to its excess degree). ")
     if close:
         out += "Close: a sparse network without big hubs behaves like the model.\n\n"
     else:
@@ -411,11 +411,11 @@ def second_text():
     if v is not None and v in G:
         first = set(G[v])
         tri = sum(1 for a in first for b in first if a < b and G.has_edge(a, b))
-        out += (f"\n\n**{short(v)}**: {len(first)} first neighbours (orange), {len(second_neighbours(G, v))} second "
-                f"(green); **{tri}** links among its neighbours (red), each one a triangle. A locally tree-like "
+        out += (f"\n\n**{short(v)}**: {len(first)} first neighbors (orange), {len(second_neighbours(G, v))} second "
+                f"(green); **{tri}** links among its neighbors (red), each one a triangle. A locally tree-like "
                 "network has almost none.")
     else:
-        out += "\n\n*Click a node* to see its first and second neighbours."
+        out += "\n\n*Click a node* to see its first and second neighbors."
     if sim["rows"]:
         out += (f"\n\n**Simulate**: random networks with these degrees, bigger and bigger. C falls like 1/n, as the "
                 f"formula says: at n = {sim['rows'][-1][0]}, C = {sim['rows'][-1][1]:.4f} "
@@ -467,7 +467,7 @@ def run_sim():
 
 
 def sim_chart():
-    if mode != "Second neighbours" or not sim["rows"]:
+    if mode != "Second neighbors" or not sim["rows"]:
         return None
     return plotLine({"measured C": [(n, c) for n, c, _ in sim["rows"] if c > 0],
                      "formula (⟨k²⟩−⟨k⟩)² / n⟨k⟩³": [(n, f) for n, _, f in sim["rows"]]},
@@ -479,7 +479,7 @@ def sim_chart():
 def click(v):
     if mode == "Friendship paradox":
         show_friends(v)
-    elif mode == "Second neighbours":
+    elif mode == "Second neighbors":
         show_second(v)
 
 
@@ -488,7 +488,7 @@ def switch(title):
     mode = title
     stop_all()
     walk_btn.text = "Follow random edges"
-    if net["random"] and title != "Second neighbours":
+    if net["random"] and title != "Second neighbors":
         load(net["choice"])
     picked = None
     if title == "Friendship paradox":
@@ -516,7 +516,7 @@ Choosing a node and choosing an edge's end are different: edges lead to hubs."""
             Tab("Friendship paradox",
                 Button("Compare the networks", onClick=lambda: run_compare()),
                 Markdown(paradox_text), Chart(paradox_chart)),
-            Tab("Second neighbours",
+            Tab("Second neighbors",
                 Row(Button("Wire at random", onClick=lambda: wire_random()),
                     Button("Real network", onClick=lambda: back_real()),
                     Button("Simulate: bigger networks", onClick=lambda: run_sim())),

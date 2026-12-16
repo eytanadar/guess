@@ -98,7 +98,7 @@ export class DataTable {
     };
     this.actions.className = "dtable-actions";
     this.actions.textContent = "Actions ▾";
-    this.actions.title = "Colour, label, hide, select … the selected rows (or every row shown)";
+    this.actions.title = "Color, label, hide, select … the selected rows (or every row shown)";
     this.actions.onclick = (ev) => this.openActions(ev);
     const sel = document.createElement("label");
     const selBox = document.createElement("input");

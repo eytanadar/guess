@@ -192,7 +192,7 @@ def blur_text():
         bad = [d for d, v in by.items() if sum(v) / len(v) < 0.6]
         if good and bad:
             out += (f" The method finds the groups exactly when {word(int((min(good) + 8) / 2))} or more of a node's "
-                    f"eight neighbours are in its own group, and its answers are well off by the time only "
+                    f"eight neighbors are in its own group, and its answers are well off by the time only "
                     f"{word(int((max(bad) + 8) / 2))} are.")
     return out
 
@@ -269,9 +269,9 @@ The first split, after {P['split']} removals, cuts off a group of {P['first'][0]
 {and_list(P['groups'])}, and {"no node is" if P['wrong'] == 0 else "only one node is" if P['wrong'] == 1 else f"{P['wrong']} nodes are"}
 in the wrong group (NMI {P['nmi']:.2f})."""), onEnter=at(P["best"], PLANTED)),
     Step("blur", Markdown(f"""### When the groups blur
-In that network a node has, on average, {2 * P['inside'] / P['n']:.1f} neighbours in its own group and
+In that network a node has, on average, {2 * P['inside'] / P['n']:.1f} neighbors in its own group and
 {2 * (P['m'] - P['inside']) / P['n']:.1f} outside it. What if the groups are less clear? The simulation
-builds networks of three groups of 12 with eight neighbours per node on average, starting with seven of
+builds networks of three groups of 12 with eight neighbors per node on average, starting with seven of
 the eight in the node's own group and going down to three, so that most are outside. It runs the method
 on each network, two at each setting, and scores the division with the highest modularity against the
 planted groups."""), Markdown(blur_text), Chart(sim_chart),

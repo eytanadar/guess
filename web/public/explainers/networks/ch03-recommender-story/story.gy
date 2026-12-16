@@ -1,5 +1,5 @@
 # Recommendations, told as a scrolling story. Runs after ../ch03-recommender/main.gy (the manifest lists
-# both), reusing its people, films and ratings, similarity(), neighbours(), predict(), recommend() and the
+# both), reusing its people, films and ratings, similarity(), neighbors(), predict(), recommend() and the
 # hide-a-rating test, and replaces its panel with a Story. Each step paints the people and films it talks
 # about; the two steps that build a list light it one name at a time. The ratings are fixed by the
 # explainer's seed, so every number is worked out once, when the story loads.

@@ -143,7 +143,7 @@ def build_hierarchy():
 
 
 def cluster():
-    """Agglomerative clustering on the cosine similarity of the nodes' neighbourhoods (A + I)."""
+    """Agglomerative clustering on the cosine similarity of the nodes' neighborhoods (A + I)."""
     names = HI["names"]
     idx = {v: i for i, v in enumerate(names)}
     n = len(names)
@@ -173,13 +173,13 @@ def cluster():
     HI["merges"], HI["heights"] = merges, heights
 
 
-# showDendrogram's colours, in its order (largest group first), so the drawing and the tree agree
+# showDendrogram's colors, in its order (largest group first), so the drawing and the tree agree
 TREE = ["78,121,167", "225,87,89", "89,161,79", "242,142,43", "118,183,178", "176,122,161", "237,201,72",
         "255,157,167", "156,117,95", "134,188,182"]
 
 
 def cut_groups(k):
-    """The groups at a cut into k, ordered exactly as showDendrogram orders (and colours) them."""
+    """The groups at a cut into k, ordered exactly as showDendrogram orders (and colors) them."""
     n = len(HI["names"])
     alive = set(range(n))
     for i, (a, b) in enumerate(HI["merges"]):
@@ -287,7 +287,7 @@ def hier_text():
     playing = HI["step"] is not None and HI["step"] < len(HI["merges"])
     return ("Forty people in four teams of ten; teams 1–2 and 3–4 are also two departments, with some links "
             "between teams of the same department. Each step **merges the two most similar groups** (similarity "
-            "of neighbourhoods); the tree records the order, and cutting it at a height gives groups at that scale.\n\n"
+            "of neighborhoods); the tree records the order, and cutting it at a height gives groups at that scale.\n\n"
             + (f"Merging: step {HI['step']} of {len(HI['merges'])}, **{len(grps)}** groups left (the latest merge is "
                "ringed).\n\n" if playing else f"Cut into **{len(grps)}** groups. ")
             + f"Agreement with the four teams: NMI **{m4:.2f}**; with the two departments: **{m2:.2f}**. "
@@ -586,8 +586,8 @@ def latent_text():
             now.append(math.dist(pos[a], pos[b]))
     c = float(np.corrcoef(hid, now)[0, 1]) if len(hid) > 2 else 0.0
     return ("Seventy points scattered in a hidden square; each nearby pair is linked with a probability that "
-            "falls with distance. Colour encodes the **hidden position** (left–right: red, top–bottom: blue), so "
-            "a drawing that recovers the space shows smooth colour gradients.\n\n"
+            "falls with distance. Color encodes the **hidden position** (left–right: red, top–bottom: blue), so "
+            "a drawing that recovers the space shows smooth color gradients.\n\n"
             f"Distances in the drawing against hidden distances: correlation **{c:.2f}** "
             "(1 = the same shape up to rotation and scale). Scatter the nodes, then lay them out from the edges "
             "alone: Kamada–Kawai places nodes so that drawing distances follow the number of steps between them, "

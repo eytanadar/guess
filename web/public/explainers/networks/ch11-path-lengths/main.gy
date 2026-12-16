@@ -1,5 +1,5 @@
 # Path lengths, and what random graphs get wrong  (Newman, Networks, Sections 11.7-11.8)
-# In a random graph with mean degree c, a node has about c neighbours, about
+# In a random graph with mean degree c, a node has about c neighbors, about
 # c^2 nodes two steps away, c^3 three steps away, and so on, until the rings
 # have used up the network: c^s ~ n when s ~ ln n / ln c. So distances grow
 # only like the logarithm of the network's size: the small-world effect.
@@ -325,7 +325,7 @@ def pick_view(v):
 
 
 def look_by_degree():
-    """Size and colour by degree, on the real network's scale, so a twin without hubs looks it."""
+    """Size and color by degree, on the real network's scale, so a twin without hubs looks it."""
     top = sorted(g.nodes, key=lambda v: -v.degree)[:5]
     kmax = max(1, max(d for _, d in cmp_state["real"].degree()))
     for v in g.nodes:

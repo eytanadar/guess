@@ -193,7 +193,7 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-/** film strip changes: what came since the frame before, and ghosts of what went (as morph's colours) */
+/** film strip changes: what came since the frame before, and ghosts of what went (as morph's colors) */
 const NEW = "#30a46c", GONE = "#e5484d";
 
 export class Dock {
@@ -1142,12 +1142,12 @@ export class Dock {
         });
       }
     } else if (c.kind === "chord") {
-      // groups as arcs round a ring, ribbons between them through the centre (as d3-chord)
+      // groups as arcs round a ring, ribbons between them through the center (as d3-chord)
       const k = items.length, cx = W / 2, cy = H / 2, r = H / 2 - 26, ri = r - 9;
       const total = items.reduce((s, it) => s + Math.max(0, it.value), 0) || 1;
       const pad = k > 1 ? Math.min(0.04, Math.PI / k) : 0;
       const scale = (2 * Math.PI - pad * k) / total;
-      const width = new Map<string, number>();               // "i,j" -> flow out of i towards j
+      const width = new Map<string, number>();               // "i,j" -> flow out of i toward j
       for (const ch of c.chords ?? []) {
         width.set(`${ch.a},${ch.b}`, ch.ab);
         if (ch.a !== ch.b) width.set(`${ch.b},${ch.a}`, ch.ba);
@@ -1449,7 +1449,7 @@ export class Dock {
     svg.setAttribute("class", "chart dendrogram");
     const marks: { el: SVGElement; keys: Set<string> }[] = [];
     const items = (lo: number, hi: number): Item[] => leaves.slice(lo, hi + 1).map((l) => ["n", l.id] as Item);
-    // the colour of a branch: its cut group's, if it lies inside one below the cut
+    // the color of a branch: its cut group's, if it lies inside one below the cut
     const colour = (lo: number, hi: number, y: number) => {
       const gp = groups.find(([a, b, , h]) => lo >= a && hi <= b && y <= h + 1e-9);
       return gp ? hex(gp[2]) : "var(--muted, #8a8a8a)";
@@ -1467,7 +1467,7 @@ export class Dock {
       el.addEventListener("click", (ev) => this.host.click(its, ev));
     };
     for (const k of clusters) {
-      const col = colour(k.lo, k.hi, k.y);
+      const col = color(k.lo, k.hi, k.y);
       const p = document.createElementNS(SVG, "path");
       p.setAttribute("d", `M${X(k.a[0])},${Y(k.a[1])} V${Y(k.y)} H${X(k.b[0])} V${Y(k.b[1])}`);
       p.setAttribute("fill", "none");
@@ -1504,7 +1504,7 @@ export class Dock {
       const dot = document.createElementNS(SVG, "circle");
       dot.setAttribute("cx", String(X(i))); dot.setAttribute("cy", String(Y(0)));
       dot.setAttribute("r", n > 120 ? "1.2" : "2.2");
-      dot.setAttribute("fill", colour(i, i, 0));
+      dot.setAttribute("fill", color(i, i, 0));
       link(dot, i, i);
       svg.append(dot);
       if (named) {

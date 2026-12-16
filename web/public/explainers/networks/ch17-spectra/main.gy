@@ -1,5 +1,5 @@
 # Spectra of networks  (Newman, Networks, Section 17.4)
-# A network's matrices have eigenvalues that summarise its structure, and
+# A network's matrices have eigenvalues that summarize its structure, and
 # Chapter 17 shows they decide how processes on the network behave. For the
 # adjacency matrix A of a random graph with mean degree c, the bulk of the
 # eigenvalues fills a semicircle of radius about 2 sqrt(c) (Wigner's law),
@@ -7,7 +7,7 @@
 # kappa_1 is set by the hubs instead: it is never less than sqrt(k_max), and
 # for networks with many hubs it is close to <k^2>/<k>. The Laplacian L = D - A has one zero eigenvalue per component;
 # its smallest non-zero one (the spectral gap) says how well connected the
-# network is. The normalised Laplacian's eigenvalues lie between 0 and 2,
+# network is. The normalized Laplacian's eigenvalues lie between 0 and 2,
 # with the bulk of a random graph around 1.
 #
 # Eigenvalues are computed with numpy (eigh: the matrices are symmetric).
@@ -18,7 +18,7 @@ import numpy as np
 
 NETS = {"Random (Poisson, mean degree 6)": "random", "Hubs (power-law degrees)": "powerlaw",
         "Small world (ring with shortcuts)": "smallworld", "Karate club": "karate"}
-MATS = {"Adjacency A": "A", "Laplacian L = D − A": "L", "Normalised Laplacian": "N"}
+MATS = {"Adjacency A": "A", "Laplacian L = D − A": "L", "Normalized Laplacian": "N"}
 N = 200
 POS_COL, NEG_COL, MID_COL = (225, 70, 55), (60, 120, 220), (238, 238, 238)
 HIST_COL, THEORY_COL, MARK_COL = "78,121,167", "225,87,89", "242,142,43"
@@ -92,13 +92,13 @@ def order():
     return list(range(n - 1, -1, -1)) if st["mat"] == "A" else list(range(n))
 
 
-# ---- colouring by an eigenvector ----------------------------------------------------------------
+# ---- coloring by an eigenvector ----------------------------------------------------------------
 def mix(a, b, t):
     return ",".join(str(int(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
 
 def paint_vector(pos):
-    """Nodes coloured by the eigenvector at position pos in order(): red positive, blue negative."""
+    """Nodes colored by the eigenvector at position pos in order(): red positive, blue negative."""
     j = order()[pos]
     v = st["vecs"][:, j]
     if v.sum() < 0:
@@ -176,7 +176,7 @@ def mean_degree():
 
 
 def theory_for(mat, c):
-    """The random-graph bulk: A's semicircle of radius 2 sqrt(c) at 0; the normalised
+    """The random-graph bulk: A's semicircle of radius 2 sqrt(c) at 0; the normalized
     Laplacian's of radius 2/sqrt(c) around 1. None for L (no simple law)."""
     if mat == "A":
         return semicircle(0.0, 2 * math.sqrt(c))
@@ -203,7 +203,7 @@ def hist_chart():
         data["eigenvector shown"] = [(lam, 0.0)]
         cols["eigenvector shown"] = MARK_COL
         hl.append("eigenvector shown")
-    title = {"A": "Eigenvalues of A", "L": "Eigenvalues of L", "N": "Eigenvalues of the normalised Laplacian"}[st["mat"]]
+    title = {"A": "Eigenvalues of A", "L": "Eigenvalues of L", "N": "Eigenvalues of the normalized Laplacian"}[st["mat"]]
     lo, hi = math.floor(float(vals[0])), math.ceil(float(vals[-1]))
     if th is not None and st["net"] == "random":
         lo, hi = min(lo, math.floor(th[0][0])), max(hi, math.ceil(th[-1][0]))
@@ -251,7 +251,7 @@ def hist_text():
         which = ["largest", "2nd largest", "3rd largest"] if st["mat"] == "A" else ["smallest", "2nd smallest", "3rd smallest"]
         nth = which[st["shown"]] if st["shown"] < 3 else f"number {st['shown'] + 1}"
         out.append(f"\n\nOn the nodes: the eigenvector of the **{nth}** eigenvalue ({float(st['vals'][j]):.3f}), "
-                   "red positive, blue negative, size its magnitude (the four biggest are labelled).")
+                   "red positive, blue negative, size its magnitude (the four biggest are labeled).")
     return " ".join(out)
 
 
@@ -424,8 +424,8 @@ constantLabelSize(size=14)
 ui.title("Spectra of networks", "Networks, Section 17.4")
 ui.layout(
     right=Column(
-        Markdown("""### Eigenvalues summarise a network
-Nodes are coloured by an eigenvector: red positive, blue negative, size its
+        Markdown("""### Eigenvalues summarize a network
+Nodes are colored by an eigenvector: red positive, blue negative, size its
 magnitude."""),
         Dropdown(list(NETS), label="Network", onChange=pick_net),
         Dropdown(list(MATS), label="Matrix", onChange=pick_mat),

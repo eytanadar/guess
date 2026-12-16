@@ -186,7 +186,7 @@ The measured values fall a little short of theory at every a, by most when a = {
 the tail is thinnest and 8,000 papers reach least far into it."""), Chart(sweep_chart),
          onEnter=at(m="Vary a", then=lambda: sweep.update(rows=list(SWEEP), todo=[]))),
     Step("real", Markdown(f"""### Real citations
-Here are {RN:,} papers on graph drawing and network visualisation, with {RM:,} citations among them, or
+Here are {RN:,} papers on graph drawing and network visualization, with {RM:,} citations among them, or
 {RC:.1f} per paper, and {RZERO} papers never cited from within the set. The {RTOP} papers with
 {RFIT["kmin"]} or more citations fit a power law with α = {RFIT["alpha"]:.1f} ± {RFIT["sigma"]:.1f}, close
 to the value of about 3 that Price measured for whole citation databases.
@@ -194,7 +194,7 @@ to the value of about 3 that Price measured for whole citation databases.
 A Price network of the same size, with a = 1, gives α = {RPRICE[0]:.2f}, a heavier tail than the real
 one. To match α = {RFIT["alpha"]:.1f}, a would have to be about {A_FOR_3:.0f}, as if every paper started
 with that many citations. Treat the comparison with care, though: citations from outside the set are
-missing, and real authors favour recent papers, which pure cumulative advantage ignores."""),
+missing, and real authors favor recent papers, which pure cumulative advantage ignores."""),
          Chart(real_chart), onEnter=at(m="Real citations")),
     Step("yours", Markdown("""### Your turn
 The sliders set c and a, and the buttons grow the network paper by paper, show it all at once, start

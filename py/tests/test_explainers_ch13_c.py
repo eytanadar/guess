@@ -26,7 +26,7 @@ def test_growth_variations_replays_additions_and_removals_in_place():
     assert a.ev("grow_chart()") is not None
     a.press("Show the whole network")
     assert _positions(a) == before                                             # nobody moved
-    # the exact solution of the master equation: normalised, with the tail the formula says
+    # the exact solution of the master equation: normalized, with the tail the formula says
     import math
     p = a.ev("exact_pk(2, 1.0, 0.5)")
     assert abs(p.sum() - 1) < 1e-4                                          # truncated at k = 3000

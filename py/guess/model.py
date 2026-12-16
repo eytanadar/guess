@@ -137,12 +137,12 @@ def check_time():
 # --------------------------------------------------------------------------
 
 def is_color_field(name):
-    """Fields holding colours (color, strokecolor, labelcolor, ...): as Field.set."""
+    """Fields holding colors (color, strokecolor, labelcolor, ...): as Field.set."""
     return isinstance(name, str) and name.endswith("color")
 
 
 def value_key(name, v):
-    """The key a value groups under: colours by the colour they mean (red,
+    """The key a value groups under: colors by the color they mean (red,
     "#ff0000" and "255,0,0" are one), anything else as it is."""
     if is_color_field(name) and isinstance(v, str):
         c = colors.parse(v)
@@ -186,7 +186,7 @@ class DistinctValues(list):
 
     def groups(self):
         """value -> the elements with it (keyed by the values listed here, so a
-        colour spelt "#ff0000" on some elements joins the group of red)."""
+        color spelled "#ff0000" on some elements joins the group of red)."""
         rep = {}
         for v in self:
             try:
@@ -297,7 +297,7 @@ class Values(list):
         return self._zip(-1, operator.mul)
 
     def map(self, mapping, default=None):
-        """values.map({"a": red, "b": blue}, default=grey): each value looked up
+        """values.map({"a": red, "b": blue}, default=gray): each value looked up
         in mapping (a dict, or a function of the value)."""
         look = mapping if callable(mapping) else (lambda v: mapping.get(v, default))
         out = Values(look(v) for v in self)
@@ -372,7 +372,7 @@ class GSet(list):
         """The value for each member when value gives one per member: a function
         of the member (s.width = lambda n: n.degree), a field (s.label = dept),
         a field's .map(...), or a Values / list as long as the set. None: one
-        value for all (tuples are never split: (255, 0, 0) is a colour)."""
+        value for all (tuples are never split: (255, 0, 0) is a color)."""
         if isinstance(value, Field):
             return [value.get(x) for x in self]
         if isinstance(value, FieldMap):
@@ -943,7 +943,7 @@ class Field:
         return self._query("==", value)
 
     def map(self, mapping, default=None):
-        """``g.nodes.color = tier.map({"gold": orange, "silver": grey}, default=white)``:
+        """``g.nodes.color = tier.map({"gold": orange, "silver": gray}, default=white)``:
         each element's value looked up in mapping (a dict, or a function of the
         value), for setting a field on a set, one value per element."""
         return FieldMap(self, mapping, default)
@@ -1628,7 +1628,7 @@ class Graph:
             self.edge_fields.add(name)
 
     def set_bends(self, edge, points):
-        """Route an edge through intermediate points (centre coordinates)."""
+        """Route an edge through intermediate points (center coordinates)."""
         self._touch("bends")
         if points:
             self.bends[edge] = [(float(x), float(y)) for x, y in points]
@@ -2093,7 +2093,7 @@ def group_by(seq, field, sort=False):
         v = getattr(e, name)
         k = value_key(name, v)
         try:
-            v = rep.setdefault(k, v)        # colours: one group for red, "#ff0000", "#FF0000"
+            v = rep.setdefault(k, v)        # colors: one group for red, "#ff0000", "#FF0000"
         except TypeError:
             pass
         groups.setdefault(v, []).append(e)

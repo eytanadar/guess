@@ -58,7 +58,7 @@ def test_claims_match_the_numbers(a):
     assert a["T_BIP"] == 2 * a["T_TRAINS"] and nx.is_bipartite(BIP)
     proj = nx.bipartite.projected_graph(BIP, list(STOPS))
     assert set(map(frozenset, proj.edges)) == set(map(frozenset, TRAINS.edges))
-    # projection: the changing station's neighbours come from three lines
+    # projection: the changing station's neighbors come from three lines
     v = a["T_CHANGE"][0]
     assert len({TRAINS.edges[v, w]["route"] for w in TRAINS[v]}) == 3
 

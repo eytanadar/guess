@@ -73,7 +73,7 @@ def test_default_colours_let_the_page_pick_their_opacity():
     assert s.ns["a"].record().get("auto") and "auto" not in s.ns["b"].record()
     assert s.run("c = encircleBy(dept)")
     assert all(h.record().get("auto") for h in s.ns["c"])
-    assert s.run("a.color = blue")                       # the user's colour: used as given
+    assert s.run("a.color = blue")                       # the user's color: used as given
     assert "auto" not in s.ns["a"].record()
     assert s.run("undo()") and s.ns["a"].record().get("auto")
 
@@ -102,7 +102,7 @@ def test_encircle_by_names_each_shape_after_its_group():
     s = _s()
     assert s.run("hs = encircleBy(dept, label=true)")
     assert all(h.label == h._nodes[0].dept for h in s.ns["hs"])
-    assert s.run("hs = encircleBy(dept, label='Dept {}')")             # the same shapes, relabelled
+    assert s.run("hs = encircleBy(dept, label='Dept {}')")             # the same shapes, relabeled
     assert all(h.label == "Dept " + h._nodes[0].dept for h in s.ns["hs"])
 
 

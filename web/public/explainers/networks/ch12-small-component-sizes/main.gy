@@ -443,8 +443,8 @@ ui.layout(
     right=Column(
         Markdown("""### How big are the small components?
 Random wiring (the configuration model) with Poisson or exponential degrees.
-Blue: the giant component; the small ones are coloured by size
-(grey 1, yellow 2, orange 3, red 4–5, purple more)."""),
+Blue: the giant component; the small ones are colored by size
+(gray 1, yellow 2, orange 3, red 4–5, purple more)."""),
         Dropdown(DISTS, label="Degrees", onChange=pick_dist), cs,
         Tabs(
             Tab("Iterate h₁",

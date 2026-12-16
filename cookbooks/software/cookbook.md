@@ -13,7 +13,7 @@ require packages. Most architecture questions are network questions:
 - Are there cycles, and are they dangerous?
 - If I change this module, what could break?
 - Which parts does everything rely on, and which are safe to change?
-- Is the code organised the way its folders say it is?
+- Is the code organized the way its folders say it is?
 
 This book assumes the Kitchen for loading, querying and drawing. It
 analyses Python code, which GUESS can read without running it. The same
@@ -84,7 +84,7 @@ graph shows the system's layers: modules at the top import, and modules
 at the bottom are imported. `generation` is each module's topological
 level, from 0 for modules nothing imports (here only the package itself)
 downwards. Cycles are broken for the layout, and the edges that close
-them point upwards. In GUESS, the data model (`model`) and the colour
+them point upwards. In GUESS, the data model (`model`) and the color
 table (`colors`) are at the bottom, imported by nearly everything, and the
 session at the top ties the parts together.
 
@@ -112,7 +112,7 @@ rank >> color(purple, lightgray)
 `rankNodes` stores the height in the field `rank` (0 at the bottom) and
 returns the share of edges that point down: 97% here, so GUESS is close to
 strictly layered. The package `guess` is at the top (3.9), then the
-session (2.9) and the commands; the colour table, the map data, `colors`
+session (2.9) and the commands; the color table, the map data, `colors`
 and `model` are at the bottom. Only 3 of the 106 imports point up, and they
 are the ones to look at: `algorithms` → `igr`, `model` → `states` and
 `visuals` → `styles`. All three are imports made inside a function, the
@@ -138,7 +138,7 @@ imports (*efferent coupling*). Martin's *instability* is outdegree ÷
 (indegree + outdegree). Near 0, a module is depended on but depends on
 little: it's hard to change (everything relies on it) but has little
 reason to change. Near 1, a module depends on others but nothing depends on
-it, so it's easy to change. Healthy code points dependencies towards stable
+it, so it's easy to change. Healthy code points dependencies toward stable
 modules. `guess.model` is imported by 33 of GUESS's 42 modules, and its
 instability is close to 0, as a data model's should be.
 
@@ -208,7 +208,7 @@ useful when deciding what to load lazily.
 
 **See also.** [What could a change break?](#what-could-a-change-break-basic).
 
-# Organisation
+# Organization
 
 ## Does the code follow its folders? [Intermediate]{.level}
 
@@ -225,7 +225,7 @@ g.edges.color = "90,90,90,40"           # light edges, so the communities show
 the communities of the import graph are the actual one: groups of modules
 that import each other more than they import the rest. `compareClusters`
 scores the agreement (1 = identical). For networkx it's about 0.65:
-broadly organised by folder, with algorithms that lean on other folders'
+broadly organized by folder, with algorithms that lean on other folders'
 helpers. Look at the modules whose community differs from their folder.
 They're often misplaced, or a sign that two folders are really one.
 
@@ -317,16 +317,16 @@ lines >> size(8, 50)
 indegree >> color(lightgray, red)
 labelBy(label)
 dotLayout()
-g.edges.color = "90,90,90,60"           # light edges, so the colours show
+g.edges.color = "90,90,90,60"           # light edges, so the colors show
 sortBy(lines)[-3:]
 ```
 
-![GUESS's modules, sized by lines and coloured by how many modules import them](img/sw-self.png)
+![GUESS's modules, sized by lines and colored by how many modules import them](img/sw-self.png)
 
 The book's last recipe is the program reading itself. GUESS's largest
 modules are `layouts` (the layout algorithms), `model` (graphs, nodes,
 edges and fields) and `session` (the console and the protocol to the
-page). Colour by indegree and the foundation is plain: `model` and
+page). Color by indegree and the foundation is plain: `model` and
 `colors` are imported by most of the system, and each command module
 (`structure`, `analysis`, `geo`, `builders`…) is imported only by the
 session, which installs it. That's the shape you want: new commands, like
@@ -343,7 +343,7 @@ What does it need? Is it caught in a cycle? This recipe builds the
 assistant on GUESS's own import graph:
 
 - modules are laid out in layers;
-- a click (or a pick from a drop-down ranked by fan-in) colours everything
+- a click (or a pick from a drop-down ranked by fan-in) colors everything
   the module could break red, and everything it needs blue;
 - a label shows the counts and the module's instability;
 - a checkbox shows only the modules caught in import cycles, with the

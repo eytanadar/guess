@@ -1,7 +1,7 @@
 """More layouts, the equivalents of several Gephi layout plugins:
 
     multipartiteLayout(field)        one column per value (Multipartite Layout)
-    concentricLayout(field)          rings by value, highest in the centre (Concentric)
+    concentricLayout(field)          rings by value, highest in the center (Concentric)
     dualCircleLayout(count)          hubs on an inner circle, the rest outside (Circular Layout)
     orderedLayout(field)             one axis from a field, a force on the other (Ordered Layout, EventGraphLayout)
     hairballLayout()                 the Hairball Buster plot: rank by degree against degree
@@ -9,7 +9,7 @@
     isometricLayout(field)           stacked layers seen at an angle (Isometric Layout, Network Splitter 3D)
 
 Like every layout they write positions as one undo step, leave `fixed` nodes
-where they are and re-centre the view afterwards (centerAfterLayout).
+where they are and re-center the view afterward (centerAfterLayout).
 """
 import math
 import random
@@ -363,10 +363,10 @@ def install(session):
     @cmd
     def concentricLayout(field, rings=None):
         """concentricLayout(field) puts the nodes on rings by their value of a
-        field, the highest value in the centre (degree, a score, a level). A
+        field, the highest value in the center (degree, a score, a level). A
         numeric field with many values is cut into `rings` equal ranges
         (default 8); a text field gets one ring per value. Each ring is ordered
-        so neighbours of the ring inside sit near them, and spaced to fit the
+        so neighbors of the ring inside sit near them, and spaced to fit the
         nodes' sizes. Compare twopiLayout(root), rings by distance from one node."""
         fld = _node_field(graph(), field, "concentricLayout")
         s = lay.snap()
@@ -381,7 +381,7 @@ def install(session):
             num = np.array([np.nan if v is None else float(v) for v in vals])
             lo, hi = np.nanmin(num), np.nanmax(num)
             b = np.where(np.isnan(num), -1, np.minimum(((num - lo) / ((hi - lo) or 1) * nr).astype(int), nr - 1))
-            ring = np.where(b < 0, nr, nr - 1 - b)          # highest range in the centre; missing outside
+            ring = np.where(b < 0, nr, nr - 1 - b)          # highest range in the center; missing outside
         else:
             # one ring per value: numbers highest first, text in order; None outermost
             nums = [d for d in distinct if d[0] == 0][::-1]
@@ -402,7 +402,7 @@ def install(session):
                 r = 0.0
             else:
                 r = max(len(m) * d / (2 * math.pi), r_prev + (d + d_prev) / 2 + d if k else 0.0, d)
-            # order: by the mean angle of neighbours already placed, else the current angle
+            # order: by the mean angle of neighbors already placed, else the current angle
             key = []
             for i in m:
                 nb = [x for x in s.neighbors(i) if placed[x]]
@@ -515,11 +515,11 @@ def install(session):
     # ---- Hairball Buster -------------------------------------------------------
     @cmd
     def hairballLayout(neighbors=True, logX=False, logY=False, width=1000, height=1000):
-        """hairballLayout() draws a Hairball Buster plot (node-neighbour
+        """hairballLayout() draws a Hairball Buster plot (node-neighbor
         centrality, Matties et al., JHU/APL): nodes sorted by degree, the
         busiest on the left, each at x = its rank and y = its degree (upwards),
         with a short tick, level with each node, under the rank of every one of
-        its neighbours, so each row of ticks shows who a node is tied to. Hubs
+        its neighbors, so each row of ticks shows who a node is tied to. Hubs
         tied mostly to hubs, to leaves, or to a clique stand out at a glance,
         and two graphs can be compared plot to plot. Edges are left as they are:
         g.edges.visible = false shows the plot alone. neighbors=false leaves
@@ -560,7 +560,7 @@ def install(session):
         per value of a field; circlePackLayout(field1, field2, ...) nests them
         (each value of field2 a circle inside its field1 circle, and so on). Each
         node keeps its size, so nothing overlaps; padding is the gap between
-        circles. The group circles are drawn and labelled (outlines=false
+        circles. The group circles are drawn and labeled (outlines=false
         leaves them out); any later layout removes them. Without a field all
         nodes are packed into one circle. (Bostock's d3 circle packing.)"""
         gr = graph()

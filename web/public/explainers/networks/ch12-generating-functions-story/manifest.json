@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Generating functions, as a story",
-  "description": "Scroll through a degree distribution packed into g₀(z) = Σ pₖ zᵏ: its slope is the mean degree, z is the chance an edge passes, adding degrees multiplies functions, and g₀(g₁(z)) counts second neighbours, each checked against a network.",
+  "description": "Scroll through a degree distribution packed into g₀(z) = Σ pₖ zᵏ: its slope is the mean degree, z is the chance an edge passes, adding degrees multiplies functions, and g₀(g₁(z)) counts second neighbors, each checked against a network.",
   "console": "toggle",
   "script": ["../ch12-generating-functions/main.gy", "story.gy"]
 }

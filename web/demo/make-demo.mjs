@@ -64,7 +64,7 @@ const sentences = (text) => text.split(/(?<=[.!?])\s+(?=["'A-Z0-9])/).filter((s)
 const GAP = 0.3;
 
 async function speak(text, prev, next, key) {
-  // the neighbours are sent as context for natural intonation, but left out of the
+  // the neighbors are sent as context for natural intonation, but left out of the
   // cache key: a change next door doesn't make this sentence be spoken again
   const file = join(cacheDir, `s-${hashOf(`${voice}|${ttsModel}|${text}`)}.mp3`);
   if (existsSync(file)) return file;
@@ -225,7 +225,7 @@ async function clickEl(locator) {
   await locator.click();
 }
 
-/** Screen position of a node's centre (dev build exposes window.__guess). */
+/** Screen position of a node's center (dev build exposes window.__guess). */
 const nodeXY = (name) => page.evaluate((name) => {
   const r = window.__guess.renderer;
   const n = [...r.nodes.values()].find((m) => m.name === name);
@@ -234,7 +234,7 @@ const nodeXY = (name) => page.evaluate((name) => {
   return [c.left + c.width / 2 + (n.x + n.w / 2 - v[0]) * v[2], c.top + c.height / 2 + (n.y + n.h / 2 - v[1]) * v[2]];
 }, name);
 
-/** Screen centre of the biggest group of nodes coloured differently from `name`. */
+/** Screen center of the biggest group of nodes colored differently from `name`. */
 const otherGroupXY = (name) => page.evaluate((name) => {
   const r = window.__guess.renderer;
   const nodes = [...r.nodes.values()].filter((m) => m.v);
@@ -539,7 +539,7 @@ function splitCues(text) {
     }
     if (cur) cues.push(cur);
   }
-  // fold a dangling short cue into its neighbour when they fit together
+  // fold a dangling short cue into its neighbor when they fit together
   for (let i = cues.length - 1; i > 0; i--) {
     if (cues[i].length < 16 && fits(cues[i - 1] + " " + cues[i])) cues.splice(i - 1, 2, cues[i - 1] + " " + cues[i]);
   }

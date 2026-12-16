@@ -17,7 +17,7 @@ vec4 place(vec2 p) {
 
 const NODE_VERT = `
 attribute vec2 aPosition;
-attribute vec4 aBox;       // centre x, y; half width, half height
+attribute vec4 aBox;       // center x, y; half width, half height
 attribute vec4 aFill;
 attribute vec4 aStroke;
 attribute vec2 aShape;     // kind (0 box, 1 ellipse, 2 rounded box), border width
@@ -179,7 +179,7 @@ export function fastShape(s: number): number {
   return 0;
 }
 
-/** Write an 0xRRGGBB colour and alpha as four floats at k. */
+/** Write an 0xRRGGBB color and alpha as four floats at k. */
 export function putColor(out: Float32Array, k: number, c: number, a: number) {
   out[k] = ((c >> 16) & 255) / 255;
   out[k + 1] = ((c >> 8) & 255) / 255;

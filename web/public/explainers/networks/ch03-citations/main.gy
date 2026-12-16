@@ -1,5 +1,5 @@
 # Citations point back in time  (Newman, Networks, Section 3.2)
-# 1,044 papers on graph drawing and network visualisation (OpenAlex), with an
+# 1,044 papers on graph drawing and network visualization (OpenAlex), with an
 # edge from each paper to the papers it cites. A paper can only cite older
 # work, so the network is (almost) acyclic; most papers are rarely cited; and
 # two papers are related if they are cited together (cocitation) or cite the
@@ -154,7 +154,7 @@ def build(kind):
     net_note.text = (f"The **{kind}** network: {len(H)} papers, joined when "
                      + ("**cited together** by at least 2 papers" if kind == "cocitation"
                         else "they **share at least 2 references**")
-                     + f" ({H.number_of_edges()} pairs; edge weight = how many). Colours: Louvain "
+                     + f" ({H.number_of_edges()} pairs; edge weight = how many). Colors: Louvain "
                      "communities, which tend to be topics. It is undirected: the relation is "
                      "symmetric.")
     center()
@@ -204,7 +204,7 @@ ui.layout(
     right=Column(
         Markdown("""### A network of papers
 Each paper (dot) has an arrow to every paper it cites. Left to right is
-**time** (1980 → 2024; colour too), so arrows point left: you can only cite
+**time** (1980 → 2024; color too), so arrows point left: you can only cite
 what already exists. Size: citations from within this set."""),
         Tabs(
             Tab("Time", Button("Look for loops", onClick=loops), loop_note,

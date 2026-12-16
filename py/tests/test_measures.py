@@ -106,7 +106,7 @@ def test_weighted_bridging_uses_inverse_weights(s):
     for a, b, d in G.edges(data=True):
         H.add_edge(a, b, dist=1 / d["weight"])
     btw = nx.betweenness_centrality(H, weight="dist", normalized=False)
-    assert ev(s, "n0.wbetweenness") == pytest.approx(btw[0] / (33 * 32 / 2))     # the computed field, normalised
+    assert ev(s, "n0.wbetweenness") == pytest.approx(btw[0] / (33 * 32 / 2))     # the computed field, normalized
     assert ev(s, "n0.wbridging") == pytest.approx(btw[0] * ev(s, "n0.bridging_coef"))
     assert "highest weighted bridging" in said
     run(s, "undo()")
@@ -230,7 +230,7 @@ def test_copy_colors_from_another_graph(s):
     run(s, "use('main')\nn0.color = gray\nn1.color = gray\nuse('part')")
     said = run(s, "copyColors('main')")
     assert ev(s, "(n0.color, n1.color)") == ("128,128,128", "128,128,128")
-    assert "coloured 3 of 3" in said
+    assert "colored 3 of 3" in said
     run(s, "undo()")
     assert ev(s, "n0.color") != "128,128,128"
     assert "no graph 'nope'" in fails(s, "copyColors('nope')")
@@ -282,7 +282,7 @@ def test_evaluate_links(s):
 
 def test_predict_links_counts_shared_field_values_as_items(s):
     """Friends and Neighbors (Adamic & Adar 2003): a shared value is an item like a
-    shared neighbour, each adding 1/log(how many share it)."""
+    shared neighbor, each adding 1/log(how many share it)."""
     run(s, "for k in 'abcde': addNode(k)\naddEdge(a, b)\naddEdge(b, c)\n"
            "addNodeField('club', VARCHAR, None)\n"
            "a.club = b.club = c.club = 'x'\nd.club = e.club = 'chess'")

@@ -52,7 +52,7 @@ def install(session):
         """spread([v1, v2], model="SIR") simulates something spreading from
         the seed nodes, one step at a time:
           "SI"         each step, every infected node infects each susceptible
-                       neighbour with probability beta
+                       neighbor with probability beta
           "SIR"        the same, and each infected node recovers (and can't be
                        infected again) with probability gamma
           "SIS"        the same, but recovered nodes can be infected again (no
@@ -62,9 +62,9 @@ def install(session):
           "SEIR"       SIR with a latent stage: newly infected nodes are Exposed
                        and become infectious with probability `sigma` per step
           "cascade"    independent cascade: a newly active node gets one chance
-                       (probability beta) to activate each neighbour
+                       (probability beta) to activate each neighbor
           "threshold"  a node becomes active when at least `threshold` of its
-                       neighbours are (complex contagion: ideas, adoption)
+                       neighbors are (complex contagion: ideas, adoption)
         duration=k makes every infection last exactly k steps (instead of
         recovering with probability gamma); SIR is then exactly bond percolation
         with transmissibility T = 1 - (1 - beta)**k.
@@ -127,7 +127,7 @@ def install(session):
         k = str(kind).lower()
         groups = []
         if k == "fan":
-            # leaves (one neighbour) hanging off the same node
+            # leaves (one neighbor) hanging off the same node
             by_anchor = {}
             for n, ns in nb.items():
                 uniq = set(ns)
@@ -163,7 +163,7 @@ def install(session):
     def findMotifs(kind="fan", smallest=3, show=True):
         """findMotifs("fan") finds NodeXL-style motifs, the small repeated
         shapes that clutter big drawings:
-          "fan"        several leaves (nodes with one neighbour) on the same node
+          "fan"        several leaves (nodes with one neighbor) on the same node
           "connector"  several nodes linked to exactly the same 2-4 others and
                        nothing else (e.g. people who all know the same two)
           "clique"     groups where everyone is linked to everyone (each node
@@ -180,7 +180,7 @@ def install(session):
     @cmd
     def collapseMotifs(kind="fan", smallest=3):
         """collapseMotifs("fan") collapses every motif found by findMotifs into
-        one meta-node (labelled with the kind and its size), which simplifies
+        one meta-node (labeled with the kind and its size), which simplifies
         the drawing without losing anything: expand(node) or expandAll() bring
         the members back. Returns the meta-nodes."""
         groups = motifs(kind, int(smallest))
@@ -315,7 +315,7 @@ def install(session):
         if show:
             ks = sorted(result)
             step = max(1, len(ks) // 12)
-            print(f"rich-club coefficient{' (normalised: > 1 = rich club)' if normalized else ''}")
+            print(f"rich-club coefficient{' (normalized: > 1 = rich club)' if normalized else ''}")
             node_of = {x._id: x for x in gr._nodes_list()}
             club = [(k, [node_of[n] for n, d in G.degree() if d > k]) for k in ks[::step]]
             session.say_table(["degree above", "coefficient", "nodes"],
@@ -381,7 +381,7 @@ def install(session):
     def travelingSalesman(stops=None, weight="weight", cycle=True):
         """travelingSalesman(stops) finds a short route that visits every node
         in `stops` (default: all) and returns to the start (cycle=False: an
-        open path), travelling along the graph's edges with `weight` as the
+        open path), traveling along the graph's edges with `weight` as the
         length (missing = 1); a stop can be passed through more than once.
         It's an approximation (Christofides' algorithm on undirected graphs,
         a greedy method otherwise), fine for planning, not a proof of
@@ -441,8 +441,8 @@ def install(session):
         """embed(dims=8) gives every node coordinates in `dims` dimensions such
         that nodes in similar network positions are close (node2vec, Grover
         and Leskovec 2016): random walks from every node (`walks` of `length`
-        steps; p and q bias them towards returning or exploring), then a
-        factorisation of how often nodes co-occur within `window` steps. The
+        steps; p and q bias them toward returning or exploring), then a
+        factorization of how often nodes co-occur within `window` steps. The
         coordinates are stored in fields emb0, emb1, ... (name=...), ready for
         scatterLayout(emb0, emb1), similarity searches or a classifier
         (toNetworkX(), or export the table). Fine up to a few thousand nodes."""

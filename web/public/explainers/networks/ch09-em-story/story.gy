@@ -181,7 +181,7 @@ all_seen = ("every one of the" if REAL_SEEN == N_REAL else f"{REAL_SEEN} of the"
 story = Story(
     Step("scans", Markdown(f"""### Who was really friends with whom?
 Thirty students carry phones that log who is near whom, and each day of logs is one measurement of the
-network. The colours show the six friendship groups the students really belong to, {N_REAL} friendships in
+network. The colors show the six friendship groups the students really belong to, {N_REAL} friendships in
 all, though nothing in what follows is told about them.
 
 Friends are usually seen together, and other pairs now and then by chance. Here are {N0} days of logs. Of

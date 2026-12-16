@@ -354,7 +354,7 @@ def compare_text():
 def sim_start():
     stop_all()
     st["sim"] = []
-    st["simq"] = [8.0 - 0.5 * k for k in range(12)]           # mean neighbours inside the group (of 8)
+    st["simq"] = [8.0 - 0.5 * k for k in range(12)]           # mean neighbors inside the group (of 8)
     st["timer"] = everyPaced(sim_step, steps=len(st["simq"]), slow=0.6, fast=0.25, ramp=2)
 
 
@@ -415,17 +415,17 @@ def sim_chart():
         return None
     return plotLine({"spectral": [(d, s) for d, s, _l in st["sim"]], "Louvain": [(d, l) for d, _s, l in st["sim"]]},
                     title="Finding 3 planted groups (60 nodes, mean degree 8)",
-                    xlabel="neighbours inside − outside the group", ylabel="NMI with the truth", dots=true,
+                    xlabel="neighbors inside − outside the group", ylabel="NMI with the truth", dots=true,
                     yrange=(0, 1))
 
 
 def sim_text():
     if not st["sim"]:
         return ("**Simulate** plants three groups of 20 and makes them harder and harder to see (fewer of each node's "
-                "8 neighbours inside its own group), then asks both methods to find them. NMI 1 is perfect, 0 "
+                "8 neighbors inside its own group), then asks both methods to find them. NMI 1 is perfect, 0 "
                 "no better than chance.")
     d, s, l = st["sim"][-1]
-    return (f"At a difference of {d:g} neighbours: spectral NMI {s:.2f}, Louvain {l:.2f}. Both fail as the "
+    return (f"At a difference of {d:g} neighbors: spectral NMI {s:.2f}, Louvain {l:.2f}. Both fail as the "
             "difference approaches zero, where the groups stop being detectable at all.")
 
 

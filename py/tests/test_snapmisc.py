@@ -98,7 +98,7 @@ def test_two_mode_field_items_filter_and_directed_trawling():
     rows = ev(s, "sharedItemGroups(kind, 'person', items='item')").value
     assert _names(rows[0]["shared"]) == ["i1", "i2"]
     assert not s.run("sharedItemGroups(kind)")           # three kinds: must say which are members
-    # directed, no field: fans -> centres
+    # directed, no field: fans -> centers
     s.run("newGraph('w')")
     g = s.graph
     fans = [g.addNode(f"f{k}") for k in range(4)]

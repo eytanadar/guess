@@ -1,4 +1,4 @@
-# Ego-centred surveys, told as a scrolling story. Runs after ../ch04-ego-networks/main.gy (the manifest
+# Ego-centered surveys, told as a scrolling story. Runs after ../ch04-ego-networks/main.gy (the manifest
 # lists both), reusing its invented town, interview(), choose(), scale_up() and many_lists(), and replaces
 # its panel with a Story. The interview steps add people ten at a time; the scale-up steps pick one person
 # and read out name lists. Node names (p57, ...) become variables, so story names avoid them.
@@ -125,7 +125,7 @@ Here is an invented town of {N} people and the {E:,} ties between them. On avera
 contacts know each other, averages {TRUE_C:.2f}.
 
 A real study can't see the whole network: asking all {N} people about all their ties would be quite
-arduous, and in a city of a million it would be out of the question. An *ego-centred* study asks a
+arduous, and in a city of a million it would be out of the question. An *ego-centered* study asks a
 random sample of people instead."""), onEnter=at("town")),
     Step("one", Markdown(f"""### One interview
 The person interviewed is called the **ego** (red), and the people they name are their **alters**
@@ -171,7 +171,7 @@ is shared by {COMMON_N} people, {100 * COMMON_N / N:.0f}% of the town.)"""),
          onEnter=at("lists")),
     Step("yours", Markdown("""### Your turn
 Interview people ten at a time, or click someone to estimate how many people they know from a list of
-names. The full explainer, [Ego-centred surveys](?app=explainers/networks/ch04-ego-networks/manifest.json),
+names. The full explainer, [Ego-centered surveys](?app=explainers/networks/ch04-ego-networks/manifest.json),
 keeps the two in separate tabs."""),
          Row(Button("Interview 10 more", onClick=lambda: interview(10)), Button("Start again", onClick=restart)),
          Markdown(ego_text), Chart(ego_chart), share, Markdown(scale_text),

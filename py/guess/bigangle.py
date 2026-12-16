@@ -4,8 +4,8 @@ square repulsion) with two extra forces.
 
 - cosine force: for two crossing edges (a,b) and (c,d) at angle t, a and b are
   pushed along (c,d), and c and d along (a,b), with magnitude k_cos * cos(t), so
-  crossings open towards 90 degrees.
-- sine force: for neighbouring edges (a,b), (a,c) at a node of degree k, b and c
+  crossings open toward 90 degrees.
+- sine force: for neighboring edges (a,b), (a,c) at a node of degree k, b and c
   are pushed around a with magnitude k_sin * sin((360/k - t) / 2), so each node's
   edges spread evenly.
 
@@ -74,7 +74,7 @@ def bigangle_gen(snap, rng, length, iterations, cosine, sine):
             if len(ci):
                 u, w = _unit(C[b[ci]] - C[a[ci]]), _unit(C[b[cj]] - C[a[cj]])
                 cos = (u * w).sum(1)[:, None]
-                f1, f2 = kcos * cos * w, kcos * cos * u   # acute: a towards d, b towards c (and vice versa)
+                f1, f2 = kcos * cos * w, kcos * cos * u   # acute: a toward d, b toward c (and vice versa)
                 F += _accumulate(n, a[ci], b[ci], f1) + _accumulate(n, a[cj], b[cj], f2)
         if ksin:
             for v, nb in hubs:
@@ -104,7 +104,7 @@ def install(session):
     def bigAngleLayout(length=80, iterations=300, cosine=1.0, sine=1.0, seed=0):
         """bigAngleLayout() runs BIGANGLE (Huang, Eades, Hong and Lin, 2013) from
         the current positions: a spring layout with two more forces, one that
-        opens edge crossings towards right angles and one that spreads each
+        opens edge crossings toward right angles and one that spreads each
         node's edges evenly around it. In the authors' study it gave fewer
         crossings, wider crossing angles and more even edges than the plain
         spring layout, and people read its drawings faster and more accurately.

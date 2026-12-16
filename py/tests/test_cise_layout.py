@@ -10,7 +10,7 @@ def _centres(s):
 
 
 def _circles(s, field):
-    """Per cluster value: (centre, mean radius, radius spread, member indices)."""
+    """Per cluster value: (center, mean radius, radius spread, member indices)."""
     ns, X = _centres(s)
     vals = [getattr(n, field) for n in ns]
     out = {}

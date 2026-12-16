@@ -1,6 +1,6 @@
 {
   "guess-app": 1,
-  "name": "Ego-centred surveys, as a story",
+  "name": "Ego-centered surveys, as a story",
   "description": "Scroll through interviews that estimate a town's mean degree and clustering from a few people and their contacts, then the scale-up method for how many people someone knows.",
   "console": "toggle",
   "script": ["../ch04-ego-networks/main.gy", "story.gy"]

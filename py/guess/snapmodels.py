@@ -18,7 +18,7 @@ Copyright (c) 2007-2019 Jure Leskovec. Papers:
 
 Differences from SNAP:
 - kronFit proposes many node swaps at once (nodes chosen at random, swaps
-  whose nodes neighbour another swap's nodes dropped) so each Metropolis
+  whose nodes neighbor another swap's nodes dropped) so each Metropolis
   test is exact and numpy does them together; SNAP swaps one pair at a time.
   The gradient is averaged once per batch of swaps rather than after every
   swap. Step sizes follow SNAP's GradDescent (each parameter moves between
@@ -27,12 +27,12 @@ Differences from SNAP:
   initiator kept symmetric), so the permutation sampler runs at the right
   temperature; without that the fit comes out too extreme.
 - magFit is a mean-field variational EM like MagFit but simpler: no
-  mutual-information regulariser between attributes; the sum over all node
+  mutual-information regularizer between attributes; the sum over all node
   pairs in the no-edge term is approximated by treating every node's partner
   as an average node (SNAP's "fast" E/M-steps do the same); the E-step
   updates every node's attribute probabilities in parallel (damped by half);
   the M-step sets each mu_l to the mean attribute probability and each
-  Theta_l entry to the exact maximiser of the approximate bound (a
+  Theta_l entry to the exact maximizer of the approximate bound (a
   quadratic) instead of a gradient step. Its log-likelihood is that
   variational lower bound, not the exact likelihood.
 """
@@ -464,7 +464,7 @@ def mag_fit(n, src, dst, directed, L=4, iterations=30, estep=3, seed=0):
                 mc = np.clip(mu[l], eps, 1 - eps)
                 new = 1 / (1 + np.exp(-np.clip(math.log(mc / (1 - mc)) + D, -30, 30)))
                 phi[:, l] = 0.5 * phi[:, l] + 0.5 * new
-        # M-step: mu, then each Theta entry maximised exactly
+        # M-step: mu, then each Theta entry maximized exactly
         mu = np.clip(phi.mean(0), 1e-3, 1 - 1e-3)
         Q = q()
         mbar = Q.mean(0)

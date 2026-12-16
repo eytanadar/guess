@@ -6,7 +6,7 @@ Nodes are split into clusters so that every block (the ties from one cluster
 to another) is as close as possible to an allowed ideal block type. The
 criterion is the total inconsistency: the sum over blocks of the deviation of
 the block from its best allowed ideal type (the book's binary deviations,
-Table 7.1 / Batagelj 1997). It is minimised by the relocation algorithm (move
+Table 7.1 / Batagelj 1997). It is minimized by the relocation algorithm (move
 a node to another cluster, or swap two nodes, keep improvements) from random
 starting partitions, keeping the best.
 """
@@ -290,7 +290,7 @@ def install(session):
         column-dominant, "den" density at least density= (default 0.5),
         "dnc" don't care. Self-ties are ignored, so a
         complete diagonal block needs every tie except to itself.
-        The error is minimised by relocation (moving a node to another cluster
+        The error is minimized by relocation (moving a node to another cluster
         or swapping two, keeping improvements) from restarts= random partitions
         (default 10; seed= makes it repeatable), stopping early at error 0.
         It is a local search: more restarts can find a lower error, and

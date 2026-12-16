@@ -1,9 +1,9 @@
 """Stress-majorization layouts ported from graphlayouts (David Schoch, MIT
-licence; R/layout_stress.R, R/layout_backbone.R, src/stress.cpp,
+license; R/layout_stress.R, R/layout_backbone.R, src/stress.cpp,
 src/constrained_stress.cpp, src/reweight.cpp):
 
 - focusLayout(node): rings by graph distance from a node (Brandes & Pich 2011)
-- centralityLayout(field): distance from the centre by a centrality score (ditto)
+- centralityLayout(field): distance from the center by a centrality score (ditto)
 - both with group=: each group kept in its own angular sector
 - constrainedStressLayout(x= or y=): one axis fixed to a field, the other by stress
 - backboneLayout(): the layout of the most embedded edges, which shows hidden
@@ -17,7 +17,7 @@ classical MDS, used by netHOPs too.
 Where this differs from graphlayouts: the radial (centrality) step adds the
 radius term once per node, as in Brandes & Pich, where the C++ adds it once per
 other node; the backbone's prefix Jaccard uses every top-k prefix, where the
-C++ indexing skips each node's top neighbour; disconnected graphs are laid
+C++ indexing skips each node's top neighbor; disconnected graphs are laid
 out whole (unreachable pairs one hop beyond the longest distance) where
 graphlayouts refuses them or packs components."""
 import math
@@ -203,7 +203,7 @@ def group_sectors(xy, groups, shrink):
 
 # ---- the backbone (Nocaj, Ortmann & Brandes 2015) ------------------------------------------------
 def quadrangle_weights(n, pairs):
-    """Each edge's 4-cycle (quadrangle) count, normalised by its ends' totals."""
+    """Each edge's 4-cycle (quadrangle) count, normalized by its ends' totals."""
     A = np.zeros((n, n))
     A[pairs[:, 0], pairs[:, 1]] = A[pairs[:, 1], pairs[:, 0]] = 1
     deg = A.sum(1)
@@ -219,7 +219,7 @@ def quadrangle_weights(n, pairs):
 
 
 def prefix_jaccard(n, pairs, w):
-    """max over k of the Jaccard similarity of the two ends' top-k neighbours (by w)."""
+    """max over k of the Jaccard similarity of the two ends' top-k neighbors (by w)."""
     nbrs = [[] for _ in range(n)]
     for e, (a, b) in enumerate(pairs):
         nbrs[a].append((w[e], b))
@@ -321,7 +321,7 @@ def install(session):
         return None if group is None else node_values(s, group, "group=")[1]
 
     def focusLayout(node, group=None, shrink=10, length=50):
-        """focusLayout(node) puts node in the centre and every other node on a
+        """focusLayout(node) puts node in the center and every other node on a
         ring at its distance (in hops) from it, arranging each ring by stress
         so the whole graph stays readable, not just a spanning tree (Brandes &
         Pich 2011, graphlayouts' layout_with_focus). group= a node field keeps
@@ -365,7 +365,7 @@ def install(session):
 
     def centralityLayout(field="degree", group=None, shrink=10, length=50):
         """centralityLayout(field) puts the node with the highest value of a
-        numeric field (degree, pagerank, betweenness, ...) in the centre and
+        numeric field (degree, pagerank, betweenness, ...) in the center and
         every other node at a distance that grows as its value falls, then
         arranges the angles by stress so linked nodes stay near each other
         (Brandes & Pich 2011, graphlayouts' layout_with_centrality). Unlike
@@ -422,7 +422,7 @@ def install(session):
         embedded in dense groups (quadrilateral Simmelian backbone, Nocaj,
         Ortmann & Brandes 2015; graphlayouts' layout_as_backbone): edges are
         weighted by the quadrangles they're in, re-weighted by how much their
-        ends' strongest neighbours overlap, and the strongest `keep` share
+        ends' strongest neighbors overlap, and the strongest `keep` share
         (0.2) plus every maximum spanning tree is laid out by stress. Hidden
         groups in a hairball come apart. Every edge stays drawn; the edge
         field backbone says which ones shaped the layout, e.g.

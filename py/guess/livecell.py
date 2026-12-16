@@ -1,7 +1,7 @@
 """The last console cell's editable values ("live values").
 
 spots(session, code) lists the values in a cell that the console can offer a
-widget for: colours (a picker), numbers (a slider), strings and field names with
+widget for: colors (a picker), numbers (a slider), strings and field names with
 known alternatives (a list), true/false (a toggle), and comparison and edge
 operators (a list). Each spot is {from, to, kind, text, ...} with character
 offsets into `code`. The widget's bounds come from where the value sits:
@@ -279,7 +279,7 @@ def _default(fn, param):
 def _is_color(text):
     import re
     from . import colors as colors_mod
-    # a colour name, '#rrggbb' or 'r,g,b' (parse() also reads other strings)
+    # a color name, '#rrggbb' or 'r,g,b' (parse() also reads other strings)
     t = text.strip()
     return t.lower() in colors_mod.COLORS or bool(re.fullmatch(r"#[0-9a-fA-F]{6}|\d{1,3}(,\s*\d{1,3}){2,3}", t))
 

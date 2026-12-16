@@ -90,7 +90,7 @@ class Stream:
                 pass
 
     def _place(self, n, attrs):
-        """A new node without a position: next to a neighbour if it has one,
+        """A new node without a position: next to a neighbor if it has one,
         otherwise somewhere in the drawing."""
         if "x" in attrs and "y" in attrs:
             return
@@ -107,7 +107,7 @@ class Stream:
         n.y = (y0 + y1) / 2 + random.uniform(-0.5, 0.5) * span
 
     def _near(self, n, other):
-        """Put an unplaced node next to a placed neighbour."""
+        """Put an unplaced node next to a placed neighbor."""
         if n._id in self.unplaced and other._id not in self.unplaced:
             a = random.uniform(0, 2 * math.pi)
             r = 20 + float(other.width)
@@ -197,7 +197,7 @@ def install(session):
         "http://localhost:8080/workspace1?operation=getGraph", or a ws:// or
         wss:// WebSocket sending one event per message. Nodes and edges are
         added, changed and removed as events arrive (between commands, so a
-        long command delays them); new nodes appear next to a neighbour.
+        long command delays them); new nodes appear next to a neighbor.
         Streamed changes are not undo steps. stopStream() stops it. The
         server must allow cross-origin requests (CORS) from this page."""
         url = str(url).strip()

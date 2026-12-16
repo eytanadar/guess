@@ -143,7 +143,7 @@ export class GuessFA2 {
     this.alloc(Math.max(64, 4 * n));
     const root = this.newCell((x0 + x1) / 2, (y0 + y1) / 2, size);
     for (let i = 0; i < n; i++) this.insert(root, i, 0);
-    // centres of mass
+    // centers of mass
     const order: number[] = [];
     const stack = [root];
     while (stack.length) {

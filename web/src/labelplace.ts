@@ -173,7 +173,7 @@ export function greedyRepair(items: Item[], occ: Occupancy, passes = 2): Map<str
   return out;
 }
 
-/** Particle-based: rings of positions spiralling out from the node; the first
+/** Particle-based: rings of positions spiraling out from the node; the first
  *  with no conflict wins (else the least costly seen). A leader line joins
  *  labels placed beyond the usual ring to their node. */
 export function particles(items: Item[], occ: Occupancy, maxRings = 8): Map<string, Choice> {

@@ -104,7 +104,7 @@ def pick_view(choice):
     label_, k = BIGGEST[other]
     words = DATA[current]
     note.text = (f"The projection onto the {words[1] if keep == 'people' else words[2]} has **{len(g.nodes)}** "
-                 f"nodes and **{len(g.edges)}** edges (weight: {method}); colours are communities. "
+                 f"nodes and **{len(g.edges)}** edges (weight: {method}); colors are communities. "
                  f"What's lost: every one of the {words[2] if keep == 'people' else words[1]} turns into a clique. "
                  f"*{label_}*, linked to {k} {words[1] if keep == 'people' else words[2]}, alone becomes "
                  f"{k * (k - 1) // 2} edges, which look just like many separate pairings. Click an edge to see "

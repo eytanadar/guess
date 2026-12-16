@@ -4,7 +4,7 @@
 
 **Running version at [cond.org/guess](https://www.cond.org/guess/)**
 
-![GUESS: a graph coloured by department with labels, beside the Gython console](docs/manual/img/dark.png)
+![GUESS: a graph colored by department with labels, beside the Gython console](docs/manual/img/dark.png)
 
 
 A browser reimplementation of [GUESS](http://www.cond.org/chi2006-final2.pdf) (Adar, CHI 2006):
@@ -190,13 +190,13 @@ ui.dock(Panel("Edges", s, Button("Center", onClick=center)))
 graphevents.clickNode = lambda n: center([n] + n.getNeighbors())
 plotSizesPie(dept)                           # linked chart
 startMovie(30, "run.webm"); gemLayout; stopMovie()
-curvedEdges(); setEdgeColorMode("mixed")       # Gephi-style arcs and edge colours
+curvedEdges(); setEdgeColorMode("mixed")       # Gephi-style arcs and edge colors
 ```
 
 Gephi-style analysis and layout:
 
 ```python
-cl = louvainClusters(); louvain_class >> color   # communities, distinct colours
+cl = louvainClusters(); louvain_class >> color   # communities, distinct colors
 forceAtlas2Layout(linLog=true)                       # also scaling=, gravity=, preventOverlap=...
 pagerank >> size(5, 40, transform="sqrt"); closeness >> color(yellow, red)
 graphStats()                                         # diameter, path length, clustering, ...
@@ -210,9 +210,9 @@ Statistics such as `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`,
 `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength` and
 `component` are node fields computed the first time you use them
 (`recompute()` after editing the graph). In the toolbar, **Select** mode
-highlights a clicked node's neighbourhood (click again or press Esc to clear);
+highlights a clicked node's neighborhood (click again or press Esc to clear);
 **Path**, **Heat** and **Paint** turn clicks into `shortestPath`, `heatMap` and
-`paint` commands using the colour beside them.
+`paint` commands using the color beside them.
 
 **Undo/Redo** (toolbar, Cmd/Ctrl+Z outside the code cell, or `undo()`/`redo()`)
 step back through commands and node drags; undone cells are struck through.

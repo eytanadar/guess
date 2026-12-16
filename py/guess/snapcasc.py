@@ -15,7 +15,7 @@ Ported from SNAP (BSD-3, Copyright (c) 2007-2019 Jure Leskovec):
   integrated with Runge-Kutta and fitted to an observed curve by least
   squares (Kermack & McKendrick 1927; as used for Twitter/news popularity in
   Yang & Leskovec, "Patterns of temporal variation in online media",
-  WSDM 2011). SNAP searches parameters by a random walk; here a vectorised
+  WSDM 2011). SNAP searches parameters by a random walk; here a vectorized
   random search followed by Nelder-Mead (numpy only, no scipy).
 """
 import bisect
@@ -31,7 +31,7 @@ from .model import INT, Field, GSet, GuessError, Node
 
 class Cascades(GSet):
     """Cascades, largest first: each a GSet of its nodes and the edges it
-    travelled. .times is [{node name: time}, ...] (each node's earliest event
+    traveled. .times is [{node name: time}, ...] (each node's earliest event
     in that cascade), ready for inferNetwork(c.times); .table the summary rows."""
 
     def __repr__(self):
@@ -58,7 +58,7 @@ class EpidemicFit(dict):
 # ---- cascades ------------------------------------------------------------------
 
 def find_cascades(events, neighbours, window):
-    """events: [(item, node, time, source or None)]; neighbours(node) -> nodes
+    """events: [(item, node, time, source or None)]; neighbors(node) -> nodes
     whose earlier events it can follow. Returns (cascades, links) where each
     cascade is a list of event indices (earliest first) and links[(a, b)]
     means event b follows event a (0 < tb - ta <= window). As SNAP's
@@ -162,7 +162,7 @@ def nelder_mead(f, x0, scale=0.3, iters=400, tol=1e-10):
             fx = f(x)
             if fx < min(fr, vals[-1]):
                 pts[-1], vals[-1] = x, fx
-            else:                                   # shrink towards the best
+            else:                                   # shrink toward the best
                 for k in range(1, n + 1):
                     pts[k] = pts[0] + 0.5 * (pts[k] - pts[0])
                     vals[k] = f(pts[k])
@@ -282,7 +282,7 @@ def install(session):
     def cascadesFromEvents(events, window, name="cascade", minSize=2, show=True):
         """cascadesFromEvents(events, window) finds cascades in a log of
         events (posts, purchases, calls, infections): an event at node v
-        follows an event at a neighbour u (an edge u - v, or u -> v when
+        follows an event at a neighbor u (an edge u - v, or u -> v when
         directed) that happened before it, at most `window` earlier
         (0 < t_v - t_u <= window); chains of such events form a cascade
         (SNAP's CascGraph / CascFind; Leskovec et al. 2007). Events can be:
@@ -297,7 +297,7 @@ def install(session):
         Nodes are nodes or names. Cascades with fewer than minSize (2)
         events are left out. Stores `cascade` on nodes (0 = largest; -1 =
         none; a node in several takes the largest) and `cascade_edge` on
-        the edges events travelled along. Prints a table (size = nodes,
+        the edges events traveled along. Prints a table (size = nodes,
         events, depth = longest chain of hops, duration, start node; point at
         a row to see the cascade), charts the size distribution, and returns
         the cascades, largest first, each a set of its nodes and edges;
@@ -310,7 +310,7 @@ def install(session):
         if not ev:
             raise GuessError("cascadesFromEvents: no events")
         gr = session.graph
-        adj = defaultdict(dict)                      # node name -> {earlier-side neighbour name: edge}
+        adj = defaultdict(dict)                      # node name -> {earlier-side neighbor name: edge}
         for e in gr._edges_list():
             if e._n1 is e._n2:
                 continue

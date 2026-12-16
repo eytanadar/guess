@@ -53,7 +53,7 @@ def test_bigclam_recovers_three_overlapping_cliques(s):
 
 def test_bigclam_count_by_cross_validation_and_seed(s):
     groups = [[f"g{k}_{i}" for i in range(10)] for k in range(6)]
-    for k in range(6):                      # neighbouring groups share two members
+    for k in range(6):                      # neighboring groups share two members
         groups[k][:2] = groups[k - 1][-2:] if k else groups[k][:2]
     nodes = sorted({x for g in groups for x in g})
     build(s, nodes, sorted(set(cliques(*groups))))

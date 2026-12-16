@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Navigable small worlds, as a story",
-  "description": "Scroll through Kleinberg's grid as a message is passed from person to person towards a target, and see why it travels fast only when long-range contacts come at every scale of distance.",
+  "description": "Scroll through Kleinberg's grid as a message is passed from person to person toward a target, and see why it travels fast only when long-range contacts come at every scale of distance.",
   "console": "toggle",
   "script": ["../ch18-kleinberg/main.gy", "story.gy"]
 }

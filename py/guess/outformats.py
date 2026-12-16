@@ -71,6 +71,8 @@ def _opt_repr(v):
 class Formatted:
     """A value paired with the format to show it in (what x >> table gives)."""
 
+    piped = False      # made by >> (shown, then passed on when another >> follows)
+
     def __init__(self, value, fmt):
         self.value, self.fmt = value, fmt
 
@@ -866,13 +868,22 @@ def _pipe_format(session, b):
 
 def _reformat(v, fmt):
     """v shown in fmt; a value that already has a format (compareClusters' table) takes the new one."""
-    return Formatted(v.value if isinstance(v, Formatted) else v, fmt)
+    out = Formatted(v.value if isinstance(v, Formatted) else v, fmt)
+    out.piped = True
+    return out
 
 
 def gpipe(session, a, b):
     """``a >> b``: a value shown in a format (louvainClusters() >> table);
     otherwise Python's >>."""
     from . import channels
+    if isinstance(a, Formatted) and a.piped:
+        session.display(a)                 # x >> table >> color: show the table, pass x on
+        a = a.value
+    if isinstance(b, channels.LegendTarget):
+        return channels.to_legend(session, a, b)
+    if isinstance(a, channels.Mapping):
+        a = a.field                        # dept >> color >> shape: the field goes on
     ch = channels.as_channel(b)
     if ch is not None:
         return channels.pipe(session, a, ch)

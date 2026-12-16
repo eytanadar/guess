@@ -87,7 +87,7 @@ and with {BIG:,} it has {M_AT[BIG]:,}, so m ≈ 2n at every size.
 On a sparse network a time of O(m + n) is as good as O(n), and stays practical for networks with
 millions of nodes."""), onEnter=at(100)),
     Step("bfs", Markdown(f"""### A calculation in O(m + n)
-The drawing shows one such calculation, a breadth-first search from node 0, the largest node. Colour shows each node's distance from it, yellow near and blue far, and the orange edges are the
+The drawing shows one such calculation, a breadth-first search from node 0, the largest node. Color shows each node's distance from it, yellow near and blue far, and the orange edges are the
 tree the search found the nodes along. On these {SHOWN} nodes the farthest is {DEEP} steps away, and
 {NEAR} of the others are within three.
 

@@ -22,10 +22,10 @@ def test_far_component_comes_back_along_the_line_without_overlap():
     a = snap.index[s.graph.getNodeByName("a")._id]
     b = snap.index[s.graph.getNodeByName("b")._id]
     assert P[a, 0] < 400                                 # was 5000
-    centre = snap.pos[:6].mean(0)                        # sizes are equal, so centres shift alike
+    centre = snap.pos[:6].mean(0)                        # sizes are equal, so centers shift alike
     before, after = snap.pos[[a, b]].mean(0) - centre, P[[a, b]].mean(0) - centre
     assert abs(before[0] * after[1] - before[1] * after[0]) < 1e-6 * np.hypot(*before) * np.hypot(*after)
-    assert before @ after > 0                            # along the line between the centres, same side
+    assert before @ after > 0                            # along the line between the centers, same side
     assert P[b, 0] - P[a, 0] == 30                       # the component keeps its shape
     ring = P[:6]
     assert np.hypot(*(ring - P[a]).T).min() > 20         # and doesn't land on the ring

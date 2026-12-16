@@ -114,7 +114,7 @@ def text():
     if view.mode.startswith("Edge"):
         k = len(list(nx.edge_disjoint_paths(G0, s, t)))
         c = len(nx.minimum_edge_cut(G0, s, t))
-        what = ("edge-independent paths (no shared edges; colours)", "edges", "red dashed")
+        what = ("edge-independent paths (no shared edges; colors)", "edges", "red dashed")
     else:
         k = len(list(nx.node_disjoint_paths(G0, s, t)))
         c = len(nx.minimum_node_cut(G0, s, t))

@@ -187,7 +187,7 @@ def measure(v=None, new_seed=False):
 
 # ---- a measurement, step by step ----------------------------------------------------------------------------
 def watch():
-    """Make a new measurement and show it edge by edge: each true edge is either seen (grey) or missed
+    """Make a new measurement and show it edge by edge: each true edge is either seen (gray) or missed
     (orange dashed); then the spurious edges arrive (red) and merged nodes pull their edges over (purple)."""
     stop_watch()
     st["seed"] += 1
@@ -266,8 +266,8 @@ def stats_table():
 
 
 def legend_text():
-    return ("Grey: edges seen. **Orange dashed: missed** (false negatives). **Red: spurious** (false positives). "
-            "**Purple:** two nodes recorded as one, with the merged node's edges moved over. Dark grey nodes weren't "
+    return ("Gray: edges seen. **Orange dashed: missed** (false negatives). **Red: spurious** (false positives). "
+            "**Purple:** two nodes recorded as one, with the merged node's edges moved over. Dark gray nodes weren't "
             "surveyed; a **red ring** marks a node that fell off the large component. Size: measured degree.")
 
 
@@ -353,7 +353,7 @@ ui.layout(
     right=Column(
         Markdown("""### Measuring a network, imperfectly
 A "true" network of 59 people (we know it here; in practice nobody does) and
-one measurement of it, made with the errors you choose. Colours are groups of
+one measurement of it, made with the errors you choose. Colors are groups of
 friends; the five white nodes know people in many groups."""),
         Tabs(
             Tab("Measure",

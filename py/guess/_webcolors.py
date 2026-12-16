@@ -1,6 +1,6 @@
-# The CSS / SVG colour keywords (https://www.w3.org/TR/css-color-4/#named-colors).
+# The CSS / SVG color keywords (https://www.w3.org/TR/css-color-4/#named-colors).
 # GUESS's own 2006 names come first: where a name is in both (orange, say),
-# the 2006 colour wins.
+# the 2006 color wins.
 WEB = dict(
     aliceblue=0xF0F8FF, antiquewhite=0xFAEBD7, aqua=0x00FFFF, aquamarine=0x7FFFD4, azure=0xF0FFFF,
     beige=0xF5F5DC, bisque=0xFFE4C4, black=0x000000, blanchedalmond=0xFFEBCD, blue=0x0000FF,

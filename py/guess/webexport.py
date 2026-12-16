@@ -80,7 +80,7 @@ def _get(f, e):
 # --------------------------------------------------------------------------
 
 def to_json(g, format="graphology"):  # noqa: A002
-    """The graph as graphology's serialised form (or the older sigma JSON)."""
+    """The graph as graphology's serialized form (or the older sigma JSON)."""
     nf, ef = _data_fields(g.node_schema), _data_fields(g.edge_schema)
     if not any(e._directed for e in g._edges_list()):
         nf = [f for f in nf if f.name not in ("indegree", "outdegree")]       # both equal totaldegree
@@ -895,8 +895,8 @@ def install(session):
     @cmd
     def exportJSON(filename="graph.json", format="graphology"):  # noqa: A002
         """exportJSON("graph.json") writes the graph for sigma.js and graphology
-        (graph.import(data)): nodes with label, x, y, size, colour and every data
-        field, edges with weight, size, colour and fields; hidden elements are
+        (graph.import(data)): nodes with label, x, y, size, color and every data
+        field, edges with weight, size, color and fields; hidden elements are
         marked hidden. format="sigma" writes the older sigma.js JSON ({nodes:
         [{id, label, x, y, size, color, attributes}], edges: [...]}) that
         Gephi's JSON Exporter makes. Offered as a download."""
@@ -908,7 +908,7 @@ def install(session):
     def makeFromJSON(filename):
         """makeFromJSON("graph.json") replaces the graph with graphology JSON
         (sigma.js 2 and later; what exportJSON writes) or the older sigma.js
-        JSON that Gephi's JSON Exporter makes: positions, sizes, colours,
+        JSON that Gephi's JSON Exporter makes: positions, sizes, colors,
         labels, hidden elements, directed or undirected edges, weights, and
         every other attribute as a field."""
         with open(filename, encoding="utf-8", errors="replace") as fh:
@@ -921,8 +921,8 @@ def install(session):
     @cmd
     def exportKML(filename="graph.kml", lat=None, lon=None):
         """exportKML("graph.kml") writes the graph for Google Earth and other
-        maps: each node with coordinates a placemark (its colour, label and
-        fields), each edge between two placed nodes a line (its colour and
+        maps: each node with coordinates a placemark (its color, label and
+        fields), each edge between two placed nodes a line (its color and
         width). Coordinates come from the latitude/lat and longitude/lon/lng
         fields, or name them: exportKML("x.kml", lat="y", lon="x"). Offered as
         a download."""
@@ -936,9 +936,9 @@ def install(session):
     @cmd
     def exportSHP(filename="graph.zip", lat=None, lon=None):
         """exportSHP("graph.zip") writes shapefiles for GIS (QGIS, ArcGIS) in a
-        zip: nodes.shp (points, with name, label, colour and the node fields)
+        zip: nodes.shp (points, with name, label, color and the node fields)
         and edges.shp (lines between placed nodes, with source, target,
-        weight, colour and the edge fields), in WGS 84 longitude/latitude.
+        weight, color and the edge fields), in WGS 84 longitude/latitude.
         Coordinates come from latitude/lat and longitude/lon/lng fields, or
         name them with lat= and lon=. Field names are cut to 10 characters,
         as the format requires. Offered as a download."""
@@ -1068,7 +1068,7 @@ def install(session):
     def makeFromRDF(filename, format=None, types=True):  # noqa: A002
         """makeFromRDF("data.ttl") replaces the graph with RDF data (Turtle,
         N-Triples or RDF/XML, by extension or content; format="turtle", "nt"
-        or "xml" to say). Each resource becomes a node (labelled by rdfs:label,
+        or "xml" to say). Each resource becomes a node (labeled by rdfs:label,
         foaf:name, skos:prefLabel or its local name; its IRI in `uri`), each
         property linking two resources an edge (its name in `predicate`), and
         each literal property a node field (numbers and booleans typed).

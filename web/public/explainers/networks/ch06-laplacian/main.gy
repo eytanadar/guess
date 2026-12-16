@@ -144,7 +144,7 @@ def drawing_text():
     return (f"Sum of squared edge lengths, relative to the drawing's size: xᵀLx/xᵀx + yᵀLy/yᵀy = **{score:.2f}**. "
             "Smaller means shorter edges for the space used. The spectral drawing, which places nodes by the "
             "Laplacian's 2nd and 3rd eigenvectors, makes this as small as it can be for a drawing whose x and y "
-            "are uncorrelated, centred and not squashed onto a line "
+            "are uncorrelated, centered and not squashed onto a line "
             f"(λ₂ + λ₃ = {sum(np.linalg.eigvalsh(L)[1:3]):.2f}).")
 
 
@@ -278,7 +278,7 @@ Two groups of 14 nodes, joined by a few links. One matrix, five uses."""),
                                Button("Force-directed", onClick=lambda: arrange("force"))),
                 Markdown(drawing_text)),
             Tab("Random walk", Row(walk_btn, Button("10,000 steps at once", onClick=lambda: walk_step(10000))),
-                Markdown("""A walker steps to a random neighbour each time. In the long run it is found at
+                Markdown("""A walker steps to a random neighbor each time. In the long run it is found at
 node i with probability **kᵢ / 2m**: the dots end up on the line."""),
                 Chart(walk_chart)),
             Tab("Resistors", Markdown(volt_text)),

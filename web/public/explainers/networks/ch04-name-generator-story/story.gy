@@ -126,7 +126,7 @@ such as "Who are your best friends?", and each person answers with a list of nam
 
 Each name given is an arrow from the one naming to the one named. Student {ng_ONE} (yellow) named
 {ng_F["outs"][ng_ONE]} friends (amber arrows). The number of arrows leaving a student is their
-**out-degree**, shown by colour; the number arriving, how often they were named, is their **in-degree**,
+**out-degree**, shown by color; the number arriving, how often they were named, is their **in-degree**,
 shown by size."""), onEnter=ng_at("a list of names", ng_FRIENDS, 11, ng_mark_one)),
     Step("returned", Markdown(f"""### Not always returned
 Because each name is an arrow, the survey gives a **directed** network, even though friendship itself goes

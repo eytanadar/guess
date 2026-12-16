@@ -89,16 +89,19 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
   edgeBetween(a, b) and pathEdges([a, b, c]) give edges (names or nodes).
 - One value per element, no loop: `g.nodes.size = lambda n: 4 + n.degree`, `g.nodes.size = 4 + 2 * g.nodes.degree`
   (lists of values compute element-wise), `g.nodes.label = dept` (copy a field),
-  `g.nodes.color = tier.map({'gold': orange}, default=grey)`. Use size, not width and height, for round nodes.
+  `g.nodes.color = tier.map({'gold': orange}, default=gray)`. Use size, not width and height, for round nodes.
+- Show a field on a visual channel with >>: `dept >> color`, `betweenness >> size(5, 40)`, `dept >> shape`,
+  `freq >> width` (edges), `pagerank >> labelsize`; options: two or three colors, palette=, transform=,
+  legend=true. `louvainClusters() >> table` shows a value as a table; steps chain (`louvainClusters() >> table >> color`).
 - Multiplex layers: layerStats(kind) prints overlap/degree correlation and adds node fields participation, layercount and edge field multiplexity. Edge curvature fields (computed on use): ricci (Ollivier-Ricci; bridges negative), forman. ricciLayout() spreads communities apart (edge field ricciflow). centralityRange(betweenness) gives betweenness_low/_high/_top under random edge loss
 - Dates: showTime("2021-03-04", date, window=7) works on a field of date text (window in days or "12h"/"2w"/"3mo"); the timeline plays date fields. groupEdges(by=kind, amount="sum", day="min") folds parallel edges (field count)
 - Parallel edges (drawing only): multiEdges("fan"|"lanes"|"merge"|"stripes"|"badge"|"ticks", order=kind, at=date, expand="click"|"hover"); multiEdges() resets
 - State shared by callbacks: `sim = State(t=0)` then `sim.t += 1`. Animation: PlayButton(step, every=0.5)
   in a Panel runs step() until it returns False (paced=True, slow=, fast= for slow-fast-slow); every(s, fn, name='x') / stopTimers('x') for named timers.
 - Names GUESS already uses can't be assigned (x = ..., for d in ...): every field (name, x, y, color, size, label, dept, ...),
-  every node name, every command (colorize, center, ...), every colour (red, gray, ...), g, true, false. Pick other names
+  every node name, every command (colorize, center, ...), every color (red, gray, ...), g, true, false. Pick other names
   for variables and loop variables: xs, val, node_, k, n, e, row (function parameters and comprehension variables are fine).
-- true/false are True/False. Colours are names (red, lightgray), "r,g,b" or "r,g,b,alpha" strings, or '#RRGGBB'.
+- true/false are True/False. Colors are names (red, lightgray), "r,g,b" or "r,g,b,alpha" strings, or '#RRGGBB'.
 - Visual fields on nodes: x, y, color, size (sets width and height), width, height, label, labelvisible,
   labelcolor, labelsize, strokecolor, strokewidth, style, visible. On edges: color, width, visible, label.
 - Computed node fields work like stored ones: degree, indegree, outdegree, totaldegree, pagerank, betweenness, ...
@@ -173,13 +176,22 @@ def _words(text):
     return out
 
 
+from .channels import COMMANDS as CHANNEL_COMMANDS, FIELD_CHANNELS, NAMES
+
+
+def _piped(code):
+    """The commands behind the channels code pipes to: dept >> color is colorize."""
+    chans = __import__("re").findall(r">>\s*(?:Node\.|Edge\.)?([a-z]+)", code)
+    return [c for c in (CHANNEL_COMMANDS.get(NAMES.get(ch) or FIELD_CHANNELS.get(ch, "")) for ch in chans) if c]
+
+
 def _relevant(session, text, k_cmds=8, k_examples=6):
     idx = session.help_index()
     want = _words(text)
     named = {w for w in __import__("re").findall(r"[A-Za-z_][A-Za-z0-9_]*", text or "")}
     exs = []
     for e in idx["examples"]:
-        s = len(want & _words(e["title"] + " " + e["tags"] + " " + e["code"]))
+        s = len(want & _words(e["title"] + " " + e["tags"] + " " + e["code"] + " " + " ".join(_piped(e["code"]))))
         if s:
             exs.append((s, e["title"], e))
     exs.sort(key=lambda t: (-t[0], t[1]))
@@ -188,6 +200,8 @@ def _relevant(session, text, k_cmds=8, k_examples=6):
     in_examples = {}
     for s_, _t, e in exs:
         for w in __import__("re").findall(r"([A-Za-z_][A-Za-z0-9_]*)\(", e["code"]):
+            in_examples[w] = in_examples.get(w, 0) + s_
+        for w in _piped(e["code"]):
             in_examples[w] = in_examples.get(w, 0) + s_
     scored = []
     for c in idx["commands"]:
@@ -275,7 +289,7 @@ def check(session, code):
     from . import compiler
     names = set()
     try:
-        # is_protected: assigning a field, node, command or colour name (x = ..., for d in ...) is an error
+        # is_protected: assigning a field, node, command or color name (x = ..., for d in ...) is an error
         compiler.compile_gython(code, is_protected=session.is_protected, interactive=False, names=names)
         tree = ast.parse(compiler.to_python(code))
     except SyntaxError as e:

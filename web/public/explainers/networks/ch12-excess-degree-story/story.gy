@@ -1,6 +1,6 @@
 # Excess degree and the friendship paradox, told as a scrolling story. Runs after
 # ../ch12-excess-degree/main.gy (the manifest lists both), reusing its network loading, its seeded edge
-# following, the paradox painting, second neighbours and clustering, and replaces its tabs with a Story.
+# following, the paradox painting, second neighbors and clustering, and replaces its tabs with a Story.
 # Every step but the last shows the Les Misérables network; the text quotes numbers worked out up front.
 
 LESMIS = list(DATA)[0]
@@ -127,17 +127,17 @@ def everywhere_step():
 
 
 def second_step():
-    ready("Second neighbours")
+    ready("Second neighbors")
     show_second(by(EGO))
 
 
 def rewired_step():
-    ready("Second neighbours")
+    ready("Second neighbors")
     wire_random()
 
 
 def bigger_step():
-    ready("Second neighbours")
+    ready("Second neighbors")
     run_sim()
 
 
@@ -160,13 +160,13 @@ story = Story(
 Here are the {N} characters of Victor Hugo's *Les Misérables*, joined when they appear in the same
 chapter, {M} links in all. Node size shows degree, the number of links. Pick a character at random and
 on average they have ⟨k⟩ = {MEAN:.1f} links, but half of them have {MEDIAN} or fewer, and {LOW} have only
-one or two. A few have many more: {TOP}, labelled, has {TOP_K}.
+one or two. A few have many more: {TOP}, labeled, has {TOP_K}.
 
 That is one way of choosing a node at random. This story is about a second way, which gives quite
 different answers."""), onEnter=nodes_step),
     Step("edge", Markdown(f"""### Follow an edge
 Instead of a node, choose a link at random and go to one of its two ends. Each link followed flows
-orange, and the character it reaches is labelled with its degree.
+orange, and the character it reaches is labeled with its degree.
 
 The first {FEW} characters reached this way have {sum(FIRST_K) / FEW:.1f} links on average, against
 {MEAN:.1f} for a character chosen directly, and only {low_first} of the {FEW} have fewer links than
@@ -175,7 +175,7 @@ a node with k links is the end of k links, so it is k times as likely to be reac
 The chance of arriving at a node of degree k is therefore not p_k but k p_k / ⟨k⟩."""),
          onEnter=follow(FEW)),
     Step("many", Markdown(f"""### Two thousand edges
-After {MANY:,} links followed, the colour shows how often each character has been reached, and the hubs
+After {MANY:,} links followed, the color shows how often each character has been reached, and the hubs
 fill in first. {TOP} alone was reached {TOP_HITS} times, about {TOP_K}/{2 * M} of the {MANY:,}, as the
 formula says.
 
@@ -188,7 +188,7 @@ characters reached here, which follow the dashed line."""), Chart(walk_chart),
 Choosing one of your friends is choosing the end of one of your links, so on average your friends
 have more friends than you do. Scott Feld called this the friendship paradox in 1991.
 
-Red characters here are those whose neighbours have more links, on average, than they do: {100 * RED:.0f}%
+Red characters here are those whose neighbors have more links, on average, than they do: {100 * RED:.0f}%
 of them. {LEAF_NAME}, ringed, appears only with {TOP}, so {LEAF_NAME}'s one friend has {TOP_K}.
 The {BLUE} blue characters are the exceptions, and all of them have at least {BLUE_MIN} links.
 {TOP}'s own friends have only {TOP_NBR:.1f} on average. In the chart, each dot is a character and the
@@ -202,30 +202,30 @@ average, more popular than they are.
 {share_table()}
 
 The share is between {100 * min(SHARES):.0f}% and {100 * max(SHARES):.0f}%. It is highest where the
-degrees vary most: at the US airports a node's neighbour has
+degrees vary most: at the US airports a node's neighbor has
 {ROWS["US airports (routes)"][2] / ROWS["US airports (routes)"][1]:.1f} times as many links as a typical
 node, and in the power grid, where most stations have two or three lines, only
 {ROWS["Power grid region (400 stations)"][2] / ROWS["Power grid region (400 stations)"][1]:.1f} times."""),
          onEnter=everywhere_step),
-    Step("second", Markdown(f"""### Excess degree and second neighbours
+    Step("second", Markdown(f"""### Excess degree and second neighbors
 Arriving at a node along a link, the links that lead on are the others, k − 1 of them. This is the
 **excess degree**, with distribution q_k = (k+1) p_(k+1) / ⟨k⟩ and mean (⟨k²⟩ − ⟨k⟩)/⟨k⟩, which is
-{EXCESS:.1f} here. So each of a node's ⟨k⟩ neighbours leads on to {EXCESS:.1f} more on average, and the
+{EXCESS:.1f} here. So each of a node's ⟨k⟩ neighbors leads on to {EXCESS:.1f} more on average, and the
 configuration model, a random network with these degrees, predicts ⟨k²⟩ − ⟨k⟩ = {PRED:.1f} second
-neighbours per node.
+neighbors per node.
 
-{EGO}, the first character reached by following a link, has {EGO_1} neighbours (orange) and {EGO_2} second
-neighbours (green). Over all characters the mean is {C2:.1f}, well short of {PRED:.1f}. The prediction
+{EGO}, the first character reached by following a link, has {EGO_1} neighbors (orange) and {EGO_2} second
+neighbors (green). Over all characters the mean is {C2:.1f}, well short of {PRED:.1f}. The prediction
 counts paths of two steps as if they all ended on different nodes, which is true only in a large
 sparse network. Here they often end on the same characters, and {EGO_TRI} links join {EGO}'s
-neighbours to each other (red), each one a triangle. In the sparse power grid the paths overlap less,
+neighbors to each other (red), each one a triangle. In the sparse power grid the paths overlap less,
 and the count, {G_C2:.1f}, is close to the prediction of {G_K2 - G_MEAN:.1f}."""), onEnter=second_step),
     Step("rewired", Markdown(f"""### Wired at random
 Those triangles are a fact about the novel, not about the degrees. Here the same degrees have been wired
 at random, which is the configuration model. Of the {R_DRAWN} links drawn, {R_LOOPS} join a character to
 itself (the status line leaves these out) and {R_ALL - R_M} repeat a link already there, so {R_M} pairs of characters are joined, where the
 novel has {M}.
-The clustering coefficient C, the chance that two neighbours of a node are neighbours themselves,
+The clustering coefficient C, the chance that two neighbors of a node are neighbors themselves,
 falls from {REAL_C:.2f} in the novel to {R_C:.2f}.
 
 The configuration model gives C = (⟨k²⟩ − ⟨k⟩)² / n⟨k⟩³, which is {FORMULA_C:.2f} for these degrees.
@@ -244,7 +244,7 @@ makes it a poor model of a novel, or of a circle of friends."""), Chart(sim_char
     Step("yours", Markdown("""### Your turn
 Pick a network and follow random edges, one at a time or 2,000 at once. The full explainer,
 [Excess degree and the friendship paradox](?app=explainers/networks/ch12-excess-degree/manifest.json),
-also has the friendship paradox and second neighbours for every network, and lets you click any node."""),
+also has the friendship paradox and second neighbors for every network, and lets you click any node."""),
          dropdown, Row(walk_btn, Button("2,000 at once", onClick=lambda: walk_many()),
                        Button("Start over", onClick=lambda: walk_reset())),
          Markdown(walk_text), Chart(walk_chart), onEnter=yours_step),

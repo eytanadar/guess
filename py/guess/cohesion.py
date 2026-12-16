@@ -29,7 +29,7 @@ MAX_STEPS = 500000          # k-plex search budget
 # ---- shared helpers ------------------------------------------------------------
 
 def _adj(gr):
-    """Undirected neighbour sets (self-loops dropped)."""
+    """Undirected neighbor sets (self-loops dropped)."""
     adj = {n: set() for n in gr._nodes_list()}
     for e in gr._edges_list():
         if e._n1 is not e._n2:
@@ -368,7 +368,7 @@ def install(session):
         circles (bridges(), which have no other path at all, are among them).
         Every edge gets its span in bridge_span (name= another): the length of
         the shortest other path between its ends (2 when the ends share a
-        neighbour, 1 for a parallel edge, -1 when there is none). Direction is
+        neighbor, 1 for a parallel edge, -1 when there is none). Direction is
         ignored. Uses networkx's local_bridges."""
         nx = _nx()
         gr = g()

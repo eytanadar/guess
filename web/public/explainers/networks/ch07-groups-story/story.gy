@@ -125,7 +125,7 @@ the other {gr_NUM.get(gr_big - 1, gr_big - 1)}. No clique in this network is big
     Step("overlap", Markdown(f"""### Cliques overlap
 Counting only cliques that can't be grown by adding another member, and only those of three or more, the
 dolphins have {gr_size_words}. The {gr_NUM.get(len(gr_bigs), len(gr_bigs))} largest are drawn here, one
-colour each.
+color each.
 
 Two of them share {gr_NUM.get(len(gr_shared), len(gr_shared))} members, {gr_list(gr_shared)}, and differ only in
 {gr_odd[0]} and {gr_odd[1]}, who were never seen together. One missing edge, and a group of
@@ -133,16 +133,16 @@ Two of them share {gr_NUM.get(len(gr_shared), len(gr_shared))} members, {gr_list
 edges, which makes the clique too strict a test for most purposes."""),
          onEnter=gr_at("largest cliques", largest_cliques)),
     Step("peel", Markdown(f"""### Peeling to the 3-core
-A looser group is the **k-core**: the largest set of nodes in which each has at least k neighbours inside the
+A looser group is the **k-core**: the largest set of nodes in which each has at least k neighbors inside the
 set. To find it, remove a node with fewer than k links to those still left (red), and look again, since
-each removal takes a link from the node's neighbours. Here k = {gr_k}.
+each removal takes a link from the node's neighbors. Here k = {gr_k}.
 
 The first {len(gr_leaves)} to go are the dolphins with a single link. Then the peeling cascades:
-{gr_list(gr_cascade)} had {gr_k} or more links at the start, but lost some as their neighbours went, and
+{gr_list(gr_cascade)} had {gr_k} or more links at the start, but lost some as their neighbors went, and
 went too. After {len(gr_gone)} removals nobody has fewer than {gr_k} left, and the {gr_left} who remain
 (green) are the 3-core."""), Chart(peel_chart), onEnter=gr_peel),
     Step("cores", Markdown(f"""### Every core at once
-A dolphin's **core number** is the largest k for which it is in the k-core. Colour shows it here (pale blue
+A dolphin's **core number** is the largest k for which it is in the k-core. Color shows it here (pale blue
 1, blue 2, orange 3, red 4), and the deeper a dolphin, the bigger. The cores nest: all {gr_core[1]} are in
 the 1-core, {gr_core[2]} in the 2-core, {gr_core[3]} in the 3-core and {gr_core[4]} in the 4-core. There is
 no 5-core.
@@ -167,7 +167,7 @@ In this network {gr_agree}. That is a fact about these dolphins, not a rule.""")
          onEnter=gr_at("tricomponents", lambda: show_kcomp(3))),
     Step("rings core", Markdown("""### One core…
 A small made-up example shows how they can differ. Two rings of five are joined by a single link, a0–b0.
-Every node has at least two neighbours, so peeling with k = 2 removes nothing: the whole network, all ten
+Every node has at least two neighbors, so peeling with k = 2 removes nothing: the whole network, all ten
 nodes, is a single 2-core (green)."""), onEnter=gr_rings(rings_core, "the 2-core")),
     Step("rings components", Markdown("""### …two components
 Yet it makes two bicomponents. Within a ring, any two nodes have two separate routes, one each way round.
@@ -178,10 +178,10 @@ Having k links is not the same as having k separate routes. When the question is
 split, the k-component is the better guide (and the slower one to compute)."""),
          onEnter=gr_rings(rings_comps, "the 2-components")),
     Step("yours", Markdown("""### Your turn
-Choose k and press *Peel* to watch the k-core emerge, or *Colour by core* to see every core number at
+Choose k and press *Peel* to watch the k-core emerge, or *Color by core* to see every core number at
 once. The full explainer, [Cliques, cores and k-components](?app=explainers/networks/ch07-groups/manifest.json),
 also steps through the cliques one at a time and shows the k-components nested."""),
-         kslider, Row(peel_btn, Button("All at once", onClick=peel_all), Button("Colour by core", onClick=show_cores)),
+         kslider, Row(peel_btn, Button("All at once", onClick=peel_all), Button("Color by core", onClick=show_cores)),
          Markdown(peel_text), Chart(peel_chart), onEnter=gr_yours),
 )
 

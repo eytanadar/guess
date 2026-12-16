@@ -69,12 +69,12 @@ def test_claims_match_the_numbers(a):
     assert max(j0, key=j0.get) == "dir" and j0["h0"] == 0 < j0["l0"] < j0["dir"]
     # pearson: the least similar is a head of the same job (named in code); some scores negative
     assert a["sm_p_low"] in ("h0", "o0") and p0[a["sm_p_low"]] < 0
-    # regular: tiny at α 0.1; the Lab head is top at 0.9 with no shared neighbour; own staff score 0
+    # regular: tiny at α 0.1; the Lab head is top at 0.9 with no shared neighbor; own staff score 0
     assert max(e0lo.values()) < 0.01 and max(e0, key=e0.get) == "l0" and c0["l0"] < e0["l0"]
     assert e0["h0"] > 0 and e0["s1"] == pytest.approx(0, abs=1e-12)
     # staff: Lab 1 above 0 (was 0 by cosine); workmates more; vice-directors listed
     assert e1["l1"] > 0 == c1["l1"] and e1["h1"] > 0 and e1["s2"] > e1["l1"] and max(e1, key=e1.get) == "vpA"
-    # close: the top five are the Sales head's own neighbours; even-path gave the top one 0; tree agreement
+    # close: the top five are the Sales head's own neighbors; even-path gave the top one 0; tree agreement
     assert set(a["sm_a_top"]) == set(a["ORG"]["s0"]) and max(a0, key=a0.get) == "vpA"
     assert all(e0[w] == pytest.approx(0, abs=1e-12) for w in a["ORG"]["s0"])
     assert all(a0[f"s{i}"] == pytest.approx(a0["s1"]) for i in (1, 2, 3, 4))

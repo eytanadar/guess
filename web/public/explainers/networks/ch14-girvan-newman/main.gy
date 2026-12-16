@@ -22,7 +22,7 @@ def short(nm):
     return "".join(c for c in nm if c.isdigit())
 
 
-# the dendrogram chart's colours for a cut into k groups, so the network matches the tree: the same
+# the dendrogram chart's colors for a cut into k groups, so the network matches the tree: the same
 # palette, and the groups in the same order (largest first) as showDendrogram assigns them
 DPAL = ["78,121,167", "225,87,89", "89,161,79", "242,142,43", "118,183,178", "176,122,161", "237,201,72",
         "255,157,167", "156,117,95", "134,188,182"]
@@ -111,7 +111,7 @@ def comps_now():
 
 
 def colour_of(comps):
-    """Each piece gets the colour its branch has in the dendrogram; single nodes are grey."""
+    """Each piece gets the color its branch has in the dendrogram; single nodes are gray."""
     by_index = dendro_colours(gn["merges"], len(gn["names"]), len(comps))
     return {nm: by_index[i] for i, nm in enumerate(gn["names"])}
 
@@ -273,7 +273,7 @@ def sim_step():
         return False
     inside, rep = sm["cases"][sm["i"]]
     sm["i"] += 1
-    # 3 groups of 12, mean degree 8: `inside` neighbours inside the group, the rest outside
+    # 3 groups of 12, mean degree 8: `inside` neighbors inside the group, the rest outside
     p_in, p_out = inside / 11, (8 - inside) / 24
     G = nx.planted_partition_graph(3, 12, p_in, p_out, seed=17 + rep + int(inside * 10))
     truth = {v: v // 12 for v in G}
@@ -311,7 +311,7 @@ def sim_chart():
         return None
     pts = sorted((d, nmi) for d, nmi, _k in rows)
     return plotLine({"Girvan–Newman (best Q cut)": pts}, title="Finding planted groups",
-                    xlabel="neighbours inside − outside", ylabel="NMI with the planted groups", dots=true,
+                    xlabel="neighbors inside − outside", ylabel="NMI with the planted groups", dots=true,
                     yrange=(0, 1.05))
 
 
@@ -321,7 +321,7 @@ def sim_text():
         return ("*Simulate* builds networks of 3 groups of 12 (mean degree 8), from clear groups to mixed ones, "
                 "runs Girvan–Newman on each and scores the best-Q division against the planted groups.")
     done = len(rows)
-    return (f"{done} of 10 networks done. With most neighbours inside their group the method finds the groups "
+    return (f"{done} of 10 networks done. With most neighbors inside their group the method finds the groups "
             "exactly (NMI 1); as the groups blur it splits them wrongly. Every method has such a limit.")
 
 

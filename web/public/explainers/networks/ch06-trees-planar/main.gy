@@ -3,7 +3,7 @@
 # exactly one path between any two nodes, and any node can serve as its root.
 # A planar network can be drawn with no edges crossing; K5 and K3,3 can't, and
 # every non-planar network contains one of them (Kuratowski). Maps give planar
-# networks, and four colours are always enough to colour a map.
+# networks, and four colors are always enough to color a map.
 
 import random
 import networkx as nx
@@ -145,7 +145,7 @@ def mark_crossings():
         a.width = b.width = 3
 
 
-# ---- four colours -------------------------------------------------------------------------------
+# ---- four colors -------------------------------------------------------------------------------
 PALETTE = ["230,90,80", "90,160,220", "250,200,60", "110,190,110", "170,110,200"]
 col = State(G=None, done={})
 
@@ -157,7 +157,7 @@ def colour_map():
     for n in g.nodes:
         n.color = "200,200,200"
         n.color_class = -1
-    # DSATUR, one state at a time: next is the state with the most differently coloured neighbours
+    # DSATUR, one state at a time: next is the state with the most differently colored neighbors
     G = toNetworkX()
     col.G, col.done = G, {}
     everyPaced(colour_one, steps=len(G), slow=0.7, fast=0.08)
@@ -188,8 +188,8 @@ def map_text():
         return ""
     done = col.done
     used = len(set(done.values())) if done else 0
-    return (f"**48** states, joined when they share a border. Coloured so far: **{len(done)}**, using **{used}** "
-            "colour" + ("s" if used != 1 else "") + ". The four colour theorem (Appel and Haken, 1976) says four are "
+    return (f"**48** states, joined when they share a border. Colored so far: **{len(done)}**, using **{used}** "
+            "colour" + ("s" if used != 1 else "") + ". The four color theorem (Appel and Haken, 1976) says four are "
             "always enough for a map; this greedy method usually manages with four too.")
 
 
@@ -231,10 +231,10 @@ ui.layout(
                 Row(Button("Shuffle", onClick=lambda: (shuffle(), mark_crossings(), center())), Button("Untangle", onClick=untangle),
                     Button("Mark crossings", onClick=mark_crossings)),
                 Markdown(planar_text)),
-            Tab("Four colours",
-                Markdown("""Colour each state so that no two neighbours match, using as few colours as
+            Tab("Four colors",
+                Markdown("""Color each state so that no two neighbors match, using as few colors as
 possible."""),
-                Button("Colour the map", onClick=colour_map),
+                Button("Color the map", onClick=colour_map),
                 Markdown(map_text)),
             onChange=switch)),
     sizes={"right": 360},

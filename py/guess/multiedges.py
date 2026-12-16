@@ -80,9 +80,9 @@ def install(session):
                      the edge's length to each side; self-loops nest
           "lanes"    straight lines side by side, like rail tracks
           "merge"    one edge per pair: as wide as its edges together, in
-                     their most common colour; the hover tip counts them
-          "stripes"  one band per pair made of each edge's colour and width
-                     (colour by kind first to see the mix)
+                     their most common color; the hover tip counts them
+          "stripes"  one band per pair made of each edge's color and width
+                     (color by kind first to see the mix)
           "badge"    one edge with the number of edges in a bubble
           "ticks"    one edge with a tick per member, placed along it by
                      at= (a number or date field: earliest at the source end)

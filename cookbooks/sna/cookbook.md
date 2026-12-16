@@ -1,6 +1,6 @@
 ---
 title: "GUESS for Social Network Analysis"
-subtitle: "Ego networks, centrality and brokerage, cohesion, roles, homophily and statistical tests, directed and two-mode ties, organisation design, with three worked case studies"
+subtitle: "Ego networks, centrality and brokerage, cohesion, roles, homophily and statistical tests, directed and two-mode ties, organization design, with three worked case studies"
 ---
 
 # Why networks?
@@ -22,9 +22,9 @@ small networks whose results you can compare with the literature:
 | `florentine.gdf` | Marriage ties among 15 leading families of Renaissance Florence (Padgett). |
 | `southern-women.gdf` | Davis, Gardner and Gardner's two-mode data: 18 women and the 14 social events (`E1`–`E14`) each attended. `kind` is `woman` or `event`. |
 | `adamic-glance.gdf` | Links among 40 influential US political blogs in 2004, with each blog's `leaning`. Directed. |
-| `sample.gdf` | GUESS's own example: an organisation of 402 employees in departments (`dept`), with communication frequency (`freq`) on the ties. |
+| `sample.gdf` | GUESS's own example: an organization of 402 employees in departments (`dept`), with communication frequency (`freq`) on the ties. |
 | `school-contacts-SIMULATED.gdf` | A **simulated** day of contact in a primary school: 246 pupils in ten classes (`room`) of five grades, and their ten teachers (`role`). Edge `weight` is minutes of contact. |
-| `org-training.csv` | A made-up training plan for the sample organisation of `makeSample("org")`: who learns which skill, and for how many hours. |
+| `org-training.csv` | A made-up training plan for the sample organization of `makeSample("org")`: who learns which skill, and for how many hours. |
 
 Network data has two shapes. In *sociocentric* (whole-network) data, every
 tie in a bounded group is recorded, as in the karate club. In *egocentric*
@@ -71,7 +71,7 @@ survey data, load each respondent's network as its own graph (`newGraph`, then
 
 ## Ego density and effective size [Basic]{.level}
 
-**You want** numbers that summarise an ego network, to compare people.
+**You want** numbers that summarize an ego network, to compare people.
 
 ```python
 makeFromGDF("karate.gdf")
@@ -123,7 +123,7 @@ member has more contacts across the split than on his own side: `m9`, 3 of
 5 (E-I +0.2), which is why community methods tend to put him on the wrong
 side. `m20` has three contacts but is within two steps of 91% of the club,
 ten new people per contact. `write=true` stores every column as a node
-field (`ego_size`, `ego_density`, `ego_ei`, …) to colour by or test.
+field (`ego_size`, `ego_density`, `ego_ei`, …) to color by or test.
 
 `efficiency` (Burt's effective size / number of contacts) is near 0.9 for
 both leaders: almost every contact brings someone new. `burt_hierarchy` is
@@ -173,7 +173,7 @@ With α near 0 it ranks almost by degree; as α approaches the limit it
 ranks almost like eigenvector centrality.
 
 **Pitfalls.** Betweenness and closeness assume things flow along shortest
-paths. Gossip, which wanders, is better modelled by `rwbetweenness`
+paths. Gossip, which wanders, is better modeled by `rwbetweenness`
 (random-walk betweenness) or `pagerank`.
 
 ## The Medici: power from position [Intermediate]{.level}
@@ -287,7 +287,7 @@ immediateImpact(3, trials=20)
 from a copy, never from your graph, and tables the whole-network measures
 before and after: density, components, the share in the largest piece,
 average distance, diameter, clustering and centralization. Removing the
-three people with the highest betweenness splits the organisation from 28
+three people with the highest betweenness splits the organization from 28
 pieces into 43, and the largest piece falls from 92% to 76% of the
 employees. Those who stay connected are further apart (6.0 steps on average
 to 6.7). Three people picked at random, averaged over 20 tries, change
@@ -317,7 +317,7 @@ ksTest(degree, grade == 4, nodes=grade == 1)
 **How it works.** `fitDistribution` fits a power law, a lognormal and an
 exponential to the tail (the 71 people with at least 21 contacts, where
 the power-law fit starts) and compares each pair by Vuong's
-likelihood-ratio test (Clauset, Shalizi and Newman). A negative R favours
+likelihood-ratio test (Clauset, Shalizi and Newman). A negative R favors
 the second of the pair. Here the power law loses to the exponential
 (p = 0.085) and can't be told from the lognormal: the school has no hubs,
 as you'd expect when contact is limited by the hours in a day. "Neither"
@@ -337,7 +337,7 @@ its standard error.
 
 ## Find the brokers between groups [Intermediate]{.level}
 
-**You have** an organisation with formal departments. **You want** the people
+**You have** an organization with formal departments. **You want** the people
 who connect departments.
 
 ::: ingredients
@@ -362,7 +362,7 @@ can broker between them. This recipe stores, for each person, how many
 departments their contacts belong to (`ndepts`). Among those spanning three
 or more, the least constrained are the strongest brokers. `cutNodes()` gives
 the extreme case: people whose departure would disconnect part of the
-organisation.
+organization.
 
 **Pitfalls.** A tie across a hole is valuable only if the groups differ in
 what they know. Check that the groups are meaningful before celebrating the
@@ -388,12 +388,12 @@ alt.Chart(nodeData("constraint", "betweenness", "ndepts")).mark_point().encode(
     x="constraint", y="betweenness", color="ndepts:O", tooltip="name").add_params(corner)
 ```
 
-![Constraint against betweenness, coloured by how many departments each person's contacts span](img/app-sna-brokers-chart.png)
+![Constraint against betweenness, colored by how many departments each person's contacts span](img/app-sna-brokers-chart.png)
 
 **How it works.** Brokers sit in the top-left corner: their contacts don't
 know each other (low constraint), and many shortest paths run through them
 (high betweenness). v30 has the highest betweenness, and v73 the lowest
-constraint (0.064, with 19 contacts). The colours show `ndepts`: the 25
+constraint (0.064, with 19 contacts). The colors show `ndepts`: the 25
 people whose contacts span three or more departments average a betweenness
 of 6720, against 482 for everyone else. Drag a box over the corner. The
 people inside light up in the graph while you drag, and are selected when
@@ -401,8 +401,8 @@ you let go, so `sel.color = orange` marks them. Pointing at a single dot
 shows who it is.
 
 **Pitfalls.** 23 people have no constraint (no contacts, or only one), so
-they're missing from the chart. A corner is a judgement call: the brush
-shows exactly which people your judgement includes.
+they're missing from the chart. A corner is a judgment call: the brush
+shows exactly which people your judgment includes.
 
 ## Five ways to broker: Gould and Fernandez's roles [Intermediate]{.level}
 
@@ -431,7 +431,7 @@ in pairs). A *liaison* connects two groups it doesn't belong to.
 `brokerage(dept)` counts the five roles for every person in fields
 `brokerage_coordinator`, … and the total in `brokerage`. Here v73 brokers
 most (334 paths), in every role; v39 is a pure coordinator, all 134 of
-their paths inside their own department. Across the organisation there are
+their paths inside their own department. Across the organization there are
 about five coordinations for every liaison (2556 against 498): most
 brokering stays inside departments.
 
@@ -560,8 +560,8 @@ cohesiveBlocks() >> table
 **How it works.** A *clique* is a group where everyone is tied to everyone:
 the strictest definition, and brittle (one missing tie breaks it). A
 *k-core* relaxes it: everyone has at least *k* ties inside the group.
-`coreness` gives each member's deepest core, so colouring by it shows the
-club's dense centre. *Cohesive blocks* (Moody and White) are nested groups
+`coreness` gives each member's deepest core, so coloring by it shows the
+club's dense center. *Cohesive blocks* (Moody and White) are nested groups
 that stay connected after removing any *k*−1 members, so they catch groups
 held together by many independent paths.
 
@@ -619,7 +619,7 @@ read them as a map of overlapping circles, not a partition.
 
 ## Core and periphery [Intermediate]{.level}
 
-**You want** to know whether a network is organised around a dense core
+**You want** to know whether a network is organized around a dense core
 that everyone else hangs off, rather than around separate groups.
 
 ```python
@@ -680,7 +680,7 @@ into a large core of 25 and two small groups, one on each side of the
 split. Two people are in two communities at once: the instructor (`m1`),
 who also anchors a small circle of his own students, and `m32`, a member
 of the officer's side who also belongs to a three-person cluster.
-`showOverlaps` colours each community, draws the members of several as
+`showOverlaps` colors each community, draws the members of several as
 pies, one slice per group, and with `hulls=true` shades each group.
 
 **Variations.** `cliquePercolationClusters(4)` asks for groups built from
@@ -747,7 +747,7 @@ group = localCommunity(m34)
 ```
 
 **How it works.** `localCommunity` starts a random walk at the seed that
-keeps jumping back to it (personalised PageRank), ranks everyone by how
+keeps jumping back to it (personalized PageRank), ranks everyone by how
 often the walk visits them, and then grows the group one person at a
 time down that ranking. At each size it measures *conductance*: the share
 of the group's ties that leave it. The size with the lowest conductance is
@@ -760,7 +760,7 @@ group, a flat line means the person sits in no group in particular.
 **Variations.** Several seeds, `localCommunity([m33, m34])`, find the group
 around a pair. `motif="triangle"` counts triangles instead of ties, so the
 group keeps its friends-of-friends together. It's fast on large networks,
-since only the neighbourhood of the seed is visited.
+since only the neighborhood of the seed is visited.
 
 Are there good groups at all, and of what size? `ncpPlot()` runs the same
 sweep from 50 random seeds and charts, for every group size, the lowest
@@ -853,7 +853,7 @@ compareClusters(louvain_class, club)
 ```
 
 **How it works.** Community detection finds groups denser inside than
-between. Here, colour is the found community and shape is the side each
+between. Here, color is the found community and shape is the side each
 member actually joined after the split. The two largely coincide: the
 fault line was visible in the friendships before the club broke up. See
 the case study for a sharper version.
@@ -914,7 +914,7 @@ joined is the only thing scored. The three-group answers agree best
 (NMI 0.69), against 0.56–0.60 for the four- and five-group ones.
 
 **What you get.** Every method keeps its own field. Click a method's name
-in the table to colour by it. The winner is also copied into `best_class`.
+in the table to color by it. The winner is also copied into `best_class`.
 
 **Variations.**
 
@@ -1063,7 +1063,7 @@ pieChart([rolx0, rolx1, rolx2])
 
 **How it works.** RolX (Henderson et al.) describes every member by counts:
 their ties, the ties inside and leaving their ego network, and the averages
-and totals of their neighbours' counts. It then factors those counts into a
+and totals of their neighbors' counts. It then factors those counts into a
 few roles, picking how many by how compactly they describe the data, and
 says what each role is high and low on. In the club it finds three: 18
 peripheral members (few ties, small ego networks), 13 near the average, and
@@ -1072,7 +1072,7 @@ m34 and his lieutenant m33. Each member's share of each role is in
 `rolx0`, `rolx1`, …; the pie chart shows members who are part hub, part
 ordinary.
 
-**Pitfalls.** Roles summarise position, not personality, and a small
+**Pitfalls.** Roles summarize position, not personality, and a small
 network supports only a few. The labels (hub, peripheral) are rules of
 thumb applied to the explanations.
 
@@ -1442,7 +1442,7 @@ transitivity(directed=true), cyclicity()   # 0.62 and 0.49
 ```
 
 Hierarchy is 0: with this many returned links, every blog can reach every
-other. The tilt towards a ranking found in the triad census shows instead
+other. The tilt toward a ranking found in the triad census shows instead
 as directed transitivity (0.62) above cyclicity (0.49). Reciprocity has two
 definitions: 61% of links are returned, but only 44% of linked pairs are
 mutual, since a mutual pair has two links. `by=leaning` gives it within
@@ -1496,7 +1496,7 @@ can't place.
 **Variations.** Davis showed that a network can also be balanced with *more*
 than two camps, if no cycle has exactly one negative tie.
 `signedClusters(count)` (Doreian and Mrvar) looks for the best division
-into `count` groups, minimising negative ties inside groups and positive
+into `count` groups, minimizing negative ties inside groups and positive
 ties between, weighted by `alpha`:
 
 ```python
@@ -1539,7 +1539,7 @@ trials=1000)` shuffles them).
 ## People and the events they attend [Intermediate]{.level}
 
 **You have** a two-mode (bipartite) network: people and the groups,
-events or organisations they belong to. **You want** to see it, and then
+events or organizations they belong to. **You want** to see it, and then
 to study the people through what they share.
 
 ::: ingredients
@@ -1722,7 +1722,7 @@ bi_degree >> size
 labelBy(name)
 ```
 
-**How it works.** `twoModeClusters` maximises Barber's bipartite modularity,
+**How it works.** `twoModeClusters` maximizes Barber's bipartite modularity,
 which counts a tie inside a group only between a woman and an event. With
 LPAwb+ it finds 4 groups (Q_B = 0.345):
 
@@ -1829,12 +1829,12 @@ there are only 6 mentors.
 
 The side that proposes gets its best stable outcome. With
 `proposers="mentor"` the mentors get theirs; here both give the same
-pairs. `maxMatching(role)` ignores preferences and only maximises the
+pairs. `maxMatching(role)` ignores preferences and only maximizes the
 number of pairs (also 6).
 
-# Organisation design
+# Organization design
 
-Who talks to whom is one network of an organisation. Who does which task,
+Who talks to whom is one network of an organization. Who does which task,
 who knows what, which task needs which skill or resource are others, and
 the interesting questions sit between them: do the people on a task have
 what it needs? CMU's ORA studies all of them together as one
@@ -1867,7 +1867,7 @@ field giving each node's class, `nodeclass` by default. `metaNetwork()`
 declares it and prints each class with its size and, for each pair of
 classes, the number of ties and their density: the blocks ORA calls the
 agent × agent, agent × task, task × knowledge … networks. `metaStyle()`
-gives each class ORA's colour and shape with a legend, and `metaLayout()`
+gives each class ORA's color and shape with a legend, and `metaLayout()`
 puts each class in a band of its own.
 
 `metaMatrix("agent", "task")` returns that block as a matrix with its row
@@ -1888,7 +1888,7 @@ friendship.
 
 ## Who is overloaded, and who is irreplaceable? [Intermediate]{.level}
 
-**You want** the people the organisation leans on too hard, and those
+**You want** the people the organization leans on too hard, and those
 whose departure would take something no one else has.
 
 ::: ingredients
@@ -1916,7 +1916,7 @@ deployment, at opposite ends of the chain.
 `exclusivity()` scores single points of failure: each item a person holds
 adds exp(1 − holders), so an item no one else has counts 1 and widely
 shared ones almost nothing. Cal, Eli and Gus each hold a resource no one
-else has (the budget, the licence, the server).
+else has (the budget, the license, the server).
 
 `keyEntities` is ORA's Key Entities report: for each class, the top nodes
 on the measures that matter for it, with "+" for a value more than one
@@ -1929,10 +1929,10 @@ the link Gus was.
 **Pitfalls.** ORA's published formulas are not always unambiguous; where
 they differ between its reports, GUESS says which reading it follows in
 each command's help (`help(workload)`, and the notes in the module
-`orgdesign`). Compare values between organisations measured the same way,
+`orgdesign`). Compare values between organizations measured the same way,
 not with numbers from ORA itself.
 
-## Can the organisation get its work done? [Advanced]{.level}
+## Can the organization get its work done? [Advanced]{.level}
 
 **You want** to know whether the people on each task have the knowledge
 and resources it needs, where coordination is likely to fail, and what
@@ -1987,7 +1987,7 @@ from 42% to 8%, while the new cloud skill adds to the waste.
 
 ## How far does it spread, and from where? [Intermediate]{.level}
 
-**You want** to know how far something (a rumour, an infection, an
+**You want** to know how far something (a rumor, an infection, an
 innovation) travels through a network, and how much it matters where it
 starts.
 
@@ -2087,7 +2087,7 @@ the officer's side. Members between the circles, such as `m3` (0.02) and
 **Variations.** `steps=10` runs ten rounds and plots everyone's view, to
 watch them converge. With one susceptibility for all
 (`opinionInfluence(view, 0.5, mode="both")`), the leaders are pulled
-towards the middle too, to about ±0.55. In directed data, `mode="in"`
+toward the middle too, to about ±0.55. In directed data, `mode="in"`
 (the default) listens to the people one is tied from, and `weight=` makes
 heavy ties count more.
 
@@ -2174,7 +2174,7 @@ r = densification(year)
 ```
 
 **How it works.** The co-authorships of the graph-drawing and network
-visualisation papers from the Text book, one edge per pair of authors
+visualization papers from the Text book, one edge per pair of authors
 per paper, dated by the paper's year. `densification(year)` measures
 the network at 20 times as it grows (the edges so far, counting a
 repeated collaboration once, and the authors they touch) and fits
@@ -2186,7 +2186,7 @@ share of all pairs, the dense regime that graphon models imply.
 
 **Pitfalls.** A sample that grows (more papers found by a search) also
 "densifies". The exponent describes the data as collected, and the
-search behind this dataset favoured well-cited papers.
+search behind this dataset favored well-cited papers.
 
 ## Interactions as a sequence [Advanced]{.level}
 
@@ -2315,7 +2315,7 @@ tab.
 **Fitting a model's settings.** No model gets the club's clustering. So
 try preferential attachment with a second step that closes triangles,
 `makePowerlawCluster(n, m, p)`. After each new link, with probability `p`,
-the newcomer also links to a neighbour of the node it just joined. Let
+the newcomer also links to a neighbor of the node it just joined. Let
 `bestModel` try the settings:
 
 ```python
@@ -2369,7 +2369,7 @@ the nodes by degree and taking the density of each block of the sorted
 adjacency matrix (Chan and Airoldi's sort-and-smooth, simplified). It
 draws the estimate as a matrix: 0.51, 0.30 and 0.13 on the diagonal,
 close to the truth. Its blocks agree with the true groups at 0.85
-(normalised mutual information). `sbmClusters(3)`, which fits the block
+(normalized mutual information). `sbmClusters(3)`, which fits the block
 model directly, recovers them exactly (1.0).
 
 **Pitfalls.** Sorting by degree works only when the groups differ in
@@ -2395,7 +2395,7 @@ labelBy(label)
 ```
 
 First, look: the instructor (`m1`) and the officer (`m34`) sit at the
-centres of two loosely joined halves.
+centers of two loosely joined halves.
 
 ```python
 fl = minCut(m1, m34)
@@ -2417,7 +2417,7 @@ club >> color
 louvain_class >> shape
 ```
 
-![Sides joined (colour) against detected communities (shape)](img/sna-karate-split.png)
+![Sides joined (color) against detected communities (shape)](img/sna-karate-split.png)
 
 **Reading it.** A naive rule (each member follows whichever leader is fewer
 steps away) gets an adjusted Rand index of 0.67 against the real split. It
@@ -2458,7 +2458,7 @@ for n in sortBy(betweenness)[-4:]:
     print(n.name, n.degree, round(n.betweenness, 1), round(n.constraint, 2))
 ```
 
-The heat map colours families by marriage distance from the Medici. Eleven
+The heat map colors families by marriage distance from the Medici. Eleven
 of the other fourteen families are within two steps, and several reach
 each other only through them. Their constraint is the lowest of any family, because their
 in-laws weren't in-laws of each other. Now remove them and see what's left:
@@ -2477,9 +2477,9 @@ together, and the other eleven. Their marriages were the glue of the
 elite, which is why marrying into them was worth so much. `loadState("with")`
 brings them back.
 
-## Case study: the formal and the informal organisation [Advanced]{.level}
+## Case study: the formal and the informal organization [Advanced]{.level}
 
-Every organisation has two structures: the chart (departments, reporting
+Every organization has two structures: the chart (departments, reporting
 lines) and the network of who actually talks to whom. Where they differ
 is where coordination happens, or fails.
 
@@ -2512,14 +2512,14 @@ heavy ties cross departments.
 
 # Capstone
 
-## Capstone: finding the brokers in an organisation [Advanced]{.level}
+## Capstone: finding the brokers in an organization [Advanced]{.level}
 
 **The problem.** An organisational consultant wants to find the people
 who connect departments, and to understand each one's position. Who are
 they? Which departments do they bridge? How redundant are their contacts?
-This recipe builds a broker finder on the sample organisation:
+This recipe builds a broker finder on the sample organization:
 
-- people are coloured by department and sized by how many departments
+- people are colored by department and sized by how many departments
   their contacts span;
 - a slider sets the minimum span to count as a broker, and the others fade;
 - a drop-down focuses on one department and its outside ties;

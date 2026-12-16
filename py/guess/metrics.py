@@ -7,7 +7,7 @@ from .model import scatter_position, INT as INTEGER, GSet, GuessError
 
 def regular_similarity(graph, alpha=0.9):
     """sigma = sum_m (a A)^m = (I - a A)^-1 with a = alpha / lambda_1 (Leicht, Holme
-    and Newman): two nodes are similar if their neighbours are similar, counting
+    and Newman): two nodes are similar if their neighbors are similar, counting
     paths of every length. Scaled so each node is 1 with itself. Returns
     (nodes, matrix)."""
     import numpy as np
@@ -34,7 +34,7 @@ def install(session):
 
     def katzCentrality(alpha=None, beta=1.0, name="katz"):
         """katzCentrality(alpha, beta) gives each node x = alpha A x + beta: the
-        importance its in-neighbours pass on (scaled by alpha) plus a free amount
+        importance its in-neighbors pass on (scaled by alpha) plus a free amount
         beta, so even nodes no one points to count. alpha must be below 1/kappa1
         (the largest eigenvalue of A; returned along with the field) for the
         sum to converge; small alpha ranks nodes almost by degree, alpha near
@@ -329,9 +329,9 @@ def install(session):
         random network with exactly those degrees: each node gets that many
         "stubs" (half-edges) and the stubs are paired up uniformly at random
         (Newman, Networks, section 12.1). Some pairs make self-loops or join
-        nodes already joined; simple=true deletes those afterwards (so some
+        nodes already joined; simple=true deletes those afterward (so some
         degrees come out lower). degrees can be a node field of the current
-        graph, e.g. makeConfigurationModel(degree), which randomises a network
+        graph, e.g. makeConfigurationModel(degree), which randomizes a network
         keeping its degrees. The node field `stubs` keeps each node's intended
         degree. The degrees must add up to an even number. Returns the counts of
         self-loops and repeated edges. layout=false skips the force-directed
@@ -629,7 +629,7 @@ def install(session):
 
         def kl_pass(grp):
             # a move of node i from r to t changes only the rows and columns r and t, so each try
-            # costs O(k) in plain Python, not a whole likelihood; neighbour counts update as nodes move
+            # costs O(k) in plain Python, not a whole likelihood; neighbor counts update as nodes move
             M, nr, kr = _counts(grp, nbrs, deg, k)
             L = _sbm_loglik(M, nr, kr, dc)
             cnt = np.zeros((n, k))
@@ -679,7 +679,7 @@ def install(session):
             return best_state, best_L
 
         def spectral(k):
-            """A start from k-means on the leading eigenvectors of the normalised adjacency."""
+            """A start from k-means on the leading eigenvectors of the normalized adjacency."""
             from .roles import _kmeans
             A = np.zeros((n, n))
             for i, ns in enumerate(nbrs):
@@ -729,7 +729,7 @@ def install(session):
 
     def _move(M, cnt, r, t):
         """Update the group-pair counts m (each edge counted from both ends) when a node with
-        cnt[u] neighbours in each group u moves from group r to group t."""
+        cnt[u] neighbors in each group u moves from group r to group t."""
         for u in range(len(cnt)):
             c = cnt[u]
             if c:

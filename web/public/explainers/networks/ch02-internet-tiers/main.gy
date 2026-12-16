@@ -52,14 +52,14 @@ for j in range(20):
         G.add_edge(nm, rnd.choice(regionals))
     locals_.append(nm)
 
-# end users: organisations on each local ISP, each with a class C subnet
+# end users: organizations on each local ISP, each with a class C subnet
 ORGS = ["acme", "bluebird", "cedar", "delta", "ember", "fjord", "granite", "harbor", "iris", "juniper"]
 u = 0
 for j, isp in enumerate(locals_):
     asn = 100 + j
     for o in range(rnd.randint(1, 2)):
         org = f"{ORGS[(j + 3 * o) % len(ORGS)]}{j}.org"
-        blocks = rnd.randint(1, 2)          # a bigger organisation owns two class C blocks
+        blocks = rnd.randint(1, 2)          # a bigger organization owns two class C blocks
         for h in range(rnd.randint(3, 6)):
             nm = f"pc{u}"
             u += 1
@@ -132,7 +132,7 @@ def show_level(choice):
 
 def pick(n):
     if level != "Everything" or n.tier != "end user":
-        StatusBar.setStatus("Click an end user (a grey dot) in the Everything view")
+        StatusBar.setStatus("Click an end user (a gray dot) in the Everything view")
         return
     if len(route) == 2:
         route[:] = []
@@ -153,10 +153,10 @@ graphevents.clickNode = pick
 
 def route_text():
     if len(route) < 2:
-        return "*Click two end users (grey dots on the outside) to send data between them.*"
+        return "*Click two end users (gray dots on the outside) to send data between them.*"
     path = [x for x in shortestPath(route[0], route[1]) if not hasattr(x, "node1")]
     hops = " → ".join(x.tier for x in path)
-    return (f"**{len(path) - 1} hops**: {hops}.\n\nData climbs towards the backbone only as far "
+    return (f"**{len(path) - 1} hops**: {hops}.\n\nData climbs toward the backbone only as far "
             "as it must, then comes back down.")
 
 
@@ -171,8 +171,8 @@ def level_text():
         "routers": ("Most studies leave out end users, which only start and finish journeys, and "
                     "keep the **routers** that pass data along."),
         "subnet": ("Addresses in the same **class C subnet** (the same first three numbers, e.g. "
-                   "64.103.1.x) usually belong to one organisation: each becomes one node."),
-        "domain": ("A **domain** (acme3.org, isp7.com) groups an organisation's computers and "
+                   "64.103.1.x) usually belong to one organization: each becomes one node."),
+        "domain": ("A **domain** (acme3.org, isp7.com) groups an organization's computers and "
                    "routers, found from each address by a reverse DNS lookup."),
         "asys": ("An **autonomous system** routes its own traffic; BGP routing tables, the "
                  "second way of mapping the Internet, are written in terms of them."),

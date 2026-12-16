@@ -13,7 +13,7 @@ compared and tested:
 - Which settlements did a road system depend on?
 - Do sites that made their pots the same way cluster by region, or by
   something else?
-- With only site locations, which sites are plausible neighbours, and
+- With only site locations, which sites are plausible neighbors, and
   which could see each other's signal fires?
 - Where would flows concentrate if size followed interaction?
 - How much of a result survives the sites that were never found?
@@ -31,7 +31,7 @@ named in each recipe.
   UTM eastings and northings. The companion jitters site locations by
   up to 10 km to protect them.
 - **Edges are inferred relations:** roads, similar assemblages, lines of
-  sight, or modelled flows. Each recipe says which, because the meaning
+  sight, or modeled flows. Each recipe says which, because the meaning
   of every measure depends on it.
 
 ```python
@@ -41,10 +41,10 @@ book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 Every recipe starts by defining `book`, the folder the data come from.
 
 **More networks.** [Past Networks](https://pastnetworks.org/), run by the Past
-Social Networks Project at Aarhus University, catalogues network data
+Social Networks Project at Aarhus University, catalogs network data
 about the human past: Roman transport (ORBIS), visibility networks,
 papyri, inquisition registers and more. It holds descriptions and
-links, not files. Each record names its own licence and where the
+links, not files. Each record names its own license and where the
 data live; many are CSV files that `download()` and `makeFromCSV` can
 read directly. The recipe *Who named whom* uses one of them.
 
@@ -59,7 +59,7 @@ that most routes pass through standing out.
 **Ingredients:** `download` · `makeFromCSV` · `geoLayout` · `geoDistance` · `wbetweenness`
 :::
 
-The data are Pau de Soto's digitisation of the roads of the Iberian
+The data are Pau de Soto's digitization of the roads of the Iberian
 Peninsula (de Soto and Carreras 2021), as prepared for the companion:
 122 towns and 127 road segments, each with its length.
 
@@ -96,9 +96,9 @@ for v in sortBy(wbetweenness)[-6:]:
 **Variations.**
 
 - `shortestPath(a, b, weight=km)` is the shortest route by distance;
-  colour it to compare with the straight line.
+  color it to compare with the straight line.
 - The companion's whole-Empire roads come from the Barrington Atlas as
-  digitised by the Ancient World Mapping Center; Stanford's ORBIS adds
+  digitized by the Ancient World Mapping Center; Stanford's ORBIS adds
   travel times by road, river and sea.
 
 ## Where the network would break [Intermediate]{.level}
@@ -195,7 +195,7 @@ book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 makeFromSimilarity(download(book + "Cibola_clust.csv"), threshold=0.65, method="brainerd-robinson")
 makeFromCSV(download(book + "Cibola_attr.csv"), id="Site")
 for v in g.nodes:
-    v.x, v.y = v.x / 200, -v.y / 200   # UTM metres to screen units, north up
+    v.x, v.y = v.x / 200, -v.y / 200   # UTM meters to screen units, north up
 louvainClusters() >> table
 louvain_class >> color
 g.nodes.labelvisible = True
@@ -208,7 +208,7 @@ print(ergm("edges + nodematch(Region) + nodematch(Great_Kiva)"))
 **How it works.**
 
 - **Communities.** Louvain finds four groups of similar sites. Their
-  agreement with the eight regions (normalised mutual information,
+  agreement with the eight regions (normalized mutual information,
   0.56) is clear but partial: some regions share their technology.
 - **QAP** correlates "linked" with "in the same region" over every pair
   of sites, against a null from shuffling the sites: a test that
@@ -252,7 +252,7 @@ qapCorrelation("edges", (CSN_macro_group, "same"))
 ```
 
 **How it works.** With `threshold=0.75` the network has about as many
-links (7,251) as the companion's binarised Chaco network. Eigenvector
+links (7,251) as the companion's binarized Chaco network. Eigenvector
 centrality hardly tracks the number of great houses (r ≈ 0.08): the
 sites with public architecture were not the hubs of ceramic
 similarity. Similarity does follow the macro-regions (QAP r ≈ 0.22, p
@@ -266,7 +266,7 @@ sites reliably (see *What if sites are missing?*).
 
 ## Proximity networks for Iron Age sites [Basic]{.level}
 
-**You want** plausible neighbours among 86 Iron Age settlements of the
+**You want** plausible neighbors among 86 Iron Age settlements of the
 Guadalquivir valley in southern Spain (Keay and Earl 2011; Brughmans et
 al. 2014), from their locations alone.
 
@@ -346,9 +346,9 @@ elevation in these data (r ≈ −0.02).
 
 ## Rihll and Wilson's Greek city states [Intermediate]{.level}
 
-**You want** to see which places would grow into centres if each
+**You want** to see which places would grow into centers if each
 attracted flows in proportion to its size, as Rihll and Wilson (1987)
-modelled Greece in the 9th–8th centuries B.C.
+modeled Greece in the 9th–8th centuries B.C.
 
 ::: ingredients
 **Ingredients:** `interactionModel("retail")` · `resize` · `colorize`
@@ -368,7 +368,7 @@ terminal >> color
 print(sorted(v.label for v in g.nodes if v.terminal))
 ```
 
-![Rihll and Wilson's model: terminal places (labelled) and each place's largest flow](img/arch-retail.png)
+![Rihll and Wilson's model: terminal places (labeled) and each place's largest flow](img/arch-retail.png)
 
 **How it works.**
 
@@ -377,11 +377,11 @@ print(sorted(v.label for v in g.nodes if v.terminal))
   (exp(−beta·d), d in km). W then grows where more arrives, until it
   settles.
 - **Terminal places** take in more than their own largest outflow:
-  the centres the model finds with no information about size. With
+  the centers the model finds with no information about size. With
   alpha 1.05 and beta 0.1 these are 14 places, among them Athens,
   Thebes, Megara and Argos, the same as the companion's.
 - The edges are each place's largest flow to another place, so the
-  drawing shows which centre each place leans towards.
+  drawing shows which center each place leans toward.
 
 **Variations.** `alpha=1.15` (returns to scale) leaves 7 terminals;
 `beta=0.35` (costly travel) gives 17, all small and local. The model
@@ -414,8 +414,8 @@ inflow >> size(4, 40)
 
 - **Gravity:** the flow between two sites grows with both sizes and
   falls with distance, T = size_i · size_j · exp(−beta·d). The
-  coordinates are UTM metres (`x=Easting, y=Northing`), so beta is per
-  metre: 0.0001 is 0.1 per km. `edges=0.05` draws the strongest 5% of
+  coordinates are UTM meters (`x=Easting, y=Northing`), so beta is per
+  meter: 0.0001 is 0.1 per km. `edges=0.05` draws the strongest 5% of
   flows.
 - **Radiation** (Simini et al. 2012) has no distance parameter: flow
   from i to j depends on how much population lies closer to i than j
@@ -423,8 +423,8 @@ inflow >> size(4, 40)
   y=Northing)` runs it on the same sites.
 - In both models a site's total inflow follows its area closely
   (r ≈ 0.98 for gravity, 0.90 for radiation): with size as an input,
-  the big sites are the centres by construction. The retail model of the
-  previous recipe is the one that finds centres without being told.
+  the big sites are the centers by construction. The retail model of the
+  previous recipe is the one that finds centers without being told.
 
 # Uncertainty and the record
 
@@ -650,7 +650,7 @@ for t in (60, 70, 80, 90):
   surer, so the eye separates evidence from inference (cf. the
   provenance displays of *The Power of Networks*, ch. 4.1).
 - **Then test it.** Each pass in `with scratch():` drops the ties below
-  a confidence and puts them back afterwards. At 90 only 597 ties and
+  a confidence and puts them back afterward. At 90 only 597 ties and
   407 people remain linked, and Bacon's own ties fall from 34 to 15.
 - Yet the people who hold the network together barely change: James I,
   Elizabeth I, and William and Robert Cecil at every threshold. A
@@ -660,7 +660,7 @@ for t in (60, 70, 80, 90):
 **Variations.** `start` and `end` hold each tie's years: `remove((start
 > 1600) | (end < 1600))` keeps who Bacon's world held in 1600.
 
-## The network without its centre [Basic]{.level}
+## The network without its center [Basic]{.level}
 
 **You want** to know whether a network gathered around one person is
 really held together by them. Christian Rollinger removes Cicero from
@@ -700,8 +700,8 @@ Liz Fischer, *Network Analysis for Book Historians: Digital Labour and
 Data Visualization Techniques* (Arc Humanities Press, 2025), turns three
 classic reference works into networks and publishes the tables
 (github.com/lizfischer/manuscript-networks). The repository states no
-licence, so the recipes read the files from it when they run; cite the
-book and the original catalogues.
+license, so the recipes read the files from it when they run; cite the
+book and the original catalogs.
 
 ## Who borrowed Sir Robert Cotton's manuscripts? [Intermediate]{.level}
 
@@ -760,7 +760,7 @@ within a year (`book-book` in the repository).
 
 **You want** the chains of sales through which the books of Carl H.
 Pforzheimer's library of English literature (1475–1700) passed, from
-the provenance notes in its 1940 catalogue.
+the provenance notes in its 1940 catalog.
 
 ::: ingredients
 **Ingredients:** `makeFromCSV(directed=true)` · `radialLayout(direction="in")` · `Counter`
@@ -799,7 +799,7 @@ for e in g.edges:
 - **Books are edges.** Each sale of a book from one owner (or auction)
   to the next is an arrow carrying the book's number and the year, so
   each book is a path that ends at Pforzheimer.
-- `radialLayout(pf, direction="in")` puts Pforzheimer at the centre and
+- `radialLayout(pf, direction="in")` puts Pforzheimer at the center and
   follows the sales backwards, placing every owner at their distance
   from him: the further out, the further back in the
   book's history.
@@ -840,13 +840,13 @@ frLayout()
 
 - **The anonymous hub.** Most Middle English verse is anonymous, and the
   index files it under one author, "Unknown", who shares a manuscript
-  with nearly everyone. Left in, it is the centre of everything; it is
-  an artefact of cataloguing, so it goes first.
-- **Name variants.** Catalogues spell names differently (Ryman and
+  with nearly everyone. Left in, it is the center of everything; it is
+  an artifact of cataloguing, so it goes first.
+- **Name variants.** Catalogs spell names differently (Ryman and
   Rayman, Banastar and Banester): `mergeNodes` joins them into one node,
   keeping the other spelling in `aliases`.
 - **Communities as traditions.** Without "Unknown" the authors fall into
-  recognisable groups: the Scottish poets (Dunbar, Henryson, Douglas,
+  recognizable groups: the Scottish poets (Dunbar, Henryson, Douglas,
   James I), Chaucer with Gower, Lydgate's circle, devotional writers
   around Richard Rolle, and the alchemists (George Ripley, Thomas
   Norton, Geber). Lydgate and Chaucer have the highest betweenness: the
@@ -861,12 +861,12 @@ check before merging.
 
 **The problem.** A researcher wants to explore the Chaco World ceramic
 similarity network around A.D. 1050 on the map: change how alike two
-sites must be to count as linked, colour by region or by community,
+sites must be to count as linked, color by region or by community,
 and click a site to see its closest matches.
 
 - sites at their (jittered) locations, sized by great houses;
 - a slider for the Brainerd-Robinson threshold;
-- a drop-down to colour by macro-region or by detected community;
+- a drop-down to color by macro-region or by detected community;
 - click a site: its links only, with its five most similar sites in the status bar;
 - a summary line: links, density, and communities.
 
@@ -903,7 +903,7 @@ def focus(v):
         StatusBar.setStatus(f"{v.label}: " + ", ".join(f"{u.label} {w:.2f}" for w, u in near))
 
 threshold = Slider(0.5, 0.95, 0.75, step=0.05, label="Brainerd-Robinson threshold", onChange=rebuild)
-colour_by = Dropdown(["macro-region", "community"], label="colour by", onChange=recolor)
+colour_by = Dropdown(["macro-region", "community"], label="color by", onChange=recolor)
 summary = Label("")
 ui.dock(Panel("Chaco World, A.D. 1050-1100", threshold, colour_by, summary, position="bottom"))
 graphevents.clickNode = focus
@@ -918,7 +918,7 @@ center()
 - **Every similarity is kept.** The network is built once at a low
   threshold (0.5) and its pairs kept in `pairs`; `rebuild()` draws only
   those at or above the slider's value, then finds communities again.
-- **Colour.** The drop-down switches between the project's
+- **Color.** The drop-down switches between the project's
   macro-regions and the communities of the current network, so the two
   can be compared at each threshold.
 - **Clicking** a site shows only its links and lists its five most

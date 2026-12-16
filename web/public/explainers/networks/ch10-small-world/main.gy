@@ -139,7 +139,7 @@ def pick_random_centre():
 
 def rings_text():
     if rings["centre"] is None:
-        return ("*Click a node* to colour everyone by their distance from it (red near, blue far; grey: not "
+        return ("*Click a node* to color everyone by their distance from it (red near, blue far; gray: not "
                 "reachable). *Spread out* shows the search ring by ring.")
     dist = rings["dist"]
     v = g.getNodeByName(rings["centre"])
@@ -163,7 +163,7 @@ def rings_chart():
     for d in rings["dist"].values():
         counts[d] = counts.get(d, 0) + 1
     return plotLine({"nodes at this distance": sorted(counts.items())},
-                    title=f"Nodes at each distance from {rings['centre']}", xlabel="distance (hops)",
+                    title=f"Nodes at each distance from {rings['center']}", xlabel="distance (hops)",
                     ylabel="nodes", dots=true)
 
 
@@ -186,7 +186,7 @@ def pair_step():
             pairs["total"] += 1
             pairs["maxd"] = max(pairs["maxd"], d)
     show_rings(g.getNodeByName(s))
-    rings["centre"] = None                    # the Rings tab keeps its own centre
+    rings["centre"] = None                    # the Rings tab keeps its own center
     return len(pairs["order"]) - pairs["i"] or False
 
 
@@ -215,7 +215,7 @@ def all_pairs():
 
 def pairs_text():
     if not pairs["total"]:
-        return ("*Measure* runs a breadth-first search from one source after another (the black node; colours are "
+        return ("*Measure* runs a breadth-first search from one source after another (the black node; colors are "
                 f"its distances) and adds up how far every node is: the distribution of distances. Largest "
                 f"component: **{net['n']}** nodes, mean degree c = **{net['c']:.2f}**.")
     ell = sum(d * k for d, k in pairs["counts"].items()) / pairs["total"]

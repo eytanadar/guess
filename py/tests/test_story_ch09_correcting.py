@@ -92,7 +92,7 @@ def test_claims_match_the_numbers(a):
     # "still beats chance"
     assert a["LP_STAR_N"] > k / 2 and a["LP_STAR"][1] == max(d for _, d in a["G0"].degree())
     assert pa["hits"] < aa["hits"] and 0.5 < pa["auc"] < aa["auc"]
-    # every method: at 10% and 40% the four shared-neighbour methods beat PA, which beats random at exactly 0.5;
+    # every method: at 10% and 40% the four shared-neighbor methods beat PA, which beats random at exactly 0.5;
     # every method but random is worse at 40% than at 10%
     enter(a, "every method", ticks=400)
     mean = {m: {f: sum(v) / len(v) for f, v in per.items()} for m, per in a["lp"]["sims"].items()}

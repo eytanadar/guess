@@ -130,7 +130,7 @@ At φ = 0.8 each node survives with probability 0.8, and here {kept(0.8)} of the
 fade but stay in place, so you can see where they were.
 
 The giant still has {big(0.8)} nodes, or {pc(big(0.8), kept(0.8))} of the ones that are left. Losing a node
-rarely disconnects anything, because its neighbours can usually still reach one another by some other
+rarely disconnects anything, because its neighbors can usually still reach one another by some other
 route. The giant has lost {big(1.0) - big(0.8)} nodes, little more than the {N - kept(0.8)} that failed."""),
          onEnter=at(POIS, 0.8)),
     Step("half", Markdown(f"""### Half gone

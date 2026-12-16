@@ -1,5 +1,5 @@
 # Dividing networks and modularity, told as a scrolling story. Runs after ../ch14-modularity/main.gy
-# (the manifest lists both), reusing its two networks, q_of(), set_side(), the node-moving optimiser and
+# (the manifest lists both), reusing its two networks, q_of(), set_side(), the node-moving optimizer and
 # its charts, and replaces its tabs with a Story. Each step glides from the division on screen to its own
 # one, moving a few nodes at a time; the random starts are seeded, so the text can quote their results.
 
@@ -30,7 +30,7 @@ def sizes_of(side):
 
 
 def optimise_from(side):
-    """Run the optimiser to the end from `side`: the frames it passes through, and its Q history."""
+    """Run the optimizer to the end from `side`: the frames it passes through, and its Q history."""
     set_side(side)
     opt_reset()
     frames = []
@@ -143,7 +143,7 @@ def at(net, tab, target, last=None):
 
 
 def play_optimiser():
-    """Start from the seeded random split and replay the optimiser's run, about 30 frames."""
+    """Start from the seeded random split and replay the optimizer's run, about 30 frames."""
     on(KARATE, "Optimise")
     set_side(RANDOM)
     st["hist"] = OPT_HIST[:1]
@@ -264,7 +264,7 @@ would put there, so a large group has to earn its size, and nothing pushes the g
     Step("yours", Markdown("""### Your turn
 *Click a node* to move it to the other group and watch Q change, or start from one of the divisions
 below. The full explainer, [Dividing networks and modularity](?app=explainers/networks/ch14-modularity/manifest.json),
-also lets you run the optimiser step by step and compare equal halves with the best modularity on either
+also lets you run the optimizer step by step and compare equal halves with the best modularity on either
 network."""),
          netpick,
          Row(Button("Random split", onClick=lambda: random_split()),

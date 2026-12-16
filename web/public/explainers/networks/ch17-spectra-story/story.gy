@@ -113,16 +113,16 @@ def yours():
 g800 = GROW[-1]
 story = Story(
     Step("semicircle", Markdown(f"""### A semicircle and an outlier
-A network's matrices have eigenvalues that summarise its structure. Here is a random network of {N_R} nodes
+A network's matrices have eigenvalues that summarize its structure. Here is a random network of {N_R} nodes
 and {M_R} links, mean degree c = {C_R:.2f}, and the chart is the histogram of the {N_R} eigenvalues of its
 adjacency matrix A.
 
-Wigner's law says the bulk of them should fill a semicircle of radius 2√c = {RAD_R:.2f} centred on zero
+Wigner's law says the bulk of them should fill a semicircle of radius 2√c = {RAD_R:.2f} centered on zero
 (dashed), and {INSIDE_R} of the {N_R - 1} below the top do. The largest, κ₁ = {K1_R:.2f}, sits well outside
 it, near c + 1 = {C_R + 1:.2f} (the orange dot). The next is only {K2_R:.2f}."""), Chart(hist_chart),
          onEnter=at("random", "A")),
     Step("leading", Markdown(f"""### The leading eigenvector
-On the nodes is the eigenvector of κ₁: colour its sign, size its magnitude.
+On the nodes is the eigenvector of κ₁: color its sign, size its magnitude.
 {"All " + str(N_R) if SAME == N_R else f"{SAME} of the {N_R}"} nodes have the same sign, and the largest
 entry is only {SPREAD:.1f} times the average, so this eigenvector is spread over the whole network. It is the eigenvector centrality of
 Chapter 7, and the gap between κ₁ and the bulk is why it is well defined.
@@ -142,7 +142,7 @@ links. A random graph's rule would put κ₁ near c + 1 = {C_P + 1:.2f}. Instead
 
 Here κ₁ is set by the hubs. It is never less than √k_max = {math.sqrt(KMAX_P):.2f}, and with many hubs
 it is close to ⟨k²⟩/⟨k⟩ = {RATIO_P:.2f}, as here. The leading eigenvector concentrates on the hubs: its
-four largest entries, labelled, sit on {ON_HUBS}."""), Chart(hist_chart), onEnter=at("powerlaw", "A")),
+four largest entries, labeled, sit on {ON_HUBS}."""), Chart(hist_chart), onEnter=at("powerlaw", "A")),
     Step("one-hub", Markdown(f"""### One hub alone
 What does a single hub do? The chart follows networks of 600 nodes with small degrees and one hub whose
 degree grows (the network on the left stays as it is). Once the hub is big enough κ₁ follows √k_max; a
@@ -166,7 +166,7 @@ The small world is a ring with a few shortcuts. Its mean degree is about the sam
 A small gap means the network nearly falls into two pieces. The gap's eigenvector shows where: it divides
 the ring into a red part and a blue part, and only {pc(CROSS_S)} of the links join them, against
 {pc(CROSS_R)} on the random network."""), Chart(hist_chart), onEnter=at("smallworld", "L", "gap")),
-    Step("normalised", Markdown(f"""### The normalised Laplacian
+    Step("normalised", Markdown(f"""### The normalized Laplacian
 Divide each entry of L by √(k_i k_j) and every eigenvalue lies between 0 and 2; on the random network the
 largest is {TOPN_R:.2f}. The bulk sits around 1, in a semicircle of radius about 2/√c = {RADN_R:.2f}
 (dashed), which holds {"every eigenvalue" if INSIDE_N == 1 else pc(INSIDE_N) + " of the eigenvalues"} above zero.

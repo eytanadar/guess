@@ -61,7 +61,7 @@ def drug_view(choice):
             closeGraph(nm)
     if choice == VIEWS[0]:
         look_drugs()
-        drug_note.text = ("Circles are drugs (coloured by what they treat), grey squares their targets. "
+        drug_note.text = ("Circles are drugs (colored by what they treat), gray squares their targets. "
                           "The cancer drugs share kinase targets; the painkillers share COX-1 and COX-2 (PTGS1/2).")
     else:
         keep = "drug" if choice == VIEWS[1] else "target"
@@ -142,7 +142,7 @@ A small, simplified set of well-known drugs and their main protein targets
             Tab("A protein as a network",
                 Markdown("""### Ubiquitin, residue by residue
 The 76 amino acids of ubiquitin (PDB entry 1UBQ), placed by the shape of the
-folded protein. Colour: helix, strand or coil."""),
+folded protein. Color: helix, strand or coil."""),
                 cut, Markdown(protein_text)),
             onChange=switch)),
     sizes={"right": 360},

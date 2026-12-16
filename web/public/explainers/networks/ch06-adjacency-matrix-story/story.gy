@@ -133,7 +133,7 @@ The network on the left has {N} nodes and {M} edges, so its matrix has {N * N} c
 {ONES} hold a 1 and the other {N * N - ONES} are zero. Most networks have far more zeros than this,
 since most pairs of nodes aren't joined."""), Chart(matrix), onEnter=at("matrix")),
     Step("row", Markdown(f"""### A row is a node
-Each row lists one node's neighbours. Row {_f} reads {_row}: there are 1s in the columns of
+Each row lists one node's neighbors. Row {_f} reads {_row}: there are 1s in the columns of
 nodes {listing(v[1:] for v in FOCUS_NB)}, the nodes that {_f} (yellow) is joined to.
 
 So adding up a row gives the number of edges attached to the node, its *degree*. Node {_f} has

@@ -40,7 +40,7 @@ def test_resize_keeps_resizelinear_spacing_with_rank():
 def test_colorize_picks_categorical_or_gradient():
     s = _s()
     g = s.ns["g"]
-    assert s.run("colorize(dept)")                       # text: a colour per value
+    assert s.run("colorize(dept)")                       # text: a color per value
     assert len({str(n.color) for n in g.nodes}) == len({n.dept for n in g.nodes})
     assert s.run("louvainClusters(name='team')")         # group ids, even under another name
     s.rec.clear()

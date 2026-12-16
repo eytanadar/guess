@@ -1,4 +1,4 @@
-"""field >> channel (py/guess/channels.py): a field shown on colour, size, shape,
+"""field >> channel (py/guess/channels.py): a field shown on color, size, shape,
 width or label size, with the same options everywhere."""
 import pathlib
 
@@ -47,7 +47,7 @@ def test_channels_style_like_the_commands():
     assert [n.color for n in s.graph.nodes] == s.ns["before"]
     ok(s, "colorize(dept, 'Set2')\nbefore = [n.color for n in g.nodes]\ndept >> color(palette='Set2')")
     assert [n.color for n in s.graph.nodes] == s.ns["before"]
-    ok(s, "dept >> color(white, red)")                       # text: one colour per value, in order
+    ok(s, "dept >> color(white, red)")                       # text: one color per value, in order
     assert len({n.color for n in s.graph.nodes}) > 10
     ok(s, "dept >> shape(order='value')")
     assert len({n.style for n in s.graph.nodes}) > 1
@@ -67,7 +67,7 @@ def test_legends_follow_the_channel():
     assert lg is not None and all("z" in e for e in lg._entries)
     ok(s, "m = degree >> size\nl = m.legend()")
     assert all("z" in e for e in s.ns["l"]._entries)
-    ok(s, "l2 = legendFor(betweenness)")                # betweenness lost size to degree: colours
+    ok(s, "l2 = legendFor(betweenness)")                # betweenness lost size to degree: colors
     assert s.ns["l2"]._auto.get("enc") is None
 
 
@@ -83,7 +83,7 @@ def test_mistakes_say_what_to_do():
     fails(s, "degree >> size(palette='Set2')", "not palette")
     fails(s, "degree >> color(red, start=blue)", "not both")
     fails(s, "dept >> color(midpoint=0)", "midpoint= is for numbers")
-    fails(s, "degree >> color(red)", "two colours")
+    fails(s, "degree >> color(red)", "two colors")
     fails(s, "size = 3\ndegree >> size", "use Node.size")
     ok(s, "degree >> Node.size")                         # the long form still works
 
@@ -93,3 +93,24 @@ def test_formats_still_pipe():
     ok(s, "louvainClusters() >> table")
     ok(s, "k = 1 | 16 >> 2\nj = 32 >> 2")                 # numbers still shift
     assert s.ns["k"] == 5 and s.ns["j"] == 8
+
+
+def test_clusters_pipe_through_their_field_and_steps_chain():
+    s = session()
+    shown = []
+    s.emit = (lambda emit: lambda m: (shown.append(m), emit(m)))(s.emit)
+    ok(s, "m = louvainClusters() >> table >> color")
+    assert repr(s.ns["m"]) == "<louvain_class → color>"
+    assert any("tbl" in str(m.get("segs")) for m in shown if m["type"] == "out")   # the table was shown on the way
+    by = {}
+    for n in s.graph.nodes:
+        by.setdefault(n.louvain_class, set()).add(n.color)
+    assert all(len(c) == 1 for c in by.values()) and len({next(iter(c)) for c in by.values()}) > 10
+    ok(s, "m = dept >> color >> shape")
+    assert repr(s.ns["m"]) == "<dept → shape>" and len({n.style for n in s.graph.nodes}) > 1
+    ok(s, "m = betweenness >> size >> legend")
+    assert s.ns["m"]._legend is not None
+    ok(s, "l = louvainClusters() >> legend('communities')")
+    fails(s, "louvainClusters() >> size", "no order to size by")
+    fails(s, "cliquePercolationClusters(3) >> color", "overlap")
+    fails(s, "legend(dept)", "legendFor(dept)")

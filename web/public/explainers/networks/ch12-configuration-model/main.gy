@@ -448,7 +448,7 @@ def prob_text():
                 f"sit on the line. Largest gap for any one pair: **{worst:.3f}** edges.\n\n")
     i = prob["pick"]
     if i is None:
-        out += "*Click a node* to colour the others by how many edges join them to it."
+        out += "*Click a node* to color the others by how many edges join them to it."
     else:
         me = st["nodes"][i]
         js = sorted((j for j in range(len(ks)) if j != i), key=lambda j: -predicted(i, j))[:5]

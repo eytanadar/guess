@@ -172,10 +172,10 @@ easier, and the outbreak goes from small to large over a small change in p. Chen
     Step("ideas", Markdown(f"""### An idea that needs two friends
 Ideas, products and habits often spread differently from diseases. People take one up only after
 hearing about it from several of their contacts, which sociologists call complex contagion. Here {CX_N}
-people stand on a ring, and each knows the {CX_K} nearest, three on each side. Four neighbours start with
+people stand on a ring, and each knows the {CX_K} nearest, three on each side. Four neighbors start with
 an idea (orange), and anyone with at least two contacts who have adopted it adopts it too.
 
-The idea creeps steadily round the ring and reaches all {CX_N} people in {END[CLUSTERED, 2][0]} steps. Neighbours
+The idea creeps steadily round the ring and reaches all {CX_N} people in {END[CLUSTERED, 2][0]} steps. Neighbors
 on a ring share contacts, so the two people just beyond each edge of the adopters always know at least two
 adopters, and each step the idea moves two places in each direction."""), Chart(cx_chart),
          onEnter=show_idea(CLUSTERED, 2)),

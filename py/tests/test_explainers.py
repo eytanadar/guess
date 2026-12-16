@@ -17,7 +17,7 @@ DATA = ROOT / "cookbooks" / "data"
 
 @pytest.fixture(autouse=True)
 def _in_data_folder(monkeypatch):
-    monkeypatch.chdir(DATA)     # and back to where we were afterwards
+    monkeypatch.chdir(DATA)     # and back to where we were afterward
 
 
 class App:
@@ -201,7 +201,7 @@ def test_power_cascade_spreads_and_records_outages():
     a = App("ch02-power-cascade")
     a.press("busiest")
     v = a.ev("state.start")
-    assert a.ev("len(getMessages())") == a.ev(f"G0.degree('{v}')")    # dots to the failed station's neighbours
+    assert a.ev("len(getMessages())") == a.ev(f"G0.degree('{v}')")    # dots to the failed station's neighbors
     a.tick(20)
     assert a.ev("len(outages)") == 1 and a.ev("outages[0]") > 0.05
     assert a.ev("getMessages()") == []                                  # the cascade stopped: no new failures
@@ -243,7 +243,7 @@ def test_crawler_finds_only_what_it_can_reach():
     assert "**Finished.**" in m and "have no incoming links at all" in m
     assert a.ev("all(G.in_degree(v) > 0 for v in crawl.seen if v != 'news_3')")
     a.press("Try every")
-    assert "Colour = how many pages" in a.markdown()
+    assert "Color = how many pages" in a.markdown()
 
 
 def test_citations_loops_relations_and_derived_networks():
@@ -295,7 +295,7 @@ def test_keyword_index_entries_and_similar_pages():
 def test_sociograms_mixing_depends_on_the_tie():
     a = App("ch04-sociograms")
     assert "**1** boy–girl" in a.markdown()
-    a.set("dropdown", "Tie", "seat neighbours")
+    a.set("dropdown", "Tie", "seat neighbors")
     assert "Assortativity by sex: **-" in a.markdown() or "**+0.0" in a.markdown()
     a.set("dropdown", "Place", "Seats in the classroom")
 
@@ -508,10 +508,10 @@ def test_trees_planarity_and_four_colours():
     assert "**0** crossings" in a.markdown()
     a.set("dropdown", "Network", "K5 (5 nodes, all joined)")
     assert "**not planar**" in a.markdown()
-    a.s.dispatch(_tabs(a)._id, "change", "Four colours")
-    a.press("Colour the map")
+    a.s.dispatch(_tabs(a)._id, "change", "Four colors")
+    a.press("Color the map")
     a.tick(50)
-    assert "**48**, using **4** colours" in a.markdown()
+    assert "**48**, using **4** colors" in a.markdown()
 
 
 def test_degree_sums_and_growth():

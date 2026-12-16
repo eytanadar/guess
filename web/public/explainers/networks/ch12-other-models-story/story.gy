@@ -110,7 +110,7 @@ def clustered():
 
 
 def comm_to(a, b, then=None):
-    """Glide the block model to a neighbours inside and b outside, in six beats, rebuilding each beat."""
+    """Glide the block model to a neighbors inside and b outside, in six beats, rebuilding each beat."""
     def enter():
         if mode == "Communities" and st["seed"] == 1:
             ready("Communities")
@@ -166,7 +166,7 @@ CSIM = list(st["sim"])
 
 
 def found_at(a, b):
-    """Build the block model with a neighbours inside and b outside, run Louvain, and return what it found."""
+    """Build the block model with a neighbors inside and b outside, run Louvain, and return what it found."""
     inslider.value, outslider.value = a, b
     switch("Communities")
     comm_find()
@@ -234,7 +234,7 @@ one and three membership stubs, and the stubs are dealt out to the groups at ran
 has {GROUP_SIZES[-1]}. Each person is placed under the groups they joined."""), onEnter=people_groups),
     Step("projection", Markdown(f"""### Every group a clique
 Bipartite networks are often studied through their projection: join every two people who share a group.
-The ties arrive here one group at a time, coloured by group. A group of s members joins all of its
+The ties arrive here one group at a time, colored by group. A group of s members joins all of its
 s(s − 1)/2 pairs at once, so every group becomes a **clique**, with each member tied to every other. The
 {NP} people end up with {PROJ.number_of_edges()} ties.
 
@@ -252,7 +252,7 @@ then wiring in one direction only."""), onEnter=acyclic),
     Step("clustered", Markdown(f"""### Triangles in the recipe
 In the configuration model clustering falls like 1/n, so a large random network has almost no triangles.
 One fix is to give the nodes a second kind of stub, a triangle corner. The corners are grouped in threes
-at random, and each group of three becomes a triangle (green). Single stubs are paired as usual (grey).
+at random, and each group of three becomes a triangle (green). Single stubs are paired as usual (gray).
 Here each of {CN} nodes has on average one corner and one single stub, a mean degree near 3, and
 C = {CLU_C:.2f}, against {CLU_CR:.2f} for the configuration model with the same degrees.
 
@@ -263,7 +263,7 @@ big the network gets."""), Chart(clust_chart), onEnter=clustered),
     Step("blocks", Markdown(f"""### Planted groups
 The stochastic block model puts the nodes in groups first, then joins two nodes with probability p_in if
 they are in the same group and p_out if they are not. Here are three groups of 40. Each node has on
-average {IN_A:.0f} neighbours in its own group and {OUT_B:.0f} in the other two (white edges). Ordered by
+average {IN_A:.0f} neighbors in its own group and {OUT_B:.0f} in the other two (white edges). Ordered by
 group, the adjacency matrix shows three dense blocks.
 
 Can the groups be found from the edges alone? Louvain finds {louvain_found(CLEAR)}, and its agreement with
@@ -271,7 +271,7 @@ the true groups (normalized mutual information, 1 for perfect) is {CLEAR["nmi"]:
 nodes land with the wrong group (big, with white rings)."""), Chart(comm_chart),
          onEnter=comm_to(IN_A, OUT_B, then=comm_find)),
     Step("faint", Markdown(f"""### Too faint to find
-Now move edges from inside the groups to outside, to {FAINT_A:.0f} neighbours inside and {FAINT_B:.0f}
+Now move edges from inside the groups to outside, to {FAINT_A:.0f} neighbors inside and {FAINT_B:.0f}
 outside. The groups are still there: a node is {RATIO:.1f} times as likely to be joined to each member of
 its own group as to each outsider, and the blocks in the matrix are fainter but visible. Yet Louvain finds
 {louvain_found(FAINT)}, its agreement falls to {FAINT["nmi"]:.2f}, and {FAINT["wrong"]} of the 120 nodes

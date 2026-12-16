@@ -1,6 +1,6 @@
 """``field >> channel``: show a field on a visual channel.
 
-    dept >> color                          colours, as colorize(dept)
+    dept >> color                          colors, as colorize(dept)
     betweenness >> size(5, 40)             node sizes (edge widths for an edge field), as resize
     degree >> color(white, red)            in proportion to the values, as colorBy(degree, white, red)
     dept >> shape                          node shapes, as shapeBy(dept)
@@ -10,8 +10,12 @@
 The channels are the graph's own visual fields (color, width, style, labelsize)
 plus ``size`` and ``shape``; ``Node.size`` or ``Edge.color`` say which kind of
 element. Every channel takes the same options: the range as two values
-(or start=, end=, and middle= for colours), palette=, transform=, order= (shapes),
+(or start=, end=, and middle= for colors), palette=, transform=, order= (shapes),
 legend=true and title=. The result remembers what it did and has .legend().
+Steps chain: each passes its input on (louvainClusters() >> table >> color
+shows the table, then colors by the clusters' field; dept >> color >> shape;
+betweenness >> size >> legend). A clustering result stands for the field that
+stores it.
 The compiler turns ``x >> ch(…)`` into ``__gpipe__(x, __gchan__(ch, …))``, so the
 fields themselves never become callable.
 """
@@ -101,8 +105,12 @@ def pipe(session, a, ch):
     if isinstance(ch, _NotChannel):
         hint = "use size for node sizes" if ch.name == "height" else "the channels are color, size, shape and labelsize"
         raise GuessError(f"{ch.name} isn't a channel to show a field on: {hint}")
+    if _is_groups(a):
+        if ch.name in ("size", "labelsize"):
+            raise GuessError(f"groups have no order to size by: >> color or >> shape")
+        a = groups_field(session, a)
     if isinstance(a, (GSet, list, tuple, set, frozenset, bool)) or a is None:
-        raise GuessError(f"{ch.name} shows a field, as in betweenness >> {ch.name}; to colour a set, "
+        raise GuessError(f"{ch.name} shows a field, as in betweenness >> {ch.name}; to color a set, "
                          f"set its field: (dept == 'dept1').color = red")
     from .model import as_field
     f = as_field(session.graph, a, f">> {ch.name}")
@@ -122,17 +130,17 @@ def pipe(session, a, ch):
     if ch.name == "color":
         named = {k: opts.pop(k) for k in ("start", "middle", "end") if k in opts}
         if named and args:
-            raise GuessError("give the colours either in order or as start=, middle=, end=, not both")
+            raise GuessError("give the colors either in order or as start=, middle=, end=, not both")
         cols = args or [named[k] for k in ("start", "middle", "end") if k in named]
         if len(cols) not in (0, 2, 3):
-            raise GuessError("color takes two colours (start, end) or three (start, middle, end)")
+            raise GuessError("color takes two colors (start, end) or three (start, middle, end)")
         from . import scales
         pal = opts.get("palette")
         numeric = f.type in (INT, DOUBLE) or all(
             isinstance(v, (int, float)) and not isinstance(v, bool) for v in (f.get(x) for x in f.elements()) if v is not None)
         categorical = pal is not None and isinstance(pal, str) and scales.get(pal).categorical
         if numeric and (cols or (pal is not None and not categorical) or "midpoint" in opts):
-            # numbers with a range or a scale: colours in proportion to the values (colorBy)
+            # numbers with a range or a scale: colors in proportion to the values (colorBy)
             start, end = (cols[0], cols[-1]) if cols else (None, None)
             middle = cols[1] if len(cols) == 3 else None
             session.ns["colorBy"](f, start, end, middle, **opts)
@@ -158,7 +166,63 @@ def pipe(session, a, ch):
     return m
 
 
+def _is_groups(a):
+    """A clustering result: a set of sets of nodes (louvainClusters())."""
+    return isinstance(a, GSet) and len(a) > 0 and all(isinstance(x, GSet) for x in a)
+
+
+def groups_field(session, groups):
+    """The node field that stores these groups (louvainClusters() wrote
+    louvain_class): one value per group, a different one for each. The newest
+    such field wins; computed and visual fields are never searched."""
+    where = {}
+    for i, grp in enumerate(groups):
+        for n in grp:
+            if where.setdefault(n, i) != i:
+                raise GuessError("these groups overlap (a node is in more than one): "
+                                 "showOverlaps(groups) draws each node as a pie of its groups")
+    for f in reversed(list(session.graph.node_schema.values())):
+        if f.visual or f.builtin or f.compute is not None or f.name.startswith("_"):
+            continue
+        seen = set()
+        for grp in groups:
+            vals = {f.get(n) for n in grp}
+            if len(vals) != 1 or next(iter(vals)) in seen:
+                break
+            seen |= vals
+        else:
+            return f
+    raise GuessError("no field holds these groups: store them first, e.g. "
+                     "g.nodes.group = -1, then (members).group = 0, … and pipe the field")
+
+
+class LegendTarget:
+    """``>> legend``: a legend for what came before (betweenness >> size >> legend)."""
+
+    def __init__(self, title=None):
+        self.title = title
+
+    def __call__(self, title=None):
+        if isinstance(title, Field):
+            raise GuessError(f"legendFor({title.name}) or {title.name} >> legend makes a legend for a field")
+        return LegendTarget(title)
+
+    def __repr__(self):
+        return "<legend: dept >> color >> legend>"
+
+
+def to_legend(session, a, t):
+    if isinstance(a, Mapping):
+        a.legend(t.title)
+        return a
+    if _is_groups(a):
+        a = groups_field(session, a)
+    from .model import as_field
+    return session.ns["legendFor"](as_field(session.graph, a, ">> legend"), t.title)
+
+
 def install(session):
+    session.ns["legend"] = LegendTarget()
     session.ns["size"] = Channel("size")
     session.ns["shape"] = Channel("shape")
     session.ns["__gchan__"] = gchan

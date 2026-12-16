@@ -2,7 +2,7 @@
 # A river network collects water rather than distributing it, and (islands
 # aside) it has no loops: from any point, water reaches the outlet by exactly
 # one path. Here a river basin is grown on a grid as a random spanning tree
-# drained towards an outlet; the width of each stream shows the area it drains.
+# drained toward an outlet; the width of each stream shows the area it drains.
 # Then: estimate the rivers' total length by counting where they cross a set of
 # parallel lines, the trick related to Buffon's needle.
 
@@ -87,7 +87,7 @@ def add_loop():
     start = picked or NODE[key((3, 4))]
     if picked is None:
         trace(start)
-    # walk part-way down from the clicked point, then join a grid neighbour on another branch
+    # walk part-way down from the clicked point, then join a grid neighbor on another branch
     v = tuple(int(t) for t in start.name[1:].split("_"))
     path = [v]
     while path[-1] in parent:

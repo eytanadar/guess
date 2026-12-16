@@ -4,7 +4,7 @@ GigaScience 7 (2018).
 
     isBipartite(), oddCycle(), twoColor()     is it two-mode? which side is each node on?
     bipartivity(), bipartize()                how close to two-mode; what to remove to make it so
-    twoModeStats(kind), twoModeCentrality()   ecological indices, measures normalised per side
+    twoModeStats(kind), twoModeCentrality()   ecological indices, measures normalized per side
     twoModeClusters(kind), bicluster(kind)    Barber modularity (BRIM, LPAwb+), spectral co-clustering
     internalLinks(kind, side)                 links the projection doesn't need (Allali et al. 2013)
     stableMatching(kind), driverNodes()       Gale-Shapley; driver nodes (Liu et al. 2011)
@@ -242,7 +242,7 @@ def _horn_mean(P):
 
 
 def _h2prime(W):
-    """Blüthgen et al. (2006) H2': 0 = no specialisation, 1 = complete."""
+    """Blüthgen et al. (2006) H2': 0 = no specialization, 1 = complete."""
     m = W.sum()
     ent = lambda p: float(-(p[p > 0] * np.log(p[p > 0])).sum())  # noqa: E731
     h2 = ent(W / m)
@@ -327,7 +327,7 @@ def install(session):
         return session.graph
 
     def simple():
-        """(nodes, index, neighbour sets) of the graph, ignoring direction, loops and repeats."""
+        """(nodes, index, neighbor sets) of the graph, ignoring direction, loops and repeats."""
         nodes = g()._nodes_list()
         idx = {n: i for i, n in enumerate(nodes)}
         nb = [set() for _ in nodes]
@@ -345,7 +345,7 @@ def install(session):
                 if (e._n1 in sa and e._n2 in sb) or (e._n2 in sa and e._n1 in sb)]
 
     def coloring(nodes, nb):
-        """BFS two-colouring: (colour list, None) or (None, odd cycle as node indexes)."""
+        """BFS two-coloring: (color list, None) or (None, odd cycle as node indexes)."""
         col, par, depth = [-1] * len(nodes), [-1] * len(nodes), [0] * len(nodes)
         for s in range(len(nodes)):
             if col[s] >= 0:
@@ -430,7 +430,7 @@ def install(session):
             raise GuessError(f"not two-mode: there is an odd cycle of {len(cyc)} nodes (oddCycle() shows it; "
                              "bipartize() finds what to remove)")
         seen, out = [False] * len(nodes), [0] * len(nodes)
-        for s in range(len(nodes)):           # per piece, larger colour -> 1
+        for s in range(len(nodes)):           # per piece, larger color -> 1
             if seen[s]:
                 continue
             comp, q = [s], deque([s])
@@ -453,13 +453,13 @@ def install(session):
         return f
 
     def frustrated(nodes, nb, seed, tries=3):
-        """A two-colouring with few edges inside a colour (Holme et al.'s
-        annealing), started from the BFS colouring: (colours, frustrated pairs)."""
+        """A two-coloring with few edges inside a color (Holme et al.'s
+        annealing), started from the BFS coloring: (colors, frustrated pairs)."""
         rng = random.Random(seed)
         n = len(nodes)
         start = [False] * n
         seen = [False] * n
-        for s0 in range(n):                      # BFS colouring, ignoring conflicts
+        for s0 in range(n):                      # BFS coloring, ignoring conflicts
             if seen[s0]:
                 continue
             seen[s0] = True
@@ -615,7 +615,7 @@ def install(session):
           spectralRadius       largest eigenvalue, also a nestedness measure
           nicheOverlapU/V      mean Horn overlap of partners within a side
         and, with weight=, interactionDiversity (Shannon H of the links),
-        interactionEvenness (H / ln(|U| |V|)) and H2' (specialisation, 0..1)."""
+        interactionEvenness (H / ln(|U| |V|)) and H2' (specialization, 0..1)."""
         R, C, W, f, side = two_mode(g(), field, rows, weight, "twoModeStats")
         M = W > 0
         L, u, v = int(M.sum()), len(R), len(C)
@@ -644,7 +644,7 @@ def install(session):
 
     @cmd
     def twoModeCentrality(field, measure="degree", mode="dot", name=None):
-        """twoModeCentrality(kind, measure) stores a centrality normalised for a
+        """twoModeCentrality(kind, measure) stores a centrality normalized for a
         two-mode network, where a node can only reach the other side directly
         (Borgatti and Everett 1997): "degree" (partners / size of the other
         side), "closeness", "betweenness", or "clustering" (Latapy et al.
@@ -857,8 +857,8 @@ def install(session):
     def maxBiclique(field, by="nodes"):
         """maxBiclique(kind) finds a largest biclique: nodes from each side such
         that every one is linked to every one on the other side (both sides
-        non-empty). by="nodes" maximises the number of nodes, exactly (König's
-        theorem, one matching per edge); by="edges" maximises the number of
+        non-empty). by="nodes" maximizes the number of nodes, exactly (König's
+        theorem, one matching per edge); by="edges" maximizes the number of
         links, by a heuristic over the common partners of pairs of nodes (the
         exact problem is NP-complete). Returns its nodes and edges."""
         R, C, M, _f, _s = two_mode(g(), field, None, None, "maxBiclique")
@@ -909,8 +909,8 @@ def install(session):
         and power edges (Royer et al. 2008): a power edge between two power
         nodes stands for all the links between them (a biclique, or a star
         when one side is a single node), and a power node joined to itself for
-        a clique. Candidates are each node's neighbours and the common
-        neighbours of pairs; the power edge covering most links not yet covered
+        a clique. Candidates are each node's neighbors and the common
+        neighbors of pairs; the power edge covering most links not yet covered
         is taken, while it covers at least minEdges. Prints the edge
         reduction, numbers the power nodes in the field powernode (name=
         another; a node keeps its first), draws them (show=false skips) and
@@ -1034,13 +1034,13 @@ def install(session):
     def rankFromPreferences(prefs, smooth=1.0, weight=None, name="rank"):
         """rankFromPreferences(prefs) scores every node so that preferred nodes
         score higher, and nodes linked in the network score alike (ranking on
-        graph data, Agarwal 2006): it minimises the squared misses
+        graph data, Agarwal 2006): it minimizes the squared misses
         sum w (f(a) - f(b) - 1)^2 over the preferences plus smooth x
         sum over edges of weight x (f(u) - f(v))^2. prefs: a set of directed
         edges (each from the preferred node; edges of another graph work by
         name) or a list of (better, worse) or (better, worse, weight) pairs
         of nodes or names. Nodes without preferences get scores from their
-        neighbours. Stores the score in rank (name= another), prints how many
+        neighbors. Stores the score in rank (name= another), prints how many
         preferences it keeps, and returns the field."""
         gr = g()
         nodes = gr._nodes_list()

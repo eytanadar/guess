@@ -42,7 +42,7 @@ def test_overlap_separation_matches_cose_base():
     from guess.layouts import _separation
     # b overlaps a from the right by 4 (half sizes 5): pushed right by 4/2 + buffer, slope 0
     f = _separation(np.array([[0.0, 0.0]]), np.array([[6.0, 0.0]]), np.full((1, 2), 5.0), np.full((1, 2), 5.0), 25)
-    assert f[0, 0] == 4 / 2 + 25 and f[0, 1] == -25.0     # level centres: direction 1, so -buffer
-    # same centre: slope 1, pushed diagonally
+    assert f[0, 0] == 4 / 2 + 25 and f[0, 1] == -25.0     # level centers: direction 1, so -buffer
+    # same center: slope 1, pushed diagonally
     f = _separation(np.zeros((1, 2)), np.zeros((1, 2)), np.full((1, 2), 5.0), np.full((1, 2), 5.0), 25)
     assert f[0, 0] == f[0, 1] == -(10 / 2 + 25)

@@ -1,7 +1,7 @@
 # Networks designed for a purpose, told as a scrolling story. Runs after
 # ../ch13-optimization-models/main.gy (the manifest lists both), reusing its quality(), propose(),
 # sync(), look(), texts and charts, and replaces its tabs with a Story. Each run a step shows is made
-# once here with the explainer's own optimiser, as "Finish now" would make it, keeping snapshots, so a
+# once here with the explainer's own optimizer, as "Finish now" would make it, keeping snapshots, so a
 # step replays its run in a few moves without recomputing and its text can quote the run's numbers.
 
 FIRST = 12                     # the "first changes" step stops after this many proposals
@@ -10,7 +10,7 @@ LAM_C = 2 / (N * N + 2)
 
 
 def record(kind, x):
-    """Run the optimiser to the end for log10 λ = x (hops) or δ = x (map) from the first seed, as
+    """Run the optimizer to the end for log10 λ = x (hops) or δ = x (map) from the first seed, as
     finish_run does, keeping a snapshot after every kept change and after each of the first proposals:
     (tried, A, last change, trace length, temperature, kept, rejected in a row)."""
     net.seed = 1
@@ -225,7 +225,7 @@ make E larger, the change is kept; otherwise it is undone.
 Here are the first {FIRST} changes: {K["remove"]} removed an edge, {K["rejected"]} were tried and
 rejected, and none added one. With {M0:.0f} edges, against the {N - 1} that would keep everyone
 connected, the network has more than it needs, so the changes that help are removals of edges few trips
-use. Removals are drawn as red dashes, rejected changes as a dotted grey line and kept additions in
+use. Removals are drawn as red dashes, rejected changes as a dotted gray line and kept additions in
 green, with the two nodes outlined. The last change {WHAT[F12[2][0]]}."""), onEnter=at(STAR, frame_at(STAR, FIRST))),
     Step("star", Markdown(f"""### A star
 Left to run, the climber tries {S_TRIED:,} changes and keeps {S_KEPT}. It stops when 600 changes in a
@@ -288,7 +288,7 @@ and a trip takes {R_LEGS:.1f} legs on average."""),
 With δ = 1 every leg costs the same, however long, as if all the time went in airports. The same towns
 annealed now give {A_M} routes and one hub on {A_HUB} of them, so every town flies to every other through
 it. A trip takes {A_LEGS:.2f} legs, against {R_LEGS:.1f} for the roads, and the routes are longer:
-{A_LEN:.1f} in total against {R_LEN:.1f}, with only {A_NEAR} joining near neighbours.
+{A_LEN:.1f} in total against {R_LEN:.1f}, with only {A_NEAR} joining near neighbors.
 
 Which pattern wins depends only on how the time of a trip is split between moving and stopping: road networks
 look like the first map, airline networks like this one."""), onEnter=at(AIR)),

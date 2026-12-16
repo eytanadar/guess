@@ -3,7 +3,7 @@ defaults of the cytoscape.js-cola wrapper.
 
 Ported from WebCola/src:
   descent.ts            -> _Descent, _PseudoRandom (stress majorization by gradient
-                           descent, 4th-order Runge-Kutta, projection step), vectorised
+                           descent, 4th-order Runge-Kutta, projection step), vectorized
   vpsc.ts               -> _VPSC (variable placement with separation constraints)
   rectangle.ts          -> _overlap_constraints (sweep-line non-overlap constraints),
                            _Projection (x/y projection, alignment constraints)
@@ -47,7 +47,7 @@ class _PseudoRandom:
 
 class _Descent:
     """descent.ts Descent for k = 2, with computeDerivatives and the step-size
-    products vectorised over all node pairs (k x n x n arrays)."""
+    products vectorized over all node pairs (k x n x n arrays)."""
 
     def __init__(self, x, D, seed=1):
         self.x = x                      # (2, n), updated in place
@@ -91,7 +91,7 @@ class _Descent:
         dist = np.sqrt(ds)
         W = self.invD2
         if self.G is not None:
-            # p-stress: ignore long-range attraction between non-neighbours
+            # p-stress: ignore long-range attraction between non-neighbors
             W = np.where((self.G > 1) & (dist > self.Dz), 0.0, np.minimum(self.G, 1.0) * W)
         gs = 2 * W * (dist - self.Dz) / dist
         hs = -2 * W / (ds * dist)
@@ -445,7 +445,7 @@ def _vpsc_solve(desired, weight, cons):
 
 def _overlap_constraints(cx, cy, w, h, axis, min_sep=1e-6):
     """generateXConstraints / generateYConstraints: sweep a scan line over the
-    rectangles, constraining neighbours on the scan line. Returns (l, r, gap, False)."""
+    rectangles, constraining neighbors on the scan line. Returns (l, r, gap, False)."""
     n = len(cx)
     if n < 2:
         return []
@@ -473,7 +473,7 @@ def _overlap_constraints(cx, cy, w, h, axis, min_sep=1e-6):
             return Yl[v] - y0l[u]
         return 0.0
 
-    scan = []                        # (centre, index): the RBTree, ties broken by index
+    scan = []                        # (center, index): the RBTree, ties broken by index
     prv = [set() for _ in range(n)]
     nxt = [set() for _ in range(n)]
     out = []
@@ -728,7 +728,7 @@ def _cola_gen(snap, o):
     n = snap.n
     fixed = snap.fixed
     size = snap.size + 2 * o["spacing"]                 # cytoscape-cola: w + 2 * nodeSpacing
-    X = (snap.pos + snap.size / 2).T.copy()             # Cola works with centres
+    X = (snap.pos + snap.size / 2).T.copy()             # Cola works with centers
     if o["randomize"]:
         R = np.round(o["rng"].uniform(0, BOX, (2, n)))
         X[:, ~fixed] = R[:, ~fixed]
@@ -826,7 +826,7 @@ def install(session):
         """colaLayout() runs Cola (WebCola, the constraint-based layout of Tim Dwyer
         and colleagues: Dwyer, Koren & Marriott, "IPSep-CoLa", InfoVis 2006; Dwyer,
         Marriott & Stuckey, "Fast node overlap removal", GD 2005), ported from
-        WebCola with the defaults of cytoscape.js-cola. It minimises stress (each
+        WebCola with the defaults of cytoscape.js-cola. It minimizes stress (each
         pair of nodes as far apart as their graph distance) by gradient descent,
         and after every step projects the positions onto separation constraints
         solved with VPSC, so nodes never overlap and user constraints hold.
@@ -836,7 +836,7 @@ def install(session):
           edgeLength        ideal edge length (100), or an edge field giving one per edge
           edgeSymDiffLength / edgeJaccardLength
                             instead: base length scaled up by how different the two
-                            end nodes' neighbourhoods are (Cola's link-length helpers)
+                            end nodes' neighborhoods are (Cola's link-length helpers)
           nodeSpacing       extra space around every node (10)
           avoidOverlap      keep node boxes apart (true)
           flow              "y": every edge points down, "x": left to right, by at least

@@ -1,10 +1,10 @@
 # Searching distributed databases  (Newman, Networks, Section 18.2)
 # In a peer-to-peer network nobody holds an index of who has what, so a query
-# has to travel. Flooding (ask every neighbour, who ask theirs, up to a hop
+# has to travel. Flooding (ask every neighbor, who ask theirs, up to a hop
 # limit) finds things fast but sends a message along almost every edge. A
 # random walk sends one message per step but wanders. On networks with
-# heavy-tailed degrees a walk that heads for the best-connected neighbour
-# reaches the hubs at once, and if every peer also knows what its neighbours
+# heavy-tailed degrees a walk that heads for the best-connected neighbor
+# reaches the hubs at once, and if every peer also knows what its neighbors
 # hold, the hubs "see" most of the network: few messages and few steps
 # (Adamic, Lukose, Puniyani and Huberman 2001). The flooding protocol itself,
 # and two-tier networks with supernodes, are in "Searching a peer-to-peer
@@ -101,8 +101,8 @@ def walk(adj, src, target, index, biased, rnd, limit):
             return
 
 
-STRATS = ["Flooding", "Random walk", "Walk to the best-connected neighbour"]
-COLOR = {"Flooding": "225,80,60", "Random walk": "70,130,220", "Walk to the best-connected neighbour": "245,160,30"}
+STRATS = ["Flooding", "Random walk", "Walk to the best-connected neighbor"]
+COLOR = {"Flooding": "225,80,60", "Random walk": "70,130,220", "Walk to the best-connected neighbor": "245,160,30"}
 
 
 def run_to_end(adj, src, target, strat, index, rnd, limit):
@@ -142,7 +142,7 @@ def nd(u):
 
 
 def pick_pair(seed=None):
-    """A file at a random peer, and a random peer asking (not the same one, and not a neighbour)."""
+    """A file at a random peer, and a random peer asking (not the same one, and not a neighbor)."""
     r = random.Random(seed) if seed is not None else st["rnd"]
     st["target"] = r.choice(NODES)
     while True:
@@ -277,7 +277,7 @@ def set_strat(v):
 
 
 def set_index(v):
-    st["index"] = v.startswith("its neighbours")
+    st["index"] = v.startswith("its neighbors")
     reset_search()
 
 
@@ -291,12 +291,12 @@ def search_text():
     k = st["steps"]
     lead = (f"{linkTo(nd(s), 'The yellow peer')} asks for a file only {linkTo(nd(t), 'the green peer')} has "
             f"({len(NODES)} peers, degrees from a power law with exponent {ALPHA}; size is degree). ")
-    how = {"Flooding": "Every peer passes the query to all its neighbours: each round is one step, and every edge "
+    how = {"Flooding": "Every peer passes the query to all its neighbors: each round is one step, and every edge "
                        "used is a message.",
-           "Random walk": "One message hops to a random neighbour (not straight back) each step.",
-           "Walk to the best-connected neighbour": "One message hops to the neighbour with the most links that "
+           "Random walk": "One message hops to a random neighbor (not straight back) each step.",
+           "Walk to the best-connected neighbor": "One message hops to the neighbor with the most links that "
                                                   "it hasn't visited yet."}[st["strat"]]
-    idx = (" Every peer also knows its neighbours' files, so reaching a neighbour of the green peer is enough."
+    idx = (" Every peer also knows its neighbors' files, so reaching a neighbor of the green peer is enough."
            if st["index"] else " Peers know only their own files.")
     idx += " Each moving dot is one message; the bar below the graph replays them."
     state = (f"\n\nAfter **{k}** step{'s' if k != 1 else ''}: **{st['msgs']}** messages, **{len(st['visited'])}** "
@@ -385,7 +385,7 @@ def sim_text():
     if len(rows) < 3:
         return (f"*Simulate:* networks from 250 to 8,000 peers with power-law degrees, a very heavy tail "
                 f"(α = {SIM_ALPHAS[0]}, solid) and a thinner one (α = {SIM_ALPHAS[1]}, dashed); {SEARCHES} searches "
-                "for a file at a random peer, each peer knowing its neighbours' files. Log–log axes: a straight line "
+                "for a file at a random peer, each peer knowing its neighbors' files. Log–log axes: a straight line "
                 "means messages ∝ n^slope. Medians, since a few unlucky walks take very long.")
     ns = [r["n"] for r in rows]
     out = ["| strategy | α | at n = 250 | at the largest n | slope |", "|---|---|---|---|---|"]
@@ -400,7 +400,7 @@ def sim_text():
     out.append("")
     out.append(f"With the heavy tail (α = {a0}) the hub-seeking walk needs about **{np.median(hub0):.0f}** messages "
                f"whatever the size: one or two hubs are linked to a large share of everyone, and knowing their "
-               f"neighbours' files they answer almost any query. Flooding pays for every edge it crosses "
+               f"neighbors' files they answer almost any query. Flooding pays for every edge it crosses "
                f"(**{fl0[0]:.0f} → {fl0[-1]:.0f}**). With the thinner tail (α = {a1}) there are no such hubs and "
                f"the hub-seeking walk's cost grows too (**{hub1[0]:.0f} → {hub1[-1]:.0f}**): the trick needs heavy tails.")
     return "\n".join(out)
@@ -430,7 +430,7 @@ network*, Chapter 3.)"""),
         Tabs(
             Tab("Search",
                 Dropdown(STRATS, label="Strategy", value=STRATS[2], onChange=set_strat),
-                Dropdown(["its neighbours' files too", "only its own files"], label="Each peer knows",
+                Dropdown(["its neighbors' files too", "only its own files"], label="Each peer knows",
                          onChange=set_index),
                 Row(play_btn, Button("One step", onClick=lambda: step_once()),
                     Button("To the end", onClick=lambda: to_end()), Button("New pair", onClick=lambda: new_pair())),

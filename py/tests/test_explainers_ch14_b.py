@@ -22,7 +22,7 @@ def test_louvain_steps_levels_and_resolution_limit():
     assert a.ev("lv['done']") and all(q2 >= q1 - 1e-12 for q1, q2 in zip(qs, qs[1:]))
     assert a.ev("current_q()") >= a.ev("PLANTED_Q") - 0.02
     cols = a.ev("list(lv['color'].values())")
-    assert len(cols) == len(set(cols))                          # every community its own colour
+    assert len(cols) == len(set(cols))                          # every community its own color
     # the merged network: one node per community
     a.press("Show the merged network")
     assert a.ev("graphNames()[0]") == "collapsed" and a.ev("len(g.nodes)") == a.ev("lv['H'].number_of_nodes()")
@@ -38,7 +38,7 @@ def test_louvain_steps_levels_and_resolution_limit():
     G = a.ev("ring['G']")
     q1 = nx.community.modularity(G, a.ev("ring_parts(ring['G'], 24, 5, False)"))
     q2 = nx.community.modularity(G, a.ev("ring_parts(ring['G'], 24, 5, True)"))
-    assert q2 > q1 and "Pairing neighbouring cliques scores higher" in a.markdown()
+    assert q2 > q1 and "Pairing neighboring cliques scores higher" in a.markdown()
     # below the limit, separate cliques win; a higher resolution moves the limit up
     a.set("slider", "cliques in the ring", 12)
     assert "Keeping every clique on its own scores higher" in a.markdown()

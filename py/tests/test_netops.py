@@ -145,7 +145,7 @@ def test_signed_clusters_find_a_planted_split():
     assert s.run("cl = signedClusters(3)"), s.rec.of("error")
     assert ev(s, "cl.error") == 0
     found = {nm: node(s, nm, "signed_class") for nm in groups}
-    assert len({(groups[nm], found[nm]) for nm in groups}) == 3       # the same split, relabelled
+    assert len({(groups[nm], found[nm]) for nm in groups}) == 3       # the same split, relabeled
 
 
 def test_main_path_variants():

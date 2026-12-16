@@ -7605,25 +7605,25 @@ with scratch():
 **A colour per category**
 
 ```python
-colorize(dept)
+dept >> color
 ```
 
 **Gradient by value**
 
 ```python
-colorBy(freq, yellow, red, transform='log')
+freq >> color(yellow, red, transform='log')
 ```
 
 **Size by importance**
 
 ```python
-resize(pagerank)
+pagerank >> size
 ```
 
 **Size by rank of a field**
 
 ```python
-resize(totaldegree, 5, 30, transform='rank')
+totaldegree >> size(5, 30, transform='rank')
 ```
 
 **Labels from a field**
@@ -7635,28 +7635,28 @@ labelBy(dept)
 **Shapes per category**
 
 ```python
-shapeBy(dept)
+dept >> shape
 legendFor(dept, encoding='shape')
 ```
 
 **Shapes for a number (more sides for more)**
 
 ```python
-shapeBy(degree)
+degree >> shape
 legendFor(degree, encoding='shape')
 ```
 
 **Legend for a mapping**
 
 ```python
-colorize(dept)
+dept >> color
 legendFor(dept)
 ```
 
 **Edge width by weight**
 
 ```python
-resize(freq, 1, 8)
+freq >> width(1, 8)
 ```
 
 **Several edges between two nodes**
@@ -7861,7 +7861,7 @@ setDisplayBackground(black)
 **Save a named style**
 
 ```python
-defineStyle('by dept', ['colorize(dept)', 'legendFor(dept)'])
+defineStyle('by dept', ['dept >> color', 'legendFor(dept)'])
 applyStyle('by dept')
 ```
 
@@ -8056,7 +8056,7 @@ plotChord(dept)
 **Network as a chord diagram**
 
 ```python
-colorize(dept)
+dept >> color
 chordLayout(dept)
 ```
 
@@ -8458,7 +8458,7 @@ excentricLens(radius=80)
 **Label size by a field**
 
 ```python
-labelSizeBy(pagerank, 0.8, 2)
+pagerank >> labelsize(0.8, 2)
 ```
 
 **Edge labels**
@@ -8478,7 +8478,7 @@ highest(domain_prestige, 5)
 **Bridging centrality**
 
 ```python
-colorBy(bridging, yellow, red)
+bridging >> color(yellow, red)
 highest(bridging, 5)
 ```
 
@@ -8555,7 +8555,7 @@ colorize(participation)
 **Edges inside groups vs bridges (curvature)**
 
 ```python
-colorize(ricci)
+ricci >> color
 colorize(forman)
 ```
 

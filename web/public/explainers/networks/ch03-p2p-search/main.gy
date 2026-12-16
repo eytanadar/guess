@@ -1,5 +1,5 @@
 # Searching a peer-to-peer network  (Newman, Networks, Section 3.3.1)
-# With no central index, a peer looking for a file asks its neighbours, who
+# With no central index, a peer looking for a file asks its neighbors, who
 # ask theirs, and so on, up to a hop limit (TTL). It works, but the number of
 # messages grows fast. Modern networks use two tiers: ordinary peers ask a
 # supernode, and only supernodes search among themselves. Both networks here
@@ -277,9 +277,9 @@ constantLabelSize(size=14)     # labels keep a readable size on screen at any zo
 ui.title("Searching a peer-to-peer network", "Networks, Section 3.3.1")
 ui.layout(
     right=Column(
-        Markdown("""### Ask your neighbours
+        Markdown("""### Ask your neighbors
 In a peer-to-peer network every computer (dot) holds some files, but no one
-knows where everything is. To find a file, a peer asks its neighbours; any
+knows where everything is. To find a file, a peer asks its neighbors; any
 that don't have it pass the question on, up to a **hop limit**. Every
 question passed along is a **message**, even when it reaches someone who has
 already been asked."""),

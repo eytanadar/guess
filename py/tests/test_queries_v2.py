@@ -100,7 +100,7 @@ def test_reserved_names_loosened():
     # loop variables may reuse a node's name, for the cell
     s.run("addNode('n')")
     assert s.run("for n in g.nodes[:3]: pass"), s.rec.of("error")
-    assert ev(s, "n.name") == "n"                     # the node again afterwards
+    assert ev(s, "n.name") == "n"                     # the node again afterward
     assert not s.run("n = 5")                         # plain assignment is still protected
     # nodes and fields never hide Python's builtins
     s.run("addNode('len'); addNodeField('type', VARCHAR, 'a')")

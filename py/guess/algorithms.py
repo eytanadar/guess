@@ -11,7 +11,7 @@ def _plural(word):
 def store_partition(graph, groups, name, label, annotation=None):
     """Store groups of nodes as an INT node field `name` (0 = the largest group,
     -1 = in none; a node in several groups gets the largest one) and return them
-    as the usual clustering result: a GSet of GSets labelled "<label> i",
+    as the usual clustering result: a GSet of GSets labeled "<label> i",
     largest first. Shared by the *Clusters commands."""
     ranked = sorted((sorted(c, key=lambda n: n._id) for c in groups if c),
                     key=lambda c: (-len(c), c[0]._id))

@@ -54,7 +54,7 @@ def test_simulations_match_their_text():
     rows = a["sweep"]["rows"]
     big = dict(rows[a["BIG"]])
     best = min(big, key=big.get)
-    # best: on the largest grid the fastest α is "a little below 2"; the dip "deepens" and moves "towards 2"
+    # best: on the largest grid the fastest α is "a little below 2"; the dip "deepens" and moves "toward 2"
     assert 1.5 <= best < 2 and big[2.0] < 1.2 * big[best] < big[0.0] / 3
     bests = [min(pts, key=lambda p: p[1])[0] for pts in rows.values()]
     assert bests == sorted(bests)

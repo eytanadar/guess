@@ -12,9 +12,9 @@ def test_routes_follow_edges_or_a_shortest_path():
     g = s.ns["g"]
     a = s.ns["v1"]
     nb = a.getNeighbors()[0]
-    assert s.run(f"m = sendMessage(v1, {nb._name})")                       # neighbours: one hop
+    assert s.run(f"m = sendMessage(v1, {nb._name})")                       # neighbors: one hop
     assert _route(s.ns["m"]) == (["v1", nb._name], 1)
-    assert s.run("p = sendMessage(v1, v9)")                                # not neighbours: a shortest path
+    assert s.run("p = sendMessage(v1, v9)")                                # not neighbors: a shortest path
     nodes, hops = _route(s.ns["p"])
     assert nodes[0] == "v1" and nodes[-1] == "v9" and hops == len(nodes) - 1 >= 2
     assert all(e.opposite(x) is y for e, x, y in zip(s.ns["p"]._edges, s.ns["p"]._nodes, s.ns["p"]._nodes[1:]))

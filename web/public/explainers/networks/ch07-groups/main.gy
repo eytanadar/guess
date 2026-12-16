@@ -1,7 +1,7 @@
 # Cliques, k-cores and k-components  (Newman, Networks, Section 7.2)
 # A clique is a group in which everyone is linked to everyone: too strict for
 # real data, where one missing link breaks it. A k-core is the largest group
-# in which each node has at least k neighbours inside the group; peel away
+# in which each node has at least k neighbors inside the group; peel away
 # nodes with fewer than k links, again and again, and what is left is the
 # k-core. A k-component is a group in which every pair is joined by at least
 # k paths that share no nodes: harder to break than a core, and not the same
@@ -141,13 +141,13 @@ def peel_text():
     if gone == 0 and not peel.done:
         counts = " · ".join(f"{c}-core: {sum(1 for v in G0 if CORE[v] >= c)}" for c in range(1, KMAX + 1))
         return (f"**Peel** removes, one at a time, a dolphin with fewer than **k = {k}** links to those still left "
-                f"(red). Removing it lowers its neighbours' counts, so peeling cascades. Sizes: {counts}. "
-                "*Colour by core* shows every node's core number at once: 1 pale blue, 2 blue, 3 orange, 4 red.")
+                f"(red). Removing it lowers its neighbors' counts, so peeling cascades. Sizes: {counts}. "
+                "*Color by core* shows every node's core number at once: 1 pale blue, 2 blue, 3 orange, 4 red.")
     if peel.done:
         return (f"Done: **{gone}** dolphins peeled and **{len(G0) - gone}** remain (green), each with at least {k} "
                 f"links inside the group. That is the **{k}-core**." if gone < len(G0) else
                 f"Everyone was peeled: there is no {k}-core. The deepest is the {KMAX}-core.")
-    return f"Peeled **{gone}** so far (grey); {len(G0) - gone} left. The k-core will have {size}."
+    return f"Peeled **{gone}** so far (gray); {len(G0) - gone} left. The k-core will have {size}."
 
 
 def peel_chart():
@@ -308,7 +308,7 @@ def rings_text():
     if rings.show is None:
         return "Two rings of five, joined by one link. Every node has at least two links."
     if rings.show == "core":
-        return ("**One 2-core**: every node has at least 2 neighbours in the group, so nothing is peeled; the "
+        return ("**One 2-core**: every node has at least 2 neighbors in the group, so nothing is peeled; the "
                 "whole network is a single 2-core.")
     return ("**Two 2-components**: within a ring every pair has two separate routes (both ways round), but a0 "
             "and b0 are joined only through the single link (dashed): cut it, or remove a0, and the rings come "
@@ -359,7 +359,7 @@ ui.layout(
 A network of 62 dolphins, linked when often seen together."""),
         Tabs(
             Tab("k-cores", kslider,
-                Row(peel_btn, Button("All at once", onClick=peel_all), Button("Colour by core", onClick=show_cores)),
+                Row(peel_btn, Button("All at once", onClick=peel_all), Button("Color by core", onClick=show_cores)),
                 Markdown(peel_text), Chart(peel_chart)),
             Tab("Cliques", Row(Button("Next clique", onClick=next_clique), Button("The largest", onClick=largest_cliques)),
                 Markdown(clique_text)),

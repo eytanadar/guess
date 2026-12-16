@@ -14,7 +14,7 @@ import math
 from . import colors, scales
 from .model import DOUBLE, INT, NODE, GuessError, as_field
 
-RAMP = 32          # colours sent for the heat ramp
+RAMP = 32          # colors sent for the heat ramp
 
 
 def _weight(v):
@@ -55,7 +55,7 @@ def install(session):
         radius= is how far each node spreads, in graph units (default: from
         the spacing of the nodes); levels= is the number of contour lines, or
         a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
-        palette= any colour scale (colorScales()); heat=false draws only the
+        palette= any color scale (colorScales()); heat=false draws only the
         lines, lines=false only the heat; opacity= the heat's strongest
         opacity. It follows layouts and hidden nodes. removeDensityMap()."""
         fname = None

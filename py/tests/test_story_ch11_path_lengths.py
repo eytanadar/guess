@@ -15,7 +15,7 @@ def a():
 
 
 def ring_state(a):
-    return a.ev("(ring['centre'], ring['layer'], float(cnow.value), len(g.nodes), len(g.edges))")
+    return a.ev("(ring['center'], ring['layer'], float(cnow.value), len(g.nodes), len(g.edges))")
 
 
 def test_steps_set_their_state(a):
@@ -65,7 +65,7 @@ def test_leaving_mid_glide(a):
 
 def test_claims_match_the_numbers(a):
     F4, F2, F8, AVG, N = a["F4"], a["F2"], a["F8"], a["AVG"], a["N"]
-    # first: the start has exactly c neighbours
+    # first: the start has exactly c neighbors
     assert F4["rings"][1] == 4 and F2["rings"][1] == 2 and F8["rings"][1] == 8
     # multiply: averaged rings are about c, c², and the third "already a little short of 64"
     assert abs(AVG[1] - 4) < 0.5 and abs(AVG[2] - 16) < 2 and 48 < AVG[3] < 64

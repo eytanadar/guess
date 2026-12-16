@@ -76,7 +76,7 @@ def test_live_charts_recompute_after_changes_and_change_nothing():
     assert s.set_live(v["id"], True)
     assert s.run("remove(dept == 'dept1')")
     assert len(rows_of(s.rec.of("vega")[-1]["spec"])) == len(s.graph.nodes)
-    # recomputing never changes the graph or adds undo steps (spread colours nodes when run)
+    # recomputing never changes the graph or adds undo steps (spread colors nodes when run)
     assert s.run("spread([v1], 'SI', beta=0.5, seed=1)")
     sp = s.rec.of("chart")[-1]["id"]
     assert s.set_live(sp, True)

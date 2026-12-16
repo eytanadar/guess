@@ -145,7 +145,7 @@ how well? One answer is the number of separate routes between them: if a road or
 another way round?"""), onEnter=groups_view),
     Step("edge-independent paths", Markdown(f"""### Independent paths
 Two paths are **edge-independent** if they share no edge (they may pass through the same node). On the
-left the paths from {SRC} to {DST} appear one at a time, each in its own colour, until no more will fit:
+left the paths from {SRC} to {DST} appear one at a time, each in its own color, until no more will fit:
 {words(_K)} of them.
 
 {_bound}"""), onEnter=paths_view),

@@ -67,7 +67,7 @@ show(zo_TOY)
 
 # ---- looks ---------------------------------------------------------------------------------------------
 def zo_mark(name, colour=zo_YELLOW, edges="all"):
-    """Colour a node and its edges ("all", "in" or none)."""
+    """Color a node and its edges ("all", "in" or none)."""
     n = g.getNodeByName(name)
     n.color = colour
     if edges:
@@ -146,9 +146,9 @@ routes in amber). Only {zo_HUNDRED} airports have a hundred or more; the median 
 and {zo_FEW} of the {zo_A["n"]} have five or fewer. A few hubs and many small airports is a pattern we
 will meet again and again."""), onEnter=zo_at("airports", zo_AIR, zo_look_air)),
     Step("papers", Markdown(f"""### An information network: papers citing papers
-Here the nodes are {zo_P["n"]} papers on graph drawing and network visualisation, from {zo_YEARS[0]} to
+Here the nodes are {zo_P["n"]} papers on graph drawing and network visualization, from {zo_YEARS[0]} to
 {zo_YEARS[1]}, and the {zo_P["m"]} edges are citations. A citation goes from one paper to another and not
-back, so the edges have a **direction**, shown by arrows, and the network is **directed**. Colour is the year,
+back, so the edges have a **direction**, shown by arrows, and the network is **directed**. Color is the year,
 light for older and dark for newer.
 
 The most cited paper here, by {zo_P["in"][zo_P["cited"]]} of the others, is {zo_PTOP_LABEL}, "{zo_PTOP_TITLE}"
@@ -160,7 +160,7 @@ network is also in pieces: {zo_P["pieces"]} of them, the largest with {zo_P["big
 In social networks the nodes are usually people. These are the {zo_K["n"]} members of a university karate club
 studied by Wayne Zachary in the 1970s, with {zo_K["m"]} edges joining members who met outside the club.
 
-The club later split in two over a dispute, and the colours show which side each member joined,
+The club later split in two over a dispute, and the colors show which side each member joined,
 {zo_SIDE_N[zo_SIDES[0]]} and {zo_SIDE_N[zo_SIDES[1]]}. The two members with most friends (ringed in yellow)
 {"ended up on opposite sides" if zo_KTOP_SIDES[0] != zo_KTOP_SIDES[1] else "ended up on the same side"}: they
 were the club's instructor and one of its officers, the two whose quarrel split it."""),

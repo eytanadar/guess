@@ -1,7 +1,7 @@
 # Breadth-first search  (Newman, Networks, Sections 8.5.1-8.5.5)
 # Breadth-first search finds the distance from one node to every other, layer
-# by layer: the source is at distance 0, its neighbours at 1, their unseen
-# neighbours at 2, and so on. A naive version rescans every node in each round
+# by layer: the source is at distance 0, its neighbors at 1, their unseen
+# neighbors at 2, and so on. A naive version rescans every node in each round
 # to find the current layer, which costs about n times the number of rounds:
 # O(n^2) on a long thin network. A first-in-first-out queue hands each node
 # over exactly once, so the whole search is O(m + n). Remembering where each
@@ -59,7 +59,7 @@ def queue_step():
     st.read += 1
     new = []
     for w in NBRS[u]:
-        st.ops += 1                                  # one look at a neighbour
+        st.ops += 1                                  # one look at a neighbor
         if w not in st.dist:
             st.dist[w] = st.dist[u] + 1
             st.pred[w] = u
@@ -175,18 +175,18 @@ def search_text():
     n = len(NAMES)
     m = G0.number_of_edges()
     head = (f"Source **{st.src}** (red ring); *click any node* to search from it instead. Labels are "
-            f"distances; colours are layers.")
+            f"distances; colors are layers.")
     if st.impl == IMPLS[0]:
         done = st.queue[:st.read]
         wait = st.queue[st.read:]
         body = (f"**Taken off the queue** (finished): {chips(done)}\n\n"
                 f"**In the queue** (orange rings, first in first out): {chips(wait)}\n\n"
-                "Each step takes the next node off the front, looks at its neighbours (orange) and puts the unseen "
+                "Each step takes the next node off the front, looks at its neighbors (orange) and puts the unseen "
                 "ones on the back of the queue with distance one more (green: the edge they were found along). A "
                 "dot runs to each node found; *Run to the end* replays the whole search, layer by layer.")
     else:
         body = (f"Round **{st.round}**: each round scans all {n} nodes for those at the current distance, then "
-                "looks at their neighbours. Nodes found so far: " + chips(sorted(st.dist, key=lambda v:
+                "looks at their neighbors. Nodes found so far: " + chips(sorted(st.dist, key=lambda v:
                                                                                 (st.dist[v], int(v[1:])))))
     tail = (f"\n\nOperations so far: **{st.ops}**. "
             + (f"Done: every node reached. A queue search costs about n + 2m = {n + 2 * m}; the naive one about "

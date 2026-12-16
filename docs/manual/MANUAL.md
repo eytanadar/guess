@@ -21,7 +21,7 @@ and the language is Python 3.
 This tool is/includes:
 
 - **Gython**, Python 3 extended with operators for selecting and changing
-  nodes and edges. `(freq > 100).color = red` colours every edge whose `freq`
+  nodes and edges. `(freq > 100).color = red` colors every edge whose `freq`
   field is over 100. `(dept == 'dept4') - (dept == 'dept9')` gives the edges
   between two departments. These are real Python expressions, so you can store
   them in variables, loop over them and write functions around them.
@@ -32,7 +32,7 @@ This tool is/includes:
   can be edited, re-run, undone and redone. Output that mentions nodes or edges
   is linked back to the graph.
 - **Fields and queries.** Nodes and edges carry properties (fields). You query
-  them, map them to colour, size, shape and labels, chart them, and run SQL
+  them, map them to color, size, shape and labels, chart them, and run SQL
   over them.
 - **Analysis**: centrality measures computed on demand, communities
   (Louvain, edge betweenness, bicomponents), shortest paths, filters, and
@@ -115,7 +115,7 @@ The window has three parts:
 
 ![The menus collect the commands you'd otherwise type. Every menu item runs a command, and the command shows up in the console, so you can learn the language by using the menus.](img/menus.png){width=70%}
 
-![The toolbar, from the left: Select, Lens, Fisheye, Neighbourhood; Path, Heat; Undo, Redo; Edit; Center; Search; Stop.](img/toolbar.png){width=100%}
+![The toolbar, from the left: Select, Lens, Fisheye, Neighborhood; Path, Heat; Undo, Redo; Edit; Center; Search; Stop.](img/toolbar.png){width=100%}
 
 The icons pick what a click on the graph does. Hover over any of them for a
 description and the command it runs.
@@ -125,9 +125,9 @@ description and the command it runs.
 | pointer on a dot | **Select** | Click a node to highlight it; Shift-drag a box or Alt-drag a lasso to select (`sel`). The default. |
 | dot with lines | **Lens** | Lists the labels under the pointer, for crowded graphs (L toggles it). |
 | dotted circle | **Fisheye** | Spreads out the nodes near the pointer and squeezes the rest, with any tool; display only. |
-| hub with spokes | **Neighbourhood** | Point at a node to fade everything more than *k* hops away; + and − change *k*. |
-| path through dots | **Path** | Click two nodes to colour a shortest path between them. |
-| scattered dots | **Heat** | Click a node to colour every node by its distance from it. |
+| hub with spokes | **Neighborhood** | Point at a node to fade everything more than *k* hops away; + and − change *k*. |
+| path through dots | **Path** | Click two nodes to color a shortest path between them. |
+| scattered dots | **Heat** | Click a node to color every node by its distance from it. |
 | arrows | **Undo**, **Redo** | Undo or redo the last command (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z). |
 | pencil | **Edit** | Edit mode: the bar of drawing tools (section 13.7). |
 | corners | **Center** | Fit the whole graph in the view (`center()`). |
@@ -144,7 +144,7 @@ options, or put it in a script.
 There are several ways in:
 
 - **Help → Take the tour**, or `demo()` in the console, is a guided tour for
-  newcomers. In 17 steps it goes from selecting nodes, through colouring,
+  newcomers. In 17 steps it goes from selecting nodes, through coloring,
   charts, centrality, communities and paths, to a what-if analysis, an Altair
   chart, a contagion model and a small app. Each step explains one idea and
   shows its code. *Run it* runs the code as a normal console cell (*Edit
@@ -177,7 +177,7 @@ There are several ways in:
   with it: `layout` then Tab lists every layout (`frLayout`, `gemLayout`,
   …), `clusters` every clustering, `export` every export. Inside a call
   it also offers the command's options (`colorize(dept, pa` → `palette=`) and,
-  where there is a fixed list, their values: after `palette=` the colour
+  where there is a fixed list, their values: after `palette=` the color
   scales, after `multiEdges("` the styles.
 - When something goes wrong, the error names the line and, for misspelled
   names, the name you probably meant. Click *details* for the full Python
@@ -255,7 +255,7 @@ First, some basics. Try moving around in this space:
   whole graph.
 - Hover over a node or edge to see its fields. Hovering an edge also rings its
   two endpoints, so you can see where it goes.
-- Click a node to select it and focus on it and its neighbours. Click again,
+- Click a node to select it and focus on it and its neighbors. Click again,
   or press Esc, to clear the focus. Double-click a node to zoom to it.
 - Drag a node to move it.
 
@@ -312,11 +312,11 @@ about the communication between departments 4 and 9.
 1. Let's hide everything: `g.nodes.visible = false`.
 2. Then show only the nodes in departments 4 or 9:
    `((dept == 'dept4') | (dept == 'dept9')).visible = true`.
-3. Colour the edges between the two departments:
+3. Color the edges between the two departments:
    `((dept == 'dept4') - (dept == 'dept9')).color = red`. This finds all the
    nodes in department 4 and all the nodes in department 9, then all the
    edges between them (in this case only one).
-4. Colour the edges inside department 9 blue:
+4. Color the edges inside department 9 blue:
    `((dept == 'dept9') - (dept == 'dept9')).color = blue`.
 
 Because the language is Python, we could have made this simpler with some
@@ -345,8 +345,8 @@ calculates the density of the graph, the share of all pairs of nodes that
 are linked (0.0076).
 
 Other commands do more interesting things. `dept >> color` gives each
-department its own colour, chosen to be as different from each other as
-possible. `freq >> color(blue, red)` colours the edges along a range from
+department its own color, chosen to be as different from each other as
+possible. `freq >> color(blue, red)` colors the edges along a range from
 blue to red by their frequency.
 
 Let's try something a little more interesting:
@@ -393,7 +393,7 @@ There are three ways to get a graph into GUESS:
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
-| `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labelled hulls) | `makeFromMermaid("f.mmd")` |
+| `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labeled hulls) | `makeFromMermaid("f.mmd")` |
 | `.net` | Pajek | `makeFromPajek("f.net")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
@@ -407,13 +407,13 @@ open the new one in another tab, section 10). Computed fields you were using,
 such as `pagerank`, are computed again for the new graph.
 
 An opened file is also copied into GUESS's own file space, so the command
-form works on it afterwards. If you dropped `office.gdf` on the window,
+form works on it afterward. If you dropped `office.gdf` on the window,
 `makeFromGDF("office.gdf")` reloads it. *File → Paste data…* takes a table
 copied from a spreadsheet.
 
 GML and DOT files bring their layout with them when they have one: GML
 `graphics [ x y w h fill type ]` and Graphviz `pos`, `width`, `height`,
-`color`/`fillcolor` and `shape` become positions, sizes, colours and shapes.
+`color`/`fillcolor` and `shape` become positions, sizes, colors and shapes.
 Every other attribute becomes a field. Nodes in a Graphviz `cluster_*`
 subgraph get a `cluster` field, so `cluster >> color` shows the clusters.
 `makeFromGML` still opens GraphML too, as it did in GUESS 2006.
@@ -472,12 +472,12 @@ behave, and you can set them in the file:
 |---|---|---|
 | `name` | the node's id (read-only once loaded; `v1` in code) | |
 | `x`, `y` | position (if missing, GUESS lays out the graph) | |
-| `color` | fill colour (a name or `"r,g,b"` / `"r,g,b,a"`) | cornflowerblue |
-| `strokecolor` | outline colour | darker fill |
+| `color` | fill color (a name or `"r,g,b"` / `"r,g,b,a"`) | cornflowerblue |
+| `strokecolor` | outline color | darker fill |
 | `strokewidth` | outline width (0: the display's, 0.75) | 0 |
 | `style` | shape, by name or number: `'rectangle'` 1, `'circle'` 2, `'rounded'` 3, 4–6 the same with the label inside, `'image'` 7, `'triangle'` 11, `'diamond'` 12, `'hexagon'` 13, `'octagon'` 14, `'polygon5'` … `'polygon64'` or `polygon(n)` (all pictured in §7.2) | 2 (`'circle'`) |
 | `width`, `height` | size | 10 |
-| `label`, `labelvisible`, `labelcolor` | the label text, whether it's shown, its colour (inside a node: black or white for contrast, unless set) | name, false |
+| `label`, `labelvisible`, `labelcolor` | the label text, whether it's shown, its color (inside a node: black or white for contrast, unless set) | name, false |
 | `labelpos` | where the label goes: `right`, `left`, `above`, `below`, `inside`, or `outside` (GUESS picks a free side; pictured in §12.4) | right |
 | `labelsize` | label size as a scale (1 = normal) | 1 |
 | `image` | an image file or URL (with style 7) | |
@@ -492,7 +492,7 @@ Setting `size` sets `width` and `height` together.
 | `directed` | a directed edge (arrow) | false |
 | `node1`, `node2` | its two ends (read-only) | |
 | `source`, `destination` | for a directed edge, where it starts and ends (None when undirected; read-only) | |
-| `color`, `width` | colour and thickness | dandelion, 2 |
+| `color`, `width` | color and thickness | dandelion, 2 |
 | `weight` | used by weighted layouts and paths | 1 |
 | `linestyle` | how the line is drawn: `solid`, `dashed`, `dotted`, `taper`, `wave`, `double`, `fuzzy`, `gradient`, `flow`, `fade` (§12.3) | solid |
 | `arrowhead` | the head of a directed edge: `triangle`, `swept`, `open`, `diamond`, `circle`, `tee`, `none` (§12.3) | triangle |
@@ -505,10 +505,10 @@ sometimes written on one line. Both forms load.
 
 ## 4.3 Other formats
 
-- **GEXF** (Gephi's format) keeps node attributes, edge attributes, colours,
+- **GEXF** (Gephi's format) keeps node attributes, edge attributes, colors,
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.
 - **GraphML** keeps typed attributes (`<key>`) with their defaults.
-- **Pajek** `.net` reads vertices (with their coordinates, shapes and colours),
+- **Pajek** `.net` reads vertices (with their coordinates, shapes and colors),
   arcs (directed) and edges (undirected), with weights. Relation numbers
   (`*Arcs :2 "boss"`) go into the edge field `relation`; a two-mode network
   (`*Vertices 30 10`) gets a node field `kind` (1 for the first 10, 2 for the
@@ -529,7 +529,7 @@ sometimes written on one line. Both forms load.
 - **CSV** works as in Gephi. An edge table has `Source`, `Target`, and
   optionally `Type` (directed/undirected), `Weight` and `Label`; other columns
   become edge fields. A node table has `Id`, optionally `Label`, and other
-  columns. GUESS also recognises adjacency matrices and adjacency lists.
+  columns. GUESS also recognizes adjacency matrices and adjacency lists.
   Opening only a node table adds its columns to the current graph's nodes.
 - **Excel** workbooks (`.xlsx`) open the same way: `makeFromExcel("data.xlsx")`
   reads an edge sheet (or a matrix or list), and a node sheet with `Id` when
@@ -539,7 +539,7 @@ sometimes written on one line. Both forms load.
   links the values that share a cell (co-authors, co-occurring keywords):
   nodes get `count`, edges `weight`. It reads CSV, TSV and Excel.
 - **RDF** (Turtle, N-Triples, RDF/XML): `makeFromRDF("data.ttl")`. Resources
-  become nodes, labelled by `rdfs:label` or `foaf:name`, with the IRI in
+  become nodes, labeled by `rdfs:label` or `foaf:name`, with the IRI in
   `uri`; links between resources become edges with the property in
   `predicate`; literal values become node fields. Classes are nodes too
   (`types=false` keeps them as a `type` field).
@@ -567,7 +567,7 @@ makeFromRDF("foaf.ttl")
 | a session (`.cys`) | `makeFromCYS(file)` opens its first network and lists the rest; `makeFromCYS(file, "all")` opens each as its own graph |
 | NNF (nested networks) | `makeFromNNF`: `network` says where each node and edge belongs, `nested` which network a node stands for |
 
-Attributes become typed fields, and positions, colours, sizes and shapes
+Attributes become typed fields, and positions, colors, sizes and shapes
 come along; Cytoscape's style mappings don't. A name two nodes share gets the
 node's id added, and the original stays as the label.
 
@@ -577,7 +577,7 @@ node's id added, and the original stays as the label.
 |---|---|
 | PSI-MI TAB (MITAB 2.5–2.7: IntAct, BioGRID, IMEx) | `makeFromMITAB` |
 | PSI-MI XML 2.5 and 3.0 | `makeFromPSIMI`: complexes are expanded around their bait (spoke), or to every pair |
-| SBML (systems biology models) | `makeFromSBML`: species, and reactions as small grey nodes (`reactions="edges"` for edges instead) |
+| SBML (systems biology models) | `makeFromSBML`: species, and reactions as small gray nodes (`reactions="edges"` for edges instead) |
 | BioPAX level 3 (Reactome, Pathway Commons) | `makeFromBioPAX`: a simple network of molecules, after Pathway Commons' rules (`mode="reactions"` keeps the reactions) |
 | KEGG KGML, WikiPathways GPML | `makeFromKGML`, `makeFromGPML`: the map as drawn |
 | Protein structures (PDB, mmCIF) | `makeFromPDB`: a residue contact network, from a file or a PDB id downloaded from RCSB |
@@ -651,7 +651,7 @@ with dots and dashes as underscores, so `bsky.app` is the variable `bsky_app`
 in the format of Gephi's Graph Streaming plugin: one JSON event per line
 (over HTTP) or per message (over a `ws://` WebSocket), adding, changing and
 removing nodes and edges. Events are applied between commands, new nodes
-appear next to a neighbour, and streamed changes are not undo steps.
+appear next to a neighbor, and streamed changes are not undo steps.
 `stopStream()` stops following.
 
 ```{.python .norun}
@@ -805,9 +805,9 @@ Items are text, numbers or true/false. Lists are kept in saved sessions;
 exports (GDF, GraphML, GEXF) and `sql()` write them as text, `plum,apple`.
 `plotUpset(fruit)` (section 7.5) charts how many nodes have each combination.
 
-Colour fields compare colours, not spellings: `color == red`,
+Color fields compare colors, not spellings: `color == red`,
 `color == 'red'` and `color == '#FF0000'` find the same nodes, and
-`groupBy(color)` puts every spelling of a colour in one group.
+`groupBy(color)` puts every spelling of a color in one group.
 
 A tuple or list of nodes also works as a set: `(v1, v2, v3).color = green`.
 
@@ -853,7 +853,7 @@ endpoints. `.edges` on a set of nodes gives the edges touching them:
 ```python
 (freq > 100).nodes.labelvisible = true     # label everyone in a busy conversation
 (dept == 'dept3').edges.color = gray       # every edge touching department 3
-v1.getNeighbors()                          # v1's neighbours
+v1.getNeighbors()                          # v1's neighbors
 ```
 
 Each node and edge also has the 2006 methods for walking the graph:
@@ -894,7 +894,7 @@ g.nodes.color = dept.map({"dept1": red, "dept2": blue}, default=lightgray)
 (dept == 'dept3').label = lambda n: f"{n.name} ({n.dept})"
 ```
 
-A tuple stays one value (`g.nodes.color = (255, 0, 0)` is one colour), and
+A tuple stays one value (`g.nodes.color = (255, 0, 0)` is one color), and
 a list is spread over the members only when it is exactly as long as the set.
 `size` sets a node's width and height together.
 
@@ -917,7 +917,7 @@ for e in g.edges:
         e.color = red
 ```
 
-**Neighbours, patterns and paths.** Queries and edge operators look one
+**Neighbors, patterns and paths.** Queries and edge operators look one
 step at a time. For longer reaches and for shapes, GUESS borrows from the
 graph query languages Cypher and Gremlin:
 
@@ -1014,7 +1014,7 @@ select()                       # clear it
 select(freq > 100, edges=True) # edges stay edges (in Edit mode they show as selected)
 ```
 
-How the selection and the hover highlight look (outline colours, fading the
+How the selection and the hover highlight look (outline colors, fading the
 rest, your own highlight code) is up to you: see section 13.6.
 
 ## 5.5 The data table
@@ -1045,7 +1045,7 @@ run when you press Enter. They run on a scratch copy, so even
 `remove(...)` changes nothing. A query for edges typed in the node table
 (say `weight > 2`) says how many edges it found, so you can switch tabs.
 
-Right-click a row for the same menu as on the graph: colour, labels, size,
+Right-click a row for the same menu as on the graph: color, labels, size,
 hide, *Select*, *Add to selection (sel)*, *Assign to variable…* and the rest.
 When the row is one of several selected rows, the menu acts on all of them.
 *Actions ▾* opens the menu for the selected rows or, with none selected, for
@@ -1110,14 +1110,14 @@ stopLayout()
 | `elkLayout()` | the Eclipse Layout Kernel (ELK), loaded in the background like Graphviz: `"layered"` (the default; edges routed), `"mrtree"`, `"radial"`, `"stress"`, `"force"`, `"box"`, `"rectpacking"`, …; `direction=`, `spacing=`, and any ELK option through `options={...}` |
 | `colaLayout()` | Cola (WebCola, Dwyer et al.): stress layout with constraints; no overlapping nodes, `flow="y"` for downward edges, `alignment=` and `gapInequalities=`; stops after 4 s by default (`maxSimulationTime=None` to run to convergence) |
 | `ciseLayout(clusters)` | CiSE (Dogrusoz et al.): each cluster on its own circle, ordered to cut crossings, circles placed by a spring embedder; `clusters` is a field (`ciseLayout(louvain_class)`) or groups (`ciseLayout(groupBy(dept))`) |
-| `springLayout()`, `weightedSpringLayout(min, max)`, `isomLayout()`, `physicsLayout()` | other force and self-organising layouts |
+| `springLayout()`, `weightedSpringLayout(min, max)`, `isomLayout()`, `physicsLayout()` | other force and self-organizing layouts |
 | `mdsLayout()` | multidimensional scaling of the graph distances |
-| `spectralLayout()` | eigenvectors of the normalised Laplacian (Pajek's EigenValues layout): no randomness; each component laid out on its own, then packed |
+| `spectralLayout()` | eigenvectors of the normalized Laplacian (Pajek's EigenValues layout): no randomness; each component laid out on its own, then packed |
 | `sugiyamaLayout()`, `dagLayout()` | layered drawing for hierarchies |
 | `treeLayout(root)` | a tree (`horizontal=true` for left to right) |
 | `radialLayout(v1)` | rings around a node by distance |
 | `focusLayout(v1)` | rings around a node by distance, arranged by stress so every edge reads, not just a tree; `group=` keeps each group in its own sector (graphlayouts) |
-| `centralityLayout(field)` | the higher a node's value (degree, pagerank, …), the nearer the centre, angles arranged by stress; `group=` as above (graphlayouts) |
+| `centralityLayout(field)` | the higher a node's value (degree, pagerank, …), the nearer the center, angles arranged by stress; `group=` as above (graphlayouts) |
 | `constrainedStressLayout(x=field)` | one axis fixed by a field, stress on the other (`y=` for upwards) (graphlayouts) |
 | `backboneLayout(keep=0.2)` | lays out only the most embedded edges, so hidden groups in a hairball come apart; marks them in the edge field `backbone` (graphlayouts) |
 | `ricciLayout(iterations=10)` | Ricci flow (Ni et al. 2019): bridges between groups stretch and edges inside them shrink, then stress lays out the lengths; the final lengths go in the edge field `ricciflow` (average 1). Up to a few thousand edges |
@@ -1133,13 +1133,13 @@ stopLayout()
 | `graphvizLayout(engine, **attrs)` | any Graphviz engine with any graph attributes, e.g. `graphvizLayout("neato", mode="sgd")` |
 | `bipartiteLayout(field)` | a two-mode network in two rows |
 | `multipartiteLayout(field)` | one column per value of a field, each ordered to reduce crossings (`vertical=true` for rows) |
-| `concentricLayout(field)` | rings by a field's value, the highest in the centre |
+| `concentricLayout(field)` | rings by a field's value, the highest in the center |
 | `dualCircleLayout(count)` | the `count` busiest nodes on an inner circle, the rest outside, near the hubs they link to |
 | `orderedLayout(field)` | one axis fixed by a field (a year, a step), ForceAtlas2 on the other |
-| `circlePackLayout(field, …)` | nodes packed into nested, labelled circles by one or more fields |
+| `circlePackLayout(field, …)` | nodes packed into nested, labeled circles by one or more fields |
 | `isometricLayout(field)` | the current layout stacked into tilted layers by a field (the layer is stored in `zlayer`) |
-| `hairballLayout()` | the Hairball Buster plot: nodes by degree rank, with a tick under each neighbour |
-| `motifLayout()` | structure-aware: rings for cycles, stars for hubs with leaves, grids for nodes with the same neighbours (below) |
+| `hairballLayout()` | the Hairball Buster plot: nodes by degree rank, with a tick under each neighbor |
+| `motifLayout()` | structure-aware: rings for cycles, stars for hubs with leaves, grids for nodes with the same neighbors (below) |
 | `binPackLayout()` | packs the connected components side by side |
 | `prismLayout()` | separate overlapping nodes while keeping the layout's shape (Graphviz PRISM); works after any layout |
 | `noverlapLayout()`, `labelAdjustLayout()` | nudge nodes until they (or their labels) don't overlap |
@@ -1156,7 +1156,7 @@ edges flow one way, `colaLayout(flow="y")`. For hierarchies and flows,
 `elkLayout()` or `dotLayout()`, which route edges around nodes. To show
 communities, `ciseLayout(louvain_class)` puts each on its own circle.
 
-![Nine layouts of the sample graph's largest component, coloured by department.](img/layouts.png)
+![Nine layouts of the sample graph's largest component, colored by department.](img/layouts.png)
 
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
 screen. `bestLayout()` tries several layouts from the current positions,
@@ -1173,8 +1173,8 @@ type `morph("kkLayout()")`) to animate back to it, fitted to the view.
 | `overlaps` | pairs of nodes that overlap | lower |
 | `nodeEdgeOverlaps` | edges passing through a node that isn't one of their ends | lower |
 | `stress` | how far distances on screen are from the number of hops between nodes | lower |
-| `neighborhoodPreservation` | how many of each node's neighbours are the nodes drawn nearest to it, 0–1 | higher |
-| `nodeSpreadCV` | how unevenly the nodes are spread (the spread of each node's distance to its nearest neighbour) | lower |
+| `neighborhoodPreservation` | how many of each node's neighbors are the nodes drawn nearest to it, 0–1 | higher |
+| `nodeSpreadCV` | how unevenly the nodes are spread (the spread of each node's distance to its nearest neighbor) | lower |
 | `edgeLength` | mean edge length, as a share of the drawing's diagonal | lower |
 | `edgeLengthCV` | the spread of edge lengths (standard deviation / mean) | lower |
 | `angularResolution` | how evenly each node's edges spread around it, 0–1 | higher |
@@ -1197,7 +1197,7 @@ family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
 first). Best → Layout… offers the rest, grouped by family,
 and Analyze has the same kind of dialog for `bestClusters`, `bestBackbone`,
 `bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
-centres. With labels showing, `bestLayout` measures `labelClutter` with every
+centers. With labels showing, `bestLayout` measures `labelClutter` with every
 layout scaled to the size of the drawing you started from, so a layout
 doesn't win just by spreading the nodes far apart (which shrinks the labels
 on screen).
@@ -1225,13 +1225,13 @@ The search is one undo step, and the layouts don't animate while it runs.
 Numbers alone can mislead, so look at the drawings too: each candidate is
 kept as a state named after it, and `morph("kkLayout()")` or
 `loadState("kkLayout()")` shows it. These restore the whole graph as it
-was during the search, so do this before changing colours or other values.
+was during the search, so do this before changing colors or other values.
 Layouts with randomness can do better or worse from another start, and
 `tries=` gives each several.
 
 `bestLayout` remembers its runs. Running the same layout from the same
 positions, on a graph whose nodes, edges and data haven't changed
-(colours and line styles don't count) and whose edges are drawn the same
+(colors and line styles don't count) and whose edges are drawn the same
 way, reuses the result instead of running the layout again. Curving
 (`curvedEdges`), bundling or straightening the edges counts as a change,
 because crossings are measured on the edges as drawn: along their curves
@@ -1341,7 +1341,7 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
 ```
 
 **BigAngle.** `bigAngleLayout()` (Huang, Eades, Hong and Lin, 2013) is a
-spring layout with two more forces. One turns edges that cross towards a
+spring layout with two more forces. One turns edges that cross toward a
 right angle, since wide crossings are easier to read. The other spreads each
 node's edges evenly around it. In the authors' study, people read its
 drawings faster and more accurately than the plain spring layout's. It
@@ -1366,13 +1366,13 @@ v1.fixed = true
 gemLayout()
 ```
 
-Use `centerAfterLayout(false)` if you'd rather the view didn't re-centre
+Use `centerAfterLayout(false)` if you'd rather the view didn't re-center
 after every layout.
 
 Force-directed layouts (frLayout, forceAtlas2Layout, springLayout, kkLayout,
 drlLayout and the like) push small components away from the rest, often
 leaving a wide empty margin. When they finish, each smaller component slides
-straight back towards the centre of the largest, nearest first, until it is
+straight back toward the center of the largest, nearest first, until it is
 about to touch a node already there. Components with a fixed node stay put.
 `pullComponents(false)` turns this off; `binPackLayout()` packs components
 side by side instead.
@@ -1407,7 +1407,7 @@ circlePackLayout(dept)                 # departments as packed circles
 gemLayout()
 isometricLayout(dept)                  # the layout as stacked, tilted planes
 orderedLayout(degree)                  # x from degree, y untangled by forces
-forceAtlas2Layout(gravitySources=[v1, v73])   # two centres of gravity
+forceAtlas2Layout(gravitySources=[v1, v73])   # two centers of gravity
 ```
 
 **Structure-aware layout.** Protein interaction networks, and many others,
@@ -1436,7 +1436,7 @@ so linked nodes stay near each other while one thing is held fixed:
 ```python
 focusLayout(v1)                        # rings by distance from v1
 focusLayout(v1, group=dept)            # ... each department in its own sector
-centralityLayout(pagerank)             # nearer the centre, the higher the pagerank
+centralityLayout(pagerank)             # nearer the center, the higher the pagerank
 constrainedStressLayout(x=degree)      # x from degree, y by stress
 backboneLayout()                       # the groups hidden in a hairball
 ricciLayout()                          # groups pulled apart along long bridges
@@ -1470,7 +1470,7 @@ so `g.gemLayout()` works.
 ## 7.1 Clustering and communities
 
 Clustering commands return a set of sets (one per cluster) and, where it
-makes sense, add a field so you can colour by it:
+makes sense, add a field so you can color by it:
 
 ```python
 louvainClusters()                  # communities; adds the field louvain_class
@@ -1486,7 +1486,7 @@ Every command that splits the nodes into groups works the same way: it
 stores each node's group in a field named `<method>_class` (0 is the
 largest group), returns the groups, and takes `name=` to use another field.
 
-Fitting a model instead of optimising modularity: `sbmClusters(count)` finds
+Fitting a model instead of optimizing modularity: `sbmClusters(count)` finds
 the `count` groups of a stochastic block model that make the edges most
 probable.
 It is degree-corrected by default; `degreeCorrected=false` gives the plain
@@ -1509,7 +1509,7 @@ down (SpringRank; field `rank`). Both return their field, with the extra
 results as attributes (`.fit`, `.agreement`).
 `makeLFR(n, mu=)` makes benchmark networks with planted communities (field
 `community`) to test the methods on. Hierarchical methods draw their tree
-with `showDendrogram()`; `cut=` colours that many groups and `field=`
+with `showDendrogram()`; `cut=` colors that many groups and `field=`
 stores them:
 
 ```python
@@ -1531,7 +1531,7 @@ other seeds are; higher) and `agreement` (how alike each method is to the
 others; higher). `coverage` is reported, not scored. With
 `truth=field` it ranks by agreement with groups you know (`truth`, NMI)
 instead. Each method keeps its own field; clicking its name in the table
-colours by it, and the winner is copied into `best_class`. `methods=`
+colors by it, and the winner is copied into `best_class`. `methods=`
 takes your own list, `weights=` works as in `bestLayout`, and `each=`
 stops a method after that many seconds. `consensus=true` adds a
 `consensus` row: the methods' partitions combined as `consensusClusters`
@@ -1615,13 +1615,13 @@ agreement >> color(red, lightgray)
 plotFlow([louvain_class, infomap_class, fastgreedy_class, dept])
 ```
 
-![Louvain, Infomap and fast greedy on the example organisation. plotFlow compares them with the departments (right column), compareClusters maps the four results by AMI, and the nodes are coloured by agreement: red nodes are the ones the methods place differently.](img/communities.png)
+![Louvain, Infomap and fast greedy on the example organization. plotFlow compares them with the departments (right column), compareClusters maps the four results by AMI, and the nodes are colored by agreement: red nodes are the ones the methods place differently.](img/communities.png)
 
 More algorithms, each storing its result in a field named after it:
 
 | command | finds |
 |---|---|
-| `chineseWhispersClusters()` | fast, parameter-free communities: each node repeatedly takes its neighbours' most common class (`cw_class`) |
+| `chineseWhispersClusters()` | fast, parameter-free communities: each node repeatedly takes its neighbors' most common class (`cw_class`) |
 | `mclClusters(inflation=2)` | Markov clustering: random-walk flow sharpened until it stays in clusters; higher inflation, smaller clusters (`mcl_class`) |
 | `dbscanClusters()` | nodes close together in the layout, or in any numeric fields, with the rest marked noise (-1) (`dbscan_class`) |
 | `mcodeClusters()` | MCODE's dense complexes (Bader & Hogue), best first (`mcode_class`, `mcode_score`) |
@@ -1637,7 +1637,7 @@ dbscanClusters((degree, pagerank), minPts=5)       # clusters in two fields, not
 groups at once. `cliquePercolationClusters(k)` chains cliques of k nodes that
 share k-1 of them; `linkCommunities()` clusters the edges instead of the nodes
 and cuts where partition density peaks. `egoSplitClusters()` (Epasto et al.
-2017) splits each node into one copy per group of its neighbours that know
+2017) splits each node into one copy per group of its neighbors that know
 each other, clusters the copies with Louvain, and puts the node in every
 community a copy lands in, so unlike clique percolation every connected node
 gets one. `slpaClusters()` (Xie et al. 2011) is label propagation in which
@@ -1648,7 +1648,7 @@ communities: they're listed in a text field (`cpm_classes`, `link_classes`,
 `ego_classes`, `slpa_classes`, as in `"0;3"`) with a count (`cpm_count`,
 `link_count`, `ego_count`, `slpa_count`). `compareClusters(a, b,
 method="onmi")` or `method="omega"` compares overlapping results. `showOverlaps`
-colours each community and draws the nodes in several as pies, one slice per
+colors each community and draws the nodes in several as pies, one slice per
 community; `removePies()` goes back to plain nodes.
 
 ```python
@@ -1664,7 +1664,7 @@ The quickest way to see a field is to send it to a visual channel with `>>`,
 the same arrow that shows a value as a table (`louvainClusters() >> table`):
 
 ```python
-dept >> color                           # a distinct colour per department
+dept >> color                           # a distinct color per department
 betweenness >> size                     # node sizes from betweenness
 dept >> shape                           # a shape per department
 freq >> width                           # edge widths (freq is an edge field)
@@ -1675,35 +1675,49 @@ Each channel takes the same options, written as a call:
 
 ```python
 betweenness >> size(5, 40, transform="sqrt")      # smallest and largest, and the scale
-degree >> color(white, red)             # a gradient between two colours (or three)
-dept >> color(palette="Set2")           # a colour scale by name (see below)
+degree >> color(white, red)             # a gradient between two colors (or three)
+dept >> color(palette="Set2")           # a color scale by name (see below)
 dept >> shape(order="value")            # which value gets which shape
 betweenness >> size(legend=true)        # ... and a legend that explains it
 betweenness >> size(start=5, end=40, title="betweenness", legend=true)
 ```
 
 The options are the range as two values (or `start=`, `end=`, and `middle=`
-for a colour in between), `palette=`, `transform=` (`"linear"`, `"sqrt"`,
+for a color in between), `palette=`, `transform=` (`"linear"`, `"sqrt"`,
 `"log"`, `"rank"`), `order=` for shapes, `legend=true` and `title=`. Left out,
 GUESS chooses as described below. The result prints what it did
 (`<betweenness → size>`); `m = betweenness >> size` keeps it, and
 `m.legend()` adds the legend later. `legendFor(betweenness)` also knows that
 betweenness was last shown as size, and draws sized nodes.
 
+Steps chain, and each passes its input on to the next:
+
+```python
+louvainClusters() >> table >> color     # show the communities, then color by them
+dept >> color >> shape                  # the same field on two channels
+betweenness >> size >> legend           # a legend as the last step
+louvainClusters() >> legend("communities")
+```
+
+A clustering result stands for the field it was stored in, so
+`louvainClusters() >> color` is `louvain_class >> color`. Communities have
+no order, so they go to `color` or `shape`, not `size`; overlapping ones
+(`cliquePercolationClusters`) are drawn with `showOverlaps` instead.
+
 The channels are the graph's own visual fields, `color`, `width`, `style` and
 `labelsize`, plus `size` and `shape`. Whether nodes or edges change follows
-the field on the left: `freq >> color` colours edges. `Node.size` and
+the field on the left: `freq >> color` colors edges. `Node.size` and
 `Edge.color` say it explicitly, and also work if a script uses `size` or
-`shape` as a variable name. `>>` takes a field, not a query: to colour the
+`shape` as a variable name. `>>` takes a field, not a query: to color the
 matching nodes, set their field, as in `(dept == 'dept1').color = red`.
 
 The same mappings have their own commands, which older scripts use. Each
 `>>` line above is one of these:
 
 ```python
-colorize(dept)                          # a distinct colour per value
+colorize(dept)                          # a distinct color per value
 colorize(degree)                        # a number: a gradient (sqrt or log when skewed)
-colorBy(betweenness, yellow, red)       # a gradient between two colours you choose
+colorBy(betweenness, yellow, red)       # a gradient between two colors you choose
 colorBy(freq, yellow, red, transform='log')   # transforms: 'linear', 'log', 'sqrt', 'rank'
 resize(pagerank)                        # node size (or edge width) from a field
 resize(pagerank, 5, 40, transform='log')      # ... with your own sizes and transform
@@ -1713,14 +1727,14 @@ shapeBy(dept, order=['dept3', 'dept1']) # ... which value gets which: a list, or
 shapeBy(degree)                         # a number: more sides for more (triangle to octagon)
 legendFor(degree, encoding='shape')     # a legend for the shapes: one row per step
 polygonBy(dept, 3, 8)                   # a regular polygon per value (3 to 8 sides)
-borderBy(dept)                          # a border colour per value
-legendFor(dept)                         # a legend for the current colours
-GradientLegend(betweenness)             # the ramp betweenness is coloured with
+borderBy(dept)                          # a border color per value
+legendFor(dept)                         # a legend for the current colors
+GradientLegend(betweenness)             # the ramp betweenness is colored with
 ```
 
 `colorize` and `resize` look at the field before choosing. Text, true/false
 and group ids (the `*_class` fields community commands write) get a distinct
-colour each, or sizes spaced evenly by rank. Numbers get a gradient, or sizes
+color each, or sizes spaced evenly by rank. Numbers get a gradient, or sizes
 in proportion to the value, through a `sqrt` transform when the values are
 skewed (the largest more than ten times the median, as with degree), `log`
 when they span three orders of magnitude, and a diverging scale when they
@@ -1743,17 +1757,17 @@ own polygon.
 
 ![The node shapes (the `style` field). Style 7 shows the node's `image`.](img/nodeshapes.png){width=90%}
 
-`colorize` and `colorBy` work on node fields and on edge fields (they colour
-whichever the field belongs to). `colorize(freq, blue, red)` with two colours
+`colorize` and `colorBy` work on node fields and on edge fields (they color
+whichever the field belongs to). `colorize(freq, blue, red)` with two colors
 behaves like `colorBy`.
 
-**Colour scales.** Instead of choosing two colours, you can name one of
+**Color scales.** Instead of choosing two colors, you can name one of
 about 70 built-in scales. They come from ColorBrewer, d3 and Vega:
 
 ```python
 betweenness >> color(palette="viridis")         # a perceptually even scale
-degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle colour at 3
-dept >> color(palette="Set2")                  # categorical: the largest group gets the first colour
+degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle color at 3
+dept >> color(palette="Set2")                  # categorical: the largest group gets the first color
 degree >> color(palette="YlGnBu")              # sequential, over the sorted values
 generateColors("Blues", 5)              # ColorBrewer's own 5-class Blues
 heatMap(v1, palette="magma_r")          # _r reverses a scale
@@ -1772,17 +1786,17 @@ colorScales()                           # every scale, with a preview of each
 Names ignore case, so `"rdbu"` is `"RdBu"`. Vega's long names work too
 (`"redblue"`, `"yellowgreenblue"`), as do matplotlib's `"tab10"` and
 `"tab20"`. With a ColorBrewer scale, `colorize` and `generateColors` use
-ColorBrewer's own colours for that number of classes (3 to 9, or 11 for the
+ColorBrewer's own colors for that number of classes (3 to 9, or 11 for the
 diverging scales) when there is one.
 
 `colorScale("viridis")` is the scale itself:
 
-- `.at(0.3)` is the colour 30% of the way along;
-- `.colors(5)` gives five colours from it;
+- `.at(0.3)` is the color 30% of the way along;
+- `.colors(5)` gives five colors from it;
 - `.reversed()` runs it the other way.
 
-Printing a scale or a colour shows swatches of the colours. The viridis
-family is easy to read in greyscale and for colour-blind readers, which a
+Printing a scale or a color shows swatches of the colors. The viridis
+family is easy to read in grayscale and for color-blind readers, which a
 red-to-green gradient isn't.
 
 ![The four scales of `colorBy`. The nodes are in PageRank order, lowest first. `linear` keeps most of the gradient for the few highest values, and `rank` spreads it evenly.](img/colorscales.png){width=85%}
@@ -1808,7 +1822,7 @@ pieChart([indegree, outdegree])     # each node becomes a pie of several fields
 Node.shares = ''                    # or give each node its own list of values
 v1.shares = [12, 21, 12]
 pieChart(shares, labels=['A', 'B', 'C'])
-pieNeighbors(dept)                  # a pie of the neighbours' departments
+pieNeighbors(dept)                  # a pie of the neighbors' departments
 removePies()
 bundleEdges(dept)                   # bundle edges that run between the same groups
 removeBundles()
@@ -1829,7 +1843,7 @@ bundleEdges(method="fdeb", strength=0.7)
 removeBundles()
 ```
 
-![The three kinds of edge bundling. Edges take their source node's colour.](img/bundling.png){width=85%}
+![The three kinds of edge bundling. Edges take their source node's color.](img/bundling.png){width=85%}
 
 ## 7.3 Field, graph, node and edge statistics
 
@@ -1862,7 +1876,7 @@ other field:
 | `domain_prestige`, `proximity_prestige`, `rank_prestige` | prestige in directed networks: the share that can reach a node, also rewarding short distances, and being pointed at by prestigious nodes |
 | `bridging_coef`, `bridging` | Hwang's bridging coefficient, and betweenness × bridging coefficient (bridging centrality) |
 | `wclustering` | clustering weighted by edge weights |
-| `knn` | the average degree of a node's neighbours |
+| `knn` | the average degree of a node's neighbors |
 
 Edge fields computed the same way: `betweenness`, and two kinds of
 curvature (direction and weights ignored). `forman` is Forman curvature,
@@ -1894,12 +1908,12 @@ A few more commands measure and store:
 weightedBridging()                 # wbridging: bridging with heavy edges as short ones
 cliques(4)                         # every maximal clique of 4 or more
 mds(3)                             # mds1, mds2, mds3: coordinates from graph distances
-showOnly(kBrace(2))                # edges whose ends share 2+ neighbours, after pruning
+showOnly(kBrace(2))                # edges whose ends share 2+ neighbors, after pruning
 showAll()
 ```
 
 `geoVectors()` (for nodes with latitude and longitude) stores each edge's
-`bearing` and length in `km` and summarises the edges' mean length and their
+`bearing` and length in `km` and summarizes the edges' mean length and their
 overall direction.
 
 **Centralization, reach and ego networks (as in UCINET).** `centralization(field)`
@@ -1960,7 +1974,7 @@ ego_heterogeneity >> color
 shortestPath(v1, v14).color = red         # nodes and edges of a shortest path
 v1.unweightedShortestPath(v14)            # the path's edges (2006 form)
 v1.dijkstraShortestPath(v14)              # weighted by the weight field
-heatMap(v1)                               # colour everyone by distance from v1
+heatMap(v1)                               # color everyone by distance from v1
 showOnly(kCore(3))                        # the 3-core
 showOnly(egoNetwork(v1, 2))               # everyone within 2 steps of v1
 showOnly(giantComponent())
@@ -1999,7 +2013,7 @@ plotChord(dept)              # links between departments as a chord diagram
 ```
 
 **Saving a chart.** The save button (a down arrow) in a chart's title bar saves it as an
-SVG (with its colours and fonts written in, for editing or for a paper), a
+SVG (with its colors and fonts written in, for editing or for a paper), a
 PNG (at three times screen resolution), a PDF, or Vega-Lite JSON, named
 after the chart. The JSON is a Vega-Lite spec with the chart's data in
 it, to open in the online Vega editor, restyle, or load into Altair
@@ -2099,7 +2113,7 @@ plotLine({"degree": [(n.degree, n.betweenness) for n in g.nodes if n.degree]},
 **Numbers that aren't a field.** `plotHistogram([...], bins, title=)`
 counts a plain list (eigenvalues, delivery times, simulation results) the
 same way it counts a field. For a cyclic value such as an oscillator's
-phase, `colorByPhase(phase)` colours nodes around a colour wheel (period
+phase, `colorByPhase(phase)` colors nodes around a color wheel (period
 2π by default, `period=360` for degrees), so values a whole cycle apart look
 the same:
 
@@ -2112,7 +2126,7 @@ colorByPhase(phase)
 ```
 
 **Scatter plots.** `plotScatter(degree, betweenness)` puts a dot for each
-node at (x, y), in the node's colour. Point at a dot to highlight its node,
+node at (x, y), in the node's color. Point at a dot to highlight its node,
 and click to select it. Brokers, with few links but high betweenness, stand
 out. `plotScatter(age, ends=true)` plots a node field at one end of every
 edge against the other end; for an undirected edge both ways round. That is
@@ -2131,10 +2145,10 @@ plotScatter(degree, ends=true, line=[(0, 0), (10, 10)])
 the graph or the display, including undo and the history scrubber.
 `liveCharts()` makes every chart live, now and from then on;
 `liveCharts(False)` stops them all. Recomputing only redraws the chart: a
-command like `spread` that colours nodes when you run it doesn't recolour
+command like `spread` that colors nodes when you run it doesn't recolour
 them when its chart updates. A chart that can no longer be made (its field
 has no numbers left, say) stops being live and says so. Legends made by
-`colorize` and `legendFor` follow the colours by themselves.
+`colorize` and `legendFor` follow the colors by themselves.
 
 **Altair charts.** For any other chart, use [Altair](https://altair-viz.github.io).
 `nodeData(...)` gives one row per node with the fields you name (all data
@@ -2159,7 +2173,7 @@ data says how to add it.
 Altair charts are linked like the others. Each row carries its element's id,
 so a point for one node highlights that node, clicking selects it, and
 right-clicking opens its menu. Hovering nodes anywhere else fades the other
-points. A mark that summarises several nodes stands for the query it was
+points. A mark that summarizes several nodes stands for the query it was
 grouped by: a `count()` bar for `dept == 'dept1'`, or a bin for
 `(degree >= 4) & (degree < 6)`. Selections you add with Altair link too:
 dragging an `alt.selection_interval()` brush highlights the nodes inside it,
@@ -2267,7 +2281,7 @@ setting, so keep grids small, or set `each=` to stop a slow call. For
 models with a likelihood, `kronFit`, `magFit`, `fitHollywood` and `ergm`
 estimate the parameters directly.
 
-![Four generators, each graph's largest component laid out with forceAtlas2Layout(), coloured by degree (by block for the block model).](img/randomgraphs.png){width=85%}
+![Four generators, each graph's largest component laid out with forceAtlas2Layout(), colored by degree (by block for the block model).](img/randomgraphs.png){width=85%}
 
 To compare with a random network that has *the same degrees*, use the
 configuration model: each node gets as many stubs (half-edges) as its
@@ -2341,7 +2355,7 @@ makeFromGDF("sample.gdf")
 
 ## 7.7 Structure, mixing and comparing partitions
 
-These commands return sets you can colour, hide or show, or a single number:
+These commands return sets you can color, hide or show, or a single number:
 
 ```python
 makeFromGDF("sample.gdf")                 # back to the sample graph
@@ -2363,7 +2377,7 @@ Some measures from the textbook literature (Newman, *Networks*, ch. 7):
 ```python
 f = katzCentrality(alpha=0.05)            # x = alpha A x + beta; alpha < f.limit = 1/kappa1
 kComponents(2)                            # bicomponents (k = 3: tricomponents), largest first
-similarTo(v1, method="regular")           # similar neighbours, not shared ones
+similarTo(v1, method="regular")           # similar neighbors, not shared ones
 ```
 
 **Statistical models of ties (ERGM).** `ergm(formula)` fits an exponential
@@ -2515,7 +2529,7 @@ largest-piece curve; lower means a faster break-up). The methods are
 `"adaptive ..."` forms (ranked again as nodes go); `"ci"`, collective
 influence (Morone and Makse 2015; `collectiveInfluence()` stores the
 scores); `"corehd"` (the highest degree in the 2-core, then trees cut at
-their centres; fast and among the best); `"random"` failures; or any node
+their centers; fast and among the best); `"random"` failures; or any node
 field. `reinsert=true` then puts back the removed nodes the attack didn't
 need, which lowers the count for every method. `bestAttack()` runs them
 all and ranks them by AUC and count; it takes `paramGrid` like the other
@@ -2542,7 +2556,7 @@ ones). `percolation(core=3)` follows the 3-core instead of the largest piece
 (k-core percolation collapses suddenly); `percolation(order="product",
 bond=true)` is explosive percolation, where the giant piece arrives late and
 all at once. `bootstrapPercolation(k)` charts how much ends up active when a
-share of nodes starts active and any node with k active neighbours joins.
+share of nodes starts active and any node with k active neighbors joins.
 
 Cascades and hardening: `overloadCascade(seeds, alpha)` is the Motter–Lai
 model of blackouts. Each node's load is its betweenness and it can carry
@@ -2563,7 +2577,7 @@ gives a *communication matrix*: for every pair of nodes, connected or
 not, how well a signal could travel from one to the other under a model
 (Seguin, Sporns and Zalesky 2023). The measures run from routing to
 diffusion: `"spe"` (shortest path efficiency), `"spl"` and `"hops"`;
-`"navigation"` (greedy routing towards the target's position in space,
+`"navigation"` (greedy routing toward the target's position in space,
 `position=[x, y, z]` fields; it prints the share of pairs it reaches);
 `"search"` (search information: the bits a random walker needs to stay on
 the shortest path); `"transitivity"` (path transitivity); `"mfpt"` and
@@ -2703,7 +2717,7 @@ use(home)
   niche overlap), the Latapy and Robins–Alexander clustering coefficients,
   NODF and spectral radius. With `weight=` it adds interaction diversity,
   evenness and H2'. `twoModeCentrality(kind, measure)` stores degree,
-  closeness, betweenness or clustering, normalised for each side.
+  closeness, betweenness or clustering, normalized for each side.
 - *Nestedness.* `nestedness(kind, method=)` gives NODF, WNODF
   (`weight=`), temperature or spectral radius. `nulls=` compares the value
   with random networks that keep every node's number of partners.
@@ -2781,9 +2795,9 @@ blockDensity(dept, permutations=200)
   ties stay within groups more than chance allows.
 
 **Measures and analyses from ORA.** CMU CASOS's ORA adds measures for
-organisations and for change. These are written from ORA's published
+organizations and for change. These are written from ORA's published
 definitions. The ones that need ORA's agent, task, knowledge and resource
-node classes are under *Organisation design* below.
+node classes are under *Organization design* below.
 
 ```python
 opinionInfluence(degree, 0.8)                # Friedkin-Johnsen: degree_settled
@@ -2845,7 +2859,7 @@ use(home)
   `oraStats(level)` gives span of control, average and minimum speed, and,
   with a hierarchy level field, the lateral, sequential and skip links.
 
-**Meta-networks (as in ORA).** ORA studies an organisation as one network of
+**Meta-networks (as in ORA).** ORA studies an organization as one network of
 several kinds of node: agents (people), organizations, knowledge, resources,
 tasks, events, locations and beliefs. Who knows whom, who does which task and
 which task needs what knowledge are then blocks of the same network. In
@@ -2859,7 +2873,7 @@ classes (advice and friendship among agents, say).
 home = graphNames()[0]
 newGraph("org"); makeSample("org")       # 12 agents, 6 tasks, 8 knowledge, 5 resources
 metaNetwork()                            # classes; ties and density of each pair of classes
-metaStyle()                              # a colour and shape per class, with a legend
+metaStyle()                              # a color and shape per class, with a legend
 metaLayout()                             # one band per class
 M, agents, tasks = metaMatrix("agent", "task")
 print(M.sum(axis=1))                     # tasks per agent
@@ -2890,7 +2904,7 @@ use(home)
   and `relation=` labels the ties. (`makeFromTwoMode` instead starts a new
   graph.)
 
-**Organisation design (as in ORA).** On a meta-network, ORA's organisation
+**Organization design (as in ORA).** On a meta-network, ORA's organization
 measures ask whether people have what their tasks need, who is overloaded and
 who is a single point of failure. They follow the formulas in CASOS's
 technical reports (Carley and Reminga 2004; the ORA User's Guides of 2013 and
@@ -2918,7 +2932,7 @@ use(home)
   `knowledge_waste` (the share held but not needed) and the resource
   versions. On agents it also stores `communication` and
   `individual_congruence` and `weighted_congruence`: how many of an agent's
-  coordination needs a tie meets. It returns the organisation's needs and
+  coordination needs a tie meets. It returns the organization's needs and
   waste, strict knowledge and resource congruence (1 when knowledge reaches
   tasks exactly where it is needed), communication congruence and
   social-technical congruence.
@@ -3005,7 +3019,7 @@ cp                                        # a dense core and its periphery, with
 ```
 
 **Methods from SNAP.** From the Stanford Network Analysis Platform (SNAP,
-Leskovec et al.; BSD licence), ported to Python:
+Leskovec et al.; BSD license), ported to Python:
 
 - `localCommunity(seeds)`: the best-separated group around one or more
   nodes, without clustering the whole graph. A random walk that keeps
@@ -3018,8 +3032,8 @@ Leskovec et al.; BSD licence), ported to Python:
   rewirings (z-scores). Pointing at a count highlights the nodes in those
   patterns. `showMotifs(size)` draws the same census as a grid in a new tab
   (`panel=true`: as tiles in a gallery instead):
-  every possible pattern as a small graph, labelled with its count (and its
-  z-score and colour with `trials=`), in a fixed order so grids of different
+  every possible pattern as a small graph, labeled with its count (and its
+  z-score and color with `trials=`), in a fixed order so grids of different
   networks line up.
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
@@ -3055,7 +3069,7 @@ Leskovec et al.; BSD licence), ported to Python:
   membership for every node in every community (BigCLAM), stored as
   `bigclam_classes` for `showOverlaps` and as strengths `bigclam0`, `bigclam1`, ….
   `cesnaClusters(fields)` also learns from node fields and names each
-  community by the values that characterise it; `codaClusters()` finds
+  community by the values that characterize it; `codaClusters()` finds
   directed communities and says whether each is cohesive or a group of
   senders aimed at a group of receivers. Leave out `count` to choose it by
   cross-validation (slower).
@@ -3064,7 +3078,7 @@ Leskovec et al.; BSD licence), ported to Python:
   feed-forward loop) or `"bifan"` (Benson, Gleich and Leskovec). `ncpPlot()`
   plots the best conductance at every community size: whether the network
   has real communities, and how big.
-- `cascadesFromEvents(events, window)`: chains events at neighbouring nodes
+- `cascadesFromEvents(events, window)`: chains events at neighboring nodes
   within `window` into cascades, with a table of their sizes, depths and
   durations; `.times` feeds `inferNetwork`. `fitEpidemic(cases)` fits a
   well-mixed SIR or SEIR model to daily counts and reports R0 (give
@@ -3104,11 +3118,11 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
 - `makeFromSentences(file)`: one node per sentence (`text`, `position`,
   `words`), linked when sentences share words. The weight is TextRank's
   overlap (the default) or LexRank's tf-idf cosine (`method="lexrank"`).
-  The sentences with the highest `pagerank` summarise the text;
+  The sentences with the highest `pagerank` summarize the text;
   `personalizedPagerank` of the sentences on a topic focuses the summary.
 - `harmonicScores(positive, negative)`: holds the positive nodes at 1 and
   the negative ones at 0, and gives every other node the weighted average
-  of its neighbours: the chance that a random walk from it reaches a positive
+  of its neighbors: the chance that a random walk from it reaches a positive
   node first (Zhu, Ghahramani and Lafferty 2003). Seed words give every
   word a sentiment; two characters, every word a side. Stored in `hscore`.
 - `walkDistance(v)`: the commute time (expected steps there and back) from
@@ -3129,7 +3143,7 @@ published papers:
 
 - Layouts: `pivotMDSLayout()` (fast scaling for big graphs, Brandes and
   Pich 2006), `tutteLayout()` (an outer cycle on a circle, every other node
-  at the average of its neighbours), `forbidLayout()` (removes overlaps but
+  at the average of its neighbors), `forbidLayout()` (removes overlaps but
   keeps the layout's shape, Giovannangeli et al. 2022),
   `polyominoLayout()` (packs components tightly, small ones into the gaps
   of big ones), `treemapLayout(size=field)` (nested rectangles; it changes
@@ -3149,7 +3163,7 @@ published papers:
   field at the valleys of its smoothed histogram.
 - Charts: `plotParallel(degree, pagerank, betweenness)` (parallel
   coordinates: drag along an axis to draw a box, drag the box to move it;
-  only lines through every box keep their colour, and those nodes are
+  only lines through every box keep their color, and those nodes are
   selected; double-click a box to clear it) and `plotScatterMatrix(...)`
   (every pair of fields; drag a box in any cell to select). Right-click a
   box for the selection menu.
@@ -3158,9 +3172,9 @@ published papers:
   adjacency matrix), `makeFromFolder(".")` (your files as a tree).
 - Generators: `makeCompleteTree(depth, children)`, `makeRandomTree(n)`,
   `makeRandomPlanar(n)`.
-- The **Neighbourhood** tool (next to Lens) fades everything but the nodes
+- The **Neighborhood** tool (next to Lens) fades everything but the nodes
   within k steps of the node under the pointer; + and − (or Shift+wheel over
-  a node) change k, and a click selects the neighbourhood.
+  a node) change k, and a click selects the neighborhood.
 
 ```python
 makeRandomPlanar(30)
@@ -3170,7 +3184,7 @@ strahler()
 plotParallel(degree, pagerank, strahler_number)
 ```
 
-![`plotParallel(degree, pagerank, betweenness)` with a box on the degree axis: the lines through it keep their colours, the rest turn grey, and those nodes are selected in the graph.](img/parallel.png){width=100%}
+![`plotParallel(degree, pagerank, betweenness)` with a box on the degree axis: the lines through it keep their colors, the rest turn gray, and those nodes are selected in the graph.](img/parallel.png){width=100%}
 
 ## 7.8 networkx from the console
 
@@ -3224,7 +3238,7 @@ makeFromGDF("sample.gdf")
 leidenClusters()
 leiden_class >> color
 compareClusters(leiden_class, dept)
-similarTo(v1)                              # nodes whose neighbours overlap v1's
+similarTo(v1)                              # nodes whose neighbors overlap v1's
 predictLinks(5)                            # likely missing edges
 evaluateLinks("all")                       # how well each method finds hidden edges
 bestLinks()                                # the same over 3 folds, ranked; lists the winner's predictions
@@ -3235,7 +3249,7 @@ largestCliques()
 ```
 
 Also: `maxFlow(source, target)` (writes an edge field `flow`), `dominatorTree(root)`,
-`maxMatching()`, the node field `knn` (average degree of the neighbours),
+`maxMatching()`, the node field `knn` (average degree of the neighbors),
 and two commands that don't need igraph: `simplify()` merges parallel edges,
 and `rewire()` makes a degree-preserving random copy in a new tab, to check
 whether a pattern is more than chance.
@@ -3293,7 +3307,7 @@ makeFromGDF("sample.gdf")
 Three field tools: `castField(score, INTEGER)` changes a field's type and
 converts its values; `showOnly(readNames("keep.txt"))` keeps the nodes
 listed in a file (one name per line); `copyColors("other")` copies node
-colours, matched by name, from another graph of the session (section 10).
+colors, matched by name, from another graph of the session (section 10).
 
 Other structural commands:
 
@@ -3304,7 +3318,7 @@ renameNode(v128copy, "hub")              # the variable v128copy becomes hub
 e = g.edges[0]
 reconnectEdge(e, e.node2, v3)            # move e's second end over to v3
 setStyle((v2, v3), color=red, size=12)   # several look fields at once
-styleLike((v5, v6), v1)                  # v1's look: colour, shape, size, outline, label style
+styleLike((v5, v6), v1)                  # v1's look: color, shape, size, outline, label style
 removeDisconnected()        # nodes with no edges
 removeLeaves()              # nodes with one edge
 removeSelfLoops()
@@ -3350,10 +3364,10 @@ the nodes back.
 
 Links leave a matrix square to its side and curve to their other end.
 `nodeTrixLinks(mode)` offers the paper's ways of drawing them: `"each"` (every
-link, the default), `"merged"` (thick, so links from neighbouring rows blend
+link, the default), `"merged"` (thick, so links from neighboring rows blend
 into bands as wide as their number), `"bundled"` (the links between two
 groups gather into one band and fan out at each end) and `"aggregate"` (one
-link per pair of groups, labelled with how many it stands for). `bundleEdges()`
+link per pair of groups, labeled with how many it stands for). `bundleEdges()`
 also bundles from the ports.
 
 ```python
@@ -3380,8 +3394,8 @@ matrixGroup(dept == 'dept3')   # one group
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
 | `printFigure()` | prints the graph and its legends (*File → Print…*, ⌘P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
-| `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
-| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
+| `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colors, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
+| `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colors, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
 | `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
 | `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format); `makeFromJSON` reads both back. Worked example: *GUESS graphs in sigma.js* on the manual's web site |
@@ -3423,7 +3437,7 @@ The file's ending picks the format: `.pdf` and `.svg` are vector, `.png` and
 give both and the figure fits inside them, keeping its shape. `fontsize` is the
 legends' text size in points (8 unless you say). `background="white"` replaces
 the display's background and `"none"` makes PNG and SVG transparent; for label
-colours that suit a white page, run `setDisplayBackground(white)` first. Only
+colors that suit a white page, run `setDisplayBackground(white)` first. Only
 the legends are sized in points: node labels keep their size relative to the
 graph, so on a small figure make them larger beforehand.
 
@@ -3470,24 +3484,24 @@ including `exportSVG`. For a movie of the display as it changes, use
 
 **A page anyone can open.** `exportHTML("graph.html")` writes the graph as
 one web page with nothing else to install: open it from disk, email it or put
-it on any web server. It shows the graph as drawn here (colours, sizes,
+it on any web server. It shows the graph as drawn here (colors, sizes,
 shapes, labels, legends, images) and lets the reader pan and zoom, search
-for a node, hover to read its fields and click to see its neighbours. It
+for a node, hover to read its fields and click to see its neighbors. It
 follows the reader's light or dark setting. `fields=false` leaves the data
 fields out; `hidden=true` includes hidden nodes and edges.
 
 ```python
-exportHTML("organisation.html", title="Who works with whom")
+exportHTML("organization.html", title="Who works with whom")
 ```
 
 The page needs no Python, but it can still do more than show one picture:
 
-- **Legend entries** hide and show their colour when clicked (make a legend
+- **Legend entries** hide and show their color when clicked (make a legend
   first, for example with `Legend()` and `add`).
 - **Sliders:** `sliders=["degree", "weight"]` adds a slider for each number
   field that hides the nodes or edges below it.
 - **States, played back:** save states as you go and the page animates between
-  them, moving nodes and changing colours, sizes and which elements are
+  them, moving nodes and changing colors, sizes and which elements are
   visible. There are Previous and Next buttons, Play and a slider.
   `states=true` uses every saved state.
 
@@ -3503,7 +3517,7 @@ exportHTML("lesion.html", states=["before", "after"], sliders=["degree"])
 Hulls (`encircle(..., "hull")`, with their labels), curved edges (`arc`,
 `curvedEdges`) and bundled edges are drawn as in GUESS; a **Controls** button
 folds the legend and player out of the way, and clicking a node opens its
-fields and neighbours (× or Esc closes them).
+fields and neighbors (× or Esc closes them).
 
 The page only replays what was saved; it can't run a layout or a command. The
 slider values come from the graph as it is when you export, not from each state.
@@ -3524,11 +3538,11 @@ the page until the reader clicks the graph. The page's own script can drive it:
 
 | call | does |
 |---|---|
-| `el.select("bob")` | selects a node, as a click does, and flies to it and its neighbours |
+| `el.select("bob")` | selects a node, as a click does, and flies to it and its neighbors |
 | `el.highlight(["bob", "alice"])` | lights up these nodes and dims the rest (`null` clears) |
-| `el.zoomTo(["bob", "alice"])` | centres and zooms on one node or several, animated |
+| `el.zoomTo(["bob", "alice"])` | centers and zooms on one node or several, animated |
 | `el.fit()` | shows the whole graph |
-| `el.camera` | where the camera is: `{x, y, zoom}`, the graph point at the centre and the zoom |
+| `el.camera` | where the camera is: `{x, y, zoom}`, the graph point at the center and the zoom |
 | `el.setCamera({zoom: 2})` | moves the camera; `x`, `y` and `zoom` left out stay as they are |
 | `el.showState(2)` or `el.showState("after")` | plays a saved state |
 | `el.showControls(false)` | folds the legend, sliders and player away (the **Controls** button does the same; `<guess-graph collapsed>` starts folded) |
@@ -3628,7 +3642,7 @@ morph(1999)                       # every node back, in its new place
 
 `online=true` lays the states out one after another instead, each starting
 where the one before left off; a node is held in place more firmly the
-longer it has been there, and a newcomer starts among its neighbours. Use it
+longer it has been there, and a newcomer starts among its neighbors. Use it
 for long sequences or a network that is still growing.
 
 `layoutStates(groups=community_track)` gives each group one place for the
@@ -3684,7 +3698,7 @@ an earlier clustering.
 not. A state made by `makeSnapshots` or `revealUpTo` hides what isn't there
 yet, so to measure the network as it was, run the analysis inside
 `with shownOnly():`, which takes hidden elements out for the block and puts
-them back afterwards (results stored in fields stay).
+them back afterward (results stored in fields stay).
 `analyzeStates(pagerank)` does this in every saved state and saves the
 results into each, so `pagerank[2000]` reads a node's score then.
 
@@ -3694,10 +3708,10 @@ saved (`measure=pagerank`, after `analyzeStates(pagerank)`). Pointing at a
 line highlights its node; any line chart can do this with
 `plotLine(data, links={"name": nodes})`.
 
-**Moving the centre of a radial layout.** `recenter(v)` lays the graph out
+**Moving the center of a radial layout.** `recenter(v)` lays the graph out
 as a radial tree around `v` and animates there along arcs, so the change
-reads as the tree turning about its centre. The new centre takes the old
-one's place on screen, and the old centre stays in the same direction from
+reads as the tree turning about its center. The new center takes the old
+one's place on screen, and the old center stays in the same direction from
 it, so a series of `recenter` calls can walk through a network. Any morph can
 move along arcs: `morph(state, path="polar", center=v)`.
 
@@ -3724,7 +3738,7 @@ A field subscripted with a state reads the values in that state:
 saveState('before')
 (freq > 100).color = red
 freq['before'] > 100              # the edges that had freq > 100 in 'before'
-v1['before'].color                # v1's colour then
+v1['before'].color                # v1's color then
 g.deleted                         # what's been removed
 weight['_deleted'] > 5            # the 2006 form: deleted edges with weight > 5
 ```
@@ -3779,7 +3793,7 @@ showAll()
 The **timeline** (*View → Panels → Timeline*) gives you a slider and a play button for
 the same thing. It finds number and date fields that look like time and
 plays through them (by the minute, hour, day or week for dates, depending on
-the span), labelling each step with its date.
+the span), labeling each step with its date.
 
 ![showTime(1995, 'year', 5): only nodes from 1991–1995 are shown.](img/timeline.png)
 
@@ -3787,9 +3801,9 @@ the span), labelling each step with its date.
 
 A **message** is a small dot that travels from node to node along the
 edges, following each edge's drawn path (curves and bends included). Use
-messages to watch something spread: a broadcast, a rumour, a packet's
+messages to watch something spread: a broadcast, a rumor, a packet's
 route. `sendMessage(a, b)` sends one from `a` to `b`, along the edge
-between them, or along a shortest path when they aren't neighbours. It
+between them, or along a shortest path when they aren't neighbors. It
 also takes an edge, edges in order, nodes in order, or a path:
 
 ```python
@@ -3827,7 +3841,7 @@ clearMessages()
 ```
 
 `spread` (section 7.7) records who infected whom in `infected_by`, so an
-outbreak can be replayed as messages, each infection travelling from the
+outbreak can be replayed as messages, each infection traveling from the
 person who passed it on:
 
 ```python
@@ -3836,8 +3850,8 @@ for n in infected_by != "":
     sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
 ```
 
-Without a colour, a message is white on a dark background and near-black
-on a light one, so it stands out from nodes and edges of any colour.
+Without a color, a message is white on a dark background and near-black
+on a light one, so it stands out from nodes and edges of any color.
 Printed in the console, a message is linked to its route: hover it to
 highlight the nodes and edges it travels.
 
@@ -3862,7 +3876,7 @@ for e in g.edges: e.p = random.uniform(0.35, 0.95)   # each edge's probability
 h = netHOPs(p, samples=50, speed=1)
 ```
 
-![Four of the sampled versions of the karate club, with hulls around the matched communities. The same community keeps its colour from version to version.](img/nethops.png)
+![Four of the sampled versions of the karate club, with hulls around the matched communities. The same community keeps its color from version to version.](img/nethops.png)
 
 The probability can be an edge field, a number, or a function of an edge.
 Without one, `netHOPs` uses a field named `probability`, `prob` or `p`, or
@@ -3880,8 +3894,8 @@ animation plays is quick. This follows the authors' R code, which uses the
 
 **Communities.** Each version is split into communities (Louvain), and the
 communities are matched across versions, so the same community keeps its
-colour even though Louvain numbers it differently each time. A community
-that appears only in some versions gets one of the colours left over. (The
+color even though Louvain numbers it differently each time. A community
+that appears only in some versions gets one of the colors left over. (The
 study used exact modularity optimization, which only works on very small
 graphs; GUESS uses Louvain.) `hulls="hull"`, `"blob"` or
 `"bubble"` also draws a shape around each community. `hops_stability` (0
@@ -3891,7 +3905,7 @@ of versions an edge appears in.
 
 **Transitions.** By default each change is staged over the first 40% of a
 version's time (`tween=0.4`): edges that vanish fade out first, the nodes
-glide to their new places and switch colour halfway, and the new edges fade
+glide to their new places and switch color halfway, and the new edges fade
 in last, so it's easier to see what changed. `tween=0` jumps from one
 version to the next, as the authors' prototype did. `morph()` between
 saved states (section 11) stages edges and nodes that are shown or hidden
@@ -3913,16 +3927,16 @@ h.stop()                    # put the graph back
 
 ## 12.1 Legends
 
-`legendFor(field)` makes a legend for the current colours of a field;
+`legendFor(field)` makes a legend for the current colors of a field;
 `Legend(field)` does the same. `GradientLegend(field)` always shows a ramp,
-from the field's lowest value to its highest, in the colours the field was
+from the field's lowest value to its highest, in the colors the field was
 given (after `colorBy`), titled with the field's name (`GradientLegend(freq,
-"Frequency")` for another title). These three follow the colours: run
+"Frequency")` for another title). These three follow the colors: run
 `colorBy` again and they change with it.
 
 A legend can explain other encodings too. `encoding="size"` shows node sizes
 (edge widths for an edge field), `encoding="width"` edge widths and
-`encoding="shape"` node shapes. Each follows the graph as the colour legend
+`encoding="shape"` node shapes. Each follows the graph as the color legend
 does:
 
 ```python
@@ -3934,25 +3948,25 @@ legendFor(dept, encoding="shape")
 
 The rows' order suits the encoding:
 
-- **Sizes, and colours that run along a scale** (`colorBy`, or `colorize` with
+- **Sizes, and colors that run along a scale** (`colorBy`, or `colorize` with
   `"Blues"` or `"viridis"`): in value order, with text in natural order
   (`dept2` before `dept10`).
-- **One colour or shape per category** (`dept >> color`): the largest group
+- **One color or shape per category** (`dept >> color`): the largest group
   first.
 
 To choose the order yourself, use `order="value"` or `order="count"`, and
 `reverse=true` to turn it around: `legendFor(dept, order="value")`.
 
-![Colour (`tier >> color(palette='Blues')`), size and shape legends. The tiers run light to dark, `tier10` last.](img/legends.png){width=75%}
+![Color (`tier >> color(palette='Blues')`), size and shape legends. The tiers run light to dark, `tier10` last.](img/legends.png){width=75%}
 
-`GradientLegend(start, end, min, max)` makes a fixed colour ramp, and a fifth
+`GradientLegend(start, end, min, max)` makes a fixed color ramp, and a fifth
 argument adds tick marks. For full control, build one yourself:
 
 ```python
 lg = Legend()
 lg.add(v1, "a node")            # a node (as a prototype), a label
 lg.add(sortBy(freq)[-1], "busiest")   # edges work too
-lg.add(red, "important")        # or just a colour
+lg.add(red, "important")        # or just a color
 ```
 
 Legends appear at the top right of the display, and they're included in
@@ -3980,8 +3994,8 @@ Hulls follow their nodes when you move them or run a layout.
 A group can also be marked by a box, a box with rounded corners or an ellipse (the default):
 `"box"`, `"roundbox"` or `"ellipse"`, turned to fit the group (the smallest box at any
 angle, and the ellipse around it) or, with `rotate=false`, upright. Without
-a colour each shape gets one of its own, faint on a light background and
-stronger on a dark one (a colour you give is used as it is); `encircleBy` draws one shape per
+a color each shape gets one of its own, faint on a light background and
+stronger on a dark one (a color you give is used as it is); `encircleBy` draws one shape per
 value of a field, and keeps following it: after recolouring or clustering
 again, a new value gets a shape, one that has gone loses it, and the shapes
 take in their new members. The shape, rotation and padding can be changed later:
@@ -4035,7 +4049,7 @@ b.strokewidth = 0
 
 A shape can carry a **label**, such as its group's name. By default
 (`labelpos="auto"`) it goes just outside the shape, in the emptiest spot:
-clear of the other shapes, of nodes and of the other labels, towards the
+clear of the other shapes, of nodes and of the other labels, toward the
 outer edge of the drawing. It has a halo to stay readable, and `center()`
 leaves room for it. The label settings match node labels: `labelpos`
 (`"auto"`, or a fixed `"top"`, `"bottom"`, `"left"`, `"right"` or
@@ -4062,7 +4076,7 @@ them to the selection); while they are selected, dragging the shape moves
 them all. Drag a shape's label to put it somewhere else: that pins it
 (`h.labelat = (dx, dy)`, from the middle of the shape) until you choose a
 side again with `labelpos`. Right-click a shape or its label for a menu:
-a colour, **Rename…** (or *Add a label…*), **Select its nodes**, its shape,
+a color, **Rename…** (or *Add a label…*), **Select its nodes**, its shape,
 its label's side, **Hide** (*View → Show hidden shapes* brings hidden
 shapes back) and **Delete**. Leaving the name empty in **Rename…** removes
 the label. To draw a shape around nodes
@@ -4124,7 +4138,7 @@ makeFromGDF("sample.gdf")   # back to the sample graph
 
 **Drawing on the display.** `drawLine`, `drawText`, `drawRect` and
 `drawCircle` put plain marks on the display, in graph coordinates (the same
-as node `x` and `y`; a node's centre is `n.x + n.width/2`,
+as node `x` and `y`; a node's center is `n.x + n.width/2`,
 `n.y + n.height/2`). Lines and shapes go under the graph and text over it;
 all of them zoom with the graph, are saved with the session and appear in
 exports. Each returns the drawing, and `.remove()` takes it away;
@@ -4140,8 +4154,8 @@ c.remove()
 clearDrawings()
 ```
 
-`color=` defaults to the theme's text colour; `style=` is `"solid"`,
-`"dashed"` or `"dotted"`; `fill=` fills a box or circle (use a colour with
+`color=` defaults to the theme's text color; `style=` is `"solid"`,
+`"dashed"` or `"dotted"`; `fill=` fills a box or circle (use a color with
 alpha for a translucent one); `anchor=` places text by its `"start"`,
 `"middle"` or `"end"`.
 
@@ -4165,7 +4179,7 @@ The **Note** tool (under **Edit**) does this with the mouse: click to write a
 note (clicked on a node or an edge, it is pinned to it), or drag to draw an
 arrow from the note to what it points at (pinned to the node or edge it ends
 on). With the Select tool, drag a note
-or drawing to move it, and right-click it to edit its text, colour, size or
+or drawing to move it, and right-click it to edit its text, color, size or
 line style, or to delete it.
 
 ## 12.3 The display
@@ -4173,8 +4187,8 @@ line style, or to delete it.
 - **Theme**: GUESS starts in *Dark*. *Edit → Settings → Appearance → Theme*
   switches to *Light* or *Automatic* (follows your system), and remembers the
   choice. The graph's background follows the theme, unless you set one there
-  (*Own background colour*) or with `setDisplayBackground(black)`. That
-  changes only the graph: its labels and default colours switch to suit a
+  (*Own background color*) or with `setDisplayBackground(black)`. That
+  changes only the graph: its labels and default colors switch to suit a
   light or dark background, while the console and toolbar keep the theme. `setDisplayBackground(None)` follows the
   theme again.
 - **Edges**: *View → Edges → Curved edges* or `curvedEdges(true)`.
@@ -4182,7 +4196,7 @@ line style, or to delete it.
   and b→a separate. Undirected edges, on graphs of up to 150 edges, each
   bow to the side that crosses fewer edges and nodes; on bigger graphs they
   all bow the same way on screen, so a hub's edges mirror each other.
-  `setEdgeColorMode("mixed")` draws each edge in the colours of its two ends.
+  `setEdgeColorMode("mixed")` draws each edge in the colors of its two ends.
 - **Several edges between two nodes**: by default they fan out as curves (at
   most 40% of the edge's length to each side, so many edges squeeze
   together), and several self-loops on a node nest. `multiEdges(style)` draws
@@ -4194,8 +4208,8 @@ line style, or to delete it.
   |---|---|
   | `"fan"` | curves spreading out (the default; `maxSpread=` the widest bulge as a share of the length) |
   | `"lanes"` | straight lines side by side, like rail tracks |
-  | `"merge"` | one edge, as wide as its edges together, in their most common colour |
-  | `"stripes"` | one band made of each edge's colour and width |
+  | `"merge"` | one edge, as wide as its edges together, in their most common color |
+  | `"stripes"` | one band made of each edge's color and width |
   | `"badge"` | one edge with the number of edges in a bubble |
   | `"ticks"` | one edge with a tick per member, placed along it by `at=` (a number or date field; earliest at the source end) |
 
@@ -4240,11 +4254,11 @@ line style, or to delete it.
   `densityMap(sales)` weights each node by a numeric field instead of
   counting it once. `radius=` is how far each node spreads (default: from the
   node spacing), `levels=` the number of contour lines or a list of fractions
-  of the peak (`levels=[0.25, 0.5, 0.75]`), `palette=` any colour scale,
+  of the peak (`levels=[0.25, 0.5, 0.75]`), `palette=` any color scale,
   `heat=false` keeps only the lines and `lines=false` only the heat. It follows
   layouts and hidden nodes and is redrawn as nodes move.
   `removeDensityMap()` takes it away.
-- **Drawing order**: a node or edge whose colour, size, shape, label or
+- **Drawing order**: a node or edge whose color, size, shape, label or
   visibility changes is drawn on top of the others (edges stay under nodes),
   so what you just changed isn't hidden. Moving a node doesn't raise it.
   `raiseChanged(false)` or *View → Bring changed elements to the front*
@@ -4260,7 +4274,7 @@ directed-edge drawings ("A User Study on Visualizing Directed Edges in
 Graphs", CHI 2009). Tapered edges were read fastest and most accurately. A
 dark-to-light intensity ramp came next. Standard arrowheads did worst, being
 cluttered where many edges meet a node. Adding a second cue, such as taper
-plus colour, did not help, so GUESS uses one cue at a time.
+plus color, did not help, so GUESS uses one cue at a time.
 `directedEdges(style)` switches between them:
 
 ```python
@@ -4287,7 +4301,7 @@ arrowheadBy(directed)
 
 - `linestyle` is `solid` (the default), `dashed`, `dotted`, `taper` (wide at
   the source, a point at the target, so direction shows without arrows),
-  `wave`, `double`, `fuzzy`, `gradient` (the source node's colour fading to
+  `wave`, `double`, `fuzzy`, `gradient` (the source node's color fading to
   the target's), `fade` (dark to light along the edge) or `flow` (dashes
   moving from source to target; still, if your system asks for less motion).
 - `arrowhead` is `triangle` (drawn when `directedEdges('arrow')` is set),
@@ -4302,7 +4316,7 @@ arrowheadBy(directed)
 
 ![Line styles (left) and arrowheads (right).](img/edgestyles.png)
 
-![The four edge colour modes, with grey edges between red, blue and green nodes.](img/edgecolormodes.png){width=70%}
+![The four edge color modes, with gray edges between red, blue and green nodes.](img/edgecolormodes.png){width=70%}
 
 ![Dark theme, with dept >> color, labelBy(name) and hideOverlappingLabels().](img/dark.png)
 
@@ -4370,11 +4384,11 @@ press *Save*; *Cancel* leaves everything as it was.
 
 | Group | Setting | What it does |
 |---|---|---|
-| Appearance → Theme | Colour theme | *Dark* (the default), *Light*, or *Automatic* to follow the system |
-| | Own background colour | draws the graph on a colour of your choice; saving runs `setDisplayBackground(...)` (undoable, saved with the session). Only the graph changes: labels and default colours suit a light or dark background, while the console and toolbar keep the theme |
+| Appearance → Theme | Color theme | *Dark* (the default), *Light*, or *Automatic* to follow the system |
+| | Own background color | draws the graph on a color of your choice; saving runs `setDisplayBackground(...)` (undoable, saved with the session). Only the graph changes: labels and default colors suit a light or dark background, while the console and toolbar keep the theme |
 | Appearance → Labels | Font, Weight | the label font, with a live preview; saving runs `labelFont(...)`. In Chrome and Edge, *List installed fonts* offers every font on the computer (the browser asks permission once) |
 | Appearance → Hover lines | Show hover lines | lines joining names in the console output, and the bars, slices and dots of charts, to their nodes and edges while you point at either (also *View → Hover lines*) |
-| | Bundle lines, Line, Width, Colour | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; colour |
+| | Bundle lines, Line, Width, Color | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; color |
 | Console → Code cell | Vim keys | vim bindings in the code cell |
 | | Editable values in the last command | click a value in the last command to change it (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
@@ -4413,11 +4427,11 @@ useful.
 | wheel, pinch, or + and − | zoom |
 | double-click the background, or 0 | fit the graph |
 | hover a node or edge | its label at once, then (after a moment) all its fields; an edge rings its two endpoints |
-| click a node | select it, and focus on it and its neighbours (click again or Esc to clear the focus) |
+| click a node | select it, and focus on it and its neighbors (click again or Esc to clear the focus) |
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
-| View → Hover lines | while hovering, also draw lines joining the names in the console output, and chart marks (bars, slices, dots, ribbons), to their nodes and edges in the graph (off until you turn it on; remembered). Pointing at a bar joins it to its nodes; pointing at a node joins it to the bar that holds it. Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and colour |
+| View → Hover lines | while hovering, also draw lines joining the names in the console output, and chart marks (bars, slices, dots, ribbons), to their nodes and edges in the graph (off until you turn it on; remembered). Pointing at a bar joins it to its nodes; pointing at a node joins it to the bar that holds it. Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and color |
 
 ![Hover lines: pointing at the list sortBy(degree)[-8:] joins it to its eight nodes, bundled where they leave the text.](img/hoverlines.png)
 
@@ -4513,23 +4527,23 @@ copy it into a script.
 
 The tools next to the menus turn clicks into commands. Each is an icon
 drawn from nodes and edges; hover one for its name and what it does. The
-pressed tool is drawn in the accent colour.
+pressed tool is drawn in the accent color.
 
-- **Select** (a node with its neighbourhood; the default) is everything above.
-- **Path** (a route through nodes): click two nodes to colour a shortest path between them.
+- **Select** (a node with its neighborhood; the default) is everything above.
+- **Path** (a route through nodes): click two nodes to color a shortest path between them.
 - **Heat** (rings of nodes): click a node for a heat map of the distance from it: red near
-  it, through violet, to blue for the farthest (grey: unreachable).
+  it, through violet, to blue for the farthest (gray: unreachable).
 - **Brush** (under **Edit**, section 13.7): click nodes, edges or shapes to give them the
-  Brush's fields (colour, size, shape, width, label style), ticked in the Properties panel's
-  Brush section. Shift-click paints the neighbours too.
+  Brush's fields (color, size, shape, width, label style), ticked in the Properties panel's
+  Brush section. Shift-click paints the neighbors too.
 - **Lens** (a circle with labels beside it; or press **L**, which switches between Select and Lens): an
-  excentric labelling lens. A circle follows the pointer, and
+  excentric labeling lens. A circle follows the pointer, and
   the labels of the nodes under it are listed beside it, each joined to its
-  node by a line, in their nodes' colours (Fekete and Plaisant 1999, extended
+  node by a line, in their nodes' colors (Fekete and Plaisant 1999, extended
   by Bertini, Rigamonti and Lalanne 2009). The wheel resizes it and
   Shift+wheel scrolls long lists. A bar chart under it counts the nodes by
-  colour. Click to pin it: then click a label to select its node (Shift-click
-  adds or removes), click the bars to show only some colours, and *Select N*
+  color. Click to pin it: then click a label to select its node (Shift-click
+  adds or removes), click the bars to show only some colors, and *Select N*
   selects everything shown. Esc releases it. Hover popups are off while the
   lens is on. `excentricLens(radius=80,
   autoSize=true)` turns it on from code; with `autoSize` it grows over sparse
@@ -4545,7 +4559,7 @@ pressed tool is drawn in the accent colour.
   `fisheyeLens()`): a graphical
   fisheye (Sarkar and Brown 1992; Pajek's FishEye) that works with any tool.
   Nodes near the pointer spread apart and those farther away crowd together;
-  edges and labels follow. A node at normalised distance u from the focus is
+  edges and labels follow. A node at normalized distance u from the focus is
   drawn at (d+1)u/(du+1), d being `distortion` (default 3). `mode="polar"`
   distorts by distance from the focus, `mode="cartesian"` along x and y
   separately, keeping rows and columns straight. `radius` limits it to that
@@ -4562,24 +4576,24 @@ pressed tool is drawn in the accent colour.
   every lasso you draw puts the nodes it catches in the next cluster: 1,
   then 2, and so on. Type in *next id* to choose a number or a name
   yourself (`a7` is followed by `a8`). Plain drag draws a lasso, shift-drag
-  a box, and Space-drag pans. While the tool is on, labelled nodes show in
-  their cluster's colour and the rest are grey. The bar counts the clusters,
-  the labelled nodes and those left: hover *left* to highlight them, click
+  a box, and Space-drag pans. While the tool is on, labeled nodes show in
+  their cluster's color and the rest are gray. The bar counts the clusters,
+  the labeled nodes and those left: hover *left* to highlight them, click
   it to zoom to them. A new lasso moves the nodes it catches to the new
-  cluster, even if they had one. Untick *relabel* to make it skip labelled
+  cluster, even if they had one. Untick *relabel* to make it skip labeled
   nodes, so quick lassos can overlap.
-  Cmd/Ctrl-drag, or clicking a node, adds to the last cluster. *Colour by
+  Cmd/Ctrl-drag, or clicking a node, adds to the last cluster. *Color by
   it* runs `cluster >> color`; *Done* or Esc ends the tool.
 
-![The Path tool: two clicks colour a shortest path.](../../web/public/help/path.png){width=55%}
+![The Path tool: two clicks color a shortest path.](../../web/public/help/path.png){width=55%}
 
 ![The Heat tool: distance from the clicked node, red near it to blue far away.](../../web/public/help/heat.png){width=55%}
 
 Each click runs a command in the console
 (`shortestPath(v1, v14).color = orange`, `heatMap(v3)`,
 `setStyle(v5, color=red)`, or `setStyle(egoNetwork(v5, 1), color=red)` with Shift), so you can
-edit it and run it again. A colour is written as its name when it has one
-(`red`), otherwise as `"#rrggbb"`. The Path tool's colour is set in *Edit → Settings → Tools*. The
+edit it and run it again. A color is written as its name when it has one
+(`red`), otherwise as `"#rrggbb"`. The Path tool's color is set in *Edit → Settings → Tools*. The
 Cluster tool's lassos run `labelCluster(["v1", "v7", …], 3, "cluster")`
 as hidden cells, like node drags: they can be undone, and `history()` and
 `saveHistory()` include them.
@@ -4620,14 +4634,14 @@ several things are selected, the function receives the selection.
 
 `selectionStyle()` and `hoverStyle()` change how the selection and the
 hover highlight are drawn. They change only the display, not your nodes'
-colours or sizes. Both can be undone and are saved with the session.
+colors or sizes. Both can be undone and are saved with the session.
 
 ```python
 selectionStyle(color=orange, width=3)   # the outline round selected nodes
 selectionStyle(dim=0.15)                # fade everything not selected
 selectionStyle(hideLabels=true)         # and hide its labels
 hoverStyle(color=yellow, dim=0.15)      # fade the rest while pointing at something
-hoverStyle(neighbors=false)             # ... the hovered node's neighbours too
+hoverStyle(neighbors=false)             # ... the hovered node's neighbors too
 selectionStyle()                        # back to the defaults
 hoverStyle()
 ```
@@ -4635,7 +4649,7 @@ hoverStyle()
 `dim` is the opacity of the rest, from 0 (hidden) to 1 (no fading);
 `dim=true` means 0.15. Settings you leave out keep their values. An edge
 stays bright when both its ends are selected. By default a hovered node's
-own edges and neighbours stay bright too. The hover highlight is the same one
+own edges and neighbors stay bright too. The hover highlight is the same one
 you see when pointing at nodes in the console, a table or a chart, so the
 fading follows those as well.
 
@@ -4697,9 +4711,9 @@ edited (`styleLike`), or of the stamp you picked (below).
 
 **Properties** (P, or *View → Properties panel*) shows the fields of everything
 selected, under *Look*, *Label*, *Position* and *Data*, with plain names (hover one
-for its Gython name: *outline colour* is `strokecolor`). A field whose values differ
+for its Gython name: *outline color* is `strokecolor`). A field whose values differ
 says *mixed*; a value typed or picked is set on everything selected, as one undo step
-(`(v1, v2).color = red`, or `sel.color = red` for more than eight items). Colours have a
+(`(v1, v2).color = red`, or `sel.color = red` for more than eight items). Colors have a
 picker that shows the change as it moves; shapes, label positions, line styles and
 arrowheads are lists; width and height are locked together (the link button). Drag a
 number's name sideways to change it, or press ↑/↓ in its box (Shift: ten steps). With
@@ -4710,19 +4724,19 @@ for the selected. The **eyedropper** beside a field copies that field from the n
 node, edge or shape you click (it shows the value under the pointer first; Shift-click
 keeps sampling; Esc stops).
 
-**Stamps.** Right-click a node or edge → *Save as stamp* keeps its look (colour, shape,
-size, outline and label style; for an edge its colour, width, line and arrowhead), shown
+**Stamps.** Right-click a node or edge → *Save as stamp* keeps its look (color, shape,
+size, outline and label style; for an edge its color, width, line and arrowhead), shown
 as a small picture under *Stamps* in Properties. Click one: the selected nodes (or
 edges) take that look, and so does every node (or edge) you draw until you pick *last*
 again. The × on a stamp removes it. Stamps are kept in this browser, like the Brush.
 
 ![Stamps in the Properties panel: three node looks and two edge looks. *last* (outlined) means the look of the last item edited.](img/stamps.png){width=50%}
 
-**The Brush** (B) paints with a set of fields rather than one: tick colour, size, shape,
+**The Brush** (B) paints with a set of fields rather than one: tick color, size, shape,
 outline, edge width or label fields in its section of Properties, set their values (or
 load them all from an item with its eyedropper), then click, Shift-click (with the
-neighbours) or drag a box over what to paint: `setStyle(sel, color=red, size=12)`.
-On a shape it sets the colour, outline and label fields.
+neighbors) or drag a box over what to paint: `setStyle(sel, color=red, size=12)`.
+On a shape it sets the color, outline and label fields.
 
 **More with the selection** (the buttons in Properties, or right-click):
 
@@ -4732,7 +4746,7 @@ On a shape it sets the colour, outline and label fields.
   cluster 4. Changing a node's cluster in Properties moves it in or out of the shape.
   With nothing selected, *Show clusters…* draws a shape around each group of a field
   (`encircleBy`) and *Remove all shapes* clears them.
-- *Align…*: left, centre or right edges, tops, middles or bottoms (`alignNodes`), or
+- *Align…*: left, center or right edges, tops, middles or bottoms (`alignNodes`), or
   evenly spaced across or down (`distributeNodes`).
 - *Select similar…* (S): a dialog of the fields that tell items apart (never x, y or the
   name, nor a field every item shares). Tick the ones to match; numbers can be matched
@@ -4786,7 +4800,7 @@ run again in place, as the same cell, with one step in the undo history:
 
 | click on | you get | its range or choices |
 |---|---|---|
-| a colour: `red`, `"#fa002a"` | a colour picker | any colour; one with a name is written by name |
+| a color: `red`, `"#fa002a"` | a color picker | any color; one with a name is written by name |
 | a number compared with a field: `(freq < 100)` | a slider | the field's smallest to largest value |
 | a number given to a property: `.size = 3` | a slider | a range for that property (`size` 1–50, `labelsize` 4–48, …) |
 | a command's number: `kCore(3)`, `beta=0.3` | a slider | guessed from the command's default |
@@ -4923,15 +4937,15 @@ In an f-string a formatted value shows as that format's text:
   it to act on `dept == 'dept4'`. The same holds inside `print()` and
   f-strings. In
   `for c in groupBy(dept): print(c[0].dept, c[0].color)`, each printed
-  department is linked to its nodes, and each colour shows as a swatch
-  linked to the nodes with that colour.
+  department is linked to its nodes, and each color shows as a swatch
+  linked to the nodes with that color.
   What commands print is linked the same way. Hover the nodes in each pair
   `predictLinks` lists, or "added 10 predicted edges" to see the edges
   `predictLinks(10, add=true)` made. The same goes for cut edges, cliques,
   routes, merged nodes and newly imported nodes.
-  Colours (`red`, `v4.color`, `color.distinct`, `generateColors(…)`) print
-  as small squares of the colour. Hover one for its name and rgb value.
-  Copying the output copies the colour's text.
+  Colors (`red`, `v4.color`, `color.distinct`, `generateColors(…)`) print
+  as small squares of the color. Hover one for its name and rgb value.
+  Copying the output copies the color's text.
 - **Folding lists.** A printed list of two or more things has a small ▾
   before it: click it to fold the list to its first item and a count,
   `[v73, … +5 more]`, and ▸ to open it again. A folded list still stands for
@@ -4959,13 +4973,13 @@ In an f-string a formatted value shows as that format's text:
   the count to see them all. Hovering the count, the brackets or a comma
   highlights the whole set in the graph (hovering one name highlights that
   node). *Edit* and copying still give the whole code.
-- **Colours in code.** A colour in code you've run, whether a name (`blue`,
+- **Colors in code.** A color in code you've run, whether a name (`blue`,
   `dandelion`) or a string (`'#ff8800'`, `'255,0,0'`), has a small swatch
   after it. Hover the swatch for its value.
 - **Executed code.** Hover a name or a query in code you've run to see what
   it means *now*: a variable's members, the matches of `degree > 5` (or of
   the whole of `3 < degree < 6`), a node, or a value. Hovering a field shows
-  its values and previews colouring by it; nothing is changed. Commands show
+  its values and previews coloring by it; nothing is changed. Commands show
   their documentation.
 - **Reverse highlighting.** Hovering a node in the graph, a table row, a
   legend row or a chart bar marks the output that mentions it.
@@ -4978,7 +4992,7 @@ In an f-string a formatted value shows as that format's text:
   variable by a visible cell, `picked1 = (v1, v2, …)`, and `picked1` is
   inserted. The right-click menu has *Insert as code*.
 - **Earlier graphs.** Output from an earlier graph (before a new file was
-  opened, or another graph tab) is greyed out and no longer linked, since
+  opened, or another graph tab) is grayed out and no longer linked, since
   its elements are gone.
 
 **Undo.** Every command is one step: a layout, a file load, `colorize`, a
@@ -5165,7 +5179,7 @@ in the manifest leaves the button out.
 console, so you can build an app interactively:
 
 ```python
-info = Markdown("### Organisation\nClick a person to see their department.")
+info = Markdown("### Organization\nClick a person to see their department.")
 ui.layout(
     left=Tabs(Tab("About", info, Label(lambda: f"{len(sel)} selected")),
               Tab("Style", View("style"))),
@@ -5175,7 +5189,7 @@ ui.toolbar(Action("tools"), "|", Action("fit"), Action("png"))
 ui.statusbar(Label(lambda: f"{len(g.nodes)} people"))
 ui.menubar(Menu("Analysis", MenuItem("Communities", run="louvainClusters(); louvain_class >> color"),
                 Action("table")), keep=["File", "Help"])
-ui.title("Organisation", "sample data")
+ui.title("Organization", "sample data")
 ```
 
 - `ui.layout(left=…, right=…, bottom=…)` fills the regions around the graph,
@@ -5363,19 +5377,19 @@ what its tools return: command output, the graph summary and screenshots.
 
 # Appendix A. Colors
 
-Colours can be given by name (`red`, `cornflowerblue`), as `"r,g,b"` or
+Colors can be given by name (`red`, `cornflowerblue`), as `"r,g,b"` or
 `"r,g,b,a"` strings (0–255), or as `"#rrggbb"`. The names are variables, so
 `v1.color = wildstrawberry` needs no quotes. `averageColor(c1, c2)`,
 `generateColors(start, end, n)`, `distinctColors(count)` and `randomColor()` make
-new colours, and every colour has variations: `red.alpha(80)` (or
+new colors, and every color has variations: `red.alpha(80)` (or
 `red.alpha(0.3)`) is partly transparent, `red.lighter(0.3)` is 30% of the way
-to white, and `red.darker(0.3)` 30% of the way to black. Colours compare by
-the colour they mean: `v1.color == red` holds whether the field says `red`,
+to white, and `red.darker(0.3)` 30% of the way to black. Colors compare by
+the color they mean: `v1.color == red` holds whether the field says `red`,
 `"255,0,0"` or `"#ff0000"`, so `color == red` finds every red node.
 
-The named colours are below (case doesn't matter): the ones from 2006 and
-the standard web (CSS) colour names. Where a name is in both, such as `green`
-or `orange`, the 2006 colour is used, so old sessions look the same; use
+The named colors are below (case doesn't matter): the ones from 2006 and
+the standard web (CSS) color names. Where a name is in both, such as `green`
+or `orange`, the 2006 color is used, so old sessions look the same; use
 `"r,g,b"` for the web version.
 
 <!-- COLOR-TABLE -->
@@ -5408,11 +5422,11 @@ Gython is Python 3 with these additions:
 | `State(t=0)` | a namespace for values shared by functions: `sim.t += 1` |
 | `highest(field, k)`, `lowest(field, k)`, `set.where(fn)` | the top or bottom `k` elements; the members passing your test, as a set |
 | `with scratch():` | runs the block, then puts the graph back as it was |
-| `red.alpha(90)`, `.lighter()`, `.darker()` | colour variants; colours compare by meaning (`color == "#ff0000"` matches `red`) |
+| `red.alpha(90)`, `.lighter()`, `.darker()` | color variants; colors compare by meaning (`color == "#ff0000"` matches `red`) |
 | `a == b`, `a + b` on sets | equal when they hold the same members in any order; `+` is a union, like `\|` |
 | `print(n.dept)`, `f"{n.dept}"` | field values printed stay linked to the element |
 | a command name on its own (`center`) | calls it |
-| node names, field names, commands, colours | predefined, protected variables |
+| node names, field names, commands, colors | predefined, protected variables |
 
 **Command conventions.**
 - **Fields.** An argument that takes a field also takes its name: `degree >> size` and
@@ -5422,15 +5436,15 @@ Gython is Python 3 with these additions:
   pair is `source` and `target` (`shortestPath`, `maxFlow`, `minCut`,
   `distance`, `addEdge`); `root` is for trees (`treeLayout`,
   `dominatorTree`).
-- **Ranges.** Sizes run from `smallest` to `largest`, colours from `start` to
+- **Ranges.** Sizes run from `smallest` to `largest`, colors from `start` to
   `end` (with an optional `middle`). `midpoint=` is the value that gets the
-  middle colour (`lfc >> color(blue, red, midpoint=0)`).
-- **Colour scales.** `palette=` takes a scale's name or a `colorScale(...)`
-  wherever colours can come from a scale (`colorBy`, `colorize`,
+  middle color (`lfc >> color(blue, red, midpoint=0)`).
+- **Color scales.** `palette=` takes a scale's name or a `colorScale(...)`
+  wherever colors can come from a scale (`colorBy`, `colorize`,
   `generateColors`, `GradientLegend`, `heatMap`, `pieChart`, `plotLine`,
   `showOverlaps`).
 - **Transforms.** `transform=` (`"linear"`, `"log"`, `"sqrt"`, `"rank"`)
-  says how values are spread before they become sizes, colours or positions
+  says how values are spread before they become sizes, colors or positions
   (`resize`, `colorBy`, `labelSizeBy`, `hiveLayout`).
 - **Counts.** A number of things to make or return is `count`; a cap on a
   search is `limit` (`cliques`, `findCycles`, `findPattern`); a smallest
@@ -5452,7 +5466,7 @@ Gython is Python 3 with these additions:
   a node. A command that creates a field returns it, with any other
   results as attributes (`katzCentrality().limit`, `rankNodes().agreement`).
 
-**Names.** GUESS's own names (commands, colours, fields, node names, `g`)
+**Names.** GUESS's own names (commands, colors, fields, node names, `g`)
 are protected, and assigning to one is an error that says what the name
 is. Three exceptions:
 - an explicit import replaces a command for the session (`from math import
@@ -5484,7 +5498,7 @@ unchanged except where Python 3 differs. The main differences:
   database files, no start-up dialogs. Work is autosaved in the browser, and
   `.guess` files hold sessions.
 - **The console** is made of cells, with history, completion, undo and help.
-- **Mouse.** Clicking a node focuses its neighbourhood instead of centring on
+- **Mouse.** Clicking a node focuses its neighborhood instead of centering on
   it. Shift-drag selects instead of zooming. Zoom is the wheel or a pinch,
   not a right-drag. The five tool buttons (node, edge, hull and annotation
   editing) are replaced by the click tools and the drag gestures of section 13.
@@ -5520,7 +5534,7 @@ unchanged except where Python 3 differs. The main differences:
   - Keyword arguments named `fld`, `kindField`, `typeField`, `seedField` and
     `lenField` are now `field`, `scatterLayout(xfield, yfield)` is
     `scatterLayout(x, y)`, `minimum=` (motifs, `collapseBy`) is
-    `smallest=`, and `k` or `n` (a number of groups or colours) is `count`.
+    `smallest=`, and `k` or `n` (a number of groups or colors) is `count`.
 
   These only matter when an argument is given by name, as in
   `resizeLinear(degree, start=5, end=30)`.
@@ -5547,7 +5561,7 @@ unchanged except where Python 3 differs. The main differences:
     `blockmodel_class` (was `position`). `voronoiClusters()` returns the
     communities, with the generator nodes in `.seeds` (it returned the
     generators); `sbmClusters()` returns the groups, with `.loglik` (it
-    returned a dict); `colorGraph()` returns the colour classes (it
+    returned a dict); `colorGraph()` returns the color classes (it
     returned how many there were).
   - Commands that make a field return it, with the rest as attributes:
     `katzCentrality()` (was `(field, limit)`: now `f.limit` and `f.alpha`),
@@ -5564,7 +5578,7 @@ unchanged except where Python 3 differs. The main differences:
     `distance(source, target)` and `addEdge(source, target)` (were
     `node1`, `node2`); `maxFlow(source, target)` and `minCut(source,
     target)` (were `a`, `b`).
-  - Colours: `colorBy(…, midpoint=0)` (was `center=`); `transform=` (was
+  - Colors: `colorBy(…, midpoint=0)` (was `center=`); `transform=` (was
     `scale=`) in `colorBy`, `sizeBy`, `labelSizeBy` and `hiveLayout`;
     `heatMap(node, start, end, middle, unreachable)` (were `near`, `far`);
     `plotLine(palette=)` (was `colors=`); `showOverlaps(unassigned=)` (was

@@ -11,7 +11,7 @@ from .model import scatter_position, BOOL, DOUBLE, INT, LIST, STRING, GuessError
 
 
 def split_line(line):
-    """Split a GDF data line on commas, honouring single/double quotes and \\n, \\t."""
+    """Split a GDF data line on commas, honoring single/double quotes and \\n, \\t."""
     if "'" not in line and '"' not in line and "\\" not in line:
         return line.split(",")
     out = []

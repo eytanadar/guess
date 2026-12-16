@@ -66,7 +66,7 @@ def quiet(session):
 def scratch(session):
     """Let a generator fill the graph without touching it: the graph gets empty nodes
     and edges (built-in fields kept, no undo journal, nothing sent to the display), and
-    everything comes back afterwards. Yields the graph to read."""
+    everything comes back afterward. Yields the graph to read."""
     gr, view = session.graph, session.view
     saved = dict(gr.__dict__)
     looks = (getattr(view, "drag", None), getattr(view, "guides", None))
@@ -615,7 +615,7 @@ def install(session):
     def stateGallery(states=None, captions=None, title="Saved states", side="bottom", columns=None, images=False,
                      pictures=False, changes=True):
         """stateGallery() shows the saved states as a film strip: a small
-        drawing of each, as saved (positions, colours), in one long row under
+        drawing of each, as saved (positions, colors), in one long row under
         the graph. Pointing at a node in a frame picks out the same node in
         every frame and in the graph, so you can follow it through time;
         clicking a frame morphs to that state. states= the names (all saved
@@ -677,7 +677,7 @@ def install(session):
                        a method without a seed= option counts as 1
           agreement    how alike it is to the other methods (mean NMI; higher)
           truth        NMI with known groups, with truth=field (higher)
-        Modularity favours methods that maximise modularity, so the default
+        Modularity favors methods that maximize modularity, so the default
         balances it against conductance, singletons, stability and agreement.
         With truth=, only truth is scored unless you give weights.
         weights= as in bestLayout: {"modularity": 2, "agreement": 0}, or a
@@ -691,7 +691,7 @@ def install(session):
         each seed's reruns. It sits in the middle of the methods, so it
         tends to win on agreement; weights={"agreement": 0} drops that edge.
         Each method keeps its own field (louvain_class, ...); click a
-        method's name in the table to colour by it. apply=true also copies
+        method's name in the table to color by it. apply=true also copies
         the winner into best_class (name= another)."""
         cands = DEFAULT_CLUSTERS if methods is None else [methods] if isinstance(methods, str) else list(methods)
         if not cands:
@@ -759,7 +759,7 @@ def install(session):
                 f.set(v, int(c))
             print(f"best: {best['method']} ({best['clusters']} clusters) -> {f.name}; colorize({f.name}) shows it")
         if any("_run" in r for r in rows):
-            print("click a method's name to colour by its clusters")
+            print("click a method's name to color by its clusters")
         return table(session, rows, "method")
 
     def _consensus_row(methods, again, seeds, truth_lab, n, pairs, w, gr, nodes, labs):

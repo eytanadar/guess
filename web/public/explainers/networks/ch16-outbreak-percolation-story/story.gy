@@ -150,7 +150,7 @@ equal to the giant's share of the network."""), onEnter=at("poisson", 0.35)),
     Step("outbreak", Markdown(f"""### The outbreak is the cluster
 At T = 0.45 a few more coins come up, and the first case's cluster joins the giant: {M[0.45][0]} people,
 in amber. Now let the disease loose, one step at a time. A dot runs along each solid edge as the disease
-crosses it, the infectious turn red and the recovered grey.
+crosses it, the infectious turn red and the recovered gray.
 
 It lasts {OB["t"]} steps, with at most {OB["peak"]} people infectious at once, and infects {OB["ill"]}
 people, which is {"exactly the cluster" if OB["same"] else "not the cluster"}, no more and no fewer. The

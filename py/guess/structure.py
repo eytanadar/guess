@@ -528,7 +528,7 @@ def install(session):
         G = _directed(g())
         census = nx.triadic_census(G)
         if show:
-            # triads with two or more tied pairs, found through pairs of neighbours, so pointing
+            # triads with two or more tied pairs, found through pairs of neighbors, so pointing
             # at a count shows its nodes (the one-tie types involve nearly everyone: not linked)
             members = defaultdict(set)
             U = G.to_undirected(as_view=True)
@@ -538,7 +538,7 @@ def install(session):
                 for i in range(len(nb)):
                     for j in range(i + 1, len(nb)):
                         tri = frozenset((v, nb[i], nb[j]))
-                        if len(tri) < 3 or tri in seen:          # a self-loop's "neighbour" is the node itself
+                        if len(tri) < 3 or tri in seen:          # a self-loop's "neighbor" is the node itself
                             continue
                         seen.add(tri)
                         H = nx.DiGraph(G.subgraph(tri))

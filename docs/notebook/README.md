@@ -29,7 +29,7 @@ pip install -r docs/notebook/requirements.txt
 This installs networkx, numpy and JupyterLab. To use the commands that need
 igraph (`leidenClusters()`, `infomapClusters()`, …, and faster statistics on
 large graphs), uncomment `igraph` in `requirements.txt` before installing, or
-run `pip install igraph` afterwards.
+run `pip install igraph` afterward.
 
 If you already have a Jupyter setup (Anaconda, VS Code), you only need
 networkx and numpy in the kernel's environment.
@@ -43,7 +43,7 @@ repository's `py` folder to the path (below).
 jupyter lab docs/notebook/guess-in-jupyter.ipynb
 ```
 
-Run the cells from the top. The example loads the sample graph, colours it,
+Run the cells from the top. The example loads the sample graph, colors it,
 shows it, changes it in a later cell (the picture updates), prints a table,
 and brings in a networkx graph.
 

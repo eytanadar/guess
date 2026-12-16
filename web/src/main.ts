@@ -252,16 +252,16 @@ function syncSelection(ids: number[]) {
   if (side === "props") void propsPanel.show();
 }
 
-// ---- click tools (Gephi's toolbar: neighbourhood highlight, shortest path, heat map, painter) ----
+// ---- click tools (Gephi's toolbar: neighborhood highlight, shortest path, heat map, painter) ----
 type Tool = "select" | "path" | "heat" | "paint" | "lens" | "cluster" | "hood" | "note" | "addnode" | "addedge" | "erase";
 const EDIT_TOOLS: Tool[] = ["addnode", "addedge", "erase"];
 let tool: Tool = "select";
-/** the Neighbourhood tool's k (hops), 1–4 */
+/** the Neighborhood tool's k (hops), 1–4 */
 let hoodK = 1;
-const HOOD_HELP = "Neighbourhood: point at a node to fade all but what is within k hops · +/− or Shift+wheel over a node: k · click selects it · Esc: back to Select";
+const HOOD_HELP = "Neighborhood: point at a node to fade all but what is within k hops · +/− or Shift+wheel over a node: k · click selects it · Esc: back to Select";
 function hoodShow(id: number | null) {
   renderer.setFocus(id, hoodK);
-  status.textContent = id === null ? HOOD_HELP : `${renderer.nodes.get(id)?.name ?? ""}: neighbourhood within k = ${hoodK} (+/− or Shift+wheel)`;
+  status.textContent = id === null ? HOOD_HELP : `${renderer.nodes.get(id)?.name ?? ""}: neighborhood within k = ${hoodK} (+/− or Shift+wheel)`;
 }
 function hoodStep(d: number) {
   const k = Math.max(1, Math.min(4, hoodK + d));
@@ -290,7 +290,7 @@ function setTool(t: Tool) {
   renderer.setFocus(null);
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === t));
   $("#graph").dataset.tool = t;
-  status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Brush: click nodes or edges (shift-click a node: with neighbours; shift-drag a box or Alt-drag a lasso: all inside) · its fields are in Properties",
+  status.textContent = { select: "", path: "Path: click the first node", heat: "Heat map: click a node", paint: "Brush: click nodes or edges (shift-click a node: with neighbors; shift-drag a box or Alt-drag a lasso: all inside) · its fields are in Properties",
     lens: "Lens: point at nodes to list them · wheel resizes · Shift+wheel scrolls · click pins it, then select or filter · L or Esc: back to Select",
     cluster: "Cluster: lasso nodes to label them · Esc or Done: back to Select", hood: HOOD_HELP,
     note: "Note: click to write a note (on a node: pinned to it) · drag to draw an arrow, its note at the start · Esc: back to Select",
@@ -372,7 +372,7 @@ async function startClustering() {
   await clusterTool.start(field);
 }
 
-// excentric labelling lens (src/lens.ts): a click tool that lists and selects the nodes under it
+// excentric labeling lens (src/lens.ts): a click tool that lists and selects the nodes under it
 const lens = new ExcentricLens($("#graph"), renderer, {
   select: (ids, add) => {
     const next = add ? [...new Set([...renderer.selection, ...ids])] : ids;
@@ -403,7 +403,7 @@ requestAnimationFrame(lensLoop);
 iconizeToolbar();
 fastTips();
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
-  // the active Lens or Neighbourhood button switches back to Select
+  // the active Lens or Neighborhood button switches back to Select
   b.addEventListener("click", () => setTool((b.dataset.tool === "lens" || b.dataset.tool === "hood") && tool === b.dataset.tool ? "select" : b.dataset.tool as Tool));
 }
 // The console collapses to a strip (View → Console, Ctrl+`, the divider's button); Edit mode collapses it
@@ -511,7 +511,7 @@ document.addEventListener("keydown", (ev) => {
   ev.preventDefault();
   setTool(tool === "lens" ? "select" : "lens");
 });
-// +/− change the Neighbourhood tool's k (outside text fields)
+// +/− change the Neighborhood tool's k (outside text fields)
 document.addEventListener("keydown", (ev) => {
   const d = { "+": 1, "=": 1, "-": -1, "_": -1 }[ev.key];
   if (tool !== "hood" || !d || ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -585,7 +585,7 @@ function removeStamp(i: number) {
   if (side === "props") void propsPanel.show();
 }
 
-/** addNode for Add node: centred on (x, y) (x, y are the top-left corner), in the chosen stamp's look or the last node edited's. */
+/** addNode for Add node: centered on (x, y) (x, y are the top-left corner), in the chosen stamp's look or the last node edited's. */
 function newNodeCode(v: string, x: number, y: number): string {
   const st = stampFor.n !== null ? stamps[stampFor.n] : null;
   const look = st ? `${stampCode(v, st)}; ` : lookNode !== null && renderer.nodes.has(lookNode) ? `styleLike(${v}, ${nodeExpr(lookNode)}); ` : "";
@@ -758,7 +758,7 @@ function onGraphClick(hit: Hit, shift: boolean) {
     syncSelection([]);
   }
   if (!defaultHighlight) return;
-  // clicking a node keeps its neighbourhood bright and dims the rest; click it again or the background to clear
+  // clicking a node keeps its neighborhood bright and dims the rest; click it again or the background to clear
   if (hit?.kind === "n") renderer.setFocus(renderer.focused === hit.id ? null : hit.id);
   else if (!hit) renderer.setFocus(null);
 }
@@ -1265,9 +1265,9 @@ const historyPanel = new HistoryPanel(dock, {
 $("#btn-history").addEventListener("click", () => historyPanel.toggle());
 
 // hovering a name or a query in executed code: its current members in the graph,
-// or for a field, a preview of colouring by it (nothing is changed)
+// or for a field, a preview of coloring by it (nothing is changed)
 let peekToken = 0;
-/** Back to the real colours, or to the Cluster tool's labelled/left colours while it is on. */
+/** Back to the real colors, or to the Cluster tool's labeled/left colors while it is on. */
 function clearPreview() {
   if (clusterTool.active) void clusterTool.refresh();
   else renderer.setPreviewColors(null);
@@ -1514,7 +1514,7 @@ function handle(m: FromWorker) {
       for (const b of document.querySelectorAll("#fisheye, #fisheye-tool")) b.setAttribute("aria-pressed", String(m.on));
       break;
     case "labels": {
-      // after the current redraw, so the labels being optimised are laid out
+      // after the current redraw, so the labels being optimized are laid out
       requestAnimationFrame(() => {
         const r = renderer.optimizeLabels(Math.max(100, Math.min(m.ms, 30000)));
         status.textContent = r.labels
@@ -1675,7 +1675,7 @@ function onGraphHover(hit: Hit, x: number, y: number) {
     const id = hit?.kind === "n" ? hit.id : null;
     if (id !== renderer.focused) hoodShow(id);
   }
-  // the lens shows the labels itself, the Neighbourhood tool fades the rest; a hover popup would cover them
+  // the lens shows the labels itself, the Neighborhood tool fades the rest; a hover popup would cover them
   if (tool === "lens" || tool === "hood") {
     hideTip();
     return;
@@ -1980,7 +1980,7 @@ menu.addEventListener("keydown", (ev) => {
   list[k % list.length].focus();
 });
 
-/** A row of colour swatches in the open menu. */
+/** A row of color swatches in the open menu. */
 function menuSwatches(pick: (c: string) => unknown) {
   const sw = document.createElement("div");
   sw.className = "swatches";
@@ -2028,7 +2028,7 @@ function selectHull(id: number, add: boolean) {
   status.textContent = `${renderer.selection.size} selected (shape ${id}) — drag the shape to move them; sel in the console`;
 }
 
-/** Right-click on a drawing: edit its text, colour, size; delete it. */
+/** Right-click on a drawing: edit its text, color, size; delete it. */
 function openDrawingMenu(id: number, x: number, y: number) {
   const d = renderer.drawingRec(id);
   if (!d) return;
@@ -2194,7 +2194,7 @@ function legendNumber(v: number): string {
 }
 
 /** What a legend row stands for: legendFor rows carry ids; rows added by hand
- *  match the visible elements drawn in their colour; "… N more" the rest. */
+ *  match the visible elements drawn in their color; "… N more" the rest. */
 function legendItems(e: LegendEntry, lg: LegendRec): Item[] {
   if (e.ids) return e.ids.filter((i) => (e.ik === "e" ? renderer.edges : renderer.nodes).has(i)).map((i) => [e.ik ?? "n", i] as Item);
   if (e.k === "n") return [...renderer.nodes.values()].filter((n) => n.v && n.c === e.c).map((n) => ["n", n.i] as Item);
@@ -2333,7 +2333,7 @@ function renderLegends(legends: LegendRec[]) {
         else {
           const px = Math.max(3, (28 * e.z) / zmax);
           sw.style.width = sw.style.height = `${px}px`;
-          sw.style.margin = `0 ${(28 - px) / 2}px`;     // centred in a 28px column, so the labels line up
+          sw.style.margin = `0 ${(28 - px) / 2}px`;     // centered in a 28px column, so the labels line up
         }
       }
       const t = document.createElement("span");
@@ -2412,7 +2412,7 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
     /* storage unavailable */
   }
   // the theme styles the app; a display background (setDisplayBackground) changes only the
-  // graph, whose labels and default colours suit that background's lightness (renderer)
+  // graph, whose labels and default colors suit that background's lightness (renderer)
   const apply = () => {
     if (theme === "auto") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
@@ -2826,7 +2826,7 @@ function addLegends(svg: SVGSVGElement, side: LegendSide, scale = 1) {
   svg.append(g);
 }
 
-/** An export's background colour (a transparent one counts as white, for the legends' ink). */
+/** An export's background color (a transparent one counts as white, for the legends' ink). */
 function backFill(back: Element) {
   const f = getComputedStyle(back).fill;
   return !f || f === "none" || f === "transparent" ? "#ffffff" : f;
@@ -3265,7 +3265,7 @@ $("#btn-github").addEventListener("click", () => window.open("https://github.com
 const TIPS: Record<string, string> = {
   ring: "Tip: drag a node around the circle to reorder it; the others make room.",
   scatter: "Tip: drag a node in the scatter plot to edit its two values.",
-  box: "Tip: shift-drag to box-select, Alt-drag to lasso, click a node to see its neighbours.",
+  box: "Tip: shift-drag to box-select, Alt-drag to lasso, click a node to see its neighbors.",
 };
 let tipTimer = 0;
 function seenTips(): Set<string> {
@@ -3653,7 +3653,7 @@ function editLabel(kind: "n" | "e", id: number): boolean {
   box.value = rec.l;
   box.setAttribute("aria-label", `Label of ${kind === "n" ? nodeExpr(id) : "the edge"}`);
   const graph = $("#graph"), canvas = graph.querySelector("canvas")!;
-  // centred on the node, or the edge's middle; it follows the view while open
+  // centered on the node, or the edge's middle; it follows the view while open
   const place = () => {
     if (!box.isConnected) return;
     let wx: number, wy: number, side = "inside";
@@ -3742,7 +3742,7 @@ async function selectSimilar(nodes = [...renderer.selection], edges = [...render
         const lo = Math.min(...nums), hi = Math.max(...nums);
         return `${fmtNum(lo - Math.abs(lo) * tol, false)} <= x.${name} <= ${fmtNum(hi + Math.abs(hi) * tol, false)}`;
       }
-      // each distinct value, by an item that has it (so colours and the like need no spelling out)
+      // each distinct value, by an item that has it (so colors and the like need no spelling out)
       const reps = new Map<unknown, number>();
       g.data.rows.forEach((r) => { if (!reps.has(r[i])) reps.set(r[i], r[0] as number); });
       const by = [...reps.values()].map((id) => `${spell(id)}.${name}`);
@@ -3843,7 +3843,7 @@ function noteEdited(nodes: number[], edges: number[]) {
   if (edges.length) lookEdge = edges[0];
 }
 
-// the Brush: the fields it sets (ticked) and their values; a new brush paints just the colour
+// the Brush: the fields it sets (ticked) and their values; a new brush paints just the color
 const brushState: Brush = Object.fromEntries(BRUSH_FIELDS.map(([n]) => [n, { on: n === "color", value: ({
   color: "#e8384f", size: "20", style: "circle", strokecolor: "#ffffff", width: "2", labelcolor: "#ffffff",
   labelsize: "1", labelvisible: "true" } as Record<string, string>)[n] }]));
@@ -3906,15 +3906,15 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && sampling) {
     ev.stopPropagation();
     stopSampling();
-    notice("Esc: sampling cancelled");
+    notice("Esc: sampling canceled");
   }
 }, true);
-/** The Brush on a shape: the ticked fields a shape has (colour, outline colour, label colour, size, shown). */
+/** The Brush on a shape: the ticked fields a shape has (color, outline color, label color, size, shown). */
 function paintHull(id: number) {
   const code = ["color", "strokecolor", "labelcolor", "labelsize", "labelvisible"].filter((n) => brushState[n].on)
     .map((n) => `getConvexHull(${id}).${n} = ${fieldLit(n, brushState[n].value, BRUSH_TYPE[n])}`).join("; ");
   if (code) void term.submit(code, EDIT);
-  else notice("Brush: tick colour, outline or a label field to paint a shape");
+  else notice("Brush: tick color, outline or a label field to paint a shape");
 }
 
 async function takeSample(hit: { kind: "n" | "e" | "h"; id: number } | null, shift: boolean) {
@@ -4041,7 +4041,7 @@ function showSelected(nodes: number[], edges: number[] = []) {
   if (side === "props") void propsPanel.show();
 }
 
-/** the Path and Heat tools' colour (Settings → Tools); orange reads on dark and light backgrounds alike */
+/** the Path and Heat tools' color (Settings → Tools); orange reads on dark and light backgrounds alike */
 let pathColor = localStorage.getItem("guess.pathColor") ?? "#ffa500";
 
 let refreshTimer = 0;

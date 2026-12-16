@@ -59,7 +59,7 @@ def test_claims_match_the_numbers(a):
     h, e = a["ds_h"], a["ds_e"]
     # degrees: preferential attachment, a few hubs
     assert h["ks"][0] >= 3 * h["k1"]
-    # hub: the most neighbours; a degree-2 node needs one check
+    # hub: the most neighbors; a degree-2 node needs one check
     assert a["ds_hk"] == h["ks"][0] and a["ds_hp"] == a["ds_hk"] * (a["ds_hk"] - 1) // 2
     # every: the biggest four take "almost two thirds"; triangles three times over
     assert a["ds_top_words"] == "almost two thirds" and 0.6 <= a["ds_top_share"] < 2 / 3

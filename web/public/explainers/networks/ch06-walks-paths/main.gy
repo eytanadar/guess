@@ -57,7 +57,7 @@ def repaint(v=None):
         return
     W = Ar(r)
     most = max(1, W[IDX[i]].max())
-    for n in g.nodes:                                  # walks of length r from i, by size and colour
+    for n in g.nodes:                                  # walks of length r from i, by size and color
         w = int(W[IDX[i], IDX[n.name]])
         if w:
             t = w / most

@@ -24,7 +24,7 @@ import numpy as np
 
 from .model import DOUBLE, INT, NODE, Edge, Field, GuessError, Node, elements_of
 
-BOX = 1000.0          # GUESS initialised every layout with Dimension(1000, 1000)
+BOX = 1000.0          # GUESS initialized every layout with Dimension(1000, 1000)
 
 
 def auto_box(snap, room=8.0):
@@ -93,7 +93,7 @@ class _Snapshot:
     # -- structure -----------------------------------------------------------
     @cached_property
     def pairs(self):
-        """Unique undirected neighbour pairs (i < j), self-loops dropped."""
+        """Unique undirected neighbor pairs (i < j), self-loops dropped."""
         a, b = self.src, self.dst
         keep = a != b
         lo = np.minimum(a[keep], b[keep])
@@ -105,7 +105,7 @@ class _Snapshot:
 
     @cached_property
     def csr(self):
-        """Undirected neighbour sets as (indptr, indices)."""
+        """Undirected neighbor sets as (indptr, indices)."""
         p = self.pairs
         a = np.concatenate([p[:, 0], p[:, 1]])
         b = np.concatenate([p[:, 1], p[:, 0]])
@@ -161,7 +161,7 @@ class _Snapshot:
 
 
 def _expand(indptr, ind, frontier):
-    """CSR neighbours of every node in ``frontier``: (position in frontier, neighbour)."""
+    """CSR neighbors of every node in ``frontier``: (position in frontier, neighbor)."""
     cnt = indptr[frontier + 1] - indptr[frontier]
     tot = int(cnt.sum())
     if tot == 0:
@@ -281,7 +281,7 @@ def _grid_keys(P, lo, h):
 
 
 def _choose_grid(P, lo, span, cutoff):
-    """Pick the cell size minimising near-field pairs + far-field node x cell work."""
+    """Pick the cell size minimizing near-field pairs + far-field node x cell work."""
     n = len(P)
     cands = []
     if cutoff is not None:
@@ -314,7 +314,7 @@ def _repulsion(P, power=2, cutoff=None, coincident=False, mass=None):
     (each term weighted by mass[j] when masses are given).
 
     Exact for small graphs; for large graphs uses a uniform grid: exact for
-    nodes in the 3x3 neighbouring cells, cell-centroid monopoles beyond (when
+    nodes in the 3x3 neighboring cells, cell-centroid monopoles beyond (when
     there is no cutoff or the cutoff spans more than one cell).  With
     ``coincident=True`` also returns a mask of nodes sharing a position.
     """
@@ -546,8 +546,8 @@ class _Layouts:
         self.finish()
 
     def run(self, snap, gen, pull=True):
-        """Drive a layout generator; see module docstring. pull: afterwards, move
-        components that drifted away back towards the largest (pullComponents)."""
+        """Drive a layout generator; see module docstring. pull: afterward, move
+        components that drifted away back toward the largest (pullComponents)."""
         s = self.session
         best = snap.pos
         interval = 1 / 30
@@ -658,7 +658,7 @@ def _group_circle_positions(snap, values):
     for i, v in enumerate(values):
         groups.setdefault(v, []).append(i)
     order = sorted(groups.values(), key=len, reverse=True)
-    step = 16.0                                       # space between neighbours on a ring
+    step = 16.0                                       # space between neighbors on a ring
     radii = [max(step, step * len(m) / (2 * math.pi)) if len(m) > 1 else 0.0 for m in order]
     gap = 3 * step
     width = max(max(radii) * 2, math.sqrt(sum((2 * r + gap) ** 2 for r in radii)) * 1.3)
@@ -706,19 +706,19 @@ def _chord_positions(snap, values):
 def _chord_bundle(graph, snap, C, values, beta=0.85, hub=0.55):
     """Hierarchical edge bundling on a chord ring (Holten 2006, as chord diagrams
     draw networks): each edge leaves its node, passes a control point inside its
-    group's arc (hub x the ring radius from the centre, at the arc's middle),
+    group's arc (hub x the ring radius from the center, at the arc's middle),
     crosses to the other group's control point and lands, smoothed as a
     B-spline. Edges between the same two groups merge into one arc; beta 0..1
     straightens them (0 = straight lines)."""
     from .glyphs import _bspline
     if not snap.n:
         return
-    mid = (C.min(axis=0) + C.max(axis=0)) / 2         # the ring's centre
+    mid = (C.min(axis=0) + C.max(axis=0)) / 2         # the ring's center
     R = float(np.hypot(*(C - mid).T).mean())
     hubs = {}
     for v in set(values):
         idx = [i for i, x in enumerate(values) if x == v]
-        d = (C[idx] - mid).mean(axis=0)               # towards the arc's middle
+        d = (C[idx] - mid).mean(axis=0)               # toward the arc's middle
         norm = float(np.hypot(*d)) or 1.0
         hubs[v] = mid + d / norm * R * hub
     for e, a, b in zip(snap.edges, snap.src, snap.dst):
@@ -734,7 +734,7 @@ def _chord_bundle(graph, snap, C, values, beta=0.85, hub=0.55):
 
 
 def _circular_constrained(snap, graph, center, field, ox, oy):
-    """Port of CircularConstrained: center's neighbours on a circle, radius by field."""
+    """Port of CircularConstrained: center's neighbors on a circle, radius by field."""
     maxradius, minradius, maxangle = 500.0, 30.0, 2 * math.pi
     P = snap.pos.copy()
     ci = snap.index[center._id]
@@ -1008,7 +1008,7 @@ GEM_BATCH_INSERT = 1000   # above this many nodes, insert breadth-first layers a
 
 def _gem_batch_insert(snap, rng, pos, elen):
     """Fast GEM insertion for large graphs: place each BFS layer at once, every
-    node at the mean of its already-placed neighbours plus jitter (new
+    node at the mean of its already-placed neighbors plus jitter (new
     components start at random spots). The arrangement phase then refines."""
     n = snap.n
     placed = np.zeros(n, bool)
@@ -1058,7 +1058,7 @@ def _sgd2_gen(snap, comps, dists, rng, iters, eps, unit):
     """Stress layout by stochastic gradient descent: Zheng, Pawar & Goodman,
     "Graph Drawing by Stochastic Gradient Descent" (IEEE TVCG 2019), after
     s_gd2's layout.cpp. Each pair (i, j) at graph distance d moves both nodes
-    towards being d apart, by a step mu = min(eta / d^2, 1); eta anneals
+    toward being d apart, by a step mu = min(eta / d^2, 1); eta anneals
     exponentially from d_max^2 down to eps. Each epoch visits every pair once,
     in shuffled rounds of disjoint pairs, so a round is applied at once and
     still matches the one-pair-at-a-time update exactly. Random start; yields
@@ -1114,9 +1114,9 @@ def _sgd2_gen(snap, comps, dists, rng, iters, eps, unit):
 
 def _fcose_spectral(hops, k, sep, samples, rng):
     """fCoSE's spectral draft (spectral.js): greedy max-min pivots, the squared
-    pivot distances C (n x s), a regularised inverse of their s x s
+    pivot distances C (n x s), a regularized inverse of their s x s
     intersection, and the top two eigenvectors of Gamma C INV C^T Gamma
-    (Gamma centres), solved through the small s x s problem."""
+    (Gamma centers), solved through the small s x s problem."""
     s = min(samples, k)
     piv = [int(rng.integers(k))]
     rows = [hops(piv[0])]
@@ -1148,9 +1148,9 @@ def _fcose_spectral(hops, k, sep, samples, rng):
 def _fcose_gen(snap, comps, rng, opts):
     """fCoSE (Balci & Dogrusoz, IEEE TVCG 2022), after cytoscape.js-fcose 2.2 and
     cose-base 2.2 / layout-base 2.0: a spectral draft per component, then CoSE's spring embedder run
-    incrementally from it -- clipped edge springs towards the ideal length,
+    incrementally from it -- clipped edge springs toward the ideal length,
     repulsion between nodes closer than 2 x ideal length (found with a grid
-    rebuilt every 10 steps), overlap separation, gravity towards the centre for
+    rebuilt every 10 steps), overlap separation, gravity toward the center for
     nodes outside 3.8 x the graph's estimated size, and the cooling schedule
     of CoSELayout.tick. Components are packed side by side."""
     L = opts["ideal"]
@@ -1223,7 +1223,7 @@ def _fcose_gen(snap, comps, rng, opts):
                 cycle += 1
                 adj = cycle if opts["quality"] != "proof" else 1
                 cool = max(init - cycle ** (math.log(100 * max(init - final, 1e-9)) / math.log(max(max_cycle, 1.0001))) / 100 * adj, final)
-            if pa is None or it % 10 == 1:          # neighbour grid, as in FDLayout.updateGrid
+            if pa is None or it % 10 == 1:          # neighbor grid, as in FDLayout.updateGrid
                 cell = np.floor((X - X.min(0)) / rng_rep).astype(np.int64)
                 key = cell[:, 0] * 1_000_003 + cell[:, 1]
                 buckets = {}
@@ -1258,7 +1258,7 @@ def _fcose_gen(snap, comps, rng, opts):
                 f[~live] = 0
                 np.add.at(F, ea[ok], f)
                 np.add.at(F, eb[ok], -f)
-            # repulsion between neighbours in the grid
+            # repulsion between neighbors in the grid
             if len(pa):
                 d = X[pb] - X[pa]
                 ox = half[pa, 0] + half[pb, 0] - np.abs(d[:, 0])
@@ -1287,7 +1287,7 @@ def _fcose_gen(snap, comps, rng, opts):
                 f[ap, 1] = mag * vy / dn
                 np.add.at(F, pa, -f)
                 np.add.at(F, pb, f)
-            # gravity towards the centre of the bounding box, beyond the gravity range
+            # gravity toward the center of the bounding box, beyond the gravity range
             lo = (X - half).min(0)
             hi = (X + half).max(0)
             c = (lo + hi) / 2
@@ -1305,7 +1305,7 @@ def _fcose_gen(snap, comps, rng, opts):
 
 
 def _separation(ca, cb, ha, hb, buffer):
-    """IGeometry.calcSeparationAmount for overlapping rectangles (centres ca, cb,
+    """IGeometry.calcSeparationAmount for overlapping rectangles (centers ca, cb,
     half sizes ha, hb), as the repulsion force on b (a gets the opposite):
     2 x the amount, times childrenConstant 1/2 for simple nodes."""
     la, ra, lb, rb = ca - ha, ca + ha, cb - hb, cb + hb
@@ -1328,7 +1328,7 @@ def _separation(ca, cb, ha, hb, buffer):
 
 
 def _rect_clip(half, u):
-    """Distance from a rectangle's centre to its border along unit vectors u."""
+    """Distance from a rectangle's center to its border along unit vectors u."""
     with np.errstate(divide="ignore"):
         tx = np.where(np.abs(u[:, 0]) > 1e-12, half[:, 0] / np.abs(u[:, 0]), np.inf)
         ty = np.where(np.abs(u[:, 1]) > 1e-12, half[:, 1] / np.abs(u[:, 1]), np.inf)
@@ -1339,7 +1339,7 @@ def _gem_gen(snap, rng):
     """GEM.java (Frick, Ludwig, Mehldau): insertion + arrangement phases.
 
     The arrangement phase updates all nodes simultaneously per round (the
-    original moved one random node at a time) so it vectorises.
+    original moved one random node at a time) so it vectorizes.
     """
     n = snap.n
     if n == 0:
@@ -1560,7 +1560,7 @@ def _jspring_gen(snap, iters, rng, P=None, ylock=None, tol=0.05):
 
 
 def _isom_gen(snap, rng, max_epoch=2000):
-    """JUNG ISOMLayout (Meyer's self-organising map)."""
+    """JUNG ISOMLayout (Meyer's self-organizing map)."""
     n = snap.n
     if n == 0:
         return
@@ -1712,7 +1712,7 @@ def _pmds_embed(D, rng, pivots=100):
 
 
 def _stress_fast_gen(X, D, ei, ej, fixed, rng, iters=60, samples=48):
-    """Kamada-Kawai energy (stress with weights 1/d^2) minimised by Jacobi
+    """Kamada-Kawai energy (stress with weights 1/d^2) minimized by Jacobi
     stress-majorization steps over every edge plus a fresh random sample of
     other nodes per iteration (weights rescaled so the sample stands for all
     pairs). Linear per iteration; within a few percent of exact KK energy.
@@ -2054,7 +2054,7 @@ def _sugiyama_positions(snap, bends=False, bend_out=None):
 
     With bends, arcs spanning several levels are routed through dummy
     vertices; if bend_out is a dict it receives {(u, v): [(x, y), ...]} with the
-    dummies' centre points, u/v being node indices of the (acyclic) arc."""
+    dummies' center points, u/v being node indices of the (acyclic) arc."""
     n = snap.n
     P = snap.pos.copy()
     if n == 0:
@@ -2447,7 +2447,7 @@ def _binpack_positions(snap, rescale=True):
 
 
 def _pull_components(snap, P):
-    """Slide each smaller component straight towards the centre of the largest,
+    """Slide each smaller component straight toward the center of the largest,
     nearest first, until one more step would bring one of its nodes within a gap
     of a node already in place (the largest component's, or one moved before it).
     Collisions are checked on a grid of cells about a gap wide. Components with a
@@ -2458,7 +2458,7 @@ def _pull_components(snap, P):
     P = np.array(P, float, copy=True)
     sz = snap.size
     cell = max(10.0, 2 * float(np.median(sz.max(1)))) + float(sz.max())
-    C = P + sz / 2                                            # node centres
+    C = P + sz / 2                                            # node centers
     occupied = set()
 
     def keys(Q):
@@ -2505,7 +2505,7 @@ def _pull_components(snap, P):
 # --------------------------------------------------------------------------
 
 def _close_pairs(C, reach):
-    """Index pairs (i < j) whose centres are closer than reach[i] + reach[j]."""
+    """Index pairs (i < j) whose centers are closer than reach[i] + reach[j]."""
     n = len(C)
     empty = (np.zeros(0, np.intp), np.zeros(0, np.intp))
     if n < 2:
@@ -2546,11 +2546,11 @@ def _fa2_gen(snap, iters, rng, scaling=None, gravity=1.0, strong=False, linlog=F
              dissuade=False, overlap=False, weight_influence=1.0, jitter=None, lock=None, anchors=None):
     """ForceAtlas2 (Jacomy et al. 2014; Gephi's ForceAtlas2.java): degree+1 masses,
     repulsion k_r m_i m_j / d, linear (or lin-log) attraction, gravity toward the
-    centre, and Gephi's adaptive global/local speed. Repulsion beyond the
+    center, and Gephi's adaptive global/local speed. Repulsion beyond the
     nearest cells uses the grid approximation (the role of Barnes-Hut).
     lock (0 = x, 1 = y): that axis never moves (orderedLayout). anchors: for
     each node the index of the node its gravity pulls toward, or -1 for the
-    centre (MultiGravity ForceAtlas2's several gravity sources)."""
+    center (MultiGravity ForceAtlas2's several gravity sources)."""
     n = snap.n
     if n == 0:
         return
@@ -2582,7 +2582,7 @@ def _fa2_gen(snap, iters, rng, scaling=None, gravity=1.0, strong=False, linlog=F
                 d = C[ii] - C[jj]
                 f = (100 * kr * mass[ii] * mass[jj])[:, None] * d
                 F += _accumulate(n, ii, jj, f)
-        # gravity toward the centre (or each node's anchor)
+        # gravity toward the center (or each node's anchor)
         if g:
             G = C if anchors is None else C - np.where((anchors >= 0)[:, None], C[np.maximum(anchors, 0)], 0.0)
             if lock is not None:
@@ -2791,7 +2791,7 @@ def _tree_positions(snap, roots, horizontal=False, gap=None):
 
 
 def _label_boxes(snap):
-    """Half-extents and centre offsets of node + visible label rectangles."""
+    """Half-extents and center offsets of node + visible label rectangles."""
     w, h = snap.size[:, 0].copy(), snap.size[:, 1].copy()
     off = np.zeros((snap.n, 2))
     for i, nd in enumerate(snap.nodes):
@@ -2862,7 +2862,7 @@ def install(session):
 
     @cmd
     def centerAfterLayout(state):
-        """centerAfterLayout(state): whether the view re-centres after each layout
+        """centerAfterLayout(state): whether the view re-centers after each layout
         (default true). Disable it to control the view yourself."""
         lay.center_after = bool(state)
 
@@ -2870,8 +2870,8 @@ def install(session):
     def pullComponents(state=True):
         """pullComponents(false) stops force-directed layouts (frLayout,
         forceAtlas2Layout, springLayout, kkLayout, …) from pulling small
-        components back towards the largest one when they finish; by default
-        each drifts straight back towards its centre until it nearly touches
+        components back toward the largest one when they finish; by default
+        each drifts straight back toward its center until it nearly touches
         something, so no big empty space is left. pullComponents() turns it on
         again."""
         lay.pull = bool(state)
@@ -2896,8 +2896,8 @@ def install(session):
         groups get bigger circles, the biggest first), packed in rows.
 
         circleLayout(field, node) puts node at (500, 500) and its
-        neighbours on a circle around it, ordered by `field`, at a radius
-        proportional to `field` (a node field of the neighbours, or an edge
+        neighbors on a circle around it, ordered by `field`, at a radius
+        proportional to `field` (a node field of the neighbors, or an edge
         field of the connecting edges). Other nodes are left alone.
         circleLayout(field, node, x, y) puts it at (x, y) instead."""
         if field is None and node is None and x is None and y is None:
@@ -2940,7 +2940,7 @@ def install(session):
         s = lay.snap()
         P = _chord_positions(s, [f.get(nd) for nd in s.nodes])
         lay.apply(s, P)
-        C = P + s.size / 2                                # node centres
+        C = P + s.size / 2                                # node centers
         _chord_bundle(g, s, C, values=[f.get(nd) for nd in s.nodes],
                       beta=0.85 if bundle is True else min(max(float(bundle or 0), 0.0), 1.0))
 
@@ -3076,7 +3076,7 @@ def install(session):
 
     @cmd
     def isomLayout(iterations=None):
-        """isomLayout() runs the JUNG ISOM (self-organising map) layout for 2000
+        """isomLayout() runs the JUNG ISOM (self-organizing map) layout for 2000
         epochs; isomLayout(iterations=n) runs n epochs."""
         s = lay.snap()
         lay.run(s, _isom_gen(s, rng(), _iters(iterations, 2000)))
@@ -3111,9 +3111,9 @@ def install(session):
 
     @cmd
     def sgdLayout(iterations=30, weight=None, seed=0, eps=0.01, length=40):
-        """sgdLayout() draws the graph by minimising stress with stochastic
+        """sgdLayout() draws the graph by minimizing stress with stochastic
         gradient descent (Zheng, Pawar & Goodman 2019, the s_gd2 method): every
-        pair of nodes moves towards being as far apart as their graph distance,
+        pair of nodes moves toward being as far apart as their graph distance,
         `length` pixels per hop. It starts from random positions and is fast
         and reliable, often better than Kamada-Kawai. iterations= sets the
         number of passes (30), weight= an edge field used as edge lengths,
@@ -3206,15 +3206,15 @@ def install(session):
         (animated; Stop ends it early). Options, by keyword:
           iterations           steps to run (default 500, fewer on big graphs)
           scaling              repulsion strength (default 2, or 10 under 100 nodes)
-          gravity              pull toward the centre (default 1)
+          gravity              pull toward the center (default 1)
           strongGravity=true   gravity grows with distance (keeps components close)
           linLog=true          LinLog mode: tighter, more separated clusters
           dissuadeHubs=true    pushes hubs to the periphery (authorities central)
           preventOverlap=true  keep node discs apart (best run after a first pass)
           edgeWeightInfluence  0 ignores weights, 1 uses them, >1 exaggerates
-          gravitySources       nodes that act as extra centres of gravity: every
+          gravitySources       nodes that act as extra centers of gravity: every
                                node is pulled toward the nearest of them (in
-                               hops) instead of the centre, so the graph forms
+                               hops) instead of the center, so the graph forms
                                a cluster around each (MultiGravity ForceAtlas2)
         E.g. forceAtlas2Layout(linLog=true, preventOverlap=true)
         continuous=true keeps it running between cells (stopLayout() or Esc ends it):
@@ -3263,8 +3263,8 @@ def install(session):
     def treeLayout(root=None, horizontal=False, spacing=None):
         """treeLayout() draws each connected component as a tidy tree (a
         breadth-first spanning tree from its best-connected node, or from root),
-        parents centred over their children; horizontal=true grows it left to
-        right; spacing sets the distance between neighbouring leaves."""
+        parents centered over their children; horizontal=true grows it left to
+        right; spacing sets the distance between neighboring leaves."""
         s = lay.snap()
         roots = []
         if root is not None:
@@ -3423,7 +3423,7 @@ def install(session):
                     pts.append((b0 * p0[0] + b1 * p1[0] + b2 * p2[0] + b3 * p3[0],
                                 b0 * p0[1] + b1 * p1[1] + b2 * p2[1] + b3 * p3[1]))
                 g.set_bends(e, pts)
-        # 4. the axes, labelled
+        # 4. the axes, labeled
         session.view.guides = [
             {"x1": cx + inner * 0.6 * math.cos(a), "y1": cy + inner * 0.6 * math.sin(a),
              "x2": cx + (inner + length + 25) * math.cos(a), "y2": cy + (inner + length + 25) * math.sin(a),
@@ -3435,7 +3435,7 @@ def install(session):
 
     @cmd
     def rotateLayout(degrees=90):
-        """rotateLayout(degrees) turns the layout clockwise about its centre."""
+        """rotateLayout(degrees) turns the layout clockwise about its center."""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()
@@ -3473,7 +3473,7 @@ def install(session):
         axis separately; rescaleLayout(width, height) with integers fits the
         layout into a width x height box at the origin. rescaleLayout(nodes,
         percent) or rescaleLayout(nodes, xpercent, ypercent) spreads out (or
-        draws together) just those nodes about their centre, leaving the rest
+        draws together) just those nodes about their center, leaving the rest
         where they are (Gephi's Scale layout)."""
         if d and not isinstance(d[0], (int, float)) or d and isinstance(d[0], bool):
             part = [x for x in elements_of(d[0]) if isinstance(x, Node)]

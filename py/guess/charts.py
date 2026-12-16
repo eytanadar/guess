@@ -210,9 +210,9 @@ def install(session):
         dashed and without dots (for theory curves and fits), and
         highlight=["this network"] draws those series' points large, so a single
         point stands out among simulated ones. palette={"infected": red,
-        "infected (theory)": red} sets series colours, e.g. to give a theory
-        curve its data's colour; a list goes in series order, and a colour
-        scale's name (palette="Set2") takes its colours in turn.
+        "infected (theory)": red} sets series colors, e.g. to give a theory
+        curve its data's color; a list goes in series order, and a color
+        scale's name (palette="Set2") takes its colors in turn.
         links={name: elements} ties a line to nodes or edges: pointing at it
         highlights them, clicking selects them, and pointing at them in the
         graph thickens the line."""
@@ -254,7 +254,7 @@ def install(session):
     def plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None,
                     line=None, xrange=None, yrange=None):
         """plotScatter(degree, betweenness) plots one dot per node (or edge) at
-        (x, y), in its own colour; pointing at a dot highlights its element and
+        (x, y), in its own color; pointing at a dot highlights its element and
         clicking selects it. plotScatter(age, ends=true) plots, for every edge,
         the value of a node field at one end against the other (both ways round
         for undirected edges), which shows assortative mixing. Data works too:
@@ -325,7 +325,7 @@ def install(session):
         hierarchy: merges is a list of pairs in merge order, where 0..n-1 are
         the nodes (leaves) and merge i makes cluster n + i (igraph's and
         scipy's convention). heights= gives each merge's height (default: its
-        step). cut=k colours the k groups left when the last merges are undone,
+        step). cut=k colors the k groups left when the last merges are undone,
         and field="name" also stores each node's group (0 = largest) in a node
         field. Pointing at a branch highlights its nodes; clicking selects them."""
         if merges is None:
@@ -401,7 +401,7 @@ def install(session):
                     col = palette[j % len(palette)]
                     j += 1
                 else:
-                    col = 0xB4B4B4                         # a group of one node: grey
+                    col = 0xB4B4B4                         # a group of one node: gray
                 groups.append([span[c][0], span[c][1], col, (hs[c - n] if c >= n else 0.0)])
             if paint:
                 for lo, hi, col, _h in groups:
@@ -628,7 +628,7 @@ def install(session):
 
     def exportChart(chart=None, filename="chart.png"):
         """exportChart(chart, "name.pdf") saves a chart as an image: .svg
-        (vector, colours and fonts written in), .png (three times screen
+        (vector, colors and fonts written in), .png (three times screen
         resolution), .pdf (vector) or .json (a Vega-Lite spec with the data
         in it, for the Vega editor or Altair). chart is what a chart command returned
         (c = plotHistogram(degree)), a chart's title, or None for the newest

@@ -30,7 +30,7 @@ def test_steps_set_their_state(a):
     yellow = [e for e in a.s.graph.edges if e.color == a["SO_YELLOW"]]
     assert len(yellow) == len(a["SO_CROSS"]) == 1
     enter(a, "seats")
-    assert shown(a) == (["seat neighbours"], len(a["near"])) and seated(a)
+    assert shown(a) == (["seat neighbors"], len(a["near"])) and seated(a)
     enter(a, "friends-seated")
     assert shown(a)[0] == ["best friends"] and seated(a)
     enter(a, "recess")
@@ -40,10 +40,10 @@ def test_steps_set_their_state(a):
     enter(a, "all")
     assert shown(a)[1] == a["SO_ALL"] and not any(e.color == a["SO_YELLOW"] for e in a.s.graph.edges)
     enter(a, "yours")
-    a.set("dropdown", "Show ties", "seat neighbours")
+    a.set("dropdown", "Show ties", "seat neighbors")
     a.set("dropdown", "Place children", "Seats in the classroom")
-    assert shown(a)[0] == ["seat neighbours"] and seated(a)
-    assert "seat neighbours" in a.ev("so_status()")
+    assert shown(a)[0] == ["seat neighbors"] and seated(a)
+    assert "seat neighbors" in a.ev("so_status()")
 
 
 def test_claims_match_the_numbers(a):

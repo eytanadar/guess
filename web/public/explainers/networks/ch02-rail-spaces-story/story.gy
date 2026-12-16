@@ -8,7 +8,7 @@ NBIP = BIP.number_of_edges()
 
 
 def legs(a, b):
-    """Stops, trains and bipartite distances from a to b, and the stations where the traveller changes."""
+    """Stops, trains and bipartite distances from a to b, and the stations where the traveler changes."""
     tp = nx.shortest_path(TRAINS, a, b)
     lines_ = [TRAINS.edges[u, v]["route"] for u, v in zip(tp, tp[1:])]
     return (nx.shortest_path_length(STOPS, a, b), len(tp) - 1, nx.shortest_path_length(BIP, a, b),
@@ -74,13 +74,13 @@ story = Story(
     Step("stops", Markdown(f"""### A railway as a map
 The obvious network for a railway is its map: stations as nodes, and an edge between each station and
 the next stop along a line. This invented railway has {NST} stations on {len(LINES)} lines, each line
-in its own colour, and {len(STOPS.edges)} links between stops. Some stations are served by two lines,
+in its own color, and {len(STOPS.edges)} links between stops. Some stations are served by two lines,
 and one, {T_CHANGE[0]}, by {len(VALE_LINES)}."""), onEnter=at("stop")),
     Step("trip", Markdown(f"""### A trip by stops
 Take a trip from {TRIP[0]} to {TRIP[1]} (yellow). On the map the shortest route has {T_STOPS} edges,
 one for each stretch between stops, and no other trip on this railway is longer.
 
-But this is not how a traveller measures a journey. Passing through a station without getting off
+But this is not how a traveler measures a journey. Passing through a station without getting off
 costs little. What matters is how many trains you have to take, and how many times you have to change."""),
          onEnter=at("stop", TRIP)),
     Step("trains", Markdown(f"""### Stations joined by a train
@@ -110,8 +110,8 @@ visited is a train. {TRIP[0]} to {TRIP[1]} is {T_BIP} edges, which is {T_BIP // 
 Joining every two stations that share a line, and then dropping the lines, turns the bipartite network
 into the trains network of before. This is called a projection, and it loses information: in the
 projection the cliques of different lines are glued together, and nothing in the network itself says
-that {T_CHANGE[0]}'s {TRAINS.degree(T_CHANGE[0])} neighbours are reached by {len(VALE_LINES)} different
-lines (here the colours remember it for us, and {T_CHANGE[0]} is in yellow).
+that {T_CHANGE[0]}'s {TRAINS.degree(T_CHANGE[0])} neighbors are reached by {len(VALE_LINES)} different
+lines (here the colors remember it for us, and {T_CHANGE[0]} is in yellow).
 
 Which network is the rail network, then? The one that answers the question being asked. For how far
 the tracks run, the map. For how many trains a trip takes, the bipartite network or its projection."""),

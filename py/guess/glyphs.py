@@ -4,11 +4,11 @@ bundling (Cytoscape's enhancedGraphics, Gephi's edge bundling).
     pieChart([sales, support, rnd])     each node a pie of those numeric fields
     pieChart(shares)                    each node a pie of its own list of values
                                         (a text field: v1.shares = [12, 21, 12])
-    pieNeighbors(dept)                  each node a pie of its neighbours' depts
+    pieNeighbors(dept)                  each node a pie of its neighbors' depts
     removePies()
-    borderBy(dept)                      a border colour per value (wider borders)
+    borderBy(dept)                      a border color per value (wider borders)
     bundleEdges(louvain_class)       route edges between groups through
-                                        their centres, so parallel flows merge
+                                        their centers, so parallel flows merge
     removeBundles()
 """
 import math
@@ -74,8 +74,8 @@ def install(session):
         """pieChart([f1, f2, ...]) draws each node as a pie whose slices are the
         node's values of those numeric fields. pieChart(f) with one text field
         reads each node's own list of values from it: v1.f = [12, 21, 12] gives
-        v1 three slices (slice k has the same colour on every node).
-        palette=[colors] sets slice colours, or a colour scale's name (palette="Set2",
+        v1 three slices (slice k has the same color on every node).
+        palette=[colors] sets slice colors, or a color scale's name (palette="Set2",
         see colorScales); labels=[...] names the slices in the legend."""
         from . import scales
         if isinstance(palette, (str, scales.ColorScale)):
@@ -111,7 +111,7 @@ def install(session):
 
     @cmd
     def pieNeighbors(field):
-        """pieNeighbors(field) draws each node as a pie of its neighbours' values of
+        """pieNeighbors(field) draws each node as a pie of its neighbors' values of
         a categorical field (the most common values; the rest as "other")."""
         f = _field_arg(field, "pieNeighbors")
         common = [v for v, _ in Counter(f.get(n) for n in g._nodes_list()).most_common()]
@@ -129,7 +129,7 @@ def install(session):
 
     @cmd
     def borderBy(field, width=2.5):
-        """borderBy(field) gives node borders a distinct colour per value of a
+        """borderBy(field) gives node borders a distinct color per value of a
         field (as colorize does for fills) and widens them."""
         f = _field_arg(field, "borderBy")
         grps = sorted(group_by(f.elements(), f), key=len, reverse=True)
@@ -147,7 +147,7 @@ def install(session):
                                         tree-like bundles; good for large graphs
           bundleEdges(method="fdeb")    force-directed edge bundling: smooth,
                                         organic curves; up to a few thousand edges
-          bundleEdges(louvain_class) through the centres of the groups of a
+          bundleEdges(louvain_class) through the centers of the groups of a
                                         node field
         strength 0..1 blends toward straight lines (0 = straight). MINGLE:
         neighbors (edges compared with each), angleStrength (higher allows

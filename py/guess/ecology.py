@@ -294,7 +294,7 @@ def install(session):
         Feeding links run from food to eater, other kinds from the taxon to
         its partner. Edges get `weight` (records) and `interaction`; nodes
         `taxon` (the full name) and `query` (true for the taxa you asked
-        for). GloBI aggregates many studies with their own licences: cite
+        for). GloBI aggregates many studies with their own licenses: cite
         GloBI and the sources you use."""
         from .connectors import http
         if isinstance(taxa, str):

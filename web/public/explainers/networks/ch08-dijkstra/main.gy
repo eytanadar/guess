@@ -4,7 +4,7 @@
 # Dijkstra's algorithm keeps a tentative distance for every node it has heard
 # of. Each step it settles the closest unsettled node (its distance can't get
 # any shorter, because every other route would have to leave the settled region
-# from somewhere farther away) and "relaxes" its edges: a neighbour whose
+# from somewhere farther away) and "relaxes" its edges: a neighbor whose
 # tentative distance would shrink by going through it is updated. Keeping the
 # tentative distances in a priority queue (a binary heap) makes the whole thing
 # O((m + n) log n); scanning a plain list for the minimum costs O(n^2).
@@ -202,7 +202,7 @@ def dk_text():
     done = len(dk.settled) == len(TOWNS)
     tail = ("**Finished.** The green edges form the shortest-path tree from " + s + ". Settled towns (green) were "
             "taken in order of distance: see the chart." if done else
-            "Green: settled. Yellow with *?*: a tentative distance, which may still shrink. Grey: not reached.")
+            "Green: settled. Yellow with *?*: a tentative distance, which may still shrink. Gray: not reached.")
     return head + tail + f"\n\nPriority queue (closest first): {queue_chips()}"
 
 

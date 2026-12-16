@@ -400,7 +400,7 @@ ui.title("Fitting a block model", "Networks, Section 14.4")
 ui.layout(
     right=Column(
         Markdown("""### Which groups make these edges most probable?
-Colours are the fitted groups, node size is degree; red dashed edges run
+Colors are the fitted groups, node size is degree; red dashed edges run
 between groups. *Click* a node to move it yourself."""),
         netpick, modelpick,
         Tabs(

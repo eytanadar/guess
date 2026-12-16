@@ -1,5 +1,5 @@
 """Edges as they are drawn, for measuring: straight, routed through bends, or
-Gephi-style arcs (curvedEdges), each as a polyline of centre coordinates."""
+Gephi-style arcs (curvedEdges), each as a polyline of center coordinates."""
 import math
 
 CURVE_SAMPLES = 12   # as the renderer's arcs

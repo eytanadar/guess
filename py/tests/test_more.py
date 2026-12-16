@@ -187,7 +187,7 @@ def test_hive_layout(big):
     guides = big.view.guides
     assert len(guides) == 4 and guides[-1]["label"].startswith("other")
     assert "pagerank" in big.view.guides_note
-    # every node lies on one of the axis rays from the centre
+    # every node lies on one of the axis rays from the center
     angles = [math.atan2(g["y2"] - 500, g["x2"] - 500) for g in guides]
     for n in big.graph._nodes_list():
         cx, cy = n.x + n.width / 2 - 500, n.y + n.height / 2 - 500
@@ -245,7 +245,7 @@ def test_pie_from_list_field(big):
     assert big.node_record(ev(big, "v5"))["p"] == [3.0, 1.0, 0.0]
     assert big.node_record(ev(big, "v6"))["p"] == [0.0, 0.0, 0.0]     # no list: drawn plainly
     assert big.view.pie["labels"] == ["shares[0]", "shares[1]", "shares[2]"]
-    assert len(big.view.record()["pie"]) == 3                          # slice colours sent to the page
+    assert len(big.view.record()["pie"]) == 3                          # slice colors sent to the page
     assert big.run("pieChart(shares, labels=['a', 'b', 'c'], palette=[red, green, blue])")
     assert big.view.pie["labels"] == ["a", "b", "c"]
     # mistakes say what to do

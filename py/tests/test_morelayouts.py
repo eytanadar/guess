@@ -143,7 +143,7 @@ def test_hairball_plot(g):
     assert c[top._name][1] == pytest.approx(0)           # highest degree at the top
     assert c[nodes[-1]._name][1] == pytest.approx(1000 - nodes[-1].degree / top.degree * 1000)
     edges = len({frozenset((e._n1._id, e._n2._id)) for e in g.graph._edges_list() if e._n1 is not e._n2})
-    assert len(g.view.guides) == 2 + 2 * edges            # two axes, a tick per neighbour
+    assert len(g.view.guides) == 2 + 2 * edges            # two axes, a tick per neighbor
     run(g, "hairballLayout(neighbors=false)")
     assert len(g.view.guides) == 2
     run(g, "gemLayout(3)")

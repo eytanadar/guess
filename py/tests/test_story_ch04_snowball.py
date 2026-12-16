@@ -41,7 +41,7 @@ def test_steps_set_their_state(a):
 
 
 def test_leaving_mid_glide(a):
-    enter(a, "snowball", ticks=0)                                       # referrals still travelling
+    enter(a, "snowball", ticks=0)                                       # referrals still traveling
     enter(a, "walk", ticks=1)
     assert a["last"].sample == a["WALK"] and a["last"].method == "walk"
     enter(a, "often", ticks=0)

@@ -215,10 +215,10 @@ out, with {int(DEG[KNAMES.index("k" + TOPD[0])])} friends for member {TOPD[0]} a
 Degree treats every friend alike. But a friend who is well connected is arguably worth more than one who
 is not, since through them you reach many others. Eigenvector centrality makes this precise: a member's
 score is proportional to the sum of their friends' scores."""), onEnter=by_degree),
-    Step("sum", Markdown(f"""### Adding up the neighbours
+    Step("sum", Markdown(f"""### Adding up the neighbors
 That definition is circular, since every score depends on the others, but it can be solved by going
 round the circle. Give every member a score of 1, then replace each score by the sum of the scores of
-their neighbours. After one round each member's score is just their degree. After two, it is the sum of
+their neighbors. After one round each member's score is just their degree. After two, it is the sum of
 their friends' degrees, which rewards friends who themselves have many friends.
 
 The graph shows the scores after two rounds, rescaled so that the largest is 1. The links drawn in orange
@@ -273,7 +273,7 @@ is left at zero. Nodes S1, S2 and S3 have only their free amount, a score of {DK
 the top, but they pass some of it on, so P1 scores {DKZ["P1"]:.2f}, and P2, which receives from two
 nodes, scores {DKZ["P2"]:.2f}.
 
-The parameter α sets how much a node's score depends on its neighbours' scores, as against the free
+The parameter α sets how much a node's score depends on its neighbors' scores, as against the free
 amount. It must be less than 1/κ₁, where κ₁ is again the largest eigenvalue of A, or the sum grows
 without limit."""), onEnter=run_directed(True)),
     Step("small", Markdown(f"""### Small α: nearly degree

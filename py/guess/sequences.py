@@ -19,7 +19,7 @@ def _chains(g, chain):
 
 
 def _patterns(k):
-    """Every first-appearance labelling of k + 1 nodes with no node passing to
+    """Every first-appearance labeling of k + 1 nodes with no node passing to
     itself: k = 3 gives ABAB, ABAC, ABCA, ABCB, ABCD."""
     out = [[0]]
     for _ in range(k):
@@ -71,7 +71,7 @@ def install(session):
         """passMotifs(chain, order) counts the patterns of `length` consecutive
         edges (3 by default) inside each chain: the edges of a chain (grouped
         by the edge field chain, e.g. possession) are put in order of the edge
-        field order (e.g. seq), and every run of length edges is labelled by
+        field order (e.g. seq), and every run of length edges is labeled by
         who appears first: A passes to B, then for three passes B -> A -> B is
         ABAB, B -> A -> C ABAC, B -> C -> A ABCA, B -> C -> B ABCB and
         B -> C -> D ABCD (Gyarmati, Kwak & Rodriguez 2014). An edge whose

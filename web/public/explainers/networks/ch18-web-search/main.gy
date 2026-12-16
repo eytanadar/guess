@@ -226,7 +226,7 @@ def results_text():
                   "above the pages that are really about the query."]
     if rows[0][1] == "pg_spam":
         lines += ["", "The keyword-stuffed page is on top: it repeats the words, and nothing else counts for "
-                  "much at this blend. Slide towards PageRank."]
+                  "much at this blend. Slide toward PageRank."]
     elif any(p == "pg_spam" for _s, p, _t, _r in rows):
         sp = next(i for i, (_s, p, _t, _r) in enumerate(rows) if p == "pg_spam") + 1
         lines += ["", f"The keyword-stuffed page comes **#{sp}**: its text matches best, but hardly any page links "

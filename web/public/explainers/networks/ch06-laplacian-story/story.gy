@@ -76,7 +76,7 @@ class Record:
 
 
 class Replay:
-    """walk.rnd for the walk step: the remembered run again, whatever order the neighbours now come in
+    """walk.rnd for the walk step: the remembered run again, whatever order the neighbors now come in
     (cutting and restoring links reorders them)."""
     def __init__(self, path):
         self.path, self.i = path, 0
@@ -293,11 +293,11 @@ Among drawings whose x and y coordinates are uncorrelated, the smallest the sum 
 λ₂ + λ₃ = {S_SPEC:.2f}. It is reached by placing each node at its entries in the second and third
 eigenvectors of L, the **spectral drawing** on the left. {_vs_orig}"""), onEnter=drawing_view(SPEC_POS, "spectral drawing")),
     Step("walk", Markdown(f"""### A random walker
-A walker steps from node to node, each time to a random neighbour. Each node grows with the number of
+A walker steps from node to node, each time to a random neighbor. Each node grows with the number of
 times the walker has visited it. In the long run the walker is found at node i with probability
 kᵢ/2m, in proportion to its degree.
 
-After {WALK_STEPS:,} steps, node {HUB}, with {KS[HUB]} neighbours, has had {SHARE[HUB]:.1%} of the visits,
+After {WALK_STEPS:,} steps, node {HUB}, with {KS[HUB]} neighbors, has had {SHARE[HUB]:.1%} of the visits,
 against kᵢ/2m = {KS[HUB] / (2 * M):.1%}; node {LEAF}, with {KS[LEAF]}, has had {SHARE[LEAF]:.1%}, against
 {KS[LEAF] / (2 * M):.1%}. No node is more than {WORST:.1%} away from its share."""),
          Chart(walk_chart), onEnter=walk_view),

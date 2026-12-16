@@ -5,7 +5,7 @@
 # for its nodes, plus an "index" code book for naming the community entered.
 # Then most steps cost only a short in-community codeword. The map equation
 # (Rosvall and Bergstrom) gives the average number of bits per step for a
-# partition; the best communities are the ones that minimise it (Infomap).
+# partition; the best communities are the ones that minimize it (Infomap).
 #
 # For an undirected network the walker is found at node a with probability
 # p_a = k_a / 2m, and leaves module i with probability q_i (the share of edge
@@ -50,7 +50,7 @@ def mapeq(edges, deg, part):
 
 
 def best_partition(edges, deg, start, seed=1):
-    """Greedy map-equation minimisation: single nodes move to the neighbouring module that lowers L
+    """Greedy map-equation minimization: single nodes move to the neighboring module that lowers L
     most, then whole modules merge while that helps; repeated until nothing improves."""
     part = dict(start)
     nb = {v: set() for v in deg}
@@ -487,7 +487,7 @@ ui.title("Communities as codes", "Networks, Section 14.3")
 ui.layout(
     right=Column(
         Markdown("""### Describe a random walk in as few bits as possible
-Colours are modules; red dashed edges cross between them. The walker is the
+Colors are modules; red dashed edges cross between them. The walker is the
 big yellow node."""),
         netpick, partpick,
         Tabs(

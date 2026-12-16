@@ -17,7 +17,7 @@ def row(r):
 REACH = {r: sum(1 for x in row(r) if x) for r in range(1, 7)}
 BUSY = {r: max(row(r)) for r in range(1, 7)}
 DEG = G0.degree(SRC)
-TRI_NB = sum(1 for v in G0[SRC] if row(2)[IDX[v]])                  # neighbours reached in two steps, round a triangle
+TRI_NB = sum(1 for v in G0[SRC] if row(2)[IDX[v]])                  # neighbors reached in two steps, round a triangle
 ALL = min(r for r in range(1, 7) if REACH[r] == len(NAMES))
 COUNTS = [int(Ar(r)[IDX[SRC], IDX[DST]]) for r in range(1, 9)]
 LONG = DIAM + 1
@@ -74,11 +74,11 @@ def at(i, j, r, after=None):
 
 def nb_text():
     if not TRI_NB:
-        return "None of its neighbours is reached: no two of them are joined."
+        return "None of its neighbors is reached: no two of them are joined."
     if TRI_NB == 1:
-        return "One of its neighbours is reached too, round a triangle: out to another neighbour and across."
-    return (f"{TRI_NB} of its {DEG} neighbours are reached too, each round a triangle: out to another "
-            "neighbour and across.")
+        return "One of its neighbors is reached too, round a triangle: out to another neighbor and across."
+    return (f"{TRI_NB} of its {DEG} neighbors are reached too, each round a triangle: out to another "
+            "neighbor and across.")
 
 
 story = Story(
@@ -86,7 +86,7 @@ story = Story(
 A walk is any route through the network, one edge at a time, and its length is the number of steps. Unlike
 a path, a walk may go back and forth and visit the same node again.
 
-The walks of length 1 are just the edges. Node {S} (dark) has {DEG} neighbours, and each is reached by
+The walks of length 1 are just the edges. Node {S} (dark) has {DEG} neighbors, and each is reached by
 one walk, so the labels read ·1. These counts are the row of the adjacency matrix A for node {S}:
 [A]ᵢⱼ is 1 if there is an edge and 0 if not."""), onEnter=at(SRC, None, 1)),
     Step("square", Markdown(f"""### Two steps: A²

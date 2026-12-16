@@ -135,7 +135,7 @@ ui.layout(
         Markdown("""### Glycolysis
 Ten reactions turn **glucose** into **pyruvate**. Metabolites are circles
 (blue; orange for **currency metabolites** like ATP and NAD⁺, which many
-reactions use), reactions are grey squares and enzymes green triangles."""),
+reactions use), reactions are gray squares and enzymes green triangles."""),
         Dropdown(VIEWS, label="Draw as", onChange=pick),
         Checkbox("include currency metabolites", checked=true, onChange=currency_on),
         Markdown(counts),

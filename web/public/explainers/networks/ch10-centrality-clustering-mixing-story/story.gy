@@ -151,7 +151,7 @@ cm_yst_mean = sum(cm_yst["sim"][1]) / len(cm_yst["sim"][1])
 story = Story(
     Step("degree", Markdown(f"""### A few central characters
 Here are the {cm_n} characters of *Les Misérables*, with an edge between two of them if they appear in
-the same chapter: {cm_m} edges. Each node is coloured and sized by its **degree**, darker and bigger for
+the same chapter: {cm_m} edges. Each node is colored and sized by its **degree**, darker and bigger for
 more edges, and the five highest are ringed in cyan and named.
 
 {cm_top} has {cm_k[cm_top]} edges, {cm_deg['first']:.1f} times the mean, and the top 10% of characters
@@ -175,7 +175,7 @@ characters who appear with nobody else, so every path to those characters passes
 {cm_broker}."""), Chart(centrality_chart),
          onEnter=cm_at(cm_LESMIS, "Centralities", "betweenness", "betweenness")),
     Step("triangles", Markdown(f"""### More triangles than chance
-Now colour each character by its **local clustering**, the share of pairs of its neighbours that are
+Now color each character by its **local clustering**, the share of pairs of its neighbors that are
 themselves joined: blue for high, yellow for low. For the whole network the clustering coefficient is
 C = {cm_les['C']:.3f}.
 
@@ -184,7 +184,7 @@ Is that a lot? A network with the same degrees but its edges placed at random wo
 chance gives. Characters who share chapters with the same people tend to share chapters with each
 other."""), onEnter=cm_at(cm_LESMIS, "Clustering", "clustering")),
     Step("a hub", Markdown(f"""### A hub's triangles
-{cm_top} (ringed in yellow) has {cm_hub_k} neighbours, so {cm_hub_pairs} pairs of them, but only about
+{cm_top} (ringed in yellow) has {cm_hub_k} neighbors, so {cm_hub_pairs} pairs of them, but only about
 {cm_hub_tri} of those pairs are joined (green), a local clustering of {cm_hub_c:.2f}. Orange edges run
 to the rest.
 
@@ -195,7 +195,7 @@ circles mostly never meet."""), onEnter=cm_at(cm_LESMIS, "Clustering", "a hub's 
 average local clustering of {cm_low:.2f}, the best-connected quarter {cm_high:.2f}. The chart plots every
 character's local clustering against its degree, with the average for each degree dashed.
 
-The same fall is seen in many networks: a node with few neighbours usually knows one group, a hub
+The same fall is seen in many networks: a node with few neighbors usually knows one group, a hub
 several."""), Chart(clustering_chart), onEnter=cm_at(cm_LESMIS, "Clustering", "by degree")),
     Step("eleven networks", Markdown(f"""### Eleven networks
 The table does the same sums for {len(NETS)} networks. {len(cm_above)} of them have at least 1.5 times
@@ -205,7 +205,7 @@ not.
 
 {cm_table}"""), Chart(real_vs_random_chart), onEnter=cm_at(cm_LESMIS, "Compare", "eleven networks")),
     Step("hubs and small nodes", Markdown(f"""### Do hubs link to hubs?
-Back to the karate club, coloured for **mixing by degree**: about the top fifth by degree (red, degree ≥
+Back to the karate club, colored for **mixing by degree**: about the top fifth by degree (red, degree ≥
 {cm_kar['cut']}) are the hubs, red edges join two hubs and orange edges a hub to a small node. Only
 {cm_kar['hh']} edges join two hubs, against about {cm_kar['exp']:.0f} if edge ends were paired at random,
 and the assortativity is r = {cm_kar['r']:+.2f}: **disassortative**.

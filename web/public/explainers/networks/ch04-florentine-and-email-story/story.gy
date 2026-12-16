@@ -194,7 +194,7 @@ Their ties ran to families that were already connected another way. Having many 
 holding a network together."""), onEnter=fl_at("without the Strozzi", fl_florence(fl_drop("Strozzi", [])))),
     Step("email", Markdown(f"""### A month of email
 Modern records do more: an email server logs who wrote to whom, and *when*. Here is an invented log for
-{fl_PEOPLE} people in {len(TEAMS)} teams ({fl_list(TEAMS)}, by colour), over four weeks: {fl_w[0]["emails"]}
+{fl_PEOPLE} people in {len(TEAMS)} teams ({fl_list(TEAMS)}, by color), over four weeks: {fl_w[0]["emails"]}
 emails between {fl_w[0]["pairs"]} pairs of people, {fl_w[0]["cross"]} of those pairs in different teams (amber).
 
 This is how such data are usually shown, as one network for the whole period. But no one ever saw this
@@ -204,9 +204,9 @@ In the first week everyone wrote within their own team: {fl_w[1]["emails"]} emai
 pairs, {"and not one" if fl_w[1]["cross"] == 0 else str(fl_w[1]["cross"])} across teams. Seen alone, this
 week's network falls apart along team lines, with no way for news to pass from one team to another."""), onEnter=fl_at("week 1", fl_email(1))),
     Step("week3", Markdown(f"""### Week 3
-In week 3 (in the invented story, the week of a launch) sales was suddenly at the centre: {fl_w[3]["cross"]} of the {fl_w[3]["pairs"]}
+In week 3 (in the invented story, the week of a launch) sales was suddenly at the center: {fl_w[3]["cross"]} of the {fl_w[3]["pairs"]}
 pairs who wrote were in different teams (amber). A study of this week alone would find a very different
-organisation from a study of week 1."""), onEnter=fl_at("week 3", fl_email(3))),
+organization from a study of week 1."""), onEnter=fl_at("week 3", fl_email(3))),
     Step("weeks", Markdown(f"""### Week by week
 Here the weeks play in turn. Week 1 kept within teams, week 2 joined design and build
 ({fl_w[2]["cross"]} cross-team pairs), week 3 brought in sales ({fl_w[3]["cross"]}), and week 4 was quiet

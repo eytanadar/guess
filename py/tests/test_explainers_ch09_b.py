@@ -17,7 +17,7 @@ def test_ch09_correcting_predicts_links_and_fixes_names():
     assert any(e.linestyle == "flow" for e in a.s.graph._edges_list())          # the newest guess
     a.press("Predict at once")
     assert a.ev("lp['shown']") == k and 0 < a.ev("lp['hits']") <= k
-    assert a.ev("lp['auc']") > 0.8                                                # shared neighbours beat chance
+    assert a.ev("lp['auc']") > 0.8                                                # shared neighbors beat chance
     assert "](guess:n" in a.ev("lp_text()") and a.ev("lp_chart()") is not None
     hits = a.ev("lp['hits']")
     assert a.ev("len([e for e in g.edges if e.pred == 1])") == k - hits          # wrong guesses drawn in red
@@ -65,7 +65,7 @@ def test_ch10_components_tables_bow_tie_and_reach():
     assert len(rows) == len(a.ev("NETS"))
     assert rows["Karate club"]["big"] == 34 and rows["US airports"]["count"] == 3
     assert "| Les Misérables |" in a.ev("compare_table()")
-    a.set("dropdown", "Show", "Citations (visualisation papers)")
+    a.set("dropdown", "Show", "Citations (visualization papers)")
     assert a.ev("graphNames()[0]") == "pieces" and a.ev("len(g.nodes)") == 1044
     assert "265 single nodes" in a.ev("pieces_text()") and a.ev("sizes_chart()") is not None
     # the bow tie: sizes from bowTie(), laid out in | core | out

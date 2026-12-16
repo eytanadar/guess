@@ -1,11 +1,11 @@
 """Structural roles and whole-graph comparison, ported from karateclub (MIT) to numpy.
 
 - GraphWave (Donnat, Zitnik, Hallac and Leskovec, KDD 2018): each node's heat
-  wavelet (how heat placed on it spreads over the graph), summarised by its
+  wavelet (how heat placed on it spreads over the graph), summarized by its
   empirical characteristic function, so nodes that sit in the same kind of
   place (hubs of different clusters, bridges, leaves) get similar signatures
   even when far apart.
-- NetLSD (Tsitsulin et al., KDD 2018): the heat trace of the normalised
+- NetLSD (Tsitsulin et al., KDD 2018): the heat trace of the normalized
   Laplacian over a range of time scales, a signature of the whole graph;
   graphs that look alike at every scale have close signatures.
 """
@@ -59,7 +59,7 @@ def graphwave(A):
 
 
 def heat_trace(A):
-    """NetLSD signature: the normalised Laplacian's heat trace / n at 250 time scales."""
+    """NetLSD signature: the normalized Laplacian's heat trace / n at 250 time scales."""
     n = len(A)
     _check_size(n, "compareGraphs")
     if n == 0:
@@ -106,7 +106,7 @@ def install(session):
         playing the same part (the hubs of different clusters, bridges,
         leaves on the periphery) get close coordinates even when they are far
         apart. GraphWave (Donnat et al. 2018): how heat placed on a node
-        spreads over the graph, summarised and reduced to `dims` principal
+        spreads over the graph, summarized and reduced to `dims` principal
         components, stored in fields role0, role1, ... (name= another prefix).
         embed() instead puts nodes that are near each other close together.
         Up to 2000 nodes; direction and weights are ignored."""
@@ -157,7 +157,7 @@ def install(session):
     def compareGraphs(*states, models=True, seed=0):
         """compareGraphs() says how alike whole graphs are, by NetLSD
         (Tsitsulin et al. 2018): how heat spreads over each graph at 250 time
-        scales, from within a neighbourhood to the whole graph, compared as a
+        scales, from within a neighborhood to the whole graph, compared as a
         distance (0 = indistinguishable; only the order and relative size of
         distances mean anything). It compares the current graph with saved
         states (saveState; name some, or all are used) and, with

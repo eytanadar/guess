@@ -152,7 +152,7 @@ def screen_text():
                 f"S = {S:.0%}. ")
     else:
         out += "Below c = 1 there is no giant component, only small ones. "
-    out += (f"The other **{len(small)}** components are small (orange and red by size, grey for single nodes), and "
+    out += (f"The other **{len(small)}** components are small (orange and red by size, gray for single nodes), and "
             f"**{ntree}** of them are trees: s nodes, s − 1 edges.")
     if world["cycles"]:
         out += " The red dashed edges close a cycle, which is rare."

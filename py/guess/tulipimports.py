@@ -176,7 +176,7 @@ def _year(fields):
 # ---- generators ------------------------------------------------------------------
 
 def prufer_tree(n, rng):
-    """The edges of a uniform random labelled tree on 0..n-1 (decodes a random Prüfer sequence)."""
+    """The edges of a uniform random labeled tree on 0..n-1 (decodes a random Prüfer sequence)."""
     if n < 2:
         return []
     seq = [rng.randrange(n) for _ in range(n - 2)]
@@ -509,7 +509,7 @@ def install(session):
     @cmd
     def makeRandomTree(n=50, seed=None):
         """makeRandomTree(50) makes a random tree on n nodes, every one of the
-        n^(n-2) labelled trees equally likely (decoded from a random Prüfer
+        n^(n-2) labeled trees equally likely (decoded from a random Prüfer
         sequence). Such trees are long and thin: their height grows like
         the square root of n. seed= repeats a tree. Drawn with treeLayout
         from nd0."""

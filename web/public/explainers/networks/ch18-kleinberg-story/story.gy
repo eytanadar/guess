@@ -1,7 +1,7 @@
 # Navigable small worlds, told as a scrolling story. Runs after ../ch18-kleinberg/main.gy (the manifest
 # lists both), reusing its grid, build(), hop() and charts, and replaces its panel with a Story. Each
 # step draws the grid's contacts for its own α (seed 1, so the same contacts every time) and passes the
-# same message, from one corner towards the other, hop by hop up to the step's count.
+# same message, from one corner toward the other, hop by hop up to the step's count.
 
 SRC, DST = (0, 2), (14, 13)
 
@@ -135,7 +135,7 @@ trouble comes near the target, where a long jump to a random place is no help at
 to walk."""), Chart(message_chart), onEnter=at(0.0, len(R0) - 1)),
     Step("near", Markdown(f"""### Contacts close by
 At α = 3 the opposite happens. Contacts are mostly near their owners: {N3} of the {N} are
-just one step away, which is no better than a grid neighbour, and only {F3} are 8 or more steps away. The
+just one step away, which is no better than a grid neighbor, and only {F3} are 8 or more steps away. The
 message takes {len(R3) - 1} hops, nearly all of them along the grid.
 
 So contacts that are too far away are hard to steer with, and contacts that are too close don't go
@@ -160,7 +160,7 @@ contacts are {N2} next door and {F2} at 8 or more."""), onEnter=at(2.0)),
 To see the difference we need bigger grids. The chart sends 30 messages between random people at each α,
 on grids of ten thousand, a million and a hundred million people. (Contacts are drawn only for the people a
 message visits, so even the largest grid costs little.)"""), Chart(sweep_chart), Markdown(best_text),
-         Markdown("""The dip deepens as the grid grows, and its bottom moves towards 2. Kleinberg's result is
+         Markdown("""The dip deepens as the grid grows, and its bottom moves toward 2. Kleinberg's result is
 about very large grids. On any finite one an α a little below 2 does slightly better, because contacts a
 little longer than ideal still help when the grid has an edge."""),
          onEnter=at(2.0, then=start_sweep)),

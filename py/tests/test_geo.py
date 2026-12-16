@@ -18,7 +18,7 @@ def test_projections():
     assert all(abs(v) < 1e-12 for v in merc(0, 0))
     assert abs(merc(180, 0)[0] - math.pi) < 1e-12 and merc(0, 89)[1] == merc(0, 85)[1]   # clipped
     alb = projector("albers")
-    x, y = alb(-96, 37.5)                     # the centre maps to the origin
+    x, y = alb(-96, 37.5)                     # the center maps to the origin
     assert abs(x) < 1e-12 and abs(y) < 1e-12
     assert alb(-80, 40)[0] > 0 > alb(-110, 40)[0]     # east is right
     assert projector("equirectangular")(10, 20) == (10, 20)

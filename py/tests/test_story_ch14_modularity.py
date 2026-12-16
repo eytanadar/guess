@@ -28,7 +28,7 @@ def test_steps_set_their_state(a):
     assert ev("opt_chart()") is not None
     enter(a, "starts")
     assert len(a["st"]["starts"]) == 20 and ev("starts_chart()") is not None
-    enter(a, "together")                                   # scrolling back clears the optimiser's state
+    enter(a, "together")                                   # scrolling back clears the optimizer's state
     assert a["st"]["hist"] == [] and a["st"]["starts"] == [] and ev("opt_chart()") is None
     enter(a, "yours")
     assert a["st"]["side"] == a["TRUTH"] and a["mode"].tab == "By hand"
@@ -48,7 +48,7 @@ def test_claims_match_the_numbers(a):
     gain, odd = a["GAIN"], a["ODD"]
     assert a["ODD_OTHER"] > a["ODD_OWN"] and gain[odd] > 0
     assert all(g < 0 for nm, g in gain.items() if nm != odd)
-    # optimise: climbs in round one "then falls"; ends with most members as the club split, the odd one among those that differ
+    # optimize: climbs in round one "then falls"; ends with most members as the club split, the odd one among those that differ
     hist = a["OPT_HIST"]
     assert a["OPT_ROUNDS"] >= 2 and hist[N][1] < a["OPT_PEAK1"] - 0.1
     assert a["Q_OPT"] >= a["QTRUE"] and a["OPT_AGREE"] >= N - 3 and odd in a["OFF_NODES"]

@@ -33,7 +33,7 @@ Write as the author of the CHI 2006 GUESS paper (excerpts below) speaking:
   frequency over one hundred") rather than adjectives.
 - Short spoken sentences, no marketing superlatives, no exclamation marks.
 - Spell numbers and symbols the way they should be spoken: say "department
-  three", not "dept3"; "colour it red", not "`.color = red`". British or
+  three", not "dept3"; "color it red", not "`.color = red`". British or
   American spelling is fine, but be consistent.
 
 Each scene's narration should be 1–4 sentences, and its actions must fit in
@@ -92,8 +92,8 @@ modifiers shown):
 | `{"hoverOutput": "v4"}` | moves the cursor onto linked console output containing that text |
 | `{"hoverText": ["css selector", "text", n?]}` | moves the cursor onto the last element matching selector and text (or the nth, from 0) |
 | `{"dragNode": ["v1", "v14"], "alt": true}` | drags a node onto another (`alt`: draws a new edge) |
-| `{"dragIntoGroup": "v128"}` | drags a node into the largest group of a different colour (after `colorize(field)`, this changes its field) |
-| `{"zoom": 1}` / `{"zoom": -1}` | zooms in / out at the centre |
+| `{"dragIntoGroup": "v128"}` | drags a node into the largest group of a different color (after `colorize(field)`, this changes its field) |
+| `{"zoom": 1}` / `{"zoom": -1}` | zooms in / out at the center |
 | `{"rightClickNode": "v128"}` / `{"rightClickOutput": "dept3"}` | opens the element menu on a node, or on linked output containing that text (then `click` an item: `#menu button:has-text("Show labels")`) |
 | `{"slide": ["css selector", 0.6], "ms": 1600}` | drags a range slider's thumb to that fraction of its track |
 

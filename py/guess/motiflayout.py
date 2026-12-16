@@ -1,5 +1,5 @@
 """motifLayout(): a structure-aware layout, ported from LUMINA (the IntAct
-team's Cytoscape.js layout, MIT licence, (c) 2026 EMBL-EBI).
+team's Cytoscape.js layout, MIT license, (c) 2026 EMBL-EBI).
 
 It finds the small shapes that make big networks unreadable when drawn by
 forces, and gives each its own clean arrangement:
@@ -7,7 +7,7 @@ forces, and gives each its own clean arrangement:
     cycle      nodes on a ring                      -> a circle
     chain      a path ending in a leaf              -> a ring hanging off its anchor
     star       a node and its leaves                -> the node with its leaves in rings
-    parallel   nodes with exactly the same neighbours -> a grid between those neighbours
+    parallel   nodes with exactly the same neighbors -> a grid between those neighbors
 
 Each structure is collapsed into one virtual node sized to fit its
 arrangement; the virtual nodes are laid out by stress majorization (graph
@@ -68,7 +68,7 @@ def _cycle_basis(nb, allowed):
                     cycle.append(p)
                     cycles.append(cycle)
                     used[w].add(z)
-    # Paton's cycles repeat the closing node; normalise to simple cycles
+    # Paton's cycles repeat the closing node; normalize to simple cycles
     out = []
     for c in cycles:
         seen_c, simple = set(), []
@@ -82,7 +82,7 @@ def _cycle_basis(nb, allowed):
 
 
 def _order_cycle(nodes, nb):
-    """Order a cycle's nodes so neighbours on the ring are linked."""
+    """Order a cycle's nodes so neighbors on the ring are linked."""
     s = set(nodes)
     start = nodes[0]
     order, prev, cur = [start], None, start
@@ -99,7 +99,7 @@ def _order_cycle(nodes, nb):
 
 
 def detect(nb, opts):
-    """Assign every node to a structure. nb: list of neighbour sets (no
+    """Assign every node to a structure. nb: list of neighbor sets (no
     self-loops). Returns a list of groups: dicts with kind, nodes (ordered),
     and kind-specific extras (hub, anchor, sats, shared)."""
     n = len(nb)
@@ -114,8 +114,8 @@ def detect(nb, opts):
             owner[v] = gi
         return gi
 
-    # 1. parallel: nodes sharing exactly the same neighbours (first, so the
-    # small cycles they form with those neighbours don't count as rings)
+    # 1. parallel: nodes sharing exactly the same neighbors (first, so the
+    # small cycles they form with those neighbors don't count as rings)
     sig = {}
     for v in range(n):
         if deg[v] >= opts["minParallel"]:
@@ -133,7 +133,7 @@ def detect(nb, opts):
             if all(owner[v] < 0 for v in c):
                 add("cycle", _order_cycle(c, nb), sats={})
 
-    # 3. chains: from a leaf along nodes with two neighbours
+    # 3. chains: from a leaf along nodes with two neighbors
     for leaf in range(n):
         if deg[leaf] != 1 or owner[leaf] >= 0:
             continue
@@ -223,7 +223,7 @@ def _rot(P, a):
 
 
 def expand(g, centre, size, sp, opts, target_of):
-    """Positions (centres) of a structure's nodes around `centre`.
+    """Positions (centers) of a structure's nodes around `center`.
     target_of(v): where node v's outside links pull it (a point), or None."""
     nodes = g["nodes"]
     kind = g["kind"]
@@ -289,7 +289,7 @@ def expand(g, centre, size, sp, opts, target_of):
         m = len(nodes)
         cols = math.ceil(math.sqrt(m))
         rows = math.ceil(m / cols)
-        # the grid's rows run across the line between the shared neighbours
+        # the grid's rows run across the line between the shared neighbors
         shared = g.get("shared_pos") or []
         if len(shared) >= 2:
             (ax, ay), (bx, by) = shared[0], shared[1]
@@ -555,14 +555,14 @@ def install(session):
         gives each its own arrangement: cycles become circles, chains (paths
         ending in a leaf) hang off their anchor as small rings, a node with
         leaves becomes a star with the leaves in rings around it, and nodes
-        sharing exactly the same neighbours (parallel) line up in a grid
+        sharing exactly the same neighbors (parallel) line up in a grid
         between them. Each shape is treated as one big node while the whole
         is laid out by stress majorization, so the drawing keeps graph
         distances; components are turned to fit and packed. Each node's shape
         is stored in the field `motif` ("star 3", "cycle 1", …), so
         colorize(motif) or groupBy(motif) work.
 
-        spacing= the distance between neighbouring nodes in a shape (default:
+        spacing= the distance between neighboring nodes in a shape (default:
         from node sizes); gap= the room between shapes, in spacings;
         minStar= the leaves a node needs to be a star (leavesAround=false
         leaves smaller groups of leaves to the layout); minCycle/maxCycle and

@@ -27,7 +27,7 @@ export interface EdgeRec {
   i: number; s: number; t: number; d: boolean;
   c: number; a: number; w: number; v: boolean;
   l: string; lv: boolean; lc: number;
-  /** bend points [x0, y0, x1, y1, ...] (centre coordinates), if routed */
+  /** bend points [x0, y0, x1, y1, ...] (center coordinates), if routed */
   b?: number[] | null;
   /** label size as a scale (absent: 1) */
   ls?: number;
@@ -51,15 +51,15 @@ export type Seg =
   /** r: code to run when it's clicked (a command link, e.g. a bestLayout row's layout) */
   /** p: a saved state that hovering the link's table row previews on the display */
   | { g: Seg[]; a?: string; x?: ["n" | "e", number][]; q?: string; c?: number; l?: string; r?: string; p?: string }   // q: a query naming the members   // x: more members, linked but not shown
-  /** a colour, shown as a swatch: col is [r, g, b, a], t the text it stands for, nm its name */
+  /** a color, shown as a swatch: col is [r, g, b, a], t the text it stands for, nm its name */
   | { col: [number, number, number, number]; t: string; nm?: string }
   /** a table (x >> table): each cell is output, so nodes in it stay linked; c: starts folded */
   | { tbl: { cols: string[]; rows: Seg[][] }; a?: string; x?: ["n" | "e", number][]; c?: number };
 
 /** sh: the shape around the group (absent: convex hull; blob: metaballs; bubble: Bubble Sets); join: a blob in one piece;
- *  auto: a default colour, its opacity chosen for the background; sc/sa: outline colour and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
+ *  auto: a default color, its opacity chosen for the background; sc/sa: outline color and alpha (absent: a darker fill); sw: outline width (absent: 1); rot: turned to fit; pad: room around the nodes */
 export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?: "box" | "roundbox" | "ellipse" | "blob" | "bubble"; rot?: boolean; pad?: number; auto?: boolean; join?: boolean; sc?: number; sa?: number; sw?: number;
-  /** its label (encircle(..., label=)): text, colour, size, position, background shape; lo=false: no halo */
+  /** its label (encircle(..., label=)): text, color, size, position, background shape; lo=false: no halo */
   lb?: string; lc?: number; lz?: number; lp?: "auto" | "top" | "bottom" | "left" | "right" | "center"; lsh?: "pill" | "box"; lo?: boolean;
   /** a label dragged by hand: its middle, from the middle of the shape */
   la?: [number, number] }
@@ -103,18 +103,18 @@ export interface Overlay {
   edgeColor?: "original" | "source" | "target" | "mixed";
   /** names of saved styles (defineStyle) */
   styles?: string[];
-  /** pie-chart node slice colours (node records then carry `p`, the slice sizes) */
+  /** pie-chart node slice colors (node records then carry `p`, the slice sizes) */
   pie?: number[] | null;
   borderWidth?: number;
   /** draw a node or edge on top once its appearance changes (raiseChanged()) */
   raiseChanged?: boolean;
-  /** selectionStyle(): outline colour and width (px), the rest's opacity (1 = no fading), labels of the rest hidden */
+  /** selectionStyle(): outline color and width (px), the rest's opacity (1 = no fading), labels of the rest hidden */
   selStyle?: { color?: number; width?: number; dim?: number; hideLabels?: boolean } | null;
-  /** hoverStyle(): highlight colour and outline width (px), the rest's opacity (1 = no fading), neighbours kept bright */
+  /** hoverStyle(): highlight color and outline width (px), the rest's opacity (1 = no fading), neighbors kept bright */
   hoverStyle?: { color?: number; width?: number; dim?: number; neighbors?: boolean } | null;
   /** hoverFields(): the fields the tooltip shows at once, by kind (the rest after a moment) */
   hoverFields?: { n: string[]; e: string[] };
-  /** labelled lines under the graph (hive plot axes) */
+  /** labeled lines under the graph (hive plot axes) */
   guides?: { x1: number; y1: number; x2: number; y2: number; label: string }[];
   /** a map drawn under the graph (geoLayout): outlines as flat [x0, y0, x1, y1, …]
    * rings in graph coordinates; fill/stroke null = follow the theme */
@@ -141,12 +141,12 @@ export interface Overlay {
   legends: LegendRec[];
   /** drawLine/drawText/drawRect/drawCircle, in graph coordinates; c null = the theme's ink */
   drawings?: DrawingRec[];
-  /** messages travelling along edges (sendMessage), played by the page's own clock */
+  /** messages traveling along edges (sendMessage), played by the page's own clock */
   messages?: MessageRec[];
 }
 
 /** n: the nodes it visits; e: the edges between them; t: when it leaves; d: seconds per edge;
- *  c/a: colour and alpha (absent: the theme's); s: radius (absent: from the nodes) */
+ *  c/a: color and alpha (absent: the theme's); s: radius (absent: from the nodes) */
 export interface MessageRec { i: number; n: number[]; e: number[]; t: number; d: number; c?: number; a?: number; s?: number }
 
 /** on: pinned to a node or shape (on=): its coordinates are from that one's middle */
@@ -163,12 +163,12 @@ export interface Morph {
   duration: number;
   nodeAppearAfter: number; nodeDisappearBy: number;
   edgeAppearAfter: number; edgeDisappearBy: number;
-  /** colours switch halfway instead of blending (categories, e.g. NetHOPs communities) */
+  /** colors switch halfway instead of blending (categories, e.g. NetHOPs communities) */
   colorStep?: boolean;
   /** in steps: what goes fades out (turning red), then nodes move, then what comes fades in
    *  (from green); each step is skipped when nothing needs it */
   staged?: boolean;
-  /** move along arcs about a centre that goes from [0] to [1] (world x, y) instead of in straight lines */
+  /** move along arcs about a center that goes from [0] to [1] (world x, y) instead of in straight lines */
   polar?: [[number, number], [number, number]];
 }
 
@@ -179,7 +179,7 @@ export type BarItem = WidgetRec | { kind: "action"; name: string; text?: string 
 export interface PanelRec extends WidgetRec { children: WidgetRec[] }
 
 /** The cluster viewer (clusterView, showMotifs(panel=true)): a small drawing per tile.
- *  nodes: [x, y, size, colour, ...] in any units (scaled to fit); edges: node index pairs */
+ *  nodes: [x, y, size, color, ...] in any units (scaled to fit); edges: node index pairs */
 export interface TilesMsg {
   type: "tiles"; id: string; title: string;
   /** draw each tile as a picture (PNG) rather than SVG: lighter for many or big clusters */
@@ -213,7 +213,7 @@ export interface ChartMsg {
   /** where the panel goes: down the right (default) or under the graph */
   side?: "right" | "bottom";
   /** chord diagrams (plotChord): ribbons between groups a and b (items' indexes); ab is the
-   *  flow out of a towards b, ba the flow back; a == b is the flow inside a group */
+   *  flow out of a toward b, ba the flow back; a == b is the flow inside a group */
   chords?: { a: number; b: number; ab: number; ba: number; ids: ["n" | "e", number][] }[];
   /** chord diagrams: directed flows, drawn fading from source to target */
   directed?: boolean;
@@ -227,7 +227,7 @@ export interface ChartMsg {
   /** line charts: one polyline per series, x and y in data units */
   series?: {
     name: string; color: number; points: [number, number][];
-    /** scatter charts: each point's colour, elements and label; line: draw this series as a line */
+    /** scatter charts: each point's color, elements and label; line: draw this series as a line */
     colors?: number[]; ids?: ["n" | "e", number][][]; labels?: string[]; line?: boolean;
     /** drawn dashed and without dots (a fitted curve) */
     dash?: boolean;
@@ -237,7 +237,7 @@ export interface ChartMsg {
     of?: ["n" | "e", number][];
   }[];
   /** dendrograms (showDendrogram): leaves in drawing order; each merge's position, its two
-   *  children's [x, height], and its leaves as the range lo..hi; groups of a cut [lo, hi, colour, height] */
+   *  children's [x, height], and its leaves as the range lo..hi; groups of a cut [lo, hi, color, height] */
   leaves?: { id: number; label: string }[];
   clusters?: { x: number; y: number; a: [number, number]; b: [number, number]; lo: number; hi: number }[];
   dgroups?: [number, number, number, number][];
@@ -282,7 +282,7 @@ export interface PeekInfo {
   title: string;
   lines: string[];
   items: ["n" | "e", number][];
-  /** colouring by a hovered field, shown while hovering: [id, 0xRRGGBB] */
+  /** coloring by a hovered field, shown while hovering: [id, 0xRRGGBB] */
   colors?: { n?: [number, number][]; e?: [number, number][] };
 }
 
@@ -328,7 +328,7 @@ export type FromWorker =
   | TilesMsg
   | { type: "timeLimit"; seconds: number }
   | { type: "slides"; slides: { note: string }[]; index: number | null }
-  /** move the camera: [centre x, centre y, zoom] in graph coordinates */
+  /** move the camera: [center x, center y, zoom] in graph coordinates */
   | { type: "camera"; camera: number[]; ms: number }
   /** installPackage(): the page asks the worker to pip-install it */
   | { type: "install"; name: string }
@@ -393,7 +393,7 @@ export type ToWorker =
   | { type: "historyGoto"; id: number; at: number }
   /** filter the data table with a Gython expression (full: run calls too, isolated) */
   | { type: "tableQuery"; id: number; expr: string; kind: "n" | "e"; full: boolean }
-  /** the Cluster tool: which nodes are labelled in a field */
+  /** the Cluster tool: which nodes are labeled in a field */
   | { type: "clusterInfo"; id: number; field: string }
   /** make a chart live (recomputed after every change) or not */
   | { type: "live"; id: number; chart: string; on: boolean }

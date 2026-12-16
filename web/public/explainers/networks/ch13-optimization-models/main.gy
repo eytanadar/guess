@@ -29,7 +29,7 @@ class Net:
 net = Net()
 net.A = None            # adjacency (bool numpy matrix)
 net.W = None            # leg time between each pair (hops: all 1)
-net.P = []              # node centres (x, y)
+net.P = []              # node centers (x, y)
 net.names = []
 net.edges = {}          # (i, j) with i < j -> GUESS edge
 net.tried = 0
@@ -59,7 +59,7 @@ def quality(A, W, lam):
 
 
 def hops_matrix(A):
-    """Number of legs on a fastest route (for the map, where routes minimise time, not legs)."""
+    """Number of legs on a fastest route (for the map, where routes minimize time, not legs)."""
     n = len(A)
     W = np.where(A, net.W, np.inf)
     np.fill_diagonal(W, 0.0)
@@ -106,7 +106,7 @@ def look():
         v_ = g.getNodeByName(name_)
         s_ = 10 + 26 * math.sqrt(deg[i] / top)
         v_.size = s_
-        v_.x, v_.y = net.P[i][0] - s_ / 2, net.P[i][1] - s_ / 2       # keep the centre fixed
+        v_.x, v_.y = net.P[i][0] - s_ / 2, net.P[i][1] - s_ / 2       # keep the center fixed
         v_.color = "120,170,230" if i != hub else "250,200,60"
         v_.strokecolor, v_.strokewidth = ("120,70,0", 3) if i == hub else ("40,40,40", 0.75)
         v_.label = str(int(deg[i]))
@@ -192,7 +192,7 @@ def step_run():
 
 def run_btn_text():
     if run_btn is not None:
-        run_btn.text = "Optimise: hill climb" if mode == "Edges or hops" else "Optimise: anneal"
+        run_btn.text = "Optimize: hill climb" if mode == "Edges or hops" else "Optimize: anneal"
 
 
 def start_run():
@@ -304,7 +304,7 @@ def hops_text():
            f"λ > 2/(n² + 2) = {lam_c:.4f}, because every trip is at most 2 legs on just n − 1 edges.")
     if net.tried:
         out += (f"\n\n**{net.tried}** changes tried, **{net.accepted}** kept. A hill climber keeps a change only if "
-                "E doesn't rise: green = edge added, red dashed = edge removed, dotted grey = tried and rejected.")
+                "E doesn't rise: green = edge added, red dashed = edge removed, dotted gray = tried and rejected.")
         if net.rejected_run > 600 or net.tried >= net.goal:
             out += (" It has stopped: no single change helps, a **local minimum**." +
                     (" Not the star: for large λ it gets stuck in random-looking trees." if deg.max() < n - 1 and
@@ -423,7 +423,7 @@ def map_text():
         out += (f"\n\n**{net.tried}** of {net.goal} changes tried (temperature {temp_s}). Annealing sometimes "
                 "keeps a change that makes E worse, less often as it cools, so it can climb out of local minima.")
     out += ("\n\nWith δ = 0 only distance matters: the result looks like a **road map**, short links between "
-            "neighbours. With δ = 1 each leg costs the same however long: a few **hubs** with spokes, like an "
+            "neighbors. With δ = 1 each leg costs the same however long: a few **hubs** with spokes, like an "
             "airline.")
     return out
 
@@ -526,7 +526,7 @@ dslider = Slider(0, 1, 1, 0.1, label="δ, airport time per leg")
 dslider.onChange = setup_map
 mslider = Slider(0.005, 0.05, 0.02, 0.005, label="λ, cost of a route")
 mslider.onChange = setup_map
-run_btn = Button("Optimise: hill climb", onClick=lambda: start_run())
+run_btn = Button("Optimize: hill climb", onClick=lambda: start_run())
 
 setup_hops()
 constantLabelSize(size=14)
@@ -534,7 +534,7 @@ ui.title("Networks designed for a purpose", "Networks, Section 13.6")
 ui.layout(
     right=Column(
         Markdown("""### Cost against convenience
-Minimise **E = λ·(number of edges) + (1 − λ)·(mean trip length)**. Only
+Minimize **E = λ·(number of edges) + (1 − λ)·(mean trip length)**. Only
 edges change; the nodes stay put."""),
         Row(run_btn, Button("Finish now", onClick=lambda: finish_run()),
             Button("New start", onClick=lambda: new_start())),

@@ -1,6 +1,6 @@
 ---
 title: "GUESS for Biology"
-subtitle: "Protein interactions, modules and enrichment, signalling pathways and feedback, expression overlays, with two worked case studies"
+subtitle: "Protein interactions, modules and enrichment, signaling pathways and feedback, expression overlays, with two worked case studies"
 ---
 
 # Why networks?
@@ -23,7 +23,7 @@ are in the cookbooks' `data` folder:
 | file | what it is |
 |---|---|
 | `yeast-modules.gdf` | 134 budding-yeast genes from seven well-known complexes and pathways (`module`), with the 1,320 interactions STRING scores at 0.7 or more. Edge `score` is STRING's combined confidence, and `experiments`, `databases`, `textmining` and `coexpression` are the evidence behind it. From string-db.org, CC BY 4.0. |
-| `brca1-intact.gdf` | BRCA1's interaction neighbourhood from IntAct: 1,228 proteins (`uniprot`, `species`, `description`) and 1,439 interacting pairs, with IntAct's `miscore` and the number of experiments behind each (`evidence`). Taken from the Cytoscape export in LUMINA's demo data. From IntAct (EMBL-EBI), CC BY 4.0. |
+| `brca1-intact.gdf` | BRCA1's interaction neighborhood from IntAct: 1,228 proteins (`uniprot`, `species`, `description`) and 1,439 interacting pairs, with IntAct's `miscore` and the number of experiments behind each (`evidence`). Taken from the Cytoscape export in LUMINA's demo data. From IntAct (EMBL-EBI), CC BY 4.0. |
 | `brca2-intact.mitab` | The 188 IntAct records of interactions involving BRCA2 in any species, in PSI-MI TAB 2.7, as IntAct's PSICQUIC service returns them (November 2026). From IntAct (EMBL-EBI), CC BY 4.0. |
 | `WP707-dna-damage.gpml` | WikiPathways' "DNA damage response" pathway (WP707), as drawn there. From wikipathways.org, CC0. |
 | `yeast-go-slim.csv` | Gene Ontology slim terms for those genes (gene, aspect, term), from the Saccharomyces Genome Database, CC BY 4.0. |
@@ -88,7 +88,7 @@ motifLayout()
 **How it works.** IntAct, BioGRID, MINT and the other IMEx databases export
 interactions as PSI-MI TAB ("MITAB"): one line per experiment, each naming
 two interactors, the detection method, the publication and a confidence
-score. `makeFromFile` recognises the format whatever the file is called
+score. `makeFromFile` recognizes the format whatever the file is called
 (here `makeFromMITAB` would do the same). Proteins are named by gene name,
 with `ident`, `taxid`, `species` and `aliases`. Repeated evidence for the
 same pair becomes one edge, with how many records support it in
@@ -161,7 +161,7 @@ have clustering 0.63 on average, the 5 hubs 0.09. In the yeast network it
 is −0.06: its hubs are members of large complexes, all of whose partners
 bind each other, so a hub's clustering is as high as anyone's.
 
-**Pitfalls.** Hubs are partly an artefact of attention: well-studied
+**Pitfalls.** Hubs are partly an artifact of attention: well-studied
 proteins have more recorded interactions. Compare against `experiments`
 evidence, or against a less biased data source, before concluding that a
 hub is biologically central.
@@ -171,7 +171,7 @@ hub is biologically central.
 ## Find the bottlenecks between modules [Intermediate]{.level}
 
 **You want** the proteins that connect otherwise separate parts of the
-network, which are often signalling or regulatory links.
+network, which are often signaling or regulatory links.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
@@ -282,7 +282,7 @@ mcode_class >> color
 
 **How it works.** MCODE (Bader and Hogue, 2003) was designed for protein
 networks. It weights each protein by how dense the core of its
-neighbourhood is, grows complexes outward from the heaviest seeds, and
+neighborhood is, grows complexes outward from the heaviest seeds, and
 scores each complex by density × size. Here it finds nine; the best
 (`mcode_class == 0`, score 31) is the proteasome, all 31 of its genes, and
 the next is the small ribosomal subunit. `mcode_score` holds each protein's
@@ -299,7 +299,7 @@ compareClusters(mcl_class, module)
 ```
 
 **Variations.** Higher `inflation` gives more, smaller clusters. MCODE's
-`fluff=true` adds the dense neighbours of each complex, and `haircut=false`
+`fluff=true` adds the dense neighbors of each complex, and `haircut=false`
 keeps proteins with a single tie into it.
 
 **Pitfalls.**
@@ -383,9 +383,9 @@ motifLayout(outline=true)
 len([n for n in g.nodes if n.motif.startswith("star")])
 ```
 
-**How it works.** A force layout pulls every partner of a bait towards it,
+**How it works.** A force layout pulls every partner of a bait toward it,
 so a bait with 100 partners becomes a solid blob. `motifLayout()` (a port of
-LUMINA, the IntAct team's layout) recognises the shapes that cause this: a
+LUMINA, the IntAct team's layout) recognizes the shapes that cause this: a
 protein with partners that have no other partners is a *star*, drawn with
 those partners in rings around it; proteins that share exactly the same
 partners are *parallel* and line up in a grid between them; *cycles* become
@@ -395,7 +395,7 @@ separate pieces are packed side by side. Here 46 stars hold 1,052 of the
 1,228 proteins: BRCA1 itself (`BRCA1_P38398`) has 275 partners, then PHF11,
 BAP1 and NBR1. The field `motif` says which shape each protein is in.
 
-**Variations.** `motif >> color` colours the shapes instead of outlining
+**Variations.** `motif >> color` colors the shapes instead of outlining
 them; `motifLayout(spacing=40)` spreads each shape out; `minStar=5` keeps
 hubs with fewer leaves out of the star treatment.
 
@@ -435,7 +435,7 @@ terms) into a link: 134 genes, 195 GO-slim terms and 1534 links, with
 
 - **Bicliques.** `maxBiclique(kind, by="edges")` finds the largest block of
   genes that all share the same terms: 68 genes annotated with both
-  *organelle* and *protein-containing complex*. `by="nodes"` maximises the
+  *organelle* and *protein-containing complex*. `by="nodes"` maximizes the
   number of nodes instead, which here gives a star (103 genes, one term).
 - **Power graphs.** `powerGraph()` (Royer et al. 2008) redraws the network
   as power nodes (sets of genes or terms) joined by power edges, each
@@ -443,7 +443,7 @@ terms) into a link: 134 genes, 195 GO-slim terms and 1534 links, with
   1448 of the 1534 links, an 89% reduction. With `show=true` (the
   default) the largest power nodes are outlined in the graph.
 - **Missing annotations.** In a two-mode network a gene and a term never
-  share a neighbour, so the usual link predictors score nothing.
+  share a neighbor, so the usual link predictors score nothing.
   `predictLinks(twoMode=kind)` counts paths of length 3 instead, gene to
   term to gene to term (Kovács et al. 2019). The top suggestions here are
   RAD52 and STE20 with *protein-containing complex*. Both proteins are
@@ -463,7 +463,7 @@ blocks.
 
 ## Open a pathway from WikiPathways or KEGG [Basic]{.level}
 
-**You want** a curated pathway diagram as a network you can analyse,
+**You want** a curated pathway diagram as a network you can analyze,
 drawn as its curators drew it.
 
 ::: ingredients
@@ -479,10 +479,10 @@ center()
 
 **How it works.** WikiPathways stores its pathways as GPML, PathVisio's
 format; `makeFromFile` (or `makeFromGPML`) keeps the positions, sizes and
-colours of the diagram. Each box becomes a node with its `kind`
+colors of the diagram. Each box becomes a node with its `kind`
 (GeneProduct, Metabolite, Pathway, …) and database cross-reference, and
 each line a directed edge whose `arrow` says what it means: here 75 arrows
-(activation, conversion) and 22 "T bars" (inhibition), coloured red above.
+(activation, conversion) and 22 "T bars" (inhibition), colored red above.
 Where a line ends on another line, as a catalysis does on a reaction,
 GUESS puts a small `anchor` node; lines that end on nothing get a small
 `point` node, so no edge is lost.
@@ -492,7 +492,7 @@ do SBML models (BioModels) and BioPAX pathways (Reactome, Pathway
 Commons):
 
 ```{.python .norun}
-makeFromFile("hsa04115.xml")                 # KEGG p53 signalling (KGML)
+makeFromFile("hsa04115.xml")                 # KEGG p53 signaling (KGML)
 makeFromFile("BIOMD0000000010.xml")          # an SBML model: species and reactions
 makeFromBioPAX("R-HSA-69620.owl")            # a Reactome pathway, as a simple network
 ```
@@ -502,7 +502,7 @@ or other pathways (`kind` "group" or "Pathway"), and a gene can appear
 twice. `removeNode` the decorations, or `mergeNodes` the repeats, before
 measuring centrality.
 
-## Draw a signalling pathway [Basic]{.level}
+## Draw a signaling pathway [Basic]{.level}
 
 **You have** a directed, signed pathway. **You want** a readable picture,
 from receptor to response.
@@ -580,7 +580,7 @@ small map). List the shortest, and look at which edges they share:
 
 ## Which proteins steer a pathway? [Advanced]{.level}
 
-**You have** a directed regulatory or signalling network. **You want** the
+**You have** a directed regulatory or signaling network. **You want** the
 fewest proteins that, if you could set them, would steer the whole
 network: the candidates for control.
 
@@ -618,7 +618,7 @@ edge, so check the map's arrows first.
 
 # Measurements on the network
 
-## Colour genes by expression [Basic]{.level}
+## Color genes by expression [Basic]{.level}
 
 ```python
 makeFromGDF("yeast-modules.gdf")
@@ -636,10 +636,10 @@ far from zero, so a gene down 2 is as deep a blue as a gene up 2 is red.
 That's the right choice for fold changes, where zero means "no change" and
 both directions matter.
 
-**Pitfalls.** Without `midpoint=`, a three-colour gradient puts its middle
-colour halfway between the lowest and highest values. Here the values run
+**Pitfalls.** Without `midpoint=`, a three-color gradient puts its middle
+color halfway between the lowest and highest values. Here the values run
 from −3.0 to 4.4, so "white" would fall at +0.7 and every unchanged gene
-would be tinted. Always pin the centre for signed data.
+would be tinted. Always pin the center for signed data.
 
 ## Animate a time course [Intermediate]{.level}
 
@@ -655,7 +655,7 @@ morph("lfc30", 1500)
 stateGallery()                            # all three time points in a row
 ```
 
-**How it works.** Each time point is saved as a state with its own colours,
+**How it works.** Each time point is saved as a state with its own colors,
 and `morph` animates between them, so the response is seen spreading
 through the network. `stateGallery()` lays the time points side by side as
 a film strip under the graph. Pointing at a gene in one frame rings it in
@@ -719,7 +719,7 @@ plotFrequency(degree, cumulative=True, log=True)
 plotSpectrum("adjacency")
 ```
 
-![The C. elegans neural network, sized by connections and coloured by outgoing synapses](img/bio-worm.png)
+![The C. elegans neural network, sized by connections and colored by outgoing synapses](img/bio-worm.png)
 
 **How it works.** This is the neural network of the worm *C. elegans*
 (White et al. 1986, as compiled by Watts and Strogatz): 297 neurons and
@@ -731,7 +731,7 @@ log=True)` shows the heavy tail.
 
 `plotSpectrum("adjacency")` charts the eigenvalues of the adjacency matrix
 (direction ignored). The largest, 24.4, stands well clear of the next
-(14.2): one dominant pattern of connection, centred on the hubs. It is
+(14.2): one dominant pattern of connection, centered on the hubs. It is
 close to, but below, ⟨k²⟩/⟨k⟩ = 28, the value it would have if neurons were
 wired at random with these degrees. `spectrum()` gives the numbers;
 the Laplacian's (the default) has a single zero, so the network is in one
@@ -897,4 +897,4 @@ center()
 As before, the expression values are **simulated**: substitute your own
 table, with an `Id` column of gene names, in the second line.
 
-**As an app.** A capstone like this can be packaged so it opens on its own, without the console, through `?app=` (manual, *Apps*). *Help → Example apps → Interactome Explorer* is one for this book: BRCA1's interactions from IntAct, laid out by `motifLayout`, with tabs for exploring, colouring and filtering, the data table below and a confidence slider. Its source is `web/public/apps/interactome/`.
+**As an app.** A capstone like this can be packaged so it opens on its own, without the console, through `?app=` (manual, *Apps*). *Help → Example apps → Interactome Explorer* is one for this book: BRCA1's interactions from IntAct, laid out by `motifLayout`, with tabs for exploring, coloring and filtering, the data table below and a confidence slider. Its source is `web/public/apps/interactome/`.

@@ -134,8 +134,8 @@ def test_shortest_path_heat_map_paint(s):
     assert ev(s, "jane.color") == "red"
     assert s.run("heatMap(bob)")
     assert ev(s, "bob.hops") == 0 and ev(s, "jane.hops") == 1 and ev(s, "al_x.hops") == -1
-    assert ev(s, "bob.color") == "215,25,28,255"              # red at the centre
-    assert ev(s, "al_x.color") == "#bdbdbd"                   # grey: unreachable
+    assert ev(s, "bob.color") == "215,25,28,255"              # red at the center
+    assert ev(s, "al_x.color") == "#bdbdbd"                   # gray: unreachable
     assert s.run("heatMap(bob, start=red, end=blue, middle=None)") and ev(s, "bob.color") == "255,0,0,255"
     assert s.run("paint(al_x, blue)") and ev(s, "al_x.color") == "blue"
     assert s.run("paint(bob, green, 1)") and ev(s, "jane.color") == "green"

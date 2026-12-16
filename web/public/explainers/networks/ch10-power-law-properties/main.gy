@@ -56,7 +56,7 @@ def build_sample():
         nd.labelvisible = false
         nd.label = f"{x:,.0f}" if x >= 10 else f"{x:.1f}"
         nd.born = k
-    noverlapLayout(margin=3)                    # big values push their neighbours aside, once, before the reveal
+    noverlapLayout(margin=3)                    # big values push their neighbors aside, once, before the reveal
     center(g.nodes)
     revealUpTo(-1)
 
@@ -140,8 +140,8 @@ def moments_text():
     a = exponent.value
     m1, m2 = limit(a, 1), limit(a, 2)
     n = smp["shown"]
-    out = [f"Each node is one value drawn from **p(x) ∝ x^−{a:.1f}** (x ≥ 1); size and colour show the value, and "
-           "the five largest so far are labelled. A **red ring** marks a new record."]
+    out = [f"Each node is one value drawn from **p(x) ∝ x^−{a:.1f}** (x ≥ 1); size and color show the value, and "
+           "the five largest so far are labeled. A **red ring** marks a new record."]
     if n:
         _, mean, sq, mx = smp["trace"][-1]
         out.append(f"After **{n}** values: mean **{mean:,.2f}**, ⟨x²⟩ **{sq:,.1f}**, largest **{mx:,.1f}**.")

@@ -67,7 +67,7 @@ matters:
 
 The map is drawn as vector outlines (Natural Earth, public domain). It
 stays sharp at any zoom, follows the light or dark theme (or
-`land=`/`borders=` colours), and is included in SVG and PDF exports.
+`land=`/`borders=` colors), and is included in SVG and PDF exports.
 `removeMap()` removes it.
 
 **Pitfalls.** The Albers projection tuned for the lower 48 states puts
@@ -88,7 +88,7 @@ g.edges.visible = false
 ```
 
 **How it works.** With 3,257 airports, the routes would cover the map, so
-this recipe hides them and lets size (number of routes) and colour (how
+this recipe hides them and lets size (number of routes) and color (how
 often an airport lies on the shortest connections between others) carry
 the story. The busiest airports by routes are European: Amsterdam,
 Frankfurt, Paris and Istanbul, then Atlanta. By betweenness the list
@@ -115,7 +115,7 @@ geoVectors()
 **How it works.** Both exports take positions from the `latitude` and
 `longitude` fields, not from the layout, so they're right whatever the
 picture looks like. `exportKML` writes a placemark per airport and a line
-per route, in their GUESS colours, with every field in the placemark's
+per route, in their GUESS colors, with every field in the placemark's
 data: open it in Google Earth. `exportSHP` writes a zip of two shapefiles
 (points for airports, lines for routes) in WGS 84, with the fields as
 attribute columns: drop it on QGIS or ArcGIS. `geoVectors()` stores each
@@ -124,10 +124,10 @@ route's length in `km` and its `bearing`, and prints the mean route length.
 **Pitfalls.** Shapefile column names are cut to 10 characters, so long
 field names come out shortened (and numbered when two would clash).
 
-## Colour a map [Intermediate]{.level}
+## Color a map [Intermediate]{.level}
 
 **You want** a network of regions that share a border, for questions of
-adjacency: how many colours a map needs, which regions are neighbours,
+adjacency: how many colors a map needs, which regions are neighbors,
 how far apart two regions are in border crossings.
 
 ::: ingredients
@@ -141,20 +141,20 @@ labelBy(abbrev)
 edgeCrossings()
 ```
 
-![The lower 48 states, joined where they share a border, in four colours](img/infrastructure-map-colours.png)
+![The lower 48 states, joined where they share a border, in four colors](img/infrastructure-map-colors.png)
 
 **How it works.** `makeFromMap("usa")` makes a node for each of the lower
 48 states and an edge wherever two share a border: 106 borders. Touching
 at a single point (the Four Corners) doesn't count. It places the states on
 a map (`geoLayout`) with their outlines behind. `makeFromMap("world")` does
-the same for 241 countries. `colorGraph()` gives each node a colour unlike
-its neighbours' (the DSATUR method), stores it in `color_class` and colours
-by it. A map needs at most four colours (the four-colour theorem), and the
+the same for 241 countries. `colorGraph()` gives each node a color unlike
+its neighbors' (the DSATUR method), stores it in `color_class` and colors
+by it. A map needs at most four colors (the four-color theorem), and the
 states take four. Region networks like these are *planar*: they can be drawn
 without crossing edges, and `edgeCrossings()` counts 0 here.
 
 **Variations.** `colorGraph(strategy="largest_first")` uses a simpler
-greedy order and needs five colours on the states: greedy colourings are
+greedy order and needs five colors on the states: greedy colorings are
 not always optimal. `shortestPath(Washington, Florida)` counts border
 crossings between two states.
 
@@ -222,7 +222,7 @@ rc = richClub()
 
 **How it works.** The *rich-club coefficient* for degree *k* is the
 density of the links among the nodes with more than *k* links.
-`richClub()` normalises it by the same measure in randomised networks with
+`richClub()` normalizes it by the same measure in randomized networks with
 the same degrees: above 1, the hubs link to each other more than chance
 predicts. The US network is only weakly a rich club (1.05 to 1.10 for hubs
 with 25–75 routes): the big hubs are connected to each other, but no
@@ -281,7 +281,7 @@ len(giantComponent()), len(component.distinct)
 
 **How it works.** `saveState("open")` saves the network and `remove(ANC)` closes
 Anchorage. Computed fields such as `component` follow the change on their
-own: they're recalculated the next time they're read. Colouring by
+own: they're recalculated the next time they're read. Coloring by
 component shows what's left. Eight airports were already off the main network (two small
 island systems), and closing Anchorage cuts off 87 more, in 12 new
 pieces, nearly all in Alaska. Closing Atlanta, the busiest hub, strands
@@ -484,7 +484,7 @@ trip.color = red
 
 **How it works.** `travelingSalesman(stops, weight)` finds a short round
 trip through the stops (an approximation: the exact problem is
-intractable for many stops), travelling along existing routes with `km` as
+intractable for many stops), traveling along existing routes with `km` as
 the length. It may pass through other airports. The result is the route's
 airports and flights in order, and `.length` is its total: here Seattle,
 Boston, Miami, Denver, Los Angeles and back, 11,705 km in five flights.
@@ -556,7 +556,7 @@ country's, and few roads between them, so the air network *is* the
 transport network. `subgraph` opens Alaska's airports and routes on their
 own, and `geoLayout` with Alaskan parallels draws them in proportion.
 Sized by betweenness, the structure is a hub and spokes of spokes:
-Anchorage at the centre, and regional hubs (Bethel, Fairbanks, Nome,
+Anchorage at the center, and regional hubs (Bethel, Fairbanks, Nome,
 Kotzebue, and Juneau in the southeast) each serving their own villages.
 `cutNodes()` finds 22 airports in Alaska whose loss would strand
 somebody, and Anchorage would strand nearly everyone. Back in
@@ -654,7 +654,7 @@ center()
 - **Closing airports.** A click removes that airport. The slider ranks
   airports by routes (`degree`) or `betweenness`, and removes the top *k*.
 - **Who's cut off.** After each change, `update()` finds the largest
-  connected piece (as in the hub-closure recipe) and colours everyone
+  connected piece (as in the hub-closure recipe) and colors everyone
   outside it red. With the slider on betweenness, three
   closures are enough to strand most of Alaska.
 - **The chart.** The robustness chart beside the map is the same analysis

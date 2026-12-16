@@ -1,7 +1,7 @@
 # Transitivity and clustering, told as a scrolling story. Runs after ../ch07-clustering/main.gy (the
 # manifest lists both), reusing its network, show_node(), color_by_c(), the edge swaps and the charts, and
 # replaces its tabs with a Story. Each Step's onEnter sets its own graph and state. The shuffle and the 20
-# randomised copies are run once here with fixed seeds, so the text can quote them.
+# randomized copies are run once here with fixed seeds, so the text can quote them.
 # Globals start with cl_: loading a network makes each node name a variable, and must not overwrite ours.
 
 cl_n, cl_m = G0.number_of_nodes(), G0.number_of_edges()
@@ -126,7 +126,7 @@ def cl_shuffled_to(k, label):
 
 
 def cl_chance():
-    cl_at("real against randomised")()
+    cl_at("real against randomized")()
     rw.sims = list(cl_sims)
 
 
@@ -157,7 +157,7 @@ likely to know each other, which closes a **triangle**. This story counts the tr
 them, and checks how many more there are than chance would give."""), onEnter=cl_at("characters")),
     Step("triples", Markdown(f"""### Triangles and triples
 A **connected triple** is a path of two edges, u–v–w. If u and w are also joined, the triple closes into a
-triangle. Each triangle holds three triples, one centred on each corner, so the share of triples that
+triangle. Each triangle holds three triples, one centered on each corner, so the share of triples that
 close is the **clustering coefficient**
 
 C = 3 × triangles / connected triples.
@@ -166,39 +166,39 @@ This network has **{cl_tri}** triangles and **{cl_triples}** connected triples, 
 {cl_triples} = **{cl_c0:.3f}**: about half of the friends of friends are friends. (Averaging each
 character's own clustering, another common definition, gives {cl_avg:.3f}.)"""), onEnter=cl_at("whole network")),
     Step("tight", Markdown(f"""### One character's triangles
-The **local clustering** of a node is the share of pairs of its neighbours that are neighbours of
-each other. {cl_tight}, the large node ringed in yellow, has {cl_tk} neighbours (orange), so {cl_tp} pairs of them.
+The **local clustering** of a node is the share of pairs of its neighbors that are neighbors of
+each other. {cl_tight}, the large node ringed in yellow, has {cl_tk} neighbors (orange), so {cl_tp} pairs of them.
 
 **{cl_tt}** of those pairs know each other. Each such edge, drawn in green, closes a triangle with
 {cl_tight}; the red dashes are the {cl_tp - cl_tt} pairs that don't. {cl_tight}'s local clustering is
 {cl_tt} / {cl_tp} = **{cl_tc:.3f}**: most of the people {cl_tight} meets also meet one another."""),
          onEnter=cl_at(cl_tight, picked=cl_tight)),
     Step("hub", Markdown(f"""### The hub
-{cl_hub} has the most neighbours, {cl_hk}, which makes {cl_hp} pairs: too many to draw the open ones.
+{cl_hub} has the most neighbors, {cl_hk}, which makes {cl_hp} pairs: too many to draw the open ones.
 Only **{cl_ht}** of the pairs are joined (green), so {cl_hub}'s local clustering is just
 **{cl_hc:.3f}**.
 
 {cl_hub} meets people from every part of the story, and most of them never meet each other. A node
-with many neighbours has many pairs to close, and often only a small share of them are."""),
+with many neighbors has many pairs to close, and often only a small share of them are."""),
          onEnter=cl_at(cl_hub, picked=cl_hub)),
     Step("degree", Markdown(f"""### Clustering and degree
-Each character is now coloured by local clustering (blue high, yellow low) and sized by degree. In the
+Each character is now colored by local clustering (blue high, yellow low) and sized by degree. In the
 chart each dot is a character and the dashed line is the average for each degree.
 
-The {len(cl_big)} characters with 12 or more neighbours average C = **{cl_big_c:.2f}**; those with 2 to 4
-average **{cl_small_c:.2f}**. {len(cl_ones)} minor characters have C = 1: every pair of their neighbours
-is joined, and none has more than {cl_ones_k} neighbours. (The {cl_leaves} with a single neighbour have no
+The {len(cl_big)} characters with 12 or more neighbors average C = **{cl_big_c:.2f}**; those with 2 to 4
+average **{cl_small_c:.2f}**. {len(cl_ones)} minor characters have C = 1: every pair of their neighbors
+is joined, and none has more than {cl_ones_k} neighbors. (The {cl_leaves} with a single neighbor have no
 pairs at all, and are left out of the chart.)"""), Chart(degree_chart), onEnter=cl_at("by degree", how="degree")),
     Step("swaps", Markdown(f"""### Shuffling, keeping degrees
 Take two edges, a–b and c–d, and make them a–d and c–b. Every character keeps the same number of
-neighbours, but who knows whom changes. Here {cl_few} such swaps have been made, one at a time, and the
+neighbors, but who knows whom changes. Here {cl_few} such swaps have been made, one at a time, and the
 new edges flash orange.
 
 Ten swaps of {cl_m} edges already cut C by {cl_drop}, from {cl_c0:.3f} to **{cl_at_few:.3f}**: a swap
 easily breaks triangles, and seldom makes a new one."""), Chart(rewire_chart),
          onEnter=cl_shuffled_to(cl_few, "a few swaps")),
     Step("shuffled", Markdown(f"""### Shuffled
-Now {cl_full} swaps have been made, two for each edge. Every character has as many neighbours as at
+Now {cl_full} swaps have been made, two for each edge. Every character has as many neighbors as at
 the start, but the edges are random.
 
 C has fallen to **{cl_at_full:.3f}**, and half of its fall came in the first {cl_half} swaps. The flat
@@ -216,7 +216,7 @@ The copies range from {cl_lo:.3f} to {cl_hi:.3f}, averaging **{cl_mean:.3f}**. T
     Step("yours", Markdown("""### Your turn
 Click a character to see their triangles. The buttons shuffle the edges, keeping every degree, and put
 them back. The full explainer, [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json),
-also simulates randomised copies of its own."""),
+also simulates randomized copies of its own."""),
          Row(rewire_btn, Button("200 swaps at once", onClick=fast_forward), Button("Restore", onClick=restore)),
          Markdown(rewire_text), Chart(rewire_chart), onEnter=cl_yours),
 )

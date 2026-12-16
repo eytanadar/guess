@@ -530,7 +530,7 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20):
                              "degenerate (all or nothing); try other terms or decays, or estimate=\"MPLE\"")
         # aim at a point between the sample's mean and the observed network (0) that the
         # sample still surrounds (Hummel, Hunter & Handcock 2012's partial stepping: the
-        # approximation can't be trusted beyond the sample), then maximise
+        # approximation can't be trusted beyond the sample), then maximize
         # step.xi - log mean exp(step.G) by Newton
         mean = G.mean(0)
         C0 = np.cov(G.T).reshape(k, k) + 1e-9 * np.eye(k)

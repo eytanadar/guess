@@ -48,7 +48,7 @@ def test_side_by_side_sends_a_state_with_live_ids():
     sc = s.state_scene(s.graph.states["before"])
     v1 = s.graph._nodes["v1"]
     rec = next(r for r in sc["nodes"] if r["i"] == v1._id)
-    assert rec["c"] == 0xFF0000 and v1.color == "blue"        # the state's colour; the live node untouched
+    assert rec["c"] == 0xFF0000 and v1.color == "blue"        # the state's color; the live node untouched
     assert len(sc["edges"]) == len(s.graph._edges_list())
     assert s.run("sideBySide(false)")
     assert [m for m in s.rec.msgs if m.get("type") == "split"][-1]["right"] is None

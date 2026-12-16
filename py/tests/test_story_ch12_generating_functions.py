@@ -36,7 +36,7 @@ def test_steps_set_their_state(a):
     enter(a, "excess")
     assert state(a) == (POW, EXC) and a["walk"]["total"] == 3000 and a["walk"]["last"] == a["power"]["last"]
     came, there, exc = a["power"]["last"]
-    assert came != there and a.node(there).labelvisible                                 # not a self-loop, labelled
+    assert came != there and a.node(there).labelvisible                                 # not a self-loop, labeled
     enter(a, "second")
     assert state(a) == (P, SEC) and a["second"]["at"] == a["focus"] and not a["second"]["all"]
     assert a.node(a["focus"]).color == "250,230,60"
@@ -85,7 +85,7 @@ def test_claims_match_the_numbers(a):
     assert power["walk"] > 3 * power["here"] and abs(power["walk"] - power["own"]) < 0.05 * power["own"]
     assert power["own"] > power["exc"] and power["here"] > power["mean"]
     assert power["ones"] > power["n"] / 2 and power["last"][2] >= 5
-    # second: "two of the paths meet again" (one fewer neighbour than paths); short loops are rare
+    # second: "two of the paths meet again" (one fewer neighbor than paths); short loops are rare
     assert a["focus_paths"] - a["focus_two"] == 1 and a["same_reach"] > 0.75 * pois["n"]
     # shape: the mean equals Σ k(k−1)/n exactly; close to the formula; the shapes fit
     ps = a["pois_second"]

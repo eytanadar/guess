@@ -155,7 +155,7 @@ story = Story(
     Step("plain", Markdown(f"""### Preferential attachment, plain
 This network grew in the Barabási–Albert way. It began with {C + 1} nodes joined to one another, and each
 of the {END} nodes that followed brought c = {C} edges, attached to older nodes in proportion to their
-degree. Nodes are sized and coloured by degree, and the three best connected are labelled.
+degree. Nodes are sized and colored by degree, and the three best connected are labeled.
 
 At the end there are {N_DRAWN} nodes and {P["edges"]} edges. The leaders have {names(P["top"])} links, and
 the degrees follow a power law with exponent α = 3 (the dashed line on the chart is the exact
@@ -169,7 +169,7 @@ between two old nodes (blue), with both ends chosen in proportion to degree, lik
 This is step {K_EX}. Node nd{K_EX + C} has just arrived (yellow), and the extra edge joined two old nodes
 that had {ROW_EX[1]} and {ROW_EX[2]} links. Over the whole growth the ends of extra edges had
 {EX_ENDS:.1f} links on average when they were joined, against a mean of {EX_MEAN:.1f} for the network at the
-same moments, so extra edges favour the well-connected nodes."""), onEnter=at(1.0, 0.0, K_EX)),
+same moments, so extra edges favor the well-connected nodes."""), onEnter=at(1.0, 0.0, K_EX)),
     Step("heavier", Markdown(f"""### A heavier tail
 Grown to the end with the same seed, this network has {X["edges"]} edges against {P["edges"]}, and its
 leaders have {names(X["top"])} links, against {names(P["top"])} without the extra edges.

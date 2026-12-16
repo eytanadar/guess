@@ -86,7 +86,7 @@ A **component** is a piece of a network in which every node can reach every othe
 can reach nothing outside. A network with more than one is **disconnected**: no path joins a node in one
 piece to a node in another.
 
-The network on the left has {UND_NODES} nodes in {words(len(SIZES))} components (colours), of
+The network on the left has {UND_NODES} nodes in {words(len(SIZES))} components (colors), of
 {_sizes} nodes.{_single}"""), onEnter=undirected_view(False)),
     Step("random order", Markdown(f"""### The matrix, unsorted
 Here is the adjacency matrix of the same network, with a row and a column per node and a dark cell for each
@@ -107,7 +107,7 @@ With arrows on the edges, "can reach" is no longer symmetric. One way out is to 
 **weakly connected component** is a component of the network with the directions thrown away.
 
 The directed network on the left has {len(DG)} nodes and {DG.number_of_edges()} edges, and
-{words(len(WEAK))} weakly connected components (colours), of {listing([len(c) for c in WEAK])} nodes."""),
+{words(len(WEAK))} weakly connected components (colors), of {listing([len(c) for c in WEAK])} nodes."""),
          onEnter=directed_view("weak")),
     Step("strong", Markdown(f"""### Strong components
 A **strongly connected component** is stricter: every node in it can reach every other along the arrows,
@@ -127,7 +127,7 @@ The two overlap in {words(len(OVERLAP))} nodes, {listing(OVERLAP)} (purple). Tha
 {PICK}'s strongly connected component: the nodes it can both reach and be reached from."""),
          onEnter=directed_view("strong", picked=True)),
     Step("yours", Markdown("""### Your turn
-Click a node for its in- and out-components, or change the colouring. The buttons switch between the two
+Click a node for its in- and out-components, or change the coloring. The buttons switch between the two
 networks. The full explainer,
 [Components, weak and strong](?app=explainers/networks/ch06-components/manifest.json), has the same tools
 in tabs."""),

@@ -58,7 +58,7 @@ def test_claims_match_the_numbers(a):
     assert {("farm", "spam1"), ("spam1", "farm"), ("shop", "deals"), ("deals", "shop")} <= links
     f = a["FARM_AT"]
     assert abs(f[0.15] - 4 / NP) < 0.005 and f[0.15] < f[0.85] < f[0.95]
-    # damping: "shrink towards one size"; at 0.05 "close to 1/n"; at 0.95 a wider spread than at 0.85
+    # damping: "shrink toward one size"; at 0.05 "close to 1/n"; at 0.95 a wider spread than at 0.85
     S = a["SPREAD"]
     assert S[0.15][1] / S[0.15][0] < 2 and S[0.05][1] - S[0.05][0] < 0.015
     assert S[0.95][1] - S[0.95][0] > S[0.85][1] - S[0.85][0]

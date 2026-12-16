@@ -14,10 +14,10 @@
 The reader handles the flowchart/graph header and direction, node shapes,
 chains (A --> B --> C) and & groups, every link form (-->, ---, -.->, ==>,
 --o, --x, <-->, with |text| or -- text --> labels, longer variants), subgraphs
-(a `cluster` node field, as DOT import uses), style, classDef, class and :::class colours, and
+(a `cluster` node field, as DOT import uses), style, classDef, class and :::class colors, and
 %% comments. Other Mermaid diagram types are refused. The writer is the
 reverse: shapes from `style` (or the `shape` field a read left), labels,
-directed and undirected links, dashed and thick lines, colours as classDef
+directed and undirected links, dashed and thick lines, colors as classDef
 classes and subgraphs from a node field.
 """
 import re
@@ -56,7 +56,7 @@ def _unquote(s):
 
 
 def _color(css):
-    """'#f9f', '#ff99ff', 'red' or 'rgb(1,2,3)' as a GUESS colour."""
+    """'#f9f', '#ff99ff', 'red' or 'rgb(1,2,3)' as a GUESS color."""
     css = css.strip()
     m = re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", css)
     if m:
@@ -340,7 +340,7 @@ def write_mermaid(graph, direction="LR", clusters="cluster"):
             body = ("-.-" if dotted else "==" if thick else "--") + head
         text = f"|{_label(e.label)}|" if e.label else ""
         out.append(f"    {ids[e._n1._id]} {body}{text} {ids[e._n2._id]}")
-    # colours as classes: one classDef per distinct look
+    # colors as classes: one classDef per distinct look
     looks = {}
     for n in nodes:
         css = [f"fill:{_hex(n.color)}"]

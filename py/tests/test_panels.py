@@ -127,7 +127,7 @@ def test_legend_and_gradient_legend_take_a_field(s):
     assert gl._ramp and gl._ramp["title"] == "freq" and not gl._entries
     vals = ev(s, "g.edges.freq")
     assert (gl._ramp["min"], gl._ramp["max"]) == (min(vals), max(vals))
-    assert s.run("colorBy(freq, white, blue)")                      # follows the colours
+    assert s.run("colorBy(freq, white, blue)")                      # follows the colors
     assert s.ns["gl"]._ramp["to"] == 0x0000FF
     assert s.run("GradientLegend(freq, 'Frequency')")
     assert max(s.view.legends.values(), key=lambda x: x._id)._ramp["title"] == "Frequency"

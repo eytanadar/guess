@@ -214,6 +214,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (!line.trim()) return;
   let msg;
   try { msg = JSON.parse(line); } catch { send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }); return; }
-  if (msg.method && msg.id === undefined) return;      // notifications (initialized, cancelled): nothing to do
+  if (msg.method && msg.id === undefined) return;      // notifications (initialized, canceled): nothing to do
   if (msg.method) void onRequest(msg);
 }).on("close", () => process.exit(0));

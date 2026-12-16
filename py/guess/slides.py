@@ -1,7 +1,7 @@
 """Presentations: a sequence of saved views (graph state + camera + a note) to
 step through, with morphing between them (Kumu presentations, guided tours).
 
-    addSlide("Departments by colour")     the current graph and view as a slide
+    addSlide("Departments by color")     the current graph and view as a slide
     showSlide(0)                          go to a slide (animated)
     slides(); removeSlide(2); moveSlide(2, 0)
 

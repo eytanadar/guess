@@ -3,7 +3,7 @@
 # G(n, m): exactly m edges, placed on m pairs chosen uniformly at random. For
 # large n they behave alike. The mean degree is c = (n - 1)p; a node's degree
 # follows a binomial distribution, which becomes Poisson, p_k = e^-c c^k / k!,
-# when n is large. The chance that two neighbours of a node are themselves
+# when n is large. The chance that two neighbors of a node are themselves
 # joined is just p, so the clustering coefficient is C = c / (n - 1): it
 # vanishes as networks grow, unlike real networks, where C stays large.
 #
@@ -296,8 +296,8 @@ def clustering_text():
             f"{r['Crand']:.3f} |",
             f"| this random graph | {n} | {G.number_of_edges()} | {max(dict(G.degree()).values()) if n else 0} | "
             f"**{C:.3f}** | {c / (n - 1):.3f} (= c/(n−1)) |"]
-    return (f"Green edges are in triangles (**{tris}** of them here); colour shows each node's local clustering. "
-            "In a random graph a node's two neighbours are joined with the same probability p as any pair, so "
+    return (f"Green edges are in triangles (**{tris}** of them here); color shows each node's local clustering. "
+            "In a random graph a node's two neighbors are joined with the same probability p as any pair, so "
             f"C = p = c/(n−1).\n\n" + "\n".join(rows) +
             f"\n\nThe real network has **{r['C'] / max(r['Crand'], 1e-9):.0f}×** the clustering of random graphs "
             "with the same n and m (averaged over 20). And since c stays put while n grows, the random graph's C "

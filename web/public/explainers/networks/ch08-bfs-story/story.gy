@@ -81,7 +81,7 @@ def trace(keep_all, target):
 # ---- each step's numbers, for its own state ---------------------------------------------------------
 DEG0 = len(NBRS[SRC])
 S1 = snap(Q, 1)                                 # v0 taken off the queue
-K2 = 1 + DEG0                                   # its neighbours taken off too: layer 2 found
+K2 = 1 + DEG0                                   # its neighbors taken off too: layer 2 found
 S2 = snap(Q, K2)
 K3 = K2 + 2                                     # two layer-2 nodes taken off: the queue holds two layers
 S3 = snap(Q, K3)
@@ -122,11 +122,11 @@ story = Story(
     Step("start", Markdown(f"""### How far is everyone?
 Here are {N} nodes joined by {M} edges, a small-world network of the kind in which most people are a few
 handshakes apart. The question is a simple one: how many steps does it take to get from one node, the
-source, to each of the others? The source here is {SRC}, ringed in red and labelled 0, its distance from
+source, to each of the others? The source here is {SRC}, ringed in red and labeled 0, its distance from
 itself.
 
 Breadth-first search answers it for every node at once. It finds the nodes at distance 1, then those at
-distance 2, and so on outwards, in the way a rumour passed between friends reaches friends of friends a
+distance 2, and so on outwards, in the way a rumor passed between friends reaches friends of friends a
 day after it reaches the friends themselves."""), onEnter=at(Q, 0)),
     Step("first", Markdown(f"""### The first layer
 The search keeps a queue, a list in which nodes wait their turn, first in first out. At the start only the
@@ -136,14 +136,14 @@ finds {names(NBRS[SRC])}. None of them has been seen before, so each gets distan
 along, and a dot runs down each."""), onEnter=at(Q, 1)),
     Step("second", Markdown(f"""### The second layer
 Now the search takes the nodes at distance 1 off the queue in turn, and does the same for each: any
-neighbour not seen before gets distance 2 and joins the queue. After all {DEG0} of them, the search has
+neighbor not seen before gets distance 2 and joins the queue. After all {DEG0} of them, the search has
 found {LAYERS[2]} nodes at distance 2, and they are exactly the nodes in the queue.
 
-Notice that a neighbour already seen is simply passed over. That is what makes the distances right: the
+Notice that a neighbor already seen is simply passed over. That is what makes the distances right: the
 first time the search reaches a node is by a shortest route, because everything nearer was found
 earlier."""), onEnter=at(Q, K2)),
     Step("queue", Markdown(f"""### Why a queue
-Two more steps on, the first two nodes at distance 2 have been taken off, and their unseen neighbours have
+Two more steps on, the first two nodes at distance 2 have been taken off, and their unseen neighbors have
 joined the back of the queue at distance 3. The queue now holds {W3[2]} nodes at distance 2 in front and
 {W3[3]} at distance 3 behind them.
 
@@ -174,7 +174,7 @@ is the distance to the farthest node, which can be large."""),
     Step("cost", Markdown(f"""### On bigger networks
 The chart counts operations for one search on networks of {RN0} to {RN1} nodes. One kind is a small world
 like ours, whose distances grow only slowly, like log n. The other is a ring, each node joined to its
-nearest neighbours, where the farthest node is about n/4 steps away.
+nearest neighbors, where the farthest node is about n/4 steps away.
 
 As n grows {RGROW}-fold, the queue's work grows {RSW1[0] / RSW0[0]:.0f}-fold on either network, in
 proportion to n. The naive version's work grows {RSW1[1] / RSW0[1]:.0f}-fold on the small world, but
@@ -190,7 +190,7 @@ To get a shortest path to any node, follow the arrows back from it. For {TARGET}
 nodes, that gives {" → ".join(ONE)}, {DIST[TARGET]} steps."""), onEnter=trace(False, TARGET)),
     Step("all", Markdown(f"""### Every shortest path
 That path is not the only one. A node can often be reached by several routes of the same length, and the
-tree keeps just the first. If the search notes every neighbour at distance one less, not just the first,
+tree keeps just the first. If the search notes every neighbor at distance one less, not just the first,
 the arrows show every shortest path. There are {SIGMA[TARGET]} from {SRC} to {TARGET}, and {MULTI} of
 the {N} nodes have more than one.
 

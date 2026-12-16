@@ -9,7 +9,7 @@
 # two random nodes add up with generating function g0(z)^2. Following an edge,
 # the number of other edges at the node you reach (its excess degree) has the
 # generating function g1(z) = g0'(z) / g0'(1), and in a random network the
-# number of second neighbours has g0(g1(z)), with mean <k^2> - <k>.
+# number of second neighbors has g0(g1(z)), with mean <k^2> - <k>.
 # Each tab checks one of these against a network on screen: a configuration
 # model drawn from the chosen distribution, or a real network.
 
@@ -392,7 +392,7 @@ def walk_chart():
                     dashed=["qₖ, coefficients of g₁"], dots=true)
 
 
-# ---- tab 4: second neighbours ---------------------------------------------------------------------------------------
+# ---- tab 4: second neighbors ---------------------------------------------------------------------------------------
 second = {"at": None, "all": None}
 
 
@@ -423,7 +423,7 @@ def random_second():
 
 
 def paths2(name):
-    """Two-step paths that don't come straight back: the sum over neighbours of (their degree - 1)."""
+    """Two-step paths that don't come straight back: the sum over neighbors of (their degree - 1)."""
     return sum(net["k"][o] - 1 for _e, o in net["adj"][name])
 
 
@@ -438,9 +438,9 @@ def count_all():
 
 def second_text():
     m1, m2 = mean_k(), mean_k2()
-    out = ("**Second neighbours.** A node has k neighbours with probability pₖ, and each leads on to more nodes "
+    out = ("**Second neighbors.** A node has k neighbors with probability pₖ, and each leads on to more nodes "
            "with generating function g₁. Multiplying k independent g₁'s and averaging over k gives "
-           "Σ pₖ [g₁(z)]ᵏ = **g₀(g₁(z))**, the generating function for the number of second neighbours. Its mean is "
+           "Σ pₖ [g₁(z)]ᵏ = **g₀(g₁(z))**, the generating function for the number of second neighbors. Its mean is "
            f"g₀′(1) g₁′(1) = **⟨k²⟩ − ⟨k⟩ = {m2 - m1:.2f}**.")
     at = second["at"]
     if at is not None:
@@ -450,12 +450,12 @@ def second_text():
             for _f, w in net["adj"][o]:
                 if w != at and w not in first:
                     two.add(w)
-        out += (f"\n\n{linkTo(g.getNodeByName(at), short(at))}: **{len(first)}** neighbours (orange), "
-                f"**{paths2(at)}** two-step paths onward, reaching **{len(two)}** different second neighbours "
+        out += (f"\n\n{linkTo(g.getNodeByName(at), short(at))}: **{len(first)}** neighbors (orange), "
+                f"**{paths2(at)}** two-step paths onward, reaching **{len(two)}** different second neighbors "
                 "(green). The two counts differ only where paths meet again (short loops), which random "
                 "networks rarely have.")
     else:
-        out += "\n\n*Click a node* (or *Random node*) to see its first and second neighbours."
+        out += "\n\n*Click a node* (or *Random node*) to see its first and second neighbors."
     if second["all"]:
         tot = sum(second["all"].values())
         mean = sum(c * v for c, v in second["all"].items()) / tot
@@ -469,7 +469,7 @@ def second_text():
 
 
 def second_chart():
-    if mode != "Second neighbours":
+    if mode != "Second neighbors":
         return None
     top = max(60, max(second["all"]) if second["all"] else 0)
     L = top + 1
@@ -489,7 +489,7 @@ def second_chart():
             got[c // width] = got.get(c // width, 0) + v
         data["this network"] = sorted((b * width, v / tot / width) for b, v in got.items())
     xl = "number of two-step paths" + (f" (bins of {width})" if width > 1 else "")
-    return plotLine(data, title="Second neighbours (two-step paths)", xlabel=xl, ylabel="share",
+    return plotLine(data, title="Second neighbors (two-step paths)", xlabel=xl, ylabel="share",
                     dashed=["coefficients of g₀(g₁(z))"], dots=true)
 
 
@@ -498,7 +498,7 @@ second_cache = {}
 
 # ---- wiring ----------------------------------------------------------------------------------------------------------
 def click(v):
-    if mode == "Second neighbours":
+    if mode == "Second neighbors":
         show_second(v.name)
 
 
@@ -507,7 +507,7 @@ def switch(title):
     mode = title
     stop_all()
     base()
-    if title == "Second neighbours" and second["at"] is not None:
+    if title == "Second neighbors" and second["at"] is not None:
         show_second(second["at"])
 
 
@@ -539,7 +539,7 @@ screen: random wiring with the chosen degrees, or a real network."""),
                 Row(Button("Follow random edges", onClick=lambda: run_walk()),
                     Button("3,000 edges at once", onClick=lambda: walk_many())),
                 Markdown(walk_text), Chart(walk_chart)),
-            Tab("Second neighbours",
+            Tab("Second neighbors",
                 Row(Button("Random node", onClick=lambda: random_second()),
                     Button("Count for every node", onClick=lambda: count_all())),
                 Markdown(second_text), Chart(second_chart)),

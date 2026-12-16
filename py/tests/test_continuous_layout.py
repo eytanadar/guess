@@ -73,7 +73,7 @@ def test_a_dragged_node_is_held_where_the_pointer_is_until_released():
     for _ in range(6):
         s.dispatch(tid, "fire")
     assert (v1.x, v1.y) == start                         # the layout doesn't move the held node...
-    assert abs(nbr.x - 3000) < d0                        # ...and its neighbours feel it where it's held
+    assert abs(nbr.x - 3000) < d0                        # ...and its neighbors feel it where it's held
     s.hold_nodes([v1._id, 3000.0, 3000.0], True)        # released there
     assert (v1.x, v1.y) == (3000.0, 3000.0)
     undo = len(s.undo_stack)

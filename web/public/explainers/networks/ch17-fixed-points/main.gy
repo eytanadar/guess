@@ -1,11 +1,11 @@
 # Dynamical systems, fixed points and stability  (Newman, Networks, Section 17.1)
 # A system dx/dt = f(x) heads for its fixed points, where f(x⋆) = 0. Whether a
-# fixed point attracts or repels is decided by linearising: near x⋆,
+# fixed point attracts or repels is decided by linearizing: near x⋆,
 # x = x⋆ + e and de/dt = f'(x⋆) e, so e grows if f'(x⋆) > 0 and dies away if
 # f'(x⋆) < 0. With two variables the slope becomes the 2 x 2 Jacobian, and its
 # eigenvalues decide: both negative real parts = stable (a sink, or a spiral
 # if they are complex), both positive = unstable (a source), one of each = a
-# saddle, purely imaginary = a centre (neutral cycles).
+# saddle, purely imaginary = a center (neutral cycles).
 #
 # There is no network here in the book's sense: the drawing is a phase
 # portrait made of nodes (grid points, fixed points, the moving state) and
@@ -38,7 +38,7 @@ TWO_D = {
         "f": lambda u, w: (u * (1 - w), w * (u - 1)), "xr": (-0.2, 3.2), "yr": (-0.2, 3.2),
         "fixed": [(0.0, 0.0), (1.0, 1.0)],
         "note": "Prey u grow and are eaten; predators w starve without prey. The fixed point (1, 1) is a "
-                "centre: trajectories circle it for ever, neither approaching nor leaving."},
+                "center: trajectories circle it for ever, neither approaching nor leaving."},
     "Damped pendulum": {
         "f": lambda u, w: (w, -math.sin(u) - 0.3 * w), "xr": (-4.6, 4.6), "yr": (-3.0, 3.0),
         "fixed": [(-math.pi, 0.0), (0.0, 0.0), (math.pi, 0.0)],
@@ -71,12 +71,12 @@ def jacobian(u, w):
 
 
 def classify(J):
-    """(kind, eigenvalues, colour) for a 2 x 2 Jacobian."""
+    """(kind, eigenvalues, color) for a 2 x 2 Jacobian."""
     ev = np.linalg.eigvals(J)
     re = ev.real
     complex_ = abs(ev[0].imag) > 1e-9
     if complex_ and max(abs(re)) < 1e-6:
-        return "centre (neutral)", ev, COL_NEUTRAL
+        return "center (neutral)", ev, COL_NEUTRAL
     if re.max() < -1e-9:
         return ("stable spiral" if complex_ else "stable node (sink)"), ev, COL_STABLE
     if re.min() > 1e-9:
@@ -109,7 +109,7 @@ def from2(px, py):
 
 
 def put(n, cx, cy):
-    """Place a node by its centre."""
+    """Place a node by its center."""
     n.x, n.y = cx - n.width / 2, cy - n.height / 2
 
 
@@ -229,7 +229,7 @@ def build2():
             k = 0.42 * cell / ln
             shade = int(200 - 150 * min(1.0, (sp / top) ** 0.5))
             drawLine(px, py, px + sx * k, py + sy * k, color=f"{shade},{shade},{shade}", width=1.6, arrow=true)
-    # fixed points, coloured and outlined by type
+    # fixed points, colored and outlined by type
     for i, (u, w) in enumerate(s["fixed"]):
         kind, ev, col = classify(jacobian(u, w))
         n = addNode(f"fixed{i}")

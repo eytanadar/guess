@@ -10,10 +10,10 @@ Characters share scenes, words share sentences, papers cite papers,
 authors write together, and documents share vocabulary. Making these
 networks explicit answers questions such as:
 
-- Who is at the centre of a story, and who connects its worlds?
+- Who is at the center of a story, and who connects its worlds?
 - What are the themes of a corpus, and how do they relate?
 - Which words and sentences carry a text, and how are words related?
-- Where did a research field come from, and how is it organised?
+- Where did a research field come from, and how is it organized?
 
 This book assumes the Kitchen for loading, querying and drawing. Its data
 are in the cookbooks' `data` folder:
@@ -21,7 +21,7 @@ are in the cookbooks' `data` folder:
 | file | what it is |
 |---|---|
 | `scandal-in-bohemia.txt` | Arthur Conan Doyle's "A Scandal in Bohemia" (1891), the first Sherlock Holmes short story. Public domain, from Project Gutenberg. |
-| `vis-papers.gdf` | 1,044 highly cited papers whose titles mention graph drawing, graph layout or network/graph visualisation (1980–2024), with the 4,073 citations among them (citing → cited). Node fields: `title`, `year`, `cites` (citations from anywhere), `firstauthor`, `venue`. From OpenAlex, CC0. |
+| `vis-papers.gdf` | 1,044 highly cited papers whose titles mention graph drawing, graph layout or network/graph visualization (1980–2024), with the 4,073 citations among them (citing → cited). Node fields: `title`, `year`, `cites` (citations from anywhere), `firstauthor`, `venue`. From OpenAlex, CC0. |
 | `vis-papers-nodes.csv` | the same papers as a node table |
 | `vis-paper-authors.csv` | paper, author: one row per authorship |
 | `vis-paper-keywords.csv` | paper, keyword, score: OpenAlex's keywords for each paper |
@@ -107,7 +107,7 @@ weight threshold.
 
 These recipes follow Mihalcea and Radev, *Graph-Based Natural Language
 Processing and Information Retrieval* (2011): words and sentences as
-nodes, and random walks over them to rank, summarise and relate.
+nodes, and random walks over them to rank, summarize and relate.
 
 ## Find the keywords of a text (TextRank) [Basic]{.level}
 
@@ -139,9 +139,9 @@ needs a part-of-speech tagger; here a stopword list does that job more
 roughly, so verbs such as *see* and *cried* slip in. Add them to
 `stopwords=[...]`.
 
-**See also.** [Build a word network](#build-a-word-network-intermediate) and [Summarise a text](#summarise-a-text-intermediate).
+**See also.** [Build a word network](#build-a-word-network-intermediate) and [Summarize a text](#summarize-a-text-intermediate).
 
-## Summarise a text [Intermediate]{.level}
+## Summarize a text [Intermediate]{.level}
 
 **You have** a long text. **You want** the few sentences that best stand
 for it, or the ones about a given topic.
@@ -163,7 +163,7 @@ the plot: Watson passing Holmes's door, "this marriage rather simplifies
 matters", "Irene Adler is married", the photograph found behind the
 bell-pull, and Irene's farewell letter. The weight is TextRank's: shared
 words over the sentences' log lengths. `method="lexrank"` uses LexRank's
-tf-idf cosine instead (Erkan and Radev 2004), which favours short
+tf-idf cosine instead (Erkan and Radev 2004), which favors short
 sentences; in a story full of dialogue, it picks lines like "Sherlock
 Holmes."
 
@@ -191,7 +191,7 @@ sentence that is too similar to one already chosen.
 
 ## Is language a small world? [Intermediate]{.level}
 
-**You want** to know whether words are organised like a social network,
+**You want** to know whether words are organized like a social network,
 tightly knit locally yet a few steps from anywhere (Ferrer i Cancho and
 Solé 2001).
 
@@ -249,7 +249,7 @@ hscore >> color
 
 **How it works.** `harmonicScores(positive, negative)` holds the positive
 seeds at 1 and the negative ones at 0, and gives every other word the
-weighted average of its neighbours (a harmonic function; Zhu, Ghahramani
+weighted average of its neighbors (a harmonic function; Zhu, Ghahramani
 and Lafferty 2003). A word's score is the chance that a random walk from
 it reaches *holmes* before *adler*. Holmes's side is Baker Street: *murmured,
 pray, answered, voice, couch, eyes, lit*. Adler's is the plot around her:
@@ -263,7 +263,7 @@ into two camps instead of scoring them: the fewest co-occurrences you
 must cut to separate the seeds. Pang and Lee (2004) classified sentences
 as subjective or objective this way.
 
-**Pitfalls.** Words that never meet a seed's neighbourhood get no score
+**Pitfalls.** Words that never meet a seed's neighborhood get no score
 (None). A hub such as *street* gets a score near the middle simply
 because it touches everything. Read the extremes, not the middle.
 
@@ -294,7 +294,7 @@ there and back. `method="resistance"` gives the effective resistance,
 reading the network as an electrical circuit (Doyle and Snell 1984). Many
 routes make two words close even when no single path is short. The closest
 words are *holmes, street, man, room, adler, irene, hand*. That's a
-lesson: commute time favours hubs, because a walker reaches a hub easily
+lesson: commute time favors hubs, because a walker reaches a hub easily
 from anywhere (von Luxburg et al. 2010).
 
 The second measure follows Hughes and Ramage (2007): a random walk that
@@ -364,7 +364,7 @@ for n in sortBy(pagerank)[-5:]: print(round(n.pagerank, 3), n.label, n.title[:50
 `indegree` counts citations *within this set*. `cites` is the paper's
 citation count from anywhere, which is much larger. Fruchterman and
 Reingold's 1991 force-directed paper is the most cited here. `pagerank`
-rewards papers cited by well-cited papers, so it favours foundations: the
+rewards papers cited by well-cited papers, so it favors foundations: the
 annotated bibliography of Di Battista et al. (1994) and Eades's 1984
 spring heuristic rank highest. `generation` is each paper's topological
 level, counting back through chains of citation.
@@ -554,7 +554,7 @@ citation depth up. Here the path runs from Chiba et al. (1985) and Tamassia
 et al. (1988) through Kamada–Kawai (1989) and Fruchterman–Reingold (1991)
 to the multilevel methods of 2000–2006 (Walshaw, Harel and Koren,
 Hachul and Jünger). It then turns to edge bundling (2008–2010, including
-Holten's force-directed bundling), then to the visualisation of dynamic
+Holten's force-directed bundling), then to the visualization of dynamic
 graphs (2011–2016), and ends at a 2024 review of how layout algorithms are
 evaluated. That's the field's arc from drawing small graphs to drawing
 large and changing ones.
@@ -589,7 +589,7 @@ are force-directed layout (around Fruchterman–Reingold), node-link
 diagrams and surveys (around Di Battista et al.'s book), planar and
 linear-time algorithms, aesthetics and symmetry (around Purchase's
 readability studies), hierarchical and Graphviz-style layout (around
-Gansner et al.), and dynamic network visualisation.
+Gansner et al.), and dynamic network visualization.
 
 **Variations.** To see how the fronts formed, find communities in the
 network as it stood at a few dates and follow them from one to the next:
@@ -675,7 +675,7 @@ affiliations >> labelsize
 forceAtlas2Layout()
 ```
 
-![Keyword co-occurrence in graph-visualisation papers](img/text-keywords.png)
+![Keyword co-occurrence in graph-visualization papers](img/text-keywords.png)
 
 **How it works.** Projecting papers × keywords onto the keywords links
 two keywords when papers share them. Jaccard weights (shared papers ÷
@@ -724,14 +724,14 @@ columns). `method` chooses the similarity:
 `k`, and `mutual=true` keeps only pairs that are in each other's top `k`.
 `makeFromCSV` then adds titles and years from the node table.
 
-**Pitfalls.** A k-nearest-neighbour network links every node to *k* others,
-even an outlier with no real neighbours, so look at the weights
+**Pitfalls.** A k-nearest-neighbor network links every node to *k* others,
+even an outlier with no real neighbors, so look at the weights
 (`plotHistogram(weight)`). A threshold network leaves outliers isolated,
 which is often more honest.
 
 # Live sources
 
-## Wikipedia's link neighbourhood [Basic]{.level}
+## Wikipedia's link neighborhood [Basic]{.level}
 
 ```{.python .norun}
 makeFromWikipedia("Graph drawing", limit=100)
@@ -742,7 +742,7 @@ forceAtlas2Layout()
 
 **How it works.** `makeFromWikipedia(title)` opens an article, the
 articles it links to (up to `limit`), and every link among them. Sizing
-by `indegree` shows which linked articles the neighbourhood itself
+by `indegree` shows which linked articles the neighborhood itself
 points to most: the topic's core concepts. Pages that citation templates
 link to everywhere (such as "Doi (identifier)") are left out. `lang=`
 picks another language edition. Comparing editions is a study in itself.
@@ -866,7 +866,7 @@ showTime(1999, firstyear)
 ![Institutions publishing on graph drawing before 2000](img/text-geography.png)
 
 **How it works.** Each institution sits where it is (`geoLayout`), sized
-by its number of papers and coloured by the year it first appears.
+by its number of papers and colored by the year it first appears.
 `showTime(1999, firstyear)` shows only the institutions active by 1999,
 and the edges between them. Step the year and the map fills in. *View →
 Timeline* gives a slider. In the 1980s the field is mostly American (20 of
@@ -927,7 +927,7 @@ paragraph, though he spends pages telling her story. In dialogue, speakers
 are rarely named, so the paragraphs where he speaks about her don't
 mention him. A co-mention network shows who is *named* together. Here
 that means the plot runs through Holmes, but conversations don't show up.
-For a play, where every speech is labelled with its speaker, link speakers
+For a play, where every speech is labeled with its speaker, link speakers
 by scene instead.
 
 ## Case study: how graph drawing grew up [Advanced]{.level}
@@ -975,7 +975,7 @@ a literature explorer on the graph-drawing papers:
 - a checkbox overlays the main path;
 - a click on a paper shows its title, venue and citation count, and a
   right-click shows everything that builds on it;
-- the legend explains the colours by front.
+- the legend explains the colors by front.
 
 ```python
 makeFromGDF("vis-papers.gdf")
@@ -1020,7 +1020,7 @@ until(2024)
 center(giantComponent())
 ```
 
-![A literature explorer: graph-drawing research, coloured by research front](img/app-text.png)
+![A literature explorer: graph-drawing research, colored by research front](img/app-text.png)
 
 **How it works.**
 

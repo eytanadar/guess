@@ -13,7 +13,7 @@ single species' biology answers:
 - Which species does everything else depend on?
 - If a species disappears, how many others follow it?
 - Do communities split into compartments?
-- Are mutualisms organised (nested), or random?
+- Are mutualisms organized (nested), or random?
 
 This book assumes the Kitchen. In its food webs, **edges run from food to
 eater**, the direction energy flows. A species' `indegree` is how many
@@ -91,7 +91,7 @@ top = sortBy(trophic)[-1]
 needs = ancestors(top)
 needs.color = orange
 top.color = red
-g.edges.color = "90,90,90,60"           # light edges, so the colours show
+g.edges.color = "90,90,90,60"           # light edges, so the colors show
 len(needs), len(g.nodes)
 ```
 
@@ -200,7 +200,7 @@ trophicLevels()
 louvainClusters()
 louvain_class >> color
 scatterLayout(niche, trophic)
-g.nodes.size = 14                       # big enough to see the colours
+g.nodes.size = 14                       # big enough to see the colors
 g.edges.color = "90,90,90,40"
 ```
 
@@ -344,19 +344,19 @@ count on each link that grows with the plant's abundance.
   **Vulnerability** is a pollinator's mean number of plants (6.9).
 - **Niche overlap** is how alike two species' partners are, within each
   side (Horn's index: 0.42 for plants, 0.55 for pollinators).
-- **H2'** is how specialised the visits are, from 0 (everyone visits in
+- **H2'** is how specialized the visits are, from 0 (everyone visits in
   proportion to abundance) to 1 (each pollinator keeps to its own plants).
-  It's 0.33 here: a generalised web, as you'd expect from links drawn by
+  It's 0.33 here: a generalized web, as you'd expect from links drawn by
   abundance alone.
 
 The table also has link density, web asymmetry, Latapy's and
 Robins–Alexander's clustering coefficients (which count shared partners,
 since a two-mode network has no triangles), NODF and the spectral radius.
-`twoModeCentrality(kind, "betweenness")` stores betweenness normalised for
+`twoModeCentrality(kind, "betweenness")` stores betweenness normalized for
 a two-mode network, where a species can only reach the other side directly.
 
 **Pitfalls.** H2' and niche overlap depend on sampling effort: a web
-recorded for one afternoon looks more specialised than the same web
+recorded for one afternoon looks more specialized than the same web
 recorded for a season. Compare webs sampled the same way.
 
 ## Modules in a pollination network [Intermediate]{.level}
@@ -393,7 +393,7 @@ modularity(twomode_class, twoMode=kind)          # Barber's Q_B again: 0.299
 
 **How it works.** Ordinary modularity expects links between any two
 nodes, so on a two-mode network it rewards the wrong groupings. Barber's
-Q_B expects links only between the two sides. `twoModeClusters` maximises
+Q_B expects links only between the two sides. `twoModeClusters` maximizes
 it with LPAwb+ (Beckett 2016), the method used in most recent pollination
 studies: labels spread back and forth between the sides, then the modules
 whose merger raises Q_B most are merged. Here it finds 5 modules
@@ -478,7 +478,7 @@ web: what happens if this species is lost, or that one, or those three?
 This recipe builds a small explorer:
 
 - the web drawn by trophic level;
-- click a species to remove it, and watch the consumers that starve turn grey;
+- click a species to remove it, and watch the consumers that starve turn gray;
 - a running count of species lost, against those removed directly;
 - a drop-down to apply a whole removal order at once, and a slider for
   how far to go;
@@ -538,14 +538,14 @@ cascade()
 center()
 ```
 
-![The extinction explorer: removed species black, starved species grey](img/app-ecology.png)
+![The extinction explorer: removed species black, starved species gray](img/app-ecology.png)
 
 **How it works.**
 
 - **The cascade.** `prey` records what each species eats, once.
   `cascade()` repeats the extinction rule until nothing changes: a
   consumer whose food is all gone starves. It writes the outcome into the
-  `lost` field and colours by it, which shows the result on the drawing.
+  `lost` field and colors by it, which shows the result on the drawing.
 - **Clicking.** `graphevents.clickNode = remove_species` turns every click
   on a species into a removal.
 - **The controls.** `Dropdown` and `Slider` apply a whole removal order

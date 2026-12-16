@@ -102,7 +102,7 @@ class ConvexHull:
     changed, and removeConvexHull(h) takes it away. Its label: .label (the
     text), .labelvisible, .labelcolor (None: a darker fill), .labelsize,
     .labelpos ("auto", the default: just outside the shape, where it is
-    clear of other shapes and nodes, towards the outside of the graph;
+    clear of other shapes and nodes, toward the outside of the graph;
     or "top", "bottom", "left", "right", "center"; dragging the label pins it,
     .labelat = (dx, dy) from the shape's middle), .labelshape ("none", "pill" or "box": a background
     behind the text) and .labeloutline (a halo). Made from a query string
@@ -112,7 +112,7 @@ class ConvexHull:
     def __init__(self, view, hid, nodes, color, shape="hull", rotate=False, padding=6, query=None, auto=False, **look):
         object.__setattr__(self, "_view", view)
         object.__setattr__(self, "_query", query)
-        object.__setattr__(self, "_auto", bool(auto))   # a default colour: the page picks its opacity for the theme
+        object.__setattr__(self, "_auto", bool(auto))   # a default color: the page picks its opacity for the theme
         object.__setattr__(self, "_id", hid)
         object.__setattr__(self, "_nodes", nodes)
         object.__setattr__(self, "_color", colors.normalize(color))
@@ -214,12 +214,12 @@ class Legend:
         self._view = view
         self._id = lid
         self._entries = []
-        self._ramp = None       # a colour ramp (GradientLegend, or legendFor on a gradient)
-        self._auto = None       # legendFor: {"field", "kind", "title"}; rebuilt when colours change
+        self._ramp = None       # a color ramp (GradientLegend, or legendFor on a gradient)
+        self._auto = None       # legendFor: {"field", "kind", "title"}; rebuilt when colors change
 
     def add(self, obj, annotation):
-        """add(node, edge, hull or colour, text) adds an entry. A legend made by
-        legendFor stops following the colours once you change it yourself."""
+        """add(node, edge, hull or color, text) adds an entry. A legend made by
+        legendFor stops following the colors once you change it yourself."""
         self._auto = None
         self._add(obj, annotation)
 
@@ -282,7 +282,7 @@ class Legend:
         return r
 
     def refresh(self):
-        """legendFor legends: rebuild from the field's current colours. True if
+        """legendFor legends: rebuild from the field's current colors. True if
         anything changed."""
         if not self._auto:
             return False
@@ -300,11 +300,11 @@ class Legend:
 
 class GradientLegend(Legend):
     """A color ramp legend: GradientLegend(start, end, lo, hi[, ticks]) shows
-    the ramp from colour start at value lo to colour end at value hi, with a
+    the ramp from color start at value lo to color end at value hi, with a
     tick mark every `ticks` units; GradientLegend(palette="viridis", lo=0,
-    hi=10) shows a colour scale (see colorScales; GradientLegend("viridis",
+    hi=10) shows a color scale (see colorScales; GradientLegend("viridis",
     0, 10) is the same). GradientLegend(field[, title]) shows a numeric
-    field's current colours from its lowest to its highest value (after
+    field's current colors from its lowest to its highest value (after
     colorBy), and follows them."""
 
     def __init__(self, view, lid, start, end, lo=0, hi=1, ticks=None):
@@ -317,7 +317,7 @@ class GradientLegend(Legend):
 
 
 def _ink(color):
-    """A drawing's colour as (rgb, alpha); None: the theme's text colour."""
+    """A drawing's color as (rgb, alpha); None: the theme's text color."""
     if color is None:
         return None, 1.0
     return colors.to_rgba_int(colors.normalize(color))
@@ -434,13 +434,13 @@ class View:
         self.image = None           # {"url", "x", "y"}
         self.arrow = {"length": None, "width": None}
         self.curvature = 0.0        # 0 = straight edges; > 0 = Gephi-style curves
-        self.edge_color = "original"  # or source / target / mixed (node colours)
+        self.edge_color = "original"  # or source / target / mixed (node colors)
         self.directed = "taper"     # how directed edges show direction: taper / fade / arrow (directedEdges)
         self.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0}
         self.styles = {}            # name -> [Gython lines] (defineStyle / applyStyle)
         self.pie = None             # pie-chart nodes (glyphs.py)
         self.drag = {}              # declarative dragging context: ring, axes
-        self.guides = []            # labelled lines drawn under the graph (hive plot axes)
+        self.guides = []            # labeled lines drawn under the graph (hive plot axes)
         self.map = None             # geoLayout's outlines: {"rings", "fill", "stroke"}
         self.density = None         # densityMap() settings (densitymap.py)
         self.multi = None           # multiEdges() settings (multiedges.py); None: the default fan
@@ -465,7 +465,7 @@ class View:
         """A new graph was loaded: drop what belonged to the old one (legends,
         hulls, hive plot axes, pies, drag context, slides, and the geoLayout map
         and background image, which are placed in the old graph's coordinates).
-        Display preferences (background colour, curved edges, edge colours,
+        Display preferences (background color, curved edges, edge colors,
         label options, styles) stay."""
         had = bool(self.legends or self.hulls or self.guides or self.pie or self.drag or getattr(self, "slides", None)
                    or self.map or self.image or self.drawings or getattr(self, "messages", None)
@@ -497,7 +497,7 @@ class View:
             self.session._refresh_hull_groups()
 
     def refresh_legends(self):
-        """Bring legendFor legends up to date with the colours (after each command)."""
+        """Bring legendFor legends up to date with the colors (after each command)."""
         if any(lg._auto for lg in self.legends.values()):
             if [lg.refresh() for lg in list(self.legends.values())].count(True):
                 self.changed()
@@ -631,7 +631,7 @@ def install(session):
             return False, None
         return True, _hull_nodes(value)
     session._query_nodes = _query_nodes
-    session._encircle = lambda *a, **k: _encircle(*a, **k)    # for commands that pick the colour (motifLayout, showOverlaps)
+    session._encircle = lambda *a, **k: _encircle(*a, **k)    # for commands that pick the color (motifLayout, showOverlaps)
 
     # a new shape's look; reusing one changes only what is given
     _NEW = {"shape": "ellipse", "rotate": True, "padding": 10}
@@ -649,10 +649,10 @@ def install(session):
         room left around the nodes; strokecolor= (default a darker fill) and
         strokewidth= (0: none) style the outline; visible=false hides it.
         label="Core" names it, shown just outside the shape in an empty spot
-        (towards the outer edge of the graph, clear of other shapes); labelpos=,
+        (toward the outer edge of the graph, clear of other shapes); labelpos=,
         labelsize=, labelcolor=, labelshape= ("pill", "box") and
         labeloutline= style the label as for node labels.
-        Without a color, each group gets its own (light) colour.
+        Without a color, each group gets its own (light) color.
         A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
         shape: its nodes are whatever the query matches as the graph changes.
         Encircling the same nodes (or the same query) again changes that shape
@@ -664,7 +664,7 @@ def install(session):
         return _encircle(seq, shape, color, False, **look)
 
     def _encircle(seq, shape, color, auto, **look):
-        """encircle; auto: a colour chosen by a command, its opacity left to the theme."""
+        """encircle; auto: a color chosen by a command, its opacity left to the theme."""
         if shape is not None:
             look["shape"] = shape
         query = None
@@ -702,7 +702,7 @@ def install(session):
     def encircleBy(field, shape="ellipse", smallest=2, **look):
         """encircleBy(field) draws one shape around each group of nodes that
         share a value of a node field (with at least `smallest` members), each
-        in its own colour: encircleBy(louvain_class), encircleBy(dept, "box"),
+        in its own color: encircleBy(louvain_class), encircleBy(dept, "box"),
         encircleBy(dept, "blob", connect=true). label=true names each shape
         after its group's value (label="Group {}" puts the value in a text).
         The other settings (rotate, padding, connect, strokecolor,
@@ -843,7 +843,7 @@ def install(session):
     def make_gradient(start=None, end=None, lo=0, hi=1, ticks=None, palette=None):
         if palette is not None:
             if start is not None:
-                raise GuessError("GradientLegend takes start and end colours or palette=, not both")
+                raise GuessError("GradientLegend takes start and end colors or palette=, not both")
             if end is not None:             # GradientLegend(palette="viridis", ...) given lo, hi by keyword
                 raise GuessError("GradientLegend(palette=...) takes lo= and hi=, not end=")
             from . import scales
@@ -853,7 +853,7 @@ def install(session):
             raise GuessError("GradientLegend(start, end, lo, hi), GradientLegend(palette=..., lo=, hi=) "
                             "or GradientLegend(field)")
         if _is_field(start):
-            # GradientLegend(degree[, title]): the field's colours from its lowest to highest value
+            # GradientLegend(degree[, title]): the field's colors from its lowest to highest value
             return session._field_legend(start, end, "gradient", "GradientLegend")
         from . import scales
         sc = scales.find(start)
@@ -886,7 +886,7 @@ def install(session):
 
     def setDisplayBackground(color):
         """Set the display's background color. Only the graph changes: labels
-        and default colours switch to suit a light or dark background, while
+        and default colors switch to suit a light or dark background, while
         the console and toolbar keep the app's theme. setDisplayBackground(None)
         goes back to the theme's (white, or dark in dark mode)."""
         view.background = None if color is None else colors.normalize(color)
@@ -941,11 +941,11 @@ def install(session):
 
     def setEdgeColorMode(mode="original"):
         """setEdgeColorMode("mixed") draws each edge in the blend of its endpoints'
-        colours; "source" / "target" use one endpoint's colour; "original" (the
+        colors; "source" / "target" use one endpoint's color; "original" (the
         default) uses the edge's own color field. As in Gephi's preview."""
         mode = str(mode).lower()
         if mode not in ("original", "source", "target", "mixed"):
-            raise GuessError('edge colour mode is "original", "source", "target" or "mixed"')
+            raise GuessError('edge color mode is "original", "source", "target" or "mixed"')
         view.edge_color = mode
         view.changed()
 
@@ -968,7 +968,7 @@ def install(session):
         view.changed()
 
     def labelOutlines(on=True):
-        """labelOutlines() draws a halo in the background colour around labels so
+        """labelOutlines() draws a halo in the background color around labels so
         they stay readable over edges; labelOutlines(false) turns it off."""
         view.labels["outline"] = bool(on)
         view.changed()
@@ -1004,8 +1004,8 @@ def install(session):
 
     def raiseChanged(on=True):
         """raiseChanged() (the default) draws a node or edge on top of the others
-        once its appearance changes (colour, size, shape, label, visibility),
-        so what you just changed isn't hidden under its neighbours; edges stay
+        once its appearance changes (color, size, shape, label, visibility),
+        so what you just changed isn't hidden under its neighbors; edges stay
         under nodes. raiseChanged(false) keeps the drawing order fixed."""
         view.raise_changed = bool(on)
         view.changed()
@@ -1045,10 +1045,10 @@ def install(session):
     def excentricLens(on=True, radius=None, autoSize=None, maxLabels=None):
         """excentricLens() turns on the lens tool (the toolbar's Lens): a circle
         that follows the pointer and lists the labels of the nodes under it
-        beside it, each joined to its node by a line (excentric labelling).
+        beside it, each joined to its node by a line (excentric labeling).
         The wheel resizes it, Shift+wheel scrolls long lists; a click pins it,
         and then clicking a label selects its node (Shift: add or remove),
-        "Select" takes everything under the lens, and the colour bars filter
+        "Select" takes everything under the lens, and the color bars filter
         the list. radius in pixels; autoSize=true sizes the lens to the
         density under it; maxLabels per side. excentricLens(false) turns it
         off."""
@@ -1065,7 +1065,7 @@ def install(session):
         """fisheyeLens() turns on a graphical fisheye (Sarkar & Brown 1992, as in
         Pajek's FishEye): nodes near the pointer spread apart, those farther
         away crowd together, edges and labels following them. Each node's
-        distance from the focus, normalised by the radius, becomes
+        distance from the focus, normalized by the radius, becomes
         (d+1)x/(dx+1) for distortion d (default 3). mode="polar" (default)
         distorts radially, "cartesian" along x and y separately. radius in
         pixels (default 250); 0 distorts the whole view. sizes=true grows
@@ -1225,7 +1225,7 @@ def install(session):
         or edge (in the graph, or in the console, a table or a chart):
         color= and width= (pixels) for its outline; dim= the opacity, 0-1, of
         everything else while something is highlighted (dim=true: 0.15);
-        neighbors=false fades a node's own edges and neighbours too (they
+        neighbors=false fades a node's own edges and neighbors too (they
         stay bright by default). Settings not given keep their values;
         hoverStyle() with none goes back to the default. Display only.
         vf.defaultNodeHighlights(false) turns the graph's hover highlight off."""
@@ -1273,7 +1273,7 @@ def install(session):
 
     def onSelect(fn=None):
         """onSelect(fn) runs fn(sel, rest) each time the selection changes:
-        sel the selected nodes, rest the others. Whatever it changes (colours,
+        sel the selected nodes, rest the others. Whatever it changes (colors,
         sizes, labels, visibility...) is put back before the next run and when
         the selection is cleared, so it reads as a highlight:
             def look(sel, rest):
@@ -1283,7 +1283,7 @@ def install(session):
         A value something else changed meanwhile is left alone. onSelect() (or
         onSelect(None)) stops it and puts things back. The changes aren't undo
         steps, but a session saved while something is selected keeps them.
-        For outline colours and fading, selectionStyle() is faster."""
+        For outline colors and fading, selectionStyle() is faster."""
         if fn is not None and not callable(fn):
             raise GuessError("onSelect takes a function of (sel, rest), e.g. def look(sel, rest): sel.color = red")
         hook["fn"] = fn
@@ -1346,7 +1346,7 @@ def install(session):
             else:
                 rgb = colors.parse(background)
                 if rgb is None:
-                    raise GuessError(f"{what}: background is a colour, \"none\" or None (as on screen), not {background!r}")
+                    raise GuessError(f"{what}: background is a color, \"none\" or None (as on screen), not {background!r}")
                 out["background"] = "#%02x%02x%02x" % tuple(rgb[:3])
         return out
 
@@ -1359,8 +1359,8 @@ def install(session):
         point per unit of the graph. legends="right" ("left", "top", "bottom") puts
         the legends beside the graph, "inside" over its top-right corner; fontsize is
         their text size in points (8 when a size is given). background="white" (any
-        colour, or "none" for transparent PNG and SVG) replaces the display's; for
-        labels and default colours that suit it, use setDisplayBackground(white) first.
+        color, or "none" for transparent PNG and SVG) replaces the display's; for
+        labels and default colors that suit it, use setDisplayBackground(white) first.
             figure("fig1.pdf", width=8.5, units="cm", legends="right")
             figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
         File → Export figure… sets all of this in a dialog."""
@@ -1379,7 +1379,7 @@ def install(session):
         they are on screen; the system's print dialog picks the printer and paper, and
         the graph is scaled to fit the page. legends="right" ("left", "top", "bottom")
         puts them beside it, None leaves them out; background="white" saves ink on a
-        dark display (setDisplayBackground(white) also switches label colours to suit)."""
+        dark display (setDisplayBackground(white) also switches label colors to suit)."""
         opts = _figure("printFigure", None, None, "in", legends, None, background)
         session.flush()
         session.emit({"type": "export", "format": "print", "name": "print", "figure": opts})
@@ -1461,8 +1461,8 @@ def install(session):
     def drawLine(x1, y1, x2, y2, color=None, width=1.5, style="solid", arrow=False, on=None):
         """drawLine(x1, y1, x2, y2) draws a line on the display, under the
         graph, in graph coordinates (the same as node x and y; a node's
-        centre is n.x + n.width/2, n.y + n.height/2). color= (default: the
-        theme's text colour), width=, style="dashed" or "dotted", arrow=true
+        center is n.x + n.width/2, n.y + n.height/2). color= (default: the
+        theme's text color), width=, style="dashed" or "dotted", arrow=true
         puts an arrowhead at (x2, y2). on=node (or a shape) measures the
         points from its middle, and the line moves with it. Returns the
         drawing (.remove(), .move(dx, dy), .color = ...)."""
@@ -1502,14 +1502,14 @@ def install(session):
 
     def drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style="solid", on=None):
         """drawRect(x, y, w, h) draws a box with its top-left corner at (x, y)
-        (graph coordinates), under the graph. fill= a colour fills it
+        (graph coordinates), under the graph. fill= a color fills it
         (e.g. "255,200,0,60" for a translucent one); color= is the outline
-        (default: the theme's text colour) and lineWidth=0 leaves it out."""
+        (default: the theme's text color) and lineWidth=0 leaves it out."""
         return _shape("rect", {"x": float(x), "y": float(y), "ww": float(w), "hh": float(h)},
                       color, fill, lineWidth, style, on)
 
     def drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style="solid", on=None):
-        """drawCircle(x, y, r) draws a circle centred at (x, y) with radius r
+        """drawCircle(x, y, r) draws a circle centered at (x, y) with radius r
         (graph coordinates), under the graph. fill=, lineWidth= and style= as
         for drawRect; on= as for drawLine."""
         return _shape("circle", {"x": float(x), "y": float(y), "r": float(r)}, color, fill, lineWidth, style, on)

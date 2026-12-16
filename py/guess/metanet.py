@@ -8,11 +8,11 @@ which task needs what).
     metaMatrix(rows, cols)         the matrix of ties between two classes (numpy), with its row and column nodes
     composeNetworks(a, b, c)               derived a-c ties through b: block a x b times block b x c
     addTwoMode(file, a, b)         add a CSV of ties between two classes to the current graph
-    metaStyle(), metaLayout()      a colour and shape per class with a legend; the classes in bands
+    metaStyle(), metaLayout()      a color and shape per class with a legend; the classes in bands
 
 The type of a tie is implied by its endpoints' classes; an edge field
 `relation` (optional) tells apart several networks between the same classes.
-makeSample("org") is a small made-up organisation to try them on.
+makeSample("org") is a small made-up organization to try them on.
 
 For measures built on top (Python): class_field(session), block(session, a, b)
 and blocks(session) return the class field, one block, and ORA's standard
@@ -27,7 +27,7 @@ from .twomode import weight_of
 ORA_CLASSES = ("agent", "organization", "knowledge", "resource", "task", "event", "location", "belief")
 DEFAULT_FIELD = "nodeclass"
 DERIVED = "derived:"
-# ORA's classes: a fixed colour (Tableau 10) and shape (circle, square, diamond, triangle, hexagon,
+# ORA's classes: a fixed color (Tableau 10) and shape (circle, square, diamond, triangle, hexagon,
 # rounded square, octagon, pentagon) so they look the same in every graph
 LOOK = {"agent": ("#4e79a7", 2), "organization": ("#f28e2b", 1), "knowledge": ("#59a14f", 12),
         "resource": ("#e15759", 11), "task": ("#76b7b2", 13), "event": ("#edc948", 3),
@@ -110,7 +110,7 @@ def blocks(session, agent="agent", task="task", knowledge="knowledge", resource=
 
 
 def sample_org(nx):
-    """makeSample("org"): a made-up organisation, built by fixed rules: 12 agents,
+    """makeSample("org"): a made-up organization, built by fixed rules: 12 agents,
     6 tasks, 8 kinds of knowledge, 5 resources."""
     A = ["Ann", "Ben", "Cal", "Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jon", "Kim", "Lou"]
     T = ["plan", "design", "build", "test", "deploy", "support"]
@@ -306,15 +306,15 @@ def install(session):
 
     @cmd
     def metaStyle():
-        """metaStyle() colours and shapes the nodes by class (see metaNetwork):
+        """metaStyle() colors and shapes the nodes by class (see metaNetwork):
         ORA's classes always get the same look (agent blue circles, task
         teal hexagons, knowledge green diamonds, resource red triangles, ...),
-        other values the next distinct colours and polygons, with a legend."""
+        other values the next distinct colors and polygons, with a legend."""
         f = class_field(session, "metaStyle")
         classes = class_order(f.distinct)
         extra = [c for c in classes if c not in LOOK]
         from .colors import distinctColors
-        spare = distinctColors(len(LOOK) + len(extra))[len(LOOK):]   # shortcut: may resemble a fixed colour
+        spare = distinctColors(len(LOOK) + len(extra))[len(LOOK):]   # shortcut: may resemble a fixed color
         look = {**LOOK, **{c: (spare[i], 106 + i % 10) for i, c in enumerate(extra)}}
         for n in session.graph._nodes_list():
             v = f.get(n)

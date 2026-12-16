@@ -23,7 +23,7 @@ SMALL = {"pos": {"S": (0, 200), "A": (170, 50), "B": (170, 200), "C": (170, 350)
 CANCEL = {"pos": {"S": (0, 200), "A": (260, 40), "B": (260, 360), "T": (520, 200)},
           "caps": {("S", "A"): 5, ("S", "B"): 5, ("A", "B"): 5, ("A", "T"): 5, ("B", "T"): 5},
           "src": "S", "snk": "T", "forced": [[("S", "A"), ("A", "B"), ("B", "T")]]}
-CHOICES = {"A small network": SMALL, "Flow that has to be cancelled": CANCEL}
+CHOICES = {"A small network": SMALL, "Flow that has to be canceled": CANCEL}
 
 # two people-free routes between v0 and v9, plus a few shortcuts
 BASE_POS = {"v0": (0, 200), "v1": (150, 40), "v2": (150, 200), "v3": (150, 360), "v4": (320, 100),
@@ -213,7 +213,7 @@ def draw_net(net):
             if (e.role == "fwd" and net["caps"][(u, v)] - net["flow"][(u, v)] > 0) or e.role == "back":
                 e.visible, e.color, e.width, e.linestyle = true, "245,150,30", 5, "flow"
         if not res and e.role == "fwd" and (v, u) in path:
-            e.color, e.width, e.linestyle = "170,70,220", 5, "dashed"       # flow about to be cancelled
+            e.color, e.width, e.linestyle = "170,70,220", 5, "dashed"       # flow about to be canceled
         if e.role == "fwd" and key in pushed and not res:
             e.color, e.width = "40,190,90", 1.5 + 6 * f / top + 2
         if e.role == "fwd" and key in cancel and not res:
@@ -228,7 +228,7 @@ def draw_net(net):
             nd.strokecolor = "245,150,30"
             nd.width, nd.height = nd.width + 10, nd.height + 10
     if done:
-        for n in g.nodes:                                 # the two sides of the cut, by colour
+        for n in g.nodes:                                 # the two sides of the cut, by color
             if n.name not in (net["src"], net["snk"]) and n.color not in ("60,170,90", "220,70,60"):
                 n.color = "150,215,165" if n.name in reach else "235,160,150"
         if view.split:
@@ -281,7 +281,7 @@ def text(net):
         line = (f"Pushed **{net['neck']}** along path {k} (green). Flow so far: **{net['value']}**.")
         if net["cancel"]:
             u, v = net["cancel"][0]
-            line += f" It **cancelled** {net['neck']} units on {u}→{v}, which now carries {net['flow'][(u, v)]}."
+            line += f" It **canceled** {net['neck']} units on {u}→{v}, which now carries {net['flow'][(u, v)]}."
         return line
     if net["forced"]:
         p = net["forced"][0]
@@ -457,7 +457,7 @@ def split_text():
     if net is None or graphNames()[0] != "split":
         return ""
     a, b = ends.a, ends.b
-    head = (f"From **{a[1:]}** (green) to **{b[1:]}** (red). Each node is split into an *in* half (labelled) "
+    head = (f"From **{a[1:]}** (green) to **{b[1:]}** (red). Each node is split into an *in* half (labeled) "
             "and an *out* half, joined by an edge of capacity 1, so at most one path can pass through a node. "
             "Every edge of the original becomes two arrows, out-half to in-half, each way. "
             "*Click a node, then another,* to choose new ends.")
@@ -473,7 +473,7 @@ def split_text():
         rows.append("- " + " → ".join(linkTo(g.getNodeByName(x), text=bb[1:]) for bb, x in seen))
     cut = [k[0][:-1] for k in cut_edges(net) if k[0][:-1] == k[1][:-1]]
     if BASE.has_edge(a, b) or not cut:
-        check = "They are neighbours, so no set of nodes can separate them; the direct edge is one of the paths."
+        check = "They are neighbors, so no set of nodes can separate them; the direct edge is one of the paths."
     else:
         check = (f"networkx's node connectivity agrees: **{nx.node_connectivity(BASE, a, b)}**. The cut found "
                  f"crosses the inside edges of nodes **{', '.join(c[1:] for c in cut)}** (big, red outline): remove those "

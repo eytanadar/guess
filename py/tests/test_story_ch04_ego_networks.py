@@ -1,4 +1,4 @@
-"""The 'ego-centred surveys' story: each step interviews its own people or picks its own person, and the
+"""The 'ego-centered surveys' story: each step interviews its own people or picks its own person, and the
 claims fixed in its text hold for the town's numbers."""
 import re
 

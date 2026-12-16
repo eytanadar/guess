@@ -116,7 +116,7 @@ ui.title("Protein interactions and noisy experiments", "Networks, Section 5.1.2"
 ui.layout(
     right=Column(
         Markdown("""### Measuring who binds to whom
-134 yeast proteins from seven complexes and pathways (colours), with their
+134 yeast proteins from seven complexes and pathways (colors), with their
 interactions from STRING taken as the truth. Run a simulated experiment and
 see what survives."""),
         Tabs(

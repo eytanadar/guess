@@ -8,7 +8,7 @@
     makeFromCYS("session.cys")      the networks in a Cytoscape session file
 
 Every reader keeps the file's attributes as typed GUESS fields, positions as
-x and y, and the colours, sizes and shapes the format carries. Names that
+x and y, and the colors, sizes and shapes the format carries. Names that
 two nodes share (two isoforms of one gene, say) get the node's id added, so
 every node keeps a distinct name; the original stays in `label`.
 """
@@ -983,7 +983,7 @@ def install(session):
     def exportCYJS(filename="graph.cyjs"):
         """exportCYJS("graph.cyjs") writes the graph as Cytoscape.js JSON, which
         Cytoscape (File → Import → Network from File) and Cytoscape.js read:
-        every field as data, positions, and each node's colour, size and
+        every field as data, positions, and each node's color, size and
         shape as data (color, width, height, shape) for a style to map."""
         from .persist import _write_and_offer
         _write_and_offer(session, str(filename), write_cyjs(session.graph))
@@ -993,7 +993,7 @@ def install(session):
         """makeFromCX("network.cx2") replaces the graph with a network in CX2
         or CX (version 1), the formats of NDEx and Cytoscape's exchange
         format: attributes (typed as declared), node positions, and the
-        default and per-node colours, sizes and shapes. Nodes are named by
+        default and per-node colors, sizes and shapes. Nodes are named by
         their `name` (a name two nodes share gets the id added). CX edges have
         a direction, as in Cytoscape, so they load directed by default
         (directed=true); directed=false loads them undirected."""
@@ -1008,7 +1008,7 @@ def install(session):
         """makeFromXGMML("network.xgmml") replaces the graph with an XGMML file,
         Cytoscape's XML format: node and edge attributes (typed: string,
         integer, real, boolean; lists joined with '; '), and each node's
-        graphics: position, size, fill and outline colour and shape. Files
+        graphics: position, size, fill and outline color and shape. Files
         with bare '&' characters (a common fault) are repaired as they are
         read."""
         text = text_of(filename)
@@ -1020,7 +1020,7 @@ def install(session):
     @cmd
     def makeFromCYS(filename, network=None):
         """makeFromCYS("session.cys") opens a network from a Cytoscape session
-        file: its attributes, and positions, colours, sizes and shapes from
+        file: its attributes, and positions, colors, sizes and shapes from
         its view. A session can hold several networks: the first opens and
         the others are listed; makeFromCYS(file, "name") or
         makeFromCYS(file, 2) opens another, and makeFromCYS(file, "all") opens

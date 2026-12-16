@@ -11,7 +11,7 @@ CSV, as Gephi's spreadsheet importer reads it:
     become edge fields);
   - a node table with an Id column (plus Label and other columns);
   - an adjacency matrix (empty top-left cell, node names across and down);
-  - an adjacency list (each row: a node followed by its neighbours).
+  - an adjacency list (each row: a node followed by its neighbors).
 The delimiter (comma, semicolon, tab or bar) is detected.
 """
 import csv
@@ -141,7 +141,7 @@ def read_gexf(graph, text):
             except ValueError:
                 pass
         pos = _child(el, "position")
-        if pos is not None:   # GEXF positions are node centres; ours are top-left corners
+        if pos is not None:   # GEXF positions are node centers; ours are top-left corners
             try:
                 n.x = float(pos.get("x", 0)) - n.width / 2
                 n.y = -float(pos.get("y", 0)) - n.height / 2

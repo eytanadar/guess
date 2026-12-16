@@ -65,7 +65,7 @@ def test_claims_match_the_groups(a):
     assert all(len(ins[p]) < len(ins[star]) for p in a["PEOPLE"] if p != star)       # "more than anyone else"
     assert a["hg_ends"] == sum(len(m) for m in a["GROUPS"].values())
     assert sum(1 for m in a["GROUPS"].values() if len(m) == a["hg_big_k"]) == 1          # "the biggest"
-    assert a["hg_pair"] is not None and a["hg_P"][a["hg_pair"]] == 2                    # "labelled 2 instead of 1"
+    assert a["hg_pair"] is not None and a["hg_P"][a["hg_pair"]] == 2                    # "labeled 2 instead of 1"
     assert len(a["hg_P5"]) - len(a["hg_P"]) == a["hg_k5"] * (a["hg_k5"] - 1) // 2 - len(a["hg_old_pairs"])
     assert 100 * 99 // 2 == 4950                                                       # "nearly five thousand"
     for md in a.markdown().split("\n"):                                                 # rule 8 and rule 14

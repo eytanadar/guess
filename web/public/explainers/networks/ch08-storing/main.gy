@@ -2,9 +2,9 @@
 # A program has to keep a network in memory somehow, and the choice decides
 # how fast the basic operations are. The adjacency matrix keeps a cell for
 # every pair of nodes: finding an edge is one look, but listing a node's
-# neighbours means reading its whole row (n cells), and the memory grows like
+# neighbors means reading its whole row (n cells), and the memory grows like
 # n squared. The adjacency list keeps, for each node, just the list of its
-# neighbours: listing them costs k reads, but finding a given edge means
+# neighbors: listing them costs k reads, but finding a given edge means
 # scanning the list (about k/2 reads on average). Hybrids, trees and hash
 # tables trade extra memory for speed.
 
@@ -28,7 +28,7 @@ def nd(i):
     return g.getNodeByName(f"n{i:02d}")
 
 
-# the adjacency list, kept as a program would keep it: neighbours in the order the edges arrived
+# the adjacency list, kept as a program would keep it: neighbors in the order the edges arrived
 adj = {i: [] for i in NUM}
 for u, v in G0.edges():
     adj[u].append(v)
@@ -114,10 +114,10 @@ def list_text():
         rows.append(f"| {linkTo(nd(i), str(i))} | {' '.join(chips) or '(none)'} |")
     table = "\n".join(rows)
     if a is None:
-        head = "*Click a node* to list its neighbours, then *another* to ask whether they are linked."
+        head = "*Click a node* to list its neighbors, then *another* to ask whether they are linked."
     elif b is None:
         k = len(adj[a])
-        head = (f"**Neighbours of {a}**: the list hands them over in **{k}** reads (green). The matrix has to read "
+        head = (f"**Neighbors of {a}**: the list hands them over in **{k}** reads (green). The matrix has to read "
                 f"the whole of row {a}, **{len(NUM)}** cells, zeros and all. For n nodes that is n reads against k, "
                 "and k is usually tiny next to n.")
     else:
@@ -126,7 +126,7 @@ def list_text():
                    f" **Found** after {reads} read{'s' if reads != 1 else ''}." if st.found else
                    f" **Not there**: all {len(adj[a])} entries read.")
         head = (f"**Is there an edge {a}–{b}?** The matrix answers in **one** read (the cell in row {a}, column {b}). "
-                f"The list has to scan {a}'s neighbours one by one (✗ checked, ✓ the match): **{reads}** "
+                f"The list has to scan {a}'s neighbors one by one (✗ checked, ✓ the match): **{reads}** "
                 f"read{'s' if reads != 1 else ''} so far.{verdict} On average a scan reads about k/2 entries; "
                 "scanning the shorter of the two lists helps.")
     return head + "\n\n" + table
@@ -208,7 +208,7 @@ def memory_text():
             f"matrix one bit per cell takes **{human(mat)}**. An adjacency list with 4-byte entries takes "
             f"**{human(lst)}**, and a hash table per node, about twice the list, **{human(hsh)}**. The matrix "
             "grows like n², the lists like m.\n\n"
-            "| stored as | add | remove | find | neighbours | memory |\n"
+            "| stored as | add | remove | find | neighbors | memory |\n"
             "|---|---|---|---|---|---|\n"
             "| matrix | 1 | 1 | 1 | n | n² |\n"
             "| list | 1 | k | k | k | m |\n"

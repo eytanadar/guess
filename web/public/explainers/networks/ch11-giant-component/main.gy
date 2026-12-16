@@ -2,7 +2,7 @@
 # In a random graph with mean degree c, all components are small while c < 1.
 # Past c = 1 one component takes a fixed share S of all nodes, however big the
 # network: the giant component. A node is outside it only if none of its
-# neighbours is in it, which gives S = 1 - e^(-cS); for c > 1 this has a
+# neighbors is in it, which gives S = 1 - e^(-cS); for c > 1 this has a
 # solution S > 0, found by iterating the equation or graphically where the
 # curve meets the line y = S. Two giant components can't coexist: some pair
 # between them would almost surely be joined, merging them.

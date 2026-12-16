@@ -34,9 +34,9 @@ def test_fixed_points_one_and_two_variables():
     u, w = a.ev("ph['pos']")
     assert a.ev("ph['done']") and abs(u) < 0.01 and abs(w - 2) < 0.01
     assert a.ev("chart2() is not None") and len(a.ev("getDrawings()")) > 225
-    # predator-prey has a centre, the damped pendulum a stable spiral and two saddles
+    # predator-prey has a center, the damped pendulum a stable spiral and two saddles
     a.set("dropdown", "Phase plane", "Predator and prey")
-    assert a.ev("classify(jacobian(1.0, 1.0))[0]") == "centre (neutral)"
+    assert a.ev("classify(jacobian(1.0, 1.0))[0]") == "center (neutral)"
     a.set("dropdown", "Phase plane", "Damped pendulum")
     assert a.ev("[classify(jacobian(u, w))[0] for u, w in TWO_D[ph['sys2']]['fixed']]") == \
         ["saddle (unstable)", "stable spiral", "saddle (unstable)"]
@@ -75,7 +75,7 @@ def test_network_stability_threshold_modes_and_sweep():
         assert abs(r - (-1 + bv * k1)) < 0.05
     assert "theory" in a.markdown() and len(a.ev("SPECTRA")) == 4
     # inhibition: the most negative eigenvalue decides, and the growing pattern alternates in sign
-    a.set("dropdown", "Coupling", "Inhibition (neighbours push the opposite way)")
+    a.set("dropdown", "Coupling", "Inhibition (neighbors push the opposite way)")
     kn = float(np.linalg.eigvalsh(A)[0])
     assert abs(a.ev("threshold()") - 1 / -kn) < 1e-9
     a.set("slider", "coupling b", 0.6)
@@ -93,6 +93,6 @@ def test_network_stability_threshold_modes_and_sweep():
     assert a.ev("mode_chart() is not None") and "2 × 2" in a.markdown()
     a.press("Show the mode that grows first")
     # other networks: the ring and the karate club build and have their own thresholds
-    for net in ("Ring (60 nodes, 4 neighbours each)", "Karate club", "A few hubs (60 nodes)"):
+    for net in ("Ring (60 nodes, 4 neighbors each)", "Karate club", "A few hubs (60 nodes)"):
         a.set("dropdown", "Network", net)
         assert len(a.ev("st['names']")) == len(a.ev("list(g.nodes)"))

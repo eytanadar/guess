@@ -8,8 +8,8 @@
   color-scheme: dark;
   --canvas: #18181a; --surface: #212124; --border: #38383d; --ink: #e6e5e1; --muted: #9a9993;
   --accent: #ff4f8b; --on-accent: #18181a; --link: #7aa7ff; --select: #2c2c30;
-  --edge: #e8d44d;            /* GUESS's default edge colour, dandelion */
-  --node: #7fa4f4;            /* GUESS's default node colour, cornflowerblue */
+  --edge: #e8d44d;            /* GUESS's default edge color, dandelion */
+  --node: #7fa4f4;            /* GUESS's default node color, cornflowerblue */
   --code-bg: #1c1c1f; --kw: #d68bd4; --str: #8fcf86; --com: #9a9993; --num: #f0a35e;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -184,8 +184,8 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
         <th class="n q">Cypher*</th><th class="n q">Gremlin*</th><th class="n">GUESS</th></tr></thead>
       <tbody id="summary"></tbody>
     </table>
-    <p class="tablenote">* Query only. Cypher and Gremlin find, compute and store; colouring, sizing, labels and charts are
-      done afterwards in a viewer (Neo4j Bloom, a notebook), so their counts leave that part out.
+    <p class="tablenote">* Query only. Cypher and Gremlin find, compute and store; coloring, sizing, labels and charts are
+      done afterward in a viewer (Neo4j Bloom, a notebook), so their counts leave that part out.
       <br>3+ means the query is 3 lines and showing its result needs more code or another tool. N/A means the tool can’t do the task.</p>
   </section>
 
@@ -201,7 +201,7 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
       <div><h3>Output points back at the graph</h3><p class="note">Printing a set lists its members, and pointing at one lights
         it up in the graph. Printed values link the same way: in <code>print(v1.fruit)</code>, pointing at
         <code>'plum'</code> highlights everyone with plums.</p></div>
-      <div><h3>Every line can be undone</h3><p class="note">Each command is one step. <code>undo()</code> or Cmd/Ctrl+Z puts colours,
+      <div><h3>Every line can be undone</h3><p class="note">Each command is one step. <code>undo()</code> or Cmd/Ctrl+Z puts colors,
         sizes, visibility and layouts back.</p></div>
       <div><h3>Charts select nodes</h3><p class="note">Bars, points and brushes in GUESS charts are linked to the graph. Hover a bar
         to highlight its nodes. Click or brush to select them as <code>sel</code>. Right-click to recolour them or save them
@@ -210,7 +210,7 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
         can show, and shared by many users. tidygraph and ggplot make publication figures with legends for free. networkx and
         igraph run in scripts and pipelines with no screen at all.</p></div>
       <div><h3>Use the libraries from inside it</h3><p class="note">networkx and igraph are available in the GUESS console, and
-        their results can be written back as fields to colour, size or query. Use them when you need an algorithm GUESS
+        their results can be written back as fields to color, size or query. Use them when you need an algorithm GUESS
         lacks.</p></div>
     </div>
   </section>
@@ -354,8 +354,8 @@ RETURN a, r, b`,
   guess: `(freq < 100).visible = false
 (freq >= 100).nodes.labelvisible = true` },
 
-{ id: "encode-fields", title: "Colour by category, size by centrality, add a legend",
-  shows: "A field such as pagerank is computed the first time you use it. colorize picks distinct colours, and resize picks a scale that suits how the values spread.",
+{ id: "encode-fields", title: "Color by category, size by centrality, add a legend",
+  shows: "A field such as pagerank is computed the first time you use it. >> sends a field to a channel: >> color picks distinct colors, >> size a scale that suits how the values spread, and >> legend explains the step before it.",
   nx: `import matplotlib.patches as mpatches
 depts = sorted({d for _, d in G.nodes(data="dept")})
 cmap = plt.get_cmap("tab10")
@@ -386,13 +386,12 @@ plt.show()`,
   cy: `CALL gds.pageRank.write('g', {writeProperty: 'pagerank'})`,
   gr: `g.withComputer().V().pageRank().
   with(PageRank.propertyName, 'pagerank')`,
-  guess: `dept >> color
-legendFor(dept)
+  guess: `dept >> color >> legend
 pagerank >> size`,
-  note: "ggplot draws both legends on its own, which makes tidygraph as short as GUESS here. The GUESS legend is live: click an entry to select its nodes." },
+  note: "ggplot draws both legends on its own, so tidygraph is short here too. The GUESS legend is live: click an entry to select its nodes." },
 
 { id: "per-node-values", title: "A value per node, without a loop",
-  shows: "Fields read from a set do arithmetic element by element, and .map turns values into colours.",
+  shows: "Fields read from a set do arithmetic element by element, and .map turns values into colors.",
   nx: `palette = {"dept1": "red", "dept2": "blue"}
 nx.draw(G, pos,
         node_size=[20 + 10 * G.degree(n) for n in G],
@@ -415,7 +414,7 @@ SET p.size = 4 + 2 * COUNT { (p)--() },
     p.colour = CASE p.dept WHEN 'dept1' THEN 'red'
                            WHEN 'dept2' THEN 'blue' ELSE 'lightgray' END`,
   gr: `g.V().property('size', both().count().math('4 + 2 * _')).
-  property('colour', choose(values('dept')).
+  property('color', choose(values('dept')).
     option('dept1', constant('red')).option('dept2', constant('blue')).
     option(none, constant('lightgray')))`,
   guess: `g.nodes.size = 4 + 2 * g.nodes.degree
@@ -435,7 +434,7 @@ for n, d in G.nodes(data="dept"):
   mutate(degree = centrality_degree()) |>
   as_tibble() |>
   group_by(dept) |>
-  summarise(avg = mean(degree))`,
+  summarize(avg = mean(degree))`,
   cy: `MATCH (p:Person)
 WITH p.dept AS dept, COUNT { (p)--() } AS degree
 RETURN dept, avg(degree)`,
@@ -444,7 +443,7 @@ RETURN dept, avg(degree)`,
   note: "Grouping is home ground for dplyr and the query languages; all of them are a line or two." },
 
 { id: "shortest-path", title: "Show a shortest path",
-  shows: "shortestPath gives the path’s nodes and edges as one set, ready to colour or show on its own.",
+  shows: "shortestPath gives the path’s nodes and edges as one set, ready to color or show on its own.",
   nx: `path = nx.shortest_path(G, "v1", "v40")
 nx.draw(G, pos, node_size=20, edge_color="lightgray")
 nx.draw_networkx_nodes(G, pos, nodelist=path, node_color="red", node_size=40)
@@ -475,7 +474,7 @@ RETURN p`,
   guess: `shortestPath(v1, v40).color = red
 showOnly(shortestPath(v1, v40))     # hide the rest; showAll() brings it back` },
 
-{ id: "distance-map", title: "Colour by distance from one person",
+{ id: "distance-map", title: "Color by distance from one person",
   shows: "Commands that compute something store it as a field, so you can query the result straight away.",
   nx: `hops = nx.single_source_shortest_path_length(G, "v1")
 far = max(hops.values())
@@ -571,7 +570,7 @@ p.color = red`,
   note: "Each GUESS path is a set of its nodes and edges in order, with .length and .cost, so p.shortest() and p.where(...) work on the 63 routes." },
 
 { id: "count-pattern", title: "Count a pattern for every person",
-  shows: "countPattern() stores, for each node, how many times it starts the pattern, like Cypher’s COUNT { }; the result is a field to colour or query.",
+  shows: "countPattern() stores, for each node, how many times it starts the pattern, like Cypher’s COUNT { }; the result is a field to color or query.",
   nx: `nx.set_node_attributes(G, {n: sum(G.nodes[m]["dept"] == "dept9" for m in G[n] if m != n)
                            for n in G}, "dept9_ties")`,
   ig: `g.vs["dept9_ties"] = [sum(g.vs[m]["dept"] == "dept9" for m in set(nb) - {i})
@@ -581,12 +580,11 @@ p.color = red`,
   cy: `MATCH (p:Person)
 SET p.dept9_ties = COUNT { (p)--(:Person {dept: 'dept9'}) }`,
   gr: `g.V().property('dept9_ties', both().has('dept', 'dept9').count())`,
-  guess: `countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
-dept9_ties >> color(white, red)`,
-  note: "A one-hop count is short everywhere (the sample has self-loops, which the libraries would count as a node’s own neighbour; GUESS’s patterns never match a node with itself). The GUESS version takes any pattern, e.g. countPattern(\"(n)-(a)-(b)-(n)\") for each person’s triangles." },
+  guess: `countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties") >> color(white, red)`,
+  note: "A one-hop count is short everywhere (the sample has self-loops, which the libraries would count as a node’s own neighbor; GUESS’s patterns never match a node with itself). The GUESS version takes any pattern, e.g. countPattern(\"(n)-(a)-(b)-(n)\") for each person’s triangles." },
 
 { id: "communities", title: "Find communities and outline them",
-  shows: "Clustering commands write each node’s group to a field, which colorize and encircleBy then use.",
+  shows: "Clustering commands write each node’s group to a field; piping the result to >> color colors by it, and encircleBy outlines it.",
   nx: `import numpy as np
 from scipy.spatial import ConvexHull
 comms = nx.community.louvain_communities(G, seed=0)
@@ -612,8 +610,7 @@ ig.plot(comms, layout=layout, mark_groups=True)`,
   cy: `CALL gds.louvain.write('g', {writeProperty: 'community'})`,
   gr: `g.withComputer().V().peerPressure().
   with(PeerPressure.propertyName, 'community')`,
-  guess: `louvainClusters()
-louvain_class >> color
+  guess: `louvainClusters() >> color
 encircleBy(louvain_class, "hull")`,
   note: "igraph draws the outlines itself, and ggforce adds them to a ggplot (ellipses here; geom_mark_hull draws hulls if the concaveman package is installed). With networkx you build them with SciPy. TinkerPop has no Louvain, so Gremlin uses its own peer-pressure clustering." },
 
@@ -649,7 +646,7 @@ RETURN 'leiden' AS method, modularity`,
   gr: `// TinkerPop has only peerPressure() and no modularity score: nothing to rank`,
   guess: `bestClusters()     # consensus=true also ranks the methods combined
 best_class >> color`,
-  note: "The libraries keep the highest modularity. bestClusters() tries seven methods and, since modularity favours the methods that maximise it, also scores conductance, singletons, stability across seeds and agreement with the other methods." },
+  note: "The libraries keep the highest modularity. bestClusters() tries seven methods and, since modularity favors the methods that maximize it, also scores conductance, singletons, stability across seeds and agreement with the other methods." },
 
 { id: "compare-clusters", title: "How much do two groupings agree?",
   shows: "compareClusters() scores how well two node fields split the nodes the same way, as NMI by default.",
@@ -704,7 +701,7 @@ RETURN a.dept, b.dept, count(*) AS links`,
   note: "Cypher and Gremlin return the counts as a table, not a picture. mixingMatrix() also prints the table, and pointing at a count highlights the edges it counts." },
 
 { id: "predict-links", title: "Suggest likely new links",
-  shows: "predictLinks() lists pairs that aren’t linked but share neighbours, scored by Adamic–Adar, best first.",
+  shows: "predictLinks() lists pairs that aren’t linked but share neighbors, scored by Adamic–Adar, best first.",
   nx: `import heapq
 H = G.copy()
 H.remove_edges_from(list(nx.selfloop_edges(H)))   # a loop would count 2 in degree
@@ -728,9 +725,9 @@ WHERE elementId(a) < elementId(b) AND NOT (a)--(b)
 WITH a, b, c, COUNT { (c)--(x) WHERE x <> c } AS degree
 RETURN a.name, b.name, sum(1 / log(degree)) AS score
 ORDER BY score DESC LIMIT 10`,
-  gr: `// TinkerPop has no link prediction: count shared neighbours and score them outside`,
+  gr: `// TinkerPop has no link prediction: count shared neighbors and score them outside`,
   guess: `predictLinks(10)`,
-  note: "Adamic–Adar weighs each shared neighbour by 1/log of its number of neighbours. networkx and igraph use its degree instead, where a self-loop counts 2, so on a graph with loops (the sample has 112) they rank pairs differently unless the loops are dropped first; GUESS ignores them. igraph returns a full similarity matrix to sift. predictLinks(add=true) also adds the pairs as edges, which undo() removes." },
+  note: "Adamic–Adar weighs each shared neighbor by 1/log of its number of neighbors. networkx and igraph use its degree instead, where a self-loop counts 2, so on a graph with loops (the sample has 112) they rank pairs differently unless the loops are dropped first; GUESS ignores them. igraph returns a full similarity matrix to sift. predictLinks(add=true) also adds the pairs as edges, which undo() removes." },
 
 { id: "list-fields", title: "Several values per node",
   shows: "A list field can be queried by item, by several items, or as an exact set, and charted as an UpSet plot.",
@@ -841,7 +838,7 @@ function highlight(code) {
 }
 const lines = (code) => code.split("\n").filter((l) => l.trim() && !/^(#|\/\/)/.test(l.trim())).length;
 const plural = (n) => `${n} line${n === 1 ? "" : "s"}`;
-// tasks whose GUESS answer is a picture (colours, labels, a chart): a query language's count leaves the drawing out
+// tasks whose GUESS answer is a picture (colors, labels, a chart): a query language's count leaves the drawing out
 const NEEDS_VIEWER = new Set(["style-a-group", "edges-between", "edges-to-nodes", "encode-fields", "per-node-values",
   "shortest-path", "distance-map", "open-triads", "routes", "count-pattern", "communities", "best-clusters",
   "mixing-heatmap", "list-fields", "brush-a-chart"]);
@@ -870,7 +867,7 @@ document.getElementById("summary").innerHTML = TASKS.map((t) =>
   }).join("") + "</tr>").join("");
 
 const tasksEl = document.getElementById("tasks");
-const QUERY_NOTE = "Query only: drawing, colours and labels are left to a viewer.";
+const QUERY_NOTE = "Query only: drawing, colors and labels are left to a viewer.";
 TASKS.forEach((t, i) => {
   const sec = document.createElement("section");
   sec.className = "task"; sec.id = t.id;

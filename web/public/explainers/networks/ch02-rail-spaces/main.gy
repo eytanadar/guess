@@ -4,7 +4,7 @@
 #   trains    stations joined when one train serves both (Sen et al.)
 #   bipartite stations joined to the lines that serve them; projecting it onto
 #             the stations gives the trains network
-# A traveller counts trains (changes), not stops, so the right network depends
+# A traveler counts trains (changes), not stops, so the right network depends
 # on the question. The railway is invented.
 
 import random
@@ -143,7 +143,7 @@ ui.title("Which network is the rail network?", "Networks, Section 2.4")
 ui.layout(
     right=Column(
         Markdown("""### One railway, three networks
-A map of stops and tracks is one network. But a traveller cares how many
+A map of stops and tracks is one network. But a traveler cares how many
 **trains** they need, not how many stops they pass. Sen et al. joined two
 stations when a single train runs between them; distance in that network is
 the number of trains. Better still is a **bipartite** network of stations and

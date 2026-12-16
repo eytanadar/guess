@@ -141,7 +141,7 @@ def oldest_text():
     hubs = sorted(range(N), key=lambda i: -deg[i])[:5]
     rho = spearman(list(range(N)), deg)
     chips = " ".join(linkTo(g.getNodeByName(f"p{i}"), f"#{i + 1} (k={deg[i]})") for i in hubs)
-    return (f"A network of **{N}** nodes grown by preferential attachment (m = {M}). Colour is **arrival**: deep orange "
+    return (f"A network of **{N}** nodes grown by preferential attachment (m = {M}). Color is **arrival**: deep orange "
             "first, pale blue last. Size is degree.\n\n"
             f"The five biggest hubs, by order of arrival: {chips}. The first 10% of nodes have mean degree **{sum(first) / len(first):.1f}**; "
             f"the last half **{sum(last) / len(last):.1f}**. Rank correlation between arrival and degree: "
@@ -374,9 +374,9 @@ def papers_text():
     xs = [nd.year for nd in g.nodes if nd.year]
     ks = [nd.indegree for nd in g.nodes if nd.year]
     rho = spearman(xs, ks)
-    out = ("**1,044** papers on graph drawing and network visualisation, each linked to the papers in this set it "
-           "cites. Colour is the year (orange early, blue late); size is **in-degree**, the citations a paper has "
-           "from the rest of the field. The five most cited are labelled.\n\n" + "\n".join(rows) +
+    out = ("**1,044** papers on graph drawing and network visualization, each linked to the papers in this set it "
+           "cites. Color is the year (orange early, blue late); size is **in-degree**, the citations a paper has "
+           "from the rest of the field. The five most cited are labeled.\n\n" + "\n".join(rows) +
            f"\n\nWithin the field the pattern is the model's: rank correlation between year and in-degree "
            f"**{rho:+.2f}**, and the early papers collect far more citations from the rest. The last column shows why "
            "the counts from all of science don't: the collection took the most-cited papers for each search phrase, "

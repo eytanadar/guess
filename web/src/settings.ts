@@ -52,7 +52,7 @@ export interface SettingsHost {
              typingHelp: boolean; setTypingHelp(on: boolean): void;
              codeFont: string; setCodeFont(font: string): void;
              codeSize: number; setCodeSize(px: number): void };
-  /** the Path and Heat tools' colour (#rrggbb) */
+  /** the Path and Heat tools' color (#rrggbb) */
   pathColor(): string;
   setPathColor(c: string): void;
   /** forget everything saved in this browser and reload (asks first) */
@@ -166,8 +166,8 @@ const themeSection: Section = {
     }
     pick.value = host?.theme() ?? "dark";
     const bg0 = host?.background() ?? null;
-    const [ownRow, own] = check(bg0 !== null, "Own background colour",
-      "Draw the graph on this colour instead of the theme's (setDisplayBackground). Only the graph changes: its labels and default colours suit the background; the panels keep the theme.");
+    const [ownRow, own] = check(bg0 !== null, "Own background color",
+      "Draw the graph on this color instead of the theme's (setDisplayBackground). Only the graph changes: its labels and default colors suit the background; the panels keep the theme.");
     const colour = Object.assign(el("input") as HTMLInputElement, { type: "color", value: bg0 ?? "#1b1b1f" });
     const colourRow = row("Background", colour);
     const sync = () => {
@@ -176,7 +176,7 @@ const themeSection: Section = {
     own.addEventListener("change", sync);
     colour.addEventListener("input", sync);
     sync();
-    root.append(row("Colour theme", pick, "Light, dark, or Automatic to follow the system."), ownRow, colourRow);
+    root.append(row("Color theme", pick, "Light, dark, or Automatic to follow the system."), ownRow, colourRow);
     return {
       root,
       save: () => {
@@ -289,7 +289,7 @@ const consoleSection: Section = {
     const c = host?.console;
     const [vimRow, vim] = check(!!c?.vim, "Vim keys", "Vim key bindings in the code cell.");
     const [liveRow, live] = check(c?.liveValues ?? true, "Editable values in the last command",
-      "Click a number, colour, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place.");
+      "Click a number, color, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place.");
     const [movesRow, moves] = check(!!c?.showMoves, "Show hidden commands",
       "Show the cells for node moves and cluster lassos (they are recorded either way).");
     const [helpRow, help] = check(!!c?.typingHelp, "Command help while typing",
@@ -398,7 +398,7 @@ const toolSection: Section = {
     const root = el("section", "settings-section");
     const c0 = host?.pathColor() ?? "#ffa500";
     const colour = Object.assign(el("input") as HTMLInputElement, { type: "color", value: c0 });
-    root.append(row("Path colour", colour, "The colour the Path tool (shortestPath) and the Heat map's start node are painted. Orange reads well in the dark and the light theme."));
+    root.append(row("Path color", colour, "The color the Path tool (shortestPath) and the Heat map's start node are painted. Orange reads well in the dark and the light theme."));
     return { root, save: () => { if (colour.value !== c0) host?.setPathColor(colour.value); } };
   },
 };

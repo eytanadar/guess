@@ -52,7 +52,7 @@ def at_time(k):
 
 def at_tab(key, c, tab):
     """A step's onEnter for the averaged views: network, first cases and tab; the 40 outbreaks are
-    already simulated, so the chart and colours are ready."""
+    already simulated, so the chart and colors are ready."""
     def enter():
         setup(key, c, tab)
         if tab == "Who is infected first":
@@ -210,15 +210,15 @@ people with a mean degree of {KBAR:.1f}, the largest connected piece of a config
 Poisson degrees. Bigger nodes have more contacts.
 
 Six people, ringed in yellow, are infected at time zero. From then on each infected person passes the
-disease to each susceptible neighbour at rate β = 1, which means the wait before it crosses a given
+disease to each susceptible neighbor at rate β = 1, which means the wait before it crosses a given
 edge is random, with an exponential distribution and a mean of one unit of time."""), onEnter=at_time(0)),
     Step("takeoff", Markdown(f"""### Taking off
 By time {TS[K10]:.2f} the disease has reached {infected(K10)} people, {pc(infected(K10) / N)} of the
-network. The orange edges are the ones it travelled along, and each new case is outlined as it happens,
+network. The orange edges are the ones it traveled along, and each new case is outlined as it happens,
 with a dot running in from the person who infected it.
 
 The orange edges form trees, one growing from each first case, because each person is infected only
-once, by whichever infected neighbour gets there first. So in this model an outbreak is a set of
+once, by whichever infected neighbor gets there first. So in this model an outbreak is a set of
 shortest paths, with the random waits as the lengths of the edges."""), onEnter=at_time(K10)),
     Step("half", Markdown(f"""### Half the network
 At time {TS[K_HALF]:.2f}, {infected(K_HALF)} of the {N} are infected. The chart shows this outbreak so
@@ -240,7 +240,7 @@ One outbreak depends on luck. The chart instead shows the average of 40 outbreak
 cases chosen at random (solid red), against four ways of predicting it (dashed):
 
 - **fully mixed**: dx/dt = β⟨k⟩x(1 − x), as if anyone could meet anyone;
-- **first-order**: dxᵢ/dt = β(1 − xᵢ) Σⱼ Aᵢⱼxⱼ, which uses the network but treats neighbours as independent;
+- **first-order**: dxᵢ/dt = β(1 − xᵢ) Σⱼ Aᵢⱼxⱼ, which uses the network but treats neighbors as independent;
 - **pair approximation**: equations for the chance that j is infected given that i isn't;
 - **degree-based**: all nodes of the same degree alike, so only the degrees are needed.
 
@@ -252,7 +252,7 @@ All four run ahead of the simulation, but the pair approximation only by {ahead(
 most. When the average reaches half, at time {P6_T:.2f}, the first-order equations say
 {pc(P6_AT["first-order"])} and the pair approximation {pc(P6_AT["pair approximation"])}. The first-order
 equations are {RATIO:.0f} times as far off, because they let a node, in effect, catch the disease back
-from the neighbour it gave it to. The pair approximation remembers that this can't happen. On the
+from the neighbor it gave it to. The pair approximation remembers that this can't happen. On the
 left is the same network, all susceptible again."""), Chart(theory_chart), onEnter=at_tab("poisson", 6, "Theory and simulation")),
     Step("single", Markdown(f"""### One first case
 Start each outbreak from a single first case and every theory runs further ahead. The pair
@@ -298,7 +298,7 @@ matrix. On the random network, whose degrees vary much less, the three rates are
          Chart(early_chart), onEnter=at_tab("hubs", 6, "Early growth")),
     Step("first", Markdown(f"""### Who catches it first
 The first-order theory also says who is infected early: a node's chance grows in proportion to its
-entry in the leading eigenvector of A, its eigenvector centrality. Each node is now coloured by its
+entry in the leading eigenvector of A, its eigenvector centrality. Each node is now colored by its
 mean infection time over the 40 outbreaks, red early and blue late, and the five most central are
 ringed in yellow.
 

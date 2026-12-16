@@ -22,7 +22,7 @@ Every recipe has the same parts:
 Recipes are tagged *Basic*, *Intermediate* or *Advanced*. The data files
 named in the steps are in the cookbooks' `data` folder. Open them with
 *File → Open* (or drag them onto the page) and GUESS keeps a copy, so
-`makeFromGDF("karate.gdf")` finds it afterwards. `sample.gdf` is the graph
+`makeFromGDF("karate.gdf")` finds it afterward. `sample.gdf` is the graph
 GUESS opens with.
 
 Every code sample in these books is run by the build, so if a recipe doesn't
@@ -168,7 +168,7 @@ removes self-loops (`fay` to `fay`). `combine="max"`, `"mean"`, `"min"` or
 ## Drop isolates and keep the main component [Basic]{.level}
 
 **You have** a network with stray nodes and small fragments. **You want** to
-analyse the connected core.
+analyze the connected core.
 
 ::: ingredients
 **Ingredients:** `friends.csv`, `friends-nodes.csv` · `giantComponent` · `removeDisconnected`
@@ -211,7 +211,7 @@ it keeps 300 in two pieces, with clustering 0.60 (the whole has 0.49): the
 regional clusters survive, though the sample is denser (18.9 routes per
 airport against 11.6), because the fire reaches hubs early. Picking 300
 airports at random keeps 145 routes in 202 pieces: almost all structure is
-lost. `method="randomwalk"` also keeps clusters together; `"edges"` favours
+lost. `method="randomwalk"` also keeps clusters together; `"edges"` favors
 hubs.
 
 **Pitfalls.** No sample keeps everything. Check the measures you care about
@@ -220,7 +220,7 @@ on two or three samples (`seed=`) and methods before trusting one.
 ## Make, rename and fill fields [Basic]{.level}
 
 **You have** values to store or derive. **You want** them as fields you can
-query, colour and size by.
+query, color and size by.
 
 ```python
 makeFromGDF("sample.gdf")
@@ -237,7 +237,7 @@ true`) sets it on every member. The types are `VARCHAR` (text), `INTEGER`,
 `DOUBLE`, `BOOLEAN`. A function sets each member from its own values:
 `g.nodes.senior = lambda n: n.degree > 5`.
 
-**Pitfalls.** Field, node and colour names are reserved, so they can't
+**Pitfalls.** Field, node and color names are reserved, so they can't
 be used as variable names. `x = 5` is an error because `x` is the field
 holding each node's position, and so are `size`, `color`, `label` and your
 own fields' names. Pick another name (`xs = …`).
@@ -258,7 +258,7 @@ len(dept4), len(busy)
 ```
 
 **How it works.** In GUESS, comparing a field with a value doesn't give
-`True`/`False`; it gives the set of matching elements. Sets can be coloured,
+`True`/`False`; it gives the set of matching elements. Sets can be colored,
 hidden, counted or passed to any command. `field.find(value)` is a
 plain-method spelling of `field == value`.
 
@@ -340,7 +340,7 @@ closeness >> color(yellow, red)
 labelBy(label)
 ```
 
-![Karate club members sized by betweenness and coloured by closeness](img/core-centrality.png)
+![Karate club members sized by betweenness and colored by closeness](img/core-centrality.png)
 
 **How it works.** These centrality fields are computed the first time you
 use them:
@@ -390,7 +390,7 @@ plotScatter(degree, ends=true, line=[(1, 1), (36, 36)])     # degree at both end
 ![Betweenness against degree in Les Misérables](img/app-core-scatter.png)
 
 **How it works.** `plotScatter(x, y)` draws one dot per node (or edge, for
-edge fields) in the element's own colour. Pointing at a dot highlights its
+edge fields) in the element's own color. Pointing at a dot highlights its
 node in the graph, and clicking selects it, so the outliers are a click
 away: here, characters with modest degree but high betweenness are the
 brokers between parts of the story. `plotScatter(field, ends=true)` plots
@@ -401,7 +401,7 @@ reference line, `log=true` (or `logX=`, `logY=`) uses log axes, and
 `xrange=`/`yrange=` fix the axes.
 
 **Pitfalls.** Many dots on top of each other look like one: use log axes for
-heavy-tailed measures, or colour the nodes first (`colorize(...)`) so the
+heavy-tailed measures, or color the nodes first (`colorize(...)`) so the
 dots carry a third variable.
 
 ## Fit a power law [Intermediate]{.level}
@@ -515,7 +515,7 @@ plots y against x, `linechart["x", "y1", "y2"]` draws a line per y, and
 `histogram["col"]` counts one column. Charts of groups and nodes stay
 linked: pointing at a department's bar lights up its nodes, and pointing at
 a dot lights up its node. A table of numbers, such as `compareClusters`
-gives for a list of results, is a matrix, and `heatmap` colours it: here
+gives for a list of results, is a matrix, and `heatmap` colors it: here
 the two community methods agree more with each other than with the
 departments.
 
@@ -570,14 +570,14 @@ something meaningful. Above a few hundred nodes, cells shrink below a pixel.
 makeFromGDF("lesmis.gdf")
 p = shortestPath(Napoleon, Javert)
 p.color = red
-heatMap(Valjean)                       # colour everyone by hops from Valjean
+heatMap(Valjean)                       # color everyone by hops from Valjean
 averagePathLength(), diameter()
 ```
 
 **How it works.** `shortestPath(a, b)` returns the nodes and edges of one
 shortest path. `weight="weight"` treats the edge weight as a length (so
 heavier means farther; invert weights first if they measure strength).
-`heatMap(node)` colours by distance and stores it in `hops`.
+`heatMap(node)` colors by distance and stores it in `hops`.
 
 **Variations.** The diameter is the single longest shortest path, so one
 remote node can set it. `hopPlot()` charts the share of pairs within each
@@ -609,12 +609,12 @@ club >> color
 
 **How it works.** `embed(dims)` gives each node coordinates (fields `emb0`,
 `emb1`…) such that nodes in similar network positions are close
-(node2vec). It takes many short random walks and factorises how often
+(node2vec). It takes many short random walks and factorizes how often
 nodes appear near each other. `scatterLayout(emb0, emb1)` draws the first
 two coordinates. In the karate club the first coordinate alone separates
 the two sides fairly well (its correlation with `club` is about −0.6). The
 fields export with the rest of the data (`exportCSV`) for use in any
-modelling tool. `p` and `q` tune the walks: low `q` explores outwards
+modeling tool. `p` and `q` tune the walks: low `q` explores outwards
 (communities), low `p` stays local (roles).
 
 # Finding structure
@@ -688,11 +688,11 @@ it to choose how many communities to keep:
 
 ```python
 walktrapClusters()
-showDendrogram(cut=4, paint=true)         # the tree, cut into 4 groups, nodes coloured to match
+showDendrogram(cut=4, paint=true)         # the tree, cut into 4 groups, nodes colored to match
 ```
 
-Pointing at a branch highlights its nodes; `cut=k` colours the k groups,
-`paint=true` gives the nodes the same colours, and `field="name"` stores
+Pointing at a branch highlights its nodes; `cut=k` colors the k groups,
+`paint=true` gives the nodes the same colors, and `field="name"` stores
 the groups. `cutDendrogram(k)` re-cuts the stored field.
 
 **Variations.** Before choosing a method, ask whether the network has
@@ -706,7 +706,7 @@ makeFromGDF("sample.gdf")
 ncpPlot();
 ```
 
-In GUESS's example organisation the curve falls from 0.46 at 3 people to
+In GUESS's example organization the curve falls from 0.46 at 3 people to
 0.037 at 20, and its minimum is 0.014 at 32 people, 30 of them from one
 department. Larger groups are no better separated (0.043 at 100). In many
 large social networks the curve rises again after a few dozen nodes: small
@@ -810,7 +810,7 @@ boundary between two communities.
   them as pies.
 
 **Pitfalls.** Agreement between methods isn't correctness: methods that
-optimise the same thing (Louvain, Leiden and fast greedy all maximise
+optimize the same thing (Louvain, Leiden and fast greedy all maximize
 modularity) agree with each other and can share the same blind spots. The
 map shows such families as nearby points.
 
@@ -947,7 +947,7 @@ makeFromGDF("sample.gdf")
 collapseBy(dept);
 ```
 
-**How it works.** Each department becomes one meta-node, with edges summarising
+**How it works.** Each department becomes one meta-node, with edges summarizing
 the ties between departments. `expand(node)` or `expandAll()` opens them
 again. Double-clicking a meta-node in the display does the same.
 
@@ -967,14 +967,14 @@ forceAtlas2Layout()
 | clusters to separate | `forceAtlas2Layout()`, `frLayout()`, `sfdpLayout()` (large graphs) |
 | distances to mean graph distance | `kkLayout()`, `neatoLayout()`, `mdsLayout()` |
 | a hierarchy or flow, top to bottom | `dotLayout()`, `sugiyamaLayout()`, `dagLayout()` |
-| one node's view of the world | `radialLayout(node)`, `twopiLayout()`; `recenter(node)` animates to a new centre |
+| one node's view of the world | `radialLayout(node)`, `twopiLayout()`; `recenter(node)` animates to a new center |
 | groups on a circle | `circleLayout()`, `circoLayout()`, `hiveLayout(field)` |
 | two kinds of node | `bipartiteLayout(field)` |
 | attributes as coordinates | `scatterLayout(x, y)` |
 
 Layouts start from the current positions, so running one twice refines it.
 `prismLayout()` (or `noverlapLayout()`) pushes overlapping nodes apart
-afterwards. For a hand-drawn look, `lombardiLayout()` draws edges as
+afterward. For a hand-drawn look, `lombardiLayout()` draws edges as
 circular arcs that leave each node at evenly spread angles (a "Lombardi
 drawing"), and `lombardiEdges()` rounds the edges of any layout without
 moving the nodes:
@@ -1042,11 +1042,11 @@ the two ends of the picture. Dragging a node with the mouse also moves it.
 
 # Drawing
 
-## Colour, size and shape by data [Basic]{.level}
+## Color, size and shape by data [Basic]{.level}
 
 ```python
 makeFromGDF("sample.gdf")
-dept >> color                     # a distinct colour per value
+dept >> color                     # a distinct color per value
 degree >> size(6, 30)              # proportional to a number
 jobfun >> shape                    # a shape per value
 freq >> width(1, 6)                 # edge widths, for an edge field
@@ -1056,7 +1056,7 @@ legendFor(dept)
 **How it works.** `colorize` is for categories; `colorBy(field, low, high)`
 is a gradient for numbers. `resize(field, min, max)` scales sizes
 (`transform="log"` or `"sqrt"` for skewed values). `resize` spaces
-sizes by rank. Legends follow the colours: re-run `colorize` and the legend
+sizes by rank. Legends follow the colors: re-run `colorize` and the legend
 updates.
 
 ```python
@@ -1071,7 +1071,7 @@ most accurately, and arrowheads among the worst. `directedEdges("fade")`
 uses a dark-to-light ramp instead. A node's `strokewidth` field sets its
 outline (0 = the display's default), which is a good way to mark a state
 without changing the fill. For a cyclic value, such as a phase or an angle,
-`colorByPhase(field, period=)` colours around a colour wheel so the two ends
+`colorByPhase(field, period=)` colors around a color wheel so the two ends
 of the cycle match.
 
 ## Labels that don't collide [Basic]{.level}
@@ -1124,8 +1124,8 @@ len(g.nodes)
 *fans* (several leaves hanging off one node), *connectors* (nodes that all
 link to the same few others and nothing else) and *cliques*.
 `findMotifs(kind, minimum)` finds them, and `collapseMotifs` replaces each
-with a single meta-node labelled with its kind and size. Here the
-organisation's 26 fans collapse, taking it from 402 nodes to 303 without
+with a single meta-node labeled with its kind and size. Here the
+organization's 26 fans collapse, taking it from 402 nodes to 303 without
 losing anything: double-click a meta-node, or `expandAll()`, to open it.
 
 **See also.** [*Biology: Which wiring patterns are over-represented?*](GUESS-for-biology.html#which-wiring-patterns-are-over-represented-intermediate).
@@ -1301,7 +1301,7 @@ exportHTML("karate.html", title="The karate club")
 **How it works.** `exportHTML` writes one self-contained page: the graph,
 its fields and legends, and a small viewer, with nothing to install and no
 connection needed. Readers can pan and zoom, search for a node, hover to
-read its fields and click to see its neighbours. It follows their light or
+read its fields and click to see its neighbors. It follows their light or
 dark setting. Email it, or put it on any web server.
 `exportJSON("karate.json")` writes the same graph for sigma.js and other
 web libraries.
@@ -1415,14 +1415,14 @@ for _ in range(3):
   starts the same timer from code.
 - **Making changes visible.** The newest cases are bigger and outlined
   (`strokewidth`), and the edges the infection just crossed flow orange. A
-  colour change alone is easy to miss on small nodes.
+  color change alone is easy to miss on small nodes.
   `constantLabelSize(size=14)` keeps labels readable at any zoom.
 - **Live text and charts.** `Markdown(story)` and `Chart(chart)` take
   functions, which run again after every step. `linkTo(n)` writes a chip
   that highlights its node when pointed at and selects it when clicked. A
   Markdown link to `?app=…/manifest.json` opens another app on the same
   site. In `plotLine`, `dashed=` and `palette=` mark a reference or theory
-  curve and give it a matching colour.
+  curve and give it a matching color.
 - **Growth.** For a network that grows, build the final network first, lay it
   out once, and give each node and edge the step it arrives in a `born`
   field. Then call `revealUpTo(step)` from the timer, so each node appears
@@ -1439,11 +1439,11 @@ expensive simulations off screen and chart the results.
 reusable way to look at it from every angle without typing a command for
 each view. This recipe builds a small explorer that works on any graph:
 
-- drop-downs to colour by any field and size by any numeric field;
+- drop-downs to color by any field and size by any numeric field;
 - a slider that hides weakly connected nodes;
 - buttons to find communities, lay out again and reset;
 - a click shows everything known about a node, and a right-click focuses
-  on its neighbourhood;
+  on its neighborhood;
 - the legend and status bar keep track of what's shown.
 
 ```python
@@ -1459,7 +1459,7 @@ def colour_by(name):
     else:
         name >> color
     legendFor(name)
-    StatusBar.setStatus(f"colour: {name}")
+    StatusBar.setStatus(f"color: {name}")
 
 def size_by(name):
     name >> size(4, 30)
@@ -1478,7 +1478,7 @@ def communities():
 
 shown, about = Label(""), Label("click a node")
 panel = Panel("Explore",
-              Dropdown(categories + [n for n in numbers if n not in categories], label="colour", onChange=colour_by),
+              Dropdown(categories + [n for n in numbers if n not in categories], label="color", onChange=colour_by),
               Dropdown(numbers, label="size", onChange=size_by),
               Slider(0, 10, 0, label="minimum degree", onChange=min_degree),
               Button("Communities", onClick=communities),
@@ -1487,7 +1487,7 @@ panel = Panel("Explore",
               shown, about, position="bottom")
 ui.dock(panel)
 graphevents.clickNode = details
-item = NodeEditorPopup.addItem("Focus on neighbourhood")
+item = NodeEditorPopup.addItem("Focus on neighborhood")
 item.menuEvent = lambda n: showOnly(egoNetwork(n, 2))
 min_degree(0)
 colour_by(max(categories, key=lambda c: len(getattr(Node, c).distinct)) if categories else "degree")
@@ -1495,12 +1495,12 @@ size_by("degree")
 center()
 ```
 
-![An explorer for any network, here the sample organisation](img/app-core.png)
+![An explorer for any network, here the sample organization](img/app-core.png)
 
 **How it works.**
 
 - **Reading the fields.** `getNodeSchema()` lists the graph's fields, and
-  `builtin` marks GUESS's own (position, colour, visibility). The recipe
+  `builtin` marks GUESS's own (position, color, visibility). The recipe
   sorts the data's fields into categories (few distinct values) and
   numbers, adds three computed measures, and offers them in two
   `Dropdown`s. Choosing one calls `colorize` or
@@ -1509,6 +1509,6 @@ center()
 - **Filtering.** The `Slider` calls `showOnly(degree >= v)`, a query
   built from its value.
 - **The rest.** The buttons wrap commands from this book. `graphevents`
-  and `NodeEditorPopup` add click and right-click behaviour. Because
+  and `NodeEditorPopup` add click and right-click behavior. Because
   nothing in it names a field of the sample data, the explorer works
   unchanged on any file: replace the first line.

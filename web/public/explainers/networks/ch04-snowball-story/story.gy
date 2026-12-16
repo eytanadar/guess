@@ -1,6 +1,6 @@
 # Sampling hidden populations, told as a scrolling story. Runs after ../ch04-snowball/main.gy (the
 # manifest lists both), reusing its invented population, run(), estimates() and chart, and replaces its
-# panel with a Story. Each step draws its own seeded sample, or colours everyone by how often many samples
+# panel with a Story. Each step draws its own seeded sample, or colors everyone by how often many samples
 # found them.
 
 import random as _random
@@ -26,7 +26,7 @@ def sample_of(method, n):
 
 
 def heat(counts, rgb):
-    """Colour and size everyone by how often they were found, palest for never."""
+    """Color and size everyone by how often they were found, palest for never."""
     top = max(counts.values())
     plain()
     clearMessages()
@@ -132,9 +132,9 @@ def status():
     if m == "trait":
         return f"{N} people · {E} ties · amber: has the trait"
     if m == "snowheat":
-        return "200 snowballs of 80 · colour: how often each person was found"
+        return "200 snowballs of 80 · color: how often each person was found"
     if m == "walkheat":
-        return "200 walks of 200 · colour: how often each person was visited"
+        return "200 walks of 200 · color: how often each person was visited"
     s = last.sample
     if not s:
         return f"{N} people · {E} ties"
@@ -154,9 +154,9 @@ As with many real traits, it is commoner among the well connected: {pct(trait_of
 best-connected tenth have it, against {pct(trait_of(LOW))} of the {len(LOW)} people with three contacts or
 fewer."""), onEnter=at("trait")),
     Step("waves", Markdown(f"""### A snowball
-Snowball sampling starts with one person, labelled start, who has {G.degree(S20[0])} contacts. Everyone they
+Snowball sampling starts with one person, labeled start, who has {G.degree(S20[0])} contacts. Everyone they
 name is found in the first wave, everyone those people name in the second, and so on, until enough people
-have been interviewed. Colour shows the wave, from red to blue, and each new referral travels along its
+have been interviewed. Color shows the wave, from red to blue, and each new referral travels along its
 tie.
 
 Here the first 20 people came in {len(WAVE_SIZES) - 1} waves of {", ".join(str(c) for c in WAVE_SIZES[1:-1])}
@@ -198,10 +198,10 @@ mean degree is {KWW:.1f}, {verdict(KWW)}, and the weighted estimate of the trait
 {"The degree has come out well, but the" if verdict(KWW) == "about right" else "The"} trait is
 {"still well above" if PWW > 1.2 * TRUE_P else "close to"} the true {pct(TRUE_P)}. The chart shows why: as the interviews accumulate, the weighted estimate (the
 "walk, reweighted" line) swings between {pct(SWING[0])} and {pct(SWING[1])}. Eighty interviews made by one walker are not independent, because
-each person leads to a neighbour, so the walk needs a while to forget where it started."""),
+each person leads to a neighbor, so the walk needs a while to forget where it started."""),
          Chart(chart), onEnter=at("both", 80)),
     Step("unbiased", Markdown(f"""### On average, right
-Now 200 walks of 200 interviews each, with everyone coloured by how often the walkers visited them. A
+Now 200 walks of 200 interviews each, with everyone colored by how often the walkers visited them. A
 person with many contacts is visited more, in proportion: over the 200 walks, people with three contacts
 or fewer were visited {PER_LOW:.1f} times per contact and those with 15 or more {PER_HUB:.1f} times per
 contact.

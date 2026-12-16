@@ -94,7 +94,7 @@ story = Story(
     Step("trees", Markdown(f"""### Small pieces
 Here are {N} nodes, with each pair joined by an edge with the same small probability p, chosen so that
 the mean degree is c = 0.5. This is the random graph G(n, p). With only {A["m"]} edges there is no
-giant component: the network falls into small components, coloured by size, grey for single
+giant component: the network falls into small components, colored by size, gray for single
 nodes, yellow for pairs, orange for threes and red for anything bigger.
 
 Look closely and {trees(A)}: a component of s nodes has s − 1 edges, the fewest that hold it together.
@@ -147,7 +147,7 @@ of its component is ⟨s⟩ = 1/(1 − c + cS) = {mean_small(1.5):.2f}, and the 
 {D["mean"]:.2f}."""), onEnter=at(1.5)),
     Step("spike", Markdown(f"""### The spike at c = 1
 The chart sweeps c from 0.2 to 3.0, with three random graphs of {BIG_N:,} nodes at each value. The mean
-size of a node's small component climbs towards c = 1 and falls again after it, as the formula
+size of a node's small component climbs toward c = 1 and falls again after it, as the formula
 (dashed) says. But the measured peak is finite: {PEAK:.1f} nodes, at c = {PEAK_C:.1f}. No component can
 be bigger than the network, so in a network of finite size the spike is rounded off.
 

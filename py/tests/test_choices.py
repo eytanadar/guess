@@ -1,6 +1,6 @@
 """Every text parameter with a fixed set of options offers them (completion and
 the last cell's live-value lists); free text (new names, files, URLs, titles,
-colours, file columns) is exempt."""
+colors, file columns) is exempt."""
 import inspect
 
 from guess.livecell import spots

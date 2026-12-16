@@ -3,7 +3,7 @@ groups >> gallery), per saved state (stateGallery: a film strip) or per motif pa
 (showMotifs(panel=true)). All take side="right" (a grid down the right, the default)
 or side="bottom" (one long row under the graph), columns= and images=.
 
-Each tile is self-contained: its nodes as [x, y, size, colour] in any units (the
+Each tile is self-contained: its nodes as [x, y, size, color] in any units (the
 app scales each tile to fit), its edges as pairs of node indexes, and the live
 elements it stands for (hovering a tile highlights them, clicking selects).
 """
@@ -73,7 +73,7 @@ def _xy(v):
 
 def state_tile(snap, key, caption="", prev=None):
     """A film-strip frame: the saved state drawn as saved (its visible nodes where they
-    were, in their colours), each node named so pointing at it follows it from frame to
+    were, in their colors), each node named so pointing at it follows it from frame to
     frame; clicking the frame morphs to the state. prev (the frame before): mark what is
     new since it and leave faint ghosts of the nodes that left."""
     nodes, edges = _visible(snap)

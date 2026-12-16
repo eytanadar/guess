@@ -207,7 +207,7 @@ def _samples():
         "tutte": (lambda nx: nx.tutte_graph(), "the Tutte graph"),
         "dodecahedron": (lambda nx: nx.dodecahedral_graph(), "the dodecahedron"),
         "caveman": (lambda nx: nx.connected_caveman_graph(6, 6), "6 connected cliques of 6 (clear communities)"),
-        "org": (sample_org, "a made-up organisation (ORA meta-network): 12 agents, 6 tasks, 8 knowledge, 5 resources, `nodeclass`"),
+        "org": (sample_org, "a made-up organization (ORA meta-network): 12 agents, 6 tasks, 8 knowledge, 5 resources, `nodeclass`"),
     }
 
 

@@ -131,9 +131,9 @@ loop_words = ", ".join(f"{v} of length {k}" for k, v in sorted(CYC_SIZES.items()
 
 story = Story(
     Step("papers", Markdown(f"""### A network of papers
-Here are {NP:,} papers on graph drawing and network visualisation, from OpenAlex, with an arrow from
+Here are {NP:,} papers on graph drawing and network visualization, from OpenAlex, with an arrow from
 each paper to every paper in the set that it cites, {NE:,} arrows in all. Left to right is time, from
-{Y0} to {Y1}, and colour shows the year too. A node's size shows how often it is cited by the other
+{Y0} to {Y1}, and color shows the year too. A node's size shows how often it is cited by the other
 papers here.
 
 A paper can cite only what has already been written, so the arrows point to the left, back in time.
@@ -174,8 +174,8 @@ Joining every pair of papers cited together, by at least 2 papers to keep only t
 new network, undirected because the relation is symmetric. It has {len(COC[0])} papers and {COC[1]:,} pairs;
 the rest of the {NP:,} papers are cited together with nothing twice.
 
-The colours are communities found by the Louvain method, which tend to be topics: groups of papers that
-the field cites as a set. The network leans towards older papers, which have had longer to be cited
+The colors are communities found by the Louvain method, which tend to be topics: groups of papers that
+the field cites as a set. The network leans toward older papers, which have had longer to be cited
 together: it holds {share_in(OLD, COC[0]):.0f}% of the papers from before 2000, but only
 {share_in(NEW, COC[0]):.0f}% of the later ones."""), onEnter=network("cocitation")),
     Step("coupling", Markdown(f"""### The coupling network
@@ -187,7 +187,7 @@ long reference list ties a paper to many others at once, and the papers here fro
 the two: its papers date from {mean_year(COU[0]):.0f} on average, against {mean_year(COC[0]):.0f} for
 cocitation.
 
-Patents and legal opinions cite one another too, and their networks can be analysed in just the same
+Patents and legal opinions cite one another too, and their networks can be analyzed in just the same
 ways."""), onEnter=network("coupling")),
     Step("mainpath", Markdown(f"""### The main path
 Back on the citation network, one more thing we can follow is the chain of citations that the most

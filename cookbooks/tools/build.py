@@ -158,7 +158,7 @@ Start with the Kitchen; the field books build on it.</p>
 {chr(10).join(items)}
 </ul>
 <footer>Built {datetime.date.today().isoformat()}. Every code sample in these books is run by the build.
-In GUESS the data files are already available: open them by name. Sources and licences: <a href="data/README.md">datasets README</a>.
+In GUESS the data files are already available: open them by name. Sources and licenses: <a href="data/README.md">datasets README</a>.
 On the GUESS site, <a href="../">the manual</a> is one level up.</footer>
 </main>
 </body>

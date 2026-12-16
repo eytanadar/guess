@@ -140,7 +140,7 @@ def ranked(ids, deg):
 
 def status():
     if graphNames()[0] == "papers":
-        return f"papers: {len(g.nodes)} papers, coloured by year"
+        return f"papers: {len(g.nodes)} papers, colored by year"
     s = f"model: {nodes_at(st.k)} of {N} nodes"
     if mode == "Follow a node" and st.follow is not None:
         s += f" · following #{st.follow + 1}, k = {degrees_at(st.k)[st.follow]}"
@@ -151,10 +151,10 @@ story = Story(
     Step("grown", Markdown(f"""### Arriving first
 Here is a network of {N} nodes grown by preferential attachment. It started with {M + 1} nodes joined
 to one another, and then nodes arrived one at a time, each linking to {M} existing nodes chosen with
-probability proportional to their degree. Colour shows when a node arrived, deep orange first and pale
+probability proportional to their degree. Color shows when a node arrived, deep orange first and pale
 blue last, and size shows its degree at the end. There are {LINKS} links.
 
-The five biggest hubs, labelled, are {ranked(TOP, DEG)} in order of size, numbered by arrival, and all
+The five biggest hubs, labeled, are {ranked(TOP, DEG)} in order of size, numbered by arrival, and all
 five were among the first {max(TOP) + 1} nodes to arrive. The first tenth of the nodes have
 {EARLY10:.1f} links on average and the last half {LATE_HALF:.1f}. In this model nothing distinguishes
 one node from another except when it arrived, and arriving early is what counts."""),
@@ -215,7 +215,7 @@ earliest steps are anything but."""), Chart(sim_chart),
          onEnter=at(k=END, then=show_sim)),
     Step("real", Markdown(f"""### Real citations
 Citation networks grow in a similar way, with new papers citing old ones. Here are {P_N:,} papers on
-graph drawing and network visualisation, coloured by year, orange early and blue late, and sized by the
+graph drawing and network visualization, colored by year, orange early and blue late, and sized by the
 number of papers in the set that cite them.
 
 The pattern is the model's. Papers published before 1995 are cited {P_OLD:.1f} times each on average by the

@@ -4,7 +4,7 @@
 # is one step() call: finding a path, or pushing flow along it); scrolling back replays from the start.
 
 ALGO, WHICH, SPLIT = "The algorithm", "Which path?", "Node-independent paths"
-SMALL_NAME, CANCEL_NAME = "A small network", "Flow that has to be cancelled"
+SMALL_NAME, CANCEL_NAME = "A small network", "Flow that has to be canceled"
 cur = {"net": None, "k": 0}
 
 
@@ -17,7 +17,7 @@ def phases(spec, k):
 
 
 def run_to(choice, k, mode="flow"):
-    """Show the small or the cancelling network k phases in, playing the last few one at a time."""
+    """Show the small or the canceling network k phases in, playing the last few one at a time."""
     stopTimers("story")
     if view.split or graphNames()[0] != "network":
         switch(ALGO)
@@ -118,7 +118,7 @@ SP_CUT = sorted(k[0][1:-1] for k in cut_edges(SP) if k[0][:-1] == k[1][:-1])
 V0_NBRS = sorted(v[1:] for v in BASE["v0"])
 STORY_N = (BASE.number_of_nodes(), BASE.number_of_edges())
 PATH_LINES = "\n".join("- " + " → ".join(["0"] + p) for p in SP_PATHS)
-NOT_CUT = "" if SP_CUT != V0_NBRS else (" These are simply the three neighbours of node 0, so here the "
+NOT_CUT = "" if SP_CUT != V0_NBRS else (" These are simply the three neighbors of node 0, so here the "
                                         "answer was easy to guess, but the algorithm does not need to guess.")
 
 story = Story(
@@ -144,7 +144,7 @@ Then it looks again, and goes on looking until no path with room to spare is lef
 Three more paths follow, carrying {", ".join(str(s) for s in STEPS[1:4])}, and the flow reaches {P5["value"]}.
 After that no path of three edges has room left, and it gets harder to see what is spare.
 The picture now shows the residual network instead: an edge for every direction in which more flow could
-go, labelled with how much. The blue edges are the room left in the pipes. The purple ones, drawn the other
+go, labeled with how much. The blue edges are the room left in the pipes. The purple ones, drawn the other
 way, are flow already sent, which could be sent back.
 
 In the residual network the search finds a longer path, {arrow(P5["path"])} (orange), with
@@ -178,7 +178,7 @@ and sending flow backwards means taking that flow back.
 This is why the residual network includes the backward edges, and why the algorithm always finds the
 maximum flow, whatever paths it picks: anything it did earlier can be undone."""),
          onEnter=at(CANCEL_NAME, 3, "residual")),
-    Step("cancelled", Markdown(f"""### Flow cancelled
+    Step("cancelled", Markdown(f"""### Flow canceled
 Pushing {units(C2["neck"])} along that path cancels the flow on {C_BACK[1]}→{C_BACK[0]} (purple, dashed),
 which now carries {C3["flow"][(C_BACK[1], C_BACK[0])]}, and the flow reaches {C3["value"]}. What is left
 is 5 along the top and 5 along the bottom, the two paths a better first choice would have found. Both

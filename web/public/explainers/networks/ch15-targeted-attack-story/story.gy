@@ -164,7 +164,7 @@ Of the {N - len(R45)} that are left, {by_chance(45)} are still in one piece. Onl
 The reason is that a random choice mostly hits ordinary nodes, because ordinary nodes are most of the
 network. The nodes removed here have {sum(DEG[i] for i in R45) / len(R45):.1f} links each on average,
 about the network's mean, and the best-connected one among them has {DEG[R45_TOP]}. Losing a node with
-three links rarely disconnects anything, since its neighbours can usually reach one another some other
+three links rarely disconnects anything, since its neighbors can usually reach one another some other
 way."""), onEnter=at(RANDOM, 45)),
     Step("hubs", Markdown(f"""### The first five hubs
 Now suppose the failures are not random. An attacker who knows the network removes the
@@ -174,7 +174,7 @@ The first five hubs, with {", ".join(str(k) for k in TOP[:4])} and {TOP[4]} link
 {100 * 5 / N:.1f}% of the nodes, but between them they held {links_of(st["order"][:5])} of
 the {EDGES} links, or {pc(links_of(st["order"][:5]), EDGES)}. Even so, the giant still has {hit(5)} of the
 {N - 5} nodes that remain. The network has lost a fifth of its links and hardly noticed, because the
-hubs' neighbours are mostly still joined through the rest of the network."""), onEnter=at(ATTACK, 5)),
+hubs' neighbors are mostly still joined through the rest of the network."""), onEnter=at(ATTACK, 5)),
     Step("tenth", Markdown(f"""### A tenth of the nodes
 After 30 hubs, {pc(30)} of the network, the story is different. The giant is down to {hit(30)} of the
 {N - 30} nodes left, and the pale blue nodes around it are pieces that have broken away. Remove 30 nodes at

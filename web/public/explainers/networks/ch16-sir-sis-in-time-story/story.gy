@@ -103,7 +103,7 @@ def hubs_view():
     clearMessages()
     run["st"], run["t"], run["curve"], run["newly"] = {}, 0, [], []
     repaint_states()                              # plain sizes, no lit edges
-    for v in g.nodes:                             # long_sis()'s colours, from its run at load: a second
+    for v in g.nodes:                             # long_sis()'s colors, from its run at load: a second
         p = PREV[v.name]                          # call would fail on Node.prevalence already existing
         v.color = f"{int(90 + 145 * p)},{int(150 - 90 * p)},{int(235 - 185 * p)}"
         v.strokecolor, v.strokewidth = (I_LINE, 2.5) if p > 0.6 else (S_LINE, 0.6)
@@ -269,7 +269,7 @@ The approximation gives {pc(S_TOT)}, and it says more: each degree has its own l
 {pc(SX[-1])}."""), Chart(time_chart), onEnter=replay("poisson", "SIS", B0, C0, S_SEED)),
     Step("hubs", Markdown(f"""### Hubs are nearly always ill
 On the heavy-tailed network the differences are larger. Here SIS has run for 400 steps, and each person
-is coloured by the share of that time they were infected, from blue (rarely) to red (mostly). The
+is colored by the share of that time they were infected, from blue (rarely) to red (mostly). The
 best-connected quarter of the people were infected {pc(HI_Q)} of the time, the least connected quarter
 {pc(LO_Q)}.
 

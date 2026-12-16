@@ -1,6 +1,6 @@
 # The small-world model  (Newman, Networks, Sections 12.11.7-12.11.8)
-# A ring lattice, each node joined to its k nearest neighbours, has high
-# clustering (neighbours of a node are neighbours of each other) but long
+# A ring lattice, each node joined to its k nearest neighbors, has high
+# clustering (neighbors of a node are neighbors of each other) but long
 # paths: about n / 2k steps to get across. A random graph has short paths
 # (about ln n / ln k) but almost no clustering. Watts and Strogatz's model
 # goes from one to the other: each lattice edge is rewired, with probability
@@ -16,7 +16,7 @@ import math
 import random
 import networkx as nx
 
-N, K = 60, 4                     # 60 nodes, each joined to its 2 + 2 nearest neighbours
+N, K = 60, 4                     # 60 nodes, each joined to its 2 + 2 nearest neighbors
 R = 300.0
 mode = "Rewire"
 Edge.kind = ""
@@ -199,8 +199,8 @@ def rewire_text():
            f"| clustering C | {C0:.2f} | **{C:.2f}** | {RANDOM_C:.2f} |\n"
            f"| mean distance ℓ | {L0:.2f} | **{L:.2f}** | {RANDOM_L:.2f} |\n\n")
     if n_sc == 0:
-        out += ("A ring lattice: each node is joined to its 2 nearest neighbours on each side. Many of a node's "
-                "neighbours are neighbours of each other, so C is high; but crossing the ring takes "
+        out += ("A ring lattice: each node is joined to its 2 nearest neighbors on each side. Many of a node's "
+                "neighbors are neighbors of each other, so C is high; but crossing the ring takes "
                 f"about n/2k = {N / 2 / K:.1f} steps.")
     elif L / L0 < 0.7 and C / C0 > 0.7:
         out += (f"With only **{n_sc}** shortcuts the mean distance has fallen to **{100 * L / L0:.0f}%** of the "
@@ -209,7 +209,7 @@ def rewire_text():
                 "**a small world**.")
     else:
         out += (f"Mean distance {100 * L / L0:.0f}% and clustering {100 * C / C0:.0f}% of the lattice's.")
-    out += "\n\n*Click a node* to colour everyone by distance from it; click it again to stop."
+    out += "\n\n*Click a node* to color everyone by distance from it; click it again to stop."
     return out
 
 
@@ -331,7 +331,7 @@ ui.title("The small-world model", "Networks, Sections 12.11.7–12.11.8")
 ui.layout(
     right=Column(
         Markdown(f"""### A few shortcuts make a small world
-{N} nodes on a ring, each joined to its {K // 2} nearest neighbours on each side. Each edge is rewired
+{N} nodes on a ring, each joined to its {K // 2} nearest neighbors on each side. Each edge is rewired
 into a random shortcut with probability p."""),
         Tabs(
             Tab("Rewire", pslider, Row(play_btn, Button("No shortcuts (p = 0)", onClick=lambda: lattice_only())),

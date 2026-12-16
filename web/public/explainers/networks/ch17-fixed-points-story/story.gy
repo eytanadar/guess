@@ -83,7 +83,7 @@ SWING = run(2, DAMPED, 2.5, 0.0)
 
 
 def laps(path):
-    """Full turns around the centre (1, 1): how often u passes 1 going up."""
+    """Full turns around the center (1, 1): how often u passes 1 going up."""
     us = [p[0] for _t, p in path]
     return sum(1 for a_, b_ in zip(us, us[1:]) if a_ < 1 <= b_)
 
@@ -166,7 +166,7 @@ Started at x = 0.1, a little to the right of the unstable point at 0, x moves aw
     Step("plane", Markdown(f"""### Two variables
 With two variables, u and w, the state is a point in a plane and the rule gives an arrow at every point.
 Here are two species that eat the same food: du/dt = u(3 − u − 2w) and dw/dt = w(2 − u − w), a model of
-competition due to Lotka and Volterra. The grey arrows show which way the state moves, darker where it
+competition due to Lotka and Volterra. The gray arrows show which way the state moves, darker where it
 moves faster.
 
 There are {len(COMP)} fixed points. Near each, the slope becomes the 2 × 2 **Jacobian** matrix of
@@ -184,18 +184,18 @@ t = {WIN_W["t"]:.1f}. They never live together, even though there is a fixed poi
 could.
 
 That fixed point is the saddle. Its eigenvalues are {SADDLE_EV[0]:+.2f} and {SADDLE_EV[1]:+.2f}. The negative
-one pulls states in along one line through it, and the positive one pushes them out along another, towards
+one pulls states in along one line through it, and the positive one pushes them out along another, toward
 one winner or the other. The line of states pulled into the saddle divides the plane in two: start on one
 side and u wins, start on the other and w does."""), onEnter=at(2, COMPETE, (1.2, 1.0), (1.0, 1.2))),
     Step("cycles", Markdown(f"""### Round and round
 Prey u multiply and are eaten; predators w starve without prey: du/dt = u(1 − w) and dw/dt = w(u − 1).
 At the fixed point (1, 1) the eigenvalues of the Jacobian are {CENTRE_EV}, with no real part at all. A real
 part would pull the state in or push it out; with none, the state neither approaches nor leaves. It
-circles. This is a **centre**.
+circles. This is a **center**.
 
 Started at u = 1.5, w = 1, the state goes round {LAPS} times by t = 60. The prey rise and fall between
 {U_RANGE[0]:.2f} and {U_RANGE[1]:.2f}, and each lap retraces the one before."""), onEnter=at(2, PREDATOR, (1.5, 1.0))),
-    Step("spiral", Markdown(f"""### Spiralling in
+    Step("spiral", Markdown(f"""### Spiraling in
 A pendulum with friction: u is the angle and w the angular speed, du/dt = w and dw/dt = −sin u − 0.3w. At
 the bottom, (0, 0), the eigenvalues are {fmt_ev(SPIRAL_EV[0])} and {fmt_ev(SPIRAL_EV[1])}. The imaginary
 part makes the state turn and the negative real part pulls it in, so it spirals: a **stable spiral**. The

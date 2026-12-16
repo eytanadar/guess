@@ -1,7 +1,7 @@
 """Color handling, following com/hp/hpl/guess/ui/Colors.java.
 
 GUESS stores colors as strings: a name ("red"), or "r,g,b" / "r,g,b,a".
-Names are case-insensitive; the CSS colour names work too (the 2006 names win
+Names are case-insensitive; the CSS color names work too (the 2006 names win
 where both have one). We additionally accept "#rrggbb".
 """
 import random as _random
@@ -12,14 +12,14 @@ from ._webcolors import WEB
 COLORS = {}
 for _name, _rgb in NAMED.items():
     COLORS[_name.lower()] = _rgb + (255,)
-# the CSS colour names too; the 2006 names keep their own colours where both have one
+# the CSS color names too; the 2006 names keep their own colors where both have one
 for _name, _hex in WEB.items():
     COLORS.setdefault(_name, ((_hex >> 16) & 255, (_hex >> 8) & 255, _hex & 255, 255))
 
 
 class Color(str):
-    """A colour (``red``, or a value read from n.color). Behaves as a string;
-    compares by the colour it means, so n.color == red holds whether the field
+    """A color (``red``, or a value read from n.color). Behaves as a string;
+    compares by the color it means, so n.color == red holds whether the field
     says "red", "255,0,0" or "#ff0000"; .alpha(), .lighter() and .darker() make
     variations."""
 
@@ -44,7 +44,7 @@ class Color(str):
     def _rgba(self):
         c = parse(self)
         if c is None:
-            raise ValueError(f"not a colour: {str(self)!r}")
+            raise ValueError(f"not a color: {str(self)!r}")
         return c
 
     @staticmethod
@@ -52,7 +52,7 @@ class Color(str):
         return Color(f"{r},{g},{b}" if a == 255 else f"{r},{g},{b},{a}")
 
     def alpha(self, a):
-        """red.alpha(80): the same colour, partly transparent (0 clear .. 255 opaque;
+        """red.alpha(80): the same color, partly transparent (0 clear .. 255 opaque;
         a fraction such as 0.3 also works)."""
         r, g, b, _a = self._rgba()
         a = float(a)
@@ -138,8 +138,8 @@ def averageColor(c1, c2):
 
 def generateColors(*args, palette=None, count=None):
     """generateColors(start, end, count) or generateColors(start, middle, end,
-    count): count colours along a gradient. generateColors(palette="viridis",
-    count=8) (or generateColors("viridis", 8)): count colours from a colour
+    count): count colors along a gradient. generateColors(palette="viridis",
+    count=8) (or generateColors("viridis", 8)): count colors from a color
     scale (see colorScales)."""
     if palette is not None:
         args = (palette,) + args
@@ -175,8 +175,8 @@ def _gradient(c1, c2, n):
 
 # --------------------------------------------------------------------------
 # Distinct categorical palettes (after Gephi's PaletteGenerator / iWantHue):
-# k-means in CIE Lab over in-gamut colours of moderate chroma and lightness,
-# then ordered so each next colour is as far as possible from the ones before.
+# k-means in CIE Lab over in-gamut colors of moderate chroma and lightness,
+# then ordered so each next color is as far as possible from the ones before.
 # --------------------------------------------------------------------------
 
 _PALETTE_CACHE = {}
@@ -213,7 +213,7 @@ def _lab_to_rgb(L, A, B):
 
 
 def distinctColors(count, seed=1):
-    """distinctColors(count): count clearly different colours (as "r,g,b" strings), the
+    """distinctColors(count): count clearly different colors (as "r,g,b" strings), the
     most different first — the categorical palette colorize(field) uses."""
     import numpy as np
     count = int(count)
@@ -244,7 +244,7 @@ def distinctColors(count, seed=1):
         if np.allclose(new, cent):
             break
         cent = new
-    # snap each centre to its nearest in-gamut candidate
+    # snap each center to its nearest in-gamut candidate
     idx = ((lab[:, None, :] - cent[None, :, :]) ** 2).sum(2).argmin(0)
     cols, lab_sel = rgb[idx], lab[idx]
     # order: start from the most saturated, then farthest-first
@@ -263,7 +263,7 @@ def distinctColors(count, seed=1):
 
 
 def mix_stops(stops, t):
-    """Colour at fraction t (0..1) along a gradient through the (r,g,b,a) stops."""
+    """Color at fraction t (0..1) along a gradient through the (r,g,b,a) stops."""
     t = min(max(float(t), 0.0), 1.0)
     seg = t * (len(stops) - 1)
     i = min(int(seg), len(stops) - 2)

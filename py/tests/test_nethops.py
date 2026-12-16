@@ -42,7 +42,7 @@ def test_matched_communities_keep_their_colour_across_frames():
     assert s.run("h = netHOPs(samples=60, hulls='hull')")
     h = s.ns["h"]
     assert len(h.anchors) >= 3
-    # in most frames each planted group of 7 is mostly one colour, and the three differ
+    # in most frames each planted group of 7 is mostly one color, and the three differ
     agree = 0
     for frame in h.colors:
         tops = [max(set(frame[g * 7:g * 7 + 7]), key=frame[g * 7:g * 7 + 7].count) for g in range(3)]
@@ -93,7 +93,7 @@ def test_building_blocks_follow_the_r_code():
     assert abs(np.linalg.norm(X[0] - X[2]) - 2) < 0.05
     Y = norm_coords(X)
     assert np.allclose(Y.min(0), -0.5) and np.allclose(Y.max(0), 0.5)
-    # communities: counted only where the pair is linked; relabelled communities keep their colour
+    # communities: counted only where the pair is linked; relabeled communities keep their color
     labels = np.array([[0, 0, 1, 1], [1, 1, 0, 0], [0, 0, 1, 1]])
     linked = np.zeros((3, 4, 4), bool)
     for L in linked:
@@ -102,7 +102,7 @@ def test_building_blocks_follow_the_r_code():
     assert list(T) == [4, 4, 4, 4] and len(anchors) == 2              # never alone within 3 realizations
     assert frames[0][0] == frames[1][0] != frames[0][2]
     assert list(isolate_thresholds(np.array([[0, 2], [2, 0]]), 5)) == [3, 3]
-    # a community with no anchor takes a spare colour, not grey
+    # a community with no anchor takes a spare color, not gray
     labels = np.array([[0, 0, 1, 2]])
     linked = np.zeros((1, 4, 4), bool)
     linked[0, 0, 1] = linked[0, 1, 0] = True

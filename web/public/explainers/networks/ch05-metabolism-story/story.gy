@@ -140,7 +140,7 @@ down into two of pyruvate (both in yellow), and it appears in every biochemistry
 {NMET} different metabolites along the way, counting small molecules such as ATP and water.
 
 The most complete way to draw it as a network uses two kinds of node: metabolites (circles) and
-reactions (grey squares). Each metabolite a reaction uses has an arrow into the reaction, and each one
+reactions (gray squares). Each metabolite a reaction uses has an arrow into the reaction, and each one
 it makes has an arrow out. Here that gives {BIP[0]} nodes and {BIP[1]} edges, and little about the
 chemistry is lost (how many molecules of each kind take part, for one thing)."""), onEnter=at(VIEWS[0], what="ends")),
     Step("reaction", Markdown(f"""### One reaction
@@ -158,7 +158,7 @@ An enzyme isn't used up by its reaction, only makes it go, so its edge to the re
 There are now {TRI[0]} nodes and {TRI[1]} edges.
 
 In glycolysis each reaction has its own enzyme, so the extra nodes add little here. In a whole cell
-one enzyme can catalyse several reactions, and then they matter more."""),
+one enzyme can catalyze several reactions, and then they matter more."""),
          onEnter=at(VIEWS[1], what="enzyme")),
     Step("projection", Markdown(f"""### Metabolites only
 Most published pictures leave out the reactions and join two metabolites if they take part in the same
@@ -178,25 +178,25 @@ misleading. There is an arrow from Pi to NADH, for instance, although the phosph
 1,3-bisphosphoglycerate and none of it in NADH."""), onEnter=at(VIEWS[3], what="arrows")),
     Step("false hubs", Markdown(f"""### False hubs
 Look at which metabolites are best connected in the projection: {listing(CUR_HUBS)}, with
-{UND_TOP[0][0]} neighbours each (yellow), against at most {MAIN_MAX} for anything on the main chain
+{UND_TOP[0][0]} neighbors each (yellow), against at most {MAIN_MAX} for anything on the main chain
 from glucose to pyruvate.
 
 These are *currency metabolites*, small molecules that carry energy or atoms from one reaction to
 another and so turn up in reaction after reaction. They become hubs because of the way the projection
-is made, not because the pathway is organised around them, and a measure such as degree, taken at
+is made, not because the pathway is organized around them, and a measure such as degree, taken at
 face value, would get them wrong."""), onEnter=at(VIEWS[2], what="hubs")),
     Step("without currency", Markdown(f"""### Leaving them out
 A common remedy is to leave the currency metabolites out. The projection then has {BARE[0]} nodes and
 {BARE[1]} edges, and the pathway appears as it is usually taught: a chain from glucose to pyruvate, with
 one triangle where the six-carbon sugar splits into two three-carbon ones. No metabolite has more than
-{words(BARE_MAX)} neighbours.
+{words(BARE_MAX)} neighbors.
 
 Which molecules count as currency is a judgment call, though, and different studies draw the line in
 different places."""), onEnter=at(VIEWS[2], False, what="bare")),
     Step("reactions only", Markdown(f"""### Reactions only
 The bipartite network can also be projected the other way, joining two reactions if they share a
 metabolite: {RX[0]} nodes and {RX[1]} edges. The currency metabolites distort this too. Here
-{listing(_rx_names)}, which both use ATP and ADP, have {RX_TOP[0][0]} neighbours each (yellow).
+{listing(_rx_names)}, which both use ATP and ADP, have {RX_TOP[0][0]} neighbors each (yellow).
 Without the currency metabolites the network has {RX_BARE[1]} edges and they have {_rx_bare}.
 
 Every one of these five pictures is drawn from the same {words(len(REACTIONS))} reactions, but only

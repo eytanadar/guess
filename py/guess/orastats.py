@@ -173,8 +173,8 @@ def install(session):
     def opinionInfluence(opinion, susceptibility=0.5, mode="in", weight=None, steps=None, name=None, show=True):
         """opinionInfluence(opinion) settles opinions by Friedkin & Johnsen's
         (1999) model, as ORA's belief propagation: each round every node
-        takes a mix of its neighbours' current opinions and its own starting
-        one, x = A W x + (1 - A) x0. W averages the neighbours (row-normalised,
+        takes a mix of its neighbors' current opinions and its own starting
+        one, x = A W x + (1 - A) x0. W averages the neighbors (row-normalized,
         by weight= an edge field if given); A is the susceptibility, a number
         from 0 (never moves: keeps x0) to 1 (only listens: plain averaging,
         DeGroot), or a node field of such numbers. mode="in": a node listens
@@ -246,7 +246,7 @@ def install(session):
         """changePoints(series) finds when a measure over time changed, as
         ORA's change detection does: it takes the mean and standard deviation
         of the first `baseline` values (a third of them, at least 3), and
-          method="cusum"     (Page 1954) adds up standardised deviations
+          method="cusum"     (Page 1954) adds up standardized deviations
                              beyond k (0.5) in each direction and flags a
                              point when either sum passes h (4): small
                              lasting shifts show up
@@ -317,7 +317,7 @@ def install(session):
         Analysis): rows (nodes whose kind is `rows`, by default its first
         value) and columns (the other side) that share ties sit close
         together, and the first axis is the strongest pattern in who goes
-        with what. It is the SVD of the standardised residuals of the row x
+        with what. It is the SVD of the standardized residuals of the row x
         column table; weight= an edge field counts ties by weight.
             correspondenceAnalysis(kind)
             correspondenceAnalysis(kind, layout=true)    # also draw it
@@ -432,7 +432,7 @@ def install(session):
         exponential to the values of a numeric node field (or a list of
         numbers) from xmin up, by maximum likelihood, and compares each pair
         by Vuong's log-likelihood ratio test, as Clauset, Shalizi & Newman
-        (2009) recommend: R > 0 favours the first, and p says whether the
+        (2009) recommend: R > 0 favors the first, and p says whether the
         difference could be chance (p > 0.1: the data can't tell them apart).
         With xmin left out it is chosen as fitPowerLaw does. Whole numbers
         are fitted as continuous values from xmin - 1/2 (their approximation).
@@ -440,7 +440,7 @@ def install(session):
             fitDistribution(strength, xmin=2)
         Returns {"xmin", "n", "powerlaw": {"alpha", "loglik"}, "lognormal":
         {"mu", "sigma", "loglik"}, "exponential": {"rate", "loglik"},
-        "compare": [{"pair", "R", "p", "favours"}, ...]}."""
+        "compare": [{"pair", "R", "p", "favors"}, ...]}."""
         if isinstance(field, (list, tuple)):
             raw, fname = list(field), "values"
         else:
@@ -474,7 +474,7 @@ def install(session):
             out["compare"].append({"pair": f"{a} vs {b}", "R": R, "p": p,
                                    "favours": (a if R > 0 else b) if p < 0.1 else "neither"})
         for c in out["compare"]:
-            print(f"{c['pair']}: R = {c['R']:.3g}, p = {c['p']:.3g} -> {c['favours']}")
+            print(f"{c['pair']}: R = {c['R']:.3g}, p = {c['p']:.3g} -> {c['favors']}")
         return out
 
     @cmd

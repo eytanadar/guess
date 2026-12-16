@@ -1,7 +1,7 @@
-"""Organisation-design measures on an ORA meta-network (see metanet), written
+"""Organization-design measures on an ORA meta-network (see metanet), written
 from the formulas CMU CASOS published for ORA:
 
-    congruence()           needs/waste congruence (agent, task, organisation), strict, communication,
+    congruence()           needs/waste congruence (agent, task, organization), strict, communication,
                            social-technical and individual congruence
     workload()             actual and potential workload, cognitive demand, personnel cost
     exclusivity()          knowledge/resource/task exclusivity, knowledge/resource access index
@@ -88,7 +88,7 @@ def needs_waste(b):
       task t:   S = AT'*AK (agents on t knowing k)
                 needs = sum(KT'(t,:) .* ~S(t,:)) / sum(KT'(t,:))
                 waste = sum(S(t,:) .* ~KT'(t,:)) / sum(S(t,:))
-      organisation: the same sums over all agents (tasks) before dividing.
+      organization: the same sums over all agents (tasks) before dividing.
     Reading: ORA 2020 prints agent waste over sum(NK(i,:)); we follow ORA 2013 and
     the stated description ("fraction of the total knowledge of the agent"),
     sum(AK(i,:)), which keeps it in [0,1]. NK and S are counts, as printed."""
@@ -372,7 +372,7 @@ def install(session):
                               shared task, negotiation)
             individual_congruence, weighted_congruence   share of its coordination
                               needs (AT*TT*AT') met by an actual tie
-        Returns and prints the network values: the organisation's needs and
+        Returns and prints the network values: the organization's needs and
         waste (agent and task views), strict knowledge/resource congruence
         (1 = knowledge supplied to tasks exactly when needed), communication
         congruence and social technical congruence.
@@ -401,7 +401,7 @@ def install(session):
           potential_workload, knowledge_potential, resource_potential   the same
               if it did every task
           cognitive_demand   ORA's emergent-leader score: the average of up to
-              ten normalised terms (contacts, tasks, co-workers, resources,
+              ten normalized terms (contacts, tasks, co-workers, resources,
               knowledge, what its tasks need, what it must negotiate for,
               task dependencies)
           personnel_cost     ties from agents + its knowledge, resources and

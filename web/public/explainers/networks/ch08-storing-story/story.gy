@@ -16,7 +16,7 @@ sg_n, sg_m = len(NUM), len(sg_EDGES)
 sg_entries = sum(len(l) for l in sg_ADJ.values())
 sg_table = list_text().split("\n\n", 1)[1]
 
-# neighbours: the node with the shortest list
+# neighbors: the node with the shortest list
 sg_low = min(NUM, key=lambda i: (len(sg_ADJ[i]), i))
 sg_low_k = len(sg_ADJ[sg_low])
 # finding an edge: the longest list, asked about the last node on it
@@ -113,13 +113,13 @@ twice, once on each side of the diagonal, so {2 * sg_m} cells hold a 1 and the o
 {sg_n * sg_n - 2 * sg_m} hold a 0."""), Chart(matrix_chart), onEnter=sg_at("Look things up", "the matrix")),
     Step("list", Markdown(f"""### The adjacency list
 Most of the matrix is zeros, and in a big sparse network almost all of it would be. The **adjacency
-list** keeps only the ones: for each node, a list of its neighbours, in the order the edges were added.
+list** keeps only the ones: for each node, a list of its neighbors, in the order the edges were added.
 Again each edge appears twice, once in each of its ends' lists, so there are {sg_entries} entries
 against the matrix's {sg_n * sg_n} cells.
 
 {sg_table}"""), onEnter=sg_at("Look things up", "the list")),
-    Step("neighbours", Markdown(f"""### Listing the neighbours
-Many calculations start by asking for a node's neighbours. Node {sg_low} (yellow) has
+    Step("neighbours", Markdown(f"""### Listing the neighbors
+Many calculations start by asking for a node's neighbors. Node {sg_low} (yellow) has
 {sg_NUM[sg_low_k]} (green), and its list hands {"it" if sg_low_k == 1 else "them"} over in
 {sg_NUM[sg_low_k]} read{"" if sg_low_k == 1 else "s"}. The matrix has to read the whole of row {sg_low},
 all {sg_n} cells, zeros and all.
@@ -129,7 +129,7 @@ a few dozen friends, that is the difference between a few dozen steps and a mill
          onEnter=sg_at("Look things up", "neighbours", lambda: show_neighbours(sg_low))),
     Step("is there an edge", Markdown(f"""### Is there an edge?
 Now the other common question: are nodes {sg_hub} and {sg_far} joined? The matrix answers in one read,
-the cell in row {sg_hub}, column {sg_far}. The list has to go through {sg_hub}'s neighbours one by one
+the cell in row {sg_hub}, column {sg_far}. The list has to go through {sg_hub}'s neighbors one by one
 (white for no, green for yes), and {sg_far} is the {sg_ORD.get(sg_hub_k, str(sg_hub_k) + "th")} and
 last of them: {sg_hub_k} reads.
 
@@ -160,7 +160,7 @@ The chart shows the two growing with n: the matrix like n², the lists like m, w
 is like n."""), Chart(memory_chart), onEnter=sg_at("Memory", "memory")),
     Step("hybrids", Markdown(f"""### Better than either
 Neither is best at everything, and one can mix them. Keeping both a matrix and a list gives fast lists of
-neighbours and fast lookups, at the matrix's cost in memory. Keeping each node's neighbours in a sorted
+neighbors and fast lookups, at the matrix's cost in memory. Keeping each node's neighbors in a sorted
 tree instead of a list makes finding one take log k steps; keeping them in a **hash table** makes it take
 about one, for roughly twice the list's memory ({sg_mem[2]} for the million nodes).
 
@@ -177,7 +177,7 @@ network the cost depends on the degrees, not on n. With hubs it is higher, and {
 {sg_hubs[0]:.1f} to {sg_hubs[-1]:.1f}, because the long lists of the hubs are asked about often and
 the biggest hubs grow with the network."""), Chart(sim_chart), onEnter=sg_at("Simulate", "bigger networks", simulate)),
     Step("yours", Markdown("""### Your turn
-Click a node to list its neighbours, then another to ask whether the two are joined, and watch the list
+Click a node to list its neighbors, then another to ask whether the two are joined, and watch the list
 being scanned. The full explainer, [Storing a network](?app=explainers/networks/ch08-storing/manifest.json),
 also adds and removes edges and works out the memory for any size."""),
          Markdown(list_text), Chart(matrix_chart), onEnter=sg_at("Look things up", "your turn")),

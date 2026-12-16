@@ -95,30 +95,30 @@ def ds_status():
 story = Story(
     Step("degrees", Markdown(f"""### Degrees for free
 Here is a network of {ds_h['n']} nodes and {ds_h['m']} edges, grown by preferential attachment, so that a
-few nodes have become hubs. Each node is labelled with its degree.
+few nodes have become hubs. Each node is labeled with its degree.
 
-Stored as an **adjacency list**, a network keeps for each node the list of its neighbours. A node's degree is
+Stored as an **adjacency list**, a network keeps for each node the list of its neighbors. A node's degree is
 then just the length of its list, which the computer has to hand: reading it takes a single step, O(1), and
 all {ds_h['n']} degrees take O(n)."""), onEnter=ds_at(0, "degrees")),
     Step("hub", Markdown(f"""### Clustering takes work
-A node's local clustering is the share of pairs of its neighbours that are joined to each other, and to
+A node's local clustering is the share of pairs of its neighbors that are joined to each other, and to
 find it there is nothing for it but to check the pairs. The biggest hub, {ds_hub} (yellow), has {ds_hk}
-neighbours (orange), so k(k − 1)/2 = {ds_hp} pairs. Joined pairs turn green; the rest are red dashes.
+neighbors (orange), so k(k − 1)/2 = {ds_hp} pairs. Joined pairs turn green; the rest are red dashes.
 
 Only {ds_ht} of the {ds_hp} pairs are joined, so {ds_hub}'s local clustering is {ds_ht} / {ds_hp} =
-**{ds_hc:.3f}**. A node with two neighbours, by contrast, needs a single check."""),
+**{ds_hc:.3f}**. A node with two neighbors, by contrast, needs a single check."""),
          Chart(one_chart), onEnter=ds_at(0, "one node", ds_hub_pairs)),
     Step("every", Markdown(f"""### Every node
 Doing the same for every node takes Σ k(k − 1)/2 checks, one for each connected triple: **{ds_h['checks']}**
 here. Most of them belong to a few nodes. The {ds_NUM.get(len(ds_top), len(ds_top))} biggest hubs, with
-{ds_list(str(k) for k in ds_top)} neighbours, take {ds_top_checks} checks, {ds_top_words} of the total, while
-the {ds_twos} nodes with two neighbours need one check each.
+{ds_list(str(k) for k in ds_top)} neighbors, take {ds_top_checks} checks, {ds_top_words} of the total, while
+the {ds_twos} nodes with two neighbors need one check each.
 
 Each triangle turns up three times, once from each corner. That gives {ds_h['tri']} triangles and a
 clustering coefficient C = 3 × {ds_h['tri']} / {ds_h['checks']} = **{ds_h['C']:.3f}**."""),
          Chart(every_chart), onEnter=ds_at(0, "every node", play_every)),
     Step("even", Markdown(f"""### An even network
-Now a network of the same size in which every node has exactly 4 neighbours: {ds_e['n']} nodes and
+Now a network of the same size in which every node has exactly 4 neighbors: {ds_e['n']} nodes and
 {ds_e['m']} edges, a few more than before. Every node needs 4 × 3 / 2 = 6 checks, **{ds_e['checks']}** in all.
 
 That is only {ds_ratio:.0%} of the {ds_h['checks']} checks the network with hubs needed, though this one has
@@ -130,7 +130,7 @@ degree** ⟨k²⟩. The mean degrees of the two networks are close, {ds_h['k1']:
 the mean squares are {ds_h['k2']:.1f} and {ds_e['k2']:.1f}.
 
 Squaring weighs the hubs heavily: {ds_hub} alone adds {ds_hk}² = {ds_hk * ds_hk} to the sum of the k², more
-than {ds_sq} nodes with two neighbours together."""), Markdown(ds_table), onEnter=ds_at(0, "the cost")),
+than {ds_sq} nodes with two neighbors together."""), Markdown(ds_table), onEnter=ds_at(0, "the cost")),
     Step("bigger", Markdown(f"""### Bigger networks
 The chart counts the checks for bigger networks of three kinds, from n = {ds_n0} to
 {ds_n1:,}, a factor of {ds_f}. With every degree 4, the checks grow exactly in step: {ds_e1 // ds_e0} times as many. Preferential

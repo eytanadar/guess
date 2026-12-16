@@ -1,7 +1,7 @@
 # Computing degrees and clustering  (Newman, Networks, Section 8.4)
 # Stored as an adjacency list, a node's degree is just the length of its list:
 # no work at all. Local clustering takes real work. For each pair of a node's
-# k neighbours we check whether they are linked, so k(k - 1)/2 checks for that
+# k neighbors we check whether they are linked, so k(k - 1)/2 checks for that
 # node and sum k(k - 1)/2 over the network. That sum depends on the mean of k
 # squared, so a few hubs can make it far larger than the number of edges
 # suggests. Two networks of the same size, one even and one with hubs, show the
@@ -14,14 +14,14 @@ N_NODES = 40
 
 
 def make_even():
-    return nx.random_regular_graph(4, N_NODES, seed=3)         # every node has 4 neighbours: m = 80
+    return nx.random_regular_graph(4, N_NODES, seed=3)         # every node has 4 neighbors: m = 80
 
 
 def make_hubs():
     return nx.barabasi_albert_graph(N_NODES, 2, seed=5)        # preferential attachment: m = 76, a few hubs
 
 
-NETS = {"With hubs: preferential attachment": make_hubs, "Even: every node has 4 neighbours": make_even}
+NETS = {"With hubs: preferential attachment": make_hubs, "Even: every node has 4 neighbors": make_even}
 net = State(name=list(NETS)[0], G=None)
 
 
@@ -62,7 +62,7 @@ def base():
     g.edges.color, g.edges.width, g.edges.linestyle = "160,160,160,140", 1.2, "solid"
 
 
-# ---- one node: check every pair of its neighbours -----------------------------------------------
+# ---- one node: check every pair of its neighbors -----------------------------------------------
 one = State(node=None, pairs=[], i=0, closed=[], opened=[])
 
 
@@ -152,7 +152,7 @@ def one_text():
                                                                                 if done else "not yet known")
     return (f"**{name}**'s adjacency list: {lst}\n\n"
             f"Its **degree** is the length of that list, **{k}**, known at once (O(1)). Its **local clustering** "
-            f"needs every pair of neighbours checked: k(k − 1)/2 = **{pairs}** checks. Done: **{done}**; linked "
+            f"needs every pair of neighbors checked: k(k − 1)/2 = **{pairs}** checks. Done: **{done}**; linked "
             f"(green, a triangle): **{t}**; not linked (red dashes): **{len(one.opened)}**. C = {c}.")
 
 
@@ -255,14 +255,14 @@ def every_text():
     total = sum(d * (d - 1) // 2 for _, d in G.degree())
     done = len(allpass.done)
     line = (f"{n} nodes, {m} edges. Checks so far: **{allpass.checks}** of **{total}** = Σ k(k − 1)/2, after "
-            f"{done} of {n} nodes. Each check looks one neighbour up in the other's list; scanning the shorter list "
+            f"{done} of {n} nodes. Each check looks one neighbor up in the other's list; scanning the shorter list "
             f"costs **{allpass.scans}** steps so far (a hash table would make each check a single step).")
     if done == n:
         tri = allpass.tri // 3
         triples = total
         line += (f"\n\nEvery triangle was found three times (once from each corner): **{tri}** triangles, "
                  f"{triples} connected triples, so the clustering coefficient C = 3 × {tri} / {triples} = "
-                 f"**{3 * tri / triples:.3f}**. Colour: each node's local clustering (blue high, yellow low).")
+                 f"**{3 * tri / triples:.3f}**. Color: each node's local clustering (blue high, yellow low).")
     else:
         line += "\n\nGrey nodes haven't been visited; the black-ringed one is being checked now."
     return line

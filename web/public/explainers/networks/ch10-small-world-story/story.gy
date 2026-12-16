@@ -131,7 +131,7 @@ def glide(moves):
 
 def ring_at(centre, d):
     show_rings(g.getNodeByName(centre), d)
-    cur["view"] = f"distances from {lab(centre)}, out to {d}"
+    cur["view"] = f"distances from {lab(center)}, out to {d}"
 
 
 def rings_from(centre):
@@ -176,7 +176,7 @@ def yours():
 
 def status():
     name = "a random network" if net["choice"] == "random" else net["choice"].split(" (")[0]
-    view = f"distances from {lab(rings['centre'])}" if mode == "Rings" and rings["centre"] else cur["view"]
+    view = f"distances from {lab(rings['center'])}" if mode == "Rings" and rings["centre"] else cur["view"]
     return f"{name} · {net['n']} nodes in the largest component · {view}"
 
 
@@ -205,9 +205,9 @@ def log_chart():
 story = Story(
     Step("rings", Markdown(f"""### Rings around {lab(L["hub"], L)}
 Here are the {L["n"]} characters of Les Misérables, joined by {L["m"]} links. Start from
-{lab(L["hub"], L)}, who has {L["hub_k"]} links, more than anyone else, and colour everyone by the number
+{lab(L["hub"], L)}, who has {L["hub_k"]} links, more than anyone else, and color everyone by the number
 of links one must follow to reach them. The search spreads out in rings. The first ring is
-{lab(L["hub"], L)}'s {Lr[1]} neighbours. The second is everyone joined to the first ring and not already
+{lab(L["hub"], L)}'s {Lr[1]} neighbors. The second is everyone joined to the first ring and not already
 counted, {Lr[2]} characters, and the last {Lr[3]} are three steps away. This is breadth-first search,
 the way distances in a network are usually found.
 
@@ -217,7 +217,7 @@ are {L["hub_ell"]:.1f} steps away. The chart counts the characters in each ring.
     Step("pairs", Markdown(f"""### All pairs
 {lab(L["hub"], L)} is not a typical starting point. To measure the network as a whole we repeat the search
 from many characters and count how far apart every pair is. Here it runs from 40 characters chosen at
-random, one after another, and the colours on the left are the distances from the last of them,
+random, one after another, and the colors on the left are the distances from the last of them,
 {lab(FORTY["last"], L)}. The chart shows the share of pairs at each distance.
 
 Most pairs are two or three steps apart ({pc(NEAR, L["pairs"])} of them), and the mean distance is
@@ -259,8 +259,8 @@ reaches airports like it the rings grow very fast."""), Chart(rings_chart),
     Step("random", Markdown(f"""### Growing like log n
 Why are distances so short? In a random network each ring is bigger than the last by a factor of
 roughly the mean degree c, until the network runs out, so reaching everyone takes about ln n / ln c
-steps. On the left is a random network of {R["n"]} nodes with c = {R["c"]:.1f}, coloured by distance from
-node {R["centre"]}. Its first rings hold {Rr[1]}, {Rr[2]} and {Rr[3]} nodes, each about c times the
+steps. On the left is a random network of {R["n"]} nodes with c = {R["c"]:.1f}, colored by distance from
+node {R["center"]}. Its first rings hold {Rr[1]}, {Rr[2]} and {Rr[3]} nodes, each about c times the
 last. The next holds {Rr[4]}, and after that the network runs out. Its mean distance is {R["ell"]:.2f},
 against ln n / ln c = {math.log(R["n"]) / math.log(R["c"]):.2f}.
 
@@ -273,7 +273,7 @@ Misérables and the airports, whose mean degrees are higher than {C_RANDOM}, sit
 and the power grid well above it."""),
          Chart(log_chart), onEnter=at("random", "Grows like log n", lambda: rings_from(R["centre"]))),
     Step("yours", Markdown("""### Your turn
-Choose a network and click any node to colour everyone by their distance from it, or spread the search
+Choose a network and click any node to color everyone by their distance from it, or spread the search
 out ring by ring. The full explainer,
 [The small-world effect](?app=explainers/networks/ch10-small-world/manifest.json), also measures all
 pairs for every network, simulates random networks of growing size, and has a guessing game for the

@@ -41,7 +41,7 @@ def test_claims_match_the_numbers(a):
     S, N = a["SNAP"], a["N"]
     # start: four planted groups; everyone alone scores below zero
     assert len(a["SIZES"]) == 4 and S[0]["comms"] == N and S[0]["q"] < 0
-    # level: "more than the four planted groups"; Q "levelling off" below the planted value
+    # level: "more than the four planted groups"; Q "leveling off" below the planted value
     assert S[a["LEVEL0"]]["comms"] > 4 and S[a["LEVEL0"]]["q"] < a["PLANTED_Q"]
     assert S[a["PASS1"]]["q"] < S[a["LEVEL0"]]["q"] and a["PASSES0"] > 1
     # done: "Four communities", "the four planted groups, with one exception", "a little higher"

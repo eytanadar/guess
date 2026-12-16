@@ -27,9 +27,9 @@ def test_ch07_clustering_triangles_degree_and_rewiring():
     assert a.ev("sorted(d for _, d in live['G'].degree())") == deg0
     assert a.ev("sorted(n.degree for n in g.nodes)") == a.ev("sorted(d for _, d in G0.degree())")
     assert a.ev("rewire_chart()") is not None
-    a.press("Simulate: 20 randomised copies")
+    a.press("Simulate: 20 randomized copies")
     assert len(a.ev("rw.sims")) == 20 and max(a.ev("rw.sims")) < c0
-    assert "randomised copies" in a.markdown()
+    assert "randomized copies" in a.markdown()
     a.press("Restore")
     assert abs(a.ev("global_c(live['G'])") - c0) < 1e-12
     assert abs(a.ev("transitivity()") - c0) < 1e-9

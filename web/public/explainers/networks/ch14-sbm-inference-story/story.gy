@@ -2,7 +2,7 @@
 # manifest lists both), reusing its two networks, loglik(), best_move(), nmi(), sbmClusters fits and
 # charts, and replaces its tabs with a Story. Every division a step shows is worked out here when the
 # story loads (random starts are seeded), and fitted groups are renumbered to match the real ones, so
-# the colours line up and the text can quote the numbers.
+# the colors line up and the text can quote the numbers.
 
 import random
 from itertools import permutations
@@ -269,7 +269,7 @@ model is the stochastic block model. Each node belongs to a group, and each pair
 edge with a probability that depends only on the groups the two belong to.
 
 This network was made with such a model. Its {P_N} nodes were put in three groups of 12, shown by the
-colours. Each pair of nodes in the same group was joined with probability 0.45, and each pair in different
+colors. Each pair of nodes in the same group was joined with probability 0.45, and each pair in different
 groups with probability 0.04. That gave {P_IN} edges inside the groups and {P_OUT} between them (red,
 dashed). Node size shows degree."""), onEnter=at(PLANTED, PLAIN, "Fit", P_TRUTH)),
     Step("score", Markdown(f"""### How probable is a division?
@@ -289,7 +289,7 @@ stops when no single move raises it. From the random division this takes {P_MOVE
 as it moves. L rises from {L_RAND:.1f} to {L_STUCK:.1f}, and then no single move helps.
 
 The division it stops at is a local maximum of L, well below the planted groups' {L_TRUTH:.1f} (the dashed
-line in the chart), and it bears almost no relation to them. Their normalised mutual information, which is 1
+line in the chart), and it bears almost no relation to them. Their normalized mutual information, which is 1
 for identical divisions and 0 for unrelated ones, is {NMI_STUCK:.2f}. To get from here to the planted
 groups, L would first have to fall."""), Chart(fit_chart), onEnter=play_climb),
     Step("best", Markdown(f"""### Moves that can go downhill

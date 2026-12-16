@@ -99,7 +99,7 @@ also friends with each other. For this ring it is {C0:.2f}, so half the pairs of
 each other. In a random network with the same number of edges it would be about {RANDOM_C:.2f}."""),
          onEnter=at(0, focus=None)),
     Step("far", Markdown(f"""### The far side of the ring
-The ring is less good at getting a message across. The colours now show how many steps each person is
+The ring is less good at getting a message across. The colors now show how many steps each person is
 from person 0, the large yellow node at the top. Each step takes you at most two places round the
 circle, so reaching the person opposite takes {far(0)} steps, and two people chosen at random are on
 average {L0:.1f} steps apart.
@@ -160,7 +160,7 @@ an occasional long-distance contact appear (a move to another city, say). As we
 have seen, it takes very few of them to bring everyone close."""), onEnter=at(5)),
     Step("yours", Markdown("""### Your turn
 The slider sets p, on a logarithmic scale, and the button adds shortcuts one at a time. Click any person
-to colour everyone by their distance from that person, and click again to stop. The full explainer,
+to color everyone by their distance from that person, and click again to stop. The full explainer,
 [The small-world model](?app=explainers/networks/ch12-small-world-model/manifest.json), has the same
 controls arranged in tabs."""), pslider, play_btn, Markdown(rewire_text), Chart(rewire_chart),
          onEnter=at(5)),

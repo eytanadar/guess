@@ -5,7 +5,7 @@ subtitle: "Entity resolution, shared identifiers, suspicious groups, money flows
 
 # Why networks?
 
-Fraud, money laundering and organised crime are hard to see in a table.
+Fraud, money laundering and organized crime are hard to see in a table.
 One claim, one transfer or one company looks normal on its own. The
 pattern only appears in the connections:
 
@@ -47,12 +47,12 @@ g.edges.color = "90,90,90,60"           # light edges, so the node types show
 [(grp[0].kind, len(grp)) for grp in groupBy(kind)]
 ```
 
-![Claims, people, phones, addresses, doctors and lawyers, coloured and shaped by kind](img/inv-types.png)
+![Claims, people, phones, addresses, doctors and lawyers, colored and shaped by kind](img/inv-types.png)
 
 **How it works.** Investigation data almost always mix entity types:
 people and the identifiers they use (phones, addresses, emails, cars,
 bank accounts), and the events that tie them together (claims, transactions,
-calls). Colour and shape by type first, and count each kind, before any
+calls). Color and shape by type first, and count each kind, before any
 analysis. Most structure, and most mistakes, come from how the types
 connect.
 
@@ -79,7 +79,7 @@ mergeNodes(confirmed)
 ```
 
 **How it works.** `findDuplicates(field)` compares names after
-normalising them: case, accents and punctuation removed, words sorted (so
+normalizing them: case, accents and punctuation removed, words sorted (so
 "Pell Shawn" matches "Shawn Pell"), and company suffixes and titles (Ltd,
 Inc, Mr) dropped. It scores each pair from 0 to 1 and returns the pairs
 above `threshold` for review. It never merges anything itself. Here it
@@ -97,7 +97,7 @@ step.
 **Variations.** To look from the phones' side instead,
 `match("(a)-(ph)-(b)", a=kind == "person", ph=kind == "phone", b=kind == "person")`
 lists every pair of people who share a phone, whatever their names: 66
-pairs through 31 phones. `.ph` is the phones, ready to colour.
+pairs through 31 phones. `.ph` is the phones, ready to color.
 
 **Pitfalls.**
 
@@ -124,7 +124,7 @@ rows = groupStats(component, count=6)
 ```
 
 **How it works.** `project(kind, "person")` links two people when they
-share a neighbour: here, a phone or an address (claims belong to one
+share a neighbor: here, a phone or an address (claims belong to one
 person each). After removing people who share nothing, each connected
 component is a group bound by shared identifiers. `groupStats(field)`
 profiles every group: size, internal and boundary edges, density, and
@@ -186,7 +186,7 @@ for rw in groupStats(component, show=False)[:6]:
 ```
 
 **How it works.** Before projecting, each person is given fields
-summarising their claims: how many, which doctors, which lawyers, which
+summarizing their claims: how many, which doctors, which lawyers, which
 days. The projection copies the fields along. Then each group is profiled,
 and the profile becomes a simple score: claims per member, doubled if the
 group uses a single doctor, a single lawyer, or files everything within a
@@ -298,7 +298,7 @@ senders, few recipients, the money passing straight through. Deposits
 just under a reporting threshold are *structuring*. This recipe counts,
 for each account, the incoming transfers between 800 and 1,000. Most
 accounts have none or one or two. One stands out with 26 such deposits
-from 26 different senders, and three large transfers out. `egoNetwork` shows its neighbours.
+from 26 different senders, and three large transfers out. `egoNetwork` shows its neighbors.
 
 ## When did it start? [Intermediate]{.level}
 
@@ -389,7 +389,7 @@ that workbench inside GUESS:
 - buttons to step through the queue;
 - a profile that updates for each group;
 - a click on a person shows their claims;
-- right-click items to flag a person or expand their neighbourhood;
+- right-click items to flag a person or expand their neighborhood;
 - a legend and a status bar showing progress.
 
 ```python
@@ -442,7 +442,7 @@ ui.dock(panel)
 graphevents.clickNode = details
 item = NodeEditorPopup.addItem("Flag as suspect")
 item.menuEvent = flag_it
-item2 = NodeEditorPopup.addItem("Show neighbourhood")
+item2 = NodeEditorPopup.addItem("Show neighborhood")
 item2.menuEvent = lambda n: showOnly(egoNetwork(n, 2))
 show(0)
 center()
@@ -460,7 +460,7 @@ center()
   and `in_queue()` is the queue above that threshold.
 - **The controls.** `Slider`, `Button` and `Label` build the controls, and
   `Panel` and `ui.dock` put them below the graph. Moving the slider calls
-  `threshold`. The buttons call `show`, which greys out everyone else,
+  `threshold`. The buttons call `show`, which grays out everyone else,
   enlarges and labels the group, and rewrites the profile line.
 - **Clicks and menus.** `graphevents.clickNode = details` runs on every
   click on a node. `NodeEditorPopup.addItem` adds the two right-click

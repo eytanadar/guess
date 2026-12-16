@@ -132,12 +132,12 @@ story = Story(
     Step("groups", Markdown(f"""### Groups inside groups
 Milgram's letters reached their targets in a handful of steps, passed between people who knew only their
 own friends. Watts, Dodds and Newman proposed a model of why. People belong to small groups, the small groups
-make up bigger ones, and so on up: a neighbourhood in a town in a region, or a team in a department in a company.
+make up bigger ones, and so on up: a neighborhood in a town in a region, or a team in a department in a company.
 
 Here {N} people sit in {2 ** D_DRAWN} small groups of {G_DRAWN} (the circles). The tree above them pairs the groups
-into bigger ones, four levels up, and the colours mark the four quarters. The distance
+into bigger ones, four levels up, and the colors mark the four quarters. The distance
 between two people is the height of the lowest group that holds them both: 1 in the same small group, up to
-{D_DRAWN + 1} for people in opposite halves. The letter starts with person 0, labelled "start", and its target
+{D_DRAWN + 1} for people in opposite halves. The letter starts with person 0, labeled "start", and its target
 is person 127, at the other end, a distance {D11[0]} away. The orange lines in the tree run up to the group that
 holds them both, which here is everyone."""), onEnter=at(1.0, 1)),
     Step("friends", Markdown(f"""### Friends nearby
@@ -152,7 +152,7 @@ between different small groups curve below the row."""), onEnter=at(1.0, 1)),
     Step("one", Markdown(f"""### Passing the letter
 Each holder passes the letter to the friend who is closest to the target. For now, nobody gives up. The letter
 arrives in {len(P11) - 1} hops, and its distance from the target, which the chart follows, falls
-from {D11[0]} through {words(sorted({d for d in D11[1:-1] if d < D11[0]}, reverse=True))} to 0. The holder is shown in yellow, labelled
+from {D11[0]} through {words(sorted({d for d in D11[1:-1] if d < D11[0]}, reverse=True))} to 0. The holder is shown in yellow, labeled
 with their distance, and the orange line in the tree marks the lowest group holding both the holder and the
 target. Nobody knows the route: each person only chooses the friend who looks closest."""),
          Chart(letter_chart), onEnter=at(1.0, 1, hops=len(P11) - 1)),

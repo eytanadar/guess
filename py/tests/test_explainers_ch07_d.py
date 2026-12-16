@@ -10,11 +10,11 @@ def test_similarity_structural_versus_regular():
     a = App("ch07-similarity")
     md = a.markdown()
     assert "Sales head" in md and "Cosine" in md
-    # cosine: the Sales head shares no neighbour with the Shop head
+    # cosine: the Sales head shares no neighbor with the Shop head
     a.click("s0")
     assert "shares none" in a.markdown()
     assert a.ev("g.getNodeByName('h0').simcos") == 0
-    # regular equivalence (even paths): the heads are alike, though they share no neighbour
+    # regular equivalence (even paths): the heads are alike, though they share no neighbor
     a.set("dropdown", "Measure", "Regular: σ = αAσA + I")
     sc = a.ev("scores('s0', 'Regular: σ = αAσA + I')")
     assert sc["l0"] > 0.2 and sc["h0"] > 0.05 and sc["s1"] < 1e-9
@@ -24,13 +24,13 @@ def test_similarity_structural_versus_regular():
     live = a.ev("scores('s0', 'Regular: σ = αAσ + I (similarTo)', live=True)")
     assert abs(a.ev("g.getNodeByName('l0').similarity") - live["l0"]) < 1e-9
     a.set("slider", "α", 0.5)
-    a.set("dropdown", "Measure", "Jaccard (shared / all neighbours)")
+    a.set("dropdown", "Measure", "Jaccard (shared / all neighbors)")
     a.click("s1")
-    assert abs(a.ev("g.getNodeByName('s2').similarity") - 1.0) < 1e-9     # same single neighbour
+    assert abs(a.ev("g.getNodeByName('s2').similarity") - 1.0) < 1e-9     # same single neighbor
     a.set("dropdown", "Measure", "Pearson correlation")
     # roles tab: structural groups by department, regular by job
     a.s.dispatch(_tabs(a)._id, "change", "Roles")
-    a.set("dropdown", "Measure", "Cosine (shared neighbours)")
+    a.set("dropdown", "Measure", "Cosine (shared neighbors)")
     assert "who works together" in a.markdown() and "different departments | **0.000**" in a.markdown()
     a.set("dropdown", "Measure", "Regular: σ = αAσA + I")
     assert "finds **roles**" in a.markdown() and "different departments | **0.000**" not in a.markdown()

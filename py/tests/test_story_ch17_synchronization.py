@@ -33,7 +33,7 @@ def test_claims_match_the_numbers(a):
     ev = a.ev
     # alone: r "stays low", about 1/sqrt(N)
     assert ev("ALONE['r']") < 0.15 and ev("R0") < 0.2
-    # pull: "one colour spreads"
+    # pull: "one color spreads"
     assert ev("PULL['r']") > 0.7
     # weak: below the threshold, "no better than with no coupling"
     assert ev("0.08 < KR") and abs(ev("WEAK['r'] - ALONE['r']")) < 0.05
@@ -46,7 +46,7 @@ def test_claims_match_the_numbers(a):
     assert ev("KP < 0.1 < KR") and ev("HUBS['r']") > ev("HUBS_R['r']")
     assert ev("R_HUBS") > 2 * ev("R_REST")
     # ring: K_c "about the same as for the random network"; K = 0.3 "more than twice that"; r low;
-    # neighbours agree; the far side is N // 6 steps away (three neighbours each side)
+    # neighbors agree; the far side is N // 6 steps away (three neighbors each side)
     assert abs(ev("KG - KR")) < 0.03 and ev("0.3 > 2 * KG") and ev("RING['r']") < 0.3
     assert ev("local(RING['th'], 'ring')") > 0.7
     assert ev("deg('ring').max()") == ev("deg('ring').min()") == 6

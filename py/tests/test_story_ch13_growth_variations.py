@@ -63,7 +63,7 @@ def test_sweep_matches_the_explainers(a):
 
 def test_claims_match_the_numbers(a):
     P, X, R, B, L = (a[k] for k in "PXRBL")
-    # extra: "favour the well-connected nodes"; the example edge has a busy end
+    # extra: "favor the well-connected nodes"; the example edge has a busy end
     assert a["EX_ENDS"] > 1.4 * a["EX_MEAN"]
     # heavier: more edges, bigger hubs, α = 2.5
     assert X["edges"] > P["edges"] and X["top"][0] > 1.3 * P["top"][0] and a["A_X"] == pytest.approx(2.5)

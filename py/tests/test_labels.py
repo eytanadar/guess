@@ -115,7 +115,7 @@ def test_color_by_center_and_legend_stops():
     g = s.graph
     rgb = lambda n: colors.to_rgba_int(g.getNodeByName(n).color)[0]   # noqa: E731
     assert rgb("n2") == 0xFFFFFF                     # zero is white
-    # equal distances from the centre: -1 is as far towards blue as +1 is towards red
+    # equal distances from the center: -1 is as far toward blue as +1 is toward red
     lo, hi = colors.parse(g.getNodeByName("n0").color), colors.parse(g.getNodeByName("n4").color)
     assert lo[2] == 255 and hi[0] == 255 and lo[0] == hi[2] == lo[1] == hi[1]
     assert s.run("__lg = legendFor(lfc)")

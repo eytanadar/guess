@@ -26,7 +26,7 @@ def test_spectra():
     G = a.ev("toNetworkX(directed=False)")
     zeros = a.ev("int((abs(st['vals']) < 1e-8).sum())")
     assert zeros == nx.number_connected_components(G) and "spectral gap" in a.markdown()
-    a.set("dropdown", "Matrix", "Normalised Laplacian")
+    a.set("dropdown", "Matrix", "Normalized Laplacian")
     assert -1e-9 < a.ev("float(st['vals'][0])") and a.ev("float(st['vals'][-1])") <= 2 + 1e-9
     # hubs push kappa_1 up to at least sqrt(k_max)
     a.set("dropdown", "Matrix", "Adjacency A")
@@ -63,7 +63,7 @@ def test_synchronization():
     a.press("Jump ahead")
     a.press("Jump ahead")
     assert a.ev("osc['rs'][-1][1]") > 0.6                        # K = 0.25, above the threshold: in step
-    # phases are colours on a wheel: nodes in step look alike
+    # phases are colors on a wheel: nodes in step look alike
     cols = a.ev("[v.color for v in g.nodes]")
     assert len(cols) == 150 and a.ev("wheel_chart() is not None") and a.ev("r_chart() is not None")
     assert _positions(a) == before                               # oscillators never move
@@ -86,6 +86,6 @@ def test_synchronization():
     lap = a.ev("osc['lap'][0]")
     ring, sw_ = lap["ring"], lap["smallworld"]
     assert ring[1] / ring[0] > 5 * (sw_[1] / sw_[0])
-    for net in ["Ring (each linked to 6 neighbours)", "Small world (ring with 10% shortcuts)", "Hubs (power-law degrees)"]:
+    for net in ["Ring (each linked to 6 neighbors)", "Small world (ring with 10% shortcuts)", "Hubs (power-law degrees)"]:
         a.set("dropdown", "Network", net)
         assert len(a.ev("osc['names']")) > 100

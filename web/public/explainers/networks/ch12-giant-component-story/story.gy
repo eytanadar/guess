@@ -159,7 +159,7 @@ u = 0 and put each answer back in: the staircase in the chart climbs to the smal
 the first step gives u = p₁/(p₁ + 3p₃) = {ROUNDS[1]:.3f}, and after {NR} steps u has settled at
 {ROUNDS[-1]:.4f}.
 
-The colours on the left follow the iteration. Each node is shaded by its chance of being in the giant
+The colors on the left follow the iteration. Each node is shaded by its chance of being in the giant
 component, 1 − u^k. When u has settled, a degree-3 node is in it with chance 1 − u³ = {1 - U50 ** 3:.3f}
 and a degree-1 node with chance 1 − u = {1 - U50:.3f}: the better-connected nodes are more likely to be
 part of it."""), Chart(cob_chart), onEnter=at(SOLVE, 50)),
@@ -193,8 +193,8 @@ hangs on rare well-connected nodes that a network of a few thousand mostly lacks
     Step("distance", Markdown(f"""### Distances
 How far apart are the nodes of a giant component? Each step out from a node multiplies the number of
 nodes reached by about c₂/c₁ = (⟨k²⟩ − ⟨k⟩)/⟨k⟩, so the typical distance grows like ln n / ln(c₂/c₁),
-slowly. The network on the left has degrees 1 and 3 with p₃ = 0.6, and is coloured by distance from
-the labelled node, one of the degree-{HUB_K} nodes of its giant component: red near, blue far. The
+slowly. The network on the left has degrees 1 and 3 with p₃ = 0.6, and is colored by distance from
+the labeled node, one of the degree-{HUB_K} nodes of its giant component: red near, blue far. The
 farthest node of the giant is {HUB_FAR} steps from it.
 
 The chart measures networks from 100 to 6,400 nodes. With degrees 1 and 3, c₂/c₁ = {C21:.2f}, and the

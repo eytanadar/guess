@@ -251,7 +251,7 @@ else:
 
 story = Story(
     Step("walker", Markdown(f"""### A walker that gets trapped
-Here is a network of {P_N} nodes made in three groups of 12, shown by the colours. Pairs inside a group were
+Here is a network of {P_N} nodes made in three groups of 12, shown by the colors. Pairs inside a group were
 joined with probability 0.42 and pairs in different groups with probability 0.035, giving
 {P_M - CROSS} edges inside the groups and {CROSS} between them (red, dashed).
 
@@ -270,7 +270,7 @@ to {LONGEST} bits.
 With this single code book, the same {W_N} steps take {W_BITS1} bits, or {W_BITS1 / W_N:.2f} a step. No code
 can average fewer than the entropy of the visit frequencies, which here is {L_ONE:.3f} bits a step. That is
 the cost of treating the network as having no communities at all, so the whole network is shown in one
-colour."""), onEnter=at_walk(ONE, "one group", W_N)),
+color."""), onEnter=at_walk(ONE, "one group", W_N)),
     Step("books", Markdown(f"""### A code book for each group
 Now give each group its own code book. Since each book only has to tell apart the 12 nodes of one group,
 plus one *exit* word for leaving, its words are short, and the same word can mean different nodes in
@@ -300,7 +300,7 @@ L = {L_SIX:.3f}, {SIX_WORD}. Putting every node in a module of its own gives {L_
 step names a new module. So the map equation turns finding communities into a search: the best division
 is the one with the smallest L."""), onEnter=at_part(PLANTED, RAND, "three groups at random")),
     Step("stuck", Markdown(f"""### Searching
-The explainer searches the way Louvain does for modularity. It moves single nodes to whichever neighbouring
+The explainer searches the way Louvain does for modularity. It moves single nodes to whichever neighboring
 module lowers L most, merges whole modules while that helps, and repeats until nothing improves.
 
 Started with every node in a module of its own, it stops at modules of {listing(STUCK_SIZES)}, with

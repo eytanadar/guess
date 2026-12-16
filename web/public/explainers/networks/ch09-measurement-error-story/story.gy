@@ -135,7 +135,7 @@ It has {TS['m']} friendships, a mean degree of {TS['c']:.2f}, clustering C = {TS
 nobody else has more than {NEXT_K}. Node size shows degree."""), onEnter=at(TRUTH)),
     Step("missed", Markdown(f"""### Edges missed
 Now measure it with 20% of the friendships missed. These are false negatives, like a friendship nobody
-mentioned in a survey. Each true edge flashes as it is measured, staying grey if it was seen and turning
+mentioned in a survey. Each true edge flashes as it is measured, staying gray if it was seen and turning
 orange and dashed if it was missed.
 
 This time {R['missed']['missed']} of the {TS['m']} were missed, and the mean degree falls by the same share,

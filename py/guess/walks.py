@@ -1,6 +1,6 @@
 """Random-walk scores from Mihalcea and Radev, Graph-Based Natural Language
 Processing and Information Retrieval (2011), written from the published methods:
-harmonic functions for learning from a few labelled nodes (Zhu, Ghahramani and
+harmonic functions for learning from a few labeled nodes (Zhu, Ghahramani and
 Lafferty 2003) and the electrical view of random walks (Doyle and Snell 1984):
 effective resistance and commute time.
 """
@@ -50,9 +50,9 @@ def _components(n, I, J):
 
 def harmonic(n, I, J, W, fixed):
     """Harmonic function: fixed {index: value}; every other node in a component with
-    a fixed node gets the weighted average of its neighbours. Returns an array
+    a fixed node gets the weighted average of its neighbors. Returns an array
     (nan where no fixed node can be reached). Conjugate gradients on the
-    unlabelled block of the Laplacian (positive definite there)."""
+    unlabeled block of the Laplacian (positive definite there)."""
     deg = np.bincount(I, W, n)
     comp = _components(n, I, J)
     seeded = np.isin(comp, [comp[i] for i in fixed])
@@ -104,10 +104,10 @@ def install(session):
 
     @cmd
     def harmonicScores(positive, negative, weight="weight", name="hscore"):
-        """harmonicScores(positive, negative) learns from a few labelled nodes
+        """harmonicScores(positive, negative) learns from a few labeled nodes
         (Zhu, Ghahramani and Lafferty 2003): the positive nodes are held at 1,
         the negative ones at 0, and every other node gets the weighted average
-        of its neighbours. A node's score is the chance that a random walk from
+        of its neighbors. A node's score is the chance that a random walk from
         it reaches a positive node before a negative one, so it says how far
         each node leans to each side; e.g. seed words "good" and "bad" in a
         word network give every other word a sentiment. Directions are

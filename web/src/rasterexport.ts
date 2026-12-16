@@ -84,10 +84,10 @@ export async function toPS(pngDataUrl: string, eps: boolean): Promise<Blob> {
   return new Blob([head, body, lines.join("\n"), "\ngrestore\nshowpage\n%%EOF\n"], { type: "application/postscript" });
 }
 
-/** A GIF of the view: 6x6x6 colour cube plus greys (no dithering), LZW-compressed. */
+/** A GIF of the view: 6x6x6 color cube plus grays (no dithering), LZW-compressed. */
 export async function toGIF(pngDataUrl: string): Promise<Blob> {
   const { width: w, height: h, data } = await pixels(pngDataUrl);
-  // palette: 216-colour cube + 40 greys
+  // palette: 216-color cube + 40 grays
   const pal = new Uint8Array(256 * 3);
   let k = 0;
   for (let r = 0; r < 6; r++) for (let g = 0; g < 6; g++) for (let b = 0; b < 6; b++) {
@@ -103,7 +103,7 @@ export async function toGIF(pngDataUrl: string): Promise<Blob> {
     const cube = Math.round(r / 51) * 36 + Math.round(g / 51) * 6 + Math.round(b / 51);
     let best = cube;
     if (Math.abs(r - g) < 12 && Math.abs(g - b) < 12) {
-      // near-grey: pick the closest of the cube colour and the grey ramp
+      // near-gray: pick the closest of the cube color and the gray ramp
       const grey = Math.min(39, Math.max(0, Math.round(((r + g + b) / 3) * 41 / 255) - 1));
       const dc = (pal[cube * 3] - r) ** 2 + (pal[cube * 3 + 1] - g) ** 2 + (pal[cube * 3 + 2] - b) ** 2;
       const gi = 216 + grey;
@@ -117,7 +117,7 @@ export async function toGIF(pngDataUrl: string): Promise<Blob> {
   const push16 = (v: number) => out.push(v & 255, (v >> 8) & 255);
   out.push(...bytes("GIF89a"));
   push16(w); push16(h);
-  out.push(0xf7, 0, 0);                         // global colour table, 256 entries
+  out.push(0xf7, 0, 0);                         // global color table, 256 entries
   for (const v of pal) out.push(v);
   out.push(0x2c); push16(0); push16(0); push16(w); push16(h); out.push(0);
   out.push(8);                                  // LZW minimum code size
@@ -130,7 +130,7 @@ export async function toGIF(pngDataUrl: string): Promise<Blob> {
   return new Blob([new Uint8Array(out)], { type: "image/gif" });
 }
 
-/** GIF-flavoured LZW (variable code width, clear code when the table fills). */
+/** GIF-flavored LZW (variable code width, clear code when the table fills). */
 function lzwEncode(pixelsIdx: Uint8Array, minSize: number): Uint8Array {
   const clear = 1 << minSize, end = clear + 1;
   const out: number[] = [];

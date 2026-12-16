@@ -312,7 +312,7 @@ export class Console {
         activateOnTyping: true,
         icons: false,
         maxRenderedOptions: 80,
-        // a colour's square or a colour scale's strip beside it in the list
+        // a color's square or a color scale's strip beside it in the list
         addToOptions: [{
           position: 60,
           render: (c) => {
@@ -1151,8 +1151,8 @@ export class Console {
 
   /** Syntax-highlighted source; documented command names become hoverable,
    *  and every token knows its offset (for hovering names and queries). */
-  /** Colour names GUESS knows ("#rrggbb" by lower-case name), from the worker. */
-  /** Colour scales (name -> [kind, stops]), for palette strips beside their names. */
+  /** Color names GUESS knows ("#rrggbb" by lower-case name), from the worker. */
+  /** Color scales (name -> [kind, stops]), for palette strips beside their names. */
   set scales(t: Record<string, [string, string[]]>) {
     scaleCss = new Map();
     for (const [name, [kind, stops]] of Object.entries(t)) {
@@ -1170,12 +1170,12 @@ export class Console {
     colorTable = t;
     colorNames = new Map();
     for (const [name, hex] of Object.entries(t)) {
-      // the first name for a colour wins (the 2006 names come before the CSS ones)
+      // the first name for a color wins (the 2006 names come before the CSS ones)
       if (/^[a-z_]\w*$/.test(name) && !colorNames.has(hex.toLowerCase())) colorNames.set(hex.toLowerCase(), name);
     }
   }
 
-  /** The CSS colour a code token stands for: a colour name (red, dandelion)
+  /** The CSS color a code token stands for: a color name (red, dandelion)
    *  or a string holding one ('#ff0000', '255,0,0', 'steelblue'); else null. */
   private codeColor(text: string, classes: string): string | null {
     if (classes.includes("variableName") && !(text in this.docs)) return this.colors[text.toLowerCase()] ?? null;
@@ -1204,7 +1204,7 @@ export class Console {
       line.append(span);
       const col = this.codeColor(text, classes);
       const pal = classes.includes("string") ? paletteCss(text) : null;
-      // a name that is both a colour and a scale ("darkblue") is a scale only after palette=
+      // a name that is both a color and a scale ("darkblue") is a scale only after palette=
       if (pal && (!col || recent.join("") === "palette=")) line.append(codeSwatch(pal, text, true));
       else if (col) line.append(codeSwatch(col, text));
       if (text.trim()) recent.splice(0, recent.length, ...recent.slice(-1), text.trim());
@@ -1542,8 +1542,8 @@ let colorTable: Record<string, string> = {};
 let colorNames = new Map<string, string>();   // "#rrggbb" -> its first name
 let scaleCss = new Map<string, string>();     // lower-case scale name -> CSS gradient
 
-/** A colour as generated code: its name (a bare identifier, as in red) when it
- *  is exactly a named colour, else a quoted string ("#e8384f"). Takes a name
+/** A color as generated code: its name (a bare identifier, as in red) when it
+ *  is exactly a named color, else a quoted string ("#e8384f"). Takes a name
  *  or "#rrggbb". */
 export function colorExpr(c: string): string {
   const v = c.trim().toLowerCase();
@@ -1587,16 +1587,16 @@ export function foldRanges(code: string): { from: number; to: number; count: num
   return out;
 }
 
-/** The CSS gradient of a colour scale named by `text` ("viridis" or '"Set2"'), else null. */
+/** The CSS gradient of a color scale named by `text` ("viridis" or '"Set2"'), else null. */
 function paletteCss(text: string): string | null {
   return scaleCss.get(text.replace(/^(['"])(.*)\1$/, "$2").toLowerCase()) ?? null;
 }
 
-/** A small swatch after a colour (or a strip after a colour scale) in code (not part of the code's text). */
+/** A small swatch after a color (or a strip after a color scale) in code (not part of the code's text). */
 function codeSwatch(color: string, text: string, palette = false): HTMLElement {
   const sw = el("span", palette ? "swatch code-swatch palette-swatch" : "swatch code-swatch");
   sw.style.setProperty("--swatch", color);
-  sw.title = palette ? `colour scale ${text.replace(/^['"]|['"]$/g, "")}` : `${text.replace(/^['"]|['"]$/g, "")}: ${color}`;
+  sw.title = palette ? `color scale ${text.replace(/^['"]|['"]$/g, "")}` : `${text.replace(/^['"]|['"]$/g, "")}: ${color}`;
   sw.setAttribute("aria-hidden", "true");
   return sw;
 }
@@ -1780,7 +1780,7 @@ export function renderSeg(s: Seg): Node {
   return span;
 }
 
-/** A colour in the output: a small square of it; hovering gives its rgb
+/** A color in the output: a small square of it; hovering gives its rgb
  *  value and name. Its text stays in the page (hidden), so copying works. */
 function renderSwatch(s: Extract<Seg, { col: unknown }>): HTMLElement {
   const [r, g, b, a] = s.col;

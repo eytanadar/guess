@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Synchronization, as a story",
-  "description": "Scroll through 150 oscillators on a network as the pull between neighbours grows: out of step, then a cluster, then nearly in unison, and see why hubs help and a ring without shortcuts never gets there.",
+  "description": "Scroll through 150 oscillators on a network as the pull between neighbors grows: out of step, then a cluster, then nearly in unison, and see why hubs help and a ring without shortcuts never gets there.",
   "console": "toggle",
   "script": ["../ch17-synchronization/main.gy", "story.gy"]
 }

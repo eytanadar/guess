@@ -70,7 +70,7 @@ def labels_of(groups, nodes):
 
 
 def nmi(a, b):
-    """Normalized mutual information of two labellings (arithmetic-mean normalization)."""
+    """Normalized mutual information of two labelings (arithmetic-mean normalization)."""
     n = len(a)
     if n == 0:
         return 0.0
@@ -186,7 +186,7 @@ def scores():
 
 def bench_text():
     cross = sum(1 for e in g.edges if e.node1.community != e.node2.community) / max(1, len(g.edges))
-    head = (f"**{N}** nodes in **{st['planted']}** planted communities (colours). The target is a share "
+    head = (f"**{N}** nodes in **{st['planted']}** planted communities (colors). The target is a share "
             f"**μ = {st['mu']:.2f}** of each node's edges leaving its community; in a network this small the "
             f"generator overshoots, and **{cross:.0%}** of edges actually cross (faint red). The drawing pulls edges inside a planted "
             "group tighter, so the groups sit apart; the method sees only the edges. ")

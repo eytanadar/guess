@@ -1,4 +1,4 @@
-"""The web-crawler story: each step replays the crawl to its own point (or colours every start page), and
+"""The web-crawler story: each step replays the crawl to its own point (or colors every start page), and
 the claims fixed in its text hold for the numbers of that step."""
 import networkx as nx
 import pytest

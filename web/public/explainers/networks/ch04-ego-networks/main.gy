@@ -1,4 +1,4 @@
-# Ego-centred surveys  (Newman, Networks, Section 4.2.1)
+# Ego-centered surveys  (Newman, Networks, Section 4.2.1)
 # Surveying everyone is expensive. Interview a random sample of people (egos)
 # about their contacts (alters) instead, and you can still estimate local
 # things such as the average degree and the clustering. Bernard's scale-up
@@ -176,11 +176,11 @@ share.onChange = lambda v: choose(person) if person is not None else None
 plain()
 hoverFields("surname", "degree")
 constantLabelSize(size=14)     # labels keep a readable size on screen at any zoom
-ui.title("Ego-centred surveys", "Networks, Section 4.2.1")
+ui.title("Ego-centered surveys", "Networks, Section 4.2.1")
 ui.layout(
     right=Column(
         Markdown("""### Interview a few, learn about many
-An **ego-centred** study asks a random sample of people (the **egos**) about
+An **ego-centered** study asks a random sample of people (the **egos**) about
 their own contacts (**alters**). This invented town has 480 people; you
 can't see it all, only what interviews reveal."""),
         Tabs(

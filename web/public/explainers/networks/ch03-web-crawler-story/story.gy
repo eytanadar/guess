@@ -1,7 +1,7 @@
 # How a crawler finds the Web, told as a scrolling story. Runs after ../ch03-web-crawler/main.gy (the
 # manifest lists both), reusing its invented web, start(), step(), every_start() and chart, and replaces
 # its panel with a Story. Each Step's onEnter replays the crawl from its start page, a few downloads at
-# a time, up to the step's point; one step colours every page by how much a crawl from it would find.
+# a time, up to the step's point; one step colors every page by how much a crawl from it would find.
 
 HOME, ARCHIVE = "news_0", "archive_0"
 HOMES = {f"{s}_0" for s in SITES}
@@ -34,7 +34,7 @@ def quiet():
 
 
 def blank():
-    """The web before any crawl: every page grey, the home pages labelled."""
+    """The web before any crawl: every page gray, the home pages labeled."""
     quiet()
     crawl.start, crawl.now, crawl.seen, crawl.queue, crawl.done, crawl.trace = None, None, set(), deque(), [], []
     plain_edges()
@@ -126,7 +126,7 @@ story = Story(
     Step("web", Markdown(f"""### An invented web
 Here is a small web, made up for this story: {N} pages joined by {E} links. Six sites have
 {SITE_N["news"]} pages each and an archive has {SITE_N["archive"]}, and the home page of each is
-labelled. Every page links to its site's home page and to up to two other pages on the site, each home page
+labeled. Every page links to its site's home page and to up to two other pages on the site, each home page
 links to five of its pages, and {CROSS} links run between sites. Around the edge are {len(ORPHANS)} pages
 on their own, which link into the sites but which no page links to.
 
@@ -160,14 +160,14 @@ From here on, most links lead to pages already found. On the {FULL - PK} pages s
 is over."""), Chart(crawl_chart), onEnter=at(HOME, PK)),
     Step("done", Markdown(f"""### What it never finds
 With the store empty, the crawl has downloaded {FULL} of the {N} pages ({pct(FULL)}), the farthest of
-them {FAR} clicks from the news home page. The other {len(MISSED)} stay grey.
+them {FAR} clicks from the news home page. The other {len(MISSED)} stay gray.
 
 Of those, {len(NOLINK)} have no incoming links at all: the {len(ORPHANS)} pages on their own and
 {len(NOLINK) - len(ORPHANS)} pages on the sites that nothing links to. No crawl can reach them, except by
 starting on them. The {len(ARCH)} pages of the archive do have links into them, but only from other
 archive pages. {rest}"""), Chart(crawl_chart), onEnter=at(HOME, FULL + 1)),
     Step("every", Markdown(f"""### Does the start page matter?
-Now each page is coloured by how many pages a crawl starting from it would find, from {WORST} (pale) to
+Now each page is colored by how many pages a crawl starting from it would find, from {WORST} (pale) to
 {BEST} (dark blue). Of the pages a crawl might start from, {core} finds at least 90% of the most any
 start finds.
 
@@ -197,7 +197,7 @@ button that tries every start page."""),
 
 def status_line():
     if cur["mode"] == "every":
-        return f"{N} pages · {E} links · colour: how many pages a crawl from each one finds"
+        return f"{N} pages · {E} links · color: how many pages a crawl from each one finds"
     if crawl.start is None:
         return f"{N} pages · {E} links · no crawl yet"
     return (f"{N} pages · start {addr(crawl.start)} · {len(crawl.done)} downloaded · "

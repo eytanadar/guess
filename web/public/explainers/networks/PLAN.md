@@ -27,7 +27,7 @@ explainer's `main.gy`, then a `story.gy` that tells it step by step with `Story`
 
 Conventions for every explainer (from review feedback):
 - Labels are readable: `constantLabelSize(size=14)`.
-- State changes are visible: bigger nodes and outlines (`strokewidth`), not just a colour change; bright fills with dark outlines read on both themes, while black fills look hollow on the dark one.
+- State changes are visible: bigger nodes and outlines (`strokewidth`), not just a color change; bright fills with dark outlines read on both themes, while black fills look hollow on the dark one.
 - Evolving processes (transmission, flow, mutation, search) highlight the edges involved.
 - Simulations run slow-fast-slow (`everyPaced`) so they can be watched.
 - Show data as it is collected (live `Chart(fn)`), and give "Simulate" buttons that sweep parameters.
@@ -56,7 +56,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
 - *Reader:* works with the karate club in three tabs:
   - **Degree:** each node's number is its degree, and size follows degree. A directed toggle switches to a small web graph with separate in- and out-degree.
   - **Small world:** click two members to see the shortest path and its length; a counter shows the mean distance.
-  - **Communities:** a button runs Louvain and colours the groups. A checkbox compares them with the real split (`club`).
+  - **Communities:** a button runs Louvain and colors the groups. A checkbox compares them with the real split (`club`).
 - *GUESS:* `labelBy`, `sizeBy`, `shortestPath`, `averagePathLength`, `louvainClusters`, `compareClusters`, `Tabs`.
 
 ### Ch. 2 Technological networks (pp. 14–31)
@@ -112,7 +112,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
 
 **`ch02-rail-spaces`: Which network is the rail network? (§2.4)** · built
 - *As built:* the three views morph between saved states; `project()` isn't used, because it opens a new graph tab.
-- *Idea:* Sen et al.'s point: a traveller counts trains, not stops. There are three representations:
+- *Idea:* Sen et al.'s point: a traveler counts trains, not stops. There are three representations:
   - stops linked in sequence;
   - stations linked when one train serves both (P-space);
   - stations–routes bipartite, with its projection.
@@ -130,7 +130,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
   - a river has no loops, so water drains by exactly one path;
   - pipe and river sizes come from the area they drain.
 - *Data:*
-  - a river network grown on a lattice (a random spanning tree drained towards an outlet), with edge width set by the area drained;
+  - a river network grown on a lattice (a random spanning tree drained toward an outlet), with edge width set by the area drained;
   - a small toy gas network with pipe sizes.
 - *Reader:*
   - clicks any point to trace its single path to the outlet;
@@ -148,9 +148,9 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
 - *Data:* a generated directed web of ~150 pages in a few "sites", with some orphan pages.
 - *Reader:*
   - clicks a start page, then steps or plays the crawl;
-  - colours mark unseen, queued and downloaded pages;
+  - colors mark unseen, queued and downloaded pages;
   - a side panel lists the store, oldest first;
-  - at the end, the unreached pages stay grey and a line reports "found 61%";
+  - at the end, the unreached pages stay gray and a line reports "found 61%";
   - trying other start pages shows how much (or how little) the start matters.
 - *GUESS:* `descendants`, `every`, `Markdown` panel, `arrowhead`.
 
@@ -166,7 +166,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
   - `findCycles()` finds none;
   - a chart shows the share of papers with 0, 1, 2, … citations;
   - selecting a paper highlights the papers cocited with it and those coupled to it, with the shared references;
-  - buttons build the weighted cocitation or coupling network in a new tab, coloured by community;
+  - buttons build the weighted cocitation or coupling network in a new tab, colored by community;
   - `mainPath()` shows the backbone.
 - *GUESS:* `orderedLayout`, `findCycles`, `plotHistogram`, `newGraph`/`use`, `mainPath`, `louvainClusters`. Cocitation is computed in the script.
 
@@ -179,7 +179,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
   - counters show the messages sent;
   - a TTL slider controls the hop limit;
   - "Use supernodes" switches to the two-tier design and compares the message counts.
-- *GUESS:* BFS by rings, `every`, `heatMap` or colour by hop, `concentricLayout(tier)` for the two-tier view.
+- *GUESS:* BFS by rings, `every`, `heatMap` or color by hop, `concentricLayout(tier)` for the two-tier view.
 
 **`ch03-recommender`: Recommendations from a bipartite network (§3.3.2)** · built
 - *Idea:*
@@ -187,7 +187,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
   - recommend what similar people liked.
 - *Data:* generated people and films with ratings drawn from a few taste groups.
 - *Reader:*
-  - sees people on one side and films on the other (`bipartiteLayout`), with edges coloured from dislike to like;
+  - sees people on one side and films on the other (`bipartiteLayout`), with edges colored from dislike to like;
   - clicks a person to see their most similar people (shared likes) and the recommended films, with a reason ("liked by 3 people like you");
   - a "Hide one rating and predict it" button shows a hit or a miss.
 - *GUESS:* `bipartiteLayout`, `similarTo`, `project`, `colorBy` on edge weight.
@@ -212,7 +212,7 @@ Chapter 4 begins on p. 47. Section 4.1 is planned with the rest of Chapter 4 in 
 | Log–log axes for distributions | **added** `log=` on `plotHistogram`/`plotDistrib`. New: `plotFrequency(field, log, cumulative)`, which plots p(k) or its CCDF, and `plotLine(points or {series: points}, log/logX/logY, dots)` |
 | Lines and text over the graph | **added** `drawLine`, `drawText`, `drawRect`, `drawCircle`, `removeDrawing`, `clearDrawings`, `getDrawings`. Drawings are saved with sessions, undoable, and included in exports |
 | Markdown emphasis across line breaks | **fixed**: `**bold**` and `*italics*` may now wrap within a paragraph or list item in `Markdown` panels |
-| Real infrastructure data | **added** `power-grid-region.gdf` and `internet-as-sample.gdf` from Mark Newman's network data page (`cookbooks/data/make_newman.py`). Neither file states a licence; both carry the authors' citations |
+| Real infrastructure data | **added** `power-grid-region.gdf` and `internet-as-sample.gdf` from Mark Newman's network data page (`cookbooks/data/make_newman.py`). Neither file states a license; both carry the authors' citations |
 | Patent and legal citation data | not added. The citations explainer says the structure is the same |
 
 Tests: `py/tests/test_explainers.py` runs every script and drives its controls; `web/e2e/explainers.spec.ts` opens each one in the browser.
@@ -247,7 +247,7 @@ This batch runs five pages past 96 so that it ends at the end of Chapter 5.
   - a toggle adds the doctors' three questions (advice / discussion / social) as layers.
 - *GUESS:* `addDirectedEdge`, `reciprocity`, `Chart`, `plotFrequency`, `isometricLayout`.
 
-**`ch04-ego-networks`: Ego-centred surveys and how many people you know (§4.2.1)** · built
+**`ch04-ego-networks`: Ego-centered surveys and how many people you know (§4.2.1)** · built
 - *Idea:*
   - surveying random egos and their alters gives local facts (degree, clustering) without the whole network;
   - Bernard's scale-up method estimates how many people someone knows from a list of names.
@@ -290,9 +290,9 @@ This batch runs five pages past 96 so that it ends at the end of Chapter 5.
 
 **`ch04-milgram`: The small-world experiment (§4.6)** · built
 - *Idea:*
-  - letters forwarded only to first-name acquaintances, each towards a target, arrive in about six steps;
-  - chains get lost, and lost chains bias the result towards short ones;
-  - funnelling: most arrive through a few of the target's friends;
+  - letters forwarded only to first-name acquaintances, each toward a target, arrive in about six steps;
+  - chains get lost, and lost chains bias the result toward short ones;
+  - funneling: most arrive through a few of the target's friends;
   - people can *find* short paths using geography and occupation (Kleinberg).
 - *Data:* a generated society on a grid map (`makeKleinbergRandom`-style long-range links), each person with a town and an occupation.
 - *Reader:*
@@ -309,7 +309,7 @@ This batch runs five pages past 96 so that it ends at the end of Chapter 5.
   - respondent-driven sampling (tickets) works like a random walk.
 - *Data:* a generated network with a hidden attribute that correlates with degree.
 - *Reader:*
-  - run snowball waves (by colour) or a random walk from a seed;
+  - run snowball waves (by color) or a random walk from a seed;
   - compare the sample's mean degree and attribute prevalence with the truth;
   - see the raw and degree-reweighted random-walk estimates converge;
   - a chart of the estimate against sample size.
@@ -340,7 +340,7 @@ This batch runs five pages past 96 so that it ends at the end of Chapter 5.
 - *Reader:*
   - false-positive and false-negative sliders redraw a "measured" network, with readouts for the modules recovered (NMI against `module`) and the hubs kept;
   - for one complex, spoke against matrix shows how the same pull-down gives very different networks.
-- *GUESS:* sampling in the script, `louvainClusters`, `compareClusters`, edge colours for false/true.
+- *GUESS:* sampling in the script, `louvainClusters`, `compareClusters`, edge colors for false/true.
 
 **`ch05-gene-regulation`: Switching genes on and off (§5.1.3)** · built
 - *Idea:* transcription factors promote or inhibit other genes, giving a directed, signed network. Its loops produce memory and oscillation.
@@ -379,7 +379,7 @@ This batch runs five pages past 96 so that it ends at the end of Chapter 5.
 - *Reader:*
   - a threshold slider on the correlation redraws the network;
   - modules appear, then merge into a hairball;
-  - one region's time series is shown against a neighbour's (`plotLine`).
+  - one region's time series is shown against a neighbor's (`plotLine`).
 - *GUESS:* numpy correlation, `Chart`/`plotLine`, `louvainClusters`.
 
 **`ch05-food-webs`: Who eats whom (§5.3.1)** · built
@@ -412,7 +412,7 @@ This batch runs five pages past 96 so that it ends at the end of Chapter 5.
 | need | used by | status in GUESS | proposal |
 |---|---|---|---|
 | Dolphin and *C. elegans* datasets | observing-dolphins, worm-brain | not bundled; both on Newman's page | add to `make_newman.py` (dolphins: Lusseau et al. 2003; C. elegans: White et al. 1986 / Watts–Strogatz 1998) |
-| Human diseasome / drug–target data | drugs-diseases | not bundled; licences vary (DrugBank is restrictive) | small hand-written illustrative set, clearly marked; or fetch an open set at run time |
+| Human diseasome / drug–target data | drugs-diseases | not bundled; licenses vary (DrugBank is restrictive) | small hand-written illustrative set, clearly marked; or fetch an open set at run time |
 | Protein structure → contact network | drugs-diseases | no PDB/mmCIF reader | `makeFromPDB(file or id, cutoff=8)`: residues as nodes, contacts within the cutoff as edges (RCSB serves files with CORS) |
 | Brain connectome data | functional-brain | not bundled | generated data for now; an open connectome (e.g., a macaque or human parcellation) could be added |
 | Mutualistic network data (Interaction Web Database) | mutualism | not bundled; GloBI connector is online-only | generated, or GloBI online |
@@ -476,12 +476,12 @@ This batch runs past 151 so that it ends at the end of Chapter 6, *Mathematics o
   - a tree has n − 1 edges and exactly one path between any two nodes, and any node can be the root;
   - a planar network can be drawn with no crossings;
   - K₅ and K₃,₃ can't;
-  - maps make planar networks, and four colours always suffice.
+  - maps make planar networks, and four colors always suffice.
 - *Reader:*
   - **Tree tab:** click a node to re-root (`treeLayout`), add an edge to see the loop.
   - **Planar tab:** drag nodes to remove crossings, with a live crossing counter; try K₅ and K₃,₃ (never 0).
-  - **Map tab:** regions of a generated map (or US states) and their adjacency network, coloured with four colours step by step.
-- *GUESS:* `treeLayout`, `addEdge`, crossing count and colouring (see gaps), node-drag refresh.
+  - **Map tab:** regions of a generated map (or US states) and their adjacency network, colored with four colors step by step.
+- *GUESS:* `treeLayout`, `addEdge`, crossing count and coloring (see gaps), node-drag refresh.
 
 **`ch06-degree-sparsity`: Degree, density and sparsity (§6.10)** · built
 - *Idea:*
@@ -515,7 +515,7 @@ This batch runs past 151 so that it ends at the end of Chapter 6, *Mathematics o
   - block-diagonal matrices when ordered by component;
   - in directed networks: weakly and strongly connected components, and a node's in- and out-components, whose intersection is its strongly connected component.
 - *Reader:*
-  - an undirected tab colours the components, with the matrix ordered by component (blocks);
+  - an undirected tab colors the components, with the matrix ordered by component (blocks);
   - a directed tab shows weak against strong components;
   - clicking a node shades its in-component, its out-component and their overlap.
 - *GUESS:* `component`, `strongcomponent`, `ancestors`/`descendants`, `encircle`, `showMatrix(order=component)`.
@@ -527,23 +527,23 @@ This batch runs past 151 so that it ends at the end of Chapter 6, *Mathematics o
   - max-flow/min-cut on weighted networks.
 - *Reader:*
   - click A and B;
-  - the edge-independent paths are drawn in distinct colours, the node-independent ones in another view, and the minimum cut set is crossed out, with the counts equal;
+  - the edge-independent paths are drawn in distinct colors, the node-independent ones in another view, and the minimum cut set is crossed out, with the counts equal;
   - the weighted tab sets edge capacities (widths) and shows the maximum flow (`flow` style) beside the minimum cut, equal.
 - *GUESS:* `maxFlow`, `minCut`, networkx `edge_disjoint_paths`/`node_disjoint_paths`, `flow` line style.
 
 **`ch06-laplacian`: The graph Laplacian (§6.14)** · built
 - *Idea:* L = D − A, and four uses:
   - **partitioning:** the cut size is ¼ sᵀLs, and the Fiedler vector's signs give a good split;
-  - **drawing:** the sum of squared edge lengths is xᵀLx, minimised by the Laplacian's eigenvectors;
+  - **drawing:** the sum of squared edge lengths is xᵀLx, minimized by the Laplacian's eigenvectors;
   - **random walks:** a walker is found at node i with probability kᵢ/2m;
   - **resistor networks:** LV = RI.
   - Also: eigenvalues ≥ 0, the number of zero eigenvalues = the number of components, and the algebraic connectivity.
 - *Reader:* five tabs:
   - **Spectrum:** an eigenvalue chart; cut edges until it splits and watch a second zero appear.
-  - **Partition:** colour by the Fiedler vector, with the cut size.
+  - **Partition:** color by the Fiedler vector, with the cut size.
   - **Drawing:** a random layout against a spectral layout, with xᵀLx for each.
   - **Random walk:** a walker runs, and a chart of visit share against degree is a straight line.
-  - **Resistors:** click s and t, nodes coloured by voltage, current along edges (`flow`), and the effective resistance.
+  - **Resistors:** click s and t, nodes colored by voltage, current along edges (`flow`), and the effective resistance.
 - *GUESS:* numpy `eigh`, `Chart`/`plotLine`, `every`, edge `flow` style.
 
 ### Gaps found in batch 3 (all added: `showMatrix(numbers=, rows=, cols=)`, `expandLayers`, `edgeCrossings`, `colorGraph`, `makeFromMap`, `spectrum`/`plotSpectrum`; also Markdown tables in panels)
@@ -553,9 +553,9 @@ This batch runs past 151 so that it ends at the end of Chapter 6, *Mathematics o
 | Matrix cells with their numbers; self-edges counted 2 on the diagonal (1 if directed); rectangular matrices (incidence B: groups × items) | adjacency-matrix, hypergraphs, acyclic | `showMatrix` shades cells but prints no numbers, and is always square | `showMatrix(numbers=true, rows=…, cols=…)` |
 | Copies of each node per layer (multiplex/temporal), with interlayer edges, for `isometricLayout` | multilayer | `isometricLayout` stacks by a node field, so a node can be in only one layer | `expandLayers(edgeField)`: one copy of each node per value of an edge field, interlayer edges between copies (direction optional, for time) |
 | Counting edge crossings in the current drawing | trees-planar (and layout comparisons generally) | none | `edgeCrossings()`: the number of crossings (and optionally the crossing pairs) |
-| Graph colouring (no two neighbours alike) | trees-planar | none | `colorGraph(strategy="DSATUR")`: a colour class per node in `color_class` (networkx greedy colouring) |
+| Graph coloring (no two neighbors alike) | trees-planar | none | `colorGraph(strategy="DSATUR")`: a color class per node in `color_class` (networkx greedy coloring) |
 | Region adjacency from a map (US states, countries) | trees-planar | the map outlines exist (geoLayout) but no adjacency network | `makeFromMap("usa")`: one node per state or country, edges for shared borders |
-| A spectrum chart (eigenvalues of A, L or the normalised Laplacian) | laplacian, later Ch. 7/14/17 | numpy can compute it in a script; no command | `plotSpectrum(matrix="laplacian")` (and `spectrum()` returning the values) |
+| A spectrum chart (eigenvalues of A, L or the normalized Laplacian) | laplacian, later Ch. 7/14/17 | numpy can compute it in a script; no command | `plotSpectrum(matrix="laplacian")` (and `spectrum()` returning the values) |
 
 ---
 
@@ -565,7 +565,7 @@ This batch runs past 207 so that it ends at the end of the chapter.
 
 **`ch07-eigenvector-katz`: Eigenvector and Katz centrality (§§7.1.1–7.1.3)** · built
 - *Idea:*
-  - degree counts neighbours; eigenvector centrality counts *important* neighbours, the fixed point of x ← A x;
+  - degree counts neighbors; eigenvector centrality counts *important* neighbors, the fixed point of x ← A x;
   - in directed networks, nodes no one points to get zero, and so do the nodes they point to;
   - Katz centrality adds a free amount β to every node, with α trading off between degree-like and eigenvector-like.
 - *Reader:*
@@ -630,16 +630,16 @@ This batch runs past 207 so that it ends at the end of the chapter.
   - a balanced network splits into two camps (Harary).
 - *Reader:*
   - **Reciprocity tab:** mutual edges highlighted, with the value against what chance would give.
-  - **Balance tab:** a signed network (green +, red −) with unbalanced triangles flashing; click an edge to flip its sign; or run the triad dynamics, which fix an unbalanced triangle at a time (paced) until it splits into two camps, coloured by Harary's division.
+  - **Balance tab:** a signed network (green +, red −) with unbalanced triangles flashing; click an edge to flip its sign; or run the triad dynamics, which fix an unbalanced triangle at a time (paced) until it splits into two camps, colored by Harary's division.
 - *GUESS:* `reciprocity`, `mutualEdges`, `graphevents.clickEdge`, `everyPaced`, a balance check (see gaps).
 
 **`ch07-similarity`: Structural and regular equivalence (§7.6)** · built
 - *Idea:*
-  - structural equivalence: sharing neighbours (cosine, Jaccard, Pearson);
-  - regular equivalence: having *similar* neighbours (σ = αAσA + I, Leicht–Holme–Newman), which finds similar roles even far apart.
+  - structural equivalence: sharing neighbors (cosine, Jaccard, Pearson);
+  - regular equivalence: having *similar* neighbors (σ = αAσA + I, Leicht–Holme–Newman), which finds similar roles even far apart.
 - *Reader:*
-  - click a node and every node is coloured by similarity to it, with a drop-down of measures;
-  - two roles in an invented organisation (managers in different departments share no neighbours but are regularly equivalent).
+  - click a node and every node is colored by similarity to it, with a drop-down of measures;
+  - two roles in an invented organization (managers in different departments share no neighbors but are regularly equivalent).
 - *GUESS:* `similarTo`, numpy for the regular-equivalence fixed point.
 
 **`ch07-assortativity`: Homophily and assortative mixing (§7.7)** · built
@@ -693,8 +693,8 @@ networks and charts the running time.
 
 **`ch08-storing`: Adjacency matrix, adjacency list and others (§8.3)** · built
 - *Idea:*
-  - the matrix uses n² memory, finds an edge in O(1) but lists neighbours in O(n);
-  - the list uses O(m) memory, lists neighbours in O(k) but finds an edge in O(k);
+  - the matrix uses n² memory, finds an edge in O(1) but lists neighbors in O(n);
+  - the list uses O(m) memory, lists neighbors in O(k) but finds an edge in O(k);
   - hybrids, trees and hash tables trade memory for speed (Table 8.2).
 - *Reader:*
   - side by side: the graph, its matrix (`showMatrix`) and its adjacency list (a live Markdown table);
@@ -707,9 +707,9 @@ networks and charts the running time.
 **`ch08-degrees-clustering`: Degrees and clustering, computed (§8.4)** · built
 - *Idea:*
   - a degree is a list length (O(1));
-  - local clustering checks every pair of a node's neighbours, k(k − 1)/2 checks, so the total cost is set by Σk², large when there are hubs.
+  - local clustering checks every pair of a node's neighbors, k(k − 1)/2 checks, so the total cost is set by Σk², large when there are hubs.
 - *Reader:*
-  - step through one node's neighbour pairs (paced): each pair's edge is checked, closed pairs turn green and open ones are dashed;
+  - step through one node's neighbor pairs (paced): each pair's edge is checked, closed pairs turn green and open ones are dashed;
   - the triangle count and C build up as you go;
   - "All nodes" runs the whole network with a live operations counter;
   - a chart comparing operations for a hub-heavy network and a uniform one with the same m.
@@ -721,11 +721,11 @@ networks and charts the running time.
   - the naive version rescans all nodes each round (O(n²) in the worst case); a first-in-first-out queue makes it O(m + n);
   - recording predecessors gives the shortest-path tree, and recording several gives every shortest path.
 - *Reader:*
-  - choose a source and step BFS (paced slow-fast-slow): the queue is shown as a row of chips, the current node is outlined, the edges examined are highlighted, and each node gets its distance as a label and its layer colour;
+  - choose a source and step BFS (paced slow-fast-slow): the queue is shown as a row of chips, the current node is outlined, the edges examined are highlighted, and each node gets its distance as a label and its layer color;
   - a naive/queue toggle with an operations counter;
   - "Show the shortest-path tree" (predecessor edges, tapered toward the source);
   - "all shortest paths" (multiple predecessors, path counts on the nodes).
-- *GUESS:* `everyPaced`, labels, `heatMap`-like colouring, tapered directed edges for the tree.
+- *GUESS:* `everyPaced`, labels, `heatMap`-like coloring, tapered directed edges for the tree.
 
 **`ch08-betweenness-algorithm`: Computing betweenness (§8.5.6)** · built
 - *Idea:*
@@ -819,8 +819,8 @@ bundled networks side by side.
 
 **`ch09-correcting`: Link prediction and node disambiguation (§9.4)** · built
 - *Idea:*
-  - missing edges can be guessed from structure (shared neighbours and similar scores), and tested by hiding edges and seeing whether they come back;
-  - nodes can be wrongly merged (two "J. Smith"s become one hub) or wrongly split, and a node's neighbourhood helps tell them apart.
+  - missing edges can be guessed from structure (shared neighbors and similar scores), and tested by hiding edges and seeing whether they come back;
+  - nodes can be wrongly merged (two "J. Smith"s become one hub) or wrongly split, and a node's neighborhood helps tell them apart.
 - *Reader:*
   - **Link prediction tab:**
     - "Hide 10% of edges", then predict with a method dropdown (`predictLinks`);
@@ -829,7 +829,7 @@ bundled networks side by side.
   - **Disambiguation tab:**
     - an invented coauthorship network where several authors share a name, merged as the raw data would have them;
     - the merged nodes are big false hubs and create shortcuts (the mean distance shrinks);
-    - "Split by neighbourhood" clusters each name's papers by shared coauthors and splits the node, and the statistics recover.
+    - "Split by neighborhood" clusters each name's papers by shared coauthors and splits the node, and the statistics recover.
 - *GUESS:* `predictLinks`, `evaluateLinks`, `similarTo`, `linkTo` chips for candidates.
 
 **`ch10-components`: Components and the bow tie (§10.1)** · built
@@ -938,7 +938,7 @@ side: the formula's curve with a "Simulate" button that adds measured points.
   - below c = 1 all components are small; above it a giant component of size S = 1 − e^{−cS} appears;
   - S is found by solving that equation (graphically: where the curve meets the line).
 - *Reader:*
-  - drag c through 1 and watch the largest component (hull, coloured) appear;
+  - drag c through 1 and watch the largest component (hull, colored) appear;
   - a live chart of S against c: theory curve, simulated points ("Simulate" sweeps c at two sizes of n, so the transition sharpens);
   - a cobweb plot of the fixed-point iteration S ← 1 − e^{−cS}, stepped (paced);
   - why there can't be two giant components (join them with probability ~1).
@@ -984,11 +984,11 @@ side: the formula's curve with a "Simulate" button that adds measured points.
   - following an edge, you reach a node with probability proportional to its degree, so your friends have more friends than you do on average;
   - the excess degree distribution is q_k = (k + 1)p_{k+1}/⟨k⟩;
   - the clustering is (⟨k²⟩ − ⟨k⟩)² / n⟨k⟩³;
-  - the network is locally tree-like, and the mean number of second neighbours is ⟨k²⟩ − ⟨k⟩.
+  - the network is locally tree-like, and the mean number of second neighbors is ⟨k²⟩ − ⟨k⟩.
 - *Reader:*
   - "Pick a random edge end" (paced): the node reached is outlined, and a live chart builds the degree distribution of reached nodes against p_k and the formula;
   - a "friendship paradox" table for real networks (the share of nodes with fewer friends than their friends' average);
-  - second neighbours counted in the graph against the formula.
+  - second neighbors counted in the graph against the formula.
 - *GUESS:* `plotLine`, `linkTo`, `everyPaced`.
 
 **`ch12-giant-component`: The giant component in the configuration model (§§12.6–12.9)** · built
@@ -1039,12 +1039,12 @@ once, then reveal it in arrival order.
   - moments come from its derivatives at z = 1;
   - adding independent quantities multiplies their generating functions;
   - g₁(z) = g₀′(z)/g₀′(1) is the excess-degree distribution;
-  - second neighbours come from g₀(g₁(z)).
+  - second neighbors come from g₀(g₁(z)).
 - *Reader:*
   - choose a distribution (Poisson, exponential, power law, or a real network's);
   - see p_k as bars and g₀(z) and g₁(z) as curves on [0, 1], with the slope at 1 marked as ⟨k⟩;
   - "Add two" convolves p_k with itself, shown against the product g₀(z)²;
-  - a sampling check: draw a node's neighbours' excess degrees in a real network and compare with g₁.
+  - a sampling check: draw a node's neighbors' excess degrees in a real network and compare with g₁.
 - *GUESS:* numpy, `plotLine(dashed=)`, `Chart`.
 
 **`ch12-small-component-sizes`: Small components from generating functions (§§12.10.8–12.10.9)** · built
@@ -1060,7 +1060,7 @@ once, then reveal it in arrival order.
 
 **`ch12-other-models`: Directed, bipartite and community random graphs (§§12.11.1–12.11.6)** · built
 - *Idea:*
-  - the configuration model generalises:
+  - the configuration model generalizes:
     - directed: in- and out-stubs paired;
     - bipartite: stubs of two kinds;
     - acyclic: edges point down a fixed order;
@@ -1093,7 +1093,7 @@ once, then reveal it in arrival order.
   - the simulation trick: with probability c/(c + a) copy a citation from a random paper, otherwise pick uniformly.
 - *Reader:*
   - the network is built first and revealed paper by paper (paced), each new paper's citations highlighted;
-  - nodes are sized by in-degree and coloured by arrival time;
+  - nodes are sized by in-degree and colored by arrival time;
   - sliders for c and a with a live cumulative in-degree chart and its fitted α against 2 + a/c (`fitPowerLaw`);
   - "Simulate" sweeps a.
 - *GUESS:* `revealUpTo`, `fitPowerLaw`, `plotFrequency(fit=true)`, a Price-model generator that records the step each node arrives (see gaps).
@@ -1113,7 +1113,7 @@ once, then reveal it in arrival order.
   - in these models the oldest nodes end up with the highest degrees: the expected degree falls with arrival time, and a node's degree grows like a power of time;
   - early arrival matters more than anything else.
 - *Reader:*
-  - colour by arrival time and size by degree;
+  - color by arrival time and size by degree;
   - a scatter of degree against arrival time with the theoretical curve;
   - pick any node to follow its degree over time (paced re-growth, with the node highlighted);
   - real data: citations by year in `vis-papers.gdf` against the model.
@@ -1140,7 +1140,7 @@ Notes from building batch 8:
 ## Batch 9: book pages 459–514 (Chapter 13.4–13.6 and Part IV, Chapter 14.1–14.2)
 
 The end of Part III (variations on growth models, and networks designed by
-optimisation), then Part IV, *Applications*, opening with community
+optimization), then Part IV, *Applications*, opening with community
 detection by modularity. The growth models replay their growth in place
 (`born` + `revealUpTo`).
 
@@ -1187,7 +1187,7 @@ detection by modularity. The growth models replay their growth in place
 - *Reader:*
   - towns scattered on a map;
   - a slider for the weight on travel time against length;
-  - "Optimise" runs simulated annealing (paced): proposed edge additions and removals flash, and accepted ones stay;
+  - "Optimize" runs simulated annealing (paced): proposed edge additions and removals flash, and accepted ones stay;
   - the cost and travel time are charted live;
   - presets show the tree, hub-and-spoke and mesh regimes.
 - *GUESS:* `everyPaced`, `drawLine`, `plotLine`, Dijkstra from networkx.
@@ -1200,17 +1200,17 @@ detection by modularity. The growth models replay their growth in place
 - *Reader:*
   - the karate club and a planted-partition network;
   - click nodes to move them between groups and watch Q change;
-  - "Optimise" moves one node per step (paced), highlighting the moved node and its edges, with Q charted live;
+  - "Optimize" moves one node per step (paced), highlighting the moved node and its edges, with Q charted live;
   - the edges between groups are dashed, and the result is compared with the known split.
 - *GUESS:* `modularity`, `makeBlockModel`, `everyPaced`, `graphevents.clickNode`.
 
-**`ch14-spectral-modularity`: Spectral modularity maximisation (§§14.2.3–14.2.4)** · built
+**`ch14-spectral-modularity`: Spectral modularity maximization (§§14.2.3–14.2.4)** · built
 - *Idea:*
   - modularity is a quadratic form in the modularity matrix B = A − kkᵀ/2m;
   - the signs of its leading eigenvector give a good split;
   - repeating the split on each group gives more groups, while each split raises Q.
 - *Reader:*
-  - nodes coloured by their value in the leading eigenvector (a diverging scale), and a sorted bar chart of the entries;
+  - nodes colored by their value in the leading eigenvector (a diverging scale), and a sorted bar chart of the entries;
   - "Split" divides by sign and "Split again" recurses (paced), stopping when no split raises Q;
   - `showMatrix(order=group)` shows the block structure.
 - *GUESS:* numpy, `showMatrix`, `plotLine`.
@@ -1218,9 +1218,9 @@ detection by modularity. The growth models replay their growth in place
 **`ch14-louvain-resolution`: The Louvain algorithm and the resolution limit (§§14.2.5–14.2.6)** · built
 - *Idea:*
   - Louvain moves nodes locally and then merges each community into a single node, repeating; it is fast and good;
-  - but modularity has a resolution limit: in a ring of small cliques, maximising Q can merge neighbouring cliques even though each is clearly a community.
+  - but modularity has a resolution limit: in a ring of small cliques, maximizing Q can merge neighboring cliques even though each is clearly a community.
 - *Reader:*
-  - **Louvain tab:** step through it (paced). Phase 1 moves nodes, highlighted with their community colour; phase 2 collapses communities into super-nodes, shown in a second graph. Q is charted at each level.
+  - **Louvain tab:** step through it (paced). Phase 1 moves nodes, highlighted with their community color; phase 2 collapses communities into super-nodes, shown in a second graph. Q is charted at each level.
   - **Resolution tab:**
     - a ring of n cliques (slider) shows what Louvain finds and Q for the "one clique per community" partition against the merged one;
     - a resolution slider (`louvainClusters(resolution=)`) shows communities split as it rises.
@@ -1254,9 +1254,9 @@ the algorithms, and structures other than communities.
 - *Idea:*
   - a random walker stays inside communities for long stretches;
   - naming communities and then nodes within them describes the walk in fewer bits;
-  - the map equation's description length is minimised by Infomap.
+  - the map equation's description length is minimized by Infomap.
 - *Reader:*
-  - a walker moves (paced), its path coloured by community;
+  - a walker moves (paced), its path colored by community;
   - a live "code" strip writes each step's codeword, with a community-change codeword when it leaves a group;
   - a bar chart compares description lengths for one community, the planted groups, and Infomap's answer;
   - drag nodes between groups to see the code length change.
@@ -1294,7 +1294,7 @@ the algorithms, and structures other than communities.
 - *Reader:*
   - a linkage dropdown;
   - merges replayed (paced), with the merged groups' hulls joining;
-  - the dendrogram with a draggable cut height, and the graph coloured by the cut;
+  - the dendrogram with a draggable cut height, and the graph colored by the cut;
   - single linkage's "chaining" shown on a network where it fails.
 - *GUESS:* `cutDendrogram`, `encircle`, numpy and SciPy-free linkage in Python, a dendrogram chart (see gaps).
 
@@ -1304,7 +1304,7 @@ the algorithms, and structures other than communities.
   - compare found and planted groups with normalized mutual information;
   - every method fails when the groups are mixed enough.
 - *Reader:*
-  - a benchmark generator with a mixing slider μ; the planted groups are shown by colour and the found ones by hull;
+  - a benchmark generator with a mixing slider μ; the planted groups are shown by color and the found ones by hull;
   - NMI and the method's name live;
   - "Simulate" sweeps μ for Louvain, Infomap, label propagation and walktrap, with NMI curves on one chart (the classic benchmark plot);
   - a table for the karate club.
@@ -1319,8 +1319,8 @@ the algorithms, and structures other than communities.
 - *Reader:* one tab per kind.
   - **Overlapping:** `linkCommunities` shown with `showOverlaps`.
   - **Hierarchical:** a nested block model, with zoomable hulls.
-  - **Core–periphery:** a core–periphery fit, with the block matrix and core nodes in the centre.
-  - **Ranking:** nodes placed by an inferred rank (SpringRank-style), with edges coloured by whether they point up or down; and a latent-space layout.
+  - **Core–periphery:** a core–periphery fit, with the block matrix and core nodes in the center.
+  - **Ranking:** nodes placed by an inferred rank (SpringRank-style), with edges colored by whether they point up or down; and a latent-space layout.
 - *GUESS:* `linkCommunities`, `showOverlaps`, `showMatrix`, `orderedLayout`, a core–periphery fit and a ranking (see gaps).
 
 ### Gaps in batch 10 (added before building: `showDendrogram(merges, nodes=, heights=, cut=, field=)`, a linked dendrogram chart (it shows the last walktrap or fast-greedy tree with no arguments); `fitBlockModel(k, degreeCorrected=)` (Karrer–Newman likelihood, Kernighan–Lin moves; on karate the plain model groups the hubs together, and the degree-corrected optimum (−739.4) scores above the true club split (−743.2)); `makeLFR(n, tau1, tau2, mu)` (retries seeds); `corePeriphery()` (Borgatti–Everett); `rankNodes()` (SpringRank))
@@ -1334,9 +1334,9 @@ the algorithms, and structures other than communities.
 
 Notes from building batch 10:
 - **`showDendrogram`:**
-  - `paint=true` colours the nodes to match the tree's groups;
-  - groups of one node are grey in both chart and graph;
-  - tied group sizes are ordered by smallest node index, so colours are predictable;
+  - `paint=true` colors the nodes to match the tree's groups;
+  - groups of one node are gray in both chart and graph;
+  - tied group sizes are ordered by smallest node index, so colors are predictable;
   - the "N groups" label sits at the left.
 - **networkx's random generators** (e.g. `planted_partition_graph`) give different graphs for the same seed in the browser and natively (different networkx versions). GUESS's own generators (`makeBlockModel`, `makeConfigurationModel`, `makeLFR`'s seed handling aside) are reproducible, so prefer them.
 - **`labelPropagationClusters`, `infomapClusters` and `walktrapClusters` need igraph,** which loads in the background in the browser. Explainers skip them with a note until it's ready, or use networkx equivalents.
@@ -1366,7 +1366,7 @@ slow-fast-slow, and chart the epidemic curve live.
 - *Idea:*
   - remove the highest-degree nodes first and the giant component collapses after a few per cent: robust yet fragile;
   - the threshold comes from the same equations with a cut-off degree;
-  - acquaintance immunisation (vaccinate a random neighbour of a random person) finds hubs without knowing the network.
+  - acquaintance immunisation (vaccinate a random neighbor of a random person) finds hubs without knowing the network.
 - *Reader:*
   - an attack replayed hub by hub (paced), the removed hub and its edges flashing;
   - random failure and attack curves on one chart, for a power-law network, the Internet sample and the power grid;
@@ -1406,17 +1406,17 @@ slow-fast-slow, and chart the epidemic curve live.
   - a model dropdown (SIS, SIRS, SEIR) on the same dots-and-contacts picture;
   - live curves with their steady states dashed;
   - an R₀ slider showing the threshold;
-  - a phase-plane chart (S against I) for SIRS spiralling in.
+  - a phase-plane chart (S against I) for SIRS spiraling in.
 - *GUESS:* `plotLine`, `everyPaced`.
 
 **`ch16-complex-contagion`: Two diseases, and complex contagion (§§16.1.8–16.1.9)** · built
 - *Idea:*
   - two diseases can help each other (co-infection), giving explosive outbreaks;
-  - ideas and behaviours often need several contacts before they are adopted (complex contagion);
+  - ideas and behaviors often need several contacts before they are adopted (complex contagion);
   - clustered networks then spread them better than random ones, the reverse of simple contagion.
 - *Reader:*
-  - a cooperative-diseases tab with two colours, co-infected nodes outlined, and the sudden jump in outbreak size as transmission rises;
-  - a complex-contagion tab on a clustered lattice against the same lattice rewired, with a threshold slider: adoption spreads (paced, the adopting node's infected neighbours' edges highlighted) on the lattice and stalls on the rewired network.
+  - a cooperative-diseases tab with two colors, co-infected nodes outlined, and the sudden jump in outbreak size as transmission rises;
+  - a complex-contagion tab on a clustered lattice against the same lattice rewired, with a threshold slider: adoption spreads (paced, the adopting node's infected neighbors' edges highlighted) on the lattice and stalls on the rewired network.
 - *GUESS:* `spread(model="threshold")`, `makeWattsStrogatz`, `everyPaced`.
 
 **`ch16-epidemics-on-networks`: Epidemic models on networks (§16.2)** · built
@@ -1425,7 +1425,7 @@ slow-fast-slow, and chart the epidemic curve live.
   - hubs get infected early and spread widely;
   - the outbreak depends on the network's structure as well as β and γ.
 - *Reader:*
-  - SIR on a contact network (paced), with each transmission's edge flashing, infected nodes enlarged and outlined, and recovered ones greyed;
+  - SIR on a contact network (paced), with each transmission's edge flashing, infected nodes enlarged and outlined, and recovered ones grayed;
   - live S, I and R curves against the fully mixed prediction with the same mean degree;
   - a degree-of-the-infected-over-time chart showing hubs first;
   - networks: random, power-law, the school contacts.
@@ -1444,7 +1444,7 @@ Notes from building batch 11:
 - **Everything random is reproducible now:**
   - the older generators (`makeErdosRenyiRandom`, `makeSimpleRandom`, `makeBarabasiAlbertRandom`, …) take `seed=` (default 0; `seed=None` for a new graph each time);
   - nodes without positions start at a spot fixed by their name (`scatter_position`) instead of a random one, so file loads and generators lay out the same way in the browser and natively.
-- **`plotLine(colors=)`:** give a theory curve its data's colour (used in `ch16-si-sir` and `ch16-sis-sirs`).
+- **`plotLine(colors=)`:** give a theory curve its data's color (used in `ch16-si-sir` and `ch16-sis-sirs`).
 - **Simulation detail:** with one contact per step, a fully mixed SIS run sits about 10% below 1 − 1/R₀, because several infected people hit the same person. `ch16-sis-sirs` uses five sub-steps per step to match the differential equations.
 
 ## Batch 12: book pages 625–674 (the rest of Chapter 16, *Epidemics on networks*)
@@ -1496,7 +1496,7 @@ transmissions on the edges, runs slow-fast-slow, and charts the theory dashed.
   - for SIS it gives an endemic state where each degree class has its own prevalence (hubs are almost always infected), and on heavy-tailed networks the threshold vanishes.
 - *Reader:*
   - a model toggle;
-  - a live simulation with nodes coloured by state and edges flashing;
+  - a live simulation with nodes colored by state and edges flashing;
   - curves against the degree-based solution (dashed);
   - for SIS, a chart of endemic prevalence against degree (scatter of time spent infected against degree, against the formula);
   - "Simulate" sweeps β to show the threshold for Poisson against power-law degrees.
@@ -1511,22 +1511,22 @@ transmissions on the edges, runs slow-fast-slow, and charts the theory dashed.
 | Degree-based ODE solutions | ch16-si-in-time, ch16-sir-sis-in-time | none | the explainers integrate them with numpy; probably no command |
 
 Notes from building batch 12:
-- **Nothing new needed in GUESS:** `spread`/`outbreaks(duration=)` and `infected_steps` were enough. `plotLine(colors=)` keeps theory and simulation in matching colours.
-- **SIR degree-based approximation:** count k − 1 of an infected neighbour's edges, as the book's SIR version does; the plain form over-predicts (83% against 68% simulated).
+- **Nothing new needed in GUESS:** `spread`/`outbreaks(duration=)` and `infected_steps` were enough. `plotLine(colors=)` keeps theory and simulation in matching colors.
+- **SIR degree-based approximation:** count k − 1 of an infected neighbor's edges, as the book's SIR version does; the plain form over-predicts (83% against 68% simulated).
 - **SI in time:** starting from one case, random take-off delays make every theory run ahead. With c first cases (x₀ = c/n, as the book starts) the pair approximation is within 0.01.
 - **Simulation method:** continuous-time SI is computed exactly as one Dijkstra search per outbreak (exponential waits per edge), which makes averaging cheap in the browser.
 
 ## Batch 13: book pages 675–731 (Chapter 17, *Dynamical systems on networks*, and Chapter 18, *Network search*) — the last batch
 
 The book's final two chapters: how processes on nodes settle, grow or
-synchronise (and how the network's spectrum decides which), then how to
+synchronize (and how the network's spectrum decides which), then how to
 find things in networks, from web search to Kleinberg's navigable
 small worlds.
 
 **`ch17-fixed-points`: Dynamical systems, fixed points and stability (§17.1)** · built
 - *Idea:*
   - a system dx/dt = f(x) heads for fixed points;
-  - a fixed point is stable if small perturbations shrink, which linearisation decides from the sign of f′(x*) (one variable) or the eigenvalues of the Jacobian (two).
+  - a fixed point is stable if small perturbations shrink, which linearization decides from the sign of f′(x*) (one variable) or the eigenvalues of the Jacobian (two).
 - *Reader:*
   - one variable: f(x) plotted with its fixed points marked (filled when stable, hollow when not); click a start, and a dot slides along (paced) as its trajectory x(t) is charted;
   - two variables: a phase plane with a few trajectories from clicked starts and the eigenvalues at each fixed point shown (sink, source, saddle, spiral);
@@ -1535,11 +1535,11 @@ small worlds.
 
 **`ch17-network-stability`: Dynamics on networks and linear stability (§§17.2–17.3)** · built
 - *Idea:*
-  - with dx_i/dt = f(x_i) + Σ_j A_ij g(x_i, x_j), a symmetric fixed point is stable when every eigenvalue of the linearised system is negative;
+  - with dx_i/dt = f(x_i) + Σ_j A_ij g(x_i, x_j), a symmetric fixed point is stable when every eigenvalue of the linearized system is negative;
   - in special cases that becomes a condition on the largest eigenvalue κ₁ of A, or the Laplacian's spectrum, so the network's structure decides stability;
   - the book's worked example, and more than one variable per node.
 - *Reader:*
-  - nodes coloured and sized by their deviation x_i − x* (a diverging scale) after a small kick;
+  - nodes colored and sized by their deviation x_i − x* (a diverging scale) after a small kick;
   - "Kick" perturbs a node and the deviations spread along edges (paced, edges flowing where the coupling acts), dying away or growing;
   - a coupling slider crosses the threshold set by κ₁;
   - a live chart of the deviation's size, with the predicted growth rate dashed;
@@ -1548,12 +1548,12 @@ small worlds.
 
 **`ch17-spectra`: Spectra of networks (§17.4)** · built
 - *Idea:*
-  - the eigenvalues of A and L summarise a network;
+  - the eigenvalues of A and L summarize a network;
   - random graphs have Wigner's semicircle (with κ₁ ≈ ⟨k⟩ sitting outside it);
   - heavy-tailed networks have large eigenvalues set by their hubs (≈ √k_max);
   - the Laplacian's spectrum gives components (zero eigenvalues) and the spectral gap.
 - *Reader:*
-  - choose a network and a matrix (A, L, normalised L);
+  - choose a network and a matrix (A, L, normalized L);
   - a histogram of eigenvalues with the semicircle dashed where it applies;
   - the leading eigenvector shown on the nodes;
   - "Grow n" shows the bulk converging to the semicircle and κ₁ separating;
@@ -1564,14 +1564,14 @@ small worlds.
 - *Idea:*
   - coupled oscillators on a network (the Kuramoto model) lock into step once the coupling passes a threshold;
   - the order parameter r measures it;
-  - the master stability function says whether the synchronised state survives, from the Laplacian's eigenvalues.
+  - the master stability function says whether the synchronized state survives, from the Laplacian's eigenvalues.
 - *Reader:*
-  - every node an oscillator, coloured by its phase on a colour wheel, so synchrony shows as a single colour spreading;
-  - edges flow where neighbours pull each other;
+  - every node an oscillator, colored by its phase on a color wheel, so synchrony shows as a single color spreading;
+  - edges flow where neighbors pull each other;
   - a coupling slider;
   - a live chart of r(t);
   - "Simulate" sweeps the coupling for a random network and a ring, showing the transition.
-- *GUESS:* numpy, `everyPaced`, node colours by hue, `plotLine`.
+- *GUESS:* numpy, `everyPaced`, node colors by hue, `plotLine`.
 
 **`ch18-web-search`: Web search (§18.1)** · built
 - *Idea:*
@@ -1589,7 +1589,7 @@ small worlds.
   - in peer-to-peer networks a query must find the item without a central index;
   - flooding is fast but costly;
   - random walks are cheap but slow;
-  - walks biased towards high-degree nodes find things in about √n steps on heavy-tailed networks, and copying each item's index to its neighbours helps more.
+  - walks biased toward high-degree nodes find things in about √n steps on heavy-tailed networks, and copying each item's index to its neighbors helps more.
 - *Reader:*
   - choose a strategy, then "Search" (paced), with the query's path flowing along edges and the visited nodes ringed;
   - a live chart of messages against steps;
@@ -1620,12 +1620,12 @@ small worlds.
   - Links back to `ch04-milgram`.
 - *GUESS:* `everyPaced`, a hierarchical model generator in the explainer.
 
-### Gaps in batch 13 (added before building: `plotHistogram(list or array, bins, title=)`; `colorByPhase(field, period=)`, a colour wheel; `makeKleinbergRandom` now stores grid coordinates `gx`/`gy` (on a plain grid, not a torus; each long-range link is undirected); all random generators are seeded)
+### Gaps in batch 13 (added before building: `plotHistogram(list or array, bins, title=)`; `colorByPhase(field, period=)`, a color wheel; `makeKleinbergRandom` now stores grid coordinates `gx`/`gy` (on a plain grid, not a torus; each long-range link is undirected); all random generators are seeded)
 
 | need | used by | status in GUESS | proposal |
 |---|---|---|---|
 | A histogram of a list of numbers (eigenvalues, delivery times) | ch17-spectra, ch18-kleinberg | `plotHistogram` takes a field | `plotHistogram([values], bins)`: lists too |
-| Colouring nodes by a cyclic value (an oscillator's phase) | ch17-synchronization | `colorBy` ramps between two colours | `colorBy(field, cyclic=true)` (a colour wheel), or set colours in the explainer |
+| Coloring nodes by a cyclic value (an oscillator's phase) | ch17-synchronization | `colorBy` ramps between two colors | `colorBy(field, cyclic=true)` (a color wheel), or set colors in the explainer |
 | Kleinberg grids with node coordinates and α | ch18-kleinberg | `makeKleinbergRandom(size, clust)` (on a torus) | check it records grid coordinates; otherwise give it `gx`/`gy` fields |
 
 Notes from building batch 13:

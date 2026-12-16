@@ -108,7 +108,7 @@ def test_command_on_sample(sample_text, cmd):
     patched |= {i for m in sess.rec.of("patch") for i in m.get("pos", [])[::3]}
     ids = [n._id for n in g._nodes_list()]
     assert {ids[i] for i in np.flatnonzero(moved)} <= patched
-    assert sess.rec.of("center"), "view should re-centre after a layout"
+    assert sess.rec.of("center"), "view should re-center after a layout"
 
 
 def test_all_commands_registered_with_help():
@@ -251,7 +251,7 @@ def test_circle_layout_constrained():
     assert radius["n1"] == pytest.approx(30 + 470 * 1 / 4)
     assert radius["n2"] == pytest.approx(30 + 470 * 2 / 4)
     assert radius["n3"] == pytest.approx(500)
-    assert np.array_equal(pos_of(sess, "far"), far)  # non-neighbours untouched
+    assert np.array_equal(pos_of(sess, "far"), far)  # non-neighbors untouched
     run(sess, "circleLayout(Node.label, c)")  # non-numeric field: all on one circle
     r = [np.hypot(*(pos_of(sess, k) - (500, 500))) for k in ("n1", "n2", "n3")]
     assert np.allclose(r, r[0])
@@ -474,7 +474,7 @@ def _kk_energy(P, D):
     t = D[iu].astype(float)
     ok = t > 0
     d = np.hypot(*(P[iu[0]] - P[iu[1]]).T)
-    # scale-free: best uniform scale, as both layouts are rescaled afterwards
+    # scale-free: best uniform scale, as both layouts are rescaled afterward
     r = d[ok] / t[ok]
     s = r.sum() / (r * r).sum()
     return float(((s * d[ok] - t[ok]) ** 2 / t[ok] ** 2).sum())
@@ -539,20 +539,20 @@ def test_legend_for_tells_categories_from_gradients():
     allrows = lg.record()["entries"]
     rows = [r for r in allrows if not r.get("hid")]          # what shows before expanding
     assert len(rows) == 13 and rows[-1]["k"] == "x" and rows[-1]["t"].startswith(f"… {groups - 12} more")
-    assert len({r["c"] for r in rows[:-1]}) == 12            # each community its own colour
+    assert len({r["c"] for r in rows[:-1]}) == 12            # each community its own color
     assert len(allrows) == groups + 1 and rows[-1]["more"]   # expanding shows every community
     assert sorted(i for r in allrows[12:-1] for i in r["ids"]) == sorted(rows[-1]["ids"])
     for scale, middle in (("linear", None), ("log", None), ("rank", "white")):
         extra = ", middle=white" if middle else ""
         run(s, f"colorBy(totaldegree, yellow, red, transform='{scale}'{extra})\nlg = legendFor(totaldegree)")
         assert s.ns["lg"]._ramp, scale
-    run(s, "colorize(totaldegree, palette='tableau20')\nlg = legendFor(totaldegree)")   # one colour per value
+    run(s, "colorize(totaldegree, palette='tableau20')\nlg = legendFor(totaldegree)")   # one color per value
     assert s.ns["lg"]._ramp is None
 
 
 def test_legend_order_suits_the_encoding_and_can_be_set():
-    """Colour scales list in value order (text naturally: dept2 before dept10),
-    category colours by count; order= and reverse= override; encoding= makes
+    """Color scales list in value order (text naturally: dept2 before dept10),
+    category colors by count; order= and reverse= override; encoding= makes
     size, width and shape legends that follow the graph."""
     s = make_session()
     run(s, f"makeFromGDF({str(SAMPLE)!r})")
@@ -580,35 +580,35 @@ def test_legend_order_suits_the_encoding_and_can_be_set():
 
 def test_legend_for_explains_what_the_field_drives():
     """legendFor(field) with no encoding= explains what the last command that used
-    the field set up: sizes after resize, colours after colorize, shapes after
-    shapeBy; a field driving colour and size shows each size in its colour."""
+    the field set up: sizes after resize, colors after colorize, shapes after
+    shapeBy; a field driving color and size shows each size in its color."""
     s = make_session()
     run(s, f"makeFromGDF({str(SAMPLE)!r})")
     run(s, "colorize(dept)\nld = legendFor(dept)\nresize(betweenness)\nlb = legendFor(betweenness)")
     ld, lb = s.ns["ld"], s.ns["lb"]
-    assert lb._ramp is None and all("z" in e for e in lb._entries)                  # sizes, not colours
-    assert len({e["c"] for e in lb._entries}) == 1                                  # one colour: dept owns colour
+    assert lb._ramp is None and all("z" in e for e in lb._entries)                  # sizes, not colors
+    assert len({e["c"] for e in lb._entries}) == 1                                  # one color: dept owns color
     assert ld._entries[0].get("z") is None and len({e["c"] for e in ld._entries}) > 1
     run(s, "shapeBy(dept)\nls = legendFor(dept)")
     assert s.ns["ls"]._auto.get("enc") == "shape"
     run(s, "colorBy(degree, white, red)\nresize(degree)\nlg = legendFor(degree)")
     rows = s.ns["lg"]._entries
-    assert all("z" in e for e in rows) and len({e["c"] for e in rows}) > 1          # sized, each in its colour
+    assert all("z" in e for e in rows) and len({e["c"] for e in rows}) > 1          # sized, each in its color
     run(s, "lc = legendFor(degree, encoding='color')")                              # asking still wins
     assert s.ns["lc"]._ramp is not None
-    run(s, "lf = legendFor(freq)")                                                  # nothing used it: colours
+    run(s, "lf = legendFor(freq)")                                                  # nothing used it: colors
     assert s.ns["lf"]._auto.get("enc") is None
 
 
 def test_legend_for_follows_the_colours():
-    """A legendFor legend rebuilds when the colours change (colorize again,
+    """A legendFor legend rebuilds when the colors change (colorize again,
     colorBy, undo, save/load), and stops once edited by hand."""
     s = make_session()
     run(s, f"makeFromGDF({str(SAMPLE)!r})")
     run(s, "colorize(dept)\nlg = legendFor(dept)")
     lg = s.ns["lg"]
     first = [e["c"] for e in lg.record()["entries"]]
-    run(s, "colorize(dept, yellow, blue)")                       # same legend object, new colours
+    run(s, "colorize(dept, yellow, blue)")                       # same legend object, new colors
     second = [e["c"] for e in lg.record()["entries"]]
     assert second != first and s.view.legends[lg._id] is lg
     from guess.colors import to_rgba_int

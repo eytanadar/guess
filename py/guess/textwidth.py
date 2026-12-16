@@ -24,7 +24,7 @@ def line_width(text, scale=1.0):
 
 
 def text_size(text, scale=1.0):
-    """(width, height) of a label, honouring line breaks (\\n)."""
+    """(width, height) of a label, honoring line breaks (\\n)."""
     lines = str(text).split("\n") or [""]
     return (max(line_width(line, scale) for line in lines),
             len(lines) * FONT_SIZE * LINE_HEIGHT * scale)

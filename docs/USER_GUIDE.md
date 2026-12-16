@@ -37,7 +37,7 @@ Cmd/Ctrl+Enter) to run; Enter adds a line, so multi-line code is natural.
 
 Output that refers to nodes and edges is linked: **hover** to highlight them in
 the graph, **click** to select them (and zoom to them), **right-click** for a
-menu (colour, size, labels, hide, assign to a variable). This also works for
+menu (color, size, labels, hide, assign to a variable). This also works for
 `print(n)`. Hover a command name for its documentation, or run `help(name)`.
 
 `history()` lists every command you ran this session, in order;
@@ -76,7 +76,7 @@ gesture below, and a tip appears the first time a gesture becomes available
 | drag background | pan; mouse wheel / pinch zooms; double-click fits |
 | Delete / Backspace | remove the selected nodes (Edit → Delete selected nodes; undoable) |
 | drag a node | move it (and the whole selection, if it is selected); recorded as a hidden command (Edit → Settings → Console → Show hidden commands) |
-| click a node (**Select** tool) | highlight it and its neighbours; click again or Esc to clear |
+| click a node (**Select** tool) | highlight it and its neighbors; click again or Esc to clear |
 | Shift-drag | box-select nodes |
 | Alt/Option-drag | lasso-select nodes |
 | add Cmd/Ctrl to a box or lasso | add to the selection |
@@ -99,9 +99,9 @@ replays without it.
 
 The **Select**, **Lens**, **Path** and **Heat** tools
 are the icons in the toolbar; **Brush**, **Note** and **Cluster** are in the bar the **Edit** button opens on the left of the canvas. Path, Heat, Brush and Cluster turn clicks into commands (shown in
-the console, so you can edit and re-run them): click two nodes to colour a
+the console, so you can edit and re-run them): click two nodes to color a
 shortest path; click a node for a distance heat map; click nodes or edges to
-paint them with the Brush's fields, set in the Properties panel (Shift-click paints neighbours too).
+paint them with the Brush's fields, set in the Properties panel (Shift-click paints neighbors too).
 
 ## Editing a graph (Edit mode)
 
@@ -122,7 +122,7 @@ and is in `history()`. The manual's section 13.7 has the details; in short:
 4. **Paint and stamp.** The **Brush** (B) applies the fields ticked in its section to what
    you click or box. Right-click an item → *Save as stamp* keeps its look as a thumbnail
    under *Stamps*: click it to give the selection that look, and new items take it too.
-5. **Organise.** *Duplicate* (Ctrl/Cmd+D), *New cluster* (Ctrl/Cmd+G, with a shape that
+5. **Organize.** *Duplicate* (Ctrl/Cmd+D), *New cluster* (Ctrl/Cmd+G, with a shape that
    follows the cluster field), *Align…*, and *Show clusters…* (with nothing selected).
 6. **Labels.** Double-click a label, or press F2, to edit it in place.
 
@@ -160,17 +160,17 @@ hides the rest and `showAll()` brings it back.
 ## Display
 
 - *View → Edges → Curved edges* toggles Gephi-style curved edges (`curvedEdges(0.6)` sets the
-  curvature); `setEdgeColorMode("mixed")` colours edges by their endpoints.
+  curvature); `setEdgeColorMode("mixed")` colors edges by their endpoints.
 - `labelOutlines()` and `hideOverlappingLabels()` keep labels readable.
 - `encircle(dept == 'dept1', "hull", lavender.alpha(90))`, `Legend()`,
   `GradientLegend(...)`, `setDisplayBackground(black)` (`None` follows the theme); only the
-  graph changes: its labels and default colours suit a light or dark background.
+  graph changes: its labels and default colors suit a light or dark background.
 - `labelFont("Georgia")` changes the label font; `listFonts()` lists the common fonts this computer
   has, and clicking the name in the last `labelFont(...)` offers them.
 - *Edit → Settings…* (⌘,) holds your own preferences, in groups with a search box: the theme
-  (**Automatic**, **Light** or **Dark**) and an own background colour, the label font (Chrome and
+  (**Automatic**, **Light** or **Dark**) and an own background color, the label font (Chrome and
   Edge can list every installed font), hover lines (lines from names in the console and from chart marks to the graph:
-  bundling, dash, width, colour), the code cell (Vim keys, editable values, hidden commands) and the
+  bundling, dash, width, color), the code cell (Vim keys, editable values, hidden commands) and the
   language model.
 - *File → Export image* saves the view as PNG or SVG; `startMovie()` / `stopMovie()` record WebM.
 

@@ -202,8 +202,8 @@ def grow_text():
     rule = ("chosen **in proportion to their degree**" if st.model == MODELS[0]
             else "chosen **uniformly**, whatever their degree")
     out = (f"Step **{st.k}** of {total_steps()}: **{shown}** nodes. Each newcomer (yellow) brings **m = {m}** "
-           f"edges (orange) and joins them to existing nodes {rule}. Size and colour show degree; the five "
-           "biggest are labelled.")
+           f"edges (orange) and joins them to existing nodes {rule}. Size and color show degree; the five "
+           "biggest are labeled.")
     if st.last:
         name, tg, mean = st.last
         chips = ", ".join(f"{linkTo(g.getNodeByName(t), t + ' (k=' + str(k) + ')')}" for t, k in tg)

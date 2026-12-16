@@ -92,8 +92,8 @@ def test_claims_match_the_numbers(a):
         else:
             assert m <= N + 1 and hub <= (N - 1) // 2
     assert any(lam == pytest.approx(0.01) for lam, *_ in rows)
-    # roads: longer than the shortest network; most routes to near neighbours; a smaller hub than the airline's
+    # roads: longer than the shortest network; most routes to near neighbors; a smaller hub than the airline's
     assert a["MST_LEN"] < a["R_LEN"] and a["R_NEAR"] > a["R_M"] / 2 and a["R_HUB"] < a["A_HUB"]
-    # airlines: one hub on every route; fewer legs; longer routes, "only" a few to near neighbours
+    # airlines: one hub on every route; fewer legs; longer routes, "only" a few to near neighbors
     assert a["A_HUB"] == a["A_M"] == a["N_TOWNS"] - 1
     assert a["A_LEGS"] < 2 < a["R_LEGS"] and a["A_LEN"] > a["R_LEN"] and a["A_NEAR"] < a["R_NEAR"] / 3

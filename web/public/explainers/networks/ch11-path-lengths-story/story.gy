@@ -14,7 +14,7 @@ def graph_of(c):
 
 def facts(c):
     """What a step quotes about the random graph with mean degree c: its giant component, the start node
-    (the lowest-numbered node in the giant with exactly c neighbours), its rings and the mean distance."""
+    (the lowest-numbered node in the giant with exactly c neighbors), its rings and the mean distance."""
     G = graph_of(c)
     big = max(nx.connected_components(G), key=len)
     start = min((v for v in big if G.degree(v) == round(c)), key=lambda v: int(v[1:]))
@@ -117,7 +117,7 @@ def missing(view):
 def status():
     out = f"{len(g.nodes)} nodes · {len(g.edges)} edges"
     if mode == "Rings" and ring["centre"] is not None:
-        return out + f" · from {ring['centre']}: rings out to s = {ring['layer']}"
+        return out + f" · from {ring['center']}: rings out to s = {ring['layer']}"
     if mode == "What's missing":
         return out + f" · {cmp_state['choice']}: {cmp_state['view'].lower()}"
     return out
@@ -147,15 +147,15 @@ How many steps does it take to get from one node to another? Each node touches o
 so one might guess that the answer is large, a sizeable fraction of n. It is not, and the reason can be
 seen by starting at one node and working outwards."""), onEnter=rings_to(4.0, None, START)),
     Step("first", Markdown(f"""### One step out
-Start at node {START}, drawn large and yellow. It has {R[1]} neighbours, one step away, coloured orange
-with the edges that reach them. A node in this network has c = 4 neighbours on average, so the first
+Start at node {START}, drawn large and yellow. It has {R[1]} neighbors, one step away, colored orange
+with the edges that reach them. A node in this network has c = 4 neighbors on average, so the first
 ring around a typical node holds about c nodes.
 
 The distance between two nodes is the number of steps in the shortest path between them. Everything in
 this first ring is at distance 1."""), onEnter=rings_to(4.0, 1, START)),
     Step("multiply", Markdown(f"""### Each ring is c times the last
 Two steps out there are {R[2]} nodes, and three steps out {R[3]}. Each node in a ring has, on average,
-about c neighbours of its own that we have not met yet, so each ring is about c times the one before:
+about c neighbors of its own that we have not met yet, so each ring is about c times the one before:
 c² = 16 nodes at distance 2 and c³ = 64 at distance 3.
 
 One start can be lucky or unlucky. Averaged over all {F4["giant"]} starting points in the giant
@@ -175,11 +175,11 @@ is only {F4["far"]} steps away. The chart shows the rings from {START} against c
          onEnter=rings_to(4.0, 99, START)),
     Step("sparse", Markdown(f"""### Fewer edges, longer paths
 Halve the mean degree to c = 2 and the rings grow more slowly, each about twice the last. Starting
-from node {F2["start"]}, which has 2 neighbours, they hold {first_line(F2)} nodes, and the
+from node {F2["start"]}, which has 2 neighbors, they hold {first_line(F2)} nodes, and the
 farthest node is {F2["far"]} steps away.
 
 The formula gives ln {N} / ln 2 = {F2["est"]:.1f} steps, and the mean distance in the giant component
-is {F2["ell"]:.1f}. The formula is only the leading behaviour, and it can be out by a step or so. Note also that the
+is {F2["ell"]:.1f}. The formula is only the leading behavior, and it can be out by a step or so. Note also that the
 giant component now holds only {F2["giant"]} of the {N} nodes; the rest are in small pieces that the rings
 never reach."""), onEnter=rings_to(2.0, 99, F2["start"])),
     Step("dense", Markdown(f"""### More edges, shorter paths

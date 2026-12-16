@@ -40,7 +40,7 @@ def quiet():
 
 
 def apply(key, k, label=""):
-    """Show frame k of the cascade `key` (or the intact grid for key None), with its first station labelled."""
+    """Show frame k of the cascade `key` (or the intact grid for key None), with its first station labeled."""
     if key is None:
         alpha.value = ALPHA
         state.alive, state.new, state.load, state.round, state.start = set(G0), set(), dict(L0), 0, None
@@ -134,7 +134,7 @@ Strogatz's data (the positions are a layout, not geography). Power is shared out
 the model here, due to Motter and Lai, gives each station a **load**: the number of shortest paths
 between other stations that pass through it.
 
-Loads are very uneven. On average a station carries {MEAN:,.0f} paths, but the busiest, labelled,
+Loads are very uneven. On average a station carries {MEAN:,.0f} paths, but the busiest, labeled,
 carries {L0[BUSIEST]:,.0f}, about {L0[BUSIEST] / MEAN:.0f} times as many. At the other end,
 {len(IDLE)} stations carry none, {IDLE_ENDS} of them because they sit at the end of a line. Each
 station can take its normal load plus a margin, here a quarter more (α = {ALPHA}). Green means a
@@ -142,7 +142,7 @@ station is at its normal load; it turns yellow, then red, as the margin is used 
          onEnter=at(None, 0, "busiest")),
     Step("chance", Markdown(f"""### One station fails
 Now let a station fail, chosen by lot. It goes red and its lines go dashed. The paths that ran through
-it must find another way, and the dots run from it to its neighbours, who take on the extra load.
+it must find another way, and the dots run from it to its neighbors, who take on the extra load.
 
 Here nothing more happens. This station has {G0.degree[CHANCE]} line{'s' if G0.degree[CHANCE] != 1 else ''}
 and carried {L0[CHANCE]:,.0f} paths of other stations, so there is no load to pass on. In all,

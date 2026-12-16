@@ -68,7 +68,7 @@ def sp_count(choice, label, then=None):
         view.mode = "count"
         if graphNames()[0] == "growing":
             use("main")
-        load(choice)                                     # the file's own positions: only the colours change
+        load(choice)                                     # the file's own positions: only the colors change
         g.nodes.labelvisible = false
         sp_cur["view"] = label
         if then:
@@ -122,7 +122,7 @@ story = Story(
     Step("degrees", Markdown(f"""### Degree
 Here are the {sp_k['n']} members of a university karate club, with an edge between two of them if they
 were friends outside the club: {sp_k['m']} friendships in all. A node's **degree** is simply the number of
-edges attached to it, which here is the number of friends a member has, and each node is labelled with
+edges attached to it, which here is the number of friends a member has, and each node is labeled with
 its degree.
 
 Most members have only a handful of friends in the club, and the degrees run

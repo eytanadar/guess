@@ -4,7 +4,7 @@ of classic, freely available networks. Each is written through GUESS itself
 
     cd py && .venv/bin/python ../cookbooks/data/make_data.py
 
-Sources and licences are in cookbooks/data/README.md.
+Sources and licenses are in cookbooks/data/README.md.
 """
 import os
 import re

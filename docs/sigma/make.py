@@ -57,7 +57,7 @@ PAGE = """<!doctype html>
 <body>
 <h1>GUESS graphs in sigma.js</h1>
 <p class="sub"><code>exportJSON</code> writes graphology JSON, the format <a href="https://www.sigmajs.org/">sigma.js</a>
-reads with <code>graph.import(data)</code>: positions, sizes, colours, labels and every data field.
+reads with <code>graph.import(data)</code>: positions, sizes, colors, labels and every data field.
 Below, <a href="lesmis.json">lesmis.json</a> drawn by sigma.js: hover a character to see who they meet,
 click for their fields, or search.</p>
 <div id="stage">
@@ -88,7 +88,7 @@ const graph = new Graph();
 graph.import(await (await fetch("lesmis.json")).json());
 const renderer = new Sigma(graph, document.getElementById("stage"), { labelRenderedSizeThreshold: 8 });
 
-// hover: light up a node and its neighbours, fade the rest
+// hover: light up a node and its neighbors, fade the rest
 let hovered = null;
 renderer.on("enterNode", ({ node }) => { hovered = node; renderer.refresh(); });
 renderer.on("leaveNode", () => { hovered = null; renderer.refresh(); });
@@ -105,12 +105,12 @@ renderer.on("clickNode", ({ node }) => {
   const a = graph.getNodeAttributes(node);
   const skip = new Set(["x", "y", "size", "color", "label", "highlighted"]);
   info.innerHTML = `<b>${a.label}</b><br>` + Object.entries(a).filter(([k]) => !skip.has(k))
-    .map(([k, v]) => `${k}: ${v}`).join("<br>") + `<br>${graph.degree(node)} neighbours`;
+    .map(([k, v]) => `${k}: ${v}`).join("<br>") + `<br>${graph.degree(node)} neighbors`;
   info.style.display = "block";
 });
 renderer.on("clickStage", () => (info.style.display = "none"));
 
-// search: centre the camera on a character
+// search: center the camera on a character
 const q = document.getElementById("q");
 document.getElementById("names").innerHTML = graph.mapNodes((n, a) => `<option value="${a.label}">`).join("");
 q.addEventListener("change", () => {

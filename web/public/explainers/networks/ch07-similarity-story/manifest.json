@@ -1,7 +1,7 @@
 {
   "guess-app": 1,
   "name": "Structural and regular equivalence, as a story",
-  "description": "Scroll through an invented organisation: workmates who share every neighbour, two department heads who share none, and a measure that finds them alike anyway.",
+  "description": "Scroll through an invented organization: workmates who share every neighbor, two department heads who share none, and a measure that finds them alike anyway.",
   "console": "toggle",
   "script": ["../ch07-similarity/main.gy", "story.gy"]
 }

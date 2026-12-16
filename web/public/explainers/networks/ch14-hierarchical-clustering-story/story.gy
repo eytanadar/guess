@@ -57,7 +57,7 @@ FA, FB = hc["merges"][0]                              # the first merge joins tw
 A_, B_ = hc["names"][FA], hc["names"][FB]
 SHARED = sorted((short(v) for v in set(G[A_]) & set(G[B_])), key=int)
 ADJ = G.has_edge(A_, B_)
-OVERLAP = len(SHARED) + (2 if ADJ else 0)             # each counts itself as its own neighbour
+OVERLAP = len(SHARED) + (2 if ADJ else 0)             # each counts itself as its own neighbor
 KA, KB = G.degree(A_), G.degree(B_)
 SIM1 = 1 - hc["heights"][0]
 
@@ -246,7 +246,7 @@ else:
 
 Z = ROWS[COMPLETE]["zeros"]
 ZERO_TEXT = (f" Its last {Z} joins, taking it from {Z + 1} groups to one, come at similarity 0: each pair of groups "
-             "has some members with no neighbour in common, so they are all tied, and which groups end up together in "
+             "has some members with no neighbor in common, so they are all tied, and which groups end up together in "
              "the cut into two depends only on the order the program happens to compare them in." if Z >= 2 else "")
 
 TABLE = "\n".join(
@@ -277,13 +277,13 @@ and the record of its joins is a tree.
 
 Here it is applied to the karate club, {N} members and {M} friendships, every member for now on their own.
 Two members count as similar if their friends overlap. The measure used is the cosine similarity: the number
-of neighbours two nodes have in common, divided by the geometric mean of their degrees, with each node counted
-as its own neighbour. {PAIR_TEXT}. Counting themselves, their neighbourhoods of {KA + 1} and {KB + 1}
+of neighbors two nodes have in common, divided by the geometric mean of their degrees, with each node counted
+as its own neighbor. {PAIR_TEXT}. Counting themselves, their neighborhoods of {KA + 1} and {KB + 1}
 overlap in {OVERLAP}, so their similarity is {OVERLAP}/√({KA + 1} × {KB + 1}) = {SIM1:.3f}, the highest of
 any pair."""), onEnter=at(KARATE, AVG, MERGE, t=0)),
     Step("first", Markdown(f"""### The first joins
 The first {T_FIRST} joins, most similar first, are: {FIRST_TEXT}. The latest join is shaded
-yellow, and joined members take a shared colour. After {T_FIRST} joins there are {N - T_FIRST} groups.
+yellow, and joined members take a shared color. After {T_FIRST} joins there are {N - T_FIRST} groups.
 
 {JOIN_TEXT}"""), onEnter=at(KARATE, AVG, MERGE, t=T_FIRST)),
     Step("tree", Markdown(f"""### A tree of joins
@@ -298,7 +298,7 @@ That is decided by where we cut it."""), Chart(tree_now), onEnter=at(KARATE, AVG
 Cutting the tree below its top join leaves two groups, of {listing(sizes(TWO))}. The club did in fact split
 in two, and these are the two factions it split into, {WRONG_TEXT}, who ended up with the other faction.
 
-One way to put a number on the agreement is the normalised mutual information, NMI, which is 1 for identical
+One way to put a number on the agreement is the normalized mutual information, NMI, which is 1 for identical
 divisions and 0 for unrelated ones. Here it is {NMI2:.2f}. The method was told nothing about the split. It
 only knew who was friends with whom."""), Chart(tree_now), onEnter=at(KARATE, AVG, CUT, k=2, rings=WRONG)),
     Step("best", Markdown(f"""### Where to cut
@@ -345,11 +345,11 @@ Average linkage, cut into two, gives groups of {listing(P_TWO)}{P_TWO_TEXT}.
     Step("harder", Markdown(f"""### Harder groups
 On the same network single linkage does worse. Its best cut has {PS_BEST} groups, of
 {listing(sizes(PS_CUT))}, and leaves {len(PS_STRAY)} nodes (ringed) on their own, with
-{listing(PS_DEG)} neighbours against a mean of {PS_MEAN:.1f}, but neighbours that overlap little with
+{listing(PS_DEG)} neighbors against a mean of {PS_MEAN:.1f}, but neighbors that overlap little with
 anyone else's. NMI is {PS_NMI:.2f}.
 
 The chart runs the explainer's simulation: networks of 36 nodes in three groups, each node with about 8
-neighbours, of which the number inside its group minus the number outside is set from +6 down to −2, two
+neighbors, of which the number inside its group minus the number outside is set from +6 down to −2, two
 networks each. Each linkage is cut where modularity is highest:
 
 | inside − outside | average | single | complete |
@@ -357,7 +357,7 @@ networks each. Each linkage is cut where modularity is highest:
 {SWEEP_ROWS}
 
 {PERFECT_TEXT}{AVG_NOTE}.
-When members have as many neighbours outside their group as in it, none of the three finds much."""),
+When members have as many neighbors outside their group as in it, none of the three finds much."""),
          Chart(sim_chart), onEnter=at(PLANTED, SINGLE, LINKAGE, k=PS_BEST, rings=PS_STRAY)),
     Step("yours", Markdown("""### Your turn
 Choose a network and a linkage, then merge one pair at a time and watch the tree grow. The full explainer,

@@ -66,7 +66,7 @@ def test_claims_match_the_numbers(a):
     assert c0 == pytest.approx(3 * a["cl_tri"] / a["cl_triples"]) and 0.45 < c0 < 0.55
     # tight: "most of the people Enjolras meets also meet one another"
     assert a["cl_tc"] > 0.5 and a["cl_tp"] <= 150                     # its open pairs are drawn
-    # hub: the most neighbours, too many pairs to draw, "just" a low clustering
+    # hub: the most neighbors, too many pairs to draw, "just" a low clustering
     assert a["cl_hp"] > 150 and a["cl_hc"] < 0.2 < a["cl_tc"]
     # degree: big characters lower than small ones; C = 1 only for minor characters
     assert a["cl_big_c"] < a["cl_small_c"] and a["cl_ones_k"] < 12

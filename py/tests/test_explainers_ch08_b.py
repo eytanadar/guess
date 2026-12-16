@@ -31,7 +31,7 @@ def test_ch08_degrees_clustering_counts_pairs():
     a.press("Reset")
     assert a.ev("allpass.checks") == 0
     # the network with hubs needs more checks for about the same number of edges
-    a.set("dropdown", "Network", "Even: every node has 4 neighbours")
+    a.set("dropdown", "Network", "Even: every node has 4 neighbors")
     H = a.ev("net.G")
     assert sum(d * (d - 1) // 2 for _, d in H.degree()) < total
     a.s.dispatch(_tabs(a)._id, "change", "Hubs cost more")

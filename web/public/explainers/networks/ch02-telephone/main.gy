@@ -22,7 +22,7 @@ for r, (cx, cy) in enumerate(CENTRES):
             b = a + (i - 2.5) * 0.42
             G.add_node(f"S{r}{k}{i}", kind="subscriber", region=r, pos=(ex + 62 * math.cos(b), ey + 62 * math.sin(b)))
             G.add_edge(f"S{r}{k}{i}", xn)
-    G.add_edge(f"X{r}0", f"X{r}1")                 # a direct link between neighbouring exchanges
+    G.add_edge(f"X{r}0", f"X{r}1")                 # a direct link between neighboring exchanges
 for r in range(4):
     for s in range(r + 1, 4):
         G.add_edge(f"LD{r}", f"LD{s}")              # long-distance trunks

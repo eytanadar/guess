@@ -25,7 +25,7 @@ export interface AskOptions {
   allowEmpty?: boolean;
 }
 
-/** Resolves to the entered text, or null if cancelled. */
+/** Resolves to the entered text, or null if canceled. */
 export function ask(opts: AskOptions): Promise<string | null> {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
@@ -76,7 +76,7 @@ export function ask(opts: AskOptions): Promise<string | null> {
 }
 
 /** A modal question answered with one of several buttons (the last is the
- *  default). Resolves to the chosen button's value, or null if cancelled. */
+ *  default). Resolves to the chosen button's value, or null if canceled. */
 export function choose(opts: { title: string; note?: string; choices: { label: string; value: string }[] }): Promise<string | null> {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
@@ -122,7 +122,7 @@ export function choose(opts: { title: string; note?: string; choices: { label: s
 }
 
 /** A modal list of checkboxes in groups (the fields shown on hover). Resolves to
- *  the checked names by group key, or null if cancelled. */
+ *  the checked names by group key, or null if canceled. */
 export function pickFields(opts: {
   title: string; note?: string;
   groups: { key: string; label: string; fields: string[]; checked: string[] }[];
@@ -207,7 +207,7 @@ export function pickFields(opts: {
 export interface SimilarField { name: string; hint: string; numeric: boolean; checked: boolean }
 /** Select similar: tick the fields to match, per kind (Nodes, Edges); numbers may match within
  *  a tolerance. Resolves to the ticked fields with their tolerance (0 = exactly) and whether to
- *  add to the selection, or null if cancelled. */
+ *  add to the selection, or null if canceled. */
 export function similarDialog(opts: { title: string; note?: string; groups: { key: string; label: string; fields: SimilarField[] }[] }):
   Promise<{ fields: Record<string, { name: string; tol: number }[]>; add: boolean } | null> {
   return new Promise((resolve) => {

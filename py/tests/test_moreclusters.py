@@ -128,7 +128,7 @@ def test_clique_percolation_overlaps(s):
     assert sorted(c["x"].split(";")) == ["0", "1"]
     assert c["lone"] == ""
     assert classes(s, "cpm_count")["x"] == 2
-    # shown as pies: x has two slices, a1 none (plain colour)
+    # shown as pies: x has two slices, a1 none (plain color)
     s.rec.clear()
     assert s.run("showOverlaps(cpm_classes)"), s.rec.of("error")
     s.flush()

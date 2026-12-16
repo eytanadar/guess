@@ -1,11 +1,11 @@
 # The SI model in time  (Newman, Networks, Sections 16.4–16.5)
-# Susceptible people catch the disease from each infected neighbour at rate
+# Susceptible people catch the disease from each infected neighbor at rate
 # beta and stay infected for good. On a network the epidemic can only travel
 # along edges, so how fast it grows depends on the network:
 #   - early on it grows like e^(beta kappa1 t), kappa1 the leading eigenvalue of
 #     the adjacency matrix (first-order theory, eq. 16.63), and the nodes with
 #     high eigenvector centrality are infected first;
-#   - the first-order equations (16.55) treat neighbours as independent and run
+#   - the first-order equations (16.55) treat neighbors as independent and run
 #     ahead of the truth; the pair approximation (16.74-16.76) fixes that and is
 #     nearly exact on networks without short loops;
 #   - the degree-based approximation (16.84-16.85) needs only the degrees.
@@ -452,9 +452,9 @@ def outbreak_text():
     n = len(d["names"])
     b = beta()
     head = (f"**{n}** people (the network's largest connected piece), mean degree **{d['deg'].mean():.1f}**. "
-            f"Each infected person (red) passes the disease to each susceptible neighbour (blue) at rate "
+            f"Each infected person (red) passes the disease to each susceptible neighbor (blue) at rate "
             f"β = {b:.2f} per unit time, and stays infected. The edge each new infection came along flashes "
-            "orange, a dot runs along it from the infector, and the newest cases are outlined. Bigger nodes have more neighbours. *Click a person* to "
+            "orange, a dot runs along it from the infector, and the newest cases are outlined. Bigger nodes have more neighbors. *Click a person* to "
             "start there.")
     if not sim["times"]:
         return head
@@ -538,7 +538,7 @@ def theory_text():
            f"{RUNS} simulated outbreaks, each starting from **{c}** first case{'s' if c != 1 else ''} chosen at "
            f"random (so every node starts infected with chance c/n, as the equations assume):\n\n"
            "- **fully mixed**: dx/dt = β⟨k⟩x(1 − x), as if anyone could meet anyone;\n"
-           "- **first-order**: dxᵢ/dt = β(1 − xᵢ) Σⱼ Aᵢⱼxⱼ, the network, but treating neighbours as independent;\n"
+           "- **first-order**: dxᵢ/dt = β(1 − xᵢ) Σⱼ Aᵢⱼxⱼ, the network, but treating neighbors as independent;\n"
            "- **pair approximation**: equations for pᵢⱼ, the chance j is infected given i isn't, which remember "
            "that j can't have caught it from i;\n"
            "- **degree-based**: all nodes of the same degree alike; only the degrees are needed.")
@@ -561,11 +561,11 @@ def theory_text():
                 "the pair approximation lands on the simulation.")
     ratio = errs["first-order"] / max(errs["pair approximation"], 1e-9)
     txt += (f" The first-order equations are off by **{ratio:.0f}×** as much as the pair approximation here: they "
-            "let a node, in effect, be re-infected by the neighbour it infected, so they run ahead. The pair "
+            "let a node, in effect, be re-infected by the neighbor it infected, so they run ahead. The pair "
             "approximation forbids that.")
     if key == "lesmis":
         txt += (" It is exact only when there are no short loops, and Les Misérables is full of triangles (a "
-                "node's neighbours often know each other), so here it is good but no longer exact: compare its "
+                "node's neighbors often know each other), so here it is good but no longer exact: compare its "
                 "error with the random network's.")
     elif key in ("poisson", "hubs"):
         txt += " On a random network like this one, with almost no short loops, it is nearly exact."
@@ -631,7 +631,7 @@ def early_text():
            f"- first-order: r = βκ₁ = **{r['first-order']:.2f}**, with κ₁ = {d['kappa']:.2f} the leading eigenvalue "
            "of the adjacency matrix (eq. 16.63);\n"
            f"- degree-based: r = β(⟨k²⟩ − ⟨k⟩)/⟨k⟩ = **{r['degree-based']:.2f}**, the mean number of *new* "
-           "neighbours an infected node can pass it on to (eq. 16.91).")
+           "neighbors an infected node can pass it on to (eq. 16.91).")
     times = gap_at_10(key, b)
     if "simulated average" not in times:
         return txt + "\n\n*Simulate to add the real average.*"
@@ -642,7 +642,7 @@ def early_text():
         rows.append(f"| {name} | {t:.2f} |" if t is not None else f"| {name} | – |")
     txt += (f"\n\nWhen each curve reaches {target:.0%} infected:\n\n" + "\n".join(rows) +
             "\n\nThe first-order curve is among the first to arrive: it lets a node pass the disease back to "
-            "the neighbour that gave it, so it overcounts. The simulation follows the pair approximation, which "
+            "the neighbor that gave it, so it overcounts. The simulation follows the pair approximation, which "
             "forbids that. The more the degrees vary (the hubs, the blogs), the further the network rates are "
             "above the fully mixed one, because the disease reaches the well-connected nodes early; with "
             "Poisson degrees they are about the same.")
@@ -702,11 +702,11 @@ def first_text():
     d = net[key]
     txt = ("Early on, the first-order theory says node i's chance of being infected grows like its entry in the "
            "leading eigenvector of A, its **eigenvector centrality** (eq. 16.63). So central nodes should be "
-           "infected first, on average. Colour: mean infection time over the simulated outbreaks (red early, blue "
+           "infected first, on average. Color: mean infection time over the simulated outbreaks (red early, blue "
            "late); the five most central nodes are outlined and named.")
     rec = sim["avg"].get(sim_key())
     if not rec or not rec["runs"]:
-        return txt + "\n\n*Simulate to colour the nodes.*"
+        return txt + "\n\n*Simulate to color the nodes.*"
     mt = rec["tsum"] / rec["runs"]
     r_eig = spearman(-d["v1"], mt)
     r_deg = spearman(-d["deg"], mt)

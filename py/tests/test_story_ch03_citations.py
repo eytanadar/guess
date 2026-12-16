@@ -62,7 +62,7 @@ def test_claims_match_the_numbers(a):
     co, cp = a["CO"], a["CP"]
     assert a["CO1"][1] == max(co.values()) and a["CP1"][1] == max(cp.values())
     assert a["CO1"][1] >= 2 and a["CP1"][1] >= 2
-    # cocitation: leans towards older papers; coupling younger, and older papers cite fewer
+    # cocitation: leans toward older papers; coupling younger, and older papers cite fewer
     assert a.ev("share_in(OLD, COC[0])") > a.ev("share_in(NEW, COC[0])")
     assert a.ev("mean_year(COU[0])") > a.ev("mean_year(COC[0])")
     old, new = a["OLD"], a["NEW"]

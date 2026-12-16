@@ -75,7 +75,7 @@ def at(k=END, m="Copy links", gm=G0, then=None):
 # ---- each step's numbers, for its own state ---------------------------------------------------------
 def arrival(k):
     """(new node, the node it copied, that node's list, links kept from the list, links made at random),
-    sorted as add_node colours them."""
+    sorted as add_node colors them."""
     new = k + C0
     src = st.copied[new]
     tmpl = st.outs[src]
@@ -150,7 +150,7 @@ story = Story(
 Here is a different way for a network to grow. Each new node picks an older node at random, any one with
 equal chance, and goes through that node's list of c = {C0} outgoing links. It copies each link with
 probability γ = {G0:g}, and otherwise replaces it with a link to a node chosen at random. Nodes are
-coloured by age, oldest in red and newest in blue, and sized by the number of links they receive.
+colored by age, oldest in red and newest in blue, and sized by the number of links they receive.
 
 The network began with {C0 + 1} nodes linked to one another, and {K1} more have arrived. The newest,
 node {NEW1} (yellow), picked node {SRC1}, whose list is {names(TMPL1)} (dashed). It kept
@@ -158,7 +158,7 @@ node {NEW1} (yellow), picked node {SRC1}, whose list is {names(TMPL1)} (dashed).
 ({names(RAND1)}, orange)."""), onEnter=at(K1)),
     Step("lists", Markdown(f"""### Being on many lists
 After {K2} arrivals the most linked node is node {LEAD2}, with {D2[LEAD2]} links in. Nothing in the rule
-favours it: new nodes pick whose list to copy without looking at anyone's links, and random links go to
+favors it: new nodes pick whose list to copy without looking at anyone's links, and random links go to
 any node with equal chance. Of node {LEAD2}'s links, {FIRST2} came from the starting nodes,
 {COPIED2} were copied from a list that already had it, and {RANDOM2} {"was" if RANDOM2 == 1 else "were"}
 made at random.

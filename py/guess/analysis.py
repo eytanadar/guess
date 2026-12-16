@@ -307,7 +307,7 @@ def _laplacian(graph):
             W[b, a] = W[a, b]
     d, W2 = W.sum(1), W ** 2
     energy = (d ** 2).sum() + W2.sum()
-    # energy without node v: its neighbours lose w_iv from their degree, and its pairs vanish
+    # energy without node v: its neighbors lose w_iv from their degree, and its pairs vanish
     rest = (d ** 2).sum() - 2 * (W @ d) + W2.sum(0) - d ** 2 + W2.sum() - 2 * W2.sum(0)
     drop = (energy - rest) / energy if energy else np.zeros(len(nodes))
     return dict(zip(nodes, drop.tolist()))
@@ -460,7 +460,7 @@ def install(session):
     # ---- communities ------------------------------------------------------
     @cmd
     def louvainClusters(resolution=1.0, seed=0, name="louvain_class"):
-        """louvainClusters() finds communities by Louvain modularity optimisation
+        """louvainClusters() finds communities by Louvain modularity optimization
         (Gephi's Modularity statistic) using edge weights, stores each node's
         community in the louvain_class field (0 = largest; name= another) and returns the
         communities. Try colorize(louvain_class). resolution > 1 gives more,
@@ -486,7 +486,7 @@ def install(session):
         """modularity(field): the modularity Q of the partition given by a node
         field (e.g. modularity(dept), modularity(louvain_class)). resolution=
         weighs the expected edges as in louvainClusters(resolution=): above 1
-        favours smaller communities. twoMode=kind gives Barber's bipartite
+        favors smaller communities. twoMode=kind gives Barber's bipartite
         modularity Q_B instead (only links across the sides are expected;
         weighted by the edge field weight if there is one), e.g.
         modularity(twomode_class, twoMode=kind)."""
@@ -521,7 +521,7 @@ def install(session):
 
     @cmd
     def radius():
-        """The smallest eccentricity among nodes with at least one neighbour."""
+        """The smallest eccentricity among nodes with at least one neighbor."""
         _n, ecc, _r, _t = dist()
         ecc = ecc[ecc > 0]
         return int(ecc.min()) if len(ecc) else 0
@@ -588,7 +588,7 @@ def install(session):
     @cmd
     def kCore(k):
         """kCore(k): the nodes of the k-core — the largest subgraph in which every
-        node has at least k neighbours. E.g. showOnly(kCore(3))."""
+        node has at least k neighbors. E.g. showOnly(kCore(3))."""
         core = _coreness(g)[0]
         return GSet((n for n in g._nodes_list() if core.get(n, 0) >= int(k)), f"{int(k)}-core")
 
@@ -761,14 +761,14 @@ def install(session):
     @cmd
     def heatMap(node, start="#d7191c", end="#2c7bb6", middle="#8e5fbf", unreachable="#bdbdbd",
                 spread=True, palette=None, name="hops"):
-        """heatMap(node) colours every node by its distance (hops, ignoring
+        """heatMap(node) colors every node by its distance (hops, ignoring
         direction) from node: red at the node, through violet, to blue for the
-        farthest, grey if unreachable. The distance is stored in the hops
+        farthest, gray if unreachable. The distance is stored in the hops
         field (-1 if unreachable; name= another), which is returned.
-        spread=True (default) spaces the colours by how many nodes are at
+        spread=True (default) spaces the colors by how many nodes are at
         each distance, so every band is visible; spread=False spaces them by
-        distance alone. start, middle, end and unreachable change the colours
-        (middle=None: a straight blend); palette= uses a colour scale
+        distance alone. start, middle, end and unreachable change the colors
+        (middle=None: a straight blend); palette= uses a color scale
         instead, heatMap(v1, palette="magma_r") (see colorScales). Gephi's
         heat map tool."""
         from . import scales
@@ -816,7 +816,7 @@ def install(session):
 
     @cmd
     def paint(node, color, depth=0):
-        """paint(node, color, depth=0) colours a node, and with depth=k everything
+        """paint(node, color, depth=0) colors a node, and with depth=k everything
         within k hops of it (Gephi's brush)."""
         for n in egoNetwork(node, depth):
             n.color = color
@@ -847,8 +847,8 @@ def install(session):
     @cmd
     def styleLike(items, source):
         """styleLike(items, source) gives the nodes (or edges) in items the look of
-        source, a node (or an edge): colour, outline, shape, size and label style
-        (an edge's colour, width, line, arrowhead and label style). Names, labels
+        source, a node (or an edge): color, outline, shape, size and label style
+        (an edge's color, width, line, arrowhead and label style). Names, labels
         and other fields stay. New nodes and edges drawn in Edit mode take the look
         of the last one edited."""
         kind = NODE if isinstance(source, Node) else EDGE

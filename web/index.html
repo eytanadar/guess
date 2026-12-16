@@ -56,7 +56,7 @@
 <button role="menuitem" data-insert="makeEppsteinRandom(200, 400, 500)" title="degree-biased rewiring of a random graph (makeEppsteinRandom)">Power law by rewiring (Eppstein–Wang)…</button>
 <button role="menuitem" data-insert="makePriceModel(200, 3)" title="directed: new papers cite well-cited ones (makePriceModel)">Citation network (Price)…</button>
 <button role="menuitem" data-insert="makeCopyingModel(200)" title="directed: new nodes copy the links of existing ones (makeCopyingModel)">Copying model…</button>
-<button role="menuitem" data-insert="makeForestFire(200)" title="directed: new nodes burn through their neighbours&#x27; links (makeForestFire)">Forest fire…</button>
+<button role="menuitem" data-insert="makeForestFire(200)" title="directed: new nodes burn through their neighbors&#x27; links (makeForestFire)">Forest fire…</button>
 <button role="menuitem" data-insert="makeGrowingNetwork(200)" title="one node at a time, with tunable attachment (makeGrowingNetwork)">Growing network…</button>
 <button role="menuitem" data-insert="makeGeoPrefAttach(200, 2, 0.2)" title="preferential attachment among nearby nodes (makeGeoPrefAttach)">Geographic preferential attachment…</button>
 <hr />
@@ -161,7 +161,7 @@
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Panels</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitemcheckbox" id="btn-table" aria-pressed="false" title="Data table of nodes and edges (table())">Data table</button>
-<button role="menuitemcheckbox" id="btn-style" aria-pressed="false" title="Map fields to colours, sizes, labels and shapes; saved styles">Style panel</button>
+<button role="menuitemcheckbox" id="btn-style" aria-pressed="false" title="Map fields to colors, sizes, labels and shapes; saved styles">Style panel</button>
 <button role="menuitemcheckbox" id="btn-filter" aria-pressed="false" title="Filter what is shown with live sliders">Filter panel</button>
 <button role="menuitemcheckbox" id="btn-console" aria-pressed="true" title="Show or collapse the Gython console (Ctrl+`)">Console</button>
 <button role="menuitemcheckbox" id="btn-props" aria-pressed="false" title="The selection's fields, to edit by hand (P with Edit on)">Properties panel</button>
@@ -190,7 +190,7 @@
 <button role="menuitem" data-run="hideOverlappingLabels(false); optimizeLabels()" title="optimizeLabels(): move labels off edges, nodes and other labels where there is room around their node">Place labels to avoid overlaps</button>
 </div></div>
 <button role="menuitem" data-run="getConvexHulls().visible = true" title="Show every shape drawn around a group, including ones hidden from their right-click menu (getConvexHulls().visible = true)">Show hidden shapes</button>
-<button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its colour, size or label changes (raiseChanged())">Bring changed elements to the front</button>
+<button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its color, size or label changes (raiseChanged())">Bring changed elements to the front</button>
 <button role="menuitemcheckbox" id="pause-display" aria-pressed="false" title="Stop redrawing the graph while you work on a large one; layouts run faster (pauseDisplay())">Pause display</button>
 <hr />
 <button role="menuitem" id="find-output">Find in console output<kbd>⇧⌘F</kbd></button>
@@ -210,7 +210,7 @@
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">Layout</button>
 <div class="menu-pop" role="menu" hidden>
-<button role="menuitemcheckbox" id="pull-components" aria-pressed="true" title="When a force-directed layout finishes, slide small components back towards the largest so no big empty space is left (pullComponents())">Pull in small components</button>
+<button role="menuitemcheckbox" id="pull-components" aria-pressed="true" title="When a force-directed layout finishes, slide small components back toward the largest so no big empty space is left (pullComponents())">Pull in small components</button>
 <button role="menuitem" data-run="layoutStats()" title="crossings, overlaps, stress, edge length spread and angular resolution of the current drawing (layoutStats())">Measure this layout</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Force-directed</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -218,7 +218,7 @@
 <button role="menuitem" data-run="forceAtlas2Layout(linLog=true)" title="tighter, more separated clusters (forceAtlas2Layout(linLog=true))">ForceAtlas2 (LinLog clusters)</button>
 <button role="menuitemcheckbox" id="layout-loop" aria-pressed="false" title="Keep ForceAtlas2 running while you work: drag nodes or change the graph and it adapts (forceAtlas2Layout(continuous=true); Esc or stopLayout() stops it)">Run continuously (ForceAtlas2)</button>
 <button role="menuitem" data-run="frLayout()" title="from the current positions (frLayout())">Fruchterman–Reingold</button>
-<button role="menuitem" data-run="bigAngleLayout()" title="a spring layout that also opens edge crossings towards right angles and spreads each node's edges evenly; for small graphs (bigAngleLayout())">BigAngle (wide angles)</button>
+<button role="menuitem" data-run="bigAngleLayout()" title="a spring layout that also opens edge crossings toward right angles and spreads each node's edges evenly; for small graphs (bigAngleLayout())">BigAngle (wide angles)</button>
 <button role="menuitem" data-run="springLayout()" title="GUESS's spring layout, from the current positions (springLayout())">Spring</button>
 <button role="menuitem" data-run="weightedSpringLayout(10, 100)" title="edge lengths from the weight field (weightedSpringLayout(10, 100))">Spring by edge weight</button>
 <button role="menuitem" data-run="physicsLayout()" title="charged nodes on springs (physicsLayout())">Physics (graphopt)</button>
@@ -227,7 +227,7 @@
 <button role="menuitem" data-run="colaLayout()" title="constrained stress layout without overlaps, as in WebCola (colaLayout())">Cola</button>
 <button role="menuitem" data-run="fdpLayout()" title="Graphviz's force layout (fdpLayout())">Force (Graphviz fdp)</button>
 <button role="menuitem" data-run="dhLayout()" title="even spacing, few crossings; small graphs (dhLayout())">Davidson–Harel</button>
-<button role="menuitem" data-run="isomLayout()" title="JUNG ISOM (isomLayout())">Self-organising map (ISOM)</button>
+<button role="menuitem" data-run="isomLayout()" title="JUNG ISOM (isomLayout())">Self-organizing map (ISOM)</button>
 <hr />
 <button role="menuitem" data-run="jSpringLayout()" title="the 2006 JUNG version, random start (jSpringLayout())">Spring (JUNG)</button>
 <button role="menuitem" data-run="jfrLayout()" title="the 2006 JUNG version, random start (jfrLayout())">Fruchterman–Reingold (JUNG)</button>
@@ -266,13 +266,13 @@
 <button role="menuitem" data-run="ciseLayout(louvainClusters())" title="each community on its own circle (ciseLayout(louvainClusters()))">Communities as circles (CiSE)</button>
 <button role="menuitem" data-run="dualCircleLayout()" title="the busiest nodes on an inner circle (dualCircleLayout())">Hubs inside, the rest outside</button>
 <button role="menuitem" data-run="concentricLayout(degree)" title="the best-connected nodes in the middle (concentricLayout(degree))">Rings by degree</button>
-<button role="menuitem" data-run-field="centralityLayout({field})" data-numeric title="the higher a node's value, the nearer the centre, arranged by stress (asks for the field)">Distance from centre by a field…</button>
+<button role="menuitem" data-run-field="centralityLayout({field})" data-numeric title="the higher a node's value, the nearer the center, arranged by stress (asks for the field)">Distance from center by a field…</button>
 <button role="menuitem" data-run="hiveLayout()" title="nodes on radial axes by role (hiveLayout())">Hive plot</button>
 <button role="menuitem" data-run="lombardiLayout()" title="circular-arc edges leaving each node at nearly equal angles (lombardiLayout())">Lombardi-style (arcs, even angles)</button>
 <button role="menuitem" data-run="motifLayout()" title="rings for cycles, stars for hubs, grids for twins (motifLayout())">By structure (motifs)</button>
 <button role="menuitem" data-run="binPackLayout()" title="binPackLayout()">Pack components</button>
 <button role="menuitem" data-run="polyominoLayout()" title="small components tucked into the gaps of big ones (polyominoLayout())">Pack components tightly (polyomino)</button>
-<button role="menuitem" data-run="tutteLayout()" title="an outer cycle on a circle, every other node at the average of its neighbours (tutteLayout())">Tutte (barycentric)</button>
+<button role="menuitem" data-run="tutteLayout()" title="an outer cycle on a circle, every other node at the average of its neighbors (tutteLayout())">Tutte (barycentric)</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">By a field</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -281,7 +281,7 @@
 <button role="menuitem" data-run-field="orderedLayout({field})" data-numeric title="one axis fixed by a numeric field, ForceAtlas2 on the other (asks for the field)">Ordered along x…</button>
 <button role="menuitem" data-run-field="constrainedStressLayout(x={field})" data-numeric title="one axis fixed by a numeric field, stress on the other: a timeline that still reads as a network (asks for the field)">Along x by a field, stress…</button>
 <button role="menuitem" data-run-field="scatterLayout({field}, {field2})" data-numeric title="two numeric fields as x and y (asks for the field)">Scatter plot…</button>
-<button role="menuitem" data-run-field="circlePackLayout({field})" title="nodes packed into labelled circles by a field (asks for the field)">Nested circles…</button>
+<button role="menuitem" data-run-field="circlePackLayout({field})" title="nodes packed into labeled circles by a field (asks for the field)">Nested circles…</button>
 <button role="menuitem" data-run-field="isometricLayout({field})" title="the current layout in tilted layers by a field (asks for the field)">Stacked layers…</button>
 <button role="menuitem" data-run-field="chordLayout({field})" title="every node on one ring, a group per arc, edges bundled through the middle (asks for the field)">Chord (a ring of groups)…</button>
 <button role="menuitem" data-run-field="osageLayout({field})" title="Graphviz osage: packed groups (asks for the field)">Boxes per group (osage)…</button>
@@ -293,7 +293,7 @@
 <button role="menuitem" data-run="sfdpLayout()" title="Graphviz sfdp: multilevel, for thousands of nodes (sfdpLayout())">Large graph (sfdp)</button>
 <button role="menuitem" data-run="drlLayout()" title="igraph DrL: tens of thousands of nodes (drlLayout())">Very large graph (DrL)</button>
 <button role="menuitem" data-run="lglLayout()" title="igraph LGL (lglLayout())">Large graph, grown from a root (LGL)</button>
-<button role="menuitem" data-run="hairballLayout()" title="nodes by degree rank, a tick under each neighbour (hairballLayout())">Hairball Buster plot</button>
+<button role="menuitem" data-run="hairballLayout()" title="nodes by degree rank, a tick under each neighbor (hairballLayout())">Hairball Buster plot</button>
 <button role="menuitem" data-run="pivotMDSLayout()" title="fast multidimensional scaling from a few pivot nodes (pivotMDSLayout())">Pivot MDS</button>
 </div></div>
 <hr />
@@ -312,7 +312,7 @@
 <button role="menuitem" data-run="randomLayout()" title="randomLayout()">Random positions</button>
 <hr />
 <button role="menuitem" data-run="alignNodes(&quot;left&quot;)" title="the selected nodes (or all) share the leftmost x (alignNodes(&quot;left&quot;))">Align left</button>
-<button role="menuitem" data-run="alignNodes(&quot;center&quot;)" title="alignNodes(&quot;center&quot;)">Align centres (vertical line)</button>
+<button role="menuitem" data-run="alignNodes(&quot;center&quot;)" title="alignNodes(&quot;center&quot;)">Align centers (vertical line)</button>
 <button role="menuitem" data-run="alignNodes(&quot;right&quot;)" title="alignNodes(&quot;right&quot;)">Align right</button>
 <button role="menuitem" data-run="alignNodes(&quot;top&quot;)" title="alignNodes(&quot;top&quot;)">Align top</button>
 <button role="menuitem" data-run="alignNodes(&quot;middle&quot;)" title="alignNodes(&quot;middle&quot;)">Align middles (horizontal line)</button>
@@ -354,16 +354,16 @@
 <button role="menuitem" data-run="eigenvector >> size" title="eigenvector >> size">Size by eigenvector centrality</button>
 <button role="menuitem" data-run="katzCentrality() >> size" title="katzCentrality() >> size">Size by Katz centrality</button>
 <button role="menuitem" data-run="weightedBridging() >> size" title="nodes that link otherwise separate parts (weightedBridging() >> size)">Size by bridging</button>
-<button role="menuitem" data-run="secondOrderCentrality()&#10;second_order >> color(&quot;#d7263d&quot;, &quot;#fff3b0&quot;)" title="spread of random-walk return times; lower is more central (secondOrderCentrality())">Colour by second-order centrality</button>
-<button role="menuitem" data-run="closeness >> color(&quot;#fff3b0&quot;, &quot;#d7263d&quot;)" title="closeness >> color(&quot;#fff3b0&quot;, &quot;#d7263d&quot;)">Colour by closeness</button>
-<button role="menuitem" data-run-sel="personalizedPagerank({sel}) >> size" title="personalised PageRank from the selected nodes (personalizedPagerank({sel}) >> size)">Size by closeness to the selection</button>
+<button role="menuitem" data-run="secondOrderCentrality()&#10;second_order >> color(&quot;#d7263d&quot;, &quot;#fff3b0&quot;)" title="spread of random-walk return times; lower is more central (secondOrderCentrality())">Color by second-order centrality</button>
+<button role="menuitem" data-run="closeness >> color(&quot;#fff3b0&quot;, &quot;#d7263d&quot;)" title="closeness >> color(&quot;#fff3b0&quot;, &quot;#d7263d&quot;)">Color by closeness</button>
+<button role="menuitem" data-run-sel="personalizedPagerank({sel}) >> size" title="personalized PageRank from the selected nodes (personalizedPagerank({sel}) >> size)">Size by closeness to the selection</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Communities</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="louvainClusters()&#10;louvain_class >> color&#10;legendFor(louvain_class)" title="Louvain (louvainClusters())">Find communities</button>
 <button role="menuitem" data-run="leidenClusters()&#10;leiden_class >> color&#10;legendFor(leiden_class)" title="every community internally connected (leidenClusters())">Find communities (Leiden)</button>
 <button role="menuitem" data-run="infomapClusters()&#10;infomap_class >> color&#10;legendFor(infomap_class)" title="communities that trap a random walker; good for directed graphs (infomapClusters())">Find communities (Infomap)</button>
-<button role="menuitem" data-run="labelPropagationClusters()&#10;lpa_class >> color&#10;legendFor(lpa_class)" title="fast: each node takes its neighbours&#x27; most common label (labelPropagationClusters())">Find communities (label propagation)</button>
+<button role="menuitem" data-run="labelPropagationClusters()&#10;lpa_class >> color&#10;legendFor(lpa_class)" title="fast: each node takes its neighbors&#x27; most common label (labelPropagationClusters())">Find communities (label propagation)</button>
 <hr />
 <button role="menuitem" data-run="fastGreedyClusters()&#10;fastgreedy_class >> color&#10;legendFor(fastgreedy_class)" title="merges communities greedily by modularity (fastGreedyClusters())">Fast greedy</button>
 <button role="menuitem" data-run="walktrapClusters()&#10;walktrap_class >> color&#10;legendFor(walktrap_class)" title="groups nodes that short random walks keep together (walktrapClusters())">Walktrap</button>
@@ -400,8 +400,8 @@
 <button role="menuitem" data-run="showOnly(giantComponent())" title="showOnly(giantComponent())">Largest component only</button>
 <button role="menuitem" data-run="showOnly(kCore(2))" title="showOnly(kCore(2))">2-core only</button>
 <button role="menuitem" data-run="showOnly(kBrace(2))" title="what&#x27;s left after removing edges not in enough triangles (showOnly(kBrace(2)))">2-brace only</button>
-<button role="menuitem" data-run="weakComponentClusters()&#10;weakcomponent_class >> color&#10;legendFor(weakcomponent_class)" title="weakComponentClusters()">Colour by component</button>
-<button role="menuitem" data-run="biComponentClusters()&#10;bicomponent_class >> color&#10;legendFor(bicomponent_class)" title="biComponentClusters()">Colour by biconnected component</button>
+<button role="menuitem" data-run="weakComponentClusters()&#10;weakcomponent_class >> color&#10;legendFor(weakcomponent_class)" title="weakComponentClusters()">Color by component</button>
+<button role="menuitem" data-run="biComponentClusters()&#10;bicomponent_class >> color&#10;legendFor(bicomponent_class)" title="biComponentClusters()">Color by biconnected component</button>
 <button role="menuitem" data-run-ask="kComponents({value})&#10;kcomponent_class >> color&#10;legendFor(kcomponent_class)" data-ask-label="k" data-ask-value="2" title="kComponents(k): groups that stay connected after removing k-1 nodes">k-components…</button>
 <button role="menuitem" data-run="cohesiveBlocks()&#10;cohesion >> color" title="nested groups that stay connected after removing nodes (cohesiveBlocks())">Cohesive blocks</button>
 <button role="menuitem" data-run="corePeriphery()&#10;core >> color&#10;legendFor(core)" title="corePeriphery()">Core and periphery</button>
@@ -417,12 +417,12 @@
 <button role="menuitem" data-run="select(maxMatching())" title="select(maxMatching())">Select a maximum matching</button>
 <button role="menuitem" data-run="findDuplicates()" title="pairs of nodes with near-identical names (findDuplicates())">Find duplicate nodes</button>
 </div></div>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Paths and neighbourhoods</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Paths and neighborhoods</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run-sel="select(shortestPath({first}, {second}))" title="select(shortestPath({first}, {second}))">Shortest path between two selected nodes</button>
-<button role="menuitem" data-run-sel="select(egoNetwork({first}))" title="select(egoNetwork({first}))">Neighbours of the selected node</button>
+<button role="menuitem" data-run-sel="select(egoNetwork({first}))" title="select(egoNetwork({first}))">Neighbors of the selected node</button>
 <button role="menuitem" data-run-sel="select(egoNetwork({first}, 2))" title="select(egoNetwork({first}, 2))">Within two steps of the selected node</button>
-<button role="menuitem" data-run-sel="similarTo({first})" title="neighbourhood overlap (similarTo({first}))">Nodes like the selected one</button>
+<button role="menuitem" data-run-sel="similarTo({first})" title="neighborhood overlap (similarTo({first}))">Nodes like the selected one</button>
 <button role="menuitem" data-run-sel="maxFlow({first}, {second})" title="maxFlow({first}, {second})">Maximum flow between two selected nodes</button>
 <button role="menuitem" data-run-sel="select(minCut({first}, {second}))" title="select(minCut({first}, {second}))">Minimum cut between two selected nodes</button>
 </div></div>
@@ -444,7 +444,7 @@
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Predicted links</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitem" data-run="predictLinks()" title="pairs of nodes with many neighbours in common (predictLinks())">Likely missing links</button>
+<button role="menuitem" data-run="predictLinks()" title="pairs of nodes with many neighbors in common (predictLinks())">Likely missing links</button>
 <button role="menuitem" data-run="evaluateLinks()" title="hides some edges and checks how many predictLinks finds (evaluateLinks())">How good are the predictions?</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Charts</button>
@@ -487,11 +487,11 @@
         <button data-tool="select" aria-pressed="true" title="Click a node to highlight it; shift-drag a box or Alt-drag a lasso to select (sel)">Select</button>
         <button data-tool="lens" aria-pressed="false" title="Excentric lens: lists the labels under the pointer; L toggles it (excentricLens)">◎ Lens</button>
         <button id="fisheye-tool" data-toggle-icon="fisheye" aria-pressed="false" title="Fisheye: spreads out the nodes near the pointer and squeezes the rest, with any tool; display only (fisheyeLens)">Fisheye</button>
-        <button data-tool="hood" aria-pressed="false" title="Point at a node to fade all beyond k hops; +/− sets k (select(egoNetwork(node, k)))">Neighbourhood</button>
+        <button data-tool="hood" aria-pressed="false" title="Point at a node to fade all beyond k hops; +/− sets k (select(egoNetwork(node, k)))">Neighborhood</button>
       </span>
       <span class="toolgroup" role="group" aria-label="Analysis tools">
-        <button data-tool="path" aria-pressed="false" title="Click two nodes to colour a shortest path between them (shortestPath)">Path</button>
-        <button data-tool="heat" aria-pressed="false" title="Click a node to colour every node by its distance from it (heatMap)">Heat</button>
+        <button data-tool="path" aria-pressed="false" title="Click two nodes to color a shortest path between them (shortestPath)">Path</button>
+        <button data-tool="heat" aria-pressed="false" title="Click a node to color every node by its distance from it (heatMap)">Heat</button>
       </span>
       <span class="toolgroup" role="group" aria-label="Undo and redo">
         <button id="tb-undo" data-toggle-icon="undo" title="Undo the last command (Cmd/Ctrl+Z) (undo())">Undo</button>
@@ -541,7 +541,7 @@
                   <button role="menuitemradio" data-edge-kind="bidirected" aria-pressed="false"><span class="fly-mark"></span><span class="fly-icon" data-icon="addbidirected"></span>Add bidirected edge<kbd>E</kbd></button>
                 </div>
               </div>
-              <button data-tool="paint" aria-pressed="false" title="Click nodes, edges or shapes, or drag a box or lasso, to give them the Brush's look; shift-click adds neighbours (B) (setStyle)">Brush</button>
+              <button data-tool="paint" aria-pressed="false" title="Click nodes, edges or shapes, or drag a box or lasso, to give them the Brush's look; shift-click adds neighbors (B) (setStyle)">Brush</button>
               <button data-tool="note" aria-pressed="false" title="Click to write a note (on a node, it follows the node); drag to draw an arrow (T) (drawText, drawLine)">Note</button>
               <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso makes the next cluster (C); or select nodes and press Ctrl/Cmd+G (labelCluster)">Cluster</button>
               <button data-tool="erase" aria-pressed="false" title="Click a node or edge to delete it; Delete removes the selection (D) (remove)">Delete</button>

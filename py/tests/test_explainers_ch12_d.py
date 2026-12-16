@@ -46,7 +46,7 @@ def test_other_models_each_tab():
     assert a.ev("sorted(set(v.block for v in g.nodes))") == [0, 1, 2]
     a.press("Find the communities")
     assert a.ev("st['found']['nmi']") > 0.6 and "Louvain" in a.markdown()
-    a.set("slider", "neighbours outside it", 6)
+    a.set("slider", "neighbors outside it", 6)
     assert "below the limit" in a.markdown()
     a.press("Simulate: when can they be found?")
     a.tick(13)

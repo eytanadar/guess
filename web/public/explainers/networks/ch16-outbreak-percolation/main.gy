@@ -1,6 +1,6 @@
 # Outbreak sizes and percolation  (Newman, Networks, Sections 16.3.1-16.3.2)
 # In the SIR model with a fixed infectious period of k steps, an infected
-# person passes the disease to a given neighbour with probability
+# person passes the disease to a given neighbor with probability
 # T = 1 - (1 - beta)^k over the whole illness, the transmissibility. Each
 # edge "transmits" at most once, independently of the others, so whether the
 # disease ever crosses an edge is a coin toss made in advance: the outbreak is

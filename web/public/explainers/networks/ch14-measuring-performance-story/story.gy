@@ -17,7 +17,7 @@ def crossing():
 
 
 def show(mu, method=None):
-    """The step's state: the seed-1 benchmark at mu, coloured by planted group, and the method's groups."""
+    """The step's state: the seed-1 benchmark at mu, colored by planted group, and the method's groups."""
     if st["mu"] != mu or st["seed"] != SEED:
         st["mu"], st["seed"] = mu, SEED
         build()
@@ -130,16 +130,16 @@ groups we already know and see whether it finds them. Real networks with known g
 use artificial benchmarks with the groups planted.
 
 The network on the left is an LFR benchmark, named for Lancichinetti, Fortunato and Radicchi. Its {len(g.nodes)}
-nodes are in {PLANTED} planted communities, the colours, of between {SIZES[-1]} and {SIZES[0]} nodes. Degrees
+nodes are in {PLANTED} planted communities, the colors, of between {SIZES[-1]} and {SIZES[0]} nodes. Degrees
 and community sizes both follow power laws, and a share μ of each node's edges leads out of its community.
 Here μ is set to 0.1. In a network this small the construction overshoots: {CROSS} of the {N_EDGES} edges
 ({frac(CROSS / N_EDGES)}) cross between communities, drawn in faint red. The drawing pulls the communities apart so we can judge by eye; a method sees only the edges."""),
          onEnter=at(0.1)),
     Step("found", Markdown(f"""### A method finds them
 The Louvain method, run on the edges alone, {A_TEXT}: its groups are drawn as shaded hulls around the
-coloured nodes. With {frac(1 - A['cross'])} of the edges inside communities, they are easy to find.
+colored nodes. With {frac(1 - A['cross'])} of the edges inside communities, they are easy to find.
 
-To say how well a method has done we need a number. The usual one is the normalised mutual information, NMI,
+To say how well a method has done we need a number. The usual one is the normalized mutual information, NMI,
 which compares the found groups with the planted ones. It is 1 when they are the same and about 0 when they
 are unrelated. Here it is {A['nmi']:.2f}."""), onEnter=at(0.1, LOUV)),
     Step("blur", Markdown(f"""### Blurring the communities
@@ -159,7 +159,7 @@ On the same network the greedy modularity method finds only {groups(C)}, merging
 The scores disagree, and the last can mislead. Put every node in a group of its own and every node counts as
 placed right, a score of {frac(ALONE_SHARE)}, though nothing has been found. NMI is not immune either: it
 gives that useless answer {ALONE_NMI:.2f}, because many small groups carry some information by chance. A
-score is only as good as its behaviour on answers like these."""), onEnter=at(0.3, GREEDY)),
+score is only as good as its behavior on answers like these."""), onEnter=at(0.3, GREEDY)),
     Step("collapse", Markdown(f"""### Failing in different ways
 At μ = 0.4, with {frac(D['cross'])} of the edges crossing, label propagation finds {groups(D)}, and NMI is {D['nmi']:.2f}. Every node is ringed except
 those of the largest community, so the share placed right is {frac(D['correct'])}, that community's share of

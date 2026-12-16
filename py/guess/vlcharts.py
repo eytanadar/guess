@@ -6,7 +6,7 @@
 A cell whose value is an Altair chart shows it in the dock; showChart(chart)
 does the same from a script. nodeData()/edgeData() give the rows for a chart:
 one per node (edge), carrying its id in `_node` (`_edge`), so marks for single
-elements link to them. Marks that summarise many (a bar of count() by dept,
+elements link to them. Marks that summarize many (a bar of count() by dept,
 a bin) link through a query built from the fields they're grouped by.
 """
 from .model import EDGE, NODE, Edge, Field, GuessError, Node, elements_of
@@ -354,16 +354,16 @@ def install(session):
     def plotParallel(*fields, color=None, title=None):
         """plotParallel(degree, pagerank, betweenness) draws parallel coordinates
         in the dock: one line per node across an axis per numeric node field,
-        each axis scaled to its own min–max (labelled in real values). Lines
-        take their node's colour, or color=field. Dragging along an axis draws a
-        box that selects the nodes in that range and greys the other lines;
+        each axis scaled to its own min–max (labeled in real values). Lines
+        take their node's color, or color=field. Dragging along an axis draws a
+        box that selects the nodes in that range and grays the other lines;
         drag the box to move it, and boxes on several axes must all hold
         (double-click clears one). Pointing at a line highlights its node. With no
         fields, the graph's numeric fields (up to 6). Draws at most 1000 nodes
         (a random sample); a brush still selects every matching node."""
         fs, rows, note = _node_table(fields, "plotParallel", 6, 1000)
         col = {"field": "_color", "type": "nominal", "scale": None, "legend": None}
-        if color is not None:                # colour by a field instead of the nodes' own colours
+        if color is not None:                # color by a field instead of the nodes' own colors
             from .model import as_field
             cf = as_field(session.graph, color, "color=", (NODE,))
             by = {n._id: cf.get(n) for n in session.graph._nodes_list()}
@@ -380,12 +380,12 @@ def install(session):
             for f in fs:
                 lo, hi = span[f.name]
                 r["_n_" + f.name] = (r[f.name] - lo) / (hi - lo)
-        # a line stays coloured while it passes through every axis's box
+        # a line stays colored while it passes through every axis's box
         inside = " && ".join(f"(!length(data('axis{i}_store')) || vlSelectionTest('axis{i}_store', datum))"
                              for i in range(len(fs)))
         tip = [{"field": "name", "type": "nominal"}] + [{"field": f.name, "type": "quantitative"} for f in fs]
         # [axis0, lines0, axis1, ...]: each axis in its own narrow strip (so its box covers
-        # only that axis), lines drawn past their view's edges to meet the axes' centres
+        # only that axis), lines drawn past their view's edges to meet the axes' centers
         AX = 24
         L = max(50, 200 // max(1, len(fs) - 1))
         reach = AX / 2 / L
@@ -415,8 +415,8 @@ def install(session):
 
     def plotScatterMatrix(*fields, title=None):
         """plotScatterMatrix(degree, pagerank, betweenness) shows a scatter plot
-        for every pair of numeric node fields, one dot per node in its colour.
-        Dragging a box in any cell selects the nodes in it and greys the others
+        for every pair of numeric node fields, one dot per node in its color.
+        Dragging a box in any cell selects the nodes in it and grays the others
         in every cell (double-click clears). With no fields, the graph's numeric
         fields (up to 4). Draws at most 8000 dots in all (a random sample of
         nodes); a brush still selects every matching node."""

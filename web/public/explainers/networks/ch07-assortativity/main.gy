@@ -56,7 +56,7 @@ def school_style():
 
 
 def edge_look(e):
-    """Within a grade: the grade's colour; across grades: thin grey."""
+    """Within a grade: the grade's color; across grades: thin gray."""
     same = e.node1.grade == e.node2.grade
     e.color = GRADECOL[e.node1.grade] + ",150" if same else "120,120,120,110"
     e.width = 1.6 if same else 1.0
@@ -71,7 +71,7 @@ def age_style():
     g.nodes.color = age.map(age_colour)
     g.nodes.labelvisible = false
     g.nodes.size = 22
-    # each edge in the colour of its ends' mean age (and its dot in the chart)
+    # each edge in the color of its ends' mean age (and its dot in the chart)
     g.edges.color = lambda e: age_colour((e.node1.age + e.node2.age) / 2)
     g.edges.width = 1.6
 
@@ -335,7 +335,7 @@ ui.title("Homophily and assortative mixing", "Networks, Section 7.7")
 ui.layout(
     right=Column(
         Markdown("""### Like links to like
-An invented school of four grades (colours). Friendships are mostly within a
+An invented school of four grades (colors). Friendships are mostly within a
 grade, and between people of similar age."""),
         Tabs(
             Tab("Category", Markdown(category_text), Chart(category_chart)),

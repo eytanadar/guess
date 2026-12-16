@@ -342,7 +342,7 @@ def test_rdfxml(s, here):
     assert ("alice", "knows", "Bob") in pairs and ("alice", "knows", "Carol") in pairs
     assert ("alice", "based_near", "Ann Arbor") in pairs
     assert ("carol", "type", "Person") in pairs
-    # makeFromURL recognises RDF by content too
+    # makeFromURL recognizes RDF by content too
     assert s.run('makeFromRDF("f.rdf", format="xml")')
 
 

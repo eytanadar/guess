@@ -2,7 +2,7 @@
 // use: vega, vega-lite and vega-embed are about 1 MB.
 //
 // A mark that stands for one element (its datum carries _node or _edge) links
-// to it directly. A mark that summarises many (a bar of count() by dept, a bin)
+// to it directly. A mark that summarizes many (a bar of count() by dept, a bin)
 // links through a query made from the fields it is grouped by, such as
 // (dept == 'dept1') or (degree >= 4) & (degree < 6). Interval and point
 // selections (brushes, clickable legends) become queries too.

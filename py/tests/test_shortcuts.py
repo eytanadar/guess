@@ -15,12 +15,12 @@ def test_per_element_assignment():
     assert all(n.width == n.height == 4 + 2 * n.degree for n in s.graph._nodes_list())
     ok(s, "g.nodes.label = dept")
     assert all(n.label == n.dept for n in s.graph._nodes_list())
-    ok(s, "g.nodes.color = dept.map({'dept1': red}, default=grey)")
+    ok(s, "g.nodes.color = dept.map({'dept1': red}, default=gray)")
     assert {n.color for n in s.graph._nodes_list() if n.dept == "dept1"} == {"red"}
     assert {n.color for n in s.graph._nodes_list() if n.dept != "dept1"} == {"grey"}
     ok(s, "few = (dept == 'dept1')\nfew.width = [7] * len(few)")
     assert all(n.width == 7 for n in s.graph._nodes_list() if n.dept == "dept1")
-    ok(s, "g.nodes.color = (255, 0, 0)")                      # a tuple is one colour, not one per node
+    ok(s, "g.nodes.color = (255, 0, 0)")                      # a tuple is one color, not one per node
     ok(s, "undo()")
 
 

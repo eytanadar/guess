@@ -168,7 +168,7 @@ the less builds up. At α = 0.95 the farm would hold {FARM_AT[0.95]:.0%}, and at
 share, {FARM_AT[0.15]:.0%}."""), onEnter=rank(0.85)),
     Step("damping", Markdown(f"""### The damping factor
 The chance α of following a link, rather than jumping, is called the damping factor. Here it slides
-down to 0.15, and the pages shrink towards one size. With the surfer jumping on most steps, the links
+down to 0.15, and the pages shrink toward one size. With the surfer jumping on most steps, the links
 hardly matter: every page's rank lies between {SPREAD[0.15][0]:.3f} and {SPREAD[0.15][1]:.3f}, and at
 α = 0.05 between {SPREAD[0.05][0]:.3f} and {SPREAD[0.05][1]:.3f}, close to 1/{NP} = {1 / NP:.3f}.
 

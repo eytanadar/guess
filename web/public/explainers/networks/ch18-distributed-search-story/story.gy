@@ -137,7 +137,7 @@ def start_sim():
 def status():
     if mode.tab == "How costs grow":
         return f"{len(NODES)} peers · bigger networks: {len(st['simrows'])} of {len(SIZES)} sizes simulated"
-    knows = "neighbours' files too" if st["index"] else "own files only"
+    knows = "neighbors' files too" if st["index"] else "own files only"
     return (f"{len(NODES)} peers · {SHORT[st['strat']]}, {knows} · step {st['steps']} · {st['msgs']} messages"
             + (" · found" if st["found"] else ""))
 
@@ -146,12 +146,12 @@ F0, W0, H0 = r(FLOOD, False), r(RWALK, False), r(HWALK, False)
 F1, W1, H1 = r(FLOOD, True), r(RWALK, True), r(HWALK, True)
 T1 = r(HWALK, True, TYPICAL)
 strat_dd = Dropdown(STRATS, label="Strategy", value=HWALK, onChange=set_strat)
-know_dd = Dropdown(["its neighbours' files too", "only its own files"], label="Each peer knows", onChange=set_index)
+know_dd = Dropdown(["its neighbors' files too", "only its own files"], label="Each peer knows", onChange=set_index)
 
 
 def your_turn():
     strat_dd.value = HWALK
-    know_dd.value = "its neighbours' files too"
+    know_dd.value = "its neighbors' files too"
 
 
 story = Story(
@@ -166,7 +166,7 @@ modest ({LOW} have three links or fewer) and a few are hubs: the biggest has {DE
 query passed from one peer to another is a message, and messages are what a search costs."""),
          onEnter=at(HWALK, True, play=False)),
     Step("flood", Markdown(f"""### Flooding
-The simplest search asks everyone. The yellow peer sends the query to all its neighbours, they send it to
+The simplest search asks everyone. The yellow peer sends the query to all its neighbors, they send it to
 all of theirs, and so on, one round at a time. Here it reaches the green peer in {F0["steps"]} rounds, which is
 as fast as any search can be. But by then {F0["reached"]} of the {len(NODES)} peers have been asked, and
 {F0["msgs"]} messages have been sent, close to one for each of the {len(EDGES)} links.
@@ -175,29 +175,29 @@ That is the trouble with flooding. Its cost grows with the number of links in th
 being looked for, so in a large network every query loads everybody."""), Chart(search_chart),
          onEnter=at(FLOOD, False)),
     Step("walk", Markdown(f"""### A random walk
-The opposite extreme sends a single message. Each peer that holds it passes it to one neighbour at random
+The opposite extreme sends a single message. Each peer that holds it passes it to one neighbor at random
 (but not straight back), so each step costs one message. Here the message wanders for {W0["steps"]} steps
 before it lands on the green peer, by which time it has visited {W0["reached"]} peers, many of them more than once.
 
 So the walk is cheap per step and expensive in total: {W0["msgs"]} messages, more than flooding's
 {F0["msgs"]}, and spread out over far more time."""), Chart(search_chart), onEnter=at(RWALK, False)),
-    Step("hubs", Markdown(f"""### Walking towards the hubs
-A walk can do better by passing the message to the neighbour with the most links that it hasn't visited
+    Step("hubs", Markdown(f"""### Walking toward the hubs
+A walk can do better by passing the message to the neighbor with the most links that it hasn't visited
 yet. That sends it to the hubs within a few steps, and from there it works its way down through the
 better-connected peers. This walk takes {H0["msgs"]} messages, against {W0["msgs"]} for the random walk.
 
 That is an improvement, but the message still has to land on the green peer itself, and the green peer
 has only {len(ADJ0[DST0])} links, which is why it takes so long."""), Chart(search_chart),
          onEnter=at(HWALK, False)),
-    Step("know", Markdown(f"""### Knowing the neighbours' files
-Now suppose every peer also keeps a list of the files its neighbours hold. Reaching any neighbour of the
+    Step("know", Markdown(f"""### Knowing the neighbors' files
+Now suppose every peer also keeps a list of the files its neighbors hold. Reaching any neighbor of the
 green peer is then enough. This matters most for the hubs. The biggest, with {DEGS[0]} links, can answer
-for {seen_by(1)} of the {len(NODES)} peers (itself and its neighbours), and the five biggest between them
+for {seen_by(1)} of the {len(NODES)} peers (itself and its neighbors), and the five biggest between them
 for {seen_by(5)}.
 
 With these lists, the same hub-seeking walk finds the file in {H1["msgs"]} messages rather than {H0["msgs"]}.
 Its second hop is to the biggest hub. It still needs a while, because the green peer's {len(DST_NBRS)}
-neighbours have only {" and ".join(str(k) for k in DST_NBRS)} links, so no big hub is next to it."""),
+neighbors have only {" and ".join(str(k) for k in DST_NBRS)} links, so no big hub is next to it."""),
          Chart(search_chart), onEnter=at(HWALK, True)),
     Step("compare", Markdown(f"""### All three, with the lists
 The lists help the other strategies too. On the left, flooding with them finds the file in {F1["steps"]}

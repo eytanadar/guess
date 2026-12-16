@@ -157,7 +157,7 @@ ui.layout(
         Tabs(
             Tab("Undirected",
                 Markdown("""### Pieces of a network
-Five components (colours). In a random order the adjacency matrix looks
+Five components (colors). In a random order the adjacency matrix looks
 scattered; ordered by component it is **block diagonal**: no edge runs
 between blocks."""),
                 Dropdown(["Nodes in a random order", "By component"], label="Matrix", onChange=set_order),

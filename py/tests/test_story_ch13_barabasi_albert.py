@@ -44,7 +44,7 @@ def test_text_claims(a):
     assert ev("K1") == 10 and ev("HUB1_IS_TOP") and ev("before[low1]") == 2     # "after ten newcomers"
     # "rich": the next edge's chance at the hub is "N times" a newcomer's; the five largest arrived early
     assert ev("D2[TOP2[0]] % M0") == 0 and ev("max(TOP2)") < 20
-    # "whole": "the mean creeps up towards 2m = 4"; the second hub "is the fifth newcomer" and has overtaken
+    # "whole": "the mean creeps up toward 2m = 4"; the second hub "is the fifth newcomer" and has overtaken
     # one or more of the three nodes we started with
     assert 3.8 < ev("sum(D3) / N0") < 4
     assert ev("PREF[0][SECOND3]") == 5 and len(ev("BEATEN3")) == 2      # "fifth", "two of the three"

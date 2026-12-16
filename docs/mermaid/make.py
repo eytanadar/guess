@@ -35,7 +35,7 @@ SERVICES = """flowchart LR
 # (title, prose, GUESS code, output file)
 EXAMPLES = [
     ("A flowchart built in GUESS",
-     "Nodes and links made in code; labels, shapes, a dotted labelled link and colours "
+     "Nodes and links made in code; labels, shapes, a dotted labeled link and colors "
      "come through as Mermaid syntax.",
      """remove(g.nodes)
 for i, step in enumerate(["Collect", "Clean", "Model", "Report"]):
@@ -50,13 +50,13 @@ Report.color = "255,224,178"
 exportMermaid("pipeline.mmd", direction="LR")""", "pipeline.mmd"),
     ("Communities as subgraphs",
      "The Florentine families, with Louvain communities as Mermaid subgraphs "
-     "(<code>clusters=</code> names the field) and as colours (<code>classDef</code>).",
+     "(<code>clusters=</code> names the field) and as colors (<code>classDef</code>).",
      f"""makeFromGDF({str(DATA / "florentine.gdf")!r})
 louvainClusters(seed=1)
 louvain_class >> color
 Medici.style = "diamond"
 exportMermaid("florentine.mmd", direction="LR", clusters="louvain_class")""", "florentine.mmd"),
-    ("Round trip: analyse a diagram",
+    ("Round trip: analyze a diagram",
      "A Mermaid architecture chart (services.mmd) read into GUESS, its single points "
      "of failure found with <code>cutNodes()</code> and painted red, and written back.",
      """makeFromMermaid("services.mmd")
@@ -98,7 +98,7 @@ mermaid.js. The same page as Markdown is <a href="example.md">example.md</a>: pa
 Notion or Obsidian and the diagrams draw themselves. <code>makeFromMermaid</code> reads such charts back.</p>
 __BODY__
 <p class="sub">See the export table in the <a href="../GUESS-manual.html">GUESS manual</a>. Mermaid draws the
-layout itself, so node positions from GUESS are not kept; labels, shapes, links, colours and subgraphs are.</p>
+layout itself, so node positions from GUESS are not kept; labels, shapes, links, colors and subgraphs are.</p>
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
   mermaid.initialize({ startOnLoad: true, theme: "default", flowchart: { htmlLabels: true } });

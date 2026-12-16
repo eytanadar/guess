@@ -81,7 +81,7 @@ def run(method):
     if method == "snowball":
         sample, waves = snowball(seed, n)
         top = max(waves[v] for v in sample) or 1
-        for v in sample:                              # the referral edges, coloured by wave
+        for v in sample:                              # the referral edges, colored by wave
             if v in named_by:
                 e = edgeBetween(f"p{v}", f"p{named_by[v]}")
                 t = waves[v] / top
@@ -127,7 +127,7 @@ def result():
     lines = [f"Truth: mean degree **{TRUE_K:.1f}**, trait in **{100 * TRUE_P:.0f}%** of people.", ""]
     if m == "snowball":
         lines.append(f"**Snowball** ({len(s)} people, colour = wave): mean degree **{k_raw:.1f}**, trait "
-                     f"**{100 * p_raw:.0f}%**. The mean degree is {verdict(k_raw)}: snowball sampling favours "
+                     f"**{100 * p_raw:.0f}%**. The mean degree is {verdict(k_raw)}: snowball sampling favors "
                      "well-connected people (roughly by eigenvector centrality), and there's no good fix, "
                      "since correcting for it needs the whole network.")
     else:

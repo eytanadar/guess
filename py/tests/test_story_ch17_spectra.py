@@ -74,5 +74,5 @@ def test_claims_match_the_numbers(a):
     assert ev("ZEROS_R") == 1 and 0 < ev("CROSS_R") < 0.5
     # bottleneck: "about the same" mean degree; gap "about a third"; "only" a few links across
     assert abs(ev("C_S - C_R")) < 0.5 and 0.25 < ev("GAP_S / GAP_R") < 0.4 and ev("CROSS_S < CROSS_R / 2")
-    # normalised: between 0 and 2; the semicircle holds most; the gap smaller on the small world
+    # normalized: between 0 and 2; the semicircle holds most; the gap smaller on the small world
     assert ev("TOPN_R") < 2 and ev("INSIDE_N") > 0.9 and ev("GAPN_S < GAPN_R / 2")

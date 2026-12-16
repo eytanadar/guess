@@ -1,5 +1,5 @@
 """The graph as a TikZ picture for LaTeX, drawn from the node and edge fields
-(position, size, shape, colours, labels, line style, arrows, arcs). Screen-only
+(position, size, shape, colors, labels, line style, arrows, arcs). Screen-only
 effects (bundled edges, hulls, label nudging) are not included."""
 
 from . import colors

@@ -56,12 +56,12 @@ def test_claims_match_the_numbers(a):
     assert a["C1"]["value"] == 5 and a["CANCEL_MAX"] == 10 == a["C3"]["value"]
     # back: the path's middle edge goes backwards, against the flow on A→B
     assert a["C2"]["path"][1] == a["C_BACK"] == ("B", "A") and a["C1"]["flow"][("A", "B")] == 5
-    # cancelled: A→B "now carries 0"; "5 along the top and 5 along the bottom"
+    # canceled: A→B "now carries 0"; "5 along the top and 5 along the bottom"
     f = a["C3"]["flow"]
     assert f[("A", "B")] == 0 and f[("S", "A")] == f[("A", "T")] == f[("S", "B")] == f[("B", "T")] == 5
     # which: "more than twice as many" at the largest size; "the same" at the smallest
     assert a["D1"] > 2 * a["B1"] and a["D0"] == a["B0"]
-    # split: three paths sharing no nodes; the cut nodes are v0's neighbours; networkx agrees
+    # split: three paths sharing no nodes; the cut nodes are v0's neighbors; networkx agrees
     paths = a["SP_PATHS"]
     inner = [x for p in paths for x in p[:-1]]
     assert len(paths) == 3 and len(inner) == len(set(inner)) and all(p[-1] == "9" for p in paths)

@@ -9,13 +9,13 @@ brain connectomes in physical space", NeuroImage 297, 120703 (2024), CC BY 4.0
 downloads one subject's network (hcp_00_layer3; or reads it from folder) and writes:
 
 human-connectome.gdf
-    128 grey-matter regions of one Human Connectome Project subject (the Lausanne
+    128 gray-matter regions of one Human Connectome Project subject (the Lausanne
     parcellation at 128 regions), with name, hemisphere (left/right), region (the
-    anatomical region the parcel belongs to), lobe, the region's centre in the
+    anatomical region the parcel belongs to), lobe, the region's center in the
     scanner's space in millimetres (cx: left to right, cy: back to front, cz: bottom
     to top) and a top view of it as x, y. Edges are white-matter connections found
     by tractography, with weight (fiber density) and fiber_length (mm). The full
-    network links 48% of all pairs, mostly by a handful of fibres; this file keeps
+    network links 48% of all pairs, mostly by a handful of fibers; this file keeps
     the strongest 1,200 connections (15% of pairs), plus a maximum spanning tree
     so that no region is cut off, as is usual before analysis.
 human-connectome-fc-SIMULATED.csv

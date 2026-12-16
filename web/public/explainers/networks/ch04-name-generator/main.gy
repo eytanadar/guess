@@ -89,7 +89,7 @@ ui.layout(
         Markdown("""### The name generator
 Each of 120 (invented) students answers a question by listing names. Each
 name is an **arrow** from the one who named to the one named, and the arrow
-isn't always returned. Colour shows how many names a student gave
+isn't always returned. Color shows how many names a student gave
 (**out-degree**); size shows how often they were named (**in-degree**).
 People also forget: each friend is left off a list 15% of the time."""),
         Dropdown(list(TRUE), label="Question", onChange=ask),

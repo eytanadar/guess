@@ -11,7 +11,7 @@ is how they connect. The network view asks questions that individual
 statistics can't:
 
 - Who does the team play through? Who receives the ball most?
-- Who links the defence to the attack?
+- Who links the defense to the attack?
 - Is the team a star around one playmaker, or a web where everyone passes to everyone?
 - Did the style change from match to match, and did it go with the chances created?
 - Which short passing patterns does the team repeat?
@@ -38,7 +38,7 @@ by Pappalardo and colleagues (*Scientific Data*, 2019) under CC BY 4.0.
 
 Wyscout doesn't record who received a pass. The receiver is the next
 France player on the ball, the usual convention for this data, so a
-pass followed by the passer's own dribble counts towards whoever
+pass followed by the passer's own dribble counts toward whoever
 touched it next.
 
 # Passing networks
@@ -67,7 +67,7 @@ start and end points) become edge fields, one value per pass.
 `simplify()` then merges the 2,467 passes between the same two players,
 in the same direction, into 253 links whose `weight` is how many passes
 they carry. The busiest link is Varane → Pavard (59 passes): the
-centre-back feeding the right-back, who passes on to Mbappé (54) and
+center-back feeding the right-back, who passes on to Mbappé (54) and
 exchanges with Pogba (44 and 43).
 
 **Pitfalls.**
@@ -107,16 +107,16 @@ center()
 ![France's passing network at the 2018 World Cup, attacking left to right: players in at least four matches, links of 12 or more passes](img/sports-pitch.png)
 
 **How it works.** The players table gives each player an `x` and `y`:
-the average place of their events on the pitch, 10 pixels to the metre,
+the average place of their events on the pitch, 10 pixels to the meter,
 so they line up with `pitch.svg`, a 1050 × 680 pitch drawing behind the
 graph. Don't run a layout: here the positions *are* the data.
 `instrength` is the passes a player received (the weights of their
 incoming links) and sizes the nodes; `weight >> width` sets the edge
-widths, and translucent grey links let the pitch show through. Hiding the players of fewer than four matches and the links of
+widths, and translucent gray links let the pitch show through. Hiding the players of fewer than four matches and the links of
 fewer than 12 passes leaves the team's skeleton. The play builds down
 the right: Varane to Pavard to Mbappé, with Pogba and Kanté in the
 middle and Griezmann between the lines. The left (Hernández, Matuidi)
-is quieter, and Giroud, the centre-forward, receives far more than he
+is quieter, and Giroud, the center-forward, receives far more than he
 passes on.
 
 **Pitfalls.** A threshold changes the story. Pick it with the data in
@@ -184,7 +184,7 @@ they're percentages of the team's passes. Kanté makes the most (13.2 %)
 and Pogba receives the most (10.4 %), with Pavard, Griezmann and Varane
 close behind. The forwards receive more than they pass (Giroud 5.6 %
 received, 2.9 % made): moves end with them. Varane and Umtiti, the
-centre-backs, are the opposite, starting moves more than finishing
+center-backs, are the opposite, starting moves more than finishing
 them. `outdegree` and `indegree` count *links*, how many teammates a
 player passes to, which says something different: N'Zonzi, a
 substitute, reaches 15 teammates with a small share of the passes.
@@ -341,7 +341,7 @@ clearance) or a penalty has no passes, so it counts for nobody here.
 ## Team shape, match by match [Intermediate]{.level}
 
 **You want** the whole-network measures of every match side by side:
-how many links, how dense, how clustered, how centralised.
+how many links, how dense, how clustered, how centralized.
 
 ::: ingredients
 **Ingredients:** `scratch` · `density` · `averageClustering` · `centralization` · `diameter`
@@ -401,7 +401,7 @@ print("passes made", round(centralization(outstrength), 2))
 the passing goes through one node, and 0 when every node is equally
 central. On the 15 players of at least four matches, France is a web
 on links (0.16: almost everyone passes to almost everyone) and barely
-centralised on passes (0.06 received, 0.08 made): no one player gets
+centralized on passes (0.06 received, 0.08 made): no one player gets
 much more of the ball than the rest. Fewell and colleagues (2012) found the opposite in
 basketball: some NBA teams inbound to the point guard most of the time,
 a clear star. For weighted measures GUESS divides by the star's
@@ -605,12 +605,12 @@ center()
   and links under the slider's cutoff.
 - **Clicking.** `graphevents.clickNode = focus` shows only the clicked
   player's links, and clicking again shows them all.
-- **The numbers.** The `Label` summarises the selection with the
+- **The numbers.** The `Label` summarizes the selection with the
   team-level measures of *Team shape, match by match*.
 
 **Variations.**
 
-- Add a drop-down to colour players by `pagerank` or `wbetweenness`.
+- Add a drop-down to color players by `pagerank` or `wbetweenness`.
 - Load the opponent's passes from the Wyscout release
   (`make_sports.py` shows how) and show their network in a second tab
   with `newGraph`.

@@ -47,7 +47,7 @@ def test_steps_set_their_own_outbreak(a):
 def test_claims_match_the_numbers(a):
     N = a["N"]
     sis = a["SIS"]
-    # rise: "roughly exponentially" at first, then levelling off
+    # rise: "roughly exponentially" at first, then leveling off
     assert sis["i"][10] > 8 * sis["i"][0] and sis["i"][20] < 2 * sis["i"][10]
     # endemic: the run "wanders around this level"
     assert abs(a["SIS_MEAN"] - a["X_SIS"] * N) < 5

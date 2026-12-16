@@ -93,7 +93,7 @@ def hierarchical(levels):
 
 
 def hierarchical_xy(i, levels):
-    """Fractal drawing: digit k of i (base 5) offsets the node 3^k towards a square's corner."""
+    """Fractal drawing: digit k of i (base 5) offsets the node 3^k toward a square's corner."""
     x = y = 0.0
     for k in range(levels):
         d = (i // 5 ** k) % 5
@@ -182,10 +182,10 @@ def install(session):
         (fewer if fewer are that close; a node with none nearby stays alone).
         You get hubs, like preferential attachment, but only local ones:
         degrees are heavy-tailed while every edge is short, as in road,
-        wireless or neighbourhood networks. Nodes are drawn where they landed
+        wireless or neighborhood networks. Nodes are drawn where they landed
         (x, y), so the picture shows the geometry. (SNAP puts the points on a
         sphere to avoid edge effects; nodes near the square's border here have
-        fewer neighbours.) `born` gives each node's and edge's arrival step,
+        fewer neighbors.) `born` gives each node's and edge's arrival step,
         so revealUpTo(step) replays the growth. Each step compares the new node
         with all earlier ones: 10,000 nodes take a few seconds."""
         n, m = whole("makeGeoPrefAttach", n=n, m=m)
@@ -264,7 +264,7 @@ def install(session):
     @cmd
     def makeRandomRegular(n, k, seed=0, layout=True):
         """makeRandomRegular(n, k) makes a random network in which every node
-        has exactly k neighbours (no self-loops or repeated edges), chosen
+        has exactly k neighbors (no self-loops or repeated edges), chosen
         uniformly among all such networks (SNAP's GenRndDegK; networkx's
         random_regular_graph). The null model with no degree variation at
         all: compare clustering or path lengths against it. n x k must be even."""

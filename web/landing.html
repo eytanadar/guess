@@ -259,7 +259,7 @@ betweenness >> color(palette=<span class="s">"viridis"</span>)
 labelBy(name)</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'florentine': 15 nodes, 20 edges</span></div>
           <img src="landing/img/g-florentine.webp" width="1280" height="720" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
-          <p class="note">Size and colour show betweenness: the Medici sit on more paths between the other families than anyone else.</p>
+          <p class="note">Size and color show betweenness: the Medici sit on more paths between the other families than anyone else.</p>
         </li>
         <li class="slide" id="ex-split" role="group" aria-roledescription="slide" aria-label="3 of 4: A club splits">
           <div class="in"><span class="n">[3]</span><pre>makeSample(<span class="s">"karate"</span>)
@@ -269,8 +269,8 @@ curvedEdges()
 encircleBy(club, <span class="s">"hull"</span>);</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
           <div class="out"><span class="n"></span><span>modularity 0.4439: 4 communities</span></div>
-          <img src="landing/img/g-karate.webp" width="1280" height="720" loading="lazy" alt="Zachary's karate club coloured by four Louvain communities, inside two outlines for the club's real factions">
-          <p class="note">Colour is what Louvain found. The two outlines are the factions the club really split into.</p>
+          <img src="landing/img/g-karate.webp" width="1280" height="720" loading="lazy" alt="Zachary's karate club colored by four Louvain communities, inside two outlines for the club's real factions">
+          <p class="note">Color is what Louvain found. The two outlines are the factions the club really split into.</p>
         </li>
         <li class="slide" id="ex-distance" role="group" aria-roledescription="slide" aria-label="4 of 4: Distance">
           <div class="in"><span class="n">[4]</span><pre>makeSample(<span class="s">"lesmis"</span>)
@@ -278,8 +278,8 @@ heatMap(g.nodes[<span class="s">"Valjean"</span>]);
 curvedEdges()
 highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">true</span></pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'lesmis': 77 nodes, 254 edges</span></div>
-          <img src="landing/img/g-lesmis.webp" width="1280" height="720" loading="lazy" alt="The Les Misérables network coloured by distance from Valjean, with five characters labelled">
-          <p class="note">Colour is the number of steps from Valjean. The five characters with the highest betweenness are labelled.</p>
+          <img src="landing/img/g-lesmis.webp" width="1280" height="720" loading="lazy" alt="The Les Misérables network colored by distance from Valjean, with five characters labeled">
+          <p class="note">Color is the number of steps from Valjean. The five characters with the highest betweenness are labeled.</p>
         </li>
       </ul>
     </div>
@@ -288,9 +288,9 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
   <section id="features" class="tight" aria-labelledby="h-language">
     <h2 id="h-language">Queries that read like the question</h2>
     <p class="intro">In Gython, a comparison such as <code>dept == 'dept5'</code> stands for the nodes it matches. Assign a
-      colour to that set, and every member changes at once. Each line is one step that <code>undo()</code> takes back.</p>
+      color to that set, and every member changes at once. Each line is one step that <code>undo()</code> takes back.</p>
     <div class="queries">
-      <div class="cell"><div class="in"><span class="n">[5]</span><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Colour one department red</span></div></div>
+      <div class="cell"><div class="in"><span class="n">[5]</span><pre>(dept == <span class="s">'dept5'</span>).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Color one department red</span></div></div>
       <div class="cell"><div class="in"><span class="n">[6]</span><pre>(dept == <span class="s">'dept1'</span>) &amp; (<span class="m">3</span> &lt; degree &lt;= <span class="m">6</span>)</pre></div><div class="out"><span class="n"></span><span>Combine two conditions</span></div></div>
       <div class="cell"><div class="in"><span class="n">[7]</span><pre>shortestPath(v1, v40).color = <span class="k">red</span></pre></div><div class="out"><span class="n"></span><span>Show a shortest path</span></div></div>
       <div class="cell"><div class="in"><span class="n">[8]</span><pre>v5.neighbors(hops=<span class="m">3</span>, via=freq &gt; <span class="m">100</span>)</pre></div><div class="out"><span class="n"></span><span>Everyone within three steps, over busy links only</span></div></div>
@@ -300,7 +300,7 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
       <div class="text">
         <h3>Find the groups, then check them</h3>
         <p>GUESS has more than 30 ways to find communities, from Louvain and Leiden to Infomap and stochastic block models.
-          Each one writes its groups to a field that you can colour, outline or query.</p>
+          Each one writes its groups to a field that you can color, outline or query.</p>
         <p>Because the methods often disagree, <code>bestClusters()</code> runs several of them, ranks the results, and
           can combine them into a consensus.</p>
       </div>
@@ -309,7 +309,7 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
 best_class >> color
 clusterView(best_class)</pre></div>
         <div class="out"><span class="n">↳</span><span>best: leidenClusters() (43 clusters) -&gt; best_class</span></div>
-        <img src="landing/img/clusters.webp" width="1280" height="720" loading="lazy" alt="The graph coloured by the best clustering, with each cluster drawn small in a gallery and the ranked methods in the console">
+        <img src="landing/img/clusters.webp" width="1280" height="720" loading="lazy" alt="The graph colored by the best clustering, with each cluster drawn small in a gallery and the ranked methods in the console">
       </figure>
     </div>
 
@@ -367,19 +367,19 @@ ui.dock(Panel(<span class="s">"Edges"</span>, Slider(<span class="m">0</span>, <
     highest(betweenness, top).labelvisible = <span class="k">true</span></pre></div></div>
     <div class="layouts">
       <figure>
-        <img src="landing/img/m-florentine.webp" width="480" height="502" loading="lazy" alt="Florentine families: the Medici, coloured and sized by betweenness">
+        <img src="landing/img/m-florentine.webp" width="480" height="502" loading="lazy" alt="Florentine families: the Medici, colored and sized by betweenness">
         <figcaption><code>makeSample(<span class="s">"florentine"</span>)<br>brokers()</code><span>Florentine families: the Medici</span></figcaption>
       </figure>
       <figure>
-        <img src="landing/img/m-karate.webp" width="480" height="502" loading="lazy" alt="Karate club: the instructor and the president, coloured and sized by betweenness">
+        <img src="landing/img/m-karate.webp" width="480" height="502" loading="lazy" alt="Karate club: the instructor and the president, colored and sized by betweenness">
         <figcaption><code>makeSample(<span class="s">"karate"</span>)<br>brokers()</code><span>Karate club: the instructor and the president</span></figcaption>
       </figure>
       <figure>
-        <img src="landing/img/m-lesmis.webp" width="480" height="502" loading="lazy" alt="Les Misérables: Valjean, coloured and sized by betweenness">
+        <img src="landing/img/m-lesmis.webp" width="480" height="502" loading="lazy" alt="Les Misérables: Valjean, colored and sized by betweenness">
         <figcaption><code>makeSample(<span class="s">"lesmis"</span>)<br>brokers()</code><span>Les Misérables: Valjean</span></figcaption>
       </figure>
       <figure>
-        <img src="landing/img/m-email.webp" width="480" height="502" loading="lazy" alt="An email network of 402 people, coloured and sized by betweenness">
+        <img src="landing/img/m-email.webp" width="480" height="502" loading="lazy" alt="An email network of 402 people, colored and sized by betweenness">
         <figcaption><code>makeFromGDF(<span class="s">"sample.gdf"</span>)<br>brokers()</code><span>An email network of 402 people</span></figcaption>
       </figure>
     </div>
@@ -388,7 +388,7 @@ ui.dock(Panel(<span class="s">"Edges"</span>, Slider(<span class="m">0</span>, <
   <section id="layouts" aria-labelledby="h-layouts">
     <h2 id="h-layouts">More than 60 layouts</h2>
     <p class="intro">Force-directed, circular, radial, layered, hive, matrix-like, geographic and more, each one command. Here
-      is the same network, Les Misérables coloured by community, under eight of them.</p>
+      is the same network, Les Misérables colored by community, under eight of them.</p>
     <div class="cell setup"><div class="in"><span class="n">[14]</span><pre>makeSample(<span class="s">"lesmis"</span>)
 louvainClusters();
 louvain_class >> color</pre></div></div>
@@ -431,7 +431,7 @@ louvain_class >> color</pre></div></div>
   <section id="analysis" aria-labelledby="h-analysis">
     <h2 id="h-analysis">Analysis beyond the picture</h2>
     <p class="intro">The same console fits models, runs simulations and tracks networks over time. Results come back as
-      fields and charts, so you can colour, query or plot them on the next line.</p>
+      fields and charts, so you can color, query or plot them on the next line.</p>
     <ul class="facts-list">
       <li><h3>Dynamic networks</h3><p>Save states of a network over time, then animate between them with <code>morph</code>, line them up with <code>stateGallery</code>, follow communities with <code>trackCommunities</code>, count <code>temporalMotifs</code> and find <code>changePoints</code>.</p></li>
       <li><h3>Statistical models</h3><p>Fit exponential random graph models with <code>ergm</code> and their temporal form with <code>tergm</code>, check the fit with <code>ergmGOF</code>, and simulate from it. Also stochastic block models (<code>sbmClusters</code>), MR-QAP regression (<code>qapRegression</code>) and power-law fits (<code>fitPowerLaw</code>).</p></li>
@@ -461,8 +461,8 @@ louvain_class >> color</pre></div></div>
     <h2 id="h-more">Built for real work</h2>
     <ul class="facts-list">
       <li><h3>Runs in your browser</h3><p>Python runs inside the page, so there is no server to set up. Work is autosaved, and a whole session saves to one <code>.guess</code> file.</p></li>
-      <li><h3>Undo anything</h3><p>Every command is one step. Ctrl+Z puts colours, sizes, visibility and layouts back.</p></li>
-      <li><h3>Your libraries, inside</h3><p>networkx and igraph are available in the console, and their results come back as fields to colour and query.</p></li>
+      <li><h3>Undo anything</h3><p>Every command is one step. Ctrl+Z puts colors, sizes, visibility and layouts back.</p></li>
+      <li><h3>Your libraries, inside</h3><p>networkx and igraph are available in the console, and their results come back as fields to color and query.</p></li>
       <li><h3>Works with AI assistants</h3><p>Ask a question in the console, or connect Claude and other MCP assistants to an open GUESS page. This is the one feature that sends anything out, and only when you use it, with your own key, to the provider you pick or a model running on your own machine.</p></li>
       <li><h3>Desktop and offline</h3><p>A desktop app for macOS, Windows and Linux that works without a connection: <a href="https://github.com/eytanadar/guess/releases/tag/desktop">download it from GitHub</a>. On a Mac, right-click the app and choose Open the first time. There is also a static bundle you can host on any web server or intranet.</p></li>
       <li><h3>Publication output</h3><p>SVG and PDF figures, WebM movies, and notebooks and reports that mix code with pictures.</p></li>

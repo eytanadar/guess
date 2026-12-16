@@ -35,10 +35,10 @@ Communities (helper-nodeColoring.R):
 - A node's isolate threshold: the first threshold t at which, keeping only
   pairs counted at least t times, it has no partner left.
 - For t = 1, 2, ...: in each component of two or more nodes, the node with
-  the highest isolate threshold (lowest index on ties) gets the next colour
+  the highest isolate threshold (lowest index on ties) gets the next color
   of Tableau's Classic 10 unless it has one; stop once every node is alone.
-- In each realization, the anchors (most stable first) colour their whole
-  community; communities with no anchor take the unused colours, the
+- In each realization, the anchors (most stable first) color their whole
+  community; communities with no anchor take the unused colors, the
   community with the most stable member first."""
 import math
 
@@ -54,7 +54,7 @@ BACKUP = ["#4E79A7", "#F28E2B", "#59A14F", "#B6992D", "#499894", "#E15759", "#79
           "#A0CBE8", "#FFBE7D", "#8CD17D", "#F1CE63", "#86BCB6", "#FF9D9A", "#BAB0AC", "#FABFD2", "#D4A6C8", "#D7B5A6"]
 TABLEAU10 = [f"{int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)}" for h in TABLEAU10]   # as "r,g,b"
 BACKUP = [f"{int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)}" for h in BACKUP]
-NO_COMMUNITY = "190,190,190"      # only when every colour is taken
+NO_COMMUNITY = "190,190,190"      # only when every color is taken
 MAX_CELLS = 30_000_000            # realizations x nodes^2 kept in memory
 
 
@@ -129,7 +129,7 @@ def isolate_thresholds(W, N):
 def match_communities(labels, linked, palette=None):
     """helper-nodeColoring.R. labels: N x n community ids; linked: N x n x n,
     whether a pair is joined by an edge in each realization. Returns (isolate
-    threshold per node, colour per node per realization, anchor nodes in rank
+    threshold per node, color per node per realization, anchor nodes in rank
     order)."""
     palette = list(palette or TABLEAU10 + BACKUP)
     N, n = labels.shape
@@ -347,7 +347,7 @@ class NetHOPs:
         return self._timer is not None
 
     def stop(self):
-        """Stop and put the graph back as it was (positions, colours, edges)."""
+        """Stop and put the graph back as it was (positions, colors, edges)."""
         self.pause()
         nodes, edges = self._saved
         for nd, x, y, c in nodes:
@@ -379,7 +379,7 @@ class NetHOPs:
             self._s.pending_morph = {"duration": self._tween * self._speed * 1000,
                                      "nodeAppearAfter": 2 / 3, "nodeDisappearBy": 1 / 3,
                                      "edgeAppearAfter": 2 / 3, "edgeDisappearBy": 1 / 3,
-                                     "colorStep": True}         # community colours switch, never blend
+                                     "colorStep": True}         # community colors switch, never blend
 
     @property
     def tween(self):
@@ -467,9 +467,9 @@ def install(session):
         speed= seconds per realization. tween= the share of each realization's
         time spent changing to it (0.4): vanishing edges fade out, nodes
         glide, new edges fade in, so it's clearer what changed; 0 jumps, as
-        the authors' prototype did. communities=true colours Louvain
+        the authors' prototype did. communities=true colors Louvain
         communities matched across realizations, so the same community keeps
-        its colour (Tableau 10); hulls="hull", "blob" or "bubble" also draws a
+        its color (Tableau 10); hulls="hull", "blob" or "bubble" also draws a
         shape around each. Stores hops_stability (0..1: how many
         realizations a node stays linked to and in a community with its most
         constant partner) and hops_frequency (the share of realizations an

@@ -202,9 +202,9 @@ as_others = ("Every other network here is disassortative." if len(as_neg) == len
 
 story = Story(
     Step("school", Markdown(f"""### Like links to like
-Here is an invented school of {as_n} pupils in four grades, 9 to 12, each grade in its own colour, with
-{as_m} friendships between them. A friendship within a grade is drawn in the grade's colour and one
-across grades in thin grey. Of the {as_m}, {as_within} ({as_within / as_m:.0%}) join two pupils in the
+Here is an invented school of {as_n} pupils in four grades, 9 to 12, each grade in its own color, with
+{as_m} friendships between them. A friendship within a grade is drawn in the grade's color and one
+across grades in thin gray. Of the {as_m}, {as_within} ({as_within / as_m:.0%}) join two pupils in the
 same grade.
 
 People tend to befriend people like themselves, which is called **homophily** or **assortative mixing**.
@@ -223,7 +223,7 @@ ordered by grade: the four dense blocks are the grades."""), Chart(category_char
          onEnter=school_at("grade", "mixing matrix")),
     Step("age", Markdown(f"""### By age
 Grade is a category, but age is a number, so here the question is whether friends are of similar age.
-Pupils are now coloured by age, from yellow (youngest) to blue (oldest), and each edge by the mean age of
+Pupils are now colored by age, from yellow (youngest) to blue (oldest), and each edge by the mean age of
 its two ends.
 
 In the chart each dot is an edge, with one end's age against the other's, both ways round. Friends of
@@ -232,7 +232,7 @@ coefficient** r = **{as_r0[1]:.3f}**: 1 would mean friends always share an age, 
 negative value young with old. (Treating grade as a number in the same way gives {as_r_num:.3f}.)"""),
          Chart(value_chart), onEnter=school_at("age", "by age")),
     Step("sociable", Markdown(f"""### By degree
-The third measure uses the network itself. Each pupil is now sized and coloured by degree, from 1 to
+The third measure uses the network itself. Each pupil is now sized and colored by degree, from 1 to
 {as_kmax} friends. Do pupils with many friends befriend others with many?
 
 In this school they do: r by degree is **{as_r0[2]:.3f}**, so the network is **assortative** by degree.
@@ -240,7 +240,7 @@ The chart plots the degrees at the two ends of each edge, on logarithmic axes. T
 this way: sociable pupils tend to befriend other sociable pupils."""), Chart(degree_chart),
          onEnter=school_at("degree", "by degree")),
     Step("karate", Markdown(f"""### Hubs and small nodes
-Not every network is like that. This is the karate club, coloured and sized by degree. Its r by degree
+Not every network is like that. This is the karate club, colored and sized by degree. Its r by degree
 is **{as_cmp["Karate club"]:+.3f}**, strongly **disassortative**: its high-degree nodes tend to link to
 low-degree ones.
 

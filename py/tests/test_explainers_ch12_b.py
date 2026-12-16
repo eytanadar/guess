@@ -37,9 +37,9 @@ def test_excess_degree():
     assert len(a.ev("compare['rows']")) == 7 and "| Karate club |" in a.markdown()
     assert a.ev("paradox_chart()") is not None
 
-    _tab(a, "Second neighbours")
+    _tab(a, "Second neighbors")
     a.click("Valjean")
-    assert "first neighbours (orange)" in a.markdown()
+    assert "first neighbors (orange)" in a.markdown()
     assert nx.transitivity(G) > 0 and f"| this network | {nx.transitivity(G):.3f} |" in a.markdown()
     a.press("Wire at random")
     assert a.ev("net['random']") and "random rewiring" in a.markdown()

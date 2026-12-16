@@ -1,9 +1,9 @@
 # Dynamics on networks and linear stability  (Newman, Networks, Sections 17.2-17.3)
 # Each node i has a variable x_i (an activity, a concentration) that relaxes on
-# its own and is pushed by its neighbours:
+# its own and is pushed by its neighbors:
 #     dx_i/dt = -a x_i + s b sum_j A_ij tanh(x_j)
-# with s = +1 (neighbours push the same way: excitation) or -1 (the opposite way:
-# inhibition). x = 0 everywhere is a fixed point. Linearising around it,
+# with s = +1 (neighbors push the same way: excitation) or -1 (the opposite way:
+# inhibition). x = 0 everywhere is a fixed point. Linearizing around it,
 #     de/dt = (-a I + s b A) e,
 # so a small disturbance is a mix of the eigenvectors of A, and the mode of
 # eigenvalue k grows like e^{(-a + s b k) t}. Excitation is stable while
@@ -15,10 +15,10 @@
 import math
 import numpy as np
 
-NETWORKS = ["Random (60 nodes, mean degree 4)", "A few hubs (60 nodes)", "Ring (60 nodes, 4 neighbours each)",
+NETWORKS = ["Random (60 nodes, mean degree 4)", "A few hubs (60 nodes)", "Ring (60 nodes, 4 neighbors each)",
             "Karate club"]
 A_RATE = 1.0                      # a: each node's own relaxation rate
-VSCALE = 1.0                      # the deviation drawn at full colour
+VSCALE = 1.0                      # the deviation drawn at full color
 DT, SUB = 0.05, 4                 # integration step and steps per frame
 
 st = {"net": NETWORKS[0], "sign": 1, "vars": 1, "x": None, "y": None, "t": 0.0, "hist": [], "timer": None,
@@ -216,7 +216,7 @@ def click(n):
 
 # ---- the modes ------------------------------------------------------------------------------------------
 def show_mode():
-    """Colour the nodes by the mode that grows first: the eigenvector of k_1 (excitation) or k_n (inhibition)."""
+    """Color the nodes by the mode that grows first: the eigenvector of k_1 (excitation) or k_n (inhibition)."""
     stop_all()
     vec = st["vec"][:, -1] if st["sign"] > 0 else st["vec"][:, 0]
     vec = vec / (np.abs(vec).max() or 1) * VSCALE
@@ -242,10 +242,10 @@ def kick_text():
         n = g.getNodeByName(st["kicked"])
         out += (f"\n\nKicked {linkTo(n) if n else st['kicked']} at t = 0; now t = {st['t']:.1f} and the "
                 f"disturbance's size is **{norm():.4f}**. Orange (or purple, for inhibition) edges carry the "
-                "strongest pushes between neighbours. Red nodes are above 0 and blue below, with colour and "
+                "strongest pushes between neighbors. Red nodes are above 0 and blue below, with color and "
                 "size relative to the largest deviation now (the chart shows the actual size).")
         if st["sign"] < 0 and b() > th and st["t"] > 5:
-            out += " With inhibition the growing pattern **alternates**: neighbours take opposite signs."
+            out += " With inhibition the growing pattern **alternates**: neighbors take opposite signs."
     else:
         out += "\n\n*Click a node* to kick it, or kick the busiest one."
     return out
@@ -382,7 +382,7 @@ def sweep_text():
             cross = b0 + (b1 - b0) * (-r0) / (r1 - r0)
             break
     return (f"{len(sw['pts'])} of {len(sw['bs'])} couplings done. The measured rates sit on the line: the "
-            f"long-run behaviour is the slowest mode's. They cross zero at b ≈ "
+            f"long-run behavior is the slowest mode's. They cross zero at b ≈ "
             f"**{cross:.3f}**" + f" (theory {threshold():.3f})." if cross is not None else
             f"{len(sw['pts'])} of {len(sw['bs'])} couplings done; all decay so far (threshold {threshold():.3f}).")
 
@@ -418,11 +418,11 @@ ui.title("Stability of dynamics on networks", "Networks, Sections 17.2–17.3")
 ui.layout(
     right=Column(
         Markdown("""### Kick a node: does it die away?
-Every node relaxes back to 0 at rate a = 1 and is pushed by its neighbours,
+Every node relaxes back to 0 at rate a = 1 and is pushed by its neighbors,
 dxᵢ/dt = −a xᵢ + b Σⱼ Aᵢⱼ tanh(xⱼ). Whether a small kick dies away or
 takes over depends on b **and on the network's eigenvalues**."""),
         Dropdown(NETWORKS, label="Network", onChange=pick_net),
-        Dropdown(["Excitation (neighbours push the same way)", "Inhibition (neighbours push the opposite way)"],
+        Dropdown(["Excitation (neighbors push the same way)", "Inhibition (neighbors push the opposite way)"],
                  label="Coupling", onChange=pick_sign),
         Dropdown(["One variable per node", "Two variables per node"], label="Model", onChange=pick_vars),
         coupling,

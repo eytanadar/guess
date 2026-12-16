@@ -571,7 +571,7 @@ class GraphEvents:
 
 
 class VisFactory:
-    """vf: switches for default display behaviours."""
+    """vf: switches for default display behaviors."""
 
     def __init__(self, gui):
         self._gui = gui

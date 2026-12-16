@@ -1,4 +1,4 @@
-"""Built-in colour scales: ColorBrewer, viridis and friends, turbo, rainbow,
+"""Built-in color scales: ColorBrewer, viridis and friends, turbo, rainbow,
 Tableau and d3's categorical schemes (data in _colorscales.py, made by
 py/tools/gen_colorscales.mjs from d3-scale-chromatic and Vega).
 
@@ -40,8 +40,8 @@ def _rgba(h):
 
 
 class ColorScale:
-    """A colour scale: scale.at(0.3) is the colour 30% of the way along,
-    scale.colors(5) five colours from it (a categorical scheme's first five;
+    """A color scale: scale.at(0.3) is the color 30% of the way along,
+    scale.colors(5) five colors from it (a categorical scheme's first five;
     for ColorBrewer scales, ColorBrewer's own 5-class scheme), and
     scale.reversed() runs the other way."""
 
@@ -56,14 +56,14 @@ class ColorScale:
         return self.kind == "categorical"
 
     def at(self, t):
-        """The colour at fraction t (0..1) along the scale."""
+        """The color at fraction t (0..1) along the scale."""
         if self.categorical:
             return colors.Color(_hex_to_text(self.stops[int(t * (len(self.stops) - 1) + 0.5)]))
         c = colors.mix_stops(self.stops, t)
         return colors.Color(c[:-4] if c.endswith(",255") and c.count(",") == 3 else c)
 
     def colors(self, n):
-        """n colours from the scale: a categorical scheme's first n (repeating
+        """n colors from the scale: a categorical scheme's first n (repeating
         if it has fewer); ColorBrewer's n-class scheme when there is one;
         otherwise n evenly spaced along it."""
         n = int(n)
@@ -79,7 +79,7 @@ class ColorScale:
             return [colors.Color(_hex_to_text(_rgba(h))) for h in hexes]
         if n == 1:
             return [self.at(0.5)]
-        if self.kind == "cyclical":           # the ends are the same colour: don't use both
+        if self.kind == "cyclical":           # the ends are the same color: don't use both
             return [self.at(i / n) for i in range(n)]
         return [self.at(i / (n - 1)) for i in range(n)]
 
@@ -91,13 +91,13 @@ class ColorScale:
         return len(self.stops)
 
     def preview(self, n=None):
-        """The colours shown when the scale is printed."""
+        """The colors shown when the scale is printed."""
         if self.categorical:
             return self.colors(len(self.stops) if n is None else n)
         return [self.at(i / 10) for i in range(11)] if n is None else self.colors(n)
 
     def __repr__(self):
-        return f"<colour scale {self.label} ({self.kind})>"
+        return f"<color scale {self.label} ({self.kind})>"
 
     @property
     def label(self):
@@ -131,7 +131,7 @@ def find(name):
     return ColorScale(real, kind, src, hexes.split(), rev)
 
 
-def get(name, what="colour scale"):
+def get(name, what="color scale"):
     """The ColorScale called name; an error with suggestions if there is none."""
     s = find(name)
     if s is not None:
@@ -158,8 +158,8 @@ def install(session):
 
     @cmd
     def colorScale(name):
-        """colorScale("viridis") is that colour scale: .at(0.3) is the colour 30%
-        of the way along, .colors(5) five colours from it, .reversed() runs the
+        """colorScale("viridis") is that color scale: .at(0.3) is the color 30%
+        of the way along, .colors(5) five colors from it, .reversed() runs the
         other way. Anywhere a scale is taken, its name works too:
         colorBy(degree, "viridis"), colorize(dept, "Set2"),
         generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
@@ -168,7 +168,7 @@ def install(session):
 
     @cmd
     def colorScales(kind=None):
-        """colorScales() lists the built-in colour scales with a preview of each:
+        """colorScales() lists the built-in color scales with a preview of each:
         sequential (Blues, viridis, magma, turbo, …), diverging (RdBu, Spectral,
         …), cyclical (rainbow, sinebow) and categorical (Set2, tableau10, …).
         colorScales("diverging") lists one kind. From ColorBrewer, d3 and Vega."""
@@ -190,6 +190,6 @@ def install(session):
             rows.append([n, k, {"g": prev}])
         session.emit({"type": "out", "gid": session.graph_gen,
                       "segs": [{"tbl": {"cols": ["name", "kind", "colours"], "rows": rows},
-                                "a": f"{len(rows)} colour scales"}]})
+                                "a": f"{len(rows)} color scales"}]})
 
     session.ns["ColorScale"] = ColorScale

@@ -61,7 +61,7 @@ def deg(net):
 
 
 def local(th, net):
-    """How alike neighbours' phases are: the mean of cos(θ_j − θ_i) over the links (1 = identical)."""
+    """How alike neighbors' phases are: the mean of cos(θ_j − θ_i) over the links (1 = identical)."""
     i, j = np.nonzero(np.triu(AS[net]))
     return float(np.cos(th[j] - th[i]).mean())
 
@@ -123,27 +123,27 @@ wall behave like this, and so do fireflies flashing, cells in the heart's pacema
 a power grid. In the jargon each clock is an **oscillator**, and where it is in its cycle is its
 **phase**.
 
-Colour shows phase, going round a colour wheel as the clock goes round its cycle. The chart puts every
+Color shows phase, going round a color wheel as the clock goes round its cycle. The chart puts every
 oscillator on a circle at its phase. They start scattered all the way round. How much they agree is
 measured by the **order parameter** r, the length of the average of the dots: 0 when they point every
 which way and 1 when they all point the same way. Here r = {R0:.2f}."""), Chart(wheel_chart),
          onEnter=at("random", 0.0, frames=0)),
     Step("alone", Markdown(f"""### Each at its own pace
-Set the clocks going with no connection between them. Each turns at its own rate, so the colours keep
+Set the clocks going with no connection between them. Each turns at its own rate, so the colors keep
 changing and never agree. The fastest clock laps the slowest every {LAG:.1f} time units.
 
 The chart follows r over time. It wanders but stays low, averaging {ALONE["r"]:.2f} over the last ten time
 units. That is about what chance alone gives: for {N} phases thrown at random r is typically about
 1/√{N} ≈ {1 / math.sqrt(N):.2f}, never quite zero."""), Chart(r_chart), onEnter=at("random", 0.0)),
-    Step("pull", Markdown(f"""### Neighbours pull together
-Now let neighbours in the network nudge each other. If my neighbour is a little ahead of me I speed up a
+    Step("pull", Markdown(f"""### Neighbors pull together
+Now let neighbors in the network nudge each other. If my neighbor is a little ahead of me I speed up a
 little, and if behind I slow down, by an amount proportional to the sine of the difference between our
 phases. This is the Kuramoto model on a network:
 dθ_i/dt = ω_i + K Σ_j A_ij sin(θ_j − θ_i), where ω_i is node i's natural rate and the coupling K says
-how hard neighbours pull.
+how hard neighbors pull.
 
-At K = 0.25 one colour spreads over the network and the dots on the circle bunch together. Over the last
-ten time units r averages {PULL["r"]:.2f}. The orange links, flowing, are the ones joining neighbours that
+At K = 0.25 one color spreads over the network and the dots on the circle bunch together. Over the last
+ten time units r averages {PULL["r"]:.2f}. The orange links, flowing, are the ones joining neighbors that
 are furthest out of step, which pull hardest."""),
          Chart(wheel_chart), onEnter=at("random", 0.25)),
     Step("weak", Markdown(f"""### Too weak to matter
@@ -173,19 +173,19 @@ into step more easily. Here is one with a few more links, {int(AS["powerlaw"].su
 random network, so K_c = {KP:.3f}, against {KR:.3f}.
 
 At K = 0.1, between the two thresholds, this network's r averages {HUBS["r"]:.2f}, against
-{HUBS_R["r"]:.2f} for the random one. The hubs do it. A hub feels the pull of many neighbours at once, so
-it is locked into step quickly, and then it pulls all its neighbours with it. At the end of the run the
+{HUBS_R["r"]:.2f} for the random one. The hubs do it. A hub feels the pull of many neighbors at once, so
+it is locked into step quickly, and then it pulls all its neighbors with it. At the end of the run the
 15 largest hubs have r = {R_HUBS:.2f} among themselves, and the other {N - 15} nodes {R_REST:.2f}."""),
          Chart(wheel_chart), onEnter=at("powerlaw", 0.1)),
     Step("ring", Markdown(f"""### A ring never gets there
-Now take a ring, each node linked to its three nearest neighbours on either side. Every node has degree 6,
+Now take a ring, each node linked to its three nearest neighbors on either side. Every node has degree 6,
 so the formula gives K_c = {KG:.3f}, about the same as for the random network. Yet at K = 0.3, more than
 twice that, r averages only {RING["r"]:.2f}.
 
-The colours show why. Neighbours do agree: the mean of cos(θ_j − θ_i) over the links is
-{local(RING["th"], "ring"):.2f}, where 1 would mean identical phases. But the colour changes gradually as one
+The colors show why. Neighbors do agree: the mean of cos(θ_j − θ_i) over the links is
+{local(RING["th"], "ring"):.2f}, where 1 would mean identical phases. But the color changes gradually as one
 goes round the ring, like a rainbow, so nodes on opposite sides are out of step. Each node only hears from
-its neighbours, and on this ring the far side is {N // 6} steps away. The formula assumes a well-mixed
+its neighbors, and on this ring the far side is {N // 6} steps away. The formula assumes a well-mixed
 network, and a ring is about as far from that as a network can be."""), Chart(r_chart),
          onEnter=at("ring", 0.3)),
     Step("sweep", Markdown(f"""### The coupling sweep

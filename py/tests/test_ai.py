@@ -36,12 +36,12 @@ def test_redact_handles_quotes_and_keyword_form():
 def test_prompt_has_fixed_rules_live_context_and_relevant_help():
     from guess import ai
     s = _s()
-    p = ai.request(s, {"do": "ask", "request": "colour the departments and make the busiest people bigger",
+    p = ai.request(s, {"do": "ask", "request": "color the departments and make the busiest people bigger",
                        "recent": ['setApiKey("sk-x")', "louvainClusters()"], "error": "NameError: foo"})
     assert p["system"] == ai.system_prompt(s)                      # the same every time: cacheable
     assert "colorize(" in p["system"] and "Gython" in p["system"]
     assert "402 nodes" in p["user"] and "dept (varchar)" in p["user"] and "freq (integer)" in p["user"]
-    assert "colorize(" in p["user"] and "resize(" in p["user"]       # the relevant help, in full
+    assert ">> color" in p["user"] and ">> size" in p["user"]       # the relevant help, in full
     assert 'setApiKey("…")' in p["user"] and "sk-x" not in p["user"]
     assert "NameError: foo" in p["user"]
     small = ai.request(s, {"do": "ask", "request": "x", "compact": True})["system"]

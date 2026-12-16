@@ -134,7 +134,7 @@ def _polyomino_positions(snap, spacing):
     cx = a[rep, 0] + k % cnt[rep, 0]
     cy = a[rep, 1] + k // cnt[rep, 0]
     owner = cid[rep]
-    # edges: sample every half cell between the endpoints' centres
+    # edges: sample every half cell between the endpoints' centers
     s, d = snap.src, snap.dst
     if len(s):
         A, B = P[s] + sz[s] / 2, P[d] + sz[d] / 2
@@ -232,7 +232,7 @@ def install(session):
     def tutteLayout(outer=None):
         """tutteLayout() draws each connected component as a Tutte barycentric
         embedding: an outer cycle is pinned evenly on a circle and every other
-        node sits at the average of its neighbours (planar, 3-connected graphs
+        node sits at the average of its neighbors (planar, 3-connected graphs
         come out with no crossings). The cycle is a long one found by depth-first
         search from the best-connected node, avoiding that node if it can;
         tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
@@ -271,7 +271,7 @@ def install(session):
     @cmd
     def distributeNodes(axis="x", nodes=None):
         """distributeNodes("x") spreads the selected nodes (all nodes if none are
-        selected) so their centres are evenly spaced along x between the two
+        selected) so their centers are evenly spaced along x between the two
         outermost ones, keeping their order; distributeNodes("y") does the same
         vertically. distributeNodes(axis, nodes) spreads those nodes instead."""
         if axis not in ("x", "y"):
@@ -291,7 +291,7 @@ def install(session):
         """polyominoLayout() packs the connected components tightly around the
         largest (Freivalds et al. 2001): each component's nodes and edges are
         drawn onto a grid of cells and, biggest first, it goes to the place
-        nearest the centre where its cells meet no others, so small components
+        nearest the center where its cells meet no others, so small components
         fill the gaps of larger ones. Components keep their own layout and are
         only moved. spacing= sets the least gap between components (default: the
         typical node size)."""

@@ -35,7 +35,7 @@ def test_steps_set_their_state(a):
 
 def test_claims_match_the_numbers(a):
     ev = a.ev
-    # one: uses all three kinds; "only the last two steps ... neighbour to neighbour"
+    # one: uses all three kinds; "only the last two steps ... neighbor to neighbor"
     hops = a["HOPS"]
     assert set(hops) == {"neighbour", "colleague", "far"} and hops[-3] != "neighbour"
     assert hops[-2:] == ["neighbour", "neighbour"] and len(hops) > a["TRUE_DIST"][a["ONE"]]

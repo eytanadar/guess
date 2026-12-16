@@ -5,7 +5,7 @@
 scandal-in-bohemia.txt   A. Conan Doyle, "A Scandal in Bohemia" (1891), public
                          domain; text from Project Gutenberg eBook #1661.
 vis-papers.gdf           OpenAlex (openalex.org, CC0): highly cited works on graph
-                         and network visualisation, with the citations among them
+                         and network visualization, with the citations among them
                          (citing -> cited).
 vis-paper-authors.csv    paper, author (two-mode)
 vis-paper-keywords.csv   paper, keyword, score (two-mode, OpenAlex keyword scores)

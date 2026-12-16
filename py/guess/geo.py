@@ -101,8 +101,8 @@ def install(session):
         (equal-area conic; with parallels= and center=, US by default, which
         suits the lower 48 states). map: "world" (land outlines), "usa" (the
         states), None for no map, or "auto" (usa when every node is in the
-        US, else world). land= and borders= set the map's colours (default:
-        light or dark grey to suit the theme). The layout fits nodes into
+        US, else world). land= and borders= set the map's colors (default:
+        light or dark gray to suit the theme). The layout fits nodes into
         `width` units across; nodes without coordinates are set in a row
         below. Outlines: Natural Earth 1:110m, public domain."""
         g = session.graph

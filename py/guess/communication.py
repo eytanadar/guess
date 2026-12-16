@@ -150,7 +150,7 @@ def shortest(L):
 
 
 def walk_pointers(nxt_to, target, cost, n):
-    """Follow next hops from every node towards target at once, adding cost(u, v) per step:
+    """Follow next hops from every node toward target at once, adding cost(u, v) per step:
     (total per source, arrived?)."""
     pos = np.arange(n)
     total = np.zeros(n)
@@ -168,7 +168,7 @@ def walk_pointers(nxt_to, target, cost, n):
 
 
 def navigation(L, W, coords):
-    """Greedy routing: from each node, step to the neighbour nearest the target in space;
+    """Greedy routing: from each node, step to the neighbor nearest the target in space;
     a walk that gets stuck or loops fails (inf). Returns path lengths (summed L)."""
     n = len(L)
     E = np.sqrt(((coords[:, None, :] - coords[None, :, :]) ** 2).sum(-1))
@@ -177,7 +177,7 @@ def navigation(L, W, coords):
     for j in range(n):
         if j % 64 == 0:
             check_time()
-        d = np.where(A, E[None, :, j], np.inf)                 # distance to j of each neighbour
+        d = np.where(A, E[None, :, j], np.inf)                 # distance to j of each neighbor
         nxt = np.argmin(d, axis=1)
         nxt[~np.isfinite(d.min(axis=1))] = -1
         nxt[j] = j
@@ -363,7 +363,7 @@ def install(session):
           "spe"   shortest path efficiency, 1/length (the default); "spl"
                   the length itself; "hops" the fewest steps
           "navigation"  greedy routing: each node passes the signal to its
-                  neighbour nearest the target in space (fields x, y and
+                  neighbor nearest the target in space (fields x, y and
                   z if there is one; position=[...] others). Prints the
                   share of pairs it reaches and how its paths compare
                   with the shortest; failed pairs are None
@@ -523,7 +523,7 @@ def install(session):
         if len(keep) < 2:
             raise GuessError("lesion: at least two nodes must remain")
         before = compute(m, allnodes, W, L)[np.ix_(keep, keep)]
-        # communicability keeps the strengths from before, so losing neighbours can't raise it
+        # communicability keeps the strengths from before, so losing neighbors can't raise it
         after = compute(m, allnodes, W[np.ix_(keep, keep)], L[np.ix_(keep, keep)], strengths=W.sum(1)[keep])
         sign = 1 if HIGHER[m] else -1
         if not HIGHER[m]:      # compare efficiencies, so a cut-off pair counts as a total loss

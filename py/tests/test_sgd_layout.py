@@ -6,7 +6,7 @@ from tests.test_linked_output import _s
 
 
 def _stress(s, length=40.0):
-    """Normalised stress of the current layout against hop distances."""
+    """Normalized stress of the current layout against hop distances."""
     g = s.ns["g"]
     nodes = list(g.nodes)
     idx = {n: i for i, n in enumerate(nodes)}
