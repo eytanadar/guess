@@ -1198,6 +1198,9 @@ class FieldNamespace:
     def __getattr__(self, name):
         schema = self._graph.node_schema if self._kind == NODE else self._graph.edge_schema
         f = schema.get(name) or self._graph._lazy_field(self._kind, name) or _keyword_field(schema, name)
+        if f is None and name in ("size", "shape"):     # channels for field >> Node.size (channels.py)
+            from .channels import Channel
+            return Channel(name, self._kind)
         if f is None:
             raise AttributeError(f"no {self._kind} field '{name}'{_field_hint(schema, name)}")
         return f

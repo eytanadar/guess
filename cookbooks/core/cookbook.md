@@ -335,8 +335,8 @@ important you mean.
 ```python
 makeFromGDF("karate.gdf")
 frLayout()
-resize(betweenness, 8, 40)
-colorBy(closeness, yellow, red)
+betweenness >> size(8, 40)
+closeness >> color(yellow, red)
 labelBy(label)
 ```
 
@@ -604,7 +604,7 @@ classifier, which needs numbers per node, not a graph.
 makeFromGDF("karate.gdf")
 embed(8, seed=1)
 scatterLayout(emb0, emb1)
-colorize(club)
+club >> color
 ```
 
 **How it works.** `embed(dims)` gives each node coordinates (fields `emb0`,
@@ -623,7 +623,7 @@ modelling tool. `p` and `q` tune the walks: low `q` explores outwards
 
 ```python
 makeFromGDF("sample.gdf")
-colorize(component)
+component >> color
 bridges().color = red                   # edges whose removal splits a part
 cutNodes().size = 25                    # nodes whose removal splits a part
 ```
@@ -639,7 +639,7 @@ network is fragile.
 
 ```python
 makeFromGDF("karate.gdf")
-colorBy(coreness, lightgray, red)
+coreness >> color(lightgray, red)
 largestCliques()
 showOnly(kCore(4))
 ```
@@ -661,7 +661,7 @@ noisy data.
 makeFromGDF("karate.gdf")
 frLayout()
 leidenClusters()
-colorize(leiden_class)
+leiden_class >> color
 encircle(leiden_class == 0, "hull", "255,200,200,90")
 legendFor(leiden_class)
 ```
@@ -777,7 +777,7 @@ infomapClusters();
 fastGreedyClusters();
 compareClusters([louvain_class, infomap_class, fastgreedy_class, dept], method="ami")
 clusterAgreement([louvain_class, infomap_class, fastgreedy_class])
-colorBy(agreement, red, lightgray)
+agreement >> color(red, lightgray)
 plotFlow([louvain_class, infomap_class, fastgreedy_class, dept])
 ```
 
@@ -824,7 +824,7 @@ makeFromGDF("sample.gdf")
 clusterSignificance()                     # modularity here vs. random networks with the same degrees
 resolutionSweep()                         # communities and their stability at each resolution
 consensusClusters()                       # one stable answer from 10 Louvain runs
-colorize(consensus_class)
+consensus_class >> color
 ```
 
 **How it works.** `clusterSignificance` compares the modularity Louvain
@@ -1046,10 +1046,10 @@ the two ends of the picture. Dragging a node with the mouse also moves it.
 
 ```python
 makeFromGDF("sample.gdf")
-colorize(dept)                     # a distinct colour per value
-resize(degree, 6, 30)              # proportional to a number
-shapeBy(jobfun)                    # a shape per value
-resize(freq, 1, 6)                 # edge widths, for an edge field
+dept >> color                     # a distinct colour per value
+degree >> size(6, 30)              # proportional to a number
+jobfun >> shape                    # a shape per value
+freq >> width(1, 6)                 # edge widths, for an edge field
 legendFor(dept)
 ```
 
@@ -1079,7 +1079,7 @@ of the cycle match.
 ```python
 makeFromGDF("lesmis.gdf")
 forceAtlas2Layout()
-resize(degree, 5, 30)
+degree >> size(5, 30)
 g.nodes.labelvisible = true
 g.nodes.labelpos = "outside"
 optimizeLabels()
@@ -1090,7 +1090,7 @@ hideOverlappingLabels()
 `"left"`, `"above"`, `"below"`, `"inside"` (fitted into the shape), or `"outside"`, which lets
 GUESS choose a free spot. `optimizeLabels()` runs a longer search for
 positions, and `hideOverlappingLabels()` drops the labels that still
-collide, smallest nodes first. `labelSizeBy(degree)` makes important labels
+collide, smallest nodes first. `degree >> labelsize` makes important labels
 bigger. `constantLabelSize(size=14)` keeps labels the same size on screen as
 you zoom, so they stay readable on a big graph (zooming in then reveals
 more of them).
@@ -1100,7 +1100,7 @@ more of them).
 ```python
 makeFromGDF("lesmis.gdf")
 forceAtlas2Layout()
-louvainClusters() >> table; colorize(louvain_class)
+louvainClusters() >> table; louvain_class >> color
 for grp in groupBy(louvain_class): encircle(grp, "hull")
 bundleEdges()
 ```
@@ -1147,7 +1147,7 @@ makeFromGDF("karate.gdf")
 frLayout()
 saveState("before")
 remove(m1);                       # what if the instructor leaves?
-colorize(component)
+component >> color
 saveState("after")
 morph("before", 1500)
 ```
@@ -1208,7 +1208,7 @@ layoutStates(stability=0.6)                 # one steady layout for the sequence
 stateGallery()                              # the states as a film strip
 clusterStates()                             # communities in each state
 trackCommunities(leiden_class, show=false) >> table  # the same id for the same community
-colorize(community_track)
+community_track >> color
 plotFlow(community_track)                   # how they split and merge
 plotTrajectory(sortBy(degree)[-3:])         # the three hubs, state by state
 ```
@@ -1247,7 +1247,7 @@ or still-growing sequences.
 
 ```python
 makeFromGDF("karate.gdf")
-frLayout(); colorize(club)
+frLayout(); club >> color
 exportSVG("karate.svg")
 exportPDF("karate.pdf")
 exportPNG("karate.png")
@@ -1262,7 +1262,7 @@ labels and legends, ready for a paper. PNG is the current view as you see it.
 makeFromGDF("karate.gdf")
 frLayout()
 addSlide("The club before the split")
-colorize(club)
+club >> color
 addSlide("The two factions")
 slides()
 ```
@@ -1292,9 +1292,9 @@ GUESS.
 
 ```python
 makeFromGDF("karate.gdf")
-louvainClusters(); colorize(louvain_class)
+louvainClusters(); louvain_class >> color
 legendFor(louvain_class)
-resize(betweenness, 8, 30)
+betweenness >> size(8, 30)
 exportHTML("karate.html", title="The karate club")
 ```
 
@@ -1335,7 +1335,7 @@ couldn't share with that service.
 
 ```python
 makeFromGDF("karate.gdf")
-louvainClusters(); colorize(louvain_class)
+louvainClusters(); louvain_class >> color
 saveSession("karate-analysis.guess")
 history()
 ```
@@ -1455,14 +1455,14 @@ numbers = numbers + ["degree", "betweenness", "pagerank"]
 
 def colour_by(name):
     if name in numbers and name not in categories:
-        colorBy(name, lightgray, red)
+        name >> color(lightgray, red)
     else:
-        colorize(name)
+        name >> color
     legendFor(name)
     StatusBar.setStatus(f"colour: {name}")
 
 def size_by(name):
-    resize(name, 4, 30)
+    name >> size(4, 30)
 
 def min_degree(v):
     showOnly(degree >= int(v))

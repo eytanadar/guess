@@ -13,7 +13,7 @@
       "pause": 0,
       "actions": [
         { "wait": 500 },
-        { "run": "colorize(betweenness, palette=\"viridis\")" },
+        { "run": "betweenness >> color(palette=\"viridis\")" },
         { "wait": 1400 },
         { "click": ".console-out .cell.live .live-val:has-text(\"viridis\")" },
         { "wait": 900 },

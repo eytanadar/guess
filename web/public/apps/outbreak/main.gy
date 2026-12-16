@@ -2,7 +2,7 @@
 # A simulated primary school (classes, grades, teachers); everything here is invented.
 
 makeFromFile("school-contacts-SIMULATED.gdf")
-colorize(room)
+room >> color
 legendFor(room)
 zero = [None]     # patient zero (a list, so the handlers can change it)
 runs = [0]
@@ -27,7 +27,7 @@ def run():
         return
     runs[0] += 1
     spread([z], "SIR", beta=beta.value, gamma=gamma.value, seed=runs[0])
-    colorBy(infected_at, yellow, red)
+    infected_at >> color(yellow, red)
     (infected_at < 0).color = lightgray
 
 def reached():
@@ -38,7 +38,7 @@ def reached():
     return f"Reached **{hit}** of {len(g.nodes)} people ({100 * hit // len(g.nodes)}%)"
 
 def reset():
-    colorize(room)
+    room >> color
 
 ui.title("Outbreak Explorer", "simulated data")
 ui.layout(

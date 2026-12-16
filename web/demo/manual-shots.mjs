@@ -159,7 +159,7 @@ const SHOTS = {
   editmode: async () => {
     await run([
       "makeGeometricRandom(14, 0.45, seed=3)",
-      "colorize(totaldegree)",
+      "totaldegree >> color",
       "g.nodes.labelvisible = true",
       "springLayout(); center()",
     ].join("\n"), 1500);
@@ -276,7 +276,7 @@ const SHOTS = {
   },
   "tutorial-legend": async () => {
     await run([
-      "colorize(dept)",
+      "dept >> color",
       "deptg = groupBy(dept)",
       "xy = Legend()",
       "for d in deptg: xy.add(d[0], d[0].dept)",
@@ -308,12 +308,12 @@ const SHOTS = {
     await shotGraph("hive");
   },
   "color-by": async () => {
-    await run("colorBy(betweenness, yellow, red)\nsizeBy(betweenness, 5, 40, 'log')\nGradientLegend(yellow, red, betweenness.min, betweenness.max)\ncenter()", 1200);
+    await run("betweenness >> color(yellow, red)\nsizeBy(betweenness, 5, 40, 'log')\nGradientLegend(yellow, red, betweenness.min, betweenness.max)\ncenter()", 1200);
     await shotGraph("color-by");
   },
   hulls: async () => {
     await run([
-      "colorize(dept)",
+      "dept >> color",
       "for d in ('dept4', 'dept6', 'dept9'):",
       "    grp = dept == d",
       "    encircle(grp, \"hull\", averageColor(grp[0].color, white))",
@@ -322,11 +322,11 @@ const SHOTS = {
     await shotGraph("hulls");
   },
   chart: async () => {
-    await run("colorize(dept)\nplotSizesPie(dept)", 1200);
+    await run("dept >> color\nplotSizesPie(dept)", 1200);
     await shotWindow("chart");
   },
   parallel: async () => {
-    await run("colorize(dept)\nplotParallel(degree, pagerank, betweenness)", 2500);
+    await run("dept >> color\nplotParallel(degree, pagerank, betweenness)", 2500);
     // a box on the degree axis (its upper part): those lines keep their colour and the nodes are selected
     const axis = (await page.locator(".vega-body").last().locator("svg g.concat_0_group path.background").first().boundingBox());
     const x = axis.x + axis.width / 2;
@@ -541,9 +541,9 @@ const SHOTS = {
       "for n in g.nodes:",
       "    n.role = ['staff', 'engineer', 'manager'][int(n.name[1:]) % 3]",
       "    n.tier = 'tier%d' % (1 + min(9, n.totaldegree // 2))",
-      "colorize(tier, palette='Blues')",
-      "resize(totaldegree, 5, 40)",
-      "shapeBy(role)",
+      "tier >> color(palette='Blues')",
+      "totaldegree >> size(5, 40)",
+      "role >> shape",
       "legendFor(tier)",
       "legendFor(totaldegree, encoding='size')",
       "legendFor(role, encoding='shape')",
@@ -598,7 +598,7 @@ const SHOTS = {
   },
   dark: async () => {
     await theme("dark");
-    await run("colorize(dept)\nlabelBy(name)\nhideOverlappingLabels()", 1000);
+    await run("dept >> color\nlabelBy(name)\nhideOverlappingLabels()", 1000);
     await shotWindow("dark");
   },
   settings: async () => {
@@ -607,7 +607,7 @@ const SHOTS = {
     await shotEl("settings", ".settings-dialog", 0);
   },
   chord: async () => {
-    await run("colorize(dept)\nchordLayout(dept)\nplotChord(dept)", 1500);
+    await run("dept >> color\nchordLayout(dept)\nplotChord(dept)", 1500);
     await settle();
     await shotWindow("chord");
   },

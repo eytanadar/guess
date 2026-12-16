@@ -168,7 +168,7 @@ def every_start():
     plain_edges()
     reach = {v: len(nx.descendants(G, v)) + 1 for v in G}
     g.nodes.reach = lambda n: reach[n.name]
-    colorBy(reach_field(), "235,235,235", "40,90,180")
+    reach_field() >> color("235,235,235", "40,90,180")
     best, worst = max(reach.values()), min(reach.values())
     many = sum(1 for v in reach if reach[v] == best)
     core = sum(1 for v in reach if reach[v] >= 0.9 * best)

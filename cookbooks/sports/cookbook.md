@@ -93,9 +93,9 @@ links thickest.
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
 setBackgroundImage("pitch.svg")
-resize(instrength, 12, 44)
-colorize(role)
-resize(weight, 0.5, 9)
+instrength >> size(12, 44)
+role >> color
+weight >> width(0.5, 9)
 g.edges.color = "60,60,60,110"
 (games < 4).visible = False
 (weight < 12).visible = False
@@ -111,7 +111,7 @@ the average place of their events on the pitch, 10 pixels to the metre,
 so they line up with `pitch.svg`, a 1050 × 680 pitch drawing behind the
 graph. Don't run a layout: here the positions *are* the data.
 `instrength` is the passes a player received (the weights of their
-incoming links) and sizes the nodes; `resize(weight)` sets the edge
+incoming links) and sizes the nodes; `weight >> width` sets the edge
 widths, and translucent grey links let the pitch show through. Hiding the players of fewer than four matches and the links of
 fewer than 12 passes leaves the team's skeleton. The play builds down
 the right: Varane to Pavard to Mbappé, with Pogba and Kanté in the
@@ -207,7 +207,7 @@ makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
 highest(wbetweenness, 10) >> table(role, betweenness, wbetweenness, wcloseness, stress)
 setBackgroundImage("pitch.svg")                # show it on the pitch, as in Draw it on the pitch
-resize(wbetweenness, 10, 44)
+wbetweenness >> size(10, 44)
 g.edges.color = "60,60,60,60"
 (weight < 12).visible = False
 g.nodes.labelvisible = True
@@ -546,7 +546,7 @@ for e in g.edges:
     games.setdefault(e.game, f"{e.game}: {e.opponent} ({e.stage})")
 passes = [(e.game, e.half, e.node1, e.node2) for e in g.edges]
 _ = remove(g.edges)
-colorize(role)
+role >> color
 legendFor(role)
 g.nodes.labelvisible = True
 state = State(focus=None)
@@ -562,8 +562,8 @@ def rebuild(*_):
             counts[(a, b)] = counts.get((a, b), 0) + 1
     for (a, b), w in counts.items():
         addDirectedEdge(a, b, weight=w, color="60,60,60,110")
-    resize(instrength, 12, 44)
-    resize(weight, 0.5, 9)
+    instrength >> size(12, 44)
+    weight >> width(0.5, 9)
     redraw()
     played = [n for n in g.nodes if n.degree]
     summary.text = (f"{sum(counts.values())} passes among {len(played)} players, {len(g.edges)} links, "

@@ -20,8 +20,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FIGURES = {
   "lesmis-graph": `makeSample("lesmis")
 louvainClusters(seed=1)
-colorize(louvain_class)
-resize(totaldegree, 6, 30)
+louvain_class >> color
+totaldegree >> size(6, 30)
 g.edges.color = "190,190,190"; g.edges.width = 0.6
 (totaldegree >= 15).labelvisible = true
 setDisplayBackground("white")

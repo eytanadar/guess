@@ -152,7 +152,7 @@ There are several ways in:
   `demo(9)` starts at step 9; `demo("advanced")` at the advanced steps.
 - **The code box's hint** suggests `demo()` on your first visit. After that
   it shows, in turn, short commands that work on the graph you have open,
-  using its own fields and names: `colorize(club)` on the karate club,
+  using its own fields and names: `club >> color` on the karate club,
   `plotHistogram(freq)` on the sample graph.
 - **Help → Help and examples** (or **F1**) opens a panel with two tabs. *Commands &
   examples* is a searchable list of every command and a set of worked
@@ -344,15 +344,15 @@ put things back: `g.nodes.visible = true`, `g.edges.color = dandelion` and
 calculates the density of the graph, the share of all pairs of nodes that
 are linked (0.0076).
 
-Other commands do more interesting things. `colorize(dept)` gives each
+Other commands do more interesting things. `dept >> color` gives each
 department its own colour, chosen to be as different from each other as
-possible. `colorBy(freq, blue, red)` colours the edges along a range from
+possible. `freq >> color(blue, red)` colours the edges along a range from
 blue to red by their frequency.
 
 Let's try something a little more interesting:
 
 ```python
-colorize(dept)
+dept >> color
 deptg = groupBy(dept)
 xy = Legend()
 for d in deptg: xy.add(d[0], d[0].dept)
@@ -363,7 +363,7 @@ makes an empty legend. The last line goes through the departments and adds a
 "prototype" node from each, the first one, to the legend, along with its
 department's name. (The one-liner `legendFor(dept)` does the same thing.)
 
-![colorize(dept) and a legend built by hand.](img/tutorial-legend.png)
+![dept >> color and a legend built by hand.](img/tutorial-legend.png)
 
 This is standard Python, and any Python tutorial will help you with the
 general language. The rest of this manual is about the parts that are
@@ -415,7 +415,7 @@ GML and DOT files bring their layout with them when they have one: GML
 `graphics [ x y w h fill type ]` and Graphviz `pos`, `width`, `height`,
 `color`/`fillcolor` and `shape` become positions, sizes, colours and shapes.
 Every other attribute becomes a field. Nodes in a Graphviz `cluster_*`
-subgraph get a `cluster` field, so `colorize(cluster)` shows the clusters.
+subgraph get a `cluster` field, so `cluster >> color` shows the clusters.
 `makeFromGML` still opens GraphML too, as it did in GUESS 2006.
 
 Loading a graph replaces the current one. To keep several graphs at once,
@@ -597,7 +597,7 @@ structure's two widest directions.
 
 ```python
 makeFromPDB("1ubq.pdb")
-colorize(structure)
+structure >> color
 (kind == "chain").width = 3
 ```
 
@@ -929,7 +929,7 @@ m.a.color = red                               # every node that played a
 match("(a)-(b)-(c)-(a)")                      # triangles
 match("(a)-(b)-(c)", without="(a)-(c)", limit=50)   # friends of friends who aren't friends
 countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
-colorBy(dept9_ties, white, red)
+dept9_ties >> color(white, red)
 p = paths(v1, v40)                            # all shortest paths
 p.color = red
 paths(v1, dept == 'dept9', length=(2, 4), via=freq > 50, avoid=dept == 'dept1')
@@ -1323,7 +1323,7 @@ were.
 ```python
 saveState("before")
 louvainClusters()
-colorize(louvain_class)
+louvain_class >> color
 frLayout()
 sideBySide("before")         # the drawing before, beside the one now
 ```
@@ -1334,7 +1334,7 @@ sideBySide("before")         # the drawing before, beside the one now
 makeSimpleDirectedRandom(30, 45)
 remove(feedbackEdges())                   # make it acyclic (section 7.7)
 dotLayout()                               # layers, arrows pointing down
-colorize(generation)
+generation >> color
 neatoLayout()
 prismLayout()
 makeFromGDF("sample.gdf")                 # back to the sample graph
@@ -1377,7 +1377,7 @@ about to touch a node already there. Components with a fixed node stay put.
 `pullComponents(false)` turns this off; `binPackLayout()` packs components
 side by side instead.
 
-![louvainClusters(); colorize(louvain_class); resize(pagerank, 6, 40); forceAtlas2Layout(linLog=true, preventOverlap=true)](img/fa2.png){width=80%}
+![louvainClusters(); louvain_class >> color; pagerank >> size(6, 40); forceAtlas2Layout(linLog=true, preventOverlap=true)](img/fa2.png){width=80%}
 
 **Hive plots.** A hive plot puts each group on its own axis and places nodes
 along the axis by a value. Unlike force-directed layouts, the picture
@@ -1424,7 +1424,7 @@ ellipse or box around every shape.
 
 ```python
 motifLayout()
-colorize(motif)
+motif >> color
 motifLayout(outline=true, spacing=40)
 removeConvexHulls()
 ```
@@ -1474,7 +1474,7 @@ makes sense, add a field so you can colour by it:
 
 ```python
 louvainClusters()                  # communities; adds the field louvain_class
-colorize(louvain_class)
+louvain_class >> color
 modularity(louvain_class)       # how good the partition is
 edgeBetweennessClusters(5)         # Girvan-Newman: 5 communities, in edgebetweenness_class
 weakComponentClusters()            # connected components, in weakcomponent_class
@@ -1569,7 +1569,7 @@ already have, so different methods vote.
 clusterSignificance()                     # {'modularity': ..., 'random': ..., 'z': ..., 'p': ...}
 resolutionSweep()                         # a table and a chart of stability against resolution
 consensusClusters()
-colorize(consensus_class)
+consensus_class >> color
 ```
 
 **Comparing results.** `compareClusters(a, b)` scores how far two
@@ -1596,7 +1596,7 @@ communities it is spread over (`pieces`; 1 = kept whole). With
 b, c])` gives every node an `agreement` from 0 to 1. Across each pair of
 results, it is the share of the node's companions in one that are its
 companions in the other too. Nodes with low values sit on the boundaries
-the methods dispute, and `colorize(agreement)` shows them.
+the methods dispute, and `agreement >> color` shows them.
 `plotFlow([a, b, c])` draws the results as an alluvial diagram, a column per
 method, and pointing at a band lights up its nodes in the graph. The bands
 show at a glance which communities the methods agree on, which method splits
@@ -1611,7 +1611,7 @@ fastGreedyClusters()
 compareClusters([louvain_class, infomap_class, fastgreedy_class, dept], method="ami")
 matchClusters(louvain_class, infomap_class)
 clusterAgreement([louvain_class, infomap_class, fastgreedy_class])
-colorBy(agreement, red, lightgray)
+agreement >> color(red, lightgray)
 plotFlow([louvain_class, infomap_class, fastgreedy_class, dept])
 ```
 
@@ -1629,7 +1629,7 @@ More algorithms, each storing its result in a field named after it:
 
 ```python
 chineseWhispersClusters()
-colorize(cw_class)
+cw_class >> color
 dbscanClusters((degree, pagerank), minPts=5)       # clusters in two fields, not positions
 ```
 
@@ -1660,8 +1660,45 @@ removePies()
 
 ## 7.2 Visualizing fields
 
-The quickest way to see a field is to map it to colour, size, a label or a
-shape:
+The quickest way to see a field is to send it to a visual channel with `>>`,
+the same arrow that shows a value as a table (`louvainClusters() >> table`):
+
+```python
+dept >> color                           # a distinct colour per department
+betweenness >> size                     # node sizes from betweenness
+dept >> shape                           # a shape per department
+freq >> width                           # edge widths (freq is an edge field)
+pagerank >> labelsize                   # label sizes
+```
+
+Each channel takes the same options, written as a call:
+
+```python
+betweenness >> size(5, 40, transform="sqrt")      # smallest and largest, and the scale
+degree >> color(white, red)             # a gradient between two colours (or three)
+dept >> color(palette="Set2")           # a colour scale by name (see below)
+dept >> shape(order="value")            # which value gets which shape
+betweenness >> size(legend=true)        # ... and a legend that explains it
+betweenness >> size(start=5, end=40, title="betweenness", legend=true)
+```
+
+The options are the range as two values (or `start=`, `end=`, and `middle=`
+for a colour in between), `palette=`, `transform=` (`"linear"`, `"sqrt"`,
+`"log"`, `"rank"`), `order=` for shapes, `legend=true` and `title=`. Left out,
+GUESS chooses as described below. The result prints what it did
+(`<betweenness → size>`); `m = betweenness >> size` keeps it, and
+`m.legend()` adds the legend later. `legendFor(betweenness)` also knows that
+betweenness was last shown as size, and draws sized nodes.
+
+The channels are the graph's own visual fields, `color`, `width`, `style` and
+`labelsize`, plus `size` and `shape`. Whether nodes or edges change follows
+the field on the left: `freq >> color` colours edges. `Node.size` and
+`Edge.color` say it explicitly, and also work if a script uses `size` or
+`shape` as a variable name. `>>` takes a field, not a query: to colour the
+matching nodes, set their field, as in `(dept == 'dept1').color = red`.
+
+The same mappings have their own commands, which older scripts use. Each
+`>>` line above is one of these:
 
 ```python
 colorize(dept)                          # a distinct colour per value
@@ -1714,10 +1751,10 @@ behaves like `colorBy`.
 about 70 built-in scales. They come from ColorBrewer, d3 and Vega:
 
 ```python
-colorBy(betweenness, "viridis")         # a perceptually even scale
-colorBy(degree, "RdBu", midpoint=3)       # diverging: the middle colour at 3
-colorize(dept, "Set2")                  # categorical: the largest group gets the first colour
-colorize(degree, "YlGnBu")              # sequential, over the sorted values
+betweenness >> color(palette="viridis")         # a perceptually even scale
+degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle colour at 3
+dept >> color(palette="Set2")                  # categorical: the largest group gets the first colour
+degree >> color(palette="YlGnBu")              # sequential, over the sorted values
 generateColors("Blues", 5)              # ColorBrewer's own 5-class Blues
 heatMap(v1, palette="magma_r")          # _r reverses a scale
 GradientLegend("viridis", 0, 1)         # a legend for a scale
@@ -1750,7 +1787,7 @@ red-to-green gradient isn't.
 
 ![The four scales of `colorBy`. The nodes are in PageRank order, lowest first. `linear` keeps most of the gradient for the few highest values, and `rank` spreads it evenly.](img/colorscales.png){width=85%}
 
-![colorBy(betweenness, yellow, red); resize(betweenness, 5, 40, 'log'); GradientLegend(...)](img/color-by.png){width=75%}
+![betweenness >> color(yellow, red); betweenness >> size(5, 40, transform='log'); GradientLegend(...)](img/color-by.png){width=75%}
 
 If you'd rather click than type, the **Style panel** (*View → Panels → Style panel*)
 does the same mappings with menus: pick nodes or edges, a property, a field
@@ -1758,7 +1795,7 @@ and a mapping. It shows the command it runs. You can save a set of mappings as
 a named style, and `defineStyle`/`applyStyle` do the same from code:
 
 ```python
-defineStyle('by dept', ['colorize(dept)', 'legendFor(dept)'])
+defineStyle('by dept', ['dept >> color', 'legendFor(dept)'])
 applyStyle('by dept')
 ```
 
@@ -1833,7 +1870,7 @@ curvature (direction and weights ignored). `forman` is Forman curvature,
 `ricci` is Ollivier–Ricci curvature: positive on edges inside dense groups,
 negative on bridges between them. It solves a small transport problem per
 edge, so very large or hub-heavy graphs are refused; use `forman` there.
-`colorize(ricci)` shows the communities and the ties between them.
+`ricci >> color` shows the communities and the ties between them.
 
 ```python
 (pagerank > 0.01).labelvisible = true
@@ -1914,7 +1951,7 @@ graphs, and `write=true` also stores the numbers as `ego_size`,
 ```python
 egoStats(dept, nodes=[v1, v2])
 egoStats(dept, write=true)
-colorize(ego_heterogeneity)
+ego_heterogeneity >> color
 ```
 
 ## 7.4 Paths and filters
@@ -2271,7 +2308,7 @@ revealUpTo(50)                            # the first 50 papers; a timer can ste
 showAll()
 makeGrowingNetwork(300, m=2, gamma=1.5)   # one hub gets a large share of every edge
 makeBlockModel([30, 30, 30], 0.3, 0.02)
-colorize(block)
+block >> color
 modularity(block, resolution=1.5)        # resolution as in louvainClusters
 makeFromGDF("sample.gdf")
 ```
@@ -2375,7 +2412,7 @@ to 2000 nodes.
 
 ```python
 roleClusters(4)
-colorize(role_class)
+role_class >> color
 similarTo(v1, method="role")              # same kind of position, anywhere
 saveState("full")
 compareGraphs("full")                     # how far the graph has moved since
@@ -2471,7 +2508,7 @@ spread([v1], model="SEIR", sigma=0.3)
 break a network into small pieces? `dismantle(method, target=0.1)` removes
 nodes until no connected piece holds more than `target` of them, and says
 how many that took. It doesn't change the graph: the order of removal goes
-in the node field `attack_order` (`colorize(attack_order)`), and it returns
+in the node field `attack_order` (`attack_order >> color`), and it returns
 the nodes, their count and share, and the AUC (the area under the
 largest-piece curve; lower means a faster break-up). The methods are
 `"degree"`, `"betweenness"` and `"pagerank"` (ranked once); their
@@ -2517,7 +2554,7 @@ and `undo()` takes it back.
 
 ```python
 overloadCascade(1, alpha=0.2)             # fail the busiest node
-colorize(failed)
+failed >> color
 harden(2000)                              # then robustness(["degree"]) again
 ```
 
@@ -2567,7 +2604,7 @@ if they had been missed when the data was collected). It adds the fields
 ```python
 centralityRange(betweenness)              # 50 trials, 10% of edges dropped, top 10
 centralityRange(pagerank, drop=0.2, top=5)
-colorize(betweenness_top)                 # 1 = a safe call, 0.5 = could be another
+betweenness_top >> color                 # 1 = a safe call, 0.5 = could be another
 ```
 
 For a multiplex network (one set of nodes, several kinds of edge told apart
@@ -2585,7 +2622,7 @@ spread evenly over all of them) and `layercount`, and the edge field
 Edge.kind = ""                            # a text field for the kind of tie
 g.edges.kind = lambda e: "inside" if e.node1.dept == e.node2.dept else "across"
 layerStats(kind)
-colorize(participation)
+participation >> color
 g.edges.width = multiplexity
 ```
 
@@ -2601,7 +2638,7 @@ for e in g.edges:
     if e.node1.dept != e.node2.dept:
         e.sign = -1
 r = structuralBalance(sign)
-colorize(camp)
+camp >> color
 r["frustrated"].color = red               # edges that disagree with the camps
 ```
 
@@ -2618,7 +2655,7 @@ line:
 ```python
 makeFromFile("polblogs-sample.gdf")
 bowTie().sizes                            # {'core': 224, 'in': 89, 'out': 69, ...}
-colorize(bowtie)
+bowtie >> color
 fitPowerLaw(degree)                       # {'alpha': ..., 'sigma': ..., 'kmin': ..., ...}
 plotFrequency(degree, cumulative=true, log=true, fit=true)
 makeFromGDF("sample.gdf")
@@ -2649,7 +2686,7 @@ twoColor()                                # side: 1 or 2 for each node
 twoModeStats(side)                        # connectance, generality, nestedness, clustering...
 nestedness(side, method="temperature", nulls=50)   # against 50 random networks
 twoModeClusters(side)                     # LPAwb+ modules, by Barber's Q_B
-colorize(twomode_class)
+twomode_class >> color
 project(side, 1, backbone="hypergeometric")         # only the surprising links
 use("women")
 predictLinks(5, twoMode=side)             # missing links across the two sides
@@ -3147,7 +3184,7 @@ import networkx as nx
 G = toNetworkX()
 setField(nx.average_neighbor_degree(G), "nbrdeg")
 setField(nx.community.greedy_modularity_communities(G), "greedy")
-colorize(greedy)
+greedy >> color
 ```
 
 `fromNetworkX` goes the other way. It turns attributes into fields and uses
@@ -3157,7 +3194,7 @@ tabs above the graph switch back.
 
 ```python
 fromNetworkX(nx.karate_club_graph(), "karate")
-colorize(club)
+club >> color
 use("main")                                # back to the first graph
 ```
 
@@ -3185,7 +3222,7 @@ the modularity:
 ```python
 makeFromGDF("sample.gdf")
 leidenClusters()
-colorize(leiden_class)
+leiden_class >> color
 compareClusters(leiden_class, dept)
 similarTo(v1)                              # nodes whose neighbours overlap v1's
 predictLinks(5)                            # likely missing edges
@@ -3359,7 +3396,7 @@ exports leave them out unless you ask. `legends=` adds them, drawn as part of
 the image (as text and shapes in SVG and PDF):
 
 ```python
-colorize(dept)
+dept >> color
 legendFor(dept)
 setDisplayBackground(white)              # a white page for print
 exportPDF("figure.pdf", legends="right")
@@ -3547,7 +3584,7 @@ or animate back to it with `morph`:
 
 ```python
 saveState('before')
-colorize(dept)
+dept >> color
 circleLayout()
 morph('before', 2000)       # animate back over 2 seconds
 loadState('before')                # jump back
@@ -3889,7 +3926,7 @@ A legend can explain other encodings too. `encoding="size"` shows node sizes
 does:
 
 ```python
-resize(totaldegree, 5, 40)
+totaldegree >> size(5, 40)
 legendFor(totaldegree, encoding="size")     # five sizes, smallest to largest
 polygonBy(dept)
 legendFor(dept, encoding="shape")
@@ -3900,13 +3937,13 @@ The rows' order suits the encoding:
 - **Sizes, and colours that run along a scale** (`colorBy`, or `colorize` with
   `"Blues"` or `"viridis"`): in value order, with text in natural order
   (`dept2` before `dept10`).
-- **One colour or shape per category** (`colorize(dept)`): the largest group
+- **One colour or shape per category** (`dept >> color`): the largest group
   first.
 
 To choose the order yourself, use `order="value"` or `order="count"`, and
 `reverse=true` to turn it around: `legendFor(dept, order="value")`.
 
-![Colour (`colorize(tier, palette='Blues')`), size and shape legends. The tiers run light to dark, `tier10` last.](img/legends.png){width=75%}
+![Colour (`tier >> color(palette='Blues')`), size and shape legends. The tiers run light to dark, `tier10` last.](img/legends.png){width=75%}
 
 `GradientLegend(start, end, min, max)` makes a fixed colour ramp, and a fifth
 argument adds tick marks. For full control, build one yourself:
@@ -4261,13 +4298,13 @@ arrowheadBy(directed)
   moving in the SVG. DOT files' `arrowhead` and `style` (dashed, dotted,
   tapered) are read and written.
 - Curved, weighted flows: `curvedEdges(true)`, `g.edges.arrowhead = "swept"`,
-  `resize(weight, 0.5, 7)` and `colorBy(weight, lightgray, '50,70,90')`.
+  `weight >> width(0.5, 7)` and `weight >> color(lightgray, '50,70,90')`.
 
 ![Line styles (left) and arrowheads (right).](img/edgestyles.png)
 
 ![The four edge colour modes, with grey edges between red, blue and green nodes.](img/edgecolormodes.png){width=70%}
 
-![Dark theme, with colorize(dept), labelBy(name) and hideOverlappingLabels().](img/dark.png)
+![Dark theme, with dept >> color, labelBy(name) and hideOverlappingLabels().](img/dark.png)
 
 ## 12.4 Labels inside nodes, positions and sizes
 
@@ -4284,7 +4321,7 @@ g.nodes.labelvisible = true
 g.nodes.labelpos = "outside"              # a free side for each label
 (dept == "dept3").labelpos = "inside"
 fitNodesToLabels(dept == "dept3")         # or: grow nodes to fit their labels
-labelSizeBy(pagerank, 0.8, 2)             # bigger labels for important nodes
+pagerank >> labelsize(0.8, 2)             # bigger labels for important nodes
 for e in (freq > 150): e.label = str(e.freq)
 (freq > 150).labelvisible = true
 edgeLabelsAlong()
@@ -4532,7 +4569,7 @@ pressed tool is drawn in the accent colour.
   cluster, even if they had one. Untick *relabel* to make it skip labelled
   nodes, so quick lassos can overlap.
   Cmd/Ctrl-drag, or clicking a node, adds to the last cluster. *Colour by
-  it* runs `colorize(cluster)`; *Done* or Esc ends the tool.
+  it* runs `cluster >> color`; *Done* or Esc ends the tool.
 
 ![The Path tool: two clicks colour a shortest path.](../../web/public/help/path.png){width=55%}
 
@@ -4755,7 +4792,7 @@ run again in place, as the same cell, with one step in the undo history:
 | a command's number: `kCore(3)`, `beta=0.3` | a slider | guessed from the command's default |
 | text compared with a field: `dept == 'dept4'` | a list | the field's values |
 | a command's option: `multiEdges(style='fan')`, `palette="Set2"` | a list | the values Tab completion offers |
-| a field given to a command: `colorize(freq)` | a list | the other fields of that kind |
+| a field given to a command: `freq >> color` | a list | the other fields of that kind |
 | `true` / `false` | — | clicking switches it |
 | `<`, `==`, … | a list | `<`, `<=`, `>`, `>=`, `==`, `!=`; only `==` and `!=` for text |
 | `->`, `<-`, `<->`, `-`, `?` | a list | the other edge operators |
@@ -4933,7 +4970,7 @@ In an f-string a formatted value shows as that format's text:
 - **Reverse highlighting.** Hovering a node in the graph, a table row, a
   legend row or a chart bar marks the output that mentions it.
 - **Which code changed it.** A node's tooltip lists the cells that last
-  changed it (`color ← [12] colorize(dept)`). Its right-click menu has *Show
+  changed it (`color ← [12] dept >> color`). Its right-click menu has *Show
   the code that changed it*.
 - **Into your code.** Alt-click a node in the graph, a table row, a legend
   row, a chart bar or anything in the output to insert it at the cursor:
@@ -5136,7 +5173,7 @@ ui.layout(
     sizes={"left": 300, "bottom": 200})
 ui.toolbar(Action("tools"), "|", Action("fit"), Action("png"))
 ui.statusbar(Label(lambda: f"{len(g.nodes)} people"))
-ui.menubar(Menu("Analysis", MenuItem("Communities", run="louvainClusters(); colorize(louvain_class)"),
+ui.menubar(Menu("Analysis", MenuItem("Communities", run="louvainClusters(); louvain_class >> color"),
                 Action("table")), keep=["File", "Help"])
 ui.title("Organisation", "sample data")
 ```
@@ -5240,7 +5277,7 @@ sys.path.insert(0, "path/to/guess/py")
 ```{.python .norun}
 %%gython
 makeFromGDF("sample.gdf")
-colorize(dept)
+dept >> color
 show()                           # pan, zoom, search, hover for fields
 ```
 
@@ -5251,7 +5288,7 @@ show()                           # pan, zoom, search, hover for fields
   `show(height=400)` sets its height.
 - **Redrawing replaces the whole view:** it starts again at the default
   zoom.
-- **One-liners:** `%gython colorize(dept)`.
+- **One-liners:** `%gython dept >> color`.
 - **Notebook variables:** `%%gython G` copies the notebook's variable `G` into
   the session first, so `fromNetworkX(G)` works.
 - **From Python:** `guess.notebook.session()` is the session, and
@@ -5378,8 +5415,8 @@ Gython is Python 3 with these additions:
 | node names, field names, commands, colours | predefined, protected variables |
 
 **Command conventions.**
-- **Fields.** An argument that takes a field also takes its name: `resize(degree)` and
-  `resize("degree")` are the same. A command with one field argument calls
+- **Fields.** An argument that takes a field also takes its name: `degree >> size` and
+  `degree >> size` are the same. A command with one field argument calls
   it `field`; one with several names them by role (`scatterLayout(x, y)`).
 - **Nodes.** One node is `node` (`egoNetwork(node)`, `heatMap(node)`); a
   pair is `source` and `target` (`shortestPath`, `maxFlow`, `minCut`,
@@ -5387,7 +5424,7 @@ Gython is Python 3 with these additions:
   `dominatorTree`).
 - **Ranges.** Sizes run from `smallest` to `largest`, colours from `start` to
   `end` (with an optional `middle`). `midpoint=` is the value that gets the
-  middle colour (`colorBy(lfc, blue, red, midpoint=0)`).
+  middle colour (`lfc >> color(blue, red, midpoint=0)`).
 - **Colour scales.** `palette=` takes a scale's name or a `colorScale(...)`
   wherever colours can come from a scale (`colorBy`, `colorize`,
   `generateColors`, `GradientLegend`, `heatMap`, `pieChart`, `plotLine`,
@@ -5534,7 +5571,7 @@ unchanged except where Python 3 differs. The main differences:
     `none=`). `palette=` is new in `colorBy`, `colorize`, `generateColors`,
     `GradientLegend`, `heatMap` and `showOverlaps`. `colorBy`'s fourth
     positional argument is now `middle`: give the transform by name,
-    `colorBy(freq, yellow, red, transform="log")`.
+    `freq >> color(yellow, red, transform="log")`.
   - Counts: `count=` (was `top=`) in `groupStats`, `enrichment`,
     `findDuplicates`, `similarTo`, `predictLinks`, `report` and
     `wordCloud`, and in `makeFromSimilarity` (was `k=`); `smallest=` (was

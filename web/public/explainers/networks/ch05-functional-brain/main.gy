@@ -42,7 +42,7 @@ for name_, s, px, py in regions:
 fromNetworkX(H)
 NODE = {r[0]: g.getNodeByName(r[0]) for r in regions}
 IDX = {r[0]: i for i, r in enumerate(regions)}
-colorize(system)
+system >> color
 legendFor(system)
 g.nodes.size = 16
 g.nodes.labelvisible = true

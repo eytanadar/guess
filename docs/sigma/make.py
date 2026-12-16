@@ -20,10 +20,10 @@ sys.path.insert(0, str(ROOT / "py"))
 
 CODE = f"""makeFromGDF({str(DATA / "lesmis.gdf")!r})
 louvainClusters(seed=1)
-colorize(louvain_class)
-resize(totaldegree, 3, 14)
+louvain_class >> color
+totaldegree >> size(3, 14)
 g.edges.color = "205,205,215"
-resize(weight, 0.5, 4)
+weight >> width(0.5, 4)
 exportJSON("lesmis.json")"""
 
 PAGE = """<!doctype html>

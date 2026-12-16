@@ -43,7 +43,7 @@ want** its modules and who imports whom.
 
 ```python
 makeFromImports("networkx")
-resize(lines, 3, 30)
+lines >> size(3, 30)
 dotLayout()
 ```
 
@@ -74,7 +74,7 @@ labelBy(label)
 g.nodes.labelpos = "inside"
 fitNodesToLabels()
 dotLayout()
-colorBy(generation, lightgray, purple)
+generation >> color(lightgray, purple)
 ```
 
 ![GUESS's modules, layered by imports](img/sw-layers.png)
@@ -104,7 +104,7 @@ rankNodes().agreement                     # 0.97: the share of imports that poin
 frLayout()                                # spread the modules out sideways first...
 orderedLayout(rank, axis="y", inverted=True)   # ...then set each one's height by its rank
 noverlapLayout()
-colorBy(rank, purple, lightgray)
+rank >> color(purple, lightgray)
 ```
 
 ![GUESS's modules placed by rank: importers high, the modules they import low](img/sw-ranks.png)
@@ -217,7 +217,7 @@ makeFromGDF("networkx-imports.gdf")
 remove(module == "networkx");
 leidenClusters() >> table
 compareClusters(leiden_class, package)
-colorize(leiden_class)
+leiden_class >> color
 g.edges.color = "90,90,90,40"           # light edges, so the communities show
 ```
 
@@ -241,7 +241,7 @@ any package whose `__init__.py` re-exports its contents.
 ```python
 makeFromImports("networkx", level=2)
 labelBy(module)
-resize(lines, 10, 60)
+lines >> size(10, 60)
 circoLayout()
 ```
 
@@ -258,8 +258,8 @@ a newcomer needs, drawn from the code rather than from memory.
 
 ```python
 makeFromCalls("guess.structure")
-resize(indegree, 6, 30)
-colorize(public)
+indegree >> size(6, 30)
+public >> color
 labelBy(function)
 forceAtlas2Layout()
 unused = [n.function for n in g.nodes if n.indegree == 0 and not n.public]
@@ -313,8 +313,8 @@ the architecture.
 
 ```python
 makeFromGDF("guess-imports.gdf")
-resize(lines, 8, 50)
-colorBy(indegree, lightgray, red)
+lines >> size(8, 50)
+indegree >> color(lightgray, red)
 labelBy(label)
 dotLayout()
 g.edges.color = "90,90,90,60"           # light edges, so the colours show

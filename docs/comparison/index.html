@@ -386,9 +386,9 @@ plt.show()`,
   cy: `CALL gds.pageRank.write('g', {writeProperty: 'pagerank'})`,
   gr: `g.withComputer().V().pageRank().
   with(PageRank.propertyName, 'pagerank')`,
-  guess: `colorize(dept)
+  guess: `dept >> color
 legendFor(dept)
-resize(pagerank)`,
+pagerank >> size`,
   note: "ggplot draws both legends on its own, which makes tidygraph as short as GUESS here. The GUESS legend is live: click an entry to select its nodes." },
 
 { id: "per-node-values", title: "A value per node, without a loop",
@@ -582,7 +582,7 @@ p.color = red`,
 SET p.dept9_ties = COUNT { (p)--(:Person {dept: 'dept9'}) }`,
   gr: `g.V().property('dept9_ties', both().has('dept', 'dept9').count())`,
   guess: `countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
-colorBy(dept9_ties, white, red)`,
+dept9_ties >> color(white, red)`,
   note: "A one-hop count is short everywhere (the sample has self-loops, which the libraries would count as a node’s own neighbour; GUESS’s patterns never match a node with itself). The GUESS version takes any pattern, e.g. countPattern(\"(n)-(a)-(b)-(n)\") for each person’s triangles." },
 
 { id: "communities", title: "Find communities and outline them",
@@ -613,7 +613,7 @@ ig.plot(comms, layout=layout, mark_groups=True)`,
   gr: `g.withComputer().V().peerPressure().
   with(PeerPressure.propertyName, 'community')`,
   guess: `louvainClusters()
-colorize(louvain_class)
+louvain_class >> color
 encircleBy(louvain_class, "hull")`,
   note: "igraph draws the outlines itself, and ggforce adds them to a ggplot (ellipses here; geom_mark_hull draws hulls if the concaveman package is installed). With networkx you build them with SciPy. TinkerPop has no Louvain, so Gremlin uses its own peer-pressure clustering." },
 
@@ -648,7 +648,7 @@ CALL gds.leiden.stats('g') YIELD modularity
 RETURN 'leiden' AS method, modularity`,
   gr: `// TinkerPop has only peerPressure() and no modularity score: nothing to rank`,
   guess: `bestClusters()     # consensus=true also ranks the methods combined
-colorize(best_class)`,
+best_class >> color`,
   note: "The libraries keep the highest modularity. bestClusters() tries seven methods and, since modularity favours the methods that maximise it, also scores conductance, singletons, stability across seeds and agreement with the other methods." },
 
 { id: "compare-clusters", title: "How much do two groupings agree?",

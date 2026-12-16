@@ -13,7 +13,7 @@ makeFromFile("yeast-modules.gdf")
 NODE = {n.name: n for n in g.nodes}
 TRUE = {frozenset((e.node1.name, e.node2.name)) for e in g.edges}
 NAMES = sorted(NODE)
-colorize(module)
+module >> color
 legendFor(module)
 g.nodes.labelvisible = false
 miss = Slider(0, 0.8, 0.3, 0.05, label="false negatives: share of real interactions missed")

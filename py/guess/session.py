@@ -221,6 +221,8 @@ class Session:
         compat.install(self)
         from . import outformats, scales
         outformats.install(self)
+        from . import channels
+        channels.install(self)
         scales.install(self)
         states.install(self)
         ranges.install(self)

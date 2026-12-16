@@ -26,8 +26,8 @@ def plain():
 def degree_view():
     plain()
     labelBy(degree)
-    resize(degree, 12, 40)
-    colorBy(degree, "190,210,235", "30,80,160")
+    degree >> size(12, 40)
+    degree >> color("190,210,235", "30,80,160")
 
 
 def degree_text():
@@ -98,14 +98,14 @@ def community_view():
     global grouped
     louvainClusters()
     grouped = true
-    colorize(louvain_class)
+    louvain_class >> color
     encircleBy(louvain_class)
     real.checked = false
 
 
 def show_real(on):
     if on:
-        shapeBy(club)
+        club >> shape
         legendFor(club, "the club after it split (shape)")
     else:
         g.nodes.style = "circle"

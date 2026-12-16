@@ -6,7 +6,7 @@ the graph in the cell output:
 ```python
 %%gython
 makeFromGDF("sample.gdf")
-colorize(dept)
+dept >> color
 (dept == 'dept3').color = red
 show()
 ```
@@ -63,7 +63,7 @@ Then:
 | In a notebook | What it does |
 |---|---|
 | `%%gython` at the top of a cell | runs the cell as Gython in the notebook's GUESS session (one per kernel; variables carry over between cells) |
-| `%gython colorize(dept)` | runs one line |
+| `%gython dept >> color` | runs one line |
 | `show()` | draws the graph in this cell's output |
 | `show(height=400)` | the same, 400 pixels high |
 | `show(live=false)` | a snapshot that later cells don't change |

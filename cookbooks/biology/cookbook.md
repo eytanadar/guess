@@ -43,7 +43,7 @@ list). **You want** the known interactions among them.
 
 ```{.python .norun}
 makeFromSTRING("TP53 MDM2 ATM CHEK2 CDKN1A BAX", score=0.7, add=10)
-colorize(query)
+query >> color
 ```
 
 **How it works.** `makeFromSTRING(genes)` asks the STRING database for
@@ -78,7 +78,7 @@ behind each tie.
 
 ```python
 makeFromFile("brca2-intact.mitab")
-colorize(species)
+species >> color
 legendFor(species)
 [(n.name, n.degree) for n in highest(degree, 3)]
 len(species == "Homo sapiens")
@@ -175,9 +175,9 @@ network, which are often signalling or regulatory links.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-colorize(module)
+module >> color
 legendFor(module)
-resize(betweenness, 6, 40)
+betweenness >> size(6, 40)
 forceAtlas2Layout()
 interEdges(module).color = gray
 [(n.name, n.module, round(n.betweenness)) for n in sortBy(betweenness)[-6:]]
@@ -275,7 +275,7 @@ Cytoscape users do with MCODE or MCL.
 ```python
 makeFromGDF("yeast-modules.gdf")
 mcodeClusters() >> table
-colorize(mcode_class)
+mcode_class >> color
 (mcode_class == 0).labelvisible = true
 [(c, len(mcode_class == c), sorted({n.module for n in (mcode_class == c)})) for c in range(4)]
 ```
@@ -395,7 +395,7 @@ separate pieces are packed side by side. Here 46 stars hold 1,052 of the
 1,228 proteins: BRCA1 itself (`BRCA1_P38398`) has 275 partners, then PHF11,
 BAP1 and NBR1. The field `motif` says which shape each protein is in.
 
-**Variations.** `colorize(motif)` colours the shapes instead of outlining
+**Variations.** `motif >> color` colours the shapes instead of outlining
 them; `motifLayout(spacing=40)` spreads each shape out; `minStar=5` keeps
 hubs with fewer leaves out of the star treatment.
 
@@ -624,7 +624,7 @@ edge, so check the map's arrows first.
 makeFromGDF("yeast-modules.gdf")
 makeFromCSV("pheromone-expression-SIMULATED.csv")
 forceAtlas2Layout()
-colorBy(lfc60, blue, red, midpoint=0)
+lfc60 >> color(blue, red, midpoint=0)
 legendFor(lfc60)
 ```
 
@@ -648,7 +648,7 @@ makeFromGDF("yeast-modules.gdf")
 makeFromCSV("pheromone-expression-SIMULATED.csv")
 forceAtlas2Layout()
 for t in (lfc15, lfc30, lfc60):
-    colorBy(t, blue, red, midpoint=0)
+    t >> color(blue, red, midpoint=0)
     saveState(t.name)
 loadState("lfc15")
 morph("lfc30", 1500)
@@ -674,9 +674,9 @@ that hold it together.
 
 ```python
 makeFromPDB("1ubq.pdb")
-colorize(structure)
+structure >> color
 legendFor(structure)
-resize(betweenness, 6, 26)
+betweenness >> size(6, 26)
 (kind == "chain").color = "120,120,120"
 sortBy(betweenness, descending=True)[:6]
 ```
@@ -713,8 +713,8 @@ who receives them, and the hubs.
 makeFromFile("celegans-neural.gdf")
 g.edges.width = 0.4                       # thin connections, so the neurons show
 g.edges.color = "150,150,150,60"
-resize(degree, 3, 24)
-colorBy(outdegree, "200,210,240", "200,40,40")
+degree >> size(3, 24)
+outdegree >> color("200,210,240", "200,40,40")
 plotFrequency(degree, cumulative=True, log=True)
 plotSpectrum("adjacency")
 ```
@@ -739,7 +739,7 @@ piece.
 
 **Pitfalls.** The neurons are named by number (n1 to n306, as in Watts and
 Strogatz's version), not by their biological names. Weights count
-synapses, so a single connection can stand for many; `resize(weight)` on
+synapses, so a single connection can stand for many; `weight >> width` on
 the edges shows them.
 
 ## Case study: how pheromone stops the cell cycle [Intermediate]{.level}
@@ -750,7 +750,7 @@ signal reach the cell-cycle machinery?
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-colorize(module)
+module >> color
 p = shortestPath(STE2, CDC28)
 [n.name for n in p if n in g.nodes]
 ```
@@ -763,7 +763,7 @@ suggestive, not mechanistic: an association can be any kind of link.
 ```python
 showOnly((module == "pheromone response") | (module == "cell cycle"))
 forceAtlas2Layout()
-resize(betweenness, 6, 40)
+betweenness >> size(6, 40)
 bridging = interEdges(module)
 bridging.color = red
 ends = [n for e in bridging for n in e]          # both ends of each edge
@@ -850,7 +850,7 @@ now = State(t=2)          # the time point shown, shared by the handlers
 
 def recolour(i):
     now.t = int(i)
-    colorBy(times[now.t], blue, red, midpoint=0)
+    times[now.t] >> color(blue, red, midpoint=0)
     legendFor(times[now.t], title=f"log2 change at {[15, 30, 60][now.t]} min")
 
 def pick_module(term):

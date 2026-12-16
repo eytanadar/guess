@@ -350,7 +350,7 @@
           "run": "louvainClusters();"
         },
         {
-          "run": "colorize(louvain_class)"
+          "run": "louvain_class >> color"
         },
         {
           "run": "resize(pagerank, 5, 40, transform=\"sqrt\")"
@@ -542,7 +542,7 @@
           "visible": false
         },
         {
-          "run": "colorize(leaning)"
+          "run": "leaning >> color"
         },
         {
           "wait": 800

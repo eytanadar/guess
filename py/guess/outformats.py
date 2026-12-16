@@ -872,8 +872,15 @@ def _reformat(v, fmt):
 def gpipe(session, a, b):
     """``a >> b``: a value shown in a format (louvainClusters() >> table);
     otherwise Python's >>."""
+    from . import channels
+    ch = channels.as_channel(b)
+    if ch is not None:
+        return channels.pipe(session, a, ch)
     fmt = _pipe_format(session, b)
     if fmt is None:
+        if isinstance(a, Field) and not isinstance(b, (Field, Format)):
+            raise GuessError(f"{a.name} >> {b!r}: after >> comes a channel (color, size, shape, labelsize) "
+                             "or a format (table, histogram …); if size or shape is a variable here, use Node.size or Node.shape")
         return a >> b
     from .runtime import autocall
     return _reformat(autocall(a), fmt)
@@ -892,6 +899,10 @@ def gmark():
 def ghole(session, y, f):
     """The tail ``y >> f`` of a query: y itself when f is a format (the whole
     query is shown in it), otherwise Python's y >> f."""
+    from . import channels
+    if channels.as_channel(f) is not None:
+        raise GuessError(f">> {channels.as_channel(f).name} shows a field (dept >> color), not a query: "
+                         "to style the matching elements, set their field: (dept == 'dept1').color = red")
     fmt = _pipe_format(session, f)
     if fmt is None:
         return y >> f

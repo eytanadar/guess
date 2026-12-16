@@ -29,7 +29,7 @@ def another():
 
 
 def dress():
-    colorBy(trophic, "110,180,80", "200,60,40")
+    trophic >> color("110,180,80", "200,60,40")
     g.nodes.size = 14
     g.nodes.strokecolor = "60,60,60"
     g.nodes.labelvisible = false

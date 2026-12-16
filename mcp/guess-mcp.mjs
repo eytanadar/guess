@@ -126,7 +126,7 @@ const TOOLS = [
     description:
       "Run Gython (Python with graph shortcuts) in the open GUESS page, as a console cell the user sees and can undo. " +
       "Returns the printed output, the value of the last expression and any error. Examples: " +
-      "\"colorize(dept)\", \"highest(betweenness, 5)\", \"(degree > 10).color = red\", \"louvainClusters()\". " +
+      "\"dept >> color\", \"highest(betweenness, 5)\", \"(degree > 10).color = red\", \"louvainClusters()\". " +
       "Each run is one undo step; prefer several small runs over one long script.",
     inputSchema: { type: "object", properties: { code: { type: "string", description: "Gython source" } }, required: ["code"] },
   },

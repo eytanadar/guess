@@ -44,8 +44,8 @@ they are, on a map.
 ```python
 makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
-resize(degree, 3, 30)
-colorBy(degree, lightgray, red)
+degree >> size(3, 30)
+degree >> color(lightgray, red)
 hubs = sortBy(degree)[-12:]
 hubs.labelvisible = true
 g.edges.color = "150,150,150,40"
@@ -82,8 +82,8 @@ again. Alaska gets the same treatment in the first case study.
 ```python
 makeFromGDF("world-airports.gdf")
 geoLayout()
-resize(degree, 2, 24)
-colorBy(betweenness, lightgray, red, transform="log")
+degree >> size(2, 24)
+betweenness >> color(lightgray, red, transform="log")
 g.edges.visible = false
 ```
 
@@ -106,7 +106,7 @@ their data.
 
 ```python
 makeFromGDF("us-airports.gdf")
-colorBy(betweenness, lightgray, red)
+betweenness >> color(lightgray, red)
 exportKML("us-airports.kml")
 exportSHP("us-airports.zip")
 geoVectors()
@@ -171,7 +171,7 @@ of individual edges.
 makeFromGDF("us-airports.gdf")
 subgraph((longitude > -130) & (latitude < 50), "lower 48")
 geoLayout(projection="albers")
-resize(degree, 2, 20)
+degree >> size(2, 20)
 g.edges.color = "40,70,140,50"
 bundleEdges()
 ```
@@ -272,7 +272,7 @@ makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
 saveState("open")
 remove(ANC);
-colorize(component)
+component >> color
 g.edges.color = "150,150,150,60"
 len(giantComponent()), len(component.distinct)
 ```
@@ -383,7 +383,7 @@ make the network harder to break.
 makeFromFile("power-grid-region.gdf")
 bestAttack()                              # which attack breaks it fastest?
 dismantle("corehd", reinsert=true) >> table  # fewest stations, with reinsertion
-colorize(attack_order)
+attack_order >> color
 ```
 
 **How it works.** `dismantle(method)` removes stations until no connected
@@ -407,7 +407,7 @@ load moves onto the others. `overloadCascade` gives each station a load
 
 ```python
 overloadCascade(1, alpha=0.2)             # the busiest station fails
-colorize(failed)                          # the step each station failed at
+failed >> color                          # the step each station failed at
 ```
 
 With 20% spare capacity, losing the single busiest station overloads 87
@@ -521,7 +521,7 @@ real logistics problems: freight, evacuation, network bandwidth.
 makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
 louvainClusters() >> table
-colorize(louvain_class)
+louvain_class >> color
 for grp in groupBy(louvain_class)[:6]:
     top = sortBy(grp, degree)[-3:]
     print(len(grp), [n.iata for n in top])
@@ -547,7 +547,7 @@ alaska = (latitude > 51) & (longitude < -129)
 len(alaska)
 subgraph(alaska, "Alaska")
 geoLayout(projection="albers", parallels=(55, 65), center=(-154, 60))
-resize(betweenness, 3, 30)
+betweenness >> size(3, 30)
 labelBy(iata)
 ```
 
@@ -605,7 +605,7 @@ fragments. This recipe builds a simulator on the US network:
 ```python
 makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
-resize(degree, 2, 22)
+degree >> size(2, 22)
 g.edges.color = "130,130,130,35"
 _ = robustness(["random", "degree", "betweenness"])
 saveState("open")

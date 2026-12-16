@@ -45,7 +45,7 @@ rebuild()
 
 
 def fb_dress():
-    colorize(system)
+    system >> color
     g.nodes.size = 16
     g.nodes.labelvisible = true
 

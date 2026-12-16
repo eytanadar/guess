@@ -246,7 +246,7 @@
       </div>
       <ul class="track" tabindex="0" aria-label="Examples; use the arrow keys to move between them">
         <li class="slide" id="ex-live" role="group" aria-roledescription="slide" aria-label="1 of 4: Live edits">
-          <div class="in"><span class="n">[1]</span><pre>colorize(betweenness, palette=<span class="s">"viridis"</span>)
+          <div class="in"><span class="n">[1]</span><pre>betweenness >> color(palette=<span class="s">"viridis"</span>)
 showOnly(degree &gt; <span class="m">3</span>)  <span class="c"># then click a value to change it</span></pre></div>
           <video src="landing/img/hero-clip.mp4" poster="landing/img/hero-clip.webp" width="1280" height="720" muted loop playsinline controls preload="metadata"
             aria-label="Code is typed into GUESS and run. Clicking the palette name opens a list of palettes, and picking cool recolours the graph. Clicking the 3 in showOnly(degree &gt; 3) opens a slider, and dragging it filters the graph live."></video>
@@ -254,8 +254,8 @@ showOnly(degree &gt; <span class="m">3</span>)  <span class="c"># then click a v
         </li>
         <li class="slide" id="ex-brokers" role="group" aria-roledescription="slide" aria-label="2 of 4: Brokers">
           <div class="in"><span class="n">[2]</span><pre>makeSample(<span class="s">"florentine"</span>)
-resize(betweenness)
-colorBy(betweenness, palette=<span class="s">"viridis"</span>)
+betweenness >> size
+betweenness >> color(palette=<span class="s">"viridis"</span>)
 labelBy(name)</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'florentine': 15 nodes, 20 edges</span></div>
           <img src="landing/img/g-florentine.webp" width="1280" height="720" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
@@ -264,7 +264,7 @@ labelBy(name)</pre></div>
         <li class="slide" id="ex-split" role="group" aria-roledescription="slide" aria-label="3 of 4: A club splits">
           <div class="in"><span class="n">[3]</span><pre>makeSample(<span class="s">"karate"</span>)
 louvainClusters();
-colorize(louvain_class)
+louvain_class >> color
 curvedEdges()
 encircleBy(club, <span class="s">"hull"</span>);</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
@@ -306,7 +306,7 @@ highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">tr
       </div>
       <figure class="cell">
         <div class="in"><span class="n">[9]</span><pre>bestClusters()
-colorize(best_class)
+best_class >> color
 clusterView(best_class)</pre></div>
         <div class="out"><span class="n">↳</span><span>best: leidenClusters() (43 clusters) -&gt; best_class</span></div>
         <img src="landing/img/clusters.webp" width="1280" height="720" loading="lazy" alt="The graph coloured by the best clustering, with each cluster drawn small in a gallery and the ranked methods in the console">
@@ -362,8 +362,8 @@ ui.dock(Panel(<span class="s">"Edges"</span>, Slider(<span class="m">0</span>, <
       code, so an analysis becomes a function you call on the next graph, or a script you load with
       <code>execfile</code>. Menu and panel actions write Gython too, so they can go into the same script.</p>
     <div class="cell setup"><div class="in"><span class="n">[13]</span><pre><span class="k">def</span> brokers(top=<span class="m">5</span>):
-    resize(betweenness)
-    colorBy(betweenness, palette=<span class="s">"viridis"</span>)
+    betweenness >> size
+    betweenness >> color(palette=<span class="s">"viridis"</span>)
     highest(betweenness, top).labelvisible = <span class="k">true</span></pre></div></div>
     <div class="layouts">
       <figure>
@@ -391,7 +391,7 @@ ui.dock(Panel(<span class="s">"Edges"</span>, Slider(<span class="m">0</span>, <
       is the same network, Les Misérables coloured by community, under eight of them.</p>
     <div class="cell setup"><div class="in"><span class="n">[14]</span><pre>makeSample(<span class="s">"lesmis"</span>)
 louvainClusters();
-colorize(louvain_class)</pre></div></div>
+louvain_class >> color</pre></div></div>
     <div class="layouts">
       <figure>
         <img src="landing/img/l-fr.webp" width="480" height="503" loading="lazy" alt="Les Misérables network drawn with fr layout: force-directed (Fruchterman–Reingold)">

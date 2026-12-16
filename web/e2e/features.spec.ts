@@ -2657,3 +2657,18 @@ test("what Python in the browser can't do is said plainly", async ({ page }) => 
     await expect(page.locator(".cell").last().locator(".error-summary"), code).toContainText(says);
   }
 });
+
+test("field >> channel styles the graph and can add a legend", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "dept >> color\nbetweenness >> size(5, 40, legend=true)");
+  await expect(page.locator(".cell").last()).toContainText("<betweenness → size (with a legend)>");
+  const sizes = await page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].map((n: any) => n.w));
+  expect(Math.min(...sizes)).toBe(5);
+  expect(Math.max(...sizes)).toBe(40);
+  // the legend shows sizes: swatches of different widths
+  const widths = await page.locator("#legends .legend").last().locator(".sw").evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetWidth));
+  expect(new Set(widths).size).toBeGreaterThan(2);
+  await run(page, "dept == 'dept1' >> color");
+  expect(await lastError(page)).toContain("not a query");
+  expect(errors).toEqual([]);
+});

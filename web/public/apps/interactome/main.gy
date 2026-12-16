@@ -31,11 +31,11 @@ def forces():
 
 def complexes():
     mcodeClusters()
-    colorize(mcode_class)
+    mcode_class >> color
 
 def communities():
     louvainClusters()
-    colorize(louvain_class)
+    louvain_class >> color
 
 outlines = Checkbox("outline each shape", checked=False, onChange=lambda on: stars())
 about = Markdown("""### Interactome Explorer

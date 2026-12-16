@@ -32,7 +32,7 @@ def transport():
         G.add_edge(a.replace(" ", "_"), b.replace(" ", "_"), minutes=m, weight=m, kind="transfer")
     fromNetworkX(G, "transport")
     isometricLayout(level, layers=3)        # bus at the bottom, then train, then air
-    colorize(layer)
+    layer >> color
     g.edges.linestyle = lambda e: "dashed" if e.kind == "transfer" else "solid"
     g.edges.label = lambda e: f"{e.minutes:g} min"
     g.edges.labelvisible = true

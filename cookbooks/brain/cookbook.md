@@ -62,10 +62,10 @@ top.
 
 ```python
 makeFromFile("human-connectome.gdf")
-colorize(lobe)
+lobe >> color
 legendFor(lobe)
-resize(strength, 8, 40)
-resize(weight, 0.3, 6)
+strength >> size(8, 40)
+weight >> width(0.3, 6)
 g.edges.color = "90,90,90,90"
 (weight < 0.0035).visible = False
 center()
@@ -111,7 +111,7 @@ makeFromFile("human-connectome.gdf")
 louvainClusters() >> table
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
 g.nodes.size = 16
-colorize(louvain_class)
+louvain_class >> color
 print(compareClusters(louvain_class, lobe))
 moduleRoles(louvain_class)
 table(module_role != "peripheral", sort=module_participation)
@@ -198,7 +198,7 @@ hops = communication("hops")
 spl.row(lh_precuneus_1, "mm_from_precuneus")
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
 g.nodes.size = 16
-colorize(mm_from_precuneus)
+mm_from_precuneus >> color
 ```
 
 ![Distance along fibres from the left precuneus, in millimetres](img/brain-spl.png)
@@ -379,7 +379,7 @@ for v in sorted(two, key=lambda v: v.si_to_target)[:3]: print(v.name, round(v.si
 for v in sorted(two, key=lambda v: v.si_to_target)[-3:]: print(v.name, round(v.si_to_target, 1))
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
 g.nodes.size = 16
-colorize(si_to_target)
+si_to_target >> color
 ```
 
 ![Search information to the precuneus: how many bits a random walker needs to stay on the shortest path](img/brain-stimulus.png)
@@ -417,7 +417,7 @@ makeFromFile("human-connectome.gdf")
 d = lesion([v for v in g.nodes if v.region == "Hippocampus"])
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in grey
 g.nodes.size = 16
-colorize(lesion_effect)
+lesion_effect >> color
 for v in lowest(lesion_effect, 3): print(v.name, round(v.lesion_effect, 2))
 d = lesion([v for v in g.nodes if v.region == "Amygdala"], measure="spe")
 ```
@@ -460,7 +460,7 @@ model of their choice, with the most-reached regions named.
 
 ```python
 makeFromFile("human-connectome.gdf")
-resize(weight, 0.3, 4)
+weight >> width(0.3, 4)
 g.edges.color = "90,90,90,60"
 (weight < 0.0035).visible = False
 state = State(site=None, m=None)
@@ -474,7 +474,7 @@ def show_site():
         return
     v = state.site
     state.m.row(v, "reach")
-    colorize(reach)
+    reach >> color
     g.nodes.width = 10
     v.width = 30
     top = sorted([n for n in g.nodes if n is not v], key=lambda n: -n.reach)[:3]

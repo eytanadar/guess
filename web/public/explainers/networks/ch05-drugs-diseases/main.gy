@@ -46,7 +46,7 @@ def look_drugs():
     g.nodes.labelvisible = true
     g.nodes.style = side.map({"drug": "circle"}, default="square")
     g.nodes.size = side.map({"drug": 16}, default=12)
-    colorize(treats)
+    treats >> color
     (side == "target").color = "170,170,170"
     g.edges.color = "150,150,150,160"
 
@@ -67,13 +67,13 @@ def drug_view(choice):
         keep = "drug" if choice == VIEWS[1] else "target"
         project(side, keep, name="projection")
         g.nodes.labelvisible = true
-        resize(degree, 10, 26)
+        degree >> size(10, 26)
         g.edges.color = "120,120,120,170"
         louvainClusters()
         if keep == "drug":
-            colorize(treats)
+            treats >> color
         else:
-            colorize(louvain_class)
+            louvain_class >> color
         groups = len(set(n.louvain_class for n in g.nodes))
         drug_note.text = (f"Two {keep}s are joined when they share a {'target' if keep == 'drug' else 'drug'} "
                           f"({len(g.nodes)} nodes, {len(g.edges)} edges, {groups} groups). "
@@ -93,7 +93,7 @@ def protein(v=None):
         closeGraph("protein")
     newGraph("protein")
     makeFromPDB("1ubq.pdb", cutoff=cut.value)
-    colorize(structure)
+    structure >> color
     legendFor(structure)
     hoverFields("aa", "seq", "structure")
     g.edges.width = lambda e: 3.5 if e.kind == "chain" else 0.8

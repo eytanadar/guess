@@ -46,8 +46,8 @@ cast = {"Holmes": ["Holmes", "Sherlock"], "Watson": ["Watson", "Doctor"],
         "Godfrey Norton": ["Godfrey Norton", "Godfrey", "Mr. Norton"],
         "John": ["John"], "Mrs. Turner": ["Mrs. Turner"]}
 makeFromText("scandal-in-bohemia.txt", cast)
-resize(count, 10, 50)
-resize(weight, 1, 10)
+count >> size(10, 50)
+weight >> width(1, 10)
 labelBy(label)
 circleLayout()
 ```
@@ -84,8 +84,8 @@ makeFromText("scandal-in-bohemia.txt", maxTerms=50, minCount=4,
              stopwords=["cried", "come", "came", "asked", "looked", "know", "see"])
 remove(weight < 2);
 louvainClusters()
-colorize(louvain_class)
-resize(count, 6, 30)
+louvain_class >> color
+count >> size(6, 30)
 labelBy(label)
 forceAtlas2Layout()
 ```
@@ -122,7 +122,7 @@ the most frequent ones.
 makeFromText("scandal-in-bohemia.txt", window=2, maxTerms=300, minCount=2)
 print([n.name for n in highest(pagerank, 12)])
 print([n.name for n in highest(count, 12)])
-resize(pagerank, 4, 30)
+pagerank >> size(4, 30)
 labelBy(label)
 ```
 
@@ -244,7 +244,7 @@ makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
 harmonicScores(holmes, adler)
 print([n.name for n in highest(hscore, 12)])
 print([n.name for n in lowest(hscore, 12)])
-colorize(hscore)
+hscore >> color
 ```
 
 **How it works.** `harmonicScores(positive, negative)` holds the positive
@@ -400,8 +400,8 @@ whether "the cited get cited more" is enough to explain it.
 
 ```python
 makePriceModel(500, c=3, a=1, seed=1)
-resize(indegree, 4, 30)
-colorBy(born, "200,60,40", "120,160,230")
+indegree >> size(4, 30)
+born >> color("200,60,40", "120,160,230")
 center(g.nodes)
 revealUpTo(150)
 ```
@@ -559,7 +559,7 @@ graphs (2011–2016), and ends at a 2024 review of how layout algorithms are
 evaluated. That's the field's arc from drawing small graphs to drawing
 large and changing ones.
 
-**Variations.** `resize(spc, 1, 10)` (before `showOnly`) widens edges by
+**Variations.** `spc >> size(1, 10)` (before `showOnly`) widens edges by
 their path count, showing the main path and its strongest tributaries.
 
 **Pitfalls.** The main path is only as good as the paper set. It can't
@@ -668,10 +668,10 @@ remove(affiliations < 8);
 remove(weight < 0.05);
 showOnly(giantComponent())
 louvainClusters() >> table
-colorize(louvain_class)
-resize(affiliations, 12, 60)
+louvain_class >> color
+affiliations >> size(12, 60)
 labelBy(label)
-labelSizeBy(affiliations)
+affiliations >> labelsize
 forceAtlas2Layout()
 ```
 
@@ -735,7 +735,7 @@ which is often more honest.
 
 ```{.python .norun}
 makeFromWikipedia("Graph drawing", limit=100)
-resize(indegree, 4, 30)
+indegree >> size(4, 30)
 labelBy(label)
 forceAtlas2Layout()
 ```
@@ -759,7 +759,7 @@ pages can reach which, and which only receive or only send.
 ```python
 makeFromFile("polblogs-sample.gdf")
 bowTie()
-colorize(bowtie)
+bowtie >> color
 legendFor(bowtie)
 ```
 
@@ -823,7 +823,7 @@ q = """SELECT ?source ?sourceLabel ?target ?targetLabel WHERE {
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 } LIMIT 400"""
 makeFromSPARQL(q)
-resize(indegree, 6, 40)
+indegree >> size(6, 40)
 labelBy(label)
 g.nodes.labelpos = "outside"
 forceAtlas2Layout()
@@ -856,8 +856,8 @@ which places took part, and when they joined.
 ```python
 makeFromGDF("vis-institutions.gdf")
 geoLayout(projection="equirectangular")
-resize(papers, 3, 24)
-colorBy(firstyear, blue, red)
+papers >> size(3, 24)
+firstyear >> color(blue, red)
 legendFor(firstyear)
 g.edges.color = "120,120,120,30"
 showTime(1999, firstyear)
@@ -986,9 +986,9 @@ kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")
 fronts = {}
 for grp in groupBy(leiden_class)[:8]:
     fronts[enrichment(grp, kw, show=False)[0]["set"]] = grp[0].leiden_class
-colorize(leiden_class)
+leiden_class >> color
 mp = mainPath()
-resize(indegree, 3, 28)
+indegree >> size(3, 28)
 
 def until(y):
     showTime(int(y), year)

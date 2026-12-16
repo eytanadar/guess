@@ -88,7 +88,7 @@ export class ClusterTool {
     const colour = document.createElement("button");
     colour.textContent = "Colour by it";
     colour.title = "colorize(field): keep these colours after the tool is off";
-    colour.onclick = () => this.h.submit(`colorize(${this.field})`);
+    colour.onclick = () => this.h.submit(`${this.field} >> color`);
     const done = document.createElement("button");
     done.textContent = "Done";
     done.onclick = () => this.h.done();

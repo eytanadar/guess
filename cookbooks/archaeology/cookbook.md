@@ -71,8 +71,8 @@ for v in g.nodes:
 geoLayout()
 geoDistance()
 print(round(sum(e.km for e in g.edges)), "km of road between", len(g.nodes), "towns")
-resize(wbetweenness, 6, 40)
-colorBy(wbetweenness, "lightgray", "darkred")
+wbetweenness >> size(6, 40)
+wbetweenness >> color("lightgray", "darkred")
 for v in sortBy(wbetweenness)[-6:]:
     v.labelvisible = True
 ```
@@ -155,7 +155,7 @@ makeFromSimilarity(download(book + "Cibola_clust.csv"), threshold=0.65, method="
 makeFromCSV(download(book + "Cibola_attr.csv"), id="Site")
 for v in g.nodes:
     v.x, v.y = v.x / 200, -v.y / 200
-colorize(Region)
+Region >> color
 legendFor(Region)
 g.nodes.labelvisible = True
 center()
@@ -197,7 +197,7 @@ makeFromCSV(download(book + "Cibola_attr.csv"), id="Site")
 for v in g.nodes:
     v.x, v.y = v.x / 200, -v.y / 200   # UTM metres to screen units, north up
 louvainClusters() >> table
-colorize(louvain_class)
+louvain_class >> color
 g.nodes.labelvisible = True
 center()
 print("agreement with region (NMI):", round(compareClusters(louvain_class, Region), 2))
@@ -243,8 +243,8 @@ makeFromCSV(download(book + "AD1050attr.csv"), id=0)
 for v in g.nodes:
     v.x, v.y = v.EASTING / 200, -v.NORTHING / 200
 center()
-colorize(CSN_macro_group)
-resize(eigenvector, 4, 30)
+CSN_macro_group >> color
+eigenvector >> size(4, 30)
 import numpy as np
 r = np.corrcoef([v.GH_Count for v in g.nodes], [v.eigenvector for v in g.nodes])[0, 1]
 print(f"great houses vs eigenvector centrality: r = {r:.2f}")
@@ -331,7 +331,7 @@ geoLayout()
 print(len(g.edges), "lines of sight; mean length", round(sum(e.Distance for e in g.edges) / len(g.edges) / 1000, 1), "km")
 remove(Distance > 15000);
 louvainClusters() >> table
-colorize(louvain_class)
+louvain_class >> color
 ```
 
 **How it works.** `source=` and `target=` say which columns hold the
@@ -362,8 +362,8 @@ for v in g.nodes:
     v.label = v.Name
 geoLayout(Latitude_N, Longitude_E)
 interactionModel("retail", alpha=1.05, beta=0.1, lat=Latitude_N, lon=Longitude_E)
-resize(W, 4, 40)
-colorize(terminal)
+W >> size(4, 40)
+terminal >> color
 (terminal == true).labelvisible = True
 print(sorted(v.label for v in g.nodes if v.terminal))
 ```
@@ -407,7 +407,7 @@ for v in g.nodes:
     v.x, v.y = v.Easting / 20, -v.Northing / 20
 center()
 interactionModel("gravity", size=Area, beta=0.0001, x=Easting, y=Northing, edges=0.05)
-resize(inflow, 4, 40)
+inflow >> size(4, 40)
 ```
 
 **How it works.**
@@ -475,7 +475,7 @@ network methods in archaeology (Brughmans and Peeples 2017).
 book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 makeFromCooccurrence(download(book + "biblio_attr.csv"), "Authors")
 showOnly(giantComponent())
-resize(count, 4, 30)
+count >> size(4, 30)
 for v in sortBy(betweenness)[-8:]:
     v.labelvisible = True
 frLayout()
@@ -516,8 +516,8 @@ Node.group = "other"
 for v in g.nodes:
     if v.cathar_aff or v.apostle_aff:
         v.group = "Cathar" if v.cathar_aff else "Apostle"
-colorize(group)
-resize(indegree, 3, 30)
+group >> color
+indegree >> size(3, 30)
 for v in sortBy(outdegree)[-5:]:
     v.labelvisible = True
 frLayout()
@@ -626,9 +626,9 @@ from the site on 12 December 2026 under
 makeFromCSV("bacon_ties.csv", "bacon_people.csv")
 g.edges.linestyle = "dashed"
 (confidence >= 80).linestyle = "solid"
-colorBy(confidence, "lightgray", "black")
+confidence >> color("lightgray", "black")
 g.edges.width = 1
-resize(degree, 4, 40)
+degree >> size(4, 40)
 frLayout()
 for v in sortBy(betweenness)[-5:]:
     v.labelvisible = True
@@ -677,8 +677,8 @@ from collections import Counter
 largest = Counter(v.component for v in g.nodes).most_common(1)[0][1]
 print("without Bacon:", largest, "of", len(g.nodes), "people still connected")
 louvainClusters() >> table
-colorize(louvain_class)
-resize(betweenness, 3, 40)
+louvain_class >> color
+betweenness >> size(3, 40)
 for v in sortBy(betweenness)[-6:]:
     v.labelvisible = True
 frLayout()
@@ -718,8 +718,8 @@ mn = "https://raw.githubusercontent.com/lizfischer/manuscript-networks/main/cott
 makeFromCSV(download(mn + "rel_book_person.csv"))
 makeFromCSV(download(mn + "nodes_people.csv"))
 makeFromCSV(download(mn + "nodes_books.csv"))
-colorize(Type)
-resize(degree, 3, 40)
+Type >> color
+degree >> size(3, 40)
 for e in g.edges:
     if not (e.Book_Certainty and e.Person_Certainty and e.Date_Certainty):
         e.linestyle = "dashed"
@@ -773,7 +773,7 @@ pf = (label == "Pforzheimer")[0]
 radialLayout(pf, direction="in")
 g.edges.width = 0.5
 g.edges.color = "160,160,160,60"
-resize(indegree, 3, 40)
+indegree >> size(3, 40)
 pf.color = "darkred"
 for v in sortBy(betweenness)[-6:]:
     v.labelvisible = True
@@ -829,8 +829,8 @@ print("Unknown shares a manuscript with", len(unknown.neighbors()), "of", len(g.
 _ = remove(unknown)
 mergeNodes((label == "James Ryman")[0], (label == "James Rayman")[0])
 louvainClusters() >> table
-colorize(louvain_class)
-resize(betweenness, 3, 40)
+louvain_class >> color
+betweenness >> size(3, 40)
 for v in sortBy(betweenness)[-8:]:
     v.labelvisible = True
 frLayout()
@@ -876,7 +876,7 @@ makeFromSimilarity(download(book + "AD1050cer.csv"), threshold=0.5, method="brai
 makeFromCSV(download(book + "AD1050attr.csv"), id=0)
 for v in g.nodes:
     v.x, v.y = v.EASTING / 200, -v.NORTHING / 200
-resize(GH_Count, 4, 24)
+GH_Count >> size(4, 24)
 pairs = [(e.node1, e.node2, e.weight) for e in g.edges]
 state = State(focus=None)
 
@@ -891,7 +891,7 @@ def rebuild(*_):
                     f"{len(set(v.louvain_class for v in g.nodes))} communities")
 
 def recolor(*_):
-    colorize(CSN_macro_group if colour_by.value == "macro-region" else louvain_class)
+    (CSN_macro_group if colour_by.value == "macro-region" else louvain_class) >> color
     for e in g.edges:
         e.visible = state.focus is None or state.focus in (e.node1, e.node2)
 

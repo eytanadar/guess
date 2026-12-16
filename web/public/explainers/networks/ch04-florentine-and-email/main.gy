@@ -81,7 +81,7 @@ pos = nx.spring_layout(nx.Graph(E), seed=4)
 for v in E:
     E.nodes[v]["pos"] = (pos[v][0] * 450, pos[v][1] * 450)
 fromNetworkX(E, "email")
-colorize(team)
+team >> color
 legendFor(team)
 g.nodes.labelvisible = true
 use(FLOR)

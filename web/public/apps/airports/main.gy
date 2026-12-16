@@ -3,7 +3,7 @@
 
 makeFromFile("us-airports.gdf")
 geoLayout()
-resize(degree, 3, 22)
+degree >> size(3, 22)
 g.edges.visible = false
 closed = []
 

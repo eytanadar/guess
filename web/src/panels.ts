@@ -187,8 +187,8 @@ export class StylePanel {
         opts.append(labelled("mapping", mode), grad, labelled("legend", legendBox));
         getCode = () => {
           const lines = [mode.value === "grad"
-            ? `colorBy(${ref}, ${colorExpr(c1.value)}, ${colorExpr(c2.value)}, transform=${JSON.stringify(scale.value)}${mid.checked ? `, middle=${colorExpr(c3.value)}` : ""})`
-            : `colorize(${ref})`];
+            ? `${ref} >> color(${colorExpr(c1.value)}, ${mid.checked ? `${colorExpr(c3.value)}, ` : ""}${colorExpr(c2.value)}, transform=${JSON.stringify(scale.value)})`
+            : `${ref} >> color`];
           if (legendBox.checked) lines.push(`legendFor(${ref})`);
           return lines.join("\n");
         };
@@ -198,7 +198,7 @@ export class StylePanel {
         const range = el("span", "pf-inline");
         range.append(lo, " to ", hi);
         opts.append(labelled("from / to", range), labelled("scale", scale));
-        getCode = () => `resize(${ref}, ${Number(lo.value)}, ${Number(hi.value)}, ${JSON.stringify(scale.value)})`;
+        getCode = () => `${ref} >> size(${Number(lo.value)}, ${Number(hi.value)}, transform=${JSON.stringify(scale.value)})`;
       } else if (prop.value === "label") {
         const show = el("input") as HTMLInputElement;
         show.type = "checkbox";
@@ -232,9 +232,9 @@ export class StylePanel {
         const range = el("span", "pf-inline");
         range.append(lo, " to ", hi);
         opts.append(labelled("from / to (1 = normal)", range), labelled("scale", scale));
-        getCode = () => `labelSizeBy(${ref}, ${Number(lo.value)}, ${Number(hi.value)}, ${JSON.stringify(scale.value)})`;
+        getCode = () => `${ref} >> labelsize(${Number(lo.value)}, ${Number(hi.value)}, transform=${JSON.stringify(scale.value)})`;
       } else if (prop.value === "shape") {
-        getCode = () => `shapeBy(${ref})`;
+        getCode = () => `${ref} >> shape`;
       } else if (prop.value === "linestyle" || prop.value === "arrowhead") {
         // a style per value, the most common value first (solid lines / triangles)
         opts.append(el("p", "pf-note", prop.value === "linestyle"

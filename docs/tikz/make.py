@@ -22,8 +22,8 @@ sys.path.insert(0, str(ROOT / "py"))
 FIGURES = {
     "lesmis": f"""makeFromGDF({str(DATA / "lesmis.gdf")!r})
 louvainClusters(seed=1)
-colorize(louvain_class)
-resize(totaldegree, 4, 18)
+louvain_class >> color
+totaldegree >> size(4, 18)
 g.edges.color = "200,200,200"
 (totaldegree >= 15).labelvisible = true
 exportTikZ("lesmis.tex", width=9)""",

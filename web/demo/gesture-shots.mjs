@@ -164,7 +164,7 @@ const SHOTS = {
     await midDrag(from, [cx + 40, cy - 30], () => shotGraph("scatter"));
   },
   expand: async () => {
-    await run("colorize(dept)\nm = collapse(dept == 'dept1', 'dept1')\ncenter(egoNetwork(m, 1))");
+    await run("dept >> color\nm = collapse(dept == 'dept1', 'dept1')\ncenter(egoNetwork(m, 1))");
     await shot("expand", await nodeXY("dept1"), 560, 380);
   },
   path: async () => {
@@ -185,7 +185,7 @@ const SHOTS = {
     await shot("heat", await graphCentre(), 600, 440);
   },
   table: async () => {
-    await run("colorize(dept)\nselect(dept == 'dept3')");
+    await run("dept >> color\nselect(dept == 'dept3')");
     await menuItem("View", "#btn-table");
     await sleep(800);
     await shotEl("table", "#table-pane");

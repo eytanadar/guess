@@ -10,7 +10,9 @@ Stage 2 (AST):
   * attribute load / store  -> ``__ggetattr__`` / ``__gsetattr__`` (broadcast over tuples/lists)
   * ``a & b``, ``a | b``    -> ``__gand__`` / ``__gor__`` (set algebra on tuples of nodes)
   * ``a - b``               -> ``__gsub__`` (undirected edges between, as in the original)
-  * ``a >> b``              -> ``__gpipe__`` (a value shown in an output format: x >> table)
+  * ``a >> b``              -> ``__gpipe__`` (a value shown in an output format: x >> table,
+                               or a field on a visual channel: dept >> color); ``a >> f(…)``
+                               -> ``__gpipe__(a, __gchan__(f, …))``
   * ``3 < degree < 6``      -> ``__gchain__`` (query sets intersect; plain values compare as usual)
   * ``degree in (1, 2)``    -> ``__gin__`` (a membership query when the left side is a field)
   * f-strings               -> ``__gfstr__`` (the same text, remembering the nodes and
@@ -523,7 +525,11 @@ class _Transformer(ast.NodeTransformer):
         if isinstance(node.op, ast.Sub):
             return ast.copy_location(_call("__gsub__", node.left, node.right), node)
         if isinstance(node.op, ast.RShift):
-            return ast.copy_location(_call("__gpipe__", node.left, node.right), node)
+            right = node.right
+            if isinstance(right, ast.Call):        # x >> size(5, 40): options for a channel (channels.py)
+                right = ast.copy_location(ast.Call(func=ast.Name("__gchan__", ast.Load()), args=[right.func] + right.args,
+                                                   keywords=right.keywords), right)
+            return ast.copy_location(_call("__gpipe__", node.left, right), node)
         return node
 
     # ---- attribute broadcast -------------------------------------------

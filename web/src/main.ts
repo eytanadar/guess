@@ -4143,7 +4143,7 @@ function showWelcome() {
   term.examples([
     "demo()",
     "(freq > 100).color = red",
-    "colorize(dept)",
+    "dept >> color",
     "groupBy(dept)",
     "sortBy(degree)[-5:]",
     "gemLayout()",

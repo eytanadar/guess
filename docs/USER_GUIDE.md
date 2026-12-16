@@ -57,8 +57,8 @@ v1 ? g.nodes                          # any edges between v1 and anything
 (freq > 100).nodes                    # the nodes those edges touch; (dept == 'dept3').edges: their edges
 for n in (dept == 'dept3'):           # sets are iterable
     n.labelvisible = true
-colorize(dept); resize(totaldegree, 5, 30, transform="rank")
-resize(pagerank, 5, 40, "log"); colorBy(closeness, yellow, red)
+dept >> color; totaldegree >> size(5, 30, transform="rank")
+pagerank >> size(5, 40, transform="log"); closeness >> color(yellow, red)
 gemLayout                             # commands without arguments need no ()
 ```
 
@@ -153,7 +153,7 @@ Statistics are node fields computed on first use: `pagerank`, `betweenness`,
 `clustering`, `triangles`, `coreness`, `strength`, `component`. Use them like
 any field (`(pagerank > 0.01).labelvisible = true`) and run `recompute()` after
 editing the graph. `graphStats()` prints a summary; `louvainClusters()` finds
-communities (`colorize(louvain_class)`). Filters return sets: `kCore(3)`,
+communities (`louvain_class >> color`). Filters return sets: `kCore(3)`,
 `egoNetwork(v1, 2)`, `giantComponent()`, `intraEdges(dept)`; `showOnly(...)`
 hides the rest and `showAll()` brings it back.
 

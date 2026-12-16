@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT / "py"))
 SCRIPT = """
 makeFromGDF(%(data)r)
 louvainClusters(seed=1)
-colorize(louvain_class)
-resize(totaldegree, 6, 28)
+louvain_class >> color
+totaldegree >> size(6, 28)
 barricade = encircle(louvain_class == Enjolras.louvain_class, "hull")
 barricade.label = "At the barricade"
 (totaldegree >= 15).labelvisible = true

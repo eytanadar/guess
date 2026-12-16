@@ -97,8 +97,8 @@ def pick_view(choice):
     other = "groups" if keep == "people" else "people"
     project(side, keep, method=method, name="projection")
     louvainClusters()
-    colorize(louvain_class)
-    resize(degree, 6, 22)
+    louvain_class >> color
+    degree >> size(6, 22)
     g.edges.width = 1
     g.nodes.labelvisible = len(g.nodes) <= 40
     label_, k = BIGGEST[other]

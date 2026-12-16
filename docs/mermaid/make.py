@@ -53,7 +53,7 @@ exportMermaid("pipeline.mmd", direction="LR")""", "pipeline.mmd"),
      "(<code>clusters=</code> names the field) and as colours (<code>classDef</code>).",
      f"""makeFromGDF({str(DATA / "florentine.gdf")!r})
 louvainClusters(seed=1)
-colorize(louvain_class)
+louvain_class >> color
 Medici.style = "diamond"
 exportMermaid("florentine.mmd", direction="LR", clusters="louvain_class")""", "florentine.mmd"),
     ("Round trip: analyse a diagram",

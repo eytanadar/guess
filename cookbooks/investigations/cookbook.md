@@ -40,8 +40,8 @@ to see what connects to what.
 
 ```python
 makeFromGDF("claims-SIMULATED.gdf")
-colorize(kind)
-shapeBy(kind)
+kind >> color
+kind >> shape
 legendFor(kind)
 g.edges.color = "90,90,90,60"           # light edges, so the node types show
 [(grp[0].kind, len(grp)) for grp in groupBy(kind)]
@@ -238,7 +238,7 @@ loop, a hop a day, and comes home to the account it left (the message
 bar under the graph replays it).
 
 **Variations.** `showTime(day, field)` with a time window on the edges, or
-`colorBy(day, ...)`, shows whether a loop's transfers follow each other
+`day >> color`, shows whether a loop's transfers follow each other
 in time, as a real round trip must.
 
 Patterns in time can be counted directly. `temporalMotifs(day, 30)` counts

@@ -41,8 +41,8 @@ the bottom and the top predators at the top.
 makeNicheModel(40, 0.12, seed=1)
 trophicLevels()
 scatterLayout(niche, trophic)
-colorize(role)
-resize(degree, 6, 24)
+role >> color
+degree >> size(6, 24)
 legendFor(role)
 ```
 
@@ -171,7 +171,7 @@ for n in g.nodes:
                 changed = True
     n.cascade = gone - 1
 for n in sortBy(cascade)[-5:]: print(n.name, n.cascade, n.degree)
-resize(cascade, 6, 30)
+cascade >> size(6, 30)
 g.edges.color = "90,90,90,60"           # light edges, so the sizes show
 ```
 
@@ -198,7 +198,7 @@ no cascade at all.
 makeNicheModel(40, 0.12, seed=1)
 trophicLevels()
 louvainClusters()
-colorize(louvain_class)
+louvain_class >> color
 scatterLayout(niche, trophic)
 g.nodes.size = 14                       # big enough to see the colours
 g.edges.color = "90,90,90,40"
@@ -327,7 +327,7 @@ removeDisconnected();
 bipartiteLayout(kind)
 stats = twoModeStats(kind, rows="plant", weight=weight)
 twoModeCentrality(kind, "betweenness")
-resize(bi_betweenness)
+bi_betweenness >> size
 g.edges.color = "90,90,90,50"           # light edges, so the sizes show
 ```
 
@@ -386,7 +386,7 @@ for i, p in enumerate(plants):
             addEdge(p, b).weight = 1 + int(rng.expovariate(0.2) * ap[i])
 removeDisconnected();
 mods = twoModeClusters(kind, weight=weight)      # LPAwb+
-colorize(twomode_class)
+twomode_class >> color
 bipartiteLayout(kind)
 modularity(twomode_class, twoMode=kind)          # Barber's Q_B again: 0.299
 ```
@@ -423,8 +423,8 @@ nestedness recipe.
 
 ```{.python .norun}
 makeFromGloBI(["Vulpes vulpes", "Lynx lynx", "Canis lupus"], limit=300)
-colorize(query)
-resize(degree, 4, 30)
+query >> color
+degree >> size(4, 30)
 forceAtlas2Layout()
 ```
 
@@ -488,7 +488,7 @@ This recipe builds a small explorer:
 makeNicheModel(40, 0.12, seed=1)
 trophicLevels()
 scatterLayout(niche, trophic)
-colorize(role)
+role >> color
 legendFor(role)
 addNodeField("lost", VARCHAR, None)
 prey = {n: [e.node1 for e in n.getInEdges()] for n in g.nodes}
@@ -516,7 +516,7 @@ def remove_species(n):
 
 def reset():
     state.removed = []
-    colorize(role)
+    role >> color
     cascade()
 
 def apply_order(name):

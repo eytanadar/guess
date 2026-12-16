@@ -188,8 +188,8 @@ family dominated without having the most of anything.
 ```python
 makeFromGDF("florentine.gdf")
 kkLayout()
-resize(betweenness, 10, 50)
-colorBy(degree, lightgray, red)
+betweenness >> size(10, 50)
+degree >> color(lightgray, red)
 labelBy(name)
 Medici.degree, Strozzi.degree
 round(Medici.betweenness, 1), round(Strozzi.betweenness, 1)
@@ -418,7 +418,7 @@ makeFromGDF("sample.gdf")
 roles = brokerage(dept)
 roles
 eiIndex(dept)
-colorBy(brokerage_liaison, white, red)
+brokerage_liaison >> color(white, red)
 ```
 
 **How it works.** Every time someone is the middle of a path a – b – c whose
@@ -552,7 +552,7 @@ backbones. `weights={"edges": 3}` cares most about size.
 ```python
 makeFromGDF("karate.gdf")
 frLayout()
-colorBy(coreness, lightgray, red)
+coreness >> color(lightgray, red)
 [sorted(n.label for n in c) for c in largestCliques()]
 cohesiveBlocks() >> table
 ```
@@ -626,8 +626,8 @@ that everyone else hangs off, rather than around separate groups.
 makeFromGDF("karate.gdf")
 frLayout()
 corePeriphery().fit                       # 0.43; .size is 5
-colorize(core)
-resize(degree, 10, 40)
+core >> color
+degree >> size(10, 40)
 showMatrix(order=core)
 ```
 
@@ -711,7 +711,7 @@ busy hubs themselves.
 makeFromGDF("karate.gdf")
 [(n.label, round(n.bridging, 1), n.degree) for n in highest(bridging, 3)]
 [(n.label, round(n.betweenness, 1), n.degree) for n in highest(betweenness, 3)]
-colorBy(bridging, lightgray, red)
+bridging >> color(lightgray, red)
 ```
 
 **How it works.** `betweenness` rewards lying on shortest paths, and the
@@ -741,7 +741,7 @@ without clustering everybody.
 ```python
 makeFromGDF("karate.gdf")
 frLayout()
-colorize(club)
+club >> color
 group = localCommunity(m34)
 (local == true).size = 16
 ```
@@ -797,8 +797,8 @@ open3 = match("(a)-(b)-(c)", without="(a)-(c)")
 len(open3)                                                      # 393
 countPattern("(a)-(b)-(c)", at="b", without="(a)-(c)", name="open_triads")
 countPattern("(n)-(a)-(b)-(n)", name="triangles")
-resize(open_triads)
-colorBy(triangles, white, red)
+open_triads >> size
+triangles >> color(white, red)
 labelBy(name)
 ```
 
@@ -847,8 +847,8 @@ It then lists the winner's top 20 pairs.
 makeFromGDF("karate.gdf")
 frLayout()
 louvainClusters()
-colorize(louvain_class)
-shapeBy(club)
+louvain_class >> color
+club >> shape
 compareClusters(louvain_class, club)
 ```
 
@@ -887,8 +887,8 @@ makeFromGDF("karate.gdf")
 frLayout()
 bestClusters()
 bestClusters(truth=club)
-shapeBy(club)
-colorize(best_class)
+club >> shape
+best_class >> color
 ```
 
 **How it works.** `bestClusters()` runs seven methods and ranks their
@@ -953,7 +953,7 @@ same followers, or followers who share the same leaders, are examples.
 makeFromGDF("karate.gdf")
 frLayout()
 blockModelClusters(4)
-colorize(blockmodel_class)
+blockmodel_class >> color
 legendFor(blockmodel_class)
 ```
 
@@ -984,7 +984,7 @@ Newman):
 ```python
 top = similarTo(m34, method="regular", alpha=0.9, count=3)
 [n.label for n in top]
-colorBy(similarity, white, red)
+similarity >> color(white, red)
 ```
 
 `alpha` (below 1) weighs longer paths; the score is in `similarity`.
@@ -1010,7 +1010,7 @@ makeFromGDF("karate.gdf")
 frLayout()
 factions = blockmodel(model=[["den", "nul"], ["nul", "den"]], density=0.25, restarts=20, name="faction")
 factions
-colorize(faction)
+faction >> color
 (faction == 0).size = 14
 ```
 
@@ -1057,7 +1057,7 @@ makeFromGDF("karate.gdf")
 frLayout()
 r = rolxRoles()
 r
-colorize(rolx)
+rolx >> color
 pieChart([rolx0, rolx1, rolx2])
 ```
 
@@ -1091,7 +1091,7 @@ they nest, to choose how many to keep.
 makeFromGDF("karate.gdf")
 frLayout()
 concor(splits=2)
-colorize(concor_class)
+concor_class >> color
 hierarchicalClusters("structural", "average", 4)
 showMatrix(order="dendrogram")
 showDendrogram()
@@ -1145,7 +1145,7 @@ stay within groups.
 
 ```python
 makeFromGDF("adamic-glance.gdf")
-colorize(leaning)
+leaning >> color
 interEdges(leaning).color = gray
 assortativity(leaning)
 mixingMatrix(leaning)
@@ -1194,7 +1194,7 @@ alone:
 
 ```python
 makeFromGDF("karate.gdf")
-colorize(club)
+club >> color
 f1 = ergm("edges + nodematch(club)")
 f1
 ```
@@ -1472,7 +1472,7 @@ circleLayout()
 g.nodes.size = 30
 labelBy(name)
 r = structuralBalance(sign)
-colorize(camp)
+camp >> color
 (sign < 0).linestyle = "dashed"
 r["frustrated"].color = red
 r["balanced"], r["unbalanced"]
@@ -1501,7 +1501,7 @@ ties between, weighted by `alpha`:
 
 ```python
 cl = signedClusters(3, alpha=0.8)
-colorize(signed_class)
+signed_class >> color
 cl.error
 ```
 
@@ -1549,7 +1549,7 @@ to study the people through what they share.
 ```python
 makeFromGDF("southern-women.gdf")
 bipartiteLayout(kind)
-colorize(kind)
+kind >> color
 labelBy(name)
 ```
 
@@ -1601,9 +1601,9 @@ events, the large ones.
 makeFromGDF("southern-women.gdf")
 project(kind, "woman", method="newman")
 frLayout()
-resize(affiliations, 8, 30)
-resize(weight, 1, 8)
-louvainClusters(); colorize(louvain_class)
+affiliations >> size(8, 30)
+weight >> width(1, 8)
+louvainClusters(); louvain_class >> color
 labelBy(name)
 ```
 
@@ -1636,7 +1636,7 @@ makeFromGDF("southern-women.gdf")
 project(kind, "woman")
 frLayout()
 groups = islands(weight, smallest=3, largest=10)
-colorize(island)
+island >> color
 showOnly(pathfinder(weight))
 ```
 
@@ -1670,7 +1670,7 @@ internalLinks(kind, "woman") >> table  # 55 of the 89 attendances aren't needed 
 project(kind, "woman", backbone="hypergeometric")
 frLayout()
 labelBy(name)
-resize(p, 30, 8)                       # the smaller p, the bigger the tie
+p >> size(30, 8)                       # the smaller p, the bigger the tie
 ```
 
 **How it works.** The plain projection ties 139 of the 153 pairs of women,
@@ -1715,10 +1715,10 @@ of node: the women *and* the events that bring them together.
 ```python
 makeFromGDF("southern-women.gdf")
 groups = twoModeClusters(kind)
-colorize(twomode_class)
+twomode_class >> color
 bipartiteLayout(kind)
 twoModeCentrality(kind, "degree")
-resize(bi_degree)
+bi_degree >> size
 labelBy(name)
 ```
 
@@ -1999,7 +1999,7 @@ starts.
 makeFromGDF("karate.gdf")
 frLayout()
 spread([m1], "SIR", beta=0.15, gamma=0.3, seed=1)
-colorBy(infected_at, yellow, red)
+infected_at >> color(yellow, red)
 (infected_at < 0).color = lightgray
 for n in infected_by != "":    # from the friend who passed it on
     sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
@@ -2413,8 +2413,8 @@ for n in g.nodes:
 compareClusters(side, club, method="ari")
 louvainClusters(resolution=0.6)
 compareClusters(louvain_class, club, method="ari")
-colorize(club)
-shapeBy(louvain_class)
+club >> color
+louvain_class >> shape
 ```
 
 ![Sides joined (colour) against detected communities (shape)](img/sna-karate-split.png)
@@ -2466,7 +2466,7 @@ in-laws weren't in-laws of each other. Now remove them and see what's left:
 ```python
 saveState("with")
 remove(Medici);
-colorize(component)
+component >> color
 graphStats()
 ```
 
@@ -2485,7 +2485,7 @@ is where coordination happens, or fails.
 
 ```python
 makeFromGDF("sample.gdf")
-colorize(dept)
+dept >> color
 louvainClusters() >> table
 compareClusters(louvain_class, dept)
 mixingMatrix(dept, show=False)["dept4"]
@@ -2530,17 +2530,17 @@ This recipe builds a broker finder on the sample organisation:
 ```python
 makeFromGDF("sample.gdf")
 forceAtlas2Layout()
-colorize(dept)
+dept >> color
 addNodeField("span", INTEGER, 0)
 for n in g.nodes: n.span = len(set(m.dept for m in n.getNeighbors()) - {n.dept})
-resize(span, 4, 26)
+span >> size(4, 26)
 plotHistogram(constraint)
 
 def brokers(v):
     g.nodes.labelvisible = false
     picked = (span >= int(v))
     g.nodes.color = "215,215,215"
-    colorize(dept)
+    dept >> color
     (span < int(v)).color = "225,225,225"
     picked.labelvisible = true
     summary.text = f"{len(picked)} people reach {int(v)} or more other departments"

@@ -48,8 +48,8 @@ person stays infectious for five days on average.
 
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
-colorize(room)
-resize(degree, 4, 20)
+room >> color
+degree >> size(4, 20)
 (role == "teacher").style = "square"
 legendFor(room)
 [(grp[0].room, len(grp)) for grp in groupBy(room)][:3]
@@ -104,7 +104,7 @@ pupil.
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
 counts = spread([p001], "SIR", beta=0.03, gamma=0.2, seed=1)
-colorBy(infected_at, yellow, red)
+infected_at >> color(yellow, red)
 (infected_at < 0).color = lightgray
 center()
 for n in infected_by != "":    # each infection, from the person who passed it on
@@ -181,7 +181,7 @@ is most at risk.
 makeFromGDF("school-contacts-SIMULATED.gdf")
 sizes = outbreaks(300, beta=0.03, gamma=0.2)
 sizes.mean, sizes.large, sizes.meanLarge
-colorBy(risk, white, red)
+risk >> color(white, red)
 ```
 
 **How it works.** `outbreaks(runs)` repeats the simulation from a random
@@ -384,8 +384,8 @@ quiet stage before they become infectious.
 makeFromGDF("school-contacts-SIMULATED.gdf")
 c = spread(g.nodes[:3], model="SIS", beta=0.03, gamma=0.2, steps=300)
 plotScatter(degree, infected_steps, title="Time spent infected, by contacts")
-colorBy(infected_steps, "210,225,250", "200,30,30")   # red: infected most of the time
-resize(degree, 6, 26)
+infected_steps >> color("210,225,250", "200,30,30")   # red: infected most of the time
+degree >> size(6, 26)
 ```
 
 ![SIS in the school: pupils with more contacts are infected more of the time](img/epi-sis.png)
@@ -547,9 +547,9 @@ ward) · `outbreak-transmissions-SIMULATED.csv` (Source, Target, setting) ·
 makeFromCSV("outbreak-transmissions-SIMULATED.csv", "outbreak-cases-SIMULATED.csv", directed=true)
 treeLayout(horizontal=true, spacing=6)
 g.nodes.x = 20 * g.nodes.onset
-colorize(setting)
-colorBy(onset, yellow, red)
-resize(outdegree, 4, 24)
+setting >> color
+onset >> color(yellow, red)
+outdegree >> size(4, 24)
 legendFor(setting)
 center()
 for e in g.edges: sendMessage(e, at=0.1 * e.node1.onset, duration=0.1 * (e.node2.onset - e.node1.onset))
@@ -700,7 +700,7 @@ for n in eff_distance != None:
     a = math.atan2(n.y, n.x)
     n.x, n.y = 60 * n.eff_distance * math.cos(a), 60 * n.eff_distance * math.sin(a)
 showOnly(eff_tree == true)
-colorBy(eff_distance, red, yellow)
+eff_distance >> color(red, yellow)
 center()
 ```
 
@@ -808,7 +808,7 @@ def run():
     setup()
     beta = contagion.value / 100
     sz = outbreaks(200, beta=beta, gamma=0.2, immune=plan.immune or None)
-    colorBy(risk, white, red)
+    risk >> color(white, red)
     for n in plan.immune: n.color = "60,120,220"
     line = (f"{strategy.value}, {coverage.value:.0f}% vaccinated" + (", bubbles" if bubbles.checked else "")
             + f", beta {beta:.2f}: mean {sz.mean:.0f} infected, {sz.large:.0%} take off")
@@ -820,7 +820,7 @@ def one_outbreak(n):
     if n in plan.immune:
         return
     spread([n], beta=contagion.value / 100, gamma=0.2, immune=plan.immune or None, seed=len(plan.log))
-    colorBy(infected_at, yellow, red)
+    infected_at >> color(yellow, red)
     (infected_at < 0).color = lightgray
     for m in plan.immune: m.color = "60,120,220"
 

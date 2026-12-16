@@ -170,7 +170,7 @@ name like 'v1%'                    # SQL-style LIKE
 (bob, alice) & (dept == 'IT')      # set algebra on node tuples
 bob -> alice    bob <- alice       # directed edges
 bob <-> alice   bob ? g.nodes      # undirected / any edges
-colorize(dept); resize(totaldegree, 5, 30, transform="rank")
+dept >> color; totaldegree >> size(5, 30, transform="rank")
 for grp in groupBy(dept): grp.color = randomColor()
 center(dept == 'dept3')
 gemLayout                          # commands work without parentheses
@@ -196,9 +196,9 @@ curvedEdges(); setEdgeColorMode("mixed")       # Gephi-style arcs and edge colou
 Gephi-style analysis and layout:
 
 ```python
-cl = louvainClusters(); colorize(louvain_class)   # communities, distinct colours
+cl = louvainClusters(); louvain_class >> color   # communities, distinct colours
 forceAtlas2Layout(linLog=true)                       # also scaling=, gravity=, preventOverlap=...
-resize(pagerank, 5, 40, "sqrt"); colorBy(closeness, yellow, red)
+pagerank >> size(5, 40, transform="sqrt"); closeness >> color(yellow, red)
 graphStats()                                         # diameter, path length, clustering, ...
 showOnly(kCore(3)); showAll()                        # also egoNetwork, giantComponent, intraEdges
 shortestPath(v1, v14).color = red; heatMap(v1)

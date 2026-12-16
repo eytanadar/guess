@@ -39,7 +39,7 @@ def undirected():
     g.nodes.size = 18
     binPackLayout()                                    # the components packed side by side,
     noverlapLayout()                                   # then nudged so no nodes overlap
-    colorize("component")
+    component >> color
 
 
 view = State(ordered=False, show="strong", picked=None)
@@ -76,12 +76,12 @@ def plain_directed():
     g.nodes.labelvisible = true
     g.edges.width = 2
     if view.show == "strong":
-        colorize("strongcomponent")
+        strongcomponent >> color
         for grp in groupsOf("strongcomponent"):
             if len(grp) > 1:
                 encircle(grp, shape="hull", color="120,120,200,50", padding=14)
     else:
-        colorize("component")
+        component >> color
 
 
 def groupsOf(fname):

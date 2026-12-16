@@ -6023,7 +6023,7 @@ node, biggest nodes first, then re-places labels that still collide;
 line to labels it places away from their node. Both avoid other labels,
 nodes and edges.
 
-### `Legend(field=None, title=None, encoding='color', order='auto', reverse=False)`
+### `Legend(field=None, title=None, encoding='auto', order='auto', reverse=False)`
 
 A legend box on the display. ``l = Legend(); l.add(bob, "managers")``.
 Legend(field[, title]) explains a field, exactly as legendFor does, with the
@@ -6197,14 +6197,14 @@ The saved styles: {name: [commands]}.
 labelBy(field) sets each node's (or edge's) label to its value of field
 and shows the labels; labelBy(field, false) sets them without showing.
 
-### `legendFor(field, title=None, encoding='color', order='auto', reverse=False)`
+### `legendFor(field, title=None, encoding='auto', order='auto', reverse=False)`
 
-legendFor(field) adds a legend explaining the current colours by field:
-one entry per value (for categories, as after colorize), or a gradient
-from the lowest to the highest value (for numbers, as after colorBy).
-legendFor(field, encoding="size") explains the node sizes (or edge
-widths) instead, as after resize; encoding="width" is edge widths and
-encoding="shape" node shapes. The legend follows the graph: run
+legendFor(field) adds a legend explaining what the field shows on the
+graph, as the last command that used it set it up: the colours after
+colorize or colorBy (one entry per value, or a gradient for numbers),
+the node sizes (edge widths) after resize, with each row its node at
+that size, or the shapes after shapeBy. encoding="color", "size",
+"width" or "shape" picks one instead (a field nothing has used: colours). The legend follows the graph: run
 colorize, resize or the like again and it updates (until you add or
 remove entries yourself).
 order="value" lists the rows by value (text in natural order: dept2
