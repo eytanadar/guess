@@ -1,7 +1,7 @@
 // The Cluster tool: label nodes by hand, one lasso (or box) per cluster.
 // Each selection becomes labelCluster([...], id, field) — an ordinary, undoable
 // command — and the ids count up. While the tool is on, labeled nodes show in
-// their cluster's color and the rest in gray (a preview: nothing is recoloured).
+// their cluster's color and the rest in gray (a preview: nothing is recolored).
 import type { Renderer } from "./renderer";
 
 export interface ClusterInfo {

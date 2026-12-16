@@ -258,7 +258,7 @@ def dist_chart():
         pts, label = ccdf_points(sim["indeg"]), f"simulated ({sim['n']:,} papers)"
     else:
         pts, label = ccdf_points(st.final), f"this network ({len(st.final)} papers)"
-    # the exact formula, renormalised to cited papers (k >= 1) to match the plotted points
+    # the exact formula, renormalized to cited papers (k >= 1) to match the plotted points
     p1 = exact_ccdf(1, c, a)
     ks = sorted({int(round(10 ** (i / 20))) for i in range(0, 20 * int(math.log10(pts[-1][0]) + 1) + 1)})
     theory = [(k, exact_ccdf(k, c, a) / p1) for k in ks if k <= pts[-1][0] * 1.2]

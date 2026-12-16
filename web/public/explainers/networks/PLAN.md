@@ -811,7 +811,7 @@ bundled networks side by side.
   - with a true-positive rate α, false-positive rate β and density ρ, the EM algorithm alternates between the probability Q that each edge is real and the best α, β and ρ.
 - *Reader:*
   - an invented "who was near whom" study: a hidden true network, N noisy observations (a slider for N), and edge widths showing E;
-  - "Run EM" (paced): each iteration recolours edges by Q (red near 0, green near 1) and updates α, β and ρ, with a live chart of the three converging;
+  - "Run EM" (paced): each iteration recolors edges by Q (red near 0, green near 1) and updates α, β and ρ, with a live chart of the three converging;
   - a confusion table against the truth (real edges kept, spurious edges dropped);
   - "Simulate" sweeps N and charts the reconstruction error;
   - a Q histogram shows the bimodal split.

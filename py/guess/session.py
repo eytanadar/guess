@@ -1623,7 +1623,7 @@ class Session:
             self._flush_overlay()
             return
         # elements whose only changes are a few simple fields go as columns (ids plus one
-        # list per record key), not whole records: recolouring 100k nodes sends ~1 MB, not ~20
+        # list per record key), not whole records: recoloring 100k nodes sends ~1 MB, not ~20
         morph = self.pending_morph is not None
         ncol = not morph and g.node_fields <= _NODE_COLS.keys()
         ecol = not morph and g.edge_fields <= _EDGE_COLS.keys()
@@ -1632,7 +1632,7 @@ class Session:
         nodes = [self.node_record(g._node_ids[i]) for i in sorted(g.dirty_nodes & full_n) if i in g._node_ids]
         # nodes whose only change is position: a flat [id, x, y, ...] array
         pos = []
-        # (a node changed only in columns, e.g. recoloured, still needs its new position)
+        # (a node changed only in columns, e.g. recolored, still needs its new position)
         for i in g.moved_nodes - (g.dirty_nodes & full_n):
             n = g._node_ids.get(i)
             if n is not None:

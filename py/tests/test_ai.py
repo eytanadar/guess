@@ -64,7 +64,7 @@ def test_check_and_context_name_the_names_that_are_taken():
     from guess import ai
     s = _s()
     for code, word in [("x = 5", "field"), ("for name in ['a']:\n    print(name)", "field"),
-                       ("v1 = 2", "node"), ("red = 3", "colour"), ("colorize = 1", "command")]:
+                       ("v1 = 2", "node"), ("red = 3", "color"), ("colorize = 1", "command")]:
         r = ai.check(s, code)
         assert not r["ok"] and word in r["problems"][0], (code, r)
     assert ai.check(s, "def f(x):\n    return x\nys = [y for y in range(3)]")["ok"]   # locals are fine

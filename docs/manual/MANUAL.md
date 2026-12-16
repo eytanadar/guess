@@ -2145,7 +2145,7 @@ plotScatter(degree, ends=true, line=[(0, 0), (10, 10)])
 the graph or the display, including undo and the history scrubber.
 `liveCharts()` makes every chart live, now and from then on;
 `liveCharts(False)` stops them all. Recomputing only redraws the chart: a
-command like `spread` that colors nodes when you run it doesn't recolour
+command like `spread` that colors nodes when you run it doesn't recolor
 them when its chart updates. A chart that can no longer be made (its field
 has no numbers left, say) stops being live and says so. Legends made by
 `colorize` and `legendFor` follow the colors by themselves.
@@ -3996,7 +3996,7 @@ A group can also be marked by a box, a box with rounded corners or an ellipse (t
 angle, and the ellipse around it) or, with `rotate=false`, upright. Without
 a color each shape gets one of its own, faint on a light background and
 stronger on a dark one (a color you give is used as it is); `encircleBy` draws one shape per
-value of a field, and keeps following it: after recolouring or clustering
+value of a field, and keeps following it: after recoloring or clustering
 again, a new value gets a shape, one that has gone loses it, and the shapes
 take in their new members. The shape, rotation and padding can be changed later:
 

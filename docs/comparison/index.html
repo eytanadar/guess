@@ -204,7 +204,7 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
       <div><h3>Every line can be undone</h3><p class="note">Each command is one step. <code>undo()</code> or Cmd/Ctrl+Z puts colors,
         sizes, visibility and layouts back.</p></div>
       <div><h3>Charts select nodes</h3><p class="note">Bars, points and brushes in GUESS charts are linked to the graph. Hover a bar
-        to highlight its nodes. Click or brush to select them as <code>sel</code>. Right-click to recolour them or save them
+        to highlight its nodes. Click or brush to select them as <code>sel</code>. Right-click to recolor them or save them
         to a variable.</p></div>
       <div><h3>Where the others are stronger</h3><p class="note">Cypher and Gremlin run on databases far larger than a screen
         can show, and shared by many users. tidygraph and ggplot make publication figures with legends for free. networkx and
@@ -819,7 +819,7 @@ g.withComputer().V().pageRank().with(PageRank.propertyName, 'pagerank').
   guess: `plotParallel(degree, pagerank, betweenness)
 # drag a box on any axis, and move it: the nodes inside every box are sel
 sel.color = red`,
-  note: "In GUESS you can also right-click the brushed lines to recolour the nodes or save them to a variable." },
+  note: "In GUESS you can also right-click the brushed lines to recolor the nodes or save them to a variable." },
 ];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

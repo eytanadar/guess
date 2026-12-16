@@ -831,7 +831,7 @@ browse it through the interaction network. Which modules respond? When?
 Which genes lead? This recipe builds a module browser:
 
 - modules are found and named by their top GO term, and a drop-down picks one;
-- a slider steps through the time points, recolouring every gene;
+- a slider steps through the time points, recoloring every gene;
 - a checkbox switches between all evidence and experimental evidence only;
 - a click on a gene shows its description and its values at every time point;
 - a legend shows the diverging scale.
@@ -848,7 +848,7 @@ for grp in groupBy(leiden_class):
 times = [lfc15, lfc30, lfc60]
 now = State(t=2)          # the time point shown, shared by the handlers
 
-def recolour(i):
+def recolor(i):
     now.t = int(i)
     times[now.t] >> color(blue, red, midpoint=0)
     legendFor(times[now.t], title=f"log2 change at {[15, 30, 60][now.t]} min")
@@ -873,10 +873,10 @@ def gene(n):
 
 info = Label("pick a module, or click a gene")
 ui.dock(Panel("Modules", Dropdown(sorted(names), label="module", onChange=pick_module),
-              Slider(0, 2, 2, label="time point (15, 30, 60 min)", onChange=recolour),
+              Slider(0, 2, 2, label="time point (15, 30, 60 min)", onChange=recolor),
               Checkbox("experimental evidence only", onChange=evidence), info, position="bottom"))
 graphevents.clickNode = gene
-recolour(2)
+recolor(2)
 center()
 ```
 

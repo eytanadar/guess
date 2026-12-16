@@ -645,7 +645,7 @@ export class Renderer {
       this.nodes.set(n.i, n);
     }
     for (const e of edges) this.edges.set(e.i, e);
-    // positions last: a node changed in columns (recoloured) and moved in the same patch keeps both
+    // positions last: a node changed in columns (recolored) and moved in the same patch keeps both
     for (let k = 0; k < (pos?.length ?? 0); k += 3) {
       const n = this.nodes.get(pos![k]);
       if (n && !this.holding.has(n.i)) { n.x = pos![k + 1]; n.y = pos![k + 2]; }

@@ -145,7 +145,7 @@ def test_protected_names(s):
     assert not s.run("bob = 1")
     assert "is a node of this graph" in s.rec.of("error")[-1]["text"]
     assert not s.run("red = 1")
-    assert "colour" in s.rec.of("error")[-1]["text"]
+    assert "color" in s.rec.of("error")[-1]["text"]
     assert not s.run("center = 1")
     assert "command center()" in s.rec.of("error")[-1]["text"]
     assert s.run("def f():\n    g = 5\n    return g\n")  # locals are fine

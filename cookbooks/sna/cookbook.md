@@ -2573,7 +2573,7 @@ center(giantComponent())
 - **The measure.** `span` counts, for each person, the departments their
   contacts belong to beyond their own: the raw material of brokerage (the
   brokerage recipe).
-- **The slider.** It recolours and relabels so that only people above
+- **The slider.** It recolors and relabels so that only people above
   the threshold stand out. It doesn't hide anyone, so the brokers stay in
   context.
 - **The drop-down.** It shows one department and everyone its members are

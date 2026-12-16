@@ -32,7 +32,7 @@ def rmat_edges(n, m, probs, directed, rng):
     recursed with SNAP's per-level noise; draws that land outside n are rejected."""
     scale = max(1, math.ceil(math.log2(n)))
     levels = []
-    for _ in range(scale):                         # SNAP: each quadrant probability x (U + 0.5), renormalised
+    for _ in range(scale):                         # SNAP: each quadrant probability x (U + 0.5), renormalized
         p = np.asarray(probs) * (rng.random(4) + 0.5)
         levels.append(p / p.sum())
     seen, out, stuck = set(), [], 0

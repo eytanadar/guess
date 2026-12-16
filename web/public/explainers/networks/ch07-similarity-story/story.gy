@@ -1,5 +1,5 @@
 # Structural and regular equivalence, told as a scrolling story. Runs after ../ch07-similarity/main.gy
-# (the manifest lists both), reusing its organization, matrix(), scores(), recolour() and show_roles(),
+# (the manifest lists both), reusing its organization, matrix(), scores(), recolor() and show_roles(),
 # and replaces its panel with a Story. Each Step's onEnter sets the node, the measure and α. Every number
 # in the text is computed here once, at load, for the state its step shows.
 # Globals start with sm_: node names become variables, and must not overwrite ours.

@@ -472,7 +472,7 @@ def install(session):
             R, s = float(d.sum()), float(d.std())
             p = math.erfc(abs(R) / (s * math.sqrt(2 * n))) if s > 0 else 1.0
             out["compare"].append({"pair": f"{a} vs {b}", "R": R, "p": p,
-                                   "favours": (a if R > 0 else b) if p < 0.1 else "neither"})
+                                   "favors": (a if R > 0 else b) if p < 0.1 else "neither"})
         for c in out["compare"]:
             print(f"{c['pair']}: R = {c['R']:.3g}, p = {c['p']:.3g} -> {c['favors']}")
         return out
