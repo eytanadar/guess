@@ -2,7 +2,7 @@ import { SETTINGS_EVENT, Tethers } from "./tethers";
 import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
 import { Console, colorExpr, groupTip, type Item } from "./console";
-import type { DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
+import type { FigureOpts, DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
 import { Renderer, type DragBehaviour, type DragFrame, type Hit } from "./renderer";
 import { Dock } from "./dock";
 import { HistoryPanel, type HistoryStep } from "./history";
@@ -19,6 +19,7 @@ import { BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, shapeName, type Brush } from "./p
 import { loadStamps, saveStamps, STAMP_FIELDS, type Stamp } from "./stamps";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
+import { arrange, legendBlock, SIZE as LEGEND_TEXT, type LegendSide } from "./legendsvg";
 import { makeZip, uniqueName } from "./zip";
 import { HelpPanel, loadRecipes, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
@@ -1461,7 +1462,8 @@ function handle(m: FromWorker) {
     case "export":
       void hold(async () => {
         await renderer.settled();
-        await saveExport(m.name, await renderExport(m.format));
+        if (m.format === "print") return printFigure(m.figure ?? {});
+        await saveExport(m.name, m.figure ? await renderFigure(m.format as FigureFormat, m.figure) : await renderExport(m.format, m.legends));
       });
       break;
     case "exportChart":
@@ -2713,6 +2715,9 @@ document.addEventListener("keydown", (ev) => {
   } else if (k === "s") {
     ev.preventDefault();
     $("#save").click();
+  } else if (k === "p") {          // the graph, not the whole page
+    ev.preventDefault();
+    $("#print").click();
   } else if (k === ",") {
     ev.preventDefault();
     void openSettings();
@@ -2776,16 +2781,248 @@ async function exportView(format: ExportFormat, name: string) {
   download(name, await renderExport(format));
 }
 
-/** The display in a file format. */
-async function renderExport(format: ExportFormat): Promise<Blob> {
-  if (format === "svg") return fittedSVG((svg) => new Blob([svg.outerHTML], { type: "image/svg+xml" }));
-  if (format === "pdf") return fittedSVG((svg) => {
+/** The display in a file format; `legends`: the legends beside the graph (or inside, over its corner). */
+async function renderExport(format: ExportFormat, legends?: LegendSide): Promise<Blob> {
+  const fit = (use: (svg: SVGSVGElement) => Blob | Promise<Blob>) => fittedSVG((svg) => {
+    if (legends) addLegends(svg, legends);
+    return use(svg);
+  });
+  if (format === "svg") return fit((svg) => new Blob([svg.outerHTML], { type: "image/svg+xml" }));
+  if (format === "pdf") return fit((svg) => {
     const vb = svg.viewBox.baseVal;
     return svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k: 1 }, getComputedStyle(svg.querySelector("rect")!).fill);
   });
-  if (format === "ps" || format === "eps") return toPS(await renderer.exportImage("png"), format === "eps");
-  if (format === "gif") return toGIF(await renderer.exportImage("png"));
-  return (await fetch(await renderer.exportImage(format))).blob();
+  const raster = async (f: "png" | "jpg") => {
+    const url = await renderer.exportImage(f);
+    return legends ? rasterLegends(url, legends, f) : url;
+  };
+  if (format === "ps" || format === "eps") return toPS(await raster("png"), format === "eps");
+  if (format === "gif") return toGIF(await raster("png"));
+  return (await fetch(await raster(format))).blob();
+}
+
+/** The legends as drawn on screen, laid out for an export with this background (`scale`: their size). */
+function exportLegends(side: LegendSide, bg: string, scale = 1) {
+  return legendBlock(lastLegends, side, { font: getComputedStyle($("#legends")).fontFamily, bg, num: legendNumber,
+                                          expanded: expandedLegends, folded: foldedLegends, scale });
+}
+
+/** An SVG export with the legends added: its frame and background grow to hold them. */
+function addLegends(svg: SVGSVGElement, side: LegendSide, scale = 1) {
+  const back = svg.querySelector(":scope > rect")!;
+  const b = exportLegends(side, backFill(back), scale);
+  if (!b) return;
+  const vb = svg.viewBox.baseVal;
+  const a = arrange(side, vb.width, vb.height, b);
+  const x0 = vb.x - a.graph[0], y0 = vb.y - a.graph[1];
+  svg.setAttribute("viewBox", `${x0} ${y0} ${a.w} ${a.h}`);
+  svg.setAttribute("width", String(a.w));
+  svg.setAttribute("height", String(a.h));
+  for (const [k, v] of [["x", x0], ["y", y0], ["width", a.w], ["height", a.h]] as const) back.setAttribute(k, String(v));
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.setAttribute("class", "legends");
+  g.setAttribute("transform", `translate(${x0 + a.legends[0]} ${y0 + a.legends[1]})`);
+  g.innerHTML = b.svg;
+  svg.append(g);
+}
+
+/** An export's background colour (a transparent one counts as white, for the legends' ink). */
+function backFill(back: Element) {
+  const f = getComputedStyle(back).fill;
+  return !f || f === "none" || f === "transparent" ? "#ffffff" : f;
+}
+
+type FigureFormat = "png" | "jpg" | "svg" | "pdf";
+const MAX_PIXELS = 16384;           // a canvas side browsers will draw
+
+/** figure(): the whole graph sized for print. Points per drawing unit fit the width and
+ *  height asked for; the legends are scaled so their text is `fontsize` points. */
+async function figureSVG<T>(o: FigureOpts, transparentOK: boolean, use: (svg: SVGSVGElement, k: number) => T | Promise<T>): Promise<T> {
+  return fittedSVG(async (svg) => {
+    const back = svg.querySelector(":scope > rect") as SVGRectElement;
+    const bg = o.background === "none" && !transparentOK ? "#ffffff" : o.background;
+    if (bg) back.style.fill = bg;
+    const fit = (w: number, h: number) => Math.min(o.width ? o.width / w : Infinity, o.height ? o.height / h : Infinity);
+    const pts = (k: number) => (Number.isFinite(k) ? k : 1);
+    const vb0 = svg.viewBox.baseVal, gw = vb0.width, gh = vb0.height;
+    let k = pts(fit(gw, gh));
+    if (o.legends) {
+      // the legends' size changes the figure's, which changes the scale: settle it in a few rounds
+      const want = (o.fontsize ?? LEGEND_TEXT) / LEGEND_TEXT;
+      let f = want / k;
+      for (let i = 0; i < 6; i++) {
+        const b = exportLegends(o.legends, backFill(back), f);
+        if (!b) break;
+        const a = arrange(o.legends, gw, gh, b);
+        k = pts(fit(a.w, a.h));
+        f = want / k;
+      }
+      addLegends(svg, o.legends, f);
+      const vb = svg.viewBox.baseVal;
+      k = pts(fit(vb.width, vb.height));
+    }
+    if (o.background === "none" && transparentOK) back.remove();
+    return use(svg, k);
+  });
+}
+
+/** figure("….pdf" / svg / png / jpg, …): a file. */
+async function renderFigure(format: FigureFormat, o: FigureOpts): Promise<Blob> {
+  return figureSVG(o, format === "png" || format === "svg", async (svg, k) => {
+    const vb = svg.viewBox.baseVal;
+    const W = vb.width * k, H = vb.height * k;                 // points
+    if (format === "pdf") {
+      return svgToPDF(svg, { x0: vb.x, y0: vb.y, x1: vb.x + vb.width, y1: vb.y + vb.height, k }, o.background === "none" ? "#ffffff" : backFill(svg.querySelector(":scope > rect") ?? svg));
+    }
+    svg.setAttribute("width", `${+W.toFixed(2)}pt`);
+    svg.setAttribute("height", `${+H.toFixed(2)}pt`);
+    if (format === "svg") return new Blob([svg.outerHTML], { type: "image/svg+xml" });
+    // PNG/JPEG: the vector figure drawn at dpi dots per inch (within what a canvas can hold)
+    let px = ((o.dpi ?? 300) / 72);
+    if (Math.max(W, H) * px > MAX_PIXELS) {
+      px = MAX_PIXELS / Math.max(W, H);
+      status.textContent = `The figure was drawn at ${Math.round(px * 72)} dpi, the most a browser image this size can hold`;
+    }
+    const c = document.createElement("canvas");
+    c.width = Math.round(W * px);
+    c.height = Math.round(H * px);
+    svg.setAttribute("width", String(c.width));
+    svg.setAttribute("height", String(c.height));
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg.outerHTML], { type: "image/svg+xml" }));
+    try {
+      await img.decode();
+      const g = c.getContext("2d")!;
+      if (format === "jpg") {
+        g.fillStyle = "#ffffff";
+        g.fillRect(0, 0, c.width, c.height);
+      }
+      g.drawImage(img, 0, 0, c.width, c.height);
+    } finally {
+      URL.revokeObjectURL(img.src);
+    }
+    return new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("the image could not be made"))),
+      format === "jpg" ? "image/jpeg" : "image/png", 0.95));
+  });
+}
+
+/** File → Print… (printFigure()): the whole graph, scaled to the page, in the system's print dialog. */
+let lastPrint = "";
+async function printFigure(o: FigureOpts) {
+  const svg = await figureSVG(o, false, (s) => {
+    s.setAttribute("width", "100%");
+    s.setAttribute("height", "100%");
+    return s.outerHTML;
+  });
+  lastPrint = svg;
+  const frame = document.createElement("iframe");
+  frame.className = "print-frame";
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:600px;border:0";
+  document.body.append(frame);
+  const doc = frame.contentDocument!;
+  doc.open();
+  doc.write(`<!doctype html><html><head><title>GUESS</title><style>@page { margin: 12mm; } html, body { margin: 0; height: 100%; }
+    svg { display: block; width: 100%; height: 100vh; }</style></head><body>${svg}</body></html>`);
+  doc.close();
+  const win = frame.contentWindow!;
+  const done = () => setTimeout(() => frame.remove(), 500);
+  win.addEventListener("afterprint", done, { once: true });
+  win.focus();
+  win.print();                     // blocks until the dialog closes, where the browser does that
+  setTimeout(done, 60000);         // and in any case, eventually
+}
+
+/** File → Export figure…: figure(…)'s settings in a dialog; it runs the command (in the console, to reuse). */
+function figureDialog() {
+  type Saved = { name: string; format: string; width: string; height: string; units: string; dpi: string; legends: string; fontsize: string; background: string };
+  let saved: Partial<Saved> = {};
+  try { saved = JSON.parse(localStorage.getItem("guess.figure") ?? "{}"); } catch { /* none */ }
+  const v: Saved = { name: "figure", format: "pdf", width: "6.5", height: "", units: "in", dpi: "300",
+                     legends: lastLegends.length ? "right" : "", fontsize: "8", background: "", ...saved };
+  const dlg = document.createElement("dialog");
+  dlg.className = "ask-dialog figure-dialog";
+  const opt = (pairs: [string, string][], cur: string) => pairs.map(([val, label]) =>
+    `<option value="${val}"${val === cur ? " selected" : ""}>${label}</option>`).join("");
+  dlg.innerHTML = `<h3>Export figure</h3>
+    <p>The whole graph at a printed size, for a paper or slides. The legends go beside it so they never cover it.</p>
+    <form method="dialog" class="figure-form">
+      <label>File name <span class="figure-name"><input name="name" required spellcheck="false"><select name="format" aria-label="Format">${opt(
+        [["pdf", ".pdf (vector)"], ["svg", ".svg (vector)"], ["png", ".png"], ["jpg", ".jpg"]], v.format)}</select></span></label>
+      <label>Width <input name="width" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Height <input name="height" type="number" min="0" step="any" inputmode="decimal" placeholder="to fit"></label>
+      <label>Units <select name="units">${opt([["in", "inches"], ["cm", "centimetres"], ["mm", "millimetres"], ["pt", "points"], ["px", "pixels"]], v.units)}</select></label>
+      <label>Resolution <span class="figure-unit"><input name="dpi" type="number" min="10" max="2400" step="1"> dpi</span></label>
+      <label>Legends <select name="legends">${opt([["", "none"], ["right", "right of the graph"], ["left", "left of the graph"],
+        ["top", "above the graph"], ["bottom", "below the graph"], ["inside", "inside, top right (as on screen)"]], v.legends)}</select></label>
+      <label>Legend text <span class="figure-unit"><input name="fontsize" type="number" min="1" step="0.5"> pt</span></label>
+      <label>Background <select name="background">${opt([["", "as on screen"], ["white", "white"], ["none", "transparent (PNG, SVG)"]], v.background)}</select></label>
+      <code class="figure-code" aria-live="polite"></code>
+      <div class="ask-actions"><button type="button" class="figure-cancel">Cancel</button><button type="submit" class="primary">Export</button></div>
+    </form>`;
+  const form = dlg.querySelector("form")!;
+  const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
+  for (const k of ["name", "width", "height", "dpi", "fontsize"] as const) field(k).value = v[k];
+  const read = (): Saved => Object.fromEntries(Object.keys(v).map((k) => [k, field(k).value.trim()])) as Saved;
+  const code = () => {
+    const r = read();
+    const args = [JSON.stringify(`${r.name.replace(/\.(pdf|svg|png|jpe?g)$/i, "") || "figure"}.${r.format}`)];
+    if (r.width) args.push(`width=${Number(r.width)}`);
+    if (r.height) args.push(`height=${Number(r.height)}`);
+    if (r.units !== "in") args.push(`units=${JSON.stringify(r.units)}`);
+    if ((r.format === "png" || r.format === "jpg") && r.dpi && Number(r.dpi) !== 300) args.push(`dpi=${Number(r.dpi)}`);
+    if (r.legends) args.push(`legends=${JSON.stringify(r.legends)}`);
+    if (r.legends && r.fontsize && Number(r.fontsize) !== 8) args.push(`fontsize=${Number(r.fontsize)}`);
+    if (r.background) args.push(`background=${JSON.stringify(r.background)}`);
+    return `figure(${args.join(", ")})`;
+  };
+  const sync = () => {
+    const r = read();
+    field("dpi").disabled = r.format !== "png" && r.format !== "jpg";
+    field("fontsize").disabled = !r.legends;
+    dlg.querySelector(".figure-code")!.textContent = code();
+  };
+  form.addEventListener("input", sync);
+  sync();
+  form.addEventListener("submit", () => {
+    try { localStorage.setItem("guess.figure", JSON.stringify(read())); } catch { /* storage unavailable */ }
+    void term.submit(code(), QUIET);
+  });
+  dlg.querySelector<HTMLButtonElement>(".figure-cancel")!.onclick = () => dlg.close();
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+$("#export-figure").addEventListener("click", figureDialog);
+$("#print").addEventListener("click", () => void term.submit("printFigure()", QUIET));
+
+/** A PNG/JPEG of the view with the legends added, at the image's own resolution. */
+async function rasterLegends(url: string, side: LegendSide, format: "png" | "jpg"): Promise<string> {
+  const bg = `#${renderer.bgColor().toString(16).padStart(6, "0")}`;
+  const b = exportLegends(side, bg);
+  if (!b) return url;
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const k = img.width / ($("#graph canvas") as HTMLCanvasElement).clientWidth;     // device pixels per CSS pixel
+  const a = arrange(side, img.width / k, img.height / k, b);
+  const c = document.createElement("canvas");
+  c.width = Math.round(a.w * k);
+  c.height = Math.round(a.h * k);
+  const g = c.getContext("2d")!;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, a.graph[0] * k, a.graph[1] * k);
+  const leg = new Image();
+  leg.src = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${b.w * k}" height="${b.h * k}" viewBox="0 0 ${b.w} ${b.h}">${b.svg}</svg>`],
+    { type: "image/svg+xml" }));
+  try {
+    await leg.decode();
+    g.drawImage(leg, a.legends[0] * k, a.legends[1] * k, b.w * k, b.h * k);
+  } finally {
+    URL.revokeObjectURL(leg.src);
+  }
+  return c.toDataURL(format === "jpg" ? "image/jpeg" : "image/png");
 }
 
 window.addEventListener(FONT_NOTE_EVENT, (ev) => { status.textContent = (ev as CustomEvent<string>).detail; });
@@ -4173,5 +4410,5 @@ if (import.meta.env.DEV) {
   // test and figure scripts: put a file in the app's file space without opening it
   const writeFile = (name: string, text: string) =>
     request((id) => ({ type: "writeFile", id, name, data: new TextEncoder().encode(text) }));
-  (window as unknown as { __guess: unknown }).__guess = { renderer, term, writeFile, fisheye, split };
+  (window as unknown as { __guess: unknown }).__guess = { renderer, term, writeFile, fisheye, split, lastPrint: () => lastPrint };
 }

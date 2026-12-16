@@ -102,6 +102,7 @@
 <button role="menuitem" data-run="exportPDF(&quot;graph.pdf&quot;)">PDF</button>
 <button role="menuitem" data-run="exportJPG(&quot;graph.jpg&quot;)">JPEG</button>
 </div></div>
+<button role="menuitem" id="export-figure" title="The whole graph at a printed size, with its legends beside it, as PDF, SVG, PNG or JPEG (figure)">Export figure…</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Export data</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run='exportGEXF("graph.gexf")'>GEXF for Gephi</button>
@@ -121,6 +122,8 @@
 <button role="menuitem" id="export-report" title="A self-contained HTML page: graph snapshot, legends and the cells you ran">Report (HTML)</button>
 <button role="menuitem" data-run='exportHTML("graph.html")' title="One self-contained, interactive page: pan, zoom, search, hover and click nodes (exportHTML)">Interactive web page (HTML)</button>
 </div></div>
+<hr />
+<button role="menuitem" id="print" title="Print the graph and its legends (printFigure)">Print…<kbd>⌘P</kbd></button>
 <hr />
 <button role="menuitem" data-run="connectAssistant()" title="Let an AI assistant (Claude or another MCP client) work here; what it runs shows in the console (connectAssistant)">Connect AI assistant</button>
 </div>

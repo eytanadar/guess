@@ -946,7 +946,8 @@ export class Renderer {
     this.applyBackground();
   }
 
-  private bgColor(): number {
+  /** The display's background colour now (the user's, or the theme's). */
+  bgColor(): number {
     return this.userBg ?? (this.dark ? THEME_BG.dark : THEME_BG.light);
   }
 

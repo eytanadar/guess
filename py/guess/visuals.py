@@ -828,10 +828,10 @@ def install(session):
         return (isinstance(x, str) and g is not None and colors.parse(x) is None
                 and (x in g.node_schema or x in g.edge_schema or any(k[1] == x for k in getattr(g, "lazy_fields", {}))))
 
-    def make_legend(field=None, title=None, encoding="color", order="auto", reverse=False):
+    def make_legend(field=None, title=None, encoding="auto", order="auto", reverse=False):
         if field is not None:
             return session._field_legend(field, title, "auto", "Legend", encoding, order, reverse)
-        if (encoding, order, reverse) != ("color", "auto", False):
+        if (encoding, order, reverse) != ("auto", "auto", False):
             raise GuessError("encoding=, order= and reverse= need a field: Legend(dept, encoding='shape')")
         lg = Legend(view, view.next_id())
         view.legends[lg._id] = lg
@@ -1294,17 +1294,95 @@ def install(session):
 
     collecting = {"name": None}
 
+    LEGEND_SIDES = (None, "right", "left", "top", "bottom", "inside")
+
     def _export(fmt):
-        def fn(filename=f"guess.{fmt}"):
+        def fn(filename=f"guess.{fmt}", legends=None):
+            if legends not in LEGEND_SIDES:
+                raise GuessError(f'export{fmt.upper()}: legends is "right", "left", "top", "bottom", "inside" '
+                                 f"or None, not {legends!r}")
             # the display catches up first (it waits for animations too), so an
             # export inside a loop shows that step
             session.flush()
-            session.emit({"type": "export", "format": fmt, "name": os.path.basename(filename)})
+            msg = {"type": "export", "format": fmt, "name": os.path.basename(filename)}
+            if legends:
+                msg["legends"] = legends
+            session.emit(msg)
         fn.__name__ = f"export{fmt.upper()}"
         fn.__doc__ = (f"Save the display as {fmt.upper()} (downloaded by the browser, or added to "
                       "the zip after startImages())."
-                      + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else ""))
+                      + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else "")
+                      + f' export{fmt.upper()}("fig.{fmt}", legends="right") adds the legends beside the graph'
+                      ' ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over'
+                      " its top-right corner, as on screen.")
         return fn
+
+    FIGURE_FORMATS = {"pdf": "pdf", "svg": "svg", "png": "png", "jpg": "jpg", "jpeg": "jpg"}
+    POINTS_PER = {"in": 72, "cm": 72 / 2.54, "mm": 72 / 25.4, "pt": 1, "px": 0.75}
+
+    def _figure(what, width, height, units, legends, fontsize, background):
+        """figure() and printFigure()'s settings, checked, with sizes in points."""
+        if units not in POINTS_PER:
+            raise GuessError(f'{what}: units is "in", "cm", "mm", "pt" or "px", not {units!r}')
+        if legends not in LEGEND_SIDES:
+            raise GuessError(f'{what}: legends is "right", "left", "top", "bottom", "inside" or None, not {legends!r}')
+        out = {}
+        for name, v in (("width", width), ("height", height)):
+            if v is not None:
+                if not isinstance(v, (int, float)) or v <= 0:
+                    raise GuessError(f"{what}: {name} is a positive number (in {units}), not {v!r}")
+                out[name] = float(v) * POINTS_PER[units]
+        if fontsize is not None:
+            if not isinstance(fontsize, (int, float)) or fontsize <= 0:
+                raise GuessError(f"{what}: fontsize is the legends' text size in points, not {fontsize!r}")
+            out["fontsize"] = float(fontsize)
+        elif "width" in out or "height" in out:
+            out["fontsize"] = 8.0
+        if legends:
+            out["legends"] = legends
+        if background is not None:
+            if str(background).lower() in ("none", "transparent"):
+                out["background"] = "none"
+            else:
+                rgb = colors.parse(background)
+                if rgb is None:
+                    raise GuessError(f"{what}: background is a colour, \"none\" or None (as on screen), not {background!r}")
+                out["background"] = "#%02x%02x%02x" % tuple(rgb[:3])
+        return out
+
+    def figure(filename="figure.pdf", width=None, height=None, units="in", dpi=300, legends=None,
+               fontsize=None, background=None):
+        """figure("fig.pdf", width=3.5) saves the whole graph as a figure for a paper:
+        PDF or SVG (vector) or PNG or JPEG (at dpi dots per inch), by the file's ending.
+        width and height are the printed size in units ("in", "cm", "mm", "pt" or "px");
+        with both, the figure fits inside them, keeping its shape; with neither, one
+        point per unit of the graph. legends="right" ("left", "top", "bottom") puts
+        the legends beside the graph, "inside" over its top-right corner; fontsize is
+        their text size in points (8 when a size is given). background="white" (any
+        colour, or "none" for transparent PNG and SVG) replaces the display's; for
+        labels and default colours that suit it, use setDisplayBackground(white) first.
+            figure("fig1.pdf", width=8.5, units="cm", legends="right")
+            figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
+        File → Export figure… sets all of this in a dialog."""
+        name = os.path.basename(str(filename))
+        fmt = FIGURE_FORMATS.get(os.path.splitext(name)[1].lower().lstrip("."))
+        if fmt is None:
+            raise GuessError(f"figure: the file name ends in .pdf, .svg, .png or .jpg, not {name!r}")
+        if not isinstance(dpi, (int, float)) or not 10 <= dpi <= 2400:
+            raise GuessError(f"figure: dpi is a number from 10 to 2400, not {dpi!r}")
+        opts = _figure("figure", width, height, units, legends, fontsize, background)
+        session.flush()
+        session.emit({"type": "export", "format": fmt, "name": name, "figure": {**opts, "dpi": dpi}})
+
+    def printFigure(legends="inside", background=None):
+        """printFigure() prints the whole graph (File → Print…, ⌘P), its legends where
+        they are on screen; the system's print dialog picks the printer and paper, and
+        the graph is scaled to fit the page. legends="right" ("left", "top", "bottom")
+        puts them beside it, None leaves them out; background="white" saves ink on a
+        dark display (setDisplayBackground(white) also switches label colours to suit)."""
+        opts = _figure("printFigure", None, None, "in", legends, None, background)
+        session.flush()
+        session.emit({"type": "export", "format": "print", "name": "print", "figure": opts})
 
     def startImages(filename="images.zip"):
         """Collect the images that exportPNG() and the other exports save into one
@@ -1462,6 +1540,8 @@ def install(session):
     for fn in (drawLine, drawText, drawRect, drawCircle, removeDrawing, clearDrawings, getDrawings, getDrawing):
         reg(fn.__name__, fn)
 
+    reg("figure", figure)
+    reg("printFigure", printFigure)
     reg("startMovie", startMovie)
     reg("stopMovie", stopMovie)
     reg("startImages", startImages)
@@ -1469,9 +1549,10 @@ def install(session):
 
     for fmt in ("png", "jpg", "svg", "gif", "pdf", "ps", "eps"):
         f = _export(fmt)
-        if fmt in ("gif", "pdf", "ps", "eps"):
+        if fmt in ("gif", "ps", "eps"):
             f.__doc__ = (f"Save the display as {fmt.upper()} (downloaded by the browser): an image "
-                         "of the current view inside the file. For vector output use exportSVG.")
+                         "of the current view inside the file. For vector output use exportSVG or exportPDF."
+                         + f.__doc__[f.__doc__.index(" export"):])
         reg(f.__name__, f)
 
     for fn in (encircle, encircleBy, removeConvexHull, removeConvexHulls, getConvexHulls, getConvexHull,

@@ -29,7 +29,7 @@ Commands can be called without parentheses when they take no arguments
 - [Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbours) and interaction models (gravity, Rihll-Wilson, radiation)](#spatial-networks-proximity-graphs-gabriel-delaunay-nearest-neighbours-and-interaction-models-gravity-rihll-wilson-radiation) (2)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (52)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (54)
 - [Styles and visual mappings](#styles-and-visual-mappings) (14)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (8)
@@ -5879,33 +5879,48 @@ the list. radius in pixels; autoSize=true sizes the lens to the
 density under it; maxLabels per side. excentricLens(false) turns it
 off.
 
-### `exportEPS(filename='guess.eps')`
+### `exportEPS(filename='guess.eps', legends=None)`
 
-Save the display as EPS (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG.
+Save the display as EPS (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG or exportPDF. exportEPS("fig.eps", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
 
-### `exportGIF(filename='guess.gif')`
+### `exportGIF(filename='guess.gif', legends=None)`
 
-Save the display as GIF (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG.
+Save the display as GIF (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG or exportPDF. exportGIF("fig.gif", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
 
-### `exportJPG(filename='guess.jpg')`
+### `exportJPG(filename='guess.jpg', legends=None)`
 
-Save the display as JPG (downloaded by the browser, or added to the zip after startImages()).
+Save the display as JPG (downloaded by the browser, or added to the zip after startImages()). exportJPG("fig.jpg", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
 
-### `exportPDF(filename='guess.pdf')`
+### `exportPDF(filename='guess.pdf', legends=None)`
 
-Save the display as PDF (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG.
+Save the display as PDF (downloaded by the browser, or added to the zip after startImages()). Vector: the whole graph, not just the visible area. exportPDF("fig.pdf", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
 
-### `exportPNG(filename='guess.png')`
+### `exportPNG(filename='guess.png', legends=None)`
 
-Save the display as PNG (downloaded by the browser, or added to the zip after startImages()).
+Save the display as PNG (downloaded by the browser, or added to the zip after startImages()). exportPNG("fig.png", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
 
-### `exportPS(filename='guess.ps')`
+### `exportPS(filename='guess.ps', legends=None)`
 
-Save the display as PS (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG.
+Save the display as PS (downloaded by the browser): an image of the current view inside the file. For vector output use exportSVG or exportPDF. exportPS("fig.ps", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
 
-### `exportSVG(filename='guess.svg')`
+### `exportSVG(filename='guess.svg', legends=None)`
 
-Save the display as SVG (downloaded by the browser, or added to the zip after startImages()). Vector: the whole graph, not just the visible area.
+Save the display as SVG (downloaded by the browser, or added to the zip after startImages()). Vector: the whole graph, not just the visible area. exportSVG("fig.svg", legends="right") adds the legends beside the graph ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over its top-right corner, as on screen.
+
+### `figure(filename='figure.pdf', width=None, height=None, units='in', dpi=300, legends=None, fontsize=None, background=None)`
+
+figure("fig.pdf", width=3.5) saves the whole graph as a figure for a paper:
+PDF or SVG (vector) or PNG or JPEG (at dpi dots per inch), by the file's ending.
+width and height are the printed size in units ("in", "cm", "mm", "pt" or "px");
+with both, the figure fits inside them, keeping its shape; with neither, one
+point per unit of the graph. legends="right" ("left", "top", "bottom") puts
+the legends beside the graph, "inside" over its top-right corner; fontsize is
+their text size in points (8 when a size is given). background="white" (any
+colour, or "none" for transparent PNG and SVG) replaces the display's; for
+labels and default colours that suit it, use setDisplayBackground(white) first.
+    figure("fig1.pdf", width=8.5, units="cm", legends="right")
+    figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
+File → Export figure… sets all of this in a dialog.
 
 ### `fisheyeLens(on=True, distortion=None, radius=None, mode=None, sizes=None, focus=None)`
 
@@ -6058,6 +6073,14 @@ Fix the arrowhead length (graph units) for all directed edges; None resets.
 ### `overrideArrowWidth(width)`
 
 Fix the arrowhead width (graph units) for all directed edges; None resets.
+
+### `printFigure(legends='inside', background=None)`
+
+printFigure() prints the whole graph (File → Print…, ⌘P), its legends where
+they are on screen; the system's print dialog picks the printer and paper, and
+the graph is scaled to fit the page. legends="right" ("left", "top", "bottom")
+puts them beside it, None leaves them out; background="white" saves ink on a
+dark display (setDisplayBackground(white) also switches label colours to suit).
 
 ### `raiseChanged(on=True)`
 

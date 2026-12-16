@@ -5,7 +5,7 @@ import os
 import random
 
 from . import colors, formats, gdf, gexf
-from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, group_by, natural_key, sort_by
+from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, sort_by
 
 
 def install(session):
@@ -742,6 +742,7 @@ def install(session):
         diverging one ("Blues", "viridis", "RdBu") runs over the sorted
         values."""
         field = _field(field)
+        encoded(field, "color")
         if palette is not None:
             if cs:
                 raise TypeError("colorize(field, palette=...) takes no other colours")
@@ -840,6 +841,7 @@ def install(session):
         transform="log"); transform is "linear", "log", "sqrt" or "rank"
         (evenly spaced distinct values)."""
         field = _field(field)
+        encoded(field, "size")
         kind, t = _infer(field, transform)
         nodes = field.kind == NODE
         lo, hi = _default_sizes(nodes)
@@ -950,6 +952,7 @@ def install(session):
         2*pi; 360 for degrees, 24 for hours)."""
         import colorsys
         field = _field(field)
+        encoded(field, "color")
         vals = _numeric(field)
         per = float(period) if period is not None else 2 * math.pi
         if per <= 0:
@@ -972,6 +975,7 @@ def install(session):
         colorBy(lfc, blue, red, midpoint=0) for fold changes. Compare
         colorize, which spaces distinct values evenly."""
         field = _field(field)
+        encoded(field, "color")
         from . import scales
         cscale = None
         if palette is not None:

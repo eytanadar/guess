@@ -11,7 +11,7 @@ the data table. The style panel in the page writes these commands.
 import math
 
 from . import colors, timeline
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, group_by, natural_key
+from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key
 
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 
@@ -65,6 +65,7 @@ def install(session):
         order with legendFor(..., order="value"). polygonBy(field) instead
         reads a whole-number field as the number of sides itself."""
         f = field_arg(field, "shapeBy")
+        encoded(f, "shape")
         if f.kind != NODE:
             raise GuessError("shapeBy needs a node field")
         vals = [(x, f.get(x)) for x in f.elements() if f.get(x) is not None]
@@ -179,13 +180,13 @@ def install(session):
             grp.style = 100 + lo + i % (hi - lo + 1)
 
     @cmd
-    def legendFor(field, title=None, encoding="color", order="auto", reverse=False):
-        """legendFor(field) adds a legend explaining the current colours by field:
-        one entry per value (for categories, as after colorize), or a gradient
-        from the lowest to the highest value (for numbers, as after colorBy).
-        legendFor(field, encoding="size") explains the node sizes (or edge
-        widths) instead, as after resize; encoding="width" is edge widths and
-        encoding="shape" node shapes. The legend follows the graph: run
+    def legendFor(field, title=None, encoding="auto", order="auto", reverse=False):
+        """legendFor(field) adds a legend explaining what the field shows on the
+        graph, as the last command that used it set it up: the colours after
+        colorize or colorBy (one entry per value, or a gradient for numbers),
+        the node sizes (edge widths) after resize, with each row its node at
+        that size, or the shapes after shapeBy. encoding="color", "size",
+        "width" or "shape" picks one instead (a field nothing has used: colours). The legend follows the graph: run
         colorize, resize or the like again and it updates (until you add or
         remove entries yourself).
         order="value" lists the rows by value (text in natural order: dept2
@@ -194,14 +195,16 @@ def install(session):
         one-colour-per-category legends by count."""
         return field_legend(field, title, "auto", "legendFor", encoding, order, reverse)
 
-    def field_legend(field, title=None, mode="auto", what="legendFor", encoding="color", order="auto", reverse=False):
+    def field_legend(field, title=None, mode="auto", what="legendFor", encoding="auto", order="auto", reverse=False):
         """legendFor, Legend(field) and GradientLegend(field)."""
         enc = ENCODINGS.get(str(encoding).lower())
         if enc is None:
-            raise GuessError(f'{what}: encoding is "color", "size", "width" or "shape", not {encoding!r}')
+            raise GuessError(f'{what}: encoding is "auto", "color", "size", "width" or "shape", not {encoding!r}')
         if order not in ORDERS:
             raise GuessError(f'{what}: order is "auto", "value" or "count", not {order!r}')
         f = field_arg(field, what)
+        if enc == "auto":       # what the field drives now (colorize, resize, shapeBy …), the latest
+            enc = (f.graph.encodings.get((f.kind, f.name)) or ["color"])[-1] if mode != "gradient" else "color"
         from .visuals import Legend
         vals = [f.get(x) for x in f.elements() if f.get(x) is not None]
         if not vals:
@@ -326,7 +329,7 @@ def _is_all(seq, g, kind):
     return isinstance(seq, GSet) and getattr(seq, "annotation", None) == ("g.nodes" if kind == NODE else "g.edges")
 
 
-ENCODINGS = {"color": "color", "colour": "color", "size": "size", "width": "size", "shape": "shape", "style": "shape"}
+ENCODINGS = {"auto": "auto", "color": "color", "colour": "color", "size": "size", "width": "size", "shape": "shape", "style": "shape"}
 
 
 ORDERS = ("auto", "value", "count")
@@ -412,6 +415,8 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
     # one colour when the elements share it, else a neutral grey (the colour is some other encoding)
     cols = {colors.to_rgba_int(x.color)[0] for x, _v in vals[:2000]}
     c = cols.pop() if len(cols) == 1 else 0x9a9a9a
+    # unless this field drives the colours too (colorBy(degree); resize(degree)): each row in its own
+    own_color = "color" in getattr(f, "graph", None).encodings.get((f.kind, f.name), []) if getattr(f, "graph", None) else False
     shapes = {x.style for x, _v in vals[:2000]} if not edge else set()
     from .model import style_number
     s = style_number(shapes.pop()) if len(shapes) == 1 else 2
@@ -448,7 +453,7 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
         members = [[] for _ in picks]
         for x, v in vals:
             members[sum(v > cut for cut in cuts)].append(x._id)
-        rows = [(x, _num(v), ids, None) for (x, v), ids in zip(picks, members)]
+        rows = [(x, _short(v), ids, None) for (x, v), ids in zip(picks, members)]
     else:
         rows = [(grp[0], f.get(grp[0]), [x._id for x in grp], f"{name} == {f.get(grp[0])!r}")
                 for grp in group_by([x for x, _v in vals], f)]
@@ -459,7 +464,7 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
         rows = _order(rows, lambda r: r[1], lambda r: len(r[2]), order, reverse)
     rows = rows[:LEGEND_MAX]
     for x, v, ids, q in rows:
-        entry = {"k": ik, "c": c, "a": 255, "t": f"{title + ': ' if title else ''}{v}", "ids": ids, "ik": ik}
+        entry = {"k": ik, "c": colors.to_rgba_int(x.color)[0] if own_color else c, "a": 255, "t": f"{title + ': ' if title else ''}{v}", "ids": ids, "ik": ik}
         if enc == "size":
             entry["z"] = float(look(x))
         if edge:
@@ -489,6 +494,11 @@ def _looks_like_gradient(groups, f):
     lo, hi = pts[0], pts[-1]
     direct = max(dist(lo, m) + dist(m, hi) for m in pts)   # allows one middle stop
     return path <= 1.3 * direct + 10
+
+
+def _short(v):
+    """A number for a legend row: 4 significant digits (5690.9674 -> 5691)."""
+    return _num(float(f"{float(v):.4g}"))
 
 
 def _num(v):

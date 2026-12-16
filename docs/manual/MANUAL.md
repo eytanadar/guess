@@ -3337,9 +3337,11 @@ matrixGroup(dept == 'dept3')   # one group
 | command | output |
 |---|---|
 | `exportPNG("g.png")`, `exportJPG(...)`, `exportGIF(...)` | an image of the view |
-| `exportPDF("g.pdf")` | the whole graph as a vector PDF (like `exportSVG`): sharp at any size, labels as text |
+| `exportPDF("g.pdf")` | the whole graph as a vector PDF (like `exportSVG`): sharp at any size, labels as text; `legends="right"` adds the legends (below) |
 | `exportPS(...)`, `exportEPS(...)` | an image of the view in a PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
+| `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
+| `printFigure()` | prints the graph and its legends (*File → Print…*, ⌘P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
 | `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colours, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
 | `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colours, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
@@ -3351,6 +3353,51 @@ matrixGroup(dept == 'dept3')   # one group
 | `saveHistory("work.py")` | every command you ran, as a script |
 | `startMovie(30, "m.webm")` … `stopMovie()` | a movie of the display |
 | `startImages("frames.zip")` … `stopImages()` | every image exported in between, in one zip file (below) |
+
+**Figures with legends.** On screen, legends float over the graph, so the image
+exports leave them out unless you ask. `legends=` adds them, drawn as part of
+the image (as text and shapes in SVG and PDF):
+
+```python
+colorize(dept)
+legendFor(dept)
+setDisplayBackground(white)              # a white page for print
+exportPDF("figure.pdf", legends="right")
+```
+
+`"right"`, `"left"`, `"top"` and `"bottom"` put the legends beside the graph
+and make the image bigger to hold them, so they never cover any of it;
+`"inside"` puts them over the top-right corner, as on screen. Every export
+takes it: `exportPNG("figure.png", legends="bottom")`. Folded legends are
+left out; an expanded one is listed in full.
+
+**Figures for a paper.** `figure` saves the whole graph at the size it will be
+printed, so it goes into a document without scaling and its legend text comes
+out at a size you choose:
+
+```python
+figure("fig1.pdf", width=8.5, units="cm", legends="right")      # one journal column
+figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
+```
+
+The file's ending picks the format: `.pdf` and `.svg` are vector, `.png` and
+`.jpg` are drawn at `dpi` dots per inch (300 unless you say). `width` and
+`height` are in `units` (`"in"`, the default, `"cm"`, `"mm"`, `"pt"` or `"px"`);
+give both and the figure fits inside them, keeping its shape. `fontsize` is the
+legends' text size in points (8 unless you say). `background="white"` replaces
+the display's background and `"none"` makes PNG and SVG transparent; for label
+colours that suit a white page, run `setDisplayBackground(white)` first. Only
+the legends are sized in points: node labels keep their size relative to the
+graph, so on a small figure make them larger beforehand.
+
+*File → Export figure…* sets all of this in a dialog, shows the `figure(...)`
+command it will run, and runs it in the console, so you can edit and rerun it.
+
+**Printing.** *File → Print…* (⌘P or Ctrl+P) runs `printFigure()`: the whole
+graph, scaled to fit the page, with its legends where they are on screen, in
+the system's print dialog. `printFigure(legends="right")` puts the legends
+beside the graph instead, and `printFigure(background="white")` saves ink when
+the display is dark.
 
 In a browser, "saving a file" means downloading it, so these files go to your
 downloads folder. *File → Export image*, *Export data* and *Export page or

@@ -263,3 +263,115 @@ test("hover lines also join chart marks to the graph, both ways", async ({ page 
   if (S) await page.screenshot({ path: `${S}/tether-node.png` });
   expect(errors).toEqual([]);
 });
+
+test("exports take legends= : beside the graph, never over it, or inside its corner", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "colorize(dept)\nlegendFor(dept)\ncolorBy(degree, red, blue)\nlegendFor(degree)");
+  const S = process.env.SHOT;                          // a folder: keep the exports to look at
+  const save = async (dl: import("@playwright/test").Download, name: string) => { if (S) await dl.saveAs(`${S}/${name}`); };
+  // SVG: the frame grows to the right; the legends' text is real SVG text, right of the graph
+  const svgOf = async (code: string, name: string) => {
+    const [dl] = await Promise.all([page.waitForEvent("download"), run(page, code)]);
+    await save(dl, name);
+    return readDl(dl);
+  };
+  const plain = await svgOf('exportSVG("g.svg")', "plain.svg");
+  const right = await svgOf('exportSVG("g.svg", legends="right")', "right.svg");
+  const geo = await page.evaluate(([a, b]) => {
+    const vb = (t: string) => {
+      const d = document.createElement("div");
+      d.innerHTML = t;
+      document.body.append(d);
+      const svg = d.querySelector("svg")!;
+      const g = svg.querySelector("g.legends") as SVGGElement | null;
+      const r = { w: svg.viewBox.baseVal.width, h: svg.viewBox.baseVal.height, x: svg.viewBox.baseVal.x,
+                  texts: [...svg.querySelectorAll("g.legends text")].map((t) => t.textContent),
+                  legendX: g ? g.getBBox().x + (g.transform.baseVal.consolidate()?.matrix.e ?? 0) : null };
+      d.remove();
+      return r;
+    };
+    return [vb(a), vb(b)];
+  }, [plain, right]);
+  expect(geo[0].texts).toEqual([]);
+  expect(geo[1].w).toBeGreaterThan(geo[0].w);
+  expect(geo[1].texts).toContain("dept1");
+  expect(geo[1].legendX!).toBeGreaterThanOrEqual(geo[0].x + geo[0].w);
+  // PNG: a row of legends below makes the image taller than the view
+  const [png] = await Promise.all([page.waitForEvent("download"), run(page, 'exportPNG("g.png", legends="bottom")')]);
+  await save(png, "bottom.png");
+  const size = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.querySelector("#graph canvas") as HTMLCanvasElement;
+    return { h: img.height, view: c.height };
+  }, Buffer.from(await readDl(png), "latin1").toString("base64"));
+  expect(size.h).toBeGreaterThan(size.view);
+  // PDF and inside: no errors
+  const [pdf] = await Promise.all([page.waitForEvent("download"), run(page, 'exportPDF("g.pdf", legends="left")')]);
+  await save(pdf, "left.pdf");
+  expect((await readDl(pdf)).startsWith("%PDF")).toBe(true);
+  const [ins] = await Promise.all([page.waitForEvent("download"), run(page, 'exportPNG("g.png", legends="inside")')]);
+  await save(ins, "inside.png");
+  await run(page, 'exportPNG("g.png", legends="under")');
+  expect(await lastError(page)).toContain('legends is "right", "left", "top", "bottom", "inside" or None');
+  expect(errors).toEqual([]);
+});
+
+test("figure() sizes the whole graph for print; Print… and File → Export figure… use it", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "colorize(dept)\nlegendFor(dept)");
+  const S = process.env.SHOT;
+  const dlOf = async (code: string) => {
+    const [dl] = await Promise.all([page.waitForEvent("download"), run(page, code)]);
+    if (S) await dl.saveAs(`${S}/${dl.suggestedFilename()}`);
+    return readDl(dl);
+  };
+  // SVG: 3 inches = 216 pt wide; the legends' text comes out at 8 pt
+  const svg = await dlOf('figure("f.svg", width=3, legends="right")');
+  const m = await page.evaluate((t) => {
+    const d = document.createElement("div");
+    d.innerHTML = t;
+    const s = d.querySelector("svg")!;
+    const scale = Number(s.querySelector("g.legends > g")!.getAttribute("transform")!.match(/scale\(([\d.e-]+)\)/)![1]);
+    return { width: s.getAttribute("width"), vbw: Number(s.getAttribute("viewBox")!.split(" ")[2]), scale };
+  }, svg);
+  expect(m.width).toBe("216pt");
+  expect(12 * m.scale * (216 / m.vbw)).toBeCloseTo(8, 0);
+  // PDF: 8.5 cm wide page
+  const pdf = await dlOf('figure("f.pdf", width=8.5, units="cm", legends="bottom")');
+  const box = pdf.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/)!;
+  expect(Number(box[1])).toBeCloseTo((8.5 / 2.54) * 72, 0);
+  // PNG: 2 inches at 100 dpi is 200 pixels; a transparent background stays transparent
+  const png = await dlOf('figure("f.png", width=2, dpi=100, background="none")');
+  const px = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    return { w: img.width, alpha: g.getImageData(0, 0, 1, 1).data[3] };
+  }, Buffer.from(png, "latin1").toString("base64"));
+  expect(px).toEqual({ w: 200, alpha: 0 });
+  await run(page, 'figure("f.gif")');
+  expect(await lastError(page)).toContain("ends in .pdf, .svg, .png or .jpg");
+  // Print: ⌘P runs printFigure(), which prints the graph and its legends, not the page
+  await page.locator("#graph canvas").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("ControlOrMeta+p");
+  await expect(page.locator(".cell").last()).toContainText("printFigure()");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.lastPrint() as string)).toContain("dept1");
+  // the dialog writes the command and runs it
+  await page.evaluate(() => (document.getElementById("export-figure") as HTMLButtonElement).click());
+  const dlg = page.locator("dialog.figure-dialog");
+  await dlg.locator("select[name=format]").selectOption("png");
+  await dlg.locator("input[name=width]").fill("3");
+  await dlg.locator("select[name=legends]").selectOption("bottom");
+  await expect(dlg.locator(".figure-code")).toHaveText('figure("figure.png", width=3, legends="bottom")');
+  await expect(dlg.locator("input[name=fontsize]")).toBeEnabled();
+  const [dl] = await Promise.all([page.waitForEvent("download"), dlg.getByRole("button", { name: "Export" }).click()]);
+  expect(dl.suggestedFilename()).toBe("figure.png");
+  await expect(page.locator(".cell").last()).toContainText('figure("figure.png", width=3, legends="bottom")');
+  expect(errors).toEqual([]);
+});

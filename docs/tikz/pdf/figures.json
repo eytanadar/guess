@@ -1,4 +1,5 @@
 {
   "lesmis-graph": "makeSample(\"lesmis\")\nlouvainClusters(seed=1)\ncolorize(louvain_class)\nresize(totaldegree, 6, 30)\ng.edges.color = \"190,190,190\"; g.edges.width = 0.6\n(totaldegree >= 15).labelvisible = true\nsetDisplayBackground(\"white\")\nexportPDF(\"lesmis-graph.pdf\")",
-  "lesmis-degree": "plotHistogram(totaldegree).save(\"lesmis-degree.pdf\")"
+  "lesmis-degree": "plotHistogram(totaldegree).save(\"lesmis-degree.pdf\")",
+  "lesmis-legend": "legendFor(louvain_class, title=\"community\")\nfigure(\"lesmis-legend.pdf\", width=4.5, legends=\"right\")"
 }

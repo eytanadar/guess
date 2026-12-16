@@ -2100,7 +2100,7 @@ test("shapes, their labels and notes can be handled on the canvas", async ({ pag
   // the menu changes its shape
   [ix, iy] = await screen((await world()).inside[0], (await world()).inside[1]);
   await page.mouse.click(ix, iy, { button: "right" });
-  await page.locator("#menu .menu-chips button", { hasText: "box" }).click();
+  await page.locator("#menu .menu-chips button", { hasText: /^box$/ }).click();
   await expect(page.locator(".cell-code").last()).toHaveText(/getConvexHull\(\d+\)\.shape = "box"/);
   // a note: written with the Note tool, dragged, then deleted from its menu
   await page.locator("#edit-mode").click();

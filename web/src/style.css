@@ -832,6 +832,16 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .files-list button.sample-pick { flex: 1; text-align: left; border: none; background: none; font-family: var(--mono, monospace); }
 .files-list button.sample-pick:hover { background: var(--hover, rgba(127, 127, 127, 0.15)); }
 .files-list button { font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.figure-dialog { width: min(480px, calc(100vw - 32px)); }
+.figure-form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; font-size: 13px; }
+.figure-form label { display: contents; }
+.figure-form input, .figure-form select { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--console-bg); color: var(--text); min-width: 0; }
+.figure-form input:disabled, .figure-form select:disabled { opacity: 0.5; }
+.figure-name, .figure-unit { display: flex; gap: 6px; align-items: center; }
+.figure-name input { flex: 1; }
+.figure-unit input { width: 7em; }
+.figure-code { grid-column: 1 / -1; font-family: var(--mono); font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--console-bg); overflow-wrap: anywhere; }
+.figure-form .ask-actions { grid-column: 1 / -1; margin-top: 4px; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .ask-actions button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .ask-actions .primary { border-color: var(--accent); }

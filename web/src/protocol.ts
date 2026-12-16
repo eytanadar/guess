@@ -76,6 +76,12 @@ export interface LegendEntry {
   hid?: boolean; more?: boolean;
 }
 
+/** figure(…) / printFigure(…): sizes in points; background "none" is transparent; no background: as on screen. */
+export interface FigureOpts {
+  width?: number; height?: number; dpi?: number; fontsize?: number; background?: string;
+  legends?: "right" | "left" | "top" | "bottom" | "inside";
+}
+
 export interface LegendRec {
   i: number;
   entries: LegendEntry[];
@@ -354,7 +360,11 @@ export type FromWorker =
   | { type: "select"; nodes: number[]; edges?: number[] }
   /** undo()/redo() reversed or re-applied the command run in console cell `cell` */
   | { type: "undone"; cell: number; undone: boolean }
-  | { type: "export"; format: "png" | "jpg" | "svg" | "gif" | "pdf" | "ps" | "eps"; name: string }
+  | { type: "export"; format: "png" | "jpg" | "svg" | "gif" | "pdf" | "ps" | "eps" | "print"; name: string;
+      /** exportPNG(…, legends=…): the legends beside the graph (or inside, over its corner) */
+      legends?: "right" | "left" | "top" | "bottom" | "inside";
+      /** figure() and printFigure(): the whole graph, sized for print (points) */
+      figure?: FigureOpts }
   | { type: "exportChart"; id: string; format: "svg" | "png" | "pdf" | "json"; name: string }
   | { type: "done"; id: number; ok: boolean }
   | { type: "reply"; id: number; value: unknown };

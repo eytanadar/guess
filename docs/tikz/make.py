@@ -1,4 +1,4 @@
-"""Build the LaTeX example: three figures written by exportTikZ, two PDF figures
+"""Build the LaTeX example: three figures written by exportTikZ, three PDF figures (one with legends=)
 (docs/tikz/pdf/, from web/demo/latex-pdfs.mjs) and a short LaTeX document that includes them (example.tex and example.pdf), into
 docs/manual/build/tikz/.
 
@@ -141,6 +141,33 @@ and placed with
 
 Unlike TikZ, the labels keep GUESS's font rather than the document's, and the figure can't
 be edited as text. Change it in GUESS and export it again.
+
+\subsection*{Legends in the figure}
+
+On screen, a legend floats over the graph, so \texttt{exportPDF} leaves it out unless asked.
+\texttt{figure} saves the whole graph as a figure for a paper: \texttt{width} is its printed
+width (in inches; \texttt{units="cm"} and others work too), \texttt{legends="right"} draws the
+legends beside the graph, as text and shapes, so they never cover part of it
+(\texttt{"left"}, \texttt{"top"} and \texttt{"bottom"} work too), and their text comes out at
+8~points (\texttt{fontsize=} changes it). The same session went on with
+\begin{lstlisting}[language=Python]
+%(legend_code)s
+\end{lstlisting}
+and, because the PDF already has its printed size, it is placed without scaling:
+\begin{lstlisting}
+\includegraphics{lesmis-legend.pdf}
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics{lesmis-legend.pdf}
+  \caption{The \emph{Les Mis\'erables} network with its legend: \texttt{legendFor} names each
+  community's colour, and \texttt{figure(\ldots, legends="right")} puts it beside the graph, at
+  4.5 inches wide with 8-point legend text.}
+\end{figure}
+
+\texttt{figure("fig.png", width=3.5, dpi=600)} makes a PNG instead (or \texttt{.svg}, \texttt{.jpg});
+\textsf{File \textrightarrow{} Export figure\ldots} in GUESS sets all of this in a dialog.
 \end{document}
 """
 
@@ -159,7 +186,9 @@ def main():
     # the PDF figures are drawn by the browser: web/demo/latex-pdfs.mjs (npm run latex-pdfs) makes them
     import json
     pdfs = HERE / "pdf"
-    shown["pdf_code"] = "\n".join(json.loads((pdfs / "figures.json").read_text()).values())
+    made = json.loads((pdfs / "figures.json").read_text())
+    shown["pdf_code"] = "\n".join(v for k, v in made.items() if k != "lesmis-legend")
+    shown["legend_code"] = made["lesmis-legend"]
     for f in pdfs.glob("*.pdf"):
         shutil.copy(f, OUT / f.name)
     (OUT / "example.tex").write_text(DOC % shown)

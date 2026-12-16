@@ -1,5 +1,5 @@
-// PDF figures for the LaTeX example (docs/tikz/make.py): a graph from exportPDF and a
-// chart from .save("….pdf"), made in the real app (both PDFs are drawn by the browser).
+// PDF figures for the LaTeX example (docs/tikz/make.py): a graph from exportPDF, a
+// chart from .save("….pdf") and the graph again as a figure() with its legend beside it, made in the real app (both PDFs are drawn by the browser).
 // Writes docs/tikz/pdf/<name>.pdf and figures.json (the code that drew each one).
 //
 //   cd web && npm run latex-pdfs
@@ -27,6 +27,8 @@ g.edges.color = "190,190,190"; g.edges.width = 0.6
 setDisplayBackground("white")
 exportPDF("lesmis-graph.pdf")`,
   "lesmis-degree": `plotHistogram(totaldegree).save("lesmis-degree.pdf")`,
+  "lesmis-legend": `legendFor(louvain_class, title="community")
+figure("lesmis-legend.pdf", width=4.5, legends="right")`,
 };
 
 const proc = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: web, stdio: "ignore", detached: true });

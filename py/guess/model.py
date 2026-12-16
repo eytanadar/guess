@@ -671,6 +671,20 @@ _OPS = {
 }
 
 
+def encoded(field, enc):
+    """colorize, resize, shapeBy ...: `field` now drives `enc` ("color", "size" or
+    "shape") for its kind of element, and no other field does (legendFor's default)."""
+    g = getattr(field, "graph", None)
+    if g is None:
+        return
+    for (kind, name), encs in list(g.encodings.items()):
+        if kind == field.kind and enc in encs:
+            encs.remove(enc)
+            if not encs:
+                del g.encodings[(kind, name)]
+    g.encodings.setdefault((field.kind, field.name), []).append(enc)
+
+
 class Field:
     """A node or edge attribute. Comparing a field yields the matching elements.
 
@@ -1540,6 +1554,7 @@ class Graph:
         self.node_schema = {}
         self.edge_schema = {}
         self.listeners = []       # objects with optional on_* methods
+        self.encodings = {}       # (kind, field) -> ["color", "size", "shape"]: what it drives now, latest last
         self.lazy_fields = {}     # (kind, name) -> callable(graph) -> {elem: value}
         self._version = 0         # bumped by every structural change (computed fields check it)
         self._dropped_lazy = set()   # computed fields in use when the graph was cleared
@@ -1872,6 +1887,7 @@ class Graph:
         fields that were in use (pagerank, ...) are computed again for the new
         graph once it is loaded (Session.scene). Undo restores all of it."""
         self._clearing = True
+        self.encodings.clear()
         try:
             for n in list(self._nodes.values()):
                 self.removeNode(n)

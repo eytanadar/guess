@@ -578,6 +578,28 @@ def test_legend_order_suits_the_encoding_and_can_be_set():
         assert not s.run(bad)
 
 
+def test_legend_for_explains_what_the_field_drives():
+    """legendFor(field) with no encoding= explains what the last command that used
+    the field set up: sizes after resize, colours after colorize, shapes after
+    shapeBy; a field driving colour and size shows each size in its colour."""
+    s = make_session()
+    run(s, f"makeFromGDF({str(SAMPLE)!r})")
+    run(s, "colorize(dept)\nld = legendFor(dept)\nresize(betweenness)\nlb = legendFor(betweenness)")
+    ld, lb = s.ns["ld"], s.ns["lb"]
+    assert lb._ramp is None and all("z" in e for e in lb._entries)                  # sizes, not colours
+    assert len({e["c"] for e in lb._entries}) == 1                                  # one colour: dept owns colour
+    assert ld._entries[0].get("z") is None and len({e["c"] for e in ld._entries}) > 1
+    run(s, "shapeBy(dept)\nls = legendFor(dept)")
+    assert s.ns["ls"]._auto.get("enc") == "shape"
+    run(s, "colorBy(degree, white, red)\nresize(degree)\nlg = legendFor(degree)")
+    rows = s.ns["lg"]._entries
+    assert all("z" in e for e in rows) and len({e["c"] for e in rows}) > 1          # sized, each in its colour
+    run(s, "lc = legendFor(degree, encoding='color')")                              # asking still wins
+    assert s.ns["lc"]._ramp is not None
+    run(s, "lf = legendFor(freq)")                                                  # nothing used it: colours
+    assert s.ns["lf"]._auto.get("enc") is None
+
+
 def test_legend_for_follows_the_colours():
     """A legendFor legend rebuilds when the colours change (colorize again,
     colorBy, undo, save/load), and stops once edited by hand."""
