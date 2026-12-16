@@ -29,7 +29,7 @@
 mermaid.js. The same page as Markdown is <a href="example.md">example.md</a>: paste it into GitHub, GitLab,
 Notion or Obsidian and the diagrams draw themselves. <code>makeFromMermaid</code> reads such charts back.</p>
 <h2>A flowchart built in GUESS</h2>
-<p>Nodes and links made in code; labels, shapes, a dotted labelled link and colours come through as Mermaid syntax.</p>
+<p>Nodes and links made in code; labels, shapes, a dotted labeled link and colors come through as Mermaid syntax.</p>
 <pre>remove(g.nodes)
 for i, step in enumerate([&quot;Collect&quot;, &quot;Clean&quot;, &quot;Model&quot;, &quot;Report&quot;]):
     addNode(step, x=i * 120, y=0, color=&quot;225,235,250&quot;, strokecolor=&quot;70,110,170&quot;)
@@ -70,10 +70,10 @@ exportMermaid(&quot;pipeline.mmd&quot;, direction=&quot;LR&quot;)</pre>
     class Report c1
 </pre></details>
 <h2>Communities as subgraphs</h2>
-<p>The Florentine families, with Louvain communities as Mermaid subgraphs (<code>clusters=</code> names the field) and as colours (<code>classDef</code>).</p>
+<p>The Florentine families, with Louvain communities as Mermaid subgraphs (<code>clusters=</code> names the field) and as colors (<code>classDef</code>).</p>
 <pre>makeFromGDF(&#x27;florentine.gdf&#x27;)
 louvainClusters(seed=1)
-colorize(louvain_class)
+louvain_class &gt;&gt; color
 Medici.style = &quot;diamond&quot;
 exportMermaid(&quot;florentine.mmd&quot;, direction=&quot;LR&quot;, clusters=&quot;louvain_class&quot;)</pre>
 <div class="diagram"><pre class="mermaid">flowchart LR
@@ -182,7 +182,7 @@ exportMermaid(&quot;florentine.mmd&quot;, direction=&quot;LR&quot;, clusters=&qu
     classDef c3 fill:#8479cd
     class Salviati,Pazzi c3
 </pre></details>
-<h2>Round trip: analyse a diagram</h2>
+<h2>Round trip: analyze a diagram</h2>
 <p>A Mermaid architecture chart (services.mmd) read into GUESS, its single points of failure found with <code>cutNodes()</code> and painted red, and written back.</p>
 <pre>makeFromMermaid(&quot;services.mmd&quot;)
 g.nodes.color = &quot;236,236,255&quot;
@@ -244,7 +244,7 @@ exportMermaid(&quot;services-risk.mmd&quot;, direction=&quot;LR&quot;)</pre>
     class gw,auth,orders,search,pay c1
 </pre></details>
 <p class="sub">See the export table in the <a href="../GUESS-manual.html">GUESS manual</a>. Mermaid draws the
-layout itself, so node positions from GUESS are not kept; labels, shapes, links, colours and subgraphs are.</p>
+layout itself, so node positions from GUESS are not kept; labels, shapes, links, colors and subgraphs are.</p>
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
   mermaid.initialize({ startOnLoad: true, theme: "default", flowchart: { htmlLabels: true } });

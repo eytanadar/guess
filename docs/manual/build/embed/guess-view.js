@@ -93,7 +93,7 @@ function mount(host, root, D) {
     const k = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad - top - bot) / Math.max(y1 - y0, 1), list && list.length < 3 ? 4 : 50);
     return { k, x: W / 2 - k * (x0 + x1) / 2, y: (H + top - bot) / 2 - k * (y0 + y1) / 2 };
   }
-  // camera moves glide: the graph point at the centre moves in a line while the zoom changes geometrically
+  // camera moves glide: the graph point at the center moves in a line while the zoom changes geometrically
   let camAnim = 0;
   function moveTo(target, ms = 0) {
     cancelAnimationFrame(camAnim);
@@ -130,7 +130,7 @@ function mount(host, root, D) {
     else if ((n.s === 3 || n.s === 6 || n.s === 10) && ctx.roundRect) ctx.roundRect(n.x, n.y, n.w, n.h, Math.min(n.w, n.h) * .25);
     else ctx.rect(n.x, n.y, n.w, n.h);
   }
-  const centre = n => [n.x + n.w / 2, n.y + n.h / 2];
+  const center = n => [n.x + n.w / 2, n.y + n.h / 2];
   // a hull: the convex hull of its shown members' corners, pushed out by its padding
   function drawHull(h, px) {
     let pts = [];
@@ -173,7 +173,7 @@ function mount(host, root, D) {
       if (!edgeShown(e)) continue;
       const a = byId.get(e.s), b = byId.get(e.t);
       const on = !L || L.edges.has(e), fade = Math.min(a.va, b.va, e.va);
-      const [ax, ay] = centre(a), [bx, by] = centre(b);
+      const [ax, ay] = center(a), [bx, by] = center(b);
       ctx.strokeStyle = on && L ? (dark() ? "#ffd1e0" : "#c2185b") : hex(e.c, e.a * fade * (on ? 1 : .12));
       ctx.lineWidth = Math.max(e.w, .6 * px);
       if (e.d && a !== b && D.directed !== "arrow" && !(e.b && e.b.length) && !(D.curvature > 0)) {
@@ -255,7 +255,7 @@ function mount(host, root, D) {
     nb.sort((a, b) => String(a.l).localeCompare(String(b.l)));
     info.innerHTML = `<button class="x" aria-label="Close" title="Close (Esc)">\u00d7</button>` +
       `<div class="t" style="padding-right:20px"><span class="sw" style="background:${hex(n.c)}"></span>${esc(n.l || n.name)}</div>${fieldRows(n.f, n.l || n.name)}` +
-      `<div class="t" style="margin-top:8px">${nb.length} neighbour${nb.length === 1 ? "" : "s"}</div>` +
+      `<div class="t" style="margin-top:8px">${nb.length} neighbor${nb.length === 1 ? "" : "s"}</div>` +
       nb.slice(0, 200).map(m => `<div><a data-i="${m.i}">${esc(m.l || m.name)}</a></div>`).join("") + (nb.length > 200 ? `<div>\u2026 ${nb.length - 200} more</div>` : "");
     info.style.display = "block";
   }
@@ -338,7 +338,7 @@ function mount(host, root, D) {
   const find = t => { t = String(t).trim().toLowerCase(); return t ? D.nodes.find(m => labelOf(m).toLowerCase() === t || String(m.name).toLowerCase() === t) || D.nodes.find(m => labelOf(m).toLowerCase().includes(t)) : null; };
   q.addEventListener("change", () => { const n = find(q.value); if (n) select(n, true); });
 
-  // legend entries switch their colour on and off; sliders hide what falls below them
+  // legend entries switch their color on and off; sliders hide what falls below them
   const side = $(".side"), lg = $(".legend"), sl = $(".sliders");
   const rows = (D.legends || []).flatMap(l => l.entries || []).filter(e => e.t);
   lg.innerHTML = rows.map(e => e.k === "x" ? `<div>${esc(e.t)}</div>` :
@@ -358,7 +358,7 @@ function mount(host, root, D) {
   const hasSide = rows.length || (D.sliders || []).length;
   if (hasSide) side.style.display = "block";
 
-  // saved states: animate positions, sizes, colours and visibility from one to the next
+  // saved states: animate positions, sizes, colors and visibility from one to the next
   const S = D.states || [], st = $(".states");
   let at_ = 0, anim = 0, playing = 0;
   function showState(i, ms = 700) {
@@ -476,7 +476,7 @@ class GuessGraph extends HTMLElement {
   fit(ms) { this._api?.fit(ms); }
   /** Centre and zoom on one node or several (names or labels). */
   zoomTo(names, ms) { this._api?.zoomTo(names, ms); }
-  /** {x, y, zoom}: the graph point at the centre and screen pixels per graph unit. */
+  /** {x, y, zoom}: the graph point at the center and screen pixels per graph unit. */
   get camera() { return this._api?.camera() ?? null; }
   /** Move the camera; any of x, y, zoom left out stays as it is. */
   setCamera(c, ms) { this._api?.setCamera(c || {}, ms); }

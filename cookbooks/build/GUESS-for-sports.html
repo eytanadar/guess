@@ -303,7 +303,7 @@ players is how they connect. The network view asks questions that
 individual statistics can’t:</p>
 <ul>
 <li>Who does the team play through? Who receives the ball most?</li>
-<li>Who links the defence to the attack?</li>
+<li>Who links the defense to the attack?</li>
 <li>Is the team a star around one playmaker, or a web where everyone
 passes to everyone?</li>
 <li>Did the style change from match to match, and did it go with the
@@ -335,7 +335,7 @@ repeated pairs gives a weighted directed network, the book’s
 </ul>
 <p>Wyscout doesn’t record who received a pass. The receiver is the next
 France player on the ball, the usual convention for this data, so a pass
-followed by the passer’s own dribble counts towards whoever touched it
+followed by the passer’s own dribble counts toward whoever touched it
 next.</p>
 <h1 data-number="2" id="passing-networks"><span class="header-section-number">2</span> Passing networks</h1>
 <h2 data-number="2.1" id="build-a-passing-network-from-a-pass-log-basic"><span class="header-section-number">2.1</span> Build a passing network from a
@@ -361,7 +361,7 @@ become edge fields, one value per pass. <code>simplify()</code> then
 merges the 2,467 passes between the same two players, in the same
 direction, into 253 links whose <code>weight</code> is how many passes
 they carry. The busiest link is Varane → Pavard (59 passes): the
-centre-back feeding the right-back, who passes on to Mbappé (54) and
+center-back feeding the right-back, who passes on to Mbappé (54) and
 exchanges with Pogba (44 and 43).</p>
 <p><strong>Pitfalls.</strong></p>
 <ul>
@@ -384,9 +384,9 @@ strongest links thickest.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;france-passes.csv&quot;</span>, <span class="st">&quot;france-players.csv&quot;</span>, directed<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>setBackgroundImage(<span class="st">&quot;pitch.svg&quot;</span>)</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>resize(instrength, <span class="dv">12</span>, <span class="dv">44</span>)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>colorize(role)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>resize(weight, <span class="fl">0.5</span>, <span class="dv">9</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>instrength <span class="op">&gt;&gt;</span> size(<span class="dv">12</span>, <span class="dv">44</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>role <span class="op">&gt;&gt;</span> color</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>weight <span class="op">&gt;&gt;</span> width(<span class="fl">0.5</span>, <span class="dv">9</span>)</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;60,60,60,110&quot;</span></span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>(games <span class="op">&lt;</span> <span class="dv">4</span>).visible <span class="op">=</span> <span class="va">False</span></span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>(weight <span class="op">&lt;</span> <span class="dv">12</span>).visible <span class="op">=</span> <span class="va">False</span></span>
@@ -401,18 +401,18 @@ links of 12 or more passes</figcaption>
 </figure>
 <p><strong>How it works.</strong> The players table gives each player an
 <code>x</code> and <code>y</code>: the average place of their events on
-the pitch, 10 pixels to the metre, so they line up with
+the pitch, 10 pixels to the meter, so they line up with
 <code>pitch.svg</code>, a 1050 × 680 pitch drawing behind the graph.
 Don’t run a layout: here the positions <em>are</em> the data.
 <code>instrength</code> is the passes a player received (the weights of
-their incoming links) and sizes the nodes; <code>resize(weight)</code>
-sets the edge widths, and translucent grey links let the pitch show
-through. Hiding the players of fewer than four matches and the links of
-fewer than 12 passes leaves the team’s skeleton. The play builds down
-the right: Varane to Pavard to Mbappé, with Pogba and Kanté in the
-middle and Griezmann between the lines. The left (Hernández, Matuidi) is
-quieter, and Giroud, the centre-forward, receives far more than he
-passes on.</p>
+their incoming links) and sizes the nodes;
+<code>weight &gt;&gt; width</code> sets the edge widths, and translucent
+gray links let the pitch show through. Hiding the players of fewer than
+four matches and the links of fewer than 12 passes leaves the team’s
+skeleton. The play builds down the right: Varane to Pavard to Mbappé,
+with Pogba and Kanté in the middle and Griezmann between the lines. The
+left (Hernández, Matuidi) is quieter, and Giroud, the center-forward,
+receives far more than he passes on.</p>
 <p><strong>Pitfalls.</strong> A threshold changes the story. Pick it
 with the data in view (<code>table(g.edges, sort=weight)</code>) and say
 what it is in the caption.</p>
@@ -471,7 +471,7 @@ received: <code>instrength</code>). Here they’re percentages of the
 team’s passes. Kanté makes the most (13.2 %) and Pogba receives the most
 (10.4 %), with Pavard, Griezmann and Varane close behind. The forwards
 receive more than they pass (Giroud 5.6 % received, 2.9 % made): moves
-end with them. Varane and Umtiti, the centre-backs, are the opposite,
+end with them. Varane and Umtiti, the center-backs, are the opposite,
 starting moves more than finishing them. <code>outdegree</code> and
 <code>indegree</code> count <em>links</em>, how many teammates a player
 passes to, which says something different: N’Zonzi, a substitute,
@@ -492,7 +492,7 @@ taken into account.</p>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>highest(wbetweenness, <span class="dv">10</span>) <span class="op">&gt;&gt;</span> table(role, betweenness, wbetweenness, wcloseness, stress)</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>setBackgroundImage(<span class="st">&quot;pitch.svg&quot;</span>)                <span class="co"># show it on the pitch, as in Draw it on the pitch</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>resize(wbetweenness, <span class="dv">10</span>, <span class="dv">44</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>wbetweenness <span class="op">&gt;&gt;</span> size(<span class="dv">10</span>, <span class="dv">44</span>)</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;60,60,60,60&quot;</span></span>
 <span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>(weight <span class="op">&lt;</span> <span class="dv">12</span>).visible <span class="op">=</span> <span class="va">False</span></span>
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>g.nodes.labelvisible <span class="op">=</span> <span class="va">True</span></span></code></pre></div>
@@ -616,7 +616,7 @@ nobody here.</p>
 <span class="level">Intermediate</span></h2>
 <p><strong>You want</strong> the whole-network measures of every match
 side by side: how many links, how dense, how clustered, how
-centralised.</p>
+centralized.</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>scratch</code> ·
 <code>density</code> · <code>averageClustering</code> ·
@@ -668,7 +668,7 @@ a few players.</p>
 star, where all the passing goes through one node, and 0 when every node
 is equally central. On the 15 players of at least four matches, France
 is a web on links (0.16: almost everyone passes to almost everyone) and
-barely centralised on passes (0.06 received, 0.08 made): no one player
+barely centralized on passes (0.06 received, 0.08 made): no one player
 gets much more of the ball than the rest. Fewell and colleagues (2012)
 found the opposite in basketball: some NBA teams inbound to the point
 guard most of the time, a clear star. For weighted measures GUESS
@@ -798,7 +798,7 @@ status bar;</li>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    games.setdefault(e.game, <span class="ss">f&quot;</span><span class="sc">{</span>e<span class="sc">.</span>game<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>e<span class="sc">.</span>opponent<span class="sc">}</span><span class="ss"> (</span><span class="sc">{</span>e<span class="sc">.</span>stage<span class="sc">}</span><span class="ss">)&quot;</span>)</span>
 <span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>passes <span class="op">=</span> [(e.game, e.half, e.node1, e.node2) <span class="cf">for</span> e <span class="kw">in</span> g.edges]</span>
 <span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> remove(g.edges)</span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>colorize(role)</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>role <span class="op">&gt;&gt;</span> color</span>
 <span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>legendFor(role)</span>
 <span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>g.nodes.labelvisible <span class="op">=</span> <span class="va">True</span></span>
 <span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>state <span class="op">=</span> State(focus<span class="op">=</span><span class="va">None</span>)</span>
@@ -814,8 +814,8 @@ status bar;</li>
 <span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>            counts[(a, b)] <span class="op">=</span> counts.get((a, b), <span class="dv">0</span>) <span class="op">+</span> <span class="dv">1</span></span>
 <span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (a, b), w <span class="kw">in</span> counts.items():</span>
 <span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>        addDirectedEdge(a, b, weight<span class="op">=</span>w, color<span class="op">=</span><span class="st">&quot;60,60,60,110&quot;</span>)</span>
-<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    resize(instrength, <span class="dv">12</span>, <span class="dv">44</span>)</span>
-<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>    resize(weight, <span class="fl">0.5</span>, <span class="dv">9</span>)</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    instrength <span class="op">&gt;&gt;</span> size(<span class="dv">12</span>, <span class="dv">44</span>)</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>    weight <span class="op">&gt;&gt;</span> width(<span class="fl">0.5</span>, <span class="dv">9</span>)</span>
 <span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>    redraw()</span>
 <span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>    played <span class="op">=</span> [n <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.degree]</span>
 <span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    summary.text <span class="op">=</span> (<span class="ss">f&quot;</span><span class="sc">{</span><span class="bu">sum</span>(counts.values())<span class="sc">}</span><span class="ss"> passes among </span><span class="sc">{</span><span class="bu">len</span>(played)<span class="sc">}</span><span class="ss"> players, </span><span class="sc">{</span><span class="bu">len</span>(g.edges)<span class="sc">}</span><span class="ss"> links, &quot;</span></span>
@@ -861,13 +861,13 @@ cutoff.</li>
 <li><strong>Clicking.</strong>
 <code>graphevents.clickNode = focus</code> shows only the clicked
 player’s links, and clicking again shows them all.</li>
-<li><strong>The numbers.</strong> The <code>Label</code> summarises the
+<li><strong>The numbers.</strong> The <code>Label</code> summarizes the
 selection with the team-level measures of <em>Team shape, match by
 match</em>.</li>
 </ul>
 <p><strong>Variations.</strong></p>
 <ul>
-<li>Add a drop-down to colour players by <code>pagerank</code> or
+<li>Add a drop-down to color players by <code>pagerank</code> or
 <code>wbetweenness</code>.</li>
 <li>Load the opponent’s passes from the Wyscout release
 (<code>make_sports.py</code> shows how) and show their network in a

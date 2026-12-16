@@ -5,7 +5,7 @@ support Mermaid (GitHub, GitLab, Notion, Obsidian) draw it from the code block.
 
 ## A flowchart built in GUESS
 
-Nodes and links made in code; labels, shapes, a dotted labelled link and colours come through as Mermaid syntax.
+Nodes and links made in code; labels, shapes, a dotted labeled link and colors come through as Mermaid syntax.
 
 ```python
 remove(g.nodes)
@@ -39,12 +39,12 @@ flowchart LR
 
 ## Communities as subgraphs
 
-The Florentine families, with Louvain communities as Mermaid subgraphs (`clusters=` names the field) and as colours (`classDef`).
+The Florentine families, with Louvain communities as Mermaid subgraphs (`clusters=` names the field) and as colors (`classDef`).
 
 ```python
 makeFromGDF('florentine.gdf')
 louvainClusters(seed=1)
-colorize(louvain_class)
+louvain_class >> color
 Medici.style = "diamond"
 exportMermaid("florentine.mmd", direction="LR", clusters="louvain_class")
 ```
@@ -104,7 +104,7 @@ flowchart LR
     class Salviati,Pazzi c3
 ```
 
-## Round trip: analyse a diagram
+## Round trip: analyze a diagram
 
 A Mermaid architecture chart (services.mmd) read into GUESS, its single points of failure found with `cutNodes()` and painted red, and written back.
 

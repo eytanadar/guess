@@ -3392,7 +3392,7 @@ matrixGroup(dept == 'dept3')   # one group
 | `exportPS(...)`, `exportEPS(...)` | an image of the view in a PostScript page |
 | `exportSVG("g.svg")` | the whole graph as vector graphics |
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
-| `printFigure()` | prints the graph and its legends (*File → Print…*, ⌘P) |
+| `printFigure()` | prints the graph and its legends (*File → Print…*, Cmd+P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
 | `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colors, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
 | `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colors, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
@@ -3444,7 +3444,7 @@ graph, so on a small figure make them larger beforehand.
 *File → Export figure…* sets all of this in a dialog, shows the `figure(...)`
 command it will run, and runs it in the console, so you can edit and rerun it.
 
-**Printing.** *File → Print…* (⌘P or Ctrl+P) runs `printFigure()`: the whole
+**Printing.** *File → Print…* (Cmd+P or Ctrl+P) runs `printFigure()`: the whole
 graph, scaled to fit the page, with its legends where they are on screen, in
 the system's print dialog. `printFigure(legends="right")` puts the legends
 beside the graph instead, and `printFigure(background="white")` saves ink when

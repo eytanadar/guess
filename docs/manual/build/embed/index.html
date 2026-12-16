@@ -50,7 +50,7 @@
     <section data-state="0">
       <h2>The whole cast</h2>
       <p>Each dot is a character; two are linked when they appear in the same
-      chapter, more often for thicker links. The colours are communities found by
+      chapter, more often for thicker links. The colors are communities found by
       <code>louvainClusters()</code>, and dot size is how many others a character meets.</p>
       <p>Names in the text are linked to the graph: hover over
       <span class="who" data-node="Javert">Javert</span> or
@@ -58,9 +58,9 @@
       to fly to it. Scroll on, and the graph follows the story.</p>
     </section>
     <section data-focus="Valjean" data-state="0">
-      <h2>Valjean at the centre</h2>
+      <h2>Valjean at the center</h2>
       <p><span class="who" data-node="Valjean">Jean Valjean</span> meets 36 other characters,
-      more than anyone else. The camera centres on him with <code>el.zoomTo("Valjean")</code>.</p>
+      more than anyone else. The camera centers on him with <code>el.zoomTo("Valjean")</code>.</p>
     </section>
     <section data-focus="Enjolras,Combeferre,Courfeyrac,Prouvaire,Feuilly,Bahorel,Bossuet,Joly,Grantaire,Mabeuf,Gavroche,Marius" data-state="0">
       <h2>The students at the barricade</h2>
@@ -72,9 +72,9 @@
     <section data-focus="Thenardier,MmeThenardier,Eponine,Anzelma,Gueulemer,Babet,Claquesous,Montparnasse,Brujon,Boulatruelle" data-state="0">
       <h2>The Thénardiers and their gang</h2>
       <p><span class="who" data-node="Thenardier">Thénardier</span> links the innkeeper's family
-      to the Patron-Minette gang. Click any of them in the graph to see their neighbours.</p>
+      to the Patron-Minette gang. Click any of them in the graph to see their neighbors.</p>
     </section>
-    <section data-focus="Fantine,Tholomyes,Listolier,Fameuil,Blacheville,Favourite,Dahlia,Zephine" data-state="0">
+    <section data-focus="Fantine,Tholomyes,Listolier,Fameuil,Blacheville,Favorite,Dahlia,Zephine" data-state="0">
       <h2>Fantine's Paris</h2>
       <p>A small world of its own: <span class="who" data-node="Fantine">Fantine</span>,
       <span class="who" data-node="Tholomyes">Tholomyès</span> and their friends, joined to
@@ -102,7 +102,7 @@
       <h2>How this page is made</h2>
       <p>In GUESS:</p>
 <pre>louvainClusters()
-colorize(louvain_class)
+louvain_class >> color
 saveState("Everyone")
 Valjean.visible = false
 saveState("Without Valjean")

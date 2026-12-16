@@ -29,7 +29,7 @@
 <body>
 <h1>GUESS graphs in sigma.js</h1>
 <p class="sub"><code>exportJSON</code> writes graphology JSON, the format <a href="https://www.sigmajs.org/">sigma.js</a>
-reads with <code>graph.import(data)</code>: positions, sizes, colours, labels and every data field.
+reads with <code>graph.import(data)</code>: positions, sizes, colors, labels and every data field.
 Below, <a href="lesmis.json">lesmis.json</a> drawn by sigma.js: hover a character to see who they meet,
 click for their fields, or search.</p>
 <div id="stage">
@@ -39,10 +39,10 @@ click for their fields, or search.</p>
 <h2>In GUESS</h2>
 <pre>makeFromGDF(&#x27;lesmis.gdf&#x27;)
 louvainClusters(seed=1)
-colorize(louvain_class)
-resize(totaldegree, 3, 14)
+louvain_class &gt;&gt; color
+totaldegree &gt;&gt; size(3, 14)
 g.edges.color = &quot;205,205,215&quot;
-resize(weight, 0.5, 4)
+weight &gt;&gt; width(0.5, 4)
 exportJSON(&quot;lesmis.json&quot;)</pre>
 <p><code>exportJSON("g.json", format="sigma")</code> writes the older sigma.js format instead (the one Gephi's
 JSON exporter makes), and <code>makeFromJSON("g.json")</code> reads either back into GUESS:
@@ -55,7 +55,7 @@ const graph = new Graph();
 graph.import(await (await fetch(&quot;lesmis.json&quot;)).json());
 const renderer = new Sigma(graph, document.getElementById(&quot;stage&quot;), { labelRenderedSizeThreshold: 8 });
 
-// hover: light up a node and its neighbours, fade the rest
+// hover: light up a node and its neighbors, fade the rest
 let hovered = null;
 renderer.on(&quot;enterNode&quot;, ({ node }) =&gt; { hovered = node; renderer.refresh(); });
 renderer.on(&quot;leaveNode&quot;, () =&gt; { hovered = null; renderer.refresh(); });
@@ -72,12 +72,12 @@ renderer.on(&quot;clickNode&quot;, ({ node }) =&gt; {
   const a = graph.getNodeAttributes(node);
   const skip = new Set([&quot;x&quot;, &quot;y&quot;, &quot;size&quot;, &quot;color&quot;, &quot;label&quot;, &quot;highlighted&quot;]);
   info.innerHTML = `&lt;b&gt;${a.label}&lt;/b&gt;&lt;br&gt;` + Object.entries(a).filter(([k]) =&gt; !skip.has(k))
-    .map(([k, v]) =&gt; `${k}: ${v}`).join(&quot;&lt;br&gt;&quot;) + `&lt;br&gt;${graph.degree(node)} neighbours`;
+    .map(([k, v]) =&gt; `${k}: ${v}`).join(&quot;&lt;br&gt;&quot;) + `&lt;br&gt;${graph.degree(node)} neighbors`;
   info.style.display = &quot;block&quot;;
 });
 renderer.on(&quot;clickStage&quot;, () =&gt; (info.style.display = &quot;none&quot;));
 
-// search: centre the camera on a character
+// search: center the camera on a character
 const q = document.getElementById(&quot;q&quot;);
 document.getElementById(&quot;names&quot;).innerHTML = graph.mapNodes((n, a) =&gt; `&lt;option value=&quot;${a.label}&quot;&gt;`).join(&quot;&quot;);
 q.addEventListener(&quot;change&quot;, () =&gt; {
@@ -98,7 +98,7 @@ const graph = new Graph();
 graph.import(await (await fetch("lesmis.json")).json());
 const renderer = new Sigma(graph, document.getElementById("stage"), { labelRenderedSizeThreshold: 8 });
 
-// hover: light up a node and its neighbours, fade the rest
+// hover: light up a node and its neighbors, fade the rest
 let hovered = null;
 renderer.on("enterNode", ({ node }) => { hovered = node; renderer.refresh(); });
 renderer.on("leaveNode", () => { hovered = null; renderer.refresh(); });
@@ -115,12 +115,12 @@ renderer.on("clickNode", ({ node }) => {
   const a = graph.getNodeAttributes(node);
   const skip = new Set(["x", "y", "size", "color", "label", "highlighted"]);
   info.innerHTML = `<b>${a.label}</b><br>` + Object.entries(a).filter(([k]) => !skip.has(k))
-    .map(([k, v]) => `${k}: ${v}`).join("<br>") + `<br>${graph.degree(node)} neighbours`;
+    .map(([k, v]) => `${k}: ${v}`).join("<br>") + `<br>${graph.degree(node)} neighbors`;
   info.style.display = "block";
 });
 renderer.on("clickStage", () => (info.style.display = "none"));
 
-// search: centre the camera on a character
+// search: center the camera on a character
 const q = document.getElementById("q");
 document.getElementById("names").innerHTML = graph.mapNodes((n, a) => `<option value="${a.label}">`).join("");
 q.addEventListener("change", () => {
