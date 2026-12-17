@@ -4256,7 +4256,7 @@ function filesDialog() {
   dlg.className = "ask-dialog files-dialog";
   dlg.innerHTML = `<h3>Files</h3>
     <p>Files for this session, read by name, e.g. <code>makeFromSentences("notes.txt")</code> or
-    <code>open("notes.txt").read()</code>. They stay in this tab only: reloading or Settings → Start fresh removes them.</p>
+    <code>open("notes.txt").read()</code>. Drop files here to add them. They stay in this tab only: reloading or Settings → Start fresh removes them.</p>
     <ul class="files-list"></ul>
     <div class="ask-actions"><input type="file" multiple hidden />
     <button type="button" class="files-upload">Upload…</button><button type="button" class="primary files-close">Close</button></div>`;
@@ -4287,15 +4287,27 @@ function filesDialog() {
     }
   };
   const refresh = async () => show(await request((id) => ({ type: "files", id })));
-  input.onchange = async () => {
-    for (const file of Array.from(input.files ?? [])) {
+  const upload = async (files: File[]) => {
+    for (const file of files) {
       const name = file.name.replace(/[^\w.\-]/g, "_");
       const data = new Uint8Array(await file.arrayBuffer());
       await request((id) => ({ type: "writeFile", id, name, data }));
     }
-    input.value = "";
     await refresh();
   };
+  input.onchange = async () => {
+    await upload(Array.from(input.files ?? []));
+    input.value = "";
+  };
+  // files dropped on the dialog are uploaded, not opened (stopPropagation keeps the page's drop handler out)
+  dlg.addEventListener("dragover", (ev) => { ev.preventDefault(); ev.stopPropagation(); dlg.classList.add("drop-target"); });
+  dlg.addEventListener("dragleave", (ev) => { if (!dlg.contains(ev.relatedTarget as Node)) dlg.classList.remove("drop-target"); });
+  dlg.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    dlg.classList.remove("drop-target");
+    void upload(Array.from(ev.dataTransfer?.files ?? []));
+  });
   dlg.querySelector<HTMLButtonElement>(".files-upload")!.onclick = () => input.click();
   dlg.querySelector<HTMLButtonElement>(".files-close")!.onclick = () => dlg.close();
   dlg.addEventListener("close", () => dlg.remove());

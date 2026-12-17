@@ -1746,6 +1746,25 @@ test("File → Files uploads documents for the session, lists them and removes t
   await expect(dlg.locator(".files-list li")).toContainText("notes_one.txt");
 });
 
+test("files dropped on the Files dialog are uploaded, not opened", async ({ page }) => {
+  await boot(page);
+  const before = await page.locator(".cell").count();
+  await menu(page, "File", "#files");
+  const dlg = page.locator(".files-dialog");
+  const dt = await page.evaluateHandle(() => {
+    const d = new DataTransfer();
+    d.items.add(new File(["a,b\n1,2\n"], "x.csv", { type: "text/csv" }));
+    d.items.add(new File(["nodedef> name VARCHAR\nq\n"], "y.gdf"));
+    return d;
+  });
+  await dlg.dispatchEvent("dragover", { dataTransfer: dt });
+  await expect(dlg).toHaveClass(/drop-target/);
+  await dlg.dispatchEvent("drop", { dataTransfer: dt });
+  await expect(dlg.locator(".files-list li")).toHaveCount(2);
+  await expect(dlg).not.toHaveClass(/drop-target/);
+  expect(await page.locator(".cell").count()).toBe(before);           // the .gdf wasn't opened as a graph
+});
+
 test("a long status (a hovered sentence) doesn't wrap the toolbar or move the canvas", async ({ page }) => {
   await boot(page);
   const top = async () => (await page.locator("#graph canvas").first().boundingBox())!.y;

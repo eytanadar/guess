@@ -836,6 +836,7 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .files-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
 .files-list li code { flex: 1; overflow-wrap: anywhere; }
 .files-list .files-size, .files-list .files-empty { color: var(--muted); }
+.files-dialog.drop-target { outline: 2px dashed var(--link-node); outline-offset: -6px; }
 .files-list button.sample-pick { flex: 1; text-align: left; border: none; background: none; font-family: var(--mono, monospace); }
 .files-list button.sample-pick:hover { background: var(--hover, rgba(127, 127, 127, 0.15)); }
 .files-list button { font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }

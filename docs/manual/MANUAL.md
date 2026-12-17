@@ -87,7 +87,8 @@ e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.
 *File → Files…* holds documents for the session: upload a text, a table or
 an image without opening it as a graph, then read it by name
 (`makeFromSentences("notes.txt")`, `open("notes.txt").read()`). The dialog
-lists what you've uploaded or written and removes files. They're kept in the
+lists what you've uploaded or written and removes files. Drop several
+files on the dialog to upload them all at once. They're kept in the
 tab's memory only: reloading the page or *Start fresh* removes them.
 
 If you want to run your own copy, on a laptop with no network or on your
