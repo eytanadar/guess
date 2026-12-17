@@ -11,6 +11,7 @@ cd web
 npm install
 npm run bundle                 # Pyodide from the jsDelivr CDN (≈ 0.5 MB bundle)
 npm run bundle -- --offline    # Pyodide included (≈ 18 MB; no CDN at run time)
+npm run bundle -- --archive    # also make .zip and .tar.gz copies
 npm run bundle -- --out /tmp/x # choose the output folder (default web/bundle)
 ```
 
@@ -29,9 +30,11 @@ guess-web-<version>[-offline]/          ← upload the contents of this folder
   .htaccess, _headers                   Apache / Netlify / Cloudflare Pages headers
   nginx.conf.example, Caddyfile.example server config templates
   VERSION.txt
-guess-web-<version>[-offline].zip       the same folder, zipped
+guess-web-<version>[-offline].zip       the same folder, zipped (--archive only)
 guess-web-<version>[-offline].tar.gz
 ```
+
+Each run deletes older bundles of the same kind (online or offline) from the output folder.
 
 The online bundle downloads Pyodide, numpy and networkx (~25 MB, cached by the
 browser) from `cdn.jsdelivr.net` on first use. Use `--offline` for intranets,

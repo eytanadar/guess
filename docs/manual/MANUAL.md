@@ -5391,7 +5391,8 @@ the source:
 ```{.python .norun}
 cd web
 npm install
-npm run bundle             # web/bundle/guess-web-<version>/ and .zip, .tar.gz
+npm run bundle             # web/bundle/guess-web-<version>/ (older ones are deleted)
+npm run bundle -- --archive   # also .zip and .tar.gz
 npm run bundle -- --offline   # the same, with the Python runtime included
 ```
 

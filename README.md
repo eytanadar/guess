@@ -123,7 +123,8 @@ to GitHub Pages.
 
 ```sh
 cd web
-npm run bundle                 # web/bundle/guess-web-<version>/ + .zip/.tar.gz
+npm run bundle                 # web/bundle/guess-web-<version>/ (older ones are deleted)
+npm run bundle -- --archive    # also .zip and .tar.gz
 npm run bundle -- --offline    # also bundles Pyodide: no CDN needed at run time
 ```
 

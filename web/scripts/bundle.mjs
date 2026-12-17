@@ -1,15 +1,17 @@
-// Build a deployable copy of GUESS: `npm run bundle [-- --offline] [-- --out DIR]`.
+// Build a deployable copy of GUESS: `npm run bundle [-- --offline] [-- --archive] [-- --out DIR]`.
 //
 //   bundle/guess-web-<version>/        (version: package.json's major.minor and the date, 2.0.20261213)
 //                                      the site: upload its contents to any static web server
 //                                      (includes manuals/: the built manual, see docs/manual)
-//   bundle/guess-web-<version>.zip     the same, zipped (and .tar.gz)
+//   bundle/guess-web-<version>.zip     the same, zipped (and .tar.gz): only with --archive
+//
+// Older bundles of the same kind (online or offline) in the output folder are deleted.
 //
 // --offline also copies Pyodide (the Python runtime, numpy and networkx, ~25 MB)
 // into the site, so it needs no CDN at run time (intranets, air-gapped machines).
 // Downloads are cached in web/.pyodide-cache.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { copyManuals } from "./copy-manuals.mjs";
@@ -17,6 +19,7 @@ import { copyManuals } from "./copy-manuals.mjs";
 const web = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const offline = args.includes("--offline");
+const archive = args.includes("--archive");
 const outIdx = args.indexOf("--out");
 const outRoot = resolve(web, outIdx >= 0 ? args[outIdx + 1] : "bundle");
 // the release is package.json's major.minor; the build is the date: 2.0.20261213
@@ -26,6 +29,15 @@ const version = `${major}.${minor}.${day.getFullYear()}${String(day.getMonth() +
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 const name = `guess-web-${version}${offline ? "-offline" : ""}`;
 const site = join(outRoot, name);
+
+// old bundles (folders and archives) of the same kind; the other kind is left alone
+const kind = offline ? /^guess-web-[\d.]+-offline(\.zip|\.tar\.gz)?$/ : /^guess-web-[\d.]+(\.zip|\.tar\.gz)?$/;
+for (const f of existsSync(outRoot) ? readdirSync(outRoot) : []) {
+  if (kind.test(f) && f !== name) {
+    rmSync(join(outRoot, f), { recursive: true, force: true });
+    console.log(`removed old bundle ${f}`);
+  }
+}
 
 const run = (cmd, argv, env = {}) => execFileSync(cmd, argv, { cwd: web, stdio: "inherit", env: { ...process.env, ...env } });
 
@@ -74,16 +86,17 @@ if (offline) {
 
 writeFileSync(join(site, "VERSION.txt"), `GUESS for the web ${version}\nbuilt ${new Date().toISOString()}\n${offline ? "Pyodide: self-hosted in pyodide/\n" : `Pyodide: ${PYODIDE}\n`}`);
 
-// archives
-for (const ext of [".zip", ".tar.gz"]) rmSync(join(outRoot, name + ext), { force: true });
-try {
-  execFileSync("tar", ["-czf", `${name}.tar.gz`, name], { cwd: outRoot, stdio: "inherit" });
-} catch {
-  console.warn("tar not available; skipped .tar.gz");
+// archives (--archive)
+if (archive) {
+  try {
+    execFileSync("tar", ["-czf", `${name}.tar.gz`, name], { cwd: outRoot, stdio: "inherit" });
+  } catch {
+    console.warn("tar not available; skipped .tar.gz");
+  }
+  try {
+    execFileSync("zip", ["-qr", `${name}.zip`, name], { cwd: outRoot, stdio: "inherit" });
+  } catch {
+    console.warn("zip not available; skipped .zip (the .tar.gz and the folder are there)");
+  }
 }
-try {
-  execFileSync("zip", ["-qr", `${name}.zip`, name], { cwd: outRoot, stdio: "inherit" });
-} catch {
-  console.warn("zip not available; skipped .zip (the .tar.gz and the folder are there)");
-}
-console.log(`\ndone: ${site}\n      ${join(outRoot, name)}.{zip,tar.gz}\nUpload the folder's contents to your web server (see docs/DEPLOY.md).`);
+console.log(`\ndone: ${site}${archive ? `\n      ${join(outRoot, name)}.{zip,tar.gz}` : ""}\nUpload the folder's contents to your web server (see docs/DEPLOY.md).`);
