@@ -143,6 +143,57 @@ node pairs becomes an edge field, and a list of node sets (communities)
 becomes a field holding each node's group number. `fromNetworkX(G)` goes
 the other way and replaces the graph.
 
+## Open data from a GraphQL service [Intermediate]{.level}
+
+**You have** a web service with a GraphQL API (many have one: code hosts,
+biology databases, catalogs). **You want** what a query returns as a network.
+
+::: ingredients
+**Ingredients:** an internet connection · `makeFromGraphQL` · `makeFromGraphQLSchema` · `project`
+:::
+
+```{.python .norun}
+q = """{ episodes(page: 1) {
+          results { id __typename name episode
+            characters { id __typename name species status } } } }"""
+makeFromGraphQL(q, "https://rickandmortyapi.com/graphql")
+cast = project(kind, "Character")
+degree >> size(4, 30)
+species >> color
+forceAtlas2Layout()
+```
+
+**How it works.** A GraphQL answer is nested data shaped like the query,
+and `makeFromGraphQL(query, endpoint)` reads it with one rule. Every object
+that has an `id` becomes a node, its plain values become fields, and each
+object or list inside it becomes an edge whose `field` is the name it came
+under. Here each episode is linked to the characters in it. Asking for
+`__typename` fills the node field `kind` (`Episode` or `Character`), which
+is what `project` needs to turn the two-mode network into one of
+characters, linked when they appear in the same episode. This test service
+(about a cartoon) needs no login, and its first page holds 20 episodes and
+338 characters.
+
+Objects without an `id` add their values to the node above them, with the
+field name in front: `owner { login }` becomes the field `owner_login`. One
+exception: an object without an `id` that wraps exactly one object with an
+`id`, such as `edges { role node { ... } }`, describes a link, so its
+values go on that edge. Values named like GUESS's own fields (`x`, `size`,
+`color`) get a trailing `_`. `token=` sends a login token, and `graphql(query,
+endpoint)` returns the answer as Python data without building a graph.
+
+**Variations.** To see what a service can be asked for, map it:
+`makeFromGraphQLSchema(endpoint)` makes a node for each type and an edge for
+each field that leads to another type (`many` is true for lists). Some
+servers refuse the full description of their types, as this one does, and
+the map then leaves out list and required fields.
+
+**Pitfalls.** You get only what you ask for: a node needs `id` in the
+query, and lists come one page at a time (`page:`, `first:` or `perPage:`,
+depending on the service). The browser can reach a service only if it
+allows requests from web pages (CORS), and busy services limit how much
+one query may fetch.
+
 # Cleaning
 
 ## Merge duplicate edges into weights [Basic]{.level}

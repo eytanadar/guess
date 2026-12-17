@@ -9,6 +9,8 @@ vis-papers.gdf           OpenAlex (openalex.org, CC0): highly cited works on gra
                          (citing -> cited).
 vis-paper-authors.csv    paper, author (two-mode)
 vis-paper-keywords.csv   paper, keyword, score (two-mode, OpenAlex keyword scores)
+vis-papers.bib           the 300 most cited of those papers with under 20 authors, as
+                         a BibTeX bibliography (made from the two CSVs, no network)
 """
 import csv
 import json
@@ -180,7 +182,39 @@ def institutions():
     print(f"  vis-institutions.gdf: {len(g.nodes)} institutions, {len(g.edges)} co-authorship links")
 
 
+def bibtex():
+    """vis-papers.bib from vis-papers-nodes.csv and vis-paper-authors.csv."""
+    with open(HERE / "vis-papers-nodes.csv", newline="", encoding="utf-8") as f:
+        papers = list(csv.DictReader(f))
+    authors = {}
+    with open(HERE / "vis-paper-authors.csv", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            authors.setdefault(row["paper"], []).append(row["author"])
+    # a reader's bibliography, not a crawl: no 20-author papers (the off-topic climate ones)
+    keep = sorted((p for p in papers if 0 < len(authors.get(p["Id"], [])) < 20),
+                  key=lambda p: -int(p["cites"] or 0))[:300]
+    conf = re.compile(r"symposium|conference|proceedings|workshop|lecture notes", re.I)
+    esc = lambda s: re.sub(r"([&%$#_])", r"\\\1", s)      # BibTeX's special characters
+    keys, out = set(), []
+    for p in sorted(keep, key=lambda p: (p["year"], p["title"])):
+        word = next((w for w in re.findall(r"[A-Za-z]+", p["title"]) if len(w) > 3), "paper").lower()
+        key = re.sub(r"[^A-Za-z]", "", p["firstauthor"] or "anon").lower() + p["year"] + word
+        while key in keys:
+            key += "b"
+        keys.add(key)
+        kind, venue = ("inproceedings", "booktitle") if conf.search(p["venue"]) else ("article", "journal")
+        fields = [("title", "{" + esc(p["title"]) + "}"), ("author", " and ".join(authors[p["Id"]])),
+                  ("year", p["year"]), (venue, esc(p["venue"])), ("note", f"OpenAlex {p['Id']}")]
+        out.append(f"@{kind}{{{key},\n" + ",\n".join(f"  {k} = {{{v}}}" for k, v in fields if v) + "\n}\n")
+    (HERE / "vis-papers.bib").write_text(
+        "% Graph and network visualization: 300 highly cited papers. Data: OpenAlex (CC0).\n"
+        "% Made by cookbooks/data/make_text.py bibtex.\n\n" + "\n".join(out), encoding="utf-8")
+    print(f"  vis-papers.bib: {len(out)} entries")
+
+
 if __name__ == "__main__":
+    if "bibtex" in sys.argv[1:] or not sys.argv[1:]:
+        bibtex()
     if "holmes" in sys.argv[1:] or not sys.argv[1:]:
         holmes()
     if "papers" in sys.argv[1:] or not sys.argv[1:]:

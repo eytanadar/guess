@@ -6,6 +6,8 @@ installing extra Python packages.
     makeFromSPARQL(query)              ?source ?target [?sourceLabel ?targetLabel ...]
     makeFromNDEx("<network uuid>")     a public network from ndexbio.org
     makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200", "http://localhost:7474", "neo4j", "pw")
+    makeFromGraphQL("{ ... }", endpoint)  objects with an id are nodes, nested ones edges
+    makeFromGraphQLSchema(endpoint)    the service's types and how they connect
     installPackage("python-louvain")   pip-install a pure-Python package (micropip)
 
 Requests are made from the browser (a synchronous request inside the Python
@@ -39,7 +41,7 @@ def http(url, method="GET", body=None, headers=None):
         except Exception as e:  # noqa: BLE001 - network errors surface as JS exceptions
             raise GuessError(f"could not fetch {url}: {e} (the server may not allow cross-origin requests)") from None
         if not 200 <= req.status < 300:
-            raise GuessError(f"{url}: HTTP {req.status} {req.statusText}")
+            raise GuessError(f"{url}: HTTP {req.status} {req.statusText} {str(req.responseText)[:300]}".rstrip())
         return str(req.responseText)
     import urllib.request
     data = body.encode() if isinstance(body, str) else body
@@ -468,6 +470,144 @@ def install(session):
         _scatter(g)
         session.scene()
         print(f"loaded {len(g._nodes)} nodes, {len(g._edges)} relationships from Neo4j")
+
+    @cmd
+    def graphql(query, endpoint, token=None, headers=None, variables=None):
+        """graphql(query, endpoint[, token]) runs a GraphQL query and returns its
+        data as Python dicts and lists. token is sent as a Bearer token."""
+        h = {"Content-Type": "application/json", "Accept": "application/json", **(headers or {})}
+        if token:
+            h["Authorization"] = f"Bearer {token}"
+        res = json.loads(http(endpoint, "POST", json.dumps({"query": query, "variables": variables or {}}), h))
+        if res.get("errors") and not res.get("data"):
+            raise GuessError(res["errors"][0].get("message", "GraphQL error"))
+        return res.get("data") or {}
+
+    @cmd
+    def makeFromGraphQL(query, endpoint, token=None, headers=None, variables=None):
+        """makeFromGraphQL(query, endpoint[, token]) builds a graph from a GraphQL
+        answer: every object with an id is a node, its plain values are fields,
+        and an object or list inside it is an edge (field: the GraphQL field's name).
+        Ask for id (and __typename, which becomes kind) on everything you want as
+        a node. An object without an id adds its values to the node above it,
+        unless it wraps one object with an id (edges { role node }): then its
+        values go on that edge."""
+        data = graphql(query, endpoint, token, headers, variables)
+        g.clear()
+        made, seen = {}, {}
+        builtin = set(g.node_schema) | {"name"}     # GUESS's own fields (x, size, color…): a same-named value gets a _ suffix
+
+        def node(obj):
+            key = f"{obj.get('__typename', '')}:{obj['id']}"
+            if key not in made:
+                n = made[key] = g.addNode(f"q{len(made) + 1}")
+                for k in ("nameWithOwner", "name", "login", "title", "label", "symbol", "approvedSymbol"):
+                    v = obj.get(k)
+                    if isinstance(v, dict):         # AniList: name { full }, title { romaji }
+                        v = next((x for x in v.values() if isinstance(x, str) and x), None)
+                    if v not in (None, ""):
+                        n.label = str(v)
+                        break
+                else:
+                    n.label = str(obj["id"])
+                if obj.get("__typename"):
+                    _set(n, "kind", obj["__typename"], create=g.addNodeField)
+            return made[key]
+
+        def nested(v):
+            return any(isinstance(x, dict) for x in (v if isinstance(v, list) else [v]))
+
+        def walk(value, parent, field, prefix=""):
+            if isinstance(value, list):
+                for v in value:
+                    walk(v, parent, field, prefix)
+                return
+            if not isinstance(value, dict):
+                return
+            if "id" in value:
+                n = node(value)
+                if parent is not None and (parent, n, field) not in seen:
+                    seen[(parent, n, field)] = e = g.addEdge(parent, n, True)
+                    _set(e, "field", field, create=g.addEdgeField)
+                parent, prefix, own = n, "", True
+            else:
+                own = False
+                inner = [k for k, v in value.items() if isinstance(v, dict) and "id" in v]
+                if parent is not None and len(inner) == 1:
+                    # a link object (Relay edges { role node }, rows { score disease }): its values describe the edge
+                    target = value[inner[0]]
+                    walk(target, parent, field)
+                    e, n = seen.get((parent, node(target), field)), node(target)
+                    for k, v in value.items():
+                        if k == inner[0] or k == "__typename":
+                            continue
+                        if nested(v):
+                            walk(v, n, k)
+                        elif e is not None:
+                            _set(e, _ident(k), v, create=g.addEdgeField)
+                    return
+                if field and parent is not None:
+                    prefix = f"{prefix}{field}_"      # an object without an id: its values go on the node above
+            for k, v in value.items():
+                if k in ("id", "__typename", "pageInfo"):
+                    continue
+                if nested(v):
+                    # inside a wrapper without an id (a connection, a page), children keep the wrapper's field name
+                    walk(v, parent, k if own or parent is None else field, prefix)
+                elif parent is not None and (own or prefix):
+                    f = _ident(prefix + k)
+                    _set(parent, f + "_" if f in builtin else f, v, create=g.addNodeField)
+
+        walk(data, None, None)
+        if not made:
+            raise GuessError("no objects with an id in the answer: ask for id on the things you want as nodes")
+        _scatter(g)
+        session.scene()
+        print(f"loaded {len(g._nodes)} nodes, {len(g._edges)} edges from GraphQL")
+
+    @cmd
+    def makeFromGraphQLSchema(endpoint, token=None, headers=None):
+        """makeFromGraphQLSchema(endpoint[, token]) maps a GraphQL service: each
+        object, interface, union, enum or input type is a node, and each field
+        whose type is another of them is an edge (field: the field's name; many:
+        whether it holds many). A guide to what makeFromGraphQL can ask for."""
+        ref = "name kind ofType { name kind ofType { name kind ofType { name kind ofType { name kind } } } }"
+        full = ("{ __schema { types { name kind description fields { name type { %s } } "
+                "inputFields { name type { %s } } possibleTypes { name } } } }" % (ref, ref))
+        try:
+            data = graphql(full, endpoint, token, headers)
+        except (GuessError, OSError):
+            # some servers cap query depth: without ofType, list and required fields (named null) drop out
+            data = graphql(full.replace(ref, "name kind"), endpoint, token, headers)
+            print("note: the server refused the full schema query; fields that are lists or required are missing")
+        types = [t for t in data["__schema"]["types"] if not t["name"].startswith("__") and t["kind"] != "SCALAR"]
+        g.clear()
+        for f in ("kind", "description"):
+            g.addNodeField(f, STRING, None)
+        g.addNodeField("fields", INT, 0)
+        g.addEdgeField("field", STRING, None)
+        g.addEdgeField("many", BOOL, False)
+        made = {}
+        for t in types:
+            n = made[t["name"]] = g.addNode(_ident(t["name"]))
+            n.label, n.kind, n.description = t["name"], t["kind"], t.get("description") or ""
+            n.fields = len(t.get("fields") or t.get("inputFields") or [])
+        for t in types:
+            for f in (t.get("fields") or []) + (t.get("inputFields") or []):
+                r, many = f["type"], False
+                while r.get("ofType"):
+                    many = many or r["kind"] == "LIST"
+                    r = r["ofType"]
+                if r.get("name") in made:
+                    e = g.addEdge(made[t["name"]], made[r["name"]], True)
+                    e.field, e.many = f["name"], many
+            for p in t.get("possibleTypes") or []:
+                if p["name"] in made:
+                    e = g.addEdge(made[t["name"]], made[p["name"]], True)
+                    e.field = "possibleType"
+        _scatter(g)
+        session.scene()
+        print(f"loaded {len(made)} types, {len(g._edges)} links from the GraphQL schema")
 
     # ---- extra packages ------------------------------------------------------
     @cmd

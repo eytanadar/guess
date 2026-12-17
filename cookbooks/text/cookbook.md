@@ -659,6 +659,48 @@ be atmospheric science: the title search for "force-directed" matched
 where data problems hide. Removing papers with 20 or more authors fixes
 both problems.
 
+## Co-authors from a BibTeX file [Basic]{.level}
+
+**You have** a bibliography in BibTeX, exported from Zotero, Mendeley,
+JabRef or Google Scholar, or kept by hand for a paper. **You want** the
+people in it and who wrote with whom.
+
+::: ingredients
+**Ingredients:** `vis-papers.bib` · `makeFromBibTeX`
+:::
+
+```python
+makeFromBibTeX("vis-papers.bib")
+papers >> size(4, 24)
+for e in sortBy(weight)[-3:]: print(e.node1.label, "+", e.node2.label, e.weight)
+```
+
+**How it works.** `makeFromBibTeX(file)` makes a node for each author and
+links two authors when they share an entry, with `weight` counting the
+entries they share. Each author gets `papers`, `first_year` and
+`last_year`. Names written "Last, First" and "First Last" are matched, and
+LaTeX accents such as `M{\"u}ller` become letters. The file holds 300
+highly cited papers on graph drawing and network visualization, made from
+the same OpenAlex data as `vis-papers.gdf`. It gives 1,030 authors and
+3,027 ties. The strongest tie is Emden Gansner and Stephen North (six
+papers together, the Graphviz authors), then Di Battista and Tamassia,
+Batagelj and Mrvar (Pajek), and Fekete and Henry, at four each.
+
+`mode="papers"` keeps the entries as nodes: a two-mode network of papers and
+authors with `kind`, and papers carrying `title`, `year` and `type`
+(`article` or `inproceedings`). From there, `project(kind, "author")` gives
+the co-authorship network with the weighting choices of *Who writes with
+whom?*.
+
+**Pitfalls.** The largest connected group, 91 authors, is not about
+visualization at all: it is atmospheric scientists, brought in by papers on
+"direct forcing" that matched the title search for "force-directed". A
+bibliography inherits the mistakes of whatever search built it, so look at
+the biggest groups before reading them as a field. Names also vary between
+sources: initials, accents and even the hyphen in "Jean‐Daniel" (here a
+Unicode hyphen) make one person into two nodes, so check near-duplicate
+labels.
+
 ## Map the keywords [Intermediate]{.level}
 
 ```python
@@ -808,6 +850,32 @@ with the words in their titles, and the citations among them.
 recipes. Every recipe in the citation chapters then works on the field you
 care about. Remember the pitfalls of title search: synonyms are missed and
 homonyms are caught.
+
+## Who voices whom, from AniList [Basic]{.level}
+
+**You want** a series' cast as a network: the characters and the actors who
+voice them.
+
+```{.python .norun}
+q = """{ Media(search: "Cowboy Bebop", type: ANIME) { id __typename title { english }
+          characters(perPage: 25) { edges { role
+            node { id __typename name { full } }
+            voiceActors(language: JAPANESE) { id __typename name { full } } } } } }"""
+makeFromGraphQL(q, "https://graphql.anilist.co")
+kind >> color
+labelBy(label)
+forceAtlas2Layout()
+```
+
+**How it works.** AniList, a community database of anime and manga,
+answers GraphQL queries without a login (see *Open data from a GraphQL
+service* in the core cookbook). The series links to its characters, each
+edge carrying the character's `role` (`MAIN` or `SUPPORTING`), and each
+character links to the actors who voice them. Leave out
+`(language: JAPANESE)` to bring in every dubbed language: an actor's
+`languageV2` then says which. Asking for `staff` and other series by the
+same actors (`characterMedia`) grows the cast into a network of studios
+and series.
 
 # Knowledge graphs
 

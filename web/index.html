@@ -86,6 +86,7 @@
 <button role="menuitem" data-insert='makeFromPDB("1ubq")' title="A protein as a residue contact network, from RCSB (makeFromPDB)">Protein structure (PDB)…</button>
 <button role="menuitem" data-insert='makeFromGloBI(["Vulpes vulpes", "Lynx lynx"], interaction="eats")' title="Species interactions from Global Biotic Interactions: who eats, pollinates or parasitises whom (makeFromGloBI)">GloBI species interactions…</button>
 <button role="menuitem" data-insert='makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 200", url="http://localhost:7474", user="neo4j", password="")' title="Open what a Cypher query returns from a Neo4j server that allows CORS (makeFromCypher)">Neo4j (Cypher query)…</button>
+<button role="menuitem" data-insert='makeFromGraphQL("""{ episodes(page: 1) { results { id __typename name characters { id __typename name } } } }""", "https://rickandmortyapi.com/graphql")' title="Open what a GraphQL query returns: objects with an id become nodes, nested ones edges (makeFromGraphQL; makeFromGraphQLSchema maps a service)">GraphQL query…</button>
 <button role="menuitem" data-insert='streamFrom("http://localhost:8080/workspace1?operation=getGraph")' title="Follow a live graph stream in Gephi's streaming format, over HTTP or a ws:// WebSocket (streamFrom; stopStream() stops)">Live stream (Gephi streaming)…</button>
 </div></div>
 <button role="menuitem" id="files" title="Upload documents (text, tables, images) for this session, see them and remove them; reloading removes them">Files…</button>

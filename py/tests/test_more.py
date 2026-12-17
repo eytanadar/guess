@@ -161,6 +161,45 @@ def test_connectors_with_fake_network(s, monkeypatch, tmp_path):
     assert s.run("installPackage('tqdm')") and s.rec.of("install")[-1]["name"] == "tqdm"
 
 
+def test_graphql_connectors(s, monkeypatch):
+    answer = {"data": {"repository": {"id": "R1", "__typename": "Repository", "name": "networkx", "stars": 9,
+        "x": 3, "owner": {"login": "nx"}, "topics": ["graphs", "python"],
+        "contributors": {"totalCount": 2, "pageInfo": {"hasNextPage": False}, "edges": [
+            {"node": {"id": "U1", "__typename": "User", "login": "ann", "repos": {"nodes": [{"id": "R2", "name": "other"}]}}},
+            {"role": "MAIN", "node": {"id": "U2", "__typename": "User", "name": {"full": "Bo B"}}}]}}}}
+    schema = {"data": {"__schema": {"types": [
+        {"name": "Query", "kind": "OBJECT", "fields": [{"name": "repo", "type": {"name": "Repo", "kind": "OBJECT"}}]},
+        {"name": "Repo", "kind": "OBJECT", "fields": [
+            {"name": "name", "type": {"name": None, "kind": "NON_NULL", "ofType": {"name": "String", "kind": "SCALAR"}}},
+            {"name": "owners", "type": {"name": None, "kind": "LIST", "ofType": {"name": "User", "kind": "OBJECT"}}}]},
+        {"name": "User", "kind": "OBJECT", "fields": []},
+        {"name": "String", "kind": "SCALAR"}, {"name": "__Type", "kind": "OBJECT"}]}}}
+    sent = []
+
+    def fake(url, method="GET", body=None, headers=None):
+        sent.append(headers)
+        assert method == "POST"
+        return json.dumps(schema if "__schema" in json.loads(body)["query"] else answer)
+    monkeypatch.setattr(connectors, "http", fake)
+    assert s.run("makeFromGraphQL('{ repository { id } }', 'https://api.x/graphql', token='t0k')"), s.rec.of("error")
+    assert sent[-1]["Authorization"] == "Bearer t0k"
+    assert counts(s) == (4, 3)
+    assert ev(s, "(q1.label, q1.kind, q1.stars, q1.x_, q1.owner_login)") == ("networkx", "Repository", 9, 3, "nx")
+    assert ev(s, "sorted((e.node1.label, e.node2.label, e.field) for e in g.edges)") == [
+        ("ann", "other", "repos"), ("networkx", "Bo B", "contributors"), ("networkx", "ann", "contributors")]
+    assert ev(s, "[e.role for e in g.edges if e.node2.label == 'Bo B']") == ["MAIN"]
+    assert ev(s, "q1.contributors_totalCount") == 2
+    assert json.loads(ev(s, "q1.topics")) == ["graphs", "python"]
+    assert s.run("makeFromGraphQLSchema('https://api.x/graphql')"), s.rec.of("error")
+    assert counts(s) == (3, 2)
+    assert ev(s, "sorted((e.node1.label, e.node2.label, e.field, e.many) for e in g.edges)") == [
+        ("Query", "Repo", "repo", False), ("Repo", "User", "owners", True)]
+    answer = {"data": None, "errors": [{"message": "Bad credentials"}]}
+    s.rec.clear()
+    assert not s.run("makeFromGraphQL('{ x }', 'https://api.x/graphql')")
+    assert "Bad credentials" in str(s.rec.of("error"))
+
+
 def test_workspace_and_quiet_runs(s):
     s.run("hubs = (dept == 'IT')\nn_count = 4")
     ws = s.workspace()

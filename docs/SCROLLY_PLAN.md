@@ -7,7 +7,7 @@ the reader scrolls through short steps of text, and the graph beside them change
 match each step. Controls come at the end ("Your turn"), once the reader knows what
 they do.
 
-All 108 explainers have a story. The step text follows `styleguides/style-guide-newman.md`.
+All 108 explainers have a story. The step text follows an appropriate style guide (e.g., `styleguides/style-guide-*.md`) (required for every new story and explainer unless the request says otherwise; see the explainer PLAN.md files).
 
 | Story | Told over | Steps |
 |---|---|---|

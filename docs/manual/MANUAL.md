@@ -635,11 +635,13 @@ makeFromSPARQL("""
 makeFromNDEx("<network uuid>")                          # a network from ndexbio.org
 makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500",
                url="http://localhost:7474", user="neo4j", password="...")
+makeFromGraphQL("{ ... }", "https://graphql.anilist.co")    # any GraphQL service
+makeFromGraphQLSchema("https://graphql.anilist.co")         # what that service offers
 ```
 
 Most of these are also on *File → Open from the web*: *Open a URL…* and
 *Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
-OpenAlex, STRING, PDB, GloBI, Neo4j, a live stream) put the command in the
+OpenAlex, STRING, PDB, GloBI, Neo4j, GraphQL, a live stream) put the command in the
 code cell for you to edit and run.
 
 `makeFromSPARQL` turns each result row into an edge from the first column to
@@ -647,6 +649,16 @@ the second (Wikidata is the default endpoint). Columns ending in `Label` name
 the nodes, and the remaining columns become fields. `sparql(query)` returns
 the rows without building a graph. A server must allow requests from web pages
 (CORS) for the browser to reach it; Wikidata and NDEx do.
+
+`makeFromGraphQL(query, endpoint)` turns a GraphQL answer into a graph:
+every object with an `id` becomes a node, its plain values become fields,
+and objects or lists inside it become edges, with the GraphQL field name in
+the edge field `field`. Ask for `__typename` too, and it fills the node field
+`kind`. `token=` sends a login token. `makeFromGraphQLSchema(endpoint)` maps
+the service itself: its types as nodes, and fields leading from one type to
+another as edges. The core cookbook's *Open data from a GraphQL service*
+explains the rules, and the text, biology and software cookbooks use AniList,
+Open Targets and GitHub.
 
 **Bluesky.** `makeFromBluesky("handle")` builds the follow network of an
 account from Bluesky's public API: who it follows (`mode="followers"` or

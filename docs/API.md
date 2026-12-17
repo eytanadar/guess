@@ -36,7 +36,7 @@ Commands can be called without parentheses when they take no arguments
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (7)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
-- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (11)
+- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (14)
 - [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (2)
 - [Live graph streams (Gephi streaming protocol)](#live-graph-streams-gephi-streaming-protocol) (2)
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
@@ -6547,6 +6547,11 @@ download(nodes_url)). filename= the name to save as (default: the last
 part of the URL). In the browser the server must allow cross-origin
 requests (GitHub's raw.githubusercontent.com does).
 
+### `graphql(query, endpoint, token=None, headers=None, variables=None)`
+
+graphql(query, endpoint[, token]) runs a GraphQL query and returns its
+data as Python dicts and lists. token is sent as a Bearer token.
+
 ### `installPackage(name)`
 
 installPackage("name") installs a Python package into this session
@@ -6567,6 +6572,23 @@ doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
 SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
 Cytoscape.js JSON or CX in .json. Opening a file in the page (File →
 Open, or dropping it) does this.
+
+### `makeFromGraphQL(query, endpoint, token=None, headers=None, variables=None)`
+
+makeFromGraphQL(query, endpoint[, token]) builds a graph from a GraphQL
+answer: every object with an id is a node, its plain values are fields,
+and an object or list inside it is an edge (field: the GraphQL field's name).
+Ask for id (and __typename, which becomes kind) on everything you want as
+a node. An object without an id adds its values to the node above it,
+unless it wraps one object with an id (edges { role node }): then its
+values go on that edge.
+
+### `makeFromGraphQLSchema(endpoint, token=None, headers=None)`
+
+makeFromGraphQLSchema(endpoint[, token]) maps a GraphQL service: each
+object, interface, union, enum or input type is a node, and each field
+whose type is another of them is an edge (field: the field's name; many:
+whether it holds many). A guide to what makeFromGraphQL can ask for.
 
 ### `makeFromNDEx(uuid, server='https://www.ndexbio.org')`
 

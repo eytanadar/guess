@@ -1988,6 +1988,7 @@ test("Open from the web: Bluesky and a URL ask first, the others put code in the
   await page.locator("dialog.ask-dialog[open] input").press("Enter");
   await expect(page.locator(".cell-code", { hasText: 'makeFromURL("https://example.org/g.gexf")' })).toHaveCount(1);
   for (const [item, code] of [["GloBI species interactions…", "makeFromGloBI("], ["Neo4j (Cypher query)…", "makeFromCypher("],
+                              ["GraphQL query…", "makeFromGraphQL("],
                               ["Live stream (Gephi streaming)…", "streamFrom("]] as const) {
     await menu(page, "File", item);
     await expect(page.locator(input)).toContainText(code);

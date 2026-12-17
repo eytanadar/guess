@@ -64,6 +64,40 @@ read the same way.
 writes the dependency graph as DOT, and `makeFromDOT` opens it. Function
 call graphs come from `makeFromCalls` (*Call graphs*, below).
 
+## Contributors and repositories from GitHub [Intermediate]{.level}
+
+**You want** the people around a project and where else they contribute.
+
+::: ingredients
+**Ingredients:** a GitHub token · `makeFromGraphQL`
+:::
+
+```{.python .norun}
+q = """{ repository(owner: "networkx", name: "networkx") { id __typename nameWithOwner
+          mentionableUsers(first: 50) { nodes { id __typename login
+            repositoriesContributedTo(first: 10, contributionTypes: [COMMIT]) {
+              nodes { id __typename nameWithOwner } } } } } }"""
+makeFromGraphQL(q, "https://api.github.com/graphql", token="github_pat_...")
+kind >> color
+indegree >> size(4, 30)
+labelBy(label)
+forceAtlas2Layout()
+```
+
+**How it works.** GitHub's GraphQL API needs a token: create a
+fine-grained personal access token with read-only access to public
+repositories, and pass it as `token=`. The query asks for up to 50 people
+who can be mentioned in the project and, for each, ten repositories they
+have committed to. Repositories that many of the project's people work on
+grow large: the project's neighborhood in the open-source world. See *Open
+data from a GraphQL service* in the core cookbook for how the answer
+becomes nodes and edges.
+
+**Pitfalls.** The command, token included, stays in the console history
+and saved sessions, so use a token that can only read public data and
+delete it when you are done. GitHub limits how much a query may fetch (each
+nested `first:` multiplies the cost), so grow the numbers step by step.
+
 # Structure
 
 ## Draw the layers [Basic]{.level}

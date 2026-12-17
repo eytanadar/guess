@@ -66,6 +66,46 @@ together. For physical interactions, keep the edges with strong
 experimental evidence, `showOnly(experiments > 0.5)`, or build from
 a physical-interaction database.
 
+## Diseases linked to a target, from Open Targets [Basic]{.level}
+
+**You have** a gene. **You want** the diseases it is associated with, and
+how they group.
+
+::: ingredients
+**Ingredients:** an internet connection · `makeFromGraphQL`
+:::
+
+```{.python .norun}
+q = """{ target(ensemblId: "ENSG00000141510") { id __typename approvedSymbol
+          associatedDiseases(page: {index: 0, size: 40}) { count
+            rows { score disease { id __typename name
+              therapeuticAreas { id __typename name } } } } } }"""
+makeFromGraphQL(q, "https://api.platform.opentargets.org/api/v4/graphql")
+kind >> color
+score >> width(1, 6)
+labelBy(label)
+forceAtlas2Layout()
+```
+
+**How it works.** The Open Targets Platform answers GraphQL queries without
+a login (see *Open data from a GraphQL service* in the core cookbook). The
+query asks for TP53 (by its Ensembl id) and its 40 most strongly associated
+diseases, each linked to its therapeutic areas. Each gene–disease edge
+carries the association `score` (0 to 1), and the gene gets
+`associatedDiseases_count`, the total number of associated diseases
+(over 5,000 for TP53). The therapeutic areas become hubs, so the diseases
+gather by area.
+
+**Variations.** The same service links diseases to drugs (`drugAndClinicalCandidates`) and
+targets to their interactions. Other biology services with open GraphQL
+APIs include DGIdb (drug–gene interactions), CIViC (cancer variants) and
+gnomAD (population variants).
+
+**Pitfalls.** An association score combines genetics, literature, animal
+models and more, and a high score for a much-studied gene partly reflects
+how much it has been studied. Lists come a page at a time, so raise `size`
+or ask for further pages to see past the strongest associations.
+
 ## Open interactions from IntAct or BioGRID [Basic]{.level}
 
 **You have** interactions downloaded from a molecular interaction database,
