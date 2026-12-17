@@ -39,15 +39,15 @@ def test_paradox_range_and_optimum(br):
     br.press("Simulate")
     worse = [n for n, a, b, _ in br["st"].sims if b > a + 1e-9]
     assert worse == list(range(44, 117, 4))           # the continuous model: 40 < n < 120
-    assert "from **44** to **116** cars" in br.markdown()
+    assert "from 44 to 116 cars" in br.markdown()
 
 
 def test_braess_controls():
     a = App("ch08-braess")
-    assert a["st"].cnt == {"north": 48, "south": 0, "shortcut": 0} and "Not settled" in a.markdown()
+    assert a["st"].cnt == {"north": 48, "south": 0, "shortcut": 0} and "Not settled yet" in a.markdown()
     a.press("Run")
     a.tick(60)
-    assert a["st"].cnt == {"north": 24, "south": 24, "shortcut": 0} and "**Equilibrium:**" in a.markdown()
+    assert a["st"].cnt == {"north": 24, "south": 24, "shortcut": 0} and "so this is an *equilibrium*" in a.markdown()
     a.set("checkbox", "shortcut", True)
     a.press("One switch")
     assert a["st"].cnt["shortcut"] == 1
@@ -56,11 +56,12 @@ def test_braess_controls():
     a.tick(80)
     assert a["st"].cnt == {"north": 0, "south": 0, "shortcut": 48}
     md = a.markdown()
-    assert "averages **48 min**" in md and "shortcut **hurts**" in md and "**41.25 min**" in md
+    assert "average trip takes 48 min" in md and "the shortcut makes things worse" in md
+    assert "could bring the average to 41.25 min" in md
     a.set("checkbox", "shortcut", False)
     assert a["st"].cnt["shortcut"] == 0 and a.ev("edgeBetween('North', 'South')[0].label") == "closed"
     a.set("slider", "cars", 20)
-    assert a["st"].cnt["north"] == 20 and "the shortcut helps: 35 min closed, 20 min open" in a.markdown()
+    assert a["st"].cnt["north"] == 20 and "cutting the settled trip from 35 min to 20 min" in a.markdown()
 
 
 def test_braess_story():
@@ -117,7 +118,7 @@ def test_games_controls():
     a.press("One round")
     assert a["st"].round == 1 and a["st"].s.mean() < 0.2              # defectors cash in at first
     a.click("p10_10")
-    assert "**p10_10**" in a.markdown() and "Its best neighbor" in a.markdown()
+    assert "Player p10_10" in a.markdown() and "Its best neighbor" in a.markdown()
     a.press("Run")
     a.tick(60)
     assert a["st"].s.mean() > 0.6
@@ -127,11 +128,11 @@ def test_games_controls():
     a.tick(60)
     assert a["st"].s.mean() == 0
     a.set("slider", "temptation b", 1.6)
-    assert a["st"].b == 1.6 and "**1.6**" in a.markdown()
+    assert a["st"].b == 1.6 and "a defector gets 1.6 from a cooperator" in a.markdown()
     a.press("Simulate")
     assert set(a["st"].sims) == set(a["POPS"]) | {"well-mixed prediction"}
     a.set("dropdown", "Game", "Hawk–dove")
-    assert a["st"].sims == [] and "would end at **40%**" in a.markdown()
+    assert a["st"].sims == [] and "would end at 40% cooperators" in a.markdown()
 
 
 def test_games_story():

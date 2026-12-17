@@ -185,19 +185,20 @@ def strategy(x):
 def text():
     R, S, T, P = GAMES[st.game](st.b)
     share = float(st.s.mean())
-    out = (f"Payoffs per game: cooperator meets cooperator **{R:g}**, cooperator meets defector **{S:g}**, "
-           f"defector meets cooperator **{T:g}**, defector meets defector **{P:g}**.\n\n"
-           f"Round **{st.round}**: **{share:.0%}** cooperate (blue; red defect; yellow just turned defector, "
-           f"green just turned cooperator; orange arrows run from the neighbor copied). An infinite "
-           f"well-mixed crowd would end at **{mixed_prediction(st.game, st.b):.0%}**.")
+    out = (f"In each game a cooperator gets {R:g} from a cooperator and {S:g} from a defector, while a "
+           f"defector gets {T:g} from a cooperator and {P:g} from another defector.\n\n"
+           f"After round {st.round}, {share:.0%} of the players cooperate. Blue players cooperate and red ones "
+           f"defect; yellow ones have just turned defector and green ones cooperator, and the orange arrows "
+           f"run from the neighbor copied. An infinite well-mixed crowd would end at "
+           f"{mixed_prediction(st.game, st.b):.0%} cooperators.")
     if st.picked is not None and st.pop != MIXED:
         i, nb = st.picked, [j for j in TABLES[st.pop][st.picked] if j >= 0]
         pay = payoffs(st.s, TABLES[st.pop], st.game, st.b)
         best = max(nb, key=lambda j: pay[j])
         move = (f"copies {NAMES[best]} next round" if pay[best] > pay[i] + 1e-12 else "keeps its strategy")
-        out += (f"\n\n**{NAMES[i]}**, a {strategy(st.s[i])}, has {len(nb)} neighbors "
-                f"({sum(int(st.s[j]) for j in nb)} cooperate) and scores **{pay[i]:g}**. Its best neighbor, "
-                f"{NAMES[best]} (a {strategy(st.s[best])}), scores {pay[best]:g}, so it {move}.")
+        out += (f"\n\nPlayer {NAMES[i]}, a {strategy(st.s[i])}, has {len(nb)} neighbors, "
+                f"{sum(int(st.s[j]) for j in nb)} of whom cooperate, and scores {pay[i]:g}. Its best neighbor, "
+                f"{NAMES[best]}, is a {strategy(st.s[best])} that scores {pay[best]:g}, so {NAMES[i]} {move}.")
     return out
 
 
@@ -231,10 +232,10 @@ ui.title("Evolutionary games on a network", "Networks, Crowds, and Markets, Chap
 ui.layout(
     right=Column(
         Markdown(f"""### Copy the winner
-{N} players, each tied to the eight around it. Every round each one plays the game with every
-neighbor, then copies its best-scoring neighbor if that neighbor did better. In the prisoner's
-dilemma, **b** is the temptation: what a defector gets from a cooperator. *Click a player* to
-see its score and whom it will copy."""),
+Here are {N} players, each tied to the eight around it. Every round each one plays the game
+with every neighbor and adds up its winnings, then copies its best-scoring neighbor if that
+neighbor did better. The slider sets the *temptation* b, what a defector gets from a
+cooperator. Click a player to see its score and whom it will copy."""),
         Dropdown(list(GAMES), label="Game", onChange=set_game),
         Dropdown(POPS, label="Who plays whom", onChange=set_pop),
         Slider(1.0, 2.0, 1.4, 0.05, label="temptation b", onChange=set_b),
@@ -243,8 +244,10 @@ see its score and whom it will copy."""),
         Chart(share_chart),
         Row(Button("Simulate: sweep b on all three", onClick=simulate)),
         Chart(sweep_chart),
-        Markdown("""Cooperation lasts where cooperators meet each other: a lattice is full of
-triangles, a shuffled network has few (see [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json)).""")),
+        Markdown("""Cooperation lasts where cooperators meet mostly each other. A lattice with
+diagonal ties is full of triangles and a shuffled network has few, which is one way to see why the
+two behave so differently; [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json)
+counts such triangles.""")),
     sizes={"right": 420},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))

@@ -261,8 +261,8 @@ def sim_text():
     lo, hi = csm["rows"][0][1], csm["rows"][-1][1]
     more = (f"\n\nWith each person's partnerships one after another, an outbreak reaches {lo:.0%} of the people "
             f"on average; with all of them overlapping, it reaches {hi:.0%}. The partnerships never change, "
-            "only their timing. (Real infections don't cross every partnership, so real outbreaks would be "
-            "smaller, but the gap between the two would remain.)"
+            "only their timing. (Here every partnership passes the infection on; a real infection crosses only "
+            "some of them, so real outbreaks would be smaller under either timing.)"
             if csm["i"] >= len(OVERLAPS) else "\n\n*…running…*")
     return f"{len(csm['rows'])} overlaps tried." + more
 

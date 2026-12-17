@@ -34,7 +34,7 @@ def eg_last_above(pop, level=0.5):
 eg_keep_lat = eg_last_above("Lattice")
 eg_keep_rnd = eg_last_above("Random network (same degrees)")
 eg_mix_max = max(x for _, x in eg_sims[MIXED])
-eg_mix_words = ("the well-mixed crowd loses every cooperator at every b" if eg_mix_max == 0 else
+eg_mix_words = ("the well-mixed crowd loses every cooperator at every b in the sweep" if eg_mix_max == 0 else
                 f"the well-mixed crowd never keeps more than {eg_mix_max:.0%}")
 eg_cur = {"view": ""}
 
@@ -74,56 +74,61 @@ def eg_status():
 
 story = Story(
     Step("players", Markdown(f"""### Copy the winner
-{N} players stand on a grid, each tied to the eight around it. Each round, every player plays a
-**prisoner's dilemma** with each neighbor: two cooperators get 1 each; a defector facing a cooperator
-gets **b = {eg_b:g}** and the cooperator gets nothing; two defectors get nothing.
+Here are {N} players on a grid, each tied to the eight around it. Every round each player plays a
+*prisoner's dilemma* with each neighbor. Two cooperators get 1 each, and two defectors get nothing;
+when a defector meets a cooperator, the defector gets b = {eg_b:g} and the cooperator gets nothing.
 
-Then every player looks at its neighbors' totals and copies the strategy of the best one, if that
-neighbor scored more than it did. At the start {eg_start:.0%} cooperate (blue), placed at random;
-the rest defect (red)."""), onEnter=eg_at("start", "Lattice", eg_b, 0)),
+Nobody here plans ahead. After each round a player looks at its neighbors' totals and copies the
+strategy of the best of them, provided that neighbor scored more than it did. At the start
+{eg_start:.0%} of the players cooperate (blue), placed at random, and the rest defect (red)."""),
+         onEnter=eg_at("start", "Lattice", eg_b, 0)),
     Step("first round", Markdown(f"""### Defectors cash in
-A lone defector among cooperators collects b from each of them, more than any cooperator can earn.
-After one round only **{eg_lat[0]:.0%}** still cooperate. Yellow players have just turned defector,
-and the orange arrows run from the neighbor each one copied.
+A defector surrounded by cooperators collects b from each of them, more than any cooperator can earn,
+so its neighbors copy it. After one round only {eg_lat[0]:.0%} of the players still cooperate. The
+yellow ones have just turned defector, and the orange arrows run from the neighbor each one copied.
 
-In a prisoner's dilemma defecting always pays more against whoever you meet. So why don't the last
-cooperators vanish?"""), onEnter=eg_at("one round", "Lattice", eg_b, 1)),
+Against any one opponent, defecting pays more than cooperating. Why, then, don't the last cooperators
+vanish too?"""), onEnter=eg_at("one round", "Lattice", eg_b, 1)),
     Step("clusters", Markdown(f"""### Blocks of cooperators grow back
-The share bottoms out at {eg_lat_low:.0%} in round {eg_lat_low_at}, and by round {eg_rounds} it is back
-to **{eg_lat[-1]:.0%}**. The survivors sit in blocks, and inside a block cooperators earn 1 from all
-eight neighbors.
+The cooperators bottom out at {eg_lat_low:.0%} in round {eg_lat_low_at} and then recover, reaching
+{eg_lat[-1]:.0%} by round {eg_rounds}. The survivors sit in blocks, and a cooperator inside a block
+earns 1 from each of its eight neighbors, which no defector nearby can match.
 
-Look at a straight edge between a block of cooperators and a block of defectors. A cooperator on the
-edge has five cooperating neighbors and scores **{eg_edge_c:g}**; the defector facing it touches three
-cooperators and scores 3b = **{eg_edge_d:g}**. The defector copies the better-paid cooperator, so the
-block advances as long as 5 > 3b, that is b < 5/3 ≈ {eg_limit:.2f}."""), Chart(share_chart),
+The edge of a block is where the contest is decided. On a straight edge, a cooperator has five
+cooperating neighbors and scores {eg_edge_c:g}, while the defector facing it touches only three
+cooperators and scores 3b = {eg_edge_d:g}. The defector therefore copies the cooperator, and the block
+advances for as long as 5 > 3b, that is, for b below 5/3 ≈ {eg_limit:.2f}. (Corners and ragged edges
+follow other sums, so this is a rough guide rather than a sharp line.)"""), Chart(share_chart),
          onEnter=eg_at("lattice", "Lattice", eg_b, eg_rounds)),
     Step("random", Markdown(f"""### Shuffle who meets whom
-Same players, same start, same b, but now everyone keeps eight partners chosen at random from the whole
-grid (the edges of the lattice, shuffled). Partners of one player seldom know each other, so blocks
-can't form.
+Now keep the same players, the same start and the same b, but give everyone eight partners drawn at
+random from the whole grid; in effect, the lattice's edges have been shuffled. A player's partners
+seldom know one another, so cooperators can't gather into blocks.
 
-After {eg_rounds} rounds **{eg_rnd[-1]:.0%}** cooperate, against {eg_lat[-1]:.0%} on the lattice.
-The arrows now cross the whole picture."""), Chart(share_chart),
+After {eg_rounds} rounds {eg_rnd[-1]:.0%} of the players cooperate, against {eg_lat[-1]:.0%} on the
+lattice. The arrows of copying now cross the whole picture."""), Chart(share_chart),
          onEnter=eg_at("random network", "Random network (same degrees)", eg_b, eg_rounds)),
     Step("mixed", Markdown(f"""### A well-mixed crowd
-Now every player meets eight new strangers every round. No one has the same neighbors twice, and a
-cooperator's partners are as likely to defect as anyone's.
+In the last setting every player meets eight new strangers each round. Nobody keeps a neighbor from one
+round to the next, so a cooperator's partners are no more likely to cooperate than anyone else's.
 
-This is the crowd the classic theory describes, and it says defectors take over for any b above 1.
-Here the last cooperator is gone by round **{eg_gone}**."""), Chart(share_chart),
+This well-mixed crowd is the one the classic theory of evolutionary games describes, and the theory
+says that defectors take over for any b above 1. The simulation agrees: the last cooperator is gone
+by round {eg_gone}."""), Chart(share_chart),
          onEnter=eg_at("well mixed", MIXED, eg_b, eg_rounds)),
     Step("sweep", Markdown(f"""### How much temptation?
 The chart repeats the 80-round run for b from 1 to 2 in all three settings. The lattice keeps more
-than half its players cooperating up to **b = {eg_keep_lat:g}**, and loses them near the 5/3 the edge
-argument gives. The shuffled network holds on only up to b = {eg_keep_rnd:g}, and {eg_mix_words}.
+than half its players cooperating up to b = {eg_keep_lat:g} and loses them close to the 5/3 that the
+edge argument predicts. The shuffled network holds on only up to b = {eg_keep_rnd:g}, and {eg_mix_words}.
 
-On the grid behind, b = {eg_high:g}: past 5/3 the blocks shrink, and after {eg_rounds} rounds
-{eg_high_lat:.0%} cooperate."""), Chart(sweep_chart), onEnter=eg_sweep),
+The grid behind shows b = {eg_high:g}, beyond 5/3, where the blocks shrink instead of growing; after
+{eg_rounds} rounds {eg_high_lat:.0%} still cooperate. How far these numbers carry over to other rules
+of copying, or to networks with fewer triangles than a lattice, is a separate question."""),
+         Chart(sweep_chart), onEnter=eg_sweep),
     Step("your turn", Markdown("""### Your turn
-Change b, the game or who plays whom, and run it. Click a player to see its score and whom it will copy.
-The full explainer, [Evolutionary games on a network](?app=explainers/crowds/ch07-evolutionary-games/manifest.json),
-also has a hawk–dove game, where defecting pays only against cooperators."""),
+Change b or who plays whom, and run it. Click a player to see its score and whom it will copy. The
+full explainer, [Evolutionary games on a network](?app=explainers/crowds/ch07-evolutionary-games/manifest.json),
+also has a hawk–dove game, in which two defectors do worse than a cooperator facing a defector."""),
          Dropdown(POPS, label="Who plays whom", onChange=set_pop),
          Slider(1.0, 2.0, eg_b, 0.05, label="temptation b", onChange=set_b),
          Row(run_btn, Button("One round", onClick=step), Button("Start over", onClick=reset)),
