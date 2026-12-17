@@ -268,8 +268,8 @@ sell to buyers, keeping the difference. Click an edge to add or remove it; dotte
         Markdown(sim_text),
         Markdown("""We make two simplifications. Traders linked to the same seller post the same bid to it,
 and traders linked to the same buyer the same ask; a set of prices is an equilibrium if no trader can earn
-more by beating another trader's bid or ask. And prices are searched only in steps of 1/2, which in the
-networks we have tried finds every trader's best equilibrium profit.
+more by beating another trader's bid or ask. And prices are searched only in steps of 1/2; in the random
+networks we tried, steps of 1/4 gave every trader the same best profit, so the coarse grid seems to be enough.
 
 Related: [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json),
 [Independent paths, cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json) (the most

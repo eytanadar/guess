@@ -219,12 +219,13 @@ def reach_text():
     W, when, _by = current()
     t = cn["t"]
     now = sum(1 for x in when.values() if x <= t)
-    timing = ("each person's partnerships come **one after another**" if cn["overlap"] == 0 else
-              f"start times are squeezed together (**{cn['overlap']:.0%}** overlap)")
-    return (f"Edge labels are each partnership's time window; {timing}. {concurrent_pairs(W)} pairs of a "
-            f"person's partnerships overlap in time.\n\nFrom person **{cn['first']}** (yellow ring) the infection "
-            f"can reach **{len(when)}** of {PEOPLE} people by time-respecting paths; at time {fmt(t)}, "
-            f"**{now}** are infected. Blue edges are running now; orange edges passed the infection on.\n\n"
+    timing = ("each person's partnerships come one after another" if cn["overlap"] == 0 else
+              f"the start times have been squeezed together, to {cn['overlap']:.0%} overlap")
+    return (f"The label on each edge is the time window of that partnership. Here {timing}, and "
+            f"{concurrent_pairs(W)} pairs of one person's partnerships overlap in time.\n\nStarting from person "
+            f"{cn['first']} (yellow ring), the infection can reach {len(when)} of the {PEOPLE} people, since it "
+            f"can only follow chains of partnerships that run forward in time. At time {fmt(t)}, {now} are "
+            "infected. Blue edges are partnerships running now; orange ones passed the infection on.\n\n"
             "*Click a person to make them the first case.*")
 
 
@@ -255,11 +256,13 @@ def sim_chart():
 
 def sim_text():
     if not csm["rows"]:
-        return ("*Simulate* tries every first case, with ten different serial orders, at each overlap from 0% "
-                "to 100%, and averages the share of people the infection can reach.")
+        return ("*Simulate* tries every person as the first case, under ten different serial orders, at each "
+                "overlap from 0% to 100%, and averages the share of people the infection can reach.")
     lo, hi = csm["rows"][0][1], csm["rows"][-1][1]
-    more = (f"\n\nOne after another, an outbreak reaches **{lo:.0%}** of the people on average; fully "
-            f"overlapping, **{hi:.0%}**. The partnerships never change, only their timing."
+    more = (f"\n\nWith each person's partnerships one after another, an outbreak reaches {lo:.0%} of the people "
+            f"on average; with all of them overlapping, it reaches {hi:.0%}. The partnerships never change, "
+            "only their timing. (Real infections don't cross every partnership, so real outbreaks would be "
+            "smaller, but the gap between the two would remain.)"
             if csm["i"] >= len(OVERLAPS) else "\n\n*…running…*")
     return f"{len(csm['rows'])} overlaps tried." + more
 
@@ -275,9 +278,9 @@ ui.title("Concurrency", "Networks, Crowds, and Markets, Section 21.6")
 ui.layout(
     right=Column(
         Markdown(f"""### Partnerships in time
-The same {PAIRS} partnerships among {PEOPLE} people. Each lasts one unit of time; the
-label on an edge says when. An infection can cross a partnership only while it
-lasts, after one partner has caught it. Related:
+Here are {PAIRS} partnerships among {PEOPLE} people. Each lasts one unit of time,
+and the label on an edge says when. An infection can cross a partnership only
+while it lasts, and only after one of the partners has caught it. Related:
 [SI and SIR](?app=explainers/networks/ch16-si-sir/manifest.json),
 [SI in time](?app=explainers/networks/ch16-si-in-time/manifest.json)."""),
         Tabs(
