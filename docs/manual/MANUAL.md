@@ -658,7 +658,9 @@ the edge field `field`. Ask for `__typename` too, and it fills the node field
 the service itself: its types as nodes, and fields leading from one type to
 another as edges. The core cookbook's *Open data from a GraphQL service*
 explains the rules, and the text, biology and software cookbooks use AniList,
-Open Targets and GitHub.
+Open Targets and GitHub. To build a query by pointing and clicking, use a
+GraphQL explorer such as Altair GraphQL Client (web.altairgraphql.dev) or Apollo Sandbox,
+then add `id` and `__typename` to the objects you want as nodes.
 
 **Bluesky.** `makeFromBluesky("handle")` builds the follow network of an
 account from Bluesky's public API: who it follows (`mode="followers"` or

@@ -188,11 +188,57 @@ each field that leads to another type (`many` is true for lists). Some
 servers refuse the full description of their types, as this one does, and
 the map then leaves out list and required fields.
 
+To build a query by pointing and clicking, open the service in a GraphQL
+explorer. Altair GraphQL Client (web.altairgraphql.dev, open source; not the
+Altair charting library) and Apollo Sandbox
+(studio.apollographql.com/sandbox/explorer) work with any service, and many
+services have their own: GitLab's is at gitlab.com/-/graphql-explorer.
+Explorers build queries without `id` and `__typename`, so add them to every
+object you want as a node before passing the query to `makeFromGraphQL`.
+
 **Pitfalls.** You get only what you ask for: a node needs `id` in the
 query, and lists come one page at a time (`page:`, `first:` or `perPage:`,
 depending on the service). The browser can reach a service only if it
 allows requests from web pages (CORS), and busy services limit how much
 one query may fetch.
+
+## Countries that share a language [Basic]{.level}
+
+**You want** a small, clean two-mode network to practice on: countries and
+the languages spoken in them.
+
+::: ingredients
+**Ingredients:** an internet connection · `makeFromGraphQL` · `project` · `leidenClusters`
+:::
+
+```{.python .norun}
+q = """{ countries { id: code __typename name
+          continent { name }
+          languages { id: code __typename name } } }"""
+makeFromGraphQL(q, "https://countries.trevorblades.com/")
+byLanguage = project(kind, "Country")
+removeDisconnected()
+leidenClusters()
+leiden_class >> color
+```
+
+**How it works.** This public service lists 250 countries and territories
+with their continents and languages. Its objects have a `code` but no `id`,
+so the query renames one to the other (`id: code`), a GraphQL alias, and
+`makeFromGraphQL` then makes them nodes. The continent has no `id` and
+becomes the field `continent_name`. The two-mode network has 250 countries
+and 114 languages, with English spoken in 90 of them.
+
+`project` links countries that share a language, and `removeDisconnected`
+keeps the 220 joined to the rest: Japan, with a language of its own, drops
+out. `leidenClusters` finds the language worlds: English-speaking (78),
+French with German and Dutch (54, held together by Belgium, Switzerland and
+Luxembourg), Spanish (24), Arabic (21), and a group where Macao links the
+Portuguese-speaking countries to China.
+
+**Pitfalls.** The service records official and main languages, not every
+language spoken, so India and Nigeria look far less multilingual than they
+are. Territories (Bouvet Island, Aruba) count as countries here.
 
 # Cleaning
 

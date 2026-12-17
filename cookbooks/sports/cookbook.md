@@ -488,6 +488,49 @@ friendlies.
 less to go on. Give each side a half-weight edge to the other for a
 draw if draws matter in your sport.
 
+## A game with no ladder [Intermediate]{.level}
+
+**You want** to see what a ranking does with a contest built to have no
+best player: Pokémon types, where each type is strong against some
+and weak against others.
+
+::: ingredients
+**Ingredients:** an internet connection · `makeFromGraphQL` · `rankNodes` · `cyclicity` · `findCycles`
+:::
+
+```{.python .norun}
+q = """{ type(where: {id: {_lt: 10000}}) { id __typename name
+          typeefficacies(where: {damage_factor: {_eq: 200}}) {
+            TypeByTargetTypeId { id __typename name } } } }"""
+makeFromGraphQL(q, "https://graphql.pokeapi.co/v1beta2")
+remove([n for n in g.nodes if n.degree == 0])
+r = rankNodes()
+r.agreement, cyclicity(), transitivity(directed=true)
+findCycles(maxLength=3)
+```
+
+**How it works.** PokéAPI is a fan-run database of the games. Its type
+chart says how much damage an attack of one type does to another, and the
+query keeps the double-damage ("super effective") pairs: an edge from
+each type to the types it beats. That gives 18 types and 51 edges (the
+19th type, "stellar", has no matchups and is removed). Dragon and ghost
+beat themselves.
+
+`rankNodes()` puts the types on the ladder that best fits who beats whom,
+the same SpringRank used for the Premier League above. Electric, water and
+ground come out on top, dragon and normal at the bottom. But only 69% of
+the edges agree with the ladder, where a league's results mostly do.
+`cyclicity()` says 32% of two-step chains (A beats B, B beats C) loop
+back (C beats A), against 17% closed forwards (A beats C), and
+`findCycles` lists 16 three-type cycles, such as fighting, flying and rock.
+The chart is designed that way: every type has an answer, so no single
+type wins.
+
+**Pitfalls.** A type that beats many others can still lose a lot: this
+network counts matchups, not how often each type is played. Types also
+take only half damage from some attacks and none from others
+(`damage_factor` 50 and 0), which this query leaves out.
+
 # Case study
 
 ## Case study: did France need the ball? [Intermediate]{.level}

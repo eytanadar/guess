@@ -98,6 +98,46 @@ and saved sessions, so use a token that can only read public data and
 delete it when you are done. GitHub limits how much a query may fetch (each
 nested `first:` multiplies the cost), so grow the numbers step by step.
 
+## Who keeps a project going? [Basic]{.level}
+
+**You want** to see who does the work in an open-source project's issue
+tracker, and how much rests on one person.
+
+::: ingredients
+**Ingredients:** an internet connection · `makeFromGraphQL` · `project`
+:::
+
+```{.python .norun}
+q = """{ project(fullPath: "graphviz/graphviz") {
+          issues(first: 100, sort: CREATED_DESC) { nodes { id __typename title state
+            participants(first: 30) { nodes { id __typename username } } } } } }"""
+makeFromGraphQL(q, "https://gitlab.com/api/graphql")
+people = project(kind, "UserCore")
+affiliations >> size(4, 30)
+forceAtlas2Layout()
+```
+
+**How it works.** GitLab's GraphQL API answers for public projects without
+a token. The query asks for the 100 most recent issues of Graphviz and the
+people GitLab counts as taking part in each, such as its author and the
+people who commented on it.
+The project itself has no `id` in the query, so it doesn't become a node.
+`project(kind, "UserCore")` (GitLab calls its user type `UserCore`) links
+people who took part in the same issue, and `affiliations` counts each
+person's issues.
+
+When this was written (December 2026) the 100 issues involved 63 people,
+and one maintainer took part in 82 of them. Remove that person
+(`remove(sortBy(affiliations)[-1])`) and 13 of the other 62 are left
+alone: they met the project only through that maintainer. That is the
+*bus factor* in a picture: how many people would have to leave before the
+project stalls.
+
+**Pitfalls.** Taking part in an issue isn't the same as writing code:
+reporters, bots and drive-by commenters count too. Recent issues are a
+snapshot, so ask for more (`first:` up to 100 a page) or older ones before
+drawing conclusions about the project's history.
+
 # Structure
 
 ## Draw the layers [Basic]{.level}

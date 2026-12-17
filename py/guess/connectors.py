@@ -39,7 +39,7 @@ def http(url, method="GET", body=None, headers=None):
         try:
             req.send(body)
         except Exception as e:  # noqa: BLE001 - network errors surface as JS exceptions
-            raise GuessError(f"could not fetch {url}: {e} (the server may not allow cross-origin requests)") from None
+            raise GuessError(f"could not fetch {url}: {e} (the server may not allow cross-origin requests, or a browser extension such as an ad blocker may be blocking it: try a private window)") from None
         if not 200 <= req.status < 300:
             raise GuessError(f"{url}: HTTP {req.status} {req.statusText} {str(req.responseText)[:300]}".rstrip())
         return str(req.responseText)
@@ -501,7 +501,7 @@ def install(session):
             key = f"{obj.get('__typename', '')}:{obj['id']}"
             if key not in made:
                 n = made[key] = g.addNode(f"q{len(made) + 1}")
-                for k in ("nameWithOwner", "name", "login", "title", "label", "symbol", "approvedSymbol"):
+                for k in ("nameWithOwner", "name", "login", "username", "title", "label", "symbol", "approvedSymbol"):
                     v = obj.get(k)
                     if isinstance(v, dict):         # AniList: name { full }, title { romaji }
                         v = next((x for x in v.values() if isinstance(x, str) and x), None)

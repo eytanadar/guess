@@ -106,6 +106,49 @@ models and more, and a high score for a much-studied gene partly reflects
 how much it has been studied. Lists come a page at a time, so raise `size`
 or ask for further pages to see past the strongest associations.
 
+## Drugs shared between targets, from DGIdb [Intermediate]{.level}
+
+**You have** a set of genes, here ten that drive many cancers. **You want**
+the drugs known to act on them, and which genes the same drugs hit.
+
+::: ingredients
+**Ingredients:** an internet connection · `makeFromGraphQL` · `project`
+:::
+
+```{.python .norun}
+q = """{ genes(names: ["EGFR", "ERBB2", "BRAF", "KRAS", "ALK", "MET", "PIK3CA", "KIT", "ABL1", "FLT3"]) {
+          nodes { id __typename name
+            interactions { interactionScore
+              drug { id __typename name approved } } } } }"""
+makeFromGraphQL(q, "https://dgidb.org/api/graphql")
+remove([n for n in g.nodes if n.kind == "Drug" and n.degree < 3])
+targets = project(kind, "Gene")
+weight >> width(1, 8)
+for e in sortBy(weight)[-3:]: print(e.node1.label, e.node2.label, e.weight)
+```
+
+**How it works.** DGIdb, the Drug–Gene Interaction Database, gathers
+drug–gene claims from dozens of sources and answers GraphQL queries without
+a login. Each gene links to its drugs, and since the query leaves out the
+interaction's own `id`, each interaction becomes the gene–drug edge,
+carrying its `interactionScore`. The ten genes bring in over 1,300 drugs.
+Keeping the 135 that act on at least three of them leaves the drugs that
+hit several targets, and projecting onto genes links two genes by the
+number of those drugs they share. BRAF and PIK3CA share the most (51).
+Such overlaps are where one drug's side effects, and its chances for a
+second use, come from.
+
+**Variations.** `project(kind, "Drug")` links drugs that share targets,
+the usual start for finding new uses for old drugs. Filter first: with
+every drug kept, it has over 200,000 edges.
+
+**Pitfalls.** A DGIdb "interaction" is a claim from a source, not a
+measured binding. Combination trials and literature mining put drugs
+beside genes they don't act on: pembrolizumab, an antibody against the
+immune checkpoint PD-1, is linked to eight of these ten kinases and
+oncogenes. Use `interactionScore`, or keep only the claims from curated
+sources, before reading an edge as a mechanism.
+
 ## Open interactions from IntAct or BioGRID [Basic]{.level}
 
 **You have** interactions downloaded from a molecular interaction database,
