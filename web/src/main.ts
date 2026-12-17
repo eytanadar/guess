@@ -2206,7 +2206,7 @@ async function openFile(file: File) {
 
 // drag and drop files onto the page
 document.addEventListener("dragover", (ev) => ev.preventDefault());
-// files dropped while GUESS is still starting wait here; onReady opens them instead of the saved session
+// files dropped while GUESS is still starting wait here; onReady opens them after the saved session
 let started = false;
 const earlyDrops: File[] = [];
 document.addEventListener("drop", async (ev) => {
@@ -4178,8 +4178,6 @@ async function onReady() {
     await loadApp(appManifestUrl);
   } else if (loadUrl) {
     await openUrl(loadUrl);
-  } else if (earlyDrops.length) {
-    // a file dropped during start-up is what the user wants open, not the saved session
   } else if (!params.has("new") && await restoreAutosave()) {
     term.note("Restored your previous session (variables are not restored). Settings → Start fresh forgets it.");
   } else {

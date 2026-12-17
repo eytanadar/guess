@@ -67,7 +67,7 @@ test("work is autosaved and restored on reload", async ({ page }) => {
   await expect(page.locator(".cell").last().locator(".result").last()).toHaveText(/red\s*\['x'\] False/);
 });
 
-test("?new skips the saved session; a file dropped during start-up opens instead of it", async ({ page }) => {
+test("?new skips the saved session; a file dropped during start-up opens after it", async ({ page }) => {
   await boot(page);
   await run(page, "remove(v2)");
   await page.waitForTimeout(3000); // autosave debounce
@@ -89,9 +89,11 @@ test("?new skips the saved session; a file dropped during start-up opens instead
     document.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
   });
   await expect(page.locator(".console-out")).toContainText("early.gdf", { timeout: 90_000 });
-  await run(page, "print('drop-check', len(g.nodes), 'v1' in dir())");
-  await expect(page.locator(".console-out")).toContainText("drop-check 2 False");
-  await expect(page.locator(".console-out")).not.toContainText("Restored your previous session");
+  const out = await page.locator(".console-out").innerText();
+  expect(out.indexOf("Restored your previous session")).toBeGreaterThanOrEqual(0);
+  expect(out.indexOf("Restored your previous session")).toBeLessThan(out.indexOf("early.gdf"));
+  await run(page, "print('drop-check', len(g.nodes))");
+  await expect(page.locator(".console-out")).toContainText("drop-check 2");
 });
 
 test("app mode runs the bundled demo", async ({ page }) => {
