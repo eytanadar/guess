@@ -1,0 +1,127 @@
+# Matching markets, told as a scrolling story. Runs after ../ch10-matching-markets/main.gy (the manifest
+# lists both), reusing its flats and renters, match_or_constricted(), clear() and show(), and replaces its
+# tabs with a Story. Each step's onEnter sets its own state. Globals start with mm_: node names (Ana, Loft...)
+# become variables when the network loads.
+
+mm_M0, mm_con0 = match_or_constricted(RENTERS, FLATS, START_OK)
+mm_S0, mm_N0 = mm_con0
+mm_fix = ("Cleo", "Studio")
+mm_M1, _ = match_or_constricted(RENTERS, FLATS, START_OK | {mm_fix})
+mm_close = clear(VALUES["Close tastes"])
+mm_varied = clear(VALUES["Varied tastes"])
+mm_mid = len(mm_close) // 2
+mm_cur = {"view": ""}
+mm_want = [r for r in RENTERS if (r, FLATS[0]) in mm_close[0][1]]
+
+
+def mm_round_facts(rounds, k):
+    prices, pref, M, con = rounds[k]
+    return prices, M, con
+
+
+mm_p0, _, mm_c0 = mm_round_facts(mm_close, 0)
+mm_pm, _, mm_cm = mm_round_facts(mm_close, mm_mid)
+mm_pe, mm_Me, _ = mm_round_facts(mm_close, len(mm_close) - 1)
+mm_te, mm_be = total(VALUES["Close tastes"], mm_Me), best_total(VALUES["Close tastes"])
+mm_pv, mm_Mv, _ = mm_round_facts(mm_varied, len(mm_varied) - 1)
+mm_tv = total(VALUES["Varied tastes"], mm_Mv)
+
+
+def mm_pairs(pairs, label):
+    def enter():
+        stopTimers()
+        mk.mode = "Acceptable pairs"
+        mk.ok = set(pairs)
+        mm_cur["view"] = label
+        show()
+    return enter
+
+
+def mm_prices(choice, k, label):
+    """Prices mode with these values, gliding round by round from where the graph is to round k."""
+    def enter():
+        stopTimers()
+        mk.mode, mk.choice, mm_cur["view"] = "Prices", choice, label
+        full = clear(VALUES[choice])
+        if mk.vals is not VALUES[choice] or len(mk.rounds) > k + 1 or not mk.rounds:
+            mk.vals, mk.rounds = VALUES[choice], full[:1]
+        show()
+
+        def tick():
+            if len(mk.rounds) > k:
+                return False
+            mk.rounds = full[:len(mk.rounds) + 1]
+            show()
+            return k + 1 - len(mk.rounds) or False
+        if len(mk.rounds) <= k:
+            everyPaced(tick, slow=0.8, fast=0.4, ramp=2, name="story")
+    return enter
+
+
+def mm_yours():
+    mm_prices("Close tastes", 0, "your turn")()
+
+
+def mm_status():
+    return f"{mm_cur['view']} · {status()}"
+
+
+def mm_price_list(prices):
+    return ", ".join(f"{f} ${p}" for f, p in zip(FLATS, prices))
+
+
+story = Story(
+    Step("pairs", Markdown(f"""### Who will take which flat?
+Four flats on the left, four renters on the right. A solid edge means the renter would accept that flat.
+Can everyone get a flat they accept, all different? That is a **perfect matching**.
+
+Not here. {words(mm_S0)} (red) will only accept {words(mm_N0)} (orange): {len(mm_S0)} renters for
+{len(mm_N0)} flats, so someone is left out however the flats are shared. Such a group is a **constricted
+set**."""), onEnter=mm_pairs(START_OK, "constricted")),
+    Step("fixed", Markdown(f"""### One more pair
+Now {mm_fix[0]} would also take the {mm_fix[1]}. The constricted set is gone, and a perfect matching
+appears (green): {", ".join(f"{r}–{f}" for r, f in mm_M1.items())}.
+
+**Hall's theorem** says this is no accident: a perfect matching exists exactly when no group of renters is
+constricted. So whenever there is no perfect matching, a constricted set is there to show why."""),
+         onEnter=mm_pairs(START_OK | {mm_fix}, "perfect matching")),
+    Step("values", Markdown(f"""### Values and prices
+Now every renter puts a value on every flat, and every flat has a price, all $0 to start. Each renter
+**prefers** the flats with the highest value minus price; those edges make the **preferred-seller graph**.
+
+At $0, {"all 4" if len(mm_want) == 4 else f"{len(mm_want)} of the 4"} renters like the {FLATS[0]} best, and {words(mm_c0[0])} (red) prefer only {words(mm_c0[1])}: a
+constricted set again. The owners can't rent to all of them at this price."""),
+         Markdown(value_table), onEnter=mm_prices("Close tastes", 0, "prices at $0")),
+    Step("rounds", Markdown(f"""### Raise the prices
+Each round, the flats of a constricted set go up by $1. If no flat is left at $0, every price comes down
+by the same amount, which changes no one's preferences.
+
+After {mm_mid} rounds the prices are {mm_price_list(mm_pm)}. The preferred-seller graph keeps changing as
+cheaper flats start to look as good as the popular one, but {words(mm_cm[0])} still prefer only
+{words(mm_cm[1])}."""), onEnter=mm_prices("Close tastes", mm_mid, "raising prices")),
+    Step("clears", Markdown(f"""### The market clears
+After {len(mm_close) - 1} rounds, at {mm_price_list(mm_pe)}, the preferred-seller graph has a perfect
+matching: {", ".join(f"{r}–{f}" for r, f in mm_Me.items())}. Every renter gets a flat they like best at
+these prices. These are **market-clearing prices**.
+
+The process has to end: each round lowers the total of prices plus the renters' best payoffs by at least 1.
+And the matching it finds has total value **{mm_te}**: trying all 24 ways to share the flats, none gives
+more than {mm_be}."""), onEnter=mm_prices("Close tastes", len(mm_close) - 1, "cleared")),
+    Step("varied", Markdown(f"""### Varied tastes
+When renters want different things, there is less to fight over. With these values the market clears after
+{len(mm_varied) - 1} rounds at {mm_price_list(mm_pv)}: the owners take ${sum(mm_pv)} in all, against
+${sum(mm_pe)} when tastes were close, and the renters keep {mm_tv - sum(mm_pv)} of the total value
+{mm_tv}."""), onEnter=mm_prices("Varied tastes", len(mm_varied) - 1, "varied tastes")),
+    Step("yours", Markdown("""### Your turn
+Raise the prices yourself, or try random values: the market always clears, at the best total value. The
+full explainer, [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json), also lets
+you choose the acceptable pairs."""),
+         Dropdown(list(VALUES), label="Values", onChange=pick_values),
+         Row(Button("Raise prices once", onClick=raise_once), Button("Run to the end", onClick=run_all),
+             Button("Random values", onClick=random_values), Button("Reset prices", onClick=restart)),
+         Markdown(price_text), Chart(price_chart), onEnter=mm_yours),
+)
+
+mm_pairs(START_OK, "constricted")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(mm_status))

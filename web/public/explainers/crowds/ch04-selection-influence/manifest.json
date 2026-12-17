@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Selection and social influence",
+  "description": "People and activities: friendships close around shared activities, people join their friends' activities, and selection or influence makes friends alike.",
+  "console": "toggle",
+  "script": "main.gy"
+}

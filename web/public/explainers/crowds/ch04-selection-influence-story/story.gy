@@ -1,0 +1,153 @@
+# Selection and social influence, told as a scrolling story. Runs after ../ch04-selection-influence/main.gy
+# (the manifest lists both), reusing its model, build(), step() and charts, and replaces its tabs with a Story.
+# Every step starts from the same seeded people, so the numbers quoted are computed here by replaying the
+# model off screen with the same seed.
+# Globals start with si_: loading a network makes each node name a variable, and must not overwrite ours.
+
+si_seed, si_weeks, si_long = 3, 30, 40
+
+
+def si_replay(sel, inf, k):
+    """The seeded people after k weeks. Returns (model, tally, everyone who switched at least once)."""
+    m, t, sw = new_model(si_seed), new_tally(), set()
+    for _ in range(k):
+        sw |= set(week(m, sel, inf, t)[4])
+    return m, t, sw
+
+
+si_m0 = new_model(si_seed)
+si_orange = N - sum(si_m0["kind"])
+si_c0, si_e0 = homophily(si_m0)
+si_w1 = new_model(si_seed)
+si_made, si_ended, si_joined, si_left, _ = week(si_w1, False, False)
+si_tally = si_replay(False, False, si_weeks)[1]
+si_cn, si_en = homophily(si_replay(False, False, si_long)[0])
+si_sel, _, _ = si_replay(True, False, si_weeks)
+si_cs, si_es = homophily(si_sel)
+si_inf, _, si_sw = si_replay(False, True, si_weeks)
+si_ci, si_ei = homophily(si_inf)
+si_inf_orange = N - sum(si_inf["kind"])
+
+
+def si_rate(kind, lo, hi=KMAX):
+    n = sum(si_tally[kind][k][0] for k in range(lo, hi + 1))
+    return sum(si_tally[kind][k][1] for k in range(lo, hi + 1)) / n if n else 0.0
+
+
+si_f0, si_f1, si_f2 = si_rate("focal", 0, 0), si_rate("focal", 1, 1), si_rate("focal", 2)
+si_m_0, si_m_1, si_m_2 = si_rate("member", 0, 0), si_rate("member", 1, 1), si_rate("member", 2)
+
+st.sims, st.sim_i = [], 0                       # the explainer's own comparison, run once here for the text
+while sim_tick() is not False:
+    pass
+si_sims = {name: (c, e) for name, c, e in st.sims}
+si_cur = {"view": ""}
+
+
+def si_mode(sel, inf):
+    st.sel, st.inf = sel, inf
+    sel_box.checked, inf_box.checked = sel, inf
+
+
+def si_at(sel, inf, k, label):
+    """k weeks from the seeded people with these processes, carrying on from the last state if it can."""
+    def enter():
+        stopTimers("story")
+        stopTimers("sim")
+        run_btn.pause()
+        si_cur["view"] = label
+        same = st.seed == si_seed and (st.sel, st.inf) == (sel, inf) and st.week <= k
+        si_mode(sel, inf)
+        if not same:
+            st.seed = si_seed
+            build()
+
+        def tick():
+            if st.week >= k:
+                return False
+            step()
+            return k - st.week or False
+        if st.week < k:
+            everyPaced(tick, slow=0.7, fast=0.12, ramp=2, name="story")
+    return enter
+
+
+def si_compare():
+    si_at(True, True, 0, "the four combinations")()
+    st.sims = [(n,) + si_sims[n] for n, _, _ in MODES]
+
+
+def si_status():
+    c, e = homophily(st.m)
+    on = "+".join(x for x, v in (("selection", st.sel), ("influence", st.inf)) if v) or "neither"
+    return (f"week {st.week} · {on} · {len(st.m['friends'])} friendships · unlike {c:.0%} vs chance {e:.0%}"
+            + (f" · {si_cur['view']}" if si_cur["view"] else ""))
+
+
+si_sel_word = "less than half" if si_cs < si_es / 2 else "well under"
+si_inf_word = ("below" if si_ci < 0.8 * si_ei else "about at")
+
+story = Story(
+    Step("town", Markdown(f"""### People and what they do
+A simulated town: {N} people (circles), {si_orange} orange and {N - si_orange} blue, and {len(FOCI)}
+activities (squares) such as {FOCI[0]} and {FOCI[1]}. Dashed edges join people to the two activities
+each has time for; solid edges are the {len(si_m0['friends'])} friendships, made at random to start.
+
+Color could stand for anything people differ on: politics, a taste in music, a habit. For now it
+plays no part in who befriends whom."""), onEnter=si_at(False, False, 0, "the town")),
+    Step("week", Markdown(f"""### One week
+Each week two kinds of tie can form. Two people who share an activity may become friends
+(**focal closure**): {len(si_made)} new friendships this week, in green. A person may take up an activity
+that friends of theirs are already in (**membership closure**): {len(si_joined)} new memberships, in
+cyan, each replacing one of the person's two old activities.
+
+Meanwhile {len(si_ended)} {"friendship" if len(si_ended) == 1 else "friendships"} ended, so the network keeps turning over."""),
+         onEnter=si_at(False, False, 1, "one week")),
+    Step("closure", Markdown(f"""### More in common, more likely
+After {si_weeks} weeks we can count, as from data, how often each kind of tie formed. Pairs with no
+activity in common became friends {si_f0:.2%} of the time in a week; pairs sharing one activity
+{si_f1:.2%}; pairs sharing two {si_f2:.2%}.
+
+Membership closure rises the same way: {si_m_0:.2%} a week for an activity with no friends in it,
+{si_m_1:.2%} with one friend there, {si_m_2:.2%} with two or more."""),
+         Chart(closure_chart), onEnter=si_at(False, False, si_weeks, "closure")),
+    Step("neither", Markdown(f"""### No homophily yet
+If color played no part, and a share p of people are orange, a friendship would join unlike people
+with chance 2p(1 − p): here **{si_en:.0%}**. After {si_long} weeks with neither selection nor
+influence, **{si_cn:.0%}** of friendships are between unlike people: about what chance gives."""),
+         Chart(homophily_chart), onEnter=si_at(False, False, si_long, "neither")),
+    Step("selection", Markdown(f"""### Selection
+Now the same people start again with **selection** on: unlike pairs become friends a quarter as often,
+and their friendships end three times as fast. Nobody changes color.
+
+After {si_weeks} weeks only **{si_cs:.0%}** of friendships are between unlike people, {si_sel_word}
+the {si_es:.0%} chance would give. Friends are alike because people chose friends like themselves."""),
+         Chart(homophily_chart), onEnter=si_at(True, False, si_weeks, "selection")),
+    Step("influence", Markdown(f"""### Influence
+Start once more, with selection off and **influence** on: anyone whose friends are mostly of the
+other color may switch to it (ringed in yellow). Friendships form as blindly as at first.
+
+Over {si_weeks} weeks {len(si_sw)} people switched at least once; {si_inf_orange} are orange now.
+**{si_ci:.0%}** of friendships are between unlike people, {si_inf_word} the {si_ei:.0%} chance would
+now give. Here friends are alike because people became like their friends."""),
+         Chart(homophily_chart), onEnter=si_at(False, True, si_weeks, "influence")),
+    Step("compare", Markdown(f"""### One snapshot can't tell them apart
+The table runs every combination for {SIM_WEEKS} weeks from {SIM_RUNS} other random starts. Selection
+and influence each push unlike friendships below chance, and together they do it too.
+
+Seen once, a network with few unlike friendships doesn't say which process made it. Telling them
+apart needs the network over time: who changed color, and which ties formed or ended."""),
+         Markdown(sim_text), onEnter=si_compare),
+    Step("yours", Markdown("""### Your turn
+Turn selection and influence on or off and press **Run**. The full explainer,
+[Selection and social influence](?app=explainers/crowds/ch04-selection-influence/manifest.json),
+also shows the closure tallies live. Related:
+[The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json) and
+[Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json)."""),
+         Row(sel_box, inf_box), Row(run_btn, Button("Restart", onClick=restart)),
+         Markdown(homophily_text), Chart(homophily_chart), onEnter=si_at(True, False, 0, "your turn")),
+)
+
+si_at(False, False, 0, "the town")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(si_status))

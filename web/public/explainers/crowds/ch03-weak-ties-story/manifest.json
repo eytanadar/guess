@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Triadic closure and weak ties, as a story",
+  "description": "Scroll through triangles closing as friendships form, the rule that makes the ties between groups weak, and a calling network that falls apart when its weak ties go.",
+  "console": "toggle",
+  "script": ["../ch03-weak-ties/main.gy", "story.gy"]
+}

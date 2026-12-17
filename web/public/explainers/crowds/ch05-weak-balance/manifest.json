@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Weak structural balance",
+  "description": "Seven clubs that all know each other, friendly or hostile: which triangles break strong and weak balance, and the several mutually hostile camps that weak balance allows.",
+  "console": "toggle",
+  "script": "main.gy"
+}

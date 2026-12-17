@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Unpredictable popularity and the long tail",
+  "description": "A simulated music lab: the same songs in separate worlds; copying others makes hits bigger, more unequal and different in every world.",
+  "console": "toggle",
+  "script": "main.gy"
+}

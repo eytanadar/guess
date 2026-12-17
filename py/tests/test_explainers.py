@@ -12,6 +12,7 @@ from tests.test_gython import Recorder
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPL = ROOT / "web" / "public" / "explainers" / "networks"
+CROWDS = ROOT / "web" / "public" / "explainers" / "crowds"     # Easley & Kleinberg's series; ids don't overlap EXPL's
 DATA = ROOT / "cookbooks" / "data"
 
 
@@ -20,15 +21,21 @@ def _in_data_folder(monkeypatch):
     monkeypatch.chdir(DATA)     # and back to where we were afterward
 
 
+def folder(name):
+    """The series folder holding explainer `name`."""
+    return CROWDS if (CROWDS / name).is_dir() else EXPL
+
+
 class App:
     def __init__(self, name):
         self.rec = Recorder()
         self.s = Session(self.rec)
         self.s.rec = self.rec
         os.chdir(DATA)          # the bundled datasets open by name, as in the browser
-        scripts = json.loads((EXPL / name / "manifest.json").read_text())["script"]
+        d = folder(name)
+        scripts = json.loads((d / name / "manifest.json").read_text())["script"]
         # a story lists the explainer it tells, then its own story.gy: run them in order, as the browser does
-        code = "\n".join((EXPL / name / f).read_text() for f in ([scripts] if isinstance(scripts, str) else scripts))
+        code = "\n".join((d / name / f).read_text() for f in ([scripts] if isinstance(scripts, str) else scripts))
         assert self.s.run(code, interactive=False, filename="main.gy"), self.errors()
         assert not self.errors()
 
@@ -107,20 +114,24 @@ class App:
         return "\n".join(out)
 
 
-ALL = sorted(p.name for p in EXPL.iterdir() if (p / "main.gy").exists()) if EXPL.exists() else []
+def _built(d):
+    return sorted(p.name for p in d.iterdir() if (p / "main.gy").exists()) if d.exists() else []
+
+
+ALL = _built(EXPL) + _built(CROWDS)
 
 
 @pytest.mark.parametrize("name", ALL)
 def test_manifest_and_script_run(name):
-    m = json.loads((EXPL / name / "manifest.json").read_text())
+    m = json.loads((folder(name) / name / "manifest.json").read_text())
     assert m["guess-app"] == 1 and m["script"] == "main.gy" and m["name"] and m["description"]
     App(name)
 
 
 def test_index_lists_every_explainer():
-    page = (EXPL / "index.html").read_text()
+    assert not set(_built(EXPL)) & set(_built(CROWDS))       # folder() finds each by its id alone
     for name in ALL:
-        assert f'"{name}"' in page, name
+        assert f'"{name}"' in (folder(name) / "index.html").read_text(), name
 
 
 def _tabs(a):

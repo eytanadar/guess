@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Evolutionary games on a network, as a story",
+  "description": "Scroll through a prisoner's dilemma played on a lattice: defectors win in a mixed crowd, but clusters of cooperators hold out on the lattice.",
+  "console": "toggle",
+  "script": ["../ch07-evolutionary-games/main.gy", "story.gy"]
+}

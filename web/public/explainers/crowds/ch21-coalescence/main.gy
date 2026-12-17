@@ -1,0 +1,310 @@
+# Genealogy and coalescence  (Easley & Kleinberg, Networks, Crowds, and Markets, Section 21.7)
+# A Wright-Fisher population: N individuals in every generation, and each one has a single parent chosen
+# at random from the generation before (think of mothers only, the line along which mitochondrial DNA
+# is passed down). Trace the ancestry of today's population backward: whenever two people turn out to
+# share a parent, their lines merge (coalesce). With the population size fixed, lines keep merging until
+# only one is left: the most recent common ancestor of everyone today. Most people living in that
+# generation have no descendants today at all. For the whole population the expected time back to the
+# common ancestor is 2N(1 - 1/N) generations, and for two people it is N: it grows in proportion to N.
+#
+# The drawing runs backward from today (bottom row) for a few generations past the common ancestor.
+# Each generation's individuals are drawn in the order of their children, so the lines don't tangle.
+
+import random
+
+ROW_GAP, COL_GAP = 46, 52
+MAX_GEN = 90
+SIZES = [5, 10, 20, 40, 80, 160, 320]
+RUNS = 30
+PLAIN, PLAIN_LINE = "170,185,210", "80,90,110"
+NO_HEIRS = "200,205,215,90"
+LINE_FILL, LINE_EDGE = "80,190,240", "60,170,230"
+MRCA_FILL, MRCA_LINE = "255,200,40", "120,80,0"
+FAINT_EDGE = "150,150,165,60"
+
+wf = {"N": 10, "seed": 1, "parent": [], "rows": 0, "order": [], "picked": set(), "shown": 0, "timer": None}
+wsim = {"rows": {}, "i": 0, "timer": None}
+
+
+def genealogy(N, seed):
+    """parent[t][i]: the parent (in generation t + 1) of individual i in generation t, going back until
+    today's whole population has one common ancestor, then three generations more."""
+    rnd = random.Random(seed)
+    parent, lines, t = [], set(range(N)), 0
+    mrca_at = None
+    while t < MAX_GEN and (mrca_at is None or t < mrca_at + 3):
+        parent.append([rnd.randrange(N) for _ in range(N)])
+        lines = {parent[t][i] for i in lines}
+        t += 1
+        if mrca_at is None and len(lines) == 1:
+            mrca_at = t
+    return parent
+
+
+def lines_back(parent, sample):
+    """The set of ancestors of `sample` (today's individuals) in each generation back, today first."""
+    out = [set(sample)]
+    for row in parent:
+        out.append({row[i] for i in out[-1]})
+    return out
+
+
+def lineage_counts(parent, sample):
+    return [len(a) for a in lines_back(parent, sample)]
+
+
+def mrca_time(parent, sample):
+    """Generations back to the most recent common ancestor of `sample`, or None if not within the drawing."""
+    for t, a in enumerate(lines_back(parent, sample)):
+        if len(a) == 1:
+            return t
+    return None
+
+
+def coalescence_time(N, n, rnd):
+    """Generations until n lineages in a population of N have merged into one (no drawing needed)."""
+    lines, t = n, 0
+    while lines > 1:
+        lines = len({rnd.randrange(N) for _ in range(lines)})
+        t += 1
+    return t
+
+
+# ---- the drawing -----------------------------------------------------------------------------------------------
+def nm(t, i):
+    return f"g{t:02d}_{i:03d}"
+
+
+def draw_order(parent, N):
+    """Column of each individual in each generation: parents sit above the middle of their children."""
+    order = [list(range(N))]
+    for row in parent:
+        col = {i: c for c, i in enumerate(order[-1])}
+        kids = {}
+        for i in range(N):
+            kids.setdefault(row[i], []).append(col[i])
+        key = lambda p: (sum(kids[p]) / len(kids[p])) if p in kids else p
+        order.append(sorted(range(N), key=lambda p: (key(p), p)))
+    return order
+
+
+def build():
+    stop_trace()
+    remove(list(g.nodes))
+    N = wf["N"]
+    wf["parent"] = genealogy(N, wf["seed"])
+    wf["rows"] = len(wf["parent"]) + 1
+    wf["order"] = draw_order(wf["parent"], N)
+    for t, cols in enumerate(wf["order"]):
+        for c, i in enumerate(cols):
+            v = addNode(nm(t, i), x=c * COL_GAP, y=-t * ROW_GAP)
+            v.gen, v.idx = t, i
+    for t, row in enumerate(wf["parent"]):
+        for i in range(N):
+            addEdge(nm(t, i), nm(t + 1, row[i]))
+    wf["picked"] = set(range(N))
+    wf["shown"] = wf["rows"] - 1
+    wsim_reset()
+    repaint()
+    center(g.nodes)
+
+
+def repaint():
+    N = wf["N"]
+    anc = lines_back(wf["parent"], wf["picked"])
+    everyone = lines_back(wf["parent"], range(N))
+    m = mrca_time(wf["parent"], wf["picked"])
+    shown = wf["shown"]
+    for v in g.nodes:
+        t, i = v.gen, v.idx
+        v.labelvisible = False
+        if t <= shown and i in anc[t]:
+            v.color, v.strokecolor, v.size, v.strokewidth = LINE_FILL, "20,90,140", 18, 2
+        elif i in everyone[t]:
+            v.color, v.strokecolor, v.size, v.strokewidth = PLAIN, PLAIN_LINE, 12, 1
+        else:
+            v.color, v.strokecolor, v.size, v.strokewidth = NO_HEIRS, "150,150,160,90", 9, 1
+    for t, row in enumerate(wf["parent"]):
+        for i in range(N):
+            e = edgeBetween(nm(t, i), nm(t + 1, row[i]))[0]
+            if t < shown and i in anc[t]:
+                e.color, e.width = LINE_EDGE, 3.5
+                e.linestyle = "flow" if t == shown - 1 and wf["timer"] is not None else "solid"
+            else:
+                e.color, e.width, e.linestyle = FAINT_EDGE, 1, "solid"
+    for i in wf["picked"]:
+        v = g.getNodeByName(nm(0, i))
+        v.strokecolor, v.strokewidth, v.size = "255,215,60", 4, 22
+    if m is not None and m <= shown:
+        a = g.getNodeByName(nm(m, next(iter(anc[m]))))
+        a.color, a.strokecolor, a.strokewidth, a.size = MRCA_FILL, MRCA_LINE, 4, 30
+        a.label, a.labelvisible = f"common ancestor, {m} generations back", True
+
+
+def trace_step():
+    wf["shown"] = min(wf["shown"] + 1, wf["rows"] - 1)
+    if wf["shown"] >= wf["rows"] - 1:
+        wf["timer"] = None
+        trace_btn.text = "Trace back"
+        repaint()
+        return False
+    repaint()
+    return wf["rows"] - 1 - wf["shown"]
+
+
+def trace():
+    if wf["timer"] is not None and wf["timer"].running:
+        stop_trace()
+        return
+    wf["shown"] = 0
+    trace_btn.text = "Pause"
+    wf["timer"] = everyPaced(trace_step, slow=0.6, fast=0.12, ramp=3)
+
+
+def stop_trace():
+    if wf["timer"] is not None:
+        wf["timer"].stop()
+    wf["timer"] = None
+    try:
+        trace_btn.text = "Trace back"
+    except NameError:
+        pass
+
+
+def pick(value):
+    stop_trace()
+    N = wf["N"]
+    if value == "Everyone today":
+        wf["picked"] = set(range(N))
+    else:
+        wf["picked"] = {wf["order"][0][0], wf["order"][0][-1]}        # the two ends of today's row
+    wf["shown"] = wf["rows"] - 1
+    repaint()
+
+
+def click(v):
+    if v.gen != 0:
+        return
+    stop_trace()
+    if len(wf["picked"]) == wf["N"]:
+        wf["picked"] = set()
+    wf["picked"] ^= {v.idx}
+    if not wf["picked"]:
+        wf["picked"] = {v.idx}
+    wf["shown"] = wf["rows"] - 1
+    repaint()
+
+
+def set_size(v=None):
+    wf["N"] = int(n_slider.value)
+    build()
+
+
+def new_population():
+    wf["seed"] += 1
+    build()
+
+
+def lineage_chart():
+    c = lineage_counts(wf["parent"], wf["picked"])
+    return plotLine({"lineages": list(enumerate(c))}, title="Ancestral lines, going back",
+                    xlabel="generations back", ylabel="distinct ancestors", dots=True,
+                    yrange=(0, max(c) + 1))
+
+
+def trace_text():
+    N = wf["N"]
+    k = len(wf["picked"])
+    m = mrca_time(wf["parent"], wf["picked"])
+    gen_m = m if m is not None else wf["rows"] - 1
+    heirs = len(lines_back(wf["parent"], range(N))[gen_m])
+    who = "everyone alive today" if k == N else f"the {k} people picked (yellow rings)"
+    found = (f"Their lines have all merged **{m}** generations back, in one common ancestor (gold). "
+             f"{N - heirs} of the {N} people alive then have no descendants today (faded)."
+             if m is not None else "Their lines haven't merged within the drawing yet.")
+    return (f"A population of **{N}** in every generation; each person's parent is chosen at random from "
+            f"the generation above. Blue: the ancestors of {who}.\n\n{found} Expected for the whole "
+            f"population: 2N(1 − 1/N) = {2 * N * (1 - 1 / N):.0f}; for two people, N = {N}.\n\n"
+            "*Click people in the bottom row to choose whose ancestry to trace.*")
+
+
+# ---- simulate: time to the common ancestor against N --------------------------------------------------------------
+def wsim_reset():
+    stopTimers("wsim")
+    wsim.update(rows={}, i=0, timer=None)
+
+
+def sim_step():
+    i = wsim["i"]
+    if i >= len(SIZES):
+        return False
+    N = SIZES[i]
+    rnd = random.Random(100 + N)
+    for label, n in (("everyone", N), ("two people", 2)):
+        t = sum(coalescence_time(N, n, rnd) for _ in range(RUNS)) / RUNS
+        wsim["rows"].setdefault(label, []).append((N, t))
+    wsim["i"] = i + 1
+    return len(SIZES) - wsim["i"] or False
+
+
+def simulate():
+    if wsim["timer"] is not None and wsim["timer"].running:
+        return
+    wsim.update(rows={}, i=0)
+    wsim["timer"] = everyPaced(sim_step, steps=len(SIZES), slow=0.5, fast=0.2, ramp=2, name="wsim")
+
+
+def sim_chart():
+    if not wsim["rows"]:
+        return None
+    data = dict(wsim["rows"])
+    data["2N(1 − 1/N)"] = [(N, 2 * N * (1 - 1 / N)) for N, _t in data["everyone"]]
+    data["N"] = [(N, N) for N, _t in data["everyone"]]
+    return plotLine(data, title="Generations back to the common ancestor", xlabel="population size N",
+                    ylabel="generations", dots=True, log=True, dashed=["2N(1 − 1/N)", "N"],
+                    palette={"everyone": "78,121,167", "2N(1 − 1/N)": "78,121,167",
+                             "two people": "225,87,89", "N": "225,87,89"})
+
+
+def sim_text():
+    if not wsim["rows"]:
+        return (f"*Simulate* runs {RUNS} populations of each size from {SIZES[0]} to {SIZES[-1]} (no drawing) and "
+                "counts the generations until the lines of everyone today, or of two people, have merged.")
+    out = [f"- N = {N}: everyone {t:.0f} generations, two people {t2:.0f}"
+           for (N, t), (_n, t2) in zip(wsim["rows"]["everyone"], wsim["rows"]["two people"])]
+    if wsim["i"] >= len(SIZES):
+        out.append("\nBoth grow in proportion to N (dashed: the theory). Tracing everyone back takes only about "
+                   "twice as long as tracing two people: about half of the wait is for the last two lines to meet.")
+    return "\n".join(out)
+
+
+Node.gen = 0
+Node.idx = 0
+trace_btn = Button("Trace back", onClick=lambda *a: trace())
+n_slider = Slider(4, 16, 10, 1, label="Population size N")
+n_slider.onChange = set_size
+graphevents.clickNode = click
+build()
+constantLabelSize(size=14)
+ui.title("Genealogy and coalescence", "Networks, Crowds, and Markets, Section 21.7")
+ui.layout(
+    right=Column(
+        Markdown("""### Lines that merge
+Each row is a generation, today at the bottom; each person is joined to their
+one parent in the row above. Related:
+[Trees](?app=explainers/networks/ch06-trees-planar/manifest.json)."""),
+        Tabs(
+            Tab("Trace back",
+                n_slider,
+                Dropdown(["Everyone today", "Two people"], label="Trace", onChange=pick),
+                Row(trace_btn, Button("New population", onClick=lambda *a: new_population())),
+                Chart(lineage_chart), Markdown(trace_text)),
+            Tab("Simulate",
+                Button("Simulate: time to the common ancestor", onClick=lambda *a: simulate()),
+                Chart(sim_chart), Markdown(sim_text)),
+            onChange=lambda t: stop_trace())),
+    sizes={"right": 410},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"N = {wf['N']} · {wf['rows']} generations drawn · tracing {len(wf['picked'])} · "
+                         f"lines at the top of the trace: {len(lines_back(wf['parent'], wf['picked'])[wf['shown']])}"))

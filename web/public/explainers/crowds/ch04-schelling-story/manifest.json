@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The Schelling model, as a story",
+  "description": "Scroll through a grid of agents sorting themselves: who is discontented, the first moves, the settled grid, and how the end state depends on the threshold.",
+  "console": "toggle",
+  "script": ["../ch04-schelling/main.gy", "story.gy"]
+}

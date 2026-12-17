@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Evolutionary games on a network",
+  "description": "Players on a lattice play a game with each neighbor and copy the best-scoring neighbor. Cooperators survive in clusters where a well-mixed population loses them.",
+  "console": "toggle",
+  "script": "main.gy"
+}

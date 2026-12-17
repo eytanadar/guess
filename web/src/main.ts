@@ -3277,6 +3277,7 @@ $("#btn-gestures").addEventListener("click", () => void openSide("help", "gestur
 // the built manual is deployed next to the app (scripts/copy-manuals.mjs; the dev server serves it too)
 $("#btn-manual").addEventListener("click", () => window.open(new URL("manuals/GUESS-manual.html", document.baseURI).href, "_blank", "noopener"));
 $("#btn-explainers").addEventListener("click", () => window.open(new URL("explainers/networks/index.html", document.baseURI).href, "_blank", "noopener"));
+$("#btn-crowds").addEventListener("click", () => window.open(new URL("explainers/crowds/index.html", document.baseURI).href, "_blank", "noopener"));
 // Help → About GUESS
 $("#btn-about").addEventListener("click", () => {
   const dlg = $<HTMLDialogElement>("#about-dialog");

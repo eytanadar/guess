@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Information cascades",
+  "description": "People choose in turn, each with a private signal and the choices before them; once the crowd leads by two, signals stop mattering, the herd can be wrong, and public information can break it.",
+  "console": "toggle",
+  "script": "main.gy"
+}

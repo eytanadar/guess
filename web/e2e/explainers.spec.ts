@@ -2,14 +2,17 @@ import { expect, test } from "@playwright/test";
 import { readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-const DIR = join(process.cwd(), "public", "explainers", "networks");
+// each series folder: Newman's Networks, and Easley & Kleinberg's Networks, Crowds, and Markets
+for (const series of ["networks", "crowds"]) {
+const DIR = join(process.cwd(), "public", "explainers", series);
+if (!existsSync(DIR)) continue;
 const NAMES = readdirSync(DIR).filter((d) => existsSync(join(DIR, d, "main.gy"))).sort();
 
 for (const name of NAMES) {
   test(`explainer ${name} opens without errors`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`/app/?app=explainers/networks/${name}/manifest.json`);
+    await page.goto(`/app/?app=explainers/${series}/${name}/manifest.json`);
     await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
     await expect(page.locator("#dock-right .w-markdown").first()).toBeVisible({ timeout: 30000 });
     await page.waitForTimeout(1500);
@@ -19,12 +22,13 @@ for (const name of NAMES) {
   });
 }
 
-test("the explainers index links every built explainer", async ({ page }) => {
-  await page.goto("/explainers/networks/index.html");
-  const links = page.locator("#list a", { hasText: "Open" });  // #list: not the nav's "Open GUESS"
+test(`the ${series} explainers index links every built explainer`, async ({ page }) => {
+  await page.goto(`/explainers/${series}/index.html`);
+  // #list: not the nav's "Open GUESS"; the crowds list also opens some explainers from the networks folder
+  const links = page.locator(`#list a[href*="explainers/${series}/"]`, { hasText: /^Open$/ });
   await expect(links).toHaveCount(NAMES.length);
   const href = await links.first().getAttribute("href");
-  expect(href).toContain("?app=explainers/networks/");
+  expect(href).toContain(`?app=explainers/${series}/`);
 });
 
 // scrollytelling versions (<id>-story): scrolling a step to the middle makes it current and changes the graph
@@ -34,7 +38,7 @@ for (const name of STORIES) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`/app/?app=explainers/networks/${name}/manifest.json`);
+    await page.goto(`/app/?app=explainers/${series}/${name}/manifest.json`);
     await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
     const steps = page.locator("#dock-right .w-step");
     await expect(steps.first()).toBeVisible({ timeout: 30000 });
@@ -53,4 +57,5 @@ for (const name of STORIES) {
     await expect(page.locator(".console-out .error")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+}
 }

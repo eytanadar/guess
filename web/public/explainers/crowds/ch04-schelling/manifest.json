@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "The Schelling model",
+  "description": "Agents of two kinds on a grid move when too few neighbors are like them; mild wishes produce strong segregation.",
+  "console": "toggle",
+  "script": "main.gy"
+}

@@ -1,0 +1,129 @@
+# Weak structural balance, told as a scrolling story. Runs after ../ch05-weak-balance/main.gy (the
+# manifest lists both), reusing its clubs, plant(), camps(), paint_signs(), the layouts and the chart, and
+# replaces its panel with a Story. Each Step's onEnter sets the signs and the view from scratch.
+# Globals start with wbs_ so that no club name (each is a variable) can overwrite them.
+
+plant(3)
+wbs_three = dict(SIGN)
+wbs_c3 = counts()
+wbs_camps3 = camps()
+plant(2)
+wbs_two = dict(SIGN)
+wbs_c2 = counts()
+wbs_camps2 = camps()
+
+# one friendship across two camps of the three-camp network
+wbs_x, wbs_y = wbs_camps3[0][0], wbs_camps3[1][0]
+wbs_cross = dict(wbs_three)
+wbs_cross[key(wbs_x, wbs_y)] = 1
+wbs_cross_bad = len(breaks_weak(wbs_cross))
+wbs_expect = len(wbs_camps3[0]) - 1 + len(wbs_camps3[1]) - 1
+
+simulate()
+wbs_sims = dict(wb.sims)
+wbs_weak_half, wbs_strong_half = exact(0.5), exact(0.5, most=2)
+wbs_weak_low, wbs_strong_low = exact(0.1), exact(0.1, most=2)
+wbs_sim_half = dict(wbs_sims["weakly balanced (400 runs)"])[0.5]
+wb.sims = {}
+
+wbs_cur = {"label": ""}
+
+
+def wbs_names(cs):
+    return "; ".join("{" + ", ".join(c) + "}" for c in cs)
+
+
+def wbs_at(signs, label, highlight=HIGHLIGHTS[2], show_camps=False, last=None, sims=False):
+    def enter():
+        stopTimers()
+        SIGN.clear()
+        SIGN.update(signs)
+        wb.highlight, wb.last = highlight, last
+        wb.sims = dict(wbs_sims) if sims else {}
+        cs = camps()
+        wb.show_camps = show_camps and cs is not None
+        if wb.show_camps:
+            camp_layout(cs)
+        else:
+            circle_layout()
+        paint_signs()
+        wbs_cur["label"] = label
+        center()
+    return enter
+
+
+def wbs_yours():
+    wbs_at(wbs_three, "your turn", highlight=HIGHLIGHTS[0])()
+    k_slider.value = 3
+
+
+def wbs_status():
+    return (f"{sum(1 for s in SIGN.values() if s > 0)} friendly · {len(breaks_weak())} break weak · "
+            f"{len(breaks_strong())} break strong · {wbs_cur['label']}")
+
+
+wbs_pos3 = sum(1 for s in wbs_three.values() if s > 0)
+wbs_story = Story(
+    Step("clubs", Markdown(f"""### Seven clubs
+Every pair of these {len(CLUBS)} clubs has an opinion of the other: friendly (green) or hostile (red,
+dashed). That makes {len(SIGN)} pairs, and here {wbs_pos3} are friendly and {len(SIGN) - wbs_pos3} hostile.
+
+Any three clubs form a triangle, {len(TRIS)} in all. Structural balance is a statement about which
+triangles can last."""), onEnter=wbs_at(wbs_three, "the clubs")),
+    Step("strong", Markdown(f"""### Strong balance
+Strong balance accepts a triangle with three friendly edges, or with exactly one (two friends who share
+an enemy). It rejects two kinds. In *two friends, one enemy*, one club is caught between two others
+who dislike each other. In *three enemies*, any two of them have a reason to team up against the third.
+
+The thick edges are the triangles of three enemies: {wbs_c3[0]} of them, so this network is not
+strongly balanced."""), onEnter=wbs_at(wbs_three, "three enemies", highlight=HIGHLIGHTS[1])),
+    Step("weak", Markdown(f"""### Weak balance
+Teaming up against a common enemy is less compelling than being caught in the middle. Weak balance
+keeps only the first rule: it forbids *two friends, one enemy* and allows three enemies.
+
+Highlighting that kind of triangle now shows nothing: there are {"none" if wbs_c3[2] == 0 else wbs_c3[2]} here. By the weaker rule,
+this network is balanced."""), onEnter=wbs_at(wbs_three, "two friends, one enemy", highlight=HIGHLIGHTS[0])),
+    Step("camps", Markdown(f"""### Several camps
+Follow the friendly edges and the clubs fall into {len(wbs_camps3)} groups: {wbs_names(wbs_camps3)}.
+Inside each group every pair is friendly, and every pair across groups is hostile.
+
+That is no accident. With no *two friends, one enemy* triangle, a friend of a friend is always a friend,
+so friendly edges join whole groups and nothing else. The other direction holds too: clubs split into
+groups, friendly inside and hostile between, never form a forbidden triangle. A complete signed network
+is weakly balanced exactly when it splits into camps like this, however many there are."""),
+         onEnter=wbs_at(wbs_three, "camps", show_camps=True)),
+    Step("cross", Markdown(f"""### One friendship across camps
+Now {wbs_x} and {wbs_y}, in different camps, make friends (the thickest edge). Each of {wbs_x}'s
+campmates is now a friend of {wbs_x} and an enemy of {wbs_y}, and the same is true from {wbs_y}'s side.
+That makes {wbs_cross_bad} triangles of *two friends, one enemy*, one for each of the other
+{wbs_expect} members of the two camps. The camps are gone, and the network is no longer weakly
+balanced."""), onEnter=wbs_at(wbs_cross, "a friendship across", highlight=HIGHLIGHTS[0], last=(wbs_x, wbs_y))),
+    Step("two", Markdown(f"""### Two camps
+With two camps, {wbs_names(wbs_camps2)}, there can be no triangle of three enemies: any three clubs include
+two from the same camp. Here the counts are {wbs_c2[2]} of *two friends, one enemy* and {wbs_c2[0]} of three
+enemies, so this network is strongly balanced too. Strong balance is weak balance with at most two camps."""),
+         onEnter=wbs_at(wbs_two, "two camps", show_camps=True)),
+    Step("chance", Markdown(f"""### Balanced by chance?
+If every pair were friendly with probability ½, independently, the signs would almost never be balanced:
+the chance is {wbs_weak_half:.4f} for weak balance and {wbs_strong_half:.4f} for strong. In 400 random tries
+at ½, {round(wbs_sim_half * 400)} were weakly balanced.
+
+The two curves part when friendships are rare. With p = 0.1, weak balance holds with probability
+{wbs_weak_low:.2f}, while strong balance holds with probability
+{wbs_strong_low:.4f}. Mutual hostility, which strong balance cannot tolerate, is what weak balance is for."""),
+         Chart(chance_chart), onEnter=wbs_at(wbs_three, "random signs", sims=True)),
+    Step("yours", Markdown("""### Your turn
+*Click an edge* to flip it, and watch which triangles break which rule. Plant a number of camps, or
+draw random signs, and ask for the camps. The full explainer,
+[Weak structural balance](?app=explainers/crowds/ch05-weak-balance/manifest.json), has the same
+controls; [Reciprocity and structural balance](?app=explainers/networks/ch07-reciprocity-balance/manifest.json)
+shows strong balance as a process that settles into two camps."""),
+         Dropdown(HIGHLIGHTS, value=HIGHLIGHTS[0], label="Highlight", onChange=set_highlight),
+         Markdown(balance_text),
+         Row(Button("Find the camps", onClick=find_camps), Button("Random signs", onClick=new_random)),
+         Row(k_slider, Button("Plant camps", onClick=new_planted)), onEnter=wbs_yours),
+)
+
+wbs_at(wbs_three, "the clubs")()
+ui.layout(right=wbs_story, sizes={"right": 440})
+ui.statusbar(Label(wbs_status))

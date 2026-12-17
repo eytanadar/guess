@@ -1,0 +1,293 @@
+# Embeddedness and structural holes  (Easley & Kleinberg, Networks, Crowds, and Markets, Section 3.5)
+# An edge's embeddedness is the number of neighbors its two ends share. Someone
+# whose ties all have high embeddedness lives inside a closed group: friends
+# know each other, watch each other and repeat the same news. Someone whose
+# contacts don't know each other spans structural holes: they hear from several
+# groups early, can combine what they hear, and control what passes between the
+# groups. Burt's constraint is low and the effective size (contacts that don't
+# just repeat each other) is high for such a broker; so is betweenness.
+
+import math
+import random
+import networkx as nx
+
+GROUPS = {"A": 7, "B": 7, "C": 6, "D": 5}
+CENTERS = {"A": (-300, -170), "B": (300, -170), "C": (0, 260), "D": (330, 430)}
+BROKER = "Kim"
+r0 = random.Random(8)
+H = nx.Graph()
+for grp, n in GROUPS.items():
+    names = [f"{grp}{i}" for i in range(1, n + 1)]
+    cx, cy = CENTERS[grp]
+    for i, v in enumerate(names):
+        a = 2 * math.pi * i / n
+        H.add_node(v, group=grp, pos=(cx + 110 * math.cos(a), cy + 110 * math.sin(a)))
+        H.add_edge(v, names[(i + 1) % n])                       # a ring keeps each group in one piece
+    for i, u in enumerate(names):
+        for v in names[i + 1:]:
+            if r0.random() < 0.8:
+                H.add_edge(u, v)
+H.add_node(BROKER, group="broker", pos=(0, -40))
+for grp in "ABC":
+    H.add_edge(BROKER, f"{grp}1")
+    H.add_edge(BROKER, f"{grp}2")
+H.add_edge("C4", "D1")                                            # the only tie between C and D
+G0 = H.copy()
+fromNetworkX(H)
+CON = nx.constraint(G0)
+EFF = nx.effective_size(G0)
+BET = nx.betweenness_centrality(G0)
+MEMBERS = [v for v in G0 if v != BROKER]
+
+
+def emb(u, v, G=None):
+    """Embeddedness of the edge u-v: the neighbors u and v share."""
+    G = G0 if G is None else G
+    return len((set(G[u]) & set(G[v])) - {u, v})
+
+
+def mean_emb(v):
+    return sum(emb(v, w) for w in G0[v]) / G0.degree(v)
+
+
+hs = State(edge=None, picked=[BROKER, "A5"], removed=False, timer=None, rumor=None, rnd=random.Random(3), sims=None)
+
+
+# ---- drawing ------------------------------------------------------------------------------------
+GROUP_COLORS = {"A": "150,190,235", "B": "235,200,140", "C": "190,225,170", "D": "225,170,210", "broker": "250,200,0"}
+
+
+def live():
+    G = G0.copy()
+    if hs.removed:
+        G.remove_node(BROKER)
+    return G
+
+
+def base():
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.size = 30
+    g.nodes.strokecolor = "70,70,70"
+    g.nodes.strokewidth = 1.5
+    for n in g.nodes:
+        n.color = GROUP_COLORS[n.group]
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150", 1.6, "solid"
+    if hs.removed:                   # what's left falls apart: color by component
+        comps = sorted(nx.connected_components(live()), key=lambda c: -len(c))
+        palette = ["150,190,235", "235,200,140", "190,225,170", "225,170,210", "200,200,200"]
+        for i, c in enumerate(comps):
+            for v in c:
+                g.getNodeByName(v).color = palette[i % len(palette)]
+
+
+def paint_holes():
+    base()
+    if hs.edge is not None:
+        u, v = hs.edge
+        e = edgeBetween(u, v)
+        e.color, e.width = "240,120,20", 7
+        for w in (set(G0[u]) & set(G0[v])):
+            n = g.getNodeByName(w)
+            n.size, n.strokecolor, n.strokewidth = 40, "240,120,20", 4
+            edgeBetween(u, w).color = edgeBetween(v, w).color = "240,170,80"
+            edgeBetween(u, w).width = edgeBetween(v, w).width = 3.5
+    for v in hs.picked:
+        if not (hs.removed and v == BROKER):
+            n = g.getNodeByName(v)
+            n.size, n.strokecolor, n.strokewidth = 44, "20,20,20", 4
+
+
+# ---- clicks ------------------------------------------------------------------------------------
+def node_click(n):
+    stop_rumor()
+    hs.edge = None
+    hs.picked = (hs.picked + [n.name])[-2:] if n.name not in hs.picked else hs.picked
+    paint_holes()
+
+
+def edge_click(e):
+    stop_rumor()
+    hs.edge = (e.node1.name, e.node2.name)
+    paint_holes()
+
+
+def edge_text():
+    if hs.edge is None:
+        return "*Click an edge* to see its embeddedness."
+    u, v = hs.edge
+    k = emb(u, v)
+    shared = sorted((set(G0[u]) & set(G0[v])) - {u, v})
+    if k == 0:
+        return (f"**{u}–{v}** has embeddedness **0**: the two share no friends. Nobody else sees this tie, "
+                f"and nothing but it joins their circles nearby.")
+    return (f"**{u}–{v}** has embeddedness **{k}**: they share {', '.join(shared)} (ringed). "
+            f"{u}'s ties have mean embeddedness {mean_emb(u):.1f}, {v}'s {mean_emb(v):.1f}.")
+
+
+def compare_text():
+    if len(hs.picked) < 2:
+        return "*Click two people* to compare them."
+    a, b = hs.picked
+    rows = [("contacts", lambda v: f"{G0.degree(v)}"),
+            ("mean embeddedness of their ties", lambda v: f"{mean_emb(v):.1f}"),
+            ("effective size (contacts minus redundancy)", lambda v: f"{EFF[v]:.1f}"),
+            ("constraint (low: spans holes)", lambda v: f"{CON[v]:.2f}"),
+            ("betweenness", lambda v: f"{BET[v]:.2f}")]
+    out = f"| | **{a}** | **{b}** |\n|---|---|---|\n"
+    out += "".join(f"| {lab} | {f(a)} | {f(b)} |\n" for lab, f in rows)
+    return out + "\n*Click people* to compare the last two clicked (outlined)."
+
+
+def scatter_chart():
+    pts = {"group members": [(CON[v], BET[v]) for v in MEMBERS], BROKER: [(CON[BROKER], BET[BROKER])]}
+    return plotScatter(pts, title="Constraint against betweenness", xlabel="constraint", ylabel="betweenness")
+
+
+# ---- removing the broker ------------------------------------------------------------------------
+def toggle_broker():
+    stop_rumor()
+    if hs.removed:
+        add(g.deleted)
+        hs.removed = False
+        broker_btn.text = f"Remove {BROKER}"
+    else:
+        hs.edge = None
+        remove(g.getNodeByName(BROKER))
+        hs.removed = True
+        broker_btn.text = f"Put {BROKER} back"
+    paint_holes()
+
+
+def broker_text():
+    comps = sorted((sorted(c) for c in nx.connected_components(live())), key=lambda c: -len(c))
+    if not hs.removed:
+        return f"Everyone is in one piece. {BROKER} is the only link between groups A, B and C."
+    groups = ["+".join(sorted({G0.nodes[v]["group"] for v in c})) for c in comps]
+    return (f"Without {BROKER} the network falls into **{len(comps)}** pieces: groups {', '.join(groups)}. "
+            "C and D stay together through one tie of embeddedness 0.")
+
+
+# ---- rumors ------------------------------------------------------------------------------------
+P_PASS = 0.5
+
+
+def pass_on(G, start, r):
+    """A rumor passed on along each edge with probability P_PASS per round; the round each person hears it."""
+    heard = {start: 0}
+    front, t = [start], 0
+    while front:
+        t += 1
+        nxt = []
+        for u in front:
+            for w in G[u]:
+                if w not in heard and r.random() < P_PASS:
+                    heard[w] = t
+                    nxt.append(w)
+        still = [u for u in front if any(w not in heard for w in G[u])]    # keep trying until neighbors know
+        front = nxt + still
+        if t > 200:
+            break
+    return heard
+
+
+def stop_rumor():
+    if hs.timer is not None:
+        hs.timer.stop()
+        hs.timer = None
+
+
+def play_rumor():
+    stop_rumor()
+    hs.edge = None
+    G = live()
+    start = hs.rnd.choice(sorted(G))
+    hs.rumor = {"start": start, "heard": pass_on(G, start, hs.rnd), "t": 0}
+    paint_holes()
+
+    def tick():
+        rm = hs.rumor
+        t = rm["t"]
+        for v, when in rm["heard"].items():
+            n = g.getNodeByName(v)
+            if when == t:
+                n.color, n.size, n.strokecolor, n.strokewidth = "250,120,30", 40, "120,40,0", 4
+            elif when < t:
+                n.color, n.size, n.strokewidth = "250,190,120", 32, 1.5
+        for e in g.edges:
+            a, b = e.node1.name, e.node2.name
+            ha, hb = rm["heard"].get(a, 999), rm["heard"].get(b, 999)
+            fresh = (ha == t and hb < t) or (hb == t and ha < t)
+            e.color, e.width = ("250,120,30", 5) if fresh else ("150,150,150", 1.6)
+        rm["t"] = t + 1
+        left = max(rm["heard"].values()) - t
+        return left if left > 0 else False
+    hs.timer = everyPaced(tick, slow=0.9, fast=0.4, ramp=2)
+
+
+def rumor_text():
+    rm = hs.rumor
+    if rm is None:
+        return "*Spread a rumor* from someone chosen at random, and watch who hears it when."
+    t = max(0, rm["t"] - 1)
+    known = sum(1 for w in rm["heard"].values() if w <= t)
+    out = f"A rumor starts at **{rm['start']}**. Round {t}: **{known}** of {len(rm['heard'])} have heard it."
+    if BROKER in rm["heard"]:
+        out += f" {BROKER} hears it in round {rm['heard'][BROKER]}."
+    return out
+
+
+def simulate():
+    """300 rumors from random starts in the whole network: the mean round at which each person hears."""
+    r = random.Random(21)
+    tot = {v: 0 for v in G0}
+    for _ in range(300):
+        heard = pass_on(G0, r.choice(sorted(G0)), r)
+        for v in G0:
+            tot[v] += heard[v]
+    hs.sims = {v: tot[v] / 300 for v in G0}
+
+
+def sim_chart():
+    if hs.sims is None:
+        return None
+    pts = {"group members": [(CON[v], hs.sims[v]) for v in MEMBERS], BROKER: [(CON[BROKER], hs.sims[BROKER])]}
+    return plotScatter(pts, title="When people hear a rumor, against their constraint", xlabel="constraint",
+                       ylabel="mean round heard")
+
+
+def sim_text():
+    if hs.sims is None:
+        return ""
+    order = sorted(G0, key=lambda v: hs.sims[v])
+    rank = order.index(BROKER) + 1
+    return (f"Over 300 rumors, {BROKER} heard after **{hs.sims[BROKER]:.2f}** rounds on average (rank {rank} of "
+            f"{len(order)}); the average person after {sum(hs.sims.values()) / len(order):.2f}, and the last, "
+            f"{order[-1]}, after {hs.sims[order[-1]]:.2f}.")
+
+
+broker_btn = Button(f"Remove {BROKER}", onClick=toggle_broker)
+graphevents.clickNode = node_click
+graphevents.clickEdge = edge_click
+paint_holes()
+constantLabelSize(size=14)
+ui.title("Embeddedness and structural holes", "Networks, Crowds, and Markets, Section 3.5")
+ui.layout(
+    right=Column(
+        Markdown(f"""### Closed groups and the people between them
+Four groups of friends. Inside a group most people know each other; between groups there is almost
+nothing. {BROKER} (yellow) knows two people in each of A, B and C, and one tie joins C to D.
+See also [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json) and
+[Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json)."""),
+        Tabs(
+            Tab("Embeddedness", Markdown(edge_text), Markdown(compare_text)),
+            Tab("Brokers", Markdown(compare_text), Chart(scatter_chart), Row(broker_btn), Markdown(broker_text)),
+            Tab("Information", Button("Spread a rumor", onClick=play_rumor), Markdown(rumor_text),
+                Button("Simulate: 300 rumors", onClick=simulate), Markdown(sim_text), Chart(sim_chart))),
+        ),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{len(g.nodes)} people · {len(g.edges)} ties · "
+                          f"{nx.number_connected_components(live())} piece(s)"))
+center()

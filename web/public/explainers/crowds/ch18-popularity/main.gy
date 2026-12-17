@@ -1,0 +1,279 @@
+# Unpredictable popularity and the long tail  (Easley & Kleinberg, Networks, Crowds, and Markets, Ch. 18)
+# A simulated "music lab": the same songs are offered in several separate worlds. Listeners arrive one at a
+# time and each downloads one song. With probability c a listener copies an earlier listener of the same
+# world (so picks a song in proportion to its downloads so far); otherwise they pick by the song's own
+# appeal. With c = 0 appeal alone decides and every world ends alike; as c grows, early luck is amplified,
+# shares grow more unequal (Gini) and the worlds disagree about which songs are hits (unpredictability).
+# Copying earlier choices is the rich-get-richer rule that gives power-law popularity: on a large catalog it
+# makes the head of the rank-popularity curve steep, with a long tail of rarely chosen items.
+# Choices are drawn in batches of BATCH listeners, who see the counts as they were before the batch.
+
+import math
+import numpy as np
+
+S = 24                       # songs
+W = 4                        # worlds with copying, plus one with none
+LISTENERS = 2000             # per world
+BATCH = 10
+PER_TICK = 100               # listeners per world per animation step
+RADIUS, GAP = 150, 420
+_q = np.random.default_rng(7).uniform(0.2, 1.0, S)
+APPEAL = _q / _q.sum()
+BY_QUALITY = list(np.argsort(-APPEAL))            # song ids, best first
+WORLD_NAMES = [f"World {w + 1}" for w in range(W)] + ["No copying"]
+
+
+# ---- the model, independent of the drawing ----------------------------------------------------------
+def choose(d, c, rng, n, appeal=APPEAL):
+    """n listeners, each copying an earlier one with probability c, else picking by appeal."""
+    tot = d.sum()
+    p = appeal if tot == 0 or c == 0 else (1 - c) * appeal + c * d / tot
+    return np.bincount(rng.choice(len(appeal), n, p=p), minlength=len(appeal))
+
+
+def new_worlds(seed=1):
+    return {"d": np.zeros((W + 1, S)), "rng": [np.random.default_rng(seed * 100 + w) for w in range(W + 1)], "n": 0}
+
+
+def advance(ws, c, n):
+    """n more listeners in every world (the last world never copies)."""
+    for w in range(W + 1):
+        cw = 0.0 if w == W else c
+        for _ in range(n // BATCH):
+            ws["d"][w] += choose(ws["d"][w], cw, ws["rng"][w], BATCH)
+    ws["n"] += n
+
+
+def shares(ws, w):
+    t = ws["d"][w].sum()
+    return ws["d"][w] / t if t else ws["d"][w]
+
+
+def gini(x):
+    x = np.sort(np.asarray(x, dtype=float))
+    n, t = len(x), x.sum()
+    return float(((2 * np.arange(1, n + 1) - n - 1) * x).sum() / (n * t)) if t else 0.0
+
+
+def unpredictability(ws):
+    """Average gap between two copying worlds' shares of a song, over songs and pairs of worlds."""
+    sh = [shares(ws, w) for w in range(W)]
+    gaps = [np.abs(sh[a] - sh[b]).mean() for a in range(W) for b in range(a + 1, W)]
+    return float(np.mean(gaps))
+
+
+def top(ws, w, k=3):
+    return [int(i) for i in np.argsort(-ws["d"][w], kind="stable")[:k]]
+
+
+def quality_rank(i):
+    return BY_QUALITY.index(i) + 1
+
+
+def run_worlds(c, n=LISTENERS, seed=1):
+    ws = new_worlds(seed)
+    advance(ws, c, n)
+    return ws
+
+
+# ---- the drawn worlds -------------------------------------------------------------------------------
+st = State(c=0.85, ws=None, sweep=[], sweep_i=0, tail=None)
+SWEEP_C = [0.0, 0.2, 0.4, 0.6, 0.8, 0.9]
+
+
+def hub_xy(w):
+    return (w % 3) * GAP, (w // 3) * GAP
+
+
+def song_color(i):
+    t = (APPEAL[i] - APPEAL.min()) / (APPEAL.max() - APPEAL.min())     # pale yellow (weak) to deep purple (best)
+    return f"{int(250 - 160 * t)},{int(225 - 185 * t)},{int(120 + 40 * t)}"
+
+
+def build():
+    remove(list(g.nodes))
+    for w in range(W + 1):
+        x0, y0 = hub_xy(w)
+        hub = addNode(f"world{w}", label=WORLD_NAMES[w], x=x0, y=y0)
+        hub.style, hub.size, hub.color, hub.labelvisible = "square", 26, "200,200,210", true
+        for i in range(S):
+            a = 2 * math.pi * i / S - math.pi / 2          # song i sits at the same angle in every world
+            nd = addNode(f"w{w}s{i}", label=f"#{i + 1}", x=x0 + RADIUS * math.cos(a), y=y0 + RADIUS * math.sin(a))
+            nd.color, nd.strokecolor = song_color(i), "50,50,60"
+            addEdge(hub, nd)
+
+
+def draw(last=None):
+    """Size and edge width follow each song's share; the top three in each world are labeled and ringed."""
+    ws = st.ws
+    for w in range(W + 1):
+        sh = shares(ws, w)
+        best = set(top(ws, w)) if ws["n"] else set()
+        for i in range(S):
+            nd = g.getNodeByName(f"w{w}s{i}")
+            nd.size = 8 + 90 * math.sqrt(sh[i]) if ws["n"] else 12
+            nd.labelvisible = i in best
+            nd.strokewidth = 4 if i in best else 1
+            nd.strokecolor = "230,40,40" if i in best else "50,50,60"
+            e = edgeBetween(f"world{w}", f"w{w}s{i}")
+            e.width = 1 + 40 * sh[i]
+            e.color = "60,190,240" if last is not None and last[w][i] > 0 else "140,140,150,120"
+
+
+def reset():
+    st.ws = new_worlds()
+    draw()
+
+
+def step(upto=LISTENERS):
+    if st.ws["n"] >= upto:
+        return False
+    before = st.ws["d"].copy()
+    advance(st.ws, st.c, PER_TICK)
+    draw(st.ws["d"] - before)
+    return (upto - st.ws["n"]) // PER_TICK or False
+
+
+def set_c(v):
+    run_btn.pause()
+    st.c = round(float(v), 2)
+    reset()
+
+
+def restart():
+    run_btn.pause()
+    reset()
+
+
+def worlds_text():
+    ws, c = st.ws, st.c
+    head = (f"{S} songs, each offered in {W} separate worlds where listeners copy with probability **c = {c:.2f}**, "
+            f"and in one world where nobody copies. Listeners so far: **{ws['n']}** per world.")
+    if not ws["n"]:
+        return head + "\n\nPress **Run**. Color is a song's appeal (deep purple best); size is its share."
+    rows = []
+    for w in range(W + 1):
+        t = top(ws, w)
+        hits = ", ".join(f"#{i + 1} (appeal rank {quality_rank(i)})" for i in t)
+        rows.append(f"| {WORLD_NAMES[w]} | {hits} | {gini(ws['d'][w]):.2f} |")
+    return (head + "\n\n| world | top three songs | Gini |\n|---|---|---|\n" + "\n".join(rows) +
+            f"\n\nUnpredictability (average gap between two worlds' shares of a song): **{unpredictability(ws):.3f}**.")
+
+
+def share_chart():
+    ws = st.ws
+    if not ws["n"]:
+        return None
+    series = {WORLD_NAMES[w]: [(r + 1, float(shares(ws, w)[i])) for r, i in enumerate(BY_QUALITY)] for w in range(W + 1)}
+    return plotLine(series, title="Share of downloads, songs in order of appeal", xlabel="appeal rank (1 = best)",
+                    ylabel="share", dots=True, dashed=["No copying"])
+
+
+# ---- simulate: sweep c ------------------------------------------------------------------------------
+def sweep_tick():
+    if st.sweep_i >= len(SWEEP_C):
+        return False
+    c = SWEEP_C[st.sweep_i]
+    ws = run_worlds(c, seed=20 + st.sweep_i)
+    st.sweep.append((c, float(np.mean([gini(ws["d"][w]) for w in range(W)])), unpredictability(ws)))
+    st.sweep_i += 1
+    return len(SWEEP_C) - st.sweep_i or False
+
+
+def simulate():
+    st.sweep, st.sweep_i = [], 0
+    everyPaced(sweep_tick, slow=0.5, fast=0.2, ramp=2, name="sweep")
+
+
+def sweep_chart():
+    if not st.sweep:
+        return None
+    return plotLine({"inequality (Gini)": [(c, g_) for c, g_, _ in st.sweep],
+                     "unpredictability × 10": [(c, 10 * u) for c, _, u in st.sweep]},
+                    title="More copying: more unequal, less predictable", xlabel="copying c", ylabel="", dots=True)
+
+
+def sweep_text():
+    if not st.sweep:
+        return f"**Simulate** runs {W} worlds of {LISTENERS} listeners for each of {len(SWEEP_C)} values of c."
+    return "| c | Gini | unpredictability |\n|---|---|---|\n" + "\n".join(
+        f"| {c:.1f} | {g_:.2f} | {u:.3f} |" for c, g_, u in st.sweep)
+
+
+# ---- the long tail ----------------------------------------------------------------------------------------
+TAIL_ITEMS, TAIL_LISTENERS, TAIL_BATCH = 1000, 30000, 50
+TAIL_APPEAL = np.random.default_rng(11).uniform(0.2, 1.0, TAIL_ITEMS)
+TAIL_APPEAL = TAIL_APPEAL / TAIL_APPEAL.sum()
+
+
+def tail_run(c, seed=5):
+    rng, d = np.random.default_rng(seed), np.zeros(TAIL_ITEMS)
+    for _ in range(TAIL_LISTENERS // TAIL_BATCH):
+        d += choose(d, c, rng, TAIL_BATCH, TAIL_APPEAL)
+    return np.sort(d)[::-1]
+
+
+def tail_stats(d):
+    """(share of downloads to the top 10 items, share to items ranked below 100)."""
+    return float(d[:10].sum() / d.sum()), float(d[100:].sum() / d.sum())
+
+
+def draw_tail():
+    st.tail = (st.c, tail_run(0.0), tail_run(st.c))
+
+
+def tail_chart():
+    if st.tail is None:
+        return None
+    c, d0, dc = st.tail
+    pts = lambda d: [(r + 1, float(v)) for r, v in enumerate(d) if v > 0]
+    return plotLine({"no copying": pts(d0), f"copying c = {c:.2f}": pts(dc)}, log=True,
+                    title="Rank against downloads (log–log)", xlabel="rank", ylabel="downloads")
+
+
+def tail_text():
+    if st.tail is None:
+        return (f"**Draw the long tail** offers a catalog of {TAIL_ITEMS} items to {TAIL_LISTENERS} listeners, "
+                "without copying and with the slider's c.")
+    c, d0, dc = st.tail
+    (h0, t0), (hc, tc) = tail_stats(d0), tail_stats(dc)
+    return (f"Without copying the top 10 items get **{h0:.1%}** of downloads and items ranked below 100 get "
+            f"**{t0:.0%}**. With c = {c:.2f} the top 10 get **{hc:.1%}** and those below 100 **{tc:.0%}**. Copying "
+            "steepens the head of the curve: a few items take a large share, and the many niche items of the tail "
+            "split what is left.")
+
+
+run_btn = PlayButton(step, paced=True, slow=0.7, fast=0.15, ramp=3)
+c_slider = Slider(0, 0.95, 0.85, 0.05, label="copying c", onChange=set_c)
+build()
+reset()
+constantLabelSize(size=14)
+ui.title("Unpredictable popularity", "Networks, Crowds, and Markets, Chapter 18")
+ui.layout(
+    right=Column(
+        Markdown("""### Hits by copying
+A simulated music lab: the same 24 songs in five separate worlds. Each square is a world and each
+circle a song, at the same place in every world. A listener either copies an earlier listener in
+their world (probability **c**) or picks by the song's own appeal."""),
+        Tabs(
+            Tab("Worlds",
+                c_slider,
+                Row(run_btn, Button("Restart", onClick=restart)),
+                Markdown(worlds_text),
+                Chart(share_chart)),
+            Tab("Simulate",
+                Row(Button("Simulate: sweep c", onClick=simulate)),
+                Chart(sweep_chart), Markdown(sweep_text)),
+            Tab("Long tail",
+                Row(Button("Draw the long tail", onClick=draw_tail)),
+                Chart(tail_chart), Markdown(tail_text),
+                Markdown("""Copying in proportion to popularity is preferential attachment: see
+[The first-mover advantage](?app=explainers/networks/ch13-first-mover/manifest.json) and
+[The Price model](?app=explainers/networks/ch13-price-model/manifest.json).""")))),
+    sizes={"right": 440},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"c = {st.c:.2f} · {st.ws['n']} listeners per world · Gini "
+                           f"{np.mean([gini(st.ws['d'][w]) for w in range(W)]):.2f} · unpredictability "
+                           f"{unpredictability(st.ws):.3f}"))
+center()

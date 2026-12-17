@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Braess's paradox, as a story",
+  "description": "Scroll through a morning commute: drivers settle into an equilibrium, a free shortcut opens, and everyone ends up slower.",
+  "console": "toggle",
+  "script": ["../ch08-braess/main.gy", "story.gy"]
+}

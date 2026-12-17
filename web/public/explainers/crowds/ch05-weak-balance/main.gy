@@ -1,0 +1,300 @@
+# Weak structural balance  (Easley & Kleinberg, Networks, Crowds, and Markets, Sections 5.4-5.5)
+# In a signed network where everyone knows everyone, strong balance asks every
+# triangle to have one or three friendly edges, and that forces at most two camps.
+# Weak balance drops one of the two rules: it only forbids the triangle in which
+# one club is friends with two clubs that are enemies of each other. Three mutual
+# enemies are allowed, and with them any number of camps, friendly inside and
+# hostile between. A complete signed network is weakly balanced exactly when its
+# friendly edges fall apart into such camps.
+
+import itertools
+import math
+import random
+import networkx as nx
+
+CLUBS = ["Owls", "Bears", "Foxes", "Hawks", "Wolves", "Otters", "Lynx"]
+K7 = nx.complete_graph(CLUBS)
+for i, v in enumerate(CLUBS):
+    a = 2 * math.pi * i / len(CLUBS) - math.pi / 2
+    K7.nodes[v]["pos"] = (260 * math.cos(a), 260 * math.sin(a))
+fromNetworkX(K7)
+TRIS = list(itertools.combinations(CLUBS, 3))
+SIGN = {}
+CAMP_COLORS = ["240,170,60", "140,110,220", "60,190,200", "230,110,150", "150,200,80", "120,160,240", "200,200,90"]
+HIGHLIGHTS = ["Two friends, one enemy (breaks both)", "Three enemies (breaks strong only)", "Nothing"]
+wb = State(show_camps=False, highlight=HIGHLIGHTS[0], sims={}, last=None, seed=0)
+
+
+def key(u, v):
+    return frozenset((u, v))
+
+
+def plant(k, seed=3):
+    """k camps: friendly inside, hostile between. Clubs are dealt into camps in a shuffled order."""
+    order = CLUBS[:]
+    random.Random(seed).shuffle(order)
+    camp = {v: i % k for i, v in enumerate(order)}
+    for u, v in itertools.combinations(CLUBS, 2):
+        SIGN[key(u, v)] = 1 if camp[u] == camp[v] else -1
+
+
+def scramble(seed, p=0.5):
+    r = random.Random(seed)
+    for u, v in itertools.combinations(CLUBS, 2):
+        SIGN[key(u, v)] = 1 if r.random() < p else -1
+
+
+def friends(t, signs=None):
+    s = SIGN if signs is None else signs
+    a, b, c = t
+    return (s[key(a, b)] > 0) + (s[key(b, c)] > 0) + (s[key(a, c)] > 0)
+
+
+def counts(signs=None):
+    """Triangles by their number of friendly edges: [0, 1, 2, 3]."""
+    out = [0, 0, 0, 0]
+    for t in TRIS:
+        out[friends(t, signs)] += 1
+    return out
+
+
+def breaks_weak(signs=None):
+    return [t for t in TRIS if friends(t, signs) == 2]
+
+
+def breaks_strong(signs=None):
+    return [t for t in TRIS if friends(t, signs) in (0, 2)]
+
+
+def camps(signs=None):
+    """The groups joined by friendly edges, biggest first, or None when they aren't camps (weakly unbalanced)."""
+    s = SIGN if signs is None else signs
+    if breaks_weak(s):
+        return None
+    G = nx.Graph()
+    G.add_nodes_from(CLUBS)
+    G.add_edges_from(tuple(k) for k, v in s.items() if v > 0)
+    return sorted((sorted(c, key=CLUBS.index) for c in nx.connected_components(G)), key=lambda c: (-len(c), CLUBS.index(c[0])))
+
+
+def odd_one():
+    """A triangle that breaks weak balance, as (the club in the middle, its two friends who are enemies)."""
+    for t in breaks_weak():
+        for i in range(3):
+            mid, x, y = t[i], t[(i + 1) % 3], t[(i + 2) % 3]
+            if SIGN[key(x, y)] < 0:
+                return mid, x, y
+    return None
+
+
+# ---- drawing ------------------------------------------------------------------------------------
+def paint_signs():
+    hl = []
+    if wb.highlight == HIGHLIGHTS[0]:
+        hl = breaks_weak()
+    elif wb.highlight == HIGHLIGHTS[1]:
+        hl = [t for t in TRIS if friends(t) == 0]
+    inside = {v: 0 for v in CLUBS}
+    for t in hl:
+        for v in t:
+            inside[v] += 1
+    for e in g.edges:
+        s = SIGN[key(e.node1.name, e.node2.name)]
+        e.color, e.linestyle, e.width = ("50,160,80", "solid", 2.6) if s > 0 else ("220,60,50", "dashed", 2.2)
+    hot = set()
+    for a, b, c in hl:
+        hot |= {key(a, b), key(b, c), key(a, c)}
+    for e in g.edges:
+        if key(e.node1.name, e.node2.name) in hot:
+            e.width = 6
+    g.nodes.labelpos = "inside"
+    g.nodes.labelvisible = true
+    g.nodes.strokecolor = "70,70,70"
+    g.nodes.strokewidth = 1.5
+    g.nodes.size = lambda n: 46 + 3 * inside[n.name]
+    g.nodes.color = "200,200,210"
+    cs = camps() if wb.show_camps else None
+    if cs:
+        for i, c in enumerate(cs):
+            for v in c:
+                g.getNodeByName(v).color = CAMP_COLORS[i % len(CAMP_COLORS)]
+    if wb.last is not None:
+        edgeBetween(*wb.last).width = 9
+        for v in wb.last:
+            g.getNodeByName(v).strokecolor, g.getNodeByName(v).strokewidth = "250,200,0", 4
+
+
+def circle_layout():
+    for i, v in enumerate(CLUBS):
+        a = 2 * math.pi * i / len(CLUBS) - math.pi / 2
+        n = g.getNodeByName(v)
+        n.x, n.y = 260 * math.cos(a), 260 * math.sin(a)
+
+
+def camp_layout(cs):
+    """Each camp in its own small circle, the camps spread around a big one."""
+    for i, c in enumerate(cs):
+        a0 = 2 * math.pi * i / len(cs) - math.pi / 2
+        cx, cy = (0, 0) if len(cs) == 1 else (280 * math.cos(a0), 280 * math.sin(a0))
+        rad = 0 if len(c) == 1 else 40 + 18 * len(c)
+        for j, v in enumerate(c):
+            a = 2 * math.pi * j / len(c) + a0
+            n = g.getNodeByName(v)
+            n.x, n.y = cx + rad * math.cos(a), cy + rad * math.sin(a)
+
+
+# ---- controls -------------------------------------------------------------------------------------
+def find_camps():
+    cs = camps()
+    wb.show_camps = cs is not None
+    wb.last = None
+    if cs:
+        camp_layout(cs)
+    paint_signs()
+    center()
+
+
+def new_planted():
+    plant(int(k_slider.value))
+    wb.show_camps, wb.last = False, None
+    circle_layout()
+    paint_signs()
+    center()
+
+
+def new_random():
+    wb.seed += 1
+    scramble(1000 + wb.seed)
+    wb.show_camps, wb.last = False, None
+    circle_layout()
+    paint_signs()
+    center()
+
+
+def edge_click(e):
+    u, v = e.node1.name, e.node2.name
+    SIGN[key(u, v)] *= -1
+    wb.last = (u, v)
+    wb.show_camps = wb.show_camps and camps() is not None
+    paint_signs()
+
+
+def set_highlight(choice):
+    wb.highlight = choice
+    paint_signs()
+
+
+# ---- the chance of balance, for random signs -------------------------------------------------------------
+def partitions(xs):
+    """Every way to split xs into nonempty groups."""
+    if not xs:
+        yield []
+        return
+    first, rest = xs[0], xs[1:]
+    for p in partitions(rest):
+        yield [[first]] + p
+        for i in range(len(p)):
+            yield p[:i] + [[first] + p[i]] + p[i + 1:]
+
+
+PARTS = list(partitions(CLUBS))
+PAIRS = len(CLUBS) * (len(CLUBS) - 1) // 2
+
+
+def exact(p, most=None):
+    """Chance that independent random signs (friendly with probability p) form camps; most= caps how many."""
+    tot = 0.0
+    for part in PARTS:
+        if most is not None and len(part) > most:
+            continue
+        inside = sum(len(c) * (len(c) - 1) // 2 for c in part)
+        tot += p ** inside * (1 - p) ** (PAIRS - inside)
+    return tot
+
+
+PS = [i / 10 for i in range(11)]
+
+
+def simulate():
+    """400 random sign patterns at each share of friendly edges; how many are weakly and strongly balanced."""
+    r = random.Random(11)
+    weak, strong = [], []
+    for p in PS:
+        w = s = 0
+        for _ in range(400):
+            signs = {key(u, v): (1 if r.random() < p else -1) for u, v in itertools.combinations(CLUBS, 2)}
+            w += not breaks_weak(signs)
+            s += not breaks_strong(signs)
+        weak.append((p, w / 400))
+        strong.append((p, s / 400))
+    wb.sims = {"weakly balanced (400 runs)": weak, "strongly balanced (400 runs)": strong}
+
+
+def chance_chart():
+    lines = {"weakly balanced (exact)": [(p, exact(p)) for p in PS],
+             "strongly balanced (exact)": [(p, exact(p, most=2)) for p in PS]}
+    lines.update(wb.sims)
+    return plotLine(lines, title="Random signs that happen to be balanced", xlabel="share of friendly edges",
+                    ylabel="probability", dashed=["weakly balanced (exact)", "strongly balanced (exact)"])
+
+
+# ---- text --------------------------------------------------------------------------------------
+def balance_text():
+    c = counts()
+    pos = sum(1 for s in SIGN.values() if s > 0)
+    out = (f"Of the {len(SIGN)} pairs of clubs, **{pos}** are friendly (green) and **{len(SIGN) - pos}** hostile "
+           f"(red, dashed). Here is how their {len(TRIS)} triangles divide:\n\n"
+           "| triangle | count | strong balance | weak balance |\n|---|---|---|---|\n"
+           f"| three friends | {c[3]} | fine | fine |\n"
+           f"| two friends, one enemy | **{c[2]}** | breaks it | breaks it |\n"
+           f"| one friendship, two enemies | {c[1]} | fine | fine |\n"
+           f"| three enemies | **{c[0]}** | breaks it | fine |\n")
+    cs = camps()
+    if cs is None:
+        mid, x, y = odd_one()
+        out += (f"\nThese signs are not weakly balanced, and so not strongly balanced either. {mid} is friends "
+                f"with both {x} and {y}, who are enemies, and no division into camps can put {mid} with both.")
+    elif c[0] == 0:
+        n = "everyone is in one camp" if len(cs) == 1 else "the clubs form two camps"
+        out += f"\nThese signs are strongly balanced: {n}, friendly inside and hostile between."
+    else:
+        out += (f"\nThe {c[0]} triangles of three enemies rule out strong balance, but weak balance holds, and the "
+                f"clubs fall into **{len(cs)}** camps, friendly inside and hostile between.")
+    if wb.show_camps and cs:
+        out += " The camps are " + "; ".join("{" + ", ".join(cc) + "}" for cc in cs) + "."
+    return out + "\n\n*Click an edge* to change its sign."
+
+
+k_slider = Slider(1, 5, value=3, label="camps")
+graphevents.clickEdge = edge_click
+plant(3)
+paint_signs()
+constantLabelSize(size=14)
+ui.title("Weak structural balance", "Networks, Crowds, and Markets, Sections 5.4–5.5")
+ui.layout(
+    right=Column(
+        Markdown("""### The enemy of my enemy need not be my friend
+Seven clubs know one another, and each pair is either friendly or hostile. Strong
+balance asks every triangle to have one or three friendly edges, and in a network
+like this one that allows at most two camps. Weak balance drops half of the rule:
+it forbids only a club with two friends who are enemies of each other, so three
+mutual enemies are allowed, and with them any number of camps. Thick edges mark the
+triangles picked below. In [Reciprocity and structural balance](?app=explainers/networks/ch07-reciprocity-balance/manifest.json)
+you can watch an unbalanced network settle under the strong rule, into two camps."""),
+        Dropdown(HIGHLIGHTS, value=HIGHLIGHTS[0], label="Highlight", onChange=set_highlight),
+        Markdown(balance_text),
+        Row(Button("Find the camps", onClick=find_camps), Button("Random signs", onClick=new_random)),
+        Row(k_slider, Button("Plant camps", onClick=new_planted)),
+        Markdown("""### How often is chance balanced?
+Suppose each pair were friendly with probability p, independently of the others. The
+chance that the result is balanced can be worked out exactly, by adding up over every
+way to split the seven clubs into camps, and the dashed lines show it. Simulating
+random signs checks the sum (and the code that does it)."""),
+        Button("Simulate: 400 runs at each p", onClick=simulate),
+        Chart(chance_chart)),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{sum(1 for s in SIGN.values() if s > 0)} friendly · {len(breaks_weak())} break weak "
+                          f"balance · {len(breaks_strong())} break strong balance"))
+center()

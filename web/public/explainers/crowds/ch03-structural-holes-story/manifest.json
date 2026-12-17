@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Embeddedness and structural holes, as a story",
+  "description": "Scroll from ties buried inside closed groups to the one person who links the groups: what that position costs and gives, and what happens when that person leaves.",
+  "console": "toggle",
+  "script": ["../ch03-structural-holes/main.gy", "story.gy"]
+}

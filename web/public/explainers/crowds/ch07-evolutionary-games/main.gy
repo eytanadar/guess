@@ -1,0 +1,253 @@
+# Evolutionary games on a network  (Easley & Kleinberg, Networks, Crowds, and Markets, Chapter 7)
+# Every player plays a two-strategy game once with each neighbor and adds up the
+# payoffs. Then, all at once, each player copies the strategy of its best-scoring
+# neighbor if that neighbor scored more than it did. In a prisoner's dilemma a
+# defector always out-earns the cooperators it meets, so in a well-mixed crowd
+# cooperation dies out. On a lattice cooperators meet mostly each other: a block
+# of them earns enough to hold its ground for a range of temptations b.
+
+import networkx as nx
+import numpy as np
+
+L = 30
+SPACING = 22
+G0 = nx.Graph()
+for i in range(L):
+    for j in range(L):
+        G0.add_node(f"p{i}_{j}", pos=(j * SPACING, i * SPACING))
+        for di, dj in ((0, 1), (1, 0), (1, 1), (1, -1)):          # the eight around each player, no wrap-around
+            if 0 <= i + di < L and 0 <= j + dj < L:
+                G0.add_edge(f"p{i}_{j}", f"p{i + di}_{j + dj}")
+NAMES = sorted(G0, key=lambda v: tuple(int(x) for x in v[1:].split("_")))
+IDX = {v: k for k, v in enumerate(NAMES)}
+N = len(NAMES)
+fromNetworkX(G0)
+
+
+def neighbor_table(G):
+    """Neighbor indices as an N x 8 array, -1 where a player has fewer than 8."""
+    out = np.full((N, 8), -1)
+    for v in G:
+        nb = [IDX[u] for u in G[v]]
+        out[IDX[v], :len(nb)] = nb
+    return out
+
+
+G_RANDOM = G0.copy()
+nx.double_edge_swap(G_RANDOM, nswap=2 * G0.number_of_edges(), max_tries=10 ** 6, seed=3)
+TABLES = {"Lattice": neighbor_table(G0), "Random network (same degrees)": neighbor_table(G_RANDOM)}
+MIXED = "Well mixed (new partners every round)"
+POPS = list(TABLES) + [MIXED]
+
+# (R, S, T, P): what a cooperator gets against a cooperator, a cooperator against a defector, and so on
+GAMES = {"Prisoner's dilemma": lambda b: (1.0, 0.0, b, 0.0),
+         "Hawk–dove": lambda b: (1.0, 2.0 - b, b, 0.0)}
+
+
+def mixed_prediction(game, b):
+    """Where the replicator equation for an infinite well-mixed crowd ends up (starting with both kinds)."""
+    R, S, T, P = GAMES[game](b)
+    if T >= R and P >= S:
+        return 0.0                                   # defecting pays more against anyone
+    return (S - P) / ((S - P) + (T - R))             # hawk–dove: both strategies earn the same here
+
+
+def payoffs(s, nb, game, b):
+    R, S, T, P = GAMES[game](b)
+    there = nb >= 0
+    sj = s[np.where(there, nb, 0)]
+    me = s[:, None]
+    pay = np.where(me == 1, np.where(sj == 1, R, S), np.where(sj == 1, T, P))
+    return np.where(there, pay, 0.0).sum(1)
+
+
+def imitate(s, nb, game, b):
+    """One synchronous round: (new strategies, payoffs, who each player looked to)."""
+    pay = payoffs(s, nb, game, b)
+    there = nb >= 0
+    theirs = np.where(there, pay[np.where(there, nb, 0)], -np.inf)
+    k = theirs.argmax(1)
+    model = np.where(there, nb, 0)[np.arange(N), k]
+    better = theirs.max(1) > pay + 1e-12
+    return np.where(better, s[model], s), pay, model
+
+
+def first(seed, share=0.7):
+    return (np.random.default_rng(seed).random(N) < share).astype(int)
+
+
+def run_rounds(pop, game, b, rounds=80, seed=1):
+    """Cooperator share after each round, off screen."""
+    rng = np.random.default_rng(seed + 100)
+    s, out = first(seed), []
+    for _ in range(rounds):
+        nb = rng.integers(0, N, (N, 8)) if pop == MIXED else TABLES[pop]
+        s = imitate(s, nb, game, b)[0]
+        out.append(float(s.mean()))
+    return out
+
+
+def settled_share(pop, game, b, seed=1):
+    """The average cooperator share over rounds 61 to 80: where the population settles."""
+    tail = run_rounds(pop, game, b, 80, seed)[60:]
+    return sum(tail) / len(tail)
+
+
+st = State(game="Prisoner's dilemma", pop="Lattice", b=1.4, s=first(1), prev=None, model=None,
+           pay=np.zeros(N), round=0, hist=[], timer=None, rng=np.random.default_rng(101), sims=[], picked=None)
+COLORS = {(1, 1): "70,130,230", (0, 0): "230,70,60", (1, 0): "250,200,40", (0, 1): "60,190,90"}
+
+
+def neighbors_now():
+    return st.rng.integers(0, N, (N, 8)) if st.pop == MIXED else TABLES[st.pop]
+
+
+def show():
+    clearDrawings()
+    s, prev = st.s, st.prev if st.prev is not None else st.s
+    g.nodes.color = lambda n: COLORS[(int(prev[IDX[n.name]]), int(s[IDX[n.name]]))]
+    g.nodes.size = lambda n: 18 if prev[IDX[n.name]] != s[IDX[n.name]] else 14
+    g.nodes.strokecolor = lambda n: "30,30,30" if prev[IDX[n.name]] != s[IDX[n.name]] else "90,90,90"
+    if st.model is not None:                         # who copied whom this round, from the model to the copier
+        changed = np.nonzero(prev != s)[0][:250]
+        for i in changed:
+            a, c = g.getNodeByName(NAMES[st.model[i]]), g.getNodeByName(NAMES[i])
+            drawLine(a.x + a.width / 2, a.y + a.height / 2, c.x + c.width / 2, c.y + c.height / 2,
+                     color="250,150,30,200", width=1.6, arrow=true)
+    if st.picked is not None:
+        me = g.getNodeByName(NAMES[st.picked])
+        me.size, me.strokecolor = 26, "250,200,40"
+
+
+def reset():
+    stop()
+    st.s, st.prev, st.model, st.round, st.picked = first(1), None, None, 0, None
+    st.rng = np.random.default_rng(101)
+    st.hist = [(0, float(st.s.mean()))]
+    show()
+
+
+def step():
+    st.prev = st.s
+    st.s, st.pay, st.model = imitate(st.s, neighbors_now(), st.game, st.b)
+    st.round += 1
+    st.hist.append((st.round, float(st.s.mean())))
+    show()
+    left = 100 - st.round
+    settled = (st.prev == st.s).all() and (st.pop != MIXED or st.s.min() == st.s.max())   # new strangers may still change things
+    if left <= 0 or settled:
+        run_btn.text = "Run"
+        return False
+    return left
+
+
+def stop():
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    run_btn.text = "Run"
+
+
+def run():
+    if st.timer is not None and st.timer.running:
+        stop()
+        return
+    st.timer = everyPaced(step, slow=0.6, fast=0.12, ramp=3)
+    run_btn.text = "Pause"
+
+
+def set_b(v):
+    st.b = round(float(v), 2)
+    reset()
+
+
+def set_game(v):
+    st.game = v
+    st.sims = []
+    reset()
+
+
+def set_pop(v):
+    st.pop = v
+    g.edges.visible = v == "Lattice"            # the other two have no fixed ties to draw
+    reset()
+
+
+def click(n):
+    st.picked = IDX[n.name]
+    show()
+
+
+def strategy(x):
+    return "cooperator" if x == 1 else "defector"
+
+
+def text():
+    R, S, T, P = GAMES[st.game](st.b)
+    share = float(st.s.mean())
+    out = (f"Payoffs per game: cooperator meets cooperator **{R:g}**, cooperator meets defector **{S:g}**, "
+           f"defector meets cooperator **{T:g}**, defector meets defector **{P:g}**.\n\n"
+           f"Round **{st.round}**: **{share:.0%}** cooperate (blue; red defect; yellow just turned defector, "
+           f"green just turned cooperator; orange arrows run from the neighbor copied). An infinite "
+           f"well-mixed crowd would end at **{mixed_prediction(st.game, st.b):.0%}**.")
+    if st.picked is not None and st.pop != MIXED:
+        i, nb = st.picked, [j for j in TABLES[st.pop][st.picked] if j >= 0]
+        pay = payoffs(st.s, TABLES[st.pop], st.game, st.b)
+        best = max(nb, key=lambda j: pay[j])
+        move = (f"copies {NAMES[best]} next round" if pay[best] > pay[i] + 1e-12 else "keeps its strategy")
+        out += (f"\n\n**{NAMES[i]}**, a {strategy(st.s[i])}, has {len(nb)} neighbors "
+                f"({sum(int(st.s[j]) for j in nb)} cooperate) and scores **{pay[i]:g}**. Its best neighbor, "
+                f"{NAMES[best]} (a {strategy(st.s[best])}), scores {pay[best]:g}, so it {move}.")
+    return out
+
+
+def share_chart():
+    end = max(st.round, 10)
+    w = mixed_prediction(st.game, st.b)
+    return plotLine({"cooperators": st.hist, "well-mixed prediction": [(0, w), (end, w)]},
+                    dashed=["well-mixed prediction"], title="Share of cooperators", xlabel="round",
+                    ylabel="share", yrange=(0, 1))
+
+
+def simulate():
+    bs = [round(1 + 0.05 * k, 2) for k in range(21)]
+    st.sims = {pop: [(b, settled_share(pop, st.game, b)) for b in bs] for pop in POPS}
+    st.sims["well-mixed prediction"] = [(b, mixed_prediction(st.game, b)) for b in bs]
+
+
+def sweep_chart():
+    if not st.sims:
+        return None
+    return plotLine(st.sims, dashed=["well-mixed prediction"], title="Cooperators after 80 rounds",
+                    xlabel="temptation b", ylabel="share", yrange=(0, 1))
+
+
+run_btn = Button("Run", onClick=run)
+graphevents.clickNode = click
+g.nodes.labelvisible = false
+g.edges.color, g.edges.width = "170,170,170,90", 0.6
+reset()
+ui.title("Evolutionary games on a network", "Networks, Crowds, and Markets, Chapter 7")
+ui.layout(
+    right=Column(
+        Markdown(f"""### Copy the winner
+{N} players, each tied to the eight around it. Every round each one plays the game with every
+neighbor, then copies its best-scoring neighbor if that neighbor did better. In the prisoner's
+dilemma, **b** is the temptation: what a defector gets from a cooperator. *Click a player* to
+see its score and whom it will copy."""),
+        Dropdown(list(GAMES), label="Game", onChange=set_game),
+        Dropdown(POPS, label="Who plays whom", onChange=set_pop),
+        Slider(1.0, 2.0, 1.4, 0.05, label="temptation b", onChange=set_b),
+        Row(run_btn, Button("One round", onClick=step), Button("Start over", onClick=reset)),
+        Markdown(text),
+        Chart(share_chart),
+        Row(Button("Simulate: sweep b on all three", onClick=simulate)),
+        Chart(sweep_chart),
+        Markdown("""Cooperation lasts where cooperators meet each other: a lattice is full of
+triangles, a shuffled network has few (see [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json)).""")),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{st.game} · b = {st.b:g} · {st.pop} · round {st.round} · "
+                           f"{float(st.s.mean()):.0%} cooperate"))
+center()

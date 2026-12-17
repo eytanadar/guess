@@ -1,0 +1,283 @@
+# Braess's paradox  (Easley & Kleinberg, Networks, Crowds, and Markets, Chapter 8)
+# Every morning N cars drive from Home to Work, each by its own fastest route. Two
+# roads get slower the more cars use them (half a minute per car); two take 30
+# minutes however busy. Cars switch routes one at a time, each move saving the
+# mover time, until no one can gain by switching: a Nash equilibrium. Opening a
+# free shortcut from North to South gives every driver a new option, and for a
+# range of traffic the new equilibrium is slower for everyone.
+
+import networkx as nx
+
+PER_CAR, FIXED = 0.5, 30
+SLOW = {("Home", "North"), ("South", "Work")}           # the roads whose time grows with traffic
+CUT = ("North", "South")
+ROUTES = {"north": ["Home", "North", "Work"], "south": ["Home", "South", "Work"],
+          "shortcut": ["Home", "North", "South", "Work"]}
+NAMES = {"north": "via North", "south": "via South", "shortcut": "the shortcut"}
+
+R0 = nx.DiGraph()
+for v, xy in {"Home": (0, 0), "North": (230, -170), "South": (230, 170), "Work": (460, 0)}.items():
+    R0.add_node(v, pos=xy)
+for u, v in [("Home", "North"), ("North", "Work"), ("Home", "South"), ("South", "Work"), CUT]:
+    R0.add_edge(u, v)
+fromNetworkX(R0)
+
+
+def road_time(road, n):
+    if road in SLOW:
+        return PER_CAR * n
+    return 0 if road == CUT else FIXED
+
+
+def roads(route):
+    p = ROUTES[route]
+    return list(zip(p, p[1:]))
+
+
+def loads(cnt):
+    out = {e: 0 for e in R0.edges()}
+    for r, k in cnt.items():
+        for e in roads(r):
+            out[e] += k
+    return out
+
+
+def times(cnt):
+    ld = loads(cnt)
+    return {r: sum(road_time(e, ld[e]) for e in roads(r)) for r in ROUTES}
+
+
+def average(cnt):
+    t, n = times(cnt), sum(cnt.values())
+    return sum(cnt[r] * t[r] for r in ROUTES) / n if n else 0.0
+
+
+def best_move(cnt, opened):
+    """The single switch that saves its driver the most time, or None at an equilibrium."""
+    open_routes = [r for r in ROUTES if opened or r != "shortcut"]
+    t, best = times(cnt), None
+    for a in open_routes:
+        if cnt[a] == 0:
+            continue
+        for b in open_routes:
+            if b == a:
+                continue
+            after = dict(cnt)
+            after[a] -= 1
+            after[b] += 1
+            gain = t[a] - times(after)[b]
+            if gain > 1e-9 and (best is None or gain > best[2]):
+                best = (a, b, gain)
+    return best
+
+
+def settle(cnt, opened):
+    """Best-response moves from cnt until no driver wants to switch: (final counts, moves)."""
+    cnt, moves = dict(cnt), []
+    while True:
+        m = best_move(cnt, opened)
+        if m is None:
+            return cnt, moves
+        cnt[m[0]] -= 1
+        cnt[m[1]] += 1
+        moves.append(m)
+
+
+def start(n):
+    return {"north": n, "south": 0, "shortcut": 0}      # everyone tries the same road at first
+
+
+def equilibrium(n, opened):
+    return settle(start(n), opened)[0]
+
+
+def optimum(n, opened):
+    """The routes a planner would assign to make the average trip shortest."""
+    best = None
+    for z in range(n + 1 if opened else 1):
+        h = (n - z) // 2
+        for a in {h, n - z - h}:        # the two sides cost the same, so splitting them evenly is best (tests check against every split)
+            cnt = {"north": a, "south": n - z - a, "shortcut": z}
+            avg = average(cnt)
+            if best is None or avg < best[0] - 1e-9:
+                best = (avg, cnt)
+    return best[1]
+
+
+st = State(cars=48, opened=False, cnt=start(48), hist=[], moves=0, last=None, timer=None, sims=[])
+
+
+def show():
+    ld = loads(st.cnt)
+    g.nodes.size, g.nodes.labelpos, g.nodes.labelvisible = 46, "inside", true
+    g.nodes.color, g.nodes.strokecolor = "170,190,220", "60,60,60"
+    for name in ("Home", "Work"):
+        g.getNodeByName(name).color = "250,200,60"
+    new = set(roads(st.last[1])) if st.last else set()
+    old = set(roads(st.last[0])) - new if st.last else set()
+    for (u, v), k in ld.items():
+        e = edgeBetween(u, v)[0]
+        rule = "free" if (u, v) == CUT else ("½ min a car" if (u, v) in SLOW else "fixed")
+        if (u, v) == CUT and not st.opened:
+            e.label, e.color, e.width, e.linestyle = "closed", "150,150,150,120", 1.5, "dashed"
+        else:
+            e.label = f"{k} cars · {road_time((u, v), k):g} min ({rule})"
+            e.color, e.width, e.linestyle = "120,130,150", 1.5 + k / 6, "solid"
+        if (u, v) in new:
+            e.color, e.linestyle = "40,180,90", "flow"
+        elif (u, v) in old:
+            e.color, e.linestyle = "230,70,50", "dashed"
+    g.edges.labelvisible = true
+
+
+def record():
+    st.hist.append((st.moves, average(st.cnt)))
+
+
+def reset():
+    stop()
+    st.cnt, st.moves, st.last, st.hist = start(st.cars), 0, None, []
+    record()
+    show()
+
+
+def step():
+    m = best_move(st.cnt, st.opened)
+    if m is None:
+        st.last = None
+        run_btn.text = "Run: drivers switch one at a time"
+        show()
+        return False
+    st.cnt[m[0]] -= 1
+    st.cnt[m[1]] += 1
+    st.moves += 1
+    st.last = m
+    record()
+    show()
+    left = len(settle(st.cnt, st.opened)[1])
+    if not left:
+        run_btn.text = "Run: drivers switch one at a time"
+    return left or False
+
+
+def stop():
+    if st.timer is not None:
+        st.timer.stop()
+        st.timer = None
+    run_btn.text = "Run: drivers switch one at a time"
+
+
+def run():
+    if st.timer is not None and st.timer.running:
+        stop()
+        return
+    st.timer = everyPaced(step, slow=0.7, fast=0.08, ramp=4)
+    run_btn.text = "Pause"
+
+
+def set_open(on):
+    st.opened = bool(on)
+    if not st.opened and st.cnt["shortcut"]:
+        k = st.cnt["shortcut"]                   # the shortcut's drivers go back to the two old routes
+        st.cnt["north"] += k // 2
+        st.cnt["south"] += k - k // 2
+        st.cnt["shortcut"] = 0
+    st.last = None
+    record()
+    show()
+
+
+def set_cars(n):
+    st.cars = int(n)
+    reset()
+
+
+def text():
+    t = times(st.cnt)
+    rows = [f"- **{NAMES[r]}** ({' → '.join(ROUTES[r])}): {st.cnt[r]} cars, **{t[r]:g} min**"
+            for r in ROUTES if st.opened or r != "shortcut"]
+    m = best_move(st.cnt, st.opened)
+    if m is None:
+        now = ("**Equilibrium:** no driver can get to work sooner by switching alone. "
+               f"Everyone's trip averages **{average(st.cnt):g} min**.")
+    else:
+        now = (f"Not settled: a driver {NAMES[m[0]]} would save {m[2]:g} min by taking {NAMES[m[1]]}. "
+               f"Average now {average(st.cnt):g} min.")
+    n = st.cars
+    shut, opened = average(equilibrium(n, False)), average(equilibrium(n, True))
+    best = optimum(n, st.opened)
+    out = "\n".join(rows) + "\n\n" + now + (
+        f"\n\nIf a planner assigned the routes, the average could be **{average(best):g} min** "
+        f"({best['north']} north, {best['south']} south" +
+        (f", {best['shortcut']} on the shortcut)." if st.opened else ")."))
+    if opened > shut + 1e-9:
+        out += (f"\n\nWith {n} cars the shortcut **hurts**: drivers settle at {shut:g} min with it closed "
+                f"and {opened:g} min with it open.")
+    elif opened < shut - 1e-9:
+        out += f"\n\nWith {n} cars the shortcut helps: {shut:g} min closed, {opened:g} min open."
+    else:
+        out += f"\n\nWith {n} cars the shortcut makes no difference: {shut:g} min either way."
+    return out
+
+
+def trip_chart():
+    if not st.hist:
+        return None
+    end = max(st.hist[-1][0], 5)
+    best = average(optimum(st.cars, st.opened))
+    return plotLine({"average trip": st.hist, "planner's best": [(0, best), (end, best)]},
+                    dashed=["planner's best"], title="Average trip as drivers switch",
+                    xlabel="switches", ylabel="minutes")
+
+
+def simulate():
+    st.sims = [(n, average(equilibrium(n, False)), average(equilibrium(n, True)), average(optimum(n, True)))
+               for n in range(4, 161, 4)]
+
+
+def sweep_chart():
+    if not st.sims:
+        return None
+    return plotLine({"shortcut closed": [(n, a) for n, a, _, _ in st.sims],
+                     "shortcut open": [(n, b) for n, _, b, _ in st.sims],
+                     "planner's best (open)": [(n, c) for n, _, _, c in st.sims]},
+                    dashed=["planner's best (open)"], title="Average trip at equilibrium",
+                    xlabel="cars", ylabel="minutes")
+
+
+def sweep_text():
+    if not st.sims:
+        return ""
+    worse = [n for n, a, b, _ in st.sims if b > a + 1e-9]
+    return (f"The shortcut makes the equilibrium slower for every count from **{worse[0]}** to "
+            f"**{worse[-1]}** cars. With few cars it helps; with very many, no one uses it.")
+
+
+run_btn = Button("Run: drivers switch one at a time", onClick=run)
+reset()
+constantLabelSize(size=14)
+ui.title("Braess's paradox", "Networks, Crowds, and Markets, Chapter 8")
+ui.layout(
+    right=Column(
+        Markdown(f"""### Everyone for themselves
+Cars drive from Home to Work. The roads Home → North and South → Work take
+**half a minute per car** on them; North → Work and Home → South take **{FIXED} minutes**
+however busy. All cars start on the same route; then, one at a time, a driver who can
+get there sooner switches (green: the new route, red: the road given up)."""),
+        Slider(8, 160, 48, 2, label="cars", onChange=set_cars),
+        Checkbox("Open a free shortcut North → South", onChange=set_open),
+        Row(run_btn, Button("One switch", onClick=step), Button("Start over", onClick=reset)),
+        Markdown(text),
+        Chart(trip_chart),
+        Row(Button("Simulate: 4 to 160 cars", onClick=simulate)),
+        Markdown(sweep_text),
+        Chart(sweep_chart),
+        Markdown("""Each route is a path through a small directed network; compare shortest paths in
+[Dijkstra's algorithm](?app=explainers/networks/ch08-dijkstra/manifest.json) and
+capacities in [Cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json).""")),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{st.cars} cars · shortcut {'open' if st.opened else 'closed'} · "
+                           f"{st.moves} switches · average trip {average(st.cnt):g} min"))
+center()

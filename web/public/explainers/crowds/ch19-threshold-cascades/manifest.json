@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Cascades as a coordination game",
+  "description": "Adopt a new behavior once a share q of your neighbors has, where q comes from the payoffs; cascades stop exactly at clusters denser than 1 − q; cascade capacity on lines, grids and random networks.",
+  "console": "toggle",
+  "script": "main.gy"
+}

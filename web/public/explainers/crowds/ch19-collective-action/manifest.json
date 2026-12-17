@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Collective action and common knowledge",
+  "description": "People join a protest only if enough others will, and each knows only their friends' thresholds: whether anyone can act depends on who knows whom, not just on how many are willing.",
+  "console": "toggle",
+  "script": "main.gy"
+}

@@ -1,0 +1,209 @@
+# Collective action and common knowledge  (Easley & Kleinberg, Networks, Crowds, and Markets, Section 19.6)
+# Each person will join a protest only if at least k people, themselves included,
+# join too (k is their threshold). Nobody can see everyone's threshold: a person
+# knows their own and their friends'. Whether a protest happens then depends on
+# who knows whom, not just on how many are willing.
+#
+# The rule used here for "can be sure": a group in which everyone knows everyone
+# else sees all its thresholds, and each member knows that the others see them
+# too; so if every threshold in it is at most the group's size, its members can
+# act without risk. A person who knows many willing people, but whose friends
+# don't know each other, cannot. For contrast, the explainer also counts who would
+# act if every threshold were public.
+
+import math
+import random
+import networkx as nx
+
+PEOPLE = [("Ari", 2), ("Bea", 2), ("Cy", 3), ("Dot", 3), ("Eve", 3), ("Fin", 4), ("Gil", 4), ("Hu", 5)]
+K = dict(PEOPLE)
+NAMES = [p for p, _k in PEOPLE]
+RING = [(NAMES[i], NAMES[(i + 1) % 8]) for i in range(8)]
+PRESETS = {
+    "A circle of friends": RING,
+    "A circle with one tight group": RING + [("Cy", "Eve")],
+    "An organizer who knows everyone": [("Hu", v) for v in NAMES if v != "Hu"],
+    "Everyone knows everyone": [(u, v) for i, u in enumerate(NAMES) for v in NAMES[i + 1:]],
+}
+SURE, SURE_LINE, UNSURE, UNSURE_LINE = "250,165,40", "120,60,0", "175,190,215", "70,80,110"
+ca = {"edges": set(), "picked": None, "preset": "A circle of friends", "sims": [], "timer": None, "tab": "Who can be sure"}
+
+
+def sure_group(G, k):
+    """Everyone who belongs to a group of mutual friends whose thresholds are all at most the group's size."""
+    sure = set()
+    for clique in nx.find_cliques(G):
+        for m in range(len(clique), 0, -1):
+            S = [v for v in clique if k[v] <= m]
+            if len(S) >= m:
+                sure |= set(S)
+                break
+    return sure
+
+
+def if_public(k):
+    """Who acts if every threshold is public: everyone with k <= m, for the largest m that many people meet."""
+    m = max((m for m in range(1, len(k) + 1) if sum(1 for v in k if k[v] <= m) >= m), default=0)
+    return {v for v in k if k[v] <= m}
+
+
+def graph_now():
+    G = nx.Graph()
+    G.add_nodes_from(NAMES)
+    G.add_edges_from(tuple(e) for e in ca["edges"])
+    return G
+
+
+def build():
+    newGraph("protest")
+    for i, (v, k) in enumerate(PEOPLE):
+        ang = 2 * math.pi * i / 8 - math.pi / 2
+        n = addNode(v, x=300 + 220 * math.cos(ang), y=300 + 220 * math.sin(ang))
+        n.label = f"{v} · {k}"
+    center(g.nodes)
+
+
+def set_preset(label):
+    ca["preset"], ca["picked"] = label, None
+    remove(list(g.edges))
+    ca["edges"] = {frozenset(e) for e in PRESETS[label]}
+    for u, v in PRESETS[label]:
+        addEdge(u, v)
+    repaint()
+
+
+def toggle_edge(u, v):
+    e = frozenset((u, v))
+    if e in ca["edges"]:
+        ca["edges"].discard(e)
+        removeEdge(edgeBetween(u, v)[0])
+    else:
+        ca["edges"].add(e)
+        addEdge(u, v)
+    repaint()
+
+
+def click_node(n):
+    if ca["picked"] is None:
+        ca["picked"] = n.name
+    elif ca["picked"] == n.name:
+        ca["picked"] = None
+    else:
+        u, ca["picked"] = ca["picked"], None
+        toggle_edge(u, n.name)
+        return
+    repaint()
+
+
+def repaint():
+    sure = sure_group(graph_now(), K)
+    for n in g.nodes:
+        if n.name in sure:
+            n.color, n.strokecolor, n.strokewidth, n.size = SURE, SURE_LINE, 2.5, 30
+        else:
+            n.color, n.strokecolor, n.strokewidth, n.size = UNSURE, UNSURE_LINE, 1, 22
+        if n.name == ca["picked"]:
+            n.strokecolor, n.strokewidth = "255,220,60", 5
+        n.labelvisible = true
+    for e in g.edges:
+        both = e.node1.name in sure and e.node2.name in sure
+        e.color, e.width = ("240,120,20", 4) if both else ("150,150,165,160", 1.5)
+
+
+def sure_text():
+    G = graph_now()
+    sure, pub = sure_group(G, K), if_public(K)
+    txt = ("Eight people; each label is a name and a threshold k: *I join if at least k people, me "
+           "included, join.* Each person knows their own threshold and their friends' (the edges).\n\n"
+           "A group of people who all know each other can see every threshold in the group, and each knows "
+           "the others see them too. If every threshold in it is at most the group's size, the group can be "
+           "**sure** enough people will act (orange, with the group's edges in orange).\n\n")
+    if sure:
+        txt += f"**{len(sure)}** can be sure: {', '.join(v for v in NAMES if v in sure)}."
+    else:
+        txt += "**Nobody** can be sure."
+    txt += (f" If every threshold were public, **{len(pub)}** would act. How many are willing is the same "
+            "in every network here; what changes is who knows what.")
+    if ca["preset"].startswith("An organizer") and len(sure) == 0:
+        txt += (" Hu knows that everyone is willing, but the others don't know about each other, and Hu's own "
+                "threshold is 5.")
+    pick = ca["picked"]
+    txt += (f"\n\n*{pick} is picked: click another person to add or remove the edge between them.*" if pick else
+            "\n\n*Click two people* to add or remove the edge between them.")
+    txt += ("\n\nThe same question for spreading by stages, where each person sees what friends do and decides "
+            "again: [Cascades as a coordination game](?app=explainers/crowds/ch19-threshold-cascades/manifest.json).")
+    return txt
+
+
+# ---- simulate: more acquaintance, same willingness ------------------------------------------------------
+PS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+SIM_N, SIM_RUNS = 12, 200
+
+
+def sim_step():
+    p = PS[len(ca["sims"])]
+    rnd = random.Random(500 + len(ca["sims"]))
+    sure = pub = 0
+    for _ in range(SIM_RUNS):
+        k = {i: rnd.randint(2, 14) for i in range(SIM_N)}
+        G = nx.gnp_random_graph(SIM_N, p, seed=rnd.randrange(10 ** 9))
+        sure += len(sure_group(G, k))
+        pub += len(if_public(k))
+    ca["sims"].append((p, sure / SIM_RUNS, pub / SIM_RUNS))
+    return len(PS) - len(ca["sims"])
+
+
+def sim_start():
+    if ca["timer"] is not None:
+        ca["timer"].stop()
+    ca["sims"] = []
+    ca["timer"] = everyPaced(sim_step, steps=len(PS), slow=0.4, fast=0.15, ramp=2)
+
+
+def sim_chart():
+    if ca["tab"] != "Simulate" or not ca["sims"]:
+        return None
+    return plotLine({"can be sure": [(p, s) for p, s, _u in ca["sims"]],
+                     "would act if thresholds were public": [(p, u) for p, _s, u in ca["sims"]]},
+                    title=f"People who act, out of {SIM_N}", xlabel="chance two people know each other",
+                    ylabel="people", dots=true, yrange=(0, SIM_N))
+
+
+def sim_text():
+    txt = (f"{SIM_N} people with thresholds drawn at random from 2 to 14, joined at random with the chance on "
+           f"the x axis; {SIM_RUNS} networks for each. The willingness is the same at every point, so the "
+           "number who would act if thresholds were public stays flat, apart from chance. The number who can be sure rises as "
+           "people know more of each other, and reaches it only when nearly everyone knows everyone.")
+    if ca["sims"]:
+        rows = ["| chance of knowing | can be sure | if public |", "|---|---|---|"]
+        rows += [f"| {p:.1f} | {s:.1f} | {u:.1f} |" for p, s, u in ca["sims"]]
+        txt += "\n\n" + "\n".join(rows)
+    return txt
+
+
+def switch(title):
+    ca["tab"] = title
+
+
+build()
+closeGraph("main") if "main" in graphNames() else None
+set_preset(ca["preset"])
+graphevents.clickNode = click_node
+constantLabelSize(size=14)
+ui.title("Collective action and common knowledge", "Networks, Crowds, and Markets, Section 19.6")
+ui.layout(
+    right=Column(
+        Tabs(
+            Tab("Who can be sure",
+                Dropdown(list(PRESETS), label="Network", onChange=set_preset),
+                Markdown(sure_text)),
+            Tab("Simulate",
+                Button("Simulate: more and more acquaintance", onClick=sim_start),
+                Chart(sim_chart), Markdown(sim_text)),
+            onChange=switch)),
+    sizes={"right": 440},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{len(g.edges)} edges · {len(sure_group(graph_now(), K))} can be sure · "
+                           f"{len(if_public(K))} if public"))
+center()

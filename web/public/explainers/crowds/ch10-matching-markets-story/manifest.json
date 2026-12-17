@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Matching markets, as a story",
+  "description": "Scroll from acceptable pairs and a constricted set to prices that rise round by round until the market clears.",
+  "console": "toggle",
+  "script": ["../ch10-matching-markets/main.gy", "story.gy"]
+}

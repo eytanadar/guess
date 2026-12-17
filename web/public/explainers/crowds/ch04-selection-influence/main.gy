@@ -1,0 +1,326 @@
+# Selection and social influence  (Easley & Kleinberg, Networks, Crowds, and Markets, Sections 4.2-4.4)
+# Friends tend to be alike (homophily). Two processes can cause it: selection (people pick friends like
+# themselves, or drop unlike ones sooner) and social influence (people become like their friends). Both
+# run here on an affiliation network: people (circles) and the activities they take part in (squares,
+# the "foci"). Each simulated week:
+#   - focal closure: two people who share k activities become friends with probability 1 - (1 - p)^k;
+#   - membership closure: a person joins an activity where k of their friends are, with prob 1 - (1 - q)^k;
+#     everyone has time for only two activities, so joining one means leaving another;
+#   - some friendships end, so the network keeps turning over;
+#   - selection (if on): unlike pairs befriend less often and part sooner;
+#   - influence (if on): a person whose friends are mostly of the other kind may switch to it.
+# Homophily is tested the usual way: if a share p of people are orange, a network that ignored kind
+# would have a share 2p(1 - p) of its friendships between unlike people; fewer than that means homophily.
+
+import random
+
+N = 50
+FOCI = ["chess", "choir", "running", "garden", "film", "climbing", "books", "coding", "soccer", "theater"]
+MAX_FOCI = 2                             # a cap on activities keeps the closures from feeding each other forever
+P_FOCAL, P_FOCAL0 = 0.012, 0.0005       # per shared activity; for pairs sharing none
+P_MEMBER, P_MEMBER0 = 0.02, 0.002        # per friend in the activity; for activities with no friends there
+END_TIE = 0.05
+SEL_FORM, SEL_END = 0.25, 3.0            # selection: unlike pairs form 4x less often and end 3x sooner
+P_LOOK = 0.2                             # influence: chance a person compares themselves with their friends
+SIM_WEEKS, SIM_RUNS = 20, 3
+KMAX = 4                                 # closure tallies lump k >= KMAX together
+KIND_COL = ("240,150,40", "70,140,230")
+FOCUS_COL, FRIEND_COL, MEMBER_COL = "205,205,215", "95,95,110", "150,150,165,110"
+NEW_FRIEND, NEW_MEMBER, SWITCH_LINE = "40,200,90", "40,200,230", "255,225,40"
+
+
+# ---- the model, independent of the drawing ----------------------------------------------------------
+def new_model(seed):
+    rnd = random.Random(seed)
+    kind = [int(rnd.random() < 0.5) for _ in range(N)]
+    m = {"rnd": rnd, "kind": kind,
+         "foci": [set(rnd.sample(range(len(FOCI)), 2)) for _ in range(N)], "friends": set()}
+    while len(m["friends"]) < 50:
+        a, b = rnd.sample(range(N), 2)
+        m["friends"].add(frozenset((a, b)))
+    return m
+
+
+def nbrs(m):
+    out = [set() for _ in range(N)]
+    for e in m["friends"]:
+        a, b = tuple(e)
+        out[a].add(b)
+        out[b].add(a)
+    return out
+
+
+def week(m, selection, influence, tally=None):
+    """One week. Returns (new friendships, ended ones, new memberships, ended ones, people who switched)."""
+    rnd, kind, foci = m["rnd"], m["kind"], m["foci"]
+    nb = nbrs(m)
+    made, joined, left = [], [], []
+    for a in range(N):
+        for b in range(a + 1, N):
+            if b in nb[a]:
+                continue
+            k = len(foci[a] & foci[b])
+            p = 1 - (1 - P_FOCAL) ** k if k else P_FOCAL0
+            if selection and kind[a] != kind[b]:
+                p *= SEL_FORM
+            hit = rnd.random() < p
+            if tally is not None:
+                tally["focal"][min(k, KMAX)][0] += 1
+                tally["focal"][min(k, KMAX)][1] += hit
+            if hit:
+                made.append(frozenset((a, b)))
+    for a in range(N):
+        for f in range(len(FOCI)):
+            if f in foci[a]:
+                continue
+            k = sum(1 for b in nb[a] if f in foci[b])
+            hit = rnd.random() < (1 - (1 - P_MEMBER) ** k if k else P_MEMBER0)
+            if tally is not None:
+                tally["member"][min(k, KMAX)][0] += 1
+                tally["member"][min(k, KMAX)][1] += hit
+            if hit:
+                joined.append((a, f))
+    ended = [e for e in m["friends"]
+             if rnd.random() < END_TIE * (SEL_END if selection and len({kind[v] for v in e}) == 2 else 1)]
+    m["friends"] -= set(ended)
+    m["friends"] |= set(made)
+    rnd.shuffle(joined)
+    busy = set()
+    for a, f in list(joined):
+        if a in busy:                        # at most one new activity a week
+            joined.remove((a, f))
+            continue
+        busy.add(a)
+        if len(foci[a]) >= MAX_FOCI:
+            drop = rnd.choice(sorted(foci[a]))
+            foci[a].discard(drop)
+            left.append((a, drop))
+        foci[a].add(f)
+    switched = []
+    if influence:
+        nb = nbrs(m)
+        for a in range(N):
+            if nb[a] and rnd.random() < P_LOOK:
+                other = sum(1 for b in nb[a] if kind[b] != kind[a])
+                if other > len(nb[a]) / 2:
+                    switched.append(a)
+        for a in switched:
+            kind[a] = 1 - kind[a]
+    return made, ended, joined, left, switched
+
+
+def homophily(m):
+    """(share of friendships between unlike people, the share expected if kind didn't matter)."""
+    p = sum(m["kind"]) / N
+    fr = m["friends"]
+    cross = sum(1 for e in fr if len({m["kind"][v] for v in e}) == 2) / len(fr) if fr else 0.0
+    return cross, 2 * p * (1 - p)
+
+
+def new_tally():
+    return {"focal": [[0, 0] for _ in range(KMAX + 1)], "member": [[0, 0] for _ in range(KMAX + 1)]}
+
+
+# ---- the drawn network ------------------------------------------------------------------------------
+st = State(seed=3, m=None, week=0, hist=[], tally=new_tally(), sel=True, inf=False, sims=[], sim_i=0)
+MODES = [("neither", False, False), ("selection only", True, False), ("influence only", False, True),
+         ("both", True, True)]
+
+
+def person(a):
+    return g.getNodeByName(f"pp{a}")
+
+
+def focus(f):
+    return g.getNodeByName(f"act_{FOCI[f]}")
+
+
+def build():
+    stopTimers("sim")
+    remove(list(g.nodes))
+    st.m, st.week, st.tally = new_model(st.seed), 0, new_tally()
+    for a in range(N):
+        nd = addNode(f"pp{a}")
+        nd.style, nd.size, nd.labelvisible = "circle", 18, false
+    for f, name in enumerate(FOCI):
+        nd = addNode(f"act_{name}", label=name)
+        nd.style, nd.size, nd.color, nd.labelvisible = "square", 30, FOCUS_COL, true
+        nd.strokecolor, nd.strokewidth = "60,60,70", 1.5
+    for e in st.m["friends"]:
+        a, b = tuple(e)
+        addEdge(person(a), person(b))
+    for a in range(N):
+        for f in st.m["foci"][a]:
+            addEdge(person(a), focus(f))
+    frLayout()
+    noverlapLayout(margin=4)
+    st.hist = [(0,) + homophily(st.m)]
+    show_week([], [], [])
+    center()
+
+
+def show_week(made, joined, switched):
+    """Kinds as colors; this week's new friendships (green), memberships (cyan) and switchers (yellow ring)."""
+    for a in range(N):
+        nd = person(a)
+        nd.color = KIND_COL[st.m["kind"][a]]
+        on = a in switched
+        nd.strokecolor, nd.strokewidth, nd.size = (SWITCH_LINE, 4, 24) if on else ("50,50,60", 1, 18)
+    new_f = set(made)
+    new_m = set(joined)
+    for e in g.edges:
+        s, t = e.node1.name, e.node2.name
+        if t.startswith("act_") or s.startswith("act_"):
+            a = int((s if s.startswith("pp") else t)[2:])
+            f = FOCI.index((t if t.startswith("act_") else s)[4:])
+            fresh = (a, f) in new_m
+            e.color, e.width, e.linestyle = (NEW_MEMBER, 3, "solid") if fresh else (MEMBER_COL, 1, "dashed")
+        else:
+            fresh = frozenset((int(s[2:]), int(t[2:]))) in new_f
+            e.color, e.width, e.linestyle = (NEW_FRIEND, 5, "solid") if fresh else (FRIEND_COL, 2, "solid")
+
+
+def step():
+    made, ended, joined, left, switched = week(st.m, st.sel, st.inf, st.tally)
+    for e in ended:
+        a, b = tuple(e)
+        remove(edgeBetween(f"pp{a}", f"pp{b}"))
+    for a, f in left:
+        remove(edgeBetween(f"pp{a}", f"act_{FOCI[f]}"))
+    for e in made:
+        a, b = tuple(e)
+        addEdge(person(a), person(b))
+    for a, f in joined:
+        addEdge(person(a), focus(f))
+    st.week += 1
+    st.hist.append((st.week,) + homophily(st.m))
+    show_week(made, joined, switched)
+    return true
+
+
+def restart():
+    run_btn.pause()
+    build()
+
+
+def new_people():
+    st.seed += 1
+    restart()
+
+
+def set_sel(v):
+    st.sel = bool(v)
+
+
+def set_inf(v):
+    st.inf = bool(v)
+
+
+def homophily_text():
+    cross, chance = homophily(st.m)
+    orange = N - sum(st.m["kind"])
+    mode = " and ".join(x for x, on in (("selection", st.sel), ("influence", st.inf)) if on) or "neither process"
+    out = (f"Week **{st.week}**, with {mode} on. {orange} people are orange and {N - orange} blue; "
+           f"{len(st.m['friends'])} friendships.\n\n"
+           f"Friendships between unlike people: **{cross:.0%}**. If kind didn't matter: 2p(1 − p) = **{chance:.0%}**.")
+    if chance < 0.05:
+        return out + " Nearly everyone is now one kind, so there is little left to compare."
+    verdict = "fewer than chance: homophily" if cross < 0.8 * chance else "about what chance gives"
+    return out + f" That is {verdict}."
+
+
+def homophily_chart():
+    return plotLine({"unlike friendships": [(w, c) for w, c, _ in st.hist],
+                     "expected by chance, 2p(1 − p)": [(w, e) for w, _, e in st.hist]},
+                    title="Homophily over time", xlabel="week", ylabel="share of friendships", yrange=(0, 0.8),
+                    dashed=["expected by chance, 2p(1 − p)"])
+
+
+def rates(kind):
+    return [(k, hit / n) for k, (n, hit) in enumerate(st.tally[kind]) if n]
+
+
+def closure_chart():
+    if not st.week:
+        return None
+    return plotLine({"focal closure (shared activities)": rates("focal"),
+                     "membership closure (friends in it)": rates("member")},
+                    title="Chance of a new tie in one week", xlabel=f"k (the last point is {KMAX} or more)",
+                    ylabel="probability", dots=True)
+
+
+def closure_text():
+    if not st.week:
+        return "Run a few weeks: every pair and every person–activity pair that could form a tie is tallied."
+    f, mb = st.tally["focal"], st.tally["member"]
+    return (f"Counted over {st.week} weeks, as one would from data: pairs sharing no activity became friends "
+            f"{f[0][1]} times in {f[0][0]} chances; pairs sharing two or more, "
+            f"{sum(x[1] for x in f[2:])} in {sum(x[0] for x in f[2:])}. People joined an activity none of their "
+            f"friends were in {mb[0][1]} times in {mb[0][0]} chances; one with two or more friends in it, "
+            f"{sum(x[1] for x in mb[2:])} in {sum(x[0] for x in mb[2:])}.")
+
+
+# ---- simulate: the four combinations ---------------------------------------------------------------------
+def run_mode(sel, inf, seed, weeks=SIM_WEEKS):
+    m = new_model(seed)
+    for _ in range(weeks):
+        week(m, sel, inf)
+    return homophily(m)
+
+
+def sim_tick():
+    if st.sim_i >= len(MODES):
+        return False
+    name, sel, inf = MODES[st.sim_i]
+    res = [run_mode(sel, inf, 50 + s) for s in range(SIM_RUNS)]
+    st.sims.append((name, sum(c for c, _ in res) / SIM_RUNS, sum(e for _, e in res) / SIM_RUNS))
+    st.sim_i += 1
+    return len(MODES) - st.sim_i or False
+
+
+def simulate():
+    st.sims, st.sim_i = [], 0
+    everyPaced(sim_tick, slow=0.5, fast=0.3, ramp=1, name="sim")
+
+
+def sim_text():
+    if not st.sims:
+        return f"**Simulate** runs each combination for {SIM_WEEKS} weeks from {SIM_RUNS} random starts."
+    rows = "\n".join(f"| {n} | {c:.0%} | {e:.0%} |" for n, c, e in st.sims)
+    return "| processes | unlike friendships | chance |\n|---|---|---|\n" + rows
+
+
+run_btn = PlayButton(step, paced=True, slow=0.9, fast=0.2, ramp=3)
+sel_box = Checkbox("selection", checked=True, onChange=set_sel)
+inf_box = Checkbox("influence", onChange=set_inf)
+build()
+constantLabelSize(size=14)
+ui.title("Selection and social influence", "Networks, Crowds, and Markets, Sections 4.2–4.4")
+ui.layout(
+    right=Column(
+        Markdown("""### Alike because they chose, or chose because alike?
+Fifty simulated people (circles, orange or blue) and eight activities (squares). Solid edges are
+friendships; dashed edges join people to their activities. Each week new friendships (green) and
+memberships (cyan) form and some end; a yellow ring marks someone who switched kind."""),
+        Row(sel_box, inf_box),
+        Row(run_btn, Button("Restart", onClick=restart), Button("New people", onClick=new_people),
+            Button("Re-layout", onClick=lambda: frLayout())),
+        Tabs(
+            Tab("Homophily", Markdown(homophily_text), Chart(homophily_chart)),
+            Tab("Closure", Markdown("""**Focal closure:** the more activities two people share, the likelier
+they are to become friends. **Membership closure:** the more of your friends are in an activity, the likelier
+you are to join it. In both the chance of a new tie rises with k."""),
+                Chart(closure_chart), Markdown(closure_text)),
+            Tab("Simulate", Row(Button("Simulate: the four combinations", onClick=simulate)),
+                Markdown(sim_text),
+                Markdown("""Either process alone pushes unlike friendships below chance, so seeing
+homophily in one snapshot can't tell them apart: that needs data over time. Left running long
+enough, influence alone can also pull nearly everyone to one kind. See also
+[The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json),
+[Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json) and
+[Assortative mixing](?app=explainers/networks/ch07-assortativity/manifest.json).""")))),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"week {st.week} · {len(st.m['friends'])} friendships · unlike "
+                           f"{homophily(st.m)[0]:.0%} vs chance {homophily(st.m)[1]:.0%}"))

@@ -1,0 +1,127 @@
+# Braess's paradox, told as a scrolling story. Runs after ../ch08-braess/main.gy (the manifest lists both),
+# reusing its road network, best-response moves, charts and controls, and replaces its panel with a Story.
+# Each Step's onEnter sets the cars, the shortcut and the routes, then replays the drivers' switches.
+# Globals start with bp_: loading a network makes each node name a variable, and must not overwrite ours.
+
+bp_n = 48
+bp_jam = times(start(bp_n))["north"]
+bp_closed, bp_moves1 = settle(start(bp_n), False)
+bp_t1 = times(bp_closed)
+bp_eq1 = average(bp_closed)
+bp_first = best_move(start(bp_n), False)[2]
+bp_dev = dict(bp_closed, north=bp_closed["north"] - 1, south=bp_closed["south"] + 1)
+bp_dev_t = times(bp_dev)["south"]                       # one driver leaves North for South
+bp_opened, bp_moves2 = settle(bp_closed, True)
+bp_eq2 = average(bp_opened)
+bp_cut_first = best_move(bp_closed, True)[2]
+bp_back = dict(bp_opened, shortcut=bp_opened["shortcut"] - 1, north=1)
+bp_back_t = times(bp_back)["north"]                     # one driver goes back to the old North route
+bp_best = optimum(bp_n, True)
+bp_opt = average(bp_best)
+bp_opt_closed = average(optimum(bp_n, False))
+bp_big = 100
+bp_big_closed, bp_big_open = average(equilibrium(bp_big, False)), average(equilibrium(bp_big, True))
+bp_big_cnt = equilibrium(bp_big, True)
+simulate()
+bp_sims = list(st.sims)
+bp_worse = [n for n, a, b, _ in bp_sims if b > a + 1e-9]
+bp_cur = {"view": ""}
+
+
+def bp_quiet():
+    stopTimers("story")
+    stop()
+
+
+def bp_at(label, cars, opened, cnt, replay=False):
+    """Set the cars, shortcut and routes for a step; replay=True then lets drivers switch until settled."""
+    def enter():
+        bp_quiet()
+        st.cars, st.opened, st.cnt = cars, opened, dict(cnt)
+        st.moves, st.last, st.hist = 0, None, []
+        bp_check.checked = opened
+        record()
+        show()
+        bp_cur["view"] = label
+        if replay:
+            everyPaced(step, slow=0.5, fast=0.08, ramp=3, name="story")
+    return enter
+
+
+def bp_sweep():
+    bp_at("how many cars", bp_big, True, bp_big_cnt)()
+    st.sims = list(bp_sims)
+
+
+def bp_status():
+    return (f"{st.cars} cars · shortcut {'open' if st.opened else 'closed'} · {st.moves} switches · "
+            f"average {average(st.cnt):g} min" + (f" · {bp_cur['view']}" if bp_cur["view"] else ""))
+
+
+bp_check = Checkbox("Open a free shortcut North → South", onChange=set_open)
+bp_ratio = bp_eq2 / bp_opt
+
+story = Story(
+    Step("commute", Markdown(f"""### The morning commute
+{bp_n} cars drive from Home to Work every morning. There are two routes, and each has one road that
+**slows down with traffic** (half a minute for every car on it) and one that takes **30 minutes**
+however busy it is.
+
+On the first morning every driver tries the route via North. That road holds all {bp_n} cars and takes
+{bp_jam - FIXED:g} minutes, so the trip takes **{bp_jam:g} minutes**, while the empty route via South would
+take 30."""), onEnter=bp_at("everyone via North", bp_n, False, start(bp_n))),
+    Step("switching", Markdown(f"""### One driver at a time
+Each morning one driver who could arrive sooner switches routes; green marks the route taken, red
+the road given up. The first switcher saves **{bp_first:g} minutes**.
+
+Each switch moves load off the busy road and onto the other, and the gain from switching shrinks.
+After {len(bp_moves1)} switches the cars split {bp_closed['north']} and {bp_closed['south']}, and both
+routes take **{bp_t1['north']:g} minutes**."""), Chart(trip_chart),
+         onEnter=bp_at("drivers switch", bp_n, False, start(bp_n), replay=True)),
+    Step("equilibrium", Markdown(f"""### Nobody wants to move
+Now no driver can do better alone: a driver who left North for South would bring
+South's slow road to {bp_closed['south'] + 1} cars and arrive after {bp_dev_t:g} minutes instead of
+{bp_t1['north']:g}. When no one can gain by changing only their own choice, the choices form a
+**Nash equilibrium**.
+
+Here the equilibrium is also the best a planner could do: no split of the {bp_n} cars gets the average
+below **{bp_opt_closed:g} minutes**."""), onEnter=bp_at("equilibrium", bp_n, False, bp_closed)),
+    Step("shortcut", Markdown(f"""### A free shortcut
+The city opens a road from North to South that takes no time at all. A driver can now use **both slow
+roads** and skip both 30-minute ones. With the cars split evenly, the first driver to try it saves
+**{bp_cut_first:g} minutes**.
+
+So drivers move onto it one by one. Every move makes both slow roads busier, for the movers and for
+everyone else. After {len(bp_moves2)} switches all {bp_opened['shortcut']} cars take the shortcut."""),
+         Chart(trip_chart), onEnter=bp_at("the shortcut opens", bp_n, True, bp_closed, replay=True)),
+    Step("paradox", Markdown(f"""### Everyone is slower
+Every trip now takes **{bp_eq2:g} minutes**, up from {bp_eq1:g}. And no one wants to go back: a driver
+returning to the route via North would still sit on the crowded slow road, then add the
+30-minute one, arriving after {bp_back_t:g} minutes.
+
+This is **Braess's paradox**: adding a road to a network where drivers choose for themselves can make
+everyone's trip longer. A planner could still use the new road well, sending {bp_best['shortcut']} cars
+over it for an average of **{bp_opt:g} minutes**; the selfish equilibrium is {bp_ratio:.2f} times as
+slow as that."""), onEnter=bp_at("everyone on the shortcut", bp_n, True, bp_opened)),
+    Step("how many cars", Markdown(f"""### How much traffic?
+The chart finds the equilibrium for every count from 4 to 160 cars, with the shortcut closed and open.
+With little traffic the shortcut helps: its slow roads are still fast. With very heavy traffic nobody
+uses it.
+
+In between, from **{bp_worse[0]}** to **{bp_worse[-1]}** cars, it makes everyone slower. With
+{bp_big} cars on the graph now, {bp_big_cnt['shortcut']} take the shortcut and the average trip takes
+{bp_big_open:g} minutes, against {bp_big_closed:g} with it closed."""), Chart(sweep_chart),
+         onEnter=bp_sweep),
+    Step("your turn", Markdown("""### Your turn
+Change the traffic, open or close the shortcut, and let the drivers settle. The full explainer,
+[Braess's paradox](?app=explainers/crowds/ch08-braess/manifest.json), also sweeps the number of
+cars and compares each equilibrium with a planner's best."""),
+         Slider(8, 160, bp_n, 2, label="cars", onChange=set_cars), bp_check,
+         Row(run_btn, Button("One switch", onClick=step), Button("Start over", onClick=reset)),
+         Markdown(text), Chart(trip_chart),
+         onEnter=bp_at("your turn", bp_n, False, start(bp_n))),
+)
+
+bp_at("everyone via North", bp_n, False, start(bp_n))()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(bp_status))

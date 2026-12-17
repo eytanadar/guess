@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Selection and social influence, as a story",
+  "description": "Scroll through a simulated town of people and activities: ties closing around shared activities, then selection and influence each making friends alike.",
+  "console": "toggle",
+  "script": ["../ch04-selection-influence/main.gy", "story.gy"]
+}

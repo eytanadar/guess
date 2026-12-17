@@ -1,0 +1,326 @@
+# Core-periphery structure and search  (Easley & Kleinberg, Networks, Crowds, and Markets, Section 20.6)
+# Many social networks have a small, densely linked core of well-connected, high-status people and a
+# large periphery of people with few, mostly local ties. A message passed greedily (each holder hands
+# it to the contact who lives closest to the target) gets to a core target quickly: once it reaches
+# anyone in the core, a single core-to-core link usually finishes the job. A target in the periphery is
+# harder: the message must find its way down to one person among many, using only local ties at the
+# end, and each extra hop is another chance for someone to drop it.
+#
+# The model: people live around a ring (position = home); everyone knows the people next to them.
+# A few people form the core: they know about half of the other core members and a few people far away.
+# About half of the periphery also knows the nearest core member. Greedy search can never get stuck,
+# because a ring neighbor is always one step closer.
+
+import math
+import random
+import networkx as nx
+
+N, K = 120, 16
+P_CORE, FAR_TIES, UP_TIES = 0.5, 3, 0.5
+R_OUT, R_IN = 430, 210
+KINDS = ["core → core", "periphery → core", "core → periphery", "periphery → periphery"]
+PERIPH, PERIPH_LINE = "150,180,225", "70,90,130"
+CORE_FILL, CORE_LINE = "250,190,60", "120,80,0"
+RING_EDGE, CORE_EDGE, TIE_EDGE = "150,150,165,90", "230,160,50,90", "120,130,220,60"
+PATH_EDGE, SHORT_EDGE = "255,110,30", "40,200,190"
+
+cp = {"seed": 1, "G": None, "core": set(), "drop": 0.25}
+cs = {"src": None, "dst": None, "path": [], "short": [], "timer": None, "kind": KINDS[3], "pick": None, "rnd": random.Random(3)}
+csim = {"rows": {}, "i": 0, "timer": None}
+
+
+def ring_dist(a, b):
+    d = abs(a - b) % N
+    return min(d, N - d)
+
+
+def make_model(seed):
+    """The ring, the core and its ties, drawn from one seed."""
+    rnd = random.Random(seed)
+    core = set(rnd.sample(range(N), K))
+    per = [i for i in range(N) if i not in core]
+    cl = sorted(core)
+    G = nx.Graph()
+    G.add_nodes_from(range(N))
+    for i in range(N):
+        G.add_edge(i, (i + 1) % N, kind="ring")
+    for a in cl:
+        for b in cl:
+            if a < b and rnd.random() < P_CORE:
+                G.add_edge(a, b, kind="core")
+    for c in cl:
+        for _ in range(FAR_TIES):
+            G.add_edge(c, rnd.choice(per), kind="tie")
+    for i in per:
+        if rnd.random() < UP_TIES:
+            G.add_edge(i, min(cl, key=lambda c: (ring_dist(c, i), c)), kind="tie")
+    return G, core
+
+
+def greedy(G, s, t):
+    """Each holder passes the message to the contact whose home is closest to the target's."""
+    path = [s]
+    while path[-1] != t:
+        path.append(min(G[path[-1]], key=lambda v: (ring_dist(v, t), v)))
+    return path
+
+
+def delivered(hops, drop):
+    """The chance a chain of this many hops survives when each holder drops it with probability `drop`."""
+    return (1 - drop) ** hops
+
+
+def pick_pair(kind, rnd, core):
+    a_core, b_core = kind.split(" → ")[0] == "core", kind.split(" → ")[1] == "core"
+    A = sorted(core) if a_core else [i for i in range(N) if i not in core]
+    B = sorted(core) if b_core else [i for i in range(N) if i not in core]
+    s = rnd.choice(A)
+    t = rnd.choice(B)
+    while t == s:
+        t = rnd.choice(B)
+    return s, t
+
+
+def kind_stats(G, core, kind, pairs=300, seed=9, drop=0.25):
+    """Mean greedy hops, mean shortest-path length, and the expected share delivered, over random pairs."""
+    rnd = random.Random(seed)
+    hops, short = [], []
+    for _ in range(pairs):
+        s, t = pick_pair(kind, rnd, core)
+        hops.append(len(greedy(G, s, t)) - 1)
+        short.append(nx.shortest_path_length(G, s, t))
+    return (sum(hops) / pairs, sum(short) / pairs, sum(delivered(h, drop) for h in hops) / pairs)
+
+
+# ---- the drawing -----------------------------------------------------------------------------------------------
+def nm(i):
+    return f"v{i:03d}"
+
+
+def build():
+    stop_search()
+    remove(list(g.nodes))
+    G, core = make_model(cp["seed"])
+    cp["G"], cp["core"] = G, core
+    for i in range(N):
+        r = R_IN if i in core else R_OUT
+        a = 2 * math.pi * i / N
+        v = addNode(nm(i), x=r * math.cos(a), y=r * math.sin(a))
+        v.pos, v.incore = i, i in core
+    for a, b, d in G.edges(data=True):
+        e = addEdge(nm(a), nm(b))
+        e.kind = d["kind"]
+    csim.update(rows={}, i=0)
+    new_search()
+
+
+def base_look():
+    for v in g.nodes:
+        if v.incore:
+            v.color, v.strokecolor, v.size = CORE_FILL, CORE_LINE, 22
+        else:
+            v.color, v.strokecolor, v.size = PERIPH, PERIPH_LINE, 12
+        v.strokewidth, v.labelvisible = 1, False
+    for e in g.edges:
+        e.color = {"ring": RING_EDGE, "core": CORE_EDGE}.get(e.kind, TIE_EDGE)
+        e.width, e.linestyle = 1, "solid"
+
+
+def repaint():
+    base_look()
+    for a, b in zip(cs["short"], cs["short"][1:]):
+        for e in edgeBetween(nm(a), nm(b)):
+            e.color, e.width, e.linestyle = SHORT_EDGE, 3, "dashed"
+    for a, b in zip(cs["path"], cs["path"][1:]):
+        for e in edgeBetween(nm(a), nm(b)):
+            e.color, e.width, e.linestyle = PATH_EDGE, 4, "solid"
+    if len(cs["path"]) > 1:
+        for e in edgeBetween(nm(cs["path"][-2]), nm(cs["path"][-1])):
+            e.linestyle = "flow"
+    for i in cs["path"]:
+        v = g.getNodeByName(nm(i))
+        v.size, v.strokewidth = v.size + 6, 3
+    s, t = g.getNodeByName(nm(cs["src"])), g.getNodeByName(nm(cs["dst"]))
+    s.label, s.labelvisible = "start", True
+    t.color, t.strokecolor, t.strokewidth, t.size = "235,70,60", "100,0,0", 4, 28
+    t.label, t.labelvisible = "target", True
+    h = g.getNodeByName(nm(cs["path"][-1]))
+    if cs["path"][-1] == cs["dst"]:
+        t.label = f"delivered in {len(cs['path']) - 1}"
+    else:
+        h.strokecolor, h.strokewidth = "255,215,60", 5
+
+
+def set_pair(s, t):
+    stop_search()
+    cs["src"], cs["dst"], cs["path"] = s, t, [s]
+    cs["short"] = nx.shortest_path(cp["G"], s, t)
+    clearMessages()
+    repaint()
+
+
+def new_search():
+    set_pair(*pick_pair(cs["kind"], cs["rnd"], cp["core"]))
+
+
+def hop():
+    at = cs["path"][-1]
+    if at == cs["dst"]:
+        return False
+    nxt = min(cp["G"][at], key=lambda v: (ring_dist(v, cs["dst"]), v))
+    sendMessage(g.getNodeByName(nm(at)), g.getNodeByName(nm(nxt)), duration=0.3)
+    cs["path"].append(nxt)
+    repaint()
+    if nxt == cs["dst"]:
+        send_btn.text = "Send the message"
+        return False
+    return True
+
+
+def send():
+    if cs["timer"] is not None and cs["timer"].running:
+        stop_search()
+        return
+    if cs["path"][-1] == cs["dst"]:
+        set_pair(cs["src"], cs["dst"])
+    send_btn.text = "Pause"
+    cs["timer"] = everyPaced(hop, slow=0.8, fast=0.3, ramp=2)
+
+
+def stop_search():
+    if cs["timer"] is not None:
+        cs["timer"].stop()
+    cs["timer"] = None
+    try:
+        send_btn.text = "Send the message"
+    except NameError:
+        pass
+
+
+def click(v):
+    stop_search()
+    if cs["pick"] is None:
+        cs["pick"] = v.pos
+        set_pair(v.pos, cs["dst"] if cs["dst"] != v.pos else (v.pos + N // 2) % N)
+    else:
+        if v.pos != cs["pick"]:
+            set_pair(cs["pick"], v.pos)
+        cs["pick"] = None
+
+
+def set_kind(value):
+    cs["kind"] = value
+    new_search()
+
+
+def set_drop(v=None):
+    cp["drop"] = float(drop_slider.value) / 100
+    csim.update(rows={}, i=0)
+
+
+def new_network():
+    cp["seed"] += 1
+    build()
+
+
+def search_text():
+    if cs["src"] is None:
+        return ""
+    who = lambda i: "core" if i in cp["core"] else "periphery"
+    hops = len(cs["path"]) - 1
+    best = len(cs["short"]) - 1
+    if cs["path"][-1] == cs["dst"]:
+        state = (f"**Delivered** in **{hops}** hops; the shortest chain (dashed) has **{best}**. If each holder drops "
+                 f"the message with chance {cp['drop']:.0%}, a chain this long arrives {delivered(hops, cp['drop']):.0%} "
+                 f"of the time ({delivered(best, cp['drop']):.0%} for the shortest).")
+    else:
+        state = (f"Hop {hops}: the holder (yellow ring) is {ring_dist(cs['path'][-1], cs['dst'])} homes from the target "
+                 "and hands the message to whichever contact lives closest to it.")
+    return (f"From a **{who(cs['src'])}** person to a **{who(cs['dst'])}** person. {state}\n\n"
+            "*Click a person to start there, then another for the target.*")
+
+
+# ---- simulate: every kind of pair ------------------------------------------------------------------------------
+def sim_step():
+    i = csim["i"]
+    if i >= len(KINDS):
+        return False
+    csim["rows"][KINDS[i]] = kind_stats(cp["G"], cp["core"], KINDS[i], drop=cp["drop"])
+    csim["i"] = i + 1
+    return len(KINDS) - csim["i"] or False
+
+
+def simulate():
+    if csim["timer"] is not None and csim["timer"].running:
+        return
+    csim.update(rows={}, i=0)
+    csim["timer"] = everyPaced(sim_step, steps=len(KINDS), slow=0.6, fast=0.3, ramp=1)
+
+
+def hops_chart():
+    if not csim["rows"]:
+        return None
+    rows = [(KINDS.index(k) + 1, v) for k, v in csim["rows"].items()]
+    return plotLine({"greedy search": [(x, v[0]) for x, v in rows], "shortest chain": [(x, v[1]) for x, v in rows]},
+                    title="Mean chain length (1 c→c, 2 p→c, 3 c→p, 4 p→p)", xlabel="kind of pair", ylabel="hops",
+                    dots=True, dashed=["shortest chain"], xrange=(0.5, 4.5))
+
+
+def success_chart():
+    if not csim["rows"]:
+        return None
+    rows = [(KINDS.index(k) + 1, v[2]) for k, v in csim["rows"].items()]
+    return plotLine({"delivered": rows}, title=f"Share delivered with {cp['drop']:.0%} drop-out per hop",
+                    xlabel="kind of pair", ylabel="share", dots=True, xrange=(0.5, 4.5), yrange=(0, 1))
+
+
+def sim_text():
+    if not csim["rows"]:
+        return ("*Simulate* sends 300 messages between random pairs of each kind (core or periphery at each end) "
+                "and averages the greedy chain length, the shortest chain, and the share that would arrive if "
+                "each holder dropped the message with the chance set by the slider.")
+    out = [f"- {k}: greedy **{v[0]:.1f}** hops (shortest {v[1]:.1f}), delivered **{v[2]:.0%}**"
+           for k, v in csim["rows"].items()]
+    r = csim["rows"]
+    if len(r) == len(KINDS) and r[KINDS[0]][0] < r[KINDS[2]][0] and r[KINDS[1]][0] < r[KINDS[3]][0]:
+        out.append("\nTargets in the core are reached in fewer hops and more often: any core member the message "
+                   "meets is probably linked to the target. Into the periphery the chains are longer, and each "
+                   "extra hop is another chance for the message to be dropped.")
+    return "\n".join(out)
+
+
+Node.pos = 0
+Node.incore = False
+Edge.kind = ""
+send_btn = Button("Send the message", onClick=lambda *a: send())
+drop_slider = Slider(0, 50, 25, 5, label="Drop-out per hop, %")
+drop_slider.onChange = set_drop
+graphevents.clickNode = click
+build()
+constantLabelSize(size=14)
+ui.title("Core–periphery structure and search", "Networks, Crowds, and Markets, Section 20.6")
+ui.layout(
+    right=Column(
+        Markdown("""### A core and a periphery
+People live around a ring and know their neighbors. The **core** (amber, inside) is
+a small group who know one another and people far away; the **periphery** (blue,
+outside) has only local ties and sometimes one to a nearby core member.
+Related: [Navigable small worlds](?app=explainers/networks/ch18-kleinberg/manifest.json),
+[Milgram's experiment](?app=explainers/networks/ch04-milgram/manifest.json)."""),
+        Tabs(
+            Tab("Search",
+                Dropdown(KINDS, value=KINDS[3], label="Search", onChange=set_kind),
+                Row(send_btn, Button("One hop", onClick=lambda *a: (stop_search(), hop())),
+                    Button("New pair", onClick=lambda *a: new_search()),
+                    Button("New network", onClick=lambda *a: new_network())),
+                Markdown(search_text)),
+            Tab("Simulate",
+                drop_slider,
+                Button("Simulate: every kind of pair", onClick=lambda *a: simulate()),
+                Chart(hops_chart), Chart(success_chart), Markdown(sim_text)),
+            onChange=lambda t: stop_search())),
+    sizes={"right": 410},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{N} people · core {K} · {cs['kind']} · hops so far: {len(cs['path']) - 1}"))
+center(g.nodes)

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Concurrency",
+  "description": "The same partnerships with the same lengths, one after another or overlapping in time: an infection that can only travel forward in time reaches far more people when partnerships overlap.",
+  "console": "toggle",
+  "script": "main.gy"
+}

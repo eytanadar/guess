@@ -1,0 +1,283 @@
+# Information cascades  (Easley & Kleinberg, Networks, Crowds, and Markets, Sections 16.1-16.6)
+# People decide one after another whether to accept something (adopt a gadget,
+# eat at a restaurant). It is either good or bad; here it is good, so accepting
+# is right. Each person gets a private signal, right with probability p, and
+# sees what the people before them chose. Choices reveal signals only until two
+# more people have chosen one way than the other; after that the next person's
+# own signal can't outweigh the crowd, so they follow it, and so does everyone
+# after them. The cascade has started, it can be wrong, and nothing more is learned.
+#
+# Decision rule (the Bayesian choice when the prior is even and ties follow your
+# own signal): count +1 for each accept you see, -1 for each reject, and add your
+# own signal; follow the sign of the total, or your signal on a tie. Counting
+# every earlier choice gives the same answer as counting only the informative
+# ones, because once a cascade starts every choice agrees with it. A published
+# signal counts in place of that person's choice.
+
+import random
+
+N = 20
+ACC, REJ, UNDECIDED = "60,185,95", "230,70,60", "190,195,210"
+HIGH, LOW = "40,200,235", "175,70,215"
+MODES = {"Everyone sees all earlier choices": "all", "Each sees three earlier people": "three"}
+ic = {"mode": "all", "seed": 1, "u": [], "seen": [], "choice": [], "public": 0, "edges": set(), "timer": None,
+      "sweep": [], "sweeptimer": None, "tab": "Run the line"}
+
+
+def draws(seed):
+    """Per-person uniform draws (signal is high when u < p, so a new p keeps the same luck) and whom each sees."""
+    rnd = random.Random(seed)
+    u = [rnd.random() for _ in range(N)]
+    nbr = random.Random(1000 + seed)
+    three = [sorted(nbr.sample(range(j), min(3, j))) for j in range(N)]
+    return u, three
+
+
+def signals(u, p):
+    return [1 if x < p else -1 for x in u]
+
+
+def decide(sig, choice, seen, public, j):
+    """Person j's choice from what they see: earlier choices, or published signals, plus their own signal."""
+    total = sum(sig[i] if i < public else choice[i] for i in seen) + sig[j]
+    return sig[j] if total == 0 else (1 if total > 0 else -1)
+
+
+def run_all(u, p, seen, public=0):
+    sig, choice = signals(u, p), []
+    for j in range(N):
+        choice.append(decide(sig, choice, seen[j], public if j >= public else 0, j))
+    return sig, choice
+
+
+def cascade_start(choice):
+    """When everyone sees all: the first person who faced a lead of two, after whom signals no longer
+    matter (None if no cascade started)."""
+    return next((j for j in range(len(choice)) if abs(sum(choice[:j])) >= 2), None)
+
+
+def seen_by(j):
+    return list(range(j)) if ic["mode"] == "all" else ic["three"][j]
+
+
+def new_run(seed=None):
+    stop()
+    if seed is not None:
+        ic["seed"] = seed
+    ic["u"], ic["three"] = draws(ic["seed"])
+    ic.update(choice=[], public=0, edges=set())
+    draw_edges()
+    repaint()
+
+
+def draw_edges():
+    remove(list(g.edges))
+    if ic["mode"] == "all":
+        for j in range(1, N):
+            addEdge(f"p{j - 1}", f"p{j}")
+    else:
+        for j in range(N):
+            for i in ic["three"][j]:
+                e = addEdge(f"p{i}", f"p{j}")
+                e.arc = -14 * (j - i) if (i + j) % 2 else 14 * (j - i)
+    repaint()
+
+
+def next_person():
+    j = len(ic["choice"])
+    if j >= N:
+        return False
+    sig = signals(ic["u"], p_sl.value)
+    ic["choice"].append(decide(sig, ic["choice"], seen_by(j), ic["public"], j))
+    ic["edges"] = {(i, j) for i in seen_by(j)} if ic["mode"] == "three" else {(j - 1, j)}
+    repaint()
+    return N - len(ic["choice"]) or False
+
+
+def run():
+    if ic["timer"] is not None and ic["timer"].running:
+        stop()
+        return
+    if len(ic["choice"]) >= N:
+        new_run()
+    ic["timer"] = everyPaced(next_person, slow=0.8, fast=0.25, ramp=3)
+    run_btn.text = "Pause"
+
+
+def stop():
+    for k in ("timer", "sweeptimer"):
+        if ic[k] is not None:
+            ic[k].stop()
+            ic[k] = None
+    run_btn.text = "Run"
+
+
+def publish():
+    ic["public"] = len(ic["choice"])
+    repaint()
+
+
+def repaint():
+    sig = signals(ic["u"], p_sl.value)
+    for j in range(N):
+        v = g.getNodeByName(f"p{j}")
+        v.strokecolor, v.strokewidth = (HIGH if sig[j] > 0 else LOW), 4
+        if j < len(ic["choice"]):
+            v.color = ACC if ic["choice"][j] > 0 else REJ
+            v.size = 46 if ic["choice"][j] != sig[j] else 34
+        else:
+            v.color, v.size = UNDECIDED, 26
+        v.label = f"{j + 1}" + (" ✓" if j < ic["public"] else "")
+        v.labelvisible = true
+    for e in g.edges:
+        key = (int(e.node1.name[1:]), int(e.node2.name[1:]))
+        lit = key in ic["edges"]
+        e.color, e.width, e.linestyle = ("240,190,40", 3.5, "flow") if lit else ("150,150,165,110", 1, "solid")
+
+
+def run_text():
+    p = p_sl.value
+    sig, ch = signals(ic["u"], p), ic["choice"]
+    who = ("sees every earlier choice" if ic["mode"] == "all" else
+           "sees only the choices of three people chosen at random from those before them (the edges)")
+    txt = (f"{N} people decide in turn whether to accept. It is in fact good, so accepting (green) is right "
+           f"and rejecting (red) wrong. Each gets a private signal, right with probability **p = {p:.2f}**: the "
+           "outline is cyan for a high signal (accept) and purple for a low one. Each person " + who + ", "
+           "counts accepts minus rejects, adds their own signal, and follows the total (their own signal on "
+           "a tie). Big nodes went against their own signal.")
+    if ch:
+        j = len(ch)
+        txt += f"\n\nSo far **{ch.count(1)}** accepted and **{ch.count(-1)}** rejected."
+        c = cascade_start(ch) if ic["mode"] == "all" else None
+        if c is not None:
+            way = "accept" if ch[c] > 0 else "reject"
+            txt += (f" Person **{c + 1}** faced a lead of two for *{way}*, which no single signal can outweigh: "
+                    "a cascade has started, and from there on choices tell nobody anything"
+                    + (", and it is **wrong**." if way == "reject" else "."))
+        against = sum(1 for i in range(j) if ch[i] != sig[i])
+        txt += f" {against} went against their own signal."
+        if ic["public"]:
+            txt += (f" The signals of the first {ic['public']} people were published (✓); later people count "
+                    "those signals instead of their choices.")
+    txt += ("\n\n*Publish the signals so far* to see public information break a cascade. Cascades also spread "
+            "through networks: compare [Cascades as a coordination game]"
+            "(?app=explainers/crowds/ch19-threshold-cascades/manifest.json), where people copy because "
+            "matching pays, not because others know something.")
+    return txt
+
+
+def run_chart():
+    if ic["tab"] != "Run the line" or not ic["choice"]:
+        return None
+    pts, d = [(0, 0)], 0
+    for j, c in enumerate(ic["choice"]):
+        d += c
+        pts.append((j + 1, d))
+    return plotLine({"accepts minus rejects": pts, "cascade lines": [(0, 2), (N, 2)],
+                     "": [(0, -2), (N, -2)]}, title="The running count", xlabel="person", ylabel="accepts − rejects",
+                    dots=true, dashed=["cascade lines", ""])
+
+
+# ---- simulate: how often is the herd wrong? -------------------------------------------------------------
+PS = [0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
+RUNS = 2000
+
+
+def wrong_theory(p):
+    """Pairs of people: two high signals start a right cascade, two low a wrong one, a mixed pair leaves the
+    count at zero. So with N people, P(wrong cascade) = (1-p)^2 / (p^2 + (1-p)^2) x (1 - (2p(1-p))^(N/2))."""
+    return (1 - p) ** 2 / (p ** 2 + (1 - p) ** 2) * (1 - (2 * p * (1 - p)) ** (N // 2))
+
+
+def sweep_step():
+    p = PS[len(ic["sweep"])]
+    wrong_all = wrong_three = 0
+    for r in range(RUNS):
+        u, three = draws(10 ** 6 + r)
+        _s, ch = run_all(u, p, [list(range(j)) for j in range(N)])
+        c = cascade_start(ch)
+        wrong_all += c is not None and ch[c] < 0
+        _s, ch3 = run_all(u, p, three)
+        wrong_three += sum(ch3[N // 2:]) < 0
+    ic["sweep"].append((p, wrong_all / RUNS, wrong_three / RUNS))
+    return len(PS) - len(ic["sweep"])
+
+
+def sweep_start():
+    stop()
+    ic["sweep"] = []
+    ic["sweeptimer"] = everyPaced(sweep_step, steps=len(PS), slow=0.4, fast=0.15, ramp=2)
+
+
+def sweep_chart():
+    if ic["tab"] != "How often wrong" or not ic["sweep"]:
+        return None
+    return plotLine({"wrong cascade, everyone sees all": [(p, a) for p, a, _t in ic["sweep"]],
+                     "theory": [(x / 100, wrong_theory(x / 100)) for x in range(51, 100)],
+                     "wrong majority, seeing three": [(p, t) for p, _a, t in ic["sweep"]]},
+                    title=f"How often the crowd ends up wrong ({RUNS} runs each)", xlabel="p, signal accuracy",
+                    ylabel="share of runs", dashed=["theory"], yrange=(0, 0.5))
+
+
+def sweep_text():
+    txt = (f"For each p, {RUNS} runs of {N} people. With everyone seeing everything, a run counts as wrong when a "
+           "reject cascade starts; the dashed line is the exact chance of that. With people seeing only three "
+           "others, a run counts as wrong when most of the last half reject. Even with signals right 80% of the "
+           "time, a few runs in a hundred lock onto the wrong answer.")
+    if ic["sweep"]:
+        rows = ["| p | wrong cascade, all | theory | wrong, seeing three |", "|---|---|---|---|"]
+        rows += [f"| {p:.2f} | {a:.1%} | {wrong_theory(p):.1%} | {t:.1%} |" for p, a, t in ic["sweep"]]
+        txt += "\n\n" + "\n".join(rows)
+    return txt
+
+
+def set_mode(label):
+    ic["mode"] = MODES[label]
+    stop()
+    ic.update(choice=[], public=0, edges=set())
+    draw_edges()
+
+
+def switch(title):
+    ic["tab"] = title
+    stop()
+
+
+def click_node(v):
+    """Clicking a person runs everyone up to them."""
+    stop()
+    j = int(v.name[1:])
+    ic.update(choice=[], public=0)
+    while len(ic["choice"]) <= j:
+        next_person()
+
+
+run_btn = Button("Run", onClick=run)
+p_sl = Slider(0.5, 0.95, 0.7, 0.05, label="p, chance a signal is right", onChange=lambda v: new_run())
+newGraph("line")
+closeGraph("main") if "main" in graphNames() else None
+for j in range(N):
+    addNode(f"p{j}", x=90 * (j % 10), y=300 + 200 * (j // 10))   # two rows of ten, read like text
+new_run(1)
+center(g.nodes)
+graphevents.clickNode = click_node
+constantLabelSize(size=14)
+ui.title("Information cascades", "Networks, Crowds, and Markets, Sections 16.1–16.6")
+ui.layout(
+    right=Column(
+        Tabs(
+            Tab("Run the line",
+                Dropdown(list(MODES), label="Who sees whom", onChange=set_mode), p_sl,
+                Row(Button("Next person", onClick=next_person), run_btn,
+                    Button("New signals", onClick=lambda: new_run(ic["seed"] + 1))),
+                Button("Publish the signals so far", onClick=publish),
+                Markdown(run_text), Chart(run_chart)),
+            Tab("How often wrong",
+                Button("Simulate: sweep p", onClick=sweep_start), Chart(sweep_chart), Markdown(sweep_text)),
+            onChange=switch)),
+    sizes={"right": 440},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"signals #{ic['seed']} · p = {p_sl.value:.2f} · {len(ic['choice'])} of {N} decided · "
+                           f"{ic['choice'].count(1)} accept, {ic['choice'].count(-1)} reject"))
+center()

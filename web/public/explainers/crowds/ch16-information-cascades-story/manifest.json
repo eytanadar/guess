@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Information cascades, as a story",
+  "description": "Scroll through people choosing in turn: a cascade starts once the crowd leads by two, a wrong one from two unlucky signals, public information breaking it, and how often the herd is wrong.",
+  "console": "toggle",
+  "script": ["../ch16-information-cascades/main.gy", "story.gy"]
+}

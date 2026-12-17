@@ -67,8 +67,12 @@ def nav(root, here, skip="#main", icon=True):
     books = "".join(f'<li><a href="{root}manuals/cookbooks/GUESS-for-{v}.html">{label}</a></li>' for v, label in COOKBOOK_MENU)
     menu = (f'<li><details class="menu{" current" if here == "cookbooks" else ""}"><summary>Cookbooks</summary><ul>{books}'
             f'<li class="all"><a href="{root}manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li>')
+    explainers = (f'<li><details class="menu{" current" if here == "explainers" else ""}"><summary>Explainers</summary><ul>'
+                  f'<li><a href="{root}explainers/networks/index.html">Networks (Newman)</a></li>'
+                  f'<li><a href="{root}explainers/crowds/index.html">Networks, Crowds, and Markets (Easley and Kleinberg)</a></li>'
+                  f'</ul></details></li>')
     links = [("video", "Video", f"{root}#video"),           # the home page opens it in a dialog
-             ("explainers", "Explainers", f"{root}explainers/networks/index.html"),
+             ("explainers", None, explainers),
              ("cookbooks", None, menu),
              ("manual", "Manual", f"{root}manuals/GUESS-manual.html"),
              ("publishing", "Publishing", f"{root}manuals/examples.html"),

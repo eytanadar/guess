@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Networks, Crowds, and Markets explainers</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<style>
+/* the landing page's look (web/landing.html, docs/LANDING_DESIGN.md), as in docs/manual/tools/chrome.css */
+:root {
+  color-scheme: light;
+  --canvas: #fbfbfa; --surface: #ffffff; --border: #dddcd7; --ink: #1f1f1d; --muted: #6d6c66;
+  --accent: #d4004f; --on-accent: #ffffff; --link: #1d4ed8;
+  --tok-keyword: #a626a4; --tok-string: #2e7d32; --tok-number: #b35c00;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-sm: 14px; --t-body: 17px; --t-lede: 20px; --t-h3: 24px; --t-h2: 32px; --t-h1: 52px;
+  --r-sm: 6px; --r-md: 10px;
+  --ease: 150ms ease-out;
+  --nav-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #18181a; --surface: #212124; --border: #38383d; --ink: #e6e5e1; --muted: #9a9993;
+    --accent: #ff4f8b; --on-accent: #18181a; --link: #7aa7ff;
+    --tok-keyword: #d68bd4; --tok-string: #8fcf86; --tok-number: #f0a35e;
+  }
+}
+@media (max-width: 720px) { :root { --t-h1: 36px; --t-h2: 24px; --t-lede: 17px; } }
+@media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
+
+* { box-sizing: border-box; }
+html { background: var(--canvas); }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 var(--t-body)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-underline-offset: 3px; transition: color var(--ease); }
+code, pre { font-family: var(--mono); font-size: var(--t-sm); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.skip { position: absolute; inset-inline-start: -9999px; }
+.skip:focus { inset-inline-start: 16px; top: 16px; z-index: 20; padding: 8px 12px; background: var(--accent); color: var(--on-accent); border-radius: var(--r-sm); }
+
+/* header nav: the one blurred surface */
+.top { position: sticky; top: 0; z-index: 10; margin: 0; text-align: start; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(8px); }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; max-width: 1152px; min-height: var(--nav-h); margin: 0 auto; padding: 0 24px; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 700; letter-spacing: .04em; text-decoration: none; }
+.brand img { width: 28px; height: 28px; margin: 0; border: 0; border-radius: 0; }
+.top ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: var(--t-sm); }
+.top li { margin: 0; padding: 0; border: 0; }
+.top ul a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+.top ul a:hover, .top ul a[aria-current="page"] { color: var(--ink); }
+.top .btn { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border-radius: var(--r-sm); background: var(--accent);
+  color: var(--on-accent); font-size: var(--t-sm); font-weight: 600; text-decoration: none; transition: background-color var(--ease); }
+.top .btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+/* narrow: the nav wraps, so it stops being sticky rather than cover the page */
+@media (max-width: 720px) {
+  :root { --nav-h: 0px; }
+  .top { position: static; }
+  .top nav { gap: 0 16px; padding: 8px 16px; min-height: 64px; }
+  .top .btn { margin-inline-start: auto; }
+  /* the links get their own row, scrolling sideways if they don't fit */
+  .top ul { order: 1; width: 100%; flex-wrap: nowrap; gap: 0 16px; margin-inline-start: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .top ul a:focus-visible { outline-offset: -2px; }  /* inside the scrolling row, so it isn't clipped */
+}
+@media print { .top, .skip { display: none; } }
+
+  :root { --tag: #efeeea; }
+  @media (prefers-color-scheme: dark) { :root { --tag: #2c2c30; } }
+  main { max-width: 768px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1 { margin: 0 0 8px; font-size: var(--t-h1); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  h2 { margin: 48px 0 8px; font-size: var(--t-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sub { margin: 0 0 16px; max-width: 64ch; color: var(--muted); }
+  main ul { list-style: none; padding: 0; margin: 0; }
+  main li { padding: 16px 0; border-top: 1px solid var(--border); }
+  main li:last-child { border-bottom: 1px solid var(--border); }
+  .t { font-weight: 600; }
+  .sec { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; margin-inline-end: 8px; }
+  .note { margin-top: 4px; color: var(--muted); font-size: var(--t-sm); }
+  .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 4px; background: var(--tag); color: var(--muted); margin-inline-start: 8px; vertical-align: 2px; }
+  .links { margin-top: 4px; font-size: var(--t-sm); }
+  .links a { font-weight: 600; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--t-sm); }
+
+/* copied from docs/manual/tools/chrome.css */
+/* the Cookbooks drop-down: a <details>, so it opens without script; the list undoes the row rules above */
+.top .menu { position: relative; }
+.top .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); list-style: none; cursor: pointer; transition: color var(--ease); }
+.top .menu summary::-webkit-details-marker { display: none; }
+.top .menu summary:hover, .top .menu[open] summary, .top .menu.current summary { color: var(--ink); }
+.top .menu summary::after { content: ""; width: 6px; height: 6px; margin-block-end: 4px; margin-inline-start: 8px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.top .menu[open] summary::after { margin-block-end: -4px; transform: rotate(-135deg); }
+.top .menu ul { position: absolute; top: 100%; inset-inline-start: -16px; z-index: 11; display: block; width: auto; min-width: 288px;
+  margin: 8px 0 0; padding: 8px; overflow: visible; white-space: normal; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 16px 48px rgb(0 0 0 / .4); }
+.top .menu li a { display: block; min-height: 0; padding: 10px 12px; border-radius: var(--r-sm); color: var(--ink); white-space: nowrap; }
+.top .menu li a:hover { background: var(--border); }
+.top .menu li.all { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.top .menu li.all a { color: var(--link); }
+/* narrow: the links row scrolls, which would clip the list, so it hangs from the whole header instead
+   (.top's backdrop-filter makes it the containing block) */
+@media (max-width: 720px) {
+  .top .menu { position: static; }
+  .top .menu ul { inset-inline: 16px; min-width: 0; }
+  .top .menu li a { white-space: normal; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../../"><img src="../../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="../../#video">Video</a></li><li><details class="menu current"><summary>Explainers</summary><ul><li><a href="../../explainers/networks/index.html">Networks (Newman)</a></li><li><a href="../../explainers/crowds/index.html">Networks, Crowds, and Markets (Easley and Kleinberg)</a></li></ul></details></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../../manuals/GUESS-manual.html">Manual</a></li><li><a href="../../manuals/examples.html">Publishing</a></li><li><a href="../../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../../app/">Open GUESS</a></nav></header>
+<script>
+  // the drop-down is a <details>; this adds closing on an outside click and on Esc
+  for (const m of document.querySelectorAll(".top .menu")) {
+    addEventListener("click", (e) => { if (!m.contains(e.target)) m.open = false; });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && m.open) { m.open = false; m.querySelector("summary").focus(); } });
+  }
+</script>
+<main id="main">
+<h1>Networks, Crowds, and Markets explainers</h1>
+<p class="sub">Small interactive GUESS programs for the topics of David Easley and Jon Kleinberg's
+<i>Networks, Crowds, and Markets</i>, in the book's order: ties, homophily and segregation, signed networks, games,
+traffic and markets on networks, the Web, cascades, power laws, small worlds and epidemics.
+Each one opens in GUESS; its source is under “How this app is built”.
+For Mark Newman's <i>Networks</i>, see the <a href="../networks/index.html">Networks explainers</a>.</p>
+<div id="list"></div>
+<footer>What each explainer covers, and how this series maps onto the book, are in <a href="PLAN.md">PLAN.md</a>.
+These are companions to the book, written independently; they don't reproduce its text or figures.</footer>
+</main>
+
+<script>
+// One entry per explainer, in the book's order: [id, section, title, note]. An id under
+// networks/ is an explainer from the Networks series that fits this chapter.
+const CHAPTERS = [
+  ["1", "Overview", [
+    ["networks/ch01-zoo", "1.1", "What is a network?", "Nodes and edges, then four real networks to switch between: airports, citations, a karate club and a food web"],
+    ["networks/ch01-properties", "1.2", "Three things to measure", "Degree and hubs, shortest paths and the small-world effect, and communities, on the karate club"],
+  ]],
+  ["2", "Graphs", [
+    ["networks/ch06-walks-paths", "2.2", "Walks, paths and powers of A", "Count walks with matrix powers and find shortest paths as the first r that reaches"],
+    ["networks/ch06-components", "2.2", "Components, weak and strong", "Block-diagonal matrices, strong and weak components, in- and out-components"],
+    ["networks/ch08-bfs", "2.3", "Breadth-first search", "A queue, layers of distance, and the shortest-path tree"],
+  ]],
+  ["3", "Strong and weak ties", [
+    ["networks/ch07-clustering", "3.1", "Transitivity and clustering", "Triangles, local and global clustering, and what rewiring does to them"],
+    ["ch03-weak-ties", "3.1–3.3", "Triadic closure and weak ties", "Triangles close over time, local bridges are weak ties, and overlap grows with tie strength"],
+    ["ch03-structural-holes", "3.5", "Embeddedness and structural holes", "Who sits between groups, and what spanning a hole gives them"],
+    ["networks/ch07-closeness-betweenness", "3.6", "Closeness and betweenness", "Distance rings, shortest paths through a node, and the brokers betweenness finds"],
+    ["networks/ch08-betweenness-algorithm", "3.6", "Computing betweenness", "Count paths forwards, send dependencies back, add up over sources"],
+    ["networks/ch14-girvan-newman", "3.6", "Cutting the busiest edges", "Girvan–Newman: remove high-betweenness edges and watch communities fall apart"],
+  ]],
+  ["4", "Networks in their surrounding contexts", [
+    ["networks/ch07-assortativity", "4.1", "Homophily and assortative mixing", "Mixing by category, value and degree, and what shuffling the edges does"],
+    ["ch04-selection-influence", "4.2–4.4", "Selection and social influence", "Friends become alike and alike people become friends: focal and membership closure"],
+    ["networks/ch04-affiliation", "4.3", "Affiliation networks and their projections", "Women and events, authors and papers: what projecting onto one side keeps and loses"],
+    ["ch04-schelling", "4.5", "The Schelling model", "Mild preferences about neighbors produce strong segregation"],
+  ]],
+  ["5", "Positive and negative relationships", [
+    ["networks/ch07-reciprocity-balance", "5.1–5.3", "Reciprocity and structural balance", "Returned links, and signed networks that settle into two camps"],
+    ["ch05-weak-balance", "5.4–5.5", "Weak structural balance", "Signed networks that split into several mutually hostile camps, not just two"],
+  ]],
+  ["6–7", "Games and evolutionary games", [
+    ["ch07-evolutionary-games", "6–7", "Evolutionary games on a network", "Cooperators and defectors on a graph: clusters let cooperation survive"],
+  ]],
+  ["8", "Modeling network traffic", [
+    ["networks/ch08-dijkstra", "8.1", "Shortest paths with lengths", "Dijkstra's algorithm: tentative distances, a priority queue and relaxation"],
+    ["ch08-braess", "8.1–8.3", "Braess's paradox", "Drivers choose routes selfishly; adding a fast road makes everyone slower"],
+    ["networks/ch06-cuts-flows", "8.3", "Independent paths, cuts and flows", "Menger's theorem and max-flow/min-cut, side by side"],
+  ]],
+  ["10–12", "Markets and power on networks", [
+    ["ch10-matching-markets", "10.1–10.5", "Matching markets", "Perfect matchings, constricted sets, and prices that rise until the market clears"],
+    ["ch11-intermediaries", "11.1–11.4", "Trading through intermediaries", "Buyers and sellers who reach each other only through traders, and who profits"],
+    ["ch12-network-exchange", "12.1–12.9", "Power in exchange networks", "Who gets the better deal on a path or a star: stable and balanced outcomes"],
+  ]],
+  ["13", "The structure of the Web", [
+    ["networks/ch03-web-crawler", "13.1–13.3", "How a crawler finds the Web", "Breadth-first crawling from a start page, with its URL store; pages nobody links to are never found"],
+    ["networks/ch03-citations", "13.2", "Citations point back in time", "A citation network laid out by year, how rarely most papers are cited, cocitation and bibliographic coupling"],
+    ["networks/ch10-components", "13.4", "Components and the bow tie", "One large component, many small ones, and the bow tie of a directed network"],
+  ]],
+  ["14", "Link analysis and Web search", [
+    ["networks/ch07-pagerank-hits", "14.2–14.3", "PageRank, hubs and authorities", "Follow a random surfer, and compare where it spends its time with PageRank"],
+    ["networks/ch18-web-search", "14.4", "Web search", "Matching words, ranking by links, and gaming the ranking"],
+    ["networks/ch17-spectra", "14.6", "Spectra of networks", "The semicircle, κ₁ outside it, and hubs that set the top eigenvalues"],
+  ]],
+  ["16", "Information cascades", [
+    ["ch16-information-cascades", "16.1–16.6", "Information cascades", "People follow the crowd instead of their own signal, and the herd can be wrong"],
+  ]],
+  ["18", "Power laws and rich-get-richer", [
+    ["networks/ch10-degree-distributions", "18.1–18.2", "Degree distributions and power laws", "Histograms, log bins, cumulative plots and a maximum-likelihood fit"],
+    ["networks/ch10-power-law-properties", "18.2", "Properties of power laws", "Moments that never settle, and the 80/20 rule"],
+    ["networks/ch13-barabasi-albert", "18.3", "The Barabási–Albert model", "Preferential against uniform attachment, revealed node by node"],
+    ["networks/ch13-first-mover", "18.3", "The first-mover advantage", "The oldest nodes win: degree against arrival time"],
+    ["ch18-popularity", "18.4–18.7", "Unpredictable popularity and the long tail", "Copying others makes hits bigger and less predictable"],
+  ]],
+  ["19", "Cascading behavior in networks", [
+    ["ch19-threshold-cascades", "19.1–19.5", "Cascades as a coordination game", "Adopt when a share q of your neighbors has: dense clusters stop cascades"],
+    ["networks/ch16-complex-contagion", "19.3–19.4", "Two diseases, and complex contagion", "Co-infection, and ideas that need several contacts"],
+    ["ch19-collective-action", "19.6", "Collective action and common knowledge", "Join only if enough others will, and who knows who else is willing"],
+  ]],
+  ["20", "The small-world phenomenon", [
+    ["networks/ch04-milgram", "20.1", "The small-world experiment", "Send letters through acquaintances toward a target: chain lengths, lost letters and funneling"],
+    ["networks/ch10-small-world", "20.1", "The small-world effect", "Distances are short and grow like log n"],
+    ["networks/ch12-small-world-model", "20.2", "The small-world model", "A few shortcuts collapse distances while clustering stays high"],
+    ["networks/ch18-kleinberg", "20.3–20.4", "Navigable small worlds", "Greedy routing works best at α = 2"],
+    ["networks/ch18-hierarchical-search", "20.5", "A hierarchical model for messages", "Why Milgram's letters arrived: closeness in several hierarchies"],
+    ["ch20-core-periphery", "20.6", "Core–periphery structure and search", "Why short chains through the core are hard to find from the edge"],
+  ]],
+  ["21", "Epidemics", [
+    ["networks/ch12-excess-degree", "21.2", "Excess degree and the friendship paradox", "Your friends have more friends than you"],
+    ["networks/ch16-si-sir", "21.3", "The SI and SIR models", "Logistic growth, R₀, and the final size of an outbreak"],
+    ["networks/ch16-epidemics-on-networks", "21.3", "Epidemics on networks", "Infection travels along edges, and hubs catch it first"],
+    ["networks/ch16-outbreak-percolation", "21.3", "Outbreak sizes and percolation", "An SIR outbreak is a percolation cluster: thresholds and bimodal sizes"],
+    ["networks/ch16-sis-sirs", "21.4", "SIS, SIRS and other models", "Endemic states, waning immunity and oscillations"],
+    ["networks/ch17-synchronization", "21.5", "Synchronization", "Kuramoto oscillators lock into step as coupling rises"],
+    ["ch21-concurrency", "21.6", "Concurrency", "The same partnerships, overlapping in time, let a disease spread much further"],
+    ["ch21-coalescence", "21.7", "Genealogy and coalescence", "Trace everyone's ancestry back: the lines merge into one common ancestor"],
+  ]],
+];
+
+// explainers that also come as a scrolling story (<id>-story: the same app, told step by step)
+const STORIES = {
+  "networks/ch01-zoo": "networks/ch01-zoo-story",
+  "networks/ch01-properties": "networks/ch01-properties-story",
+  "networks/ch06-walks-paths": "networks/ch06-walks-paths-story",
+  "networks/ch06-components": "networks/ch06-components-story",
+  "networks/ch08-bfs": "networks/ch08-bfs-story",
+  "networks/ch07-clustering": "networks/ch07-clustering-story",
+  "ch03-weak-ties": "ch03-weak-ties-story",
+  "ch03-structural-holes": "ch03-structural-holes-story",
+  "networks/ch07-closeness-betweenness": "networks/ch07-closeness-betweenness-story",
+  "networks/ch08-betweenness-algorithm": "networks/ch08-betweenness-algorithm-story",
+  "networks/ch14-girvan-newman": "networks/ch14-girvan-newman-story",
+  "networks/ch07-assortativity": "networks/ch07-assortativity-story",
+  "ch04-selection-influence": "ch04-selection-influence-story",
+  "networks/ch04-affiliation": "networks/ch04-affiliation-story",
+  "ch04-schelling": "ch04-schelling-story",
+  "networks/ch07-reciprocity-balance": "networks/ch07-reciprocity-balance-story",
+  "ch05-weak-balance": "ch05-weak-balance-story",
+  "ch07-evolutionary-games": "ch07-evolutionary-games-story",
+  "networks/ch08-dijkstra": "networks/ch08-dijkstra-story",
+  "ch08-braess": "ch08-braess-story",
+  "networks/ch06-cuts-flows": "networks/ch06-cuts-flows-story",
+  "ch10-matching-markets": "ch10-matching-markets-story",
+  "ch11-intermediaries": "ch11-intermediaries-story",
+  "ch12-network-exchange": "ch12-network-exchange-story",
+  "networks/ch03-web-crawler": "networks/ch03-web-crawler-story",
+  "networks/ch03-citations": "networks/ch03-citations-story",
+  "networks/ch10-components": "networks/ch10-components-story",
+  "networks/ch07-pagerank-hits": "networks/ch07-pagerank-hits-story",
+  "networks/ch18-web-search": "networks/ch18-web-search-story",
+  "networks/ch17-spectra": "networks/ch17-spectra-story",
+  "ch16-information-cascades": "ch16-information-cascades-story",
+  "networks/ch10-degree-distributions": "networks/ch10-degree-distributions-story",
+  "networks/ch10-power-law-properties": "networks/ch10-power-law-properties-story",
+  "networks/ch13-barabasi-albert": "networks/ch13-barabasi-albert-story",
+  "networks/ch13-first-mover": "networks/ch13-first-mover-story",
+  "ch18-popularity": "ch18-popularity-story",
+  "ch19-threshold-cascades": "ch19-threshold-cascades-story",
+  "networks/ch16-complex-contagion": "networks/ch16-complex-contagion-story",
+  "ch19-collective-action": "ch19-collective-action-story",
+  "networks/ch04-milgram": "networks/ch04-milgram-story",
+  "networks/ch10-small-world": "networks/ch10-small-world-story",
+  "networks/ch12-small-world-model": "networks/ch12-small-world-model-story",
+  "networks/ch18-kleinberg": "networks/ch18-kleinberg-story",
+  "networks/ch18-hierarchical-search": "networks/ch18-hierarchical-search-story",
+  "ch20-core-periphery": "ch20-core-periphery-story",
+  "networks/ch12-excess-degree": "networks/ch12-excess-degree-story",
+  "networks/ch16-si-sir": "networks/ch16-si-sir-story",
+  "networks/ch16-epidemics-on-networks": "networks/ch16-epidemics-on-networks-story",
+  "networks/ch16-outbreak-percolation": "networks/ch16-outbreak-percolation-story",
+  "networks/ch16-sis-sirs": "networks/ch16-sis-sirs-story",
+  "networks/ch17-synchronization": "networks/ch17-synchronization-story",
+  "ch21-concurrency": "ch21-concurrency-story",
+  "ch21-coalescence": "ch21-coalescence-story",
+};
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const list = document.getElementById("list");
+const app = (path) => `../../app/?app=explainers/${path.includes("/") ? path : "crowds/" + path}/manifest.json`;
+const script = (path) => `${path.includes("/") ? "../" + path : path}/main.gy`;
+for (const [num, title, items] of CHAPTERS) {
+  const h = document.createElement("h2");
+  h.textContent = `Chapter ${num} · ${title}`;
+  list.append(h);
+  const ul = document.createElement("ul");
+  for (const [id, sec, name, note] of items) {
+    const li = document.createElement("li");
+    const links = `<div class="links"><a href="${app(id)}" target="_blank" rel="noopener">Open</a>` +
+      (STORIES[id] ? ` · <a href="${app(STORIES[id])}" target="_blank" rel="noopener">Read as a story</a>` : "") +
+      ` · <a href="${script(id)}">Script</a></div>`;
+    li.innerHTML = `<div class="t"><span class="sec">§${esc(sec)}</span>${esc(name)}</div><div class="note">${esc(note)}</div>${links}`;
+    ul.append(li);
+  }
+  list.append(ul);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,450 @@
+# Triadic closure and weak ties  (Easley & Kleinberg, Networks, Crowds, and Markets, Sections 3.1-3.3)
+# Two people with a friend in common are likely to become friends (triadic closure),
+# the more likely the more friends they share. An edge whose ends share no friends is
+# a local bridge; its span is how far apart its ends would be without it. If every
+# person with strong ties to two others sees those two at least weakly linked (strong
+# triadic closure), then a local bridge can't be strong unless one end has no other
+# strong tie. So the ties that join groups tend to be weak, and in a network with tie
+# strengths, a tie's neighborhood overlap rises with its strength.
+
+import random
+import networkx as nx
+
+# ---- 1. triadic closure: a network growing round by round ---------------------------------------
+N_CL, M0, ROUNDS, Q, BASE, KMAX = 40, 50, 8, 0.05, 0.002, 4
+
+
+def p_close(k):
+    """Model: each common friend gives an independent chance Q of meeting; strangers meet with chance BASE."""
+    return 1 - (1 - Q) ** k if k else BASE
+
+
+def grow(seed):
+    """The final network, each edge's round (born), and per round (k -> [pairs with k common friends, closed])."""
+    r = random.Random(seed)
+    G = nx.gnm_random_graph(N_CL, M0, seed=seed)
+    nx.set_edge_attributes(G, 0, "born")
+    rounds = []
+    for t in range(1, ROUNDS + 1):
+        stats, new = {}, []
+        for i in range(N_CL):
+            for j in range(i + 1, N_CL):
+                if G.has_edge(i, j):
+                    continue
+                k = len(set(G[i]) & set(G[j]))
+                s = stats.setdefault(min(k, KMAX), [0, 0])
+                s[0] += 1
+                if r.random() < p_close(k):
+                    new.append((i, j))
+                    s[1] += 1
+        G.add_edges_from(new, born=t)
+        rounds.append(stats)
+    return G, rounds
+
+
+CL_G, CL_ROUNDS = grow(4)
+# lay out the connected people only: spring_layout flings friendless people far away and squashes the rest
+cl_core = max(nx.connected_components(CL_G), key=len)
+cpos = nx.spring_layout(CL_G.subgraph(cl_core), seed=2, iterations=200)
+cl_lone = sorted(set(CL_G) - cl_core)
+for cl_i, v in enumerate(cl_lone):              # a row just under the network
+    cpos[v] = (-1 + 2 * (cl_i + 1) / (len(cl_lone) + 1), -1.25)
+CG = nx.relabel_nodes(CL_G, {i: f"p{i}" for i in CL_G})
+for i in CL_G:
+    CG.nodes[f"p{i}"]["pos"] = (cpos[i][0] * 420, cpos[i][1] * 420)
+    CG.nodes[f"p{i}"]["born"] = 0
+fromNetworkX(CG, "closure")
+cl = State(t=0, timer=None, sims=None)
+
+
+def pooled(rounds):
+    tot = {}
+    for st in rounds:
+        for k, (n, c) in st.items():
+            a = tot.setdefault(k, [0, 0])
+            a[0] += n
+            a[1] += c
+    return tot
+
+
+def show_round(t):
+    cl.t = t
+    fresh = revealUpTo(t)
+    g.nodes.size, g.nodes.color, g.nodes.strokecolor, g.nodes.labelvisible = 16, "150,175,215", "70,70,70", false
+    for e in g.edges:
+        e.color, e.width, e.linestyle = "150,150,150,140", 1.4, "solid"
+    for e in fresh if t > 0 else []:        # round 0's ties are the starting network, not new ones
+        if hasattr(e, "node1"):
+            e.color, e.width = "250,120,30", 4
+
+
+def at_round(t):
+    """The graph as it was after round t (edges born at t highlighted)."""
+    return CL_G.edge_subgraph([(u, v) for u, v, b in CL_G.edges(data="born") if b <= t]).copy()
+
+
+def step_round():
+    if cl.t >= ROUNDS:
+        return False
+    show_round(cl.t + 1)
+    return ROUNDS - cl.t or False
+
+
+def play_closure():
+    stopTimers("closure")
+    show_round(0)
+    cl.timer = everyPaced(step_round, slow=1.0, fast=0.5, ramp=2, name="closure")
+
+
+def simulate_closure():
+    """Twenty more networks grown the same way, pooled."""
+    cl.sims = pooled([st for s in range(100, 120) for st in grow(s)[1]])
+
+
+def closure_rows(tot):
+    return [(k, c / n) for k, (n, c) in sorted(tot.items()) if n >= 5]
+
+
+def closure_chart():
+    lines = {"model": [(k, p_close(k)) for k in range(KMAX + 1)]}
+    if cl.t:
+        lines["this network so far"] = closure_rows(pooled(CL_ROUNDS[:cl.t]))
+    if cl.sims:
+        lines["20 more networks"] = closure_rows(cl.sims)
+    return plotLine(lines, title="Chance a pair becomes friends in a round", xlabel=f"friends in common ({KMAX} = {KMAX} or more)",
+                    ylabel="probability", dots=true, dashed=["model"])
+
+
+def closure_text():
+    G = at_round(cl.t)
+    G.add_nodes_from(range(N_CL))
+    tri = sum(nx.triangles(G).values()) // 3
+    out = (f"Round **{cl.t}** of {ROUNDS}: {G.number_of_edges()} friendships, {tri} triangles, clustering "
+           f"**{nx.transitivity(G):.2f}**.")
+    if cl.t:
+        before = at_round(cl.t - 1)
+        before.add_nodes_from(range(N_CL))
+        new = [(u, v) for u, v, b in CL_G.edges(data="born") if b == cl.t]
+        closing = sum(1 for u, v in new if set(before[u]) & set(before[v]))
+        out += (f" This round **{len(new)}** new friendships (orange); **{closing}** of them joined people "
+                f"who already had a friend in common.")
+    return out
+
+
+# ---- 2. strong and weak ties, local bridges -----------------------------------------------------
+GRP = {"a": 5, "b": 5, "c": 4}
+T = nx.Graph()
+for grp, n in GRP.items():
+    names = [f"{grp}{i}" for i in range(1, n + 1)]
+    T.add_edges_from((u, v) for i, u in enumerate(names) for v in names[i + 1:])
+T.add_edges_from([("a1", "b1"), ("a3", "b4"), ("b5", "c1"), ("b5", "c2"), ("c4", "d1")])
+tpos = nx.spring_layout(T, seed=1, iterations=300)
+for v in T:
+    T.nodes[v]["pos"] = (tpos[v][0] * 380, tpos[v][1] * 380)
+fromNetworkX(T, "ties")
+STRONG = {}
+
+
+def tkey(u, v):
+    return frozenset((u, v))
+
+
+def all_strong():
+    for u, v in T.edges():
+        STRONG[tkey(u, v)] = True
+
+
+def span(u, v):
+    """How far apart u and v are without their edge (None: nowhere, so the edge is a bridge)."""
+    H = T.copy()
+    H.remove_edge(u, v)
+    try:
+        return nx.shortest_path_length(H, u, v)
+    except nx.NetworkXNoPath:
+        return None
+
+
+LOCAL = sorted(tuple(sorted(e)) for e in T.edges() if not (set(T[e[0]]) & set(T[e[1]])))
+SPAN = {e: span(*e) for e in LOCAL}
+
+
+def violations():
+    """Strong triadic closure fails at w when w has strong ties to u and v and u, v aren't linked at all."""
+    out = []
+    for w in sorted(T):
+        strong = sorted(y for y in T[w] if STRONG[tkey(w, y)])
+        out += [(w, u, v) for i, u in enumerate(strong) for v in strong[i + 1:] if not T.has_edge(u, v)]
+    return out
+
+
+def weaken_bridges():
+    all_strong()
+    for e in LOCAL:
+        STRONG[tkey(*e)] = False
+    paint_ties()
+
+
+def fix_greedy():
+    """Make weak, one at a time, the tie in the most violations, until there are none."""
+    while True:
+        bad = violations()
+        if not bad:
+            break
+        hits = {}
+        for w, u, v in bad:
+            for e in (tkey(w, u), tkey(w, v)):
+                hits[e] = hits.get(e, 0) + 1
+        STRONG[max(sorted(hits, key=sorted), key=hits.get)] = False
+    paint_ties()
+
+
+def paint_ties():
+    clearDrawings()
+    g.nodes.size, g.nodes.color, g.nodes.strokecolor, g.nodes.strokewidth = 34, "150,190,235", "70,70,70", 1.5
+    g.nodes.labelpos, g.nodes.labelvisible = "inside", true
+    for e in g.edges:
+        k = tkey(e.node1.name, e.node2.name)
+        e.color, e.width, e.linestyle = ("60,90,160", 5, "solid") if STRONG[k] else ("140,140,140", 1.8, "dashed")
+        if tuple(sorted(k)) in SPAN:
+            e.color = "240,150,20"
+    for w, u, v in violations():
+        g.getNodeByName(w).strokecolor, g.getNodeByName(w).strokewidth = "220,40,40", 4
+        a, b = g.getNodeByName(u), g.getNodeByName(v)
+        drawLine(a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2,
+                 color="220,40,40,200", width=2, style="dotted")
+
+
+def ties_click(e):
+    k = tkey(e.node1.name, e.node2.name)
+    STRONG[k] = not STRONG[k]
+    paint_ties()
+
+
+def ties_text():
+    bad = violations()
+    strong = sum(STRONG.values())
+    out = (f"**{strong}** strong ties (thick, solid) and **{len(STRONG) - strong}** weak (dashed). "
+           f"*Click a tie* to switch it.\n\n")
+    if bad:
+        w, u, v = bad[0]
+        out += (f"Strong triadic closure fails **{len(bad)}** times (red rings, dotted lines): for one, {w} has "
+                f"strong ties to {u} and {v}, who don't know each other.")
+        if not any(STRONG[tkey(*e)] for e in LOCAL):
+            out += (" Every local bridge is already weak, so closure can ask more than that: here ties that "
+                    "share a friend must be weak too.")
+    else:
+        out += "**Strong triadic closure holds**: anyone with two strong ties sees those two friends linked."
+    out += "\n\nLocal bridges (orange; their ends share no friends):\n\n| tie | span | strength |\n|---|---|---|\n"
+    for e in LOCAL:
+        s = SPAN[e]
+        out += f"| {e[0]}–{e[1]} | {'∞ (a bridge)' if s is None else s} | {'strong' if STRONG[tkey(*e)] else 'weak'} |\n"
+    strong_lb = [e for e in LOCAL if STRONG[tkey(*e)]]
+    if not bad and strong_lb:
+        e = strong_lb[0]
+        out += f"\n{e[0]}–{e[1]} is a strong local bridge, allowed only because one end has no other strong tie."
+    elif not bad:
+        out += "\nEvery local bridge is weak, as strong triadic closure requires of an end with another strong tie."
+    return out
+
+
+# ---- 3. tie strength and overlap --------------------------------------------------------------------
+r3 = random.Random(6)
+W = nx.Graph()
+for grp in range(8):
+    mem = [f"q{grp}_{i}" for i in range(15)]
+    W.add_nodes_from(mem, group=grp)
+    W.add_edges_from((u, v) for i, u in enumerate(mem) for v in mem[i + 1:] if r3.random() < 0.35)
+everyone = sorted(W)
+for u in everyone:
+    v = r3.choice(everyone)
+    if r3.random() < 0.6 and W.nodes[v]["group"] != W.nodes[u]["group"]:
+        W.add_edge(u, v)
+# model: friends who share more friends meet more often, so they call more (with plenty of noise)
+for u, v in sorted(W.edges()):
+    shared = len(set(W[u]) & set(W[v]))
+    W[u][v]["calls"] = 1 + int(r3.expovariate(1 / (2 + 6 * shared)))
+wpos = nx.spring_layout(W, seed=5, iterations=150)
+for v in W:
+    W.nodes[v]["pos"] = (wpos[v][0] * 600, wpos[v][1] * 600)
+fromNetworkX(W, "strength")
+W_EDGES = sorted(W.edges(data="calls"), key=lambda e: (e[2], e[0], e[1]))     # weakest first
+
+
+def overlap(u, v, G=W):
+    nu, nv = set(G[u]) - {v}, set(G[v]) - {u}
+    union = nu | nv
+    return len(nu & nv) / len(union) if union else 0.0
+
+
+def overlap_rows(bins=10):
+    """Mean overlap of the ties in each tenth of the strength ranking (weakest tenth first)."""
+    n = len(W_EDGES)
+    out = []
+    for b in range(bins):
+        chunk = W_EDGES[b * n // bins:(b + 1) * n // bins]
+        out.append(((b + 0.5) / bins, sum(overlap(u, v) for u, v, _ in chunk) / len(chunk)))
+    return out
+
+
+def giant_share(G):
+    return max(len(c) for c in nx.connected_components(G)) / G.number_of_nodes()
+
+
+def removal_curve(order, steps=20):
+    edges = W_EDGES if order == "weakest" else W_EDGES[::-1]
+    G = W.copy()
+    out = [(0.0, giant_share(G))]
+    for s in range(1, steps + 1):
+        G.remove_edges_from((u, v) for u, v, _ in edges[(s - 1) * len(edges) // steps:s * len(edges) // steps])
+        out.append((s / steps, giant_share(G)))
+    return out
+
+
+MEDIAN = W_EDGES[len(W_EDGES) // 2][2]
+st = State(order=None, s=0, curves={}, timer=None)
+STEPS = 20
+
+
+def paint_strength():
+    top = max(c for _, _, c in W_EDGES)
+    for e in g.edges:
+        c = e.calls
+        e.width = 0.8 + 5 * (c / top) ** 0.6
+        e.color = "60,90,160" if c >= MEDIAN else "170,170,170,150"
+    g.nodes.size, g.nodes.strokecolor, g.nodes.labelvisible = 14, "70,70,70", false
+    G = W.copy()
+    if st.order:
+        edges = W_EDGES if st.order == "weakest" else W_EDGES[::-1]
+        G.remove_edges_from((u, v) for u, v, _ in edges[:st.s * len(edges) // STEPS])
+    big = max(nx.connected_components(G), key=len)
+    for n in g.nodes:
+        n.color, n.size = ("90,160,220", 14) if n.name in big else ("200,200,200", 9)
+
+
+def remove_step():
+    edges = W_EDGES if st.order == "weakest" else W_EDGES[::-1]
+    s = st.s + 1
+    gone = edges[st.s * len(edges) // STEPS:s * len(edges) // STEPS]
+    remove([edgeBetween(u, v)[0] for u, v, _ in gone])
+    st.s = s
+    G = W.copy()
+    G.remove_edges_from((u, v) for u, v, _ in edges[:s * len(edges) // STEPS])
+    st.curves[st.order].append((s / STEPS, giant_share(G)))
+    paint_strength()
+    return STEPS - s or False
+
+
+def start_removal(order):
+    stopTimers("removal")
+    add(g.deleted)
+    st.order, st.s = order, 0
+    st.curves[order] = [(0.0, giant_share(W))]
+    paint_strength()
+    st.timer = everyPaced(remove_step, slow=0.8, fast=0.2, ramp=3, name="removal")
+
+
+def restore_strength():
+    stopTimers("removal")
+    add(g.deleted)
+    st.order, st.s = None, 0
+    paint_strength()
+
+
+def simulate_removal():
+    st.curves = {"weakest": removal_curve("weakest"), "strongest": removal_curve("strongest")}
+
+
+def overlap_chart():
+    return plotLine(overlap_rows(), title="Neighborhood overlap against tie strength", xlabel="strength rank (0 weakest, 1 strongest)",
+                    ylabel="mean overlap", dots=true)
+
+
+def removal_chart():
+    if not st.curves:
+        return None
+    names = {"weakest": "weakest ties first", "strongest": "strongest ties first"}
+    return plotLine({names[k]: v for k, v in st.curves.items()}, title="Removing ties", xlabel="share of ties removed",
+                    ylabel="share of people in the largest piece", dots=true)
+
+
+def strength_text():
+    rows = overlap_rows()
+    out = (f"{W.number_of_nodes()} people, {W.number_of_edges()} ties. "
+           f"Overlap = shared friends / all friends of either end. The weakest tenth of the ties have mean overlap "
+           f"**{rows[0][1]:.2f}**, the strongest tenth **{rows[-1][1]:.2f}**.")
+    if st.order:
+        out += f"\n\nRemoving the **{st.order}** ties first: {100 * st.s // STEPS}% gone."
+    for k, v in st.curves.items():
+        if len(v) > STEPS // 2:
+            out += f"\n\n{k.capitalize()} first, half the ties gone: the largest piece holds **{100 * v[STEPS // 2][1]:.0f}%** of people."
+    return out
+
+
+# ---- tabs -------------------------------------------------------------------------------------
+view = State(mode="Triadic closure")
+GRAPHS = {"Triadic closure": "closure", "Strong and weak ties": "ties", "Tie strength": "strength"}
+
+
+def switch(title):
+    view.mode = title
+    stopTimers()
+    use(GRAPHS[title])
+    clearDrawings()
+    if title == "Triadic closure":
+        show_round(cl.t)
+    elif title == "Strong and weak ties":
+        paint_ties()
+    else:
+        paint_strength()
+    center()
+
+
+def edge_click(e):
+    if view.mode == "Strong and weak ties":
+        ties_click(e)
+
+
+graphevents.clickEdge = edge_click
+all_strong()
+use("strength")
+paint_strength()
+use("ties")
+paint_ties()
+use("closure")
+center(g.nodes)                 # frame the final network before hiding the later edges
+show_round(0)
+closeGraph("main") if "main" in graphNames() else None
+constantLabelSize(size=14)
+ui.title("Triadic closure and weak ties", "Networks, Crowds, and Markets, Sections 3.1–3.3")
+ui.layout(
+    right=Tabs(
+        Tab("Triadic closure",
+            Markdown("""### A friend of a friend
+Forty people. Each round, every pair who aren't friends may become friends: each friend they
+share gives a 5% chance, and strangers have a 0.2% chance. See also
+[Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json)."""),
+            Row(Button("Play the rounds", onClick=play_closure), Button("Simulate: 20 networks", onClick=simulate_closure)),
+            Markdown(closure_text), Chart(closure_chart)),
+        Tab("Strong and weak ties",
+            Markdown("""### Strong triadic closure
+If A has strong ties to B and C, B and C should know each other at least weakly. A local bridge
+is a tie whose ends share no friends; its span is their distance without it."""),
+            Row(Button("All strong", onClick=lambda: (all_strong(), paint_ties())),
+                Button("Weaken local bridges", onClick=weaken_bridges), Button("Fix greedily", onClick=fix_greedy)),
+            Markdown(ties_text)),
+        Tab("Tie strength",
+            Markdown("""### Strength and overlap
+A generated calling network of eight circles of friends, with a few ties between circles.
+In this model, two friends call more the more friends they share (with plenty of noise).
+Edge width is calls a month; blue ties are the stronger half."""),
+            Chart(overlap_chart),
+            Row(Button("Remove weakest first", onClick=lambda: start_removal("weakest")),
+                Button("Remove strongest first", onClick=lambda: start_removal("strongest"))),
+            Row(Button("Restore", onClick=restore_strength), Button("Simulate: both orders", onClick=simulate_removal)),
+            Markdown(strength_text), Chart(removal_chart)),
+        onChange=switch),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{view.mode}: {len([n for n in g.nodes if n.visible])} nodes · "
+                          f"{len([e for e in g.edges if e.visible])} edges"))

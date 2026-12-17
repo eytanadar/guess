@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Collective action and common knowledge, as a story",
+  "description": "Scroll through eight people deciding whether to protest: the same willingness, and very different outcomes, as who knows whom changes.",
+  "console": "toggle",
+  "script": ["../ch19-collective-action/main.gy", "story.gy"]
+}

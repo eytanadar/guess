@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Core–periphery structure and search",
+  "description": "A dense core of well-connected people and a sparse periphery: greedy searches reach core targets quickly, while chains into the periphery are longer and break more often.",
+  "console": "toggle",
+  "script": "main.gy"
+}

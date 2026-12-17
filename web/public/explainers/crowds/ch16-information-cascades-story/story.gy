@@ -1,0 +1,145 @@
+# Information cascades, told as a scrolling story. Runs after ../ch16-information-cascades/main.gy (the
+# manifest lists both), reusing its people, decision rule, charts and simulation, and replaces its tabs with
+# a Story. The runs shown are picked here, by searching the seeded signals for the kind of run each step
+# describes, and the text quotes those runs.
+# Globals start with ics_: loading a network makes each node name a variable, and must not overwrite ours.
+
+ICS_P, ICS_PUB = 0.7, 10
+ICS_ALL = [list(range(j)) for j in range(N)]
+
+
+def ics_run(seed, mode="all", public=0):
+    u, three = draws(seed)
+    return run_all(u, ICS_P, ICS_ALL if mode == "all" else three, public)
+
+
+def ics_find(test):
+    return next(s_ for s_ in range(1, 500) if test(s_, *ics_run(s_)))
+
+
+# a right cascade that starts only after a tie; a wrong one from the first two people, which publishing
+# breaks
+ics_right = ics_find(lambda s_, sig, ch: (cascade_start(ch) or 0) >= 4 and ch[-1] > 0)
+ics_wrong = ics_find(lambda s_, sig, ch: cascade_start(ch) == 2 and ch[-1] < 0 and sum(sig[:ICS_PUB]) > 0
+                     and ics_run(s_, public=ICS_PUB)[1][-1] > 0)
+ics_rs, ics_rc = ics_run(ics_right)
+ics_ws, ics_wc = ics_run(ics_wrong)
+ics_rstart, ics_wstart = cascade_start(ics_rc), cascade_start(ics_wc)
+ics_r_low = sum(1 for j in range(ics_rstart, N) if ics_rs[j] < 0)
+ics_w_high = sum(1 for j in range(ics_wstart, N) if ics_ws[j] > 0)
+ics_ps, ics_pc = ics_run(ics_wrong, public=ICS_PUB)
+ics_pub_high = sum(1 for s in ics_ws[:ICS_PUB] if s > 0)
+ics_after = sum(1 for c in ics_pc[ICS_PUB:] if c > 0)
+ics_ts, ics_tc = ics_run(ics_wrong, mode="three")
+ics_t_acc = ics_tc.count(1)
+ics_t_word = "again all of them reject" if ics_t_acc == 0 else f"only {ics_t_acc} of the {N} accept"
+
+ic["sweep"] = []
+while sweep_step():
+    pass
+ics_sw = {p: (a, t) for p, a, t in ic["sweep"]}
+ics_cur = {"view": ""}
+
+
+def ics_at(view, seed, mode="all", upto=N, public_at=None, tab="Run the line", play=True):
+    """A step: these signals, this way of seeing, people decide up to person `upto`, publishing the
+    signals when `public_at` people have decided."""
+    def enter():
+        stopTimers("story")
+        stop()
+        ic["tab"], ic["mode"] = tab, mode
+        p_sl.value = ICS_P
+        new_run(seed)
+        ics_cur["view"] = view
+
+        def tick():
+            if public_at is not None and len(ic["choice"]) == public_at and not ic["public"]:
+                publish()
+            if len(ic["choice"]) >= upto:
+                return False
+            next_person()
+            return upto - len(ic["choice"]) or False
+        if play:
+            everyPaced(tick, slow=0.6, fast=0.2, ramp=3, name="story")
+        else:
+            while tick():
+                pass
+    return enter
+
+
+def ics_count(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+ics_dd = Dropdown(list(MODES), label="Who sees whom", onChange=set_mode)
+
+story = Story(
+    Step("line", Markdown(f"""### Choosing in turn
+{N} people decide, one after another, whether to accept something: try a new restaurant, say. It is
+in fact good, so accepting (green) is right. Each person has a private signal, a hint that is right
+with probability p = {ICS_P}: a cyan outline is a high signal (it says accept), a purple one a low signal.
+
+Nobody sees anyone else's signal, but everyone sees the choices made before them. The rule they
+follow: count the accepts, subtract the rejects, add one for your own signal (or take one away), and
+follow the total, or your own signal on a tie. With even odds to start with, that is exactly what a
+careful reasoner would do."""), onEnter=ics_at("the line", ics_right, upto=0)),
+    Step("right", Markdown(f"""### A cascade starts
+Here the first people follow their own signals, and as long as the count stays within one of zero
+their choices tell the people after them what their signals were. Person {ics_rstart + 1} is the first
+to face a lead of two. A single signal can only move the count by one, so it cannot change the answer.
+
+From person {ics_rstart + 1} on, everyone accepts, whatever their signal: {ics_count(ics_r_low, 'person')}
+among them had a low signal (purple outline, drawn large). A **cascade** has started. It is right this
+time, but the choices made inside it reveal nothing."""), Chart(run_chart), onEnter=ics_at("right cascade", ics_right)),
+    Step("wrong", Markdown(f"""### A wrong cascade
+New signals. The first two people both get low signals and reject. Person 3 faces a lead of two for
+rejecting, and so does everyone after: all {N} reject.
+
+Yet {ics_w_high} of the {N - ics_wstart} people from person 3 on had a high signal. Pooled, the signals
+would have said accept. Two unlucky signals at the start were enough, and each later choice only adds
+to the false confidence of the crowd."""), Chart(run_chart), onEnter=ics_at("wrong cascade", ics_wrong)),
+    Step("publish", Markdown(f"""### Public information breaks it
+Run the same signals again, but after person {ICS_PUB} decides, publish the signals of the first
+{ICS_PUB} (marked ✓). {ics_pub_high} of them were high. Later people now count those signals instead
+of the choices, which had all said reject.
+
+The lead flips to accept, and {ics_after} of the last {N - ICS_PUB} accept. A cascade rests on very
+little information, which is why it is fragile: a small amount of public evidence can overturn it."""),
+         Chart(run_chart), onEnter=ics_at("published", ics_wrong, public_at=ICS_PUB)),
+    Step("often", Markdown(f"""### How often the crowd is wrong
+Each point is 2,000 runs. With p = 0.7 a reject cascade starts in {ics_sw[0.7][0]:.0%} of runs; the
+dashed line is the exact chance, from looking at the people two at a time. Two low signals in a row
+start a wrong cascade, two high a right one, and a mixed pair leaves the count at zero.
+
+Better signals make it rarer, but even at p = 0.9 it happens in {ics_sw[0.9][0]:.1%} of runs. A
+crowd in a cascade is no wiser than its first few members."""), Chart(sweep_chart),
+         onEnter=ics_at("how often", ics_wrong, tab="How often wrong", play=False)),
+    Step("three", Markdown(f"""### Seeing only a few
+Now each person sees only three of the people before them (the edges), as in a network of
+acquaintances. Same signals as the wrong cascade. The early people see only each other, so the two
+first rejects weigh on almost everyone who comes soon after: {ics_t_word}.
+
+Over many runs with p = 0.7, most of the last half reject in {ics_sw[0.7][1]:.0%} of runs, against a
+wrong cascade in {ics_sw[0.7][0]:.0%} when everyone sees all. Later people, who see a mix of early and
+late choices, are a little harder to herd, but a bad start still spreads."""), Chart(run_chart),
+         onEnter=ics_at("seeing three", ics_wrong, mode="three")),
+    Step("yours", Markdown("""### Your turn
+Run the line with new signals, change p, publish the signals at any point, or let people see only
+three others. Click a person to run everyone up to them. The full explainer,
+[Information cascades](?app=explainers/crowds/ch16-information-cascades/manifest.json), also runs the
+simulation."""),
+         ics_dd, p_sl, Row(Button("Next person", onClick=next_person), run_btn,
+                           Button("New signals", onClick=lambda: new_run(ic["seed"] + 1))),
+         Button("Publish the signals so far", onClick=publish), Markdown(run_text), Chart(run_chart),
+         onEnter=ics_at("your turn", ics_right, upto=0)),
+)
+
+
+def ics_status():
+    return (f"{ic['mode']}: {len(ic['choice'])} of {N} decided · {ic['choice'].count(1)} accept, "
+            f"{ic['choice'].count(-1)} reject" + (f" · {ics_cur['view']}" if ics_cur["view"] else ""))
+
+
+ics_at("the line", ics_right, upto=0)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(ics_status))

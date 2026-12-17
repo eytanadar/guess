@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Braess's paradox",
+  "description": "Drivers pick their own fastest route until no one wants to switch. Open a free shortcut and, for a range of traffic, everyone's trip gets longer.",
+  "console": "toggle",
+  "script": "main.gy"
+}

@@ -1,0 +1,164 @@
+# Core-periphery structure and search, told as a scrolling story. Runs after ../ch20-core-periphery/main.gy,
+# reusing its network, greedy search and statistics, and replaces its tabs with a Story. Each Step's onEnter
+# sets its own pair and replays its own search. Every number quoted is computed here from the seeded network.
+# Globals start with cpx_: node names become variables, and must not overwrite ours.
+
+cpx_G, cpx_core = cp["G"], cp["core"]
+cpx_per = [i for i in range(N) if i not in cpx_core]
+cpx_deg = lambda nodes: sum(cpx_G.degree(i) for i in nodes) / len(nodes)
+cpx_kc, cpx_kp = cpx_deg(sorted(cpx_core)), cpx_deg(cpx_per)
+cpx_cc = sum(1 for a, b in cpx_G.edges() if a in cpx_core and b in cpx_core)
+cpx_dens = cpx_cc / (K * (K - 1) / 2)
+cpx_D = dict(nx.all_pairs_shortest_path_length(cpx_G))
+
+
+def cpx_via_core(s, t):
+    """True if some shortest chain from s to t passes through a core member other than the two ends."""
+    return any(cpx_D[s][c] + cpx_D[c][t] == cpx_D[s][t] for c in cpx_core if c not in (s, t))
+
+
+cpx_r = random.Random(4)
+cpx_pp = [pick_pair(KINDS[3], cpx_r, cpx_core) for _ in range(300)]
+cpx_through = sum(1 for s, t in cpx_pp if cpx_via_core(s, t)) / len(cpx_pp)
+cpx_stats = {k: kind_stats(cpx_G, cpx_core, k) for k in KINDS}
+
+
+def cpx_pick(kind, want):
+    """The first seeded pair of this kind whose greedy chain is `want` hops longer than the shortest one."""
+    r = random.Random(11)
+    while True:
+        s, t = pick_pair(kind, r, cpx_core)
+        if len(greedy(cpx_G, s, t)) - len(nx.shortest_path(cpx_G, s, t)) == want:
+            return s, t
+
+
+cpx_up = cpx_pick(KINDS[1], 0)          # periphery to core: greedy finds a shortest chain
+cpx_down = cpx_pick(KINDS[3], 2)        # periphery to periphery: greedy wastes hops
+cpx_hup = len(greedy(cpx_G, *cpx_up)) - 1
+cpx_hdown, cpx_sdown = len(greedy(cpx_G, *cpx_down)) - 1, cpx_D[cpx_down[0]][cpx_down[1]]
+cpx_downpath = greedy(cpx_G, *cpx_down)
+cpx_ringhops = sum(1 for a, b in zip(cpx_downpath, cpx_downpath[1:]) if ring_dist(a, b) == 1)
+cpx_view = {"label": ""}
+
+
+def cpx_quiet():
+    stopTimers("story")
+    stop_search()
+
+
+def cpx_plain(label, core_only=False, pair=None):
+    def enter():
+        cpx_quiet()
+        csim.update(rows={}, i=0)
+        cpx_view["label"] = label
+        if pair is None:
+            cs["src"] = cs["dst"] = None
+            cs["path"], cs["short"] = [], []
+            base_look()
+            if core_only:
+                for v in g.nodes:
+                    if not v.incore:
+                        v.color, v.size = "190,200,215,120", 9
+                for e in g.edges:
+                    if e.kind == "core":
+                        e.color, e.width = "240,170,40", 2.5
+        else:
+            set_pair(*pair)
+    return enter
+
+
+def cpx_search(label, pair):
+    def enter():
+        cpx_quiet()
+        cpx_view["label"] = label
+        set_pair(*pair)
+        everyPaced(hop, slow=0.8, fast=0.4, ramp=2, name="story")
+    return enter
+
+
+def cpx_all():
+    cpx_quiet()
+    cpx_view["label"] = "every kind of pair"
+    cp["drop"] = 0.25
+    csim["rows"], csim["i"] = dict(cpx_stats), len(KINDS)
+    set_pair(*cpx_down)
+
+
+def cpx_yours():
+    cpx_quiet()
+    cpx_view["label"] = "your turn"
+    cs["kind"] = KINDS[3]
+    new_search()
+
+
+def cpx_status():
+    hops = max(len(cs["path"]) - 1, 0)
+    return f"{N} people · core {K} · {cpx_view['label']}" + (f" · hops: {hops}" if cs["src"] is not None else "")
+
+
+cpx_s = {k: v for k, v in cpx_stats.items()}
+cpx_cc_s, cpx_pc_s, cpx_cp_s, cpx_pp_s = (cpx_s[k] for k in KINDS)
+cpx_core_better = cpx_pc_s[0] < cpx_pp_s[0] and cpx_cc_s[2] > cpx_cp_s[2] and cpx_pc_s[2] > cpx_pp_s[2]
+
+story = Story(
+    Step("network", Markdown(f"""### A ring of homes
+{N} people live around a ring and each knows the two next door. {K} of them, drawn inside in amber,
+form the **core**: the well-connected, high-status members of the network. The other {len(cpx_per)},
+outside in blue, are the **periphery**.
+
+Everyone in this story knows where everyone else lives, but only their own contacts. That is all a person
+has to go on when asked to pass a message toward someone they don't know."""), onEnter=cpx_plain("the ring")),
+    Step("core", Markdown(f"""### The core
+Core members know {cpx_dens:.0%} of the other core members (the amber edges across the middle) and a
+few people far around the ring. On average a core member has **{cpx_kc:.1f}** contacts and a person in the
+periphery **{cpx_kp:.1f}**.
+
+Some people in the periphery also know the core member who lives nearest them, like someone who knows
+the local mayor."""), onEnter=cpx_plain("the core", core_only=True)),
+    Step("short", Markdown(f"""### Short chains run through the core
+The dashed teal line is a shortest chain between two people in the periphery. Of 300 random pairs of
+people in the periphery, **{cpx_through:.0%}** have a shortest chain that passes through the core.
+
+The core is what makes this a small world: climb in, cross the middle on one core-to-core edge, climb
+back out."""), onEnter=cpx_plain("a shortest chain", pair=cpx_down)),
+    Step("up", Markdown(f"""### Searching for a core member
+Now the message travels the way people actually pass it on: each holder hands it to the contact who lives
+closest to the target. This target is in the core.
+
+The message arrives in **{cpx_hup}** hops, as few as possible. Core members know each other, so once the
+message is in the core it is seldom far from a core target."""),
+         onEnter=cpx_search("search: periphery → core", cpx_up)),
+    Step("down", Markdown(f"""### Searching for someone on the edge
+This target is in the periphery. The search takes **{cpx_hdown}** hops, against **{cpx_sdown}** for the
+shortest chain (dashed).
+
+No one along the way can see the short route through the core. {cpx_ringhops} of the {cpx_hdown} hops
+are steps between next-door neighbors: few people know the target, so the message has to creep up on them."""),
+         onEnter=cpx_search("search: periphery → periphery", cpx_down)),
+    Step("all", Markdown(f"""### Every kind of pair
+300 searches for each kind of pair, with a {0.25:.0%} chance that each holder drops the message:
+
+- core → core: {cpx_cc_s[0]:.1f} hops, {cpx_cc_s[2]:.0%} delivered
+- periphery → core: {cpx_pc_s[0]:.1f} hops, {cpx_pc_s[2]:.0%} delivered
+- core → periphery: {cpx_cp_s[0]:.1f} hops, {cpx_cp_s[2]:.0%} delivered
+- periphery → periphery: {cpx_pp_s[0]:.1f} hops, {cpx_pp_s[2]:.0%} delivered
+
+{"Targets in the core are found faster and more reliably than targets in the periphery." if cpx_core_better else ""}
+Each extra hop is another chance to lose the message: between two people in the periphery a chain is
+{cpx_pp_s[0] - cpx_cc_s[0]:.1f} hops longer than between two core members, and arrives
+{cpx_pp_s[2] / cpx_cc_s[2]:.0%} as often."""),
+         Chart(hops_chart), Chart(success_chart), onEnter=cpx_all),
+    Step("yours", Markdown("""### Your turn
+Pick a kind of pair and send messages; click two people to choose them yourself. The full explainer,
+[Core–periphery structure and search](?app=explainers/crowds/ch20-core-periphery/manifest.json), also
+varies the drop-out rate. Milgram's letters, and why they reached some targets more often, are in
+[Milgram's experiment](?app=explainers/networks/ch04-milgram/manifest.json); search on a grid with
+shortcuts at every scale is in [Navigable small worlds](?app=explainers/networks/ch18-kleinberg/manifest.json)."""),
+         Dropdown(KINDS, value=KINDS[3], label="Search", onChange=set_kind),
+         Row(send_btn, Button("New pair", onClick=lambda *a: new_search())),
+         Markdown(search_text), onEnter=cpx_yours),
+)
+
+cpx_plain("the ring")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(cpx_status))

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Genealogy and coalescence",
+  "description": "A population of fixed size, each person with one parent in the generation before: traced backward, everyone's lines merge into one common ancestor, and the wait grows in proportion to the population size.",
+  "console": "toggle",
+  "script": "main.gy"
+}

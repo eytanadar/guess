@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from tests.test_explainers import EXPL, App
+from tests.test_explainers import CROWDS, EXPL, App, folder
 
-STORIES = sorted(p.name for p in EXPL.iterdir() if (p / "story.gy").exists()) if EXPL.exists() else []
+STORIES = sorted(p.name for d in (EXPL, CROWDS) if d.exists() for p in d.iterdir() if (p / "story.gy").exists())
 
 
 def story_of(a):
@@ -22,9 +22,10 @@ def enter(a, title, ticks=200):
 
 @pytest.mark.parametrize("name", STORIES)
 def test_every_story_runs_each_step(name):
-    m = json.loads((EXPL / name / "manifest.json").read_text())
-    assert m["script"][-1] == "story.gy" and (EXPL / name / m["script"][0]).exists()
-    assert f'"{name}"' in (EXPL / "index.html").read_text()
+    d = folder(name)
+    m = json.loads((d / name / "manifest.json").read_text())
+    assert m["script"][-1] == "story.gy" and (d / name / m["script"][0]).exists()
+    assert f'"{name}"' in (d / "index.html").read_text()
     a = App(name)
     steps = [t._state["title"] for t in story_of(a)._children]
     assert len(steps) >= 5

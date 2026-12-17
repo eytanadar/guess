@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Cascades as a coordination game, as a story",
+  "description": "Scroll through a new behavior spreading through a town once it pays, stopping at two tight groups, then breaking through them as the payoff rises; and the cascade capacity of lines, grids and random networks.",
+  "console": "toggle",
+  "script": ["../ch19-threshold-cascades/main.gy", "story.gy"]
+}

@@ -68,11 +68,14 @@ Sources and build instructions: [cookbooks/README.md](cookbooks/README.md).
 
 ## Explainers
 
-108 small interactive apps, one for each section of Newman's *Networks*
-(2nd ed.), each built with GUESS: a graph, controls, live charts and an
-explanation in its own words. Run the app and open
-`/explainers/networks/index.html` for the list. Sources, conventions and
-how to test them: [web/public/explainers/networks/PLAN.md](web/public/explainers/networks/PLAN.md).
+125 small interactive apps, each built with GUESS: a graph, controls, live
+charts and an explanation in its own words, and each also told as a
+scrolling story. 108 follow the sections of Newman's *Networks* (2nd ed.)
+and 17 the topics of Easley and Kleinberg's *Networks, Crowds, and Markets*.
+Run the app and open `/explainers/networks/index.html` or
+`/explainers/crowds/index.html` for the lists. Sources, conventions and
+how to test them: [web/public/explainers/networks/PLAN.md](web/public/explainers/networks/PLAN.md)
+and [web/public/explainers/crowds/PLAN.md](web/public/explainers/crowds/PLAN.md).
 
 How to rebuild every document (the command reference, manual, cookbooks,
 figures) and check the explainers: *Rebuilding the documentation* in

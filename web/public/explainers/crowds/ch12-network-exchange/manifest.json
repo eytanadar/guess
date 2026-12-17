@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Power in exchange networks",
+  "description": "Deals worth 1 split along the edges of paths, a star, a stem and a triangle: outside options, stable outcomes and the balanced split.",
+  "console": "toggle",
+  "script": "main.gy"
+}

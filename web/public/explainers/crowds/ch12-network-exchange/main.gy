@@ -1,0 +1,190 @@
+# Power in exchange networks  (Easley and Kleinberg, Networks, Crowds, and Markets, Sections 12.1-12.9)
+# Each edge is a possible deal worth 1, split however the two ends agree; each node can make at most one
+# deal. An outcome is a matching plus everyone's share (0 for nodes left out). A node's outside option is
+# the best it could get by leaving its partner: 1 minus the share of a neighbor it is not matched with
+# (or 0). The outcome is stable if no two neighbors could both do better together (shares on every edge
+# add to at least 1). It is balanced if each matched pair splits as Nash bargaining with those outside
+# options would: each gets its outside option plus half of what is left over. The explainer finds a
+# balanced outcome by repeating that split for every pair, each time moving halfway to the new shares,
+# starting from even splits on a maximum matching.
+
+import networkx as nx
+
+NETS = {
+    "2-node path": ([("A", "B")], {"A": (0, 0), "B": (160, 0)}),
+    "3-node path": ([("A", "B"), ("B", "C")], {"A": (0, 0), "B": (160, 0), "C": (320, 0)}),
+    "4-node path": ([("A", "B"), ("B", "C"), ("C", "D")], {v: (160 * i, 0) for i, v in enumerate("ABCD")}),
+    "5-node path": ([("A", "B"), ("B", "C"), ("C", "D"), ("D", "E")], {v: (160 * i, 0) for i, v in enumerate("ABCDE")}),
+    "Star (a center and 3 leaves)": ([("A", "B"), ("A", "C"), ("A", "D")],
+                                      {"A": (0, 0), "B": (0, -160), "C": (-140, 80), "D": (140, 80)}),
+    "Stem (a triangle with a tail)": ([("A", "B"), ("A", "C"), ("B", "C"), ("C", "D")],
+                                       {"A": (0, -80), "B": (0, 80), "C": (140, 0), "D": (300, 0)}),
+    "Triangle": ([("A", "B"), ("B", "C"), ("A", "C")], {"A": (0, -80), "B": (0, 80), "C": (140, 0)}),
+}
+TOL = 1e-4
+ex = State(net="2-node path", G=None, M=[], v={}, hist=[])
+
+
+def outside(G, v, partner):
+    """Each node's outside option: the best 1 - v[j] over neighbors j it is not matched with, or 0."""
+    return {x: max([0.0] + [1 - v[y] for y in G[x] if y != partner.get(x)]) for x in G}
+
+
+def bargain(G, M, v):
+    """One round: every matched pair splits as Nash bargaining with outside options; move halfway there."""
+    partner = {a: b for a, b in M} | {b: a for a, b in M}
+    alt = outside(G, v, partner)
+    new = dict(v)
+    for a, b in M:
+        new[a] = alt[a] + (1 - alt[a] - alt[b]) / 2
+        new[b] = 1 - new[a]
+    return {x: (new[x] + v[x]) / 2 for x in G}
+
+
+def balanced(G, M, rounds=500):
+    """Shares after iterating bargain() until they stop changing (or `rounds` run out), and the history."""
+    v = {x: 0.0 for x in G} | {x: 0.5 for e in M for x in e}
+    hist = [v]
+    for _ in range(rounds):
+        nv = bargain(G, M, v)
+        hist.append(nv)
+        if max(abs(nv[x] - v[x]) for x in G) < TOL / 10:
+            break
+        v = nv
+    return hist[-1], hist
+
+
+def blocking(G, v):
+    return [(a, b) for a, b in G.edges() if v[a] + v[b] < 1 - TOL]
+
+
+def is_balanced(G, M, v):
+    partner = {a: b for a, b in M} | {b: a for a, b in M}
+    alt = outside(G, v, partner)
+    return all(abs(v[a] - (alt[a] + (1 - alt[a] - alt[b]) / 2)) < TOL for a, b in M)
+
+
+def load(choice):
+    stopTimers("bargain")
+    edges, pos = NETS[choice]
+    G = nx.Graph(edges)
+    for x in G:
+        G.nodes[x]["pos"] = pos[x]
+    fromNetworkX(G)
+    ex.net, ex.G = choice, G
+    ex.M = sorted(tuple(sorted(e)) for e in nx.max_weight_matching(G, maxcardinality=True))
+    reset()
+    center()
+
+
+def reset():
+    stopTimers("bargain")
+    ex.v = {x: 0.0 for x in ex.G} | {x: 0.5 for e in ex.M for x in e}
+    ex.hist = [ex.v]
+    show()
+
+
+def once():
+    nv = bargain(ex.G, ex.M, ex.v)
+    moved = max(abs(nv[x] - ex.v[x]) for x in ex.G)
+    ex.v = nv
+    ex.hist.append(nv)
+    show()
+    return 300 - len(ex.hist) if moved >= TOL / 10 and len(ex.hist) < 300 else False
+
+
+def run():
+    stopTimers("bargain")
+    everyPaced(once, slow=0.5, fast=0.08, ramp=4, name="bargain")
+
+
+def show():
+    v, G = ex.v, ex.G
+    g.nodes.size = lambda n: 22 + 30 * v[n.name]
+    g.nodes.color = lambda n: f"{int(250 - 120 * v[n.name])},{int(200 - 40 * v[n.name])},{int(90 + 150 * v[n.name])}"
+    g.nodes.strokecolor, g.nodes.strokewidth = "60,60,60", 1.5
+    g.nodes.label = lambda n: f"{n.name} {v[n.name]:.2f}"
+    matched = {frozenset(e) for e in ex.M}
+    block = {frozenset(e) for e in blocking(G, v)}
+    for e in g.edges:
+        k = frozenset((e.node1.name, e.node2.name))
+        if k in matched:
+            e.color, e.width, e.linestyle = "60,140,230", 8, "solid"
+        elif k in block:
+            e.color, e.width, e.linestyle = "230,50,40", 3, "dashed"
+        else:
+            e.color, e.width, e.linestyle = "150,150,150", 1.5, "solid"
+
+
+def text():
+    G, M, v = ex.G, ex.M, ex.v
+    partner = {a: b for a, b in M} | {b: a for a, b in M}
+    alt = outside(G, v, partner)
+    rows = ["| node | share | outside option |", "|---|---|---|"]
+    rows += [f"| {x} | {v[x]:.3f} | {alt[x]:.3f} |" for x in sorted(G)]
+    left = [x for x in G if x not in partner]
+    out = [f"**{ex.net}**, round {len(ex.hist) - 1}. Deals (thick blue): "
+           + ", ".join(f"{a}–{b}" for a, b in M) + (f"; left out: {', '.join(sorted(left))}" if left else "") + ".",
+           "", "\n".join(rows), ""]
+    block = blocking(G, v)
+    if block:
+        out.append("**Not stable**: on the red dashed edge" + ("s " if len(block) > 1 else " ")
+                   + ", ".join(f"{a}–{b}" for a, b in block)
+                   + " both ends would gain by dealing with each other instead."
+                   + (" A triangle has no stable outcome at all: someone is always left out and can outbid."
+                      if ex.net == "Triangle" else ""))
+    elif is_balanced(G, M, v):
+        out.append("**Stable and balanced**: no two neighbors would both gain by a new deal, and every pair splits "
+                   "evenly what is left after their outside options.")
+    else:
+        out.append("Stable, but not yet balanced: keep bargaining.")
+    return "\n".join(out)
+
+
+def chart():
+    pts = {x: [(k, h[x]) for k, h in enumerate(ex.hist)] for x in sorted(ex.G)}
+    return plotLine(pts, title="Shares, round by round", xlabel="round", ylabel="share", yrange=(0, 1))
+
+
+def compare():
+    rows = ["| network | balanced shares | stable? |", "|---|---|---|"]
+    for name, (edges, _) in NETS.items():
+        G = nx.Graph(edges)
+        M = sorted(tuple(sorted(e)) for e in nx.max_weight_matching(G, maxcardinality=True))
+        v, _ = balanced(G, M)
+        rows.append(f"| {name} | " + ", ".join(f"{x} {v[x]:.2f}" for x in sorted(G))
+                    + f" | {'no' if blocking(G, v) else 'yes'} |")
+    compare_md.text = "\n".join(rows)
+
+
+def status():
+    return (f"{ex.net} · round {len(ex.hist) - 1} · " + " ".join(f"{x} {ex.v[x]:.2f}" for x in sorted(ex.G))
+            + (" · unstable" if blocking(ex.G, ex.v) else ""))
+
+
+compare_md = Markdown("")
+load("2-node path")
+constantLabelSize(size=14)
+ui.title("Power in exchange networks", "Networks, Crowds, and Markets, Sections 12.1–12.9")
+ui.layout(
+    right=Column(
+        Markdown("""### Who gets the better deal?
+Each edge is a deal worth 1 that its two ends can split. Each node can make only one deal. Thick blue edges
+are the deals; node labels and sizes are shares."""),
+        Dropdown(list(NETS), label="Network", onChange=load),
+        Row(Button("Bargain once", onClick=once), Button("Run", onClick=run), Button("Even splits", onClick=reset)),
+        Markdown(text),
+        Chart(chart),
+        Row(Button("Simulate: every network", onClick=compare)),
+        compare_md,
+        Markdown("""Each round, every pair splits the deal as **Nash bargaining** would: each gets its **outside
+option** (the best it could get from another neighbor, 1 minus that neighbor's share) plus half of what is
+left. Shares move halfway there each round so they settle rather than swing.
+
+Related: [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json),
+[Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json) (power here
+does not follow centrality: on the 5-node path the middle node gets nothing).""")),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(status))

@@ -193,7 +193,11 @@
     <ul class="links">
       <li><a href="https://www.youtube.com/watch?v=tH_oe0cR66Y" data-video>Video</a></li>
       <li><a href="#features">Features</a></li>
-      <li><a href="explainers/networks/index.html">Explainers</a></li>
+      <li><details class="menu"><summary>Explainers</summary>
+        <ul>
+          <li><a href="explainers/networks/index.html">Networks (Newman)</a></li>
+          <li><a href="explainers/crowds/index.html">Networks, Crowds, and Markets (Easley and Kleinberg)</a></li>
+        </ul></details></li>
       <li><details class="menu"><summary>Cookbooks</summary>
         <ul>
           <li><a href="manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li>
@@ -230,10 +234,10 @@
         uploaded. There is no account and no tracking.</span></p>
       <div class="actions">
         <a class="btn primary" href="app/">Open GUESS in your browser</a>
-        <a class="btn" href="explainers/networks/index.html">Browse the 108 explainers</a>
+        <a class="btn" href="explainers/networks/index.html">Browse the 125 explainers</a>
       </div>
       <p class="desktop-note">Prefer an app? <a href="https://github.com/eytanadar/guess/releases/tag/desktop">Download GUESS for macOS, Windows or Linux</a>.</p>
-      <p class="facts"><span><b>740+</b> commands</span><span><b>108</b> explainers</span><span><b>13</b> cookbooks</span><span>Source on <a href="https://github.com/eytanadar/guess">GitHub</a></span></p>
+      <p class="facts"><span><b>740+</b> commands</span><span><b>125</b> explainers</span><span><b>13</b> cookbooks</span><span>Source on <a href="https://github.com/eytanadar/guess">GitHub</a></span></p>
     </div>
     <div class="cell gallery" role="region" aria-roledescription="carousel" aria-label="Examples: a few lines of Gython and what they draw">
       <div class="controls">
@@ -446,10 +450,10 @@ louvain_class >> color</pre></div></div>
     <div class="feature first">
       <div class="text">
         <h2 id="h-learn">Network science you can scroll through</h2>
-        <p>108 small apps follow the sections of Newman's <i>Networks</i>, each with a graph, controls, live charts and an
-          explanation. Seven of them are also stories. As you scroll, the network beside the text grows, splits or catches
+        <p>125 small apps follow two textbooks, Newman's <i>Networks</i> and Easley and Kleinberg's <i>Networks, Crowds,
+          and Markets</i>, each with a graph, controls, live charts and an explanation. Every one is also a story. As you scroll, the network beside the text grows, splits or catches
           a disease, one step at a time.</p>
-        <p><a href="explainers/networks/index.html">Browse the 108 explainers</a></p>
+        <p><a href="explainers/networks/index.html">Browse the Networks explainers</a> or the <a href="explainers/crowds/index.html">Networks, Crowds, and Markets explainers</a></p>
       </div>
       <figure class="cell">
         <img class="bare" src="landing/img/story.webp" width="1280" height="800" loading="lazy" alt="A scrolling story about the Girvan–Newman method: the karate club split in two beside the text">
@@ -553,9 +557,10 @@ louvain_class >> color</pre></div></div>
   new IntersectionObserver(([en]) => { clipVisible = en.isIntersecting; sync(); }, { root: track, threshold: 0.6 }).observe(clip.closest(".slide"));
 
   // details opens and closes itself; this only adds close-on-outside-click and Esc
-  const menu = document.querySelector(".menu");
-  addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+  for (const menu of document.querySelectorAll(".menu")) {
+    addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+  }
 </script>
 <dialog class="video" id="video" aria-labelledby="video-title">
   <div class="bar"><span id="video-title">GUESS in five minutes</span><button class="x" type="button" aria-label="Close the video" autofocus>✕</button></div>

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Weak structural balance, as a story",
+  "description": "Scroll through seven clubs, friendly or hostile, and see why dropping one rule of structural balance lets them split into three hostile camps instead of two.",
+  "console": "toggle",
+  "script": ["../ch05-weak-balance/main.gy", "story.gy"]
+}

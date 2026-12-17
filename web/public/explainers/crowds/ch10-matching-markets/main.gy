@@ -1,0 +1,280 @@
+# Matching markets  (Easley and Kleinberg, Networks, Crowds, and Markets, Sections 10.1-10.5)
+# Four flats and four renters. An edge joins a renter to a flat they would accept. A perfect
+# matching gives everyone a flat they accept; it exists exactly when no group of renters is
+# "constricted": a set S of renters whose acceptable flats N(S) number fewer than S (Hall).
+# With valuations and prices, each renter prefers the flats that give the most value minus
+# price. Raising the prices of a constricted set's flats by 1, round after round, ends with a
+# perfect matching in the preferred-seller graph: market-clearing prices. That matching also
+# has the largest total valuation of any.
+
+import itertools
+import random
+import networkx as nx
+
+FLATS = ["Loft", "Cabin", "Studio", "Villa"]
+RENTERS = ["Ana", "Ben", "Cleo", "Dan"]
+G0 = nx.Graph()
+for i, f in enumerate(FLATS):
+    G0.add_node(f, side="flat", pos=(0, 110 * i))
+for i, r in enumerate(RENTERS):
+    G0.add_node(r, side="renter", pos=(380, 110 * i))
+for f in FLATS:
+    for r in RENTERS:
+        G0.add_edge(f, r)
+fromNetworkX(G0)
+
+START_OK = {("Ana", "Loft"), ("Ben", "Loft"), ("Ben", "Cabin"), ("Cleo", "Loft"), ("Cleo", "Cabin"),
+            ("Dan", "Studio"), ("Dan", "Villa")}
+VALUES = {      # renter -> value of Loft, Cabin, Studio, Villa
+    "Close tastes": {"Ana": [9, 7, 4, 2], "Ben": [8, 7, 3, 1], "Cleo": [10, 6, 5, 3], "Dan": [7, 5, 4, 3]},
+    "Varied tastes": {"Ana": [12, 4, 6, 1], "Ben": [5, 9, 2, 3], "Cleo": [11, 8, 7, 2], "Dan": [6, 6, 5, 4]},
+}
+mk = State(mode="Acceptable pairs", ok=set(START_OK), vals=VALUES["Close tastes"], choice="Close tastes",
+           prices=[0, 0, 0, 0], rounds=[], seed=0, timer=None)
+
+
+def match_or_constricted(renters, flats, pairs):
+    """A perfect matching (renter -> flat), or a constricted set (S, N(S)) found by alternating paths."""
+    B = nx.Graph()
+    B.add_nodes_from(renters)
+    B.add_nodes_from(flats)
+    B.add_edges_from(pairs)
+    M = nx.bipartite.maximum_matching(B, top_nodes=renters)
+    if all(r in M for r in renters):
+        return {r: M[r] for r in renters}, None
+    start = next(r for r in renters if r not in M)
+    S, N, todo = {start}, set(), [start]
+    while todo:                    # renter -> any acceptable flat -> the renter matched to it
+        for f in B[todo.pop()]:
+            if f not in N:
+                N.add(f)
+                if M[f] not in S:
+                    S.add(M[f])
+                    todo.append(M[f])
+    return None, (sorted(S, key=RENTERS.index), sorted(N, key=FLATS.index))
+
+
+def preferred(vals, prices):
+    """Each renter's preferred flats: the ones with the highest value minus price."""
+    out = set()
+    for r in RENTERS:
+        pay = [v - p for v, p in zip(vals[r], prices)]
+        out |= {(r, FLATS[i]) for i in range(4) if pay[i] == max(pay)}
+    return out
+
+
+def clear(vals):
+    """The price-raising procedure; one entry per round: (prices, preferred pairs, matching, constricted set)."""
+    prices, rounds = [0, 0, 0, 0], []
+    while True:
+        pref = preferred(vals, prices)
+        M, con = match_or_constricted(RENTERS, FLATS, pref)
+        rounds.append((list(prices), pref, M, con))
+        if M is not None:
+            return rounds
+        for f in con[1]:
+            prices[FLATS.index(f)] += 1
+        low = min(prices)                  # keep the cheapest flat at 0
+        prices = [p - low for p in prices]
+
+
+def words(xs):
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def total(vals, M):
+    return sum(vals[r][FLATS.index(f)] for r, f in M.items())
+
+
+def best_total(vals):
+    return max(sum(vals[r][i] for r, i in zip(RENTERS, perm)) for perm in itertools.permutations(range(4)))
+
+
+def look():
+    clearDrawings()
+    g.nodes.size = 30
+    g.nodes.style = side.map({"flat": "square"}, default="circle")
+    g.nodes.color = side.map({"flat": "120,170,230"}, default="245,190,90")
+    g.nodes.strokecolor, g.nodes.strokewidth = "60,60,60", 1.5
+    g.nodes.labelpos = side.map({"flat": "left"}, default="right")
+    g.nodes.label = name
+    g.edges.color, g.edges.width, g.edges.linestyle = "150,150,150,60", 1, "dotted"
+
+
+def mark(con, M):
+    """Constricted renters (red) and their few flats (orange), or the matching (green)."""
+    if con:
+        S, N = con
+        for v in S + N:
+            nd = g.getNodeByName(v)
+            nd.strokecolor, nd.strokewidth, nd.size = ("220,40,40" if v in S else "240,140,20"), 5, 38
+    for r, f in (M or {}).items():
+        e = edgeBetween(r, f)
+        e.color, e.width, e.linestyle = "40,170,80", 6, "solid"
+
+
+def show():
+    look()
+    if mk.mode == "Acceptable pairs":
+        for r, f in mk.ok:
+            e = edgeBetween(r, f)
+            e.color, e.width, e.linestyle = "120,120,120", 2.5, "solid"
+        M, con = match_or_constricted(RENTERS, FLATS, mk.ok)
+        if con:
+            for r, f in mk.ok:
+                if r in con[0]:
+                    edgeBetween(r, f).color = "220,40,40"
+        mark(con, M)
+        return
+    prices, pref, M, con = mk.rounds[-1]
+    for r, f in pref:
+        e = edgeBetween(r, f)
+        e.color, e.width, e.linestyle = "120,120,120", 2.5, "solid"
+    mark(con, M)
+    pay = {r: max(v - p for v, p in zip(mk.vals[r], prices)) for r in RENTERS}
+    g.nodes.label = lambda n: (f"{n.name} ${prices[FLATS.index(n.name)]}" if n.side == "flat"
+                               else f"{n.name} +{pay[n.name]}")
+
+
+def edge_click(e):
+    if mk.mode != "Acceptable pairs":
+        return
+    a, b = e.node1.name, e.node2.name
+    pair = (a, b) if a in RENTERS else (b, a)
+    mk.ok ^= {pair}
+    show()
+
+
+def set_ok(pairs):
+    mk.ok = set(pairs)
+    show()
+
+
+def hall_text():
+    M, con = match_or_constricted(RENTERS, FLATS, mk.ok)
+    if M:
+        return ("**A perfect matching** (green): " + ", ".join(f"{r}–{f}" for r, f in M.items()) +
+                ". Everyone gets a flat they accept, so no group of renters is constricted.")
+    S, N = con
+    return (f"**No perfect matching.** {words(S)} (red) will accept only {words(N)} (orange): "
+            f"{len(S)} renters, {len(N)} flat{'s' if len(N) != 1 else ''}. A **constricted set** like this "
+            "blocks every perfect matching, and when no perfect matching exists there is always one (Hall's theorem).")
+
+
+def restart():
+    stopTimers("prices")
+    mk.rounds = clear(mk.vals)[:1]
+    show()
+
+
+def raise_once():
+    full = clear(mk.vals)
+    if len(mk.rounds) < len(full):
+        mk.rounds = full[:len(mk.rounds) + 1]
+        show()
+    return len(full) - len(mk.rounds) if len(mk.rounds) < len(full) else False
+
+
+def run_all():
+    stopTimers("prices")
+    everyPaced(raise_once, slow=0.8, fast=0.3, ramp=2, name="prices")
+
+
+def pick_values(choice):
+    mk.choice, mk.vals = choice, VALUES[choice]
+    restart()
+
+
+def random_values():
+    mk.seed += 1
+    r = random.Random(mk.seed)
+    mk.choice = f"Random #{mk.seed}"
+    mk.vals = {p: [r.randint(0, 12) for _ in FLATS] for p in RENTERS}
+    restart()
+
+
+def value_table():
+    prices = mk.rounds[-1][0]
+    rows = ["| | " + " | ".join(FLATS) + " |", "|---|" + "---|" * 4]
+    for r in RENTERS:
+        pay = [v - p for v, p in zip(mk.vals[r], prices)]
+        rows.append(f"| {r} | " + " | ".join(f"**{v}**" if pay[i] == max(pay) else str(v)
+                                                 for i, v in enumerate(mk.vals[r])) + " |")
+    rows.append("| *price* | " + " | ".join(f"${p}" for p in prices) + " |")
+    return "\n".join(rows)
+
+
+def price_text():
+    prices, pref, M, con = mk.rounds[-1]
+    k = len(mk.rounds) - 1
+    head = (f"Round **{k}** ({mk.choice}). Values, with each renter's preferred flats (value − price highest) in bold:\n\n"
+            + value_table() + "\n\n")
+    if con:
+        S, N = con
+        return head + (f"{words(S)} (red) prefer only {words(N)} (orange): a constricted set. "
+                       f"Next round, {words(N)} {'goes' if len(N) == 1 else 'go'} up by $1 (then every price "
+                       "drops by the same amount if needed, so the cheapest is $0).")
+    t, best = total(mk.vals, M), best_total(mk.vals)
+    paid = sum(prices)
+    return head + (f"**The market clears**: the preferred-seller graph has a perfect matching (green), so every renter "
+                   f"gets a flat they like best at these prices. Total value **{t}**, the most any assignment "
+                   f"gives ({best}). Renters keep {t - paid} of it and the owners get {paid} in rent.")
+
+
+def price_chart():
+    pts = {f: [(k, rd[0][i]) for k, rd in enumerate(mk.rounds)] for i, f in enumerate(FLATS)}
+    return plotLine(pts, title="Prices, round by round", xlabel="round", ylabel="price ($)", dots=True)
+
+
+def switch(title):
+    mk.mode = title
+    if title == "Prices":
+        if not mk.rounds:
+            restart()
+    else:
+        stopTimers("prices")
+    show()
+
+
+def status():
+    if mk.mode == "Acceptable pairs":
+        M, _ = match_or_constricted(RENTERS, FLATS, mk.ok)
+        return f"{len(mk.ok)} acceptable pairs · " + ("perfect matching" if M else "constricted set")
+    prices, _, M, _ = mk.rounds[-1]
+    return (f"{mk.choice} · round {len(mk.rounds) - 1} · prices " + " ".join(f"${p}" for p in prices)
+            + (" · cleared" if M else ""))
+
+
+graphevents.clickEdge = edge_click
+mk.rounds = clear(mk.vals)[:1]
+show()
+constantLabelSize(size=14)
+ui.title("Matching markets", "Networks, Crowds, and Markets, Sections 10.1–10.5")
+ui.layout(
+    right=Column(
+        Markdown("""### Who gets which flat?
+Flats on the left, renters on the right."""),
+        Tabs(
+            Tab("Acceptable pairs",
+                Markdown("""**Click an edge** to make that pair acceptable (solid) or not (dotted)."""),
+                Row(Button("Every pair", onClick=lambda: set_ok({(r, f) for r in RENTERS for f in FLATS})),
+                    Button("Start over", onClick=lambda: set_ok(START_OK))),
+                Markdown(hall_text)),
+            Tab("Prices",
+                Markdown("""Every renter has a value for every flat. Solid edges join each renter to the flats
+that give them the most value minus price: the **preferred-seller graph**. Node labels show prices and each
+renter's best payoff."""),
+                Dropdown(list(VALUES), label="Values", onChange=pick_values),
+                Row(Button("Raise prices once", onClick=raise_once), Button("Run to the end", onClick=run_all),
+                    Button("Random values", onClick=random_values), Button("Reset prices", onClick=restart)),
+                Markdown(price_text),
+                Chart(price_chart),
+                Markdown("""Related: [Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json)
+(two-mode networks), [Independent paths and cuts](?app=explainers/networks/ch06-cuts-flows/manifest.json)
+(König's and Menger's theorems are cousins of Hall's).""")),
+            onChange=switch)),
+    sizes={"right": 420},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(status))
+center()

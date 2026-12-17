@@ -1,0 +1,149 @@
+# The Schelling model, told as a scrolling story. Runs after ../ch04-schelling/main.gy (the manifest lists
+# both), reusing its model, reset(), step() and charts, and replaces its tabs with a Story. Every step
+# starts from the same seeded mix, so the numbers quoted are computed here by replaying the model off screen.
+# Globals start with sch_: loading a network makes each node name a variable, and must not overwrite ours.
+
+sch_seed, sch_t = 1, 0.35
+sch_n = len(new_world(sch_seed)["kind"])
+
+
+def sch_replay(t, k=None):
+    """The seeded mix after k steps at threshold t (k=None: until it settles). Returns (world, steps)."""
+    w = new_world(sch_seed)
+    r = 0
+    while (k is None or r < k) and r < MAX_ROUNDS and unhappy(w, t):
+        one_round(w, t)
+        r += 1
+    return w, r
+
+
+sch_w0 = new_world(sch_seed)
+sch_mix = segregation(sch_w0)
+sch_bad0 = len(unhappy(sch_w0, sch_t))
+sch_w1 = new_world(sch_seed)
+sch_first = len(one_round(sch_w1, sch_t))
+sch_bad1 = len(unhappy(sch_w1, sch_t))
+sch_end, sch_steps = sch_replay(sch_t)
+sch_seg = segregation(sch_end)
+sch_lo_t, sch_hi_t = 0.25, 0.6
+sch_lo, sch_lo_steps = sch_replay(sch_lo_t)
+sch_hi, sch_hi_steps = sch_replay(sch_hi_t)
+sch_lo_seg, sch_hi_seg = segregation(sch_lo), segregation(sch_hi)
+
+
+def sch_moved_share(w):
+    """How many agents ended somewhere other than their starting cell."""
+    return sum(1 for a, c in enumerate(w["where"]) if c != sch_w0["where"][a])
+
+
+sch_moved = sch_moved_share(sch_end)
+
+st.sweep, st.sweep_i = [], 0                   # the explainer's own sweep, run once here for the text
+while sweep_tick() is not False:
+    pass
+sch_sweep = list(st.sweep)
+sch_over = sum(1 for t, s, _, _ in sch_sweep if s > t + 0.1)
+sch_cur = {"view": ""}
+
+
+def sch_at(t, k, label):
+    """Threshold t, k steps from the seeded mix (None: until it settles), gliding on from the last state if it can."""
+    def enter():
+        stopTimers("story")
+        stopTimers("sweep")
+        run_btn.pause()
+        sch_cur["view"] = label
+        tslider.value = t
+        same = st.seed == sch_seed and st.t == t and st.hist and (k is None or st.round <= k)
+        if not same:
+            st.t = t
+            reset(sch_seed)
+        st.moved = []
+        draw()
+
+        def tick():
+            if k is not None and st.round >= k:
+                return False
+            more = step()
+            if not more:
+                return False
+            return (k - st.round) if k is not None else True
+        if (k is None or st.round < k) and st.hist[-1][2] > 0:
+            everyPaced(tick, slow=0.7, fast=0.12, ramp=2, name="story")
+    return enter
+
+
+def sch_sweep_step():
+    sch_at(sch_t, None, "the sweep")()
+    st.sweep = list(sch_sweep)
+
+
+def sch_yours():
+    sch_at(sch_t, 0, "your turn")()
+
+
+def sch_status():
+    return (f"t = {st.t:.2f} · step {st.round} · like neighbors {segregation(st.w):.0%} · "
+            f"{len(unhappy(st.w, st.t))} discontented" + (f" · {sch_cur['view']}" if sch_cur["view"] else ""))
+
+
+story = Story(
+    Step("mix", Markdown(f"""### A random mix
+Here are {sch_n} agents on a {L} × {L} grid, half orange and half blue, placed at random, with
+{L * L - sch_n} cells left empty. Each agent's neighbors are the agents in the eight cells around it.
+
+Mixed at random, an agent's neighbors are its own kind about half the time: here **{sch_mix:.0%}** on
+average. For now nobody minds who lives next door, so nobody wants to move."""),
+         onEnter=sch_at(0.0, 0, "random mix")),
+    Step("wish", Markdown(f"""### A mild wish
+Now give every agent one wish: at least **{sch_t:.0%}** of its neighbors should be its own kind, about
+a third. With eight neighbors, three of its own kind are enough: hardly a wish for separation.
+
+Even so, in a random mix some agents are unlucky. **{sch_bad0}** of them have too few like
+neighbors; they are ringed in red."""), onEnter=sch_at(sch_t, 0, "the wish")),
+    Step("moves", Markdown(f"""### The first moves
+A discontented agent moves to an empty cell where its wish would be met. Here {sch_first} of them have
+moved (ringed in yellow).
+
+Each move changes the neighborhoods it leaves and joins. An orange agent leaving a mixed patch makes
+the blue agents left behind a little more alone, and some of them may now want to move too. After
+this one step, **{sch_bad1}** agents are discontented."""), onEnter=sch_at(sch_t, 1, "first moves")),
+    Step("settled", Markdown(f"""### Settled
+The moves go on until nobody wants to move, here after **{sch_steps}** steps; {sch_moved} agents
+ended somewhere other than where they started.
+
+Look at the grid: large single-color blocks. On average **{sch_seg:.0%}** of an agent's neighbors
+are now its own kind, against the {sch_t:.0%} each one asked for and the {sch_mix:.0%} of the mix."""),
+         Chart(model_chart), onEnter=sch_at(sch_t, None, "settled")),
+    Step("milder", Markdown(f"""### A milder wish
+With t = {sch_lo_t:.0%}, an agent is content with one like neighbor in four. The same random mix
+settles after {sch_lo_steps} steps, with **{sch_lo_seg:.0%}** like neighbors.
+
+Fewer agents start out discontented, so there are fewer moves and the blocks are smaller and ragged;
+even so, the grid ends more sorted than the mix's {sch_mix:.0%}."""),
+         onEnter=sch_at(sch_lo_t, None, f"t = {sch_lo_t}")),
+    Step("stricter", Markdown(f"""### A stricter wish
+With t = {sch_hi_t:.0%}, agents want a majority of their own kind. It takes {sch_hi_steps} steps
+to settle, and the result is close to complete separation: **{sch_hi_seg:.0%}** like neighbors.
+
+The blocks grow until most agents touch the other color only along a few borders."""),
+         onEnter=sch_at(sch_hi_t, None, f"t = {sch_hi_t}")),
+    Step("sweep", Markdown(f"""### Every threshold
+The chart runs the model to the end for {len(sch_sweep)} thresholds from {sch_sweep[0][0]:.0%} to
+{sch_sweep[-1][0]:.0%}, each from a new random mix. The dashed line is what the agents asked for.
+
+In {sch_over} of the {len(sch_sweep)} runs the end state is more than 10 points more sorted than the
+threshold. No agent wanted a single-color block; the blocks come from everyone's moves together."""),
+         Chart(sweep_chart), onEnter=sch_sweep_step),
+    Step("yours", Markdown("""### Your turn
+Set a threshold and press **Run**; **New random mix** starts over from another mix. The full
+explainer, [The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json), also sweeps
+the threshold. The same pull toward like neighbors shows up as homophily in
+[Selection and social influence](?app=explainers/crowds/ch04-selection-influence/manifest.json)."""),
+         tslider, Row(run_btn, Button("Restart", onClick=restart), Button("New random mix", onClick=new_mix)),
+         Markdown(model_text), Chart(model_chart), onEnter=sch_yours),
+)
+
+sch_at(0.0, 0, "random mix")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(sch_status))

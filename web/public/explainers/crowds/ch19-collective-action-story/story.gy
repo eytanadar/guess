@@ -1,0 +1,116 @@
+# Collective action and common knowledge, told as a scrolling story. Runs after
+# ../ch19-collective-action/main.gy (the manifest lists both), reusing its people, sure_group(),
+# if_public() and the simulation, and replaces its tabs with a Story. Each step sets its own network;
+# the counts quoted are worked out here for that network.
+# Globals start with cs_: loading a network makes each node name a variable, and must not overwrite ours.
+
+CS_ALONE = "Nobody knows anyone"
+PRESETS[CS_ALONE] = []
+CS_CIRCLE, CS_TIGHT, CS_ORG, CS_ALL = [k for k in PRESETS if k != CS_ALONE]
+cs_cur = {"view": ""}
+
+
+def cs_sure(label):
+    G = nx.Graph()
+    G.add_nodes_from(NAMES)
+    G.add_edges_from(PRESETS[label])
+    return [v for v in NAMES if v in sure_group(G, K)]
+
+
+cs_pub = len(if_public(K))
+cs_s = {label: cs_sure(label) for label in PRESETS}
+
+ca["sims"] = []
+while sim_step():
+    pass
+cs_sims = list(ca["sims"])
+cs_lo, cs_hi = cs_sims[0], cs_sims[-1]
+cs_near = cs_sims[-2]
+cs_pub_lo, cs_pub_hi = min(u for _p, _s, u in cs_sims), max(u for _p, _s, u in cs_sims)
+
+
+def cs_at(view, label, picked=None, tab="Who can be sure"):
+    def enter():
+        stopTimers("story")
+        set_preset(label)
+        ca["picked"], ca["tab"] = picked, tab
+        ca["sims"] = list(cs_sims)
+        repaint()
+        cs_cur["view"] = view
+    return enter
+
+
+def cs_list(names):
+    return " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+cs_dd = Dropdown([k for k in PRESETS if k != CS_ALONE], label="Network", onChange=set_preset)
+
+story = Story(
+    Step("people", Markdown(f"""### Eight people and a protest
+Eight people are thinking of joining a protest. Each has a **threshold**, shown after their name:
+Cy's 3 means *I will go if at least three people go, me included.* Joining a small protest is risky,
+so nobody goes unless they can be sure enough others will.
+
+Every one of them would be satisfied if all eight went: if every threshold were public, all {cs_pub}
+would go. But nobody can see everyone's threshold. Each person knows only their own and their
+friends'. With no friendships at all, nobody can be sure of anything, and nobody goes."""),
+         onEnter=cs_at("strangers", CS_ALONE)),
+    Step("circle", Markdown(f"""### A circle of friends
+Now each person knows the two next to them on the circle. Ari and Bea know each other, and both
+have threshold 2: each sees that the other will go if they do, and each knows that the other sees
+this too. So {cs_list(cs_s[CS_CIRCLE])} can go together (orange).
+
+Nobody else can: every other pair of friends includes someone whose threshold is above 2."""),
+         onEnter=cs_at("circle", CS_CIRCLE)),
+    Step("cy", Markdown(f"""### Knowing is not enough
+Look at Cy (yellow ring). Cy's friends are Bea (threshold 2) and Dot (3). Cy knows that Bea, Dot
+and Cy would all be happy in a group of three. But Bea and Dot do not know each other. Dot cannot
+see Bea's threshold, so Dot cannot be sure Bea will come; and Cy, knowing that, cannot be sure Dot
+will come.
+
+For three people to act safely, each must know that the others know, and so on: the willingness has
+to be **common knowledge** in the group. A group of mutual friends has it."""),
+         onEnter=cs_at("Cy's view", CS_CIRCLE, picked="Cy")),
+    Step("tight", Markdown(f"""### One more friendship
+Add a single edge, between Cy and Eve. Now Cy, Dot and Eve all know each other, all have threshold
+3, and there are three of them: each sees the others' thresholds and knows the others see the same.
+{len(cs_s[CS_TIGHT])} people can now be sure: {cs_list(cs_s[CS_TIGHT])}.
+
+Nobody's willingness changed. Only who knows whom."""), onEnter=cs_at("one more edge", CS_TIGHT)),
+    Step("organizer", Markdown(f"""### An organizer who knows everyone
+Now take the circle away and let Hu know all seven others, who don't know each other. Hu can see
+that everyone is willing, and that all eight would go together. Yet {len(cs_s[CS_ORG]) or 'nobody'}
+can be sure. Every group of mutual friends is just Hu and one other person, and Hu's threshold is 5.
+
+Hu could tell everyone what Hu knows, but a private message to each person does not tell them that
+the others got the same message. This is why public announcements, rallies and broadcasts matter for
+collective action: they make information common knowledge at once."""), onEnter=cs_at("organizer", CS_ORG)),
+    Step("all", Markdown(f"""### Everyone knows everyone
+If all eight know each other, the whole group sees every threshold and knows that everyone sees
+them. All {len(cs_s[CS_ALL])} can go, the same as if every threshold were public."""),
+         onEnter=cs_at("everyone", CS_ALL)),
+    Step("simulate", Markdown(f"""### More acquaintance, same willingness
+The chart repeats this for groups of {SIM_N} people with thresholds drawn at random from 2 to 14, joined at
+random, {SIM_RUNS} groups at each level of acquaintance. If every threshold were public, between
+{cs_pub_lo:.1f} and {cs_pub_hi:.1f} people would act on average at every level.
+
+The number who can be sure is {cs_lo[1]:.1f} when two people know each other with chance {cs_lo[0]:.1f}, and
+still only {cs_near[1]:.1f} at a chance of {cs_near[0]:.1f}. It catches up, at {cs_hi[1]:.1f}, only when everyone
+knows everyone."""), Chart(sim_chart), onEnter=cs_at("simulation", CS_ALL, tab="Simulate")),
+    Step("yours", Markdown("""### Your turn
+Pick a network, then click two people to add or remove the friendship between them, and see who can
+be sure. The full explainer,
+[Collective action and common knowledge](?app=explainers/crowds/ch19-collective-action/manifest.json),
+also runs the simulation."""), cs_dd, Markdown(sure_text), onEnter=cs_at("your turn", CS_CIRCLE)),
+)
+
+
+def cs_status():
+    return (f"{len(g.edges)} edges · {len(sure_group(graph_now(), K))} can be sure · {cs_pub} if public"
+            + (f" · {cs_cur['view']}" if cs_cur["view"] else ""))
+
+
+cs_at("strangers", CS_ALONE)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(cs_status))

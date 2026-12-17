@@ -1,0 +1,299 @@
+# Concurrency  (Easley & Kleinberg, Networks, Crowds, and Markets, Section 21.6)
+# A partnership lasts for a while and then ends. An infection can cross it only while it lasts, and only
+# if one partner was infected before it ended, so the infection travels forward in time: a chain of
+# partnerships carries it only if each one is still going when the one before it has delivered it
+# (a time-respecting path). Take the same partnerships and the same length for each, and change only
+# when they start. If each person's partnerships come one after another (serial), many chains run
+# backward in time and the infection stops. If they overlap (concurrent), chains line up and the
+# infection reaches far more people.
+#
+# Serial timing: the partnerships, in a seeded random order, each take the first time slot in which
+# neither partner is busy, so no one has two at once. Overlap moves the start times closer together:
+# slot k starts at k x (1 - overlap) and every partnership lasts one unit. Spread: everyone starts
+# healthy except the first case, infected at time 0; a partner catches it at the first moment both
+# the partnership is running and the other partner is infected (if each partnership passes it on).
+
+import heapq
+import random
+import networkx as nx
+
+PEOPLE, PAIRS = 24, 32
+OVERLAPS = [i / 10 for i in range(11)]
+HEALTHY, HEALTHY_LINE = "170,190,220", "70,80,110"
+SICK, SICK_LINE = "235,70,60", "110,10,0"
+QUIET_EDGE, ACTIVE_EDGE, CAUGHT_EDGE = "150,150,165,80", "80,170,240", "255,120,40"
+
+cn = {"order": 0, "overlap": 0.0, "first": 0, "t": 0.0, "timer": None}
+csm = {"rows": [], "i": 0, "timer": None}
+
+
+def make_contacts():
+    """A connected random network of partnerships (the same one every time)."""
+    s = 1
+    while True:
+        G = nx.gnm_random_graph(PEOPLE, PAIRS, seed=s)
+        if nx.is_connected(G):
+            return G
+        s += 1000
+
+
+def serial_slots(G, order_seed):
+    """Each partnership, in a seeded random order, takes the first slot in which neither partner is busy."""
+    edges = sorted(tuple(sorted(e)) for e in G.edges())
+    random.Random(order_seed).shuffle(edges)
+    busy = {v: set() for v in G}
+    out = {}
+    for a, b in edges:
+        k = 0
+        while k in busy[a] or k in busy[b]:
+            k += 1
+        out[(a, b)] = k
+        busy[a].add(k)
+        busy[b].add(k)
+    return out
+
+
+def windows(slots, overlap):
+    return {e: (k * (1 - overlap), k * (1 - overlap) + 1) for e, k in slots.items()}
+
+
+def reach_from(G, W, first):
+    """Earliest infection times along time-respecting paths from `first` (infected at 0), and who infected whom."""
+    adj = {v: [] for v in G}
+    for (a, b), w in W.items():
+        adj[a].append((b, w))
+        adj[b].append((a, w))
+    when, by, done = {first: 0.0}, {}, set()
+    heap = [(0.0, first)]
+    while heap:
+        tu, u = heapq.heappop(heap)
+        if u in done:
+            continue
+        done.add(u)
+        for v, (a, b) in adj[u]:
+            if tu < b:
+                c = max(a, tu)
+                if c < when.get(v, float("inf")):
+                    when[v], by[v] = c, u
+                    heapq.heappush(heap, (c, v))
+    return when, by
+
+
+def concurrent_pairs(W):
+    """Pairs of partnerships that share a person and overlap in time."""
+    count = 0
+    items = list(W.items())
+    for i, ((a, b), (s1, e1)) in enumerate(items):
+        for (c, d), (s2, e2) in items[i + 1:]:
+            if {a, b} & {c, d} and s1 < e2 and s2 < e1:
+                count += 1
+    return count
+
+
+def mean_reach(G, overlap, orders=10):
+    """The average share of people reached, over every first case and several serial orders."""
+    tot = 0.0
+    for o in range(orders):
+        W = windows(serial_slots(G, o), overlap)
+        tot += sum(len(reach_from(G, W, v)[0]) for v in G) / len(G) ** 2
+    return tot / orders
+
+
+CG = make_contacts()
+
+
+# ---- the drawing -----------------------------------------------------------------------------------------------
+def nm(i):
+    return f"p{i:02d}"
+
+
+def fmt(x):
+    return f"{x:.1f}".rstrip("0").rstrip(".")
+
+
+def current():
+    W = windows(serial_slots(CG, cn["order"]), cn["overlap"])
+    when, by = reach_from(CG, W, cn["first"])
+    return W, when, by
+
+
+def horizon(W):
+    return max(e for _s, e in W.values())
+
+
+def build():
+    remove(list(g.nodes))
+    pos = nx.spring_layout(CG, seed=3)
+    for v in CG:
+        n = addNode(nm(v), x=420 * pos[v][0], y=420 * pos[v][1])
+        n.label = str(v)
+    for a, b in CG.edges():
+        addEdge(nm(a), nm(b))
+
+
+def repaint():
+    W, when, by = current()
+    t = cn["t"]
+    for v in CG:
+        n = g.getNodeByName(nm(v))
+        sick = v in when and when[v] <= t
+        n.color, n.strokecolor = (SICK, SICK_LINE) if sick else (HEALTHY, HEALTHY_LINE)
+        n.size, n.strokewidth = (24, 3) if sick else (18, 1)
+        n.labelvisible = True
+    first = g.getNodeByName(nm(cn["first"]))
+    first.size, first.strokecolor, first.strokewidth = 30, "255,215,60", 5
+    for (a, b), (s, e) in W.items():
+        ed = edgeBetween(nm(a), nm(b))[0]
+        ed.label, ed.labelvisible = f"{fmt(s)}–{fmt(e)}", True
+        caught = (by.get(b) == a or by.get(a) == b) and max(when.get(a, 1e9), when.get(b, 1e9)) <= t
+        if caught:
+            ed.color, ed.width, ed.linestyle = CAUGHT_EDGE, 5, "flow"
+        elif s <= t < e:
+            ed.color, ed.width, ed.linestyle = ACTIVE_EDGE, 3.5, "solid"
+        else:
+            ed.color, ed.width, ed.linestyle = QUIET_EDGE, 1.2, "solid"
+
+
+def reset_clock(to_end=True):
+    stop_clock()
+    W, _w, _b = current()
+    cn["t"] = horizon(W) if to_end else 0.0
+    repaint()
+
+
+def tick():
+    W, _w, _b = current()
+    end = horizon(W)
+    cn["t"] = min(end, cn["t"] + 0.25)
+    repaint()
+    if cn["t"] >= end:
+        play_btn.text = "Play the clock"
+        return False
+    return int((end - cn["t"]) / 0.25) + 1
+
+
+def play():
+    if cn["timer"] is not None and cn["timer"].running:
+        stop_clock()
+        return
+    reset_clock(False)
+    play_btn.text = "Pause"
+    cn["timer"] = everyPaced(tick, slow=0.6, fast=0.2, ramp=2)
+
+
+def stop_clock():
+    if cn["timer"] is not None:
+        cn["timer"].stop()
+    cn["timer"] = None
+    try:
+        play_btn.text = "Play the clock"
+    except NameError:
+        pass
+
+
+def set_overlap(overlap):
+    cn["overlap"] = overlap
+    reset_clock()
+
+
+def on_timing(value):
+    set_overlap(0.0 if value == "One after another" else 0.7)
+    ov_slider.value = int(round(cn["overlap"] * 100))
+
+
+def on_slider(v=None):
+    set_overlap(float(ov_slider.value) / 100)
+
+
+def new_order():
+    cn["order"] += 1
+    reset_clock()
+
+
+def click(n):
+    cn["first"] = int(n.name[1:])
+    reset_clock()
+
+
+def reach_text():
+    W, when, _by = current()
+    t = cn["t"]
+    now = sum(1 for x in when.values() if x <= t)
+    timing = ("each person's partnerships come **one after another**" if cn["overlap"] == 0 else
+              f"start times are squeezed together (**{cn['overlap']:.0%}** overlap)")
+    return (f"Edge labels are each partnership's time window; {timing}. {concurrent_pairs(W)} pairs of a "
+            f"person's partnerships overlap in time.\n\nFrom person **{cn['first']}** (yellow ring) the infection "
+            f"can reach **{len(when)}** of {PEOPLE} people by time-respecting paths; at time {fmt(t)}, "
+            f"**{now}** are infected. Blue edges are running now; orange edges passed the infection on.\n\n"
+            "*Click a person to make them the first case.*")
+
+
+# ---- simulate: outbreak size against overlap --------------------------------------------------------------------
+def sim_step():
+    i = csm["i"]
+    if i >= len(OVERLAPS):
+        return False
+    csm["rows"].append((100 * OVERLAPS[i], mean_reach(CG, OVERLAPS[i])))
+    csm["i"] = i + 1
+    return len(OVERLAPS) - csm["i"] or False
+
+
+def simulate():
+    if csm["timer"] is not None and csm["timer"].running:
+        return
+    csm.update(rows=[], i=0)
+    csm["timer"] = everyPaced(sim_step, steps=len(OVERLAPS), slow=0.5, fast=0.15, ramp=2)
+
+
+def sim_chart():
+    if not csm["rows"]:
+        return None
+    return plotLine({"people reached": [(x, 100 * y) for x, y in csm["rows"]]},
+                    title="Outbreak size against overlap", xlabel="overlap, %", ylabel="people reached, %",
+                    dots=True, xrange=(0, 100), yrange=(0, 100))
+
+
+def sim_text():
+    if not csm["rows"]:
+        return ("*Simulate* tries every first case, with ten different serial orders, at each overlap from 0% "
+                "to 100%, and averages the share of people the infection can reach.")
+    lo, hi = csm["rows"][0][1], csm["rows"][-1][1]
+    more = (f"\n\nOne after another, an outbreak reaches **{lo:.0%}** of the people on average; fully "
+            f"overlapping, **{hi:.0%}**. The partnerships never change, only their timing."
+            if csm["i"] >= len(OVERLAPS) else "\n\n*…running…*")
+    return f"{len(csm['rows'])} overlaps tried." + more
+
+
+play_btn = Button("Play the clock", onClick=lambda *a: play())
+ov_slider = Slider(0, 100, 0, 10, label="Overlap, %")
+ov_slider.onChange = on_slider
+graphevents.clickNode = click
+build()
+reset_clock()
+constantLabelSize(size=14)
+ui.title("Concurrency", "Networks, Crowds, and Markets, Section 21.6")
+ui.layout(
+    right=Column(
+        Markdown(f"""### Partnerships in time
+The same {PAIRS} partnerships among {PEOPLE} people. Each lasts one unit of time; the
+label on an edge says when. An infection can cross a partnership only while it
+lasts, after one partner has caught it. Related:
+[SI and SIR](?app=explainers/networks/ch16-si-sir/manifest.json),
+[SI in time](?app=explainers/networks/ch16-si-in-time/manifest.json)."""),
+        Tabs(
+            Tab("Timing",
+                Dropdown(["One after another", "Overlapping"], label="Timing", onChange=on_timing),
+                ov_slider,
+                Row(play_btn, Button("Show the end", onClick=lambda *a: reset_clock()),
+                    Button("Another serial order", onClick=lambda *a: new_order())),
+                Markdown(reach_text)),
+            Tab("Simulate",
+                Button("Simulate: outbreak size against overlap", onClick=lambda *a: simulate()),
+                Chart(sim_chart), Markdown(sim_text)),
+            onChange=lambda t: stop_clock())),
+    sizes={"right": 410},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"overlap {cn['overlap']:.0%} · time {fmt(cn['t'])} · reachable from {cn['first']}: "
+                         f"{len(current()[1])} of {PEOPLE}"))
+center(g.nodes)

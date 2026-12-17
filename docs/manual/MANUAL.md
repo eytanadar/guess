@@ -186,7 +186,9 @@ There are several ways in:
 - **Help → Manual** opens this manual in a new tab, as a web page, PDF, EPUB
   or Word file. **Help → Cookbooks** has runnable recipes by field, and
   **Help → Networks explainers** small interactive programs for each section
-  of Mark Newman's textbook *Networks*. **Help → GitHub** opens the project's
+  of Mark Newman's textbook *Networks*, and **Help → Networks, Crowds, and
+  Markets explainers** more for the topics of David Easley and Jon
+  Kleinberg's textbook. **Help → GitHub** opens the project's
   page, with the source code and issue tracker.
 - **Help → About GUESS** shows the version, the author (Eytan Adar) and what
   GUESS is built on. The version is 2 followed by the date the page was

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Core–periphery structure and search, as a story",
+  "description": "Scroll through a network with a dense core and a sparse periphery: short chains run through the core, but searches for people on the edge take longer and fail more often.",
+  "console": "toggle",
+  "script": ["../ch20-core-periphery/main.gy", "story.gy"]
+}

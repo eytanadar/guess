@@ -1,0 +1,289 @@
+# Cascades as a coordination game  (Easley & Kleinberg, Networks, Crowds, and Markets, Sections 19.1-19.5)
+# Each person plays a coordination game with every neighbor: two people who both
+# use A get a each, two who both use B get b each, and a mismatch pays nothing.
+# Switching to B pays as soon as a share q = a / (a + b) of your neighbors use B.
+# Start from a few people who use B and let everyone switch whenever it pays.
+# The spread stops exactly when the people left over form a cluster of density
+# greater than 1 - q: each of them has more than 1 - q of their neighbors inside
+# it. The cascade capacity of a network is the largest q at which a small set
+# of starters can still convert everyone.
+
+import networkx as nx
+
+B_COL, B_LINE, A_COL, A_LINE = "250,165,40", "120,60,0", "130,170,225", "40,70,120"
+EDGE, FLASH = "150,150,165,120", "240,110,20"
+TOWN_NAMES = {"ring": ["Ada", "Ben", "Cal", "Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jo"],
+              "club": ["Kim", "Lea", "Max", "Ned", "Ola"], "family": ["Pam", "Quin", "Rex", "Sue"]}
+NETS = {"A town with two tight groups": "town", "The karate club": "karate"}
+STARTERS = {"town": ["Ada", "Jo"], "karate": ["n0", "n1"]}
+tc = {"net": "town", "adj": {}, "b": set(), "start": set(), "fresh": set(), "edges": set(), "step": 0,
+      "curve": [], "timer": None, "sweep": [], "sweeptimer": None, "tab": "Spread"}
+
+
+def town():
+    """A ring of ten acquaintances, a club of five who all know each other and a family of four."""
+    G = nx.Graph()
+    r, c, f = TOWN_NAMES["ring"], TOWN_NAMES["club"], TOWN_NAMES["family"]
+    G.add_edges_from((r[i], r[(i + 1) % 10]) for i in range(10))
+    G.add_edge(r[0], r[5])
+    G.add_edges_from((x, y) for grp in (c, f) for i, x in enumerate(grp) for y in grp[i + 1:])
+    G.add_edges_from([(c[0], r[3]), (c[1], r[7]), (f[0], r[8]), (f[1], r[1])])
+    return G
+
+
+def build():
+    newGraph("town")
+    G = town()
+    for v in G:
+        addNode(v)
+    for u, v in G.edges():
+        addEdge(u, v)
+    frLayout()
+    center(g.nodes)
+    newGraph("karate")
+    makeSample("karate")
+    center(g.nodes)
+
+
+def q():
+    return a_sl.value / (a_sl.value + b_sl.value)
+
+
+def pays(k_b, deg, qq):
+    """Switching pays once the share of B neighbors reaches q (ties go to B)."""
+    return deg > 0 and k_b >= qq * deg - 1e-9
+
+
+def spread_step(adj, have, qq):
+    """One round: everyone for whom B pays switches at once. Returns (new adopters, edges that convinced them)."""
+    new = {v for v in adj if v not in have and pays(sum(1 for u in adj[v] if u in have), len(adj[v]), qq)}
+    return new, {frozenset((u, v)) for v in new for u in adj[v] if u in have}
+
+
+def final(adj, start, qq):
+    have = set(start)
+    while True:
+        new, _e = spread_step(adj, have, qq)
+        if not new:
+            return have
+        have |= new
+
+
+def densest_share(adj, group):
+    """The smallest share of neighbors inside the group, over its members: the group's density."""
+    return min((sum(1 for u in adj[v] if u in group) / len(adj[v]) for v in group if adj[v]), default=1.0)
+
+
+def use_net(key):
+    tc["net"] = key
+    use(key)
+    G = toNetworkX(directed=False)
+    tc["adj"] = {str(v): {str(u) for u in G[v]} for v in G}
+    tc["start"] = set(STARTERS[key])
+    reset()
+    constantLabelSize(size=14)
+
+
+def reset():
+    stop()
+    tc.update(b=set(tc["start"]), fresh=set(), edges=set(), step=0, curve=[(0, len(tc["start"]))])
+    repaint()
+
+
+def stop():
+    for k in ("timer", "sweeptimer"):
+        if tc[k] is not None:
+            tc[k].stop()
+            tc[k] = None
+    run_btn.text = "Run"
+
+
+def step():
+    new, edges = spread_step(tc["adj"], tc["b"], q())
+    tc["b"] |= new
+    tc["fresh"], tc["edges"] = new, edges
+    if new:
+        tc["step"] += 1
+        tc["curve"].append((tc["step"], len(tc["b"])))
+    repaint()
+    if not new:
+        run_btn.text = "Run"
+        return False
+    return True
+
+
+def run():
+    if tc["timer"] is not None and tc["timer"].running:
+        stop()
+        return
+    if not spread_step(tc["adj"], tc["b"], q())[0]:
+        reset()
+    tc["timer"] = everyPaced(step, slow=0.9, fast=0.4, ramp=2)
+    run_btn.text = "Pause"
+
+
+def stuck():
+    return len(tc["b"]) < len(tc["adj"]) and not spread_step(tc["adj"], tc["b"], q())[0]
+
+
+def repaint():
+    removeConvexHulls()
+    for v in g.nodes:
+        if v.name in tc["b"]:
+            v.color, v.strokecolor = B_COL, B_LINE
+            v.strokewidth = 4 if v.name in tc["start"] else 1.5
+            v.size = 26 if v.name in tc["fresh"] else 20
+        else:
+            v.color, v.strokecolor, v.strokewidth, v.size = A_COL, A_LINE, 1, 16
+        v.labelvisible = true
+    for e in g.edges:
+        if frozenset((e.node1.name, e.node2.name)) in tc["edges"]:
+            e.color, e.width, e.linestyle = FLASH, 3.5, "flow"
+        else:
+            e.color, e.width, e.linestyle = EDGE, 1, "solid"
+    if stuck():
+        rest = [v for v in g.nodes if v.name not in tc["b"]]
+        encircle(rest, "blob", "120,170,240,70", strokecolor="40,90,200", strokewidth=2)
+
+
+def click_node(v):
+    stop()
+    s = tc["start"]
+    s.symmetric_difference_update({v.name})
+    reset()
+
+
+def spread_text():
+    a, b, qq = a_sl.value, b_sl.value, q()
+    n, k = len(tc["adj"]), len(tc["b"])
+    txt = (f"Everyone starts with A (blue). Two neighbors who both use A get **a = {a:g}** each, two who both "
+           f"use B get **b = {b:g}**, a mismatch gets 0. If a share p of my neighbors use B, B earns p·b per "
+           f"neighbor and A earns (1 − p)·a, so B pays once p ≥ a / (a + b) = **q = {qq:.2f}**.\n\n"
+           f"The starters (thick outline) use B. Each round everyone for whom B pays switches (orange); the "
+           f"edges from the neighbors who convinced them flash. *Click people* to choose the starters.\n\n"
+           f"Round **{tc['step']}**: **{k}** of {n} use B.")
+    if k == n:
+        txt += " Everyone has switched: a complete cascade."
+    elif stuck():
+        rest = set(tc["adj"]) - tc["b"]
+        d = densest_share(tc["adj"], rest)
+        txt += (f" It has stopped. The {len(rest)} people left (circled) form a cluster of density **{d:.2f}**: "
+                f"each has at least that share of their neighbors inside it, more than 1 − q = {1 - qq:.2f}, "
+                "so fewer than q of anyone's neighbors use B. A cascade always stops at such a cluster, and "
+                "only there.")
+    txt += ("\n\nThe threshold rule alone is in [Complex contagion]"
+            "(?app=explainers/networks/ch16-complex-contagion/manifest.json): it counts contacts; "
+            "here the payoffs set a share.")
+    return txt
+
+
+def spread_chart():
+    if tc["tab"] != "Spread":
+        return None
+    return plotLine({"use B": tc["curve"]}, title="People using B", xlabel="round", ylabel="people", dots=true,
+                    yrange=(0, len(tc["adj"])))
+
+
+# ---- cascade capacity: sweep q on big networks with no edge -------------------------------------------
+QS = sorted({i / 40 for i in range(2, 25)} | {1 / 6})
+
+
+def lattice(n, offsets):
+    """An n x n torus: each cell joined to the cells at these offsets (and back)."""
+    adj = {(x, y): set() for x in range(n) for y in range(n)}
+    for x, y in adj:
+        for dx, dy in offsets:
+            o = ((x + dx) % n, (y + dy) % n)
+            adj[(x, y)].add(o)
+            adj[o].add((x, y))
+    return adj
+
+
+def sweep_nets():
+    ring = {i: {(i - 1) % 400, (i + 1) % 400} for i in range(400)}
+    four = lattice(30, [(1, 0), (0, 1)])
+    eight = lattice(30, [(1, 0), (0, 1), (1, 1), (1, -1)])
+    rg = nx.random_regular_graph(6, 900, seed=3)
+    rnd = {v: set(rg[v]) for v in rg}
+    block = [(x, y) for x in range(3) for y in range(3)]
+    return [("line", ring, list(range(4)), 1 / 2), ("grid, 4 neighbors", four, block, 1 / 4),
+            ("grid, 8 neighbors", eight, block, 3 / 8), ("random, 6 neighbors each", rnd, [0] + sorted(rnd[0]), 1 / 6)]
+
+
+SWEEP = sweep_nets()
+
+
+def sweep_step():
+    qq = QS[len(tc["sweep"])]
+    tc["sweep"].append((qq, [len(final(adj, s, qq)) / len(adj) for _n, adj, s, _c in SWEEP]))
+    return len(QS) - len(tc["sweep"])
+
+
+def sweep_start():
+    stop()
+    tc["sweep"] = []
+    tc["sweeptimer"] = everyPaced(sweep_step, steps=len(QS), slow=0.4, fast=0.1, ramp=2)
+
+
+def capacity(i):
+    """The largest swept q at which network i's starters converted everyone."""
+    return max((qq for qq, shares in tc["sweep"] if shares[i] == 1.0), default=None)
+
+
+def sweep_chart():
+    if tc["tab"] != "Cascade capacity" or not tc["sweep"]:
+        return None
+    return plotLine({name: [(qq, sh[i]) for qq, sh in tc["sweep"]] for i, (name, *_r) in enumerate(SWEEP)},
+                    title="Share converted by a few starters", xlabel="q", ylabel="share using B",
+                    yrange=(0, 1.05))
+
+
+def sweep_text():
+    txt = ("Four big networks with no edge to stop at: a line (a ring of 400), two 30 × 30 grids wrapped "
+           "into a torus, and a random network where everyone has 6 neighbors. A few neighbors start with B "
+           "(four in a row; a 3 × 3 block; one person and their friends), and q runs from 0.05 to 0.6. "
+           "The **cascade capacity** is the largest q at which some small set of starters converts everyone: "
+           "on the line it is 1/2, on the 4-neighbor grid 1/4, on the 8-neighbor grid 3/8. On the random "
+           "network, where few of a person's neighbors know each other, it is 1/6: a single B neighbor must be "
+           "enough. No network's is above 1/2.")
+    if tc["sweep"]:
+        rows = ["| network | largest q reaching everyone | known capacity |", "|---|---|---|"]
+        for i, (name, _a, _s, cap) in enumerate(SWEEP):
+            c = capacity(i)
+            rows.append(f"| {name} | {'–' if c is None else f'{c:.3f}'} | {'–' if cap is None else f'{cap:.3f}'} |")
+        txt += "\n\n" + "\n".join(rows)
+    return txt
+
+
+def switch(title):
+    tc["tab"] = title
+    stop()
+
+
+def pick(label):
+    use_net(NETS[label])
+
+
+run_btn = Button("Run", onClick=run)
+a_sl = Slider(1, 5, 1, 0.5, label="a, payoff when both use A", onChange=lambda v: reset())
+b_sl = Slider(1, 5, 2, 0.5, label="b, payoff when both use B", onChange=lambda v: reset())
+build()
+closeGraph("main") if "main" in graphNames() else None
+use_net("town")
+graphevents.clickNode = click_node
+ui.title("Cascades as a coordination game", "Networks, Crowds, and Markets, Sections 19.1–19.5")
+ui.layout(
+    right=Column(
+        Tabs(
+            Tab("Spread",
+                Dropdown(list(NETS), label="Network", onChange=pick), a_sl, b_sl,
+                Row(Button("One round", onClick=step), run_btn, Button("Start again", onClick=reset)),
+                Markdown(spread_text), Chart(spread_chart)),
+            Tab("Cascade capacity",
+                Button("Simulate: sweep q", onClick=sweep_start), Chart(sweep_chart), Markdown(sweep_text)),
+            onChange=switch)),
+    sizes={"right": 440},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"{tc['net']}: q = {q():.2f} · {len(tc['b'])} of {len(tc['adj'])} use B · round {tc['step']}"))
+center()

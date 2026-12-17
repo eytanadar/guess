@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Embeddedness and structural holes",
+  "description": "Four closed groups and a broker between them: the embeddedness of a tie, constraint and effective size, who hears a rumor first, and what happens when the broker leaves.",
+  "console": "toggle",
+  "script": "main.gy"
+}

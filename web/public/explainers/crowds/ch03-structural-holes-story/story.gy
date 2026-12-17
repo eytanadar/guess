@@ -1,0 +1,105 @@
+# Embeddedness and structural holes, told as a scrolling story. Runs after
+# ../ch03-structural-holes/main.gy (the manifest lists both), reusing its network, paint_holes(), the
+# measures and the rumor simulation, and replaces its panel with a Story. Each Step's onEnter sets the
+# broker's presence, the picked edge and people from scratch. Globals start with shs_ (node names are
+# variables too).
+
+shs_inside = max(((u, v) for u, v in G0.edges() if G0.nodes[u]["group"] == G0.nodes[v]["group"] == "A"),
+                 key=lambda e: (emb(*e), e))
+shs_inside_k = emb(*shs_inside)
+shs_bridge = ("C4", "D1")
+shs_bridge_k = emb(*shs_bridge)
+shs_closed = max((v for v in MEMBERS if G0.nodes[v]["group"] == "A"), key=lambda v: (CON[v], v))   # A's most constrained
+shs_kim_k = sorted({emb(BROKER, w) for w in G0[BROKER]})
+shs_lowest = min(G0, key=lambda v: CON[v]) == BROKER and max(G0, key=lambda v: BET[v]) == BROKER
+shs_pieces = nx.number_connected_components(G0.subgraph(MEMBERS))
+simulate()
+shs_sims = dict(hs.sims)
+hs.sims = None
+shs_order = sorted(G0, key=lambda v: shs_sims[v])
+shs_mean = sum(shs_sims.values()) / len(shs_sims)
+shs_last = shs_order[-1]
+shs_cur = {"label": ""}
+
+
+def shs_at(label, edge=None, picked=(BROKER, "A5"), removed=False, sims=False, heat=False):
+    def enter():
+        stop_rumor()
+        if hs.removed != removed:
+            toggle_broker()
+        hs.edge, hs.picked, hs.rumor = edge, list(picked), None
+        hs.sims = dict(shs_sims) if sims else None
+        paint_holes()
+        if heat:                                         # early listeners hot, late ones pale
+            lo, hi = shs_sims[shs_order[0]], shs_sims[shs_last]
+            for n in g.nodes:
+                t = (shs_sims[n.name] - lo) / (hi - lo)
+                n.color = f"250,{int(110 + 130 * t)},{int(30 + 200 * t)}"
+        shs_cur["label"] = label
+        center()
+    return enter
+
+
+def shs_status():
+    return (f"{len(g.nodes)} people · {nx.number_connected_components(live())} piece(s) · "
+            f"{shs_cur['label']}")
+
+
+shs_story = Story(
+    Step("groups", Markdown(f"""### Four groups
+These {len(G0)} people fall into four groups, A to D, colored by group. Inside a group most people know
+each other. Between groups there is almost nothing: {BROKER}, in yellow, knows two people in each of A, B
+and C, and a single tie, {shs_bridge[0]}–{shs_bridge[1]}, joins C to D."""),
+         onEnter=shs_at("four groups", picked=())),
+    Step("embedded", Markdown(f"""### An embedded tie
+The **embeddedness** of a tie is the number of friends its two ends have in common. The orange tie,
+{shs_inside[0]}–{shs_inside[1]}, has embeddedness {shs_inside_k}: the ringed people know them both.
+
+A tie like that is watched. If {shs_inside[0]} lets {shs_inside[1]} down, {shs_inside_k} mutual friends
+hear about it, and the same friends make it easier to trust each other in the first place."""),
+         onEnter=shs_at("an embedded tie", edge=shs_inside, picked=())),
+    Step("zero", Markdown(f"""### A tie nobody else sees
+{shs_bridge[0]}–{shs_bridge[1]} has embeddedness {shs_bridge_k}. No one else knows both of them, and it is
+the only path between C and D. Such a tie carries news the two groups would not otherwise get, but
+nothing around it holds it in place."""), onEnter=shs_at("embeddedness 0", edge=shs_bridge, picked=())),
+    Step("closed", Markdown(f"""### Inside a closed group
+{shs_closed} has {G0.degree(shs_closed)} contacts, and their ties have mean embeddedness
+{mean_emb(shs_closed):.1f}. Most of {shs_closed}'s friends know each other, so they hear the same things.
+Burt's **effective size** counts contacts but discounts those who are tied to each other:
+{shs_closed} has {EFF[shs_closed]:.1f}. **Constraint**, which is high when someone's contacts are few and tied to each other, is
+{CON[shs_closed]:.2f}, the highest in group A: {shs_closed}'s time and attention all go into one tight circle."""),
+         onEnter=shs_at("closed group", picked=(BROKER, shs_closed))),
+    Step("broker", Markdown(f"""### Spanning structural holes
+{BROKER} has {G0.degree(BROKER)} contacts, in three groups that have no other ties between them:
+**structural holes**. Each of {BROKER}'s ties has embeddedness {" or ".join(map(str, shs_kim_k))}, so
+the effective size is {EFF[BROKER]:.1f} and the constraint {CON[BROKER]:.2f},
+{"the lowest of anyone, and the betweenness is the highest" if shs_lowest else "among the lowest"}:
+for two other people picked at random, on average {round(100 * BET[BROKER])}% of their shortest paths
+pass through {BROKER}. The chart shows everyone's constraint and betweenness."""),
+         Chart(scatter_chart), onEnter=shs_at("the broker", picked=(BROKER, shs_closed))),
+    Step("early", Markdown(f"""### Hearing first
+Start a rumor at someone picked at random and let each person pass it to each friend with probability
+½ per round. Over 300 rumors {BROKER} heard after {shs_sims[BROKER]:.2f} rounds on average, the
+{"earliest of anyone" if shs_order[0] == BROKER else "among the earliest"}; the average person after
+{shs_mean:.2f}, and {shs_last}, the last, after {shs_sims[shs_last]:.2f}. Darker means earlier.
+
+{BROKER} hears from three groups, not one, which also means hearing different things. And what passes
+between A, B and C passes through {BROKER}, who can choose what to pass on."""),
+         Chart(sim_chart), onEnter=shs_at("hearing first", picked=(), sims=True, heat=True)),
+    Step("gone", Markdown(f"""### Without the broker
+Take {BROKER} away and the network falls into {shs_pieces} pieces, colored by piece: A, B, and C with D.
+C and D still hang together, but only through {shs_bridge[0]}–{shs_bridge[1]}."""),
+         onEnter=shs_at("without the broker", picked=(), removed=True)),
+    Step("yours", Markdown("""### Your turn
+*Click a tie* to see its embeddedness, *click people* to compare them, and remove or restore the
+broker. The full explainer,
+[Embeddedness and structural holes](?app=explainers/crowds/ch03-structural-holes/manifest.json), also
+animates one rumor at a time. [Triadic closure and weak ties](?app=explainers/crowds/ch03-weak-ties/manifest.json)
+looks at the ties between groups."""),
+         Markdown(edge_text), Markdown(compare_text), Row(broker_btn), Markdown(broker_text),
+         onEnter=shs_at("your turn")),
+)
+
+shs_at("four groups", picked=())()
+ui.layout(right=shs_story, sizes={"right": 440})
+ui.statusbar(Label(shs_status))

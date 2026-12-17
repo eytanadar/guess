@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Trading through intermediaries",
+  "description": "Sellers and buyers who reach each other only through traders: equilibrium bids and asks, and which traders can make a profit.",
+  "console": "toggle",
+  "script": "main.gy"
+}

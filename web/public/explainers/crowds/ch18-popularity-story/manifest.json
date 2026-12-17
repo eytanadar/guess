@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Unpredictable popularity, as a story",
+  "description": "Scroll through a simulated music lab: without copying every world agrees; with copying each world crowns different hits, and popularity grows unequal.",
+  "console": "toggle",
+  "script": ["../ch18-popularity/main.gy", "story.gy"]
+}

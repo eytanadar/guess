@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Trading through intermediaries, as a story",
+  "description": "Scroll from a trader with a monopoly to traders who compete their profits away, and see which edges let a trader profit.",
+  "console": "toggle",
+  "script": ["../ch11-intermediaries/main.gy", "story.gy"]
+}

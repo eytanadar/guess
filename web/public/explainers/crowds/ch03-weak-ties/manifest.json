@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Triadic closure and weak ties",
+  "description": "Triangles close as a network grows, strong triadic closure makes local bridges weak, and in a calling network the weak ties are the ones that hold the groups together.",
+  "console": "toggle",
+  "script": "main.gy"
+}

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Concurrency, as a story",
+  "description": "Scroll through the same partnerships, first one after another and then overlapping in time, and watch an infection that can only travel forward in time reach more and more people.",
+  "console": "toggle",
+  "script": ["../ch21-concurrency/main.gy", "story.gy"]
+}

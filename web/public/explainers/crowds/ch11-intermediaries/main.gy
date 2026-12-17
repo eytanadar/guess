@@ -1,0 +1,274 @@
+# Trading through intermediaries  (Easley and Kleinberg, Networks, Crowds, and Markets, Sections 11.1-11.6)
+# Sellers each have one unit of a good worth 0 to them; buyers each want one unit and value it at 1.
+# They can't trade directly: traders, each linked to some sellers and some buyers, post a bid to each
+# seller they can reach and an ask to each buyer. Every seller sells to the highest bid (if it is at
+# least 0) and every buyer buys from the lowest ask (if it is at most 1). A trader must deliver what
+# it sells, so it buys as many units as it sells, and earns the asks minus the bids.
+#
+# The model used here, stated precisely:
+# - Every trader linked to a seller posts the same bid to it, and every trader linked to a buyer the
+#   same ask; ties are broken by the modeler, in favor of the trades shown.
+# - Prices are equilibrium prices if no trader can earn more by changing its prices: to take a seller
+#   from another trader it must bid more than that trader's bid, and to take a buyer it must ask less.
+#   A seller or buyer linked to that trader alone costs it 0 (bid) or pays it 1 (ask).
+# - An unsold seller's bid is 0 and an unserved buyer's ask is 1 (no trader offers better).
+# The explainer finds equilibria by trying every way to route the goods and every bid and ask in
+# {0, 1/2, 1}, and keeps those that pass the check. Every one moves as many goods as the network
+# allows; a trader can profit in some equilibrium exactly when one of its edges is essential (deleting
+# it lowers the number of goods that can move).
+
+import itertools
+import random
+
+SELL, TRAD, BUY = ["S1", "S2", "S3"], ["T1", "T2", "T3"], ["B1", "B2", "B3"]
+ALL = [(s, t) for s in SELL for t in TRAD] + [(t, b) for t in TRAD for b in BUY]
+for i in range(3):
+    addNode(SELL[i], x=0, y=130 * i)
+    addNode(TRAD[i], x=260, y=130 * i)
+    addNode(BUY[i], x=520, y=130 * i)
+for u, v in ALL:
+    addEdge(u, v)
+
+PRESETS = {
+    "Mixed": {("S1", "T1"), ("T1", "B1"), ("S2", "T1"), ("S2", "T2"), ("T1", "B2"), ("T2", "B2"),
+              ("S3", "T2"), ("S3", "T3"), ("T2", "B3"), ("T3", "B3")},
+    "One trader for everyone": {(s, "T1") for s in SELL} | {("T1", b) for b in BUY},
+    "Two traders everywhere": {(s, t) for s in SELL for t in ("T1", "T2")} | {(t, b) for t in ("T1", "T2") for b in BUY},
+    "A ring of traders": {("S1", "T1"), ("S1", "T3"), ("S2", "T1"), ("S2", "T2"), ("S3", "T2"), ("S3", "T3"),
+                          ("T1", "B1"), ("T3", "B1"), ("T1", "B2"), ("T2", "B2"), ("T2", "B3"), ("T3", "B3")},
+}
+FOR = ["the traders", "the sellers and buyers", "T1", "T2", "T3"]
+GRID = (0, 0.5, 1)
+tn = State(edges=set(PRESETS["Mixed"]), preset="Mixed", best_for="the traders", sim=None)
+_cache = {}
+
+
+def routes(edges):
+    """Every way to route goods: each seller unsold, or sent through a trader to a buyer (one unit per buyer)."""
+    opts = {s: [(t, b) for t in TRAD if (s, t) in edges for b in BUY if (t, b) in edges] for s in SELL}
+    out = []
+
+    def rec(i, used, cur):
+        if i == len(SELL):
+            out.append(dict(cur))
+            return
+        rec(i + 1, used, cur)
+        for t, b in opts[SELL[i]]:
+            if b not in used:
+                cur[SELL[i]] = (t, b)
+                rec(i + 1, used | {b}, cur)
+                del cur[SELL[i]]
+    rec(0, frozenset(), {})
+    return out
+
+
+def most(edges):
+    return max(len(f) for f in routes(edges))
+
+
+def essential(edges):
+    k = most(edges)
+    return {e for e in edges if most(edges - {e}) < k}
+
+
+def profits(flow, bid, ask):
+    p = {t: 0.0 for t in TRAD}
+    for s, (t, b) in flow.items():
+        p[t] += ask[b] - bid[s]
+    return p
+
+
+def best_deviation(t, edges, bid, ask):
+    """The most trader t could earn against the others' prices: outbid them for sellers, undercut them for buyers."""
+    def rivals(x, linked):
+        return any(linked(u) in edges for u in TRAD if u != t)
+    cost = sorted(bid[s] if rivals(s, lambda u: (s, u)) else 0.0 for s in SELL if (s, t) in edges)
+    gain = sorted((ask[b] if rivals(b, lambda u: (u, b)) else 1.0 for b in BUY if (t, b) in edges), reverse=True)
+    return max([0.0] + [sum(gain[:k]) - sum(cost[:k]) for k in range(1, min(len(cost), len(gain)) + 1)])
+
+
+def is_equilibrium(flow, edges, bid, ask):
+    sold, served = set(flow), {b for _, b in flow.values()}
+    if any(bid[s] != 0 for s in SELL if s not in sold) or any(ask[b] != 1 for b in BUY if b not in served):
+        return False
+    p = profits(flow, bid, ask)
+    return all(p[t] >= best_deviation(t, edges, bid, ask) - 1e-9 for t in TRAD)
+
+
+def equilibria(edges, every_route=False):
+    """(route, bids, asks) for every equilibrium on the price grid; every_route=True also tries routes that move fewer goods."""
+    key = (frozenset(edges), every_route)
+    if key in _cache:
+        return _cache[key]
+    fl = routes(edges)
+    if not every_route:
+        k = max(len(f) for f in fl)
+        fl = [f for f in fl if len(f) == k]
+    out = []
+    for f in fl:
+        sv = [s for s in SELL if s in f]
+        bv = [b for b in BUY if b in {b for _, b in f.values()}]
+        for vals in itertools.product(GRID, repeat=len(sv) + len(bv)):
+            bid = {s: 0 for s in SELL}
+            ask = {b: 1 for b in BUY}
+            bid.update(zip(sv, vals))
+            ask.update(zip(bv, vals[len(sv):]))
+            if is_equilibrium(f, edges, bid, ask):
+                out.append((f, bid, ask))
+    _cache[key] = out
+    return out
+
+
+def chosen(edges, who):
+    """The equilibrium best for `who`: all traders, the sellers and buyers, or one trader."""
+    def score(eq):
+        p = profits(*eq)
+        if who in TRAD:
+            return p[who]
+        return -sum(p.values()) if who == "the sellers and buyers" else sum(p.values())
+    return max(equilibria(edges), key=score)
+
+
+def best_profit(edges, t):
+    return max(profits(*eq)[t] for eq in equilibria(edges))
+
+
+def worst_profit(edges, t):
+    return min(profits(*eq)[t] for eq in equilibria(edges))
+
+
+def num(x):
+    return f"{x:g}"
+
+
+def show():
+    clearDrawings()
+    edges = tn.edges
+    flow, bid, ask = chosen(edges, tn.best_for)
+    p = profits(flow, bid, ask)
+    ess = essential(edges)
+    used = {(s, t) for s, (t, b) in flow.items()} | {(t, b) for s, (t, b) in flow.items()}
+    g.nodes.size = 30
+    g.nodes.style = lambda n: "square" if n.name[0] == "T" else "circle"
+    g.nodes.color = lambda n: {"S": "120,170,230", "T": "190,150,230", "B": "245,190,90"}[n.name[0]]
+    g.nodes.strokecolor, g.nodes.strokewidth = "60,60,60", 1.5
+    g.nodes.labelpos = lambda n: {"S": "left", "T": "above", "B": "right"}[n.name[0]]
+    served = {b for _, b in flow.values()}
+    g.nodes.label = lambda n: (f"{n.name} sells at {num(bid[n.name])}" if n.name in flow else f"{n.name} (unsold)") \
+        if n.name[0] == "S" else (f"{n.name} +{num(p[n.name])}" if n.name[0] == "T" else
+                                  (f"{n.name} pays {num(ask[n.name])}" if n.name in served else f"{n.name} (no good)"))
+    for t in TRAD:
+        if p[t] > 0:
+            nd = g.getNodeByName(t)
+            nd.size, nd.strokecolor, nd.strokewidth = 40, "40,170,80", 5
+    for e in g.edges:
+        pair = (e.node1.name, e.node2.name)
+        if pair[0][0] == "T" or pair[1][0] == "S":
+            pair = (pair[1], pair[0])
+        if pair not in edges:
+            e.color, e.width, e.linestyle, e.labelvisible = "150,150,150,50", 1, "dotted", false
+            continue
+        price = bid[pair[0]] if pair[0][0] == "S" else ask[pair[1]]
+        e.label, e.labelvisible = num(price), true
+        e.color = "230,80,40" if pair in ess else "120,120,120"
+        e.width, e.linestyle = (6, "flow") if pair in used else (2.5 if pair in ess else 1.8, "solid")
+
+
+def toggle(e):
+    pair = (e.node1.name, e.node2.name)
+    if pair[0][0] == "T" or pair[1][0] == "S":
+        pair = (pair[1], pair[0])
+    tn.edges = tn.edges ^ {pair}
+    tn.preset = "your own"
+    show()
+
+
+def preset(choice):
+    tn.edges, tn.preset = set(PRESETS[choice]), choice
+    show()
+
+
+def best_for(choice):
+    tn.best_for = choice
+    show()
+
+
+def text():
+    edges = tn.edges
+    eqs = equilibria(edges)
+    flow, bid, ask = chosen(edges, tn.best_for)
+    p = profits(flow, bid, ask)
+    ess = essential(edges)
+    k = len(flow)
+    lines = [f"**{k}** good{'s' if k != 1 else ''} change hands (thick, moving), the most this network allows. "
+             f"Edge numbers are the traders' bids (left) and asks (right). This is the equilibrium best for "
+             f"**{tn.best_for}**; {len(eqs)} were found.",
+             "",
+             f"Sellers get {num(sum(bid[s] for s in flow))}, buyers keep {num(sum(1 - ask[b] for _, b in flow.values()))}, "
+             f"traders earn {num(sum(p.values()))}: the {k} of value the trades create.",
+             "",
+             "| trader | profit here | least / most in any equilibrium | essential edges |", "|---|---|---|---|"]
+    for t in TRAD:
+        mine = sorted(f"{a}–{b}" for a, b in ess if t in (a, b))
+        lines.append(f"| {t} | {num(p[t])} | {num(worst_profit(edges, t))} / {num(best_profit(edges, t))} | "
+                     f"{', '.join(mine) or 'none'} |")
+    lines += ["", "Red edges are **essential**: deleting one lowers the number of goods that can move. A trader can "
+              "make a profit in some equilibrium exactly when it has one; otherwise competition holds it to 0."]
+    return "\n".join(lines)
+
+
+def simulate():
+    """Random networks: check that every equilibrium is efficient and the essential-edge rule."""
+    r = random.Random(7)
+    nets = ok = 0
+    for _ in range(40):
+        edges = {e for e in ALL if r.random() < 0.4}
+        nets += 1
+        k = most(edges)
+        efficient = all(len(f) == k for f, _, _ in equilibria(edges, every_route=True))
+        ess = essential(edges)
+        rule = all((best_profit(edges, t) > 0) == any(t in e for e in ess) for t in TRAD)
+        ok += efficient and rule and bool(equilibria(edges))
+    tn.sim = (nets, ok)
+
+
+def sim_text():
+    if tn.sim is None:
+        return ""
+    nets, ok = tn.sim
+    return (f"In **{ok}** of {nets} random networks an equilibrium was found, every equilibrium moved as many goods "
+            "as possible, and the traders who could profit were exactly those with an essential edge.")
+
+
+def status():
+    flow, bid, ask = chosen(tn.edges, tn.best_for)
+    p = profits(flow, bid, ask)
+    return (f"{tn.preset} · {len(tn.edges)} edges · {len(flow)} trades · trader profits "
+            + " ".join(f"{t} {num(p[t])}" for t in TRAD))
+
+
+graphevents.clickEdge = toggle
+show()
+constantLabelSize(size=14)
+ui.title("Trading through intermediaries", "Networks, Crowds, and Markets, Sections 11.1–11.6")
+ui.layout(
+    right=Column(
+        Markdown("""### Who profits from being in the middle?
+Sellers (left) have one unit each, worth 0 to them; buyers (right) value one unit at 1. Traders (middle)
+buy from sellers and sell to buyers. **Click an edge** to add or remove it (dotted edges are missing)."""),
+        Dropdown(list(PRESETS), label="Network", onChange=preset),
+        Dropdown(FOR, label="Show the equilibrium best for", onChange=best_for),
+        Markdown(text),
+        Row(Button("Simulate: 40 random networks", onClick=simulate)),
+        Markdown(sim_text),
+        Markdown("""*The model.* Traders linked to the same seller post the same bid, and to the same buyer the same ask.
+No trader can do better by beating another trader's bid or ask. Prices are searched in steps of 1/2.
+
+Related: [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json),
+[Independent paths, cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json) (the most
+goods that can move is a maximum flow, and an essential edge is one whose loss lowers it).""")),
+    sizes={"right": 440},
+)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(status))
+center()

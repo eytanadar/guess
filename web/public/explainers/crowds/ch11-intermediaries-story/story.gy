@@ -1,0 +1,106 @@
+# Trading through intermediaries, told as a scrolling story. Runs after ../ch11-intermediaries/main.gy (the
+# manifest lists both), reusing its networks, equilibria(), chosen() and show(), and replaces its panel with a
+# Story. Each step's onEnter sets its own network and equilibrium. Globals start with tr_: node names (S1,
+# T1, B1...) become variables when the network loads.
+
+tr_one = PRESETS["One trader for everyone"]
+tr_two = PRESETS["Two traders everywhere"]
+tr_ring = PRESETS["A ring of traders"]
+tr_cut_edge = ("S1", "T3")
+tr_cut = tr_ring - {tr_cut_edge}
+tr_mixed = PRESETS["Mixed"]
+
+
+def tr_facts(edges, who):
+    flow, bid, ask = chosen(edges, who)
+    p = profits(flow, bid, ask)
+    return (len(flow), sum(bid[s] for s in flow), sum(1 - ask[b] for _, b in flow.values()), p)
+
+
+tr_f1 = tr_facts(tr_one, "the traders")
+tr_f2 = tr_facts(tr_two, "the traders")
+tr_ring_best = {t: best_profit(tr_ring, t) for t in TRAD}
+tr_cut_hi = best_profit(tr_cut, "T1")
+tr_cut_lo = worst_profit(tr_cut, "T1")
+tr_cut_ess = sorted(f"{a}–{b}" for a, b in essential(tr_cut))
+tr_mix_lo = worst_profit(tr_mixed, "T1")
+tr_mix_ess = sorted(f"{a}–{b}" for a, b in essential(tr_mixed))
+tr_all = equilibria(tr_mixed, every_route=True)
+tr_k = most(tr_mixed)
+tr_eff = all(len(f) == tr_k for f, _, _ in tr_all)
+tr_cur = {"view": ""}
+
+
+def tr_at(edges, label, name, who="the traders"):
+    def enter():
+        stopTimers()
+        tn.edges, tn.preset, tn.best_for = set(edges), name, who
+        tr_cur["view"] = label
+        show()
+    return enter
+
+
+def tr_status():
+    return f"{tr_cur['view']} · {status()} · best for {tn.best_for}"
+
+
+def tr_n(x):
+    return num(x)
+
+
+story = Story(
+    Step("one", Markdown(f"""### A trader in the middle
+Three sellers (left) each have one unit of a good, worth nothing to them. Three buyers (right) would each pay
+up to 1 for one. They can't meet: a trader (middle) buys from sellers with a **bid** and sells to buyers
+with an **ask**. Edge numbers are those prices.
+
+With one trader linked to everyone, the trader bids 0 and asks 1, and no one has a better offer. All
+{tr_f1[0]} goods move, and the trader keeps all **{tr_n(tr_f1[3]["T1"])}** of the value they create."""),
+         onEnter=tr_at(tr_one, "one trader", "One trader for everyone")),
+    Step("two", Markdown(f"""### A rival
+Now a second trader reaches every seller and every buyer too. If one trader's bid were below the other's,
+or its ask above, the rival could take the trade with a slightly better price. So the two traders end up
+posting the same prices, with nothing left between bid and ask.
+
+In every equilibrium the traders earn **{tr_n(sum(tr_f2[3].values()))}**. Sellers and buyers split the
+{tr_f2[0]} of value between them."""), onEnter=tr_at(tr_two, "two rivals", "Two traders everywhere")),
+    Step("ring", Markdown(f"""### Competition without full overlap
+In this ring each seller and each buyer has two traders, but no two traders share all of them. It is still
+enough: no trader earns anything in any equilibrium (the most each can earn is
+{", ".join(f"{t} {tr_n(x)}" for t, x in tr_ring_best.items())})."""),
+         onEnter=tr_at(tr_ring, "ring", "A ring of traders")),
+    Step("cut", Markdown(f"""### Cut one edge
+Remove the edge {tr_cut_edge[0]}–{tr_cut_edge[1]}. Now {tr_cut_edge[0]} can reach buyers only through T1,
+and {"the edge " + tr_cut_ess[0] + " (red) becomes" if len(tr_cut_ess) == 1 else "the red edges " +
+", ".join(tr_cut_ess) + " become"} **essential**: deleting {"it" if len(tr_cut_ess) == 1 else "any one"}
+would leave a good that can no longer move.
+
+T1 can now earn **{tr_n(tr_cut_hi)}** in an equilibrium: it bids 0 for {tr_cut_edge[0]}'s unit, since no
+one else bids for it."""), onEnter=tr_at(tr_cut, "monopoly on a seller", "A ring, one edge cut")),
+    Step("some", Markdown(f"""### Only in some equilibria
+There is more than one equilibrium. Here is the one best for the sellers and buyers, on the same network:
+T1 earns **{tr_n(tr_cut_lo)}**. Its rivals' prices to the buyers it shares with them hold its ask down.
+
+The rule, proved by Blume, Easley, Kleinberg and Tardos: a trader makes a profit in **some** equilibrium
+exactly when it has an essential edge. Without one, it makes nothing in every equilibrium."""),
+         onEnter=tr_at(tr_cut, "the sellers' equilibrium", "A ring, one edge cut", "the sellers and buyers")),
+    Step("always", Markdown(f"""### A real monopoly, and efficiency
+In this network T1 alone links seller S1 to buyer B1 ({", ".join(tr_mix_ess)} are essential), and earns at
+least **{tr_n(tr_mix_lo)}** in every equilibrium.
+
+Whoever profits, the goods always go as far as they can: the explainer tried every way of routing the
+goods, including ones that move fewer, and {"every one of the" if tr_eff else "not all"} {len(tr_all)}
+equilibria it found moves {tr_k}. Prices decide who gets the value, not how much is created."""),
+         onEnter=tr_at(tr_mixed, "monopoly path", "Mixed")),
+    Step("yours", Markdown("""### Your turn
+Click an edge to add or remove it, and pick whose equilibrium to show. The full explainer,
+[Trading through intermediaries](?app=explainers/crowds/ch11-intermediaries/manifest.json), also checks the
+essential-edge rule on random networks."""),
+         Dropdown(list(PRESETS), label="Network", onChange=preset),
+         Dropdown(FOR, label="Show the equilibrium best for", onChange=best_for),
+         Markdown(text), onEnter=tr_at(tr_mixed, "your turn", "Mixed")),
+)
+
+tr_at(tr_one, "one trader", "One trader for everyone")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(tr_status))

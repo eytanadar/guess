@@ -1,0 +1,286 @@
+# The Schelling model  (Easley & Kleinberg, Networks, Crowds, and Markets, Section 4.5)
+# Agents of two kinds live on a grid. Each looks at the (up to) eight cells around it and is
+# content if at least a share t of its occupied neighbors are of its own kind. A discontented
+# agent moves to an empty cell where it would be content (a random empty cell if there
+# is none). Here a step moves up to BATCH of them, so the sorting can be watched. Nobody asks
+# to live among only their own kind, yet with t near 1/3 the grid sorts itself into large single-kind blocks: the share of like neighbors ends far above what anyone required.
+
+import random
+
+L = 20                       # the grid is L x L cells
+EMPTY = 0.1                  # share of cells left empty, so agents have somewhere to go
+SP = 30                      # pixels between cells
+KIND_COL = ("240,150,40", "70,140,230")
+KIND_NAME = ("orange", "blue")
+LINE, UNHAPPY_LINE, MOVED_LINE = "60,60,70", "220,30,40", "255,225,40"
+MAX_ROUNDS = 400
+BATCH = 15                   # discontented agents moved per step
+
+NB = []
+for _c in range(L * L):
+    _i, _j = divmod(_c, L)
+    NB.append([a * L + b for a in range(_i - 1, _i + 2) for b in range(_j - 1, _j + 2)
+               if 0 <= a < L and 0 <= b < L and (a, b) != (_i, _j)])
+
+
+# ---- the model, independent of the drawing ----------------------------------------------------------
+def new_world(seed):
+    """A random mix: returns a dict with cell -> agent (-1 if empty), agent -> cell, agent -> kind."""
+    rnd = random.Random(seed)
+    n = int(L * L * (1 - EMPTY))
+    cells = list(range(L * L))
+    rnd.shuffle(cells)
+    w = {"rnd": rnd, "cell": [-1] * (L * L), "where": cells[:n], "kind": [i % 2 for i in range(n)]}
+    for a, c in enumerate(w["where"]):
+        w["cell"][c] = a
+    return w
+
+
+def like_share(w, k, c, me=-1):
+    """Share of the occupied cells around c holding kind k (not counting agent `me`); 1 if none."""
+    same = other = 0
+    for d in NB[c]:
+        b = w["cell"][d]
+        if b >= 0 and b != me:
+            if w["kind"][b] == k:
+                same += 1
+            else:
+                other += 1
+    return same / (same + other) if same + other else 1.0
+
+
+def content(w, a, t):
+    return like_share(w, w["kind"][a], w["where"][a], a) >= t
+
+
+def unhappy(w, t):
+    return [a for a in range(len(w["kind"])) if not content(w, a, t)]
+
+
+def one_round(w, t):
+    """Up to BATCH discontented agents, picked at random, move. Returns [(agent, old cell, new cell)]."""
+    rnd = w["rnd"]
+    movers = unhappy(w, t)
+    rnd.shuffle(movers)
+    moved = []
+    for a in movers[:BATCH]:
+        if content(w, a, t):                 # earlier moves this round may have fixed it
+            continue
+        k = w["kind"][a]
+        empties = [c for c in range(L * L) if w["cell"][c] < 0]
+        good = [c for c in empties if like_share(w, k, c, a) >= t]
+        dest = rnd.choice(good or empties)
+        old = w["where"][a]
+        w["cell"][old], w["cell"][dest], w["where"][a] = -1, a, dest
+        moved.append((a, old, dest))
+    return moved
+
+
+def segregation(w):
+    """Average share of like neighbors, over agents that have any neighbors."""
+    vals = []
+    for a, c in enumerate(w["where"]):
+        if any(w["cell"][d] >= 0 for d in NB[c]):
+            vals.append(like_share(w, w["kind"][a], c, a))
+    return sum(vals) / len(vals)
+
+
+def run_to_end(seed, t, rounds=MAX_ROUNDS):
+    """Off screen: steps until nobody wants to move (or the cap). Returns (world, steps, history)."""
+    w = new_world(seed)
+    hist = [(0, segregation(w), len(unhappy(w, t)) / len(w["kind"]))]
+    r = 0
+    while r < rounds and hist[-1][2] > 0:
+        one_round(w, t)
+        r += 1
+        hist.append((r, segregation(w), len(unhappy(w, t)) / len(w["kind"])))
+    return w, r, hist
+
+
+# ---- the drawn grid ---------------------------------------------------------------------------------
+st = State(seed=1, w=None, t=0.35, round=0, hist=[], moved=[], drawn={}, sweep=[], sweep_i=0)
+SWEEP_T = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+
+
+def agent(a):
+    return g.getNodeByName(f"ag{a}")
+
+
+def xy(c):
+    i, j = divmod(c, L)
+    return j * SP, i * SP
+
+
+def build():
+    """Agent a's kind is a % 2 in every mix, so a new mix only moves the nodes (draw() does that)."""
+    st.drawn = {}
+    if len(g.nodes) == len(st.w["kind"]):
+        return
+    remove(list(g.nodes))
+    for a in range(len(st.w["kind"])):
+        x, y = xy(st.w["where"][a])
+        nd = addNode(f"ag{a}", x=x, y=y)
+        nd.color, nd.size, nd.labelvisible = KIND_COL[st.w["kind"][a]], 20, false
+    st.drawn = {}
+
+
+def draw():
+    """Outline the discontented in red and this round's movers in yellow; move nodes to their cells."""
+    w, t = st.w, st.t
+    moved = {a for a, _, _ in st.moved}
+    for a in range(len(w["kind"])):
+        look = ("moved" if a in moved else "ok" if content(w, a, t) else "unhappy", w["where"][a])
+        if st.drawn.get(a) == look:
+            continue
+        nd = agent(a)
+        if st.drawn.get(a, (None, None))[1] != look[1]:
+            nd.x, nd.y = xy(look[1])
+        if look[0] == "moved":
+            nd.strokecolor, nd.strokewidth, nd.size = MOVED_LINE, 4, 24
+        elif look[0] == "unhappy":
+            nd.strokecolor, nd.strokewidth, nd.size = UNHAPPY_LINE, 4, 20
+        else:
+            nd.strokecolor, nd.strokewidth, nd.size = LINE, 1, 20
+        st.drawn[a] = look
+
+
+def record():
+    w = st.w
+    st.hist.append((st.round, segregation(w), len(unhappy(w, st.t)) / len(w["kind"])))
+
+
+def reset(seed=None):
+    if seed is not None:
+        st.seed = seed
+    st.w, st.round, st.hist, st.moved = new_world(st.seed), 0, [], []
+    build()
+    record()
+    draw()
+
+
+def step():
+    """One step; False (stop) once nobody wants to move."""
+    if st.hist and st.hist[-1][2] == 0:
+        return False
+    st.moved = one_round(st.w, st.t)
+    st.round += 1
+    record()
+    draw()
+    return st.round < MAX_ROUNDS and st.hist[-1][2] > 0
+
+
+def set_t(v):
+    st.t = round(float(v), 2)
+    if st.hist:
+        st.hist[-1] = (st.round, segregation(st.w), len(unhappy(st.w, st.t)) / len(st.w["kind"]))
+    st.moved = []
+    draw()
+
+
+def new_mix():
+    run_btn.pause()
+    reset(st.seed + 1)
+
+
+def restart():
+    run_btn.pause()
+    reset()
+
+
+def model_text():
+    w, t = st.w, st.t
+    n = len(w["kind"])
+    bad = len(unhappy(w, t))
+    need = f"at least {t:.0%} of their neighbors"
+    line = (f"**{n}** agents ({n // 2} {KIND_NAME[0]}, {n - n // 2} {KIND_NAME[1]}) on a {L} × {L} grid with "
+            f"{L * L - n} empty cells. Each wants {need} to be their own kind.\n\n"
+            f"Step **{st.round}**: **{bad}** agents are discontented (red outline)")
+    line += f"; {len(st.moved)} just moved (yellow)." if st.moved else "."
+    line += (f" Like neighbors, on average: **{segregation(w):.0%}**"
+             f" (a random mix gives about 50%).")
+    if bad == 0 and st.round:
+        line += f"\n\nSettled after {st.round} steps: everyone asked for {t:.0%} and got {segregation(w):.0%}."
+    return line
+
+
+def model_chart():
+    if not st.hist:
+        return None
+    return plotLine({"like neighbors": [(r, s) for r, s, _ in st.hist],
+                     "discontented": [(r, u) for r, _, u in st.hist],
+                     "threshold t": [(0, st.t), (max(st.round, 5), st.t)]},
+                    title="Sorting, step by step", xlabel="step", ylabel="share", yrange=(0, 1),
+                    dashed=["threshold t"])
+
+
+# ---- simulate: sweep the threshold ----------------------------------------------------------------------
+def sweep_tick():
+    i = st.sweep_i
+    if i >= len(SWEEP_T):
+        return False
+    t = SWEEP_T[i]
+    w, r, _ = run_to_end(100 + i, t)
+    st.sweep.append((t, segregation(w), r, len(unhappy(w, t))))
+    st.sweep_i += 1
+    return len(SWEEP_T) - st.sweep_i or False
+
+
+def simulate():
+    st.sweep, st.sweep_i = [], 0
+    everyPaced(sweep_tick, slow=0.5, fast=0.2, ramp=2, name="sweep")
+
+
+def sweep_chart():
+    if not st.sweep:
+        return None
+    return plotLine({"like neighbors at the end": [(t, s) for t, s, _, _ in st.sweep],
+                     "what each agent asked for (t)": [(0, 0), (0.8, 0.8)]},
+                    title="End state against the threshold", xlabel="threshold t", ylabel="share of like neighbors",
+                    dots=True, yrange=(0, 1), dashed=["what each agent asked for (t)"])
+
+
+def sweep_text():
+    if not st.sweep:
+        return "Press **Simulate** to run the model to the end for eight thresholds, one new random mix each."
+    rows = "\n".join(f"| {t:.0%} | {s:.0%} | {r} | {u} |" for t, s, r, u in st.sweep)
+    above = [t for t, s, _, _ in st.sweep if s > t + 0.1]
+    stuck = [t for t, _, _, u in st.sweep if u]
+    out = ("| t | like neighbors | steps | still discontented |\n|---|---|---|---|\n" + rows +
+           f"\n\nIn {len(above)} of {len(st.sweep)} runs the like share ends more than 10 points above t.")
+    if stuck:
+        out += (f" From t = {min(stuck):.1f} some agents find no cell good enough and are still moving after "
+                f"{MAX_ROUNDS} steps.")
+    return out
+
+
+run_btn = PlayButton(step, paced=True, slow=0.8, fast=0.12, ramp=3)
+tslider = Slider(0, 0.8, 0.35, 0.05, label="wants at least this share of like neighbors (t)", onChange=set_t)
+reset()
+ui.title("The Schelling model", "Networks, Crowds, and Markets, Section 4.5")
+ui.layout(
+    right=Column(
+        Markdown("""### Mild wishes, strong sorting
+Orange and blue agents on a grid. An agent is content when at least a share **t** of the
+agents around it (up to eight) are its own kind; otherwise it moves to an empty cell where
+it would be content. Each step, up to 15 discontented agents move. The grid is the network
+here: each cell is linked to the eight around it."""),
+        Tabs(
+            Tab("Model",
+                tslider,
+                Row(run_btn, Button("Restart", onClick=restart), Button("New random mix", onClick=new_mix)),
+                Markdown(model_text),
+                Chart(model_chart)),
+            Tab("Simulate",
+                Row(Button("Simulate: sweep t", onClick=simulate)),
+                Chart(sweep_chart),
+                Markdown(sweep_text),
+                Markdown("""Segregation measured this way is a kind of homophily: compare
+[Assortative mixing](?app=explainers/networks/ch07-assortativity/manifest.json) and
+[Selection and social influence](?app=explainers/crowds/ch04-selection-influence/manifest.json).""")))),
+    sizes={"right": 420},
+)
+constantLabelSize(size=14)
+ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))
+ui.statusbar(Label(lambda: f"t = {st.t:.2f} · step {st.round} · like neighbors {segregation(st.w):.0%} · "
+                           f"{len(unhappy(st.w, st.t))} discontented"))
+center()

@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Power in exchange networks, as a story",
+  "description": "Scroll through paths, a star, a stem and a triangle, and watch bargaining with outside options decide who gets the better deal.",
+  "console": "toggle",
+  "script": ["../ch12-network-exchange/main.gy", "story.gy"]
+}

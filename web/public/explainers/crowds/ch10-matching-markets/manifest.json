@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "Matching markets",
+  "description": "Renters and flats: perfect matchings and constricted sets, then prices that rise until every renter's favorite flats can be shared out.",
+  "console": "toggle",
+  "script": "main.gy"
+}

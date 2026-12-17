@@ -1,0 +1,136 @@
+# Evolutionary games on a network, told as a scrolling story. Runs after ../ch07-evolutionary-games/main.gy
+# (the manifest lists both), reusing its lattice, imitation rule, charts and controls, and replaces its
+# panel with a Story. Each Step's onEnter sets the game, b and who plays whom, starts from the same seeded
+# players, and replays rounds up to the step's own. The text's numbers come from the same seeded runs.
+# Globals start with eg_: loading a network makes each node name a variable, and must not overwrite ours.
+
+eg_pd, eg_b, eg_rounds = "Prisoner's dilemma", 1.4, 40
+eg_lat = run_rounds("Lattice", eg_pd, eg_b, eg_rounds)
+eg_rnd = run_rounds("Random network (same degrees)", eg_pd, eg_b, eg_rounds)
+eg_mix = run_rounds(MIXED, eg_pd, eg_b, eg_rounds)
+eg_start = float(first(1).mean())
+eg_gone = next(k + 1 for k, x in enumerate(eg_mix) if x == 0)
+eg_lat_low = min(eg_lat)
+eg_lat_low_at = eg_lat.index(eg_lat_low) + 1
+
+# a straight edge between a big block of cooperators and a big block of defectors
+eg_R, eg_S, eg_T, eg_P = GAMES[eg_pd](eg_b)
+eg_edge_c = 5 * eg_R + 3 * eg_S            # a cooperator on the edge: five cooperating neighbors, three defecting
+eg_edge_d = 3 * eg_T + 5 * eg_P            # the defector facing it: three cooperating neighbors
+eg_limit = 5 / 3                           # the edge advances while 5 > 3b
+
+eg_high = 1.8
+eg_high_lat = run_rounds("Lattice", eg_pd, eg_high, eg_rounds)[-1]
+simulate()
+eg_sims = {k: list(v) for k, v in st.sims.items()}
+
+
+def eg_last_above(pop, level=0.5):
+    """The largest b in the sweep at which this population keeps more than `level` cooperating."""
+    ok = [b for b, x in eg_sims[pop] if x > level]
+    return max(ok) if ok else None
+
+
+eg_keep_lat = eg_last_above("Lattice")
+eg_keep_rnd = eg_last_above("Random network (same degrees)")
+eg_mix_max = max(x for _, x in eg_sims[MIXED])
+eg_mix_words = ("the well-mixed crowd loses every cooperator at every b" if eg_mix_max == 0 else
+                f"the well-mixed crowd never keeps more than {eg_mix_max:.0%}")
+eg_cur = {"view": ""}
+
+
+def eg_quiet():
+    stopTimers("story")
+    stop()
+
+
+def eg_at(label, pop, b, rounds):
+    """Same seeded players, this game and population, then replay `rounds` rounds."""
+    def enter():
+        eg_quiet()
+        st.game, st.pop, st.b = eg_pd, pop, b
+        g.edges.visible = pop == "Lattice"
+        reset()
+        st.sims = {}
+        eg_cur["view"] = label
+        if rounds:
+            def tick():
+                step()
+                left = rounds - st.round
+                return left if left > 0 else False
+            everyPaced(tick, slow=0.5, fast=0.1, ramp=2, name="story")
+    return enter
+
+
+def eg_sweep():
+    eg_at("sweep", "Lattice", eg_high, eg_rounds)()
+    st.sims = {k: list(v) for k, v in eg_sims.items()}
+
+
+def eg_status():
+    return (f"b = {st.b:g} · {st.pop} · round {st.round} · {float(st.s.mean()):.0%} cooperate"
+            + (f" · {eg_cur['view']}" if eg_cur["view"] else ""))
+
+
+story = Story(
+    Step("players", Markdown(f"""### Copy the winner
+{N} players stand on a grid, each tied to the eight around it. Each round, every player plays a
+**prisoner's dilemma** with each neighbor: two cooperators get 1 each; a defector facing a cooperator
+gets **b = {eg_b:g}** and the cooperator gets nothing; two defectors get nothing.
+
+Then every player looks at its neighbors' totals and copies the strategy of the best one, if that
+neighbor scored more than it did. At the start {eg_start:.0%} cooperate (blue), placed at random;
+the rest defect (red)."""), onEnter=eg_at("start", "Lattice", eg_b, 0)),
+    Step("first round", Markdown(f"""### Defectors cash in
+A lone defector among cooperators collects b from each of them, more than any cooperator can earn.
+After one round only **{eg_lat[0]:.0%}** still cooperate. Yellow players have just turned defector,
+and the orange arrows run from the neighbor each one copied.
+
+In a prisoner's dilemma defecting always pays more against whoever you meet. So why don't the last
+cooperators vanish?"""), onEnter=eg_at("one round", "Lattice", eg_b, 1)),
+    Step("clusters", Markdown(f"""### Blocks of cooperators grow back
+The share bottoms out at {eg_lat_low:.0%} in round {eg_lat_low_at}, and by round {eg_rounds} it is back
+to **{eg_lat[-1]:.0%}**. The survivors sit in blocks, and inside a block cooperators earn 1 from all
+eight neighbors.
+
+Look at a straight edge between a block of cooperators and a block of defectors. A cooperator on the
+edge has five cooperating neighbors and scores **{eg_edge_c:g}**; the defector facing it touches three
+cooperators and scores 3b = **{eg_edge_d:g}**. The defector copies the better-paid cooperator, so the
+block advances as long as 5 > 3b, that is b < 5/3 ≈ {eg_limit:.2f}."""), Chart(share_chart),
+         onEnter=eg_at("lattice", "Lattice", eg_b, eg_rounds)),
+    Step("random", Markdown(f"""### Shuffle who meets whom
+Same players, same start, same b, but now everyone keeps eight partners chosen at random from the whole
+grid (the edges of the lattice, shuffled). Partners of one player seldom know each other, so blocks
+can't form.
+
+After {eg_rounds} rounds **{eg_rnd[-1]:.0%}** cooperate, against {eg_lat[-1]:.0%} on the lattice.
+The arrows now cross the whole picture."""), Chart(share_chart),
+         onEnter=eg_at("random network", "Random network (same degrees)", eg_b, eg_rounds)),
+    Step("mixed", Markdown(f"""### A well-mixed crowd
+Now every player meets eight new strangers every round. No one has the same neighbors twice, and a
+cooperator's partners are as likely to defect as anyone's.
+
+This is the crowd the classic theory describes, and it says defectors take over for any b above 1.
+Here the last cooperator is gone by round **{eg_gone}**."""), Chart(share_chart),
+         onEnter=eg_at("well mixed", MIXED, eg_b, eg_rounds)),
+    Step("sweep", Markdown(f"""### How much temptation?
+The chart repeats the 80-round run for b from 1 to 2 in all three settings. The lattice keeps more
+than half its players cooperating up to **b = {eg_keep_lat:g}**, and loses them near the 5/3 the edge
+argument gives. The shuffled network holds on only up to b = {eg_keep_rnd:g}, and {eg_mix_words}.
+
+On the grid behind, b = {eg_high:g}: past 5/3 the blocks shrink, and after {eg_rounds} rounds
+{eg_high_lat:.0%} cooperate."""), Chart(sweep_chart), onEnter=eg_sweep),
+    Step("your turn", Markdown("""### Your turn
+Change b, the game or who plays whom, and run it. Click a player to see its score and whom it will copy.
+The full explainer, [Evolutionary games on a network](?app=explainers/crowds/ch07-evolutionary-games/manifest.json),
+also has a hawk–dove game, where defecting pays only against cooperators."""),
+         Dropdown(POPS, label="Who plays whom", onChange=set_pop),
+         Slider(1.0, 2.0, eg_b, 0.05, label="temptation b", onChange=set_b),
+         Row(run_btn, Button("One round", onClick=step), Button("Start over", onClick=reset)),
+         Markdown(text), Chart(share_chart),
+         onEnter=eg_at("your turn", "Lattice", eg_b, 0)),
+)
+
+eg_at("start", "Lattice", eg_b, 0)()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(eg_status))

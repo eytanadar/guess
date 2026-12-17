@@ -1,0 +1,122 @@
+# Concurrency, told as a scrolling story. Runs after ../ch21-concurrency/main.gy, reusing its partnerships,
+# timing and time-respecting spread, and replaces its tabs with a Story. Each Step's onEnter sets the overlap,
+# the first case and the clock itself. Every number quoted is computed here (the network and orders are seeded).
+# Globals start with cnx_: node names become variables, and must not overwrite ours.
+
+cnx_first, cnx_some = 0, 0.3
+cnx_W0 = windows(serial_slots(CG, 0), 0.0)
+cnx_when0, _cnx_by0 = reach_from(CG, cnx_W0, cnx_first)
+cnx_reach0 = len(cnx_when0)
+cnx_slots = max(serial_slots(CG, 0).values()) + 1
+
+
+def cnx_blocked():
+    """A partnership with one partner infected only after it had ended, so the infection could not cross it."""
+    for (a, b), (s, e) in sorted(cnx_W0.items()):
+        for u, v in ((a, b), (b, a)):
+            if u in cnx_when0 and v not in cnx_when0 and cnx_when0[u] >= e:
+                return u, v, s, e, cnx_when0[u]
+
+
+cnx_bu, cnx_bv, cnx_bs, cnx_be, cnx_bt = cnx_blocked()
+cnx_Wsome = windows(serial_slots(CG, 0), cnx_some)
+cnx_reach_some = len(reach_from(CG, cnx_Wsome, cnx_first)[0])
+cnx_Wfull = windows(serial_slots(CG, 0), 0.7)
+cnx_reach_full = len(reach_from(CG, cnx_Wfull, cnx_first)[0])
+cnx_conc_some, cnx_conc_full = concurrent_pairs(cnx_Wsome), concurrent_pairs(cnx_Wfull)
+cnx_rows = [(100 * o, mean_reach(CG, o)) for o in OVERLAPS]
+cnx_lo, cnx_hi = cnx_rows[0][1], cnx_rows[-1][1]
+cnx_full_at = next(x for x, y in cnx_rows if y >= 0.999)
+cnx_view = {"label": ""}
+
+
+def cnx_quiet():
+    stopTimers("story")
+    stop_clock()
+
+
+def cnx_at(label, overlap, clock="end", mark=False):
+    """Set the overlap and the first case; then show the start, the end, or play the clock from 0."""
+    def enter():
+        cnx_quiet()
+        csm.update(rows=[], i=0)
+        cnx_view["label"] = label
+        cn["order"], cn["first"], cn["overlap"] = 0, cnx_first, overlap
+        ov_slider.value = int(round(overlap * 100))
+        reset_clock(clock == "end")
+        if mark:
+            ed = edgeBetween(nm(cnx_bu), nm(cnx_bv))[0]
+            ed.color, ed.width, ed.linestyle = "230,60,230", 5, "dashed"
+            for v in (cnx_bu, cnx_bv):
+                g.getNodeByName(nm(v)).strokecolor = "230,60,230"
+        if clock == "play":
+            everyPaced(tick, slow=0.5, fast=0.2, ramp=2, name="story")
+    return enter
+
+
+def cnx_sweep():
+    cnx_at("outbreak size against overlap", 0.0)()
+    csm["rows"], csm["i"] = list(cnx_rows), len(OVERLAPS)
+
+
+def cnx_yours():
+    cnx_at("your turn", 0.0)()
+
+
+def cnx_status():
+    W, when, _by = current()
+    now = sum(1 for x in when.values() if x <= cn["t"])
+    return f"overlap {cn['overlap']:.0%} · time {fmt(cn['t'])} · infected {now} of {PEOPLE} · {cnx_view['label']}"
+
+
+story = Story(
+    Step("partnerships", Markdown(f"""### Partnerships with start and end times
+These are {PAIRS} partnerships among {PEOPLE} people. Each lasts one unit of time, and the label on an
+edge says when it runs. Here no one has two partners at once: each person's partnerships come one after
+another, spread over {cnx_slots} units of time.
+
+Person {cnx_first}, ringed in yellow, is infected at time 0. Everyone else is healthy."""),
+         onEnter=cnx_at("the partnerships", 0.0, clock="start")),
+    Step("forward", Markdown(f"""### Only forward in time
+The clock runs. A partnership can pass the infection on only while it lasts, and only after one partner
+has caught it. Blue edges are running now; orange edges have passed the infection on.
+
+Every person here is joined to person {cnx_first} by some chain of partnerships, yet the infection reaches
+only **{cnx_reach0}** of the {PEOPLE}. Each chain it travels must run forward in time."""),
+         onEnter=cnx_at("one after another", 0.0, clock="play")),
+    Step("blocked", Markdown(f"""### A chain that runs backward
+The pink dashed edge is the partnership between persons {cnx_bu} and {cnx_bv}, from time {fmt(cnx_bs)} to {fmt(cnx_be)}.
+Person {cnx_bu} was infected only at time {fmt(cnx_bt)}, after it had ended, so {cnx_bv} is safe.
+
+A path through the network exists, but in time it runs the wrong way: to the infection it is not a path
+at all."""), onEnter=cnx_at("a chain that runs backward", 0.0, mark=True)),
+    Step("some", Markdown(f"""### A little overlap
+Now the same partnerships, each still one unit long, start closer together: {cnx_some:.0%} overlap. Some
+people now have two partners at the same time; {cnx_conc_some} pairs of partnerships overlap.
+
+The infection from person {cnx_first} reaches **{cnx_reach_some}** people instead of {cnx_reach0}."""),
+         onEnter=cnx_at("a little overlap", cnx_some, clock="play")),
+    Step("concurrent", Markdown(f"""### Concurrency
+At 70% overlap, {cnx_conc_full} pairs of partnerships overlap. A person who catches the infection from one
+partner can still be with another, so many more chains line up in time.
+
+From person {cnx_first} the infection now reaches **{cnx_reach_full}** of {PEOPLE}. Nothing changed but the
+timing: no one has more partners than before."""), onEnter=cnx_at("concurrent", 0.7, clock="play")),
+    Step("sweep", Markdown(f"""### Every first case
+The chart tries every person as the first case, with ten different serial orders, at each overlap. One
+after another, an outbreak reaches **{cnx_lo:.0%}** of people on average; from {cnx_full_at:.0f}% overlap on,
+everyone.
+
+For a disease passed through partnerships, the timing decides how far it goes, not just the number of
+partners."""), Chart(sim_chart), onEnter=cnx_sweep),
+    Step("yours", Markdown("""### Your turn
+Click a person to make them the first case, slide the overlap, and play the clock. The full explainer,
+[Concurrency](?app=explainers/crowds/ch21-concurrency/manifest.json), also runs the sweep. Spread
+without timing is in [SI and SIR](?app=explainers/networks/ch16-si-sir/manifest.json)."""),
+         ov_slider, Row(play_btn, Button("Another serial order", onClick=lambda *a: new_order())),
+         Markdown(reach_text), onEnter=cnx_yours),
+)
+
+cnx_at("the partnerships", 0.0, clock="start")()
+ui.layout(right=story, sizes={"right": 440})
+ui.statusbar(Label(cnx_status))
