@@ -230,13 +230,14 @@ def search_text():
     hops = len(cs["path"]) - 1
     best = len(cs["short"]) - 1
     if cs["path"][-1] == cs["dst"]:
-        state = (f"**Delivered** in **{hops}** hops; the shortest chain (dashed) has **{best}**. If each holder drops "
-                 f"the message with chance {cp['drop']:.0%}, a chain this long arrives {delivered(hops, cp['drop']):.0%} "
-                 f"of the time ({delivered(best, cp['drop']):.0%} for the shortest).")
+        state = (f"The message was delivered in {hops} hops, while the shortest chain (dashed) has {best}. If each "
+                 f"holder drops the message with chance {cp['drop']:.0%}, a chain this long arrives "
+                 f"{delivered(hops, cp['drop']):.0%} of the time, and the shortest one would arrive "
+                 f"{delivered(best, cp['drop']):.0%} of the time.")
     else:
-        state = (f"Hop {hops}: the holder (yellow ring) is {ring_dist(cs['path'][-1], cs['dst'])} homes from the target "
-                 "and hands the message to whichever contact lives closest to it.")
-    return (f"From a **{who(cs['src'])}** person to a **{who(cs['dst'])}** person. {state}\n\n"
+        state = (f"After {hops} hops the holder (yellow ring) lives {ring_dist(cs['path'][-1], cs['dst'])} homes from "
+                 "the target, and will hand the message to whichever of their contacts lives closest to it.")
+    return (f"This message goes from a person in the {who(cs['src'])} to a person in the {who(cs['dst'])}. {state}\n\n"
             "*Click a person to start there, then another for the target.*")
 
 
@@ -276,16 +277,17 @@ def success_chart():
 
 def sim_text():
     if not csim["rows"]:
-        return ("*Simulate* sends 300 messages between random pairs of each kind (core or periphery at each end) "
-                "and averages the greedy chain length, the shortest chain, and the share that would arrive if "
-                "each holder dropped the message with the chance set by the slider.")
-    out = [f"- {k}: greedy **{v[0]:.1f}** hops (shortest {v[1]:.1f}), delivered **{v[2]:.0%}**"
+        return ("*Simulate* sends 300 messages between random pairs of each kind, with the core or the periphery "
+                "at either end. For each kind it averages the length of the greedy chain and of the shortest chain, "
+                "and the share of messages that would arrive if each holder dropped them with the chance set above.")
+    out = [f"- {k}: greedy {v[0]:.1f} hops (shortest {v[1]:.1f}), {v[2]:.0%} delivered"
            for k, v in csim["rows"].items()]
     r = csim["rows"]
     if len(r) == len(KINDS) and r[KINDS[0]][0] < r[KINDS[2]][0] and r[KINDS[1]][0] < r[KINDS[3]][0]:
-        out.append("\nTargets in the core are reached in fewer hops and more often: any core member the message "
-                   "meets is probably linked to the target. Into the periphery the chains are longer, and each "
-                   "extra hop is another chance for the message to be dropped.")
+        out.append("\nTargets in the core are reached in fewer hops, and so more often, because any core member "
+                   "the message meets is probably linked to the target. A target in the periphery has few contacts, "
+                   "most of them its neighbors, so the message must walk the last stretch from home to home. "
+                   "Each extra hop is one more chance for it to be dropped.")
     return "\n".join(out)
 
 
@@ -302,10 +304,10 @@ ui.title("Core–periphery structure and search", "Networks, Crowds, and Markets
 ui.layout(
     right=Column(
         Markdown("""### A core and a periphery
-People live around a ring and know their neighbors. The **core** (amber, inside) is
-a small group who know one another and people far away; the **periphery** (blue,
-outside) has only local ties and sometimes one to a nearby core member.
-Related: [Navigable small worlds](?app=explainers/networks/ch18-kleinberg/manifest.json),
+People live around a ring and know their next-door neighbors. A small *core*
+(amber, inside) also know one another and a few people far away. Everyone else is
+in the *periphery* (blue, outside), with only local ties and sometimes one to a
+nearby core member. Related: [Navigable small worlds](?app=explainers/networks/ch18-kleinberg/manifest.json),
 [Milgram's experiment](?app=explainers/networks/ch04-milgram/manifest.json)."""),
         Tabs(
             Tab("Search",

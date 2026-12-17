@@ -17,7 +17,7 @@ def ts_reach(adj, start, a, b):
     return final(adj, start, ts_q(a, b))
 
 
-def ts_rounds_new(adj, start, qq):
+def ts_switches(adj, start, qq):
     """The people who switch in each round."""
     have, out = set(start), []
     while True:
@@ -28,24 +28,14 @@ def ts_rounds_new(adj, start, qq):
         out.append(new)
 
 
-def ts_rounds(adj, start, qq):
-    have, n = set(start), 0
-    while True:
-        new, _e = spread_step(adj, have, qq)
-        if not new:
-            return n
-        have |= new
-        n += 1
-
-
 ts_q1 = ts_reach(ts_adj, STARTERS["town"], 1, 2)
 ts_q2 = ts_reach(ts_adj, STARTERS["town"], 1, 3)
 ts_q3 = ts_reach(ts_adj, STARTERS["town"], 1, 4)
 ts_n = len(ts_adj)
 ts_dclub, ts_dfam = densest_share(ts_adj, ts_club), densest_share(ts_adj, ts_family)
 ts_rest1 = set(ts_adj) - ts_q1
-ts_first_club = next(n & ts_club for n in ts_rounds_new(ts_adj, STARTERS["town"], ts_q(1, 4)) if n & ts_club)
-ts_rounds1 = ts_rounds(ts_adj, STARTERS["town"], ts_q(1, 2))
+ts_first_club = next(n & ts_club for n in ts_switches(ts_adj, STARTERS["town"], ts_q(1, 4)) if n & ts_club)
+ts_rounds1 = len(ts_switches(ts_adj, STARTERS["town"], ts_q(1, 2)))
 use_net("karate")
 ts_kadj = dict(tc["adj"])
 ts_k = ts_reach(ts_kadj, STARTERS["karate"], 2, 3)

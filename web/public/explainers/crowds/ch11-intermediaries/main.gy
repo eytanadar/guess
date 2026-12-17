@@ -200,20 +200,23 @@ def text():
     p = profits(flow, bid, ask)
     ess = essential(edges)
     k = len(flow)
-    lines = [f"**{k}** good{'s' if k != 1 else ''} change hands (thick, moving), the most this network allows. "
-             f"Edge numbers are the traders' bids (left) and asks (right). This is the equilibrium best for "
-             f"**{tn.best_for}**; {len(eqs)} were found.",
+    lines = [f"Of the {len(eqs)} equilibria found for this network, this is the one best for {tn.best_for}. "
+             f"In it {k} good{'s' if k != 1 else ''} change hands along the thick, moving edges, which is as many "
+             "as the network allows. The numbers on the edges are the traders' bids to sellers (left) and asks to "
+             "buyers (right).",
              "",
-             f"Sellers get {num(sum(bid[s] for s in flow))}, buyers keep {num(sum(1 - ask[b] for _, b in flow.values()))}, "
-             f"traders earn {num(sum(p.values()))}: the {k} of value the trades create.",
+             f"Each good that moves creates a value of 1, so there is {k} to share out. The sellers get "
+             f"{num(sum(bid[s] for s in flow))} of it, the buyers keep {num(sum(1 - ask[b] for _, b in flow.values()))} "
+             f"and the traders earn {num(sum(p.values()))}.",
              "",
              "| trader | profit here | least / most in any equilibrium | essential edges |", "|---|---|---|---|"]
     for t in TRAD:
         mine = sorted(f"{a}–{b}" for a, b in ess if t in (a, b))
         lines.append(f"| {t} | {num(p[t])} | {num(worst_profit(edges, t))} / {num(best_profit(edges, t))} | "
                      f"{', '.join(mine) or 'none'} |")
-    lines += ["", "Red edges are **essential**: deleting one lowers the number of goods that can move. A trader can "
-              "make a profit in some equilibrium exactly when it has one; otherwise competition holds it to 0."]
+    lines += ["", "An edge is *essential* (red) if deleting it would lower the number of goods that can move. A "
+              "trader can make a profit in some equilibrium exactly when it has an essential edge; without one, "
+              "competition from the other traders holds it to 0 in every equilibrium."]
     return "\n".join(lines)
 
 
@@ -236,8 +239,9 @@ def sim_text():
     if tn.sim is None:
         return ""
     nets, ok = tn.sim
-    return (f"In **{ok}** of {nets} random networks an equilibrium was found, every equilibrium moved as many goods "
-            "as possible, and the traders who could profit were exactly those with an essential edge.")
+    return (f"We tried {nets} random networks. In {ok} of them an equilibrium was found, every equilibrium moved as "
+            "many goods as possible, and the traders who could profit were exactly those with an essential edge. "
+            "That is a check on a grid of prices, of course, not a proof.")
 
 
 def status():
@@ -254,15 +258,18 @@ ui.title("Trading through intermediaries", "Networks, Crowds, and Markets, Secti
 ui.layout(
     right=Column(
         Markdown("""### Who profits from being in the middle?
-Sellers (left) have one unit each, worth 0 to them; buyers (right) value one unit at 1. Traders (middle)
-buy from sellers and sell to buyers. **Click an edge** to add or remove it (dotted edges are missing)."""),
+Each seller on the left has one unit of a good, worth nothing to them, and each buyer on the right would
+pay up to 1 for a unit. They never meet directly. Instead, the traders in the middle buy from sellers and
+sell to buyers, keeping the difference. Click an edge to add or remove it; dotted edges are missing."""),
         Dropdown(list(PRESETS), label="Network", onChange=preset),
         Dropdown(FOR, label="Show the equilibrium best for", onChange=best_for),
         Markdown(text),
         Row(Button("Simulate: 40 random networks", onClick=simulate)),
         Markdown(sim_text),
-        Markdown("""*The model.* Traders linked to the same seller post the same bid, and to the same buyer the same ask.
-No trader can do better by beating another trader's bid or ask. Prices are searched in steps of 1/2.
+        Markdown("""We make two simplifications. Traders linked to the same seller post the same bid to it,
+and traders linked to the same buyer the same ask; a set of prices is an equilibrium if no trader can earn
+more by beating another trader's bid or ask. And prices are searched only in steps of 1/2, which in the
+networks we have tried finds every trader's best equilibrium profit.
 
 Related: [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json),
 [Independent paths, cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json) (the most
