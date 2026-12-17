@@ -191,15 +191,15 @@ def model_text():
     w, t = st.w, st.t
     n = len(w["kind"])
     bad = len(unhappy(w, t))
-    need = f"at least {t:.0%} of their neighbors"
-    line = (f"**{n}** agents ({n // 2} {KIND_NAME[0]}, {n - n // 2} {KIND_NAME[1]}) on a {L} × {L} grid with "
-            f"{L * L - n} empty cells. Each wants {need} to be their own kind.\n\n"
-            f"Step **{st.round}**: **{bad}** agents are discontented (red outline)")
-    line += f"; {len(st.moved)} just moved (yellow)." if st.moved else "."
-    line += (f" Like neighbors, on average: **{segregation(w):.0%}**"
-             f" (a random mix gives about 50%).")
+    line = (f"There are {n} people, {n // 2} {KIND_NAME[0]} and {n - n // 2} {KIND_NAME[1]}, on a {L} × {L} grid "
+            f"with {L * L - n} empty cells, and each wants at least {t:.0%} of their neighbors to share their "
+            f"color.\n\nAfter step {st.round}, {bad} people are discontented (ringed in red)")
+    line += f" and {len(st.moved)} have just moved (yellow)." if st.moved else "."
+    line += (f" On average {segregation(w):.0%} of a person's neighbors are their own color, where a random "
+             "mix would give about half.")
     if bad == 0 and st.round:
-        line += f"\n\nSettled after {st.round} steps: everyone asked for {t:.0%} and got {segregation(w):.0%}."
+        line += (f"\n\nThe grid settled after {st.round} steps. Everyone asked for {t:.0%} like neighbors, "
+                 f"and on average they ended up with {segregation(w):.0%}.")
     return line
 
 
@@ -241,29 +241,31 @@ def sweep_chart():
 
 def sweep_text():
     if not st.sweep:
-        return "Press **Simulate** to run the model to the end for eight thresholds, one new random mix each."
+        return (f"**Simulate** runs the model until it settles for {len(SWEEP_T)} thresholds, starting each "
+                "from a fresh random mix.")
     rows = "\n".join(f"| {t:.0%} | {s:.0%} | {r} | {u} |" for t, s, r, u in st.sweep)
     above = [t for t, s, _, _ in st.sweep if s > t + 0.1]
     stuck = [t for t, _, _, u in st.sweep if u]
     out = ("| t | like neighbors | steps | still discontented |\n|---|---|---|---|\n" + rows +
-           f"\n\nIn {len(above)} of {len(st.sweep)} runs the like share ends more than 10 points above t.")
+           f"\n\nIn {len(above)} of {len(st.sweep)} runs the share of like neighbors ends more than 10 points "
+           "above the threshold, so most of the sorting is more than anyone asked for.")
     if stuck:
-        out += (f" From t = {min(stuck):.1f} some agents find no cell good enough and are still moving after "
-                f"{MAX_ROUNDS} steps.")
+        out += (f" From t = {min(stuck):.1f} some people can find no cell good enough, and they are still moving "
+                f"after {MAX_ROUNDS} steps.")
     return out
 
 
 run_btn = PlayButton(step, paced=True, slow=0.8, fast=0.12, ramp=3)
-tslider = Slider(0, 0.8, 0.35, 0.05, label="wants at least this share of like neighbors (t)", onChange=set_t)
+tslider = Slider(0, 0.8, 0.35, 0.05, label="share of like neighbors wanted (t)", onChange=set_t)
 reset()
 ui.title("The Schelling model", "Networks, Crowds, and Markets, Section 4.5")
 ui.layout(
     right=Column(
         Markdown("""### Mild wishes, strong sorting
-Orange and blue agents on a grid. An agent is content when at least a share **t** of the
-agents around it (up to eight) are its own kind; otherwise it moves to an empty cell where
-it would be content. Each step, up to 15 discontented agents move. The grid is the network
-here: each cell is linked to the eight around it."""),
+Orange and blue people live on a grid, and each cell is joined to the eight cells around it.
+A person is content when at least a share t of their neighbors are their own color; otherwise
+they move to an empty cell where they would be content. At each step up to 15 discontented
+people move, so the sorting can be watched as it happens."""),
         Tabs(
             Tab("Model",
                 tslider,
@@ -274,7 +276,7 @@ here: each cell is linked to the eight around it."""),
                 Row(Button("Simulate: sweep t", onClick=simulate)),
                 Chart(sweep_chart),
                 Markdown(sweep_text),
-                Markdown("""Segregation measured this way is a kind of homophily: compare
+                Markdown("""Measured this way, segregation is a kind of homophily; compare
 [Assortative mixing](?app=explainers/networks/ch07-assortativity/manifest.json) and
 [Selection and social influence](?app=explainers/crowds/ch04-selection-influence/manifest.json).""")))),
     sizes={"right": 420},

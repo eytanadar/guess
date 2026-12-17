@@ -194,29 +194,29 @@ def set_cars(n):
 
 def text():
     t = times(st.cnt)
-    rows = [f"- **{NAMES[r]}** ({' → '.join(ROUTES[r])}): {st.cnt[r]} cars, **{t[r]:g} min**"
+    rows = [f"- {NAMES[r]} ({' → '.join(ROUTES[r])}): {st.cnt[r]} cars, {t[r]:g} min"
             for r in ROUTES if st.opened or r != "shortcut"]
     m = best_move(st.cnt, st.opened)
     if m is None:
-        now = ("**Equilibrium:** no driver can get to work sooner by switching alone. "
-               f"Everyone's trip averages **{average(st.cnt):g} min**.")
+        now = ("No driver can get to work sooner by switching alone, so this is an *equilibrium*. "
+               f"The average trip takes {average(st.cnt):g} min.")
     else:
-        now = (f"Not settled: a driver {NAMES[m[0]]} would save {m[2]:g} min by taking {NAMES[m[1]]}. "
-               f"Average now {average(st.cnt):g} min.")
+        now = (f"Not settled yet: a driver {NAMES[m[0]]} would save {m[2]:g} min by taking {NAMES[m[1]]}. "
+               f"The average trip now takes {average(st.cnt):g} min.")
     n = st.cars
     shut, opened = average(equilibrium(n, False)), average(equilibrium(n, True))
     best = optimum(n, st.opened)
     out = "\n".join(rows) + "\n\n" + now + (
-        f"\n\nIf a planner assigned the routes, the average could be **{average(best):g} min** "
-        f"({best['north']} north, {best['south']} south" +
-        (f", {best['shortcut']} on the shortcut)." if st.opened else ")."))
+        f"\n\nA planner who assigned the routes could bring the average to {average(best):g} min, "
+        f"sending {best['north']} cars via North, {best['south']} via South" +
+        (f" and {best['shortcut']} over the shortcut." if st.opened else "."))
     if opened > shut + 1e-9:
-        out += (f"\n\nWith {n} cars the shortcut **hurts**: drivers settle at {shut:g} min with it closed "
-                f"and {opened:g} min with it open.")
+        out += (f"\n\nWith {n} cars the shortcut makes things worse: drivers settle at {shut:g} min with it "
+                f"closed but {opened:g} min with it open.")
     elif opened < shut - 1e-9:
-        out += f"\n\nWith {n} cars the shortcut helps: {shut:g} min closed, {opened:g} min open."
+        out += f"\n\nWith {n} cars the shortcut helps, cutting the settled trip from {shut:g} min to {opened:g} min."
     else:
-        out += f"\n\nWith {n} cars the shortcut makes no difference: {shut:g} min either way."
+        out += f"\n\nWith {n} cars nobody gains from the shortcut, and the settled trip takes {shut:g} min either way."
     return out
 
 
@@ -249,8 +249,8 @@ def sweep_text():
     if not st.sims:
         return ""
     worse = [n for n, a, b, _ in st.sims if b > a + 1e-9]
-    return (f"The shortcut makes the equilibrium slower for every count from **{worse[0]}** to "
-            f"**{worse[-1]}** cars. With few cars it helps; with very many, no one uses it.")
+    return (f"The shortcut slows the settled trip for every count from {worse[0]} to {worse[-1]} cars. "
+            "With fewer cars it helps, because its slow roads are still quick; with more, nobody uses it.")
 
 
 run_btn = Button("Run: drivers switch one at a time", onClick=run)
@@ -260,10 +260,11 @@ ui.title("Braess's paradox", "Networks, Crowds, and Markets, Chapter 8")
 ui.layout(
     right=Column(
         Markdown(f"""### Everyone for themselves
-Cars drive from Home to Work. The roads Home → North and South → Work take
-**half a minute per car** on them; North → Work and Home → South take **{FIXED} minutes**
-however busy. All cars start on the same route; then, one at a time, a driver who can
-get there sooner switches (green: the new route, red: the road given up)."""),
+Cars drive from Home to Work, each by whichever route is quickest for its own driver.
+The roads Home → North and South → Work slow down with traffic, taking half a minute for
+each car on them, while North → Work and Home → South take {FIXED} minutes however busy
+they are. All cars start on the same route. Then, one at a time, a driver who could arrive
+sooner switches; green marks the new route and red the road given up."""),
         Slider(8, 160, 48, 2, label="cars", onChange=set_cars),
         Checkbox("Open a free shortcut North → South", onChange=set_open),
         Row(run_btn, Button("One switch", onClick=step), Button("Start over", onClick=reset)),
@@ -272,9 +273,9 @@ get there sooner switches (green: the new route, red: the road given up)."""),
         Row(Button("Simulate: 4 to 160 cars", onClick=simulate)),
         Markdown(sweep_text),
         Chart(sweep_chart),
-        Markdown("""Each route is a path through a small directed network; compare shortest paths in
-[Dijkstra's algorithm](?app=explainers/networks/ch08-dijkstra/manifest.json) and
-capacities in [Cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json).""")),
+        Markdown("""Each route is a path through a small directed network. How a single driver would
+find the shortest one is the subject of [Dijkstra's algorithm](?app=explainers/networks/ch08-dijkstra/manifest.json);
+roads with fixed capacities rather than delays appear in [Cuts and flows](?app=explainers/networks/ch06-cuts-flows/manifest.json).""")),
     sizes={"right": 420},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))

@@ -65,59 +65,74 @@ def wbs_status():
 wbs_pos3 = sum(1 for s in wbs_three.values() if s > 0)
 wbs_story = Story(
     Step("clubs", Markdown(f"""### Seven clubs
-Every pair of these {len(CLUBS)} clubs has an opinion of the other: friendly (green) or hostile (red,
-dashed). That makes {len(SIGN)} pairs, and here {wbs_pos3} are friendly and {len(SIGN) - wbs_pos3} hostile.
+Here are {len(CLUBS)} clubs, every one of which has an opinion of every other. A pair is either
+friendly, drawn as a green line, or hostile, drawn as a red dashed one. With {len(CLUBS)} clubs there
+are {len(SIGN)} pairs, and in this network {wbs_pos3} of them are friendly and {len(SIGN) - wbs_pos3}
+hostile.
 
-Any three clubs form a triangle, {len(TRIS)} in all. Structural balance is a statement about which
-triangles can last."""), onEnter=wbs_at(wbs_three, "the clubs")),
+Any three clubs make a triangle, and there are {len(TRIS)} triangles in all. Structural balance is a
+claim about which of these triangles are stable and which are under strain, so we start by sorting
+them."""), onEnter=wbs_at(wbs_three, "the clubs")),
     Step("strong", Markdown(f"""### Strong balance
-Strong balance accepts a triangle with three friendly edges, or with exactly one (two friends who share
-an enemy). It rejects two kinds. In *two friends, one enemy*, one club is caught between two others
-who dislike each other. In *three enemies*, any two of them have a reason to team up against the third.
+A triangle of three friends is stable, and so is one with a single friendship, in which two friends
+share an enemy. The other two kinds are not. If a club is friends with two clubs that are enemies of each
+other, it is caught between them, and something will probably give. If three clubs are all enemies,
+any two of them have a reason to team up against the third. A network with neither kind of triangle is
+called **strongly balanced**.
 
-The thick edges are the triangles of three enemies: {wbs_c3[0]} of them, so this network is not
-strongly balanced."""), onEnter=wbs_at(wbs_three, "three enemies", highlight=HIGHLIGHTS[1])),
+The thick edges here mark the triangles of three enemies. There are {wbs_c3[0]} of them, so by the
+strong rule this network is far from balanced."""),
+         onEnter=wbs_at(wbs_three, "three enemies", highlight=HIGHLIGHTS[1])),
     Step("weak", Markdown(f"""### Weak balance
-Teaming up against a common enemy is less compelling than being caught in the middle. Weak balance
-keeps only the first rule: it forbids *two friends, one enemy* and allows three enemies.
+The two reasons for strain are not equally convincing. A club caught between two enemies feels the
+pressure directly, whereas three enemies may simply stay enemies (any two of them would have to agree on
+something first). **Weak balance** keeps the first rule and drops the second: it forbids a club with
+two friends who are enemies, and it allows three mutual enemies.
 
-Highlighting that kind of triangle now shows nothing: there are {"none" if wbs_c3[2] == 0 else wbs_c3[2]} here. By the weaker rule,
-this network is balanced."""), onEnter=wbs_at(wbs_three, "two friends, one enemy", highlight=HIGHLIGHTS[0])),
+The thick edges now mark the forbidden kind of triangle, and there are
+{"none" if wbs_c3[2] == 0 else wbs_c3[2]} of them. By the weaker rule, then, this network is balanced."""),
+         onEnter=wbs_at(wbs_three, "two friends, one enemy", highlight=HIGHLIGHTS[0])),
     Step("camps", Markdown(f"""### Several camps
-Follow the friendly edges and the clubs fall into {len(wbs_camps3)} groups: {wbs_names(wbs_camps3)}.
-Inside each group every pair is friendly, and every pair across groups is hostile.
+If we follow the friendly edges, the clubs fall into {len(wbs_camps3)} groups: {wbs_names(wbs_camps3)}.
+Every pair inside a group is friendly and every pair in different groups is hostile.
 
-That is no accident. With no *two friends, one enemy* triangle, a friend of a friend is always a friend,
-so friendly edges join whole groups and nothing else. The other direction holds too: clubs split into
-groups, friendly inside and hostile between, never form a forbidden triangle. A complete signed network
-is weakly balanced exactly when it splits into camps like this, however many there are."""),
+This is no coincidence. With no club allowed two friends who are enemies, a friend of a friend is always a
+friend, so the friendly edges join whole groups and nothing else. The converse holds too, since clubs
+split into groups this way can never form the forbidden triangle. In other words, a network in which
+everyone knows everyone is weakly balanced exactly when it splits into camps, friendly inside and
+hostile between, and the number of camps can be anything."""),
          onEnter=wbs_at(wbs_three, "camps", show_camps=True)),
     Step("cross", Markdown(f"""### One friendship across camps
-Now {wbs_x} and {wbs_y}, in different camps, make friends (the thickest edge). Each of {wbs_x}'s
-campmates is now a friend of {wbs_x} and an enemy of {wbs_y}, and the same is true from {wbs_y}'s side.
-That makes {wbs_cross_bad} triangles of *two friends, one enemy*, one for each of the other
-{wbs_expect} members of the two camps. The camps are gone, and the network is no longer weakly
-balanced."""), onEnter=wbs_at(wbs_cross, "a friendship across", highlight=HIGHLIGHTS[0], last=(wbs_x, wbs_y))),
+Suppose now that {wbs_x} and {wbs_y}, who are in different camps, make friends (the thickest edge).
+Each of {wbs_x}'s campmates is a friend of {wbs_x} but an enemy of {wbs_y}, and the same goes for
+{wbs_y}'s campmates. Each of them therefore sits in a forbidden triangle with the new pair, and there are
+{wbs_cross_bad} such triangles, one for each of the other {wbs_expect} members of the two camps. A
+single change of heart has undone the balance of the whole network."""),
+         onEnter=wbs_at(wbs_cross, "a friendship across", highlight=HIGHLIGHTS[0], last=(wbs_x, wbs_y))),
     Step("two", Markdown(f"""### Two camps
-With two camps, {wbs_names(wbs_camps2)}, there can be no triangle of three enemies: any three clubs include
-two from the same camp. Here the counts are {wbs_c2[2]} of *two friends, one enemy* and {wbs_c2[0]} of three
-enemies, so this network is strongly balanced too. Strong balance is weak balance with at most two camps."""),
+With only two camps, here {wbs_names(wbs_camps2)}, a triangle of three enemies can't happen, because
+any three clubs include two from the same camp. The counts bear this out: {wbs_c2[2]} triangles have
+two friends and an enemy and {wbs_c2[0]} have three enemies, so the network is strongly balanced as well.
+Strong balance, that is, is just weak balance with at most two camps."""),
          onEnter=wbs_at(wbs_two, "two camps", show_camps=True)),
     Step("chance", Markdown(f"""### Balanced by chance?
-If every pair were friendly with probability ½, independently, the signs would almost never be balanced:
-the chance is {wbs_weak_half:.4f} for weak balance and {wbs_strong_half:.4f} for strong. In 400 random tries
-at ½, {round(wbs_sim_half * 400)} were weakly balanced.
+How likely is balance if the signs are chosen at random? If each pair is friendly with probability ½,
+independently, the chance of weak balance is {wbs_weak_half:.4f} and of strong balance
+{wbs_strong_half:.4f}. Balance of either kind is very unlikely to arise by accident, and indeed in 400
+random tries at ½ {"not one came out weakly balanced" if round(wbs_sim_half * 400) == 0 else f"only {round(wbs_sim_half * 400)} came out weakly balanced"}.
 
-The two curves part when friendships are rare. With p = 0.1, weak balance holds with probability
-{wbs_weak_low:.2f}, while strong balance holds with probability
-{wbs_strong_low:.4f}. Mutual hostility, which strong balance cannot tolerate, is what weak balance is for."""),
+The two rules part company when friendships are rare. With p = 0.1, weak balance holds with probability
+{wbs_weak_low:.2f}, but strong balance only {wbs_strong_low:.4f}, because a network of mostly enemies is
+full of triangles of three enemies. Weak balance is the rule that can describe a world of many mutually
+hostile groups, though whether real rivalries settle into such camps is a question for data, not for
+the arithmetic here."""),
          Chart(chance_chart), onEnter=wbs_at(wbs_three, "random signs", sims=True)),
     Step("yours", Markdown("""### Your turn
-*Click an edge* to flip it, and watch which triangles break which rule. Plant a number of camps, or
-draw random signs, and ask for the camps. The full explainer,
+Click an edge to flip its sign and see which triangles break which rule. You can also plant a chosen
+number of camps, or draw random signs and ask for the camps. The full explainer,
 [Weak structural balance](?app=explainers/crowds/ch05-weak-balance/manifest.json), has the same
-controls; [Reciprocity and structural balance](?app=explainers/networks/ch07-reciprocity-balance/manifest.json)
-shows strong balance as a process that settles into two camps."""),
+controls, and [Reciprocity and structural balance](?app=explainers/networks/ch07-reciprocity-balance/manifest.json)
+lets strong balance play out as a process that settles into two camps."""),
          Dropdown(HIGHLIGHTS, value=HIGHLIGHTS[0], label="Highlight", onChange=set_highlight),
          Markdown(balance_text),
          Row(Button("Find the camps", onClick=find_camps), Button("Random signs", onClick=new_random)),
