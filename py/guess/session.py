@@ -566,7 +566,7 @@ class Session:
     AUTO_LAYOUT_MAX = 1000    # nodes: frLayout takes about 0.3 s natively at this size
 
     def _lay_out_new_graph(self):
-        """A console cell loaded a graph without coordinates: lay it out if it's
+        """A console cell loaded or generated a graph without coordinates: lay it out if it's
         small, else offer to (a link that runs the layout)."""
         from .model import unplaced
         if not unplaced(self.graph):
@@ -576,9 +576,9 @@ class Session:
         try:
             if len(self.graph._nodes) <= self.AUTO_LAYOUT_MAX:
                 self._run("frLayout()", False, "<auto layout>")
-                self.say("no positions in the file: laid out with frLayout()")
+                self.say("the new graph had no positions: laid out with frLayout()")
             else:
-                self.say("no positions in the file: ", run_link("lay it out", "fcoseLayout()"),
+                self.say("the new graph has no positions: ", run_link("lay it out", "fcoseLayout()"),
                          " (fCoSE, fast on large graphs), or pick one from the Layout menu")
         finally:
             sys.stdout = old

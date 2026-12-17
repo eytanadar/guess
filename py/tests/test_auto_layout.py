@@ -39,3 +39,17 @@ def test_a_large_graph_gets_a_link_instead(tmp_path):
     assert s.run(f"makeFromCSV({str(f)!r})")
     assert unplaced(s.graph)
     assert "'r': 'fcoseLayout()'" in repr(out)
+
+
+def test_generators_that_dont_place_their_nodes_get_the_same():
+    out = []
+    s = Session(lambda m: out.append(m))
+    s.current_cell = 1
+    assert s.run("makeSimpleRandom(80, 200)")
+    assert not unplaced(s.graph)
+    assert "laid out with frLayout()" in repr(out)
+    out.clear()
+    s.current_cell = 2
+    assert s.run("makeSimpleRandom(1500, 3000)")
+    assert unplaced(s.graph)
+    assert "'r': 'fcoseLayout()'" in repr(out)

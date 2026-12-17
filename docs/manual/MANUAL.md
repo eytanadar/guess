@@ -386,8 +386,10 @@ There are three ways to get a graph into GUESS:
 *File → Open…* (or drag and drop) understands these formats. A file without
 node positions is laid out with `frLayout()` as it opens, when it has up to
 1,000 nodes; a larger one gets a *lay it out* link (`fcoseLayout()`) after the
-"loaded" line. This happens only for commands typed or run in the console:
-scripts and explainers get the nodes where the file left them.
+"loaded" line. Random-graph generators that don't place their nodes
+(`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. This happens
+only for commands run in the console: scripts and explainers get the nodes
+where the file or generator left them.
 
 | extension | format | command |
 |---|---|---|
