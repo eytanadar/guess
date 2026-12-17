@@ -104,6 +104,7 @@ def show():
     g.nodes.color = lambda n: f"{int(250 - 120 * v[n.name])},{int(200 - 40 * v[n.name])},{int(90 + 150 * v[n.name])}"
     g.nodes.strokecolor, g.nodes.strokewidth = "60,60,60", 1.5
     g.nodes.label = lambda n: f"{n.name} {v[n.name]:.2f}"
+    g.nodes.labelvisible = true
     matched = {frozenset(e) for e in ex.M}
     block = {frozenset(e) for e in blocking(G, v)}
     for e in g.edges:
@@ -123,21 +124,22 @@ def text():
     rows = ["| node | share | outside option |", "|---|---|---|"]
     rows += [f"| {x} | {v[x]:.3f} | {alt[x]:.3f} |" for x in sorted(G)]
     left = [x for x in G if x not in partner]
-    out = [f"**{ex.net}**, round {len(ex.hist) - 1}. Deals (thick blue): "
-           + ", ".join(f"{a}–{b}" for a, b in M) + (f"; left out: {', '.join(sorted(left))}" if left else "") + ".",
+    out = [f"The {ex.net[0].lower() + ex.net[1:]}, after {len(ex.hist) - 1} round{'s' if len(ex.hist) != 2 else ''} "
+           "of bargaining. The deals, drawn thick and blue, are " + ", ".join(f"{a}–{b}" for a, b in M)
+           + (f", and {' and '.join(sorted(left))} {'is' if len(left) == 1 else 'are'} left out" if left else "") + ".",
            "", "\n".join(rows), ""]
     block = blocking(G, v)
     if block:
-        out.append("**Not stable**: on the red dashed edge" + ("s " if len(block) > 1 else " ")
-                   + ", ".join(f"{a}–{b}" for a, b in block)
-                   + " both ends would gain by dealing with each other instead."
-                   + (" A triangle has no stable outcome at all: someone is always left out and can outbid."
+        out.append("This outcome is not stable. On the red dashed edge" + ("s " if len(block) > 1 else " ")
+                   + " and ".join(f"{a}–{b}" for a, b in block)
+                   + " both ends would gain by abandoning their present deals and dealing with each other."
+                   + (" A triangle has no stable outcome at all, since whoever is left out can always outbid."
                       if ex.net == "Triangle" else ""))
     elif is_balanced(G, M, v):
-        out.append("**Stable and balanced**: no two neighbors would both gain by a new deal, and every pair splits "
-                   "evenly what is left after their outside options.")
+        out.append("The outcome is now *stable*, since no two neighbors would both gain from a new deal, and "
+                   "*balanced*, since every pair splits evenly whatever is left over after their outside options.")
     else:
-        out.append("Stable, but not yet balanced: keep bargaining.")
+        out.append("The outcome is stable but not yet balanced, so the shares will keep moving for a while.")
     return "\n".join(out)
 
 
@@ -169,21 +171,23 @@ ui.title("Power in exchange networks", "Networks, Crowds, and Markets, Sections 
 ui.layout(
     right=Column(
         Markdown("""### Who gets the better deal?
-Each edge is a deal worth 1 that its two ends can split. Each node can make only one deal. Thick blue edges
-are the deals; node labels and sizes are shares."""),
+Each edge is a possible deal worth 1, to be split between its two ends however they agree. The catch is that
+each node can make only one deal. The thick blue edges are the deals made, and node labels and sizes show
+each node's share."""),
         Dropdown(list(NETS), label="Network", onChange=load),
         Row(Button("Bargain once", onClick=once), Button("Run", onClick=run), Button("Even splits", onClick=reset)),
         Markdown(text),
         Chart(chart),
         Row(Button("Simulate: every network", onClick=compare)),
         compare_md,
-        Markdown("""Each round, every pair splits the deal as **Nash bargaining** would: each gets its **outside
-option** (the best it could get from another neighbor, 1 minus that neighbor's share) plus half of what is
-left. Shares move halfway there each round so they settle rather than swing.
+        Markdown("""A node's *outside option* is the best it could get by walking away to another neighbor,
+that is, 1 minus that neighbor's present share. Each round, every pair splits its deal as Nash bargaining
+would: each gets its outside option plus half of what is left. The shares move only halfway toward that
+split each round, so that they settle rather than swing back and forth.
 
 Related: [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json),
-[Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json) (power here
-does not follow centrality: on the 5-node path the middle node gets nothing).""")),
+[Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json). Power
+here doesn't follow centrality; on the 5-node path the middle node gets nothing.""")),
     sizes={"right": 420},
 )
 ui.toolbar(Action("tool:select"), Action("fit"), Action("png"), "|", Action("source", "How this is built"))

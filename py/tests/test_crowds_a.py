@@ -152,12 +152,12 @@ def test_weak_ties_closure_rounds_and_chart():
     assert a.ev("cl.t") == a["ROUNDS"]
     assert len([e for e in a.s.graph.edges if e.visible]) == a.ev("CL_G.number_of_edges()")
     G = a.ev("CL_G")
-    assert f"clustering **{nx.transitivity(G):.2f}**" in a.markdown()
+    assert f"clustering coefficient is **{nx.transitivity(G):.2f}**" in a.markdown()
     # the round's text: new ties, and how many joined people with a friend in common (counted directly)
     before = nx.Graph([(u, v) for u, v, b in G.edges(data="born") if b < a["ROUNDS"]])
     new = [(u, v) for u, v, b in G.edges(data="born") if b == a["ROUNDS"]]
     closing = sum(1 for u, v in new if u in before and v in before and set(before[u]) & set(before[v]))
-    assert f"**{len(new)}** new friendships" in a.markdown() and f"**{closing}** of them" in a.markdown()
+    assert f"**{len(new)}** new friendships" in a.markdown() and f"**{closing}** of them joined" in a.markdown()
     a.press("Simulate: 20 networks")
     rows = dict(a.ev("closure_rows(cl.sims)"))
     assert rows[0] < rows[1] < rows[2] < rows[4]                  # more common friends, more closing
@@ -181,7 +181,7 @@ def test_weak_ties_strong_triadic_closure_and_local_bridges():
     a.press("Weaken local bridges")
     assert a.ev("violations()") and "Every local bridge is already weak" in a.markdown()
     a.press("Fix greedily")
-    assert not a.ev("violations()") and "**Strong triadic closure holds**" in a.markdown()
+    assert not a.ev("violations()") and "Strong triadic closure now holds everywhere" in a.markdown()
     # the claim: with closure holding, a strong local bridge has an end with no other strong tie
     S = a.ev("STRONG")
     for u, v in loc:

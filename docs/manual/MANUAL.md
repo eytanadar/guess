@@ -80,6 +80,9 @@ come back, the graph, the history and the display are where you left them.
 Python variables you defined are not kept, but the commands that made them
 are in the history. *Start fresh*, at the end of *Edit → Settings*, forgets all of it (the saved
 session, the history, your settings) and starts again with the sample graph.
+To start with the sample graph once without forgetting anything, add `?new` to the
+address; add `?blank` as well (`?new&blank`) to start with an empty graph. A file dropped on the page while GUESS is still starting opens once it is
+ready, in place of the saved session.
 
 The data files used by the GUESS cookbooks are there too: open them by name,
 e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.

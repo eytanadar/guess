@@ -19,6 +19,7 @@ def cs_sure(label):
 
 cs_pub = len(if_public(K))
 cs_s = {label: cs_sure(label) for label in PRESETS}
+cs_org_word = str(len(cs_s[CS_ORG])) if cs_s[CS_ORG] else "nobody"
 
 ca["sims"] = []
 while sim_step():
@@ -47,57 +48,65 @@ def cs_list(names):
 cs_dd = Dropdown([k for k in PRESETS if k != CS_ALONE], label="Network", onChange=set_preset)
 
 story = Story(
-    Step("people", Markdown(f"""### Eight people and a protest
-Eight people are thinking of joining a protest. Each has a **threshold**, shown after their name:
-Cy's 3 means *I will go if at least three people go, me included.* Joining a small protest is risky,
-so nobody goes unless they can be sure enough others will.
+    Step("people", Markdown(f"""### Deciding whether to protest
+{len(NAMES)} people are thinking of joining a protest. A small protest is risky, so each of them will
+go only if enough others go too, and how many is enough differs from person to person. We call that
+number a person's *threshold* and show it after their name: Cy's {K['Cy']} means *I'll go if at least
+{K['Cy']} people go, me included.*
 
-Every one of them would be satisfied if all eight went: if every threshold were public, all {cs_pub}
-would go. But nobody can see everyone's threshold. Each person knows only their own and their
-friends'. With no friendships at all, nobody can be sure of anything, and nobody goes."""),
+All {len(NAMES)} would be content if everyone went, and indeed if every threshold were public, all
+{cs_pub} would go. But nobody can see everyone's threshold. Each person knows only their own and their
+friends', and with no friendships at all nobody can be sure of anything, so nobody goes."""),
          onEnter=cs_at("strangers", CS_ALONE)),
     Step("circle", Markdown(f"""### A circle of friends
-Now each person knows the two next to them on the circle. Ari and Bea know each other, and both
-have threshold 2: each sees that the other will go if they do, and each knows that the other sees
-this too. So {cs_list(cs_s[CS_CIRCLE])} can go together (orange).
+Now let each person know the two next to them on the circle. Ari and Bea know each other and both
+have threshold {K['Ari']}, so each sees that the other will come, and each knows that the other sees
+this too. That is enough for {cs_list(cs_s[CS_CIRCLE])} to go together (orange).
 
-Nobody else can: every other pair of friends includes someone whose threshold is above 2."""),
+Nobody else can, because every other pair of friends includes someone whose threshold is above
+{K['Ari']}, and on a circle a pair is the largest group in which everyone knows everyone."""),
          onEnter=cs_at("circle", CS_CIRCLE)),
     Step("cy", Markdown(f"""### Knowing is not enough
-Look at Cy (yellow ring). Cy's friends are Bea (threshold 2) and Dot (3). Cy knows that Bea, Dot
-and Cy would all be happy in a group of three. But Bea and Dot do not know each other. Dot cannot
-see Bea's threshold, so Dot cannot be sure Bea will come; and Cy, knowing that, cannot be sure Dot
-will come.
+Consider Cy (yellow ring), whose friends are Bea (threshold {K['Bea']}) and Dot ({K['Dot']}). Cy knows
+that Bea, Dot and Cy would all be happy in a group of three. Bea and Dot, however, don't know each
+other. Dot can't see Bea's threshold and so can't be sure Bea will come; and Cy, who knows this,
+can't be sure Dot will come either.
 
-For three people to act safely, each must know that the others know, and so on: the willingness has
-to be **common knowledge** in the group. A group of mutual friends has it."""),
+For three people to act safely, each must know the others' thresholds, know that the others know
+them, and so on without end. Logicians call this *common knowledge*. A group in which everyone knows
+everyone has it automatically, which is why we look for such groups."""),
          onEnter=cs_at("Cy's view", CS_CIRCLE, picked="Cy")),
     Step("tight", Markdown(f"""### One more friendship
-Add a single edge, between Cy and Eve. Now Cy, Dot and Eve all know each other, all have threshold
-3, and there are three of them: each sees the others' thresholds and knows the others see the same.
-{len(cs_s[CS_TIGHT])} people can now be sure: {cs_list(cs_s[CS_TIGHT])}.
+Add a single edge, between Cy and Eve. Now Cy, Dot and Eve all know each other, and each has threshold
+{K['Cy']}, so the three of them are exactly enough. Each sees the others' thresholds and knows the
+others see the same, and {len(cs_s[CS_TIGHT])} people can now be sure: {cs_list(cs_s[CS_TIGHT])}.
 
-Nobody's willingness changed. Only who knows whom."""), onEnter=cs_at("one more edge", CS_TIGHT)),
+Nobody became more willing. The only thing that changed was who knows whom."""),
+         onEnter=cs_at("one more edge", CS_TIGHT)),
     Step("organizer", Markdown(f"""### An organizer who knows everyone
-Now take the circle away and let Hu know all seven others, who don't know each other. Hu can see
-that everyone is willing, and that all eight would go together. Yet {len(cs_s[CS_ORG]) or 'nobody'}
-can be sure. Every group of mutual friends is just Hu and one other person, and Hu's threshold is 5.
+Now take the circle away and let Hu know all {len(NAMES) - 1} others, who don't know each other. Hu can see that
+everyone is willing and that all {len(NAMES)} would go together. Yet {cs_org_word} can be sure,
+since every group of mutual friends is just Hu and one other person, and Hu's threshold is {K['Hu']}.
 
-Hu could tell everyone what Hu knows, but a private message to each person does not tell them that
-the others got the same message. This is why public announcements, rallies and broadcasts matter for
-collective action: they make information common knowledge at once."""), onEnter=cs_at("organizer", CS_ORG)),
+Hu could message each person privately, but a private message doesn't tell anyone that the others got
+the same one. A public announcement or a rally does: everyone hears it and knows that everyone else
+heard it too."""),
+         onEnter=cs_at("organizer", CS_ORG)),
     Step("all", Markdown(f"""### Everyone knows everyone
-If all eight know each other, the whole group sees every threshold and knows that everyone sees
-them. All {len(cs_s[CS_ALL])} can go, the same as if every threshold were public."""),
+If all {len(NAMES)} know each other, the whole group sees every threshold and knows that everyone
+sees them. All {len(cs_s[CS_ALL])} can go, the same number as if every threshold were public."""),
          onEnter=cs_at("everyone", CS_ALL)),
     Step("simulate", Markdown(f"""### More acquaintance, same willingness
-The chart repeats this for groups of {SIM_N} people with thresholds drawn at random from 2 to 14, joined at
-random, {SIM_RUNS} groups at each level of acquaintance. If every threshold were public, between
-{cs_pub_lo:.1f} and {cs_pub_hi:.1f} people would act on average at every level.
+How much acquaintance does it take in general? The chart tries groups of {SIM_N} people with thresholds
+drawn at random from {SIM_K[0]} to {SIM_K[1]}, joined at random, {SIM_RUNS} groups for each chance that two
+people know each other. If every threshold were public, between {cs_pub_lo:.1f} and {cs_pub_hi:.1f} people
+would act on average, whatever the chance.
 
-The number who can be sure is {cs_lo[1]:.1f} when two people know each other with chance {cs_lo[0]:.1f}, and
-still only {cs_near[1]:.1f} at a chance of {cs_near[0]:.1f}. It catches up, at {cs_hi[1]:.1f}, only when everyone
-knows everyone."""), Chart(sim_chart), onEnter=cs_at("simulation", CS_ALL, tab="Simulate")),
+The number who can be sure is far lower. It is {cs_lo[1]:.1f} when two people know each other with
+chance {cs_lo[0]:.1f}, still only {cs_near[1]:.1f} at {cs_near[0]:.1f}, and it catches up, at {cs_hi[1]:.1f}, only
+when everyone knows everyone. Our rule is cautious, of course: real people take risks on partial
+knowledge, and how they do so is a harder question than the one answered here."""),
+         Chart(sim_chart), onEnter=cs_at("simulation", CS_ALL, tab="Simulate")),
     Step("yours", Markdown("""### Your turn
 Pick a network, then click two people to add or remove the friendship between them, and see who can
 be sure. The full explainer,

@@ -219,12 +219,13 @@ def trace_text():
     gen_m = m if m is not None else wf["rows"] - 1
     heirs = len(lines_back(wf["parent"], range(N))[gen_m])
     who = "everyone alive today" if k == N else f"the {k} people picked (yellow rings)"
-    found = (f"Their lines have all merged **{m}** generations back, in one common ancestor (gold). "
-             f"{N - heirs} of the {N} people alive then have no descendants today (faded)."
+    found = (f"Their lines have all merged {m} generations back, in one common ancestor (gold). The other "
+             f"{N - heirs} of the {N} people alive then have no descendants today, and are faded."
              if m is not None else "Their lines haven't merged within the drawing yet.")
-    return (f"A population of **{N}** in every generation; each person's parent is chosen at random from "
-            f"the generation above. Blue: the ancestors of {who}.\n\n{found} Expected for the whole "
-            f"population: 2N(1 − 1/N) = {2 * N * (1 - 1 / N):.0f}; for two people, N = {N}.\n\n"
+    return (f"Every generation has {N} people, and each person's parent is chosen at random from the "
+            f"generation above. The ancestors of {who} are drawn in blue.\n\n{found} On average one expects "
+            f"to wait 2N(1 − 1/N) = {2 * N * (1 - 1 / N):.0f} generations for the whole population, and "
+            f"N = {N} for two people, but single populations vary a good deal.\n\n"
             "*Click people in the bottom row to choose whose ancestry to trace.*")
 
 
@@ -268,13 +269,16 @@ def sim_chart():
 
 def sim_text():
     if not wsim["rows"]:
-        return (f"*Simulate* runs {RUNS} populations of each size from {SIZES[0]} to {SIZES[-1]} (no drawing) and "
-                "counts the generations until the lines of everyone today, or of two people, have merged.")
+        return (f"*Simulate* runs {RUNS} populations of each size from {SIZES[0]} to {SIZES[-1]}, without drawing "
+                "them, and counts the generations until the lines of everyone today, or of just two people, have "
+                "merged.")
     out = [f"- N = {N}: everyone {t:.0f} generations, two people {t2:.0f}"
            for (N, t), (_n, t2) in zip(wsim["rows"]["everyone"], wsim["rows"]["two people"])]
     if wsim["i"] >= len(SIZES):
-        out.append("\nBoth grow in proportion to N (dashed: the theory). Tracing everyone back takes only about "
-                   "twice as long as tracing two people: about half of the wait is for the last two lines to meet.")
+        out.append("\nBoth times grow in proportion to N, close to the theory (dashed). Perhaps surprisingly, "
+                   "tracing everyone back takes only about twice as long as tracing two people. The many lines "
+                   "of a whole population merge quickly at first, and about half of the wait is for the last "
+                   "two lines to meet.")
     return "\n".join(out)
 
 
@@ -290,8 +294,8 @@ ui.title("Genealogy and coalescence", "Networks, Crowds, and Markets, Section 21
 ui.layout(
     right=Column(
         Markdown("""### Lines that merge
-Each row is a generation, today at the bottom; each person is joined to their
-one parent in the row above. Related:
+Each row is a generation, with today at the bottom, and each person is joined to
+their one parent in the row above. Related:
 [Trees](?app=explainers/networks/ch06-trees-planar/manifest.json)."""),
         Tabs(
             Tab("Trace back",

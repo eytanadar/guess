@@ -139,30 +139,30 @@ def run_text():
     p = p_sl.value
     sig, ch = signals(ic["u"], p), ic["choice"]
     who = ("sees every earlier choice" if ic["mode"] == "all" else
-           "sees only the choices of three people chosen at random from those before them (the edges)")
-    txt = (f"{N} people decide in turn whether to accept. It is in fact good, so accepting (green) is right "
-           f"and rejecting (red) wrong. Each gets a private signal, right with probability **p = {p:.2f}**: the "
-           "outline is cyan for a high signal (accept) and purple for a low one. Each person " + who + ", "
-           "counts accepts minus rejects, adds their own signal, and follows the total (their own signal on "
-           "a tie). Big nodes went against their own signal.")
+           "sees the choices of only three of the people before them (the edges)")
+    txt = (f"{N} people decide in turn whether to accept something that is in fact good, so accepting (green) "
+           "is right and rejecting (red) is wrong. Each gets a private signal, a hint that is right with "
+           f"probability **p = {p:.2f}**, shown as the outline: cyan for a high signal, which says accept, and "
+           "purple for a low one. Each person " + who + ", adds one for each accept and takes one away for "
+           "each reject, does the same for their own signal, and follows the sign of the total (their own "
+           "signal on a tie). People drawn large went against their own signal.")
     if ch:
         j = len(ch)
-        txt += f"\n\nSo far **{ch.count(1)}** accepted and **{ch.count(-1)}** rejected."
+        txt += f"\n\nSo far {ch.count(1)} have accepted and {ch.count(-1)} rejected."
         c = cascade_start(ch) if ic["mode"] == "all" else None
         if c is not None:
             way = "accept" if ch[c] > 0 else "reject"
-            txt += (f" Person **{c + 1}** faced a lead of two for *{way}*, which no single signal can outweigh: "
-                    "a cascade has started, and from there on choices tell nobody anything"
-                    + (", and it is **wrong**." if way == "reject" else "."))
+            txt += (f" Person {c + 1} faced a lead of two for *{way}*, which no single signal can outweigh, so "
+                    "a cascade has started and later choices tell nobody anything new"
+                    + (". This one is **wrong**." if way == "reject" else "."))
         against = sum(1 for i in range(j) if ch[i] != sig[i])
-        txt += f" {against} went against their own signal."
+        txt += f" {against} {'person has' if against == 1 else 'people have'} gone against their own signal."
         if ic["public"]:
-            txt += (f" The signals of the first {ic['public']} people were published (✓); later people count "
-                    "those signals instead of their choices.")
-    txt += ("\n\n*Publish the signals so far* to see public information break a cascade. Cascades also spread "
-            "through networks: compare [Cascades as a coordination game]"
-            "(?app=explainers/crowds/ch19-threshold-cascades/manifest.json), where people copy because "
-            "matching pays, not because others know something.")
+            txt += (f" The signals of the first {ic['public']} people were published (✓), and later people count "
+                    "those signals in place of the choices.")
+    txt += ("\n\nTo see public information break a cascade, publish the signals partway through a wrong one. "
+            "People also copy each other when matching simply pays, whatever anyone knows; that case is in "
+            "[Cascades as a coordination game](?app=explainers/crowds/ch19-threshold-cascades/manifest.json).")
     return txt
 
 
@@ -220,10 +220,11 @@ def sweep_chart():
 
 
 def sweep_text():
-    txt = (f"For each p, {RUNS} runs of {N} people. With everyone seeing everything, a run counts as wrong when a "
-           "reject cascade starts; the dashed line is the exact chance of that. With people seeing only three "
-           "others, a run counts as wrong when most of the last half reject. Even with signals right 80% of the "
-           "time, a few runs in a hundred lock onto the wrong answer.")
+    txt = (f"For each p we run {RUNS} lines of {N} people. When everyone sees all earlier choices, a run counts "
+           "as wrong if a reject cascade starts, and the dashed line is the exact chance of that. When people see "
+           "only three others there is no clean moment at which a cascade starts, so a run counts as wrong if "
+           "most of the last half reject. Even with signals right 80% of the time, about "
+           f"{wrong_theory(0.8) * 100:.0f} runs in a hundred lock onto the wrong answer.")
     if ic["sweep"]:
         rows = ["| p | wrong cascade, all | theory | wrong, seeing three |", "|---|---|---|---|"]
         rows += [f"| {p:.2f} | {a:.1%} | {wrong_theory(p):.1%} | {t:.1%} |" for p, a, t in ic["sweep"]]

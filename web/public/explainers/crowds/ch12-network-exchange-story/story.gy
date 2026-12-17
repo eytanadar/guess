@@ -48,53 +48,59 @@ pw_stem = pw["Stem (a triangle with a tail)"][2]
 
 story = Story(
     Step("two", Markdown(f"""### A deal worth 1
-Two people can make one deal, worth 1 in all, and must agree how to split it. With no one else to turn to,
-neither has an edge over the other, and they split it evenly: {pw_v("2-node path", "A")} each.
+Two people can make a deal worth 1 between them, if they can agree how to split it. Neither has anyone
+else to turn to, so neither has any leverage over the other, and the natural outcome is an even split:
+{pw_v("2-node path", "A")} each.
 
-In the networks that follow each node can still make **only one** deal, but may have several neighbors to
-make it with."""), onEnter=pw_at("2-node path", "two people")),
+In the networks that follow, each person can still make only one deal, but some will have a choice of
+partners. That choice, it turns out, is where bargaining power comes from."""),
+         onEnter=pw_at("2-node path", "two people")),
     Step("three", Markdown(f"""### A second option
-Now B can deal with A or with C. Whoever is left out gets nothing, so each of them would rather take a
-little than be left out. B's **outside option**, what it could get from the other neighbor, keeps rising.
+Add a third person, C, who can also deal only with B. Now B has a choice, and whichever of A and C is left
+out gets nothing at all. Each of them would rather take a small share than none, so what B could get by
+walking away, its *outside option*, keeps rising.
 
-Each round, the pair that deals splits as **Nash bargaining** says: each gets its outside option plus half
-of what is left. Starting from an even split, B's share climbs to **{pw_v("3-node path", "B")}** within
-{pw["3-node path"][3]} rounds. (In lab experiments the middle person gets close to all of it, but not quite
-all.)"""), onEnter=pw_at("3-node path", "three in a line")),
-    Step("four", Markdown(f"""### One more node
-Add D. Now A–B and C–D can both deal, and no one need be left out. B could still turn to C, but C has a
-deal of its own to lose, so B's outside option is weaker.
+Each round, the pair that deals splits as Nash bargaining would: each gets its outside option plus half of
+whatever is left. Starting from an even split, B's share climbs to {pw_v("3-node path", "B")} within
+{pw["3-node path"][3]} rounds. (Real people bargaining in this position probably stop a little short of
+that, but the direction is the same.)"""), onEnter=pw_at("3-node path", "three in a line")),
+    Step("four", Markdown(f"""### One more person
+Add a fourth person, D, at the other end. Now A–B and C–D can both deal, and nobody need be left out. B
+could still turn to C, but C has a deal of its own to lose, so B's outside option is much weaker than
+before.
 
-The balanced split gives B and C **{pw_frac(pw_p4["B"])}** each, and the ends {pw_frac(pw_p4["A"])}: an
-advantage, but much less than on three nodes."""), onEnter=pw_at("4-node path", "four in a line")),
+In the balanced split B and C get {pw_frac(pw_p4["B"])} each and the ends {pw_frac(pw_p4["A"])}. The
+middle still has the advantage, but a far smaller one than on three nodes."""),
+         onEnter=pw_at("4-node path", "four in a line")),
     Step("five", Markdown(f"""### The middle is not the strongest
-On five nodes someone is left out. The center, C, is the most central node by any distance measure, but
-it ends with **{pw_v("5-node path", "C")}**, while B and D take {pw_v("5-node path", "B")}. Each of B and D
-has an end neighbor with no one else to deal with, who would take almost nothing rather than be left out.
-That gives B and D an outside option of 1, and leaves C nothing to bargain with.
+On five nodes someone must be left out. By any measure based on distance, the center, C, is the most
+central node, and yet its share falls to {pw_v("5-node path", "C")}, while B and D take
+{pw_v("5-node path", "B")} each. The reason is that B and D each have an end neighbor with nobody else to
+deal with, who would accept almost nothing rather than be left out. That gives B and D an outside option of
+1, and leaves C with nothing to bargain with.
 
-Power in exchange comes from neighbors who have no one else, not from being in the middle."""),
+So power in exchange comes from having neighbors who lack alternatives, not from being in the middle."""),
          onEnter=pw_at("5-node path", "five in a line")),
     Step("star", Markdown(f"""### A star
-A center with three leaves: only one leaf can deal, and the other two would accept almost anything. The
-center's share goes to **{pw_v("Star (a center and 3 leaves)", "A")}**."""),
-         onEnter=pw_at("Star (a center and 3 leaves)", "star")),
+A center with three leaves is the extreme case. Only one leaf can deal with the center, and the other two
+would accept almost anything to take its place, so the center's share goes to
+{pw_v("Star (a center and 3 leaves)", "A")}."""), onEnter=pw_at("Star (a center and 3 leaves)", "star")),
     Step("stem", Markdown(f"""### A triangle with a tail
-C belongs to a triangle and has a tail, D, who can deal only with C. C deals with D, and A and B deal
-with each other. A or B would leave their even split for anything more than half, so C's outside option is
-{pw_frac(1 - pw_stem["A"])}, and D's is 0. C gets that plus half of the rest: **{pw_frac(pw_stem["C"])}** of
-its deal with D, while A and B split theirs evenly."""),
+Here C belongs to a triangle and also has a tail, D, who can deal only with C. C deals with D, and A and B
+deal with each other. Either of A or B would leave their even split for anything more than half, so C's
+outside option is {pw_frac(1 - pw_stem["A"])}, while D's is 0. C therefore gets its outside option plus
+half of the rest, {pw_frac(pw_stem["C"])} of its deal with D, and A and B split theirs evenly."""),
          onEnter=pw_at("Stem (a triangle with a tail)", "stem")),
     Step("triangle", Markdown(f"""### No stable outcome
-In a triangle only one pair can deal. The one left out, with share {pw_v("Triangle", "A")}, can always offer
-either of the others more than they get now, so some edge always has a pair who would both gain (red,
-dashed). There is **no stable outcome**, and so no balanced one: the shares stop changing, but the deal can
-always be broken."""),
-         onEnter=pw_at("Triangle", "triangle")),
+In a triangle only one pair can deal. The one left out has share {pw_v("Triangle", "A")}, so it can always
+offer either of the others more than they get now, and some edge always has a pair who would both gain
+(red, dashed). The triangle therefore has no *stable* outcome, and so no balanced one either: the shares
+stop changing, but the deal can always be broken."""), onEnter=pw_at("Triangle", "triangle")),
     Step("yours", Markdown("""### Your turn
-Pick a network and bargain round by round. The full explainer,
-[Power in exchange networks](?app=explainers/crowds/ch12-network-exchange/manifest.json), also compares all
-the networks at once."""),
+Pick a network and bargain round by round. Balanced outcomes are one prediction among several, and on
+larger networks it is not always clear which matching the bargaining should start from. The full
+explainer, [Power in exchange networks](?app=explainers/crowds/ch12-network-exchange/manifest.json), also
+compares all the networks at once."""),
          Dropdown(list(NETS), label="Network", onChange=load),
          Row(Button("Bargain once", onClick=once), Button("Run", onClick=run), Button("Even splits", onClick=reset)),
          Markdown(text), Chart(chart), onEnter=pw_at("2-node path", "your turn")),

@@ -11,7 +11,7 @@ def test_schelling_mild_wishes_sort_the_grid():
     mix = a.ev("segregation(st.w)")
     assert 0.4 < mix < 0.6                                          # "a random mix gives about 50%"
     bad = a.ev("len(unhappy(st.w, st.t))")
-    assert bad > 0 and f"**{bad}** agents are discontented" in a.markdown()
+    assert bad > 0 and f"{bad} people are discontented" in a.markdown()
     assert a.ev("sum(1 for nd in g.nodes if nd.strokecolor == UNHAPPY_LINE)") == bad
     a.press("Run")
     a.tick(1)
@@ -21,12 +21,12 @@ def test_schelling_mild_wishes_sort_the_grid():
     ag, _, new = a.ev("st.moved[0]")
     assert (a.node(f"ag{ag}").x, a.node(f"ag{ag}").y) == a.ev(f"xy({new})")
     a.tick(200)
-    assert a.ev("len(unhappy(st.w, st.t))") == 0 and "Settled after" in a.markdown()
+    assert a.ev("len(unhappy(st.w, st.t))") == 0 and "The grid settled after" in a.markdown()
     seg = a.ev("segregation(st.w)")
     assert seg > mix + 0.15 and seg > 0.35 + 0.3                     # far above what anyone asked for
     assert a.ev("model_chart()") is not None
     # a new threshold redraws the outlines; a new mix moves everyone
-    a.set("slider", "share of like neighbors", 0.8)
+    a.set("slider", "share of like neighbors wanted", 0.8)
     assert a.ev("st.t") == 0.8 and a.ev("len(unhappy(st.w, 0.8))") > 0
     a.press("New random mix")
     assert a.ev("st.seed") == 2 and a.ev("st.round") == 0 and a.ev("len(g.nodes)") == n
@@ -172,6 +172,7 @@ def test_popularity_story_numbers():
     assert a.ev("st.ws['n']") == a["pop_early"] and a.ev("st.ws['d'].tolist()") == a.ev("pop_first['d'].tolist()")
     enter(a, "hits")                                                  # carries on from the early state
     assert a.ev("st.ws['d'].tolist()") == a.ev("pop_copy['d'].tolist()")
+    assert a["pop_kept"] >= 3                                         # "early leads tend to last"
     assert a["pop_differ"] >= 3 and a["pop_gc"] > a["pop_g0"] + 0.15
     enter(a, "sweep")
     assert a.ev("len(st.sweep)") == len(a["SWEEP_C"])

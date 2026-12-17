@@ -20,7 +20,7 @@ clx_rows = {k: list(v) for k, v in wsim["rows"].items()}
 clx_big, clx_t_all = clx_rows["everyone"][-1]
 clx_t_two = clx_rows["two people"][-1][1]
 clx_ratios = [a[1] / b[1] for a, b in zip(clx_rows["everyone"], clx_rows["two people"])]
-clx_long = " This pair waited longer than that: single pairs vary a lot." if clx_m_two > 1.3 * clx_N else ""
+clx_long = " This pair waited longer, which is not unusual: the wait for any one pair varies a great deal." if clx_m_two > 1.3 * clx_N else ""
 clx_view = {"label": ""}
 
 
@@ -57,50 +57,57 @@ clx_ratio_lo, clx_ratio_hi = min(clx_ratios), max(clx_ratios)
 
 story = Story(
     Step("rows", Markdown(f"""### A population of {clx_N}
-Each row is one generation of {clx_N} people, today at the bottom. Every person has a single parent,
-chosen at random from the row above, and the faint lines join each person to that parent.
+Each row here is one generation of {clx_N} people, with today at the bottom. Every person has a single
+parent, chosen at random from the row above, and the faint lines join each person to that parent.
 
-Think of mothers and daughters only: the line along which mitochondrial DNA is passed down. The population
-stays the same size, so some people have several children and some have none."""),
+Think of mothers and daughters only, the line along which mitochondrial DNA is passed down. Because the
+population stays the same size from one generation to the next, some people have several children and
+some have none. We will trace today's people back and see what becomes of their family lines."""),
          onEnter=clx_at("today", clx_all, shown=0)),
     Step("one", Markdown(f"""### One generation back
-Today's {clx_N} people, ringed in yellow, have only **{clx_counts[1]}** different parents: {clx_merged1}
-of their lines have already merged, because some of them are siblings.
+Today's {clx_N} people, ringed in yellow, have only {clx_counts[1]} different parents between them, because
+some of them are sisters. Thus {clx_merged1} of their lines have already merged a single generation back.
 
-Going back, two lines **coalesce** whenever the two people turn out to have the same parent."""),
+Going further back, the same thing keeps happening: whenever two people turn out to have the same parent,
+their two lines become one. Geneticists say that the lines *coalesce*."""),
          onEnter=clx_at("one generation back", clx_all, shown=1)),
     Step("two", Markdown(f"""### Two people
-Take the two people at the ends of today's row. Their ancestral lines, in blue, run up side by side and
-meet **{clx_m_two}** generations back, in their most recent common ancestor (gold).
+Take the two people at the two ends of today's row. Their ancestral lines, in blue, run upward separately
+and meet {clx_m_two} generations back, in their most recent common ancestor (gold).
 
 For two people the expected wait is N generations, here {clx_N}.{clx_long}"""),
          onEnter=clx_at("two people", clx_two)),
     Step("everyone", Markdown(f"""### Everyone today
-Now trace everyone at once, generation by generation. The number of separate lines falls quickly at
-first and then slowly, as the chart shows: {clx_counts[clx_mid]} lines are left after {clx_mid} generations.
+Now we trace everyone at once, generation by generation. The number of separate lines falls quickly at
+first, while there are many lines to collide, and then slowly: {clx_counts[clx_mid]} lines are left after
+{clx_mid} generations, as the chart shows.
 
-All {clx_N} lines have merged **{clx_m_all}** generations back, into one common ancestor of everyone
-alive today. The expected wait is 2N(1 − 1/N) = {2 * clx_N * (1 - 1 / clx_N):.0f}."""),
+All {clx_N} lines have merged {clx_m_all} generations back, into one common ancestor of everyone alive
+today. The expected wait for a population of this size is 2N(1 − 1/N) = {2 * clx_N * (1 - 1 / clx_N):.0f}
+generations."""),
          Chart(lineage_chart), onEnter=clx_at("everyone, traced back", clx_all, play=True)),
     Step("heirs", Markdown(f"""### Not the only one alive
-The common ancestor was one of {clx_N} people in their generation; the other {clx_N - 1} (faded) have no
-descendants today. Even {clx_mid} generations back only {clx_heirs_mid} of the {clx_N} people have any.
+The common ancestor was one of {clx_N} people in her generation, and the other {clx_N - 1} (faded) have no
+descendants today at all. Even {clx_mid} generations back, only {clx_heirs_mid} of the {clx_N} people
+alive have any.
 
 In this model of mothers only, everyone today carries that one woman's mitochondrial DNA. Real people have
 two parents, so many others of her generation are ancestors too, through other lines; only the
 mother-to-daughter line runs back to her alone."""),
          onEnter=clx_at("who left descendants", clx_all)),
     Step("bigger", Markdown(f"""### Bigger populations
-The chart repeats this {RUNS} times for each population size from {SIZES[0]} to {SIZES[-1]}, without
-drawing. With {clx_big} people, everyone's lines took **{clx_t_all:.0f}** generations to merge on average,
-and two people's **{clx_t_two:.0f}**.
+How does the wait depend on the size of the population? The chart repeats the trace {RUNS} times for each
+size from {SIZES[0]} to {SIZES[-1]}, without drawing it. With {clx_big} people, everyone's lines took
+{clx_t_all:.0f} generations on average to merge, and two people's took {clx_t_two:.0f}.
 
-Both grow in proportion to N, close to the dashed theory lines. Tracing everyone takes {clx_ratio_lo:.1f} to
-{clx_ratio_hi:.1f} times as long as tracing two: about half the wait is for the last two lines to meet."""),
+Both times grow in proportion to N, close to the dashed theory lines. Tracing everyone took between
+{clx_ratio_lo:.1f} and {clx_ratio_hi:.1f} times as long as tracing two, so about half the wait is for the
+last two lines to meet. A real population that has grown or shrunk over time would give other numbers,
+which is one reason estimates of when our common ancestors lived are hard to pin down."""),
          Chart(sim_chart), onEnter=clx_at("against population size", clx_all)),
     Step("yours", Markdown("""### Your turn
 Change the population size, draw a new population, and trace it back. The full explainer,
-[Genealogy and coalescence](?app=explainers/crowds/ch21-coalescence/manifest.json), lets you click
+[Genealogy and coalescence](?app=explainers/crowds/ch21-coalescence/manifest.json), also lets you click
 people in today's row to choose whose ancestry to trace."""),
          n_slider, Row(trace_btn, Button("New population", onClick=lambda *a: new_population())),
          Markdown(trace_text), onEnter=clx_at("your turn", clx_all)),

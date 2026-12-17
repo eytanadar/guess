@@ -34,7 +34,7 @@ def test_core_periphery_search_and_simulation():
     assert path[-1] == a.ev("cs['dst']") and len(path) >= len(short)
     d = a.ev("[ring_dist(v, cs['dst']) for v in cs['path']]")
     assert all(x > y for x, y in zip(d, d[1:]))
-    assert "**Delivered**" in a.markdown()
+    assert "The message was delivered in" in a.markdown()
     # clicking two people picks the pair
     a.click("v005")
     a.click("v060")

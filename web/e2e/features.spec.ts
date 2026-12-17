@@ -67,6 +67,33 @@ test("work is autosaved and restored on reload", async ({ page }) => {
   await expect(page.locator(".cell").last().locator(".result").last()).toHaveText(/red\s*\['x'\] False/);
 });
 
+test("?new skips the saved session; a file dropped during start-up opens instead of it", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(v2)");
+  await page.waitForTimeout(3000); // autosave debounce
+  await boot(page, "/app/?new");
+  await expect(page.locator(".console-out")).not.toContainText("Restored your previous session");
+  await run(page, "print('new-check', 'v2' in dir())");
+  await expect(page.locator(".console-out")).toContainText("new-check True");
+  await page.goto("/app/?new&blank");
+  await expect(page.locator(".console-out")).toContainText("New here?", { timeout: 90_000 });
+  await expect(page.locator(".console-out")).not.toContainText("click an example");
+  await run(page, "print('blank-check', len(g.nodes))");
+  await expect(page.locator(".console-out")).toContainText("blank-check 0");
+  await expect(page.locator(".console-out")).not.toContainText("Restored your previous session");
+  // drop a graph while Python is still loading: it opens once ready, and the saved session doesn't load over it
+  await page.goto("/app/");
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["nodedef>name VARCHAR\ndropped1\ndropped2\nedgedef>node1 VARCHAR,node2 VARCHAR\ndropped1,dropped2\n"], "early.gdf"));
+    document.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator(".console-out")).toContainText("early.gdf", { timeout: 90_000 });
+  await run(page, "print('drop-check', len(g.nodes), 'v1' in dir())");
+  await expect(page.locator(".console-out")).toContainText("drop-check 2 False");
+  await expect(page.locator(".console-out")).not.toContainText("Restored your previous session");
+});
+
 test("app mode runs the bundled demo", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

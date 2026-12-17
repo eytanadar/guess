@@ -92,7 +92,7 @@ vanish too?"""), onEnter=eg_at("one round", "Lattice", eg_b, 1)),
     Step("clusters", Markdown(f"""### Blocks of cooperators grow back
 The cooperators bottom out at {eg_lat_low:.0%} in round {eg_lat_low_at} and then recover, reaching
 {eg_lat[-1]:.0%} by round {eg_rounds}. The survivors sit in blocks, and a cooperator inside a block
-earns 1 from each of its eight neighbors, which no defector nearby can match.
+earns 1 from each of its eight neighbors, the most any cooperator can make.
 
 The edge of a block is where the contest is decided. On a straight edge, a cooperator has five
 cooperating neighbors and scores {eg_edge_c:g}, while the defector facing it touches only three

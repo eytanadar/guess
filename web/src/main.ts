@@ -2206,9 +2206,18 @@ async function openFile(file: File) {
 
 // drag and drop files onto the page
 document.addEventListener("dragover", (ev) => ev.preventDefault());
+// files dropped while GUESS is still starting wait here; onReady opens them instead of the saved session
+let started = false;
+const earlyDrops: File[] = [];
 document.addEventListener("drop", async (ev) => {
   ev.preventDefault();
-  for (const file of Array.from(ev.dataTransfer?.files ?? [])) await openFile(file);
+  const files = Array.from(ev.dataTransfer?.files ?? []);
+  if (!started) {
+    earlyDrops.push(...files);
+    status.textContent = `${files.map((f) => f.name).join(", ")} will open once GUESS has started…`;
+    return;
+  }
+  for (const file of files) await openFile(file);
 });
 
 // ---- legends ------------------------------------------------------------------------
@@ -4169,20 +4178,25 @@ async function onReady() {
     await loadApp(appManifestUrl);
   } else if (loadUrl) {
     await openUrl(loadUrl);
-  } else if (await restoreAutosave()) {
+  } else if (earlyDrops.length) {
+    // a file dropped during start-up is what the user wants open, not the saved session
+  } else if (!params.has("new") && await restoreAutosave()) {
     term.note("Restored your previous session (variables are not restored). Settings → Start fresh forgets it.");
   } else {
-    showWelcome();
-    await term.submit(`makeFromGDF("sample.gdf")`);
+    showWelcome(!params.has("blank"));
+    if (!params.has("blank")) await term.submit(`makeFromGDF("sample.gdf")`);
   }
+  started = true;
+  for (const file of earlyDrops.splice(0)) await openFile(file);
   window.setTimeout(() => offerTip("box"), 2500);
   term.focus();
 }
 
-function showWelcome() {
+/** examples=false (?blank): the examples use the sample graph's fields, so leave them out */
+function showWelcome(examples = true) {
   term.note("GUESS — write Gython (Python for graphs) in the cell below and press Shift+Enter. " +
-    "New here? demo() takes you on a tour, help() opens the help. Or click an example to try it:");
-  term.examples([
+    "New here? demo() takes you on a tour, help() opens the help." + (examples ? " Or click an example to try it:" : ""));
+  if (examples) term.examples([
     "demo()",
     "(freq > 100).color = red",
     "dept >> color",

@@ -147,17 +147,19 @@ def restart():
 
 def worlds_text():
     ws, c = st.ws, st.c
-    head = (f"{S} songs, each offered in {W} separate worlds where listeners copy with probability **c = {c:.2f}**, "
-            f"and in one world where nobody copies. Listeners so far: **{ws['n']}** per world.")
+    head = (f"The same {S} songs are offered in {W} worlds where listeners copy with probability c = {c:.2f}, "
+            f"and in one world where nobody copies. So far {ws['n']} listeners have arrived in each world.")
     if not ws["n"]:
-        return head + "\n\nPress **Run**. Color is a song's appeal (deep purple best); size is its share."
+        return head + ("\n\nPress **Run**. A song's color is its appeal (deep purple is best) and its size "
+                       "will be its share of downloads.")
     rows = []
     for w in range(W + 1):
         t = top(ws, w)
         hits = ", ".join(f"#{i + 1} (appeal rank {quality_rank(i)})" for i in t)
         rows.append(f"| {WORLD_NAMES[w]} | {hits} | {gini(ws['d'][w]):.2f} |")
     return (head + "\n\n| world | top three songs | Gini |\n|---|---|---|\n" + "\n".join(rows) +
-            f"\n\nUnpredictability (average gap between two worlds' shares of a song): **{unpredictability(ws):.3f}**.")
+            f"\n\nTwo copying worlds give the same song shares that differ by {unpredictability(ws):.3f} on "
+            "average; this gap is the *unpredictability*.")
 
 
 def share_chart():
@@ -195,7 +197,8 @@ def sweep_chart():
 
 def sweep_text():
     if not st.sweep:
-        return f"**Simulate** runs {W} worlds of {LISTENERS} listeners for each of {len(SWEEP_C)} values of c."
+        return (f"**Simulate** runs {W} worlds of {LISTENERS:,} listeners for each of {len(SWEEP_C)} values of c "
+                "and plots how unequal and how unpredictable the results are.")
     return "| c | Gini | unpredictability |\n|---|---|---|\n" + "\n".join(
         f"| {c:.1f} | {g_:.2f} | {u:.3f} |" for c, g_, u in st.sweep)
 
@@ -233,14 +236,14 @@ def tail_chart():
 
 def tail_text():
     if st.tail is None:
-        return (f"**Draw the long tail** offers a catalog of {TAIL_ITEMS} items to {TAIL_LISTENERS} listeners, "
-                "without copying and with the slider's c.")
+        return (f"**Draw the long tail** offers a catalog of {TAIL_ITEMS:,} items to {TAIL_LISTENERS:,} listeners, "
+                "once without copying and once with the slider's c.")
     c, d0, dc = st.tail
     (h0, t0), (hc, tc) = tail_stats(d0), tail_stats(dc)
-    return (f"Without copying the top 10 items get **{h0:.1%}** of downloads and items ranked below 100 get "
-            f"**{t0:.0%}**. With c = {c:.2f} the top 10 get **{hc:.1%}** and those below 100 **{tc:.0%}**. Copying "
-            "steepens the head of the curve: a few items take a large share, and the many niche items of the tail "
-            "split what is left.")
+    return (f"Without copying the top 10 items get {h0:.1%} of downloads and the items ranked below 100 get "
+            f"{t0:.0%}. With c = {c:.2f} the top 10 get {hc:.1%} and those below 100 get {tc:.0%}. Copying "
+            "steepens the head of the curve, so a few items take a large share, and the many niche items in the "
+            "tail split what is left.")
 
 
 run_btn = PlayButton(step, paced=True, slow=0.7, fast=0.15, ramp=3)
@@ -251,10 +254,10 @@ constantLabelSize(size=14)
 ui.title("Unpredictable popularity", "Networks, Crowds, and Markets, Chapter 18")
 ui.layout(
     right=Column(
-        Markdown("""### Hits by copying
-A simulated music lab: the same 24 songs in five separate worlds. Each square is a world and each
-circle a song, at the same place in every world. A listener either copies an earlier listener in
-their world (probability **c**) or picks by the song's own appeal."""),
+        Markdown(f"""### Hits by copying
+In this simulated music lab the same {S} songs are offered in {W + 1} separate worlds. Each square is
+a world, and each circle a song, at the same place in every world. A listener either copies an
+earlier listener in their own world, with probability c, or picks a song on its own appeal."""),
         Tabs(
             Tab("Worlds",
                 c_slider,

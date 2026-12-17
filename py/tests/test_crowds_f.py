@@ -42,14 +42,14 @@ def test_matching_hall_constricted_set_and_perfect_matching():
     M, (S, N) = a.ev("match_or_constricted(RENTERS, FLATS, mk.ok)")
     assert M is None and len(N) < len(S)
     assert set(N) == {f for r, f in ok if r in S}                  # N(S) really is everything S accepts
-    assert "**No perfect matching.** Ana, Ben and Cleo" in a.markdown()
+    assert "Between them, Ana, Ben and Cleo (red) will accept only Loft and Cabin" in a.markdown()
     assert a.node("Ana").strokecolor == "220,40,40" and a.node("Loft").strokecolor == "240,140,20"
     _click_edge(a, "Cleo", "Studio")
     M, con = a.ev("match_or_constricted(RENTERS, FLATS, mk.ok)")
     assert con is None and len(set(M.values())) == 4 and all((r, f) in a.ev("mk.ok") for r, f in M.items())
-    assert "**A perfect matching**" in a.markdown() and _edge(a, "Cleo", "Studio").width == 6
+    assert "*perfect matching*" in a.markdown() and _edge(a, "Cleo", "Studio").width == 6
     _click_edge(a, "Cleo", "Studio")                                 # and back
-    assert "No perfect matching" in a.markdown()
+    assert "*constricted set*" in a.markdown()
     a.press("Every pair")
     assert len(a.ev("mk.ok")) == 16 and "perfect matching" in a.ev("status()")
 
@@ -90,7 +90,7 @@ def test_matching_prices_clear_the_market_at_the_best_total():
     assert "round 1" in a.ev("status()")
     a.press("Run to the end")
     a.tick(40)
-    assert "cleared" in a.ev("status()") and "Total value **24**, the most any assignment gives (24)" in a.markdown()
+    assert "cleared" in a.ev("status()") and "total value is 24, and no assignment of the flats does better than 24" in a.markdown()
     assert a.ev("mk.rounds[-1][0]") == [6, 4, 1, 0]
     assert a.node("Loft").label == "Loft $6"
     a.set("dropdown", "Values", "Varied tastes")
@@ -98,7 +98,7 @@ def test_matching_prices_clear_the_market_at_the_best_total():
     a.press("Random values")
     a.press("Run to the end")
     a.tick(80)
-    assert "The market clears" in a.markdown()
+    assert "the market *clears*" in a.markdown()
 
 
 def test_matching_story_steps():
@@ -111,6 +111,7 @@ def test_matching_story_steps():
     assert a.ev("len(mm_want)") == 4                                # "all 4 renters like the Loft best"
     enter(a, "rounds")
     assert a.ev("mk.rounds[-1][3] is not None")                    # still constricted mid-way
+    assert a.ev("len(mm_close[mm_mid][1]) > len(mm_close[0][1])")  # "the preferred-seller graph gains edges"
     enter(a, "values")                                              # scrolling back resets the prices
     assert a.ev("len(mk.rounds)") == 1
 
@@ -185,13 +186,15 @@ def test_intermediaries_controls():
     a.set("dropdown", "Show the equilibrium best for", "the sellers and buyers")
     assert "T1 0 " in a.ev("status()")
     a.press("Simulate")
-    assert "In **40** of 40 random networks" in a.markdown()
+    assert "We tried 40 random networks. In 40 of them" in a.markdown()
 
 
 def test_intermediaries_story_steps():
     a, st = _story("ch11-intermediaries-story")
     assert "T1 3" in st["one"] and "T1 0 T2 0" in st["two"] and "T1 1" in st["cut"] and "T1 0" in st["some"]
     two = a.ev("PRESETS['Two traders everywhere']")
+    for f, bid, ask in a.ev(f"equilibria({two!r})"):                # "no gap between bid and ask"
+        assert all(ask[b] == bid[s] for s, (t, b) in f.items())
     assert all(a.ev(f"best_profit({two!r}, {t!r})") == 0 for t in ("T1", "T2", "T3"))   # "in every equilibrium"
     assert all(x == 0 for x in a.ev("tr_ring_best").values())
     enter(a, "cut")
@@ -234,9 +237,9 @@ def test_exchange_balanced_outcomes():
         assert len(M) == len(nx.max_weight_matching(G, maxcardinality=True))
         stable, balanced = _independent_balance(G, M, v)
         if name == "Triangle":
-            assert not stable and "Not stable" in a.markdown() and "unstable" in a.ev("status()")
+            assert not stable and "This outcome is not stable" in a.markdown() and "unstable" in a.ev("status()")
             continue
-        assert stable and balanced and "Stable and balanced" in a.markdown(), name
+        assert stable and balanced and "The outcome is now *stable*" in a.markdown(), name
         assert all(abs(v[x] - expect[name][x]) < 1e-3 for x in G), (name, v)
         assert abs(a.node("A").size - (22 + 30 * v["A"])) < 1e-9
     a.set("dropdown", "Network", "4-node path")
@@ -254,7 +257,7 @@ def test_exchange_story_steps():
     assert "B 1.00" in st["three"] and "B 0.67" in st["four"] and "C 0.00" in st["five"]
     assert "A 1.00" in st["star"] and "C 0.75 D 0.25" in st["stem"] and "unstable" in st["triangle"]
     md = a.markdown()
-    assert "**2/3** each, and the ends 1/3" in md and "**3/4** of" in md and "outside option is\n1/2" in md
+    assert "B and C get 2/3 each and the ends 1/3" in md and "half of the rest, 3/4 of" in md and "outside option is 1/2" in md
     enter(a, "triangle", 0)
     enter(a, "four", 400)                                           # leaving mid-run for another network
     assert "4-node path" in _status(a) and "B 0.67" in _status(a)

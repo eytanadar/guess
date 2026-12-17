@@ -88,6 +88,10 @@ def test_threshold_story():
     dc, df = a["ts_dclub"], a["ts_dfam"]                 # each group holds while its density > 1 - q
     assert df > 1 - 1 / 3 and not df > 1 - 1 / 4 and dc > 1 - 1 / 4 and not dc > 1 - 1 / 5
     assert len(a["ts_klow"]) == 34 and len(a["ts_k"]) < 34 and a["ts_kdens"] > 0.6
+    adj = a["ts_adj"]
+    assert sum(1 for v in club if adj[v] - club) == 2                                # "only two know anyone outside"
+    assert len(adj["Quin"]) == 4 and len(adj["Quin"] - family) == 1                  # "one friend with B among four"
+    assert a["ts_first_club"] and a["ts_rounds1"] > 0
     assert a["ts_caps"] == pytest.approx([1 / 2, 1 / 4, 3 / 8, 1 / 6]) and a["ts_rand_above"] < 0.05
     for title, net, size in (("game", "town", 2), ("spread", "town", len(a["ts_q1"])),
                              ("blocked", "town", len(a["ts_q1"])), ("family", "town", len(a["ts_q2"])),
@@ -118,7 +122,7 @@ def test_presets_give_who_can_be_sure(col):
         assert sure(col) == people, label
     assert len(col.ev("if_public(K)")) == 8
     col.set("dropdown", "Network", "An organizer who knows everyone")
-    assert "**Nobody** can be sure" in col.markdown()
+    assert "Nobody can be sure" in col.markdown()
 
 
 def test_clicking_two_people_toggles_their_edge(col):
@@ -224,7 +228,7 @@ def test_simulated_wrong_cascades_match_the_theory(info):
     info.tick(12)
     for p, wrong, _three in info["ic"]["sweep"]:
         assert wrong == pytest.approx(info.ev(f"wrong_theory({p})"), abs=0.03), p
-    assert 0.02 < info.ev("wrong_theory(0.8)") < 0.1                 # "a few runs in a hundred"
+    assert 0.02 < info.ev("wrong_theory(0.8)") < 0.1                 # "about N runs in a hundred"
     assert info.ev("sweep_chart()") is not None
 
 

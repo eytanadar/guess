@@ -119,15 +119,15 @@ def closure_text():
     G = at_round(cl.t)
     G.add_nodes_from(range(N_CL))
     tri = sum(nx.triangles(G).values()) // 3
-    out = (f"Round **{cl.t}** of {ROUNDS}: {G.number_of_edges()} friendships, {tri} triangles, clustering "
-           f"**{nx.transitivity(G):.2f}**.")
+    out = (f"After round **{cl.t}** of {ROUNDS} there are {G.number_of_edges()} friendships and {tri} triangles, "
+           f"and the clustering coefficient is **{nx.transitivity(G):.2f}**.")
     if cl.t:
         before = at_round(cl.t - 1)
         before.add_nodes_from(range(N_CL))
         new = [(u, v) for u, v, b in CL_G.edges(data="born") if b == cl.t]
         closing = sum(1 for u, v in new if set(before[u]) & set(before[v]))
-        out += (f" This round **{len(new)}** new friendships (orange); **{closing}** of them joined people "
-                f"who already had a friend in common.")
+        out += (f" This round brought **{len(new)}** new friendships (orange), and **{closing}** of them joined "
+                f"people who already had a friend in common.")
     return out
 
 
@@ -223,27 +223,31 @@ def ties_click(e):
 def ties_text():
     bad = violations()
     strong = sum(STRONG.values())
-    out = (f"**{strong}** strong ties (thick, solid) and **{len(STRONG) - strong}** weak (dashed). "
-           f"*Click a tie* to switch it.\n\n")
+    out = (f"There are **{strong}** strong ties (thick, solid) and **{len(STRONG) - strong}** weak ones (dashed); "
+           f"click a tie to switch it.\n\n")
     if bad:
         w, u, v = bad[0]
-        out += (f"Strong triadic closure fails **{len(bad)}** times (red rings, dotted lines): for one, {w} has "
-                f"strong ties to {u} and {v}, who don't know each other.")
+        out += (f"Strong triadic closure fails **{len(bad)}** times, marked by red rings and dotted lines. "
+                f"For instance, {w} has strong ties to {u} and {v}, who don't know each other.")
         if not any(STRONG[tkey(*e)] for e in LOCAL):
-            out += (" Every local bridge is already weak, so closure can ask more than that: here ties that "
-                    "share a friend must be weak too.")
+            out += (" Every local bridge is already weak, so closure asks for more than that: some ties whose "
+                    "ends share a friend must be weak too.")
     else:
-        out += "**Strong triadic closure holds**: anyone with two strong ties sees those two friends linked."
-    out += "\n\nLocal bridges (orange; their ends share no friends):\n\n| tie | span | strength |\n|---|---|---|\n"
+        out += ("Strong triadic closure now holds everywhere: anyone with two strong ties finds those two "
+                "friends linked to each other.")
+    out += ("\n\nThe local bridges, ties whose ends share no friends, are drawn in orange:\n\n"
+            "| tie | span | strength |\n|---|---|---|\n")
     for e in LOCAL:
         s = SPAN[e]
         out += f"| {e[0]}–{e[1]} | {'∞ (a bridge)' if s is None else s} | {'strong' if STRONG[tkey(*e)] else 'weak'} |\n"
     strong_lb = [e for e in LOCAL if STRONG[tkey(*e)]]
     if not bad and strong_lb:
         e = strong_lb[0]
-        out += f"\n{e[0]}–{e[1]} is a strong local bridge, allowed only because one end has no other strong tie."
+        out += (f"\n{e[0]}–{e[1]} is a strong local bridge, which closure allows only because one of its ends has "
+                f"no other strong tie.")
     elif not bad:
-        out += "\nEvery local bridge is weak, as strong triadic closure requires of an end with another strong tie."
+        out += ("\nEvery local bridge is weak. Closure requires this of any local bridge with an end that has "
+                "another strong tie.")
     return out
 
 
@@ -369,14 +373,15 @@ def removal_chart():
 
 def strength_text():
     rows = overlap_rows()
-    out = (f"{W.number_of_nodes()} people, {W.number_of_edges()} ties. "
-           f"Overlap = shared friends / all friends of either end. The weakest tenth of the ties have mean overlap "
-           f"**{rows[0][1]:.2f}**, the strongest tenth **{rows[-1][1]:.2f}**.")
+    out = (f"The network has {W.number_of_nodes()} people and {W.number_of_edges()} ties. A tie's overlap is the "
+           f"number of friends its ends share, divided by the number of friends either of them has. The weakest "
+           f"tenth of the ties have mean overlap **{rows[0][1]:.2f}**, and the strongest tenth **{rows[-1][1]:.2f}**.")
     if st.order:
-        out += f"\n\nRemoving the **{st.order}** ties first: {100 * st.s // STEPS}% gone."
+        out += f"\n\nWe are removing the **{st.order}** ties first, and {100 * st.s // STEPS}% are gone so far."
     for k, v in st.curves.items():
         if len(v) > STEPS // 2:
-            out += f"\n\n{k.capitalize()} first, half the ties gone: the largest piece holds **{100 * v[STEPS // 2][1]:.0f}%** of people."
+            out += (f"\n\nWith half the ties gone, {k} first, the largest piece holds "
+                    f"**{100 * v[STEPS // 2][1]:.0f}%** of the people.")
     return out
 
 
@@ -419,24 +424,26 @@ ui.title("Triadic closure and weak ties", "Networks, Crowds, and Markets, Sectio
 ui.layout(
     right=Tabs(
         Tab("Triadic closure",
-            Markdown("""### A friend of a friend
-Forty people. Each round, every pair who aren't friends may become friends: each friend they
-share gives a 5% chance, and strangers have a 0.2% chance. See also
-[Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json)."""),
+            Markdown(f"""### A friend of a friend
+Here are {N_CL} people and their friendships. In each round, any pair who aren't yet friends
+may become friends: each friend they share gives them a {100 * Q:.0f}% chance of meeting, and
+two people with nobody in common have only a {100 * BASE:.1f}% chance. The clustering coefficient
+is discussed in [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json)."""),
             Row(Button("Play the rounds", onClick=play_closure), Button("Simulate: 20 networks", onClick=simulate_closure)),
             Markdown(closure_text), Chart(closure_chart)),
         Tab("Strong and weak ties",
             Markdown("""### Strong triadic closure
-If A has strong ties to B and C, B and C should know each other at least weakly. A local bridge
-is a tie whose ends share no friends; its span is their distance without it."""),
+If A has strong ties to B and to C, we expect B and C to know each other at least slightly. This
+is strong triadic closure. A local bridge is a tie whose two ends share no friends, and its span is
+how far apart the ends would be without it."""),
             Row(Button("All strong", onClick=lambda: (all_strong(), paint_ties())),
                 Button("Weaken local bridges", onClick=weaken_bridges), Button("Fix greedily", onClick=fix_greedy)),
             Markdown(ties_text)),
         Tab("Tie strength",
             Markdown("""### Strength and overlap
-A generated calling network of eight circles of friends, with a few ties between circles.
-In this model, two friends call more the more friends they share (with plenty of noise).
-Edge width is calls a month; blue ties are the stronger half."""),
+This calling network is generated: eight circles of friends, with a few ties between circles.
+In the model, two friends call each other more often the more friends they share, with plenty
+of noise. Edge width shows calls a month, and the blue ties are the stronger half."""),
             Chart(overlap_chart),
             Row(Button("Remove weakest first", onClick=lambda: start_removal("weakest")),
                 Button("Remove strongest first", onClick=lambda: start_removal("strongest"))),

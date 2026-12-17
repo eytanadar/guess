@@ -47,55 +47,68 @@ def shs_status():
 
 shs_story = Story(
     Step("groups", Markdown(f"""### Four groups
-These {len(G0)} people fall into four groups, A to D, colored by group. Inside a group most people know
-each other. Between groups there is almost nothing: {BROKER}, in yellow, knows two people in each of A, B
-and C, and a single tie, {shs_bridge[0]}–{shs_bridge[1]}, joins C to D."""),
+These {len(G0)} people belong to four groups, A to D, each in its own color. Inside a group most people
+know one another, and the drawing is thick with lines. Between groups there is almost nothing. {BROKER},
+in yellow, knows two people in each of A, B and C, and a single tie, {shs_bridge[0]}–{shs_bridge[1]},
+joins C to D. We will look first at the ties and then at the people who hold them."""),
          onEnter=shs_at("four groups", picked=())),
     Step("embedded", Markdown(f"""### An embedded tie
-The **embeddedness** of a tie is the number of friends its two ends have in common. The orange tie,
-{shs_inside[0]}–{shs_inside[1]}, has embeddedness {shs_inside_k}: the ringed people know them both.
+Two friends often have friends in common, and the number they share is called the **embeddedness** of
+their tie. The orange tie, {shs_inside[0]}–{shs_inside[1]}, has embeddedness {shs_inside_k}: each of the
+ringed people knows them both.
 
-A tie like that is watched. If {shs_inside[0]} lets {shs_inside[1]} down, {shs_inside_k} mutual friends
-hear about it, and the same friends make it easier to trust each other in the first place."""),
+A tie like this is watched. If {shs_inside[0]} lets {shs_inside[1]} down, {shs_inside_k} mutual friends
+will hear about it, which gives both of them a reason to behave well, and the same friends can vouch for
+each of them to the other. That, at least, is the usual argument for why embedded ties carry trust; it
+is hard to test directly, since trust leaves few records."""),
          onEnter=shs_at("an embedded tie", edge=shs_inside, picked=())),
     Step("zero", Markdown(f"""### A tie nobody else sees
-{shs_bridge[0]}–{shs_bridge[1]} has embeddedness {shs_bridge_k}. No one else knows both of them, and it is
-the only path between C and D. Such a tie carries news the two groups would not otherwise get, but
-nothing around it holds it in place."""), onEnter=shs_at("embeddedness 0", edge=shs_bridge, picked=())),
+At the other extreme, {shs_bridge[0]}–{shs_bridge[1]} has embeddedness {shs_bridge_k}. No one else knows
+both {shs_bridge[0]} and {shs_bridge[1]}, and the tie is the only route between groups C and D. Thus
+it carries news that the two groups would not otherwise get, while nothing around it holds it in
+place."""), onEnter=shs_at("embeddedness 0", edge=shs_bridge, picked=())),
     Step("closed", Markdown(f"""### Inside a closed group
-{shs_closed} has {G0.degree(shs_closed)} contacts, and their ties have mean embeddedness
-{mean_emb(shs_closed):.1f}. Most of {shs_closed}'s friends know each other, so they hear the same things.
-Burt's **effective size** counts contacts but discounts those who are tied to each other:
-{shs_closed} has {EFF[shs_closed]:.1f}. **Constraint**, which is high when someone's contacts are few and tied to each other, is
-{CON[shs_closed]:.2f}, the highest in group A: {shs_closed}'s time and attention all go into one tight circle."""),
+Consider {shs_closed}, who has {G0.degree(shs_closed)} contacts in group A. Their ties have embeddedness
+{mean_emb(shs_closed):.1f} on average, so most of {shs_closed}'s friends know each other and presumably
+hear the same things. Burt's **effective size** makes this precise: it counts a person's contacts but
+discounts those tied to one another, and for {shs_closed} it comes to only {EFF[shs_closed]:.1f}.
+A related measure, **constraint**, is high when someone's contacts are few and closely tied to each
+other. {shs_closed}'s is {CON[shs_closed]:.2f}, the highest in group A, because all of
+{shs_closed}'s time and attention go into one tight circle."""),
          onEnter=shs_at("closed group", picked=(BROKER, shs_closed))),
     Step("broker", Markdown(f"""### Spanning structural holes
-{BROKER} has {G0.degree(BROKER)} contacts, in three groups that have no other ties between them:
-**structural holes**. Each of {BROKER}'s ties has embeddedness {" or ".join(map(str, shs_kim_k))}, so
-the effective size is {EFF[BROKER]:.1f} and the constraint {CON[BROKER]:.2f},
-{"the lowest of anyone, and the betweenness is the highest" if shs_lowest else "among the lowest"}:
+{BROKER} has {G0.degree(BROKER)} contacts, spread over three groups that have no other ties between them.
+The gaps between such groups are called **structural holes**, and {BROKER} spans them. Each of
+{BROKER}'s ties has embeddedness {" or ".join(map(str, shs_kim_k))}, so the effective size is
+{EFF[BROKER]:.1f} and the constraint {CON[BROKER]:.2f},
+{"the lowest of anyone. Betweenness is the highest of anyone too" if shs_lowest else "among the lowest"}:
 for two other people picked at random, on average {round(100 * BET[BROKER])}% of their shortest paths
-pass through {BROKER}. The chart shows everyone's constraint and betweenness."""),
+run through {BROKER}. The chart puts everyone's constraint against their betweenness{
+", and " + BROKER + " sits alone in the top left corner" if shs_lowest else ""}."""),
          Chart(scatter_chart), onEnter=shs_at("the broker", picked=(BROKER, shs_closed))),
     Step("early", Markdown(f"""### Hearing first
-Start a rumor at someone picked at random and let each person pass it to each friend with probability
-½ per round. Over 300 rumors {BROKER} heard after {shs_sims[BROKER]:.2f} rounds on average, the
-{"earliest of anyone" if shs_order[0] == BROKER else "among the earliest"}; the average person after
-{shs_mean:.2f}, and {shs_last}, the last, after {shs_sims[shs_last]:.2f}. Darker means earlier.
+What does the broker gain? Suppose a rumor starts with someone picked at random, and each round every
+person who knows it passes it to each friend with probability ½. Over 300 such rumors, {BROKER} heard
+after {shs_sims[BROKER]:.2f} rounds on average, the
+{"earliest of anyone" if shs_order[0] == BROKER else "among the earliest"}. The average person waited
+{shs_mean:.2f} rounds, and {shs_last}, the slowest, {shs_sims[shs_last]:.2f}. The deeper a person's
+orange, the sooner they heard.
 
-{BROKER} hears from three groups, not one, which also means hearing different things. And what passes
-between A, B and C passes through {BROKER}, who can choose what to pass on."""),
+Hearing early is only part of it. {BROKER} hears from three groups instead of one, and so hears things
+that no single group knows, and anything passing between A, B and C must pass through {BROKER}, who can
+choose what to pass on (and to whom)."""),
          Chart(sim_chart), onEnter=shs_at("hearing first", picked=(), sims=True, heat=True)),
     Step("gone", Markdown(f"""### Without the broker
-Take {BROKER} away and the network falls into {shs_pieces} pieces, colored by piece: A, B, and C with D.
-C and D still hang together, but only through {shs_bridge[0]}–{shs_bridge[1]}."""),
+The same position makes the network fragile. Take {BROKER} away and it falls into {shs_pieces} pieces,
+colored here by piece: A on its own, B on its own, and C with D. Groups C and D still hang together,
+but only through {shs_bridge[0]}–{shs_bridge[1]}, so a second departure could split them too."""),
          onEnter=shs_at("without the broker", picked=(), removed=True)),
-    Step("yours", Markdown("""### Your turn
-*Click a tie* to see its embeddedness, *click people* to compare them, and remove or restore the
-broker. The full explainer,
+    Step("yours", Markdown(f"""### Your turn
+Click a tie to see its embeddedness, click people to compare them, and remove or restore the broker.
+The full explainer,
 [Embeddedness and structural holes](?app=explainers/crowds/ch03-structural-holes/manifest.json), also
-animates one rumor at a time. [Triadic closure and weak ties](?app=explainers/crowds/ch03-weak-ties/manifest.json)
-looks at the ties between groups."""),
+animates one rumor at a time, and [Triadic closure and weak ties](?app=explainers/crowds/ch03-weak-ties/manifest.json)
+asks why ties like {shs_bridge[0]}–{shs_bridge[1]} tend to be weak ones."""),
          Markdown(edge_text), Markdown(compare_text), Row(broker_btn), Markdown(broker_text),
          onEnter=shs_at("your turn")),
 )

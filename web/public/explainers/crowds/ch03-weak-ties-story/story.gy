@@ -103,80 +103,94 @@ def wts_status():
 
 
 wts_pct = round(100 * wts_k / STEPS)
+wts_span = SPAN[("a1", "b1")]
 wts_story = Story(
     Step("start", Markdown(f"""### Forty people
-Here are {N_CL} people and {M0} friendships, placed at random. Among them there are
-{wts_tri0} triangles, three people who are all friends with each other.
+Here are {N_CL} people with {M0} friendships among them, placed at random. So far there are only
+{wts_tri0} triangles, sets of three people who are all friends with one another.
 
-Over the next {ROUNDS} rounds, new friendships form. Each pair who aren't yet friends gets a 5% chance
-to meet through each friend they share, and pairs with nobody in common a 0.2% chance."""),
+Over the next {ROUNDS} rounds new friendships form, and the rule for forming them is the point of the
+exercise. Each pair who aren't yet friends gets a {100 * Q:.0f}% chance of meeting through each friend
+they share, whereas two people with nobody in common have only a {100 * BASE:.1f}% chance."""),
          onEnter=wts_closure("round 0")),
     Step("rounds", Markdown(f"""### Triangles close
-Watch the rounds go by: each round's new friendships are drawn in orange. By the end there are
-{CL_G.number_of_edges()} friendships. Of the {wts_new} new ones, {wts_closing} joined two people who
-already had a friend in common, which closed at least one triangle. There are now {wts_tri} triangles,
-and the clustering coefficient is {nx.transitivity(CL_G):.2f}.
+As the rounds go by, each round's new friendships are drawn in orange. By the end there are
+{CL_G.number_of_edges()} friendships, and of the {wts_new} new ones, {wts_closing} joined two people
+who already had a friend in common. Each of those closed at least one triangle, so the triangles have
+multiplied from {wts_tri0} to {wts_tri}, and the clustering coefficient has reached
+{nx.transitivity(CL_G):.2f}.
 
-This is **triadic closure**: a friend of a friend tends to become a friend, because the two meet through
-their common friend, have reason to trust each other, and the friend in the middle gains if they get on."""),
+The tendency of a friend of a friend to become a friend is called **triadic closure**. There are good
+reasons to expect it: the two meet through their common friend, they have some reason to trust each
+other, and the friend in the middle has an interest in their getting on."""),
          Chart(closure_chart), onEnter=wts_closure("rounds", glide=True)),
     Step("chance", Markdown(f"""### More friends in common, more closing
-Pool twenty networks grown the same way and ask, for each number of friends in common, how often a pair
-became friends in a round. With none, {wts_rows[0]:.3f}; with one, {wts_rows[1]:.3f}; with two,
-{wts_rows[2]:.3f}; with three, {wts_rows[3]:.3f}. The dashed line is the rule the networks were grown by.
+If we pool twenty networks grown the same way, we can ask how often a pair became friends in a round,
+given how many friends they had in common. With none the chance was {wts_rows[0]:.3f}, with one
+{wts_rows[1]:.3f}, with two {wts_rows[2]:.3f}, and with three {wts_rows[3]:.3f}. The dashed line is the
+rule the networks were grown by, and the measurements follow it.
 
-Measured in real e-mail and friendship data, the curve has the same rising shape. Here we know why,
-because we wrote the rule; in real data it is the evidence for the rule."""),
+Studies of e-mail and of friendships among students find a curve of the same rising shape. Here, of
+course, we know why the curve rises, because we wrote the rule. In real data the curve is the evidence
+for the rule, and it can't say by itself which of the reasons above is doing the work."""),
          Chart(closure_chart), onEnter=wts_closure("closing by friends in common", sims=True)),
     Step("strong", Markdown(f"""### Strong and weak ties
-A smaller network: three tight groups, a, b and c, a few ties between them, and d1, who knows only c4.
-Suppose some ties are **strong** (close friends) and the rest **weak** (acquaintances).
+Now a smaller network, with three tight groups, a, b and c, a few ties between them, and d1, who knows
+only c4. Suppose that some ties are **strong** (close friends) and the rest **weak** (acquaintances).
 
-**Strong triadic closure** says that if someone has strong ties to two people, those two know each other
-at least weakly. If every tie were strong, it would fail {wts_bad_all} times here: each red ring is a person
-with two strong ties to people who don't know each other (dotted lines)."""),
+Triadic closure ought to be strongest between people who share a close friend. **Strong triadic
+closure** turns this into a rule: if someone has strong ties to two people, those two know each other
+at least weakly. If every tie here were strong, the rule would fail {wts_bad_all} times. Each red ring
+is a person with strong ties to two people who don't know each other, and the dotted lines are the
+missing ties."""),
          onEnter=wts_ties("all strong", "all")),
     Step("bridges", Markdown(f"""### Local bridges
-A **local bridge** is a tie whose two ends have no friend in common (orange). Its **span** is how far apart
-the ends would be without it: 3 for a1–b1 and a3–b4. c4–d1 is a bridge: without it d1 is cut off.
+A tie whose two ends have no friend in common is called a **local bridge** (orange). Its **span** is how
+far apart the ends would be without it, which is {wts_span} for a1–b1 and for a3–b4. The tie c4–d1 is a
+bridge in the full sense, since without it d1 is cut off altogether.
 
 Making the local bridges weak removes most of the failures, but {len(wts_bad_bridges)} remain, all at
-{wts_names(wts_bad_where)}. b5 is strongly tied to c1 and c2, who don't know the rest of b. Those ties
-are not local bridges, since c1 and c2 know each other, but closure needs them weak too."""),
+{wts_names(wts_bad_where)}. The trouble is that b5 is strongly tied to c1 and c2, who don't know the
+rest of group b. Those ties are not local bridges, since c1 and c2 know each other, but closure needs
+them weak too."""),
          onEnter=wts_ties("local bridges weak", "bridges")),
     Step("holds", Markdown("""### Local bridges are weak
-With those ties weak too, strong triadic closure holds everywhere. Every local bridge is weak, and this is
-no accident. Suppose a1–b1 were strong while a1 also had another strong tie, to a2. Closure would require
-a2 and b1 to know each other, and then they would share a friend, a1, so a1–b1 would not be a local bridge.
-Whenever closure holds, a local bridge can be strong only if one of its ends has no other strong tie.
+Once those ties are weak as well, strong triadic closure holds everywhere, and every local bridge is weak.
+This is no accident. Suppose a1–b1 were strong while a1 also had a strong tie to a2. Closure would then
+require a2 and b1 to know each other, which would give a1 and b1 a friend in common, and a1–b1 would no
+longer be a local bridge. Thus whenever closure holds, a local bridge can be strong only if one of its
+ends has no other strong tie at all.
 
-So the ties that join groups, carrying news from elsewhere, are weak ties."""),
+The ties that join groups, and so carry news from elsewhere, are therefore weak ties. The argument
+leans on a rule that real friendships obey only roughly, so we should read it as a tendency, not a law."""),
          onEnter=wts_ties("closure holds", "greedy")),
     Step("overlap", Markdown(f"""### Strength and overlap
-Now a calling network of {W.number_of_nodes()} people in eight circles; width shows how often two friends
-call. A tie's **neighborhood overlap** is the share of its ends' other friends that they have in common:
-0 for a local bridge, near 1 for a tie deep inside a group.
+Real networks rarely label ties strong or weak, but they often record how much two people talk. Here is
+a calling network of {W.number_of_nodes()} people in eight circles, with line width showing how often
+two friends call. A tie's **neighborhood overlap** measures how far it is from being a local bridge: it
+is the share of its ends' other friends that they have in common, 0 for a local bridge and close to 1 for
+a tie deep inside a group.
 
-In this generated network, friends who share more friends call more. Sorting the ties by strength, the
-weakest tenth have mean overlap {wts_over[0][1]:.2f} and the strongest tenth {wts_over[-1][1]:.2f}.
-Studies of real phone records find the same rising curve."""),
+In this generated network, friends who share more friends call more, so if we sort the ties by strength,
+overlap rises from {wts_over[0][1]:.2f} in the weakest tenth to {wts_over[-1][1]:.2f} in the strongest.
+Studies of real phone records have found a rising curve of the same kind, without anyone building it in."""),
          Chart(overlap_chart), onEnter=wts_strength("overlap")),
     Step("weakest", Markdown(f"""### Removing the weak ties
-Remove ties a twentieth at a time, weakest first. People still in the largest piece stay blue. With
-{wts_pct}% of the ties gone, the largest piece holds {100 * wts_weak[wts_k][1]:.0f}% of the people:
-the circles have come apart. The removed ties include {wts_between_gone} of the {len(wts_between)} ties
-between circles, because those ties were weak."""),
+What holds such a network together? Let us remove its ties a twentieth at a time, weakest first; people
+still in the largest piece stay blue. By the time {wts_pct}% of the ties are gone, the largest piece holds
+only {100 * wts_weak[wts_k][1]:.0f}% of the people, and the circles have come apart. The ties removed
+include {wts_between_gone} of the {len(wts_between)} ties between circles, which were among the weakest."""),
          Chart(removal_chart), onEnter=wts_strength("weakest first", "weakest")),
     Step("strongest", Markdown(f"""### Removing the strong ties
-Now the strongest first. With the same {wts_pct}% gone, the largest piece still holds
-{100 * wts_strong[wts_k][1]:.0f}% of the people. Each circle is thinned out, but the weak ties
-between circles still hold the network together."""),
+Removing the strongest ties first does far less damage. With the same {wts_pct}% gone, the largest piece
+still holds {100 * wts_strong[wts_k][1]:.0f}% of the people. Each circle has been thinned out, but the
+weak ties between circles are still there, and they are what keeps the network in one piece."""),
          Chart(removal_chart), onEnter=wts_strength("strongest first", "strongest")),
     Step("yours", Markdown("""### Your turn
-*Click a tie* to make it strong or weak, and watch strong triadic closure fail and hold. The full explainer,
+Click a tie to make it strong or weak, and watch strong triadic closure fail and hold. The full explainer,
 [Triadic closure and weak ties](?app=explainers/crowds/ch03-weak-ties/manifest.json), also plays the
-growing network and both removals. [Embeddedness and structural holes](?app=explainers/crowds/ch03-structural-holes/manifest.json)
-follows the people who sit on these ties."""),
+growing network and both removals, and [Embeddedness and structural holes](?app=explainers/crowds/ch03-structural-holes/manifest.json)
+turns to the people who sit at the ends of ties like a1–b1."""),
          Row(Button("All strong", onClick=lambda: (all_strong(), paint_ties())),
              Button("Weaken local bridges", onClick=weaken_bridges), Button("Fix greedily", onClick=fix_greedy)),
          Markdown(ties_text), onEnter=wts_ties("your turn", "all")),

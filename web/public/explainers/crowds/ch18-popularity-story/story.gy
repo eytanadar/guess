@@ -82,56 +82,69 @@ pop_differ = len(set(pop_copy_tops))
 
 story = Story(
     Step("songs", Markdown(f"""### One set of songs, five worlds
-A simulated music lab. The same {S} songs are offered in five separate worlds: each square is a
-world and each circle a song, placed at the same spot in every world. Color is a song's **appeal**,
-from pale yellow to deep purple; song #{pop_best + 1} has the most.
+This is a simulated music lab. The same {S} songs are offered in five separate worlds, each drawn as a
+square with its songs in a ring around it, and every song sits at the same spot in every world so the
+worlds can be compared at a glance. A song's color is its *appeal*, how likely a listener is to pick
+it on its own merits, running from pale yellow to deep purple; song #{pop_best + 1} has the most.
 
-Listeners arrive one at a time and download one song. Nobody has arrived yet."""),
+Listeners will arrive one at a time, and each will download one song. Nobody has arrived yet."""),
          onEnter=pop_at(pop_c, 0, "empty")),
     Step("alone", Markdown(f"""### Choosing alone
-First, nobody copies (c = 0): each listener picks by appeal alone. After {LISTENERS:,} listeners per
-world, the four worlds' top songs are {pop_songs(pop_free_tops)}: the best song, #{pop_best + 1}, tops
-{pop_free_best} of {W} worlds, and the others are near it in appeal.
+Suppose first that nobody pays attention to anyone else (c = 0), so each listener picks by appeal
+alone. After {LISTENERS:,} listeners per world, the four worlds' top songs are
+{pop_songs(pop_free_tops)}. The best song, #{pop_best + 1}, tops {pop_free_best} of the {W} worlds,
+and any other winner is close behind it in appeal.
 
-The circles grow with each song's share of downloads. No song gets more than {pop_free_share:.0%}:
-appeal varies, but not enough to make runaway hits."""),
+Each circle has grown with its song's share of downloads, and no song has more than
+{pop_free_share:.0%}. Appeal differs from song to song, but not by enough to make a runaway hit."""),
          Chart(share_chart), onEnter=pop_at(0.0, LISTENERS, "no copying")),
     Step("early", Markdown(f"""### Copying, early on
-Now each listener copies an earlier listener of their own world with probability c = {pop_c}, and
-otherwise picks by appeal. The fifth world, "No copying", never copies, for comparison.
+Now each listener copies an earlier listener in their own world with probability c = {pop_c}, and
+otherwise picks by appeal as before. The fifth world, "No copying", carries on without copying so we
+have something to compare with.
 
-After {pop_early} listeners the leaders are already set by luck: the top songs of the four copying
-worlds are {pop_songs(pop_early_tops)}. A song that happened to be picked early is copied more, which
-makes it likelier to be copied again. Of these four leaders, {pop_kept} will still be on top after
+After {pop_early} listeners the four copying worlds are led by {pop_songs(pop_early_tops)}. A song
+picked a few times early on gets copied more, which makes it likelier still to be copied, so these
+early leads tend to last: {pop_kept} of the four leaders will still be on top after
 {LISTENERS:,} listeners."""), onEnter=pop_at(pop_c, pop_early, "early")),
     Step("hits", Markdown(f"""### Different hits in every world
-After {LISTENERS:,} listeners the four copying worlds have **{pop_differ}** different top songs:
-{pop_songs(pop_copy_tops)}. The song with the most appeal, #{pop_best + 1}, finishes
-{", ".join(pop_ordinal(r) for r in pop_best_ranks)} in the four worlds.
+After {LISTENERS:,} listeners the four copying worlds have {pop_differ} different top songs,
+{pop_songs(pop_copy_tops)}, although every world was offered exactly the same songs. The song with
+the most appeal, #{pop_best + 1}, finishes {", ".join(pop_ordinal(r) for r in pop_best_ranks)} in the
+four worlds.
 
-Popularity is also more unequal. Inequality of downloads (Gini) is **{pop_gc:.2f}** with copying
-against {pop_g0:.2f} without; the biggest hit takes {pop_hit_share:.0%} of its world's downloads."""),
+Copying also makes popularity more unequal. The Gini coefficient of downloads, which is 0 when every
+song is equally popular and near 1 when one song takes everything, is {pop_gc:.2f} with copying
+against {pop_g0:.2f} without, and the biggest hit takes {pop_hit_share:.0%} of its world's
+downloads."""),
          Chart(share_chart), onEnter=pop_at(pop_c, LISTENERS, "hits")),
     Step("sweep", Markdown(f"""### More copying, less predictable
-The chart reruns four worlds for {len(pop_sweep)} values of c, from {pop_sweep[0][0]} to
-{pop_sweep[-1][0]}. **Unpredictability** is how far two worlds disagree about a song's share,
-on average: {pop_sweep[0][2]:.3f} without copying, {pop_sweep[-1][2]:.3f} at c = {pop_sweep[-1][0]}.
-Inequality rises with it, from a Gini of {pop_sweep[0][1]:.2f} to {pop_sweep[-1][1]:.2f}.
+How much the worlds disagree depends on how much people copy. The chart reruns four worlds for
+{len(pop_sweep)} values of c, from {pop_sweep[0][0]} to {pop_sweep[-1][0]}, and measures
+*unpredictability*, the average gap between two worlds' shares of the same song. It grows from
+{pop_sweep[0][2]:.3f} without copying to {pop_sweep[-1][2]:.3f} at c = {pop_sweep[-1][0]}, while the
+Gini coefficient rises from {pop_sweep[0][1]:.2f} to {pop_sweep[-1][1]:.2f}.
 
-Appeal still counts: the four hits above rank {", ".join(str(quality_rank(i)) for i in pop_copy_tops)}
-by appeal, out of {S}. But which song becomes the hit depends on who happened to arrive first."""), Chart(sweep_chart), onEnter=pop_at(pop_c, LISTENERS, "the sweep", pop_show_sweep)),
+Appeal still counts for something: the four hits of the last step rank
+{", ".join(str(quality_rank(i)) for i in pop_copy_tops)} by appeal, out of {S}. Which of the
+reasonable songs becomes the hit, though, is settled largely by who happened to arrive first."""),
+         Chart(sweep_chart), onEnter=pop_at(pop_c, LISTENERS, "the sweep", pop_show_sweep)),
     Step("tail", Markdown(f"""### The long tail
-A large catalog: {TAIL_ITEMS:,} items and {TAIL_LISTENERS:,} listeners. The chart ranks items by downloads
-on log–log axes. Without copying the curve is nearly flat: the top 10 items get {pop_h0:.1%} of
-downloads. With c = {pop_c} the head rises steeply and the top 10 get **{pop_hc:.1%}**.
+The same rule can be tried on a large catalog, {TAIL_ITEMS:,} items and {TAIL_LISTENERS:,}
+listeners. The chart ranks items by their downloads on log–log axes. Without copying the curve is
+nearly flat, and the top 10 items get only {pop_h0:.1%} of downloads; with c = {pop_c} the head of
+the curve rises steeply and the top 10 get {pop_hc:.1%}.
 
-Below the head lies the **long tail**: items ranked below 100, {TAIL_ITEMS - 100} of them, each
-chosen rarely, which together still take {pop_tc:.0%} of all downloads."""),
+Below the head lies what is called the *long tail*: the {TAIL_ITEMS - 100:,} items ranked below 100,
+each chosen rarely, which together still take {pop_tc:.0%} of all downloads. Whether a seller should
+care more about the head or the tail is a question this model can't answer; here the ten items at the
+top take {pop_hc:.0%} of downloads and the long tail {pop_tc:.0%}, so neither can be ignored."""),
          Chart(tail_chart), onEnter=pop_at(pop_c, LISTENERS, "the long tail", pop_show_tail)),
     Step("yours", Markdown("""### Your turn
 Set the copying c and press **Run**. The full explainer,
 [Unpredictable popularity](?app=explainers/crowds/ch18-popularity/manifest.json), also runs the sweep
-and the long tail with your c. Copying in proportion to popularity is the rich-get-richer rule of
+and the long tail with your own c. Copying in proportion to popularity is the same rich-get-richer
+rule that makes the oldest nodes the hubs in
 [The first-mover advantage](?app=explainers/networks/ch13-first-mover/manifest.json)."""),
          c_slider, Row(run_btn, Button("Restart", onClick=restart)),
          Markdown(worlds_text), Chart(share_chart), onEnter=pop_at(pop_c, 0, "your turn")),
