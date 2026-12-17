@@ -16,7 +16,7 @@ import csv
 import io
 import json
 import os
-import random
+from .model import scatter_position
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -187,7 +187,7 @@ def build(graph, net, scatter=500):
     for r in net.nodes:
         if r.get("_unplaced"):
             n = by_id[r["id"]]
-            n.x, n.y = random.random() * scatter, random.random() * scatter
+            n.x, n.y = scatter_position(n._name)
     count = 0
     for r in net.edges:
         a, b = by_id.get(r["s"]), by_id.get(r["t"])

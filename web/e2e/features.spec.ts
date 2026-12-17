@@ -2675,3 +2675,19 @@ test("field >> channel styles the graph and can add a legend", async ({ page }) 
   expect(await lastError(page)).toContain("not a query");
   expect(errors).toEqual([]);
 });
+
+test("an uploaded file without positions is laid out; a large one gets a link that lays it out", async ({ page }) => {
+  const errors = await boot(page);
+  const ring = (n: number) => "Source,Target\n" + Array.from({ length: n }, (_, i) => `v${i},v${(i + 1) % n}`).join("\n");
+  await page.locator("#file").setInputFiles({ name: "ring.csv", mimeType: "text/csv", buffer: Buffer.from(ring(30)) });
+  await expect(page.locator(".cell").last()).toContainText("laid out with frLayout()");
+  await page.locator("#file").setInputFiles({ name: "big.csv", mimeType: "text/csv", buffer: Buffer.from(ring(1200)) });
+  const link = page.locator(".cell").last().locator(".run-link", { hasText: "lay it out" });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page.locator(".cell").last()).toContainText("fcoseLayout()");
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  await run(page, "from guess.model import unplaced\nprint(unplaced(g))");
+  await expect(page.locator(".cell").last()).toContainText("False");
+  expect(errors).toEqual([]);
+});

@@ -18,7 +18,7 @@ import itertools
 import json
 import math
 import os
-import random
+from .model import scatter_position
 import re
 import struct
 import urllib.parse
@@ -774,7 +774,7 @@ def build_rdf(g, triples, types=True):
         n.label = labels[t][0] if t in labels else (_local_name(t[1]) if t[0] == "iri" else name)
         if t[0] == "iri":
             n.uri = t[1]
-        n.x, n.y = random.random() * 800, random.random() * 800
+        n.x, n.y = scatter_position(n._name)
         nodes[t] = n
     for (s, p), vals in lits.items():
         if p in _LABELS or p not in fields:
@@ -1057,7 +1057,7 @@ def install(session):
                 n = g.addNode(v)
                 n.label = v
                 n.count = c
-                n.x, n.y = random.random() * 800, random.random() * 800
+                n.x, n.y = scatter_position(n._name)
         for (a, b), w in pairs.items():
             g.addEdge(g._nodes[a], g._nodes[b], False, weight=float(w))
         session.scene()
@@ -1226,7 +1226,7 @@ def install(session):
                     setattr(n, f, a[key])
             if a.get("description"):
                 n.description = a["description"]
-            n.x, n.y = random.random() * 800, random.random() * 800
+            n.x, n.y = scatter_position(n._name)
             nodes[did] = n
         for a, b in edges:
             g.addEdge(nodes[a], nodes[b], True)

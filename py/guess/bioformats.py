@@ -13,7 +13,7 @@ names are made readable (gene names rather than accession numbers) and kept
 unique (a clash gets its identifier appended).
 """
 import os
-import random
+from .model import scatter_position
 import re
 import xml.etree.ElementTree as ET
 
@@ -152,7 +152,7 @@ class _Builder:
         """Random positions when the file had none (a layout comes next)."""
         if not self.positions:
             for n in self.g._nodes_list():
-                n.x, n.y = random.random() * 800, random.random() * 800
+                n.x, n.y = scatter_position(n._name)
 
 
 # --------------------------------------------------------------------------

@@ -2111,3 +2111,10 @@ def scatter_position(name, size=500.0):
     h = zlib.crc32(str(name).encode("utf-8"))
     h2 = zlib.crc32(str(name).encode("utf-8") + b"#")
     return (h % 100003) / 100003 * size, (h2 % 100003) / 100003 * size
+
+
+def unplaced(graph):
+    """True when every node is still at its scatter_position: the graph came
+    without coordinates and nothing has laid it out yet."""
+    nodes = graph._nodes_list()
+    return bool(nodes) and all((n.x, n.y) == scatter_position(n._name) for n in nodes)

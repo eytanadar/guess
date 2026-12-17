@@ -15,7 +15,7 @@ NDEx and Neo4j's HTTP API do.
 import base64
 import json
 import os
-import random
+from .model import scatter_position
 import re
 import urllib.parse
 
@@ -529,4 +529,4 @@ def _set(elem, name, value, create=None):
 
 def _scatter(g):
     for n in g._nodes_list():
-        n.x, n.y = random.random() * 800, random.random() * 800
+        n.x, n.y = scatter_position(n._name)

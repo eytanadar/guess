@@ -6,7 +6,6 @@ Pajek handling follows com/hp/hpl/guess/pajek/GuessPajekReader.java
 by 1000, ``ic``/``lc``/``x_fact``/``y_fact``/shape honored).
 """
 import html
-import random
 import re
 import shlex
 import xml.etree.ElementTree as ET
@@ -167,8 +166,7 @@ def _pajek_node(graph, ident):
     n = graph.getNodeByName(name)
     if n is None:
         n = graph.addNode(name)
-        n.x = random.random() * 1000
-        n.y = random.random() * 1000
+        n.x, n.y = scatter_position(name)
         n.label = ident
     return n
 
@@ -178,8 +176,7 @@ def _pajek_vertex(graph, toks):
     label = toks[1] if len(toks) > 1 else ident
     rest = toks[2:]
     p = 0
-    x = random.random() * 1000
-    y = random.random() * 1000
+    x, y = scatter_position("pajek" + ident)
     if len(rest) >= 2:
         try:
             x = 1000 * float(rest[0])
