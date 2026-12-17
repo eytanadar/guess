@@ -20,12 +20,21 @@ date, 2.0.20261213 (on Windows, whose version numbers stop at 65535, 2.0.2026.12
 https://www.cond.org/guess/ (`main.cjs` sends `/`, `manuals/` and `landing/` links
 there), so deploy the site for those links to be current. The app is at `guess://app/app/`.
 
-**Signing.** The Mac build is ad-hoc signed (`"identity": "-"` in package.json), so
-it runs on Apple silicon but isn't from an identified developer: macOS says the app
-"can't be opened" (right-click → Open, once). Windows builds are unsigned, so
-SmartScreen warns. An "Apple Development" certificate can't sign for distribution;
-to sign and notarize, get a "Developer ID Application" certificate, set
-`mac.identity` to it, turn `hardenedRuntime` back on, and see
+**Signing.** The Mac build is signed with the "Developer ID Application" certificate
+in your keychain (found automatically), with the hardened runtime and the entitlements
+in `resources/entitlements.mac.plist` (JIT, for V8 and Pyodide's WebAssembly), and is
+notarized by Apple. Notarization needs `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
+(an app-specific password from appleid.apple.com) and `APPLE_TEAM_ID` in the
+environment; they're kept in the repo's `.env` (not committed). Build with:
+
+    set -a; eval "$(grep -E '^(APPLE_ID|APPLE_APP_SPECIFIC_PASSWORD|APPLE_TEAM_ID)=' ../.env)"; set +a
+    npx electron-builder --mac
+
+The first build asks for your login keychain password so codesign can use the key:
+choose Always Allow. Without the certificate the build isn't signed, and without the
+variables notarization is skipped (macOS then warns that the app "can't be opened").
+Check a build with `spctl -a -vv dist/mac-arm64/GUESS.app` ("source=Notarized
+Developer ID"). Windows builds are unsigned, so SmartScreen warns; see
 https://electron.build/code-signing.
 
 **Where things live.** Saved sessions, settings and the package cache are in the
