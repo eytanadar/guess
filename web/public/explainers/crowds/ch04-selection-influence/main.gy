@@ -220,12 +220,14 @@ def homophily_text():
     cross, chance = homophily(st.m)
     orange = N - sum(st.m["kind"])
     mode = " and ".join(x for x, on in (("selection", st.sel), ("influence", st.inf)) if on) or "neither process"
-    out = (f"Week **{st.week}**, with {mode} on. {orange} people are orange and {N - orange} blue; "
+    out = (f"Week {st.week}, with {mode} on: {orange} people are orange, {N - orange} blue, and there are "
            f"{len(st.m['friends'])} friendships.\n\n"
-           f"Friendships between unlike people: **{cross:.0%}**. If kind didn't matter: 2p(1 − p) = **{chance:.0%}**.")
+           f"Of those friendships, {cross:.0%} join people of different colors. If color played no part, a share "
+           f"p of orange people would give 2p(1 − p) = {chance:.0%}.")
     if chance < 0.05:
-        return out + " Nearly everyone is now one kind, so there is little left to compare."
-    verdict = "fewer than chance: homophily" if cross < 0.8 * chance else "about what chance gives"
+        return out + " Nearly everyone is now one color, so the comparison has little left to say."
+    verdict = ("fewer than chance would give, which is what homophily means" if cross < 0.8 * chance
+               else "about what chance would give")
     return out + f" That is {verdict}."
 
 
@@ -251,13 +253,14 @@ def closure_chart():
 
 def closure_text():
     if not st.week:
-        return "Run a few weeks: every pair and every person–activity pair that could form a tie is tallied."
+        return ("Run a few weeks. Every pair of people who could become friends, and every person who could "
+                "join an activity, is counted each week, whether or not the tie forms.")
     f, mb = st.tally["focal"], st.tally["member"]
-    return (f"Counted over {st.week} weeks, as one would from data: pairs sharing no activity became friends "
-            f"{f[0][1]} times in {f[0][0]} chances; pairs sharing two or more, "
-            f"{sum(x[1] for x in f[2:])} in {sum(x[0] for x in f[2:])}. People joined an activity none of their "
-            f"friends were in {mb[0][1]} times in {mb[0][0]} chances; one with two or more friends in it, "
-            f"{sum(x[1] for x in mb[2:])} in {sum(x[0] for x in mb[2:])}.")
+    return (f"Counted over {st.week} weeks, as one would count from data, pairs sharing no activity became "
+            f"friends {f[0][1]} times in {f[0][0]} chances, while pairs sharing two did so "
+            f"{sum(x[1] for x in f[2:])} times in {sum(x[0] for x in f[2:])}. Likewise people joined an activity "
+            f"with none of their friends in it {mb[0][1]} times in {mb[0][0]} chances, and one with two or more "
+            f"friends in it {sum(x[1] for x in mb[2:])} times in {sum(x[0] for x in mb[2:])}.")
 
 
 # ---- simulate: the four combinations ---------------------------------------------------------------------
@@ -285,7 +288,8 @@ def simulate():
 
 def sim_text():
     if not st.sims:
-        return f"**Simulate** runs each combination for {SIM_WEEKS} weeks from {SIM_RUNS} random starts."
+        return (f"**Simulate** runs each combination of the two processes for {SIM_WEEKS} weeks, from "
+                f"{SIM_RUNS} random starts, and averages the results.")
     rows = "\n".join(f"| {n} | {c:.0%} | {e:.0%} |" for n, c, e in st.sims)
     return "| processes | unlike friendships | chance |\n|---|---|---|\n" + rows
 
@@ -298,24 +302,27 @@ constantLabelSize(size=14)
 ui.title("Selection and social influence", "Networks, Crowds, and Markets, Sections 4.2–4.4")
 ui.layout(
     right=Column(
-        Markdown("""### Alike because they chose, or chose because alike?
-Fifty simulated people (circles, orange or blue) and eight activities (squares). Solid edges are
-friendships; dashed edges join people to their activities. Each week new friendships (green) and
-memberships (cyan) form and some end; a yellow ring marks someone who switched kind."""),
+        Markdown(f"""### Alike because they chose, or chose because alike?
+A simulated town of {N} people (circles, orange or blue) and {len(FOCI)} activities (squares). Solid
+edges are friendships and dashed edges join people to their activities. Each week some friendships and
+memberships form (green and cyan) and some friendships end; a yellow ring marks someone who has just
+switched color."""),
         Row(sel_box, inf_box),
         Row(run_btn, Button("Restart", onClick=restart), Button("New people", onClick=new_people),
             Button("Re-layout", onClick=lambda: frLayout())),
         Tabs(
             Tab("Homophily", Markdown(homophily_text), Chart(homophily_chart)),
-            Tab("Closure", Markdown("""**Focal closure:** the more activities two people share, the likelier
-they are to become friends. **Membership closure:** the more of your friends are in an activity, the likelier
-you are to join it. In both the chance of a new tie rises with k."""),
+            Tab("Closure", Markdown("""The more activities two people share, the likelier they are to become
+friends; this is called *focal closure*. In the same way, the more of your friends take part in an
+activity, the likelier you are to join it, which is *membership closure*. The chart counts how often
+each happened, against the number k of shared activities or friends."""),
                 Chart(closure_chart), Markdown(closure_text)),
             Tab("Simulate", Row(Button("Simulate: the four combinations", onClick=simulate)),
                 Markdown(sim_text),
-                Markdown("""Either process alone pushes unlike friendships below chance, so seeing
-homophily in one snapshot can't tell them apart: that needs data over time. Left running long
-enough, influence alone can also pull nearly everyone to one kind. See also
+                Markdown("""Either process on its own pushes friendships between different colors below
+chance, so a single snapshot showing homophily can't say which process made it. Telling them apart
+needs the network over time. (Left running long enough, influence alone may also pull nearly
+everyone to one color, which settles the question in a less useful way.) See also
 [The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json),
 [Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json) and
 [Assortative mixing](?app=explainers/networks/ch07-assortativity/manifest.json).""")))),

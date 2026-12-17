@@ -156,24 +156,25 @@ def click_node(v):
 def spread_text():
     a, b, qq = a_sl.value, b_sl.value, q()
     n, k = len(tc["adj"]), len(tc["b"])
-    txt = (f"Everyone starts with A (blue). Two neighbors who both use A get **a = {a:g}** each, two who both "
-           f"use B get **b = {b:g}**, a mismatch gets 0. If a share p of my neighbors use B, B earns p·b per "
-           f"neighbor and A earns (1 − p)·a, so B pays once p ≥ a / (a + b) = **q = {qq:.2f}**.\n\n"
-           f"The starters (thick outline) use B. Each round everyone for whom B pays switches (orange); the "
-           f"edges from the neighbors who convinced them flash. *Click people* to choose the starters.\n\n"
-           f"Round **{tc['step']}**: **{k}** of {n} use B.")
+    txt = (f"Everyone starts with A (blue). Two neighbors who both use A get a = {a:g} each, two who both "
+           f"use B get b = {b:g}, and a pair that doesn't match gets nothing. If a share p of your neighbors "
+           f"use B, then B earns you p·b per neighbor and A earns (1 − p)·a, so switching pays once p is at "
+           f"least a / (a + b). That share is q, and here **q = {qq:.2f}**.\n\n"
+           "The starters (thick outline) begin with B; *click people* to choose others. Each round, everyone "
+           "for whom B now pays switches to it (orange), and the edges from the neighbors who convinced them "
+           f"flash.\n\nAfter round {tc['step']}, **{k}** of the {n} use B.")
     if k == n:
-        txt += " Everyone has switched: a complete cascade."
+        txt += " Everyone has switched, a complete cascade."
     elif stuck():
         rest = set(tc["adj"]) - tc["b"]
         d = densest_share(tc["adj"], rest)
-        txt += (f" It has stopped. The {len(rest)} people left (circled) form a cluster of density **{d:.2f}**: "
-                f"each has at least that share of their neighbors inside it, more than 1 − q = {1 - qq:.2f}, "
-                "so fewer than q of anyone's neighbors use B. A cascade always stops at such a cluster, and "
-                "only there.")
-    txt += ("\n\nThe threshold rule alone is in [Complex contagion]"
-            "(?app=explainers/networks/ch16-complex-contagion/manifest.json): it counts contacts; "
-            "here the payoffs set a share.")
+        txt += (f" Nobody else will switch. Each of the {len(rest)} people left (circled) has at least "
+                f"{d:.0%} of their neighbors among the others left, more than 1 − q = {1 - qq:.2f}, so fewer "
+                "than q of anyone's neighbors use B. We call such a group a cluster of density above 1 − q. "
+                "A cascade can stop only at a cluster like this, and it always stops at one if one is there.")
+    txt += ("\n\nThe same kind of threshold, counted in contacts rather than shares, is in [Complex contagion]"
+            "(?app=explainers/networks/ch16-complex-contagion/manifest.json). Here the threshold comes from "
+            "the payoffs, so it changes as B gets better or worse.")
     return txt
 
 
@@ -239,13 +240,18 @@ def sweep_chart():
 
 
 def sweep_text():
-    txt = ("Four big networks with no edge to stop at: a line (a ring of 400), two 30 × 30 grids wrapped "
-           "into a torus, and a random network where everyone has 6 neighbors. A few neighbors start with B "
-           "(four in a row; a 3 × 3 block; one person and their friends), and q runs from 0.05 to 0.6. "
-           "The **cascade capacity** is the largest q at which some small set of starters converts everyone: "
-           "on the line it is 1/2, on the 4-neighbor grid 1/4, on the 8-neighbor grid 3/8. On the random "
-           "network, where few of a person's neighbors know each other, it is 1/6: a single B neighbor must be "
-           "enough. No network's is above 1/2.")
+    caps = {name: cap for name, _a, _s, cap in SWEEP}
+    txt = ("How large can q be and still let a few starters convert a network with no edge to stop at? "
+           "These four networks have no edge: a line (a ring of 400 people), two 30 × 30 grids whose sides "
+           "wrap round to meet, and a random network where everyone has six neighbors. A few neighbors start "
+           f"with B (four in a row, a 3 × 3 block, or one person and their friends), and q runs from "
+           f"{QS[0]:.2f} to {QS[-1]:.2f}.\n\n"
+           "The largest q at which some small set of starters converts everyone is the network's *cascade "
+           f"capacity*. It is known exactly for these networks: {caps['line']:.2f} for the line, "
+           f"{caps['grid, 4 neighbors']:.2f} for the grid with four neighbors and {caps['grid, 8 neighbors']:.3f} "
+           f"with eight. On the random network it is only {caps['random, 6 neighbors each']:.3f}, because few "
+           "of a person's neighbors know each other and so a single neighbor with B must be enough. No network "
+           "has a capacity above 1/2.")
     if tc["sweep"]:
         rows = ["| network | largest q reaching everyone | known capacity |", "|---|---|---|"]
         for i, (name, _a, _s, cap) in enumerate(SWEEP):
