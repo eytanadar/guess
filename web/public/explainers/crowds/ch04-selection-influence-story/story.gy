@@ -89,61 +89,74 @@ si_inf_word = ("below" if si_ci < 0.8 * si_ei else "about at")
 
 story = Story(
     Step("town", Markdown(f"""### People and what they do
-A simulated town: {N} people (circles), {si_orange} orange and {N - si_orange} blue, and {len(FOCI)}
-activities (squares) such as {FOCI[0]} and {FOCI[1]}. Dashed edges join people to the two activities
-each has time for; solid edges are the {len(si_m0['friends'])} friendships, made at random to start.
+Here is a simulated town of {N} people (circles), {si_orange} orange and {N - si_orange} blue, and
+{len(FOCI)} activities (squares) such as {FOCI[0]} and {FOCI[1]}. Each person has time for two
+activities, joined to them by dashed edges, and the solid edges are {len(si_m0['friends'])}
+friendships, made at random to start.
 
-Color could stand for anything people differ on: politics, a taste in music, a habit. For now it
-plays no part in who befriends whom."""), onEnter=si_at(False, False, 0, "the town")),
+Color could stand for anything people differ on: politics, a taste in music, whether they get up early.
+For now it plays no part in who befriends whom, and we will see what changes when it does."""),
+         onEnter=si_at(False, False, 0, "the town")),
     Step("week", Markdown(f"""### One week
-Each week two kinds of tie can form. Two people who share an activity may become friends
-(**focal closure**): {len(si_made)} new friendships this week, in green. A person may take up an activity
-that friends of theirs are already in (**membership closure**): {len(si_joined)} new memberships, in
-cyan, each replacing one of the person's two old activities.
+Two people who meet at the same activity may become friends, and that week {len(si_made)} new
+friendships formed this way (green). This is *focal closure*, the activity being the focus that
+brings them together. The tie can also run the other way: a person may take up an activity because
+friends of theirs already go, and {len(si_joined)} people did so (cyan), each dropping one of their
+old activities to make the time. That is *membership closure*.
 
-Meanwhile {len(si_ended)} {"friendship" if len(si_ended) == 1 else "friendships"} ended, so the network keeps turning over."""),
+Meanwhile {len(si_ended)} {"friendship" if len(si_ended) == 1 else "friendships"} ended, so the
+network keeps turning over rather than filling up."""),
          onEnter=si_at(False, False, 1, "one week")),
     Step("closure", Markdown(f"""### More in common, more likely
-After {si_weeks} weeks we can count, as from data, how often each kind of tie formed. Pairs with no
-activity in common became friends {si_f0:.2%} of the time in a week; pairs sharing one activity
-{si_f1:.2%}; pairs sharing two {si_f2:.2%}.
+After {si_weeks} weeks we can count, as one would from data, how often each kind of tie formed. In a
+given week a pair with no activity in common became friends {si_f0:.2%} of the time, a pair sharing
+one activity {si_f1:.2%} of the time, and a pair sharing two {si_f2:.2%}.
 
-Membership closure rises the same way: {si_m_0:.2%} a week for an activity with no friends in it,
-{si_m_1:.2%} with one friend there, {si_m_2:.2%} with two or more."""),
+Membership closure rises in the same way, from {si_m_0:.2%} a week for an activity none of your
+friends go to, to {si_m_1:.2%} with one friend there and {si_m_2:.2%} with two or more. (The model
+was built to behave like this, of course; real data has to be counted the same way to find out.)"""),
          Chart(closure_chart), onEnter=si_at(False, False, si_weeks, "closure")),
     Step("neither", Markdown(f"""### No homophily yet
-If color played no part, and a share p of people are orange, a friendship would join unlike people
-with chance 2p(1 − p): here **{si_en:.0%}**. After {si_long} weeks with neither selection nor
-influence, **{si_cn:.0%}** of friendships are between unlike people: about what chance gives."""),
+How would we know if friends were alike more often than chance? If a share p of people are orange
+and color plays no part, a friendship joins two different colors with probability 2p(1 − p), which
+here is {si_en:.0%}.
+
+After {si_long} weeks with color still playing no part, {si_cn:.0%} of friendships join different
+colors, about what chance gives. Friendships much rarer than that between colors would be evidence of
+*homophily*, the tendency of friends to be alike."""),
          Chart(homophily_chart), onEnter=si_at(False, False, si_long, "neither")),
     Step("selection", Markdown(f"""### Selection
-Now the same people start again with **selection** on: unlike pairs become friends a quarter as often,
-and their friendships end three times as fast. Nobody changes color.
+Now the same town starts over with *selection* on: pairs of different colors become friends a
+quarter as often as before, and their friendships end three times as fast. Nobody changes color.
 
-After {si_weeks} weeks only **{si_cs:.0%}** of friendships are between unlike people, {si_sel_word}
-the {si_es:.0%} chance would give. Friends are alike because people chose friends like themselves."""),
+After {si_weeks} weeks only {si_cs:.0%} of friendships join different colors, {si_sel_word} the
+{si_es:.0%} that chance would give. Here friends are alike because people chose friends like
+themselves."""),
          Chart(homophily_chart), onEnter=si_at(True, False, si_weeks, "selection")),
     Step("influence", Markdown(f"""### Influence
-Start once more, with selection off and **influence** on: anyone whose friends are mostly of the
-other color may switch to it (ringed in yellow). Friendships form as blindly as at first.
+Start once more, this time with selection off and *social influence* on: anyone whose friends are
+mostly of the other color may switch to it (ringed in yellow). Friendships form as blindly as they
+did at first.
 
-Over {si_weeks} weeks {len(si_sw)} people switched at least once; {si_inf_orange} are orange now.
-**{si_ci:.0%}** of friendships are between unlike people, {si_inf_word} the {si_ei:.0%} chance would
-now give. Here friends are alike because people became like their friends."""),
+Over {si_weeks} weeks {len(si_sw)} people switched at least once, and {si_inf_orange} are orange
+now. Of the friendships, {si_ci:.0%} join different colors, {si_inf_word} the {si_ei:.0%} that
+chance would now give. This time friends are alike because people became like their friends."""),
          Chart(homophily_chart), onEnter=si_at(False, True, si_weeks, "influence")),
     Step("compare", Markdown(f"""### One snapshot can't tell them apart
 The table runs every combination for {SIM_WEEKS} weeks from {SIM_RUNS} other random starts. Selection
-and influence each push unlike friendships below chance, and together they do it too.
+and influence each push friendships between colors below chance, and so do the two together.
 
-Seen once, a network with few unlike friendships doesn't say which process made it. Telling them
-apart needs the network over time: who changed color, and which ties formed or ended."""),
+So a single picture of a network with few such friendships doesn't say which process made it. To
+tell them apart one needs the network over time (who changed color, and which ties formed or ended),
+and even then real people do both at once, which makes the separation hard in practice."""),
          Markdown(sim_text), onEnter=si_compare),
     Step("yours", Markdown("""### Your turn
 Turn selection and influence on or off and press **Run**. The full explainer,
 [Selection and social influence](?app=explainers/crowds/ch04-selection-influence/manifest.json),
-also shows the closure tallies live. Related:
-[The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json) and
-[Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json)."""),
+also shows the closure counts as they grow. Homophily of a quite different kind, where people choose
+neighbors rather than friends, drives [The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json),
+and [Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json) looks at
+people-and-groups networks of real data."""),
          Row(sel_box, inf_box), Row(run_btn, Button("Restart", onClick=restart)),
          Markdown(homophily_text), Chart(homophily_chart), onEnter=si_at(True, False, 0, "your turn")),
 )

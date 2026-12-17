@@ -102,7 +102,8 @@ def test_structural_holes_embeddedness_brokers_and_rumors():
         a.s.dispatch("graph", "clickEdge", ["e", e._id])
         assert not a.errors()
         k = len(set(G[u]) & set(G[v]))
-        assert f"has embeddedness **{k}**" in a.markdown()
+        md = a.markdown()
+        assert f"{u}–{v} has embeddedness **{k}**" in md or f"{v}–{u} has embeddedness **{k}**" in md
     assert len(set(G["C4"]) & set(G["D1"])) == 0
     # the broker: lowest constraint, highest effective size and betweenness; GUESS's own fields agree
     con, eff, bet = nx.constraint(G), nx.effective_size(G), nx.betweenness_centrality(G)
@@ -125,7 +126,7 @@ def test_structural_holes_embeddedness_brokers_and_rumors():
     a.press("Spread a rumor")
     a.tick(40)
     heard = a.ev("hs.rumor['heard']")
-    assert len(heard) == len(G) and "Round" in a.markdown()
+    assert len(heard) == len(G) and "By round" in a.markdown()
     a.press("Simulate: 300 rumors")
     sims = a.ev("hs.sims")
     assert min(sims, key=sims.get) == "Kim" and "rank 1 of" in a.markdown()

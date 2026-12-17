@@ -114,20 +114,21 @@ def edge_click(e):
 
 def edge_text():
     if hs.edge is None:
-        return "*Click an edge* to see its embeddedness."
+        return "Click a tie to see its embeddedness, the number of friends its two ends share."
     u, v = hs.edge
     k = emb(u, v)
     shared = sorted((set(G0[u]) & set(G0[v])) - {u, v})
     if k == 0:
-        return (f"**{u}–{v}** has embeddedness **0**: the two share no friends. Nobody else sees this tie, "
-                f"and nothing but it joins their circles nearby.")
-    return (f"**{u}–{v}** has embeddedness **{k}**: they share {', '.join(shared)} (ringed). "
-            f"{u}'s ties have mean embeddedness {mean_emb(u):.1f}, {v}'s {mean_emb(v):.1f}.")
+        return (f"{u} and {v} share no friends, so the tie {u}–{v} has embeddedness **0**. Nobody else is in a "
+                f"position to see it, and nothing nearby joins their two circles except the tie itself.")
+    return (f"{u} and {v} share {k} friends, {', '.join(shared)} (ringed), so the tie {u}–{v} has embeddedness "
+            f"**{k}**. Over all their ties, {u}'s average embeddedness is {mean_emb(u):.1f} and {v}'s "
+            f"{mean_emb(v):.1f}.")
 
 
 def compare_text():
     if len(hs.picked) < 2:
-        return "*Click two people* to compare them."
+        return "Click two people to compare them."
     a, b = hs.picked
     rows = [("contacts", lambda v: f"{G0.degree(v)}"),
             ("mean embeddedness of their ties", lambda v: f"{mean_emb(v):.1f}"),
@@ -136,7 +137,7 @@ def compare_text():
             ("betweenness", lambda v: f"{BET[v]:.2f}")]
     out = f"| | **{a}** | **{b}** |\n|---|---|---|\n"
     out += "".join(f"| {lab} | {f(a)} | {f(b)} |\n" for lab, f in rows)
-    return out + "\n*Click people* to compare the last two clicked (outlined)."
+    return out + "\nClick people to compare them; the table shows the last two clicked (outlined)."
 
 
 def scatter_chart():
@@ -162,10 +163,10 @@ def toggle_broker():
 def broker_text():
     comps = sorted((sorted(c) for c in nx.connected_components(live())), key=lambda c: -len(c))
     if not hs.removed:
-        return f"Everyone is in one piece. {BROKER} is the only link between groups A, B and C."
+        return f"Everyone is in one piece for now, but {BROKER} is the only link between groups A, B and C."
     groups = ["+".join(sorted({G0.nodes[v]["group"] for v in c})) for c in comps]
-    return (f"Without {BROKER} the network falls into **{len(comps)}** pieces: groups {', '.join(groups)}. "
-            "C and D stay together through one tie of embeddedness 0.")
+    return (f"Without {BROKER} the network falls into **{len(comps)}** pieces, made of groups {', '.join(groups)}. "
+            "C and D stay together, but only through a single tie that no one else sees.")
 
 
 # ---- rumors ------------------------------------------------------------------------------------
@@ -228,10 +229,10 @@ def play_rumor():
 def rumor_text():
     rm = hs.rumor
     if rm is None:
-        return "*Spread a rumor* from someone chosen at random, and watch who hears it when."
+        return "Spread a rumor from someone chosen at random and watch who hears it, and when."
     t = max(0, rm["t"] - 1)
     known = sum(1 for w in rm["heard"].values() if w <= t)
-    out = f"A rumor starts at **{rm['start']}**. Round {t}: **{known}** of {len(rm['heard'])} have heard it."
+    out = f"A rumor starts with **{rm['start']}**. By round {t}, **{known}** of {len(rm['heard'])} people have heard it."
     if BROKER in rm["heard"]:
         out += f" {BROKER} hears it in round {rm['heard'][BROKER]}."
     return out
@@ -261,9 +262,10 @@ def sim_text():
         return ""
     order = sorted(G0, key=lambda v: hs.sims[v])
     rank = order.index(BROKER) + 1
-    return (f"Over 300 rumors, {BROKER} heard after **{hs.sims[BROKER]:.2f}** rounds on average (rank {rank} of "
-            f"{len(order)}); the average person after {sum(hs.sims.values()) / len(order):.2f}, and the last, "
-            f"{order[-1]}, after {hs.sims[order[-1]]:.2f}.")
+    return (f"Over 300 rumors, {BROKER} heard each one after **{hs.sims[BROKER]:.2f}** rounds on average, which puts "
+            f"{BROKER} at rank {rank} of {len(order)}. The average person waited "
+            f"{sum(hs.sims.values()) / len(order):.2f} rounds, and the slowest to hear, {order[-1]}, "
+            f"{hs.sims[order[-1]]:.2f}.")
 
 
 broker_btn = Button(f"Remove {BROKER}", onClick=toggle_broker)
@@ -275,10 +277,11 @@ ui.title("Embeddedness and structural holes", "Networks, Crowds, and Markets, Se
 ui.layout(
     right=Column(
         Markdown(f"""### Closed groups and the people between them
-Four groups of friends. Inside a group most people know each other; between groups there is almost
-nothing. {BROKER} (yellow) knows two people in each of A, B and C, and one tie joins C to D.
-See also [Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json) and
-[Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json)."""),
+Here are four groups of friends. Inside a group most people know one another, but between
+groups there is almost nothing: {BROKER} (yellow) knows two people in each of A, B and C, and a
+single tie joins C to D. Triangles inside groups are the subject of
+[Transitivity and clustering](?app=explainers/networks/ch07-clustering/manifest.json), and the
+paths through {BROKER} of [Closeness and betweenness](?app=explainers/networks/ch07-closeness-betweenness/manifest.json)."""),
         Tabs(
             Tab("Embeddedness", Markdown(edge_text), Markdown(compare_text)),
             Tab("Brokers", Markdown(compare_text), Chart(scatter_chart), Row(broker_btn), Markdown(broker_text)),
