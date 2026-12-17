@@ -80,6 +80,9 @@ come back, the graph, the history and the display are where you left them.
 Python variables you defined are not kept, but the commands that made them
 are in the history. *Start fresh*, at the end of *Edit → Settings*, forgets all of it (the saved
 session, the history, your settings) and starts again with the sample graph.
+To start with the sample graph once without forgetting anything, add `?new` to the
+address; add `?blank` as well (`?new&blank`) to start with an empty graph. A file dropped on the page while GUESS is still starting opens once it is
+ready, in place of the saved session.
 
 The data files used by the GUESS cookbooks are there too: open them by name,
 e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.
@@ -87,7 +90,8 @@ e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.
 *File → Files…* holds documents for the session: upload a text, a table or
 an image without opening it as a graph, then read it by name
 (`makeFromSentences("notes.txt")`, `open("notes.txt").read()`). The dialog
-lists what you've uploaded or written and removes files. They're kept in the
+lists what you've uploaded or written and removes files. Drop several
+files on the dialog to upload them all at once. They're kept in the
 tab's memory only: reloading the page or *Start fresh* removes them.
 
 If you want to run your own copy, on a laptop with no network or on your
@@ -185,7 +189,9 @@ There are several ways in:
 - **Help → Manual** opens this manual in a new tab, as a web page, PDF, EPUB
   or Word file. **Help → Cookbooks** has runnable recipes by field, and
   **Help → Networks explainers** small interactive programs for each section
-  of Mark Newman's textbook *Networks*. **Help → GitHub** opens the project's
+  of Mark Newman's textbook *Networks*, and **Help → Networks, Crowds, and
+  Markets explainers** more for the topics of David Easley and Jon
+  Kleinberg's textbook. **Help → GitHub** opens the project's
   page, with the source code and issue tracker.
 - **Help → About GUESS** shows the version, the author (Eytan Adar) and what
   GUESS is built on. The version is 2 followed by the date the page was

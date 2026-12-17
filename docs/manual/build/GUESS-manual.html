@@ -234,7 +234,7 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 </head>
 <body>
 <a class="skip" href="#title-block-header">Skip to content</a>
-<header class="top"><nav aria-label="Main"><a class="brand" href="../">GUESS</a><ul><li><a href="../#video">Video</a></li><li><a href="../explainers/networks/index.html">Explainers</a></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html" aria-current="page">Manual</a></li><li><a href="../manuals/examples.html">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../app/">Open GUESS</a></nav></header>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../">GUESS</a><ul><li><a href="../#video">Video</a></li><li><details class="menu"><summary>Explainers</summary><ul><li><a href="../explainers/networks/index.html">Networks (Newman)</a></li><li><a href="../explainers/crowds/index.html">Networks, Crowds, and Markets (Easley and Kleinberg)</a></li></ul></details></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../manuals/cookbooks/GUESS-for-core.html">The GUESS Kitchen (start here)</a></li><li><a href="../manuals/cookbooks/GUESS-for-sna.html">Social Network Analysis</a></li><li><a href="../manuals/cookbooks/GUESS-for-biology.html">Biology</a></li><li><a href="../manuals/cookbooks/GUESS-for-text.html">Text, Knowledge and Citation Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-infrastructure.html">Infrastructure and Transportation</a></li><li><a href="../manuals/cookbooks/GUESS-for-software.html">Software and Systems</a></li><li><a href="../manuals/cookbooks/GUESS-for-investigations.html">Investigations</a></li><li><a href="../manuals/cookbooks/GUESS-for-ecology.html">Ecology</a></li><li><a href="../manuals/cookbooks/GUESS-for-epidemiology.html">Epidemiology</a></li><li><a href="../manuals/cookbooks/GUESS-for-sports.html">Sports</a></li><li><a href="../manuals/cookbooks/GUESS-for-brain.html">Brain Networks</a></li><li><a href="../manuals/cookbooks/GUESS-for-archaeology.html">Archaeology and History</a></li><li class="all"><a href="../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../manuals/GUESS-manual.html" aria-current="page">Manual</a></li><li><a href="../manuals/examples.html">Publishing</a></li><li><a href="../manuals/comparison/">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../app/">Open GUESS</a></nav></header>
 <script>
   // the drop-down is a <details>; this adds closing on an outside click and on Esc
   for (const m of document.querySelectorAll(".top .menu")) {
@@ -566,7 +566,12 @@ tab and come back, the graph, the history and the display are where you
 left them. Python variables you defined are not kept, but the commands
 that made them are in the history. <em>Start fresh</em>, at the end of
 <em>Edit → Settings</em>, forgets all of it (the saved session, the
-history, your settings) and starts again with the sample graph.</p>
+history, your settings) and starts again with the sample graph. To start
+with the sample graph once without forgetting anything, add
+<code>?new</code> to the address; add <code>?blank</code> as well
+(<code>?new&amp;blank</code>) to start with an empty graph. A file
+dropped on the page while GUESS is still starting opens once it is
+ready, in place of the saved session.</p>
 <p>The data files used by the GUESS cookbooks are there too: open them
 by name, e.g. <code>makeFromGDF(&quot;karate.gdf&quot;)</code>. Each is downloaded
 the first time it’s used.</p>
@@ -574,8 +579,9 @@ the first time it’s used.</p>
 text, a table or an image without opening it as a graph, then read it by
 name (<code>makeFromSentences(&quot;notes.txt&quot;)</code>,
 <code>open(&quot;notes.txt&quot;).read()</code>). The dialog lists what you’ve
-uploaded or written and removes files. They’re kept in the tab’s memory
-only: reloading the page or <em>Start fresh</em> removes them.</p>
+uploaded or written and removes files. Drop several files on the dialog
+to upload them all at once. They’re kept in the tab’s memory only:
+reloading the page or <em>Start fresh</em> removes them.</p>
 <p>If you want to run your own copy, on a laptop with no network or on
 your group’s web server, see <a href="#deploying-guess">Deploying
 GUESS</a>.</p>
@@ -760,7 +766,9 @@ for the full Python traceback.</p></li>
 a web page, PDF, EPUB or Word file. <strong>Help → Cookbooks</strong>
 has runnable recipes by field, and <strong>Help → Networks
 explainers</strong> small interactive programs for each section of Mark
-Newman’s textbook <em>Networks</em>. <strong>Help → GitHub</strong>
+Newman’s textbook <em>Networks</em>, and <strong>Help → Networks,
+Crowds, and Markets explainers</strong> more for the topics of David
+Easley and Jon Kleinberg’s textbook. <strong>Help → GitHub</strong>
 opens the project’s page, with the source code and issue
 tracker.</p></li>
 <li><p><strong>Help → About GUESS</strong> shows the version, the author
