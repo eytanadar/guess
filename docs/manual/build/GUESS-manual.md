@@ -383,7 +383,13 @@ There are three ways to get a graph into GUESS:
 
 ## 4.1 Opening files
 
-*File → Open…* (or drag and drop) understands these formats:
+*File → Open…* (or drag and drop) understands these formats. A file without
+node positions is laid out with `frLayout()` as it opens, when it has up to
+1,000 nodes; a larger one gets a *lay it out* link (`fcoseLayout()`) after the
+"loaded" line. Random-graph generators that don't place their nodes
+(`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. This happens
+only for commands run in the console: scripts and explainers get the nodes
+where the file or generator left them.
 
 | extension | format | command |
 |---|---|---|
@@ -5247,6 +5253,61 @@ ui.title("GUESS")
 
 \newpage
 
+## 15.7 Extensions
+
+An extension is a file of commands you install once: it loads every time
+GUESS starts, and its commands work like GUESS's own (help, tab completion,
+the command list, undo). A file is an extension only if it says so, in a
+docstring at its top with the lines `extension:` and `version:`:
+
+```{.python .norun}
+"""Hubs: the best-connected nodes.
+
+extension: hubs
+version: 1.0
+"""
+@command
+def hubs(k=3):
+    """hubs(k) returns the k nodes with the most edges."""
+    return sorted(g.nodes, key=lambda n: -n.degree)[:k]
+```
+
+Write it in Gython (`.gy`) or Python (`.py`). `@command` makes a function a
+command; `export(value, "NAME")` makes any other value visible in the console.
+Everything else stays inside the extension, so a helper called `size`
+doesn't replace the `size` channel. An extension reads the console's names
+(`g`, fields, commands) as they are when it runs. A command can't take a
+GUESS command's name unless it says `@command(replaces="center")`; then
+`del center` brings GUESS's back. Optional lines: `guess: >=2.0` (the GUESS
+it needs) and `requires: scipy` (Python packages that must be available).
+
+| | |
+|---|---|
+| *Edit → Install Extension…*, `installExtension("hubs.gy")` | shows what the file adds (its commands and code) and a link that installs it; `confirm=true` installs at once. Installing a newer version replaces the old one |
+| *Edit → Extensions…*, `extensions()` | the installed extensions, with links to turn each off or on and to remove it. It returns a list (`.name`, `.version`, `.enabled`, `.loaded`, `.commands`, `.error`) |
+| `disableExtension("hubs")`, `enableExtension("hubs")` | off (its commands go, and it doesn't load at start-up) or back on |
+| `removeExtension("hubs")` | asks, then uninstalls; `confirm=true` uninstalls at once |
+| `loadExtension("draft.gy")` | loads a file for this session only, without installing it: for trying one out while you write it |
+| `reloadExtensions()` | loads them all again (in the desktop app, re-reading the files) |
+
+The browser keeps its extensions itself (in its storage for this site); the
+desktop app keeps them as files in `~/.guess/extensions`, which you can edit
+(then `reloadExtensions()`). An extension that fails while GUESS starts is
+reported and turned off, and the others still load. Opening GUESS with `?safe`
+at the end of its address loads none. Opening a dropped extension file
+shows it, ready to install, rather than running it.
+
+An extension runs with GUESS's access: your graph, the web, and (in the desktop
+app) the files the session can reach. Install only ones you trust; installing
+always shows the code first.
+
+Not yet possible:
+- an extension adding its own menu items
+- installing from a web address
+- saved sessions and exported apps recording or carrying the extensions they use
+- skipping extensions on the desktop by holding Shift
+- `requires:` loading a missing package: it only checks the package is there
+
 # 16. Sharing and deploying
 
 ## 16.1 Sessions
@@ -6589,6 +6650,12 @@ palette= any color scale (colorScales()); heat=false draws only the
 lines, lines=false only the heat; opacity= the heat's strongest
 opacity. It follows layouts and hidden nodes. removeDensityMap().
 
+### `disableExtension(name)`
+
+disableExtension("brokerage") turns an extension off: its commands go
+away now and it doesn't load at start-up, but it stays installed
+(enableExtension brings it back).
+
 ### `dismantle(method='ci', target=0.1, reinsert=False, l=2, seed=0, name='attack_order', show=True)`
 
 dismantle() removes nodes, as an attacker would, until the largest
@@ -6723,6 +6790,10 @@ factorization of how often nodes co-occur within `window` steps. The
 coordinates are stored in fields emb0, emb1, ... (name=...), ready for
 scatterLayout(emb0, emb1), similarity searches or a classifier
 (toNetworkX(), or export the table). Fine up to a few thousand nodes.
+
+### `enableExtension(name)`
+
+enableExtension("brokerage") turns an extension back on and loads it.
 
 ### `enrichment(seq, sets, background=None, count=10, smallest=2, show=True)`
 
@@ -6882,6 +6953,13 @@ Offered as a download.
 
 exportVector(pagerank) writes a number node field as a Pajek vector
 (pagerank.vec), in the vertex order exportPajek uses. Offered as a download.
+
+### `extensions()`
+
+extensions() lists the installed extensions: name, version, whether
+it's on, its commands, with links to turn each off or on and to remove
+it. It returns a list of extensions with .name, .version, .enabled,
+.loaded, .commands, .description and .error (why it didn't load).
 
 ### `extinctions(orders=('random', 'degree'), trials=10, seed=0, show=True)`
 
@@ -7244,6 +7322,22 @@ If the graph you came from has edges, says how many inferred edges
 it contains (precision) and how many of its edges were found (recall).
 A few hundred nodes and cascades take seconds.
 
+### `installExtension(filename, confirm=False)`
+
+installExtension("brokerage.gy") shows what an extension would add (its
+commands, any GUESS commands it takes over, its code) and a link that
+installs it; installExtension("brokerage.gy", confirm=true) installs it
+at once. Installed extensions load every time GUESS starts (in the browser
+they're kept by this browser; in the desktop app in ~/.guess/extensions).
+
+A file is an extension only if it starts with a docstring holding the
+lines `extension: <name>` and `version: <number>` (also, optionally,
+`guess: >=2.0` and `requires: <packages>`). In it, @command makes a
+function a command, @command(replaces="name") takes over GUESS's command
+of that name, and export(value) makes a value visible in the console;
+everything else stays inside the extension. Installing a newer version
+replaces the old one. See extensions(), disableExtension(), removeExtension().
+
 ### `internalLinks(field, side, name='internal')`
 
 internalLinks(kind, side) marks the links that the projection onto
@@ -7502,6 +7596,12 @@ surviving node's change in its mean communication with the others
 communication; for lengths and times the sign is flipped, so
 negative always means worse. The graph isn't changed. Returns the
 matrix of changes.
+
+### `loadExtension(filename)`
+
+loadExtension("draft.gy") loads an extension for this session only,
+without installing it: for trying one out while writing it (run it again
+after each edit).
 
 ### `localCommunity(seeds, alpha=0.15, motif=None, name='local')`
 
@@ -8772,6 +8872,11 @@ reconnectEdge(e, bob, jane) moves the end of edge e that is at bob over to
 jane, keeping its direction and fields (it is a new edge; e is removed).
 Returns the new edge. In Edit mode, dragging an edge's end runs it.
 
+### `reloadExtensions()`
+
+reloadExtensions() loads every installed extension again: in the desktop
+app it reads ~/.guess/extensions anew, so edits to the files there take effect.
+
 ### `remove(seq)`
 
 Remove nodes and/or edges (a node takes its edges). Undo with add(...).
@@ -8793,6 +8898,12 @@ Remove (and return) nodes with no edges other than self loops.
 ### `removeEdge(e)`
 
 Remove one edge.
+
+### `removeExtension(name, confirm=False)`
+
+removeExtension("brokerage") offers to uninstall an extension (a link
+that does it); removeExtension("brokerage", confirm=true) does it at once.
+Its commands go away and its code is deleted from this browser or folder.
 
 ### `removeLeaves()`
 
