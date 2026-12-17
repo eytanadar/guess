@@ -25,6 +25,8 @@ explainer's `main.gy`, then a `story.gy` that tells it step by step with `Story`
 `Step`). How to write one, and which explainers to convert next:
 [docs/SCROLLY_PLAN.md](../../../../docs/SCROLLY_PLAN.md).
 
+**Writing style (required).** All reader-facing text in a new or changed explainer or story (Markdown, labels, chart titles, status lines) follows [styleguides/style-guide-newman.md](../../../../styleguides/style-guide-newman.md), with [styleguides/critique.md](../../../../styleguides/critique.md) for sentence structure, unless the request says otherwise. Anyone briefed to write an explainer, including a subagent, reads both guides first.
+
 Conventions for every explainer (from review feedback):
 - Labels are readable: `constantLabelSize(size=14)`.
 - State changes are visible: bigger nodes and outlines (`strokewidth`), not just a color change; bright fills with dark outlines read on both themes, while black fills look hollow on the dark one.
