@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (342)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (349)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -970,6 +970,12 @@ palette= any color scale (colorScales()); heat=false draws only the
 lines, lines=false only the heat; opacity= the heat's strongest
 opacity. It follows layouts and hidden nodes. removeDensityMap().
 
+### `disableExtension(name)`
+
+disableExtension("brokerage") turns an extension off: its commands go
+away now and it doesn't load at start-up, but it stays installed
+(enableExtension brings it back).
+
 ### `dismantle(method='ci', target=0.1, reinsert=False, l=2, seed=0, name='attack_order', show=True)`
 
 dismantle() removes nodes, as an attacker would, until the largest
@@ -1104,6 +1110,10 @@ factorization of how often nodes co-occur within `window` steps. The
 coordinates are stored in fields emb0, emb1, ... (name=...), ready for
 scatterLayout(emb0, emb1), similarity searches or a classifier
 (toNetworkX(), or export the table). Fine up to a few thousand nodes.
+
+### `enableExtension(name)`
+
+enableExtension("brokerage") turns an extension back on and loads it.
 
 ### `enrichment(seq, sets, background=None, count=10, smallest=2, show=True)`
 
@@ -1263,6 +1273,13 @@ Offered as a download.
 
 exportVector(pagerank) writes a number node field as a Pajek vector
 (pagerank.vec), in the vertex order exportPajek uses. Offered as a download.
+
+### `extensions()`
+
+extensions() lists the installed extensions: name, version, whether
+it's on, its commands, with links to turn each off or on and to remove
+it. It returns a list of extensions with .name, .version, .enabled,
+.loaded, .commands, .description and .error (why it didn't load).
 
 ### `extinctions(orders=('random', 'degree'), trials=10, seed=0, show=True)`
 
@@ -1625,6 +1642,22 @@ If the graph you came from has edges, says how many inferred edges
 it contains (precision) and how many of its edges were found (recall).
 A few hundred nodes and cascades take seconds.
 
+### `installExtension(filename, confirm=False)`
+
+installExtension("brokerage.gy") shows what an extension would add (its
+commands, any GUESS commands it takes over, its code) and a link that
+installs it; installExtension("brokerage.gy", confirm=true) installs it
+at once. Installed extensions load every time GUESS starts (in the browser
+they're kept by this browser; in the desktop app in ~/.guess/extensions).
+
+A file is an extension only if it starts with a docstring holding the
+lines `extension: <name>` and `version: <number>` (also, optionally,
+`guess: >=2.0` and `requires: <packages>`). In it, @command makes a
+function a command, @command(replaces="name") takes over GUESS's command
+of that name, and export(value) makes a value visible in the console;
+everything else stays inside the extension. Installing a newer version
+replaces the old one. See extensions(), disableExtension(), removeExtension().
+
 ### `internalLinks(field, side, name='internal')`
 
 internalLinks(kind, side) marks the links that the projection onto
@@ -1883,6 +1916,12 @@ surviving node's change in its mean communication with the others
 communication; for lengths and times the sign is flipped, so
 negative always means worse. The graph isn't changed. Returns the
 matrix of changes.
+
+### `loadExtension(filename)`
+
+loadExtension("draft.gy") loads an extension for this session only,
+without installing it: for trying one out while writing it (run it again
+after each edit).
 
 ### `localCommunity(seeds, alpha=0.15, motif=None, name='local')`
 
@@ -3153,6 +3192,11 @@ reconnectEdge(e, bob, jane) moves the end of edge e that is at bob over to
 jane, keeping its direction and fields (it is a new edge; e is removed).
 Returns the new edge. In Edit mode, dragging an edge's end runs it.
 
+### `reloadExtensions()`
+
+reloadExtensions() loads every installed extension again: in the desktop
+app it reads ~/.guess/extensions anew, so edits to the files there take effect.
+
 ### `remove(seq)`
 
 Remove nodes and/or edges (a node takes its edges). Undo with add(...).
@@ -3174,6 +3218,12 @@ Remove (and return) nodes with no edges other than self loops.
 ### `removeEdge(e)`
 
 Remove one edge.
+
+### `removeExtension(name, confirm=False)`
+
+removeExtension("brokerage") offers to uninstall an extension (a link
+that does it); removeExtension("brokerage", confirm=true) does it at once.
+Its commands go away and its code is deleted from this browser or folder.
 
 ### `removeLeaves()`
 

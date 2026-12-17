@@ -101,6 +101,10 @@ sandbox.install()
 ${DESKTOP ? `from guess import hostfs\nhostfs.install(${JSON.stringify(self.location.origin + "/__disk__")})` : ""}
 session.bundled_files = (set(json.loads(${JSON.stringify(JSON.stringify([...bundled]))})), "/data")
 `);
+  // installed extensions, after GUESS's own commands and before the first cell
+  py.globals.set("__ext_list", JSON.stringify(msg.extensions ?? []));
+  py.runPython(`from guess import extensions as __x
+__x.boot(session, records=json.loads(__ext_list), folder=${DESKTOP ? JSON.stringify("~/.guess/extensions") : "None"}, safe=${msg.safe ? "True" : "False"})`);
   session = py.globals.get("session");
   post({ type: "ready", interruptible });
   // igraph (C core, about 1 MB) in the background: statistics use it once it is

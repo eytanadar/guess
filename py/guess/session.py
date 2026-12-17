@@ -223,6 +223,8 @@ class Session:
         outformats.install(self)
         from . import channels
         channels.install(self)
+        from . import extensions as _extensions
+        _extensions.install(self)
         scales.install(self)
         states.install(self)
         ranges.install(self)

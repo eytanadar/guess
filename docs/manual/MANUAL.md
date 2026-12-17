@@ -5253,6 +5253,61 @@ ui.title("GUESS")
 
 \newpage
 
+## 15.7 Extensions
+
+An extension is a file of commands you install once: it loads every time
+GUESS starts, and its commands work like GUESS's own (help, tab completion,
+the command list, undo). A file is an extension only if it says so, in a
+docstring at its top with the lines `extension:` and `version:`:
+
+```{.python .norun}
+"""Hubs: the best-connected nodes.
+
+extension: hubs
+version: 1.0
+"""
+@command
+def hubs(k=3):
+    """hubs(k) returns the k nodes with the most edges."""
+    return sorted(g.nodes, key=lambda n: -n.degree)[:k]
+```
+
+Write it in Gython (`.gy`) or Python (`.py`). `@command` makes a function a
+command; `export(value, "NAME")` makes any other value visible in the console.
+Everything else stays inside the extension, so a helper called `size`
+doesn't replace the `size` channel. An extension reads the console's names
+(`g`, fields, commands) as they are when it runs. A command can't take a
+GUESS command's name unless it says `@command(replaces="center")`; then
+`del center` brings GUESS's back. Optional lines: `guess: >=2.0` (the GUESS
+it needs) and `requires: scipy` (Python packages that must be available).
+
+| | |
+|---|---|
+| *Edit → Install Extension…*, `installExtension("hubs.gy")` | shows what the file adds (its commands and code) and a link that installs it; `confirm=true` installs at once. Installing a newer version replaces the old one |
+| *Edit → Extensions…*, `extensions()` | the installed extensions, with links to turn each off or on and to remove it. It returns a list (`.name`, `.version`, `.enabled`, `.loaded`, `.commands`, `.error`) |
+| `disableExtension("hubs")`, `enableExtension("hubs")` | off (its commands go, and it doesn't load at start-up) or back on |
+| `removeExtension("hubs")` | asks, then uninstalls; `confirm=true` uninstalls at once |
+| `loadExtension("draft.gy")` | loads a file for this session only, without installing it: for trying one out while you write it |
+| `reloadExtensions()` | loads them all again (in the desktop app, re-reading the files) |
+
+The browser keeps its extensions itself (in its storage for this site); the
+desktop app keeps them as files in `~/.guess/extensions`, which you can edit
+(then `reloadExtensions()`). An extension that fails while GUESS starts is
+reported and turned off, and the others still load. Opening GUESS with `?safe`
+at the end of its address loads none. Opening a dropped extension file
+shows it, ready to install, rather than running it.
+
+An extension runs with GUESS's access: your graph, the web, and (in the desktop
+app) the files the session can reach. Install only ones you trust; installing
+always shows the code first.
+
+Not yet possible:
+- an extension adding its own menu items
+- installing from a web address
+- saved sessions and exported apps recording or carrying the extensions they use
+- skipping extensions on the desktop by holding Shift
+- `requires:` loading a missing package: it only checks the package is there
+
 # 16. Sharing and deploying
 
 ## 16.1 Sessions

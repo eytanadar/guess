@@ -2691,3 +2691,51 @@ test("an uploaded file without positions is laid out; a large one gets a link th
   await expect(page.locator(".cell").last()).toContainText("False");
   expect(errors).toEqual([]);
 });
+
+test("extensions: install from the Edit menu, kept across reloads, turned off, removed; ?safe skips them", async ({ page }) => {
+  const errors = await boot(page);
+  const ext = `"""Hubs: the best-connected nodes.
+
+extension: hubs
+version: 1.0
+"""
+@command
+def hubs(k=3):
+    """hubs(k): the k nodes with the most edges."""
+    return sorted(g.nodes, key=lambda n: -n.degree)[:k]
+`;
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#install-ext").evaluate((b: HTMLElement) => b.click());
+  await (await chooser).setFiles({ name: "hubs.gy", mimeType: "text/plain", buffer: Buffer.from(ext) });
+  const cell = page.locator(".cell").last();
+  await expect(cell).toContainText("adds the commands hubs");
+  await cell.locator(".run-link", { hasText: "Install it" }).click();
+  await expect(page.locator(".cell").last()).toContainText("installed hubs 1.0");
+  await run(page, "print(len(hubs(2)))");
+  await expect(page.locator(".cell").last()).toContainText("2");
+
+  await page.reload();                                       // kept by this browser
+  await expect(page.locator(".console-out")).toContainText(/loaded/, { timeout: 90_000 });
+  await run(page, "print(hubs.__doc__)");
+  await expect(page.locator(".cell").last()).toContainText("the k nodes with the most edges");
+
+  await page.locator("button[data-run='extensions()']").evaluate((b: HTMLElement) => b.click());
+  await page.locator(".cell").last().locator(".run-link", { hasText: "turn off" }).click();
+  await expect(page.locator(".cell").last()).toContainText("hubs is off");
+  await page.reload();
+  await expect(page.locator(".console-out")).toContainText(/loaded/, { timeout: 90_000 });
+  await run(page, "print('hubs' in dir(), [(e.name, e.enabled) for e in extensions()])");
+  await expect(page.locator(".cell").last()).toContainText("False [('hubs', False)]");
+
+  await run(page, "enableExtension('hubs')");
+  await page.goto("/app/?safe");                             // safe mode: installed, not loaded
+  await expect(page.locator(".console-out")).toContainText(/loaded/, { timeout: 90_000 });
+  await expect(page.locator(".console-out")).toContainText("safe mode: 1 extension not loaded");
+  await run(page, "print('hubs' in dir())");
+  await expect(page.locator(".cell").last()).toContainText("False");
+
+  await run(page, "removeExtension('hubs', confirm=true)");
+  await expect(page.locator(".cell").last()).toContainText("removed hubs");
+  expect(await page.evaluate(() => localStorage.getItem("guess.extensions"))).toBe("[]");
+  expect(errors).toEqual([]);
+});

@@ -1524,6 +1524,9 @@ function handle(m: FromWorker) {
       });
       break;
     }
+    case "extensions":
+      localStorage.setItem(EXT_KEY, JSON.stringify(m.list));
+      break;
     case "download":
       download(m.name, m.b64
         ? new Blob([Uint8Array.from(atob(m.b64), (c) => c.charCodeAt(0))], { type: "application/zip" })
@@ -2748,6 +2751,20 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 $("#open-settings").addEventListener("click", () => void openSettings());
+// Edit → Install Extension…: the file is shown (its commands and code) with a link that installs it
+const EXT_KEY = "guess.extensions";
+$("#install-ext").addEventListener("click", () => {
+  const input = Object.assign(document.createElement("input"), { type: "file", accept: ".gy,.py" });
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const name = file.name.replace(/[^\w.\-]/g, "_");
+    const data = new Uint8Array(await file.arrayBuffer());
+    await request((id) => ({ type: "writeFile", id, name, data }));
+    await term.submit(`installExtension(${JSON.stringify(name)})`, QUIET);
+  };
+  input.click();
+});
 
 // Delete selected nodes: Edit menu, or Delete/Backspace when no text field has focus
 async function deleteSelection() {
@@ -4357,7 +4374,10 @@ async function main() {
     if (url.startsWith("data:")) data[name] = await (await fetch(url)).text(); // tiny files Vite inlined
     else lazy[name] = new URL(url, document.baseURI).href;
   }
-  send({ type: "init", files, data, lazy, interrupt: interruptBuf });
+  let extensions: unknown[] = [];
+  try { extensions = JSON.parse(localStorage.getItem(EXT_KEY) ?? "[]"); } catch { /* unreadable: none */ }
+  send({ type: "init", files, data, lazy, interrupt: interruptBuf, extensions,
+         safe: new URLSearchParams(location.search).has("safe") });
 }
 
 main();

@@ -1,6 +1,55 @@
 # Extensions: a design
 
-Status: proposal, nothing built yet.
+Status: built, apart from the items under "Not built yet" below. The code is
+in `py/guess/extensions.py`, the tests in `py/tests/test_extensions.py` and
+`web/e2e/features.spec.ts` (extensions: install…), and the user docs in the
+manual, §15.7.
+
+## Built
+
+- The required format: a docstring with `extension:` and `version:`, or the
+  file is refused. The optional `guess:` and `requires:` lines are checked.
+- `@command`, `@command(replaces=...)` and `export(...)`, with each extension
+  in its own namespace and the clash rules described below.
+- `installExtension` (shows what the file adds first), `extensions()`,
+  `enableExtension`, `disableExtension`, `removeExtension` (asks first),
+  `loadExtension` and `reloadExtensions`.
+- *Edit → Extensions…* and *Edit → Install Extension…*.
+- Storage:
+  - browser: `localStorage["guess.extensions"]`
+  - desktop: `~/.guess/extensions`, the same path on every OS (on Windows
+    `C:\Users\<name>\.guess\extensions`), not the app-data folder this
+    design first proposed
+- Start-up: an extension that fails is reported and turned off, and the
+  others still load. `?safe` skips them all.
+- `execfile()` of an extension file, including a dropped one, shows it ready
+  to install instead of running it.
+
+## Not built yet
+
+| Item | What it would do | Notes |
+|---|---|---|
+| `@command(menu="Analysis")` | add a menu item that runs the command | `gui.py` already has `Menu` and `MenuItem(run=...)` |
+| Install from a URL | `installExtension("https://…")`, and *Install from URL…* | must show the code before anything runs, as file installs do |
+| Saved sessions note their extensions | a `.guess` file lists the extensions it used, and opening it says which are missing | `persist.serialize` / `persist.load` |
+| `exportApp()` bundles extensions | an exported app carries the extensions it uses and loads them for that app only | |
+| Shift to skip on the desktop | holding Shift while the app opens skips extensions, as `?safe` does on the web | the desktop app has no address bar for `?safe` |
+| `requires:` loads packages | load Pyodide packages, or micropip wheels, before the extension runs | today it only checks that they can be imported. Loading is asynchronous in the worker, so it has to happen before start-up, not inside a cell |
+| *Show Folder* on the desktop | open `~/.guess/extensions` in Finder or Explorer | needs a small IPC call in `desktop/main.cjs` |
+| Data files with an extension | a `.zip` holding the file plus data (in IndexedDB on the web), read through `extension_path()` | |
+| A shared gallery | a list of extensions people can browse | |
+| `@field` and `@layout` | computed node fields, and layouts added to the Layout menu | |
+| Lazy loading | load an extension the first time one of its commands is used | not needed while extensions load in milliseconds |
+
+Not yet tested inside the packaged desktop app: the folder store goes through
+the app's file bridge (`hostfs`). It is tested against a local folder only.
+
+## Decisions
+
+- Extensions decide which names the console sees: `@command` and `export`.
+- The browser and the desktop app keep separate lists.
+- A file must declare itself as an extension. There is no fallback to the
+  file name, so nothing is installed by accident.
 
 An extension is a file of Gython or Python that adds commands to GUESS. You
 install it once; it loads every time GUESS starts, in the browser and in the
@@ -88,7 +137,7 @@ Each extension runs in its own module dictionary, not in the console's.
 
 | | Browser | Desktop |
 |---|---|---|
-| Store | `localStorage["guess.extensions"]`: a list of `{id, name, version, source, enabled, origin, installed}` | a folder: `<userData>/extensions/` (e.g. `~/Library/Application Support/GUESS/extensions` on macOS), one file each, plus `extensions.json` for enabled/disabled |
+| Store | `localStorage["guess.extensions"]`: a list of `{name, filename, source, enabled, origin, installed}` | a folder: `~/.guess/extensions`, one file each, plus `extensions.json` (name, filename, enabled, origin, installed) |
 | Size | localStorage holds about 5 MB per site, plenty for source files. Data files (the later `.zip` form) would move to IndexedDB | no limit |
 | Edit by hand | no: use the dialog | yes: edit the file, then *Extensions → Reload* |
 | Open the folder | n/a | *Extensions → Show Folder* |
@@ -191,11 +240,4 @@ An extension is code that runs with GUESS's own powers, so:
 
 ## Open questions
 
-- Should a plain `.py` file need the docstring at all? Without one: name from
-  the file name, version 0, no requirements.
-- Should "as needed" mean loading an extension the first time one of its
-  commands is used? The docstring could list its commands so `help()` and
-  completion work before it loads, which helps if extensions get large. It
-  isn't worth it while they load in milliseconds.
-- Should the browser and the desktop share one list (e.g. the desktop app also
-  reads extensions installed in the browser)? Proposed: no, they are separate.
+Answered: see Decisions above.

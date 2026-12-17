@@ -349,6 +349,8 @@ export type FromWorker =
   | { type: "image"; key: string; url: string }
   /** b64: binary content (exportSHP's zip), base64; text is then empty */
   | { type: "download"; name: string; text: string; b64?: string }
+  /** the installed extensions changed: the page keeps them (py/guess/extensions.py) */
+  | { type: "extensions"; list: unknown[] }
   /** connectAssistant(): open (or close) the MCP bridge's WebSocket */
   | { type: "assistant"; op: "connect" | "disconnect"; url?: string }
   /** optimizeLabels(): simulated annealing over label positions in the renderer */
@@ -372,7 +374,9 @@ export type FromWorker =
 export type ToWorker =
   | { type: "init"; files: Record<string, string>; data: Record<string, string>;
       /** datasets fetched on first read (name -> absolute URL): the cookbooks' data */
-      lazy?: Record<string, string>; interrupt?: SharedArrayBuffer }
+      lazy?: Record<string, string>; interrupt?: SharedArrayBuffer;
+      /** installed extensions (the browser's; the desktop app reads its folder); safe: load none */
+      extensions?: unknown[]; safe?: boolean }
   /** quiet: a watched cell refreshing (not added to history or undo) */
   | { type: "run"; id: number; code: string; echo?: boolean; cell?: number; quiet?: boolean }
   | { type: "complete"; id: number; code: string }

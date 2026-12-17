@@ -334,7 +334,13 @@ def install(session):
         """Run a Gython script file in the current namespace."""
         with open(filename, encoding="utf-8") as fh:
             src = fh.read()
-        from . import compiler
+        from . import compiler, extensions
+        try:
+            extensions.parse(src, filename)
+        except extensions.ExtensionError:
+            pass
+        else:                     # an extension (a dropped file, say): offer to install it instead
+            return session.system["installExtension"][0](filename)
         names = set()
         code = compiler.compile_gython(src, is_protected=session.is_protected,
                                        interactive=False, filename=filename, names=names)
