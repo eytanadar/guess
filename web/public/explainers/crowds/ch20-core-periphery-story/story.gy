@@ -102,57 +102,63 @@ cpx_core_better = cpx_pc_s[0] < cpx_pp_s[0] and cpx_cc_s[2] > cpx_cp_s[2] and cp
 
 story = Story(
     Step("network", Markdown(f"""### A ring of homes
-{N} people live around a ring and each knows the two next door. {K} of them, drawn inside in amber,
-form the **core**: the well-connected, high-status members of the network. The other {len(cpx_per)},
-outside in blue, are the **periphery**.
+Picture {N} people living around a ring, each of whom knows the two people next door. {K} of them, drawn
+inside in amber, also know a great many others: they form the *core*, the well-connected and
+high-status members of the network. The other {len(cpx_per)}, drawn outside in blue, make up the
+*periphery*.
 
-Everyone in this story knows where everyone else lives, but only their own contacts. That is all a person
-has to go on when asked to pass a message toward someone they don't know."""), onEnter=cpx_plain("the ring")),
+Suppose one of these people is asked to get a message to someone they have never met. They know where
+everyone lives, but they know only their own contacts, so the best they can do is hand the message to
+whichever contact seems to bring it closer. We will follow such messages and ask which targets are easy
+to reach."""), onEnter=cpx_plain("the ring")),
     Step("core", Markdown(f"""### The core
-Core members know {cpx_dens:.0%} of the other core members (the amber edges across the middle) and a
-few people far around the ring. On average a core member has **{cpx_kc:.1f}** contacts and a person in the
-periphery **{cpx_kp:.1f}**.
+The amber edges across the middle join core members to one another: each knows {cpx_dens:.0%} of the
+others, and a few people far around the ring as well. A core member has {cpx_kc:.1f} contacts on
+average, against {cpx_kp:.1f} for a person in the periphery.
 
-Some people in the periphery also know the core member who lives nearest them, like someone who knows
-the local mayor."""), onEnter=cpx_plain("the core", core_only=True)),
+Some people in the periphery also know the core member who lives nearest to them, much as you might know
+your local mayor without knowing anyone else in city hall."""), onEnter=cpx_plain("the core", core_only=True)),
     Step("short", Markdown(f"""### Short chains run through the core
-The dashed teal line is a shortest chain between two people in the periphery. Of 300 random pairs of
-people in the periphery, **{cpx_through:.0%}** have a shortest chain that passes through the core.
+The dashed teal line is a shortest chain between two people in the periphery, and it climbs into the
+core, crosses the middle and climbs back out. That is typical: of 300 random pairs of people in the
+periphery, {cpx_through:.0%} have a shortest chain that passes through the core.
 
-The core is what makes this a small world: climb in, cross the middle on one core-to-core edge, climb
-back out."""), onEnter=cpx_plain("a shortest chain", pair=cpx_down)),
+In other words, the core is what makes this network a small world. Whether the people passing a message
+along can find those chains is a separate question."""), onEnter=cpx_plain("a shortest chain", pair=cpx_down)),
     Step("up", Markdown(f"""### Searching for a core member
-Now the message travels the way people actually pass it on: each holder hands it to the contact who lives
+Now the message moves the way people actually pass one on: each holder hands it to the contact who lives
 closest to the target. This target is in the core.
 
-The message arrives in **{cpx_hup}** hops, as few as possible. Core members know each other, so once the
-message is in the core it is seldom far from a core target."""),
+The message arrives in {cpx_hup} hops, which is as few as the network allows. Core members know one
+another, so once the message reaches anyone in the core it is seldom more than a hop from a core target."""),
          onEnter=cpx_search("search: periphery → core", cpx_up)),
     Step("down", Markdown(f"""### Searching for someone on the edge
-This target is in the periphery. The search takes **{cpx_hdown}** hops, against **{cpx_sdown}** for the
-shortest chain (dashed).
+This time the target lives in the periphery. The search takes {cpx_hdown} hops, although the shortest
+chain (dashed) has only {cpx_sdown}.
 
-No one along the way can see the short route through the core. {cpx_ringhops} of the {cpx_hdown} hops
-are steps between next-door neighbors: few people know the target, so the message has to creep up on them."""),
+Nobody along the way can see the short route through the core, because each holder knows only their own
+contacts. And since hardly anyone knows the target, the message has to creep up on them: {cpx_ringhops}
+of the {cpx_hdown} hops are steps between next-door neighbors."""),
          onEnter=cpx_search("search: periphery → periphery", cpx_down)),
     Step("all", Markdown(f"""### Every kind of pair
-300 searches for each kind of pair, with a {0.25:.0%} chance that each holder drops the message:
+One search proves little, so the charts average 300 searches for each kind of pair. Each holder also
+drops the message with chance {0.25:.0%}, as some of Milgram's participants did, so a longer chain is
+more likely to break:
 
 - core → core: {cpx_cc_s[0]:.1f} hops, {cpx_cc_s[2]:.0%} delivered
 - periphery → core: {cpx_pc_s[0]:.1f} hops, {cpx_pc_s[2]:.0%} delivered
 - core → periphery: {cpx_cp_s[0]:.1f} hops, {cpx_cp_s[2]:.0%} delivered
 - periphery → periphery: {cpx_pp_s[0]:.1f} hops, {cpx_pp_s[2]:.0%} delivered
 
-{"Targets in the core are found faster and more reliably than targets in the periphery." if cpx_core_better else ""}
-Each extra hop is another chance to lose the message: between two people in the periphery a chain is
-{cpx_pp_s[0] - cpx_cc_s[0]:.1f} hops longer than between two core members, and arrives
-{cpx_pp_s[2] / cpx_cc_s[2]:.0%} as often."""),
+{"Targets in the core are found faster and more reliably than targets in the periphery. " if cpx_core_better else ""}Between two people in the periphery a chain is {cpx_pp_s[0] - cpx_cc_s[0]:.1f} hops longer than
+between two core members, and it arrives only {cpx_pp_s[2] / cpx_cc_s[2]:.0%} as often. (The model is a
+cartoon, with one ring and one core, so the exact numbers mean little; it is the ordering that matters.)"""),
          Chart(hops_chart), Chart(success_chart), onEnter=cpx_all),
     Step("yours", Markdown("""### Your turn
-Pick a kind of pair and send messages; click two people to choose them yourself. The full explainer,
+Pick a kind of pair and send messages, or click two people to choose a pair yourself. The full explainer,
 [Core–periphery structure and search](?app=explainers/crowds/ch20-core-periphery/manifest.json), also
-varies the drop-out rate. Milgram's letters, and why they reached some targets more often, are in
-[Milgram's experiment](?app=explainers/networks/ch04-milgram/manifest.json); search on a grid with
+lets you change the drop-out rate. Milgram's letters are in
+[Milgram's experiment](?app=explainers/networks/ch04-milgram/manifest.json), and search on a grid with
 shortcuts at every scale is in [Navigable small worlds](?app=explainers/networks/ch18-kleinberg/manifest.json)."""),
          Dropdown(KINDS, value=KINDS[3], label="Search", onChange=set_kind),
          Row(send_btn, Button("New pair", onClick=lambda *a: new_search())),

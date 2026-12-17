@@ -89,56 +89,70 @@ def sch_status():
 
 story = Story(
     Step("mix", Markdown(f"""### A random mix
-Here are {sch_n} agents on a {L} × {L} grid, half orange and half blue, placed at random, with
-{L * L - sch_n} cells left empty. Each agent's neighbors are the agents in the eight cells around it.
+Here are {sch_n} people, half orange and half blue, scattered at random over a {L} × {L} grid, with
+{L * L - sch_n} cells left empty. Each person's neighbors are whoever lives in the eight cells around
+them, so the grid is a network in which every cell is joined to the cells it touches.
 
-Mixed at random, an agent's neighbors are its own kind about half the time: here **{sch_mix:.0%}** on
-average. For now nobody minds who lives next door, so nobody wants to move."""),
+In a mix like this a neighbor is your own color about half the time, and here the average is
+{sch_mix:.0%}. Nobody yet minds who lives next door, so nobody has any reason to move."""),
          onEnter=sch_at(0.0, 0, "random mix")),
     Step("wish", Markdown(f"""### A mild wish
-Now give every agent one wish: at least **{sch_t:.0%}** of its neighbors should be its own kind, about
-a third. With eight neighbors, three of its own kind are enough: hardly a wish for separation.
+Now give everyone the same modest wish: at least {sch_t:.0%} of their neighbors, about a third,
+should be their own color. A person with eight neighbors is satisfied with three like them, which is
+hardly a demand to live apart.
 
-Even so, in a random mix some agents are unlucky. **{sch_bad0}** of them have too few like
-neighbors; they are ringed in red."""), onEnter=sch_at(sch_t, 0, "the wish")),
+Even a wish this mild goes unmet for some people in a random mix. {sch_bad0} of them have too few
+neighbors of their own color; they are ringed in red, and they are the ones who will move."""),
+         onEnter=sch_at(sch_t, 0, "the wish")),
     Step("moves", Markdown(f"""### The first moves
-A discontented agent moves to an empty cell where its wish would be met. Here {sch_first} of them have
-moved (ringed in yellow).
+A discontented person moves to an empty cell where the wish would be met. Here {sch_first} people
+have moved, and they are ringed in yellow.
 
-Each move changes the neighborhoods it leaves and joins. An orange agent leaving a mixed patch makes
-the blue agents left behind a little more alone, and some of them may now want to move too. After
-this one step, **{sch_bad1}** agents are discontented."""), onEnter=sch_at(sch_t, 1, "first moves")),
+Each move changes two neighborhoods, the one left and the one joined. When an orange person leaves a
+mixed patch, the blue people left behind have one fewer orange neighbor but also one fewer neighbor in
+all, and some who were content a moment ago may now fall short. So the moves feed each other, though
+on balance they help: after this step {sch_bad1} people are discontented."""),
+         onEnter=sch_at(sch_t, 1, "first moves")),
     Step("settled", Markdown(f"""### Settled
-The moves go on until nobody wants to move, here after **{sch_steps}** steps; {sch_moved} agents
-ended somewhere other than where they started.
+The moving stops after {sch_steps} steps, when everyone's wish is met; by then {sch_moved} people
+live somewhere other than where they started.
 
-Look at the grid: large single-color blocks. On average **{sch_seg:.0%}** of an agent's neighbors
-are now its own kind, against the {sch_t:.0%} each one asked for and the {sch_mix:.0%} of the mix."""),
+The grid has sorted itself into blocks of one color. On average {sch_seg:.0%} of a person's
+neighbors are now their own color, which is far more than the {sch_t:.0%} anyone asked for and far
+more than the {sch_mix:.0%} of the random mix. No one chose this outcome; it is what everyone's
+small choices add up to."""),
          Chart(model_chart), onEnter=sch_at(sch_t, None, "settled")),
     Step("milder", Markdown(f"""### A milder wish
-With t = {sch_lo_t:.0%}, an agent is content with one like neighbor in four. The same random mix
-settles after {sch_lo_steps} steps, with **{sch_lo_seg:.0%}** like neighbors.
+Suppose people are content with one neighbor in four of their own color, t = {sch_lo_t:.0%}. Fewer
+of them start out discontented, so the same random mix settles after only {sch_lo_steps} steps.
 
-Fewer agents start out discontented, so there are fewer moves and the blocks are smaller and ragged;
-even so, the grid ends more sorted than the mix's {sch_mix:.0%}."""),
+The blocks are smaller and more ragged this time. Still, the grid ends with {sch_lo_seg:.0%} like
+neighbors, more sorted than the mix's {sch_mix:.0%}, even though hardly anyone asked for more than
+chance had already given them."""),
          onEnter=sch_at(sch_lo_t, None, f"t = {sch_lo_t}")),
     Step("stricter", Markdown(f"""### A stricter wish
-With t = {sch_hi_t:.0%}, agents want a majority of their own kind. It takes {sch_hi_steps} steps
-to settle, and the result is close to complete separation: **{sch_hi_seg:.0%}** like neighbors.
+At t = {sch_hi_t:.0%} people want most of their neighbors to be like them. Settling takes
+{sch_hi_steps} steps, and the result is close to complete separation, with {sch_hi_seg:.0%} like
+neighbors on average.
 
-The blocks grow until most agents touch the other color only along a few borders."""),
+The blocks keep growing until most people meet the other color only along a few borders. The last
+discontented people live on those borders, where each move probably unsettles someone across the line,
+and that is presumably why the final steps drag on."""),
          onEnter=sch_at(sch_hi_t, None, f"t = {sch_hi_t}")),
     Step("sweep", Markdown(f"""### Every threshold
-The chart runs the model to the end for {len(sch_sweep)} thresholds from {sch_sweep[0][0]:.0%} to
-{sch_sweep[-1][0]:.0%}, each from a new random mix. The dashed line is what the agents asked for.
+The chart runs the model to the end for {len(sch_sweep)} thresholds, from {sch_sweep[0][0]:.0%} to
+{sch_sweep[-1][0]:.0%}, each from a fresh random mix. The dashed line marks what people asked for,
+so any point above it is segregation nobody requested.
 
-In {sch_over} of the {len(sch_sweep)} runs the end state is more than 10 points more sorted than the
-threshold. No agent wanted a single-color block; the blocks come from everyone's moves together."""),
+In {sch_over} of the {len(sch_sweep)} runs the settled grid is more than 10 points more sorted than
+the threshold. The model can't tell us why real cities are segregated (prices, history and plain
+discrimination all play a part), but it does show that mild preferences are enough to produce the
+pattern on their own."""),
          Chart(sweep_chart), onEnter=sch_sweep_step),
     Step("yours", Markdown("""### Your turn
-Set a threshold and press **Run**; **New random mix** starts over from another mix. The full
+Set a threshold and press **Run**; **New random mix** starts again from another mix. The full
 explainer, [The Schelling model](?app=explainers/crowds/ch04-schelling/manifest.json), also sweeps
-the threshold. The same pull toward like neighbors shows up as homophily in
+the threshold. The same pull toward similar neighbors appears in friendships as homophily, the topic of
 [Selection and social influence](?app=explainers/crowds/ch04-selection-influence/manifest.json)."""),
          tslider, Row(run_btn, Button("Restart", onClick=restart), Button("New random mix", onClick=new_mix)),
          Markdown(model_text), Chart(model_chart), onEnter=sch_yours),

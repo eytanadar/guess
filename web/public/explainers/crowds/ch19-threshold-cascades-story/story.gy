@@ -9,8 +9,33 @@ ts_club, ts_family = set(TOWN_NAMES["club"]), set(TOWN_NAMES["family"])
 ts_cur = {"view": ""}
 
 
+def ts_q(a, b):
+    return a / (a + b)
+
+
 def ts_reach(adj, start, a, b):
-    return final(adj, start, a / (a + b))
+    return final(adj, start, ts_q(a, b))
+
+
+def ts_rounds_new(adj, start, qq):
+    """The people who switch in each round."""
+    have, out = set(start), []
+    while True:
+        new, _e = spread_step(adj, have, qq)
+        if not new:
+            return out
+        have |= new
+        out.append(new)
+
+
+def ts_rounds(adj, start, qq):
+    have, n = set(start), 0
+    while True:
+        new, _e = spread_step(adj, have, qq)
+        if not new:
+            return n
+        have |= new
+        n += 1
 
 
 ts_q1 = ts_reach(ts_adj, STARTERS["town"], 1, 2)
@@ -19,6 +44,8 @@ ts_q3 = ts_reach(ts_adj, STARTERS["town"], 1, 4)
 ts_n = len(ts_adj)
 ts_dclub, ts_dfam = densest_share(ts_adj, ts_club), densest_share(ts_adj, ts_family)
 ts_rest1 = set(ts_adj) - ts_q1
+ts_first_club = next(n & ts_club for n in ts_rounds_new(ts_adj, STARTERS["town"], ts_q(1, 4)) if n & ts_club)
+ts_rounds1 = ts_rounds(ts_adj, STARTERS["town"], ts_q(1, 2))
 use_net("karate")
 ts_kadj = dict(tc["adj"])
 ts_k = ts_reach(ts_kadj, STARTERS["karate"], 2, 3)
@@ -72,63 +99,76 @@ ts_dd = Dropdown(list(NETS), label="Network", onChange=ts_pick)
 
 story = Story(
     Step("game", Markdown(f"""### A new behavior that pays to share
-Everyone in this small town uses A (blue): an old messaging app, say. Each pair of neighbors plays a
-coordination game. If both use A, each gets a = 1; if both use B, each gets b = 2; if they differ,
-neither gets anything.
+Everyone in this small town uses A (blue), an old messaging app, say, and a few are thinking of
+moving to a newer one, B. An app is only worth something if the people you talk to use it too, so
+each pair of neighbors plays a *coordination game*: two neighbors who both use A get a = 1 each, two
+who both use B get b = 2 each, and a pair that doesn't match gets nothing.
 
-Suppose a share p of my neighbors use B. Then B earns me p·b per neighbor and A earns (1 − p)·a, so
-switching pays once p ≥ a / (a + b). Call that share **q**: here q = 1/3. Two people, {' and '.join(STARTERS['town'])}
-(thick outline), start using B."""), onEnter=ts_at("payoffs", "town", 1, 2, play=None)),
+Suppose a share p of your neighbors use B. Then B earns you p·b for each neighbor and A earns (1 − p)·a,
+so switching pays once p is at least a / (a + b). We call that share *q*, and here it is
+{ts_q(1, 2):.2f}: one neighbor in three is enough. Two people, {' and '.join(STARTERS['town'])} (thick
+outline), start with B."""), onEnter=ts_at("payoffs", "town", 1, 2, play=None)),
     Step("spread", Markdown(f"""### It spreads round the ring
-Each round, everyone for whom B now pays switches at once (orange); the edges from the neighbors who
-convinced them flash. On the ring of acquaintances a person has two or three neighbors, so one B
-neighbor is often enough.
+Each round, everyone for whom B now pays switches at once and turns orange, and the edges from the
+neighbors who convinced them flash. Most people on the ring of acquaintances have two or three
+neighbors, so a single neighbor with B is usually a third or more of them.
 
-B reaches {len(ts_q1)} of the {ts_n} people and then stops."""), Chart(spread_chart),
+That is enough to carry B some way, but not everywhere. It reaches {len(ts_q1)} of the {ts_n} people
+in {ts_rounds1} rounds, and then nobody else switches."""), Chart(spread_chart),
          onEnter=ts_at("spread", "town", 1, 2)),
     Step("blocked", Markdown(f"""### Stopped by tight groups
 The people left over, circled, are the club ({ts_names(ts_club)}) and the family ({ts_names(ts_family)}).
-Everyone in the club knows everyone else in it, and only two members know anyone outside; so each member
-has at least {ts_dclub:.0%} of their neighbors inside the club. For the family the share is {ts_dfam:.0%}.
+Everyone in the club knows everyone else in it, and only two of them know anyone outside, so each
+member has at least {ts_dclub:.0%} of their friends inside the club. In the family the smallest share is
+{ts_dfam:.0%}. We call that smallest share a group's *density*.
 
-Call a group's **density** the smallest such share among its members. A member of a group with density
-above 1 − q = 0.67 has fewer than q of their neighbors outside it, so B never pays for them. This works the
-other way too: whenever a cascade stops short, the people left form such a group. Dense clusters are the
-only thing that stops a cascade."""), onEnter=ts_at("blocked", "town", 1, 2, play="end")),
+Density is what stops the cascade. A member of a group with density above 1 − q = {1 - ts_q(1, 2):.2f}
+has fewer than q of their neighbors outside it, so B can never pay for them, however many outsiders
+switch. The reverse holds too: whenever a cascade stops short, the people it missed form a group of
+exactly this kind. In other words, dense clusters are the only obstacle a cascade can meet."""),
+         onEnter=ts_at("blocked", "town", 1, 2, play="end")),
     Step("family", Markdown(f"""### A better payoff breaks one group
-Raise b to 3, so q = 1/4 and 1 − q = 0.75. The family's density, {ts_dfam:.2f}, is no longer above 1 − q:
-the family member with one B neighbor out of four switches, then the rest follow.
+Suppose B improves, so that b = 3. Then q falls to {ts_q(1, 3):.2f} and 1 − q rises to {1 - ts_q(1, 3):.2f},
+which the family's density of {ts_dfam:.2f} no longer exceeds. Quin, who has one friend with B among
+four, now switches, and the rest of the family follows.
 
-The club, with density {ts_dclub:.2f}, still holds out: B reaches {len(ts_q2)} people."""), Chart(spread_chart),
-         onEnter=ts_at("family falls", "town", 1, 3)),
+The club's density, {ts_dclub:.2f}, is still above 1 − q, so the club holds out and B reaches
+{len(ts_q2)} people."""), Chart(spread_chart), onEnter=ts_at("family falls", "town", 1, 3)),
     Step("everyone", Markdown(f"""### …and then the other
-At b = 4, q = 1/5 and the club's density is no longer above 1 − q = 0.8 either. The club member
-who knows someone on the ring switches, and B reaches all {len(ts_q3)} people: a complete cascade.
+At b = 4, q is {ts_q(1, 4):.2f} and the club's density is no longer above 1 − q = {1 - ts_q(1, 4):.2f}
+either. {ts_names(ts_first_club)}, with a friend on the ring, switches first, the rest of the club follows, and B reaches all
+{len(ts_q3)} people: a *complete cascade*.
 
-Making the new behavior a little more attractive did not make it spread a little further: it knocked
-over a whole group at a time."""), Chart(spread_chart), onEnter=ts_at("complete", "town", 1, 4)),
+So a small improvement in B did not move it a little further each time. Nothing changed until a
+group's threshold was crossed, and then the whole group went over at once."""), Chart(spread_chart),
+         onEnter=ts_at("complete", "town", 1, 4)),
     Step("karate", Markdown(f"""### A real network
-The karate club: 34 members and their friendships. Two members start with B, the instructor and one
-of his friends. With q = 1/3 (a = 1, b = 2) B reaches {len(ts_klow)} of 34.
+The same rule works on any network. Here is the karate club, {len(ts_kadj)} members and their
+friendships, with the instructor and one of his friends starting with B. At q = {ts_q(1, 2):.2f}
+(a = 1, b = 2) B reaches {len(ts_klow)} of the {len(ts_kadj)}.
 
-Make B a little less attractive, a = 2 and b = 3, so q = 0.4: now B reaches {len(ts_k)} and stops. The
-{len(ts_krest)} left, circled, form a group of density {ts_kdens:.2f}, above 1 − q = 0.6."""),
+Make B a little less attractive, with a = 2 and b = 3, so that q = {ts_q(2, 3):.2f}. Now B reaches
+{len(ts_k)} members and stops, and the {len(ts_krest)} it missed form a group of density {ts_kdens:.2f},
+which is above 1 − q = {1 - ts_q(2, 3):.2f}, just as the rule says it must be."""),
          Chart(spread_chart), onEnter=ts_at("karate", "karate", 2, 3)),
     Step("capacity", Markdown(f"""### Cascade capacity
-How large can q be for a few starters to convert a network with no edge to stop at? The chart tries
-q from 0.05 to 0.6 on four big networks. On a line, where each person has two neighbors, four starters
-convert everyone up to q = {ts_caps[0]:.2f}. On a grid with 4 neighbors each, a 3 × 3 block gets
-everyone up to q = {ts_caps[1]:.2f}; with 8 neighbors each (diagonals too), up to {ts_caps[2]:.3f}.
+How large can q be and still let a few starters convert a network that has no edge to stop at? The
+chart tries q from {QS[0]:.2f} to {QS[-1]:.2f} on four big networks. On a line, where each person has two
+neighbors, four starters convert everyone up to q = {ts_caps[0]:.2f}. On a grid where each person has
+four neighbors, a 3 × 3 block converts everyone up to {ts_caps[1]:.2f}, and with diagonals as well (eight
+neighbors) up to {ts_caps[2]:.3f}.
 
-On a random network where everyone has 6 neighbors, few of whom know each other, it is only
-{ts_caps[3]:.3f}: one neighbor must be enough, and above that B reaches at most {ts_rand_above:.0%} of people.
-That largest q is the network's **cascade capacity**. On any network it is at most 1/2, so a behavior
-that pays less than its rival, person for person, can never take over from a few starters."""),
+A random network where everyone has six neighbors does worst. Few of anyone's neighbors know each
+other, so B must spread one neighbor at a time, and it gets everywhere only up to q = {ts_caps[3]:.3f};
+above that it reaches at most {ts_rand_above:.0%} of people. The largest such q is the network's
+*cascade capacity*. It can be shown never to exceed 1/2 on any network, so a behavior that pays less
+than its rival, pair for pair, can't take over from a few starters. Whether some larger starting set
+would do better is a harder question, which the sweep doesn't answer."""),
          Chart(sweep_chart), onEnter=ts_capacity),
     Step("yours", Markdown("""### Your turn
 Click people to choose the starters, change the payoffs, and run the spread. The full explainer,
 [Cascades as a coordination game](?app=explainers/crowds/ch19-threshold-cascades/manifest.json),
-also runs the capacity sweep. For the threshold rule counted in contacts rather than shares, see
+also runs the capacity sweep. For the same kind of threshold counted in contacts rather than shares, see
 [Complex contagion](?app=explainers/networks/ch16-complex-contagion/manifest.json)."""),
          ts_dd, a_sl, b_sl, Row(Button("One round", onClick=step), run_btn, Button("Start again", onClick=reset)),
          Markdown(spread_text), Chart(spread_chart), onEnter=ts_at("your turn", "town", 1, 2, play=None)),

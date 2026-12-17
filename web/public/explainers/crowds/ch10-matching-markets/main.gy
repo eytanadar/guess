@@ -153,12 +153,13 @@ def set_ok(pairs):
 def hall_text():
     M, con = match_or_constricted(RENTERS, FLATS, mk.ok)
     if M:
-        return ("**A perfect matching** (green): " + ", ".join(f"{r}–{f}" for r, f in M.items()) +
-                ". Everyone gets a flat they accept, so no group of renters is constricted.")
+        return ("Every renter can have a flat they accept, all different: " + ", ".join(f"{r}–{f}" for r, f in M.items())
+                + " (green). One calls this a *perfect matching*, and it means no group of renters is short of flats.")
     S, N = con
-    return (f"**No perfect matching.** {words(S)} (red) will accept only {words(N)} (orange): "
-            f"{len(S)} renters, {len(N)} flat{'s' if len(N) != 1 else ''}. A **constricted set** like this "
-            "blocks every perfect matching, and when no perfect matching exists there is always one (Hall's theorem).")
+    return (f"No sharing-out works here. Between them, {words(S)} (red) will accept only {words(N)} (orange), "
+            f"so {len(S)} renters are competing for {len(N)} flat{'s' if len(N) != 1 else ''} and one of them is "
+            "always left out. A group like this is called a *constricted set*. Hall's theorem says the converse "
+            "holds too: whenever there is no perfect matching, some constricted set is to blame.")
 
 
 def restart():
@@ -207,18 +208,21 @@ def value_table():
 def price_text():
     prices, pref, M, con = mk.rounds[-1]
     k = len(mk.rounds) - 1
-    head = (f"Round **{k}** ({mk.choice}). Values, with each renter's preferred flats (value − price highest) in bold:\n\n"
+    head = (f"Round {k}, {mk.choice.lower()}. In bold are the flats each renter prefers, those where value minus price "
+            "is highest:\n\n"
             + value_table() + "\n\n")
     if con:
         S, N = con
-        return head + (f"{words(S)} (red) prefer only {words(N)} (orange): a constricted set. "
-                       f"Next round, {words(N)} {'goes' if len(N) == 1 else 'go'} up by $1 (then every price "
-                       "drops by the same amount if needed, so the cheapest is $0).")
+        return head + (f"{words(S)} (red) prefer only {words(N)} (orange), so at these prices they form a "
+                       f"constricted set. In the next round {words(N)} {'goes' if len(N) == 1 else 'go'} up by $1. "
+                       "If that leaves no flat at $0, every price comes down by the same amount, which changes "
+                       "nobody's preferences.")
     t, best = total(mk.vals, M), best_total(mk.vals)
     paid = sum(prices)
-    return head + (f"**The market clears**: the preferred-seller graph has a perfect matching (green), so every renter "
-                   f"gets a flat they like best at these prices. Total value **{t}**, the most any assignment "
-                   f"gives ({best}). Renters keep {t - paid} of it and the owners get {paid} in rent.")
+    return head + (f"Now the preferred-seller graph has a perfect matching (green), so every renter can have a flat "
+                   f"they like best at these prices: the market *clears*. The matching's total value is {t}, and "
+                   f"no assignment of the flats does better than {best}. Of that value the owners take {paid} in "
+                   f"rent and the renters keep {t - paid}.")
 
 
 def price_chart():
@@ -253,17 +257,19 @@ ui.title("Matching markets", "Networks, Crowds, and Markets, Sections 10.1–10.
 ui.layout(
     right=Column(
         Markdown("""### Who gets which flat?
-Flats on the left, renters on the right."""),
+Four flats are on the left and four renters on the right."""),
         Tabs(
             Tab("Acceptable pairs",
-                Markdown("""**Click an edge** to make that pair acceptable (solid) or not (dotted)."""),
+                Markdown("""A solid edge means the renter would accept that flat. Click an edge to switch it
+between acceptable (solid) and not (dotted)."""),
                 Row(Button("Every pair", onClick=lambda: set_ok({(r, f) for r in RENTERS for f in FLATS})),
                     Button("Start over", onClick=lambda: set_ok(START_OK))),
                 Markdown(hall_text)),
             Tab("Prices",
-                Markdown("""Every renter has a value for every flat. Solid edges join each renter to the flats
-that give them the most value minus price: the **preferred-seller graph**. Node labels show prices and each
-renter's best payoff."""),
+                Markdown("""Now every renter puts a dollar value on every flat, and every flat has a price. A
+renter prefers the flats that leave the most value after paying, and the solid edges join each renter to
+those flats; together they make the *preferred-seller graph*. Flats are labeled with their prices and
+renters with their best payoff."""),
                 Dropdown(list(VALUES), label="Values", onChange=pick_values),
                 Row(Button("Raise prices once", onClick=raise_once), Button("Run to the end", onClick=run_all),
                     Button("Random values", onClick=random_values), Button("Reset prices", onClick=restart)),
@@ -271,7 +277,7 @@ renter's best payoff."""),
                 Chart(price_chart),
                 Markdown("""Related: [Affiliation networks](?app=explainers/networks/ch04-affiliation/manifest.json)
 (two-mode networks), [Independent paths and cuts](?app=explainers/networks/ch06-cuts-flows/manifest.json)
-(König's and Menger's theorems are cousins of Hall's).""")),
+(Menger's theorem there is a close relative of Hall's).""")),
             onChange=switch)),
     sizes={"right": 420},
 )

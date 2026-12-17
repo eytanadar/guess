@@ -72,50 +72,61 @@ def mm_price_list(prices):
 
 story = Story(
     Step("pairs", Markdown(f"""### Who will take which flat?
-Four flats on the left, four renters on the right. A solid edge means the renter would accept that flat.
-Can everyone get a flat they accept, all different? That is a **perfect matching**.
+Four flats sit on the left and four renters on the right, and a solid edge means that the renter would
+accept that flat. We would like to give every renter a flat they accept, no two renters the same flat. In
+the language of graph theory such an assignment is a *perfect matching*.
 
-Not here. {words(mm_S0)} (red) will only accept {words(mm_N0)} (orange): {len(mm_S0)} renters for
-{len(mm_N0)} flats, so someone is left out however the flats are shared. Such a group is a **constricted
-set**."""), onEnter=mm_pairs(START_OK, "constricted")),
+Here there isn't one. Between them, {words(mm_S0)} (red) will accept only {words(mm_N0)} (orange), so
+{len(mm_S0)} renters are chasing {len(mm_N0)} flats, and however the flats are handed out one of them goes
+without. A group of renters who between them accept fewer flats than there are renters is called a
+*constricted set*."""), onEnter=mm_pairs(START_OK, "constricted")),
     Step("fixed", Markdown(f"""### One more pair
-Now {mm_fix[0]} would also take the {mm_fix[1]}. The constricted set is gone, and a perfect matching
-appears (green): {", ".join(f"{r}–{f}" for r, f in mm_M1.items())}.
+Suppose {mm_fix[0]} would also take the {mm_fix[1]}. The constricted set is gone, and a perfect matching
+appears in green: {", ".join(f"{r}–{f}" for r, f in mm_M1.items())}.
 
-**Hall's theorem** says this is no accident: a perfect matching exists exactly when no group of renters is
-constricted. So whenever there is no perfect matching, a constricted set is there to show why."""),
+This is no accident. Hall's theorem says that a perfect matching exists exactly when no group of renters is
+constricted. In other words, whenever a perfect matching is impossible there is always a constricted set to
+show why, which is what makes constricted sets useful as a diagnosis."""),
          onEnter=mm_pairs(START_OK | {mm_fix}, "perfect matching")),
     Step("values", Markdown(f"""### Values and prices
-Now every renter puts a value on every flat, and every flat has a price, all $0 to start. Each renter
-**prefers** the flats with the highest value minus price; those edges make the **preferred-seller graph**.
+Real renters don't just accept or refuse a flat; they value some more than others. So let every renter put
+a dollar value on every flat, as in the table, and give every flat a price, $0 to start with. A renter
+then prefers whichever flats leave the most value after paying for them, and the edges from each renter
+to those flats make up the *preferred-seller graph*.
 
-At $0, {"all 4" if len(mm_want) == 4 else f"{len(mm_want)} of the 4"} renters like the {FLATS[0]} best, and {words(mm_c0[0])} (red) prefer only {words(mm_c0[1])}: a
-constricted set again. The owners can't rent to all of them at this price."""),
+At $0, {"all 4" if len(mm_want) == 4 else f"{len(mm_want)} of the 4"} renters like the {FLATS[0]} best.
+Thus {words(mm_c0[0])} (red), who prefer only {words(mm_c0[1])}, form a constricted set again, and the
+owners can't satisfy everyone at these prices."""),
          Markdown(value_table), onEnter=mm_prices("Close tastes", 0, "prices at $0")),
-    Step("rounds", Markdown(f"""### Raise the prices
-Each round, the flats of a constricted set go up by $1. If no flat is left at $0, every price comes down
-by the same amount, which changes no one's preferences.
+    Step("rounds", Markdown(f"""### Raising the prices
+The remedy is the one a real landlord would reach for: raise the price of what is in demand. Each round,
+every flat in a constricted set goes up by $1. If that leaves no flat at $0, all prices come down by the
+same amount, which changes nobody's preferences, since every flat's net value moves together.
 
-After {mm_mid} rounds the prices are {mm_price_list(mm_pm)}. The preferred-seller graph keeps changing as
-cheaper flats start to look as good as the popular one, but {words(mm_cm[0])} still prefer only
-{words(mm_cm[1])}."""), onEnter=mm_prices("Close tastes", mm_mid, "raising prices")),
+After {mm_mid} rounds the prices stand at {mm_price_list(mm_pm)}. Cheaper flats are starting to look as
+good as the popular ones, so the preferred-seller graph gains edges, but {words(mm_cm[0])} still prefer
+only {words(mm_cm[1])}."""), onEnter=mm_prices("Close tastes", mm_mid, "raising prices")),
     Step("clears", Markdown(f"""### The market clears
-After {len(mm_close) - 1} rounds, at {mm_price_list(mm_pe)}, the preferred-seller graph has a perfect
-matching: {", ".join(f"{r}–{f}" for r, f in mm_Me.items())}. Every renter gets a flat they like best at
-these prices. These are **market-clearing prices**.
+After {len(mm_close) - 1} rounds, at {mm_price_list(mm_pe)}, the preferred-seller graph at last has a
+perfect matching: {", ".join(f"{r}–{f}" for r, f in mm_Me.items())}. Every renter can have a flat they
+like best at these prices, and so these are called *market-clearing prices*.
 
-The process has to end: each round lowers the total of prices plus the renters' best payoffs by at least 1.
-And the matching it finds has total value **{mm_te}**: trying all 24 ways to share the flats, none gives
-more than {mm_be}."""), onEnter=mm_prices("Close tastes", len(mm_close) - 1, "cleared")),
+The process can't go on forever. Each round lowers the sum of the prices and the renters' best payoffs by
+at least $1, and that sum can't fall below zero. Less obviously, the matching it ends with has the largest
+total value there is: {mm_te}, and none of the 24 ways to hand out the flats does better than {mm_be}."""),
+         onEnter=mm_prices("Close tastes", len(mm_close) - 1, "cleared")),
     Step("varied", Markdown(f"""### Varied tastes
-When renters want different things, there is less to fight over. With these values the market clears after
-{len(mm_varied) - 1} rounds at {mm_price_list(mm_pv)}: the owners take ${sum(mm_pv)} in all, against
-${sum(mm_pe)} when tastes were close, and the renters keep {mm_tv - sum(mm_pv)} of the total value
-{mm_tv}."""), onEnter=mm_prices("Varied tastes", len(mm_varied) - 1, "varied tastes")),
+When renters want different things, there is less to compete over and prices stay lower. With the second
+set of values the market clears after {len(mm_varied) - 1} rounds, at {mm_price_list(mm_pv)}. The owners
+then take ${sum(mm_pv)} in rent, against ${sum(mm_pe)} when tastes were close, and the renters keep
+{mm_tv - sum(mm_pv)} of the total value of {mm_tv}."""),
+         onEnter=mm_prices("Varied tastes", len(mm_varied) - 1, "varied tastes")),
     Step("yours", Markdown("""### Your turn
-Raise the prices yourself, or try random values: the market always clears, at the best total value. The
-full explainer, [Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json), also lets
-you choose the acceptable pairs."""),
+You can raise the prices a round at a time, or try random values; the market should always clear, and at
+the best total value. Clearing prices are generally not unique, though, and which ones a real market
+settles on probably depends on how it gets there. The full explainer,
+[Matching markets](?app=explainers/crowds/ch10-matching-markets/manifest.json), also lets you choose the
+acceptable pairs yourself."""),
          Dropdown(list(VALUES), label="Values", onChange=pick_values),
          Row(Button("Raise prices once", onClick=raise_once), Button("Run to the end", onClick=run_all),
              Button("Random values", onClick=random_values), Button("Reset prices", onClick=restart)),

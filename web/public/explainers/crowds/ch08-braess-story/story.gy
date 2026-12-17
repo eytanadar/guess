@@ -63,55 +63,62 @@ bp_ratio = bp_eq2 / bp_opt
 
 story = Story(
     Step("commute", Markdown(f"""### The morning commute
-{bp_n} cars drive from Home to Work every morning. There are two routes, and each has one road that
-**slows down with traffic** (half a minute for every car on it) and one that takes **30 minutes**
-however busy it is.
+Every morning {bp_n} cars drive from Home to Work, and each driver wants only to get there as soon as
+possible. There are two routes. Each has one road that slows down with traffic, taking half a minute
+for every car on it, and one that takes 30 minutes however busy it is.
 
-On the first morning every driver tries the route via North. That road holds all {bp_n} cars and takes
-{bp_jam - FIXED:g} minutes, so the trip takes **{bp_jam:g} minutes**, while the empty route via South would
-take 30."""), onEnter=bp_at("everyone via North", bp_n, False, start(bp_n))),
+Suppose that on the first morning every driver tries the route via North. Its slow road then carries
+all {bp_n} cars and takes {bp_jam - FIXED:g} minutes, so the whole trip takes {bp_jam:g}. The route
+via South, meanwhile, sits empty and would take only 30."""),
+         onEnter=bp_at("everyone via North", bp_n, False, start(bp_n))),
     Step("switching", Markdown(f"""### One driver at a time
-Each morning one driver who could arrive sooner switches routes; green marks the route taken, red
-the road given up. The first switcher saves **{bp_first:g} minutes**.
+Nobody is going to stay stuck in that jam for long. Each morning one driver who could arrive sooner
+switches routes (green marks the route taken, red the road given up), and the first to switch saves
+{bp_first:g} minutes.
 
-Each switch moves load off the busy road and onto the other, and the gain from switching shrinks.
-After {len(bp_moves1)} switches the cars split {bp_closed['north']} and {bp_closed['south']}, and both
-routes take **{bp_t1['north']:g} minutes**."""), Chart(trip_chart),
-         onEnter=bp_at("drivers switch", bp_n, False, start(bp_n), replay=True)),
+Every switch takes a car off one slow road and puts it on the other, so the gap between the two
+routes narrows and each later switcher gains less. After {len(bp_moves1)} switches the cars have split
+{bp_closed['north']} and {bp_closed['south']}, and both routes take {bp_t1['north']:g} minutes."""),
+         Chart(trip_chart), onEnter=bp_at("drivers switch", bp_n, False, start(bp_n), replay=True)),
     Step("equilibrium", Markdown(f"""### Nobody wants to move
-Now no driver can do better alone: a driver who left North for South would bring
-South's slow road to {bp_closed['south'] + 1} cars and arrive after {bp_dev_t:g} minutes instead of
-{bp_t1['north']:g}. When no one can gain by changing only their own choice, the choices form a
-**Nash equilibrium**.
+At this split no driver can do better alone. A driver who left North for South would bring South's slow
+road to {bp_closed['south'] + 1} cars and arrive after {bp_dev_t:g} minutes, later than the
+{bp_t1['north']:g} they take now. A set of choices from which no one gains by changing only their own
+is called a *Nash equilibrium*.
 
-Here the equilibrium is also the best a planner could do: no split of the {bp_n} cars gets the average
-below **{bp_opt_closed:g} minutes**."""), onEnter=bp_at("equilibrium", bp_n, False, bp_closed)),
+In this network the equilibrium also happens to be the best a central planner could arrange: no way of
+assigning the {bp_n} cars brings the average below {bp_opt_closed:g} minutes. That agreement is a
+property of this road network, though, not a rule."""),
+         onEnter=bp_at("equilibrium", bp_n, False, bp_closed)),
     Step("shortcut", Markdown(f"""### A free shortcut
-The city opens a road from North to South that takes no time at all. A driver can now use **both slow
-roads** and skip both 30-minute ones. With the cars split evenly, the first driver to try it saves
-**{bp_cut_first:g} minutes**.
+Now the city opens a road from North to South that takes no time at all. A driver can use it to take
+both slow roads and skip both 30-minute ones, and with the cars split evenly the first driver to try
+saves {bp_cut_first:g} minutes.
 
-So drivers move onto it one by one. Every move makes both slow roads busier, for the movers and for
-everyone else. After {len(bp_moves2)} switches all {bp_opened['shortcut']} cars take the shortcut."""),
+Other drivers follow, one at a time. Each one who moves adds a car to both slow roads, and so slows
+down everyone who uses them, not only the mover. After {len(bp_moves2)} switches all
+{bp_opened['shortcut']} cars are on the shortcut."""),
          Chart(trip_chart), onEnter=bp_at("the shortcut opens", bp_n, True, bp_closed, replay=True)),
     Step("paradox", Markdown(f"""### Everyone is slower
-Every trip now takes **{bp_eq2:g} minutes**, up from {bp_eq1:g}. And no one wants to go back: a driver
-returning to the route via North would still sit on the crowded slow road, then add the
-30-minute one, arriving after {bp_back_t:g} minutes.
+Every trip now takes {bp_eq2:g} minutes, where before the shortcut it took {bp_eq1:g}. Yet no driver
+wants to go back. One who returned to the route via North would still sit on its crowded slow road and
+then add the 30-minute one, arriving after {bp_back_t:g} minutes.
 
-This is **Braess's paradox**: adding a road to a network where drivers choose for themselves can make
-everyone's trip longer. A planner could still use the new road well, sending {bp_best['shortcut']} cars
-over it for an average of **{bp_opt:g} minutes**; the selfish equilibrium is {bp_ratio:.2f} times as
-slow as that."""), onEnter=bp_at("everyone on the shortcut", bp_n, True, bp_opened)),
+This is *Braess's paradox*: when drivers choose routes for themselves, adding a road can make every
+trip longer. The road itself is not useless. A planner who sent {bp_best['shortcut']} cars over it
+and split the rest evenly would get the average down to {bp_opt:g} minutes, so the drivers' own
+equilibrium is {bp_ratio:.2f} times as slow as the best the network allows."""),
+         onEnter=bp_at("everyone on the shortcut", bp_n, True, bp_opened)),
     Step("how many cars", Markdown(f"""### How much traffic?
-The chart finds the equilibrium for every count from 4 to 160 cars, with the shortcut closed and open.
-With little traffic the shortcut helps: its slow roads are still fast. With very heavy traffic nobody
-uses it.
+Does the shortcut always do harm? The chart finds the equilibrium for every count from 4 to 160 cars,
+once with the shortcut closed and once with it open. With light traffic the shortcut helps, since its
+slow roads are still fast; with very heavy traffic nobody uses it at all.
 
-In between, from **{bp_worse[0]}** to **{bp_worse[-1]}** cars, it makes everyone slower. With
-{bp_big} cars on the graph now, {bp_big_cnt['shortcut']} take the shortcut and the average trip takes
-{bp_big_open:g} minutes, against {bp_big_closed:g} with it closed."""), Chart(sweep_chart),
-         onEnter=bp_sweep),
+The harm lies in between, from {bp_worse[0]} to {bp_worse[-1]} cars. With {bp_big} cars, as on the
+graph now, {bp_big_cnt['shortcut']} take the shortcut and the average trip lasts {bp_big_open:g}
+minutes, against {bp_big_closed:g} with it closed. Real road networks are messier than these four
+roads, and whether a given new road hurts depends on the traffic it meets."""),
+         Chart(sweep_chart), onEnter=bp_sweep),
     Step("your turn", Markdown("""### Your turn
 Change the traffic, open or close the shortcut, and let the drivers settle. The full explainer,
 [Braess's paradox](?app=explainers/crowds/ch08-braess/manifest.json), also sweeps the number of

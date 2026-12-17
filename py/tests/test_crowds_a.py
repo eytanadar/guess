@@ -29,7 +29,7 @@ def test_weak_balance_triangles_camps_and_chance():
     a = App("ch05-weak-balance")
     c = a.ev("counts()")
     assert sum(c) == 35 and c[2] == 0 and c[0] > 0                    # three camps: weak but not strong
-    assert "**Weakly balanced but not strongly**" in a.markdown() and "**3** camps" in a.markdown()
+    assert "rule out strong balance, but weak balance holds" in a.markdown() and "**3** camps" in a.markdown()
     a.press("Find the camps")
     cs = a.ev("camps()")
     assert len(cs) == 3 and a.ev("wb.show_camps")
@@ -44,11 +44,11 @@ def test_weak_balance_triangles_camps_and_chance():
     a.s.dispatch("graph", "clickEdge", ["e", e._id])
     assert not a.errors()
     assert len(a.ev("breaks_weak()")) == len(cs[0]) + len(cs[1]) - 2
-    assert a.ev("camps()") is None and "**Not weakly balanced**" in a.markdown()
+    assert a.ev("camps()") is None and "not weakly balanced" in a.markdown()
     # two camps are strongly balanced
     a.set("slider", "camps", 2)
     a.press("Plant camps")
-    assert a.ev("counts()")[0] == 0 and "**Strongly balanced**" in a.markdown()
+    assert a.ev("counts()")[0] == 0 and "These signs are strongly balanced" in a.markdown()
     # the exact chance matches a direct count over all sign patterns of 5 clubs, and the simulation
     assert a.ev("len(PARTS)") == 877                                    # Bell number B7
     a.press("Simulate: 400 runs at each p")
