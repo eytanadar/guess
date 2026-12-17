@@ -571,7 +571,7 @@ with the sample graph once without forgetting anything, add
 <code>?new</code> to the address; add <code>?blank</code> as well
 (<code>?new&amp;blank</code>) to start with an empty graph. A file
 dropped on the page while GUESS is still starting opens once it is
-ready, in place of the saved session.</p>
+ready, after the saved session has been restored.</p>
 <p>The data files used by the GUESS cookbooks are there too: open them
 by name, e.g. <code>makeFromGDF(&quot;karate.gdf&quot;)</code>. Each is downloaded
 the first time it’s used.</p>
@@ -7378,8 +7378,9 @@ example.</p>
 copy of the source:</p>
 <div class="sourceCode" id="cb181"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb181-1"><a href="#cb181-1" aria-hidden="true" tabindex="-1"></a>cd web</span>
 <span id="cb181-2"><a href="#cb181-2" aria-hidden="true" tabindex="-1"></a>npm install</span>
-<span id="cb181-3"><a href="#cb181-3" aria-hidden="true" tabindex="-1"></a>npm run bundle             <span class="co"># web/bundle/guess-web-&lt;version&gt;/ and .zip, .tar.gz</span></span>
-<span id="cb181-4"><a href="#cb181-4" aria-hidden="true" tabindex="-1"></a>npm run bundle <span class="op">--</span> <span class="op">--</span>offline   <span class="co"># the same, with the Python runtime included</span></span></code></pre></div>
+<span id="cb181-3"><a href="#cb181-3" aria-hidden="true" tabindex="-1"></a>npm run bundle             <span class="co"># web/bundle/guess-web-&lt;version&gt;/ (older ones are deleted)</span></span>
+<span id="cb181-4"><a href="#cb181-4" aria-hidden="true" tabindex="-1"></a>npm run bundle <span class="op">--</span> <span class="op">--</span>archive   <span class="co"># also .zip and .tar.gz</span></span>
+<span id="cb181-5"><a href="#cb181-5" aria-hidden="true" tabindex="-1"></a>npm run bundle <span class="op">--</span> <span class="op">--</span>offline   <span class="co"># the same, with the Python runtime included</span></span></code></pre></div>
 <p>Copy the contents of the <code>guess-web-&lt;version&gt;</code>
 folder (or unzip the archive) to the server. The front page is the GUESS
 home page; the app itself is under <code>app/</code>. The site includes
