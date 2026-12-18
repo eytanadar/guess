@@ -17,7 +17,7 @@ from .model import GuessError
 
 # fields left out of the tooltip: they are drawn, not read
 _PLUMBING = {"x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style", "width", "height", "degree",
-             "image", "label", "labelvisible", "labelsize", "labelpos", "node1", "node2", "source",
+             "image", "label", "labelvisible", "labelsize", "labelpos", "labelrotation", "node1", "node2", "source",
              "destination", "directed"}
 
 

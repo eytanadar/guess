@@ -2430,19 +2430,26 @@ export class Renderer {
         const color = lc >= 0 ? lc : n.a >= 0.5 && n.s !== 7 ? contrastText(this.pv("n", id) ?? n.c) : this.labelColor;
         const [w, h] = this.measure(fit.text);
         out.push({ key: `n${id}`, text: fit.text, x: n.x + n.w / 2, y: n.y + n.h * vy, ax: 0.5, ay: 0.5,
-                   scale: fit.scale, color, rot: 0, pill: false, halo: false, priority: textStyle ? Math.max(priority, 1e9) : priority,
+                   scale: fit.scale, color, rot: n.lr ?? 0, pill: false, halo: false, priority: textStyle ? Math.max(priority, 1e9) : priority,
                    w: w * fit.scale, h: h * fit.scale });
         continue;
       }
       const lc = this.pv("n", id, "labelcolor") ?? n.lc;
       const color = lc >= 0 ? lc : this.labelColor;
-      if (pos === "outside") {
+      if (pos === "outside" && !n.lr) {      // a rotated label keeps its side: the free-side search is for level labels
         outside.push({ n, text, color, scale, priority });
         continue;
       }
       const [w, h] = this.measure(text);
+      if (n.lr && (pos === "right" || pos === "outside")) {
+        // radiate from the node at the angle, flipped on the left half so the text never reads upside down
+        const c = Math.cos(n.lr), s = Math.sin(n.lr), r = Math.max(n.w, n.h) / 2 + 2, flip = c < -1e-9;
+        out.push({ key: `n${id}`, text, x: n.x + n.w / 2 + r * c, y: n.y + n.h / 2 + r * s, ax: flip ? 1 : 0, ay: 0.5, scale, color,
+                   rot: flip ? n.lr - Math.PI : n.lr, pill: false, halo: true, priority, w: w * scale, h: h * scale });
+        continue;
+      }
       const [x, y, ax, ay] = side(n, pos);
-      out.push({ key: `n${id}`, text, x, y, ax, ay, scale, color, rot: 0, pill: false, halo: true, priority, w: w * scale, h: h * scale });
+      out.push({ key: `n${id}`, text, x, y, ax, ay, scale, color, rot: n.lr ?? 0, pill: false, halo: true, priority, w: w * scale, h: h * scale });
     }
     out.push(...this.hullLabelPlacements());
     // movable labels: outside node labels (candidates around the node) and
@@ -2804,7 +2811,16 @@ export class Renderer {
         continue;
       }
       const w = t.width * s, h = t.height * s;
-      const x0 = t.x * s - t.anchor.x * w - pad, y0 = t.y * s - t.anchor.y * h - pad, x1 = x0 + w + 2 * pad, y1 = y0 + h + 2 * pad;
+      let x0 = t.x * s - t.anchor.x * w - pad, y0 = t.y * s - t.anchor.y * h - pad, x1 = x0 + w + 2 * pad, y1 = y0 + h + 2 * pad;
+      if (t.rotation) {      // a turned label: the box around its turned corners
+        const c = Math.cos(t.rotation), si = Math.sin(t.rotation), px = t.x * s, py = t.y * s;
+        const xs: number[] = [], ys: number[] = [];
+        for (const [u, v] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+          xs.push(px + (u - px) * c - (v - py) * si);
+          ys.push(py + (u - px) * si + (v - py) * c);
+        }
+        [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
       const cx0 = Math.floor(x0 / CELL), cx1 = Math.floor(x1 / CELL), cy0 = Math.floor(y0 / CELL), cy1 = Math.floor(y1 / CELL);
       let clash = false;
       for (let cx = cx0; cx <= cx1 && !clash; cx++) {

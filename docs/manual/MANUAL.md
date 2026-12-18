@@ -492,6 +492,7 @@ behave, and you can set them in the file:
 | `label`, `labelvisible`, `labelcolor` | the label text, whether it's shown, its color (inside a node: black or white for contrast, unless set) | name, false |
 | `labelpos` | where the label goes: `right`, `left`, `above`, `below`, `inside`, or `outside` (GUESS picks a free side; pictured in §12.4) | right |
 | `labelsize` | label size as a scale (1 = normal) | 1 |
+| `labelrotation` | the label's angle in degrees, clockwise; a label on the right points out from the node at that angle and is flipped on the left half so it never reads upside down (§12.4) | 0 |
 | `image` | an image file or URL (with style 7) | |
 | `visible` | whether it's drawn | true |
 | `fixed` | layouts don't move it | false |
@@ -4432,6 +4433,25 @@ edgeLabelsAlong()
 
 The Style panel sets the same things: map *Label* with a position, or *Label
 size* to a number.
+
+`labelrotation` turns a label, in degrees clockwise. A label on the right
+(the default, or `outside`) then points out from its node at that angle,
+which suits circular and radial layouts: labels on the left half are
+flipped so that none reads upside down. Labels in other positions turn in
+place, and a label inside a node turns with it.
+
+```python
+import math
+circleLayout()
+g.nodes.labelvisible = true
+cx = sum(n.x for n in g.nodes) / len(g.nodes)
+cy = sum(n.y for n in g.nodes) / len(g.nodes)
+for n in g.nodes:                          # each label points away from the centre
+    n.labelrotation = math.degrees(math.atan2(n.y - cy, n.x - cx))
+(dept == "dept3").labelrotation = 0        # level again
+```
+
+![Labels around a circle, each turned by `labelrotation` to point away from the centre.](img/labelrotation.png){width=70%}
 
 ![The six label positions (`labelpos`). For `outside`, GUESS picks the side.](img/labelpos.png){width=55%}
 

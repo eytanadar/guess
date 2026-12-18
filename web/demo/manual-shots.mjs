@@ -672,6 +672,11 @@ const SHOTS = {
     await sleep(500);
     await shotWindow("hoverlines");
   },
+  labelrotation: async () => {
+    await page.addStyleTag({ content: "#tip, #tipcard { display: none !important; }" });
+    await run("for n in list(degree < 6): g.removeNode(n)\nimport math\ncircleLayout()\ng.nodes.labelvisible = true\ncx = sum(n.x for n in g.nodes) / len(g.nodes)\ncy = sum(n.y for n in g.nodes) / len(g.nodes)\nfor n in g.nodes:\n    n.labelrotation = math.degrees(math.atan2(n.y - cy, n.x - cx))\ncenter()", 1500);
+    await shotGraph("labelrotation");
+  },
   overviewmap: async () => {
     await page.addStyleTag({ content: "#tip, #tipcard { display: none !important; }" });
     await run("dept >> color\ncenter(v19.neighbors() | {v19})", 1200);

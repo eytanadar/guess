@@ -18,6 +18,8 @@ export interface NodeRec {
   lp?: string;
   /** label size as a scale (absent: 1) */
   ls?: number;
+  /** label rotation in radians, clockwise (absent: 0) */
+  lr?: number;
   /** line style (absent: solid) and arrowhead (absent: triangle); see edgestyles.ts */
   st?: string;
   ah?: string;

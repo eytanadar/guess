@@ -234,7 +234,7 @@ def _fields(schema, elems, skip):
 
 
 _VISUAL = {"x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style", "width",
-           "height", "label", "labelvisible", "labelpos", "labelsize", "image", "size", "linestyle", "arrowhead", "arc"}
+           "height", "label", "labelvisible", "labelpos", "labelrotation", "labelsize", "image", "size", "linestyle", "arrowhead", "arc"}
 
 
 def context(session, recent=(), error=None):

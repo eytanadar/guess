@@ -721,7 +721,7 @@ class Session:
 
     # what each cell changed -------------------------------------------------------
     _ASPECT = {"x": "position", "y": "position", "width": "size", "height": "size", "size": "size",
-               "labelvisible": "label", "labelcolor": "label", "labelsize": "label", "labelpos": "label",
+               "labelvisible": "label", "labelcolor": "label", "labelsize": "label", "labelpos": "label", "labelrotation": "label",
                "strokecolor": "border", "strokewidth": "border", "linestyle": "line style", "arrowhead": "arrowheads", "arc": "edge curves"}
     PROVENANCE_CAP = 50000
 
@@ -1493,6 +1493,7 @@ class Session:
             "img": self._image_key(val("image")),
             **({"lp": val("labelpos")} if val("labelpos") not in (None, "right") else {}),
             **({"ls": float(val("labelsize"))} if val("labelsize") not in (None, 1.0) else {}),
+            **({"lr": math.radians(float(val("labelrotation")))} if val("labelrotation") else {}),
             **({"m": 1} if n._id in getattr(self, "groups", ()) else {}),
             **({"mx": matrix_record(self.groups[n._id])} if getattr(self, "groups", {}).get(n._id, {}).get("matrix") else {}),
             **({"p": self._pie(n)} if getattr(self.view, "pie", None) else {}),
@@ -1821,7 +1822,7 @@ class Session:
 
     # display plumbing: never suggested
     _PLUMBING = {"x", "y", "visible", "strokecolor", "strokewidth", "labelcolor", "fixed", "style", "width", "height", "image",
-                 "labelvisible", "labelsize", "labelpos", "label", "color", "name", "node1", "node2", "source",
+                 "labelvisible", "labelsize", "labelpos", "labelrotation", "label", "color", "name", "node1", "node2", "source",
                  "destination", "size", "linestyle", "arrowhead", "arc"}
 
     def suggestions(self, limit=12):

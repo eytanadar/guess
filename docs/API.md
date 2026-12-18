@@ -9735,6 +9735,7 @@ Built-in node fields:
 | `labelvisible` | BOOLEAN | False |
 | `labelpos` | VARCHAR | 'right' |
 | `labelsize` | DOUBLE | 1.0 |
+| `labelrotation` | DOUBLE | 0.0 |
 | `indegree` | INTEGER | 0 (read-only) |
 | `outdegree` | INTEGER | 0 (read-only) |
 | `totaldegree` | INTEGER | 0 (read-only) |

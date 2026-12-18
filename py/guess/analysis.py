@@ -841,7 +841,7 @@ def install(session):
                     setattr(x, k, v)
 
     _LOOK = {NODE: ("color", "strokecolor", "strokewidth", "style", "width", "height", "labelcolor",
-                    "labelvisible", "labelpos", "labelsize"),
+                    "labelvisible", "labelpos", "labelrotation", "labelsize"),
              EDGE: ("color", "width", "linestyle", "arrowhead", "labelcolor", "labelvisible", "labelsize")}
 
     @cmd

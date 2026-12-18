@@ -1503,6 +1503,7 @@ _NODE_BUILTINS = [
     ("labelvisible", BOOL, False, True),
     ("labelpos", STRING, "right", True),
     ("labelsize", DOUBLE, 1.0, True),
+    ("labelrotation", DOUBLE, 0.0, True),    # degrees, clockwise; labels on the right turn around the node and stay upright
 ]
 
 # where a node's label goes; "outside" lets GUESS pick a free side
