@@ -114,10 +114,22 @@ def _hex_to_text(c):
     return ",".join(str(v) for v in c[:3])
 
 
+def _palette(name, cols, kind="categorical"):
+    """A ColorScale from a list of GUESS colors (names, "#hex", "r,g,b"), or None if
+    any isn't a color (a bare number is not: [255, 0, 0] is one color, not three)."""
+    from .colors import parse
+    parsed = [None if isinstance(c, (int, float)) else parse(c) for c in cols]
+    if not parsed or None in parsed:
+        return None
+    return ColorScale(name, kind, "yours", ["#%02x%02x%02x" % p[:3] for p in parsed])
+
+
 def find(name):
-    """The ColorScale called name, or None (not a scale name)."""
+    """The ColorScale called name (or made from a list of colors), or None."""
     if isinstance(name, ColorScale):
         return name
+    if isinstance(name, (list, tuple)):
+        return _palette("your colors", name)
     if not isinstance(name, str):
         return None
     k = _key(name)
@@ -151,6 +163,7 @@ KIND_ORDER = ["sequential", "diverging", "cyclical", "categorical"]
 def install(session):
     session.choices["palette"] = lambda: sorted(SCALES, key=str.lower)
     session.choices["colorScales.kind"] = KIND_ORDER
+    session.choices["addColorScale.kind"] = KIND_ORDER
     session.choices["colorBy.transform"] = ["linear", "log", "sqrt", "rank"]
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -165,6 +178,30 @@ def install(session):
         generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
         a name to reverse it ("viridis_r"). colorScales() lists them all."""
         return get(name)
+
+    @cmd
+    def addColorScale(name, colors, kind="categorical"):
+        """addColorScale("100distinct", distinctColors(100)) adds a color scale of
+        your own, usable by name anywhere a scale is: dept >> color(palette=
+        "100distinct"), colorize(dept, "100distinct"). colors is a list of colors
+        (names, "#hex" or "r,g,b"); kind is "categorical" (each value takes the
+        next color, the largest group first) or "sequential" / "diverging"
+        (colors spread over the sorted values). A list also works directly:
+        dept >> color(palette=[red, blue, green]). Scales you add last until the
+        page is reloaded (add them again then, or keep the line in a script)."""
+        if kind not in KIND_ORDER:
+            raise GuessError(f"addColorScale(name, colors, kind): kind is one of {', '.join(KIND_ORDER)}")
+        sc = _palette(str(name), list(colors), kind)
+        if sc is None:
+            raise GuessError("addColorScale(name, colors): colors is a list of colors, such as distinctColors(100) or [red, blue]")
+        old = _BY_KEY.get(_key(name))
+        if old is not None and SCALES[old][1] != "yours":
+            raise GuessError(f"{old!r} is a built-in color scale; call yours something else")
+        # shortcut: kept in this module, not in saved sessions; persist them if people rely on reloading
+        SCALES[str(name)] = (kind, "yours", " ".join(sc._hex))
+        _BY_KEY[_key(name)] = str(name)
+        print(f"added color scale {name!r} ({len(sc._hex)} {kind} colors)")
+        return sc
 
     @cmd
     def colorScales(kind=None):

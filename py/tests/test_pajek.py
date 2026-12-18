@@ -110,3 +110,27 @@ def test_project_and_value_files_roundtrip(tmp_path):
     assert all(n.dept2 == n.dept and n.r == pytest.approx(n.rank, abs=1e-3) for n in s.graph._nodes_list())
     (tmp_path / "short.clu").write_text("*Vertices 2\n1\n2\n")
     assert not s.run(f"readPartition({str(tmp_path / 'short.clu')!r})")
+
+
+def test_partitions_color_as_classes_and_stay_so_after_reload(tmp_path):
+    from tests.test_persist import roundtrip
+    from tests.test_gython import Recorder
+    from guess import Session
+    (tmp_path / "p.paj").write_text("*Vertices 4\n*Edges\n1 2\n3 4\n*Partition frag\n*Vertices 4\n1\n2\n3\n4\n")
+    (tmp_path / "q.clu").write_text("*Vertices 4\n4\n3\n2\n1\n")
+    s = Session(Recorder())
+    assert s.run(f"makeFromPajek({str(tmp_path / 'p.paj')!r})\nreadPartition({str(tmp_path / 'q.clu')!r})")
+    distinct = set(s.ns["distinctColors"](4))
+    colors = lambda: {n.color for n in s.graph._nodes_list()}
+    for f in ("frag", "q"):
+        assert s.run(f"{f} >> color") and colors() == distinct
+    # any numeric field, on request
+    assert s.run("addNodeField('score', INTEGER, 0)\nfor i, n in enumerate(g.nodes): n.score = i * 10\nscore >> color")
+    assert colors() != distinct
+    assert s.run("score >> color(palette='distinct')") and colors() == distinct
+    assert s.run("colorize(score, 'distinct')") and colors() == distinct
+    assert s.graph.node_schema["frag"].categorical and not getattr(s.graph.node_schema.get("vec", None), "categorical", False)
+    t = roundtrip(s)
+    assert t.graph.node_schema["frag"].categorical and t.graph.node_schema["q"].categorical
+    assert t.run("addNodeField('partition', INTEGER, 0)\nfor i, n in enumerate(g.nodes): n.partition = i\npartition >> color")
+    assert "gradient" not in str(t.rec.of("text")[-2:])

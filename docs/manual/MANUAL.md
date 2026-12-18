@@ -1716,6 +1716,53 @@ GUESS chooses as described below. The result prints what it did
 `m.legend()` adds the legend later. `legendFor(betweenness)` also knows that
 betweenness was last shown as size, and draws sized nodes.
 
+To choose the setting for particular values yourself, give a dictionary from
+value to setting. It works on every channel:
+
+```python
+dept >> color({"dept1": red, "dept2": "#00aa00"})       # colors
+dept >> size({"dept1": 5, "dept2": 30})                 # node sizes
+dept >> shape({"dept1": "triangle", "dept2": "square"}) # shapes (the names n.style takes)
+dept >> labelsize({"dept1": 2})                         # label sizes
+freq >> width({1: 5, 2: 8})                             # edge widths
+dept >> color >> color({"dept1": red})                  # color all, then pin one
+dept >> size({"dept1": 5, "dept2": 30}, legend=true)    # with a legend
+```
+
+Values not in the dictionary are left unchanged, with a warning that lists
+them. A key matches the value or its text, so `{1: red}` and `{"1": red}` both
+find the number 1. Only `legend=` and `title=` combine with a dictionary: the
+range, `palette=` and `transform=` don't apply when you give the settings.
+
+To show numbers in a few classes rather than a smooth range, bin them first.
+`degree.bin(5)` stores each node's bin in a new field, `degree_bin`, labelled
+by its range ("3–5"), and the bins keep their order: colors run along them,
+sizes grow with them, and legends list them low to high.
+
+```python
+degree.bin(5) >> color(legend=true)               # 5 bins with about as many nodes each
+degree.bin(5, "jenks") >> color(palette="Blues")  # natural breaks
+degree.bin([3, 10]) >> size(5, 25)                # your own cut points: 0–2, 3–9, 10 and up
+(degree_bin == "3–9").labelvisible = true         # the bin field works like any other
+degree >> color(bins=4, binning="equal")          # binning as a channel option (re-bins degree_bin)
+```
+
+The methods are the usual ones for maps and charts:
+
+| method | bins |
+|---|---|
+| `"quantile"` (default) | about the same number of elements in each |
+| `"equal"` | equal width |
+| `"log"` | equal width on a log scale (exponential intervals); values above 0 |
+| `"jenks"` | natural breaks: the least spread within bins |
+| `"stddev"` | one standard deviation wide, around the mean |
+| `"headtail"` | head/tail breaks for heavy tails such as degree: split at the mean, then again among those above it |
+| `"pretty"` | round numbers (1, 2 or 5 times a power of ten) |
+
+Binning prints the bins and how many elements fell in each, which gives you
+the labels to use in a dictionary. It can make fewer bins than you asked for:
+quantiles merge when many values are equal, and empty bins are left out.
+
 Steps chain, and each passes its input on to the next:
 
 ```python
@@ -1759,8 +1806,21 @@ GradientLegend(betweenness)             # the ramp betweenness is colored with
 ```
 
 `colorize` and `resize` look at the field before choosing. Text, true/false
-and group ids (the `*_class` fields community commands write) get a distinct
-color each, or sizes spaced evenly by rank. Numbers get a gradient, or sizes
+and group ids (the `*_class` fields community commands write, Pajek
+partitions, and fields named like `cluster`, `community`, `group` or
+`partition`) get a distinct color each, or sizes spaced evenly by rank.
+For other numbers that are really classes, ask for it:
+`classes >> color(palette="distinct")` gives each value its own clearly
+different color, however many there are. To choose colors, sizes or shapes
+for particular values yourself, give a dictionary (see the start of this
+section): `dept >> color({"dept1": red})`.
+
+A palette of your own works like the built-in ones.
+`addColorScale("100distinct", distinctColors(100))` names one, and then
+`dept >> color(palette="100distinct")` or `colorize(dept, "100distinct")` uses
+it; `kind="sequential"` spreads its colors over numbers instead. A list also
+works without a name: `dept >> color(palette=[red, blue, "#00aa00"])`. Named
+palettes last until the page is reloaded, so keep the line in your script. Numbers get a gradient, or sizes
 in proportion to the value, through a `sqrt` transform when the values are
 skewed (the largest more than ten times the median, as with degree), `log`
 when they span three orders of magnitude, and a diverging scale when they
@@ -1794,6 +1854,9 @@ about 70 built-in scales. They come from ColorBrewer, d3 and Vega:
 betweenness >> color(palette="viridis")         # a perceptually even scale
 degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle color at 3
 dept >> color(palette="Set2")                  # categorical: the largest group gets the first color
+degree >> color(palette="distinct")            # numbers as classes: one distinct color each, any number of them
+dept >> color({"dept1": red, "dept2": blue})   # your own color for chosen values; the rest are left as they are
+addColorScale("100distinct", distinctColors(100))   # a named palette of your own
 degree >> color(palette="YlGnBu")              # sequential, over the sorted values
 generateColors("Blues", 5)              # ColorBrewer's own 5-class Blues
 heatMap(v1, palette="magma_r")          # _r reverses a scale

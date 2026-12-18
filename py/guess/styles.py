@@ -11,7 +11,7 @@ the data table. The style panel in the page writes these commands.
 import math
 
 from . import colors, timeline
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key
+from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key, order_key
 
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 
@@ -77,7 +77,7 @@ def install(session):
         if not ordered:
             groups = sorted(group_by(f.elements(), f), key=len, reverse=True)
             if order == "value":
-                groups.sort(key=lambda grp: natural_key(f.get(grp[0])))
+                groups.sort(key=lambda grp: order_key(f)(f.get(grp[0])))
             elif isinstance(order, (list, tuple)):
                 rank = {v: i for i, v in enumerate(order)}
                 unknown = [v for v in order if v not in {f.get(grp[0]) for grp in groups}]
@@ -335,9 +335,9 @@ ENCODINGS = {"auto": "auto", "color": "color", "colour": "color", "size": "size"
 ORDERS = ("auto", "value", "count")
 
 
-def _order(rows, value, size, order, reverse):
+def _order(rows, value, size, order, reverse, key=natural_key):
     """Rows by value (ascending) or count (largest first); reverse turns it around."""
-    out = sorted(rows, key=lambda r: natural_key(value(r))) if order == "value" else sorted(rows, key=size, reverse=True)
+    out = sorted(rows, key=lambda r: key(value(r))) if order == "value" else sorted(rows, key=size, reverse=True)
     return out[::-1] if reverse else out
 
 
@@ -378,8 +378,8 @@ def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", rever
     # by default colors that run along the values (a sequential palette, colorBy) go in
     # value order; one color per category (colorize): the largest group first
     if order == "auto":
-        order = "value" if len(groups) >= 3 and _looks_like_gradient(groups, f) else "count"
-    groups = _order(groups, lambda grp: f.get(grp[0]), len, order, reverse)
+        order = "value" if getattr(f, "order", None) or (len(groups) >= 3 and _looks_like_gradient(groups, f)) else "count"
+    groups = _order(groups, lambda grp: f.get(grp[0]), len, order, reverse, key=order_key(f))
     # long legends: the 12 largest groups, then "… N more" which expands (in the
     # page) to the rest, up to LEGEND_MAX rows; the extra rows carry hid=True
     shown = len(groups) if len(groups) <= 16 else 12
@@ -488,7 +488,7 @@ def _looks_like_gradient(groups, f):
     def rgb(x):
         c, _a = colors.to_rgba_int(x.color)
         return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
-    pts = [rgb(grp[0]) for grp in sorted(groups, key=lambda grp: natural_key(f.get(grp[0])))]
+    pts = [rgb(grp[0]) for grp in sorted(groups, key=lambda grp: order_key(f)(f.get(grp[0])))]
     dist = lambda p, q: sum((a - b) ** 2 for a, b in zip(p, q)) ** 0.5
     path = sum(dist(p, q) for p, q in zip(pts, pts[1:]))
     lo, hi = pts[0], pts[-1]

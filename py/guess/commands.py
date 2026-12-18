@@ -5,7 +5,7 @@ import os
 import random
 
 from . import colors, formats, gdf, gexf
-from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, sort_by
+from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, order_key, sort_by
 
 
 def install(session):
@@ -746,13 +746,20 @@ def install(session):
         colorize(field, "Set2") is the same): a categorical one ("Set2",
         "tableau10") gives the largest group its first color; a sequential or
         diverging one ("Blues", "viridis", "RdBu") runs over the sorted
-        values."""
+        values. palette="distinct" treats any field, numbers included, as
+        classes: each value its own clearly different color, as many as needed."""
         field = _field(field)
         encoded(field, "color")
         if palette is not None:
             if cs:
                 raise TypeError("colorize(field, palette=...) takes no other colors")
             cs = (palette,)
+        distinct = cs == ("distinct",)
+        if distinct:
+            cs = ()
+        elif not cs and getattr(field, "order", None):
+            from . import scales     # ordered classes (bins): viridis in their order, darkest quarter dropped as for numbers
+            cs = (scales.ColorScale("viridis", "sequential", "d3", scales.SCALES["viridis"][2].split()[8:]),)
         if len(cs) == 1:
             from . import scales
             sc = scales.get(cs[0])
@@ -760,14 +767,14 @@ def install(session):
                 groups = sorted(group_by(field.elements(), field), key=len, reverse=True)
                 if len(groups) > len(sc.stops):
                     print(f"note: {len(groups)} values but {sc.name} has {len(sc.stops)} colors; "
-                          f"they repeat (colorize({field.name}) gives each its own)")
+                          f"they repeat ({field.name} >> color(palette=\"distinct\") gives each its own)")
             else:
-                groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
+                groups = sorted(group_by(field.elements(), field), key=lambda grp: order_key(field)(field.get(grp[0])))   # dept2 before dept10; bins in order
             for grp, c in zip(groups, sc.colors(len(groups))):
                 grp.color = c
             return
         if not cs:
-            kind, t = _infer(field, transform)
+            kind, t = ("categorical", None) if distinct else _infer(field, transform)
             if kind != "categorical":
                 # numbers: a gradient over the values (diverging around 0 when they cross it)
                 pal = "RdBu_r" if kind == "diverging" else "viridis"
@@ -785,7 +792,7 @@ def install(session):
             return
         if len(cs) not in (2, 3):
             raise TypeError("colorize(field[, start[, middle], end]) or colorize(field, palette=...)")
-        groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
+        groups = sorted(group_by(field.elements(), field), key=lambda grp: order_key(field)(field.get(grp[0])))   # dept2 before dept10; bins in order
         if not groups:
             print("No groupings")
             return
@@ -855,7 +862,7 @@ def install(session):
         hi = hi if largest is None else float(largest)
         attr = "size" if nodes else "width"
         if kind == "categorical" or t == "rank":
-            groups = sorted(group_by(field.elements(), field), key=lambda grp: natural_key(field.get(grp[0])))   # dept2 before dept10
+            groups = sorted(group_by(field.elements(), field), key=lambda grp: order_key(field)(field.get(grp[0])))   # dept2 before dept10; bins in order
             k = len(groups)
             for i, grp in enumerate(groups):
                 v = lo if k == 1 else lo + (hi - lo) * i / (k - 1)
@@ -890,7 +897,7 @@ def install(session):
     def _infer(field, transform=None):
         """("categorical" | "numeric" | "diverging", transform) for a field:
         text, true/false and group ids (fields written by clustering commands,
-        or named *_class, *cluster*, *community*, *group*) are categorical;
+        or named *_class, *cluster*, *community*, *group*, *partition*) are categorical;
         numbers get "log" when positive and spanning three orders of magnitude,
         "sqrt" when skewed (the largest over ten times the median), else
         "linear". A transform given explicitly wins."""
@@ -898,7 +905,7 @@ def install(session):
         vals = [v for v in vals if v is not None]
         name = field.name.lower()
         grouped = getattr(field, "categorical", False) or name.endswith("class") or \
-            any(w in name for w in ("cluster", "community", "group"))
+            any(w in name for w in ("cluster", "community", "group", "partition"))
         nums = [float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)
                 and math.isfinite(v)]
         if grouped or not vals or len(nums) < len(vals):

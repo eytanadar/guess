@@ -51,7 +51,7 @@ Commands can be called without parentheses when they take no arguments
 - [SQL](#sql) (1)
 - [Output formats: tables, summaries and counts in the console](#output-formats-tables-summaries-and-counts-in-the-console) (4)
 - [Colors](#colors) (4)
-- [Color scales: ColorBrewer, viridis, turbo, Tableau and more](#color-scales-colorbrewer-viridis-turbo-tableau-and-more) (2)
+- [Color scales: ColorBrewer, viridis, turbo, Tableau and more](#color-scales-colorbrewer-viridis-turbo-tableau-and-more) (3)
 - [Examples](#examples)
 - [Fields](#fields)
 - [Gython syntax](#gython-syntax)
@@ -729,7 +729,8 @@ colorize(field, palette="Set2") uses a color scale (see colorScales;
 colorize(field, "Set2") is the same): a categorical one ("Set2",
 "tableau10") gives the largest group its first color; a sequential or
 diverging one ("Blues", "viridis", "RdBu") runs over the sorted
-values.
+values. palette="distinct" treats any field, numbers included, as
+classes: each value its own clearly different color, as many as needed.
 
 ### `combineGraphs(other, how='union', name=None)`
 
@@ -7526,6 +7527,17 @@ scale (see colorScales).
 A random color "r,g,b"; randomColor(alpha) adds an alpha (0..255).
 
 ## Color scales: ColorBrewer, viridis, turbo, Tableau and more
+
+### `addColorScale(name, colors, kind='categorical')`
+
+addColorScale("100distinct", distinctColors(100)) adds a color scale of
+your own, usable by name anywhere a scale is: dept >> color(palette=
+"100distinct"), colorize(dept, "100distinct"). colors is a list of colors
+(names, "#hex" or "r,g,b"); kind is "categorical" (each value takes the
+next color, the largest group first) or "sequential" / "diverging"
+(colors spread over the sorted values). A list also works directly:
+dept >> color(palette=[red, blue, green]). Scales you add last until the
+page is reloaded (add them again then, or keep the line in a script).
 
 ### `colorScale(name)`
 

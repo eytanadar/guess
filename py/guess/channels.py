@@ -6,12 +6,15 @@
     dept >> shape                          node shapes, as shapeBy(dept)
     pagerank >> labelsize(0.8, 2)          label sizes, as labelSizeBy
     freq >> width(legend=true)             edge widths, with a legend
+    dept >> color({"dept1": red, "dept2": blue})   chosen settings for chosen values
 
 The channels are the graph's own visual fields (color, width, style, labelsize)
 plus ``size`` and ``shape``; ``Node.size`` or ``Edge.color`` say which kind of
 element. Every channel takes the same options: the range as two values
 (or start=, end=, and middle= for colors), palette=, transform=, order= (shapes),
-legend=true and title=. The result remembers what it did and has .legend().
+legend=true and title=, and bins= (with binning=) to show the value in bins:
+degree >> color(bins=5, binning="jenks") is degree.bin(5, "jenks") >> color.
+The result remembers what it did and has .legend().
 Steps chain: each passes its input on (louvainClusters() >> table >> color
 shows the table, then colors by the clusters' field; dept >> color >> shape;
 betweenness >> size >> legend). A clustering result stands for the field that
@@ -122,11 +125,22 @@ def pipe(session, a, ch):
     if ch.name == "shape" and f.kind == EDGE:
         raise GuessError("edges have no shapes (shape is for node fields)")
     opts = dict(ch.opts)
+    if "bins" in opts:      # degree >> color(bins=5, binning="jenks") is degree.bin(5, "jenks") >> color
+        f = f.bin(opts.pop("bins"), opts.pop("binning", "quantile"))
+    elif "binning" in opts:
+        raise GuessError(f"binning= goes with bins=: {f.name} >> {ch.name}(bins=5, binning={opts['binning']!r})")
     legend, title = opts.pop("legend", False), opts.pop("title", None)
     bad = [k for k in opts if k not in OPTIONS[ch.name]]
     if bad:
         raise GuessError(f"{ch.name} takes {', '.join(OPTIONS[ch.name])}, legend= and title=, not {', '.join(bad)}")
     args = list(ch.args)
+    if args and isinstance(args[0], dict):
+        if len(args) > 1 or opts:
+            raise GuessError(f"{ch.name}({{value: setting, ...}}) takes no other values or options, only legend= and title=")
+        m = _by_map(session, f, ch.name, args[0])
+        if legend:
+            m.legend(title)
+        return m
     if ch.name == "color":
         named = {k: opts.pop(k) for k in ("start", "middle", "end") if k in opts}
         if named and args:
@@ -138,7 +152,7 @@ def pipe(session, a, ch):
         pal = opts.get("palette")
         numeric = f.type in (INT, DOUBLE) or all(
             isinstance(v, (int, float)) and not isinstance(v, bool) for v in (f.get(x) for x in f.elements()) if v is not None)
-        categorical = pal is not None and isinstance(pal, str) and scales.get(pal).categorical
+        categorical = pal == "distinct" or (pal is not None and scales.get(pal).categorical)
         if numeric and (cols or (pal is not None and not categorical) or "midpoint" in opts):
             # numbers with a range or a scale: colors in proportion to the values (colorBy)
             start, end = (cols[0], cols[-1]) if cols else (None, None)
@@ -164,6 +178,31 @@ def pipe(session, a, ch):
     if legend:
         m.legend(title)
     return m
+
+
+def _by_map(session, f, channel, mapping):
+    """``dept >> color({"dept1": red, "dept2": blue})``: the setting for each listed
+    value (keys match the values, or their text: {1: ...} and {"1": ...} both
+    find 1); elements whose value isn't listed keep what they have."""
+    from .model import encoded
+    attr = {"color": "color", "shape": "style", "labelsize": "labelsize"}.get(channel) or \
+        ("width" if f.kind == EDGE else "size")
+    as_text = {str(k): v for k, v in mapping.items()}
+    missing = set()
+    for el in f.elements():
+        val = f.get(el)
+        if val in mapping:
+            setattr(el, attr, mapping[val])
+        elif str(val) in as_text:
+            setattr(el, attr, as_text[str(val)])
+        else:
+            missing.add(val)
+    encoded(f, channel)
+    if missing:
+        shown = ", ".join(repr(v) for v in sorted(missing, key=str)[:5]) + (", …" if len(missing) > 5 else "")
+        print(f"warning: {len(missing)} value{'s' if len(missing) != 1 else ''} of {f.name} not in the mapping, "
+              f"left unchanged: {shown}")
+    return Mapping(session, f, channel)
 
 
 def _is_groups(a):

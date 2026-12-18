@@ -635,11 +635,13 @@ makeFromSPARQL("""
 makeFromNDEx("<network uuid>")                          # a network from ndexbio.org
 makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500",
                url="http://localhost:7474", user="neo4j", password="...")
+makeFromGraphQL("{ ... }", "https://graphql.anilist.co")    # any GraphQL service
+makeFromGraphQLSchema("https://graphql.anilist.co")         # what that service offers
 ```
 
 Most of these are also on *File → Open from the web*: *Open a URL…* and
 *Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
-OpenAlex, STRING, PDB, GloBI, Neo4j, a live stream) put the command in the
+OpenAlex, STRING, PDB, GloBI, Neo4j, GraphQL, a live stream) put the command in the
 code cell for you to edit and run.
 
 `makeFromSPARQL` turns each result row into an edge from the first column to
@@ -647,6 +649,18 @@ the second (Wikidata is the default endpoint). Columns ending in `Label` name
 the nodes, and the remaining columns become fields. `sparql(query)` returns
 the rows without building a graph. A server must allow requests from web pages
 (CORS) for the browser to reach it; Wikidata and NDEx do.
+
+`makeFromGraphQL(query, endpoint)` turns a GraphQL answer into a graph:
+every object with an `id` becomes a node, its plain values become fields,
+and objects or lists inside it become edges, with the GraphQL field name in
+the edge field `field`. Ask for `__typename` too, and it fills the node field
+`kind`. `token=` sends a login token. `makeFromGraphQLSchema(endpoint)` maps
+the service itself: its types as nodes, and fields leading from one type to
+another as edges. The core cookbook's *Open data from a GraphQL service*
+explains the rules, and the text, biology and software cookbooks use AniList,
+Open Targets and GitHub. To build a query by pointing and clicking, use a
+GraphQL explorer such as Altair GraphQL Client (web.altairgraphql.dev) or Apollo Sandbox,
+then add `id` and `__typename` to the objects you want as nodes.
 
 **Bluesky.** `makeFromBluesky("handle")` builds the follow network of an
 account from Bluesky's public API: who it follows (`mode="followers"` or
@@ -1702,6 +1716,53 @@ GUESS chooses as described below. The result prints what it did
 `m.legend()` adds the legend later. `legendFor(betweenness)` also knows that
 betweenness was last shown as size, and draws sized nodes.
 
+To choose the setting for particular values yourself, give a dictionary from
+value to setting. It works on every channel:
+
+```python
+dept >> color({"dept1": red, "dept2": "#00aa00"})       # colors
+dept >> size({"dept1": 5, "dept2": 30})                 # node sizes
+dept >> shape({"dept1": "triangle", "dept2": "square"}) # shapes (the names n.style takes)
+dept >> labelsize({"dept1": 2})                         # label sizes
+freq >> width({1: 5, 2: 8})                             # edge widths
+dept >> color >> color({"dept1": red})                  # color all, then pin one
+dept >> size({"dept1": 5, "dept2": 30}, legend=true)    # with a legend
+```
+
+Values not in the dictionary are left unchanged, with a warning that lists
+them. A key matches the value or its text, so `{1: red}` and `{"1": red}` both
+find the number 1. Only `legend=` and `title=` combine with a dictionary: the
+range, `palette=` and `transform=` don't apply when you give the settings.
+
+To show numbers in a few classes rather than a smooth range, bin them first.
+`degree.bin(5)` stores each node's bin in a new field, `degree_bin`, labelled
+by its range ("3–5"), and the bins keep their order: colors run along them,
+sizes grow with them, and legends list them low to high.
+
+```python
+degree.bin(5) >> color(legend=true)               # 5 bins with about as many nodes each
+degree.bin(5, "jenks") >> color(palette="Blues")  # natural breaks
+degree.bin([3, 10]) >> size(5, 25)                # your own cut points: 0–2, 3–9, 10 and up
+(degree_bin == "3–9").labelvisible = true         # the bin field works like any other
+degree >> color(bins=4, binning="equal")          # binning as a channel option (re-bins degree_bin)
+```
+
+The methods are the usual ones for maps and charts:
+
+| method | bins |
+|---|---|
+| `"quantile"` (default) | about the same number of elements in each |
+| `"equal"` | equal width |
+| `"log"` | equal width on a log scale (exponential intervals); values above 0 |
+| `"jenks"` | natural breaks: the least spread within bins |
+| `"stddev"` | one standard deviation wide, around the mean |
+| `"headtail"` | head/tail breaks for heavy tails such as degree: split at the mean, then again among those above it |
+| `"pretty"` | round numbers (1, 2 or 5 times a power of ten) |
+
+Binning prints the bins and how many elements fell in each, which gives you
+the labels to use in a dictionary. It can make fewer bins than you asked for:
+quantiles merge when many values are equal, and empty bins are left out.
+
 Steps chain, and each passes its input on to the next:
 
 ```python
@@ -1745,8 +1806,21 @@ GradientLegend(betweenness)             # the ramp betweenness is colored with
 ```
 
 `colorize` and `resize` look at the field before choosing. Text, true/false
-and group ids (the `*_class` fields community commands write) get a distinct
-color each, or sizes spaced evenly by rank. Numbers get a gradient, or sizes
+and group ids (the `*_class` fields community commands write, Pajek
+partitions, and fields named like `cluster`, `community`, `group` or
+`partition`) get a distinct color each, or sizes spaced evenly by rank.
+For other numbers that are really classes, ask for it:
+`classes >> color(palette="distinct")` gives each value its own clearly
+different color, however many there are. To choose colors, sizes or shapes
+for particular values yourself, give a dictionary (see the start of this
+section): `dept >> color({"dept1": red})`.
+
+A palette of your own works like the built-in ones.
+`addColorScale("100distinct", distinctColors(100))` names one, and then
+`dept >> color(palette="100distinct")` or `colorize(dept, "100distinct")` uses
+it; `kind="sequential"` spreads its colors over numbers instead. A list also
+works without a name: `dept >> color(palette=[red, blue, "#00aa00"])`. Named
+palettes last until the page is reloaded, so keep the line in your script. Numbers get a gradient, or sizes
 in proportion to the value, through a `sqrt` transform when the values are
 skewed (the largest more than ten times the median, as with degree), `log`
 when they span three orders of magnitude, and a diverging scale when they
@@ -1780,6 +1854,9 @@ about 70 built-in scales. They come from ColorBrewer, d3 and Vega:
 betweenness >> color(palette="viridis")         # a perceptually even scale
 degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle color at 3
 dept >> color(palette="Set2")                  # categorical: the largest group gets the first color
+degree >> color(palette="distinct")            # numbers as classes: one distinct color each, any number of them
+dept >> color({"dept1": red, "dept2": blue})   # your own color for chosen values; the rest are left as they are
+addColorScale("100distinct", distinctColors(100))   # a named palette of your own
 degree >> color(palette="YlGnBu")              # sequential, over the sorted values
 generateColors("Blues", 5)              # ColorBrewer's own 5-class Blues
 heatMap(v1, palette="magma_r")          # _r reverses a scale
@@ -6416,7 +6493,8 @@ colorize(field, palette="Set2") uses a color scale (see colorScales;
 colorize(field, "Set2") is the same): a categorical one ("Set2",
 "tableau10") gives the largest group its first color; a sequential or
 diverging one ("Blues", "viridis", "RdBu") runs over the sorted
-values.
+values. palette="distinct" treats any field, numbers included, as
+classes: each value its own clearly different color, as many as needed.
 
 ### `combineGraphs(other, how='union', name=None)`
 
@@ -12234,6 +12312,11 @@ download(nodes_url)). filename= the name to save as (default: the last
 part of the URL). In the browser the server must allow cross-origin
 requests (GitHub's raw.githubusercontent.com does).
 
+### `graphql(query, endpoint, token=None, headers=None, variables=None)`
+
+graphql(query, endpoint[, token]) runs a GraphQL query and returns its
+data as Python dicts and lists. token is sent as a Bearer token.
+
 ### `installPackage(name)`
 
 installPackage("name") installs a Python package into this session
@@ -12254,6 +12337,23 @@ doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
 SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
 Cytoscape.js JSON or CX in .json. Opening a file in the page (File →
 Open, or dropping it) does this.
+
+### `makeFromGraphQL(query, endpoint, token=None, headers=None, variables=None)`
+
+makeFromGraphQL(query, endpoint[, token]) builds a graph from a GraphQL
+answer: every object with an id is a node, its plain values are fields,
+and an object or list inside it is an edge (field: the GraphQL field's name).
+Ask for id (and __typename, which becomes kind) on everything you want as
+a node. An object without an id adds its values to the node above it,
+unless it wraps one object with an id (edges { role node }): then its
+values go on that edge.
+
+### `makeFromGraphQLSchema(endpoint, token=None, headers=None)`
+
+makeFromGraphQLSchema(endpoint[, token]) maps a GraphQL service: each
+object, interface, union, enum or input type is a node, and each field
+whose type is another of them is an edge (field: the field's name; many:
+whether it holds many). A guide to what makeFromGraphQL can ask for.
 
 ### `makeFromNDEx(uuid, server='https://www.ndexbio.org')`
 
@@ -13191,6 +13291,17 @@ scale (see colorScales).
 A random color "r,g,b"; randomColor(alpha) adds an alpha (0..255).
 
 ## Color scales: ColorBrewer, viridis, turbo, Tableau and more
+
+### `addColorScale(name, colors, kind='categorical')`
+
+addColorScale("100distinct", distinctColors(100)) adds a color scale of
+your own, usable by name anywhere a scale is: dept >> color(palette=
+"100distinct"), colorize(dept, "100distinct"). colors is a list of colors
+(names, "#hex" or "r,g,b"); kind is "categorical" (each value takes the
+next color, the largest group first) or "sequential" / "diverging"
+(colors spread over the sorted values). A list also works directly:
+dept >> color(palette=[red, blue, green]). Scales you add last until the
+page is reloaded (add them again then, or keep the line in a script).
 
 ### `colorScale(name)`
 

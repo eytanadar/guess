@@ -114,3 +114,44 @@ def test_clusters_pipe_through_their_field_and_steps_chain():
     fails(s, "louvainClusters() >> size", "no order to size by")
     fails(s, "cliquePercolationClusters(3) >> color", "overlap")
     fails(s, "legend(dept)", "legendFor(dept)")
+
+
+def test_a_dictionary_sets_chosen_values_and_leaves_the_rest():
+    s = session()
+    ok(s, "dept >> color")
+    ok(s, 'dept >> color({"dept1": red, "dept2": "#00ff00"})')
+    assert {to_rgba_int(n.color) for n in s.graph._nodes_list() if n.dept == "dept1"} == {to_rgba_int("red")}
+    assert {to_rgba_int(n.color) for n in s.graph._nodes_list() if n.dept == "dept2"} == {to_rgba_int("#00ff00")}
+    other = next(n for n in s.graph._nodes_list() if n.dept not in ("dept1", "dept2"))
+    assert to_rgba_int(other.color) != to_rgba_int("red")          # unlisted values keep their colors
+    ok(s, 'dept >> size({"dept1": 40})\ndept >> shape({"dept1": "triangle"})\ndept >> labelsize({"dept1": 2})')
+    n1 = next(n for n in s.graph._nodes_list() if n.dept == "dept1")
+    assert (n1.size, n1.style, n1.labelsize) == (40, "triangle", 2)
+    ok(s, "freq >> width({1: 5})")                                   # edges: keys match numbers…
+    assert {e.width for e in s.graph._edges.values() if e.freq == 1} == {5}
+    ok(s, "addNodeField('cls', INTEGER, 0)\nv1.cls = 7\ncls >> color({'7': blue})")   # …or their text
+    assert to_rgba_int(s.ns["v1"].color) == to_rgba_int("blue")
+    assert s.graph.encodings[("node", "cls")] == ["color"]          # legendFor(cls) knows what it drives
+    fails(s, 'dept >> color({"dept1": red}, palette="Set2")', "takes no other values or options")
+    s.out = []
+    s2 = Session(lambda m: s.out.append(m))
+    assert s2.run(f"makeFromGDF({str(SAMPLE)!r})\ndept >> color({{'dept1': red}})")
+    assert any("warning: 20 values of dept not in the mapping, left unchanged" in m.get("text", "") for m in s.out)
+    fails(s, 'dept >> color({"dept1": "notacolor"})', "invalid color")
+
+
+def test_palettes_of_your_own():
+    s = session()
+    colors = lambda: {n.color for n in s.graph._nodes_list()}
+    ok(s, 'addColorScale("test-many", distinctColors(30))\ndept >> color(palette="test-many")')
+    assert colors() <= set(s.ns["distinctColors"](30)) and len(colors()) == 21
+    ok(s, "colorize(dept, 'test-many')")
+    assert len(colors()) == 21
+    ok(s, "dept >> color(palette=distinctColors(30))")              # a list works directly
+    assert len(colors()) == 21
+    ok(s, "dept >> color(palette=[red, blue])")                     # fewer colors than values: they repeat
+    assert len(colors()) == 2
+    ok(s, "addColorScale('test-ramp', [white, red], kind='sequential')\nfreq >> color(palette='test-ramp')")
+    fails(s, "addColorScale('viridis', [red])", "built-in color scale")
+    fails(s, "addColorScale('test-bad', [1, 2, 3])", "list of colors")
+    fails(s, "addColorScale('test-bad', [red], kind='odd')", "kind is one of")

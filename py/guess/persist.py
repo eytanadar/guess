@@ -119,7 +119,9 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
     groups = {} if subset else getattr(session, "groups", {})
 
     def fields(schema):
-        return [{"name": f.name, "type": f.type, "default": _jsonable(f.default), **({"derived": True} if f.derived else {})}
+        return [{"name": f.name, "type": f.type, "default": _jsonable(f.default), **({"derived": True} if f.derived else {}),
+                 **({"categorical": True} if getattr(f, "categorical", False) else {}),
+                 **({"order": list(f.order)} if getattr(f, "order", None) else {})}
                 for f in schema.values() if not f.builtin and f.compute is None]
 
     view = session.view
@@ -186,9 +188,15 @@ def load(session, data):
     view.messages.clear()
     view.legends.clear()
     for spec in data.get("nodeFields", []):
-        g.addNodeField(spec["name"], spec["type"], spec["default"]).derived = bool(spec.get("derived"))
+        f = g.addNodeField(spec["name"], spec["type"], spec["default"])
+        f.derived, f.categorical = bool(spec.get("derived")), bool(spec.get("categorical"))
+        if spec.get("order"):
+            f.order = spec["order"]
     for spec in data.get("edgeFields", []):
-        g.addEdgeField(spec["name"], spec["type"], spec["default"]).derived = bool(spec.get("derived"))
+        f = g.addEdgeField(spec["name"], spec["type"], spec["default"])
+        f.derived, f.categorical = bool(spec.get("derived")), bool(spec.get("categorical"))
+        if spec.get("order"):
+            f.order = spec["order"]
     nodes, renamed = [], []
     alive_names = {rec["name"] for rec in data["nodes"] if rec.get("alive", True)}
     for i, rec in enumerate(data["nodes"]):

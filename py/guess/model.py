@@ -942,6 +942,19 @@ class Field:
         as ``dept == 'eng'``)."""
         return self._query("==", value)
 
+    def bin(self, bins=5, method="quantile", name=None):
+        """``degree.bin(5) >> color``: a new field (degree_bin) holding each
+        element's bin, labelled by its range ("3–9") and sorted low to high, so
+        palettes, sizes and legends follow the bins. bins is a count or a list
+        of cut points (degree.bin([3, 10])); method is how a count is split:
+        "quantile" (the same number in each, the default), "equal" (equal
+        width), "log" (exponential intervals), "jenks" (natural breaks),
+        "stddev" (one standard deviation wide, around the mean), "headtail"
+        (head/tail breaks, for heavy tails) or "pretty" (round numbers).
+        name= names the new field."""
+        from .binning import bin_field
+        return bin_field(self, bins, method, name)
+
     def map(self, mapping, default=None):
         """``g.nodes.color = tier.map({"gold": orange, "silver": gray}, default=white)``:
         each element's value looked up in mapping (a dict, or a function of the
@@ -2061,6 +2074,13 @@ def _side(x):
 # --------------------------------------------------------------------------
 # Grouping / sorting
 # --------------------------------------------------------------------------
+
+def order_key(field):
+    """Sort key for a field's values: the field's own order when it has one
+    (bins from field.bin(): low to high), else natural order (dept2 before dept10)."""
+    order = {v: i for i, v in enumerate(getattr(field, "order", None) or [])}
+    return lambda v: (0, order[v]) if v in order else (1, natural_key(v))
+
 
 def natural_key(v):
     """Sort key with text in natural order (dept2 before dept10); otherwise as _sort_key."""

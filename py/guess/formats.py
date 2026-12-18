@@ -45,7 +45,9 @@ def _pajek_field(graph, name, ftype):
     name = _ident(name)
     while name in graph.node_schema and graph.node_schema[name].builtin:
         name += "_"
-    return graph.addNodeField(name, ftype, 0 if ftype == INT else 0.0)
+    f = graph.addNodeField(name, ftype, 0 if ftype == INT else 0.0)
+    f.categorical = ftype == INT      # a partition's numbers are class labels: field >> color gives distinct colors
+    return f
 
 
 def _pajek_value(v, ftype, where):
