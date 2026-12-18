@@ -327,6 +327,7 @@ export type FromWorker =
   | { type: "split"; right: string | null; left?: string | null }
   | TilesMsg
   | { type: "timeLimit"; seconds: number }
+  | { type: "overviewMap"; on: boolean }
   | { type: "slides"; slides: { note: string }[]; index: number | null }
   /** move the camera: [center x, center y, zoom] in graph coordinates */
   | { type: "camera"; camera: number[]; ms: number }

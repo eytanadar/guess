@@ -672,6 +672,12 @@ const SHOTS = {
     await sleep(500);
     await shotWindow("hoverlines");
   },
+  overviewmap: async () => {
+    await page.addStyleTag({ content: "#tip, #tipcard { display: none !important; }" });
+    await run("dept >> color\ncenter(v19.neighbors() | {v19})", 1200);
+    await run("overviewMap()", 1600);
+    await shotWindow("overviewmap");
+  },
 };
 
 /** Switch the theme through Edit → Settings (the script stores "auto" before every load). */

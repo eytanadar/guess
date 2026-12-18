@@ -1269,3 +1269,6 @@ input[aria-label="Other code font"][hidden] { display: none; }
 }
 body.carrying, body.carrying * { cursor: copy !important; user-select: none; }
 .console-in.drop-target { outline: 2px dashed var(--link-node); outline-offset: -2px; }
+
+.graph canvas.minimap { position: absolute; left: auto; top: auto; right: 10px; bottom: 10px; z-index: 6; width: 180px; height: 130px; cursor: crosshair; touch-action: none;
+  background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }

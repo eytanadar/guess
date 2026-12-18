@@ -1208,6 +1208,14 @@ def install(session):
             raise GuessError("timeLimit: seconds should be more than 0")
         return _TimeLimit(seconds)
 
+    @cmd
+    def overviewMap(on=True):
+        """overviewMap() shows a small map of the whole graph in the bottom-right
+        corner, with a box around the part in view: click or drag in it to move
+        there, scroll over it to zoom. overviewMap(false) hides it. The browser
+        remembers the choice (also View → Overview map)."""
+        session.emit({"type": "overviewMap", "on": bool(on)})
+
     # Java-style booleans used throughout the original GUESS scripts
     session._bind("true", True, kind="command")
     session._bind("false", False, kind="command")

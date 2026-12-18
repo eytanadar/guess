@@ -4520,9 +4520,12 @@ useful.
 | double-click a node or edge | zoom to it |
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
+| View → Overview map | a small map of the whole graph in the bottom-right corner, with a box around the part in view: click or drag in the map to move there, scroll over it to zoom. Useful for finding your way around a large graph while zoomed in (off until you turn it on; remembered). `overviewMap()` and `overviewMap(false)` do the same from code |
 | View → Hover lines | while hovering, also draw lines joining the names in the console output, and chart marks (bars, slices, dots, ribbons), to their nodes and edges in the graph (off until you turn it on; remembered). Pointing at a bar joins it to its nodes; pointing at a node joins it to the bar that holds it. Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and color |
 
 ![Hover lines: pointing at the list sortBy(degree)[-8:] joins it to its eight nodes, bundled where they leave the text.](img/hoverlines.png)
+
+![The overview map, bottom right: zoomed in on one node's neighbors, the box shows where they sit in the whole graph.](img/overviewmap.png)
 
 ![Hovering an edge rings both endpoints.](../../web/public/help/hover-edge.png){width=60%}
 
@@ -8666,6 +8669,13 @@ returns {"failed": count, "share": of all nodes, "steps": , "largest":
 largest piece share left, "history": [(step, failed so far, largest
 share)]}. The graph isn't changed. Recomputing betweenness each step
 costs about n x m: up to a few thousand nodes.
+
+### `overviewMap(on=True)`
+
+overviewMap() shows a small map of the whole graph in the bottom-right
+corner, with a box around the part in view: click or drag in it to move
+there, scroll over it to zoom. overviewMap(false) hides it. The browser
+remembers the choice (also View → Overview map).
 
 ### `paramGrid(command, **params)`
 

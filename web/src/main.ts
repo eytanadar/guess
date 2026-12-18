@@ -1,3 +1,4 @@
+import { Minimap } from "./minimap";
 import { SETTINGS_EVENT, Tethers } from "./tethers";
 import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
@@ -1399,6 +1400,10 @@ function handle(m: FromWorker) {
     case "gallery":
       void openGallery(m.title, m.items);
       break;
+    case "overviewMap":
+      minimap.set(m.on);
+      $("#btn-minimap").setAttribute("aria-pressed", String(minimap.on));
+      break;
     case "timeLimit":
       timeLimit = m.seconds;
       if (m.seconds && !interruptBuf) term.note("A time limit needs interrupts, which this page can't use (it isn't cross-origin isolated).");
@@ -2422,6 +2427,9 @@ $("#sample").addEventListener("click", () => term.submit(`makeFromGDF("sample.gd
 $("#save").addEventListener("click", () => term.submit(`saveSession("session.guess")`, QUIET));
 // hover lines between the console's text and the graph (View → Hover lines; off by default)
 const tethers = new Tethers(renderer, $("#graph"), $("#console"), (items) => dock.tetherSources(items));
+const minimap = new Minimap($("#graph"), renderer);
+$("#btn-minimap").setAttribute("aria-pressed", String(minimap.on));
+$("#btn-minimap").addEventListener("click", () => void term.submit(`overviewMap(${minimap.on ? "false" : "true"})`, EDIT));   // hidden cell, still in history()
 $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on));
 $("#btn-tethers").addEventListener("click", () => void tethers.toggle());
 window.addEventListener(SETTINGS_EVENT, () => $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on)));

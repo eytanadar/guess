@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (349)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (350)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -2902,6 +2902,13 @@ returns {"failed": count, "share": of all nodes, "steps": , "largest":
 largest piece share left, "history": [(step, failed so far, largest
 share)]}. The graph isn't changed. Recomputing betweenness each step
 costs about n x m: up to a few thousand nodes.
+
+### `overviewMap(on=True)`
+
+overviewMap() shows a small map of the whole graph in the bottom-right
+corner, with a box around the part in view: click or drag in it to move
+there, scroll over it to zoom. overviewMap(false) hides it. The browser
+remembers the choice (also View → Overview map).
 
 ### `paramGrid(command, **params)`
 
