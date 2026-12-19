@@ -1133,6 +1133,7 @@ const term = new Console($("#console"), {
   // clicking a node, edge or group in the output selects it (shift: adds) and shows it
   click: (items, ev, expr) => (ev.altKey ? void insertItems(items, expr ? `(${expr})` : null) : selectItems(items, ev.shiftKey)),
   cellHover: (cell) => void cellHover(cell),
+  forget: (cell) => void request((id) => ({ type: "forgetCell", id, cell })),
   preview: (state, keep) => void previewState(state, keep),
   peek: (expr, ev) => void peekCode(expr, ev),
   pin: (id, title, onClose) => dock.pane(id, title, "right", onClose),
@@ -2200,11 +2201,25 @@ const LOADERS: [RegExp, string][] = [
   [/\.(gdf|bib|tgf|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
 ];
 
+/** A script's cells, split at `# %%` lines (the VS Code / Jupytext marker); null if it has none.
+ *  Text with no code (a header comment) isn't a cell. */
+function scriptCells(text: string): string[] | null {
+  const parts = text.split(/^# %%.*$/m);
+  if (parts.length < 2) return null;
+  return parts.map((p) => p.replace(/^\s*\n|\s+$/g, "")).filter((p) => p.split("\n").some((l) => l.trim() && !l.trim().startsWith("#")));
+}
+
 async function openFile(file: File) {
   const name = file.name.replace(/[^\w.\-]/g, "_");
   const data = new Uint8Array(await file.arrayBuffer());
   await request((id) => ({ type: "writeFile", id, name, data }));
   const loader = LOADERS.find(([re]) => re.test(name));
+  const cells = loader?.[1] === "execfile" ? scriptCells(new TextDecoder().decode(data)) : null;
+  if (cells) {
+    // a script with `# %%` cells (saveHistory() writes them): run it as those cells, stopping at a failure
+    for (const c of cells) if (!(await term.submit(c))) break;
+    return;
+  }
   if (loader) await term.submit(`${loader[1]}(${JSON.stringify(name)})`, QUIET);
   else term.note(`Saved ${name} — use it by name, e.g. setBackgroundImage("${name}") or bob.image = "${name}"`);
 }

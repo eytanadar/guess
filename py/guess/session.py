@@ -232,6 +232,7 @@ class Session:
         self.revision = 0         # bumps whenever the display changes (for autosave)
         self.log_lines = None     # list while log() is recording
         self.executed = []        # every console command, in order (history())
+        self.executed_cells = []  # the console cell each came from (Delete forgets it)
         self.undo_stack = []
         self.redo_stack = []
         self._run_depth = 0
@@ -256,9 +257,11 @@ class Session:
 
         def saveHistory(filename="history.py"):
             """saveHistory("work.py") downloads every command run this session as a
-            script (run it again with execfile)."""
+            script. Each cell starts with a `# %%` line: opening the file in GUESS runs
+            it as those cells again (execfile runs it as one script)."""
             import os
-            text = "\n".join(src.rstrip() for src in self.executed) + "\n"
+            text = "# GUESS history: each '# %%' line starts a cell\n" + "".join(
+                f"\n# %%\n{src.rstrip()}\n" for src in self.executed)
             with open(filename, "w", encoding="utf-8") as fh:
                 fh.write(text)
             self.emit({"type": "download", "name": os.path.basename(filename), "text": text})
@@ -542,6 +545,7 @@ class Session:
         self._recorded_at = None
         if interactive and not quiet and not re.fullmatch(r"\s*(history|saveHistory)\(.*\)\s*;?\s*", source, re.S):
             self.executed.append(self._recorded)
+            self.executed_cells.append(cell)
             self._recorded_at = len(self.executed)
         gen = self.graph_gen
         self._run_depth += 1
@@ -549,6 +553,7 @@ class Session:
             ok = self._run(source, interactive, filename)
             if not ok and self._recorded_at == len(self.executed):
                 self.executed.pop()     # a failed command would stop the script saveHistory() writes
+                self.executed_cells.pop()
                 self._recorded_at = None
             if ok and cell is not None and self.graph_gen != gen:
                 self._lay_out_new_graph()
@@ -680,6 +685,7 @@ class Session:
         def same(rec, src):   # a recorded command, maybe after its pinned `sel = ...` line
             return rec == src or (rec.startswith(("sel = (", "# warning: sel")) and rec.split("\n", 1)[-1] == src)
         if lv.get("recorded") and self.executed and same(self.executed[-1], lv["source"]):
+            self.executed_cells.pop()
             if self.executed.pop() != lv["source"]:
                 self._pinned_sel = None       # the pin went with it: the next use pins again
         if self.log_lines and same(self.log_lines[-1], ai_redact(lv["source"])):
@@ -864,6 +870,12 @@ class Session:
         self.flush()
         self._refresh_live()
         return at
+
+    def forget_cell(self, cell):
+        """A cell deleted from the console: its commands leave history() and saveHistory()."""
+        keep = [i for i, c in enumerate(self.executed_cells) if c != cell]
+        self.executed = [self.executed[i] for i in keep]
+        self.executed_cells = [self.executed_cells[i] for i in keep]
 
     def history(self):
         """Every command run in this session, in order (including Run again)."""

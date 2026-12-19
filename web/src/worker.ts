@@ -373,6 +373,9 @@ function handle(msg: ToWorker) {
     case "historyItems":
       post({ type: "reply", id: msg.id, value: call("history_items", msg.step) });
       break;
+    case "forgetCell":
+      post({ type: "reply", id: msg.id, value: call("forget_cell", msg.cell) });
+      break;
     case "historyGoto":
       post({ type: "reply", id: msg.id, value: call("history_goto", msg.at) });
       break;

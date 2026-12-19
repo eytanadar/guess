@@ -4893,15 +4893,17 @@ replayed.
 | Shift+Enter, Cmd/Ctrl+Enter | run the cell |
 | Enter | a new line |
 | Tab | complete commands, fields, nodes and attributes (a word also finds names it is part of: `layout` lists every layout), a command's options (`palette=`) and their values |
-| ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands) |
+| ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands). With the start of a command typed (`color`), ↑ and ↓ step through only the commands that start with it; press Esc first if the completion list is open |
 | Esc, or *Stop* | interrupt running code |
-| Ctrl+L | clear the output |
+| Ctrl+L, or *View → Clear console output* | clear the output (`history()`, `saveHistory()` and the exports keep the cells) |
 | Shift+Cmd/Ctrl+F | find in the console output |
 | `⋯` beside a cell's number | point at it for the cell's actions: |
 | **Edit** (or double-click the code) | copy it into the working cell |
 | **Run again** | run it again, as a new cell at the bottom |
+| **Copy code**, **Copy output** | copy the cell's code, or its output as text |
 | **Watch** | re-run it whenever the graph changes, or when you select nodes on the display (if the code uses `sel`) |
 | **Pin** (a watched cell) | show its live output in a side panel, which stays in view as the console scrolls; close the panel to put it back |
+| **Delete** | remove the cell from the console, `history()`, `saveHistory()` and the exports. What it did to the graph stays (`undo()` takes that back), so a saved script may then rebuild something different |
 | `[n]` | click to hide the output, again to fold the cell to one muted line (to keep the console tidy), and again to open it; clicking a folded line also opens it. Hover it to highlight everything that cell changed |
 | Cmd/Ctrl-drag into the input | carry something to the code as you write it: a node, edge or shape on the display (or the selection, from an empty spot), a node or set in a cell's output, a legend row, a chart's bar or point, or a cell's code (the part selected in it, else all of it). It drops where you let go, as the node's name, the set's query, or a new variable for a large set; Esc cancels. Alt-click inserts the same at the caret |
 | `;` at the end of a line | don't print its value (`louvainClusters();`) |
@@ -5124,9 +5126,14 @@ the nodes and edges it changed, and its `[n]` scrolls the console to the
 cell. Running a new command after going back discards the steps after it,
 as with `undo()`.
 
-**History.** The cells on the screen are the session's history, in the order
+**History.** The session's history is the commands that worked, in the order
 you ran them. `history()` lists them and `saveHistory("work.py")` downloads
-them as a script that rebuilds your work. Errors have a red bar, and the
+them as a script that rebuilds your work. Commands that failed are left out,
+so the script runs through. Each cell in the script starts with a `# %%`
+line, the cell marker VS Code and Jupytext also use. Opening the file in
+GUESS (*File → Open*, or dropping it on the page) runs it as those cells
+again, one by one, and stops at the first that fails. `execfile("work.py")`
+runs it as one script. Errors have a red bar, and the
 line that failed is underlined. Nodes and edges an error names are links,
 like printed output: hover to see them, click to select them.
 
@@ -9821,7 +9828,8 @@ redo() re-applies the last command undone with undo().
 ### `saveHistory(filename='history.py')`
 
 saveHistory("work.py") downloads every command run this session as a
-script (run it again with execfile).
+script. Each cell starts with a `# %%` line: opening the file in GUESS runs
+it as those cells again (execfile runs it as one script).
 
 ### `stopLog()`
 

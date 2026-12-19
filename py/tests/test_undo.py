@@ -73,7 +73,8 @@ def test_history_lists_every_command(s, tmp_path):
     assert text.count("bob.color = red") == 2 and "nosuch" not in text and "history()" not in text
     f = tmp_path / "h.py"
     s.run(f"saveHistory({str(f)!r})")
-    assert f.read_text().endswith(")\nbob.color = red\nbob.color = red\n")
+    assert f.read_text().endswith(")\n\n# %%\nbob.color = red\n\n# %%\nbob.color = red\n")
+    assert s.run(f"execfile({str(f)!r})")          # the markers are comments: it still runs as one script
 
 
 def test_print_links_graph_objects(s):
@@ -84,3 +85,11 @@ def test_print_links_graph_objects(s):
     s.rec.clear()
     s.run("print('plain', 3)")
     assert not s.rec.of("out") and "plain 3" in "".join(m["text"] for m in s.rec.of("text"))
+
+
+def test_deleted_cell_leaves_history(s):
+    for n, code in ((7, "bob.color = red"), (8, "bob.size = 9"), (9, "bob.color = blue")):
+        s.current_cell = n
+        assert s.run(code)
+    s.forget_cell(8)
+    assert s.executed[-2:] == ["bob.color = red", "bob.color = blue"] and len(s.executed) == len(s.executed_cells)

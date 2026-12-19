@@ -4033,7 +4033,8 @@ redo() re-applies the last command undone with undo().
 ### `saveHistory(filename='history.py')`
 
 saveHistory("work.py") downloads every command run this session as a
-script (run it again with execfile).
+script. Each cell starts with a `# %%` line: opening the file in GUESS runs
+it as those cells again (execfile runs it as one script).
 
 ### `stopLog()`
 

@@ -47,6 +47,8 @@ export interface ConsoleHost {
   /** Hovering a table row that stands for a saved state: preview it on the display
    *  (null: left it; keep: it is being loaded for real, so leave the display as it is). */
   preview?(state: string | null, keep?: boolean): void;
+  /** A cell was deleted: drop its commands from the session's history. */
+  forget?(cell: number): void;
   /** After every command and watched-cell refresh (e.g. the history panel follows). */
   afterRun?(): void;
   /** The values in the last cell that widgets can change (null: it can't be replaced). */
@@ -671,7 +673,8 @@ export class Console {
   private recall(dir: -1 | 1): boolean {
     // with one line typed in the new cell, ↑ and ↓ step through only the commands that start with it
     const prefix = this.hpos === this.history.length ? this.code() : this.draft;
-    const match = prefix && !prefix.includes("\n") ? prefix : "";
+    let match = prefix && !prefix.includes("\n") ? prefix : "";
+    if (match && !this.history.some((h) => h !== match && h.startsWith(match))) match = "";   // nothing like it: plain recall
     let n = this.hpos + dir;
     while (n >= 0 && n < this.history.length && !this.history[n].startsWith(match)) n += dir;
     if (n < 0 || n > this.history.length) return false;
@@ -945,12 +948,23 @@ export class Console {
     copyOut.textContent = "Copy output";
     copyOut.title = "The output as text";
     copyOut.onclick = () => copy("Copy output", this.exportCell(root).output, copyOut);
+    const del = el("button", "cell-delete");
+    del.textContent = "Delete";
+    del.title = "Remove this cell from the console, history(), saveHistory() and the exports; what it did to the graph stays (undo() takes that back)";
+    del.onclick = () => {
+      if (this.currentCell === root) return;   // still running
+      if (this.watched.has(root)) this.toggleWatch(root, "", n, out, watch);
+      if (this.live?.cell.root === root) this.endLive();
+      root.remove();
+      this.host.forget?.(n);
+      this.focus();
+    };
     const setHidden = (h: boolean) => {
       root.classList.toggle("minimized", h);
       src.title = h ? "Folded: click to unfold" : "Double-click to edit";
     };
     setHidden(false);
-    actions.append(editBtn, rerun, copyCode, copyOut, watch, pin);
+    actions.append(editBtn, rerun, copyCode, copyOut, watch, pin, del);
     // the actions open from a ⋯ beside the number, so they never cover the code
     const menu = el("span", "cell-menu");
     const more = el("button", "cell-more");

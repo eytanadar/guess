@@ -6722,15 +6722,19 @@ command’s options (<code>palette=</code>) and their values</td>
 <td>↑ / ↓</td>
 <td>move between the lines of the code; ↑ on the first line recalls the
 previous command, ↓ on the last line goes forward again, back to your
-unsaved code (kept, as are edits to recalled commands)</td>
+unsaved code (kept, as are edits to recalled commands). With the start
+of a command typed (<code>color</code>), ↑ and ↓ step through only the
+commands that start with it; press Esc first if the completion list is
+open</td>
 </tr>
 <tr>
 <td>Esc, or <em>Stop</em></td>
 <td>interrupt running code</td>
 </tr>
 <tr>
-<td>Ctrl+L</td>
-<td>clear the output</td>
+<td>Ctrl+L, or <em>View → Clear console output</em></td>
+<td>clear the output (<code>history()</code>, <code>saveHistory()</code>
+and the exports keep the cells)</td>
 </tr>
 <tr>
 <td>Shift+Cmd/Ctrl+F</td>
@@ -6749,6 +6753,10 @@ unsaved code (kept, as are edits to recalled commands)</td>
 <td>run it again, as a new cell at the bottom</td>
 </tr>
 <tr>
+<td><strong>Copy code</strong>, <strong>Copy output</strong></td>
+<td>copy the cell’s code, or its output as text</td>
+</tr>
+<tr>
 <td><strong>Watch</strong></td>
 <td>re-run it whenever the graph changes, or when you select nodes on
 the display (if the code uses <code>sel</code>)</td>
@@ -6757,6 +6765,13 @@ the display (if the code uses <code>sel</code>)</td>
 <td><strong>Pin</strong> (a watched cell)</td>
 <td>show its live output in a side panel, which stays in view as the
 console scrolls; close the panel to put it back</td>
+</tr>
+<tr>
+<td><strong>Delete</strong></td>
+<td>remove the cell from the console, <code>history()</code>,
+<code>saveHistory()</code> and the exports. What it did to the graph
+stays (<code>undo()</code> takes that back), so a saved script may then
+rebuild something different</td>
 </tr>
 <tr>
 <td><code>[n]</code></td>
@@ -7151,12 +7166,18 @@ Hovering a step highlights the nodes and edges it changed, and its
 <code>[n]</code> scrolls the console to the cell. Running a new command
 after going back discards the steps after it, as with
 <code>undo()</code>.</p>
-<p><strong>History.</strong> The cells on the screen are the session’s
-history, in the order you ran them. <code>history()</code> lists them
-and <code>saveHistory(&quot;work.py&quot;)</code> downloads them as a script that
-rebuilds your work. Errors have a red bar, and the line that failed is
-underlined. Nodes and edges an error names are links, like printed
-output: hover to see them, click to select them.</p>
+<p><strong>History.</strong> The session’s history is the commands that
+worked, in the order you ran them. <code>history()</code> lists them and
+<code>saveHistory(&quot;work.py&quot;)</code> downloads them as a script that
+rebuilds your work. Commands that failed are left out, so the script
+runs through. Each cell in the script starts with a <code># %%</code>
+line, the cell marker VS Code and Jupytext also use. Opening the file in
+GUESS (<em>File → Open</em>, or dropping it on the page) runs it as
+those cells again, one by one, and stops at the first that fails.
+<code>execfile(&quot;work.py&quot;)</code> runs it as one script. Errors have a
+red bar, and the line that failed is underlined. Nodes and edges an
+error names are links, like printed output: hover to see them, click to
+select them.</p>
 <h1 id="modifying-the-interface-expanding-guess">15. Modifying the
 interface / expanding GUESS</h1>
 <p>GUESS can be extended in Gython itself: new commands, panels of
@@ -11730,7 +11751,9 @@ logging</h2>
 <p>redo() re-applies the last command undone with undo().</p>
 <h3 id="savehistoryfilenamehistory.py"><code>saveHistory(filename=&#39;history.py&#39;)</code></h3>
 <p>saveHistory(“work.py”) downloads every command run this session as a
-script (run it again with execfile).</p>
+script. Each cell starts with a <code># %%</code> line: opening the file
+in GUESS runs it as those cells again (execfile runs it as one
+script).</p>
 <h3 id="stoplog"><code>stopLog()</code></h3>
 <p>Stop recording and save the log (offered as a download); replay with
 execfile.</p>

@@ -398,6 +398,7 @@ export type ToWorker =
   | { type: "historySteps"; id: number }
   | { type: "historyItems"; id: number; step: number }
   | { type: "historyGoto"; id: number; at: number }
+  | { type: "forgetCell"; id: number; cell: number }
   /** filter the data table with a Gython expression (full: run calls too, isolated) */
   | { type: "tableQuery"; id: number; expr: string; kind: "n" | "e"; full: boolean }
   /** the Cluster tool: which nodes are labeled in a field */

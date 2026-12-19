@@ -75,7 +75,7 @@ test("menubar: Enter opens on the first item, Home/End, Tab closes; checkboxes c
   await expect(pop).toBeVisible();
   await expect(pop.locator("#center")).toBeFocused();
   await page.keyboard.press("End");
-  await expect(pop.locator("#find-output")).toBeFocused();   // View's last item
+  await expect(pop.locator("#clear-output")).toBeFocused();   // View's last item
   await page.keyboard.press("Home");
   await expect(pop.locator("#center")).toBeFocused();
   await expect(pop.locator(":scope > #btn-tethers")).toHaveAttribute("aria-checked", "false");
