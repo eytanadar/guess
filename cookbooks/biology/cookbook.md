@@ -596,7 +596,7 @@ from receptor to response.
 
 ```python
 makeFromCSV("pheromone-pathway.csv")
-labelBy(name)
+name >> label
 g.nodes.labelpos = "inside"
 fitNodesToLabels()
 dotLayout()
@@ -676,7 +676,7 @@ makeFromCSV("pheromone-pathway.csv")
 dotLayout()
 drivers = driverNodes()
 drivers.color = orange
-labelBy(name)
+name >> label
 ```
 
 **How it works.** `driverNodes()` applies structural controllability (Liu,

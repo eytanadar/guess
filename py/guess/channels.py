@@ -3,6 +3,11 @@
     dept >> color                          colors, as colorize(dept)
     betweenness >> size(5, 40)             node sizes (edge widths for an edge field), as resize
     degree >> width, degree >> height      one side of the nodes (an edge field >> width: edge widths)
+    name >> label                          labels, as labelBy (an edge field labels edges)
+    dept >> border                         outline colors, as borderBy
+    kind >> linestyle                      edge line styles, as lineStyleBy
+    dept >> hull                           a shape around each group, as encircleBy (hull("box"))
+    dept >> bundle                         edges bundled between the groups, as bundleEdges
     degree >> color(white, red)            in proportion to the values, as colorBy(degree, white, red)
     dept >> shape                          node shapes, as shapeBy(dept)
     pagerank >> labelsize(0.8, 2)          label sizes, as labelSizeBy
@@ -32,9 +37,13 @@ from .model import DOUBLE, EDGE, INT, NODE, Field, GSet, GuessError
 
 # a visual field's name -> the channel it is (node width and height: use size)
 FIELD_CHANNELS = {"color": "color", "width": "size", "height": "size", "style": "shape", "labelsize": "labelsize",
-                  "x": "x", "y": "y"}
+                  "x": "x", "y": "y", "label": "label", "linestyle": "linestyle"}
 NAMES = {"color": "color", "colour": "color", "size": "size", "shape": "shape", "style": "shape", "labelsize": "labelsize",
-         "x": "x", "y": "y"}
+         "x": "x", "y": "y", "label": "label", "linestyle": "linestyle", "border": "border", "hull": "hull",
+         "bundle": "bundle"}
+# channels that are one command each: field >> border(width=4) is borderBy(field, width=4)
+BY_COMMAND = {"label": "labelBy", "border": "borderBy", "linestyle": "lineStyleBy", "hull": "encircleBy",
+              "bundle": "bundleEdges"}
 COMMANDS = {"color": "colorize", "size": "resize", "shape": "shapeBy", "labelsize": "labelSizeBy"}
 OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint"),
            "size": ("start", "end", "transform"),
@@ -154,6 +163,11 @@ def pipe(session, a, ch):
     elif "binning" in opts:
         raise GuessError(f"binning= goes with bins=: {f.name} >> {ch.name}(bins=5, binning={opts['binning']!r})")
     legend, title = opts.pop("legend", False), opts.pop("title", None)
+    if ch.name in BY_COMMAND:
+        if legend:
+            raise GuessError(f"{ch.name} has no legend option; legendFor({f.name}) makes one")
+        session.ns[BY_COMMAND[ch.name]](f, *ch.args, **opts)
+        return Mapping(session, f, ch.name)
     bad = [k for k in opts if k not in OPTIONS[ch.name]]
     if bad:
         raise GuessError(f"{ch.name} takes {', '.join(OPTIONS[ch.name])}, legend= and title=, not {', '.join(bad)}")
@@ -366,4 +380,6 @@ def install(session):
     session.ns["legend"] = LegendTarget()
     session.ns["size"] = Channel("size")
     session.ns["shape"] = Channel("shape")
+    for name in ("border", "hull", "bundle"):
+        session.ns[name] = Channel(name)
     session.ns["__gchan__"] = gchan

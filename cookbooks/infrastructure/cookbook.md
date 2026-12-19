@@ -137,7 +137,7 @@ how far apart two regions are in border crossings.
 ```python
 makeFromMap("usa")
 colorGraph() >> table
-labelBy(abbrev)
+abbrev >> label
 edgeCrossings()
 ```
 
@@ -548,7 +548,7 @@ len(alaska)
 subgraph(alaska, "Alaska")
 geoLayout(projection="albers", parallels=(55, 65), center=(-154, 60))
 betweenness >> size(3, 30)
-labelBy(iata)
+iata >> label
 ```
 
 Alaska has 135 airports with scheduled service, a quarter of the

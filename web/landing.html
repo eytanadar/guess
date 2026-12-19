@@ -260,7 +260,7 @@ showOnly(degree &gt; <span class="m">3</span>)  <span class="c"># then click a v
           <div class="in"><span class="n">[2]</span><pre>makeSample(<span class="s">"florentine"</span>)
 betweenness >> size
 betweenness >> color(palette=<span class="s">"viridis"</span>)
-labelBy(name)</pre></div>
+name >> label</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'florentine': 15 nodes, 20 edges</span></div>
           <img src="landing/img/g-florentine.webp" width="1280" height="720" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
           <p class="note">Size and color show betweenness: the Medici sit on more paths between the other families than anyone else.</p>
@@ -270,7 +270,7 @@ labelBy(name)</pre></div>
 louvainClusters();
 louvain_class >> color
 curvedEdges()
-encircleBy(club, <span class="s">"hull"</span>);</pre></div>
+club >> hull(<span class="s">"hull"</span>);</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
           <div class="out"><span class="n"></span><span>modularity 0.4439: 4 communities</span></div>
           <img src="landing/img/g-karate.webp" width="1280" height="720" loading="lazy" alt="Zachary's karate club colored by four Louvain communities, inside two outlines for the club's real factions">

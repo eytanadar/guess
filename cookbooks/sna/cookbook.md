@@ -190,7 +190,7 @@ makeFromGDF("florentine.gdf")
 kkLayout()
 betweenness >> size(10, 50)
 degree >> color(lightgray, red)
-labelBy(name)
+name >> label
 Medici.degree, Strozzi.degree
 round(Medici.betweenness, 1), round(Strozzi.betweenness, 1)
 ```
@@ -799,7 +799,7 @@ countPattern("(a)-(b)-(c)", at="b", without="(a)-(c)", name="open_triads")
 countPattern("(n)-(a)-(b)-(n)", name="triangles")
 open_triads >> size
 triangles >> color(white, red)
-labelBy(name)
+name >> label
 ```
 
 **How it works.** `match` takes a pattern drawn in ASCII, as in the graph
@@ -971,7 +971,7 @@ two large positions follow the two sides. A third position, members 5, 6, 7,
 but to almost no one else. A fourth is the pair 25 and 26, who share the
 same few officer-side contacts.
 
-**Variations.** `collapseBy(blockmodel_class)` draws the reduced graph: one node per
+**Variations.** `blockmodel_class >> collapse` draws the reduced graph: one node per
 position. Try several counts: there is no single right number, only
 more or less useful simplifications.
 
@@ -1032,7 +1032,7 @@ in one position has a tie into the other, and is tied from it), `rre` and
 `model="regular"` let it choose among null and complete, or null and
 regular blocks. Compare models by their errors.
 
-**Variations.** `collapseBy(faction)` draws the *image*, one node per
+**Variations.** `faction >> collapse` draws the *image*, one node per
 position. Run the same model on a later wave of the network and compare the
 errors.
 
@@ -1470,7 +1470,7 @@ for a, b, sg in ties:
     e.sign = sg
 circleLayout()
 g.nodes.size = 30
-labelBy(name)
+name >> label
 r = structuralBalance(sign)
 camp >> color
 (sign < 0).linestyle = "dashed"
@@ -1550,7 +1550,7 @@ to study the people through what they share.
 makeFromGDF("southern-women.gdf")
 bipartiteLayout(kind)
 kind >> color
-labelBy(name)
+name >> label
 ```
 
 ![Women and the events they attended](img/sna-two-mode.png)
@@ -1604,7 +1604,7 @@ frLayout()
 affiliations >> size(8, 30)
 weight >> width(1, 8)
 louvainClusters(); louvain_class >> color
-labelBy(name)
+name >> label
 ```
 
 ![The women's network, projected](img/sna-projection.png)
@@ -1669,7 +1669,7 @@ makeFromGDF("southern-women.gdf")
 internalLinks(kind, "woman") >> table  # 55 of the 89 attendances aren't needed by the projection
 project(kind, "woman", backbone="hypergeometric")
 frLayout()
-labelBy(name)
+name >> label
 p >> size(30, 8)                       # the smaller p, the bigger the tie
 ```
 
@@ -1719,7 +1719,7 @@ twomode_class >> color
 bipartiteLayout(kind)
 twoModeCentrality(kind, "degree")
 bi_degree >> size
-labelBy(name)
+name >> label
 ```
 
 **How it works.** `twoModeClusters` maximizes Barber's bipartite modularity,
@@ -2452,7 +2452,7 @@ the search: this split has a higher likelihood (−739.4) than the real one
 ```python
 makeFromGDF("florentine.gdf")
 kkLayout()
-labelBy(name)
+name >> label
 heatMap(Medici)
 for n in sortBy(betweenness)[-4:]:
     print(n.name, n.degree, round(n.betweenness, 1), round(n.constraint, 2))

@@ -1446,7 +1446,7 @@ Does the field densify?</em></a>.</p>
 <h2 data-number="6.9" id="collapse-groups-into-single-nodes-intermediate"><span class="header-section-number">6.9</span> Collapse groups into single
 nodes <span class="level">Intermediate</span></h2>
 <div class="sourceCode" id="cb41"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
-<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>collapseBy(dept)<span class="op">;</span></span></code></pre></div>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>dept <span class="op">&gt;&gt;</span> collapse<span class="op">;</span></span></code></pre></div>
 <p><strong>How it works.</strong> Each department becomes one meta-node,
 with edges summarizing the ties between departments.
 <code>expand(node)</code> or <code>expandAll()</code> opens them again.
@@ -1617,7 +1617,7 @@ hairball <span class="level">Intermediate</span></h2>
 shades the convex hull around a set of nodes. <code>bundleEdges()</code>
 gathers edges that run in the same direction into bundles (MINGLE).
 <code>method=&quot;fdeb&quot;</code> gives smoother curves, and passing a field
-(<code>bundleEdges(louvain_class)</code>) bundles within groups.
+(<code>louvain_class &gt;&gt; bundle</code>) bundles within groups.
 <code>removeBundles()</code> undoes it.</p>
 <h2 data-number="8.4" id="simplify-a-hairball-with-motifs-intermediate"><span class="header-section-number">8.4</span> Simplify a hairball with motifs
 <span class="level">Intermediate</span></h2>

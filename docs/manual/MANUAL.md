@@ -1704,7 +1704,17 @@ betweenness >> size                     # node sizes from betweenness
 dept >> shape                           # a shape per department
 freq >> width                           # edge widths (freq is an edge field)
 pagerank >> labelsize                   # label sizes
+name >> label                           # labels from a field, shown
+dept >> border                          # an outline color per department
+hierarchy >> linestyle                  # a line style per value of an edge field
+dept >> hull                            # a shape around each department
+dept >> bundle                          # edges between the same departments bundled
 ```
+
+`label`, `border`, `linestyle`, `hull` and `bundle` are each one command
+(`labelBy`, `borderBy`, `lineStyleBy`, `encircleBy` and `bundleEdges`), and
+take that command's options: `dept >> hull("blob", label=true)`,
+`dept >> border(4)`.
 
 Each channel takes the same options, written as a call:
 
@@ -1967,7 +1977,7 @@ v1.shares = [12, 21, 12]
 pieChart(shares, labels=['A', 'B', 'C'])
 pieNeighbors(dept)                  # a pie of the neighbors' departments (also View → Nodes as pies)
 removePies()
-bundleEdges(dept)                   # bundle edges that run between the same groups
+dept >> bundle                      # bundle edges that run between the same groups
 removeBundles()
 ```
 
@@ -3484,7 +3494,7 @@ The types are `INTEGER`, `DOUBLE`, `VARCHAR` and `BOOLEAN`, as in GDF.
 it again. This is useful for showing the structure between groups:
 
 ```python
-collapseBy(dept)           # one node per department (3 or more people), edges merged
+dept >> collapse           # one node per department (3 or more people), edges merged
 expandAll()
 collapse(dept == 'dept3', 'dept3group')
 expand(dept3group)
@@ -3530,7 +3540,7 @@ def bars(group, by):
 
 groupRepresentation("bars", bars, fill=false)    # fill=false: drawn on the canvas color
 expandAll()
-collapseBy(louvain_class, show="bars", by=dept)
+louvain_class >> collapse(show="bars", by=dept)
 expandAll()
 ```
 
@@ -4206,7 +4216,7 @@ encircle(dept == 'dept9', "box", rotate=false)   # an upright box
 e.shape = "box"
 e.padding = 20
 removeConvexHulls()
-encircleBy(dept)                              # one ellipse per department
+dept >> hull                                  # one ellipse per department
 removeConvexHulls()
 ```
 
@@ -4218,9 +4228,9 @@ rest gets its own, and a ring of nodes leaves a hole in the middle.
 the shortest links between its members.
 
 ```python
-encircleBy(dept, "blob")
+dept >> hull("blob")
 removeConvexHulls()
-encircleBy(dept, "blob", connect=true)
+dept >> hull("blob", connect=true)
 ```
 
 `"bubble"` draws a Bubble Set (Collins, Penn and Carpendale, 2009). It is
@@ -4255,15 +4265,15 @@ leaves room for it. The label settings match node labels: `labelpos`
 `"center"`), `labelsize`, `labelcolor` (by default
 a darker shade of the fill), `labelshape` (`"pill"` or `"box"` puts a
 background behind the text), `labeloutline` (the halo) and
-`labelvisible`. `encircleBy(field, label=true)` names each shape after its
+`labelvisible`. `field >> hull(label=true)` (or `encircleBy(field, label=true)`) names each shape after its
 group's value, and `label="Dept {}"` puts the value into a text:
 
 ```python
 c = encircle(dept == 'dept3', label="Department 3")
 c.labelshape = "pill"
 c.labelpos = "bottom"
-encircleBy(dept, label=true)                  # each shape named after its department
-encircleBy(dept, label="Dept {}", labelsize=1.5)
+dept >> hull(label=true)                      # each shape named after its department
+dept >> hull(label="Dept {}", labelsize=1.5)
 getConvexHulls().labelsize = 1.2            # every shape at once
 ```
 
@@ -4494,7 +4504,7 @@ directed, an `arrowhead`:
 ```python
 g.edges.linestyle = 'dashed'          # every edge; e.linestyle for one
 g.edges.arrowhead = 'swept'
-lineStyleBy(directed)                 # a style per value, the most common first
+directed >> linestyle                 # a style per value, the most common first
 arrowheadBy(directed)
 ```
 
@@ -4517,7 +4527,7 @@ arrowheadBy(directed)
 
 ![The four edge color modes, with gray edges between red, blue and green nodes.](img/edgecolormodes.png){width=70%}
 
-![Dark theme, with dept >> color, labelBy(name) and hideOverlappingLabels().](img/dark.png)
+![Dark theme, with dept >> color, name >> label and hideOverlappingLabels().](img/dark.png)
 
 ## 12.4 Labels inside nodes, positions and sizes
 

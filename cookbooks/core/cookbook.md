@@ -1041,7 +1041,7 @@ relative to each other.
 
 ```python
 makeFromGDF("sample.gdf")
-collapseBy(dept);
+dept >> collapse;
 ```
 
 **How it works.** Each department becomes one meta-node, with edges summarizing
@@ -1205,7 +1205,7 @@ bundleEdges()
 **How it works.** `encircle(set, "hull")` shades the convex hull around a set of
 nodes. `bundleEdges()` gathers edges that run in the same direction into
 bundles (MINGLE). `method="fdeb"` gives smoother curves, and passing a
-field (`bundleEdges(louvain_class)`) bundles within groups.
+field (`louvain_class >> bundle`) bundles within groups.
 `removeBundles()` undoes it.
 
 ## Simplify a hairball with motifs [Intermediate]{.level}

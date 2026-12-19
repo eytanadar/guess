@@ -78,7 +78,7 @@ def test_mistakes_say_what_to_do():
     fails(s, "degree >> Edge.width", "needs an edge field")
     fails(s, "freq >> shape", "edges have no shapes")
     fails(s, "freq >> height", "not a height")
-    fails(s, "degree >> label", "isn't a channel")
+    fails(s, "degree >> labelcolor", "isn't a channel")
     fails(s, "freq >> x", "positions are for node fields")
     fails(s, "degree >> x(gap=3)", "takes length=")
     fails(s, "degree >> size(1, 2, 3)", "smallest and largest")
@@ -223,3 +223,22 @@ def test_values_and_numbers_combine():
     ok(s, "gemLayout()")
     ok(s, "degree >> y")                                   # x moved since: degree on y, x by stress again
     assert len({round(n.x + n.width / 2) for n in ns}) > len(cols)
+
+
+def test_label_border_linestyle_hull_bundle():
+    s = session()
+    g = s.graph
+    ok(s, "name >> label")
+    assert all(n.labelvisible and n.label == n.name for n in g._nodes_list())
+    ok(s, "freq >> label")                              # an edge field labels edges
+    assert all(e.label == str(e.freq) or e.label == e.freq for e in g._edges_list())
+    ok(s, "dept >> border(width=4)")
+    assert s.view.border_width == 4 and len({n.strokecolor for n in g._nodes_list()}) > 3
+    ok(s, "freq >> linestyle")
+    assert len({e.linestyle for e in g._edges_list()}) > 1
+    ok(s, 'louvainClusters() >> hull("box")')           # a clustering result stands for its field
+    assert s.view.hulls
+    ok(s, "dept >> bundle")
+    fails(s, "dept >> linestyle", "needs an edge field")
+    fails(s, "freq >> hull", "needs a node field")
+    fails(s, "dept >> border(legend=true)", "legendFor")

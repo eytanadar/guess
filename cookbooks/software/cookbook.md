@@ -314,7 +314,7 @@ any package whose `__init__.py` re-exports its contents.
 
 ```python
 makeFromImports("networkx", level=2)
-labelBy(module)
+module >> label
 lines >> size(10, 60)
 circoLayout()
 ```
@@ -334,7 +334,7 @@ a newcomer needs, drawn from the code rather than from memory.
 makeFromCalls("guess.structure")
 indegree >> size(6, 30)
 public >> color
-labelBy(function)
+function >> label
 forceAtlas2Layout()
 unused = [n.function for n in g.nodes if n.indegree == 0 and not n.public]
 unused

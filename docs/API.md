@@ -7771,7 +7771,7 @@ totaldegree >> size(5, 30, transform='rank')
 **Labels from a field**
 
 ```python
-labelBy(dept)
+dept >> label
 ```
 
 **Shapes per category**
@@ -7820,7 +7820,7 @@ setEdgeColorMode('mixed')
 **Line styles and arrowheads**
 
 ```python
-lineStyleBy(directed)
+directed >> linestyle
 g.edges.arrowhead = 'swept'
 ```
 
@@ -7901,14 +7901,14 @@ encircle(dept == 'dept2', 'box')
 **A shape around every group**
 
 ```python
-encircleBy(dept)
+dept >> hull
 ```
 
 **Soft blobs around groups**
 
 ```python
-encircleBy(dept, 'blob')
-encircleBy(dept, 'blob', connect=true)
+dept >> hull('blob')
+dept >> hull('blob', connect=true)
 ```
 
 **A bubble that avoids other nodes**
@@ -8606,7 +8606,7 @@ pagerank >> labelsize(0.8, 2)
 **Edge labels**
 
 ```python
-labelBy(freq)
+freq >> label
 edgeLabelsAlong()
 ```
 
@@ -9277,7 +9277,7 @@ paths(v1, v40, k=3)
 **Name a group's shape (hull label)**
 
 ```python
-encircleBy(dept, label=true)
+dept >> hull(label=true)
 h = encircle(dept == 'dept3', label='Dept 3', labelshape='pill')
 ```
 

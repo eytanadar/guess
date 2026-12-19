@@ -611,7 +611,7 @@ ig.plot(comms, layout=layout, mark_groups=True)`,
   gr: `g.withComputer().V().peerPressure().
   with(PeerPressure.propertyName, 'community')`,
   guess: `louvainClusters() >> color
-encircleBy(louvain_class, "hull")`,
+louvain_class >> hull("hull")`,
   note: "igraph draws the outlines itself, and ggforce adds them to a ggplot (ellipses here; geom_mark_hull draws hulls if the concaveman package is installed). With networkx you build them with SciPy. TinkerPop has no Louvain, so Gremlin uses its own peer-pressure clustering." },
 
 { id: "best-clusters", title: "Which community method?",
