@@ -538,12 +538,18 @@ class Session:
         g.journal = Journal()
         self._history_op = False
         self._recorded = self._pin_selection(source) + source if interactive and not quiet else source
-        if interactive and not quiet:
+        # history() and saveHistory() only report; they aren't part of the work
+        self._recorded_at = None
+        if interactive and not quiet and not re.fullmatch(r"\s*(history|saveHistory)\(.*\)\s*;?\s*", source, re.S):
             self.executed.append(self._recorded)
+            self._recorded_at = len(self.executed)
         gen = self.graph_gen
         self._run_depth += 1
         try:
             ok = self._run(source, interactive, filename)
+            if not ok and self._recorded_at == len(self.executed):
+                self.executed.pop()     # a failed command would stop the script saveHistory() writes
+                self._recorded_at = None
             if ok and cell is not None and self.graph_gen != gen:
                 self._lay_out_new_graph()
         finally:
@@ -556,7 +562,8 @@ class Session:
                 new_top = self.undo_stack[-1] if self.undo_stack else None
                 self._live = None if cell is None or self._history_op or self.graph is not g else {
                     "cell": cell, "graph": g, "source": source, "ns": ns_before,
-                    "entry": new_top if new_top is not top else None, "top": new_top}
+                    "entry": new_top if new_top is not top else None, "top": new_top,
+                    "recorded": self._recorded_at is not None and self._recorded_at == len(self.executed)}
             self._edge_colour_hint(j)
             if self.gui.bound or self.gui.bound_charts:
                 self.gui.refresh_bound()
@@ -672,7 +679,7 @@ class Session:
                 self.ns[k] = v
         def same(rec, src):   # a recorded command, maybe after its pinned `sel = ...` line
             return rec == src or (rec.startswith(("sel = (", "# warning: sel")) and rec.split("\n", 1)[-1] == src)
-        if self.executed and same(self.executed[-1], lv["source"]):
+        if lv.get("recorded") and self.executed and same(self.executed[-1], lv["source"]):
             if self.executed.pop() != lv["source"]:
                 self._pinned_sel = None       # the pin went with it: the next use pins again
         if self.log_lines and same(self.log_lines[-1], ai_redact(lv["source"])):

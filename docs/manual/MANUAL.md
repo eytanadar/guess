@@ -4438,7 +4438,8 @@ size* to a number.
 (the default, or `outside`) then points out from its node at that angle,
 which suits circular and radial layouts: labels on the left half are
 flipped so that none reads upside down. Labels in other positions turn in
-place, and a label inside a node turns with it.
+place. A label inside a node is turned and then fitted at that angle, so
+`labelrotation = 90` runs a label up a tall, narrow node at full size.
 
 ```python
 import math

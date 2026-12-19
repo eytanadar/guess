@@ -63,6 +63,8 @@ export interface ConsoleHost {
 const MAX_TIP_ITEMS = 15;
 const MAX_CELLS = 300;
 
+type ExportCell = { n: number; code: string; output: string; failed: boolean; undone: boolean; hidden: boolean; secs?: number };
+
 interface Cell {
   root: HTMLElement;
   out: HTMLElement;
@@ -499,20 +501,29 @@ export class Console {
   }
 
   /** The executed cells, for notebook and report export. */
-  cellsForExport(): { n: number; code: string; output: string; failed: boolean; undone: boolean; hidden: boolean; secs?: number }[] {
-    const out = [];
-    for (const c of this.out.querySelectorAll<HTMLElement>(".cell")) {
-      const code = [...c.querySelectorAll(".cell-code .code-line")].map((l) => l.textContent ?? "").join("\n");
-      const o = c.querySelector<HTMLElement>(".cell-out");
-      const output = o ? [...o.children].map((x) => {
-        const full = x.querySelector(".error-full");
-        return full ? full.textContent : (x as HTMLElement).innerText ?? x.textContent;
-      }).join("\n") : "";
-      out.push({ n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
-                secs: c.dataset.secs ? Number(c.dataset.secs) : undefined,
-                hidden: c.classList.contains("hidden-move") && !this.out.classList.contains("show-moves") });
-    }
-    return out;
+  cellsForExport(): ExportCell[] {
+    const showMoves = this.out.classList.contains("show-moves");
+    return [...this.archived, ...[...this.out.querySelectorAll<HTMLElement>(".cell")].map((c) => this.exportCell(c))]
+      .map((c) => ({ ...c, hidden: c.hidden && !showMoves }));
+  }
+
+  /** Cells gone from the page (Ctrl+L, or past MAX_CELLS), still exported.
+   *  shortcut: kept in memory without a cap; cap it if very long sessions run out of memory. */
+  private archived: ExportCell[] = [];
+  private archive(c: Element) {
+    if (c.classList.contains("cell")) this.archived.push(this.exportCell(c as HTMLElement));
+    c.remove();
+  }
+
+  private exportCell(c: HTMLElement): ExportCell {
+    const code = [...c.querySelectorAll(".cell-code .code-line")].map((l) => l.textContent ?? "").join("\n");
+    const o = c.querySelector<HTMLElement>(".cell-out");
+    const output = o ? [...o.children].map((x) => {
+      const full = x.querySelector(".error-full");
+      return full ? full.textContent : (x as HTMLElement).innerText ?? x.textContent;
+    }).join("\n") : "";
+    return { n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
+             secs: c.dataset.secs ? Number(c.dataset.secs) : undefined, hidden: c.classList.contains("hidden-move") };
   }
 
   /** Vim key bindings in the working cell (remembered). */
@@ -658,7 +669,11 @@ export class Console {
   }
 
   private recall(dir: -1 | 1): boolean {
-    const n = this.hpos + dir;
+    // with one line typed in the new cell, ↑ and ↓ step through only the commands that start with it
+    const prefix = this.hpos === this.history.length ? this.code() : this.draft;
+    const match = prefix && !prefix.includes("\n") ? prefix : "";
+    let n = this.hpos + dir;
+    while (n >= 0 && n < this.history.length && !this.history[n].startsWith(match)) n += dir;
     if (n < 0 || n > this.history.length) return false;
     // keep what's in the cell: the unsaved draft, or edits to a recalled command
     if (this.hpos === this.history.length) this.draft = this.code();
@@ -919,12 +934,23 @@ export class Console {
     pin.textContent = "Pin";
     pin.title = "Show this watched cell's live output in a side panel";
     pin.onclick = () => this.togglePin(root);
+    const copy = (what: string, text: string, btn: HTMLElement) => void navigator.clipboard?.writeText(text).then(() => {
+      btn.textContent = "Copied";
+      setTimeout(() => (btn.textContent = what), 1200);
+    });
+    const copyCode = el("button", "cell-copy");
+    copyCode.textContent = "Copy code";
+    copyCode.onclick = () => copy("Copy code", src.dataset.code!, copyCode);
+    const copyOut = el("button", "cell-copy-out");
+    copyOut.textContent = "Copy output";
+    copyOut.title = "The output as text";
+    copyOut.onclick = () => copy("Copy output", this.exportCell(root).output, copyOut);
     const setHidden = (h: boolean) => {
       root.classList.toggle("minimized", h);
       src.title = h ? "Folded: click to unfold" : "Double-click to edit";
     };
     setHidden(false);
-    actions.append(editBtn, rerun, watch, pin);
+    actions.append(editBtn, rerun, copyCode, copyOut, watch, pin);
     // the actions open from a ⋯ beside the number, so they never cover the code
     const menu = el("span", "cell-menu");
     const more = el("button", "cell-more");
@@ -936,7 +962,7 @@ export class Console {
     const out = el("div", "cell-out");
     root.append(head, out);
     this.out.append(root);
-    while (this.out.childElementCount > MAX_CELLS) this.out.firstElementChild?.remove();
+    while (this.out.childElementCount > MAX_CELLS) this.archive(this.out.firstElementChild!);
     this.scroll();
     return { root, out, n };
   }
@@ -1170,7 +1196,11 @@ export class Console {
   /** Strike through a cell whose effect undo() reversed (redo() clears it). */
   markUndone(n: number, undone: boolean) {
     const cell = this.out.querySelector<HTMLElement>(`.cell[data-n="${n}"]`);
-    if (!cell) return;
+    if (!cell) {
+      const a = this.archived.find((c) => c.n === n);
+      if (a) a.undone = undone;
+      return;
+    }
     cell.classList.toggle("undone", undone);
     cell.querySelector(".cell-num")?.setAttribute("title", undone ? "Undone (redo() re-applies it)" : "Collapse/expand output");
   }
@@ -1410,13 +1440,10 @@ export class Console {
   }
 
   clear() {
-    this.out.replaceChildren();
+    // the running cell stays, to keep showing its output
+    const running = this.current?.closest(".cell");
+    for (const c of [...this.out.children]) if (c !== running) this.archive(c);
     this.lastText = null;
-    if (this.current) {
-      // keep showing the running cell's output
-      const cell = this.current.closest(".cell");
-      if (cell) this.out.append(cell);
-    }
   }
 
   private append(node: HTMLElement) {

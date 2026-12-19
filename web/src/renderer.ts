@@ -2336,9 +2336,10 @@ export class Renderer {
   private fitInside(text: string, n: NodeRec, scale: number): { text: string; scale: number } | null {
     const [kw, kh] = insideBox(n.s);
     const aw = n.w * kw, ah = n.h * kh;
-    const fits = (t: string, sc: number) => {
+    const c = Math.abs(Math.cos(n.lr ?? 0)), s = Math.abs(Math.sin(n.lr ?? 0));
+    const fits = (t: string, sc: number) => {      // the turned text's box inside the node's
       const [w, h] = this.measure(t);
-      return w * sc <= aw && h * sc <= ah;
+      return (w * c + h * s) * sc <= aw && (w * s + h * c) * sc <= ah;
     };
     if (fits(text, scale)) return { text, scale };
     // candidate wrappings: 1..6 lines, balanced greedily by width

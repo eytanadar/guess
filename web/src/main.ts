@@ -2705,6 +2705,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
   }
 }
 $("#find-output").addEventListener("click", () => term.openFind());
+$("#clear-output").addEventListener("click", () => term.clear());
 term.setShowMoves(term.showMoves);
 document.addEventListener("keydown", (ev) => {
   if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === "f") {

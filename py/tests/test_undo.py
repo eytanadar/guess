@@ -64,14 +64,16 @@ def test_node_drags_are_one_undo_step(s):
 
 def test_history_lists_every_command(s, tmp_path):
     s.run("bob.color = red")
+    assert not s.run("nosuchCommand()")
     s.run("bob.color = red")
     s.rec.clear()
     s.run("history()")
     text = "".join(m["text"] for m in s.rec.of("text"))
-    assert text.count("bob.color = red") == 2 and "] history()" in text
+    # failed commands and history() itself are left out: the saved script must replay
+    assert text.count("bob.color = red") == 2 and "nosuch" not in text and "history()" not in text
     f = tmp_path / "h.py"
     s.run(f"saveHistory({str(f)!r})")
-    assert f.read_text().count("bob.color = red") == 2
+    assert f.read_text().endswith(")\nbob.color = red\nbob.color = red\n")
 
 
 def test_print_links_graph_objects(s):
