@@ -1139,6 +1139,7 @@ const term = new Console($("#console"), {
   pin: (id, title, onClose) => dock.pane(id, title, "right", onClose),
   unpin: (id) => dock.close(id),
   afterRun: () => {
+    void tour.afterRun();
     void refreshHints();
     void historyPanel.refresh();
     void clusterTool.refresh();
@@ -1219,9 +1220,38 @@ async function refreshHints(force = false) {
 
 // ---- the guided tour (demo()) ----------------------------------------------------------
 const tour = new Tour(dock, {
-  run: (code) => term.submit(code),
+  run: (code, hidden) => term.submit(code, { hidden, focus: false }),
   edit: (code) => term.edit(code),
+  show: tourShow,
+  check: (step) => request<boolean>((id) => ({ type: "tourCheck", id, step })),
+  opened: () => ($("#tipcard").hidden = true),
 });
+
+/** Point at a part of the page for the tour's *Show me*; false if it isn't there. */
+function tourShow(what: string): boolean {
+  const last = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].pop() ?? null;
+  const panel = () => [...document.querySelectorAll<HTMLElement>(".panel")].filter((p) => !p.querySelector(".tour-body")).pop() ?? null;
+  const targets: Record<string, () => HTMLElement | null> = {
+    graph: () => $("#graph"),
+    output: () => last(".console-out .cell:not(.hidden-move) .cell-out"),
+    cell: () => last(".console-out .cell:not(.hidden-move) .cell-code"),
+    legend: () => last("#legends .legend"),
+    chart: panel,
+    panel,
+    undo: () => $("#tb-undo"),
+    path: () => document.querySelector<HTMLElement>('[data-tool="path"]'),
+    status: () => $("#status"),
+    help: () => (document.querySelector<HTMLElement>("#sidebar:not([hidden])")),
+  };
+  const el = targets[what]?.();
+  if (!el) return false;
+  el.scrollIntoView({ block: "nearest" });
+  el.classList.remove("tour-flash");
+  void el.offsetWidth;   // restart the animation
+  el.classList.add("tour-flash");
+  setTimeout(() => el.classList.remove("tour-flash"), 2600);
+  return true;
+}
 
 // ---- AI assistants (connectAssistant; mcp/guess-mcp.mjs) ----------------------------
 const assistantStatus = $("#assistant-status");
@@ -3353,7 +3383,7 @@ function seenTips(): Set<string> {
 /** Show a tip once per browser, linking to its card in the gestures guide. */
 function offerTip(id: string) {
   const seen = seenTips();
-  if (seen.has(id) || appMode) return;
+  if (seen.has(id) || appMode || dock.has("tour")) return;   // the tour has the floor (the tip waits for later)
   seen.add(id);
   try {
     localStorage.setItem("guess.tips", JSON.stringify([...seen]));

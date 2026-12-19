@@ -966,6 +966,18 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .tour-buttons button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tour-buttons button:disabled { opacity: 0.5; cursor: default; }
 .tour-count { margin-left: auto; color: var(--muted); font: 11px var(--mono); }
+.tour-buttons button.primary { min-width: 7.5em; }   /* "Run it" / "Running…" / "Next ▸" without moving the rest */
+.tour-notice.pending { color: var(--muted); border-left-color: var(--border); min-height: 2.9em; }
+.tour-notice p { margin: 0; }
+.tour-notice a, .tour-text a { color: var(--accent); }
+.tour-show, .tour-answer { font: inherit; font-size: 12px; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); cursor: pointer; }
+.tour-task { margin: 6px 0 0; padding: 5px 8px; border: 1px dashed var(--border); border-radius: 4px; line-height: 1.45; }
+.tour-task.done { border-style: solid; border-color: #1a9641; }
+.tour-task.done strong { color: #1a9641; }
+.tour-task code { font: 12px var(--mono); }
+.tour-flash { outline: 3px solid var(--accent) !important; outline-offset: 2px; animation: tour-flash 0.65s ease-in-out 4 alternate; }
+@keyframes tour-flash { from { outline-color: var(--accent); } to { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .tour-flash { animation: none; } }
 
 /* a cell an AI assistant ran (connectAssistant) */
 .cell-badge { font: 600 10px var(--sans, system-ui); text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; margin-right: 6px; align-self: center; }

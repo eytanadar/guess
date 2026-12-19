@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (350)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (351)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -929,13 +929,15 @@ reaching it. Useful as a layer for hierarchical drawings. Raises an
 error when an edge is undirected or the graph has a cycle. Stored in
 dag_level (name=...); returns the field.
 
-### `demo(step=1)`
+### `demo(step=None)`
 
 demo() starts a guided tour of GUESS for newcomers, from selecting
 nodes to communities, what-if analysis, Altair charts, a contagion model
 and a small app. Each step explains an idea and runs its code as a
-normal console cell. demo(9) starts at step 9; demo("advanced") at the
-first step of that level (basic, intermediate, advanced).
+normal console cell. demo() picks up where you left the tour; demo(1)
+starts it again, demo(9) at step 9, demo("advanced") at the first step
+of that level (basic, intermediate, advanced). If you have a graph of
+your own, the tour opens the sample in a new graph tab and leaves yours alone.
 
 ### `densification(time, steps=20, show=True)`
 
@@ -3851,6 +3853,13 @@ toUndirected() makes every directed edge undirected, merging a -> b
 and b -> a (and parallel edges) into one edge whose weight is the
 "sum" (default), "max", "min" or "mean" of theirs (Pajek's Arcs to
 Edges). Other fields come from the first edge. undo() goes back.
+
+### `tourReset()`
+
+tourReset() puts the tour's sample graph back as each tour step expects:
+removed people and ties come back, and colors, sizes, labels and legends go
+back to how they were when the tour started, and the whole graph is in view.
+Positions stay.
 
 ### `trackCommunities(field, states=None, threshold=0.3, name='community_track', show=True)`
 

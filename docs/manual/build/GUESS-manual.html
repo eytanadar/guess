@@ -715,9 +715,17 @@ selecting nodes, through coloring, charts, centrality, communities and
 paths, to a what-if analysis, an Altair chart, a contagion model and a
 small app. Each step explains one idea and shows its code. <em>Run
 it</em> runs the code as a normal console cell (<em>Edit first</em> lets
-you change it), and a note then says what to look for.
-<code>demo(9)</code> starts at step 9; <code>demo(&quot;advanced&quot;)</code> at
-the advanced steps.</p></li>
+you change it), and a note then says what to look for; <em>Show me</em>
+points at it. Some steps end with a small task of your own, ticked off
+when you’ve done it (<em>Show answer</em> puts one in the console). Each
+step starts from the same graph: people you removed come back and
+colors, sizes and labels reset (positions stay), so you can jump to any
+step from the progress bar. ← and → move between steps. The tour uses
+the sample organization; if you have a graph of your own, it opens the
+sample in a new graph tab and leaves yours alone. <code>demo()</code>
+picks up where you left off, <code>demo(1)</code> starts again,
+<code>demo(9)</code> starts at step 9, and <code>demo(&quot;advanced&quot;)</code>
+at the advanced steps.</p></li>
 <li><p><strong>The code box’s hint</strong> suggests <code>demo()</code>
 on your first visit. After that it shows, in turn, short commands that
 work on the graph you have open, using its own fields and names:
@@ -9251,12 +9259,15 @@ level among the nodes with an edge into it, i.e. the length of the
 longest path reaching it. Useful as a layer for hierarchical drawings.
 Raises an error when an edge is undirected or the graph has a cycle.
 Stored in dag_level (name=…); returns the field.</p>
-<h3 id="demostep1"><code>demo(step=1)</code></h3>
+<h3 id="demostepnone"><code>demo(step=None)</code></h3>
 <p>demo() starts a guided tour of GUESS for newcomers, from selecting
 nodes to communities, what-if analysis, Altair charts, a contagion model
 and a small app. Each step explains an idea and runs its code as a
-normal console cell. demo(9) starts at step 9; demo(“advanced”) at the
-first step of that level (basic, intermediate, advanced).</p>
+normal console cell. demo() picks up where you left the tour; demo(1)
+starts it again, demo(9) at step 9, demo(“advanced”) at the first step
+of that level (basic, intermediate, advanced). If you have a graph of
+your own, the tour opens the sample in a new graph tab and leaves yours
+alone.</p>
 <h3 id="densificationtime-steps20-showtrue"><code>densification(time, steps=20, show=True)</code></h3>
 <p>densification(year) asks whether a growing network gets denser: as it
 grows, edges e(t) ~ nodes(t)^a (Leskovec, Kleinberg &amp; Faloutsos
@@ -11610,6 +11621,11 @@ back.</p>
 b and b -&gt; a (and parallel edges) into one edge whose weight is the
 “sum” (default), “max”, “min” or “mean” of theirs (Pajek’s Arcs to
 Edges). Other fields come from the first edge. undo() goes back.</p>
+<h3 id="tourreset"><code>tourReset()</code></h3>
+<p>tourReset() puts the tour’s sample graph back as each tour step
+expects: removed people and ties come back, and colors, sizes, labels
+and legends go back to how they were when the tour started, and the
+whole graph is in view. Positions stay.</p>
 <h3 id="trackcommunitiesfield-statesnone-threshold0.3-namecommunity_track-showtrue"><code>trackCommunities(field, states=None, threshold=0.3, name=&#39;community_track&#39;, show=True)</code></h3>
 <p>trackCommunities(community) follows the groups of a node field
 (communities, clusters) through saved states (saveState; all of them in

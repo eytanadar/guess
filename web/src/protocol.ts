@@ -1,4 +1,5 @@
 // Messages exchanged between the UI thread and the Python worker.
+import type { TourStep } from "./tour";
 
 export interface NodeRec {
   i: number; name: string;
@@ -313,7 +314,7 @@ export type FromWorker =
   /** a chart stopped (or started) being live */
   | { type: "liveState"; id: string; live: boolean }
   /** demo(): the guided tour's steps, starting at `at` */
-  | { type: "demo"; steps: { level: string; title: string; text: string; code: string; notice: string }[]; at: number }
+  | { type: "demo"; steps: TourStep[]; at: number | null }
   /** pauseDisplay(): updates to the view are held until it's resumed */
   | { type: "displayPaused"; on: boolean }
   | { type: "error"; text: string; summary?: string; line?: number;
@@ -399,6 +400,7 @@ export type ToWorker =
   | { type: "historyItems"; id: number; step: number }
   | { type: "historyGoto"; id: number; at: number }
   | { type: "forgetCell"; id: number; cell: number }
+  | { type: "tourCheck"; id: number; step: number }
   /** filter the data table with a Gython expression (full: run calls too, isolated) */
   | { type: "tableQuery"; id: number; expr: string; kind: "n" | "e"; full: boolean }
   /** the Cluster tool: which nodes are labeled in a field */

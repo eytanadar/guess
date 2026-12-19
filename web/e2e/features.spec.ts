@@ -936,22 +936,50 @@ test("demo() walks through the tour, running each step as a cell", async ({ page
   const panel = page.locator(".tour-body");
   await expect(panel).toContainText("1. Meet the graph");
   await expect(panel.locator(".tour-chip")).toHaveText("Basic");
-  await panel.locator(".tour-run").click();
-  await expect(page.locator(".cell").last().locator(".cell-code")).toContainText('makeFromGDF("sample.gdf")');
-  await expect(panel.locator(".tour-notice")).toBeVisible();
-  await expect(panel.locator(".tour-run")).toHaveText("Run again");
-  await panel.locator(".tour-next").click();
+  await expect(panel.locator(".tour-skip")).toBeVisible();   // skipping without running
+  await expect(panel.locator(".tour-run")).toBeFocused();
+  await expect(panel.locator(".tour-notice")).toHaveClass(/pending/);   // its place is kept
+  await page.keyboard.press("Enter");
+  // the sample is already showing: no second load
+  await expect(page.locator(".cell:not(.hidden-move)").last().locator(".cell-code")).toContainText("center()");
+  await expect(page.locator(".cell", { hasText: "makeFromGDF" })).toHaveCount(1);
+  // once run, the main button moves on (running again would only repeat the step)
+  await expect(panel.locator(".tour-run")).toHaveCount(0);
+  await expect(panel.locator(".tour-next")).toHaveText("Next ▸");
+  await expect(panel.locator(".tour-next")).toBeFocused();
+  await panel.locator(".tour-show").click();
+  await expect(page.locator("#graph")).toHaveClass(/tour-flash/);
+  // → moves on; step 2 colors v73, and its task is checked after each command
+  await page.keyboard.press("ArrowRight");
   await expect(panel).toContainText("2. Every node is a variable");
   await panel.locator(".tour-run").click();
-  await expect.poll(() => page.evaluate(() =>
-    [...(window as any).__guess.renderer.nodes.values()].find((n: any) => n.name === "v1")?.c)).toBe(0xff0000);
+  const color = (name: string) => page.evaluate((name) =>
+    [...(window as any).__guess.renderer.nodes.values()].find((n: any) => n.name === name)?.c, name);
+  await expect.poll(() => color("v73")).toBe(0xff0000);
+  await expect(panel.locator(".tour-task")).not.toHaveClass(/done/);
+  await run(page, "v335.color = green");
+  await expect(panel.locator(".tour-task")).toHaveClass(/done/);
+  // the next step starts from the tour's graph again: v73 back to its color
+  await panel.locator(".tour-next").click();
+  await panel.locator(".tour-run").click();
+  await expect.poll(() => color("v73")).not.toBe(0xff0000);
+  // step 7: removing a department, with an undo button
+  await panel.locator(".tour-dot").nth(6).click();
+  await panel.locator(".tour-run").click();
+  await expect(page.locator(".cell:not(.hidden-move)").last()).toContainText("373");
+  await panel.getByRole("button", { name: "Undo it for me" }).click();
+  await expect(page.locator(".cell.undone")).toHaveCount(1);
   // jump to the advanced steps from the progress bar
   await panel.locator(".tour-level-jump", { hasText: "Advanced" }).click();
   await expect(panel.locator(".tour-chip")).toHaveText("Advanced");
   await panel.locator(".tour-run").click();
-  await expect(panel.locator(".tour-notice")).toBeVisible();
-  await expect(page.locator(".cell").last()).toContainText("pieces");
+  await expect(panel.locator(".tour-notice")).not.toHaveClass(/pending/);
+  await expect(page.locator(".cell:not(.hidden-move)").last()).toContainText("pieces");
   expect(await lastError(page)).toBeNull();
+  // closed and opened again, it picks up at the same step
+  await page.locator(".panel", { has: panel }).locator(".panel-close").click();
+  await run(page, "demo()");
+  await expect(panel.locator(".tour-chip")).toHaveText("Advanced");
 });
 
 test("changed nodes and edges are drawn on top unless raiseChanged(false)", async ({ page }) => {
