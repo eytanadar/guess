@@ -2,7 +2,7 @@
 import { Application, BitmapFont, BitmapText, Container, Graphics, RendererType, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
 import { EDGE_FLOATS, NODE_FLOATS, edgeLayer, fastShape, nodeLayer, putColor } from "./fastdraw";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
-import type { Columns, DrawingRec, EdgeRec, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
+import type { Columns, DrawingRec, EdgeRec, GlyphMark, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
 import { dashes, DIRECTIONAL, gradientPieces, headDepth, headPrims, linePrims, type Prim, trimEnd } from "./edgestyles";
 
 interface Anim {
@@ -381,7 +381,6 @@ export class Renderer {
   private dark = false;
   /** the background (the theme's or the user's) is dark: default hull fills are stronger */
   private bgDark = false;
-  private pieColors: number[] | null = null;
   private borderWidth = 0.75;
   /** default label color: dark on light backgrounds, light on dark ones */
   private labelColor = 0x222222;
@@ -409,6 +408,18 @@ export class Renderer {
   private labelsDirty = true;
   private hl = { nodes: new Set<number>(), edges: new Set<number>(), hulls: new Set<number>() };
   private tween: { from: number[]; to: number[]; t0: number; ms: number } | null = null;
+  /** Changes held back while the camera moves: a morph waits for the move to finish (a layout's
+   *  fit, then a morph in the same cell), and what comes after it waits behind it, in order. */
+  private held: { morph: boolean; run: () => void }[] = [];
+  private draining = false;
+  private drainHeld() {
+    this.draining = true;
+    try {
+      while (this.held.length && !(this.held[0].morph && this.tween)) this.held.shift()!.run();
+    } finally {
+      this.draining = false;
+    }
+  }
   // the last center() request, so a panel or chart that opens just after it
   // (and shrinks the graph area) doesn't leave the graph cut off
   private fitted: { nodes: number[]; edges: number[]; at: number } | null = null;
@@ -593,6 +604,7 @@ export class Renderer {
   }
 
   setScene(nodes: NodeRec[], edges: EdgeRec[]) {
+    this.held = [];                  // a whole new scene: what was held back no longer applies
     this.themeDefaults(nodes, edges);
     this.previewFrom = null;
     this.optimized.clear();          // a new graph: optimizeLabels() positions no longer apply
@@ -609,6 +621,11 @@ export class Renderer {
 
   applyPatch(nodes: NodeRec[], edges: EdgeRec[], removedNodes: number[], removedEdges: number[], morph?: Morph, pos?: number[],
              ncols?: Columns, ecols?: Columns) {
+    const morphing = !!morph && morph.duration > 0;
+    if (!this.draining && (this.held.length || (morphing && this.tween))) {
+      this.held.push({ morph: morphing, run: () => this.applyPatch(nodes, edges, removedNodes, removedEdges, morph, pos, ncols, ecols) });
+      return;
+    }
     this.dropPreview();
     this.finishAnim();
     this.adj = null;
@@ -824,7 +841,6 @@ export class Renderer {
       this.densityKey = "";
     }
     this.setLabelFont(ov.labels?.font || DEFAULT_FONT, ov.labels?.weight || "normal");
-    this.pieColors = ov.pie ?? null;
     this.borderWidth = ov.borderWidth ?? 0.75;
     this.applyBackground();
     const hullsChanged = JSON.stringify(ov.hulls) !== JSON.stringify(this.hulls);
@@ -1208,6 +1224,10 @@ export class Renderer {
   }
 
   center(nodeIds: number[] = [], edgeIds: number[] = [], animate = true) {
+    if (!this.draining && this.held.length) {
+      this.held.push({ morph: false, run: () => this.center(nodeIds, edgeIds, animate) });
+      return;
+    }
     // during a morph, fit where the nodes are going and move the camera while they travel
     const a = this.anim;
     const final = (n: NodeRec | undefined): NodeRec | null => {
@@ -1417,6 +1437,7 @@ export class Renderer {
       this.setCamera([W - cx * s, H - cy * s, s]);
       if (t >= 1) this.tween = null;
     }
+    if (this.held.length) this.drainHeld();
     if (this.anim) this.stepAnim(performance.now());
     if (this.msgClock.playing) this.stepMessages(performance.now());
     if (this.flowEdges.length && !this.reducedMotion && !this.dirty) {
@@ -2218,7 +2239,7 @@ export class Renderer {
       if (!n || !n.v) continue;
       const alpha = (this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a) * this.selFade(id) * this.hlFade(id);
       const tex = n.s === 7 && n.img ? this.textures.get(n.img) : undefined;
-      const kind = this.fast && !tex && !n.mx && !(this.pieColors && n.p) ? fastShape(n.s) : -1;
+      const kind = this.fast && !tex && !n.mx && !n.gl ? fastShape(n.s) : -1;
       if (kind >= 0) {
         // the GPU layer (under the Graphics one, so styled nodes draw above plain ones)
         const k = nf++ * NODE_FLOATS, fill = this.pv("n", id) ?? n.c;
@@ -2243,20 +2264,13 @@ export class Renderer {
         this.drawMatrix(g, n, alpha, border);
         continue;
       }
-      const pie = this.pieColors && n.p ? n.p : null;
-      const total = pie ? pie.reduce((a, b) => a + b, 0) : 0;
-      if (pie && total > 0) {
-        // pie-chart node: slices clockwise from 12 o'clock
-        const cx = n.x + n.w / 2, cy = n.y + n.h / 2, r = Math.min(n.w, n.h) / 2;
-        let a0 = -Math.PI / 2;
-        pie.forEach((v, k) => {
-          if (v <= 0) return;
-          const a1 = a0 + (v / total) * Math.PI * 2;
-          g.moveTo(cx, cy).arc(cx, cy, r, a0, a1).lineTo(cx, cy);
-          g.fill({ color: this.pieColors![k % this.pieColors!.length], alpha });
-          a0 = a1;
-        });
-        g.circle(cx, cy, r);
+      if (n.gl) {
+        // a pie, or a collapsed group's representation: its shape, the marks, the outline
+        const box = n.gl.s === undefined ? n : { ...n, s: n.gl.s };
+        shape(g, box);
+        g.fill({ color: n.gl.f === 0 ? this.bgColor() : n.c, alpha });
+        for (const m of n.gl.m) glyphMark(g, n, m, alpha);
+        shape(g, box);
         g.stroke({ width: border, color: n.sc >= 0 ? n.sc : darken(n.c), alpha });
         continue;
       }
@@ -2276,6 +2290,27 @@ export class Renderer {
         this.matrixBoxes.delete(id);
       }
     }
+  }
+
+  /** A matrix node as SVG, as drawMatrix draws it. */
+  private matrixSVG(n: NodeRec, border: number, col: (c: number) => string): string {
+    const mx = n.mx!, k = mx.o.length || 1, cw = n.w / k, ch = n.h / k, out: string[] = [];
+    out.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="${col(this.bgColor())}" fill-opacity="${n.a}"/>`);
+    if (k > 1) {
+      const d: string[] = [];
+      for (let i = 1; i < k; i++) d.push(`M${n.x} ${n.y + i * ch}H${n.x + n.w}M${n.x + i * cw} ${n.y}V${n.y + n.h}`);
+      out.push(`<path d="${d.join("")}" stroke="${col(n.c)}" stroke-opacity="${n.a * 0.3}" stroke-width="${Math.min(cw, ch) * 0.04}" fill="none"/>`);
+    }
+    for (let q = 0; q + 1 < mx.c.length; q += 2) out.push(`<rect x="${n.x + mx.c[q + 1] * cw}" y="${n.y + mx.c[q] * ch}" width="${cw}" height="${ch}" fill="${col(n.c)}" fill-opacity="${n.a}"/>`);
+    out.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="none" stroke="${col(n.sc >= 0 ? n.sc : darken(n.c))}" stroke-width="${border}"/>`);
+    const size = LABEL_STYLE.fontSize * Math.min(LABEL_SCALE, (0.8 * Math.min(cw, ch)) / LABEL_STYLE.fontSize);
+    const font = `font-family="${svgEsc(LABEL_STYLE.fontFamily)}" font-size="${size}" fill="${col(this.labelColor)}" fill-opacity="${n.a}" dominant-baseline="central"`;
+    mx.o.forEach((name, i) => {
+      const rx = n.x - 2, ry = n.y + (i + 0.5) * ch, cx = n.x + (i + 0.5) * cw, cy = n.y - 2;
+      out.push(`<text x="${rx}" y="${ry}" text-anchor="end" ${font}>${svgEsc(name)}</text>`);
+      out.push(`<text x="${cx}" y="${cy}" text-anchor="start" transform="rotate(-90 ${cx} ${cy})" ${font}>${svgEsc(name)}</text>`);
+    });
+    return out.join("");
   }
 
   /** NodeTrix: a matrix node's grid, its edges as filled cells, and the members' names (rows left, columns above). */
@@ -3653,7 +3688,7 @@ export class Renderer {
     const t0 = performance.now();
     const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
     await nextFrame();
-    while (performance.now() - t0 < maxMs && (this.tween || this.anim || this.dirty)) await nextFrame();
+    while (performance.now() - t0 < maxMs && (this.tween || this.anim || this.held.length || this.dirty)) await nextFrame();
     await nextFrame();
   }
 
@@ -3825,12 +3860,28 @@ export class Renderer {
     for (const id of this.order) {
       const n = this.nodes.get(id);
       if (!n || !n.v) continue;
-      const fill = `fill="${col(n.c)}" fill-opacity="${n.a}" stroke="${col(n.sc >= 0 ? n.sc : darken(n.c))}" stroke-width="${n.bw ?? this.borderWidth}"`;
-      const poly = polyPoints(n);
-      if (poly) out.push(`<polygon points="${poly.join(" ")}" ${fill}/>`);
-      else if (isRound(n.s)) out.push(`<ellipse cx="${n.x + n.w / 2}" cy="${n.y + n.h / 2}" rx="${n.w / 2}" ry="${n.h / 2}" ${fill}/>`);
-      else if (n.s === 3 || n.s === 6 || n.s === 10) out.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${Math.min(n.w, n.h) * 0.25}" ${fill}/>`);
-      else out.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" ${fill}/>`);
+      const border = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
+      const stroke = `stroke="${col(n.sc >= 0 ? n.sc : darken(n.c))}" stroke-width="${border}"`;
+      const svgShape = (m: NodeRec, paint: string) => {
+        const poly = polyPoints(m);
+        if (poly) return `<polygon points="${poly.join(" ")}" ${paint}/>`;
+        if (isRound(m.s)) return `<ellipse cx="${m.x + m.w / 2}" cy="${m.y + m.h / 2}" rx="${m.w / 2}" ry="${m.h / 2}" ${paint}/>`;
+        if (m.s === 3 || m.s === 6 || m.s === 10) return `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="${Math.min(m.w, m.h) * 0.25}" ${paint}/>`;
+        return `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" ${paint}/>`;
+      };
+      if (n.mx) {
+        out.push(this.matrixSVG(n, border, col));
+        continue;
+      }
+      if (n.gl) {
+        // as drawn on screen: the shape, the marks, the outline
+        const box = n.gl.s === undefined ? n : { ...n, s: n.gl.s };
+        out.push(svgShape(box, `fill="${col(n.gl.f === 0 ? this.bgColor() : n.c)}" fill-opacity="${n.a}"`));
+        for (const m of n.gl.m) out.push(glyphMarkSVG(n, m, col));
+        out.push(svgShape(box, `fill="none" ${stroke}`));
+        continue;
+      }
+      out.push(svgShape(n, `fill="${col(n.c)}" fill-opacity="${n.a}" ${stroke}`));
     }
     // labels: the same placements as on screen (positions, wrapping, sizes, pills, rotation)
     const bgc = col(this.app.renderer.background.color.toNumber());
@@ -4316,6 +4367,47 @@ function dashed(g: Graphics, pts: number[], closed: boolean, dash: number, gap: 
       }
     }
   }
+}
+
+const svgEsc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+/** One glyph mark in a node's box (see GlyphMark). */
+function glyphMark(g: Graphics, n: NodeRec, m: GlyphMark, alpha: number) {
+  const u = Math.min(n.w, n.h), X = (x: number) => n.x + x * n.w, Y = (y: number) => n.y + y * n.h;
+  switch (m[0]) {
+    case "w": {
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2, r = u / 2, a0 = m[1] * 2 * Math.PI - Math.PI / 2, a1 = m[2] * 2 * Math.PI - Math.PI / 2;
+      if (m[4] > 0) g.moveTo(cx + r * Math.cos(a0), cy + r * Math.sin(a0)).arc(cx, cy, r, a0, a1).arc(cx, cy, r * m[4], a1, a0, true).closePath();
+      else if (m[2] - m[1] >= 0.9999) g.circle(cx, cy, r);
+      else g.moveTo(cx, cy).arc(cx, cy, r, a0, a1).lineTo(cx, cy);
+      g.fill({ color: m[3], alpha });
+      break;
+    }
+    case "r": g.rect(X(m[1]), Y(m[2]), m[3] * n.w, m[4] * n.h).fill({ color: m[5], alpha }); break;
+    case "l": g.moveTo(X(m[1]), Y(m[2])).lineTo(X(m[3]), Y(m[4])).stroke({ width: m[6] * u, color: m[5], alpha }); break;
+    case "c": g.circle(X(m[1]), Y(m[2]), m[3] * u).fill({ color: m[4], alpha }); break;
+  }
+}
+
+/** The same mark as SVG (col: a color as #rrggbb). */
+export function glyphMarkSVG(n: NodeRec, m: GlyphMark, col: (c: number) => string): string {
+  const u = Math.min(n.w, n.h), X = (x: number) => n.x + x * n.w, Y = (y: number) => n.y + y * n.h, op = `fill-opacity="${n.a}"`;
+  switch (m[0]) {
+    case "w": {
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2, r = u / 2, ri = r * m[4];
+      if (m[2] - m[1] >= 0.9999 && !(m[4] > 0)) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col(m[3])}" ${op}/>`;
+      const at = (t: number, rr: number) => `${cx + rr * Math.sin(t * 2 * Math.PI)} ${cy - rr * Math.cos(t * 2 * Math.PI)}`;
+      const big = m[2] - m[1] > 0.5 ? 1 : 0, end = Math.min(m[2], m[1] + 0.9999);
+      const d = m[4] > 0
+        ? `M${at(m[1], r)}A${r} ${r} 0 ${big} 1 ${at(end, r)}L${at(end, ri)}A${ri} ${ri} 0 ${big} 0 ${at(m[1], ri)}Z`
+        : `M${cx} ${cy}L${at(m[1], r)}A${r} ${r} 0 ${big} 1 ${at(end, r)}Z`;
+      return `<path d="${d}" fill="${col(m[3])}" ${op}/>`;
+    }
+    case "r": return `<rect x="${X(m[1])}" y="${Y(m[2])}" width="${m[3] * n.w}" height="${m[4] * n.h}" fill="${col(m[5])}" ${op}/>`;
+    case "l": return `<line x1="${X(m[1])}" y1="${Y(m[2])}" x2="${X(m[3])}" y2="${Y(m[4])}" stroke="${col(m[5])}" stroke-width="${m[6] * u}" stroke-opacity="${n.a}"/>`;
+    case "c": return `<circle cx="${X(m[1])}" cy="${Y(m[2])}" r="${m[3] * u}" fill="${col(m[4])}" ${op}/>`;
+  }
+  return "";
 }
 
 function shape(g: Graphics, n: { x: number; y: number; w: number; h: number; s: number }) {

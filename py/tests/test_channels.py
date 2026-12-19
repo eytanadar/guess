@@ -75,10 +75,12 @@ def test_mistakes_say_what_to_do():
     s = session()
     fails(s, "dept == 'dept1' >> color", "not a query")
     fails(s, "(dept == 'dept1') >> color", "set its field")
-    fails(s, "degree >> width", "node sizes are degree >> size")
     fails(s, "degree >> Edge.width", "needs an edge field")
     fails(s, "freq >> shape", "edges have no shapes")
-    fails(s, "degree >> x", "isn't a channel")
+    fails(s, "freq >> height", "not a height")
+    fails(s, "degree >> label", "isn't a channel")
+    fails(s, "freq >> x", "positions are for node fields")
+    fails(s, "degree >> x(gap=3)", "takes length=")
     fails(s, "degree >> size(1, 2, 3)", "smallest and largest")
     fails(s, "degree >> size(palette='Set2')", "not palette")
     fails(s, "degree >> color(red, start=blue)", "not both")
@@ -155,3 +157,69 @@ def test_palettes_of_your_own():
     fails(s, "addColorScale('viridis', [red])", "built-in color scale")
     fails(s, "addColorScale('test-bad', [1, 2, 3])", "list of colors")
     fails(s, "addColorScale('test-bad', [red], kind='odd')", "kind is one of")
+
+
+def test_positions():
+    s = session()
+    nodes = lambda: list(s.graph._nodes_list())
+    ok(s, "degree >> x")                                   # numbers: x in order, y by stress
+    pairs = sorted((n.degree, n.x) for n in nodes() if n.degree)   # isolated nodes are placed apart
+    assert all(a[1] <= b[1] + 1e-6 for a, b in zip(pairs, pairs[1:]) if a[0] < b[0])
+    ok(s, "betweenness >> y")                              # then a number on y: a scatter plot
+    pairs = sorted((n.degree, n.x) for n in nodes() if n.degree)
+    assert all(a[1] <= b[1] + 1e-6 for a, b in zip(pairs, pairs[1:]) if a[0] < b[0])
+    pairs = sorted((n.betweenness, n.y) for n in nodes())
+    assert all(a[1] <= b[1] + 1e-6 for a, b in zip(pairs, pairs[1:]) if a[0] < b[0]) or \
+        all(a[1] >= b[1] - 1e-6 for a, b in zip(pairs, pairs[1:]) if a[0] < b[0])
+    for code, axis in (("dept >> x", "x"), ("louvainClusters() >> y", "y")):   # values: a column or row each
+        ok(s, code)
+        field = "dept" if axis == "x" else "louvain_class"
+        at = {}
+        for n in nodes():
+            at.setdefault(getattr(n, field), set()).add(round(getattr(n, axis)))
+        assert len(at) > 3 and all(len(v) == 1 for v in at.values()), code
+
+
+def test_width_and_height():
+    s = session()
+    ok(s, "Node.size = 10\ndegree >> width(5, 40)")
+    ns = list(s.graph._nodes_list())
+    assert {n.height for n in ns} == {10} and min(n.width for n in ns) == 5 and max(n.width for n in ns) == 40
+    ok(s, "betweenness >> height(4, 20)")
+    assert min(n.height for n in ns) == 4 and max(n.height for n in ns) == 20 and max(n.width for n in ns) == 40
+    ok(s, "freq >> width(1, 3)")                        # an edge field: edge widths, as before
+    assert max(e.width for e in s.graph._edges_list()) == 3
+
+
+def test_bins_on_every_channel():
+    s = session()
+    for code in ("degree >> width(bins=4)", "degree >> height(bins=4)", "degree >> y(bins=4)"):
+        ok(s, code)
+    ok(s, "degree >> x(bins=4)")                        # one column per bin, in order
+    cols = {}
+    for n in s.graph._nodes_list():
+        cols.setdefault(round(n.x + n.width / 2), []).append(n.degree)
+    spans = [(min(v), max(v)) for _x, v in sorted(cols.items())]
+    assert len(spans) == 4 and all(a[1] < b[0] for a, b in zip(spans, spans[1:]))
+    ok(s, 'degree >> x(bins=8, binning="equal")')       # two-digit bins still in numeric order
+    cols = {}
+    for n in s.graph._nodes_list():
+        cols.setdefault(round(n.x + n.width / 2), []).append(n.degree)
+    spans = [(min(v), max(v)) for _x, v in sorted(cols.items())]
+    assert all(a[1] < b[0] for a, b in zip(spans, spans[1:])), spans
+
+
+def test_values_and_numbers_combine():
+    s = session()
+    ok(s, "dept >> x")
+    ok(s, "degree >> y")                                   # a column per department, degree upwards
+    ns = list(s.graph._nodes_list())
+    cols = {}
+    for n in ns:
+        cols.setdefault(n.dept, set()).add(round(n.x + n.width / 2, 6))
+    assert all(len(v) == 1 for v in cols.values())
+    pairs = sorted((n.degree, n.y + n.height / 2) for n in ns)
+    assert all(a[1] >= b[1] - 1e-6 for a, b in zip(pairs, pairs[1:]) if a[0] < b[0])
+    ok(s, "gemLayout()")
+    ok(s, "degree >> y")                                   # x moved since: degree on y, x by stress again
+    assert len({round(n.x + n.width / 2) for n in ns}) > len(cols)

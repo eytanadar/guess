@@ -111,6 +111,11 @@ def test_mcode_finds_planted_dense_region(s):
     assert classes(s, "mcode_score")["c1"] > classes(s, "mcode_score")["t5"]
 
 
+def slices(rec):
+    """A pie node's slices, as fractions of the circle (from its glyph's wedges)."""
+    return [round(m[2] - m[1], 6) for m in rec.get("gl", {}).get("m", []) if m[0] == "w"]
+
+
 def test_clique_percolation_overlaps(s):
     # two 4-cliques sharing node x (k=3: two communities, x in both)
     code = ["newGraph('cpm')"]
@@ -133,9 +138,9 @@ def test_clique_percolation_overlaps(s):
     assert s.run("showOverlaps(cpm_classes)"), s.rec.of("error")
     s.flush()
     recs = {r["name"]: r for m in s.rec.of("patch") + s.rec.of("scene") for r in m["nodes"]}
-    assert recs["x"]["p"] == [1, 1]
-    assert sum(recs["a1"]["p"]) == 0
-    assert s.rec.of("overlay")[-1]["pie"] and len(s.rec.of("overlay")[-1]["pie"]) == 2
+    assert slices(recs["x"]) == [0.5, 0.5]
+    assert sum(slices(recs["a1"])) == 0
+    assert len(s.view.pie["colors"]) == 2
     assert s.graph._nodes["lone"]._vals["color"] == "lightgray"
     # one undo step takes it all back
     assert s.run("undo()")

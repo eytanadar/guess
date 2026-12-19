@@ -351,7 +351,49 @@ function mount(host, root, D) {
     else if ((n.s === 3 || n.s === 6 || n.s === 10) && ctx.roundRect) ctx.roundRect(n.x, n.y, n.w, n.h, Math.min(n.w, n.h) * .25);
     else ctx.rect(n.x, n.y, n.w, n.h);
   }
+  const outline = (n, alpha, px) => { ctx.strokeStyle = n.sc >= 0 ? hex(n.sc, alpha) : `rgba(0,0,0,${.35 * alpha})`; ctx.lineWidth = 1.5 * px; ctx.stroke(); };
+  // a pie or a collapsed group's representation: its shape, the marks (grouprep.Glyph), the outline
+  function drawGlyph(n, alpha, bg, px) {
+    const box = n.gl.s === undefined ? n : { ...n, s: n.gl.s };
+    shapePath(box); ctx.fillStyle = n.gl.f === 0 ? bg : hex(n.c, alpha); ctx.fill();
+    const u = Math.min(n.w, n.h), X = x => n.x + x * n.w, Y = y => n.y + y * n.h, cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    for (const m of n.gl.m) {
+      ctx.beginPath();
+      if (m[0] === "w") {
+        const r = u / 2, a0 = m[1] * 2 * Math.PI - Math.PI / 2, a1 = m[2] * 2 * Math.PI - Math.PI / 2;
+        if (m[4] > 0) { ctx.arc(cx, cy, r, a0, a1); ctx.arc(cx, cy, r * m[4], a1, a0, true); ctx.closePath(); }
+        else { ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath(); }
+        ctx.fillStyle = hex(m[3], alpha); ctx.fill();
+      } else if (m[0] === "r") { ctx.rect(X(m[1]), Y(m[2]), m[3] * n.w, m[4] * n.h); ctx.fillStyle = hex(m[5], alpha); ctx.fill(); }
+      else if (m[0] === "l") { ctx.moveTo(X(m[1]), Y(m[2])); ctx.lineTo(X(m[3]), Y(m[4])); ctx.strokeStyle = hex(m[5], alpha); ctx.lineWidth = m[6] * u; ctx.stroke(); }
+      else if (m[0] === "c") { ctx.arc(X(m[1]), Y(m[2]), m[3] * u, 0, Math.PI * 2); ctx.fillStyle = hex(m[4], alpha); ctx.fill(); }
+    }
+    shapePath(box); outline(n, alpha, px);
+  }
+  // NodeTrix: the grid, a filled cell per edge, the members' names (rows left, columns above)
+  function drawMatrix(n, alpha, bg, px) {
+    const o = n.mx.o, k = o.length || 1, cw = n.w / k, ch = n.h / k;
+    ctx.fillStyle = bg; ctx.fillRect(n.x, n.y, n.w, n.h);
+    ctx.beginPath();
+    for (let i = 1; i < k; i++) { ctx.moveTo(n.x, n.y + i * ch); ctx.lineTo(n.x + n.w, n.y + i * ch); ctx.moveTo(n.x + i * cw, n.y); ctx.lineTo(n.x + i * cw, n.y + n.h); }
+    ctx.strokeStyle = hex(n.c, alpha * .3); ctx.lineWidth = Math.min(cw, ch) * .04; ctx.stroke();
+    ctx.fillStyle = hex(n.c, alpha);
+    for (let q = 0; q + 1 < n.mx.c.length; q += 2) ctx.fillRect(n.x + n.mx.c[q + 1] * cw, n.y + n.mx.c[q] * ch, cw, ch);
+    ctx.beginPath(); ctx.rect(n.x, n.y, n.w, n.h); outline(n, alpha, px);
+    ctx.save(); ctx.font = `${Math.min(cw, ch) * .8}px sans-serif`; ctx.fillStyle = getComputedStyle(host).color; ctx.globalAlpha = alpha; ctx.textBaseline = "middle";
+    o.forEach((name, i) => {
+      ctx.textAlign = "right"; ctx.fillText(name, n.x - 2, n.y + (i + .5) * ch);
+      ctx.save(); ctx.translate(n.x + (i + .5) * cw, n.y - 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "left"; ctx.fillText(name, 0, 0); ctx.restore();
+    });
+    ctx.restore();
+  }
   const center = n => [n.x + n.w / 2, n.y + n.h / 2];
+  // NodeTrix: where an edge meets member k's row (left or right) or column (top or bottom), whichever faces (ox, oy); and that side's direction
+  function port(n, k, ox, oy) {
+    const size = n.mx.o.length || 1, dx = ox - (n.x + n.w / 2), dy = oy - (n.y + n.h / 2);
+    if (Math.abs(dx) * n.h >= Math.abs(dy) * n.w) return [dx > 0 ? n.x + n.w : n.x, n.y + (k + .5) * n.h / size, dx > 0 ? 1 : -1, 0];
+    return [n.x + (k + .5) * n.w / size, dy > 0 ? n.y + n.h : n.y, 0, dy > 0 ? 1 : -1];
+  }
   // a hull: the convex hull of its shown members' corners, pushed out by its padding
   function drawHull(h, px) {
     let pts = [];
@@ -397,6 +439,14 @@ function mount(host, root, D) {
       const [ax, ay] = center(a), [bx, by] = center(b);
       ctx.strokeStyle = on && L ? (dark() ? "#ffd1e0" : "#c2185b") : hex(e.c, e.a * fade * (on ? 1 : .12));
       ctx.lineWidth = Math.max(e.w, .6 * px);
+      if (a !== b && ((e.pa !== undefined && a.mx) || (e.pb !== undefined && b.mx))) {
+        // as in the app: leave the matrix square to its side, then curve to the other end
+        const [x1, y1, u1, v1] = e.pa !== undefined && a.mx ? port(a, e.pa, bx, by) : [ax, ay, 0, 0];
+        const [x2, y2, u2, v2] = e.pb !== undefined && b.mx ? port(b, e.pb, ax, ay) : [bx, by, 0, 0];
+        const d = Math.hypot(x2 - x1, y2 - y1) * .35;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.bezierCurveTo(x1 + u1 * d, y1 + v1 * d, x2 + u2 * d, y2 + v2 * d, x2, y2); ctx.stroke();
+        continue;
+      }
       if (e.d && a !== b && D.directed !== "arrow" && !(e.b && e.b.length) && !(D.curvature > 0)) {
         // directed edges as in the app: tapered (wide at the source, a point at the target) or dark to light
         const len = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / len, ny = (bx - ax) / len;
@@ -437,6 +487,8 @@ function mount(host, root, D) {
       const alpha = n.a * n.va * (on ? 1 : .15);
       const im = n.img && n.s === 7 ? imgs[n.img] : null;
       if (im && im.complete && im.naturalWidth) { ctx.globalAlpha = n.va * (on ? 1 : .15); ctx.drawImage(im, n.x, n.y, n.w, n.h); ctx.globalAlpha = 1; continue; }
+      if (n.mx) { drawMatrix(n, alpha, bg, px); continue; }
+      if (n.gl) { drawGlyph(n, alpha, bg, px); continue; }
       shapePath(n);
       if (n.s === 4 || n.s === 5 || n.s === 6) { ctx.strokeStyle = hex(n.c, alpha); ctx.lineWidth = 1.5 * px; ctx.stroke(); }
       else { ctx.fillStyle = hex(n.c, alpha); ctx.fill(); ctx.strokeStyle = n.sc >= 0 ? hex(n.sc, alpha) : `rgba(0,0,0,${.35 * alpha})`; ctx.lineWidth = .75 * px; ctx.stroke(); }

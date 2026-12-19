@@ -144,6 +144,22 @@
             <button role="menuitem" data-run-sel="collapse({sel})">Collapse selection into a group</button>
             <button role="menuitem" data-run-sel="matrixGroup({sel})">Show selection as a matrix (NodeTrix)</button>
             <button role="menuitem" data-run="nodeTrix()">Communities as matrices (NodeTrix)</button>
+            <button role="menuitem" data-run="collapseBy()" title="Collapse each community into one node (finds them first; collapseBy())">Communities as groups</button>
+            <button role="menuitem" data-run-field='collapseBy(show="pie", by={field})' title="Collapse each community into a pie of what its members are made of (asks for the field)">Communities as pies of a field…</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Draw groups as</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run='showGroupsAs("node")' title="Plain group nodes (showGroupsAs(&quot;node&quot;))">Plain nodes</button>
+<button role="menuitem" data-run-field='showGroupsAs("pie", by={field})' title="Each group a pie of its members' values (asks for the field)">Pies of a field…</button>
+<button role="menuitem" data-run='showGroupsAs("thumbnail")' title="Each group a small drawing of its members and links (showGroupsAs(&quot;thumbnail&quot;))">Thumbnails</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Links between groups</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run="groupLinks()" title="One link per neighbor for a group node, every link for a matrix (groupLinks())">Default</button>
+<button role="menuitem" data-run='groupLinks("each")' title="Every underlying link (groupLinks(&quot;each&quot;))">Every link</button>
+<button role="menuitem" data-run='groupLinks("merged")' title="Every link, drawn thick so neighbors blend into bands (groupLinks(&quot;merged&quot;))">Merged into bands</button>
+<button role="menuitem" data-run='groupLinks("bundled")' title="Links between two matrices gathered into one band (groupLinks(&quot;bundled&quot;))">Bundled</button>
+<button role="menuitem" data-run='groupLinks("aggregate")' title="One link per pair of groups, as wide as the links it stands for (groupLinks(&quot;aggregate&quot;))">One per pair, with counts</button>
+</div></div>
             <button role="menuitem" data-run="expandAll()">Expand all groups</button>
             <button role="menuitem" data-run-sel="subgraph({sel})">New graph from selection</button>
             <hr />
@@ -194,6 +210,11 @@
 <button role="menuitem" data-run="hideOverlappingLabels(false); optimizeLabels()" title="optimizeLabels(): move labels off edges, nodes and other labels where there is room around their node">Place labels to avoid overlaps</button>
 </div></div>
 <button role="menuitem" data-run="getConvexHulls().visible = true" title="Show every shape drawn around a group, including ones hidden from their right-click menu (getConvexHulls().visible = true)">Show hidden shapes</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Nodes as pies</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run-field="pieNeighbors({field})" title="Each node a pie of its neighbors' values (asks for the field; pieNeighbors)">Of their neighbors' values…</button>
+<button role="menuitem" data-run="removePies()" title="Draw nodes plainly again (removePies())">Plain nodes again</button>
+</div></div>
 <button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its color, size or label changes (raiseChanged())">Bring changed elements to the front</button>
 <button role="menuitemcheckbox" id="pause-display" aria-pressed="false" title="Stop redrawing the graph while you work on a large one; layouts run faster (pauseDisplay())">Pause display</button>
 <hr />

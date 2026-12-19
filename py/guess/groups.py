@@ -2,8 +2,10 @@
 groups, yEd folding).
 
     collapse(dept == 'dept3')            one meta-node standing for those nodes
-    collapseBy(louvain_class)         a meta-node per community
+    collapseBy(louvain_class)            a meta-node per community (collapseBy() finds them)
+    collapseBy(louvain_class, show="pie", by=dept)   each drawn as a pie of its members (grouprep)
     matrixGroup(sel); nodeTrix()         the same, drawn as adjacency matrices (NodeTrix)
+    groupLinks("each")                   how links between groups are drawn
     expand(group1); expandAll()          bring the members back
 
 A meta-node sits at its members' center, is sized by how many it holds, takes
@@ -18,7 +20,7 @@ import io
 import math
 from collections import Counter
 
-from .model import INT, GSet, GuessError, Node, elements_of
+from .model import INT, Edge, Field, GSet, GuessError, Node, elements_of
 
 
 CELL = 12   # a matrix cell's side, for groups of up to 60 (bigger ones fit in 720)
@@ -41,11 +43,27 @@ def install(session):
             name, k = f"{base}_{k}", k + 1
         return name
 
-    @cmd
-    def collapse(seq, name=None):
+    def collapse(seq, name=None, show=None, **options):
         """collapse(seq) replaces those nodes with one meta-node (see module help);
-        collapse(seq, "name") names it. Returns the meta-node."""
-        return _collapse(seq, name, False)
+        collapse(seq, "name") names it. show= draws it another way:
+        show="pie", by=dept (a pie of the members' depts), show="thumbnail" (a
+        small drawing of them), show="nodetrix" (as matrixGroup); see
+        groupRepresentations(). Returns the meta-node. Also a pipe:
+        (dept == 'dept4') >> collapse is collapse(dept == 'dept4'), and a field,
+        dept >> collapse(show="pie", by=degree), is collapseBy(dept, ...)."""
+        if isinstance(seq, Field):
+            if name is not None:
+                raise GuessError("a field collapses into one group per value, named after it: "
+                                 "collapse(dept) takes show= and smallest=, not a name")
+            return collapseBy(seq, show=show, **options)
+        if isinstance(seq, Edge) or (isinstance(seq, (GSet, list, tuple)) and seq and all(isinstance(x, Edge) for x in seq)):
+            raise GuessError("collapse takes nodes; to gather edges that run alike, use bundleEdges()")
+        meta = _collapse(seq, name, show == "nodetrix")
+        _after([meta], show, options)
+        return meta
+
+    collapse.pipe_target = True            # x >> collapse (outformats._pipe_call)
+    cmd(collapse)
 
     @cmd
     def matrixGroup(seq, name=None):
@@ -68,51 +86,143 @@ def install(session):
         better as matrices; the sparse links between them read better as
         lines. With no field it finds communities first (louvainClusters()).
         Nodes are then nudged apart (noverlapLayout) to leave room for the
-        members' names. expandAll() goes back. Returns the matrix nodes."""
+        members' names. expandAll() goes back. Returns the matrix nodes.
+        The same as collapseBy(field, show="nodetrix")."""
+        return _collapse_by(field, smallest, "nodetrix", {}, "nodeTrix")
+
+    def _collapse_by(field, smallest, show, options, who):
         from .model import Field, NODE, group_by
         if field is None:
             with contextlib.redirect_stdout(io.StringIO()):
                 session.ns["louvainClusters"]()
             field = g.node_schema["louvain_class"]
         if not isinstance(field, Field) or field.kind != NODE:
-            raise GuessError("nodeTrix needs a node field, e.g. nodeTrix(louvain_class)")
-        made = GSet(annotation=f"matrices by {field.name}")
+            raise GuessError(f"{who} needs a node field, e.g. {who}(louvain_class)")
+        matrix = show == "nodetrix"
+        made = GSet(annotation=f"{'matrices' if matrix else 'groups'} by {field.name}")
         for grp in group_by(field.elements(), field):
             live = [n for n in grp if alive(n)]
             if len(live) >= int(smallest):
-                made.append(_collapse(live, f"{field.name}_{field.get(live[0])}", True))
-        if made:
-            longest = max(len(m._name) for x in made for m in groups[x._id]["members"])
-            with contextlib.redirect_stdout(io.StringIO()):
-                session.ns["noverlapLayout"](margin=6 * longest + 10)   # room for the names beside each matrix
-        print(f"{len(made)} groups drawn as matrices; expandAll() goes back")
+                made.append(_collapse(live, group_name(field, field.get(live[0])), matrix))
+        _after(made, show, options, tidy=True)
+        print(f"{len(made)} groups{' drawn as matrices' if matrix else ''}; expandAll() goes back")
         return made
+
+    def _after(made, show, options, tidy=False):
+        """After collapsing: the chosen representation, the links as groupLinks() says,
+        and (tidy) room around the new nodes, for a matrix's member names too.
+        A representation that can't be drawn (a missing option) undoes the collapse."""
+        if not made:
+            return
+        try:
+            if show not in (None, "nodetrix", "node"):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    session.ns["showGroupsAs"](show, groups=list(made), **options)
+            elif options:
+                raise GuessError(f"options {sorted(options)} need show=..., e.g. show=\"pie\", by=dept")
+        except Exception:
+            for m in made:
+                expand(m)
+            raise
+        if session.group_links is not None:
+            _links(session.group_links, session.group_links_width)
+        if not tidy:
+            return
+        names = [m._name for x in made for m in groups.get(x._id, {}).get("members", ()) if is_matrix(x)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            session.ns["noverlapLayout"](margin=6 * max(map(len, names)) + 10 if names else 8)
+
+    @cmd
+    def groupLinks(mode=None, width=None):
+        """groupLinks(mode) chooses how links to and between collapsed groups
+        (meta-nodes and NodeTrix matrices) are drawn, now and for groups made
+        later; groupLinks() goes back to the defaults (one link per neighbor
+        for a meta-node, every link for a matrix):
+          "each"       every underlying link (a matrix's from its member's row
+                       or column)
+          "merged"     the same, drawn thick (width=, default 6), so links
+                       leaving neighboring rows blend into bands
+          "bundled"    every link; between two matrices those leaving the
+                       same sides gather into one band (Henry, Fekete and
+                       McGuffin 2007); for meta-nodes, as "each"
+          "aggregate"  one link per pair, as wide as the number of links it
+                       stands for, labeled with that number
+        width= sets the links' width in any mode."""
+        m = None if mode is None else str(mode).lower()
+        if m not in (None, "each", "merged", "bundled", "aggregate"):
+            raise GuessError('mode should be "each", "merged", "bundled" or "aggregate" (or nothing, for the defaults)')
+        if not any(alive_meta(i) for i in groups):
+            raise GuessError("no collapsed groups: make some first (collapse, collapseBy, nodeTrix)")
+        session.group_links, session.group_links_width = m, width
+        _links(m, width)
+        session.view.changed()
+
+    session.group_links, session.group_links_width = None, None
+
+    def alive_meta(i):
+        n = g._node_ids.get(i)
+        return n is not None and alive(n)
+
+    def _links(mode, width):
+        if any(alive_meta(i) and is_matrix(g._node_ids[i]) for i in groups):
+            _matrix_links(mode or "each", width)
+        _plain_links(mode or "aggregate", width)
 
     @cmd
     def nodeTrixLinks(mode="each", width=None):
-        """nodeTrixLinks(mode) chooses how links between NodeTrix matrices
-        (and to other nodes) are drawn, the three options of Henry, Fekete
-        and McGuffin (2007):
-          "each"       every underlying link, from its member's row or column
-                       (the default; shows who links the groups)
-          "merged"     the same links drawn thick (width=, default 6), so links
-                       leaving neighboring rows blend into bands whose
-                       thickness counts them
-          "bundled"    every link, but those between the same two groups leave
-                       their rows or columns square to the side, gather into
-                       one band, and fan out again at the other end
-          "aggregate"  one link per pair of groups, as wide as the number of
-                       links it stands for, labeled with that number (shows
-                       how groups interact, not who)
-        width= sets the links' width in any mode. Layouts straighten bundled
-        links again (removeBundles() too)."""
-        m = str(mode).lower()
-        if m not in ("each", "merged", "bundled", "aggregate"):
-            raise GuessError('mode should be "each", "merged", "bundled" or "aggregate"')
+        """nodeTrixLinks(mode) is groupLinks(mode): how links between NodeTrix
+        matrices (and to other nodes) are drawn ("each", "merged", "bundled"
+        or "aggregate", the options of Henry, Fekete and McGuffin 2007)."""
+        if not any(alive_meta(i) and is_matrix(g._node_ids[i]) for i in groups):
+            raise GuessError("no NodeTrix links: make some matrices first (nodeTrix() or matrixGroup(...))")
+        groupLinks(mode, width)
+
+    def _plain_links(mode, width):
+        """Rebuild the links of plain meta-nodes: one per neighbor ("aggregate")
+        or one per underlying link (the other modes). Every link touching a
+        meta-node was made by collapsing, so they're all rebuilt from the
+        members' stored edges."""
+        metas = [g._node_ids[i] for i in groups if alive_meta(i) and not is_matrix(g._node_ids[i])]
+        if not metas:
+            return
+        plain = set(metas)
+        g.remove([e for m in metas for e in list(m._inc.values())], keep=False)
+        owner = owner_fn()
+        boundary, seen = {}, set()
+        for m in metas:
+            for e in groups[m._id]["edges"]:
+                if e._id in seen or alive(e):
+                    continue
+                seen.add(e._id)
+                a, b = owner(e._n1), owner(e._n2)
+                if a is None or b is None or a is b or (a not in plain and b not in plain):
+                    continue
+                if mode == "aggregate" and not (is_matrix(a) or is_matrix(b)):
+                    if not e._directed and b._id < a._id:
+                        a, b = b, a
+                    w = boundary.setdefault((a, b, e._directed), [0.0, 0])
+                    w[0] += _num(e.weight, 1.0)
+                    w[1] += 1
+                    continue
+                new = g.addEdge(a, b, e._directed)
+                new.weight = _num(e.weight, 1.0)
+                if mode == "merged" or width is not None:
+                    new.width = float(width if width is not None else 6)
+                for end, orig in ((a, e._n1), (b, e._n2)):   # a matrix end: the member's row or column
+                    if is_matrix(end) and orig in groups[end._id]["members"]:
+                        groups[end._id]["ports"][new._id] = groups[end._id]["members"].index(orig)
+        for (a, b, directed), (weight, count) in boundary.items():
+            e = g.addEdge(a, b, directed)
+            e.weight = weight
+            e.width = float(width) if width is not None else min(1.5 + 1.5 * math.log1p(count), 10)
+            if count > 1:
+                e.label = str(count)
+
+    def _matrix_links(m, width):
         _drop_aggregates()
         links = [e for e in g._edges_list() if any(e._id in groups.get(x._id, {}).get("ports", ()) for x in (e._n1, e._n2))]
         if not links:
-            raise GuessError("no NodeTrix links: make some matrices first (nodeTrix() or matrixGroup(...))")
+            return
         for e in links:
             e.visible = m != "aggregate"
             g.set_bends(e, None)
@@ -134,7 +244,6 @@ def install(session):
                     agg.label = str(count)
                     agg.labelvisible = True
             print(f"{len(pairs)} aggregated links stand for {len(links)} links")
-        session.view.changed()
 
     def _bundle_links(links):
         """Route links between the same two ends (and sides) through one band:
@@ -191,7 +300,7 @@ def install(session):
         cx = sum(_num(n.x) + _num(n.width) / 2 for n in members) / len(members)
         cy = sum(_num(n.y) + _num(n.height) / 2 for n in members) / len(members)
         colour = Counter(n.color for n in members).most_common(1)[0][0]
-        base = name or f"group{len(groups) + 1}"
+        base = name or f"group{sum(1 for i in groups if alive_meta(i)) + 1}"
         mname = unique_name(str(base).replace(" ", "_"))
         if matrix:
             members = matrix_order(members)
@@ -278,18 +387,14 @@ def install(session):
         return meta
 
     @cmd
-    def collapseBy(field, smallest=2):
-        """collapseBy(field) collapses each group of nodes sharing a value of field
-        (with at least `smallest` members) into a meta-node named after the value."""
-        from .model import Field, NODE, group_by
-        if not isinstance(field, Field) or field.kind != NODE:
-            raise GuessError("collapseBy needs a node field, e.g. collapseBy(dept)")
-        made = GSet(annotation=f"groups by {field.name}")
-        for grp in group_by(field.elements(), field):
-            live = [n for n in grp if alive(n)]
-            if len(live) >= int(smallest):
-                made.append(collapse(live, f"{field.name}_{field.get(live[0])}"))
-        return made
+    def collapseBy(field=None, smallest=3, show=None, **options):
+        """collapseBy(field) collapses each group of nodes sharing a value of
+        field (with at least `smallest` members) into a meta-node named after
+        the value, then nudges nodes apart. With no field it finds communities
+        first (louvainClusters()). show= draws the groups another way, as in
+        collapse: collapseBy(louvain_class, show="pie", by=dept) shows what
+        each community is made of. expandAll() goes back."""
+        return _collapse_by(field, smallest, show, options, "collapseBy")
 
     @cmd
     def expand(node):
@@ -308,21 +413,25 @@ def install(session):
             if dx or dy:
                 n.x, n.y = _num(n.x) + dx, _num(n.y) + dy
         reconnect()
+        if session.group_links is not None:
+            _links(session.group_links, session.group_links_width)
+        if hasattr(session, "drop_group_legend"):
+            session.drop_group_legend()
         return GSet([x for x in restored if isinstance(x, Node)], f"members of {node._name}")
 
-    def reconnect():
-        """Restore stored edges whose endpoints are visible again; an endpoint
-        still inside a collapsed group is represented by that group's node-node."""
+    def owner_fn():
+        """node -> the node that stands for it now: itself, or the (outermost) group holding it."""
         owner_of = {}
         for mid, info in groups.items():
             for n in info["members"]:
                 owner_of[n._id] = mid
 
         def owner(n, depth=0):
-            while not alive(n) and n._id in owner_of and depth < 50:
+            while n is not None and not alive(n) and n._id in owner_of and depth < 50:
+                # its group's node: shown, collapsed into a further group, or gone (expanded)
                 n = g._node_ids.get(owner_of[n._id]) or _dead(owner_of[n._id])
                 depth += 1
-            return n if alive(n) else None
+            return n if n is not None and alive(n) else None
 
         def _dead(mid):
             # a node-node that was itself collapsed into another group
@@ -331,6 +440,12 @@ def install(session):
                     if m._id == mid:
                         return m
             return None
+        return owner
+
+    def reconnect():
+        """Restore stored edges whose endpoints are visible again; an endpoint
+        still inside a collapsed group is represented by that group's node-node."""
+        owner = owner_fn()
 
         for info in groups.values():
             for e in info["edges"]:
@@ -371,6 +486,12 @@ def install(session):
     def isGroup(node):
         """True if node is a collapsed group (meta-node)."""
         return isinstance(node, Node) and node._id in groups and alive(node)
+
+
+def group_name(field, value):
+    """A group's name: the value when it already says which field (dept3), else field_value (louvain_class_3)."""
+    s = str(value)
+    return s if s.lower().startswith(field.name.lower()) and len(s) > len(field.name) else f"{field.name}_{s}"
 
 
 def matrix_order(members):

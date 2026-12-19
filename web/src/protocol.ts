@@ -1,6 +1,14 @@
 // Messages exchanged between the UI thread and the Python worker.
 import type { TourStep } from "./tour";
 
+/** One mark of a node's glyph (Glyph in grouprep.py): a wedge [turns from, to, color, inner radius],
+ *  a rect [x, y, w, h, color], a line [x1, y1, x2, y2, color, width] or a dot [x, y, r, color]. */
+export type GlyphMark =
+  | ["w", number, number, number, number]
+  | ["r", number, number, number, number, number]
+  | ["l", number, number, number, number, number, number]
+  | ["c", number, number, number, number];
+
 export interface NodeRec {
   i: number; name: string;
   x: number; y: number; w: number; h: number;
@@ -11,8 +19,9 @@ export interface NodeRec {
   img: string | null;
   /** 1 if this node is a collapsed group (meta-node) */
   m?: number;
-  /** pie slice sizes (see Overlay.pie) */
-  p?: number[];
+  /** marks drawn over its shape (a pie, or a collapsed group's representation, py/guess/grouprep.py),
+   *  placed in the node's box (0..1 across and down); f: 0 fills the shape with the canvas color; s: a shape to use instead */
+  gl?: { m: GlyphMark[]; f?: 0; s?: number };
   /** NodeTrix (matrixGroup): the members' names in row order and the filled cells [row, column, ...] */
   mx?: { o: string[]; c: number[] };
   /** label position when not "right": left, above, below, inside, outside (GUESS picks a free side) */
@@ -106,8 +115,6 @@ export interface Overlay {
   edgeColor?: "original" | "source" | "target" | "mixed";
   /** names of saved styles (defineStyle) */
   styles?: string[];
-  /** pie-chart node slice colors (node records then carry `p`, the slice sizes) */
-  pie?: number[] | null;
   borderWidth?: number;
   /** draw a node or edge on top once its appearance changes (raiseChanged()) */
   raiseChanged?: boolean;

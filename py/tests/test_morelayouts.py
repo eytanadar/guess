@@ -40,7 +40,8 @@ def test_multipartite_columns_share_x_and_are_in_value_order(g):
     for n in g.graph._nodes_list():
         by.setdefault(n.dept, set()).add(round(n.x + n.width / 2, 6))
     assert all(len(xs) == 1 for xs in by.values())
-    xs = [next(iter(by[d])) for d in sorted(by)]
+    from guess.model import natural_key
+    xs = [next(iter(by[d])) for d in sorted(by, key=natural_key)]          # dept2 before dept10
     assert xs == sorted(xs) and len(set(xs)) == len(xs)
     run(g, "multipartiteLayout(dept, vertical=true)")
     ys = {}

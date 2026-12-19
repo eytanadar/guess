@@ -198,10 +198,10 @@ names in the text that light up the graph and a camera that follows the story.</
 <guess-graph src="embed/lesmis.json"></guess-graph>
 <script src="embed/guess-view.js"></script>"""))
     if (OUT / "tikz" / "example.pdf").exists():
-        figs = " · ".join([f'<a href="tikz/{f}.tex">{f}.tex</a>' for f in ("lesmis", "florentine", "pipeline")]
+        figs = " · ".join([f'<a href="tikz/{f}.tex">{f}.tex</a>' for f in ("lesmis", "florentine", "pipeline", "nodetrix")]
                          + [f'<a href="tikz/{f}.pdf">{f}.pdf</a>' for f in ("lesmis-graph", "lesmis-degree", "lesmis-legend")])
         out.append(("latex", "Network figures for LaTeX", f"""<p class="meta"><a href="tikz/example.pdf">example.pdf</a> · <a href="tikz/example.tex">example.tex</a> · {figs}</p>
-<p class="note">exportTikZ writes the graph as a TikZ picture to <code>\\input</code> into a paper, so the figure uses the paper's fonts. The last page does it without TikZ: a graph from <code>exportPDF</code> and a chart from <code>.save("….pdf")</code>, placed with <code>\\includegraphics</code>.</p>
+<p class="note">exportTikZ writes the graph as a TikZ picture to <code>\\input</code> into a paper, so the figure uses the paper's fonts. It starts without TikZ: a graph from <code>exportPDF</code> and a chart from <code>.save("….pdf")</code>, placed with <code>\\includegraphics</code>; then four TikZ figures, the last one NodeTrix.</p>
 <iframe class="pdf" src="tikz/example.pdf" title="exportTikZ example (PDF)"></iframe>"""))
     if (OUT / "mermaid" / "example.html").exists():
         out.append(("markdown", "Mermaid diagrams for Markdown", """<p class="meta"><a href="mermaid/example.html">Full example</a> · <a href="mermaid/example.md">example.md</a> · <a href="mermaid/services.mmd">services.mmd</a></p>

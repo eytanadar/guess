@@ -157,6 +157,8 @@ class Session:
         shortcuts.install(self)
         styles.install(self)
         groups.install(self)
+        from . import grouprep
+        grouprep.install(self)
         workspaces.install(self)
         glyphs.install(self)
         connectors.install(self)
@@ -1515,8 +1517,26 @@ class Session:
             **({"lr": math.radians(float(val("labelrotation")))} if val("labelrotation") else {}),
             **({"m": 1} if n._id in getattr(self, "groups", ()) else {}),
             **({"mx": matrix_record(self.groups[n._id])} if getattr(self, "groups", {}).get(n._id, {}).get("matrix") else {}),
-            **({"p": self._pie(n)} if getattr(self.view, "pie", None) else {}),
+            **({"gl": gl} if (gl := self._glyph(n)) else {}),
         }
+
+    def _glyph(self, n):
+        """What a node is drawn with besides its shape: a collapsed group's
+        representation (grouprep), else a pie (pieChart and friends)."""
+        from . import grouprep
+        gl = grouprep.glyph(self, n)
+        if gl is not None or not getattr(self.view, "pie", None) or getattr(self, "groups", {}).get(n._id, {}).get("matrix"):
+            return gl
+        vals = self._pie(n)
+        total = sum(vals)
+        if total <= 0:
+            return None                          # nothing to slice: the node as usual
+        cols, marks, at = self.view.pie["colors"], [], 0.0
+        for k, v in enumerate(vals):
+            if v > 0:
+                marks.append(grouprep.Glyph.wedge(at, at + v / total, cols[k % len(cols)]))
+                at += v / total
+        return {"m": marks, "s": 2}
 
     def _pie(self, n):
         pie = self.view.pie

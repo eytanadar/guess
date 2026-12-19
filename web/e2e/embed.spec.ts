@@ -100,3 +100,20 @@ test("the manual's embedding example runs", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (document.querySelector("guess-graph") as any).camera.zoom)).toBeGreaterThan(before * 1.5);
   expect(errors).toEqual([]);
 });
+
+test("exportHTML page draws group pies, thumbnails and matrices", async ({ page, context }) => {
+  await boot(page);
+  for (const [code, shot] of [['collapseBy(show="pie", by=dept)', "pie"], ['expandAll()\nnodeTrix()', "matrix"]] as const) {
+    const files = await exported(page, code + "\nexportHTML('g.html')");
+    const p = await context.newPage();
+    const errors: string[] = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    await p.setContent(files["g.html"]);
+    const kind = shot === "pie" ? "gl" : "mx";
+    expect((await nodes(p)).filter((n: any) => n[kind]).length).toBeGreaterThan(3);
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: "/private/tmp/claude-503/s/521932576949/scratchpad/html-" + shot + ".png" });
+    expect(errors).toEqual([]);
+    await p.close();
+  }
+});

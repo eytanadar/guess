@@ -484,6 +484,7 @@ class View:
         self.drag = {}
         self.pie = None
         self.pie_legend = None
+        self.group_legend = None
         if getattr(self, "slides", None):
             self.slides = []
             self.session.emit({"type": "slides", "slides": [], "index": None})
@@ -592,7 +593,6 @@ class View:
         return {"type": "overlay", "background": bg, "image": self.image, "arrow": self.arrow,
                 "curvature": self.curvature, "edgeColor": self.edge_color, "directedStyle": self.directed,
                 "labels": dict(self.labels), "styles": list(self.styles),
-                "pie": [colors.to_rgba_int(c)[0] for c in self.pie["colors"]] if self.pie else None,
                 "borderWidth": self.border_width, "raiseChanged": self.raise_changed, "selStyle": self.sel_style, "hoverStyle": self.hover_style,
                 "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,

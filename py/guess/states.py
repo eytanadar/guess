@@ -151,7 +151,7 @@ def install(session):
                 e._vals.update(vals)
                 g._mark(e)
 
-    def morph(state, duration=1000, align=False, staged=True, path="straight", center=None):
+    def morph(state, duration=1000, align=False, staged=True, path="straight", center=None, follow=True):
         """morph(state) animates from the current display to a saved state over
         `duration` ms. align=true first turns (and if it helps, mirrors) and
         shifts the state's layout to sit as close as it can to the current one,
@@ -165,7 +165,9 @@ def install(session):
         path="polar" moves nodes along arcs around center (a node: from
         where it is to where it goes; by default the middle of the graph)
         instead of in straight lines: easier to follow when a radial or
-        circular layout turns or changes its center (recenter does this)."""
+        circular layout turns or changes its center (recenter does this).
+        follow=true (the default) moves the view with the nodes to fit where
+        they end up; follow=false leaves the camera where it is."""
         if path not in ("straight", "polar"):
             raise GuessError(f'morph path= is "straight" or "polar", not {path!r}')
         snap = lookup(state)
@@ -177,6 +179,13 @@ def install(session):
             _align(before)
         session.pending_morph = dict(timing, duration=float(duration), staged=bool(staged),
                                      **({"polar": [c0, _centre(center)]} if path == "polar" else {}))
+        if follow:
+            # send the morph, then fit where the nodes are going: the camera moves while they travel
+            session.flush()
+            if session.display_paused:
+                session._center_pending = True   # fit the view when the display is resumed
+            else:
+                session.emit({"type": "center", "nodes": [], "edges": []})
 
     def _centre(node):
         """Where a node's middle is now, or the middle of the shown nodes."""

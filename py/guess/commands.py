@@ -298,7 +298,7 @@ def install(session):
         (bundled edges, hulls) are not drawn; use the SVG export for those.
         Offered as a download."""
         from . import tikz
-        _offer(filename, tikz.write_tikz(g, width=float(width)))
+        _offer(filename, tikz.write_tikz(g, width=float(width), session=session))
 
     @cmd
     def exportMermaid(filename="graph.mmd", direction="LR", clusters="cluster"):
@@ -841,7 +841,7 @@ def install(session):
         return (lambda v: 0.5) if b == a else (lambda v: (f(v) - a) / (b - a))
 
     @cmd
-    def resize(field, smallest=None, largest=None, transform=None):
+    def resize(field, smallest=None, largest=None, transform=None, which=None):
         """resize(field) sizes nodes (or edge widths, for an edge field) by a
         field, choosing what suits it:
           the scale      numbers in proportion to their value, with a sqrt or
@@ -852,7 +852,8 @@ def install(session):
                          from 0.5 to a few units wide
         Override any of it: resize(degree, 5, 40), resize(pagerank,
         transform="log"); transform is "linear", "log", "sqrt" or "rank"
-        (evenly spaced distinct values)."""
+        (evenly spaced distinct values). which="width" or "height" sizes only
+        that side of the nodes (degree >> width)."""
         field = _field(field)
         encoded(field, "size")
         kind, t = _infer(field, transform)
@@ -860,7 +861,11 @@ def install(session):
         lo, hi = _default_sizes(nodes)
         lo = lo if smallest is None else float(smallest)
         hi = hi if largest is None else float(largest)
-        attr = "size" if nodes else "width"
+        if which not in (None, "width", "height"):
+            raise GuessError('which= is "width" or "height" (or leave it out for both)')
+        if which and not nodes:
+            raise GuessError(f"which= is for node fields; {field.name} is an edge field")
+        attr = (which or "size") if nodes else "width"
         if kind == "categorical" or t == "rank":
             groups = sorted(group_by(field.elements(), field), key=lambda grp: order_key(field)(field.get(grp[0])))   # dept2 before dept10; bins in order
             k = len(groups)
@@ -876,7 +881,7 @@ def install(session):
         if smallest is None or largest is None or transform is None:
             how = "by rank" if kind == "categorical" or t == "rank" else t
             print(f"resize({field.name}): {how}, {'sizes' if nodes else 'widths'} {lo:.3g} to {hi:.3g}"
-                  f" ({field.name} >> {'size' if nodes else 'width'}(smallest, largest, transform=...) to choose)")
+                  f" ({field.name} >> {(which or 'size') if nodes else 'width'}(smallest, largest, transform=...) to choose)")
 
     def _default_sizes(nodes):
         """Sizes that suit the drawing: node sizes from the typical spacing

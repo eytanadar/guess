@@ -10,7 +10,9 @@ and node embeddings.
     travelingSalesman(stops)       a short round trip through some nodes
     embed(dims=8)                  node2vec-style coordinates for machine learning
 """
+import contextlib
 import html as _html
+import io
 import os
 import random
 
@@ -192,6 +194,9 @@ def install(session):
                 meta = collapse(members, f"{kind}{i + 1}")
                 meta.label = f"{kind} ({len(members)})"
                 metas.append(meta)
+        if metas:
+            with contextlib.redirect_stdout(io.StringIO()):
+                session.ns["noverlapLayout"](margin=8)      # as collapseBy: room around the new nodes
         session.say("collapsed ", (f"{len(metas)} {kind} motifs", metas), " into meta-nodes")
         return GSet(metas, annotation=f"{kind} motifs")
 

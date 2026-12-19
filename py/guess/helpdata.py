@@ -236,7 +236,7 @@ EXAMPLES = [
         ("How sure is a centrality ranking?", "centralityRange(betweenness)\ncolorize(betweenness_top)", "uncertainty robustness stability confidence range perturb bootstrap ranking"),
         ("Fold repeated edges into one", "groupEdges()\ngroupEdges(by=directed, weight='max')", "parallel multiple edges merge aggregate sum count transactions group"),
         ("Communities of edges", "linkCommunities()\nshowOverlaps(link_classes)", "link communities ahn overlap edges"),
-        ("Communities as matrices (NodeTrix)", "nodeTrix()\nnodeTrixLinks('bundled')\nexpandAll()", "nodetrix matrix adjacency hybrid communities dense groups bundled aggregate links"),
+        ("Communities as matrices (NodeTrix)", "nodeTrix()\ngroupLinks('bundled')\nexpandAll()", "nodetrix matrix adjacency hybrid communities dense groups bundled aggregate links"),
         ("Overlapping communities by ego-splitting", "egoSplitClusters()\nshowOverlaps(ego_classes)", "ego splitting persona overlap communities"),
         ("Pajek networks, projects, partitions and vectors", "exportPajek('g.paj', partitions=[dept], vectors=[pagerank])\nreadPartition('groups.clu')", "pajek net paj clu vec partition vector two-mode bipartite relation multirelational time interval export import"),
         ("Generalized blockmodel (core-periphery)", "blockmodel(model=[['com','dnc'],['dnc','nul']], restarts=3)", "blockmodeling pajek structural regular equivalence image matrix positions roles core periphery doreian batagelj ferligoj"),

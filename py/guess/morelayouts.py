@@ -315,9 +315,12 @@ def install(session):
         if s.n == 0:
             return lay.finish()
         vals = _values(fld, s)
-        keys = sorted({_sort_key(v) for v in vals})
+        from .model import order_key
+        okey = order_key(fld)       # bins low to high, dept2 before dept10; no value last
+        key = lambda v: (v is None, okey(v))   # noqa: E731
+        keys = sorted({key(v) for v in vals})
         col_of = {k: j for j, k in enumerate(keys)}
-        col = np.array([col_of[_sort_key(v)] for v in vals])
+        col = np.array([col_of[key(v)] for v in vals])
         k = len(keys)
         cross = 0 if vertical else 1        # the axis along a column
         along = 1 - cross

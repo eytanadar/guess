@@ -2816,3 +2816,52 @@ def hubs(k=3):
   expect(await page.evaluate(() => localStorage.getItem("guess.extensions"))).toBe("[]");
   expect(errors).toEqual([]);
 });
+
+test("collapsed groups as pies, thumbnails and matrices draw and export to SVG", async ({ page }) => {
+  const errors = await boot(page);
+  const svg = () => page.evaluate(() => (window as any).__guess.renderer.exportSVG() as string);
+  const count = (s: string, tag: string) => (s.match(new RegExp(`<${tag}[ >]`, "g")) || []).length;
+  await run(page, 'collapseBy(show="pie", by=dept)');
+  expect(await lastError(page)).toBeNull();
+  await expect.poll(async () => count(await svg(), "path")).toBeGreaterThan(19);      // slices, not plain circles
+  await run(page, 'showGroupsAs("thumbnail")');
+  await expect.poll(async () => count(await svg(), "line")).toBeGreaterThan(100);      // members' links inside the groups
+  await run(page, "expandAll()\npieNeighbors(dept)");
+  await expect.poll(async () => count(await svg(), "path")).toBeGreaterThan(100);      // node pies export too
+  await run(page, "removePies()\nnodeTrix()");
+  const s = await svg();
+  expect(count(s, "text")).toBeGreaterThan(400);                                        // members' names along each matrix
+  expect(s).toContain('transform="rotate(-90');
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("a morph waits for the camera: a layout's fit, then a morph in the same cell", async ({ page }) => {
+  await boot(page);
+  // record, every frame, whether the camera is moving and whether a morph runs
+  await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const log: string[] = ((window as any).__frames = []);
+    const tick = () => { log.push((r.tween ? "T" : "-") + (r.anim ? "A" : "-")); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+  await run(page, 'dept >> x\ndegree >> y\nsaveState("plot")\ngemLayout()\nmorph("plot")');
+  expect(await lastError(page)).toBeNull();
+  await page.evaluate(() => (window as any).__guess.renderer.settled());
+  const frames: string[] = await page.evaluate(() => (window as any).__frames);
+  const firstAnim = frames.findIndex((f) => f[1] === "A");
+  expect(firstAnim).toBeGreaterThan(0);
+  // the layout's fit ran first, on its own: no morph while it moved
+  expect(frames.slice(0, firstAnim).some((f) => f === "T-")).toBe(true);
+  // and the camera ends with every node in view
+  const inView = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const [x, y, s] = [r.world.x, r.world.y, r.scale];
+    const W = r.app.screen.width, H = r.app.screen.height;
+    return [...r.nodes.values()].every((n: any) => {
+      const sx = n.x * s + x, sy = n.y * s + y;
+      return sx >= -1 && sy >= -1 && sx + n.w * s <= W + 1 && sy + n.h * s <= H + 1;
+    });
+  });
+  expect(inView).toBe(true);
+});

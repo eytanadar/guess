@@ -1,10 +1,11 @@
-"""morph(align=, staged=): Procrustes alignment of the target layout, staged timing flag."""
+"""morph(align=, staged=, follow=): Procrustes alignment of the target layout, staged timing flag, the camera."""
 import math
 
 import numpy as np
 
 from guess.states import fit_rotation
 from tests.test_small_batch import _s
+from tests.test_grouprep import SAMPLE
 
 
 def test_fit_rotation_recovers_a_turn_and_a_shift():
@@ -56,3 +57,12 @@ def test_layout_states_trades_stability_for_each_layout():
     assert s.run("loadState(80)") and len(s.ns["g"]._nodes_list()) == 80          # saved positions were rewritten, membership kept
     assert not s.run("layoutStates(['nope'])")
 
+def test_morph_follows_the_nodes_unless_told_not_to():
+    s = _s()
+    assert s.run(f"makeFromGDF({SAMPLE!r})\nsaveState('a')\ng.nodes.x = 5000\nsaveState('b')\nloadState('a')")
+    s.rec.clear()
+    assert s.run("morph('b')")
+    msgs = [m["type"] for m in s.rec.msgs]
+    assert "center" in msgs and msgs.index("patch") < msgs.index("center")    # fit after the morph is sent
+    s.rec.clear()
+    assert s.run("morph('a', follow=false)") and "center" not in [m["type"] for m in s.rec.msgs]

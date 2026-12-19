@@ -1,5 +1,5 @@
 // PDF figures for the LaTeX example (docs/tikz/make.py): a graph from exportPDF, a
-// chart from .save("….pdf") and the graph again as a figure() with its legend beside it, made in the real app (both PDFs are drawn by the browser).
+// chart from .save("….pdf"), the graph again as a figure() with its legend beside it, and NodeTrix matrices as a figure(), made in the real app (both PDFs are drawn by the browser).
 // Writes docs/tikz/pdf/<name>.pdf and figures.json (the code that drew each one).
 //
 //   cd web && npm run latex-pdfs
@@ -29,6 +29,11 @@ exportPDF("lesmis-graph.pdf")`,
   "lesmis-degree": `plotHistogram(totaldegree).save("lesmis-degree.pdf")`,
   "lesmis-legend": `legendFor(louvain_class, title="community")
 figure("lesmis-legend.pdf", width=4.5, legends="right")`,
+  "karate-nodetrix": `makeSample("karate")
+louvainClusters(seed=1)
+nodeTrix(louvain_class)
+setDisplayBackground("white")
+figure("karate-nodetrix.pdf", width=5)`,
 };
 
 const proc = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: web, stdio: "ignore", detached: true });

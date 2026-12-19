@@ -2,11 +2,14 @@
 
     dept >> color                          colors, as colorize(dept)
     betweenness >> size(5, 40)             node sizes (edge widths for an edge field), as resize
+    degree >> width, degree >> height      one side of the nodes (an edge field >> width: edge widths)
     degree >> color(white, red)            in proportion to the values, as colorBy(degree, white, red)
     dept >> shape                          node shapes, as shapeBy(dept)
     pagerank >> labelsize(0.8, 2)          label sizes, as labelSizeBy
     freq >> width(legend=true)             edge widths, with a legend
     dept >> color({"dept1": red, "dept2": blue})   chosen settings for chosen values
+    year >> x                              positions: year left to right, the other axis by stress
+    dept >> y                              one row per department (dept >> x: one column per value)
 
 The channels are the graph's own visual fields (color, width, style, labelsize)
 plus ``size`` and ``shape``; ``Node.size`` or ``Edge.color`` say which kind of
@@ -19,14 +22,19 @@ Steps chain: each passes its input on (louvainClusters() >> table >> color
 shows the table, then colors by the clusters' field; dept >> color >> shape;
 betweenness >> size >> legend). A clustering result stands for the field that
 stores it.
+A pipe can end in a command marked pipe_target (collapse): dept >> collapse is
+collapseBy(dept), (dept == 'dept4') >> collapse is collapse(dept == 'dept4'),
+and dept >> collapse(show="pie", by=x) passes the options on (PipeCall).
 The compiler turns ``x >> ch(…)`` into ``__gpipe__(x, __gchan__(ch, …))``, so the
 fields themselves never become callable.
 """
 from .model import DOUBLE, EDGE, INT, NODE, Field, GSet, GuessError
 
 # a visual field's name -> the channel it is (node width and height: use size)
-FIELD_CHANNELS = {"color": "color", "width": "size", "style": "shape", "labelsize": "labelsize"}
-NAMES = {"color": "color", "colour": "color", "size": "size", "shape": "shape", "style": "shape", "labelsize": "labelsize"}
+FIELD_CHANNELS = {"color": "color", "width": "size", "height": "size", "style": "shape", "labelsize": "labelsize",
+                  "x": "x", "y": "y"}
+NAMES = {"color": "color", "colour": "color", "size": "size", "shape": "shape", "style": "shape", "labelsize": "labelsize",
+         "x": "x", "y": "y"}
 COMMANDS = {"color": "colorize", "size": "resize", "shape": "shapeBy", "labelsize": "labelSizeBy"}
 OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint"),
            "size": ("start", "end", "transform"),
@@ -95,8 +103,21 @@ class _NotChannel(Channel):
         return self
 
 
+class PipeCall:
+    """``x >> collapse(show="pie")``: a command taking what's piped into it as its
+    first argument, with these arguments after it (commands marked pipe_target)."""
+
+    def __init__(self, fn, args, opts):
+        self.fn, self.args, self.opts = fn, args, opts
+
+    def __repr__(self):
+        return f"<{self.fn.__name__}(…) to pipe into>"
+
+
 def gchan(f, *args, **opts):
     """``x >> f(…)``: a channel with options when f is one, else the call as usual."""
+    if getattr(f, "pipe_target", False):
+        return PipeCall(f, args, opts)
     ch = as_channel(f)
     if ch is None:
         return f(*args, **opts)
@@ -108,7 +129,8 @@ def pipe(session, a, ch):
     if isinstance(ch, _NotChannel):
         hint = "use size for node sizes" if ch.name == "height" else "the channels are color, size, shape and labelsize"
         raise GuessError(f"{ch.name} isn't a channel to show a field on: {hint}")
-    if _is_groups(a):
+    clusters = _is_groups(a)
+    if clusters:
         if ch.name in ("size", "labelsize"):
             raise GuessError(f"groups have no order to size by: >> color or >> shape")
         a = groups_field(session, a)
@@ -117,11 +139,13 @@ def pipe(session, a, ch):
                          f"set its field: (dept == 'dept1').color = red")
     from .model import as_field
     f = as_field(session.graph, a, f">> {ch.name}")
+    if ch.name in ("x", "y"):
+        return _position(session, f, ch, categorical=clusters)
     if ch.kind is not None and ch.kind != f.kind:
         want = "an edge" if ch.kind == EDGE else "a node"
         raise GuessError(f"{'Edge' if ch.kind == EDGE else 'Node'}.{ch.said} needs {want} field; {f.name} is a {f.kind} field")
-    if ch.said in ("width", "height") and f.kind == NODE:
-        raise GuessError(f"{f.name} >> {ch.said}: node sizes are {f.name} >> size (width is for edges: freq >> width)")
+    if ch.said == "height" and f.kind == EDGE:
+        raise GuessError(f"{f.name} >> height: edges have a width, not a height ({f.name} >> width)")
     if ch.name == "shape" and f.kind == EDGE:
         raise GuessError("edges have no shapes (shape is for node fields)")
     opts = dict(ch.opts)
@@ -173,6 +197,8 @@ def pipe(session, a, ch):
         lo, hi = opts.pop("start", args[0]), opts.pop("end", args[1])
         args = []
         opts.update({k: v for k, v in (("smallest", lo), ("largest", hi)) if v is not None})
+        if ch.said in ("width", "height") and f.kind == NODE:
+            opts["which"] = ch.said            # degree >> width: only that side
     session.ns[COMMANDS[ch.name]](f, *args, **opts)
     m = Mapping(session, f, ch.name)
     if legend:
@@ -258,6 +284,82 @@ def to_legend(session, a, t):
         a = groups_field(session, a)
     from .model import as_field
     return session.ns["legendFor"](as_field(session.graph, a, ">> legend"), t.title)
+
+
+def _is_numeric(f):
+    return f.type in (INT, DOUBLE) or all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) for v in (f.get(x) for x in f.elements()) if v is not None)
+
+
+def _position(session, f, ch, categorical=False):
+    """``year >> x``: numbers fix that axis and stress arranges the other
+    (constrainedStressLayout); values give one column (x) or row (y) each
+    (multipartiteLayout). When the other axis was set by a pipe and hasn't
+    moved since, it stays, and only this axis is placed: dept >> x then
+    degree >> y is a column per department with degree upwards, and two
+    number fields make a scatter plot.
+    Communities count as values, not numbers: a clustering result, or a field
+    named like one (louvain_class)."""
+    if f.kind != NODE:
+        raise GuessError(f"{f.name} >> {ch.name}: positions are for node fields")
+    if ch.args:
+        raise GuessError(f">> {ch.name} takes only options: {ch.name}(length=50) for numbers, {ch.name}(gap=100) for values")
+    opts, axis, other = dict(ch.opts), ch.name, "y" if ch.name == "x" else "x"
+    if "bins" in opts:          # degree >> x(bins=4): one column per bin, as degree.bin(4) >> x
+        f = f.bin(opts.pop("bins"), opts.pop("binning", "quantile"))
+    elif "binning" in opts:
+        raise GuessError(f"binning= goes with bins=: {f.name} >> {ch.name}(bins=5, binning={opts['binning']!r})")
+    g, ns = session.graph, session.ns
+    numeric = not categorical and not f.name.endswith("_class") and _is_numeric(f)
+    prev = getattr(session, "_axis_pipe", {}).get(other)
+    nodes = g._nodes_list()
+    still = prev is not None and len(prev[1]) == len(nodes) and all(
+        g._alive(n) and getattr(n, other) == v for n, v in prev[1].items())
+    allowed = "length" if numeric and not still else "gap" if not numeric else None
+    bad = [k for k in opts if k != allowed]
+    if bad:
+        takes = {"length": "length= (pixels per hop)", "gap": f"gap= (between the {'columns' if axis == 'x' else 'rows'})",
+                 None: "no options here (the other axis sets the scale)"}[allowed]
+        raise GuessError(f"{f.name} >> {axis}(…) takes {takes}, not {', '.join(bad)}")
+    if still:
+        _place_axis(g, f, axis, other, numeric, opts.get("gap"))
+        session.flush()
+    elif numeric:
+        ns["constrainedStressLayout"](**{axis: f}, **opts)
+    else:
+        ns["multipartiteLayout"](f, vertical=axis == "y", **opts)
+    session._axis_pipe = {axis: (f.name, {n: getattr(n, axis) for n in nodes})}
+    if still:                   # both axes now come from fields: either may be piped again
+        session._axis_pipe[other] = prev
+    return Mapping(session, f, axis)
+
+
+def _place_axis(g, f, axis, other, numeric, gap=None):
+    """Put each node's center along `axis` by f, over the extent the nodes
+    already have on `other` (so the plot stays about square); `other` is untouched."""
+    from .model import order_key
+    nodes = g._nodes_list()
+    half = "width" if axis == "x" else "height"
+    ohalf = "height" if axis == "x" else "width"
+    oc = [getattr(n, other) + getattr(n, ohalf) / 2 for n in nodes]
+    span = max(max(oc) - min(oc), 1.0) if oc else 1000.0
+    vals = [f.get(n) for n in nodes]
+    if numeric:
+        nums = [v for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        lo, hi = (min(nums), max(nums)) if nums else (0, 1)
+        rng = (hi - lo) or 1
+        t = [0.5 if v is None or isinstance(v, bool) or not isinstance(v, (int, float)) else (v - lo) / rng for v in vals]
+        if axis == "y":
+            t = [1 - u for u in t]           # higher values up
+        pos = [u * span for u in t]
+    else:
+        okey = order_key(f)
+        keys = sorted({(v is None, okey(v)) for v in vals})
+        at = {k: i for i, k in enumerate(keys)}
+        step = float(gap) if gap is not None else span / max(len(keys) - 1, 1)
+        pos = [at[(v is None, okey(v))] * step for v in vals]
+    for n, c in zip(nodes, pos):
+        setattr(n, axis, c - getattr(n, half) / 2)
 
 
 def install(session):

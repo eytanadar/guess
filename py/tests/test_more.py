@@ -60,13 +60,18 @@ def test_several_graphs(big):
     assert big.run("use('main'); closeGraph('empty')") and "empty" not in ev(big, "graphNames()")
 
 
+def slices(rec):
+    """A pie node's slices, as fractions of the circle (from its glyph's wedges)."""
+    return [round(m[2] - m[1], 6) for m in rec.get("gl", {}).get("m", []) if m[0] == "w"]
+
+
 def test_pie_border_bundle(big):
     assert big.run("pieNeighbors(dept)")
-    p = big.node_record(ev(big, "v4"))["p"]
-    assert sum(p) == len([e for e in ev(big, "v4")._inc.values() if e.opposite(ev(big, "v4")) is not ev(big, "v4")])
-    assert big.view.record()["pie"] and big.view.legends
-    assert big.run("pieChart([indegree, outdegree])") and big.node_record(ev(big, "v4"))["p"] == [12.0, 12.0]
-    assert big.run("removePies()") and "p" not in big.node_record(ev(big, "v4"))
+    p = slices(big.node_record(ev(big, "v4")))
+    assert p and abs(sum(p) - 1) < 1e-6          # slices share the circle by neighbor count
+    assert big.view.pie and big.view.legends
+    assert big.run("pieChart([indegree, outdegree])") and slices(big.node_record(ev(big, "v4"))) == [0.5, 0.5]
+    assert big.run("removePies()") and "gl" not in big.node_record(ev(big, "v4"))
     assert big.run("borderBy(dept)") and big.view.border_width == 2.5 and ev(big, "v4.strokecolor")
     assert big.run("louvainClusters(); bundleEdges(louvain_class)")
     assert len(big.graph.bends) > 20
@@ -280,11 +285,11 @@ def test_pie_from_list_field(big):
     assert big.run("Node.shares = ''\nv4.shares = [12, 21, 12]\nv5.shares = '3, 1'"), big.rec.of("error")
     assert ev(big, "v4.shares") == "12,21,12"
     assert big.run("pieChart(shares)"), big.rec.of("error")
-    assert big.node_record(ev(big, "v4"))["p"] == [12.0, 21.0, 12.0]
-    assert big.node_record(ev(big, "v5"))["p"] == [3.0, 1.0, 0.0]
-    assert big.node_record(ev(big, "v6"))["p"] == [0.0, 0.0, 0.0]     # no list: drawn plainly
+    assert slices(big.node_record(ev(big, "v4"))) == [round(12 / 45, 6), round(21 / 45, 6), round(12 / 45, 6)]
+    assert slices(big.node_record(ev(big, "v5"))) == [0.75, 0.25]          # an empty slice isn't drawn
+    assert slices(big.node_record(ev(big, "v6"))) == []     # no list: drawn plainly
     assert big.view.pie["labels"] == ["shares[0]", "shares[1]", "shares[2]"]
-    assert len(big.view.record()["pie"]) == 3                          # slice colors sent to the page
+    assert len(big.view.pie["colors"]) == 3                             # one color per slice
     assert big.run("pieChart(shares, labels=['a', 'b', 'c'], palette=[red, green, blue])")
     assert big.view.pie["labels"] == ["a", "b", "c"]
     # mistakes say what to do

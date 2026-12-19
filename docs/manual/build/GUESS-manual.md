@@ -1786,9 +1786,54 @@ A clustering result stands for the field it was stored in, so
 no order, so they go to `color` or `shape`, not `size`; overlapping ones
 (`cliquePercolationClusters`) are drawn with `showOverlaps` instead.
 
-The channels are the graph's own visual fields, `color`, `width`, `style` and
-`labelsize`, plus `size` and `shape`. Whether nodes or edges change follows
-the field on the left: `freq >> color` colors edges. `Node.size` and
+Positions are channels too. A number field on `x` or `y` puts every node at
+its value along that axis and arranges the other axis by stress
+(`constrainedStressLayout`), so the picture reads as a timeline or ranking
+and still as a network. A field of values (a department, a community) gives
+one column per value on `x` and one row per value on `y`
+(`multipartiteLayout`). Pipe into the other axis next, before anything else
+moves the nodes, and the two combine: `dept >> x` then `degree >> y` is a
+column per department with degree going up, and two number fields make a
+scatter plot:
+
+```python
+degree >> x                            # degree left to right, the rest by stress
+louvainClusters() >> y                 # one row per community
+degree >> x
+betweenness >> y                       # degree across, betweenness up: a scatter plot
+dept >> x
+degree >> y                            # a column per department, degree going up
+dept >> x(gap=120)                     # one column per department, 120 apart
+```
+
+Communities count as values, not numbers, even though they are stored as
+whole numbers. `bins=` works here as on the other channels: `degree >>
+x(bins=4)` gives a column per bin, in order. `x(length=…)` sets the pixels
+per hop for numbers.
+
+A pipe can also end in `collapse`. A field collapses into one node per value
+(as `collapseBy`), and a query collapses into one node (as `collapse`):
+
+```python
+dept >> collapse                                   # one node per department
+expandAll()
+dept == 'dept4' >> collapse                        # the whole query: department 4 as one node
+expandAll()
+dept >> color >> collapse(show="pie", by=degree.bin(4))   # colored, then pies of their degrees
+expandAll()
+louvainClusters() >> collapse(show="thumbnail")    # each community as a small drawing
+expandAll()
+```
+
+The options in parentheses are `collapse`'s and `collapseBy`'s (see
+*Drawing groups* in section 8).
+
+The channels are the graph's own visual fields, `color`, `width`, `height`,
+`style`, `labelsize`, `x` and `y`, plus `size` and `shape`. Whether nodes or
+edges change follows the field on the left: `freq >> color` colors edges,
+and `freq >> width` sets edge widths, while `degree >> width` widens nodes
+and leaves their height alone (`degree >> height` is the other side; `size`
+sets both). `Node.size` and
 `Edge.color` say it explicitly, and also work if a script uses `size` or
 `shape` as a variable name. `>>` takes a field, not a query: to color the
 matching nodes, set their field, as in `(dept == 'dept1').color = red`.
@@ -1920,7 +1965,7 @@ pieChart([indegree, outdegree])     # each node becomes a pie of several fields
 Node.shares = ''                    # or give each node its own list of values
 v1.shares = [12, 21, 12]
 pieChart(shares, labels=['A', 'B', 'C'])
-pieNeighbors(dept)                  # a pie of the neighbors' departments
+pieNeighbors(dept)                  # a pie of the neighbors' departments (also View → Nodes as pies)
 removePies()
 bundleEdges(dept)                   # bundle edges that run between the same groups
 removeBundles()
@@ -3439,38 +3484,90 @@ The types are `INTEGER`, `DOUBLE`, `VARCHAR` and `BOOLEAN`, as in GDF.
 it again. This is useful for showing the structure between groups:
 
 ```python
-collapseBy(dept)           # one node per department, edges merged
+collapseBy(dept)           # one node per department (3 or more people), edges merged
 expandAll()
 collapse(dept == 'dept3', 'dept3group')
 expand(dept3group)
 ```
 
-A meta-node's size reflects how many nodes it holds, and double-clicking it
-expands it.
+A meta-node's area grows with how many nodes it holds, and double-clicking
+it expands it. `collapseBy()` with no field finds communities first, as
+`nodeTrix()` does. Groups are named after their value: `dept3` for
+department 3, or `louvain_class_3` when the value alone doesn't say which
+field it came from. `collapseBy` then pushes nodes apart so the groups
+don't overlap. *Edit* has *Communities as groups* and *Expand all groups*.
+
+**Drawing groups.** A meta-node can show what it stands for. `show=` picks
+how when collapsing, and `showGroupsAs` changes it afterward:
+
+```python
+collapseBy(show="pie", by=dept)                  # each community: a pie of its members' departments
+showGroupsAs("thumbnail")                        # each: a small drawing of its members and links
+showGroupsAs("node")                             # plain nodes again
+groupRepresentations()                           # the ways there are
+```
+
+A pie gives each department one color in every group, with a legend. A
+thumbnail keeps the members where they were and draws the links among them,
+so a star, a clique or a chain shows at a glance. *Edit → Draw groups as*
+has the same choices. Undo takes a change back, and saved sessions keep it.
+
+You can add your own. A representation is a function that gets one group
+and returns marks placed in the node's box, from 0 to 1 across and down:
+`Glyph.wedge(start, end, color)` (a slice of a pie, in turns from 12
+o'clock), `Glyph.rect(x, y, w, h, color)`, `Glyph.line(x1, y1, x2, y2,
+color)` and `Glyph.dot(x, y, r, color)`. `group.members` are its nodes,
+`group.edges` the links among them, and `group.count(field)` how many
+members have each value. A bar per department:
+
+```python
+def bars(group, by):
+    counts = group.count(by).most_common(6)
+    top = max(c for _v, c in counts)
+    w = 0.8 / len(counts)
+    return [Glyph.rect(0.1 + i * w, 0.9 - 0.8 * c / top, w * 0.8, 0.8 * c / top, "steelblue")
+            for i, (_v, c) in enumerate(counts)]
+
+groupRepresentation("bars", bars, fill=false)    # fill=false: drawn on the canvas color
+expandAll()
+collapseBy(louvain_class, show="bars", by=dept)
+expandAll()
+```
+
+The display, `exportSVG`, `exportPDF`, `exportHTML` and `exportTikZ` all
+draw these marks, so your representation exports with no further work. `groupRepresentation` also
+takes `legend=`, `size=` and `prepare=` (run once before drawing every
+group; the pie uses it to give each value the same color everywhere).
 
 **Groups as matrices (NodeTrix).** Social networks are sparse overall but
 dense inside their communities, and a dense community is a tangle as nodes
 and lines. NodeTrix (Henry, Fekete and McGuffin 2007) draws such groups as
 adjacency matrices instead and keeps the lines between them. `nodeTrix()`
-finds communities and draws each as a matrix; `nodeTrix(field)` uses your
-own groups; `matrixGroup(nodes)` does one group. A matrix has a row and a
-column per member, ordered so that dense blocks show, and a filled cell for
-each edge between two members. Each edge to the rest of the graph leaves from
-its member's row (left or right) or column (top or bottom), whichever faces
-the other end. Double-click a matrix, or use `expand` or `expandAll()`, to get
-the nodes back.
+finds communities and draws each as a matrix; `nodeTrix(field)` (or
+`collapseBy(field, show="nodetrix")`, or `field >> collapse(show="nodetrix")`)
+uses your own groups;
+`matrixGroup(nodes)` does one group. A matrix has a row and a column per
+member, ordered so that dense blocks show, and a filled cell for each edge
+between two members. Each edge to the rest of the graph leaves from its
+member's row (left or right) or column (top or bottom), whichever faces the
+other end. Double-click a matrix, or use `expand` or `expandAll()`, to get
+the nodes back. A matrix keeps its matrix when you draw other groups or
+nodes as pies.
 
-Links leave a matrix square to its side and curve to their other end.
-`nodeTrixLinks(mode)` offers the paper's ways of drawing them: `"each"` (every
-link, the default), `"merged"` (thick, so links from neighboring rows blend
-into bands as wide as their number), `"bundled"` (the links between two
-groups gather into one band and fan out at each end) and `"aggregate"` (one
-link per pair of groups, labeled with how many it stands for). `bundleEdges()`
-also bundles from the ports.
+**Links between groups.** `groupLinks(mode)` chooses how links to and
+between groups are drawn, for meta-nodes and matrices alike, now and for
+groups made later: `"each"` (every underlying link), `"merged"` (thick, so
+links from neighboring rows blend into bands as wide as their number),
+`"bundled"` (the links between two matrices gather into one band and fan
+out at each end) and `"aggregate"` (one link per pair, labeled with how many
+it stands for). `groupLinks()` goes back to the defaults: one link per
+neighbor for a meta-node, every link for a matrix. `nodeTrixLinks(mode)` is
+the same command. *Edit → Links between groups* has these too.
+`bundleEdges()` also bundles from a matrix's ports.
 
 ```python
 nodeTrix()                     # each Louvain community as a matrix
-nodeTrixLinks("bundled")       # or "merged", "aggregate", "each"
+groupLinks("bundled")          # or "merged", "aggregate", "each"
 expandAll()
 matrixGroup(dept == 'dept3')   # one group
 ```
@@ -3709,6 +3806,10 @@ skipped when nothing needs it). `morph('before', staged=false)` does it all at
 once instead, with fades timed by `setNodeDisappearBy(.2)`,
 `setNodeAppearAfter(.8)`, `setEdgeDisappearBy(…)` and `setEdgeAppearAfter(…)`
 (fractions of the morph).
+
+The view follows the nodes as they move, ending fitted to where they land,
+so a layout that reaches off screen stays in view. `morph('before',
+follow=false)` keeps the camera still.
 
 States laid out separately (a force-directed layout per year, say) often come
 out turned or mirrored relative to each other, and a morph then spins the
@@ -7332,6 +7433,22 @@ how many edges each stands for (grouping again adds them up).
 Self-loops are grouped too. One undo step: undo() brings the
 separate edges back. Returns the number of edges removed.
 
+### `groupRepresentation(name, draw, prepare=None, legend=None, size=None, fill=True, shape=None)`
+
+groupRepresentation("bars", draw) adds a way to draw collapsed
+groups, for showGroupsAs("bars", ...). draw(group, **options) returns
+marks made with Glyph.wedge, Glyph.rect, Glyph.line and Glyph.dot, in
+the node's box (0 to 1 across and down); group.members, group.edges
+(the links among them) and group.count(field) describe it. Optional:
+prepare(groups, **options) returns the options to draw every group
+with; legend(**options) the legend's [(label, color), ...]; size(n)
+the node's side for n members; fill=false draws on the canvas color;
+shape= a node style (2 is a circle).
+
+### `groupRepresentations()`
+
+The ways collapsed groups can be drawn (showGroupsAs).
+
 ### `groupStats(field, count=12, show=True)`
 
 groupStats(louvain_class) profiles each group of nodes sharing a
@@ -9078,7 +9195,7 @@ leiden_class, infomap_class). report("summary.html") saves it as a web
 page (offered as a download in the browser) and report("summary.md")
 as Markdown; with no name it's printed. Returns the Markdown.
 
-### `resize(field, smallest=None, largest=None, transform=None)`
+### `resize(field, smallest=None, largest=None, transform=None, which=None)`
 
 resize(field) sizes nodes (or edge widths, for an edge field) by a
 field, choosing what suits it:
@@ -9090,7 +9207,8 @@ field, choosing what suits it:
                  from 0.5 to a few units wide
 Override any of it: resize(degree, 5, 40), resize(pagerank,
 transform="log"); transform is "linear", "log", "sqrt" or "rank"
-(evenly spaced distinct values).
+(evenly spaced distinct values). which="width" or "height" sizes only
+that side of the nodes (degree >> width).
 
 ### `resizeRandom(field, smallest, largest)`
 
@@ -9335,6 +9453,14 @@ whose value is a chart does this by itself). Hovering a mark highlights
 its nodes, clicking selects them, right-click opens the element menu;
 interval selections (brushes) select what they cover. inline=true
 draws it in the console under the cell instead (as chart >> inline).
+
+### `showGroupsAs(kind='node', groups=None, **options)`
+
+showGroupsAs("pie", by=dept) draws every collapsed group (or just
+groups=...) as a pie of its members' values of dept; "thumbnail" as a
+small drawing of its members and links; "node" as a plain node again.
+groupRepresentations() lists them all; groupRepresentation() adds your
+own. Matrices (nodeTrix) keep their matrix.
 
 ### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side='right')`
 
@@ -12195,15 +12321,24 @@ Draw nodes normally again (after pieChart / pieNeighbors).
 
 ## Grouping: collapse and expand
 
-### `collapse(seq, name=None)`
+### `collapse(seq, name=None, show=None, **options)`
 
 collapse(seq) replaces those nodes with one meta-node (see module help);
-collapse(seq, "name") names it. Returns the meta-node.
+collapse(seq, "name") names it. show= draws it another way:
+show="pie", by=dept (a pie of the members' depts), show="thumbnail" (a
+small drawing of them), show="nodetrix" (as matrixGroup); see
+groupRepresentations(). Returns the meta-node. Also a pipe:
+(dept == 'dept4') >> collapse is collapse(dept == 'dept4'), and a field,
+dept >> collapse(show="pie", by=degree), is collapseBy(dept, ...).
 
-### `collapseBy(field, smallest=2)`
+### `collapseBy(field=None, smallest=3, show=None, **options)`
 
-collapseBy(field) collapses each group of nodes sharing a value of field
-(with at least `smallest` members) into a meta-node named after the value.
+collapseBy(field) collapses each group of nodes sharing a value of
+field (with at least `smallest` members) into a meta-node named after
+the value, then nudges nodes apart. With no field it finds communities
+first (louvainClusters()). show= draws the groups another way, as in
+collapse: collapseBy(louvain_class, show="pie", by=dept) shows what
+each community is made of. expandAll() goes back.
 
 ### `expand(node)`
 
@@ -12213,6 +12348,23 @@ double-click it). Returns them.
 ### `expandAll()`
 
 Expand every collapsed group (repeatedly, for nested groups).
+
+### `groupLinks(mode=None, width=None)`
+
+groupLinks(mode) chooses how links to and between collapsed groups
+(meta-nodes and NodeTrix matrices) are drawn, now and for groups made
+later; groupLinks() goes back to the defaults (one link per neighbor
+for a meta-node, every link for a matrix):
+  "each"       every underlying link (a matrix's from its member's row
+               or column)
+  "merged"     the same, drawn thick (width=, default 6), so links
+               leaving neighboring rows blend into bands
+  "bundled"    every link; between two matrices those leaving the
+               same sides gather into one band (Henry, Fekete and
+               McGuffin 2007); for meta-nodes, as "each"
+  "aggregate"  one link per pair, as wide as the number of links it
+               stands for, labeled with that number
+width= sets the links' width in any mode.
 
 ### `isGroup(node)`
 
@@ -12239,25 +12391,13 @@ better as matrices; the sparse links between them read better as
 lines. With no field it finds communities first (louvainClusters()).
 Nodes are then nudged apart (noverlapLayout) to leave room for the
 members' names. expandAll() goes back. Returns the matrix nodes.
+The same as collapseBy(field, show="nodetrix").
 
 ### `nodeTrixLinks(mode='each', width=None)`
 
-nodeTrixLinks(mode) chooses how links between NodeTrix matrices
-(and to other nodes) are drawn, the three options of Henry, Fekete
-and McGuffin (2007):
-  "each"       every underlying link, from its member's row or column
-               (the default; shows who links the groups)
-  "merged"     the same links drawn thick (width=, default 6), so links
-               leaving neighboring rows blend into bands whose
-               thickness counts them
-  "bundled"    every link, but those between the same two groups leave
-               their rows or columns square to the side, gather into
-               one band, and fan out again at the other end
-  "aggregate"  one link per pair of groups, as wide as the number of
-               links it stands for, labeled with that number (shows
-               how groups interact, not who)
-width= sets the links' width in any mode. Layouts straighten bundled
-links again (removeBundles() too).
+nodeTrixLinks(mode) is groupLinks(mode): how links between NodeTrix
+matrices (and to other nodes) are drawn ("each", "merged", "bundled"
+or "aggregate", the options of Henry, Fekete and McGuffin 2007).
 
 ## Several graphs: subgraphs and tabs
 
@@ -12847,7 +12987,7 @@ how far they moved, on average, from the state before.
 loadState(state) loads a state saved with saveState: restores which
 nodes and edges exist and all their values.
 
-### `morph(state, duration=1000, align=False, staged=True, path='straight', center=None)`
+### `morph(state, duration=1000, align=False, staged=True, path='straight', center=None, follow=True)`
 
 morph(state) animates from the current display to a saved state over
 `duration` ms. align=true first turns (and if it helps, mirrors) and
@@ -12863,6 +13003,8 @@ path="polar" moves nodes along arcs around center (a node: from
 where it is to where it goes; by default the middle of the graph)
 instead of in straight lines: easier to follow when a radial or
 circular layout turns or changes its center (recenter does this).
+follow=true (the default) moves the view with the nodes to fit where
+they end up; follow=false leaves the camera where it is.
 
 ### `recenter(node, duration=1000)`
 
@@ -14488,7 +14630,7 @@ showOverlaps(link_classes)
 
 ```python
 nodeTrix()
-nodeTrixLinks('bundled')
+groupLinks('bundled')
 expandAll()
 ```
 

@@ -67,6 +67,16 @@ def install(session):
                 lg.add(c, label)
             view.legends[lg._id] = lg
             view.pie_legend = lg._id
+            # say so when some nodes keep their own drawing
+            from .grouprep import spec_of
+            grp = getattr(session, "groups", {})
+            live = [g._node_ids[i] for i in grp if i in g._node_ids and g._alive(g._node_ids[i])]
+            mats = sum(1 for n in live if grp[n._id].get("matrix"))
+            own = sum(1 for n in live if not grp[n._id].get("matrix") and spec_of(n))
+            if mats or own:
+                print("not drawn as pies: " + ", ".join(
+                    x for x in (f"{mats} matrices (they keep their matrix)" if mats else "",
+                                f"{own} groups drawn with showGroupsAs" if own else "") if x))
         view.changed()
 
     @cmd

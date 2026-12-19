@@ -859,6 +859,17 @@ def _gallery(ctx, **opts):
 
 # ---- commands --------------------------------------------------------------------
 
+def _pipe_call(b):
+    """For ``x >> collapse`` or ``x >> collapse(…)`` (a command marked pipe_target):
+    a function doing it to x, else None."""
+    from . import channels
+    if isinstance(b, channels.PipeCall):
+        return lambda x: b.fn(x, *b.args, **b.opts)
+    if getattr(b, "pipe_target", False):
+        return lambda x: b(x)
+    return None
+
+
 def _pipe_format(session, b):
     """The format b stands for after >>, or None (then >> is Python's shift)."""
     fmt = as_format(session, b)
@@ -889,6 +900,13 @@ def gpipe(session, a, b):
         return channels.to_legend(session, a, b)
     if isinstance(a, channels.Mapping):
         a = a.field                        # dept >> color >> shape: the field goes on
+    call = _pipe_call(b)
+    if call is not None:
+        if isinstance(a, Formatted) and a.stands_for is not None:
+            a = a.stands_for
+        if channels._is_groups(a):         # louvainClusters() >> collapse: one group per cluster
+            a = channels.groups_field(session, a)
+        return call(a)
     ch = channels.as_channel(b)
     if ch is not None:
         return channels.pipe(session, a, ch)
@@ -916,6 +934,12 @@ def ghole(session, y, f):
     """The tail ``y >> f`` of a query: y itself when f is a format (the whole
     query is shown in it), otherwise Python's y >> f."""
     from . import channels
+    call = _pipe_call(f)
+    if call is not None:                   # dept == 'dept4' >> collapse: the whole query goes in
+        if _lift_frames:
+            _lift_frames[-1] = call
+            return y
+        return call(y)
     if channels.as_channel(f) is not None:
         raise GuessError(f">> {channels.as_channel(f).name} shows a field (dept >> color), not a query: "
                          "to style the matching elements, set their field: (dept == 'dept1').color = red")
@@ -933,6 +957,8 @@ def glift(token, value):
     if fmt is None:
         return value
     from .runtime import autocall
+    if callable(fmt) and not isinstance(fmt, Format):
+        return fmt(autocall(value))        # a command to pipe into (_pipe_call)
     return _reformat(autocall(value), fmt)
 
 
