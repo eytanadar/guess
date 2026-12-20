@@ -8,7 +8,7 @@ app scales each tile to fit), its edges as pairs of node indexes, and the live
 elements it stands for (hovering a tile highlights them, clicking selects).
 """
 from . import colors
-from .model import NODE, GuessError, group_by
+from .model import NODE, Field, GuessError, group_by
 
 
 SIDES = ("right", "bottom")
@@ -101,9 +101,12 @@ def gallery_format(ctx, side="right", columns=None, images=False, relayout=False
     """groups >> gallery: a tile per group (one tile for a set)."""
     from .outformats import _ann, _session
     v = ctx.value
+    session = _session
+    if isinstance(v, Field) and v.kind == NODE:      # louvain_class >> gallery: a tile per value
+        session.system["clusterGallery"][0](v, relayout=relayout, count=count, columns=columns, images=images, side=side)
+        return {"g": [f"{v.name}: gallery"], "a": v.name}
     if ctx.kind not in ("groups", "set"):
         return None
-    session = _session
     g = session.graph
     groups = [list(x) for x in v] if ctx.kind == "groups" else [list(v)]
     anns = [_ann(x) for x in v] if ctx.kind == "groups" else [_ann(v)]

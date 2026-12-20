@@ -5233,6 +5233,28 @@ The chart formats draw under the cell, as the other formats print there;
 you work (`groupBy(dept) >> barchart(inline=false)`). The plot commands
 (`plotHistogram`, `plotScatter`, ...) still use the dock.
 
+**Views at the end of a pipe.** Any command can end a pipe: `x >> command`
+is `command(x)`, and `x >> command(a, b)` is `command(x, a, b)`. So the
+views open from a pipe too. `>> table` prints in the console;
+`docked=true` opens the data table (*View → Data table*) with just those
+rows instead. A field, or a list of fields, makes a table of every node (or
+edge) with just those columns:
+
+```python
+freq >> table                                    # two columns: each edge and its freq
+[degree, pagerank] >> table(sort=pagerank)       # node, degree, pagerank; highest first
+(degree, pagerank) >> table(docked=true)         # the same in the data table, only those columns
+g.nodes >> table(docked=true)                    # every node, in the data table
+(degree > 8) >> table(docked=true, sort=degree)  # the hubs, busiest first
+dept == 'dept1' >> table(docked=true)            # the whole query, as with >> table
+louvainClusters(seed=1) >> gallery               # a drawing per community
+louvain_class >> gallery                         # the same, from the field
+louvain_class >> clusterGallery(relayout=true)   # clusterGallery(louvain_class, relayout=true)
+degree >> plotHistogram                          # plotHistogram(degree)
+dept >> legendFor                                # legendFor(dept)
+[louvain_class, dept] >> plotFlow                # plotFlow([louvain_class, dept])
+```
+
 **Choosing columns.** Square brackets after a format name the columns it
 uses, the same as listing them in parentheses: `table["a", "b"]` is
 `table("a", "b")`. Each format reads them its own way. `table[...]` shows
@@ -5855,6 +5877,9 @@ Gython is Python 3 with these additions:
 | `field['state']` | values in a saved state |
 | `true`, `false` | the same as `True`, `False` |
 | `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, `gallery`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
+| `x >> table(docked=true)` | opens the data table with just those nodes or edges |
+| `[degree, pagerank] >> table` | every node, with just those columns (`docked=true` for the data table) |
+| `x >> plotHistogram`, `x >> clusterGallery(...)` | any command after `>>` runs on `x`: `plotHistogram(x)` |
 | `x >> heatmap` (`barchart`, `linechart`, `scatterplot`, `histogram`) | draws `x` as a chart under the cell instead of printing it (`inline=false` puts it in the dock) |
 | `x >> table["a", "b"]`, `x >> scatterplot[x, y]` | square brackets after a format pick the columns, the same as `table("a", "b")` |
 | a trailing `;` | hides the echo of the line's value (`louvainClusters();`) |

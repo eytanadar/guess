@@ -1470,7 +1470,7 @@ function handle(m: FromWorker) {
       send({ type: "install", name: m.name });
       break;
     case "table":
-      void openTable(m.kind, m.ids);
+      void openTable(m.kind, m.ids, m.fields);
       break;
     case "center":
       renderer.center(m.nodes, m.edges);
@@ -4122,11 +4122,11 @@ const propsPanel = new PropsPanel($("#side-props"), {
 });
 dataTable.root.hidden = false;
 
-async function openTable(kind: "n" | "e" = "n", ids: number[] | null = null) {
+async function openTable(kind: "n" | "e" = "n", ids: number[] | null = null, fields?: string[]) {
   $("#table-pane").hidden = false;
   $("#btn-table").setAttribute("aria-pressed", "true");
   dataTable.setSelection(renderer.selection, edgesAmong(renderer.selection));
-  await dataTable.show(kind, ids);
+  await dataTable.show(kind, ids, fields ?? null);
 }
 function closeTable() {
   $("#table-pane").hidden = true;

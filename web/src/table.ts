@@ -40,6 +40,8 @@ export class DataTable {
   private sortCol = -2;   // -2: graph order, -1: name column, k: field k
   private sortDir = 1;
   private allFields = false;
+  /** only these columns (freq >> table(docked=true)); null: every field */
+  private only: string[] | null = null;
   private selOnly = false;
   private selection = new Set<number>();
   private edgeSelection = new Set<number>();
@@ -119,7 +121,7 @@ export class DataTable {
     this.scope.className = "dtable-scope";
     this.scope.hidden = true;
     this.scope.title = "Show all rows again";
-    this.scope.onclick = () => this.show(this.kind, null);
+    this.scope.onclick = () => this.show(this.kind, null, null);
     this.count.className = "dtable-count";
     bar.append(tabs, this.search, this.actions, sel, all, this.scope, this.count);
     this.head.className = "dtable-head";
@@ -140,7 +142,8 @@ export class DataTable {
     return !this.root.hidden;
   }
 
-  async show(kind: "n" | "e" = this.kind, ids: number[] | null = this.ids) {
+  async show(kind: "n" | "e" = this.kind, ids: number[] | null = this.ids, fields: string[] | undefined | null = this.only) {
+    this.only = fields?.length ? fields : null;
     const kindChanged = kind !== this.kind;
     this.kind = kind;
     this.linked = new Set();
@@ -149,8 +152,8 @@ export class DataTable {
     for (const b of this.root.querySelectorAll<HTMLButtonElement>(".dtable-tabs button")) {
       b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
     }
-    this.scope.hidden = ids === null;
-    this.scope.textContent = ids ? `${ids.length} chosen ✕` : "";
+    this.scope.hidden = ids === null && !this.only;
+    this.scope.textContent = [ids ? `${ids.length} chosen` : "", this.only ? this.only.join(", ") + " only" : ""].filter(Boolean).join(" · ") + " ✕";
     await this.reload();
   }
 
@@ -230,7 +233,8 @@ export class DataTable {
 
   private layoutColumns() {
     const f = this.data.fields;
-    this.cols = f.map((_x, i) => i).filter((i) => this.allFields || !VISUAL.has(f[i].name));
+    const only = this.only;
+    this.cols = f.map((_x, i) => i).filter((i) => only ? only.includes(f[i].name) : this.allFields || !VISUAL.has(f[i].name));
     this.head.replaceChildren();
     const mk = (text: string, col: number) => {
       const h = document.createElement("div");

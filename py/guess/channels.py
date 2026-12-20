@@ -129,8 +129,9 @@ class PipeCall:
 
 def gchan(f, *args, **opts):
     """``x >> f(…)``: a channel with options when f is one, else the call as usual."""
-    if getattr(f, "pipe_target", False):
-        return PipeCall(f, args, opts)
+    from .outformats import plain_command
+    if getattr(f, "pipe_target", False) or plain_command(f):
+        return PipeCall(f, args, opts)        # louvain_class >> clusterGallery(relayout=true)
     ch = as_channel(f)
     if ch is None:
         return f(*args, **opts)

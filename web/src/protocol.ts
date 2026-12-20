@@ -375,7 +375,8 @@ export type FromWorker =
   | { type: "install"; name: string }
   /** the session's graphs (tabs above the graph when there are several) */
   | { type: "graphs"; names: string[]; current: string }
-  | { type: "table"; kind: "n" | "e"; ids: number[] | null }
+  /** fields: show only these columns (freq >> table(docked=true)) */
+  | { type: "table"; kind: "n" | "e"; ids: number[] | null; fields?: string[] }
   | { type: "center"; nodes: number[]; edges: number[] }
   /** collapse (opening false) or expand (true): the members gather into, or spread out of, the group node */
   | { type: "groupMotion"; group: number; members: number[]; c: [number, number]; opening: boolean; fade?: boolean }

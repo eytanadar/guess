@@ -17,7 +17,7 @@ def test_pipe_applies_to_the_whole_query():
         "__display__(__glift__(__gmark__(), dept == __ghole__('d1', table)))"
     assert "__gbool__" in to_python("degree > 3 and dept == 'x' >> summary").split("__glift__(")[1]
     assert to_python("a | b >> table(degree)") == \
-        "__display__(__glift__(__gmark__(), __gor__(a, __ghole__(b, table(degree)))))"
+        "__display__(__glift__(__gmark__(), __gor__(a, __ghole__(b, __gchan__(table, degree)))))"
     assert to_python("n == m >> 1") == "__display__(n == __gpipe__(m, 1))"      # still a shift
     # the command a value came from, for setFormat(command, ...)
     assert to_python("louvainClusters() >> table").endswith(", 'louvainClusters')")
@@ -187,3 +187,43 @@ def test_chart_formats_and_columns_in_brackets():
     assert c["title"] == "Histogram of degree" and sum(i["value"] for i in c["items"]) == int(seg.split()[1])
     assert not s.run("[1, 2] >> scatterplot") and "scatterplot needs" in s.rec.of("error")[-1]["text"]
     assert not s.run("r >> linechart['nope']") and "no numeric column 'nope'" in s.rec.of("error")[-1]["text"]
+
+
+def test_views_at_the_end_of_a_pipe():
+    from tests.test_grouprep import karate
+    from tests.test_small_batch import ev
+    s = karate()
+    s.rec.clear()
+    assert s.run("(degree > 4) >> table(docked=true, sort=degree)"), s.rec.of("error")
+    t = s.rec.of("table")[-1]
+    assert t["kind"] == "n" and len(t["ids"]) == len(ev(s, "list(degree > 4)"))
+    assert s.run("first = list(g.nodes)[0]\nfirst >> table(docked=true)") and s.rec.of("table")[-1]["ids"] == [ev(s, "first")._id]
+    assert not s.run("groupBy(louvain_class) >> table(docked=true)")
+    s.rec.clear()
+    assert s.run("louvain_class >> clusterGallery") and s.rec.of("tiles") and not s.rec.of("out")
+    s.rec.clear()
+    assert s.run("louvain_class >> gallery") and s.rec.of("tiles")
+    s.rec.clear()
+    assert s.run("(degree > 4) >> table") and s.rec.of("out") and not s.rec.of("table")
+
+
+def test_fields_as_tables_and_commands_with_options_after_pipes():
+    from tests.test_small_batch import _s
+    s = _s()
+    def tbl(code):
+        s.rec.clear()
+        assert s.run(code), s.rec.of("error")
+        return s.rec.of("out")[-1]["segs"][0]["tbl"]
+    t = tbl("freq >> table")
+    assert t["cols"] == ["edge", "freq"]
+    for code in ("(degree, pagerank) >> table", "[degree, pagerank] >> table(sort=pagerank)"):
+        assert tbl(code)["cols"] == ["node", "degree", "pagerank"]
+    s.rec.clear()
+    assert s.run("[degree, pagerank] >> table(docked=true)")
+    assert s.rec.of("table")[-1] == {"type": "table", "kind": "n", "ids": None, "fields": ["degree", "pagerank"]}
+    assert s.run("freq >> table(docked=true)") and s.rec.of("table")[-1]["fields"] == ["freq"]
+    assert not s.run("[degree, freq] >> table")
+    s.run("louvainClusters(seed=1)")
+    s.rec.clear()
+    assert s.run("louvain_class >> clusterGallery(relayout=true)") and s.rec.of("tiles")
+    assert s.run("dept == 'dept1' >> collapse(show='hull')"), s.rec.of("error")     # a call after a lifted query

@@ -108,3 +108,4 @@ def test_transition_fades_hulls_and_spreads_the_rest():
     moves = s.rec.of("groupMotion")
     assert [m.get("fade", False) for m in moves] == [True, True, False]
     assert [m["opening"] for m in moves] == [False, True, False]
+

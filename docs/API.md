@@ -3562,7 +3562,8 @@ draws it in the console under the cell instead (as chart >> inline).
 
 showGroupsAs("pie", by=dept) draws every collapsed group (or just
 groups=...) as a pie of its members' values of dept; "thumbnail" as a
-small drawing of its members and links; "node" as a plain node again.
+small drawing of its members and links; "hull" as the shape around
+its members, where they were; "node" as a plain node again.
 groupRepresentations() lists them all; groupRepresentation() adds your
 own. Matrices (nodeTrix) keep their matrix.
 
@@ -4058,7 +4059,7 @@ load measures as node fields:
 Prints the top `count` agents by cognitive demand and returns the
 cognitive_demand field.
 
-### `zoomGroups(fields, show=None, at=None, smallest=2, **options)`
+### `zoomGroups(fields, show=None, at=None, smallest=2, transition=None, **options)`
 
 zoomGroups(field) draws each group of nodes with the same value as
 one node from far away; zooming in on a group opens it into its
@@ -4069,10 +4070,14 @@ undo and saved states still see every node.
 A list of fields from coarse to fine nests them (zoomGroups([region,
 country])), as does zoomGroups(louvainLevels()). show="hull" draws a
 closed group as the shape around its members, with its name, and an
-open one as a faint shape behind them; show= any representation
+open one as a faint shape behind them (shape="box", "roundbox",
+"ellipse" or "blob" instead of the convex hull); show= any representation
 (show="pie", by=dept; see showGroupsAs) draws it as a node;
 at=2 opens every group at zoom 2 instead (1 is the whole graph in
 view); smallest= the fewest members a group needs (default 2).
+transition="spread" moves the members out of a group as it opens
+(and back as it closes); "fade" fades them in where they are, as the
+group fades out. Hulls fade by default, other groups spread.
 zoomGroups(None) turns it off.
 
 ### `zoomLimitBy(field, start=4.0, end=0.0, limit='labelzoom', transform='linear')`
@@ -6420,14 +6425,15 @@ count). legendFor(field, encoding="shape") explains them, in the same
 order with legendFor(..., order="value"). polygonBy(field) instead
 reads a whole-number field as the number of sides itself.
 
-### `table(seq=None, *more, sort=None, descending=None)`
+### `table(seq=None, *more, sort=None, descending=None, docked=None, columns=None)`
 
 table() opens the data table of all nodes; table(seq) shows just those
 nodes or edges (e.g. table(sel), table(freq > 10), table(g.edges)), and
 table(seq, sort=degree) in that order (largest first; descending=False
 for smallest first). After >> it is an output format: x >> table prints
 x as a table in the console, x >> table(degree, dept, sort=degree) with
-those columns.
+those columns; x >> table(docked=true) opens the data table with x
+instead (sort= and descending= as above).
 
 ## Pie nodes, borders and edge bundling
 

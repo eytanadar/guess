@@ -16,7 +16,7 @@ then shown linked as usual.
 """
 import re
 
-from .model import DistinctValues, Edge, Field, GSet, GuessError, Node
+from .model import NODE, DistinctValues, Edge, Field, GSet, GuessError, Node
 
 KINDS = {
     "node": "a node (v4)",
@@ -484,8 +484,22 @@ def _records(recs, fields, sort_name, descending, rows):
     return _table(cols, rws[:rows], rest=[x for r in recs[rows:] for x in r.values() if isinstance(x, (Node, Edge))])
 
 
-def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, **_):
+def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=False, **_):
     v, kind = ctx.value, ctx.kind
+    cols = [v] if isinstance(v, Field) else list(v) if isinstance(v, (list, tuple)) and v and all(isinstance(f, Field) for f in v) else None
+    if cols:                               # freq >> table, [degree, pagerank] >> table: every element, those columns
+        if len({f.kind for f in cols}) > 1:
+            raise GuessError(">> table shows node fields or edge fields, not both: "
+                             f"{', '.join(f.name for f in cols)}")
+        g = _session.graph
+        v, kind, fields = (g.nodes if cols[0].kind == NODE else g.edges), "set", cols + list(fields or [])
+    if docked:                             # x >> table(docked=true): the data table panel, not the console
+        if kind not in ("set", "node", "edge"):
+            raise GuessError(">> table(docked=true) shows nodes or edges, e.g. (degree > 5) >> table(docked=true)")
+        _session.system["table"][0](v, sort=sort, descending=descending,
+                                    columns=[_field_name(f) for f in fields] if fields else None)
+        n = 1 if kind in ("node", "edge") else len(v)
+        return {"g": [f"{n} in the data table"], "a": _ann(v) or f"{n} in the data table", "x": _all(v if kind == "set" else [v])}
     sort_name = _field_name(sort) if sort is not None else None
     if isinstance(v, (list, tuple)) and v and all(isinstance(r, dict) for r in v):
         return _records(v, fields, sort_name, descending, rows)
@@ -865,9 +879,19 @@ def _pipe_call(b):
     from . import channels
     if isinstance(b, channels.PipeCall):
         return lambda x: b.fn(x, *b.args, **b.opts)
-    if getattr(b, "pipe_target", False):
+    if getattr(b, "pipe_target", False) or plain_command(b):
         return lambda x: b(x)
     return None
+
+
+def plain_command(b):
+    """True for a GUESS command that is neither a format nor a channel: after >> it
+    runs on what is piped in (louvain_class >> clusterGallery, degree >> plotHistogram)."""
+    from . import channels
+    name = getattr(b, "__name__", None)
+    cur = _session.system.get(name) if _session is not None and isinstance(name, str) else None
+    return (cur is not None and cur[0] is b and cur[1] == "command" and as_format(_session, b) is None
+            and channels.as_channel(b) is None and not isinstance(b, channels.LegendTarget))
 
 
 def _pipe_format(session, b):

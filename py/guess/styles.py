@@ -326,18 +326,21 @@ def install(session):
 
     # ---- data table ---------------------------------------------------------------
     @cmd
-    def table(seq=None, *more, sort=None, descending=None):
+    def table(seq=None, *more, sort=None, descending=None, docked=None, columns=None):
         """table() opens the data table of all nodes; table(seq) shows just those
         nodes or edges (e.g. table(sel), table(freq > 10), table(g.edges)), and
         table(seq, sort=degree) in that order (largest first; descending=False
         for smallest first). After >> it is an output format: x >> table prints
         x as a table in the console, x >> table(degree, dept, sort=degree) with
-        those columns."""
+        those columns; x >> table(docked=true) opens the data table with x
+        instead (sort= and descending= as above)."""
         if seq is None or isinstance(seq, (Field, str)):
             fields = [seq, *more] if seq is not None else list(more)
             opts = {"sort": sort} if sort is not None else {}
             if descending is not None:
                 opts["descending"] = descending
+            if docked is not None:
+                opts["docked"] = docked
             if seq is None and not fields and not opts:
                 session.emit({"type": "table", "kind": "n", "ids": None})
                 return
@@ -354,10 +357,11 @@ def install(session):
         nodes = [x._id for x in items if isinstance(x, Node)]
         edges = [x._id for x in items if isinstance(x, Edge)]
         whole = sort is None
+        only = {"fields": list(columns)} if columns else {}     # x >> table(degree, docked=true): those columns
         if seq is g.edges or (edges and not nodes):
-            session.emit({"type": "table", "kind": "e", "ids": None if whole and _is_all(seq, g, EDGE) else edges})
+            session.emit({"type": "table", "kind": "e", "ids": None if whole and _is_all(seq, g, EDGE) else edges, **only})
         else:
-            session.emit({"type": "table", "kind": "n", "ids": None if whole and _is_all(seq, g, NODE) else nodes})
+            session.emit({"type": "table", "kind": "n", "ids": None if whole and _is_all(seq, g, NODE) else nodes, **only})
 
     table._guess_format = "table"
     from .outformats import FormatCommand

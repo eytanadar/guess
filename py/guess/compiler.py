@@ -240,6 +240,9 @@ class _LiftPipe(ast.NodeTransformer):
         elif all(_is_number(o) for o in others + [y]):
             return None                            # 1 | 16 >> 2: plain numbers, a shift
         else:
+            if isinstance(f, ast.Call):            # dept == 'dept1' >> collapse(show='hull'): as in a plain pipe
+                f = ast.copy_location(ast.Call(func=ast.Name("__gchan__", ast.Load()), args=[f.func] + f.args,
+                                               keywords=f.keywords), f)
             hole = _call("__ghole__", y, f)
         return hole
 

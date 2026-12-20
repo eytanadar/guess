@@ -2865,3 +2865,13 @@ test("a morph waits for the camera: a layout's fit, then a morph in the same cel
   });
   expect(inView).toBe(true);
 });
+
+
+test("[degree, pagerank] >> table(docked=true): the data table shows just those columns; ✕ brings the rest back", async ({ page }) => {
+  await boot(page);
+  await run(page, "[degree, pagerank] >> table(docked=true)");
+  const heads = () => page.locator("#table-pane .dtable-th").allInnerTexts();
+  await expect.poll(async () => (await heads()).map((h) => h.replace(/[▲▼]/g, "").trim())).toEqual(["name", "degree", "pagerank"]);
+  await page.locator("#table-pane .dtable-scope").click();
+  await expect.poll(async () => (await heads()).length).toBeGreaterThan(3);
+});
