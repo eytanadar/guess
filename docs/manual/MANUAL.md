@@ -2026,6 +2026,8 @@ A layout, `bundleEdges()` or `straightenEdges()` stops it. Routing more than
 1,000 edges (3,000 with `"ortho"`) needs `force=true`, as it may be slow:
 curves around 400 nodes take a few seconds.
 
+![The karate club after prismLayout(): straight edges, routeEdges() and routeEdges('ortho'). Curves bend only where a node is in the way.](img/routing.png)
+
 ## 7.3 Field, graph, node and edge statistics
 
 These node fields are computed the first time you use them. Use them like any
@@ -3542,6 +3544,7 @@ how when collapsing, and `showGroupsAs` changes it afterward:
 collapseBy(show="pie", by=dept)                  # each community: a pie of its members' departments
 showGroupsAs("thumbnail")                        # each: a small drawing of its members and links
 showGroupsAs("hull")                             # each: the shape around its members, where they were
+showGroupsAs("hull", shape="ellipse")            # ... or "box", "roundbox", "blob"
 showGroupsAs("node")                             # plain nodes again
 groupRepresentations()                           # the ways there are
 ```
@@ -3552,7 +3555,10 @@ so a star, a clique or a chain shows at a glance. A hull is the shaded
 shape around the members, where they were, with the group's name in the
 middle; links to the group meet its edge. `shape=` makes it a box,
 roundbox, ellipse or blob. Collapsing to a hull, and expanding one, fades
-the members out and in where they are instead of sliding them. *Edit → Draw groups as*
+the members out and in where they are instead of sliding them. Exports
+(SVG, PDF, TikZ, HTML) draw a blob as the plain hull.
+
+![Two karate club communities collapsed with show='hull' and each shape=. The other nodes stay on top; links to a group meet its edge.](img/hullgroups.png) *Edit → Draw groups as*
 has the same choices. Undo takes a change back, and saved sessions keep it.
 
 You can add your own. A representation is a function that gets one group
@@ -3661,6 +3667,8 @@ As a group opens, its members spread out from it; as it closes, they gather
 back in. `collapse` and `expand` (and a double-click on a group) move
 the members the same way.
 
+![A block model with zoomGroups(block): from far away each block is one node, and lines between them are wider the more edges they stand for (left). Zoomed in, the nearest block has opened into its members (right).](img/zoomgroups.png)
+
 ```python
 zoomGroups(dept)                                    # each department one node from far away
 zoomGroups(dept, show="pie", by=dept, smallest=3)   # drawn as pies (any showGroupsAs representation)
@@ -3683,6 +3691,8 @@ As a group opens, its members spread out of its node and slide back in as it
 closes (`transition="spread"`). Hulls instead fade: the shape fades out as
 its members fade in where they are (`transition="fade"`). Either works with
 either look.
+
+![zoomGroups(block, show='hull'): closed groups as hulls (left) and ellipses (middle). Zoomed in (right), the open group keeps a faint hull behind its members.](img/zoomhulls.png)
 
 A list of fields, coarse to fine (`zoomGroups([region, country])`), nests the
 groups: a region opens into its countries, a country into its nodes.
@@ -4660,6 +4670,8 @@ legendFor(kind)                        # the rows show the marks
 - `edgeMarkBy(kind, marks=[...])` is the command the pipe runs.
 - Marks follow curved and bent edges, and appear in SVG, PDF, TikZ and HTML
   exports and in legends.
+
+![Every edgemark, at marksize 1.8. The arrow, chevron and reverse marks point along the edge.](img/edgemarks.png)
 
 ![The four edge color modes, with gray edges between red, blue and green nodes.](img/edgecolormodes.png){width=70%}
 

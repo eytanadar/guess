@@ -684,15 +684,18 @@ const SHOTS = {
     await shotWindow("overviewmap");
   },
   zoomgroups: async () => {
-    await run([CLEAR, "makeBlockModel([40, 30, 30, 25, 20, 15], 0.2, 0.004, seed=2)", "frLayout()", "colorize(block)", "g.nodes.labelvisible = false"].join("\n") + "\nzoomGroups(block)\ncenter()", 1500);
+    await run([CLEAR, "makeBlockModel([40, 30, 30, 25, 20, 15], 0.3, 0.003, seed=2)", "frLayout()", "colorize(block)", "g.nodes.labelvisible = false"].join("\n") + "\nzoomGroups(block)\ncenter()", 1500);
+    await zoomOut(120);
     const far = await tight(20);
     await openBiggestGroup();
     saveData(await grid([["zoomGroups(block)", far], ["zoomed in: one group open", await tight(0)]], 2), "zoomgroups", 1200);
   },
   zoomhulls: async () => {
-    await run([CLEAR, "makeBlockModel([40, 30, 30, 25, 20, 15], 0.2, 0.004, seed=2)", "frLayout()", "colorize(block)", "g.nodes.labelvisible = false"].join("\n") + "\nzoomGroups(block, show='hull')\ncenter()", 1500);
+    await run([CLEAR, "makeBlockModel([40, 30, 30, 25, 20, 15], 0.3, 0.003, seed=2)", "frLayout()", "colorize(block)", "g.nodes.labelvisible = false"].join("\n") + "\nzoomGroups(block, show='hull')\ncenter()", 1500);
+    await zoomOut(120);
     const far = await tight(20);
     await run("zoomGroups(block, show='hull', shape='ellipse')", 1500);
+    await zoomOut(120);
     const ell = await tight(20);
     await run("zoomGroups(block, show='hull')", 1200);
     await openBiggestGroup();
