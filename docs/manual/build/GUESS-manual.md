@@ -1833,6 +1833,10 @@ dept >> color >> collapse(show="pie", by=degree.bin(4))   # colored, then pies o
 expandAll()
 louvainClusters() >> collapse(show="thumbnail")    # each community as a small drawing
 expandAll()
+louvainClusters() >> collapse(show="hull")         # each community as the shape around it
+expandAll()
+louvainClusters() >> collapse(show="hull", shape="ellipse")   # ... as an ellipse
+expandAll()
 ```
 
 The options in parentheses are `collapse`'s and `collapseBy`'s (see
@@ -1997,6 +2001,32 @@ removeBundles()
 ```
 
 ![The three kinds of edge bundling. Edges take their source node's color.](img/bundling.png){width=85%}
+
+**Routing edges around nodes.** After most layouts, or after you drag nodes,
+edges are straight lines, and some cut through nodes they don't touch.
+`routeEdges()` reroutes them around the nodes in their way, leaving the
+nodes where they are (Graphviz does the routing). *Layout → Edges* has the
+first two:
+
+```python
+prismLayout()                        # nodes must not overlap: this moves them apart
+routeEdges()                         # smooth curves around the nodes
+routeEdges("ortho")                  # horizontal and vertical, right-angle turns
+routeEdges("polyline", padding=8)    # straight pieces, 8 units clear of the nodes
+(dept == 'dept1') >> routeEdges      # only the edges among these nodes
+straightenEdges()                    # straight again
+```
+
+Every node is in the way, even when you route only some edges. Nodes must
+not overlap, and when they sit closer together than `padding`, edges keep
+less room (the message says how much). In graphs
+with fewer than 300 edges, dragging a node routes the edges again
+(`live=false` turns this off; `live=true` turns it on for larger graphs).
+A layout, `bundleEdges()` or `straightenEdges()` stops it. Routing more than
+1,000 edges (3,000 with `"ortho"`) needs `force=true`, as it may be slow:
+curves around 400 nodes take a few seconds.
+
+![The karate club after prismLayout(): straight edges, routeEdges() and routeEdges('ortho'). Curves bend only where a node is in the way.](img/routing.png)
 
 ## 7.3 Field, graph, node and edge statistics
 
@@ -3513,13 +3543,22 @@ how when collapsing, and `showGroupsAs` changes it afterward:
 ```python
 collapseBy(show="pie", by=dept)                  # each community: a pie of its members' departments
 showGroupsAs("thumbnail")                        # each: a small drawing of its members and links
+showGroupsAs("hull")                             # each: the shape around its members, where they were
+showGroupsAs("hull", shape="ellipse")            # ... or "box", "roundbox", "blob"
 showGroupsAs("node")                             # plain nodes again
 groupRepresentations()                           # the ways there are
 ```
 
 A pie gives each department one color in every group, with a legend. A
 thumbnail keeps the members where they were and draws the links among them,
-so a star, a clique or a chain shows at a glance. *Edit → Draw groups as*
+so a star, a clique or a chain shows at a glance. A hull is the shaded
+shape around the members, where they were, with the group's name in the
+middle; links to the group meet its edge. `shape=` makes it a box,
+roundbox, ellipse or blob. Collapsing to a hull, and expanding one, fades
+the members out and in where they are instead of sliding them. Exports
+(SVG, PDF, TikZ, HTML) draw a blob as the plain hull.
+
+![Two karate club communities collapsed with show='hull' and each shape=. The other nodes stay on top; links to a group meet its edge.](img/hullgroups.png) *Edit → Draw groups as*
 has the same choices. Undo takes a change back, and saved sessions keep it.
 
 You can add your own. A representation is a function that gets one group
@@ -3585,6 +3624,87 @@ matrixGroup(dept == 'dept3')   # one group
 ![nodeTrix() on the karate club: four communities as matrices, the edges between them leaving from their members' rows and columns.](img/nodetrix.png){width=70%}
 
 ![collapse(dept == 'dept1', 'dept1'): department 1 as one meta-node.](../../web/public/help/expand.png){width=60%}
+
+**Semantic zoom.** Collapsing changes the graph. Semantic zoom changes only
+what is drawn as you zoom: labels and minor details wait until there is room
+for them, and groups are drawn as one node from far away and open into their
+members as you zoom in. Queries, undo, saved states and exports of the data
+still see every node.
+
+Zoom is measured against the whole graph: 1 is everything in view (what
+`center()` shows), 2 is twice as close. While any of this is on, the toolbar
+shows the current zoom. Three fields, on nodes and on edges, set the limits;
+0, the default, means none:
+
+| field | meaning |
+|---|---|
+| `labelzoom` | the label shows from this zoom in |
+| `minzoom` | the element is drawn from this zoom in |
+| `maxzoom` | the element is drawn up to this zoom |
+
+```python
+g.nodes.labelvisible = true
+g.nodes.labelzoom = 3                   # labels from 3x in ...
+(degree > 8).labelzoom = 0              # ... except the hubs, always
+degree >> labelzoom(4, 0)               # or by degree: the least connected from 4x, the most always
+(freq < 2).minzoom = 2                  # weak ties only up close
+```
+
+Nodes and edges fade in and out near their limits rather than popping.
+`degree >> labelzoom(4, 0)` is `zoomLimitBy(degree, 4, 0)`, and `minzoom`
+and `maxzoom` work as pipes the same way.
+
+`zoomGroups(field)` draws each group of nodes with the same value as one node
+until you zoom in on it. A group opens when it is near the view and either
+its node is big enough on screen or its members would fill most of the
+screen (so they open while they still fit), though not before 1.2 times the
+whole graph's zoom. Zooming into one corner opens the groups there and leaves
+the rest closed. Edges to a closed group are drawn to the group, and
+those between the same two groups merge into one line, wider the more there
+are. Clicking a group zooms in until it opens; Shift+click selects its
+members; zooming to a node (`center(v1)`) goes close enough to open its group.
+As a group opens, its members spread out from it; as it closes, they gather
+back in. `collapse` and `expand` (and a double-click on a group) move
+the members the same way.
+
+![A block model with zoomGroups(block): from far away each block is one node, and lines between them are wider the more edges they stand for (left). Zoomed in, the nearest block has opened into its members (right).](img/zoomgroups.png)
+
+```python
+zoomGroups(dept)                                    # each department one node from far away
+zoomGroups(dept, show="pie", by=dept, smallest=3)   # drawn as pies (any showGroupsAs representation)
+zoomGroups(dept, show="hull")                       # the shape around the members; faint once open
+zoomGroups(dept, show="hull", shape="ellipse")      # or "box", "roundbox", "blob"
+zoomGroups(dept, transition="fade")                 # members fade in where they are
+zoomGroups(dept, at=2)                              # every group opens at 2x instead
+louvainClusters() >> zoomGroups                     # communities, as a pipe
+zoomGroups(louvainLevels())                         # nested: Louvain's levels, coarse to fine
+zoomGroups(None)                                    # off
+```
+
+With `show="hull"` a closed group is the shaded shape around its members,
+with its name in the middle, and it opens once its members have room on
+screen (about 120 pixels each) or would fill most of it; an open group keeps a faint shape behind its
+members. `shape=` draws a box, a rounded box, an ellipse or a blob instead of
+the convex hull.
+
+As a group opens, its members spread out of its node and slide back in as it
+closes (`transition="spread"`). Hulls instead fade: the shape fades out as
+its members fade in where they are (`transition="fade"`). Either works with
+either look.
+
+![zoomGroups(block, show='hull'): closed groups as hulls (left) and ellipses (middle). Zoomed in (right), the open group keeps a faint hull behind its members.](img/zoomhulls.png)
+
+A list of fields, coarse to fine (`zoomGroups([region, country])`), nests the
+groups: a region opens into its countries, a country into its nodes.
+`louvainLevels()` stores each level Louvain passes through as
+`louvain_level1` (the coarsest), `louvain_level2` and so on, and returns
+them in that order. *View → Semantic zoom* has the common cases.
+
+What is drawn is what is exported: PNG, SVG, PDF and `figure` show the
+groups and labels as they are on screen, so zoom out first for a figure of
+the groups. `exportHTML` pages apply `labelzoom`, `minzoom` and `maxzoom` as
+you zoom them; they draw zoomGroups' members, not the groups. The settings
+are saved with the session.
 
 \newpage
 
@@ -4524,6 +4644,34 @@ arrowheadBy(directed)
   `weight >> width(0.5, 7)` and `weight >> color(lightgray, '50,70,90')`.
 
 ![Line styles (left) and arrowheads (right).](img/edgestyles.png)
+
+**Edge marks.** A small glyph on an edge can say what kind of edge it is,
+without color or a label, so it survives grayscale printing and leaves color
+free for something else:
+
+```python
+addEdgeField('kind', 'STRING', 'bond')
+for i, e in enumerate(g.edges): e.kind = ['bond', 'spring'][i % 2]
+kind >> edgemark                       # a mark per value: dot, square, diamond ...
+kind >> edgemark({'spring': 'circle'}) # the listed values only
+freq.bin(3) >> edgemark                # ordered values: tick, ticks2, ticks3
+g.edges[0].markat = 0.25               # a quarter of the way from the source
+legendFor(kind)                        # the rows show the marks
+```
+
+- `edgemark` is `none` (the default), `dot`, `circle` (hollow), `square`,
+  `box` (hollow), `diamond`, `triangle`, `tick`, `ticks2`, `ticks3`, `slash`,
+  `slash2`, `cross`, `bar`, `arrow`, `chevron`, `chevron2` (these point
+  toward the target, a way to show direction away from the crowded ends) or
+  `reverse` (toward the source).
+- `markat` is where along the edge, from 0 (the source) to 1 (the target);
+  the mark stays clear of the nodes and the arrowhead. `marksize` scales it,
+  and `markcolor` colors it (by default, the edge's color).
+- `edgeMarkBy(kind, marks=[...])` is the command the pipe runs.
+- Marks follow curved and bent edges, and appear in SVG, PDF, TikZ and HTML
+  exports and in legends.
+
+![Every edgemark, at marksize 1.8. The arrow, chevron and reverse marks point along the edge.](img/edgemarks.png)
 
 ![The four edge color modes, with gray edges between red, blue and green nodes.](img/edgecolormodes.png){width=70%}
 
@@ -7906,6 +8054,14 @@ lombardiness() scores how close the drawing is to a Lombardi drawing,
 measured by their tangents, so arcs count; see lombardiEdges). Nodes
 with one edge are always perfect (Chernobelskiy et al., GD 2011).
 
+### `louvainLevels(resolution=1.0, seed=0)`
+
+louvainLevels() runs Louvain and keeps every level it passes
+through: louvain_level1 is the coarsest communities, then finer ones,
+each inside one of the level above. It returns the fields from coarse
+to fine, so zoomGroups(louvainLevels()) opens communities into
+smaller ones as you zoom in.
+
 ### `lowest(field, count=10, seq=None)`
 
 lowest(degree, 5): the 5 with the smallest degree, smallest first
@@ -9964,6 +10120,32 @@ load measures as node fields:
 Prints the top `count` agents by cognitive demand and returns the
 cognitive_demand field.
 
+### `zoomGroups(fields, show=None, at=None, smallest=2, **options)`
+
+zoomGroups(field) draws each group of nodes with the same value as
+one node from far away; zooming in on a group opens it into its
+members (it opens once its node is big enough on screen, so groups
+near where you zoom open first). Clicking a group zooms in on it;
+Shift+click selects its members. Only the display changes: queries,
+undo and saved states still see every node.
+A list of fields from coarse to fine nests them (zoomGroups([region,
+country])), as does zoomGroups(louvainLevels()). show="hull" draws a
+closed group as the shape around its members, with its name, and an
+open one as a faint shape behind them; show= any representation
+(show="pie", by=dept; see showGroupsAs) draws it as a node;
+at=2 opens every group at zoom 2 instead (1 is the whole graph in
+view); smallest= the fewest members a group needs (default 2).
+zoomGroups(None) turns it off.
+
+### `zoomLimitBy(field, start=4.0, end=0.0, limit='labelzoom', transform='linear')`
+
+zoomLimitBy(degree, 4, 0) sets each node's labelzoom from a numeric
+field: the lowest value gets 4 (its label shows from 4x zoom in), the
+highest 0 (always shown), the rest in between. limit= is "labelzoom",
+"minzoom" or "maxzoom" (edges too, for an edge field); zoom is
+relative to the whole graph in view. degree >> labelzoom(4, 0) is the
+same. transform as in resize ("linear", "log", "sqrt", "rank").
+
 ## Undo, redo, history and logging
 
 ### `history()`
@@ -11228,6 +11410,21 @@ of the current layout (Graphviz's PRISM). Works after any layout. method:
 "prism" (default), "voronoi", "scale" (spread evenly), "compress";
 sep is the extra margin in points.
 
+### `routeEdges(method='curved', padding=4, edges=None, live=None, force=False)`
+
+routeEdges() reroutes edges around the nodes in their way, leaving
+the nodes where they are: "curved" (smooth curves, the default),
+"ortho" (horizontal and vertical pieces with right-angle turns, as in
+circuit and architecture diagrams) or "polyline" (straight pieces).
+padding=8 keeps edges that far from nodes (default 4). edges= routes only some:
+edges, or nodes (the edges among them); every node is still in the
+way, and nodes must not overlap (prismLayout() moves them apart).
+With live=true (the default under 300 edges) edges are routed
+again when you drag a node; a layout, bundleEdges or straightenEdges
+stops that. g.edges >> routeEdges("ortho") and (dept == 'dept1') >> routeEdges
+do the same.
+straightenEdges() makes them straight again.
+
 ### `sfdpLayout(overlap='prism', K=None)`
 
 sfdpLayout() is Graphviz's multilevel force layout: fast on large graphs
@@ -12194,6 +12391,16 @@ One edge: e.arrowhead = "swept"; "none" leaves the head off.
 defineStyle(name, [command, ...]) saves a named style: Gython lines that
 set colors, sizes, labels, legends or display settings. Styles are saved
 with the session; the style panel builds them for you.
+
+### `edgeMarkBy(field, marks=None)`
+
+edgeMarkBy(kind) puts a mark on each edge saying its value of an
+edge field: shapes (dot, square, diamond, triangle, circle, box, cross,
+then repeating), the most common value first; numbers and bins get
+tick, ticks2 and ticks3, low to high. marks=["dot", "tick"] gives the
+marks in that order; marks={"bond": "slash2"} sets the listed values
+only. One edge: e.edgemark = "dot", with markat (0 at the source to 1
+at the target), marksize and markcolor. kind >> edgemark runs this.
 
 ### `getStyles()`
 
@@ -13685,7 +13892,7 @@ totaldegree >> size(5, 30, transform='rank')
 **Labels from a field**
 
 ```python
-labelBy(dept)
+dept >> label
 ```
 
 **Shapes per category**
@@ -13734,8 +13941,15 @@ setEdgeColorMode('mixed')
 **Line styles and arrowheads**
 
 ```python
-lineStyleBy(directed)
+directed >> linestyle
 g.edges.arrowhead = 'swept'
+```
+
+**Marks on edges by kind**
+
+```python
+directed >> edgemark
+g.edges.markat = 0.7
 ```
 
 **Tapered or arrowed directed edges**
@@ -13815,14 +14029,27 @@ encircle(dept == 'dept2', 'box')
 **A shape around every group**
 
 ```python
-encircleBy(dept)
+dept >> hull
+```
+
+**Groups that open as you zoom in**
+
+```python
+louvainClusters() >> zoomGroups
+```
+
+**Labels only when zoomed in**
+
+```python
+g.nodes.labelvisible = true
+degree >> labelzoom(4, 0)
 ```
 
 **Soft blobs around groups**
 
 ```python
-encircleBy(dept, 'blob')
-encircleBy(dept, 'blob', connect=true)
+dept >> hull('blob')
+dept >> hull('blob', connect=true)
 ```
 
 **A bubble that avoids other nodes**
@@ -14520,7 +14747,7 @@ pagerank >> labelsize(0.8, 2)
 **Edge labels**
 
 ```python
-labelBy(freq)
+freq >> label
 edgeLabelsAlong()
 ```
 
@@ -15191,7 +15418,7 @@ paths(v1, v40, k=3)
 **Name a group's shape (hull label)**
 
 ```python
-encircleBy(dept, label=true)
+dept >> hull(label=true)
 h = encircle(dept == 'dept3', label='Dept 3', labelshape='pill')
 ```
 
@@ -15342,6 +15569,13 @@ compareGraphs()
 
 ```python
 bundleEdges()
+```
+
+**Route edges around nodes**
+
+```python
+routeEdges()
+routeEdges('ortho')
 ```
 
 **Force-directed edge bundling**
@@ -15701,6 +15935,9 @@ Built-in node fields:
 | `labelpos` | VARCHAR | 'right' |
 | `labelsize` | DOUBLE | 1.0 |
 | `labelrotation` | DOUBLE | 0.0 |
+| `labelzoom` | DOUBLE | 0.0 |
+| `minzoom` | DOUBLE | 0.0 |
+| `maxzoom` | DOUBLE | 0.0 |
 | `indegree` | INTEGER | 0 (read-only) |
 | `outdegree` | INTEGER | 0 (read-only) |
 | `totaldegree` | INTEGER | 0 (read-only) |
@@ -15726,6 +15963,13 @@ Built-in edge fields:
 | `linestyle` | VARCHAR | 'solid' |
 | `arrowhead` | VARCHAR | 'triangle' |
 | `arc` | DOUBLE | 0.0 |
+| `edgemark` | VARCHAR | 'none' |
+| `markat` | DOUBLE | 0.5 |
+| `marksize` | DOUBLE | 1.0 |
+| `markcolor` | VARCHAR | None |
+| `labelzoom` | DOUBLE | 0.0 |
+| `minzoom` | DOUBLE | 0.0 |
+| `maxzoom` | DOUBLE | 0.0 |
 
 Computed node fields (calculated the first time they are used, by name or
 as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `instrength`, `outstrength`, `wbetweenness`, `wcloseness`, `stress`, `subgraph_centrality`, `laplacian_centrality`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
