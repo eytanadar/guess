@@ -402,7 +402,13 @@ def install(session):
     @cmd
     def expand(node):
         """expand(node) brings back the nodes a meta-node stands for (also:
-        double-click it). Returns them."""
+        double-click it). Returns them. expand(list) expands each group in it
+        (louvainClusters() >> collapse >> expand)."""
+        if isinstance(node, (list, tuple, set, frozenset, GSet)):
+            out = []
+            for m in list(node):
+                out.extend(expand(m))
+            return out
         if isinstance(node, str):
             node = g._nodes.get(node)
         info = groups.get(getattr(node, "_id", None))

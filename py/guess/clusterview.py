@@ -97,13 +97,14 @@ def state_tile(snap, key, caption="", prev=None):
     return tile
 
 
-def gallery_format(ctx, side="right", columns=None, images=False, relayout=False, count=60, **_):
+def gallery_format(ctx, side="right", columns=None, images=False, relayout=False, count=60, order="size", live=False, **_):
     """groups >> gallery: a tile per group (one tile for a set)."""
     from .outformats import _ann, _session
     v = ctx.value
     session = _session
     if isinstance(v, Field) and v.kind == NODE:      # louvain_class >> gallery: a tile per value
-        session.system["clusterGallery"][0](v, relayout=relayout, count=count, columns=columns, images=images, side=side)
+        session.system["clusterGallery"][0](v, relayout=relayout, count=count, columns=columns, images=images, side=side,
+                                            order=order, live=live)
         return {"g": [f"{v.name}: gallery"], "a": v.name}
     if ctx.kind not in ("groups", "set"):
         return None

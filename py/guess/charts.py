@@ -252,7 +252,7 @@ def install(session):
                     dots=bool(dots), **_ranges(xrange, yrange))
 
     def plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None,
-                    line=None, xrange=None, yrange=None):
+                    line=None, xrange=None, yrange=None, elements=None):
         """plotScatter(degree, betweenness) plots one dot per node (or edge) at
         (x, y), in its own color; pointing at a dot highlights its element and
         clicking selects it. plotScatter(age, ends=true) plots, for every edge,
@@ -261,8 +261,8 @@ def install(session):
         plotScatter([(x, y), ...]) or plotScatter({"name": points, ...}).
         log=true uses log scales on both axes (logX=/logY= for one; values <= 0
         are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
-        e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. A chart with the same
-        title replaces the last one."""
+        e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
+        those nodes or edges. A chart with the same title replaces the last one."""
         palette = [0x4E79A7, 0xE15759, 0x59A14F, 0xF28E2B, 0x76B7B2, 0xB07AA1, 0xEDC948]
         lx = bool(log) if logX is None else bool(logX)
         ly = bool(log) if logY is None else bool(logY)
@@ -302,7 +302,8 @@ def install(session):
             if fx.kind != fy.kind:
                 raise GuessError("plotScatter needs two node fields or two edge fields")
             pts, cols, ids, labels = [], [], [], []
-            for e in fx.elements():
+            from .model import elements_of
+            for e in (fx.elements() if elements is None else elements_of(elements)):
                 a, b = fx.get(e), fy.get(e)
                 if ok(a, b):
                     pts.append([float(a), float(b)])

@@ -227,3 +227,28 @@ def test_fields_as_tables_and_commands_with_options_after_pipes():
     s.rec.clear()
     assert s.run("louvain_class >> clusterGallery(relayout=true)") and s.rec.of("tiles")
     assert s.run("dept == 'dept1' >> collapse(show='hull')"), s.rec.of("error")     # a call after a lifted query
+
+
+def test_pipe_chains(tmp_path, monkeypatch):
+    """x >> a >> b: a query lifts its first step; commands returning nothing pass x on;
+    fields feed the charts; saveState refuses; exports write just what's piped in."""
+    from tests.test_small_batch import _s, ev
+    monkeypatch.chdir(tmp_path)
+    s = _s()
+    s.run("louvainClusters(seed=1)")
+    works = ["dept >> color >> shape >> legendFor", "louvainClusters(seed=1) >> table >> color",
+             "(degree > 8) >> table >> histogram[degree]", "freq >> table >> histogram",
+             "[degree, pagerank] >> table >> scatterplot", "(degree, pagerank) >> scatterplot(logX=true)",
+             "dept == 'dept1' >> table >> collapse", "expandAll()", "degree > 8 >> select >> center",
+             "louvain_class >> clusterGallery >> color", "dept >> zoomGroups >> color", "zoomGroups(None)",
+             "louvainClusters(seed=1) >> collapse(show='hull') >> expand", "v4 >> egoNetwork >> table",
+             "louvain_class >> gallery(order='name')", "degree >> histogram(log=true, bins=5)",
+             "{'a': [(1, 2), (2, 3)], 'b': [(1, 1), (2, 5)]} >> linechart(dashed=['b'])"]
+    for code in works:
+        assert s.run(code), (code, s.rec.of("error")[-1:])
+    for code in ["(degree > 8) >> saveState('a')", "[1, 2] >> linechart(bogus=1)", "dept == 'dept1' >> table >> color"]:
+        assert not s.run(code), code
+    assert s.run("(degree > 8) >> exportCSV('hubs.csv', 'nodes')\n(freq > 5) >> exportCSV('e.csv')")
+    assert len((tmp_path / "hubs.csv").read_text().splitlines()) - 1 == ev(s, "len(list(degree > 8))")
+    assert len((tmp_path / "e.csv").read_text().splitlines()) - 1 == ev(s, "len(list(freq > 5))")
+    assert len(s.graph._nodes_list()) == 402

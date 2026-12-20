@@ -6504,7 +6504,8 @@ each community is made of. expandAll() goes back.
 ### `expand(node)`
 
 expand(node) brings back the nodes a meta-node stands for (also:
-double-click it). Returns them.
+double-click it). Returns them. expand(list) expands each group in it
+(louvainClusters() >> collapse >> expand).
 
 ### `expandAll()`
 
@@ -7341,7 +7342,7 @@ links={name: elements} ties a line to nodes or edges: pointing at it
 highlights them, clicking selects them, and pointing at them in the
 graph thickens the line.
 
-### `plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None, line=None, xrange=None, yrange=None)`
+### `plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None, line=None, xrange=None, yrange=None, elements=None)`
 
 plotScatter(degree, betweenness) plots one dot per node (or edge) at
 (x, y), in its own color; pointing at a dot highlights its element and
@@ -7351,8 +7352,8 @@ for undirected edges), which shows assortative mixing. Data works too:
 plotScatter([(x, y), ...]) or plotScatter({"name": points, ...}).
 log=true uses log scales on both axes (logX=/logY= for one; values <= 0
 are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
-e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. A chart with the same
-title replaces the last one.
+e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
+those nodes or edges. A chart with the same title replaces the last one.
 
 ### `plotSizes(field, horizontal=False)`
 

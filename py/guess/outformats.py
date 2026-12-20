@@ -23,7 +23,7 @@ KINDS = {
     "edge": "an edge (v4-v7)",
     "set": "a set or list of nodes/edges (dept == 'dept1')",
     "groups": "a set of groups (groupBy(dept), louvainClusters())",
-    "values": "the distinct values of a field (dept.values)",
+    "values": "the distinct values of a field (dept.distinct)",
     "fieldvalue": "one element's field value (v4.dept)",
     "dict": "a dict holding nodes/edges",
     "other": "anything else",
@@ -783,7 +783,27 @@ def _barchart(ctx, fields=None, title=None, y=None, horizontal=False, **_):
     return f"barchart: {len(items)} bars"
 
 
-def _linechart(ctx, fields=None, title=None, xlabel=None, ylabel=None, log=False, dots=False, **_):
+_LINE_EXTRAS = ("logX", "logY", "xrange", "yrange", "dashed", "highlight", "palette", "links")
+_SCATTER_EXTRAS = ("logX", "logY", "ends", "xlabel", "ylabel", "line", "xrange", "yrange")
+
+
+def _extras(opts, names, fmt):
+    bad = sorted(k for k in opts if k not in names)
+    if bad:
+        raise GuessError(f"{fmt} doesn't take {', '.join(bad)}; it takes title=, log= and {', '.join(names)}")
+    return opts
+
+
+def _fields_in(v):
+    """A field, or a list of fields, piped in (freq >> histogram, [degree, pagerank] >> scatterplot), else None."""
+    if isinstance(v, Field):
+        return [v]
+    if isinstance(v, (list, tuple)) and v and all(isinstance(f, Field) for f in v):
+        return list(v)
+    return None
+
+
+def _linechart(ctx, fields=None, title=None, xlabel=None, ylabel=None, log=False, dots=False, **extra):
     v, fs = _unwrap(ctx), _names(fields)
     series, xl = None, "x"
     if _record_cols(v):               # linechart["x", "y1", "y2"]; one name is y against the first column
@@ -806,41 +826,39 @@ def _linechart(ctx, fields=None, title=None, xlabel=None, ylabel=None, log=False
     _session.ns["plotLine"](series, title=str(title or (f"{', '.join(map(str, series))} against {xl}"
                                                              if xl not in ("x", "index") else "Line chart")), xlabel=str(xlabel or xl),
                             ylabel=str(ylabel or (next(iter(series)) if len(series) == 1 else "value")),
-                            log=log, dots=dots)
+                            log=log, dots=dots, **_extras(extra, _LINE_EXTRAS, "linechart"))
     return f"linechart: {len(series)} line{'s' if len(series) != 1 else ''}"
 
 
-def _scatterplot(ctx, fields=None, x=None, y=None, title=None, log=False, **_):
-    from .charts import _color, _ids
+def _scatterplot(ctx, fields=None, x=None, y=None, title=None, log=False, **extra):
     v, kind = _unwrap(ctx), ctx.kind
+    extra = _extras(extra, _SCATTER_EXTRAS, "scatterplot")
     fs = _names(fields)
+    flds = _fields_in(v)
+    if flds:                          # [degree, pagerank] >> scatterplot; age >> scatterplot(ends=true)
+        if len(flds) > 2 or (len(flds) == 1 and not extra.get("ends")):
+            raise GuessError("scatterplot of fields takes two: [degree, pagerank] >> scatterplot "
+                             "(or one with ends=true: age >> scatterplot(ends=true))")
+        _session.ns["plotScatter"](*flds, title=title, log=log, **extra)
+        return f"scatterplot: {flds[-1].name} against {flds[0].name}" if len(flds) == 2 else f"scatterplot: {flds[0].name} at both ends"
     x = str(_field_name(x)) if x is not None else (fs[0] if fs else None)
     y = str(_field_name(y)) if y is not None else (fs[1] if len(fs) > 1 else None)
     if kind == "set":                 # (degree > 3) >> scatterplot[degree, pagerank]: a dot per element, linked
         if x is None or y is None:
             raise GuessError("scatterplot of nodes or edges needs two fields: (degree > 3) >> scatterplot[degree, pagerank]")
-        pts, cols, ids, labels = [], [], [], []
-        for e in v:
-            a, b = getattr(e, x, None), getattr(e, y, None)
-            if _num(a) and _num(b) and (not log or (a > 0 and b > 0)):
-                pts.append([float(a), float(b)])
-                cols.append(_color([e]))
-                ids.append(_ids([e]))
-                labels.append(_elem_name(e))
-        series = [{"name": "elements", "color": 0x4E79A7, "points": pts, "colors": cols, "ids": ids, "labels": labels}]
-        _session.chart_emit("line", str(title or f"{y} against {x}"), x, y, [], series=series, logX=bool(log),
-                            logY=bool(log), scatter=True)
-        return f"scatterplot: {len(pts)} dots"
+        _session.ns["plotScatter"](x, y, title=title, log=log, elements=v, **extra)
+        return f"scatterplot: {y} against {x}, {len(v)} elements"
     if _record_cols(v):
         first, cols = _record_cols(v)
         xs = _pick(cols, x, "scatterplot") or (cols[0] if cols else None)
         ys = _pick(cols, y, "scatterplot") or next((c for c in cols if c != xs), None)
         if xs and ys:
             pts = [(r[xs], r[ys]) for r in v if _num(r.get(xs)) and _num(r.get(ys))]
-            _session.ns["plotScatter"](pts, title=str(title or f"{ys} against {xs}"), xlabel=str(xs), ylabel=str(ys), log=log)
+            _session.ns["plotScatter"](pts, title=str(title or f"{ys} against {xs}"), log=log,
+                                       **{"xlabel": str(xs), "ylabel": str(ys), **extra})
             return f"scatterplot: {len(pts)} dots"
     if _pairs(v) or (isinstance(v, dict) and v and all(_pairs(q) for q in v.values())):
-        _session.ns["plotScatter"](v, title=str(title or "Scatter plot"), log=log)
+        _session.ns["plotScatter"](v, title=str(title or "Scatter plot"), log=log, **extra)
         return f"scatterplot: {sum(map(len, v.values())) if isinstance(v, dict) else len(v)} dots"
     raise GuessError("scatterplot needs (x, y) pairs, {name: pairs}, a table of records (scatterplot[\"x\", \"y\"] "
                      "picks the columns), or nodes and two fields: (degree > 3) >> scatterplot[degree, pagerank]")
@@ -849,7 +867,12 @@ def _scatterplot(ctx, fields=None, x=None, y=None, title=None, log=False, **_):
 def _histogram(ctx, fields=None, bins=10, log=False, title=None, horizontal=False, **_):
     v, kind, fs = _unwrap(ctx), ctx.kind, _names(fields)
     vals, what = None, None
-    if kind == "set" and fs:          # (dept == 'd1') >> histogram[degree]
+    flds = _fields_in(v)
+    if flds:                          # degree >> histogram, freq >> table >> histogram
+        if len(flds) > 1:
+            raise GuessError("histogram shows one field: degree >> histogram")
+        vals, what = [flds[0].get(e) for e in flds[0].elements()], flds[0].name
+    elif kind == "set" and fs:          # (dept == 'd1') >> histogram[degree]
         vals, what = [getattr(e, fs[0], None) for e in v], fs[0]
     elif _record_cols(v):
         first, cols = _record_cols(v)
@@ -878,10 +901,76 @@ def _pipe_call(b):
     a function doing it to x, else None."""
     from . import channels
     if isinstance(b, channels.PipeCall):
-        return lambda x: b.fn(x, *b.args, **b.opts)
+        return lambda x: pipe_into(b.fn, x, b.args, b.opts)
     if getattr(b, "pipe_target", False) or plain_command(b):
-        return lambda x: b(x)
+        return lambda x: pipe_into(b, x)
     return None
+
+
+_NOT_PIPED = ("state", "states")     # x >> saveState('a') would save a state named after x
+
+
+def _first_param(fn):
+    import inspect
+    try:
+        ps = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return None
+    return ps[0].name if ps and ps[0].kind in (ps[0].POSITIONAL_ONLY, ps[0].POSITIONAL_OR_KEYWORD) else None
+
+
+def pipe_into(fn, x, args=(), opts=None):
+    """``x >> fn(args)``: fn(x, *args), or for an export, the export of just x
+    (x >> exportCSV("hubs.csv")); a command that returns nothing passes x on, so
+    a chain goes on (louvain_class >> clusterGallery >> color)."""
+    opts = opts or {}
+    name, first = getattr(fn, "__name__", "it"), _first_param(fn)
+    if first in _NOT_PIPED:
+        raise GuessError(f"{name} doesn't take what's piped into it (its first argument is a {first}); "
+                         f"call it on its own: {name}(...)")
+    if first == "filename" and name.startswith("export"):
+        from .model import elements_of
+        with only(_session.graph, elements_of(x)):
+            out = fn(*args, **opts)
+    else:
+        out = fn(x, *args, **opts)
+    return Passed(x) if out is None else out
+
+
+class Passed:
+    """What a command that returns nothing passes on along a pipe: the next >> gets
+    the value (louvain_class >> clusterGallery >> color); the console shows nothing."""
+
+    def __init__(self, value):
+        self.value = value
+
+
+class only:
+    """``with only(graph, items)``: for its duration the graph holds just these nodes
+    and edges (the edges among the nodes, and the ends of the edges); for exports."""
+
+    def __init__(self, graph, items):
+        self.g, self.items = graph, list(items)
+
+    def __enter__(self):
+        g = self.g
+        nodes = {x._id: x for x in self.items if isinstance(x, Node)}
+        edges = [x for x in self.items if isinstance(x, Edge)]
+        for e in edges:
+            nodes.setdefault(e._n1._id, e._n1)
+            nodes.setdefault(e._n2._id, e._n2)
+        if not nodes:
+            raise GuessError("nothing to export: pipe in nodes or edges, e.g. (degree > 8) >> exportCSV(\"hubs.csv\")")
+        keep = {e._id for e in edges}
+        self.saved = g._nodes, g._edges                # keyed by name and by id: filter on the elements
+        g._nodes = {k: n for k, n in g._nodes.items() if n._id in nodes}
+        g._edges = {k: e for k, e in g._edges.items()
+                    if (e._id in keep if edges else (e._n1._id in nodes and e._n2._id in nodes))}
+        return g
+
+    def __exit__(self, *exc):
+        self.g._nodes, self.g._edges = self.saved
+        return False
 
 
 def plain_command(b):
@@ -914,6 +1003,8 @@ def gpipe(session, a, b):
     """``a >> b``: a value shown in a format (louvainClusters() >> table);
     otherwise Python's >>."""
     from . import channels
+    if isinstance(a, Passed):
+        a = a.value                        # x >> clusterGallery >> color
     if isinstance(a, Formatted) and a.piped:
         session.display(a)                 # x >> table >> color: show the table, pass x on
         a = a.stands_for or a.value
@@ -982,7 +1073,7 @@ def glift(token, value):
         return value
     from .runtime import autocall
     if callable(fmt) and not isinstance(fmt, Format):
-        return fmt(autocall(value))        # a command to pipe into (_pipe_call)
+        return fmt(autocall(value))        # a command to pipe into (_pipe_call, so pipe_into)
     return _reformat(autocall(value), fmt)
 
 

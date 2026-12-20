@@ -213,12 +213,17 @@ def _is_lifted(e):
 
 
 def _split_pipe(e):
-    """The tail of a query: ``Y >> F`` gives (Y, F); an inner query already
-    lifted (``__glift__(__gmark__(), inner)``) gives (inner, None)."""
-    if isinstance(e, ast.BinOp) and isinstance(e.op, ast.RShift) and _is_format(e.right):
-        return e.left, e.right
+    """The tail of a query: ``Y >> F >> G ...`` gives (Y, F, [G, ...]): F goes over
+    the whole query, then G and the rest over what it gives; an inner query already
+    lifted (``__glift__(__gmark__(), inner)``) gives (inner, None, [])."""
+    rest = []
+    while isinstance(e, ast.BinOp) and isinstance(e.op, ast.RShift) and _is_format(e.right):
+        if not (isinstance(e.left, ast.BinOp) and isinstance(e.left.op, ast.RShift) and _is_format(e.left.right)):
+            return e.left, e.right, rest
+        rest.insert(0, e.right)
+        e = e.left
     if _is_lifted(e):
-        return e.args[1], None
+        return e.args[1], None, []
     return None
 
 
@@ -234,10 +239,11 @@ class _LiftPipe(ast.NodeTransformer):
     notes F) when it is, and __glift__ then shows the whole value in F."""
 
     def _lift(self, node, sp, others):
-        y, f = sp
+        y, f, self._rest = sp
         if f is None:
             hole = y                               # an inner query, already lifted
         elif all(_is_number(o) for o in others + [y]):
+            self._rest = []
             return None                            # 1 | 16 >> 2: plain numbers, a shift
         else:
             if isinstance(f, ast.Call):            # dept == 'dept1' >> collapse(show='hull'): as in a plain pipe
@@ -247,7 +253,11 @@ class _LiftPipe(ast.NodeTransformer):
         return hole
 
     def _wrap(self, node):
-        return ast.copy_location(_call("__glift__", _call("__gmark__"), node), node)
+        out = ast.copy_location(_call("__glift__", _call("__gmark__"), node), node)
+        for f in self._rest:                       # dept == 'd1' >> table >> collapse: the rest pipe what the first gives
+            out = ast.copy_location(ast.BinOp(left=out, op=ast.RShift(), right=f), node)
+        self._rest = []
+        return out
 
     def visit_Compare(self, node):
         node = self.generic_visit(node)

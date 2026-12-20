@@ -5234,11 +5234,10 @@ you work (`groupBy(dept) >> barchart(inline=false)`). The plot commands
 (`plotHistogram`, `plotScatter`, ...) still use the dock.
 
 **Views at the end of a pipe.** Any command can end a pipe: `x >> command`
-is `command(x)`, and `x >> command(a, b)` is `command(x, a, b)`. So the
-views open from a pipe too. `>> table` prints in the console;
-`docked=true` opens the data table (*View → Data table*) with just those
-rows instead. A field, or a list of fields, makes a table of every node (or
-edge) with just those columns:
+is `command(x)`, and `x >> command(a, b)` is `command(x, a, b)`. `>> table`
+prints in the console; `docked=true` opens the data table (*View → Data
+table*) with just those rows instead. A field, or a list of fields, makes a
+table of every node (or edge) with just those columns:
 
 ```python
 freq >> table                                    # two columns: each edge and its freq
@@ -5247,12 +5246,52 @@ freq >> table                                    # two columns: each edge and it
 g.nodes >> table(docked=true)                    # every node, in the data table
 (degree > 8) >> table(docked=true, sort=degree)  # the hubs, busiest first
 dept == 'dept1' >> table(docked=true)            # the whole query, as with >> table
+```
+
+The chart formats take fields too, and every option of the plot command
+behind them, so a pipe never needs the longer name:
+
+```python
+degree >> histogram(log=true, bins=8)            # as plotHistogram(degree, log=true, bins=8)
+[degree, pagerank] >> scatterplot(logX=true)     # as plotScatter(degree, pagerank, logX=true)
+(degree > 3) >> scatterplot[degree, pagerank](yrange=(0, 0.02))   # just these nodes
+degree >> scatterplot(ends=true)                 # degree at either end of each edge
+{"model": [(1, 2), (2, 4)], "fit": [(1, 2.2), (2, 3.8)]} >> linechart(dashed=["fit"])
 louvainClusters(seed=1) >> gallery               # a drawing per community
-louvain_class >> gallery                         # the same, from the field
-louvain_class >> clusterGallery(relayout=true)   # clusterGallery(louvain_class, relayout=true)
-degree >> plotHistogram                          # plotHistogram(degree)
-dept >> legendFor                                # legendFor(dept)
-[louvain_class, dept] >> plotFlow                # plotFlow([louvain_class, dept])
+louvain_class >> gallery(order="name")           # the same, from the field
+```
+
+These commands read naturally after `>>`:
+
+| pipe | does |
+|---|---|
+| `x >> select` | selects `x` |
+| `x >> center` | zooms to `x` |
+| `x >> showOnly` | hides everything else |
+| `x >> remove` | removes `x` |
+| `x >> collapse(...)`, `x >> expand` | collapses `x` into a group; expands groups |
+| `x >> routeEdges(...)` | routes the edges among `x` around the nodes |
+| `x >> exportCSV("x.csv")`, any `export…` | writes just `x` (nodes and the edges among them, or edges and their ends) |
+| `v4 >> egoNetwork(depth=2)`, `v4 >> radialLayout` | a node's neighborhood; a layout around it |
+| `dept >> circleLayout`, `dept >> zoomGroups`, `dept >> legendFor` | commands that take a field |
+| `louvain_class >> exportPartition("c.clu")` | a field's values, for Pajek |
+
+`saveState` and `morph` take a state name, not what is piped in, so after
+`>>` they say so instead of saving a state named after a set; call them on
+their own. `dept >> colorize` and `name >> labelBy` work, but `dept >> color`
+and `name >> label` say the same thing.
+
+**Chains.** Each `>>` passes something on to the next. A format passes on
+what it showed; a command passes on what it returns, or, if it returns
+nothing (a gallery, a layout), what was piped into it. After a query, the
+first `>>` takes the whole query and the rest follow:
+
+```python
+(degree > 8) >> select >> table                  # select the hubs, then list them
+degree > 8 >> select >> center                   # select the hubs and zoom to them
+louvain_class >> gallery >> color                # a gallery, then color by the same field
+louvainClusters(seed=1) >> collapse(show="hull") >> expand   # hulls, then open them again
+dept == 'dept1' >> table >> collapse             # list department 1, then collapse it
 ```
 
 **Choosing columns.** Square brackets after a format name the columns it
@@ -5879,7 +5918,8 @@ Gython is Python 3 with these additions:
 | `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, `gallery`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
 | `x >> table(docked=true)` | opens the data table with just those nodes or edges |
 | `[degree, pagerank] >> table` | every node, with just those columns (`docked=true` for the data table) |
-| `x >> plotHistogram`, `x >> clusterGallery(...)` | any command after `>>` runs on `x`: `plotHistogram(x)` |
+| `x >> select`, `x >> exportCSV("x.csv")` | any command after `>>` runs on `x`: `select(x)`; an export writes just `x` |
+| `x >> a >> b` | `b` gets what `a` passes on: a format's value, a command's result, or `x` when the command returns nothing |
 | `x >> heatmap` (`barchart`, `linechart`, `scatterplot`, `histogram`) | draws `x` as a chart under the cell instead of printing it (`inline=false` puts it in the dock) |
 | `x >> table["a", "b"]`, `x >> scatterplot[x, y]` | square brackets after a format pick the columns, the same as `table("a", "b")` |
 | a trailing `;` | hides the echo of the line's value (`louvainClusters();`) |

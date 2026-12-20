@@ -1483,8 +1483,10 @@ class Session:
     def display(self, value, origin=None):
         """Show a top-level expression's value (origin: the command it came from),
         in the output format chosen for it (see outformats)."""
-        from .outformats import Formatted, render
+        from .outformats import Formatted, Passed, render
         fmt = None
+        if isinstance(value, Passed):
+            return                         # x >> clusterGallery: the gallery is the output
         if isinstance(value, Formatted):
             value, fmt = value.value, value.fmt
         if value is None:
