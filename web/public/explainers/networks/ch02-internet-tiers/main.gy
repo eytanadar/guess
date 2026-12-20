@@ -122,7 +122,7 @@ def show_level(choice):
     if how == "routers":
         (tier == "end user").visible = false
     elif how is not None:
-        collapseBy(how)
+        collapseBy(how, smallest=1)       # every subnet, domain or system one node, however small
         for n in g.nodes:
             if isGroup(n):
                 n.color = "90,110,140"

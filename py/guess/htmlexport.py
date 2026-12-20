@@ -17,8 +17,8 @@ from .model import GuessError
 
 # fields left out of the tooltip: they are drawn, not read
 _PLUMBING = {"x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style", "width", "height", "degree",
-             "image", "label", "labelvisible", "labelsize", "labelpos", "labelrotation", "node1", "node2", "source",
-             "destination", "directed"}
+             "image", "label", "labelvisible", "labelsize", "labelpos", "labelrotation", "labelzoom", "minzoom", "maxzoom", "node1", "node2", "source",
+             "destination", "directed", "edgemark", "markat", "marksize", "markcolor"}
 
 
 def _jsonable(v):
@@ -124,6 +124,10 @@ def page_data(session, visible_only=True, fields=True, states=None, sliders=None
             hulls.append({k: v for k, v in dict(rec, nodes=members).items() if k in ("nodes", "c", "a", "sc", "sa", "pad", "lb", "lc")})
     out = {"nodes": nodes, "edges": edges, "images": images, "legends": legends, "hulls": hulls, "background": bg,
            "curvature": session.view.curvature, "directed": session.view.directed}
+    used = {r["mk"] for r in edges if "mk" in r}
+    if used:            # the glyphs, from the TikZ table (the page draws them as the app does)
+        from .tikz import _MARKS
+        out["marks"] = {k: _MARKS[k] for k in used if k in _MARKS}
     if title:
         out["title"] = str(title)
     if specs:
@@ -292,8 +296,16 @@ function mount(host, root, D) {
     }
     return true;
   };
-  const shown = n => n.va > 0.01 && n.ok !== false;
-  const edgeShown = e => { const a = byId.get(e.s), b = byId.get(e.t); return a && b && shown(a) && shown(b) && e.va > 0.01 && e.ok !== false; };
+  // semantic zoom: Z is the zoom relative to the whole graph fitted; zf how much of an element shows at it (fading over 15% past minzoom / maxzoom)
+  let Z = 1;
+  const zf = x => {
+    let f = 1;
+    if (x.zn) f = Math.min(f, Math.max(0, Math.min(1, (Z - x.zn / 1.15) / (x.zn - x.zn / 1.15))));
+    if (x.zx) f = Math.min(f, Math.max(0, Math.min(1, (x.zx * 1.15 - Z) / (x.zx * .15))));
+    return f;
+  };
+  const shown = n => n.va * zf(n) > 0.01 && n.ok !== false;
+  const edgeShown = e => { const a = byId.get(e.s), b = byId.get(e.t); return a && b && shown(a) && shown(b) && e.va * zf(e) > 0.01 && e.ok !== false; };
   function filter() {
     for (const n of D.nodes) n.ok = passes(n, "n");
     for (const e of D.edges) e.ok = passes(e, "e");
@@ -355,7 +367,7 @@ function mount(host, root, D) {
   // a pie or a collapsed group's representation: its shape, the marks (grouprep.Glyph), the outline
   function drawGlyph(n, alpha, bg, px) {
     const box = n.gl.s === undefined ? n : { ...n, s: n.gl.s };
-    shapePath(box); ctx.fillStyle = n.gl.f === 0 ? bg : hex(n.c, alpha); ctx.fill();
+    if (!n.gl.b) { shapePath(box); ctx.fillStyle = n.gl.f === 0 ? bg : hex(n.c, alpha); ctx.fill(); }
     const u = Math.min(n.w, n.h), X = x => n.x + x * n.w, Y = y => n.y + y * n.h, cx = n.x + n.w / 2, cy = n.y + n.h / 2;
     for (const m of n.gl.m) {
       ctx.beginPath();
@@ -367,8 +379,14 @@ function mount(host, root, D) {
       } else if (m[0] === "r") { ctx.rect(X(m[1]), Y(m[2]), m[3] * n.w, m[4] * n.h); ctx.fillStyle = hex(m[5], alpha); ctx.fill(); }
       else if (m[0] === "l") { ctx.moveTo(X(m[1]), Y(m[2])); ctx.lineTo(X(m[3]), Y(m[4])); ctx.strokeStyle = hex(m[5], alpha); ctx.lineWidth = m[6] * u; ctx.stroke(); }
       else if (m[0] === "c") { ctx.arc(X(m[1]), Y(m[2]), m[3] * u, 0, Math.PI * 2); ctx.fillStyle = hex(m[4], alpha); ctx.fill(); }
+      else if (m[0] === "p") {
+        m[1].forEach((v, k) => { if (k % 2) (k === 1 ? ctx.moveTo : ctx.lineTo).call(ctx, X(m[1][k - 1]), Y(v)); });
+        ctx.closePath(); ctx.globalAlpha = alpha; ctx.fillStyle = bg; ctx.fill(); ctx.globalAlpha = 1;   // the canvas first: edges don't show through
+        ctx.fillStyle = hex(m[2], alpha * m[3]); ctx.fill();
+        ctx.strokeStyle = hex(m[2], Math.min(1, alpha * (m[3] + .4))); ctx.lineWidth = px; ctx.stroke();
+      }
     }
-    shapePath(box); outline(n, alpha, px);
+    if (!n.gl.b) { shapePath(box); outline(n, alpha, px); }
   }
   // NodeTrix: the grid, a filled cell per edge, the members' names (rows left, columns above)
   function drawMatrix(n, alpha, bg, px) {
@@ -426,6 +444,8 @@ function mount(host, root, D) {
   function draw() {
     if (!W) return;
     filter();
+    const home = frame(D.nodes);
+    Z = home ? view.k / home.k : 1;
     const bg = D.background != null ? hex(D.background) : getComputedStyle(host).backgroundColor;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
@@ -435,7 +455,7 @@ function mount(host, root, D) {
     for (const e of D.edges) {
       if (!edgeShown(e)) continue;
       const a = byId.get(e.s), b = byId.get(e.t);
-      const on = !L || L.edges.has(e), fade = Math.min(a.va, b.va, e.va);
+      const on = !L || L.edges.has(e), fade = Math.min(a.va * zf(a), b.va * zf(b), e.va * zf(e));
       const [ax, ay] = center(a), [bx, by] = center(b);
       ctx.strokeStyle = on && L ? (dark() ? "#ffd1e0" : "#c2185b") : hex(e.c, e.a * fade * (on ? 1 : .12));
       ctx.lineWidth = Math.max(e.w, .6 * px);
@@ -481,10 +501,44 @@ function mount(host, root, D) {
         ctx.moveTo(tx, ty); ctx.lineTo(tx - ux * s - uy * hw, ty - uy * s + ux * hw); ctx.lineTo(tx - ux * s + uy * hw, ty - uy * s - ux * hw); ctx.fill();
       }
     }
-    for (const n of D.nodes) {
+    for (const e of D.marks ? D.edges : []) {
+      // edgemark: a glyph at markat along the edge (straight or bent; curves use the chord), clear of the ends
+      if (!e.mk || !edgeShown(e) || !D.marks[e.mk]) continue;
+      const a = byId.get(e.s), b = byId.get(e.t), [ax, ay] = center(a), [bx, by] = center(b);
+      const on = !L || L.edges.has(e), fade = Math.min(a.va * zf(a), b.va * zf(b), e.va * zf(e));
+      const h = Math.max(4, e.w * 2) * (e.mz ?? 1), lw = Math.max(1.2, e.w * .9);
+      let x, y, ux = 1, uy = 0;
+      if (a === b) { const r = Math.max(a.w, a.h) * .6; x = ax; y = a.y - r * 1.6; }
+      else {
+        const p = [ax, ay, ...(e.b || []), bx, by], seg = [];
+        let tot = 0;
+        for (let i = 0; i + 3 < p.length; i += 2) { const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); seg.push(l); tot += l; }
+        const s0 = Math.max(a.w, a.h) / 2 + h, s1 = Math.max(b.w, b.h) / 2 + h + (e.d ? Math.max(8, e.w * 4) : 0);
+        let want = Math.min(Math.max((e.mt ?? .5) * tot, Math.min(s0, tot / 2)), Math.max(tot - s1, tot / 2)), i = 0;
+        while (i < seg.length - 1 && want > seg[i]) want -= seg[i++];
+        const dx = p[2 * i + 2] - p[2 * i], dy = p[2 * i + 3] - p[2 * i + 1], f = seg[i] ? Math.min(want / seg[i], 1) : 0;
+        x = p[2 * i] + dx * f; y = p[2 * i + 1] + dy * f;
+        if (seg[i]) { ux = dx / seg[i]; uy = dy / seg[i]; }
+      }
+      const col = hex(e.mc ?? e.c, fade * (on ? 1 : .12));
+      ctx.save(); ctx.setTransform(dpr * view.k * ux, dpr * view.k * uy, -dpr * view.k * uy, dpr * view.k * ux, dpr * (view.x + view.k * x), dpr * (view.y + view.k * y));
+      ctx.lineWidth = lw; ctx.lineCap = ctx.lineJoin = "round";
+      for (const [op, arg] of D.marks[e.mk]) {
+        ctx.beginPath();
+        if (op === "dot" || op === "ring") ctx.arc(0, 0, arg * h, 0, Math.PI * 2);
+        else arg.forEach(([px_, py_], k) => k ? ctx.lineTo(px_ * h, py_ * h) : ctx.moveTo(px_ * h, py_ * h));
+        if (op !== "line" && op !== "dot" && op !== "ring") ctx.closePath();
+        if (op === "dot" || op === "fill") { ctx.fillStyle = col; ctx.fill(); }
+        else if (op === "line") { ctx.strokeStyle = col; ctx.stroke(); }
+        else { ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = col; ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+    // hull groups first: they cover the edges but no node
+    for (const n of [...D.nodes.filter(n => n.gl && n.gl.b), ...D.nodes.filter(n => !(n.gl && n.gl.b))]) {
       if (!shown(n)) continue;
       const on = !L || L.nodes.has(n.i);
-      const alpha = n.a * n.va * (on ? 1 : .15);
+      const alpha = n.a * n.va * zf(n) * (on ? 1 : .15);
       const im = n.img && n.s === 7 ? imgs[n.img] : null;
       if (im && im.complete && im.naturalWidth) { ctx.globalAlpha = n.va * (on ? 1 : .15); ctx.drawImage(im, n.x, n.y, n.w, n.h); ctx.globalAlpha = 1; continue; }
       if (n.mx) { drawMatrix(n, alpha, bg, px); continue; }
@@ -499,7 +553,7 @@ function mount(host, root, D) {
     ctx.textBaseline = "middle";
     const fg = getComputedStyle(host).color;
     for (const n of D.nodes) {
-      if (!shown(n) || n.va < .5) continue;
+      if (!shown(n) || n.va * zf(n) < .5 || (n.lz && Z < n.lz)) continue;
       const show = n.lv || (L && L.nodes.has(n.i) && (L.nodes.size <= 40 || n.i === (focus ?? hover)));
       if (!show || !n.l) continue;
       if (L && !L.nodes.has(n.i)) continue;
@@ -600,6 +654,8 @@ function mount(host, root, D) {
   if (!full) $(".foot").textContent = "Drag to pan \u00b7 click, then wheel to zoom \u00b7 click a node";
   cv.addEventListener("dblclick", () => fit(null, 400));
   $(".fit").onclick = () => { select(null); fit(null, 400); };
+  // the zoom relative to the whole graph fitted (labelzoom, minzoom and maxzoom use it)
+  Object.defineProperty(host, "zoom", { get: () => Z, configurable: true });
   if (host._onkey) host.removeEventListener("keydown", host._onkey);
   host._onkey = ev => { if (ev.key === "Escape") select(null); };
   host.addEventListener("keydown", host._onkey);

@@ -54,6 +54,19 @@ _NODE_COLS = {"color": ("c", "a"), "visible": ("v",), "width": ("w",), "height":
 _EDGE_COLS = {"color": ("c", "a"), "visible": ("v",), "width": ("w",), "labelvisible": ("lv",)}
 
 
+def _zoom_keys(val):
+    """Semantic zoom thresholds for a record: lz (label), zn (from), zx (up to); absent when 0."""
+    out = {}
+    for key, name in (("lz", "labelzoom"), ("zn", "minzoom"), ("zx", "maxzoom")):
+        try:
+            z = float(val(name) or 0)
+        except (TypeError, ValueError):
+            z = 0.0
+        if z > 0:
+            out[key] = z
+    return out
+
+
 def _columns(elems, fields, schema, keys, default_color):
     """{"i": ids, key: [values], ...} for the record keys of the changed fields."""
     out = {"i": [e._id for e in elems]}
@@ -81,6 +94,7 @@ def _columns(elems, fields, schema, keys, default_color):
 class Session:
     def __init__(self, emit=None):
         self.emit = emit or (lambda msg: None)
+        self._rerouting = False
         self.graph = Graph()
         self.graph.listeners.append(self)
         self.ns = {"__name__": "__console__", "__builtins__": __builtins__}
@@ -159,6 +173,8 @@ class Session:
         groups.install(self)
         from . import grouprep
         grouprep.install(self)
+        from . import zoomgroups
+        zoomgroups.install(self)
         workspaces.install(self)
         glyphs.install(self)
         connectors.install(self)
@@ -737,7 +753,8 @@ class Session:
     # what each cell changed -------------------------------------------------------
     _ASPECT = {"x": "position", "y": "position", "width": "size", "height": "size", "size": "size",
                "labelvisible": "label", "labelcolor": "label", "labelsize": "label", "labelpos": "label", "labelrotation": "label",
-               "strokecolor": "border", "strokewidth": "border", "linestyle": "line style", "arrowhead": "arrowheads", "arc": "edge curves"}
+               "strokecolor": "border", "strokewidth": "border", "linestyle": "line style", "arrowhead": "arrowheads", "arc": "edge curves",
+               "edgemark": "edge marks", "markat": "edge marks", "marksize": "edge marks", "markcolor": "edge marks"}
     PROVENANCE_CAP = 50000
 
     def _note_provenance(self, cell, code, journal):
@@ -1515,6 +1532,7 @@ class Session:
             **({"lp": val("labelpos")} if val("labelpos") not in (None, "right") else {}),
             **({"ls": float(val("labelsize"))} if val("labelsize") not in (None, 1.0) else {}),
             **({"lr": math.radians(float(val("labelrotation")))} if val("labelrotation") else {}),
+            **_zoom_keys(val),
             **({"m": 1} if n._id in getattr(self, "groups", ()) else {}),
             **({"mx": matrix_record(self.groups[n._id])} if getattr(self, "groups", {}).get(n._id, {}).get("matrix") else {}),
             **({"gl": gl} if (gl := self._glyph(n)) else {}),
@@ -1613,8 +1631,25 @@ class Session:
             **({"st": val("linestyle")} if val("linestyle") not in (None, "solid") else {}),
             **({"ah": val("arrowhead")} if val("arrowhead") not in (None, "triangle") else {}),
             **({"k": math.radians(float(val("arc")))} if val("arc") not in (None, 0, 0.0) else {}),
+            **self._mark(val),
+            **_zoom_keys(val),
             **self._ports(e),
         }
+
+    @staticmethod
+    def _mark(val):
+        """edgemark and its settings, only when there's a mark."""
+        mk = val("edgemark")
+        if mk in (None, "none"):
+            return {}
+        out = {"mk": mk}
+        if val("markat") not in (None, 0.5):
+            out["mt"] = min(max(float(val("markat")), 0.0), 1.0)
+        if val("marksize") not in (None, 1.0):
+            out["mz"] = max(float(val("marksize")), 0.0)
+        if val("markcolor"):
+            out["mc"] = colors.to_rgba_int(val("markcolor"))[0]
+        return out
 
     def _ports(self, e):
         """NodeTrix: the row/column an edge attaches to at a matrix end (pa: source, pb: target)."""
@@ -1712,9 +1747,20 @@ class Session:
         if self.display_paused:
             return                       # changes stay pending; resuming sends the whole graph once
         g = self.graph
-        g.watched = multiedges.watched(self.view.multi)
+        from . import zoomgroups
+        g.watched = multiedges.watched(self.view.multi) | zoomgroups.watched(self.view.zoom_groups)
         if (g.dirty_edges or g.removed_edges or g.watched_changed) and g.watched:
             self.view.dirty = True          # multiEdges(order=, at=) ranks follow the edges' values
+        if g.moved_nodes and self.view.routing and self.view.routing.get("live") and not self._rerouting:
+            self._rerouting = True              # routeEdges(live=true): nodes moved, route their edges again
+            try:
+                self._live_reroute()
+            except Exception as err:  # noqa: BLE001 - a failed reroute leaves the old routes
+                self.emit({"type": "error", "text": f"rerouting edges failed: {err}"})
+            finally:
+                self._rerouting = False
+        if self.view.zoom_groups and (g.dirty_nodes or g.removed_nodes):
+            self.view.dirty = True          # zoomGroups: members, colors and representations follow the nodes
         g.watched_changed = False
         if not (g.dirty_nodes or g.dirty_edges or g.removed_nodes or g.removed_edges or g.moved_nodes):
             self._flush_overlay()
@@ -1861,8 +1907,8 @@ class Session:
 
     # display plumbing: never suggested
     _PLUMBING = {"x", "y", "visible", "strokecolor", "strokewidth", "labelcolor", "fixed", "style", "width", "height", "image",
-                 "labelvisible", "labelsize", "labelpos", "labelrotation", "label", "color", "name", "node1", "node2", "source",
-                 "destination", "size", "linestyle", "arrowhead", "arc"}
+                 "labelvisible", "labelsize", "labelpos", "labelrotation", "labelzoom", "minzoom", "maxzoom", "label", "color", "name", "node1", "node2", "source",
+                 "destination", "size", "linestyle", "arrowhead", "arc", "edgemark", "markat", "marksize", "markcolor"}
 
     def suggestions(self, limit=12):
         """Short commands worth trying on the graph showing now, for the code

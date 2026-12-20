@@ -6,6 +6,7 @@
     name >> label                          labels, as labelBy (an edge field labels edges)
     dept >> border                         outline colors, as borderBy
     kind >> linestyle                      edge line styles, as lineStyleBy
+    kind >> edgemark                       a mark on each edge (dot, square, ticks …), as edgeMarkBy
     dept >> hull                           a shape around each group, as encircleBy (hull("box"))
     dept >> bundle                         edges bundled between the groups, as bundleEdges
     degree >> color(white, red)            in proportion to the values, as colorBy(degree, white, red)
@@ -37,18 +38,21 @@ from .model import DOUBLE, EDGE, INT, NODE, Field, GSet, GuessError
 
 # a visual field's name -> the channel it is (node width and height: use size)
 FIELD_CHANNELS = {"color": "color", "width": "size", "height": "size", "style": "shape", "labelsize": "labelsize",
-                  "x": "x", "y": "y", "label": "label", "linestyle": "linestyle"}
+                  "x": "x", "y": "y", "label": "label", "linestyle": "linestyle", "edgemark": "edgemark",
+                  "labelzoom": "labelzoom", "minzoom": "minzoom", "maxzoom": "maxzoom"}
 NAMES = {"color": "color", "colour": "color", "size": "size", "shape": "shape", "style": "shape", "labelsize": "labelsize",
          "x": "x", "y": "y", "label": "label", "linestyle": "linestyle", "border": "border", "hull": "hull",
-         "bundle": "bundle"}
+         "bundle": "bundle", "edgemark": "edgemark", "labelzoom": "labelzoom", "minzoom": "minzoom", "maxzoom": "maxzoom"}
 # channels that are one command each: field >> border(width=4) is borderBy(field, width=4)
-BY_COMMAND = {"label": "labelBy", "border": "borderBy", "linestyle": "lineStyleBy", "hull": "encircleBy",
+BY_COMMAND = {"label": "labelBy", "border": "borderBy", "linestyle": "lineStyleBy", "edgemark": "edgeMarkBy", "hull": "encircleBy",
               "bundle": "bundleEdges"}
 COMMANDS = {"color": "colorize", "size": "resize", "shape": "shapeBy", "labelsize": "labelSizeBy"}
+ZOOM_LIMITS = ("labelzoom", "minzoom", "maxzoom")
 OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint"),
            "size": ("start", "end", "transform"),
            "labelsize": ("start", "end", "transform"),
-           "shape": ("levels", "transform", "order")}
+           "shape": ("levels", "transform", "order"),
+           **{z: ("start", "end", "transform") for z in ("labelzoom", "minzoom", "maxzoom")}}
 
 
 class Channel:
@@ -140,8 +144,8 @@ def pipe(session, a, ch):
         raise GuessError(f"{ch.name} isn't a channel to show a field on: {hint}")
     clusters = _is_groups(a)
     if clusters:
-        if ch.name in ("size", "labelsize"):
-            raise GuessError(f"groups have no order to size by: >> color or >> shape")
+        if ch.name in ("size", "labelsize", *ZOOM_LIMITS):
+            raise GuessError(f"groups have no order to {ch.name} by: >> color or >> shape")
         a = groups_field(session, a)
     if isinstance(a, (GSet, list, tuple, set, frozenset, bool)) or a is None:
         raise GuessError(f"{ch.name} shows a field, as in betweenness >> {ch.name}; to color a set, "
@@ -213,6 +217,14 @@ def pipe(session, a, ch):
         opts.update({k: v for k, v in (("smallest", lo), ("largest", hi)) if v is not None})
         if ch.said in ("width", "height") and f.kind == NODE:
             opts["which"] = ch.said            # degree >> width: only that side
+    elif ch.name in ZOOM_LIMITS:                 # degree >> labelzoom(4, 0): low values from 4x in, high always
+        if len(args) > 2:
+            raise GuessError(f"{ch.name} takes the zooms for the lowest and highest values: {ch.name}(4, 0)")
+        session.ns["zoomLimitBy"](f, *args, limit=ch.name, **opts)
+        m = Mapping(session, f, ch.name)
+        if legend:
+            raise GuessError(f"{ch.name} has no legend")
+        return m
     session.ns[COMMANDS[ch.name]](f, *args, **opts)
     m = Mapping(session, f, ch.name)
     if legend:

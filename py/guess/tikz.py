@@ -16,6 +16,44 @@ _TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#
         "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
 
 
+# edgemark glyphs in the edge's own frame (x along it, y across), in half-sizes, as markPrims in edgestyles.ts:
+# ("fill", points) a filled polygon, ("hollow", points) outlined on white, ("line", points) a stroke, ("dot"/"ring", r)
+_SQ = [(-0.7, -0.7), (0.7, -0.7), (0.7, 0.7), (-0.7, 0.7)]
+def _ticks(n, lean):
+    return [("line", [((i - (n - 1) / 2) * 0.55 - lean, -0.9), ((i - (n - 1) / 2) * 0.55 + lean, 0.9)]) for i in range(n)]
+_MARKS = {
+    "dot": [("dot", 0.75)], "circle": [("ring", 0.75)],
+    "square": [("fill", _SQ)], "box": [("hollow", _SQ)],
+    "diamond": [("fill", [(-1, 0), (0, -0.75), (1, 0), (0, 0.75)])],
+    "triangle": [("fill", [(0.9, 0), (-0.7, -0.8), (-0.7, 0.8)])],
+    "arrow": [("fill", [(1, 0), (-0.8, -0.9), (-0.3, 0), (-0.8, 0.9)])],
+    "reverse": [("fill", [(-1, 0), (0.8, -0.9), (0.3, 0), (0.8, 0.9)])],
+    "chevron": [("line", [(-0.5, -0.85), (0.5, 0), (-0.5, 0.85)])],
+    "chevron2": [("line", [(-0.8, -0.85), (0.2, 0), (-0.8, 0.85)]), ("line", [(-0.2, -0.85), (0.8, 0), (-0.2, 0.85)])],
+    "tick": _ticks(1, 0), "ticks2": _ticks(2, 0), "ticks3": _ticks(3, 0),
+    "slash": _ticks(1, 0.35), "slash2": _ticks(2, 0.35),
+    "cross": [("line", [(-0.7, -0.7), (0.7, 0.7)]), ("line", [(-0.7, 0.7), (0.7, -0.7)])],
+    "bar": [("fill", [(-0.2, -1), (0.2, -1), (0.2, 1), (-0.2, 1)])],
+}
+
+
+def _mark(kind, h, col, lw):
+    """The TikZ drawing for one edgemark (h: half-size in cm), for a markings decoration."""
+    out = []
+    for op, arg in _MARKS.get(kind, []):
+        if op in ("dot", "ring"):
+            style = f"fill={col}" if op == "dot" else f"draw={col}, fill=white, line width={_f(lw)}pt"
+            out.append(f"\\path[{style}] (0,0) circle ({_f(arg * h)});")
+            continue
+        path = " -- ".join(f"({_f(x * h)},{_f(y * h)})" for x, y in arg)
+        if op == "line":
+            out.append(f"\\draw[{col}, line width={_f(lw)}pt, line cap=round, line join=round] {path};")
+        else:
+            style = f"fill={col}" if op == "fill" else f"draw={col}, fill=white, line width={_f(lw)}pt"
+            out.append(f"\\path[{style}] {path} -- cycle;")
+    return " ".join(out)
+
+
 def _tex(s):
     return "".join(_TEX.get(c, c) for c in str(s))
 
@@ -80,6 +118,10 @@ def write_tikz(graph, width=8.0, session=None):
                 out.append(f"  \\draw[{rgb(m[5])}, line width={_f(m[6] * u * 28.45)}pt] ({_f(X(m[1]))},{_f(Y(m[2]))}) -- ({_f(X(m[3]))},{_f(Y(m[4]))});")
             elif m[0] == "c":
                 out.append(f"  \\fill[{rgb(m[4])}] ({_f(X(m[1]))},{_f(Y(m[2]))}) circle[radius={_f(m[3] * u)}];")
+            elif m[0] == "p":
+                pts = " -- ".join(f"({_f(X(m[1][k]))},{_f(Y(m[1][k + 1]))})" for k in range(0, len(m[1]) - 1, 2))
+                out.append(f"  \\fill[white] {pts} -- cycle;")
+                out.append(f"  \\filldraw[{rgb(m[2])}, fill opacity={_f(m[3])}] {pts} -- cycle;")
         return out
 
     def matrix(n, mx, cx, cy, w, h):
@@ -103,6 +145,7 @@ def write_tikz(graph, width=8.0, session=None):
         return out
 
     extra = []                                   # drawn over the nodes: glyphs and matrices
+    under = []                                   # hull groups: over the edges (background layer), under the nodes
     boxes = {}                                   # matrix node id -> (center x, y, w, h, members) in cm
     for n in nodes:
         gl = mx = None
@@ -141,16 +184,19 @@ def write_tikz(graph, width=8.0, session=None):
         centre[n._id] = (cx, cy)
         if mx or (gl and gl.get("f") == 0):
             opts[4] = "fill=white"
+        if gl and gl.get("b"):                  # a hull: drawn by its marks only
+            opts = [o for o in opts if not o.startswith(("fill=", "draw="))] + ["draw=none", "fill=none"]
         if mx:
             opts, text = [o for o in opts if not o.startswith("label=")], ""
         body.append(f"  \\node[{', '.join(opts)}] (n{n._id}) at ({_f(cx)},{_f(cy)}) {{{text}}};")
         if mx:
             boxes[n._id] = (cx, cy, w, h, len(mx["o"]) or 1)
         if gl or mx:
-            extra.extend(matrix(n, mx, cx, cy, w, h) if mx else marks(gl, cx, cy, w, h))
+            (under if gl and gl.get("b") else extra).extend(matrix(n, mx, cx, cy, w, h) if mx else marks(gl, cx, cy, w, h))
             # the outline again, over the marks
             keep = [o for o in opts if not o.startswith(("fill=", "label="))]
-            extra.append(f"  \\node[{', '.join(keep)}, fill=none] at ({_f(cx)},{_f(cy)}) {{}};")
+            if not (gl and gl.get("b")):
+                extra.append(f"  \\node[{', '.join(keep)}, fill=none] at ({_f(cx)},{_f(cy)}) {{}};")
 
     shown = {n._id for n in nodes}
     for e in graph._edges_list():
@@ -161,6 +207,12 @@ def write_tikz(graph, width=8.0, session=None):
             opts.append("-{Stealth}")
         if e.linestyle in _LINES:
             opts.append(_LINES[e.linestyle])
+        if e.edgemark not in (None, "none"):
+            h = max(4.0, float(e.width) * 2) * float(e.marksize or 1) * k
+            col = color(e.markcolor or e.color, (255, 210, 0, 255))
+            at = min(max(float(e.markat if e.markat is not None else 0.5), 0.0), 1.0)
+            draw = _mark(e.edgemark, h, col, max(1.2, float(e.width) * 0.9) * k * 28.45)
+            opts.append(f"postaction={{decorate, decoration={{markings, mark=at position {_f(at)} with {{{draw}}}}}}}")
         if boxes and e._n1 is not e._n2 and (e._n1._id in boxes or e._n2._id in boxes):
             # NodeTrix: from the member's row or column, leaving square to the side, then curving (as on screen)
             rec = session.edge_record(e)
@@ -182,10 +234,10 @@ def write_tikz(graph, width=8.0, session=None):
         body.append(f"  \\draw[{', '.join(opts)}] (n{e._n1._id}) {end}{label} (n{e._n2._id});")
 
     head = ["% GUESS exportTikZ. Preamble: \\usepackage{tikz}",
-            "% \\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}",
+            "% \\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds, decorations.markings}",
             "\\begin{tikzpicture}"]
     # nodes must exist before edges name them; the edges go underneath
     edges = body[len(nodes):]
     if edges:
         body = body[:len(nodes)] + ["  \\begin{scope}[on background layer]"] + edges + ["  \\end{scope}"]
-    return "\n".join(head + defs + body + extra + ["\\end{tikzpicture}"]) + "\n"
+    return "\n".join(head + defs + under + body + extra + ["\\end{tikzpicture}"]) + "\n"

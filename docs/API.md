@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (354)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (357)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -21,7 +21,7 @@ Commands can be called without parentheses when they take no arguments
 - [Centralization, reach, power and group centrality; ego-network composition (UCINET)](#centralization-reach-power-and-group-centrality;-ego-network-composition-ucinet) (6)
 - [networkx bridge and sample graphs](#networkx-bridge-and-sample-graphs) (4)
 - [igraph: communities, large-graph layouts, similarity, patterns, cuts and flows](#igraph-communities-large-graph-layouts-similarity-patterns-cuts-and-flows) (29)
-- [Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal](#graphviz-layouts-dot-neato-sfdp-fdp-circo-twopi-osage;-overlap-removal) (9)
+- [Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal](#graphviz-layouts-dot-neato-sfdp-fdp-circo-twopi-osage;-overlap-removal) (10)
 - [ELK layouts (Eclipse Layout Kernel): layered, trees, radial, stress, force, packing](#elk-layouts-eclipse-layout-kernel-layered-trees-radial-stress-force-packing) (1)
 - [Cola layout (WebCola): constrained stress layout, no overlaps, flow](#cola-layout-webcola-constrained-stress-layout-no-overlaps-flow) (1)
 - [CiSE: clusters drawn as circles](#cise-clusters-drawn-as-circles) (1)
@@ -30,7 +30,7 @@ Commands can be called without parentheses when they take no arguments
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
 - [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (54)
-- [Styles and visual mappings](#styles-and-visual-mappings) (14)
+- [Styles and visual mappings](#styles-and-visual-mappings) (15)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (9)
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (7)
@@ -1991,6 +1991,14 @@ lombardiness() scores how close the drawing is to a Lombardi drawing,
 0-100: 100 when every node's edges leave it at equal angles (as
 measured by their tangents, so arcs count; see lombardiEdges). Nodes
 with one edge are always perfect (Chernobelskiy et al., GD 2011).
+
+### `louvainLevels(resolution=1.0, seed=0)`
+
+louvainLevels() runs Louvain and keeps every level it passes
+through: louvain_level1 is the coarsest communities, then finer ones,
+each inside one of the level above. It returns the fields from coarse
+to fine, so zoomGroups(louvainLevels()) opens communities into
+smaller ones as you zoom in.
 
 ### `lowest(field, count=10, seq=None)`
 
@@ -4050,6 +4058,32 @@ load measures as node fields:
 Prints the top `count` agents by cognitive demand and returns the
 cognitive_demand field.
 
+### `zoomGroups(fields, show=None, at=None, smallest=2, **options)`
+
+zoomGroups(field) draws each group of nodes with the same value as
+one node from far away; zooming in on a group opens it into its
+members (it opens once its node is big enough on screen, so groups
+near where you zoom open first). Clicking a group zooms in on it;
+Shift+click selects its members. Only the display changes: queries,
+undo and saved states still see every node.
+A list of fields from coarse to fine nests them (zoomGroups([region,
+country])), as does zoomGroups(louvainLevels()). show="hull" draws a
+closed group as the shape around its members, with its name, and an
+open one as a faint shape behind them; show= any representation
+(show="pie", by=dept; see showGroupsAs) draws it as a node;
+at=2 opens every group at zoom 2 instead (1 is the whole graph in
+view); smallest= the fewest members a group needs (default 2).
+zoomGroups(None) turns it off.
+
+### `zoomLimitBy(field, start=4.0, end=0.0, limit='labelzoom', transform='linear')`
+
+zoomLimitBy(degree, 4, 0) sets each node's labelzoom from a numeric
+field: the lowest value gets 4 (its label shows from 4x zoom in), the
+highest 0 (always shown), the rest in between. limit= is "labelzoom",
+"minzoom" or "maxzoom" (edges too, for an edge field); zoom is
+relative to the whole graph in view. degree >> labelzoom(4, 0) is the
+same. transform as in resize ("linear", "log", "sqrt", "rank").
+
 ## Undo, redo, history and logging
 
 ### `history()`
@@ -5314,6 +5348,21 @@ of the current layout (Graphviz's PRISM). Works after any layout. method:
 "prism" (default), "voronoi", "scale" (spread evenly), "compress";
 sep is the extra margin in points.
 
+### `routeEdges(method='curved', padding=4, edges=None, live=None, force=False)`
+
+routeEdges() reroutes edges around the nodes in their way, leaving
+the nodes where they are: "curved" (smooth curves, the default),
+"ortho" (horizontal and vertical pieces with right-angle turns, as in
+circuit and architecture diagrams) or "polyline" (straight pieces).
+padding=8 keeps edges that far from nodes (default 4). edges= routes only some:
+edges, or nodes (the edges among them); every node is still in the
+way, and nodes must not overlap (prismLayout() moves them apart).
+With live=true (the default under 300 edges) edges are routed
+again when you drag a node; a layout, bundleEdges or straightenEdges
+stops that. g.edges >> routeEdges("ortho") and (dept == 'dept1') >> routeEdges
+do the same.
+straightenEdges() makes them straight again.
+
 ### `sfdpLayout(overlap='prism', K=None)`
 
 sfdpLayout() is Graphviz's multilevel force layout: fast on large graphs
@@ -6280,6 +6329,16 @@ One edge: e.arrowhead = "swept"; "none" leaves the head off.
 defineStyle(name, [command, ...]) saves a named style: Gython lines that
 set colors, sizes, labels, legends or display settings. Styles are saved
 with the session; the style panel builds them for you.
+
+### `edgeMarkBy(field, marks=None)`
+
+edgeMarkBy(kind) puts a mark on each edge saying its value of an
+edge field: shapes (dot, square, diamond, triangle, circle, box, cross,
+then repeating), the most common value first; numbers and bins get
+tick, ticks2 and ticks3, low to high. marks=["dot", "tick"] gives the
+marks in that order; marks={"bond": "slash2"} sets the listed values
+only. One edge: e.edgemark = "dot", with markat (0 at the source to 1
+at the target), marksize and markcolor. kind >> edgemark runs this.
 
 ### `getStyles()`
 
@@ -7824,6 +7883,13 @@ directed >> linestyle
 g.edges.arrowhead = 'swept'
 ```
 
+**Marks on edges by kind**
+
+```python
+directed >> edgemark
+g.edges.markat = 0.7
+```
+
 **Tapered or arrowed directed edges**
 
 ```python
@@ -7902,6 +7968,19 @@ encircle(dept == 'dept2', 'box')
 
 ```python
 dept >> hull
+```
+
+**Groups that open as you zoom in**
+
+```python
+louvainClusters() >> zoomGroups
+```
+
+**Labels only when zoomed in**
+
+```python
+g.nodes.labelvisible = true
+degree >> labelzoom(4, 0)
 ```
 
 **Soft blobs around groups**
@@ -9430,6 +9509,13 @@ compareGraphs()
 bundleEdges()
 ```
 
+**Route edges around nodes**
+
+```python
+routeEdges()
+routeEdges('ortho')
+```
+
 **Force-directed edge bundling**
 
 ```python
@@ -9787,6 +9873,9 @@ Built-in node fields:
 | `labelpos` | VARCHAR | 'right' |
 | `labelsize` | DOUBLE | 1.0 |
 | `labelrotation` | DOUBLE | 0.0 |
+| `labelzoom` | DOUBLE | 0.0 |
+| `minzoom` | DOUBLE | 0.0 |
+| `maxzoom` | DOUBLE | 0.0 |
 | `indegree` | INTEGER | 0 (read-only) |
 | `outdegree` | INTEGER | 0 (read-only) |
 | `totaldegree` | INTEGER | 0 (read-only) |
@@ -9812,6 +9901,13 @@ Built-in edge fields:
 | `linestyle` | VARCHAR | 'solid' |
 | `arrowhead` | VARCHAR | 'triangle' |
 | `arc` | DOUBLE | 0.0 |
+| `edgemark` | VARCHAR | 'none' |
+| `markat` | DOUBLE | 0.5 |
+| `marksize` | DOUBLE | 1.0 |
+| `markcolor` | VARCHAR | None |
+| `labelzoom` | DOUBLE | 0.0 |
+| `minzoom` | DOUBLE | 0.0 |
+| `maxzoom` | DOUBLE | 0.0 |
 
 Computed node fields (calculated the first time they are used, by name or
 as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `instrength`, `outstrength`, `wbetweenness`, `wcloseness`, `stress`, `subgraph_centrality`, `laplacian_centrality`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.

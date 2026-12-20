@@ -389,7 +389,7 @@ def _hex(c):
 
 def write_cyjs(graph, title="GUESS"):
     skip_n = {"x", "y", "visible", "color", "strokecolor", "labelcolor", "fixed", "style", "width", "height",
-              "image", "labelvisible", "labelpos", "labelrotation", "labelsize", "label", "name", "indegree", "outdegree",
+              "image", "labelvisible", "labelpos", "labelrotation", "labelzoom", "minzoom", "maxzoom", "labelsize", "label", "name", "indegree", "outdegree",
               "totaldegree", "degree"}
     skip_e = {"node1", "node2", "directed", "source", "destination", "color", "labelcolor", "visible",
               "width", "label", "labelvisible", "labelsize"}

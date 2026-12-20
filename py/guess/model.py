@@ -1484,6 +1484,10 @@ class Edge:
 # Graph
 # --------------------------------------------------------------------------
 
+# semantic zoom (zoom relative to the whole graph fitted; 0: no limit): the label shows from
+# labelzoom in, the element is drawn from minzoom in and up to maxzoom
+_ZOOM_FIELDS = [("labelzoom", DOUBLE, 0.0, True), ("minzoom", DOUBLE, 0.0, True), ("maxzoom", DOUBLE, 0.0, True)]
+
 _NODE_BUILTINS = [
     # name, type, default, visual
     ("name", STRING, None, False),
@@ -1504,6 +1508,7 @@ _NODE_BUILTINS = [
     ("labelpos", STRING, "right", True),
     ("labelsize", DOUBLE, 1.0, True),
     ("labelrotation", DOUBLE, 0.0, True),    # degrees, clockwise; labels on the right turn around the node and stay upright
+    *_ZOOM_FIELDS,
 ]
 
 # where a node's label goes; "outside" lets GUESS pick a free side
@@ -1521,12 +1526,19 @@ _EDGE_BUILTINS = [
     ("linestyle", STRING, "solid", True),
     ("arrowhead", STRING, "triangle", True),
     ("arc", DOUBLE, 0.0, True),           # circular-arc edges: the angle (degrees) at which the edge leaves its ends
+    ("edgemark", STRING, "none", True),   # a glyph on the edge saying what kind it is
+    ("markat", DOUBLE, 0.5, True),        # where along the edge, 0 (source) to 1 (target)
+    ("marksize", DOUBLE, 1.0, True),
+    ("markcolor", STRING, None, True),    # None: the edge's color
+    *_ZOOM_FIELDS,
 ]
 
 # how an edge's line is drawn, and the head on a directed edge's target end
 LINE_STYLES = ("solid", "dashed", "dotted", "taper", "wave", "double", "fuzzy", "gradient", "flow", "fade")
 ARROWHEADS = ("triangle", "swept", "open", "diamond", "circle", "tee", "none")
-_EDGE_CHOICES = {"linestyle": LINE_STYLES, "arrowhead": ARROWHEADS}
+EDGE_MARKS = ("none", "dot", "circle", "square", "box", "diamond", "triangle", "tick", "ticks2", "ticks3",
+              "slash", "slash2", "cross", "bar", "arrow", "chevron", "chevron2", "reverse")
+_EDGE_CHOICES = {"linestyle": LINE_STYLES, "arrowhead": ARROWHEADS, "edgemark": EDGE_MARKS}
 
 
 _UNSET = object()

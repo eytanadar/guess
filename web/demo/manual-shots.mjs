@@ -683,7 +683,61 @@ const SHOTS = {
     await run("overviewMap()", 1600);
     await shotWindow("overviewmap");
   },
+  zoomgroups: async () => {
+    await run([CLEAR, "makeBlockModel([40, 30, 30, 25, 20, 15], 0.2, 0.004, seed=2)", "frLayout()", "colorize(block)", "g.nodes.labelvisible = false"].join("\n") + "\nzoomGroups(block)\ncenter()", 1500);
+    const far = await tight(20);
+    await openBiggestGroup();
+    saveData(await grid([["zoomGroups(block)", far], ["zoomed in: one group open", await tight(0)]], 2), "zoomgroups", 1200);
+  },
+  zoomhulls: async () => {
+    await run([CLEAR, "makeBlockModel([40, 30, 30, 25, 20, 15], 0.2, 0.004, seed=2)", "frLayout()", "colorize(block)", "g.nodes.labelvisible = false"].join("\n") + "\nzoomGroups(block, show='hull')\ncenter()", 1500);
+    const far = await tight(20);
+    await run("zoomGroups(block, show='hull', shape='ellipse')", 1500);
+    const ell = await tight(20);
+    await run("zoomGroups(block, show='hull')", 1200);
+    await openBiggestGroup();
+    saveData(await grid([["show='hull'", far], ["shape='ellipse'", ell], ["zoomed in: open, a faint hull", await tight(0)]], 3), "zoomhulls", 1400);
+  },
+  hullgroups: async () => {
+    await run([CLEAR, "makeSample('karate')", "louvainClusters(seed=1)", "colorize(louvain_class)", "g.nodes.labelvisible = false"].join("\n"), 1200);
+    const parts = [];
+    for (const shape of ["hull", "roundbox", "ellipse", "blob"]) {
+      await run(`expandAll()\nfor k in [0, 2]: collapse(louvain_class == k, show='hull', shape='${shape}')\ncenter()`, 1500);
+      parts.push([`shape='${shape}'`, await tight(20)]);
+    }
+    saveData(await grid(parts, 2), "hullgroups", 1200);
+  },
+  edgemarks: async () => {
+    const marks = ["dot", "circle", "square", "box", "diamond", "triangle", "tick", "ticks2", "ticks3", "slash", "slash2", "cross", "bar", "arrow", "chevron", "chevron2", "reverse", "none"];
+    await run([CLEAR, "for i, m in enumerate(" + JSON.stringify(marks) + "):",
+      "    a = addNode('a%d' % i); b = addNode('b%d' % i)",
+      "    a.x = (i // 6) * 330; a.y = (i % 6) * 40; b.x = a.x + 170; b.y = a.y",
+      "    for n in (a, b): n.width = n.height = 10; n.color = gray",
+      "    e = addEdge(a, b); e.edgemark = m; e.marksize = 1.8; e.width = 2; e.color = '70,110,170'",
+      "    a.label = m; a.labelvisible = true; a.labelpos = 'left'; b.labelvisible = false",
+      "center()"].join("\n"), 1500);
+    saveData(await tight(20), "edgemarks", 1200);
+  },
+  routing: async () => {
+    await run([CLEAR, "makeSample('karate')", "frLayout()", "prismLayout()", "g.edges.color = '90,90,90'", "g.nodes.labelvisible = false", "center()"].join("\n"), 1500);
+    const parts = [["straight", await tight(20)]];
+    for (const [cap, cmd] of [["routeEdges()", "routeEdges()"], ["routeEdges('ortho')", "routeEdges('ortho')"]]) {
+      await run(cmd, 2500);
+      parts.push([cap, await tight(20)]);
+    }
+    saveData(await grid(parts, 3), "routing", 1400);
+  },
 };
+
+/** Zoom in on the zoom group with the most members until it has just opened. */
+async function openBiggestGroup() {
+  await page.evaluate(() => {
+    const r = window.__guess.renderer, groups = r.zgTree.zg.groups;
+    const n = [...r.zn.values()].sort((a, b) => groups[-1 - b.i].n.length - groups[-1 - a.i].n.length)[0];
+    r.setView([n.x + n.w / 2, n.y + n.h / 2, r.openScale(-1 - n.i) * 1.15], 0);
+  });
+  await sleep(1500);
+}
 
 /** Switch the theme through Edit → Settings (the script stores "auto" before every load). */
 async function theme(t) {

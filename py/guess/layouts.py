@@ -522,6 +522,7 @@ class _Layouts:
         # a new layout invalidates edge routes computed by an earlier one,
         # and the drag constraints (ring, scatter axes) of the previous layout
         self.graph.clear_bends()
+        self.session.view.routing = None      # routeEdges(live=true) ends
         drag = getattr(self.session.view, "drag", None)
         if drag and (drag.pop("ring", None) is not None) | (drag.pop("axes", None) is not None):
             self.session.view.changed()

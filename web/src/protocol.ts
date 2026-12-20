@@ -7,7 +7,9 @@ export type GlyphMark =
   | ["w", number, number, number, number]
   | ["r", number, number, number, number, number]
   | ["l", number, number, number, number, number, number]
-  | ["c", number, number, number, number];
+  | ["c", number, number, number, number]
+  /** a polygon [points x0, y0, x1, y1, ..., color, fill opacity], outlined in its color */
+  | ["p", number[], number, number, number[]?];
 
 export interface NodeRec {
   i: number; name: string;
@@ -21,7 +23,7 @@ export interface NodeRec {
   m?: number;
   /** marks drawn over its shape (a pie, or a collapsed group's representation, py/guess/grouprep.py),
    *  placed in the node's box (0..1 across and down); f: 0 fills the shape with the canvas color; s: a shape to use instead */
-  gl?: { m: GlyphMark[]; f?: 0; s?: number };
+  gl?: { m: GlyphMark[]; f?: 0; s?: number; b?: 1 };
   /** NodeTrix (matrixGroup): the members' names in row order and the filled cells [row, column, ...] */
   mx?: { o: string[]; c: number[] };
   /** label position when not "right": left, above, below, inside, outside (GUESS picks a free side) */
@@ -33,6 +35,24 @@ export interface NodeRec {
   /** line style (absent: solid) and arrowhead (absent: triangle); see edgestyles.ts */
   st?: string;
   ah?: string;
+  /** semantic zoom (zoom relative to the whole graph fitted): the label shows from lz in; the node is drawn from zn in, up to zx */
+  lz?: number;
+  zn?: number;
+  zx?: number;
+}
+
+/** zoomGroups(): groups drawn as one node from far away, opening into their members as you zoom in.
+ *  n: the member node ids; p: the group this one is inside (nested levels); w: the node's side;
+ *  at: open every group at this zoom (absent: each when its node is big enough on screen). */
+export interface ZoomGroups {
+  at?: number;
+  /** show="hull": a closed group is the shape around its members, an open one a faint shape behind them */
+  hull?: boolean;
+  /** the hull's shape (zoomGroups(..., shape=)); absent: the convex hull */
+  hullShape?: "box" | "roundbox" | "ellipse" | "blob";
+  /** members fade in where they are as a group opens (transition="fade"), instead of moving out of it */
+  fade?: boolean;
+  groups: { name: string; n: number[]; p?: number; c: number; a?: number; s?: number; w: number; lc?: number; gl?: NodeRec["gl"] }[];
 }
 
 export interface EdgeRec {
@@ -48,9 +68,15 @@ export interface EdgeRec {
   ah?: string;
   /** arc: the angle (radians) at which a circular-arc edge leaves its ends; positive bends right of source→target */
   k?: number;
+  /** edgemark: a glyph on the edge (absent: none), where along it 0..1 (absent: 0.5), its size (absent: 1), its color (absent: the edge's) */
+  mk?: string; mt?: number; mz?: number; mc?: number;
   /** NodeTrix: the member row/column the edge meets at a matrix source (pa) or target (pb) */
   pa?: number;
   pb?: number;
+  /** semantic zoom, as on NodeRec */
+  lz?: number;
+  zn?: number;
+  zx?: number;
 }
 
 /** Interpreter output: text, node, edge, or a (possibly annotated) group. */
@@ -79,6 +105,8 @@ export interface HullRec { i: number; nodes: number[]; c: number; a: number; sh?
 /** k: node, edge or hull swatch; "x" a text-only line ("… 32 more") */
 export interface LegendEntry {
   k: "n" | "e" | "h" | "x"; c: number; a: number; s?: number; w?: number; t: string;
+  /** an edge row's edgemark and its color (absent: the row's) */
+  mk?: string; mc?: number;
   /** legendFor(…, encoding="size"): the element's size (edge: width), drawn relative to the legend's largest */
   z?: number;
   /** legendFor rows: the elements the row stands for (ik: "n" nodes, "e" edges)
@@ -145,6 +173,8 @@ export interface Overlay {
   /** multiEdges(): how several edges between two nodes are drawn (null: the default fan).
    *  order: lane rank by edge id; at: tick position 0..1 by edge id; maxSpread: a fan's widest
    *  bulge as a share of the edge's length; expand: open a merged pair on click or hover */
+  /** zoomGroups(): groups that open as you zoom in (null: none) */
+  zoomGroups?: ZoomGroups | null;
   multi?: { style: "fan" | "lanes" | "merge" | "stripes" | "badge" | "ticks"; maxSpread: number;
     expand: "click" | "hover" | null; order?: Record<string, number>; at?: Record<string, number> } | null;
   hulls: HullRec[];
@@ -347,6 +377,8 @@ export type FromWorker =
   | { type: "graphs"; names: string[]; current: string }
   | { type: "table"; kind: "n" | "e"; ids: number[] | null }
   | { type: "center"; nodes: number[]; edges: number[] }
+  /** collapse (opening false) or expand (true): the members gather into, or spread out of, the group node */
+  | { type: "groupMotion"; group: number; members: number[]; c: [number, number]; opening: boolean; fade?: boolean }
   | { type: "messages"; do: "play" | "pause" | "seek"; speed?: number; loop?: boolean; t?: number }
   | { type: "llm"; do: "open" | "key" | "model" | "status"; provider?: string; key?: string; remember?: boolean; model?: string; url?: string }
   | Overlay

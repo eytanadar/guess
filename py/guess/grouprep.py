@@ -2,6 +2,8 @@
 
     collapseBy(louvain_class, show="pie", by=dept)   each community a pie of its members' depts
     showGroupsAs("thumbnail")                         every collapsed group a small drawing of itself
+    showGroupsAs("hull")                              every collapsed group the shape around its members
+    showGroupsAs("hull", shape="ellipse")             ... or a box, roundbox, ellipse or blob around them
     showGroupsAs("node")                              back to plain group nodes
     groupRepresentations()                            the representations there are
 
@@ -71,6 +73,11 @@ class Glyph:
         """A dot centered at (x, y) with radius r."""
         return ["c", float(x), float(y), float(r), _rgb(color)]
 
+    @staticmethod
+    def polygon(points, color, alpha=1.0):
+        """A filled polygon through [(x, y), ...], outlined in the same color; alpha: the fill's opacity."""
+        return ["p", [round(float(v), 4) for p in points for v in p], _rgb(color), float(alpha)]
+
 
 def _rgb(color):
     return colors.to_rgba_int(color)[0]
@@ -98,9 +105,10 @@ class Group:
 
 
 class Rep:
-    def __init__(self, name, draw, prepare=None, legend=None, size=None, fill=True, shape=None, doc=""):
+    def __init__(self, name, draw, prepare=None, legend=None, size=None, fill=True, shape=None, doc="", box=False):
         self.name, self.draw, self.prepare, self.legend = name, draw, prepare, legend
         self.size, self.fill, self.shape, self.doc = size, fill, shape, doc
+        self.box = box          # the node is the box around the members, drawn only by its marks (hull)
 
 
 REPS = {}
@@ -111,10 +119,10 @@ def default_size(members):
     return 12 + 6 * math.sqrt(members)
 
 
-def representation(name, prepare=None, legend=None, size=None, fill=True, shape=None):
+def representation(name, prepare=None, legend=None, size=None, fill=True, shape=None, box=False):
     """Decorator: register a representation (see the module help)."""
     def deco(fn):
-        REPS[name] = Rep(name, fn, prepare, legend, size, fill, shape, (fn.__doc__ or "").strip())
+        REPS[name] = Rep(name, fn, prepare, legend, size, fill, shape, (fn.__doc__ or "").strip(), box)
         return fn
     return deco
 
@@ -142,6 +150,8 @@ def glyph(session, node):
     except Exception:   # noqa: BLE001 - checked when it was chosen; drawing must never fail
         return None
     out = {"m": marks}
+    if rep.box:
+        out["b"] = 1           # marks only: no node shape, no outline
     if not rep.fill:
         out["f"] = 0
     if rep.shape is not None:
@@ -224,6 +234,106 @@ def _thumbnail(group):
     return marks
 
 
+HULL_PAD = 6.0
+
+
+def members_box(members):
+    """The box around the members' nodes, HULL_PAD wider each side: (x0, y0, x1, y1)."""
+    x0 = min(_num(n.x) for n in members) - HULL_PAD
+    y0 = min(_num(n.y) for n in members) - HULL_PAD
+    x1 = max(_num(n.x) + _num(n.width) for n in members) + HULL_PAD
+    y1 = max(_num(n.y) + _num(n.height) for n in members) + HULL_PAD
+    return x0, y0, x1, y1
+
+
+def anchor(session, node, info):
+    """Where a group node's centre was when it was made: the members' centre, or for a
+    representation drawn as the box around them (hull), that box's centre."""
+    spec = spec_of(node)
+    rep = getattr(session, "group_reps", REPS).get(spec.get("kind")) if spec else None
+    if rep is not None and rep.box:
+        x0, y0, x1, y1 = outline_box(info["members"], spec.get("shape", "hull"))
+        return (x0 + x1) / 2, (y0 + y1) / 2
+    return info["centre"]
+
+
+def _convex(points):
+    """Convex hull, counterclockwise (Andrew's monotone chain)."""
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return pts
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) >= 2 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return half(pts) + half(reversed(pts))
+
+
+def _outline(corners, shape):
+    """The shape around these points (world units), as encircle draws it (unturned): hull, box,
+    roundbox or ellipse; a blob is drawn by the page (this is its fallback in exports, the hull)."""
+    hull = _convex(corners)
+    if shape in ("hull", "blob") or len(hull) < 3:
+        return hull
+    x0, x1 = min(p[0] for p in hull), max(p[0] for p in hull)
+    y0, y1 = min(p[1] for p in hull), max(p[1] for p in hull)
+    if shape == "box":
+        return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    if shape == "roundbox":
+        rad, out = min(24.0, 0.2 * min(x1 - x0, y1 - y0)), []
+        for cu, cv, t0 in ((x1 - rad, y1 - rad, 0), (x0 + rad, y1 - rad, 0.5), (x0 + rad, y0 + rad, 1), (x1 - rad, y0 + rad, 1.5)):
+            out += [(cu + rad * math.cos(math.pi * (t0 + i / 16)), cv + rad * math.sin(math.pi * (t0 + i / 16))) for i in range(9)]
+        return out
+    cu, cv = (x0 + x1) / 2, (y0 + y1) / 2                      # ellipse: grown to hold every point
+    a, b = max((x1 - x0) / 2, 1e-6), max((y1 - y0) / 2, 1e-6)
+    k = max([1.0] + [math.hypot((x - cu) / a, (y - cv) / b) for x, y in hull])
+    return [(cu + k * a * math.cos(2 * math.pi * i / 72), cv + k * b * math.sin(2 * math.pi * i / 72)) for i in range(72)]
+
+
+def outline_box(members, shape):
+    """The box a hull group's node takes: around its outline (an ellipse reaches past the members' box)."""
+    pts = _outline(_corners(members), shape)
+    return min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
+
+
+def _corners(members):
+    out = []
+    for n in members:
+        nx, ny, nw, nh = _num(n.x), _num(n.y), _num(n.width), _num(n.height)
+        out += [(nx - HULL_PAD, ny - HULL_PAD), (nx + nw + HULL_PAD, ny - HULL_PAD),
+                (nx - HULL_PAD, ny + nh + HULL_PAD), (nx + nw + HULL_PAD, ny + nh + HULL_PAD)]
+    return out
+
+
+HULL_REP_SHAPES = ("hull", "box", "roundbox", "ellipse", "blob")
+
+
+def _hull_shape(shape):
+    if shape not in HULL_REP_SHAPES:
+        raise GuessError(f'shape is {", ".join(repr(x) for x in HULL_REP_SHAPES)}, not {shape!r}')
+    return shape
+
+
+@representation("hull", fill=False, box=True)
+def _hull(group, shape="hull"):
+    """hull: the shape around the members, where they were, with the group's name in the middle;
+    shape= "hull" (default), "box", "roundbox", "ellipse" or "blob", as encircle draws them."""
+    _hull_shape(shape)
+    x0, y0, x1, y1 = outline_box(group.members, shape)
+    w, h = (x1 - x0) or 1.0, (y1 - y0) or 1.0
+    norm = lambda p: ((p[0] - x0) / w, (p[1] - y0) / h)
+    mark = Glyph.polygon([norm(p) for p in _outline(_corners(group.members), shape)], group.node.color, 0.3)
+    if shape == "blob":
+        # the page draws a blob around these circles [x, y, r / box width]; exports draw the hull
+        mark.append([round(v, 4) for n in group.members for v in (
+            *norm((_num(n.x) + _num(n.width) / 2, _num(n.y) + _num(n.height) / 2)),
+            (max(_num(n.width), _num(n.height)) / 2 + HULL_PAD) / w)])
+    return [mark]
+
+
 # ---- commands ----------------------------------------------------------------------
 
 def install(session):
@@ -266,7 +376,8 @@ def install(session):
     def showGroupsAs(kind="node", groups=None, **options):
         """showGroupsAs("pie", by=dept) draws every collapsed group (or just
         groups=...) as a pie of its members' values of dept; "thumbnail" as a
-        small drawing of its members and links; "node" as a plain node again.
+        small drawing of its members and links; "hull" as the shape around
+        its members, where they were; "node" as a plain node again.
         groupRepresentations() lists them all; groupRepresentation() adds your
         own. Matrices (nodeTrix) keep their matrix."""
         g = session.graph
@@ -300,11 +411,22 @@ def install(session):
         spec = None if plain else json.dumps({"kind": rep.name, **opts})
         for m, grp in zip(metas, grps):
             cx, cy = _num(m.x) + _num(m.width) / 2, _num(m.y) + _num(m.height) / 2
-            side = (rep.size if rep and rep.size else default_size)(len(grp.members))
+            was = anchor(session, m, info[m._id])            # where the node's centre was when collapsed
             setattr(m, FIELD, spec)
+            m.style = rep.shape if rep and rep.shape is not None else 3
+            if rep is not None and rep.box:
+                # the box around the members, moved as far as the group node has moved since collapsing
+                x0, y0, x1, y1 = outline_box(grp.members, opts.get("shape", "hull"))
+                m.width, m.height = x1 - x0, y1 - y0
+                m.x, m.y = x0 + cx - was[0], y0 + cy - was[1]
+                m.labelpos = "inside"
+                continue
+            cx, cy = info[m._id]["centre"][0] + cx - was[0], info[m._id]["centre"][1] + cy - was[1]
+            side = (rep.size if rep and rep.size else default_size)(len(grp.members))
             m.width = m.height = side
             m.x, m.y = cx - side / 2, cy - side / 2
-            m.style = rep.shape if rep and rep.shape is not None else 3
+            if m.labelpos == "inside":
+                m.labelpos = session.graph.node_schema["labelpos"].default
         legend_for(rep, opts)
         print(f"{len(metas)} group{'s' * (len(metas) != 1)} drawn as {'nodes' if plain else rep.name}")
 

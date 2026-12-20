@@ -23,6 +23,8 @@ FIXED = {
     "colorize.transform": TRANSFORMS,
     "resize.transform": TRANSFORMS,
     "labelSizeBy.transform": TRANSFORMS,
+    "zoomLimitBy.transform": TRANSFORMS,
+    "zoomLimitBy.limit": ["labelzoom", "minzoom", "maxzoom"],
     "hiveLayout.transform": ["rank", "linear", "log"],
     "compareClusters.method": ["nmi", "ami", "ari", "rand", "vi", "nvi", "zrand", "onmi", "omega"],
     "directedEdges.style": ["taper", "fade", "arrow"],

@@ -3,6 +3,7 @@
 // text so the PDF export keeps them as vectors. Color ramps are thin strips, not a
 // gradient (svgpdf.ts fills gradients with one color).
 import type { LegendEntry, LegendRec } from "./protocol";
+import { markPrims } from "./edgestyles";
 
 export type LegendSide = "right" | "left" | "top" | "bottom" | "inside";
 export const LEGEND_SIDES: LegendSide[] = ["right", "left", "top", "bottom", "inside"];
@@ -47,7 +48,7 @@ function swatch(e: LegendEntry, x: number, cy: number, zmax: number): string {
   const fill = `fill="${hex(e.c)}" fill-opacity="${op}"`;
   if (e.k === "e") {
     const w = e.z !== undefined && zmax > 0 ? Math.max(1, (12 * e.z) / zmax) : Math.min(Math.max(e.w ?? 2, 1), 8);
-    return `<rect x="${x + 5}" y="${cy - w / 2}" width="18" height="${w}" rx="${Math.min(2, w / 2)}" ${fill}/>`;
+    return `<rect x="${x + 5}" y="${cy - w / 2}" width="18" height="${w}" rx="${Math.min(2, w / 2)}" ${fill}/>` + legendMark(e, x + 14, cy, "#fff");
   }
   if (e.k === "h") return `<rect x="${x + 6}" y="${cy - 6}" width="16" height="12" rx="4" ${fill}/>`;
   const d = e.z !== undefined && zmax > 0 ? Math.max(3, (28 * e.z) / zmax) : 12;
@@ -58,6 +59,18 @@ function swatch(e: LegendEntry, x: number, cy: number, zmax: number): string {
   if (k) return `<polygon points="${polygon(k, sx, sy, d)}" ${fill} ${edge}/>`;
   if (s === 2 || s === 5 || s === 9) return `<circle cx="${sx + d / 2}" cy="${cy}" r="${d / 2}" ${fill} ${edge}/>`;
   return `<rect x="${sx}" y="${sy}" width="${d}" height="${d}"${s === 3 ? ` rx="${d / 4}"` : ""} ${fill} ${edge}/>`;
+}
+
+/** An edge row's edgemark at (cx, cy), as SVG; bg fills hollow marks. */
+export function legendMark(e: LegendEntry, cx: number, cy: number, bg: string): string {
+  if (!e.mk) return "";
+  const BG = -2;                     // a stand-in color: hollow marks are filled with the legend's background
+  const c = (n: number) => (n === BG ? bg : hex(n));
+  return markPrims(e.mk, cx, cy, 1, 0, 5, 1.5, e.mc ?? e.c, 1, BG).map((q) => {
+    if (q.k === "poly") return `<polygon points="${q.p.map((v) => v.toFixed(2)).join(" ")}" fill="${c(q.c)}"/>`;
+    if (q.k === "dot") return `<circle cx="${q.x}" cy="${q.y}" r="${q.r.toFixed(2)}" fill="${c(q.c)}"/>`;
+    return `<polyline points="${q.p.map((v) => v.toFixed(2)).join(" ")}" fill="none" stroke="${c(q.c)}" stroke-width="${q.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
 }
 
 /** The ramp's color at t (0…1), as CSS's linear-gradient would mix it. */

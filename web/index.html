@@ -151,6 +151,7 @@
 <button role="menuitem" data-run='showGroupsAs("node")' title="Plain group nodes (showGroupsAs(&quot;node&quot;))">Plain nodes</button>
 <button role="menuitem" data-run-field='showGroupsAs("pie", by={field})' title="Each group a pie of its members' values (asks for the field)">Pies of a field…</button>
 <button role="menuitem" data-run='showGroupsAs("thumbnail")' title="Each group a small drawing of its members and links (showGroupsAs(&quot;thumbnail&quot;))">Thumbnails</button>
+<button role="menuitem" data-run='showGroupsAs("hull")' title="Each group the shape around its members, where they were (showGroupsAs(&quot;hull&quot;))">Hulls</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Links between groups</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -197,6 +198,8 @@
 <button role="menuitem" data-run="bundleEdges()" title="MINGLE: merge edges that run alike into bundles (good for large graphs)">Bundle edges (MINGLE)</button>
 <button role="menuitem" data-run='bundleEdges(method="fdeb")' title="Force-directed edge bundling: smooth, organic bundles">Bundle edges (force-directed)</button>
 <button role="menuitem" data-run="lombardiEdges()" title="lombardiEdges(): bend edges into circular arcs so each node's edges are evenly spread, without moving nodes">Round edges (Lombardi)</button>
+<button role="menuitem" data-run="routeEdges()" title="routeEdges(): curve edges around the nodes in their way, nodes kept in place">Route around nodes</button>
+<button role="menuitem" data-run="routeEdges(&quot;ortho&quot;)" title="routeEdges(&quot;ortho&quot;): horizontal and vertical edges with right-angle turns, around the nodes">Route at right angles</button>
 <button role="menuitem" data-run="removeBundles(); straightenEdges()">Straighten edges</button>
 <button role="menuitem" data-run="directedEdges(&quot;taper&quot;)" title="directedEdges(&quot;taper&quot;): directed edges wide at the source, a point at the target, no arrowheads (the default; read best in Holten &amp; van Wijk's study)">Direction: tapered</button>
 <button role="menuitem" data-run="directedEdges(&quot;fade&quot;)" title="directedEdges(&quot;fade&quot;): directed edges dark at the source, light at the target">Direction: dark to light</button>
@@ -214,6 +217,13 @@
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run-field="pieNeighbors({field})" title="Each node a pie of its neighbors' values (asks for the field; pieNeighbors)">Of their neighbors' values…</button>
 <button role="menuitem" data-run="removePies()" title="Draw nodes plainly again (removePies())">Plain nodes again</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Semantic zoom</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run="g.nodes.labelvisible = true; degree >> labelzoom(4, 0)" title="Label every node, the best connected always and the rest as you zoom in (degree >> labelzoom(4, 0))">Labels when zoomed in</button>
+<button role="menuitem" data-run="louvainClusters() >> zoomGroups" title="Each community one node from far away, opening into its members as you zoom in on it (louvainClusters() >> zoomGroups)">Communities from far away</button>
+<button role="menuitem" data-run-field="zoomGroups({field})" title="Each group of nodes with the same value one node until you zoom in on it (asks for the field; zoomGroups)">Groups from far away…</button>
+<button role="menuitem" data-run="zoomGroups(None); g.nodes.labelzoom = 0" title="Draw everything at every zoom again (zoomGroups(None); g.nodes.labelzoom = 0)">Off</button>
 </div></div>
 <button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its color, size or label changes (raiseChanged())">Bring changed elements to the front</button>
 <button role="menuitemcheckbox" id="pause-display" aria-pressed="false" title="Stop redrawing the graph while you work on a large one; layouts run faster (pauseDisplay())">Pause display</button>
@@ -531,6 +541,7 @@
       <button id="app-source" class="app-source" hidden title="See the code that builds this app">&lt;/&gt; Source</button>
       <span id="status" class="status" role="status" aria-live="polite"></span>
       <span id="hover-status" class="hover-status"></span>
+      <span id="zoom-status" class="zoom-status" hidden title="The zoom, relative to the whole graph in view: labelzoom, minzoom, maxzoom and zoomGroups(at=) use it"></span>
       <span id="assistant-status" hidden title="An AI assistant is connected (click to disconnect)"></span>
     </header>
     <div id="app-toolbar" class="app-toolbar" role="toolbar" hidden></div>

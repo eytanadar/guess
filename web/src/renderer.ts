@@ -3,7 +3,8 @@ import { Application, BitmapFont, BitmapText, Container, Graphics, RendererType,
 import { EDGE_FLOATS, NODE_FLOATS, edgeLayer, fastShape, nodeLayer, putColor } from "./fastdraw";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
 import type { Columns, DrawingRec, EdgeRec, GlyphMark, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
-import { dashes, DIRECTIONAL, gradientPieces, headDepth, headPrims, linePrims, type Prim, trimEnd } from "./edgestyles";
+import { GroupTree, OPEN_MS, OPEN_PX, FADE, eased, groupEdges, groupId, groupNodes, groupOf, zoomFade } from "./semzoom";
+import { dashes, DIRECTIONAL, gradientPieces, headDepth, headPrims, linePrims, markHalf, markPoint, markPrims, type Prim, trimEnd } from "./edgestyles";
 
 interface Anim {
   t0: number;
@@ -88,6 +89,10 @@ export interface RendererEvents {
   note?(from: [number, number], to: [number, number] | null, fromHit: Hit, toHit: Hit): void;
   /** a wheel turn over the graph; return true to take it (no zoom) */
   wheel?(ev: WheelEvent): boolean;
+  /** the pointer over a closed group (zoomGroups): its name and size; null when it leaves */
+  groupHover?(info: { name: string; members: number } | null, clientX: number, clientY: number): void;
+  /** the zoom (relative to the whole graph fitted) changed while semantic zoom is on; null when it goes off */
+  zoomed?(z: number | null): void;
 }
 
 const HIGHLIGHT = 0xff1f6b;
@@ -217,6 +222,17 @@ function polyPoints(n: { x: number; y: number; w: number; h: number; s: number }
 
 const isRound = (s: number) => s === 2 || s === 5 || s === 9;
 
+/** Whether (x, y) is on node n's shape, or within slop of it. */
+function inShape(n: NodeRec, x: number, y: number, slop: number): boolean {
+  if (x < n.x - slop || x > n.x + n.w + slop || y < n.y - slop || y > n.y + n.h + slop) return false;
+  if (isRound(n.s)) {
+    const dx = (x - n.x - n.w / 2) / (n.w / 2 + slop), dy = (y - n.y - n.h / 2) / (n.h / 2 + slop);
+    return dx * dx + dy * dy <= 1;
+  }
+  const poly = polyPoints({ x: n.x - slop, y: n.y - slop, w: n.w + 2 * slop, h: n.h + 2 * slop, s: n.s });
+  return !poly || pointInPolygon(x, y, poly);
+}
+
 /** The share of a node's width and height a label inside it may use, and
  *  where the text sits vertically (0.5 = middle; a triangle's is lower). */
 function insideBox(s: number): [number, number, number] {
@@ -242,6 +258,9 @@ function contrastText(fill: number) {
 /** record fields that place an element rather than style it */
 const NODE_PLACE = new Set(["x", "y"]);
 const EDGE_PLACE = new Set(["b", "s", "t"]);
+
+/** A collapse (opening false) or expand in motion; ghosts: copies of the nodes and edges leaving the graph. */
+interface GroupMove { t0: number; opening: boolean; fade: boolean; c: [number, number]; members: Set<number>; meta: number; ghosts: number[]; ghostEdges: number[] }
 
 export class Renderer {
   readonly app = new Application();
@@ -428,6 +447,26 @@ export class Renderer {
   /** Esc: drop the pointer drag in progress, putting back what it moved; false when there was none */
   cancelDrag: () => boolean = () => false;
   private hulls: HullRec[] = [];
+  /** semantic zoom (semzoom.ts): zoomGroups() and the stand-in nodes and edges drawn for its closed groups */
+  private zgTree: GroupTree | null = null;
+  private zn = new Map<number, NodeRec>();
+  private ze = new Map<number, EdgeRec>();
+  private zgEdgesDirty = true;
+  /** groups opening or closing now: their members spread out from (or gather into) the group */
+  private zgAnim = new Map<number, { t0: number; opening: boolean }>();
+  /** collapse / expand: members gathering into or spreading out of a group node, and copies of what's
+   *  leaving the graph (ghosts), drawn until the motion ends */
+  private moves: GroupMove[] = [];
+  private ghostN = new Map<number, NodeRec>();
+  /** each zoom group's members' extent (the longer side of their box), for opening it in time */
+  private zgExtent: number[] = [];
+  private ghostE = new Map<number, EdgeRec>();
+  /** the zoom limits (minzoom, maxzoom) of elements, and whether any label has one (labelzoom) */
+  private zoomLimits: number[] = [];
+  private hasLabelZoom = false;
+  private zoomDrawnAt = 0;
+  /** the scale at which the whole graph fits (0: to compute) */
+  private homeS = 0;
   private arrowLen: number | null = null;
   private arrowWidth: number | null = null;
   /** Gephi-style curvature for all edges (0 = straight) */
@@ -457,6 +496,8 @@ export class Renderer {
   private expanded = new Set<string>();
   private hoverOpen: string | null = null;
   private badgeG = new Graphics();
+  /** collapsed groups drawn as hulls: over the edges, under every node */
+  private groupShapeG = new Graphics();
   private badgeTexts = new Container();
   private badgePool = new Map<number, BitmapText>();
   /** double-click zooms to the element under the pointer (vf.defaultNodeZooming) */
@@ -493,7 +534,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.badgeG, this.badgeTexts, this.fastNodes.mesh, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.badgeG, this.badgeTexts, this.groupShapeG, this.fastNodes.mesh, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -616,6 +657,7 @@ export class Renderer {
     this.hl = { nodes: new Set(), edges: new Set(), hulls: new Set() };
     this.selection.clear();
     this.curvesDirty = true;
+    this.zgEdgesDirty = true;
     this.invalidate(true);
   }
 
@@ -629,6 +671,7 @@ export class Renderer {
     this.dropPreview();
     this.finishAnim();
     this.adj = null;
+    this.zgEdgesDirty = true;
     // column changes become whole records (copies of the current ones), so the rest is as before
     if (ncols) nodes = nodes.concat(fromColumns(ncols, this.nodes));
     if (ecols) edges = edges.concat(fromColumns(ecols, this.edges));
@@ -864,6 +907,15 @@ export class Renderer {
       if ((multi?.style ?? "fan") !== (this.multi?.style ?? "fan")) this.expanded.clear();
       this.multi = multi;
       this.curvesDirty = true;
+      this.labelsDirty = true;
+    }
+    const zg = ov.zoomGroups?.groups.length ? ov.zoomGroups : null;
+    if (JSON.stringify(zg) !== JSON.stringify(this.zgTree?.zg ?? null)) {
+      this.zgTree = zg ? new GroupTree(zg) : null;
+      this.zn.clear();
+      this.ze.clear();
+      this.zgEdgesDirty = true;
+      this.zoomDrawnAt = 0;
       this.labelsDirty = true;
     }
     this.directedStyle = ov.directedStyle ?? "taper";
@@ -1302,6 +1354,9 @@ export class Renderer {
     const bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
     let s = Math.min((W - pad - padR) / bw, (H - 2 * pad) / bh);
     s = Math.min(Math.max(s, 0.01), ids.size ? 8 : 4);
+    if (ids.size && this.zgTree) {
+      for (const id of ids) for (const k of this.zgTree.chain.get(id) ?? []) s = Math.min(Math.max(s, this.openScale(k)), 200);
+    }
     const tx = (pad + W - padR) / 2 - ((x0 + x1) / 2) * s;
     const ty = H / 2 - ((y0 + y1) / 2) * s;
     const to = [tx, ty, s];
@@ -1422,6 +1477,301 @@ export class Renderer {
     this.drawOverlay();
   }
 
+  // ---- semantic zoom (semzoom.ts) ------------------------------------------------
+  /** The zoom relative to the whole graph fitted: 1 shows everything, 2 is twice as close. */
+  zoomLevel(): number {
+    if (!this.homeS) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const n of this.nodes.values()) {
+        if (!n.v) continue;
+        x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h);
+      }
+      const W = this.app.screen.width, H = this.app.screen.height;
+      const s = x0 === Infinity ? 1 : Math.min((W - 80) / Math.max(x1 - x0, 1), (H - 80) / Math.max(y1 - y0, 1));
+      this.homeS = Math.min(Math.max(s, 0.01), 4);      // as center() fits everything
+    }
+    return this.scale / this.homeS;
+  }
+
+  /** The node drawn by id: a graph node or a group's stand-in. */
+  private node(id: number): NodeRec | undefined {
+    return id < 0 ? this.zn.get(id) : this.nodes.get(id) ?? this.ghostN.get(id);
+  }
+
+  /** collapse (opening false) or expand: animate the members between the group node and their places. */
+  groupMotion(meta: number, members: number[], c: [number, number], opening: boolean, fade = false) {
+    if (this.reducedMotion) return;
+    const ghosts: number[] = [], ghostEdges: number[] = [];
+    const leaving = new Set(opening ? [meta] : members);       // what the patch after this removes
+    for (const id of leaving) {
+      const n = this.nodes.get(id);
+      if (n) { this.ghostN.set(id, { ...n }); ghosts.push(id); }
+    }
+    for (const e of this.edges.values()) {
+      if (leaving.has(e.s) || leaving.has(e.t)) { this.ghostE.set(e.i, { ...e }); ghostEdges.push(e.i); }
+    }
+    this.moves.push({ t0: performance.now(), opening, fade, c, members: new Set(members), meta, ghosts, ghostEdges });
+    this.invalidate(true);
+  }
+
+  /** Each frame while members gather or spread: end the finished motions (dropping their ghosts). */
+  private stepMoves() {
+    if (!this.moves.length) return;
+    const now = performance.now();
+    const done = this.moves.filter((m) => now - m.t0 >= OPEN_MS);
+    for (const m of done) {
+      for (const id of m.ghosts) this.ghostN.delete(id);
+      for (const id of m.ghostEdges) this.ghostE.delete(id);
+    }
+    if (done.length) this.moves = this.moves.filter((m) => !done.includes(m));
+    this.invalidate(done.length > 0);           // labels wait for the end
+  }
+
+  /** The collapse or expand an element moves with: f, how far (0..1) the members are out; member: it's one of them. */
+  private moveOf(id: number): { m: GroupMove; f: number; member: boolean } | null {
+    for (const m of this.moves) {
+      if (!m.members.has(id) && m.meta !== id) continue;
+      const e = eased((performance.now() - m.t0) / OPEN_MS);
+      return { m, f: m.opening ? e : 1 - e, member: m.members.has(id) };
+    }
+    return null;
+  }
+
+  /** Drawn now: visible, within its zoom limits, and not inside a closed group. */
+  private shown(n: NodeRec | undefined | null): n is NodeRec {
+    if (!n || !n.v) return false;
+    if (n.i < 0) return true;
+    if ((n.zn || n.zx) && zoomFade(this.zoomLevel(), n.zn, n.zx) <= 0) return false;
+    return !this.zgTree || this.zgTree.closedFor(n.i) < 0;
+  }
+
+  private shownEdge(e: EdgeRec, a: NodeRec | undefined, b: NodeRec | undefined): boolean {
+    return e.v && (!(e.zn || e.zx) || zoomFade(this.zoomLevel(), e.zn, e.zx) > 0) && this.shown(a) && this.shown(b);
+  }
+
+  /** A label (by key) whose labelzoom has not been reached. */
+  private belowLabelZoom(key: string): boolean {
+    const id = Number(key.slice(1));
+    const lz = (key[0] === "n" ? this.node(id) : key[0] === "e" ? this.edges.get(id) : undefined)?.lz;
+    return !!lz && this.zoomLevel() < lz;
+  }
+
+  /** The fade (0..1) of an element near its zoom limits. */
+  private zoomAlpha(r: { zn?: number; zx?: number }): number {
+    return r.zn || r.zx ? zoomFade(this.zoomLevel(), r.zn, r.zx) : 1;
+  }
+
+  /** What stands for node id on the display: itself, or the closed group it is in (null: neither is drawn). */
+  private standIn(n: NodeRec): NodeRec | null {
+    const id = n.i;
+    if (this.shown(n)) return n;
+    const k = this.zgTree?.closedFor(id) ?? -1;
+    const g = k >= 0 ? this.zn.get(groupId(k)) : undefined;
+    return g?.v ? g : null;
+  }
+
+  /** Each frame: open or close groups for the view, and redraw when the zoom passes an element's limit. */
+  private semanticZoom() {
+    const tree = this.zgTree;
+    if (!tree && !this.zoomLimits.length && !this.hasLabelZoom) {
+      if (this.zoomDrawnAt) {
+        this.zoomDrawnAt = 0;
+        this.events.zoomed?.(null);
+      }
+      return;
+    }
+    const z = this.zoomLevel(), was = this.zoomDrawnAt;
+    if (tree) {
+      const a = this.toWorld(0, 0), b = this.toWorld(this.app.screen.width, this.app.screen.height);
+      const boxes = tree.zg.groups.map((_g, k): [number, number, number] | null => {
+        const n = this.zn.get(groupId(k));
+        return n ? [n.x + n.w / 2, n.y + n.h / 2, this.zgSize(k, n)] : null;
+      });
+      const was = tree.open.slice();
+      if (tree.update(this.scale, this.homeS, [a.x, a.y, b.x, b.y], boxes)) {
+        const now = performance.now();
+        tree.open.forEach((o, k) => {
+          if (o === was[k]) return;
+          if (o) tree.closing.delete(k);
+          if (this.reducedMotion || !this.zn.has(groupId(k))) return;
+          this.zgAnim.set(k, { t0: now, opening: o });
+          if (!o) tree.closing.add(k);
+        });
+        this.zgEdgesDirty = true;
+        this.invalidate(true);
+      }
+      if (this.zgAnim.size) {
+        const now = performance.now();
+        let ended = false;
+        for (const [k, an] of this.zgAnim) {
+          if (now - an.t0 < OPEN_MS) continue;
+          this.zgAnim.delete(k);
+          tree.closing.delete(k);
+          ended = true;
+        }
+        if (ended) this.zgEdgesDirty = true;
+        this.invalidate(ended);              // labels wait for the end
+      }
+    }
+    if (was && Math.abs(z / was - 1) < 0.005) return;
+    const lo = Math.min(z, was || z), hi = Math.max(z, was || z);
+    if (!was || this.zoomLimits.some((t) => t * FADE >= lo && t / FADE <= hi)) this.invalidate(true);
+    this.zoomDrawnAt = z;
+    this.events.zoomed?.(z);
+  }
+
+  /** Before drawing: the zoom limits in use, and the groups' stand-ins where their members are now. */
+  private refreshZoom() {
+    const lim = new Set<number>();
+    let lz = false;
+    for (const r of [this.nodes.values(), this.edges.values()]) {
+      for (const x of r as Iterable<NodeRec | EdgeRec>) {
+        if (x.zn) lim.add(x.zn);
+        if (x.zx) lim.add(x.zx);
+        if (x.lz) lz = true;
+      }
+    }
+    this.zoomLimits = [...lim];
+    this.hasLabelZoom = lz;
+    const tree = this.zgTree;
+    if (!tree) {
+      if (this.zn.size || this.ze.size) { this.zn.clear(); this.ze.clear(); }
+      return;
+    }
+    this.zn = groupNodes(tree, this.nodes);
+    this.zgExtent = tree.zg.groups.map((g) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const id of g.n) {
+        const n = this.nodes.get(id);
+        if (!n || !n.v) continue;
+        x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h);
+      }
+      return x1 > x0 ? Math.max(x1 - x0, y1 - y0) : 0;
+    });
+    for (const [k, an] of this.zgAnim) {
+      const st = this.zn.get(groupId(k));
+      if (st && an.opening) st.v = true;     // the group fades out as its members spread
+    }
+    if (this.zgEdgesDirty) {
+      this.ze = groupEdges(tree, this.edges);
+      this.zgEdgesDirty = false;
+    }
+  }
+
+  /** A group's size for opening it: its node's side; for a hull, the room each member has
+   *  (box side / sqrt(members)), so it opens once its members are well apart on screen. */
+  private zgSize(k: number, n: NodeRec): number {
+    const own = !this.zgTree?.zg.hull ? n.w
+      : Math.max(n.w, n.h) / Math.sqrt(Math.max(1, this.zgTree.zg.groups[k].n.length));
+    // ... or sooner: once the members' area fills 60% of the screen's shorter side, so they open on screen
+    // (but not before 1.2x the whole graph fitted: groups spread across the layout stay closed far away)
+    this.zoomLevel();                       // computes homeS
+    const fit = Math.min((this.zgExtent[k] ?? 0) * OPEN_PX / (0.6 * Math.min(this.app.screen.width, this.app.screen.height) || 1),
+                         OPEN_PX / ((this.homeS || 1) * 1.2));
+    return Math.max(own, fit);
+  }
+
+  /** The opening or closing an element moves with: group k, and how far (0..1) k's members are
+   *  shown; self: the element is k's own stand-in (it fades the other way, and stays put). */
+  private zgMotion(n: NodeRec): { k: number; f: number; self: boolean } | null {
+    if (!this.zgAnim.size || !this.zgTree) return null;
+    const now = performance.now();
+    const at = (k: number) => {
+      const an = this.zgAnim.get(k);
+      if (!an) return null;
+      const e = eased((now - an.t0) / OPEN_MS);
+      return an.opening ? e : 1 - e;
+    };
+    const gs = this.zgTree.zg.groups;
+    if (n.i < 0) {
+      const j = groupOf(n.i), own = at(j);
+      if (own !== null) return { k: j, f: own, self: true };
+      for (let p = gs[j]?.p, guard = 0; p !== undefined && guard < gs.length; p = gs[p].p, guard++) {
+        const f = at(p);
+        if (f !== null) return { k: p, f, self: false };
+      }
+      return null;
+    }
+    for (const k of this.zgTree.chain.get(n.i) ?? []) {
+      const f = at(k);
+      if (f !== null) return { k, f, self: false };
+    }
+    return null;
+  }
+
+  /** Where an element is drawn while its group opens or closes: between the group's centre and its place. */
+  private zpos(n: NodeRec): NodeRec {
+    const mv = this.moves.length ? this.moveOf(n.i) : null;
+    if (mv) {
+      if (!mv.member || mv.m.fade) return n;             // fade: members stay where they are
+      const g = this.node(mv.m.meta);                    // the group node where it is now (tidied after collapsing)
+      const [cx, cy] = g ? [g.x + g.w / 2, g.y + g.h / 2] : mv.m.c;
+      return { ...n, x: cx + (n.x + n.w / 2 - cx) * mv.f - n.w / 2, y: cy + (n.y + n.h / 2 - cy) * mv.f - n.h / 2 };
+    }
+    const m = this.zgMotion(n);
+    const g = m && !m.self && !this.zgTree?.zg.fade ? this.zn.get(groupId(m.k)) : undefined;
+    if (!m || !g) return n;
+    const cx = g.x + g.w / 2, cy = g.y + g.h / 2;
+    return { ...n, x: cx + (n.x + n.w / 2 - cx) * m.f - n.w / 2, y: cy + (n.y + n.h / 2 - cy) * m.f - n.h / 2 };
+  }
+
+  /** An element's opacity while its group opens or closes. */
+  private zfade(n: NodeRec): number {
+    const mv = this.moves.length ? this.moveOf(n.i) : null;
+    if (mv) return mv.member ? mv.f : 1 - mv.f;
+    const m = this.zgMotion(n);
+    return m ? (m.self ? 1 - m.f : m.f) : 1;
+  }
+
+  /** show="hull": the shape of each group drawn now, strong while closed, faint behind open ones. */
+  private groupHulls(): HullRec[] {
+    const t = this.zgTree;
+    if (!t?.zg.hull) return [];
+    const out: HullRec[] = [];
+    const levelOpen = (k: number) => {
+      for (let p = t.zg.groups[k].p, guard = 0; p !== undefined && guard < t.zg.groups.length; p = t.zg.groups[p].p, guard++) if (!t.open[p]) return false;
+      return true;
+    };
+    t.zg.groups.forEach((g, k) => {
+      const st = this.zn.get(groupId(k));
+      if (!st) return;
+      const closed = st.v ? this.zfade(st) : 0;
+      if (!st.v && !(t.open[k] && levelOpen(k))) return;
+      out.push({ i: groupId(k), nodes: g.n, c: g.c, a: 0.07 + 0.25 * closed, sw: 0.6 + 0.8 * closed, pad: 8, sh: this.zgTree?.zg.hullShape });
+    });
+    return out;
+  }
+
+  /** The closed group whose node is under the screen point, or null. */
+  zoomGroupAt(sx: number, sy: number): number | null {
+    if (!this.zn.size) return null;
+    const { x, y } = this.toWorld(sx, sy);
+    for (const n of this.zn.values()) if (n.v && inShape(n, x, y, 3 / this.scale)) return groupOf(n.i);
+    return null;
+  }
+
+  /** The scale at which group k opens. */
+  private openScale(k: number): number {
+    const t = this.zgTree!;
+    const n = this.zn.get(groupId(k));
+    if (!t.zg.at) return OPEN_PX * 1.05 / (n ? this.zgSize(k, n) : t.zg.groups[k].w);
+    this.zoomLevel();                       // computes homeS
+    return this.homeS * t.zg.at * 1.02;
+  }
+
+  /** A click on a closed group: zoom in until it opens; with Shift, select its members instead. */
+  private clickGroup(k: number, shift: boolean) {
+    const g = this.zgTree?.zg.groups[k], n = this.zn.get(groupId(k));
+    if (!g || !n) return;
+    if (shift) {
+      const ids = g.n.filter((id) => this.nodes.get(id)?.v);
+      this.setSelection(ids);
+      this.events.selected(ids);
+      return;
+    }
+    this.setView([n.x + n.w / 2, n.y + n.h / 2, Math.min(Math.max(this.scale, this.openScale(k)), 200)]);
+  }
+
   // ---- drawing ----------------------------------------------------------------
   private frame() {
     if (this.tween) {
@@ -1447,8 +1797,12 @@ export class Renderer {
         this.needsRender = true;
       }
     }
+    this.semanticZoom();
+    this.stepMoves();
     if (this.dirty) {
       this.dirty = false;
+      this.homeS = 0;
+      this.refreshZoom();
       this.updateFocus();
       this.drawMap();
       this.drawDensity();
@@ -1465,7 +1819,7 @@ export class Renderer {
       }
       this.drawOverlay();
     }
-    if (this.constantSize && Math.abs(this.scale / (this.sizedFor || 1) - 1) > 0.01) {
+    if ((this.constantSize || this.hasLabelZoom) && Math.abs(this.scale / (this.sizedFor || 1) - 1) > 0.01) {
       this.sizeForZoom();
       this.cullLabels();
       this.needsRender = true;
@@ -1733,7 +2087,7 @@ export class Renderer {
   private drawHulls() {
     const g = this.hullG;
     g.clear();
-    for (const h of this.hulls) {
+    for (const h of [...this.hulls, ...this.groupHulls()]) {
       const rings = this.hullOutline(h);
       const holes = rings.map((r, i) => rings.some((o, j) => j !== i && inPolygon(r[0], o)));
       rings.forEach((r, i) => {
@@ -1760,17 +2114,22 @@ export class Renderer {
     const batches = new Map<string, { c: number; w: number; a: number; edges: [EdgeRec, NodeRec, NodeRec][] }>();
     const styled: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
     const flow: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
-    const fe = this.fastEdges, fd = fe.begin(this.fast ? this.edges.size : 0);
+    const fe = this.fastEdges, fd = fe.begin(this.fast ? this.edges.size + this.ze.size + this.ghostE.size : 0);
     let nf = 0;
     const marks: [EdgeRec, NodeRec, NodeRec, number, number][] = [];     // pairs drawn with badges or ticks
-    for (const e0 of this.edges.values()) {
+    const glyphs: Prim[] = [];                                               // edgemark
+    const ghostE = [...this.ghostE.values()].filter((e) => !this.edges.has(e.i));
+    for (const e0 of this.ze.size || ghostE.length ? [...this.edges.values(), ...this.ze.values(), ...ghostE] : this.edges.values()) {
       const e = this.drawRec(e0);
       if (!e) continue;
-      const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-      if (!e.v || !a || !b || !a.v || !b.v) continue;
+      const a0 = this.node(e.s), b0 = this.node(e.t);
+      if (!this.shownEdge(e, a0, b0) || !a0 || !b0) continue;
+      const a = this.zpos(a0), b = this.zpos(b0);
       const c = this.edgeColor(e, a, b);
-      const alpha = (this.focus && !this.focus.edges.has(e.i) ? e.a * DIM_EDGE : e.a) * this.selFade(e.s, e.t) * this.hlFade(e.i, true);
+      const alpha = (this.focus && !this.focus.edges.has(e.i) ? e.a * DIM_EDGE : e.a) * this.selFade(e.s, e.t) * this.hlFade(e.i, true)
+        * this.zoomAlpha(e) * Math.min(this.zoomAlpha(a), this.zoomAlpha(b)) * Math.min(this.zfade(a0), this.zfade(b0));
       if (e !== e0 && a !== b) marks.push([e, a, b, c, alpha]);
+      if (e.mk) glyphs.push(...this.edgeMarkPrims(e, a, b, c, alpha));
       if (this.fast && this.fastEdge(e, a, b)) {
         const k = nf++ * EDGE_FLOATS, w = Math.max(e.w, 0.1);
         if (this.laneShift(e) !== undefined) {
@@ -1812,6 +2171,19 @@ export class Renderer {
     this.flowEdges = flow;
     this.drawFlow(performance.now());
     this.drawMarks(g, marks);
+    this.drawPrims(g, glyphs);
+  }
+
+  /** edgemark: the glyph on an edge, at markat along its drawn path, clear of its ends and arrowhead. */
+  private edgeMarkPrims(e: EdgeRec, a: NodeRec, b: NodeRec, c: number, alpha: number): Prim[] {
+    const h = markHalf(e.w, e.mz ?? 1), col = e.mc ?? c;
+    if (a === b) {
+      const [cx, cy, r] = this.loopCircle(e, a);
+      return markPrims(e.mk!, cx, cy - r, 1, 0, h, e.w, col, alpha, this.bgColor());
+    }
+    const head = e.d && e.ah !== "none" ? Math.max(8, e.w * 4) : 0;
+    const q = markPoint(this.edgePoints(e, a, b), e.mt ?? 0.5, Math.max(a.w, a.h) / 2 + h, Math.max(b.w, b.h) / 2 + h + head);
+    return markPrims(e.mk!, q.x, q.y, q.ux, q.uy, h, e.w, col, alpha, this.bgColor());
   }
 
   /** multiEdges("ticks"): a tick across the line for each member, placed by at= (else evenly);
@@ -2231,13 +2603,16 @@ export class Renderer {
   private drawNodes() {
     const g = this.nodeG;
     g.clear();
+    this.groupShapeG.clear();
     for (const c of this.imageLayer.removeChildren()) c.destroy();
-    const fn = this.fastNodes, fd = fn.begin(this.fast ? this.nodes.size : 0);
+    const fn = this.fastNodes, fd = fn.begin(this.fast ? this.nodes.size + this.zn.size + this.ghostN.size : 0);
     let nf = 0;
-    for (const id of this.order) {
-      const n = this.nodes.get(id);
-      if (!n || !n.v) continue;
-      const alpha = (this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a) * this.selFade(id) * this.hlFade(id);
+    const extra = [...this.zn.keys(), ...[...this.ghostN.keys()].filter((id) => !this.nodes.has(id))];
+    for (const id of extra.length ? this.order.concat(extra) : this.order) {
+      const n0 = this.node(id);
+      if (!this.shown(n0) || (n0.i < 0 && this.zgTree?.zg.hull)) continue;     // a hull group is its shape (drawHulls)
+      const n = this.zpos(n0);
+      const alpha = (this.focus && !this.focus.nodes.has(id) ? n.a * DIM_NODE : n.a) * this.selFade(id) * this.hlFade(id) * this.zoomAlpha(n) * this.zfade(n0);
       const tex = n.s === 7 && n.img ? this.textures.get(n.img) : undefined;
       const kind = this.fast && !tex && !n.mx && !n.gl ? fastShape(n.s) : -1;
       if (kind >= 0) {
@@ -2267,11 +2642,15 @@ export class Renderer {
       if (n.gl) {
         // a pie, or a collapsed group's representation: its shape, the marks, the outline
         const box = n.gl.s === undefined ? n : { ...n, s: n.gl.s };
-        shape(g, box);
-        g.fill({ color: n.gl.f === 0 ? this.bgColor() : n.c, alpha });
-        for (const m of n.gl.m) glyphMark(g, n, m, alpha);
-        shape(g, box);
-        g.stroke({ width: border, color: n.sc >= 0 ? n.sc : darken(n.c), alpha });
+        if (!n.gl.b) {                  // b: marks only (a hull), no shape or outline
+          shape(g, box);
+          g.fill({ color: n.gl.f === 0 ? this.bgColor() : n.c, alpha });
+        }
+        for (const m of n.gl.m) glyphMark(n.gl.b ? this.groupShapeG : g, n, m, alpha, this.bgColor());
+        if (!n.gl.b) {
+          shape(g, box);
+          g.stroke({ width: border, color: n.sc >= 0 ? n.sc : darken(n.c), alpha });
+        }
         continue;
       }
       shape(g, n);
@@ -2439,9 +2818,9 @@ export class Renderer {
         default: return [n.x + n.w + gap, cy, 0, 0.5];
       }
     };
-    for (const id of this.order) {
-      const n = this.nodes.get(id);
-      if (!n || !n.v) continue;
+    for (const id of this.zn.size ? this.order.concat([...this.zn.keys()]) : this.order) {
+      const n = this.node(id);
+      if (!this.shown(n) || this.zgMotion(n) || (this.moves.length && this.moveOf(n.i))) continue;
       const textStyle = n.s >= 4 && n.s <= 6;
       let text: string;
       let priority = n.w * n.h;
@@ -2501,7 +2880,7 @@ export class Renderer {
     }
     for (const e of this.edges.values()) {
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-      if (!e.v || !e.lv || !e.l || !a || !b || !a.v || !b.v || this.mergedAway.has(e.i)) continue;
+      if (!e.lv || !e.l || !a || !b || !this.shownEdge(e, a, b) || this.mergedAway.has(e.i)) continue;
       if (focus && !focus.edges.has(e.i)) continue;
       const p = a === b ? [a.x + a.w / 2, a.y - Math.max(a.w, a.h) * 1.3, a.x + a.w / 2 + 1, a.y - Math.max(a.w, a.h) * 1.3] : this.edgePoints(e, a, b);
       const scale = LABEL_SCALE * EDGE_LABEL * (e.ls ?? 1);
@@ -2532,14 +2911,14 @@ export class Renderer {
     let hsum = 0;
     for (const p of fixed) hsum += p.h;
     const occ = new Occupancy(Math.max(16, (fixed.length ? hsum / fixed.length : 10) * 3));
-    for (const id of this.order) {
-      const n = this.nodes.get(id);
-      if (n && n.v) occ.addRect([n.x, n.y, n.x + n.w, n.y + n.h], n.i, false);
+    for (const id of this.zn.size ? this.order.concat([...this.zn.keys()]) : this.order) {
+      const n = this.node(id);
+      if (this.shown(n)) occ.addRect([n.x, n.y, n.x + n.w, n.y + n.h], n.i, false);
     }
     if (this.edges.size <= 40000) {
       for (const e of this.edges.values()) {
         const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-        if (!e.v || !a || !b || !a.v || !b.v || a === b || this.mergedAway.has(e.i)) continue;
+        if (!a || !b || !this.shownEdge(e, a, b) || a === b || this.mergedAway.has(e.i)) continue;
         occ.addPolyline(this.edgePoints(e, a, b), -1 - e.i, a.i, b.i);
       }
     }
@@ -2815,7 +3194,7 @@ export class Renderer {
       if (h) h.scale.set(p.scale * k);
       const pill = this.pillPool.get(p.key);
       if (pill) pill.scale.set(k);
-      (t as unknown as { zoomHidden: boolean }).zoomHidden = this.constantSize && act !== undefined && z < act;
+      (t as unknown as { zoomHidden: boolean }).zoomHidden = (this.constantSize && act !== undefined && z < act) || this.belowLabelZoom(p.key);
     }
   }
 
@@ -2940,9 +3319,10 @@ export class Renderer {
         this.selection.delete(id);
         continue;
       }
-      if (!n.v) continue;
+      const d = this.standIn(n);
+      if (!d) continue;
       const grow = 2.5 * px;
-      shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
+      shape(g, { ...d, x: d.x - grow, y: d.y - grow, w: d.w + 2 * grow, h: d.h + 2 * grow });
     }
     // one stroke for all: this runs every frame the view moves, and a stroke per item is slow for thousands
     if (this.selection.size) g.stroke({ width: this.selStyle.width * px, color: this.selStyle.color, alpha: 1 });
@@ -2965,7 +3345,7 @@ export class Renderer {
         this.edgeSelection.delete(id);
         continue;
       }
-      if (!e.v || !a.v || !b.v) continue;
+      if (!this.shownEdge(e, a, b)) continue;
       g.moveTo(a.x + a.w / 2, a.y + a.h / 2).lineTo(b.x + b.w / 2, b.y + b.h / 2);
     }
     if (this.edgeSelection.size) g.stroke({ width: Math.max(5, this.selStyle.width + 3) * px, color: this.selStyle.color, alpha: 0.6, cap: "round" });
@@ -3037,7 +3417,7 @@ export class Renderer {
     for (const id of this.hl.edges) {
       const e = this.edges.get(id);
       const a = e && this.nodes.get(e.s), b = e && this.nodes.get(e.t);
-      if (!e || !a || !b || (e.v && a.v && b.v)) continue;
+      if (!e || !a || !b || this.shownEdge(e, a, b)) continue;
       const p = a === b ? outlinePoints({ x: a.x, y: a.y - Math.max(a.w, a.h) * 1.2, w: Math.max(a.w, a.h) * 1.2, h: Math.max(a.w, a.h) * 1.2, s: 2 })
         : this.edgePoints(e, a, b);
       dashed(g, p, a === b, dash, gap);
@@ -3045,14 +3425,16 @@ export class Renderer {
     }
     for (const id of this.hl.nodes) {
       const n = this.nodes.get(id);
-      if (n && !n.v) ghostNode(n, 0);
+      if (n && !this.shown(n)) ghostNode(n, 0);
     }
     for (const id of this.hl.edges) {
       const e = this.edges.get(id);
       const a = e && this.nodes.get(e.s), b = e && this.nodes.get(e.t);
-      if (!e || !a || !b || !e.v || !a.v || !b.v) continue;
+      if (!e || !a || !b || !this.shownEdge(e, a, b)) continue;
       this.edgePath(g, e, a, b);
       g.stroke({ width: Math.max(e.w + 2 * px, 3 * px), color: this.hoverStyle.color, alpha: 0.9, cap: "round" });
+      // its edgemark again, over the highlight (which would hide it), a little larger
+      if (e.mk) this.drawPrims(g, this.edgeMarkPrims({ ...e, mc: undefined, mz: (e.mz ?? 1) * 1.25 }, a, b, this.hoverStyle.color, 0.95));
     }
     // a highlighted edge also marks its two endpoints, so it's obvious where it ends
     const ends = new Set<number>();
@@ -3063,8 +3445,8 @@ export class Renderer {
     }
     for (const id of ends) {
       const n = this.nodes.get(id);
-      if (n && !n.v && !this.hl.nodes.has(id)) ghostNode(n, 0);
-      if (!n || !n.v) continue;
+      if (n && !this.shown(n) && !this.hl.nodes.has(id)) ghostNode(n, 0);
+      if (!this.shown(n)) continue;
       // the node's own shape, grown so tiny nodes (under 18 screen pixels) are still easy to spot
       const grow = Math.max(6 * px, (18 * px - Math.min(n.w, n.h)) / 2);
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
@@ -3073,7 +3455,7 @@ export class Renderer {
     }
     for (const id of this.hl.nodes) {
       const n = this.nodes.get(id);
-      if (!n || !n.v) continue;
+      if (!this.shown(n)) continue;
       const grow = 3 * px;
       shape(g, { ...n, x: n.x - grow, y: n.y - grow, w: n.w + 2 * grow, h: n.h + 2 * grow });
       g.stroke({ width: this.hoverStyle.width * px, color: this.hoverStyle.color, alpha: 1 });
@@ -3086,22 +3468,13 @@ export class Renderer {
     const slop = 3 / this.scale;
     for (let i = this.order.length - 1; i >= 0; i--) {
       const n = this.nodes.get(this.order[i]);
-      if (!n || !n.v) continue;
-      if (x < n.x - slop || x > n.x + n.w + slop || y < n.y - slop || y > n.y + n.h + slop) continue;
-      if (isRound(n.s)) {
-        const rx = n.w / 2 + slop, ry = n.h / 2 + slop;
-        const dx = (x - n.x - n.w / 2) / rx, dy = (y - n.y - n.h / 2) / ry;
-        if (dx * dx + dy * dy > 1) continue;
-      } else {
-        const poly = polyPoints({ x: n.x - slop, y: n.y - slop, w: n.w + 2 * slop, h: n.h + 2 * slop, s: n.s });
-        if (poly && !pointInPolygon(x, y, poly)) continue;
-      }
+      if (!this.shown(n) || !inShape(n, x, y, slop)) continue;
       return { kind: "n", id: n.i };
     }
     // tiny nodes: the nearest center within 6 screen px still counts (before the edges that end there)
     let near = -1, nearD = 6 / this.scale;
     for (const n of this.nodes.values()) {
-      if (!n.v) continue;
+      if (!this.shown(n)) continue;
       const d = Math.hypot(x - n.x - n.w / 2, y - n.y - n.h / 2);
       if (d < nearD) { nearD = d; near = n.i; }
     }
@@ -3111,7 +3484,7 @@ export class Renderer {
     const tolMin = 4 / this.scale;
     for (const e of this.edges.values()) {
       const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-      if (!e.v || !a || !b || !a.v || !b.v || a === b || this.mergedAway.has(e.i)) continue;
+      if (!a || !b || !this.shownEdge(e, a, b) || a === b || this.mergedAway.has(e.i)) continue;
       const grouped = this.pairOf.has(e.i);
       if (!e.b) {
         // quick reject: a curve bows at most half its length away from the chord
@@ -3243,6 +3616,8 @@ export class Renderer {
     const click = (hit: Hit, ev: PointerEvent) => {
       if (press.clicks < 2) {
         const { sx, sy } = local(ev);
+        const grp = hit ? null : this.zoomGroupAt(sx, sy);
+        if (grp !== null && this.currentTool() === "select") return this.clickGroup(grp, ext(ev));
         this.events.click(hit, ext(ev), ev.altKey, this.toWorld(sx, sy));
       }
     };
@@ -3477,6 +3852,10 @@ export class Renderer {
       if (!hit && !ev.shiftKey && !ev.altKey && this.currentTool() === "select" && !this.dragSelects
         && (this.drawingAt(sx, sy) !== null || this.hullLabelAt(sx, sy) || this.overSelectedHull(sx, sy))) el.style.cursor = "move";
       this.events.hover(hit, ev.clientX, ev.clientY);
+      const grp = hit ? null : this.zoomGroupAt(sx, sy);
+      const zg = grp === null ? undefined : this.zgTree?.zg.groups[grp];
+      if (zg) el.style.cursor = "zoom-in";
+      this.events.groupHover?.(zg ? { name: zg.name, members: zg.n.length } : null, ev.clientX, ev.clientY);
     };
     const afterDrag = (ev: PointerEvent) => {
       const { sx, sy } = local(ev);
@@ -3600,6 +3979,7 @@ export class Renderer {
     el.addEventListener("dblclick", (ev) => {
       const { sx, sy } = local(ev);
       const hit = this.hitTest(sx, sy), hull = hit ? undefined : this.hullBodyAt(sx, sy) ?? undefined;
+      if (!hit && this.zoomGroupAt(sx, sy) !== null) return;          // the click already zoomed in
       const zoom = hit?.kind === "e" ? this.zoomEdgesOnDoubleClick : this.zoomOnDoubleClick;
       if (!zoom) {
         this.events.dblclick?.(hit, hull);
@@ -3802,7 +4182,7 @@ export class Renderer {
         if (d) out.push(`<path d="${d}" fill="none" stroke="${col(c)}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
       }
     }
-    for (const h of this.hulls) {
+    for (const h of [...this.hulls, ...this.groupHulls()]) {
       const rings = this.hullOutline(h).filter((r) => r.length);
       const d = rings.map((r) => "M" + r.map((p) => p.map((v) => v.toFixed(2)).join(",")).join("L") + "Z").join("");
       const sw = h.sw ?? 1;
@@ -3829,14 +4209,15 @@ export class Renderer {
       }
     }
     const svgMarks: string[] = [];
-    for (const e0 of this.edges.values()) {
+    for (const e0 of this.ze.size ? [...this.edges.values(), ...this.ze.values()] : this.edges.values()) {
       const e = this.drawRec(e0);
       if (!e) continue;
-      const a = this.nodes.get(e.s), b = this.nodes.get(e.t);
-      if (!e.v || !a || !b || !a.v || !b.v) continue;
+      const a = this.node(e.s), b = this.node(e.t);
+      if (!this.shownEdge(e, a, b) || !a || !b) continue;
       const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
       const ec = this.edgeColor(e, a, b);
       if (e !== e0 && a !== b) svgMarks.push(...this.svgMarks(e, a, b, ec, col));
+      if (e.mk) svgMarks.push(...this.svgPrims(this.edgeMarkPrims(e, a, b, ec, e.a), col, `em${e.i}`));
       if (this.shaped(e, a, b)) {
         out.push(...this.svgPrims(this.edgePrims(e, a, b, ec, e.a), col, `eg${e.i}`));
         continue;
@@ -3857,9 +4238,11 @@ export class Renderer {
       }
     }
     out.push(...svgMarks);
-    for (const id of this.order) {
-      const n = this.nodes.get(id);
-      if (!n || !n.v) continue;
+    const svgIds = this.zn.size ? this.order.concat([...this.zn.keys()]) : this.order;
+    // hull groups first, so they cover the edges but no node
+    for (const id of [...svgIds.filter((i) => this.node(i)?.gl?.b), ...svgIds.filter((i) => !this.node(i)?.gl?.b)]) {
+      const n = this.node(id);
+      if (!this.shown(n) || (n.i < 0 && this.zgTree?.zg.hull)) continue;
       const border = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
       const stroke = `stroke="${col(n.sc >= 0 ? n.sc : darken(n.c))}" stroke-width="${border}"`;
       const svgShape = (m: NodeRec, paint: string) => {
@@ -3876,16 +4259,16 @@ export class Renderer {
       if (n.gl) {
         // as drawn on screen: the shape, the marks, the outline
         const box = n.gl.s === undefined ? n : { ...n, s: n.gl.s };
-        out.push(svgShape(box, `fill="${col(n.gl.f === 0 ? this.bgColor() : n.c)}" fill-opacity="${n.a}"`));
-        for (const m of n.gl.m) out.push(glyphMarkSVG(n, m, col));
-        out.push(svgShape(box, `fill="none" ${stroke}`));
+        if (!n.gl.b) out.push(svgShape(box, `fill="${col(n.gl.f === 0 ? this.bgColor() : n.c)}" fill-opacity="${n.a}"`));
+        for (const m of n.gl.m) out.push(glyphMarkSVG(n, m, col, this.bgColor()));
+        if (!n.gl.b) out.push(svgShape(box, `fill="none" ${stroke}`));
         continue;
       }
       out.push(svgShape(n, `fill="${col(n.c)}" fill-opacity="${n.a}" ${stroke}`));
     }
     // labels: the same placements as on screen (positions, wrapping, sizes, pills, rotation)
     const bgc = col(this.app.renderer.background.color.toNumber());
-    const laid = this.layoutLabels();
+    const laid = this.layoutLabels().filter((p) => !this.belowLabelZoom(p.key));
     for (const p of laid) {
       if (p.leader) out.push(`<line x1="${p.leader[0]}" y1="${p.leader[1]}" x2="${p.leader[2]}" y2="${p.leader[3]}" stroke="${col(this.labelColor)}" stroke-opacity="0.55" stroke-width="0.6"/>`);
     }
@@ -4372,7 +4755,7 @@ function dashed(g: Graphics, pts: number[], closed: boolean, dash: number, gap: 
 const svgEsc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
 /** One glyph mark in a node's box (see GlyphMark). */
-function glyphMark(g: Graphics, n: NodeRec, m: GlyphMark, alpha: number) {
+function glyphMark(g: Graphics, n: NodeRec, m: GlyphMark, alpha: number, bg = 0) {
   const u = Math.min(n.w, n.h), X = (x: number) => n.x + x * n.w, Y = (y: number) => n.y + y * n.h;
   switch (m[0]) {
     case "w": {
@@ -4386,11 +4769,29 @@ function glyphMark(g: Graphics, n: NodeRec, m: GlyphMark, alpha: number) {
     case "r": g.rect(X(m[1]), Y(m[2]), m[3] * n.w, m[4] * n.h).fill({ color: m[5], alpha }); break;
     case "l": g.moveTo(X(m[1]), Y(m[2])).lineTo(X(m[3]), Y(m[4])).stroke({ width: m[6] * u, color: m[5], alpha }); break;
     case "c": g.circle(X(m[1]), Y(m[2]), m[3] * u).fill({ color: m[4], alpha }); break;
+    case "p": {
+      for (const p of markRings(n, m)) {
+        g.poly(p).fill({ color: bg, alpha });              // the canvas first, so edges underneath don't show
+        g.poly(p).fill({ color: m[2], alpha: alpha * m[3] });
+        g.poly(p).stroke({ width: Math.max(1, u * 0.004), color: m[2], alpha: Math.min(1, alpha * (m[3] + 0.4)) });
+      }
+      break;
+    }
   }
 }
 
+/** A polygon mark's outline(s) in world units: its points, or a blob around its circles [x, y, r/width]. */
+function markRings(n: NodeRec, m: Extract<GlyphMark, ["p", ...unknown[]]>): number[][] {
+  const X = (x: number) => n.x + x * n.w, Y = (y: number) => n.y + y * n.h;
+  const c = m[4];
+  if (!c) return [m[1].map((v, k) => (k % 2 ? Y(v) : X(v)))];
+  const circles: [number, number, number][] = [];
+  for (let k = 0; k + 2 < c.length; k += 3) circles.push([X(c[k]), Y(c[k + 1]), c[k + 2] * n.w]);
+  return blobOutline(circles, true).map((r) => r.flat());
+}
+
 /** The same mark as SVG (col: a color as #rrggbb). */
-export function glyphMarkSVG(n: NodeRec, m: GlyphMark, col: (c: number) => string): string {
+export function glyphMarkSVG(n: NodeRec, m: GlyphMark, col: (c: number) => string, bg = 0): string {
   const u = Math.min(n.w, n.h), X = (x: number) => n.x + x * n.w, Y = (y: number) => n.y + y * n.h, op = `fill-opacity="${n.a}"`;
   switch (m[0]) {
     case "w": {
@@ -4406,6 +4807,9 @@ export function glyphMarkSVG(n: NodeRec, m: GlyphMark, col: (c: number) => strin
     case "r": return `<rect x="${X(m[1])}" y="${Y(m[2])}" width="${m[3] * n.w}" height="${m[4] * n.h}" fill="${col(m[5])}" ${op}/>`;
     case "l": return `<line x1="${X(m[1])}" y1="${Y(m[2])}" x2="${X(m[3])}" y2="${Y(m[4])}" stroke="${col(m[5])}" stroke-width="${m[6] * u}" stroke-opacity="${n.a}"/>`;
     case "c": return `<circle cx="${X(m[1])}" cy="${Y(m[2])}" r="${m[3] * u}" fill="${col(m[4])}" ${op}/>`;
+    case "p": {
+      return markRings(n, m).map((r) => r.map((v) => v.toFixed(2)).join(" ")).map((pts) => `<polygon points="${pts}" fill="${col(bg)}" fill-opacity="${n.a}"/><polygon points="${pts}" fill="${col(m[2])}" fill-opacity="${n.a * m[3]}" stroke="${col(m[2])}" stroke-opacity="${Math.min(1, n.a * (m[3] + 0.4))}" stroke-width="1"/>`).join("");
+    }
   }
   return "";
 }

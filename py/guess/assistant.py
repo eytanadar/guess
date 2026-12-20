@@ -43,7 +43,7 @@ def summary(session):
         big = sorted(sizes.values(), reverse=True)
         lines.append(f"components: {len(big)} (largest {big[0]} nodes)")
     plumbing = {"x", "y", "visible", "strokecolor", "labelcolor", "fixed", "style", "width", "height", "image",
-                "labelvisible", "labelsize", "labelpos", "labelrotation", "node1", "node2", "source", "destination", "directed"}
+                "labelvisible", "labelsize", "labelpos", "labelrotation", "labelzoom", "minzoom", "maxzoom", "node1", "node2", "source", "destination", "directed"}
     for kind, schema, elems in (("node", g.node_schema, nodes), ("edge", g.edge_schema, edges)):
         parts = []
         for name, f in schema.items():

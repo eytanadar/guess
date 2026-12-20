@@ -239,3 +239,69 @@ export function gradientPieces(p: number[], c0: number, c1: number, n = 16): [nu
   }
   return out;
 }
+
+/** edgemark: a glyph on an edge saying what kind it is (docs/EDGE_MARKS_PLAN.md). */
+export const EDGE_MARKS = ["none", "dot", "circle", "square", "box", "diamond", "triangle", "tick", "ticks2", "ticks3",
+  "slash", "slash2", "cross", "bar", "arrow", "chevron", "chevron2", "reverse"] as const;
+
+/** The mark `kind` centred at (x, y) on an edge running along (ux, uy), h its half-size, w the
+ *  edge's width; hollow marks are filled with the background bg so the edge doesn't show through. */
+export function markPrims(kind: string, x: number, y: number, ux: number, uy: number, h: number, w: number,
+                          c: number, a: number, bg: number): Prim[] {
+  const nx = -uy, ny = ux;
+  // a point `along` the edge and `across` it, in half-sizes from the centre
+  const at = (along: number, across: number): [number, number] => [x + (ux * along + nx * across) * h, y + (uy * along + ny * across) * h];
+  const poly = (...pts: [number, number][]): number[] => pts.flat();
+  const sw = Math.max(1.2, w * 0.9);
+  const line = (...pts: [number, number][]): Prim => ({ k: "line", p: poly(...pts), w: sw, c, a });
+  const hollow = (p: number[]): Prim[] => [{ k: "poly", p, c: bg, a }, { k: "line", p: [...p, p[0], p[1]], w: sw, c, a }];
+  const ticks = (n: number, lean: number) => Array.from({ length: n }, (_v, i) => {
+    const o = (i - (n - 1) / 2) * 0.55;
+    return line(at(o - lean, -0.9), at(o + lean, 0.9));
+  });
+  switch (kind) {
+    case "dot": return [{ k: "dot", x, y, r: h * 0.75, c, a }];
+    case "circle": {
+      const ring: number[] = [];
+      for (let i = 0; i < 20; i++) ring.push(x + Math.cos((i / 20) * 2 * Math.PI) * h * 0.75, y + Math.sin((i / 20) * 2 * Math.PI) * h * 0.75);
+      return hollow(ring);
+    }
+    case "square": return [{ k: "poly", p: poly(at(-0.7, -0.7), at(0.7, -0.7), at(0.7, 0.7), at(-0.7, 0.7)), c, a }];
+    case "box": return hollow(poly(at(-0.7, -0.7), at(0.7, -0.7), at(0.7, 0.7), at(-0.7, 0.7)));
+    case "diamond": return [{ k: "poly", p: poly(at(-1, 0), at(0, -0.75), at(1, 0), at(0, 0.75)), c, a }];
+    case "triangle": return [{ k: "poly", p: poly(at(0.9, 0), at(-0.7, -0.8), at(-0.7, 0.8)), c, a }];
+    case "arrow": return [{ k: "poly", p: poly(at(1, 0), at(-0.8, -0.9), at(-0.3, 0), at(-0.8, 0.9)), c, a }];
+    case "reverse": return [{ k: "poly", p: poly(at(-1, 0), at(0.8, -0.9), at(0.3, 0), at(0.8, 0.9)), c, a }];
+    case "chevron": return [line(at(-0.5, -0.85), at(0.5, 0), at(-0.5, 0.85))];
+    case "chevron2": return [line(at(-0.8, -0.85), at(0.2, 0), at(-0.8, 0.85)), line(at(-0.2, -0.85), at(0.8, 0), at(-0.2, 0.85))];
+    case "tick": return ticks(1, 0);
+    case "ticks2": return ticks(2, 0);
+    case "ticks3": return ticks(3, 0);
+    case "slash": return ticks(1, 0.35);
+    case "slash2": return ticks(2, 0.35);
+    case "cross": return [line(at(-0.7, -0.7), at(0.7, 0.7)), line(at(-0.7, 0.7), at(0.7, -0.7))];
+    case "bar": return [{ k: "poly", p: poly(at(-0.2, -1), at(0.2, -1), at(0.2, 1), at(-0.2, 1)), c, a }];
+    default: return [];
+  }
+}
+
+/** A mark's half-size for an edge of width w (marksize scales it). */
+export const markHalf = (w: number, size = 1) => Math.max(4, w * 2) * size;
+
+/** Where on polyline p, at fraction t of its length (kept clear of the ends by `skip` at each end),
+ *  and the direction there. */
+export function markPoint(p: number[], t: number, skip0 = 0, skip1 = 0): { x: number; y: number; ux: number; uy: number } {
+  let total = 0;
+  for (let k = 0; k + 3 < p.length; k += 2) total += Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]);
+  const lo = Math.min(skip0, total / 2), hi = Math.max(total - skip1, total / 2);
+  let want = Math.min(Math.max(t * total, lo), hi);
+  for (let k = 0; k + 3 < p.length; k += 2) {
+    const dx = p[k + 2] - p[k], dy = p[k + 3] - p[k + 1], len = Math.hypot(dx, dy);
+    if (want <= len || k + 4 >= p.length) {
+      const f = len ? Math.min(want / len, 1) : 0;
+      return { x: p[k] + dx * f, y: p[k + 1] + dy * f, ux: len ? dx / len : 1, uy: len ? dy / len : 0 };
+    }
+    want -= len;
+  }
+  return { x: p[0] ?? 0, y: p[1] ?? 0, ux: 1, uy: 0 };
+}

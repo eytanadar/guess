@@ -164,6 +164,7 @@ def install(session):
         sharper turns). FDEB: stiffness (of each edge), compatibility (0..1, how
         alike edges must be to attract), cycles. Layouts and removeBundles()
         straighten them again."""
+        session.view.routing = None           # bundles replace routeEdges' routes
         beta = min(max(float(strength), 0.0), 1.0)
         if field is None or method is not None:
             m = str(method or "mingle").lower()

@@ -161,7 +161,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                  "slides": getattr(view, "slides", []), "guides": view.guides, "guidesNote": view.guides_note,
                  "map": view.map, "raiseChanged": view.raise_changed, "drawings": _drawings_out(view, nidx, eidx),
                  "hullGroups": [] if subset else view.hull_groups,
-                 "hoverFields": view.hover_fields, "multi": view.multi, "selStyle": view.sel_style, "hoverStyle": view.hover_style,
+                 "hoverFields": view.hover_fields, "multi": view.multi, "zoomGroups": view.zoom_groups, "selStyle": view.sel_style, "hoverStyle": view.hover_style,
                  "meta": view.meta},
     }
     if subset:
@@ -268,6 +268,7 @@ def load(session, data):
     view.arrow = v.get("arrow", {"length": None, "width": None})
     view.curvature = float(v.get("curvature", 0.0))
     view.multi = v.get("multi")
+    view.zoom_groups = v.get("zoomGroups")
     view.edge_color = v.get("edgeColor", "original")
     view.directed = v.get("directedStyle", "taper")
     view.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0,

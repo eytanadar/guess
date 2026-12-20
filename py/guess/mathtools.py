@@ -304,6 +304,7 @@ def install(session):
                 e.arc = 0.0
         g().clear_bends()
         view = session.view
+        view.routing = None
         if view.curvature:
             view.curvature = 0.0
             view.changed()

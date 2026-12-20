@@ -143,3 +143,46 @@ def test_groups_of_groups_expand_back():
     assert s.run('louvainClusters() >> collapse(show="thumbnail")')     # communities of the matrices
     assert s.run("expandAll()"), s.rec.of("error")[-1:]
     assert (len(s.graph._nodes_list()), len(s.graph._edges_list())) == (n, m)
+
+
+def test_hull_groups_are_the_shape_around_their_members():
+    s = karate()
+    before = {n._name: (n.x, n.y) for n in s.graph._nodes_list()}
+    assert s.run("grp = collapse(louvain_class == 0, show='hull')"), s.rec.of("error")
+    grp = ev(s, "grp")
+    members = s.groups[grp._id]["members"]
+    gl = s.node_record(grp)["gl"]
+    assert gl["b"] == 1 and gl["m"][0][0] == "p" and len(gl["m"][0][1]) >= 6
+    # the node is the box around the members (6 wider each side), its name inside
+    assert abs(grp.x - (min(n.x for n in members) - 6)) < 1e-6
+    assert abs(grp.width - (max(n.x + n.width for n in members) - min(n.x for n in members) + 12)) < 1e-6
+    assert grp.labelpos == "inside"
+    pts = gl["m"][0][1]
+    assert all(-1e-6 <= v <= 1 + 1e-6 for v in pts)                     # inside the node's box
+    # moved, then back to a plain node and to a hull again, then expanded: the members move with it
+    assert s.run("grp.x += 50\nshowGroupsAs('node')\nshowGroupsAs('hull')\nexpand(grp)"), s.rec.of("error")
+    after = {n._name: (n.x, n.y) for n in s.graph._nodes_list()}
+    for m in members:
+        assert abs(after[m._name][0] - before[m._name][0] - 50) < 1e-6 and abs(after[m._name][1] - before[m._name][1]) < 1e-6
+    assert s.run("louvain_class >> collapse(show='hull')"), s.rec.of("error")
+    from guess import tikz
+    assert "\\filldraw" in tikz.write_tikz(s.graph, session=s)
+
+
+def test_hull_group_shapes():
+    s = karate()
+    for shape in ("box", "ellipse", "roundbox", "blob"):
+        assert s.run(f"grp = collapse(louvain_class == 0, show='hull', shape='{shape}')"), s.rec.of("error")
+        m = s.node_record(ev(s, "grp"))["gl"]["m"][0]
+        pts = m[1]
+        assert all(-1e-6 <= v <= 1 + 1e-6 for v in pts)
+        if shape == "box":
+            assert len(pts) == 8
+        if shape == "ellipse":
+            assert len(pts) == 144
+        assert (len(m) == 5) == (shape == "blob")
+        assert s.run("expand(grp)")
+    assert not s.run("collapse(louvain_class == 0, show='hull', shape='star')")
+    assert s.run("zoomGroups(louvain_class, show='hull', shape='ellipse')")
+    assert s.view.record()["zoomGroups"]["hullShape"] == "ellipse"
+    assert not s.run("zoomGroups(louvain_class, show='hull', by=half)")

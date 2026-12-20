@@ -21,7 +21,7 @@ import { BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, shapeName, type Brush } from "./p
 import { loadStamps, saveStamps, STAMP_FIELDS, type Stamp } from "./stamps";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
-import { arrange, legendBlock, SIZE as LEGEND_TEXT, type LegendSide } from "./legendsvg";
+import { arrange, legendBlock, legendMark, SIZE as LEGEND_TEXT, type LegendSide } from "./legendsvg";
 import { makeZip, uniqueName } from "./zip";
 import { HelpPanel, loadRecipes, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
@@ -121,6 +121,9 @@ new MutationObserver(() => (status.title = status.textContent ?? "")).observe(st
     .observe(document.body, { attributes: true, attributeFilter: ["aria-pressed"], subtree: true });
 }
 const hoverStatus = $("#hover-status");
+const zoomStatus = $("#zoom-status");
+/** the hover tip shows a closed group (zoomGroups) */
+let groupTipShown = false;
 const tip = $("#tip");
 const menu = $("#menu");
 
@@ -195,6 +198,19 @@ const renderer = new Renderer($("#graph"), {
     return true;
   },
   dragStart: () => hideTip(),
+  groupHover: (g, x, y) => {
+    if (g) {
+      showTip(g.name, [`${g.members} node${g.members === 1 ? "" : "s"}`, "Click to zoom in · Shift+click selects them"], x, y);
+      groupTipShown = true;
+    } else if (groupTipShown) {
+      groupTipShown = false;
+      hideTip();
+    }
+  },
+  zoomed: (z) => {
+    zoomStatus.hidden = z === null;
+    if (z !== null) zoomStatus.textContent = `zoom ${z < 10 ? z.toFixed(1) : Math.round(z)}×`;
+  },
   hullContext: (id, x, y) => openHullMenu(id, x, y),
   hullClick: (id, shift) => {
     if (sampling) {
@@ -1459,6 +1475,9 @@ function handle(m: FromWorker) {
     case "center":
       renderer.center(m.nodes, m.edges);
       break;
+    case "groupMotion":
+      renderer.groupMotion(m.group, m.members, m.c, m.opening, !!m.fade);
+      break;
     case "displayPaused":
       $("#paused-note").hidden = !m.on;
       $("#graph").classList.toggle("display-paused", m.on);
@@ -2408,6 +2427,10 @@ function renderLegends(legends: LegendRec[]) {
       sw.style.setProperty("--c", hex(e.c));
       sw.style.opacity = String(e.k === "h" ? Math.max(e.a, 0.35) : e.a);
       if (e.k === "e") sw.style.setProperty("--w", `${Math.min(Math.max(e.w ?? 2, 1), 8)}px`);
+      if (e.k === "e" && e.mk) {
+        sw.style.position = "relative";
+        sw.innerHTML = `<svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" style="position:absolute;left:0;top:50%;margin-top:-7px;overflow:visible">${legendMark(e, 9, 7, getComputedStyle(document.body).backgroundColor)}</svg>`;
+      }
       if (e.k === "n" && e.s !== undefined) {
         const clip = shapeClip(e.s);
         if (clip) sw.style.clipPath = clip;

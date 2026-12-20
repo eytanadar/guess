@@ -5,6 +5,7 @@
     sfdpLayout()                             multilevel force layout for large graphs
     fdpLayout(clusters=dept); circoLayout(); twopiLayout(v1); osageLayout(dept)
     prismLayout()                            remove node overlaps, keeping the layout's shape
+    routeEdges("ortho")                      reroute edges around the nodes, nodes kept in place
     graphvizLayout("neato", mode="sgd")      any engine with any Graphviz graph attributes
 
 The page loads Graphviz (about 1 MB) in the background after start-up, like
@@ -12,6 +13,7 @@ igraph. Positions come back in points; GUESS uses 1 unit = 3 points, the same
 scale exportDOT and makeFromDOT use, so node sizes and spacing agree.
 """
 import json
+import math
 
 import numpy as np
 
@@ -74,10 +76,11 @@ _SHAPES = {1: "box", 2: "ellipse", 3: "box", 4: "box", 5: "ellipse", 6: "box",
            11: "triangle", 12: "diamond", 13: "hexagon", 14: "octagon"}
 
 
-def build_dot(snap, edges, *, directed, graph_attrs, clusters=None, with_pos=False, len_field=None):
+def build_dot(snap, edges, *, directed, graph_attrs, clusters=None, with_pos=False, len_field=None, boxes=False):
     """DOT text for laying out the snapshot's nodes: sizes and shapes, no
     labels (so labels don't change node sizes), pinned nodes for engines that
-    honor `pin`, optional cluster subgraphs and edge lengths."""
+    honor `pin`, optional cluster subgraphs and edge lengths. boxes: every node a
+    box (edge routing: far fewer corners than Graphviz's ellipses, so much faster)."""
     out = [f"{'digraph' if directed else 'graph'} {{"]
     for k, v in graph_attrs.items():
         if v is not None:
@@ -88,8 +91,8 @@ def build_dot(snap, edges, *, directed, graph_attrs, clusters=None, with_pos=Fal
     def line(i, n):
         w, h = float(sizes[i, 0]), float(sizes[i, 1])
         attrs = [f"width={_q(f'{max(w, 1) * PT / 72:.4f}')}", f"height={_q(f'{max(h, 1) * PT / 72:.4f}')}",
-                 f"shape={_q(_SHAPES.get(int(n.style or 2), 'polygon' if 103 <= int(n.style or 2) <= 164 else 'ellipse'))}"]
-        if 103 <= int(n.style or 2) <= 164:
+                 f"shape={_q('box' if boxes else _SHAPES.get(int(n.style or 2), 'polygon' if 103 <= int(n.style or 2) <= 164 else 'ellipse'))}"]
+        if not boxes and 103 <= int(n.style or 2) <= 164:
             attrs.append(f"sides={int(n.style) - 100}")
         if with_pos or snap.fixed[i]:
             cx, cy = float(snap.pos[i, 0]) + w / 2, float(snap.pos[i, 1]) + h / 2
@@ -160,9 +163,10 @@ def _bezier(points, steps=4):
     return out
 
 
-def routes(result):
+def routes(result, polyline=False):
     """{edge id: [bend points in GUESS center coordinates]} from the edges'
-    spline control points (the ends are dropped: edges run from node centers)."""
+    spline control points (the ends are dropped: edges run from node centers).
+    polyline: straight pieces (ortho, polyline), so only the pieces' ends, kept exactly."""
     out = {}
     for e in result.get("edges", []):
         pos, eid = e.get("pos"), str(e.get("id", ""))
@@ -176,9 +180,42 @@ def routes(result):
             ctrl.append((float(x), float(y)))
         if len(ctrl) < 4:
             continue
-        pts = _bezier(ctrl)[1:-1]
+        pts = ctrl[::3] if polyline else _bezier(ctrl)[1:-1]
         out[int(eid[1:])] = [(x / PT, -y / PT) for x, y in pts]
     return out
+
+
+def _bent(got, edges):
+    """Whether any route leaves the straight line between its nodes' centres."""
+    for e in edges:
+        pts = got.get(e._id)
+        if not pts:
+            continue
+        c = [(n.x + n.width / 2, n.y + n.height / 2) for n in (e._n1, e._n2)]
+        (ax, ay), (bx, by) = c
+        L = math.hypot(bx - ax, by - ay) or 1.0
+        if any(abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / L > 0.5 for px, py in pts):
+            return True
+    return False
+
+
+def crowding(snap, window):
+    """Pairs of shown nodes whose boxes overlap, and the smallest gap between the
+    others closer than window (inf if none), by a sweep along x."""
+    x0, y0 = snap.pos[:, 0], snap.pos[:, 1]
+    x1, y1 = x0 + snap.size[:, 0], y0 + snap.size[:, 1]
+    order = np.argsort(x0, kind="stable")
+    overlaps, gap = [], float("inf")
+    for k, i in enumerate(order):
+        for j in order[k + 1:]:
+            if x0[j] - x1[i] >= window and x0[j] >= x1[i]:
+                break
+            d = max(x0[j] - x1[i], y0[j] - y1[i], y0[i] - y1[j])
+            if d < 0:
+                overlaps.append((snap.nodes[i], snap.nodes[j]))
+            else:
+                gap = min(gap, float(d))
+    return overlaps, gap
 
 
 def install(session):
@@ -230,6 +267,129 @@ def install(session):
         if f is not None and f.kind != "node":
             raise GuessError("clusters should be a node field, e.g. clusters=dept")
         return f
+
+    ROUTES = {"curved": "true", "ortho": "ortho", "polyline": "polyline"}
+    LIVE_LIMIT = 300
+
+    def reroute(edges, method, padding):
+        """Route these edges with Graphviz around every shown node, the nodes staying put.
+        Returns (edges routed, the padding used)."""
+        run = need()
+        from types import SimpleNamespace
+        from .layouts import _Snapshot
+        full = _Snapshot(g())
+        keep = [i for i, n in enumerate(full.nodes) if n.visible]
+        s = SimpleNamespace(nodes=[full.nodes[i] for i in keep], pos=full.pos[keep].copy(), size=full.size[keep].copy(),
+                            fixed=full.fixed[keep], n=len(keep))
+        # obstacles are boxes (fast); a node of another shape (circle, polygon) gets the square inside
+        # it, so nodes that don't overlap (as prismLayout leaves them) never have overlapping obstacles
+        round_ = np.array([_SHAPES.get(int(n.style or 2)) != "box" for n in s.nodes], bool)
+        if round_.any():
+            shrink = s.size[round_] * (1 - 0.5 ** 0.5)
+            s.pos[round_] += shrink / 2
+            s.size[round_] -= shrink
+        s.index = {n._id: i for i, n in enumerate(s.nodes)}
+        edges = [e for e in edges if e._n1 is not e._n2 and e._n1._id in s.index and e._n2._id in s.index]
+        if not edges:
+            return 0, padding
+        # Graphviz draws every edge straight if any two nodes overlap, or come closer than the padding
+        overlaps, gap = crowding(s, 2 * float(padding or 0))
+        if overlaps:
+            a, b = overlaps[0]
+            raise GuessError(f"routeEdges: {len(overlaps)} pair{'s' * (len(overlaps) != 1)} of nodes overlap "
+                             f"({a._name} and {b._name}{', …' if len(overlaps) > 1 else ''}), and edges can't go "
+                             "between them; prismLayout() moves nodes apart, keeping the layout's shape")
+        if padding and gap < 2 * padding:
+            padding = round(gap * 0.45, 2)
+        # Graphviz also gives up (every edge straight) when nodes are close for the padding, with
+        # more room needed than its docs say: try less padding when nothing bent
+        for pad in ([padding, round(padding / 4, 2), 0] if padding and method != "ortho" else [padding]):
+            attrs = {"splines": ROUTES[method]}
+            if pad is not None:     # 0 too: Graphviz's own default is 3 points
+                attrs.update(esep=f"+{float(pad) * PT:g}", sep=f"+{float(pad) * PT * 1.25:g}")
+            text = build_dot(s, edges, directed=any(e._directed for e in edges), graph_attrs=attrs, with_pos=True, boxes=True)
+            result = parse(run(text, "neato", 2))
+            # Graphviz moves the whole drawing to start at the origin: move the routes back by the nodes' shift
+            dx, dy = (positions(result, s) - s.pos).mean(0)
+            got = {k: [(x - dx, y - dy) for x, y in pts] for k, pts in routes(result, polyline=method != "curved").items()}
+            if _bent(got, edges):
+                break
+        padding = pad
+        for e in edges:
+            g().set_bends(e, got.get(e._id))
+        return len(got), padding
+
+    def live_reroute():
+        """After nodes move (a drag ends): route the routed edges again (routeEdges(live=true))."""
+        rt = session.view.routing
+        if not rt or not rt.get("live") or runner() is None:
+            return
+        ids = set(rt["edges"])
+        try:
+            reroute([e for e in g()._edges_list() if e._id in ids], rt["method"], rt["padding"])
+        except GuessError:
+            pass                    # dropped onto another node: the old routes stay until it moves off
+    session._live_reroute = live_reroute
+    session.choices["routeEdges.method"] = lambda: list(ROUTES)
+
+    @cmd
+    def routeEdges(method="curved", padding=4, edges=None, live=None, force=False):
+        """routeEdges() reroutes edges around the nodes in their way, leaving
+        the nodes where they are: "curved" (smooth curves, the default),
+        "ortho" (horizontal and vertical pieces with right-angle turns, as in
+        circuit and architecture diagrams) or "polyline" (straight pieces).
+        padding=8 keeps edges that far from nodes (default 4). edges= routes only some:
+        edges, or nodes (the edges among them); every node is still in the
+        way, and nodes must not overlap (prismLayout() moves them apart).
+        With live=true (the default under 300 edges) edges are routed
+        again when you drag a node; a layout, bundleEdges or straightenEdges
+        stops that. g.edges >> routeEdges("ortho") and (dept == 'dept1') >> routeEdges
+        do the same.
+        straightenEdges() makes them straight again."""
+        import time
+        from .model import Edge, GSet
+        if not isinstance(method, str):       # g.edges >> routeEdges("ortho"): what's piped in comes first
+            if isinstance(method, Field):
+                raise GuessError("routeEdges takes edges or nodes, not a field: g.edges >> routeEdges")
+            if isinstance(padding, str):
+                method, padding, edges = padding, 4, method
+            else:
+                method, edges = "curved", method
+        method = method.lower()
+        if method not in ROUTES:
+            raise GuessError('routeEdges: method is "curved", "ortho" or "polyline"')
+        if padding is not None and (not isinstance(padding, (int, float)) or padding < 0):
+            raise GuessError("routeEdges: padding is a distance, 0 or more")
+        chosen = g()._edges_list() if edges is None else _edges_among(edges)
+        limit = 3000 if method == "ortho" else 1000      # curves: about 4 s for 600 edges among 400 nodes
+        if len(chosen) > limit and not force:
+            raise GuessError(f"routing {len(chosen)} edges may take a while; route fewer (edges=…) "
+                             f"or say force=true")
+        t0 = time.perf_counter()
+        n, used = reroute(chosen, method, padding)
+        if live is None:
+            live = len(g()._edges_list()) < LIVE_LIMIT
+        session.view.routing = {"method": method, "padding": padding, "live": bool(live),
+                                "edges": [e._id for e in chosen]}
+        session.view.changed()
+        took = time.perf_counter() - t0
+        print(f"routed {n} edge{'s' if n != 1 else ''} in {took:.1f} s"
+              + (f"; nodes are close together, so they keep {used:g} apart, not {padding:g}" if padding and used != padding else "")
+              + ("; dragging a node routes them again" if live else ""))
+
+    routeEdges.pipe_target = True
+
+    def _edges_among(what):
+        from .model import Edge, GSet
+        items = list(what) if isinstance(what, (GSet, list, tuple, set, frozenset)) else [what]
+        if items and all(isinstance(x, Edge) for x in items):
+            return items
+        if items and all(isinstance(x, Node) for x in items):
+            ids = {n._id for n in items}
+            return [e for e in g()._edges_list() if e._n1._id in ids and e._n2._id in ids]
+        if not items:
+            return []
+        raise GuessError("routeEdges takes edges or nodes (the edges among them), e.g. g.edges >> routeEdges")
 
     @cmd
     def graphvizLayout(engine="dot", **attrs):

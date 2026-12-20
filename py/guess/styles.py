@@ -19,6 +19,8 @@ LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 SHAPES = [2, 11, 1, 12, 13, 3, 14]     # circle, triangle, square, diamond, hexagon, rounded, octagon: most distinct first
 # the order lineStyleBy / arrowheadBy hand out styles: the most distinct first
 LINE_BY = ["solid", "dashed", "dotted", "double", "wave", "taper", "fuzzy"]
+MARK_BY = ["dot", "square", "diamond", "triangle", "circle", "box", "cross"]       # values with no order
+MARK_ORDERED = ["tick", "ticks2", "ticks3"]                                         # bins, numbers: low to high
 HEAD_BY = ["triangle", "swept", "open", "diamond", "circle", "tee"]
 
 
@@ -133,6 +135,43 @@ def install(session):
         target), wave, double, fuzzy, gradient (source color to target color)
         and flow (dashes moving toward the target)."""
         per_value(field, "lineStyleBy", "linestyle", LINE_BY)
+
+    @cmd
+    def edgeMarkBy(field, marks=None):
+        """edgeMarkBy(kind) puts a mark on each edge saying its value of an
+        edge field: shapes (dot, square, diamond, triangle, circle, box, cross,
+        then repeating), the most common value first; numbers and bins get
+        tick, ticks2 and ticks3, low to high. marks=["dot", "tick"] gives the
+        marks in that order; marks={"bond": "slash2"} sets the listed values
+        only. One edge: e.edgemark = "dot", with markat (0 at the source to 1
+        at the target), marksize and markcolor. kind >> edgemark runs this."""
+        from .model import EDGE_MARKS
+        f = field_arg(field, "edgeMarkBy")
+        if f.kind != EDGE:
+            raise GuessError("edgeMarkBy needs an edge field")
+        def check(m):
+            if m not in EDGE_MARKS:
+                raise GuessError(f"edgeMarkBy: {m!r} isn't a mark; the marks are {', '.join(EDGE_MARKS)}")
+            return m
+        groups = [grp for grp in group_by(f.elements(), f) if f.get(grp[0]) is not None]
+        if isinstance(marks, dict):
+            want = {str(k): check(v) for k, v in marks.items()}
+            for grp in groups:
+                m = want.get(str(f.get(grp[0])))
+                if m is not None:
+                    grp.edgemark = m
+            return
+        if isinstance(marks, str):
+            marks = [marks]
+        vals = [f.get(grp[0]) for grp in groups]
+        ordered = getattr(f, "order", None) or all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals)
+        if marks is None and ordered and len(groups) <= len(MARK_ORDERED):
+            marks, groups = MARK_ORDERED, sorted(groups, key=lambda grp: order_key(f)(f.get(grp[0])))
+        else:
+            marks = [check(m) for m in marks] if marks else MARK_BY
+            groups = sorted(groups, key=len, reverse=True)
+        for i, grp in enumerate(groups):
+            grp.edgemark = marks[i % len(marks)]
 
     @cmd
     def arrowheadBy(field):

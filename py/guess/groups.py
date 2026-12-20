@@ -58,7 +58,7 @@ def install(session):
             return collapseBy(seq, show=show, **options)
         if isinstance(seq, Edge) or (isinstance(seq, (GSet, list, tuple)) and seq and all(isinstance(x, Edge) for x in seq)):
             raise GuessError("collapse takes nodes; to gather edges that run alike, use bundleEdges()")
-        meta = _collapse(seq, name, show == "nodetrix")
+        meta = _collapse(seq, name, show == "nodetrix", fade=show == "hull")
         _after([meta], show, options)
         return meta
 
@@ -103,7 +103,7 @@ def install(session):
         for grp in group_by(field.elements(), field):
             live = [n for n in grp if alive(n)]
             if len(live) >= int(smallest):
-                made.append(_collapse(live, group_name(field, field.get(live[0])), matrix))
+                made.append(_collapse(live, group_name(field, field.get(live[0])), matrix, fade=show == "hull"))
         _after(made, show, options, tidy=True)
         print(f"{len(made)} groups{' drawn as matrices' if matrix else ''}; expandAll() goes back")
         return made
@@ -290,7 +290,7 @@ def install(session):
                 if any(e._id in groups.get(x._id, {}).get("ports", ()) for x in (e._n1, e._n2)):
                     e.visible = True
 
-    def _collapse(seq, name, matrix):
+    def _collapse(seq, name, matrix, fade=False):
         _drop_aggregates()                               # collapse the underlying links, not their summaries
         members = [x for x in elements_of(seq) if isinstance(x, Node) and alive(x)]
         members = list(dict.fromkeys(members))
@@ -325,6 +325,9 @@ def install(session):
         meta.x, meta.y = cx - size / 2, cy - size / 2
         meta.label = f"{base} ({len(members)})"
         meta.labelvisible = True
+        # the page draws the members gathering into the group (before they leave the graph)
+        session.emit({"type": "groupMotion", "group": meta._id, "members": [n._id for n in members],
+                      "c": [cx, cy], "opening": False, **({"fade": True} if fade else {})})
         if matrix:
             meta.labelpos = "below"          # member names run along the top
             return _matrix(meta, members, inside, cx, cy)
@@ -405,8 +408,14 @@ def install(session):
         info = groups.get(getattr(node, "_id", None))
         if info is None or not isinstance(node, Node) or not alive(node):
             raise GuessError(f"{getattr(node, '_name', node)!r} is not a collapsed group")
-        dx = _num(node.x) + _num(node.width) / 2 - info["centre"][0]
-        dy = _num(node.y) + _num(node.height) / 2 - info["centre"][1]
+        from .grouprep import anchor, spec_of
+        ax, ay = anchor(session, node, info)                # where its centre was when collapsed
+        dx = _num(node.x) + _num(node.width) / 2 - ax
+        dy = _num(node.y) + _num(node.height) / 2 - ay
+        # the page draws the members spreading out of the group (and keeps it, fading, meanwhile)
+        session.emit({"type": "groupMotion", "group": node._id, "members": [n._id for n in info["members"]],
+                      "c": [ax + dx, ay + dy], "opening": True,
+                      **({"fade": True} if (spec_of(node) or {}).get("kind") == "hull" else {})})
         g.remove(node, keep=False)
         restored = g.add(info["members"])
         for n in info["members"]:

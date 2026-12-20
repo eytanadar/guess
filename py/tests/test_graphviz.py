@@ -120,3 +120,60 @@ def test_needs_graphviz_message(s):
     assert not s.run("dotLayout()")
     assert "Graphviz loads in the background" in s.rec.of("error")[-1]["text"]
     assert not s.run("graphvizLayout('bogus')")
+
+
+ROW = ("addNode('a'); addNode('b'); addNode('c'); addNode('d')\n"
+       "a.x = 0; a.y = 0; b.x = 100; b.y = 0; c.x = 200; c.y = 0; d.x = 100; d.y = 120\n"
+       "for n in g.nodes: n.width = n.height = 20\n"
+       "addEdge(a, c); addEdge(a, b); addEdge(b, d)")
+
+
+def ac(s):
+    return [e for e in s.graph._edges_list() if {e._n1._name, e._n2._name} == {"a", "c"}][0]
+
+
+def path_of(s, e):
+    c = lambda n: (n.x + n.width / 2, n.y + n.height / 2)
+    return [c(e._n1), *s.graph.bends.get(e, []), c(e._n2)]
+
+
+def clear_of(s, path, node, slack=0.5):
+    """No piece of the path comes within the node's box."""
+    x0, y0, x1, y1 = node.x - slack, node.y - slack, node.x + node.width + slack, node.y + node.height + slack
+    for (px, py), (qx, qy) in zip(path, path[1:]):
+        for k in range(41):
+            t = k / 40
+            x, y = px + (qx - px) * t, py + (qy - py) * t
+            if x0 < x < x1 and y0 < y < y1:
+                return False
+    return True
+
+
+def test_route_edges_goes_around_a_node_in_the_way(s):
+    run(s, ROW)
+    b = ev(s, "b")
+    assert not clear_of(s, path_of(s, ac(s)), b)                  # straight: through b
+    run(s, "routeEdges()")
+    assert clear_of(s, path_of(s, ac(s)), b)
+    assert "routed 3 edges" in " ".join(m.get("text", "") for m in s.rec.msgs)
+    run(s, "routeEdges('ortho')")
+    p = path_of(s, ac(s))
+    assert clear_of(s, p, b)
+    assert all(abs(px - qx) < 0.01 or abs(py - qy) < 0.01 for (px, py), (qx, qy) in zip(p[1:-1], p[2:-1]))   # right angles
+    run(s, "undo()")
+    assert clear_of(s, path_of(s, ac(s)), b) and len(path_of(s, ac(s))) > 4    # back to the curve
+
+
+def test_route_some_edges_pipes_live_and_layouts(s):
+    run(s, ROW)
+    bd = [e for e in s.graph._edges_list() if {e._n1._name, e._n2._name} == {"b", "d"}][0]
+    run(s, "(name != 'd') >> routeEdges('polyline')")                   # the edges among a, b, c
+    assert s.graph.bends.get(ac(s)) and not s.graph.bends.get(bd)
+    run(s, "g.edges >> routeEdges")
+    assert s.graph.bends.get(bd) and s.view.routing["live"] is True
+    run(s, "d.x = 100; d.y = -100")                                # a drag ends: routed again, around d too
+    assert clear_of(s, path_of(s, ac(s)), ev(s, "b"))
+    assert s.view.routing["live"] and s.graph.bends.get(bd)
+    run(s, "circleLayout()")                                        # a layout: straight, and no longer live
+    assert not s.graph.bends and s.view.routing is None
+    assert not s.run("routeEdges('wavy')") and not s.run("dept >> routeEdges") and not s.run("routeEdges(padding=-1)")

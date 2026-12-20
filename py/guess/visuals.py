@@ -9,7 +9,7 @@ import base64
 import mimetypes
 import os
 
-from . import colors, densitymap, multiedges
+from . import colors, densitymap, multiedges, zoomgroups
 from .model import NODE, Edge, GSet, GuessError, Node, elements_of
 
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
@@ -232,6 +232,10 @@ class Legend:
         elif isinstance(obj, Edge):
             rgb, a = colors.to_rgba_int(obj.color)
             entry = {"k": "e", "c": rgb, "a": a, "w": obj.width, "t": str(annotation)}
+            if obj.edgemark not in (None, "none"):
+                entry["mk"] = obj.edgemark
+                if obj.markcolor:
+                    entry["mc"] = colors.to_rgba_int(obj.markcolor)[0]
         elif isinstance(obj, ConvexHull):
             rgb, a = colors.to_rgba_int(obj.color)
             entry = {"k": "h", "c": rgb, "a": a, "t": str(annotation)}
@@ -444,6 +448,8 @@ class View:
         self.map = None             # geoLayout's outlines: {"rings", "fill", "stroke"}
         self.density = None         # densityMap() settings (densitymap.py)
         self.multi = None           # multiEdges() settings (multiedges.py); None: the default fan
+        self.zoom_groups = None     # zoomGroups() settings (zoomgroups.py); None: off
+        self.routing = None         # routeEdges(): method, padding, live, the routed edges (gv.py)
         self.guides_note = ""
         self.drawings = []          # drawLine/drawText/drawRect/drawCircle records (plain dicts)
         self.hull_groups = []       # live encircleBy: {"field", "shape", "smallest", "look", "label", "queries", "removed"}
@@ -469,8 +475,10 @@ class View:
         label options, styles) stay."""
         had = bool(self.legends or self.hulls or self.guides or self.pie or self.drag or getattr(self, "slides", None)
                    or self.map or self.image or self.drawings or getattr(self, "messages", None)
-                   or self.density)
+                   or self.density or self.zoom_groups)
         self.messages = {}
+        self.zoom_groups = None
+        self.routing = None
         self.meta = None
         self.map = None
         self.density = None
@@ -526,7 +534,7 @@ class View:
                 "pie": self.pie, "border_width": self.border_width,
                 "slides": [dict(s) for s in getattr(self, "slides", [])],
                 "guides": [dict(x) for x in self.guides], "guides_note": self.guides_note,
-                "map": self.map, "density": self.density, "multi": self.multi, "raise_changed": self.raise_changed,
+                "map": self.map, "density": self.density, "multi": self.multi, "zoom_groups": self.zoom_groups, "routing": self.routing, "raise_changed": self.raise_changed,
                 "drawings": [dict(d) for d in self.drawings],
                 "hull_groups": [_copy_group(g) for g in self.hull_groups],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
@@ -557,6 +565,8 @@ class View:
         self.map = snap.get("map")
         self.density = snap.get("density")
         self.multi = snap.get("multi")
+        self.zoom_groups = snap.get("zoom_groups")
+        self.routing = snap.get("routing")
         self.meta = snap.get("meta")
         self.drawings = [dict(d) for d in snap.get("drawings", [])]
         self.hull_groups = [_copy_group(g) for g in snap.get("hull_groups", [])]
@@ -598,6 +608,7 @@ class View:
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,
                 "density": densitymap.record(self.session, self.density),
                 "multi": multiedges.record(self.session, self.multi),
+                "zoomGroups": zoomgroups.record(self.session, self.zoom_groups),
                 "messages": self._message_records(), "legends": [l.record() for l in self.legends.values()]}
 
 

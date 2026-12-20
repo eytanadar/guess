@@ -945,6 +945,25 @@ def install(session):
             e.labelsize = lo + (hi - lo) * t(v)
 
     @cmd
+    def zoomLimitBy(field, start=4.0, end=0.0, limit="labelzoom", transform="linear"):
+        """zoomLimitBy(degree, 4, 0) sets each node's labelzoom from a numeric
+        field: the lowest value gets 4 (its label shows from 4x zoom in), the
+        highest 0 (always shown), the rest in between. limit= is "labelzoom",
+        "minzoom" or "maxzoom" (edges too, for an edge field); zoom is
+        relative to the whole graph in view. degree >> labelzoom(4, 0) is the
+        same. transform as in resize ("linear", "log", "sqrt", "rank")."""
+        if limit not in ("labelzoom", "minzoom", "maxzoom"):
+            raise GuessError('limit= is "labelzoom", "minzoom" or "maxzoom"')
+        field = _field(field)
+        vals = _numeric(field)
+        t = _scaler(vals, transform)
+        lo, hi = float(start), float(end)
+        if lo < 0 or hi < 0:
+            raise GuessError("zoom limits are 0 (none) or more (1 = the whole graph in view)")
+        for e, v in vals:
+            setattr(e, limit, lo + (hi - lo) * t(v))
+
+    @cmd
     def fitNodesToLabels(seq=None, padding=4):
         """fitNodesToLabels() puts each node's label inside it (labelpos =
         "inside") and resizes the node to fit the label, as in a flowchart or a
