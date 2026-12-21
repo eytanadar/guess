@@ -14,7 +14,12 @@ python3 docs/manual/build.py pdf html     # just these
 ```
 
 Needs [pandoc](https://pandoc.org) 3 and, for the PDF, XeLaTeX (MacTeX or
-TeX Live). The build adds two generated appendices so they can't go stale:
+TeX Live) and the [Noto Emoji](https://fonts.google.com/noto/specimen/Noto+Emoji)
+font (SIL Open Font License; `brew install --cask font-noto-emoji` on a Mac,
+or install it from Google Fonts). The PDF sets the emoji in the examples
+(`v3.image = '🐱'`) in it, in black and white, since XeLaTeX can't draw
+color emoji; without it the PDF build stops with fontspec's 'The font
+"Noto Emoji" cannot be found' (`tools/header.tex`). The build adds two generated appendices so they can't go stale:
 the colour table (from `py/guess/colors.py`) and the command reference
 (from `docs/API.md`; regenerate that with `py/tools/gen_api_docs.py`).
 The deploy scripts (`npm run build`, `npm run bundle`, CI's GitHub Pages job)
