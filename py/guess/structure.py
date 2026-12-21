@@ -479,8 +479,10 @@ def install(session):
     def mixingMatrix(field, show=True):
         """mixingMatrix(dept) counts the edges between each pair of values of a
         node field (dept1-dept1, dept1-dept2, ...), printed as a table and
-        returned as {value: {value: count}}. Direction is ignored. With many
-        values only the 20 most common are printed."""
+        returned as {value: {value: count}}. A directed edge counts once, in
+        its source's row and its target's column (advice up vs. down); an
+        undirected edge counts both ways. With many values only the 20 most
+        common are printed."""
         f = _node_field(field)
         counts = defaultdict(Counter)
         between = defaultdict(list)                   # (a, b) -> the edges counted in that cell
@@ -490,7 +492,7 @@ def install(session):
                 continue
             counts[a][b] += 1
             between[a, b].append(e)
-            if a != b:
+            if a != b and not e._directed:
                 counts[b][a] += 1
                 between[b, a].append(e)
         out = {a: dict(row) for a, row in counts.items()}

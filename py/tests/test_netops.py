@@ -33,7 +33,7 @@ def test_brokerage_roles_and_ei():
     assert node(s, "b", "brokerage_representative") == 2     # a -> b -> e, a -> b -> y
     assert node(s, "b", "brokerage_gatekeeper") == 2         # d -> b -> c, x -> b -> c
     assert node(s, "b", "brokerage_liaison") == 3            # x->e, x->y, d->y
-    assert node(s, "b", "brokerage") == 8
+    assert node(s, "b", "brokerage_total") == 8
     out = ev(s, "eiIndex(grp)")
     assert out["overall"] == round((4 - 3) / 7, 4)          # a-b, b-c, a-c inside; four ties cross groups
     assert -1 <= node(s, "a", "ei") <= 1

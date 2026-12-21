@@ -1,0 +1,684 @@
+nodedef> name,x DOUBLE,y DOUBLE,visible BOOLEAN,color VARCHAR(256),strokecolor VARCHAR(256),strokewidth DOUBLE,labelcolor VARCHAR(256),fixed BOOLEAN,style INT,width DOUBLE,height DOUBLE,label VARCHAR(256),image VARCHAR(256),labelvisible BOOLEAN,labelpos VARCHAR(256),labelsize DOUBLE,labelrotation DOUBLE,labelzoom DOUBLE,minzoom DOUBLE,maxzoom DOUBLE,nodeclass VARCHAR(256),dept VARCHAR(256),title VARCHAR(256),level INT,tenure INT,planted VARCHAR(256)
+Morgan,270.0,405.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Morgan Underhill,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Executive,chief executive,1,12,
+Priya,315.0,255.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Priya Jarrow,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,head of engineering,2,13,
+Tomas,300.0,225.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Tomas Abernethy,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,manager,3,7,
+Hana,390.0,150.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Hana Radcliffe,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,manager,3,5,
+Arjun,300.0,210.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Arjun Dunmere,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,6,
+Bea,375.0,120.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Bea Elsworth,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,2,
+Cyrus,285.0,195.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Cyrus Jessop,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,7,
+Dana,435.0,195.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Dana Garrick,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,3,
+Elif,345.0,105.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Elif Yardley,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,1,
+Felix,315.0,150.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Felix Merriman,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,6,
+Greta,375.0,165.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Greta Brookfield,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,8,
+Ivo,375.0,240.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Ivo Hartigan,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,2,
+Jun,360.0,180.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Jun Northcott,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,8,
+Kofi,390.0,210.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Kofi Carrow,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,5,
+Lena,435.0,165.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Lena Fairleigh,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,5,
+Noor,480.0,195.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Noor Cresswell,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,1,key person
+Oren,315.0,120.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Oren Blackwood,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Engineering,staff,4,3,
+Victor,300.0,450.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Victor Amberley,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,head of sales,2,2,figurehead
+Rosa,345.0,570.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Rosa Penrose,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,manager,3,7,
+Sami,315.0,495.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Sami Pemberton,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,manager,3,7,
+Ada,240.0,570.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Ada Oakhurst,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,2,
+Basil,405.0,555.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Basil Upshaw,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,7,unlinked pair
+Celia,360.0,600.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Celia Holloway,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,3,
+Dev,270.0,585.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Dev Ormsby,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,5,
+Esme,330.0,510.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Esme Fothergill,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,15,informal leader
+Finn,270.0,465.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Finn Fenwick,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,2,
+Gil,315.0,585.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Gil Stanhope,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,4,
+Hugo,375.0,480.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Hugo Brightwell,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,8,
+Iris,405.0,510.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Iris Dalgety,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Sales,staff,4,5,
+Lucia,405.0,405.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Lucia Nettleton,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,head of operations,2,10,
+Marco,510.0,420.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Marco Marchetti,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,manager,3,12,overloaded
+Nadia,540.0,360.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Nadia Ziegler,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,manager,3,9,
+Omar,450.0,420.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Omar Tregarthen,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,8,
+Pia,480.0,420.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Pia Wexford,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,7,
+Quinn,435.0,450.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Quinn Redfern,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,2,unlinked pair
+Ravi,525.0,360.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Ravi Varga,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,1,
+Sofia,585.0,435.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Sofia Elmhurst,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,4,
+Theo,555.0,405.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Theo Selwyn,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,2,
+Uma,615.0,345.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Uma Thorne,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,2,
+Wren,435.0,330.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Wren Ingleby,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,9,hidden broker
+Yusuf,540.0,435.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Yusuf Dorrington,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Operations,staff,4,2,
+Grace,315.0,615.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Grace Quillan,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,head of finance,2,9,
+Henrik,390.0,645.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Henrik Ilsley,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,manager,3,9,
+Ines,450.0,660.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Ines Kelling,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,staff,4,2,
+Jonas,360.0,705.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Jonas Castell,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,staff,4,8,
+Kira,510.0,570.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Kira Vossberg,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,staff,4,2,
+Leo,300.0,690.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Leo Lyndhurst,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,staff,4,6,
+Mila,330.0,705.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Mila Kinsella,,false,right,1.0,0.0,0.0,0.0,0.0,agent,Finance,staff,4,3,
+Zara,165.0,435.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Zara Ashdown,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,head of people,2,14,
+Amir,75.0,555.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Amir Everard,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,manager,3,9,
+Bo,105.0,555.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Bo Yelland,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,staff,4,5,
+Cleo,135.0,525.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Cleo Whitlock,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,staff,4,6,
+Dmitri,60.0,450.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Dmitri Lockwood,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,staff,4,4,
+Eva,135.0,465.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Eva Zeller,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,staff,4,6,
+Faye,90.0,480.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,Faye Galloway,,false,right,1.0,0.0,0.0,0.0,0.0,agent,People,staff,4,4,
+circuit_design,285.0,75.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,circuit design,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+embedded_c,420.0,90.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,embedded C,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+test_automation,690.0,225.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,test automation,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+quality_standards,450.0,255.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,quality standards,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+product_line,345.0,330.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,product line,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+supply_chain,570.0,465.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,supply chain,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+erp,480.0,570.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,ERP system,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+crm,330.0,540.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,CRM,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+customer_accounts,465.0,510.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,customer accounts,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+contracts,210.0,570.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,contracts,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+accounting,225.0,705.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,accounting,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+forecasting,555.0,690.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,forecasting,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+recruiting,0.0,510.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,recruiting,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+payroll_rules,165.0,480.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,payroll rules,,false,right,1.0,0.0,0.0,0.0,0.0,knowledge,,,0,0,
+test_lab,570.0,0.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,test lab,,false,right,1.0,0.0,0.0,0.0,0.0,resource,,,0,0,
+production_line,705.0,375.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,production line,,false,right,1.0,0.0,0.0,0.0,0.0,resource,,,0,0,
+erp_admin,600.0,555.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,ERP admin login,,false,right,1.0,0.0,0.0,0.0,0.0,resource,,,0,0,
+crm_licence,375.0,675.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,CRM licence,,false,right,1.0,0.0,0.0,0.0,0.0,resource,,,0,0,
+budget,240.0,450.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,budget authority,,false,right,1.0,0.0,0.0,0.0,0.0,resource,,,0,0,
+hr_system,105.0,705.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,HR system,,false,right,1.0,0.0,0.0,0.0,0.0,resource,,,0,0,
+design,240.0,165.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,product design,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+firmware,390.0,75.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,firmware build,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+testing,510.0,120.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,testing,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+production,585.0,375.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,production run,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+fulfilment,630.0,480.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,order fulfilment,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+onboarding,480.0,510.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,customer onboarding,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+forecast,420.0,585.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,sales forecast,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+pricing,285.0,570.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,pricing,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+payroll,90.0,630.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,payroll,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+hiring,195.0,495.0,true,cornflowerblue,,0.0,,false,2,10.0,10.0,hiring,,false,right,1.0,0.0,0.0,0.0,0.0,task,,,0,0,
+edgedef> node1,node2,directed BOOLEAN,color VARCHAR(256),labelcolor VARCHAR(256),visible BOOLEAN,width DOUBLE,weight DOUBLE,label VARCHAR(256),labelvisible BOOLEAN,labelsize DOUBLE,linestyle VARCHAR(256),arrowhead VARCHAR(256),arc DOUBLE,edgemark VARCHAR(256),markat DOUBLE,marksize DOUBLE,markcolor VARCHAR(256),labelzoom DOUBLE,minzoom DOUBLE,maxzoom DOUBLE,relation VARCHAR(256)
+Priya,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Tomas,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Hana,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Arjun,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Bea,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Cyrus,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Dana,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Elif,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Felix,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Greta,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Ivo,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Jun,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Kofi,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Lena,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Noor,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Oren,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Victor,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Rosa,Victor,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Sami,Victor,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Ada,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Basil,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Celia,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Dev,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Esme,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Finn,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Gil,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Hugo,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Iris,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Lucia,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Marco,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Nadia,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Omar,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Pia,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Quinn,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Ravi,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Sofia,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Theo,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Uma,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Wren,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Yusuf,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Grace,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Henrik,Grace,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Ines,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Jonas,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Kira,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Leo,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Mila,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Zara,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Amir,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Bo,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Cleo,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Dmitri,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Eva,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Faye,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,reports_to
+Priya,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Priya,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Priya,Felix,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Priya,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Tomas,Oren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Tomas,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Tomas,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hana,Greta,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hana,Noor,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hana,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Arjun,Oren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Arjun,Noor,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Arjun,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Arjun,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Bea,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Bea,Cyrus,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cyrus,Kofi,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cyrus,Bea,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cyrus,Greta,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cyrus,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cyrus,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dana,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dana,Arjun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dana,Greta,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dana,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Elif,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Elif,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Felix,Bea,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Felix,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Felix,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Felix,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Greta,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Greta,Dana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Greta,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ivo,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ivo,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ivo,Oren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ivo,Greta,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ivo,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Jun,Cyrus,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Jun,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Jun,Greta,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Jun,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kofi,Lena,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kofi,Arjun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kofi,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kofi,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lena,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lena,Cyrus,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lena,Greta,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Noor,Arjun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Noor,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Noor,Lena,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Noor,Hana,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Oren,Jun,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Oren,Cyrus,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Oren,Kofi,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Oren,Tomas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Victor,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Victor,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Victor,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Victor,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Rosa,Celia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Rosa,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Rosa,Victor,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Rosa,Mila,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Sami,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Sami,Basil,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ada,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ada,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ada,Gil,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Basil,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Basil,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Celia,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Celia,Finn,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Celia,Hugo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dev,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dev,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dev,Leo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Esme,Iris,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Esme,Dev,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Esme,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Esme,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Finn,Dev,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Finn,Hugo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Finn,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Finn,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Gil,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Gil,Iris,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Gil,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hugo,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hugo,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hugo,Sami,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Hugo,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Iris,Esme,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Iris,Hugo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Iris,Rosa,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Iris,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lucia,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lucia,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lucia,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Marco,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Marco,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Marco,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Nadia,Uma,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Nadia,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Nadia,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Omar,Theo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Omar,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Omar,Bo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Pia,Yusuf,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Pia,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Pia,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Pia,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Quinn,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ravi,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ravi,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ravi,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Sofia,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Sofia,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Sofia,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Theo,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Theo,Sofia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Theo,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Uma,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Uma,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Yusuf,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Ravi,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Yusuf,Nadia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Yusuf,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Yusuf,Pia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Yusuf,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Grace,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Grace,Jonas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Grace,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Henrik,Ines,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Henrik,Grace,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Henrik,Leo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Henrik,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ines,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ines,Grace,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Ines,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Jonas,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Jonas,Eva,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kira,Jonas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Leo,Grace,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Leo,Jonas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Leo,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Mila,Henrik,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Mila,Jonas,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Mila,Leo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Zara,Eva,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Zara,Cleo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Amir,Dmitri,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Amir,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Amir,Cleo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Bo,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Bo,Cleo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cleo,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cleo,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dmitri,Bo,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dmitri,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Eva,Dmitri,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Eva,Zara,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Faye,Eva,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Faye,Amir,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kofi,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lena,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Noor,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Dana,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Bea,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Cyrus,Wren,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Felix,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Elif,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Lena,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Wren,Noor,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Kofi,Marco,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Morgan,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Priya,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lucia,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Morgan,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Lucia,Priya,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Grace,Lucia,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Zara,Morgan,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,advice
+Morgan,Victor,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Morgan,Finn,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Priya,Bea,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Priya,Ivo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Tomas,Ivo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Tomas,Jun,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Tomas,Victor,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Tomas,Cleo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Hana,Jun,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Arjun,Greta,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Arjun,Oren,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Arjun,Eva,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Bea,Felix,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Cyrus,Faye,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Dana,Noor,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Dana,Oren,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Dana,Theo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Elif,Ivo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Felix,Jun,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ivo,Lena,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ivo,Noor,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ivo,Finn,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ivo,Kira,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Jun,Kofi,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Jun,Ravi,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Noor,Hugo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Noor,Nadia,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Victor,Esme,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Victor,Gil,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Rosa,Iris,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ada,Grace,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Basil,Hugo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Basil,Iris,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Celia,Hugo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Celia,Quinn,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Dev,Esme,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Esme,Hugo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Esme,Lucia,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Finn,Faye,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Gil,Cleo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Hugo,Iris,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Iris,Ines,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Lucia,Ravi,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Nadia,Omar,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Nadia,Pia,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Omar,Quinn,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Omar,Theo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Pia,Ravi,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Pia,Yusuf,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Quinn,Theo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Quinn,Yusuf,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ravi,Yusuf,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Sofia,Theo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Sofia,Wren,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Theo,Kira,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Yusuf,Kira,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Grace,Jonas,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Henrik,Ines,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Henrik,Leo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Henrik,Mila,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ines,Jonas,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Ines,Mila,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Zara,Cleo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Bo,Cleo,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Wren,Greta,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Wren,Dana,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+Wren,Arjun,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,friendship
+design,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+design,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+design,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+firmware,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+firmware,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+firmware,test_lab,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+testing,test_automation,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+testing,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+testing,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+testing,test_lab,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+production,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+production,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+production,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+production,production_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+fulfilment,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+fulfilment,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+fulfilment,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+fulfilment,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+onboarding,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+onboarding,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+onboarding,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+onboarding,crm_licence,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+forecast,forecasting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+forecast,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+forecast,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+forecast,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+pricing,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+pricing,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+pricing,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+pricing,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+payroll,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+payroll,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+payroll,hr_system,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+hiring,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+hiring,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+hiring,hr_system,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,needs
+design,firmware,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+firmware,testing,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+testing,production,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+production,fulfilment,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+fulfilment,onboarding,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+forecast,pricing,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+forecast,production,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+hiring,payroll,true,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,precedes
+Morgan,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Morgan,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Morgan,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Morgan,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Priya,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Priya,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Priya,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Priya,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Priya,design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Priya,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Tomas,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Tomas,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Tomas,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Tomas,design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Hana,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Hana,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Hana,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Hana,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Hana,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Arjun,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Arjun,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Arjun,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Arjun,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Bea,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Bea,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Bea,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Bea,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Bea,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Cyrus,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Cyrus,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Cyrus,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Cyrus,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Dana,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dana,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dana,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Dana,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Elif,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Elif,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Elif,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Elif,design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Felix,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Felix,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Felix,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Felix,design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Greta,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Greta,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Greta,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Greta,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Ivo,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ivo,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ivo,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ivo,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Jun,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Jun,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Jun,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Jun,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Kofi,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Kofi,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Kofi,design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Lena,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Lena,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Lena,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Lena,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Noor,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Noor,test_automation,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Noor,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Noor,test_lab,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Noor,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Noor,firmware,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Oren,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Oren,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Oren,circuit_design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Oren,testing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Oren,design,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Victor,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Victor,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Victor,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Victor,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Victor,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Victor,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Rosa,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Rosa,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Rosa,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Rosa,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Sami,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Sami,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Sami,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Sami,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Sami,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Ada,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ada,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ada,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ada,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Basil,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Basil,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Basil,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Basil,crm_licence,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Basil,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Celia,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Celia,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Celia,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Celia,crm_licence,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Celia,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Dev,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dev,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dev,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dev,crm_licence,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Dev,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Esme,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Esme,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Esme,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Esme,crm_licence,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Esme,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Esme,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Finn,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Finn,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Finn,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Finn,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Finn,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Gil,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Gil,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Gil,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Hugo,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Hugo,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Hugo,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Hugo,crm_licence,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Hugo,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Iris,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Iris,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Iris,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Lucia,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Lucia,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Lucia,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Lucia,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Lucia,production,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Lucia,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Marco,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Marco,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Marco,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Marco,production_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Marco,production,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Marco,fulfilment,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Marco,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Marco,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Marco,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Nadia,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Nadia,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Nadia,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Nadia,production,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Nadia,fulfilment,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Omar,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Omar,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Omar,production_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Omar,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Pia,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Pia,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Pia,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Quinn,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Quinn,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Quinn,crm,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Quinn,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Ravi,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ravi,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ravi,fulfilment,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Sofia,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Sofia,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Sofia,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Sofia,production,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Theo,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Theo,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Theo,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Theo,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Uma,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Uma,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Uma,customer_accounts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Uma,production,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Wren,supply_chain,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Wren,product_line,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Wren,embedded_c,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Wren,production,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Yusuf,quality_standards,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Yusuf,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Yusuf,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Yusuf,onboarding,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Grace,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Grace,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Grace,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Grace,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Grace,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Henrik,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Henrik,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Henrik,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Henrik,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Ines,forecasting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ines,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Ines,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Ines,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Jonas,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Jonas,forecasting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Jonas,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Jonas,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Kira,forecasting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Kira,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Kira,erp_admin,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Kira,pricing,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Leo,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Leo,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Leo,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Leo,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Leo,forecast,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Mila,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Mila,erp,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Mila,forecasting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Mila,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Mila,payroll,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Zara,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Zara,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Zara,budget,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Zara,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Amir,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Amir,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Amir,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Amir,hr_system,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Amir,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Amir,payroll,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Bo,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Bo,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Bo,hr_system,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Bo,payroll,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Bo,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Cleo,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Cleo,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Cleo,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Cleo,hr_system,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,has
+Cleo,payroll,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Dmitri,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dmitri,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Dmitri,payroll,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Dmitri,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Eva,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Eva,payroll_rules,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Eva,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Eva,hiring,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned
+Faye,recruiting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Faye,contracts,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Faye,accounting,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,knows
+Faye,payroll,false,dandelion,,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,assigned

@@ -893,7 +893,13 @@ class Field:
         return self._query(">=", other)
 
     def __getitem__(self, state):
-        """``freq[1999]``: this field's values in a saved state."""
+        """``freq[1999]``: this field's values in a saved state. ``degree[v1]``
+        is v1's value, and ``degree[dept == 'a']`` the values of a set's
+        elements, in order (a state's name is never a node or a set)."""
+        if isinstance(state, (Node, Edge)):
+            return self.get(state)
+        if isinstance(state, (GSet, list, tuple)) and all(isinstance(x, (Node, Edge)) for x in state):
+            return [self.get(x) for x in state]
         from .states import field_in_state
         return field_in_state(self, state)
 

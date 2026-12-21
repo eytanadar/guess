@@ -407,7 +407,14 @@ def read_csv(graph, text, directed=False, rows=None):
         head = rows[0]
         low = [h.lower() for h in head]
         col = {k: low.index(k) for k in _EDGE_COLS if k in low}
-        fields = _add_columns(graph, graph.addEdgeField, graph.edge_schema, head, rows[1:], _EDGE_COLS)
+        skip = _EDGE_COLS
+        # a Type column is the direction only when it says directed/undirected; otherwise
+        # (reply, repost, ...) it's data, and becomes a field like any other column
+        if "type" in col and any(r[col["type"]].strip().lower() not in ("", "directed", "undirected")
+                                 for r in rows[1:] if col["type"] < len(r)):
+            del col["type"]
+            skip = _EDGE_COLS - {"type"}
+        fields = _add_columns(graph, graph.addEdgeField, graph.edge_schema, head, rows[1:], skip)
         for r in rows[1:]:
             cell = lambda k: r[col[k]] if k in col and col[k] < len(r) else ""  # noqa: E731
             s, t = cell("source"), cell("target")

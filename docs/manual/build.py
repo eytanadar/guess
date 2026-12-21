@@ -47,7 +47,8 @@ INDEX_CSS = """
 
 
 # the Cookbooks drop-down, in the landing page's order and words
-COOKBOOK_MENU = [("core", "The GUESS Kitchen (start here)"), ("sna", "Social Network Analysis"), ("biology", "Biology"),
+COOKBOOK_MENU = [("core", "The GUESS Kitchen (start here)"), ("sna", "Social Network Analysis"),
+                 ("organizations", "Organizations and Teams"), ("social", "Social Media and Online Communities"), ("biology", "Biology"),
                  ("text", "Text, Knowledge and Citation Networks"), ("infrastructure", "Infrastructure and Transportation"),
                  ("software", "Software and Systems"), ("investigations", "Investigations"), ("ecology", "Ecology"),
                  ("epidemiology", "Epidemiology"), ("sports", "Sports"), ("brain", "Brain Networks"),
@@ -300,7 +301,7 @@ def write_index():
     for md in sorted(cb.glob("*/cookbook.md")):
         meta = dict(re.findall(r'^(title|subtitle): "?(.*?)"?$', md.read_text().split("---")[1], flags=re.M))
         books.append((md.parent.name, meta.get("title", md.parent.name), meta.get("subtitle", "")))
-    order = ["core", "sna", "biology", "text", "infrastructure", "software", "investigations", "ecology", "epidemiology"]
+    order = [v for v, _ in COOKBOOK_MENU]
     books.sort(key=lambda b: order.index(b[0]) if b[0] in order else len(order))
     sys.path.insert(0, str(ROOT / "cookbooks" / "tools"))
     from datasets import used_by

@@ -79,7 +79,7 @@ def install(session):
           liaison         all three in different groups
         Undirected edges count both ways. Each role goes into a node field
         brokerage_coordinator, ... (name= another prefix), with the total in
-        brokerage. Returns a table of the nodes with any brokerage, most first."""
+        brokerage_total. Returns a table of the nodes with any brokerage, most first."""
         f = node_field(field, "brokerage")
         gr = g()
         nodes = gr._nodes_list()
@@ -111,12 +111,12 @@ def install(session):
             fr = gr.addNodeField(f"{prefix}_{role}", INT, 0)
             for i, x in enumerate(nodes):
                 fr.set(x, int(counts[i, k]))
-        ft = gr.addNodeField(prefix, INT, 0)
+        ft = gr.addNodeField(f"{prefix}_total", INT, 0)
         for i, x in enumerate(nodes):
             ft.set(x, int(counts[i].sum()))
         rows = [{"node": nodes[i], field_name(f): grp[i], **{r: int(counts[i, k]) for k, r in enumerate(ROLES)},
                  "total": int(counts[i].sum())} for i in np.argsort(-counts.sum(1), kind="stable") if counts[i].sum()]
-        print(f"brokerage by {field_name(f)}: {len(rows)} nodes broker; totals in {prefix}, roles in {prefix}_<role>")
+        print(f"brokerage by {field_name(f)}: {len(rows)} nodes broker; totals in {prefix}_total, roles in {prefix}_<role>")
         return table(rows)
 
     def field_name(f):

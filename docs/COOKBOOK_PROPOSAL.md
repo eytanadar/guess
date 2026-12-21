@@ -11,7 +11,7 @@ field, `makeFromSTRING`, `readSets` and `enrichment`, `colorBy(center=)`
 vector map layer, `geoDistance` and `robustness`. `subgraph` and
 `showOnly` now keep exactly the edges selected. *Software and
 Systems*, *Investigations*, *Ecology* and *Epidemiology* are written too,
-and every book ends with a capstone app. Decided 2026-11-10: no Social Media book; the
+and every book ends with a capstone app. Decided 2026-11-10: no Social Media book (reversed 2026-12-21: written, with simulated data, alongside a new Organizations and Teams book); the
 Digital Humanities material (history and geography of a field) is folded
 into the Text book. See `cookbooks/README.md`.
 

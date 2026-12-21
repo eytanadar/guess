@@ -19,6 +19,10 @@ Notation as in those reports: AA agent x agent, AT agent x task, AK agent x
 knowledge, AR agent x resource, KT = AK-like knowledge x task (the transpose
 of metanet's TK block), RT likewise, TT task x task; ~X is "X == 0". Every
 block is used binary (any tie = 1). A ratio whose denominator is 0 is 0.
+
+relation= picks ties by their relation field: one value for every block
+(relation="advice"), or by block (relation={"AA": "advice"}: only advice
+between agents, all the agent-task, agent-knowledge, ... ties).
 """
 import numpy as np
 
@@ -149,7 +153,7 @@ def congruences(b):
     S, BCR, W = (CR * AA > 0), CR > 0, CR * AA
     out = {"communication congruence": float(1 - _div((Q != (AA > 0)).sum(), n * (n - 1))),
            "social technical congruence": float(_div(S.sum(), BCR.sum()))}
-    node = {"communication": _div(((AA + Q) > 0).sum(1), n - 1),
+    node = {"agent_communication": _div(((AA + Q) > 0).sum(1), n - 1),
             "individual_congruence": _div(S.sum(1) + S.sum(0), BCR.sum(1) + BCR.sum(0)),
             "weighted_congruence": _div(W.sum(1) + W.sum(0), BCR.sum(1) + BCR.sum(0))}
     return out, node
@@ -167,7 +171,7 @@ def workloads(b):
     for tag, AX, XT in (("knowledge_", b["AK"], b["KT"]), ("resource_", b["AR"], b["RT"]),
                         ("", np.hstack([b["AK"], b["AR"]]), np.vstack([b["KT"], b["RT"]]))):
         P = AX @ XT
-        out[tag + "workload"] = _div(np.einsum("it,it->i", P, AT), XT.sum())
+        out[tag + "workload" if tag else "actual_workload"] = _div(np.einsum("it,it->i", P, AT), XT.sum())
         out[tag + "potential"] = _div(P.sum(1), XT.sum())
     out["potential_workload"] = out.pop("potential")
     n = len(b["AA"])
@@ -303,7 +307,7 @@ def key_measures(session, agent, task, knowledge, resource, relation):
     if N["A"]:
         m = _agent_centrality(b["AA"])
         m["cognitive demand"] = cognitive_demand(b)
-        m["workload"] = workloads(b)["workload"]
+        m["workload"] = workloads(b)["actual_workload"]
         ex = exclusivities(b)
         for x in ("knowledge", "resource", "task"):
             m[f"{x} exclusivity"] = ex[x + "_exclusivity"]
@@ -368,8 +372,8 @@ def install(session):
                               a task by its agents) that is not needed
             resource_needs, resource_waste   the same for resources
           node fields on agents:
-            communication     share of other agents it talks to or must (handoff,
-                              shared task, negotiation)
+            agent_communication   share of other agents it talks to or must (handoff,
+                                  shared task, negotiation)
             individual_congruence, weighted_congruence   share of its coordination
                               needs (AT*TT*AT') met by an actual tie
         Returns and prints the network values: the organization's needs and
@@ -396,7 +400,7 @@ def install(session):
     def workload(agent="agent", task="task", knowledge="knowledge", resource="resource", relation=None, count=10):
         """workload() gives each agent of a meta-network (see metaNetwork) ORA's
         load measures as node fields:
-          workload, knowledge_workload, resource_workload   the knowledge and
+          actual_workload, knowledge_workload, resource_workload   the knowledge and
               resources its tasks use, / all the task requirements
           potential_workload, knowledge_potential, resource_potential   the same
               if it did every task

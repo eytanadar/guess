@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "docs" / "manual"))
 from build import CHROME_CSS, INDEX_CSS, font_args, nav, nav_file  # noqa: E402  (the manual's font picker and page chrome)
 sys.path.insert(0, str(HERE))
 
-VOLUMES = ["core", "sna", "biology", "text", "infrastructure", "software", "investigations", "ecology", "epidemiology", "sports", "brain", "archaeology"]   # reading order
+VOLUMES = ["core", "sna", "organizations", "social", "biology", "text", "infrastructure", "software", "investigations", "ecology", "epidemiology", "sports", "brain", "archaeology"]   # reading order
 
 
 def volumes():

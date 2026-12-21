@@ -1,0 +1,857 @@
+---
+title: "GUESS for Organizations and Teams"
+subtitle: "The chart and the real organization, silos and brokers, who knows what, key-person risk, missing communication, training and reorganization, with a worked case and a key-person risk explorer"
+---
+
+# Why networks?
+
+Every organization has a chart. It says who reports to whom, and it is
+the easy part to see. The work runs through other ties: whom people ask for
+advice, who works with whom, who knows what, who holds the login or the
+lab that a task needs. Most questions a manager asks about an organization
+are about those ties:
+
+- Who do people really go to? Is it their boss?
+- Which departments or offices are silos, and who connects them?
+- If this person left tomorrow, what would stop?
+- Who should be talking, because they share work, and isn't?
+- Would this training plan, or this reorganization, help?
+
+This book assumes the Kitchen (*The GUESS Kitchen*). For general measures
+(centrality, brokerage, QAP) it links to the *Social Network Analysis*
+volume rather than repeating it. Its data are two classic real studies
+and one simulated company:
+
+| file | what it is |
+|---|---|
+| `org-hightech.gdf` | Krackhardt's high-tech managers (1987): the 21 managers of a small West Coast firm that made high-tech equipment. Three directed relations in the edge field `relation`: `advice` (from the one asking to the one asked), `friends` and `reports` (the chart). Node fields `age`, `tenure` (years with the firm), `level` and `title` (president, vice president, manager), `dept` (A–E). Nodes are `m1`–`m21`, the study's own numbers. |
+| `org-hightech-perceptions.csv` | The same study's *cognitive social structure*: every manager was also asked about every other pair ("does 12 go to 5 for advice?"). One row per tie that a `perceiver` said exists (`Source`, `Target`, `relation`): 3,525 rows. |
+| `org-lawfirm.gdf` | Lazega's law firm (2001): the 71 attorneys of a New England corporate law firm in 1991, 36 partners and 35 associates in three offices. Directed `relation`s `advice`, `friends` and `cowork`. Node fields `status`, `gender`, `office`, `seniority`, `age`, `practice` (litigation or corporate), `school`. Nodes are `a1`–`a71`. |
+| `org-company-SIMULATED.gdf` | A **simulated** company of 55 invented people in six departments, with the work around them: 10 tasks, 14 kinds of knowledge and 6 resources (`nodeclass`), and ties `reports_to`, `advice`, `friendship`, `assigned`, `knows`, `has`, `needs` and `precedes` (`relation`). Planted in it are a silo, a hidden broker, a key person and more, recorded in `planted`. Data on who knows what and who does what are rarely published; simulated data let the recipes prove they find what was planted. |
+| `org-company-training-SIMULATED.csv` | A training plan for that company: `person`, `skill`, `hours`. |
+
+Organizational network data are sensitive even when they look harmless.
+A recipe that names "the bottleneck" is naming a person. Treat results
+about people with the same care as the data they came from, and tell
+people how their answers will be used before you ask.
+
+# The chart and the real organization
+
+## Draw the org chart [Basic]{.level}
+
+**You have** a reporting relation. **You want** the familiar tree, as a
+baseline for everything else.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf` · `subgraph` · `treeLayout`
+:::
+
+```python
+makeFromGDF("org-hightech.gdf")
+subgraph(relation == "reports", "chart")
+treeLayout(root=m7)
+g.edges.color = "120,120,120,160"
+dept >> color
+legendFor(dept)
+g.nodes.labelvisible = true
+[(n.name, n.title, n.dept) for n in g.nodes if n.level > 1]
+```
+
+![Krackhardt's high-tech firm: the reporting chart, colored by department](img/org-chart.png)
+
+**How it works.** One file holds all three relations. `relation ==
+"reports"` selects the reporting ties, and `subgraph` opens them as a graph
+of their own (`use("main")` goes back). `treeLayout(root=m7)` draws a tree
+down from the president, `m7`. Under them are four vice presidents (`m2`,
+`m14`, `m18`, `m21`), each heading a department, and 16 managers under
+those. The chart is the one network in this book that nobody has to
+measure: it is declared.
+
+## Who do people actually ask? [Basic]{.level}
+
+**You want** the advice network, and whether the people asked most are the
+people at the top of the chart.
+
+```python
+makeFromGDF("org-hightech.gdf")
+subgraph(relation == "advice", "advice")
+frLayout()
+indegree >> size(8, 36)
+title >> color
+legendFor(title)
+g.edges.color = "120,120,120,50"
+g.edges.width = 0.6
+g.nodes.labelvisible = true
+[(n.name, n.title, n.indegree) for n in highest(indegree, 6)]
+round(len(g.edges) / (21 * 20), 2)
+```
+
+![The advice network: who asks whom, sized by how many ask them](img/org-advice.png)
+
+**How it works.** A tie runs from the person asking to the person asked,
+so a node's `indegree` is how many colleagues come to them. Advice is
+dense in a firm this small: 45% of all possible ties exist. The top of the
+list follows the chart only in part. Vice president `m2` is asked by 18 of
+the other 20, and `m18` and `m21` by 15 each. Next come a manager, `m1`,
+asked as often as the president (13), and another manager, `m11` (11).
+Vice president `m14` is asked by 10, fewer than either of those managers.
+
+**Variations.** `relation == "friends"` gives the friendship network. It is
+sparser (102 ties). Its most-named person is again `m2` (10), but next
+come managers (`m1`, `m12`, `m5`, `m9`), not the other vice presidents:
+friendship carries different things from advice.
+
+**See also.** [*SNA: Which kind of central?*](GUESS-for-sna.html#which-kind-of-central-basic).
+
+## Do people ask their own boss? [Intermediate]{.level}
+
+**You want** to know, for each boss, how many of the people who report to
+them also go to them for advice, and how many people from outside their
+team do.
+
+```python
+makeFromGDF("org-hightech.gdf")
+boss = dict((e.node1, e.node2) for e in (relation == "reports"))
+asks = set((e.node1, e.node2) for e in (relation == "advice"))
+for b in sorted(set(boss.values()), key=lambda b: -b.level):
+    team = [x for x in boss if boss[x] is b]
+    outside = [a for a, t in asks if t is b and boss.get(a) is not b]
+    print(f"{b.name} {b.title}: {len(team)} report, {sum((x, b) in asks for x in team)} of them ask; {len(outside)} others ask")
+```
+
+**How it works.** Both relations are in one graph, told apart by the edge
+field `relation`, so each becomes a plain Python set of pairs. `boss` maps
+each person to the one they report to. For each boss the loop counts their
+reports, the reports who also ask them, and the people outside their team
+who ask them.
+
+Here almost everyone asks their own boss: 19 of the 20 reporting ties
+are also advice ties (only one of `m18`'s two managers doesn't ask them).
+The bigger difference is outside the team. `m2` heads a team of three
+but is asked by 15 others, and `m18` by 14, while `m14`, with the largest
+team (seven), is asked by only three people outside it. Some heads work as
+advisers to the whole firm. Others run a department that keeps its advice
+to itself.
+
+**Pitfalls.** A boss whom few outsiders ask is not a bad boss. Some
+managers keep their teams focused on purpose. The numbers start a
+conversation about how a unit works; they don't end it.
+
+## Does the chart predict who asks whom? [Advanced]{.level}
+
+**You want** to test whether advice follows the reporting lines, the
+departments, or seniority, with a test that suits network data.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf` · `qapRegression`
+:::
+
+```python
+makeFromGDF("org-hightech.gdf")
+subgraph(relation == "reports", "chart")
+use("main")
+subgraph(relation == "advice", "advice")
+qapRegression("edges", ["chart", (dept, "same"), (tenure, "receiver"), (level, "receiver")])
+```
+
+**How it works.** MR-QAP regresses one relation on others over every
+ordered pair of managers (420 here). The question is whether `a` asks `b`
+for advice, given whether `a` reports to `b` (the graph `chart`, given by
+name), whether they share a department, and `b`'s tenure and level. The
+p-values come from shuffling the managers, which keeps each relation's
+structure intact.
+
+A reporting tie raises the chance of an advice tie by 0.33 (p = 0.004).
+Sharing a department adds nothing once the reporting line is known (p =
+0.59). Being senior, in years or in rank, helps a little (p ≈ 0.06–0.07).
+Together these explain only 10% of the variation (R² = 0.10): most of who
+asks whom in this firm is not in the chart.
+
+**See also.** [*SNA: Does one relation predict another? (QAP)*](GUESS-for-sna.html#does-one-relation-predict-another-qap-advanced).
+
+## Who sees the organization as it is? [Advanced]{.level}
+
+**You have** each person's view of the whole network. **You want** to know
+who sees the advice network accurately, and whether it goes with being
+asked.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf` · `org-hightech-perceptions.csv` · plain Python
+:::
+
+```python
+makeFromGDF("org-hightech.gdf")
+subgraph(relation == "advice", "advice")
+import csv
+seen = {}
+for r in csv.DictReader(open("org-hightech-perceptions.csv")):
+    if r["relation"] == "advice":
+        seen.setdefault(r["perceiver"], set()).add((r["Source"], r["Target"]))
+actual = set((e.node1.name, e.node2.name) for e in g.edges)
+addNodeField("accuracy", DOUBLE, 0)
+for n in g.nodes:
+    n.accuracy = 1 - len(seen[n.name] ^ actual) / (21 * 20)
+[(n.name, n.title, round(n.accuracy, 2), len(seen[n.name])) for n in highest(accuracy, 4)]
+[(n.name, n.title, round(n.accuracy, 2), len(seen[n.name])) for n in sortBy(accuracy)[:3]]
+import numpy as np
+round(float(np.corrcoef([n.accuracy for n in g.nodes], [n.indegree for n in g.nodes])[0, 1]), 2)
+```
+
+**How it works.** Krackhardt asked each manager about every pair of
+managers, not just their own ties. The "actual" network here is what each
+person said about their own asking: 190 ties. A manager's `accuracy` is
+the share of the 420 ordered pairs on which their picture agrees with it
+(`^` gives the pairs that differ).
+
+The most accurate are vice presidents `m2` and `m18` (0.71 and 0.70) and
+managers `m4` and `m10`. The least accurate are near 0.61, and they fail in
+different ways: `m1` sees 277 advice ties, far more than exist, while
+`m14` sees only 138 and misses many. Accuracy goes with being asked
+(correlation 0.48): those whom others come to also see best who goes to
+whom. Krackhardt argued that this kind of accurate picture is itself a
+source of influence.
+
+**Variations.** A *consensus* network keeps the ties that most perceivers
+report:
+
+```python
+from collections import Counter
+votes = Counter(t for s in seen.values() for t in s)
+consensus = set(t for t, k in votes.items() if k >= 11)
+len(consensus), len(consensus & actual)
+```
+
+Only 95 ties have a majority, and 76 of those are among the 190 that the
+askers themselves report. The firm agrees on a core of the advice network
+and disagrees about the rest.
+
+**Pitfalls.** Comparing with self-reports assumes people know their own
+ties. They mostly do for advice they seek; less so for friendship, where
+two people often disagree about whether they are friends.
+
+# Silos and bridges
+
+## Which offices are silos? [Basic]{.level}
+
+**You want** to know how much work stays inside each office or practice,
+compared with what chance would give.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `eiIndex` · `joinCounts`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "cowork", "cowork")
+frLayout()
+office >> color
+legendFor(office)
+g.nodes.size = 14
+g.edges.color = "150,150,150,25"
+g.edges.width = 0.5
+interEdges(office).color = "200,40,40,90"
+ei = eiIndex(office)
+n = len(g.nodes)
+[(o, ei["groups"][o], round(1 - 2 * (len(office == o) - 1) / (n - 1), 2)) for o in ["Boston", "Hartford", "Providence"]]
+eiIndex(practice)["groups"]
+joinCounts(office, permutations=200)
+```
+
+![Lazega's law firm: who works with whom, colored by office; ties between offices in red](img/org-offices.png)
+
+**How it works.** Krackhardt and Stern's E-I index is (ties across − ties
+within) / all ties, from −1 (everything inside) to +1 (everything
+outside). On its own it misleads, because a small group is *expected* to
+be mostly external: most of the firm is outside it. If ties fell at
+random, a group of *k* people among *n* would score
+1 − 2(*k* − 1)/(*n* − 1), and the list puts that beside each office's
+actual index.
+
+Boston (48 attorneys) scores −0.70 where chance gives −0.34. Hartford (19)
+scores −0.32 where chance gives +0.49: it is the real silo, keeping its work
+at home far beyond what its size explains. Providence, with four
+attorneys, scores +0.71, close to the +0.91 of chance: it can't be a silo
+with four people. `joinCounts` says the same with a test: Hartford's ties
+to itself are 2.4 times what shuffled offices give, and its ties to Boston
+under half (p = 0.01, the smallest 200 shuffles can show). The two
+practices are inward too (−0.41 corporate, −0.58 litigation).
+
+**See also.** [*SNA: Is this pattern more than chance?*](GUESS-for-sna.html#is-this-pattern-more-than-chance-intermediate).
+
+## Brokers between offices [Intermediate]{.level}
+
+**You want** the people who carry work between offices, and how they do
+it.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `brokerage` · `interEdges`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "cowork", "cowork")
+brokerage(office)
+addNodeField("across", INTEGER, 0)
+for n in g.nodes:
+    n.across = n.brokerage_total - n.brokerage_coordinator
+[(n.name, n.office, n.status, n.across, n.brokerage_liaison) for n in highest(across, 5)]
+frLayout()
+office >> color
+legendFor(office)
+across >> size(6, 40)
+g.edges.color = "150,150,150,20"
+g.edges.width = 0.5
+interEdges(office).color = "200,40,40,60"
+highest(across, 5).labelvisible = true
+```
+
+![Brokers between offices, sized by the brokerage that crosses an office line; ties between offices in red](img/org-brokers.png)
+
+**How it works.** `brokerage(office)` counts Gould and Fernandez's five
+roles for every attorney: each time they sit between two people who don't
+work together directly, the three people's offices name the role.
+The total is in `brokerage_total`, each role in `brokerage_<role>`.
+`across` is everything except *coordination*, brokering inside one's own
+office.
+
+One partner stands out: `a15`, in Providence, with 466 crossing paths, 147
+of them as a *liaison* between two other offices (Boston and Hartford).
+The next four, two Hartford and two Boston partners, broker mostly for
+their own office as *representatives* and *gatekeepers*, and rarely as
+liaisons. All five are partners.
+
+**See also.** [*SNA: Five ways to broker*](GUESS-for-sna.html#five-ways-to-broker-gould-and-fernandezs-roles-intermediate).
+
+## What if a broker leaves? [Intermediate]{.level}
+
+**You want** to know how much of the work between offices depends on one
+person, and who would carry it next.
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "cowork", "cowork")
+across = interEdges(office)
+providence = [e for e in across if "Providence" in (e.node1.office, e.node2.office)]
+len(across), len(providence), len([e for e in providence if a15 in (e.node1, e.node2)])
+immediateImpact([a15], perNode=true)
+[(n.name, n.office, round(n.impact_betweenness)) for n in highest(impact_betweenness, 3)]
+```
+
+**How it works.** `interEdges(office)` is the set of ties between
+offices: 253 of them. 83 involve Providence, and `a15` is on 50 of those,
+60%. If they left, Providence's link to the rest of the firm would lose
+more than half its ties.
+
+`immediateImpact` (as in ORA) removes the person from a copy and compares
+the whole network before and after. Here it barely moves: the firm stays
+in one piece, and the average distance grows from 1.74 to 1.75 steps. The
+firm as a whole is dense enough to absorb one departure. One office isn't,
+which is why the question has to be asked per unit, not only for the
+whole. `perNode=true` stores each remaining person's change in
+betweenness: Boston partners `a24`, `a16` and `a19` gain most, the
+likely new routes.
+
+**See also.** [*SNA: What if these people leave?*](GUESS-for-sna.html#what-if-these-people-leave-intermediate).
+
+## Is advice a ladder? [Intermediate]{.level}
+
+**You want** to know whether advice flows up the status ladder (associates
+ask partners) and whether it forms a strict hierarchy.
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "advice", "advice")
+up = len([e for e in g.edges if e.node1.status == "associate" and e.node2.status == "partner"])
+down = len([e for e in g.edges if e.node1.status == "partner" and e.node2.status == "associate"])
+up, down, len(g.edges)
+reciprocity()
+krackhardt()
+qapCorrelation("edges", (seniority, "receiver"))
+```
+
+**How it works.** Of 892 advice ties, 242 run from an associate to a
+partner and only 59 the other way: advice flows up. But it isn't a strict
+ladder. 39% of ties are returned (`reciprocity`), and Krackhardt's
+*hierarchy* score, 1 for a pure chain of command and 0 when everyone can
+reach everyone both ways, is 0.16. Seniority of the person asked
+correlates with being asked (QAP r = 0.17, p = 0.002), but weakly. Most
+advice in this firm moves among peers, with a steady upward current.
+
+**See also.** [*SNA: Is the hierarchy really a hierarchy?*](GUESS-for-sna.html#is-the-hierarchy-really-a-hierarchy-intermediate).
+
+# Who knows what, who does what
+
+The rest of the book adds the work itself. In ORA's terms, a
+*meta-network* has nodes of several classes (people, tasks, knowledge,
+resources), and every pair of classes is a network of its own. The SNA
+volume's [*Build a meta-network*](GUESS-for-sna.html#build-a-meta-network-intermediate)
+introduces the commands on a 12-person sample, `makeSample("org")`. Here
+they run on a simulated company of 55 people.
+
+## Look at the work, not just the people [Basic]{.level}
+
+**You want** one picture of people, tasks, knowledge and resources, and a
+count of each kind of tie.
+
+::: ingredients
+**Ingredients:** `org-company-SIMULATED.gdf` · `metaNetwork` · `subgraph` · `metaStyle` · `labelAdjustLayout`
+:::
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+metaNetwork()
+work = [e for e in g.edges if e.relation in ("assigned", "knows", "has", "needs", "precedes")]
+subgraph(work, "work")
+metaStyle()
+forceAtlas2Layout()
+mirrorLayout()
+(nodeclass == "agent").size = 7
+(nodeclass != "agent").size = 18
+(nodeclass != "agent").labelvisible = true
+g.edges.color = "140,140,140,45"
+g.edges.width = 0.5
+labelAdjustLayout()
+```
+
+![The work around the people: tasks (teal), knowledge (green) and resources (red) among the 55 people (small blue)](img/org-meta.png)
+
+**How it works.** The class of each node is in the field `nodeclass`
+(`agent`, `task`, `knowledge`, `resource`), and `metaNetwork()` lists each
+pair of classes with its ties, split by `relation`: 185 advice ties among
+the 55 people, 143 "knows" ties to the 14 kinds of knowledge, 80
+assignments to the 10 tasks, 26 needs from tasks to knowledge, and so on.
+The picture leaves out the ties among people: `subgraph(work, "work")`
+opens just the ties of the work (assigned, knows, has, needs, precedes) as
+a graph of their own. `metaStyle` gives each class ORA's color and shape,
+and a force layout pulls each task toward its people and what it needs,
+so the departments' corners of the work show: engineering's design,
+firmware and testing on one side, the finance and people tasks on
+another, onboarding and forecast between Sales and Operations. Only the
+30 non-people are labeled; `labelAdjustLayout` moves nodes just enough
+for the labels not to collide.
+
+**Variations.** `metaLayout()` puts each class in a band of its own,
+which reads well for a small meta-network like `makeSample("org")`; with
+55 people in one band, the other bands get squeezed.
+
+## Who lacks what their tasks need? [Intermediate]{.level}
+
+**You want** the knowledge each person's tasks call for that they don't
+have themselves.
+
+::: ingredients
+**Ingredients:** `org-company-SIMULATED.gdf` · `composeNetworks` · `metaMatrix`
+:::
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+_ = composeNetworks("agent", "task", "knowledge")
+has, people, skills = metaMatrix("agent", "knowledge", relation="knows")
+needs, _, _ = metaMatrix("agent", "knowledge", relation="derived:agent-task-knowledge")
+gap = (needs > 0) & (has == 0)
+int(gap.sum()), int((needs > 0).sum())
+sorted(((int(gap[i].sum()), p.name, p.title) for i, p in enumerate(people)), reverse=True)[:4]
+[(skills[j].label, int(gap[:, j].sum())) for j in range(len(skills)) if gap[:, j].sum() >= 10]
+```
+
+**How it works.** `composeNetworks("agent", "task", "knowledge")`
+multiplies who-does-what by what-needs-what: the knowledge each person's
+tasks call for, as new ties with relation `derived:agent-task-knowledge`.
+`metaMatrix` returns that block and the "knows" block as matrices over the
+same people and skills, so the gap is one line of arithmetic: needed and
+not known.
+
+110 of the 192 needs are gaps. That isn't alarming by itself: a task needs
+its knowledge *somewhere* on its crew, not in every member. The gaps show
+where people depend on each other. Marco, an Operations manager, has 7,
+because he is on five tasks (the planted overload). Accounting is the
+skill most often needed and missing (19 people), because three
+cross-department tasks (forecast, pricing, payroll) need it.
+
+## Key-person risk [Intermediate]{.level}
+
+**You want** the people the organization can't do without, and what
+exactly stops if one of them leaves.
+
+::: ingredients
+**Ingredients:** `org-company-SIMULATED.gdf` · `exclusivity` · `workload` · `taskCompletion` · `keyEntities`
+:::
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+exclusivity(count=3)
+workload(count=3)
+metaStyle()
+showOnly(egoNetwork(Noor))
+egoNetwork(Noor).labelvisible = true
+Noor.color, Noor.size = orange, 20
+g.edges.color = "140,140,140,60"
+frLayout()
+mirrorLayout()
+labelAdjustLayout()
+center(egoNetwork(Noor))
+```
+
+![Noor's neighborhood: their tasks, knowledge, resource and colleagues](img/org-keyperson.png)
+
+```python
+showAll()
+saveState("before")
+removeNode(Noor)
+taskCompletion()
+keyEntities(3, compare="before")
+```
+
+**How it works.** `exclusivity()` adds exp(1 − holders) for each item a
+person has: 1 for an item no one else has, almost nothing for a shared
+one. Noor scores 1 on knowledge and 1 on resources: the only person who
+knows test automation and the only holder of the test lab. Nobody else is
+above 0.07. `workload()` ranks by ORA's cognitive demand instead, a
+different risk: Marco, on five tasks, tops it (0.22), ahead of Esme and
+Lucia.
+
+The what-if is plain: save a state, remove Noor, and measure.
+`taskCompletion()` drops from every task fully supplied to 90% of tasks
+having the knowledge they need and 80% the resources: testing has lost
+test automation, and firmware build and testing have lost their lab.
+`keyEntities(compare="before")` reports what changed, item by item: test
+automation and the test lab go from "sole holder" to no holder at all.
+`loadState("before")` brings Noor back.
+
+**Variations.** The same three lines answer "what if this whole team
+leaves?": `removeNode` takes a set, such as `(dept == "Finance")`.
+
+**See also.** [*SNA: Who is overloaded, and who is irreplaceable?*](GUESS-for-sna.html#who-is-overloaded-and-who-is-irreplaceable-intermediate).
+
+## Communication that should happen but doesn't [Intermediate]{.level}
+
+**You want** pairs of people who share work but have no tie at all, and
+the people least connected to those they depend on.
+
+::: ingredients
+**Ingredients:** `org-company-SIMULATED.gdf` · `potentialErrors` · `congruence`
+:::
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+pe = potentialErrors()
+cross = [r for r in pe if r["agents"][0].dept != r["agents"][1].dept]
+len(pe), len(cross)
+[(a.name, a.dept, b.name, b.dept) for r in cross for a, b in [r["agents"]] if r["knowledge similarity"] == 1]
+congruence()
+[(n.name, n.dept, round(n.agent_communication, 2)) for n in sortBy(nodeclass == "agent", agent_communication)[:4]]
+```
+
+**How it works.** `potentialErrors()` (ORA's Potential Errors report)
+lists pairs who share a task, or whose knowledge overlaps, but have no tie
+of any kind: no reporting line, no advice, no friendship. There are 233 in
+this company, too many to act on, so the recipe keeps the pairs from
+different departments, where nobody will introduce them by accident. One
+pair also knows exactly the same things: Basil in Sales and Quinn in
+Operations, both on customer onboarding, the planted unlinked pair. Two
+people doing the same job for the same customers without speaking is
+where duplicated work and contradictory promises come from.
+
+`congruence()` asks the same question for everyone at once.
+*Communication congruence* (0.70) is the share of the ties people *need*
+(shared tasks, handoffs, borrowed knowledge) that exist. Each person's own
+share is in the node field `agent_communication`. Quinn is lowest, with
+0.2: a natural first conversation to arrange.
+
+## Do the people on a task share a picture? [Advanced]{.level}
+
+**You want** a measure of how well information can circulate among the
+people on each task.
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+sa = situationAwareness(interaction="advice", proximity="friendship")
+idx = {n: i for i, n in enumerate(sa["agents"])}
+D = sa["dyad"]
+rows = []
+for t in (nodeclass == "task"):
+    crew = [idx[n] for n in t.getNeighbors() if n.nodeclass == "agent"]
+    pairs = [D[i][j] for i in crew for j in crew if i != j]
+    rows.append((round(float(sum(pairs) / len(pairs)), 2), t.label, len(crew)))
+sorted(rows)[:3], sorted(rows)[-2:]
+```
+
+**How it works.** Shared situation awareness (Graham, as in ORA) scores
+each pair of people on how easily they come to see things the same way:
+both well connected (eigenvector centrality), close in the advice network,
+linked both ways, and here also friends (`proximity`). The result's
+`dyad` matrix holds every pair's score. Averaging it over the pairs on
+each task's crew gives a score per task.
+
+The tasks with the least shared picture are pricing (0.06) and hiring
+(0.08), both staffed across departments, against 0.22 for production run
+and 0.35 for order fulfilment, run inside Operations. A task whose crew
+doesn't talk can still get done, but each member works from their own
+picture of it.
+
+**Pitfalls.** ORA publishes no default weights for the terms; GUESS uses 1
+for each. Compare tasks within one organization, not scores across
+organizations.
+
+# Planning change
+
+## Plan training before you pay for it [Intermediate]{.level}
+
+**You want** to know whether a training plan would cover what a
+departure leaves missing, before anyone sits in a classroom.
+
+::: ingredients
+**Ingredients:** `org-company-SIMULATED.gdf` · `org-company-training-SIMULATED.csv` · `addTwoMode` · `taskCompletion`
+:::
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+removeNode(Noor)
+taskCompletion()
+addTwoMode("org-company-training-SIMULATED.csv", "person", "skill", classes=("agent", "knowledge"),
+           weight="hours", relation="knows")
+taskCompletion()
+sum(e.weight for e in (relation == "knows") if e.weight > 1)
+```
+
+**How it works.** The plan has six rows: two engineers (Jun and Greta)
+learn test automation, and four others learn one skill each.
+`addTwoMode` adds one tie per row to the graph, matching each person and
+skill by name or label (`"test automation"` finds the knowledge node
+`test_automation`); `relation="knows"` makes the new ties count as
+knowledge from then on.
+
+Without Noor, 90% of tasks have the knowledge they need; with the plan,
+all of them do, at a cost of 144 course hours. Resources stay at 80%:
+training can't replace the test lab. That second half of the answer is the
+useful one: the departure needs a purchase or a handover, not only a
+course.
+
+**See also.** [*SNA: Can the organization get its work done?*](GUESS-for-sna.html#can-the-organization-get-its-work-done-advanced).
+
+## Test a reorganization on paper [Advanced]{.level}
+
+**You want** to compare ways of drawing the units before redrawing them:
+how much of today's work would each one keep inside a unit?
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "cowork", "cowork")
+addNodeField("into_boston", VARCHAR, None)
+addNodeField("into_hartford", VARCHAR, None)
+addNodeField("office_practice", VARCHAR, None)
+for n in g.nodes:
+    n.into_boston = "Boston" if n.office == "Providence" else n.office
+    n.into_hartford = "Hartford" if n.office == "Providence" else n.office
+    n.office_practice = n.office + " " + n.practice
+louvainClusters()
+for plan in [office, into_boston, into_hartford, practice, office_practice]:
+    print(f"{plan.name}: {len(plan.distinct)} units, E-I {eiIndex(plan)['overall']}, "
+          f"match with working groups {compareClusters(louvain_class, plan):.2f}")
+```
+
+**How it works.** A reorganization changes the lines, not (at first) the
+ties. Each plan is a node field giving everyone's unit under it, and each
+is scored on today's coworking: the E-I index (how many ties would cross
+unit lines) and `compareClusters`, the normalized mutual information
+between the plan and the working groups Louvain finds in the ties (1 is a
+perfect match).
+
+Closing Providence into Boston keeps more work inside units (E-I −0.66)
+than closing it into Hartford (−0.57), because Providence's four attorneys
+work with Boston about four times as often (66 ties against 17). Splitting each
+office by practice gives six units and many more crossings (E-I −0.16):
+smaller units always cross more. But it matches the working groups best
+(0.78, against 0.52 for offices alone): in this firm, the real teams are
+"Boston litigation", "Boston corporate" and Hartford.
+
+**Pitfalls.** People adapt after a reorganization, and the ties a plan
+cuts are the ones it means to change. Use this to see what a plan would
+cut, not to predict how the firm will work a year later.
+
+# Case study
+
+## Case study: why does testing keep slipping? [Intermediate]{.level}
+
+In the simulated company, releases wait on testing, and production
+complains that it hears about problems late. The steps below go from the
+complaint to a diagnosis, using the recipes above.
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+crew = [n for n in testing.getNeighbors() if n.nodeclass == "agent"]
+[(n.name, n.dept) for n in crew]
+[t.label for t in testing.getNeighbors() if t.nodeclass == "task"]
+downstream = [n for n in production.getNeighbors() if n.nodeclass == "agent"]
+talk = [(a.name, b.name) for e in (relation == "advice") for a, b in [(e.node1, e.node2)]
+        if (a in crew and b in downstream) or (b in crew and a in downstream)]
+talk
+out = [e for e in (relation == "advice") if (e.node1.dept == "Engineering") != (e.node2.dept == "Engineering")]
+len(out), len([e for e in out if Wren in (e.node1, e.node2)])
+exclusivity(count=2)
+```
+
+Testing has eight people, all in Engineering, and sits between firmware
+build and production run. Every advice tie between the testing crew and
+the production crew (six) goes through one person, Wren, an Operations
+staff member on production. More broadly, Engineering has only 15 advice
+ties across its boundary, and Wren is on 10 of them; the rest are the
+head of engineering talking to other heads, and one engineer asking an
+Operations manager. Engineering is a silo, and its one informal bridge
+is not on the chart. Finally, the work itself rests on one person: Noor is
+the only one who knows test automation and holds the test lab.
+
+The diagnosis has three parts, each with its own remedy: a second bridge
+between Engineering and Operations (a named contact, or an engineer on
+the production crew), a backup for Noor (the training recipe shows test
+automation can be taught; the lab needs a second key holder), and
+recognition for Wren, whose work holds the handoff together. The
+`planted` field confirms two of the findings (Wren is the `hidden
+broker`, Noor the `key person`), and the generating script built
+Engineering as a silo.
+
+# Capstone
+
+## Capstone: a key-person risk explorer [Advanced]{.level}
+
+**The problem.** A manager preparing for a restructuring, or just for
+holidays, wants to know who the company can't spare. They want to pick
+people and see at once which tasks lose something they need, what exactly
+is missing, and how much of the advice between departments goes with
+them. This recipe builds that explorer on the simulated company:
+
+- people sized by how much only they hold (exclusivity);
+- a drop-down to send a person away, adding to a list of absentees;
+- a slider to label everyone above a risk threshold;
+- tasks turn red when their crew lacks something they need, and a summary
+  says what;
+- a click on a person shows their tasks and what only they hold;
+- right-click items to send a person away or bring them back;
+- a Reset button and a status bar listing who is gone.
+
+```python
+makeFromGDF("org-company-SIMULATED.gdf")
+crossing = [(e.node1.name, e.node2.name) for e in (relation == "advice") if e.node1.dept != e.node2.dept]
+subgraph([e for e in g.edges if e.relation in ("assigned", "knows", "has", "needs", "precedes")], "work")
+_ = exclusivity(count=1)
+addNodeField("risk", DOUBLE, 0)
+people = (nodeclass == "agent")
+things = (nodeclass != "agent")
+for n in people:
+    n.risk = n.knowledge_exclusivity + n.resource_exclusivity
+metaStyle()
+forceAtlas2Layout()
+mirrorLayout()
+risk >> size(7, 18)
+things.size = 14
+things.labelvisible = true
+g.edges.color = "140,140,140,40"
+g.edges.width = 0.5
+noverlapLayout(margin=12)
+labelAdjustLayout(margin=6)
+g.nodes.labelpos = "outside"
+look = dict((n, n.color) for n in g.nodes)
+g.nodes.strokewidth = 1
+state = State(gone=[])
+
+def missing(t):
+    crew = [n for n in t.getNeighbors() if n.nodeclass == "agent" and n.name not in state.gone]
+    have = set(x for n in crew for x in n.getNeighbors())
+    return [x for x in t.getNeighbors() if x.nodeclass in ("knowledge", "resource") and x not in have]
+
+def redraw():
+    hit = []
+    for n in g.nodes:
+        n.color, n.strokecolor, n.strokewidth = look[n], "black", 1
+    for t in (nodeclass == "task"):
+        m = missing(t)
+        if m:
+            for x in [t] + m:
+                x.strokecolor, x.strokewidth = "black", 5
+            hit.append(f"{t.label} lacks {', '.join(x.label for x in m)}")
+    for n in people:
+        if n.name in state.gone:
+            n.color, n.labelvisible = "200,200,200", true
+    lost = len([p for p in crossing if p[0] in state.gone or p[1] in state.gone])
+    findings.text = ("; ".join(hit) or "every task still has what it needs") + \
+        f". Advice across departments lost: {lost} of {len(crossing)}."
+    StatusBar.setStatus("away: " + (", ".join(state.gone) or "nobody"))
+
+def leave(n):
+    name = n if isinstance(n, str) else n.name
+    if name not in state.gone:
+        state.gone.append(name)
+    redraw()
+
+def back(n):
+    if n.name in state.gone:
+        state.gone.remove(n.name)
+    redraw()
+
+def reset():
+    state.gone = []
+    redraw()
+
+def threshold(v):
+    people.labelvisible = false
+    (people & (risk >= float(v))).labelvisible = true
+    redraw()
+
+def profile(n):
+    if n.nodeclass != "agent":
+        return
+    tasks = [x.label for x in n.getNeighbors() if x.nodeclass == "task"]
+    only = [x.label for x in n.getNeighbors() if x.nodeclass in ("knowledge", "resource")
+            and len([m for m in x.getNeighbors() if m.nodeclass == "agent"]) == 1]
+    person.text = f"{n.label} ({n.dept}, {n.title}): on {', '.join(tasks)}; only holder of {', '.join(only) or 'nothing'}"
+
+findings, person = Label(""), Label("click a person for their profile")
+names = [n.name for n in sorted(people, key=lambda n: -n.risk)]
+ui.dock(Panel("Key-person risk", Dropdown(names, label="send away", onChange=leave),
+              Slider(0, 1, 0.5, step=0.05, label="label risk above", onChange=threshold),
+              Button("Reset", onClick=reset), findings, person, position="bottom"))
+graphevents.clickNode = profile
+NodeEditorPopup.addItem("Send away").menuEvent = leave
+NodeEditorPopup.addItem("Bring back").menuEvent = back
+threshold(0.5)
+leave(Noor)
+leave(Wren)
+center([Noor, Wren, testing, firmware, test_lab, test_automation, product_line])
+```
+
+![The key-person risk explorer with Noor and Wren away (gray): the tasks that now lack something, and what they lack, outlined in black](img/app-organizations.png)
+
+**How it works.**
+
+- **The risk.** `exclusivity()` gives each person their knowledge and
+  resource exclusivity; their sum, `risk`, sizes the people. Noor (2.0)
+  dwarfs everyone else.
+- **Leaving without deleting.** Nobody is removed from the graph. `state`
+  (a `State`) keeps the names of those away, and `missing(t)` recomputes a
+  task's needs from the crew members still present. That keeps the
+  explorer instant and lets people come back with one click.
+- **The picture.** As in the meta-network recipe, the graph is the work
+  only (`subgraph` of the assigned, knows, has, needs and precedes ties),
+  in a force layout with the tasks, knowledge and resources labeled. The
+  advice ties across departments are saved first, as pairs of names.
+- **The findings.** `redraw` restores every node's look, then gives
+  each task that lacks something, and each item it lacks, a thick black
+  outline, grays out and labels the absent, and counts the
+  advice ties across departments that involve them. With Noor and Wren away, as at the end
+  of the code, firmware build and testing lack the test lab, testing lacks
+  test automation, and 15 of the 33 advice ties between departments
+  are gone.
+- **The controls.** The drop-down lists people by risk, highest first; the
+  slider labels everyone above a threshold; `graphevents.clickNode` shows
+  a profile; `NodeEditorPopup.addItem` adds the right-click items. The
+  same `leave` serves both the drop-down (which passes a name) and the
+  menu (which passes the node). The last line zooms to the corner of the
+  work that the two absences hit.
+
+**Variations.**
+
+- `exportApp()` saves the explorer as a page a colleague can open.
+- Add a second drop-down of departments that sends a whole team away.
+- Show `taskCompletion()` and `congruence()` in a `Markdown` widget after
+  each change, for ORA's whole-organization numbers alongside the
+  per-task view.

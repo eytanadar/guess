@@ -429,7 +429,7 @@ connects. A *representative* carries their group's contact out, and a
 *gatekeeper* lets an outsider in (in an undirected network, the two come
 in pairs). A *liaison* connects two groups it doesn't belong to.
 `brokerage(dept)` counts the five roles for every person in fields
-`brokerage_coordinator`, … and the total in `brokerage`. Here v73 brokers
+`brokerage_coordinator`, … and the total in `brokerage_total`. Here v73 brokers
 most (334 paths), in every role; v39 is a pure coordinator, all 134 of
 their paths inside their own department. Across the organization there are
 about five coordinations for every liaison (2556 against 498): most

@@ -95,15 +95,23 @@ def blocks(session, agent="agent", task="task", knowledge="knowledge", resource=
            relation=None, weight=None):
     """({"AA", "AT", "AK", "AR", "TT", "TK", "TR": matrix}, {"A", "T", "K", "R": nodes}):
     ORA's standard blocks, the class names configurable. A class with no nodes
-    gives empty blocks (0 rows or columns)."""
+    gives empty blocks (0 rows or columns). relation: the ties' relation value
+    for every block, or by block, e.g. {"AA": "advice"}: only advice ties
+    between agents, every tie in the other blocks."""
     names = {"A": agent, "T": task, "K": knowledge, "R": resource}
+    if isinstance(relation, dict):
+        bad = sorted(set(relation) - {"AA", "AT", "AK", "AR", "TT", "TK", "TR"})
+        if bad:
+            raise GuessError(f"relation={{...}} is by block: AA, AT, AK, AR, TT, TK, TR (A agent, T task, "
+                             f"K knowledge, R resource), not {', '.join(bad)}")
     f = class_field(session)
     nodes = {k: [n for n in session.graph._nodes_list() if f.get(n) == c] for k, c in names.items()}
     out = {}
     for key in ("AA", "AT", "AK", "AR", "TT", "TK", "TR"):
         r, c = key
         if nodes[r] and nodes[c]:
-            out[key] = block(session, names[r], names[c], relation, weight)[0]
+            rel = relation.get(key) if isinstance(relation, dict) else relation
+            out[key] = block(session, names[r], names[c], rel, weight)[0]
         else:
             out[key] = np.zeros((len(nodes[r]), len(nodes[c])))
     return out, nodes

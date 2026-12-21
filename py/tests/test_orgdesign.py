@@ -36,7 +36,7 @@ def test_congruence_by_hand():
               "strict knowledge congruence"):
         assert c[k] == pytest.approx(0.5), k
     assert c["communication congruence"] == 1 and c["social technical congruence"] == 1
-    assert field(s, "communication", ["a1", "a2"]) == [1, 1]
+    assert field(s, "agent_communication", ["a1", "a2"]) == [1, 1]
     assert field(s, "individual_congruence", ["a1", "a2"]) == [1, 1]
     s2 = tiny(contact=False)                         # the handoff t1 -> t2 is no longer covered
     c2 = val(s2, "congruence()")
@@ -48,7 +48,7 @@ def test_workload_by_hand():
     s = tiny()
     assert s.run("workload()")
     assert field(s, "knowledge_workload", ["a1", "a2"]) == [0.5, 0]
-    assert field(s, "workload", ["a1", "a2"]) == [0.5, 0]               # no resources: the same
+    assert field(s, "actual_workload", ["a1", "a2"]) == [0.5, 0]        # no resources: the same
     assert field(s, "potential_workload", ["a1", "a2"]) == [0.5, 0.5]
     assert field(s, "personnel_cost", ["a1", "a2"]) == [pytest.approx(0.6)] * 2   # (1+1+1) / (1+2+2)
     # terms x1, x2, x3, x5, x7, x9, x10 (no resources): a1 1,.5,0,.5,.25,0,.25; a2 the same but x9 = 1
@@ -89,8 +89,8 @@ def test_sample_ranges():
     c = val(s, "congruence()")
     assert len(c) == 12 and all(0 <= v <= 1 for v in c.values())
     assert s.run("workload()\nexclusivity()")
-    for f in ("cognitive_demand", "workload", "potential_workload", "personnel_cost", "knowledge_needs",
-              "knowledge_waste", "resource_needs", "communication", "individual_congruence"):
+    for f in ("cognitive_demand", "actual_workload", "potential_workload", "personnel_cost", "knowledge_needs",
+              "knowledge_waste", "resource_needs", "agent_communication", "individual_congruence"):
         xs = val(s, f"[v.{f} for v in g.nodes]")
         assert all(0 <= x <= 1 for x in xs), f
     assert val(s, "len([v for v in g.nodes if v.cognitive_demand > 0])") == 12

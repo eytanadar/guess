@@ -156,7 +156,8 @@ def install(session):
         A field of dates works the same way: showTime("2021-03-04", date,
         window=7) shows the week up to 4 March (window in days, or "12h",
         "30min", "2w", "3mo", "1y"); t may also be "2021-03-04 18:00".
-        Edges are shown only when both ends are."""
+        Edges are shown only when both ends are; with an edge field (when
+        each reply was posted), the nodes shown are those with an edge shown."""
         if isinstance(field, str):            # showTime(1995, "year") as well as showTime(1995, year)
             field = session.ns.get(field, field)
         if field is not None and not isinstance(field, Field):
@@ -185,6 +186,9 @@ def install(session):
             for e in g._edges_list():
                 ends = e._n1.visible and e._n2.visible
                 e.visible = ends and (ok(field.get(e)) if field.kind == EDGE else True)
+            if field.kind == EDGE:            # an edge field: a node shows when one of its edges does
+                for n in g._nodes_list():
+                    n.visible = any(e.visible for e in n._inc.values())
             return
         for n in g._nodes_list():
             iv = g.ranges.get(n)

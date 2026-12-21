@@ -8,6 +8,8 @@ The plan, the order of volumes and the features they need are in
 |---|---|---|
 | `core/` | The GUESS Kitchen: basics every book shares | written |
 | `sna/` | GUESS for Social Network Analysis | written |
+| `organizations/` | GUESS for Organizations and Teams | written |
+| `social/` | GUESS for Social Media and Online Communities | written |
 | `biology/` | GUESS for Biology | written |
 | `text/` | GUESS for Text, Knowledge and Citation Networks | written |
 | `infrastructure/` | GUESS for Infrastructure and Transportation | written |

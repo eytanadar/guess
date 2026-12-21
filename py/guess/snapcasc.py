@@ -300,7 +300,8 @@ def install(session):
         the edges events traveled along. Prints a table (size = nodes,
         events, depth = longest chain of hops, duration, start node; point at
         a row to see the cascade), charts the size distribution, and returns
-        the cascades, largest first, each a set of its nodes and edges;
+        the cascades, largest first, each a set of its nodes and the edges
+        it traveled (c.edges is every edge touching its nodes, as for any set);
         .times is [{node: time}, ...] for inferNetwork(c.times) to guess who
         passed it to whom without the graph. Time grows with events x degree."""
         w = num(window, "cascadesFromEvents")
@@ -330,8 +331,11 @@ def install(session):
                 depth[b] = max(depth[b], depth[i] + 1)
         travelled = defaultdict(set)
         for a, b in links:
-            if a in rank and ev[b][3] is None:
-                e = adj.get(ev[b][1], {}).get(ev[a][1])
+            if a in rank:
+                u, v = ev[a][1], ev[b][1]
+                e = adj.get(v, {}).get(u)
+                if e is None and ev[b][3] is not None:     # a given source: its edge either way, if there is one
+                    e = adj.get(u, {}).get(v)
                 if e is not None:
                     travelled[rank[a]].add(e)
         fn = gr.addNodeField(str(getattr(name, "name", name)), INT, -1)

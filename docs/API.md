@@ -485,7 +485,7 @@ say which role b plays:
   liaison         all three in different groups
 Undirected edges count both ways. Each role goes into a node field
 brokerage_coordinator, ... (name= another prefix), with the total in
-brokerage. Returns a table of the nodes with any brokerage, most first.
+brokerage_total. Returns a table of the nodes with any brokerage, most first.
 
 ### `bubbleTreeLayout(root=None)`
 
@@ -519,7 +519,8 @@ none; a node in several takes the largest) and `cascade_edge` on
 the edges events traveled along. Prints a table (size = nodes,
 events, depth = longest chain of hops, duration, start node; point at
 a row to see the cascade), charts the size distribution, and returns
-the cascades, largest first, each a set of its nodes and edges;
+the cascades, largest first, each a set of its nodes and the edges
+it traveled (c.edges is every edge touching its nodes, as for any set);
 .times is [{node: time}, ...] for inferNetwork(c.times) to guess who
 passed it to whom without the graph. Time grows with events x degree.
 
@@ -827,8 +828,8 @@ what the tasks need, as ORA does on a meta-network (see metaNetwork):
                       a task by its agents) that is not needed
     resource_needs, resource_waste   the same for resources
   node fields on agents:
-    communication     share of other agents it talks to or must (handoff,
-                      shared task, negotiation)
+    agent_communication   share of other agents it talks to or must (handoff,
+                          shared task, negotiation)
     individual_congruence, weighted_congruence   share of its coordination
                       needs (AT*TT*AT') met by an actual tie
 Returns and prints the network values: the organization's needs and
@@ -4048,7 +4049,7 @@ minLength= the shortest word kept.
 
 workload() gives each agent of a meta-network (see metaNetwork) ORA's
 load measures as node fields:
-  workload, knowledge_workload, resource_workload   the knowledge and
+  actual_workload, knowledge_workload, resource_workload   the knowledge and
       resources its tasks use, / all the task requirements
   potential_workload, knowledge_potential, resource_potential   the same
       if it did every task
@@ -4689,8 +4690,10 @@ cited, it runs from recent work back to the field's foundations.
 
 mixingMatrix(dept) counts the edges between each pair of values of a
 node field (dept1-dept1, dept1-dept2, ...), printed as a table and
-returned as {value: {value: count}}. Direction is ignored. With many
-values only the 20 most common are printed.
+returned as {value: {value: count}}. A directed edge counts once, in
+its source's row and its target's column (advice up vs. down); an
+undirected edge counts both ways. With many values only the 20 most
+common are printed.
 
 ### `percolation(order='random', bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None)`
 
@@ -6632,7 +6635,8 @@ whose numeric field is <= t (window=w: only within the last w).
 A field of dates works the same way: showTime("2021-03-04", date,
 window=7) shows the week up to 4 March (window in days, or "12h",
 "30min", "2w", "3mo", "1y"); t may also be "2021-03-04 18:00".
-Edges are shown only when both ends are.
+Edges are shown only when both ends are; with an edge field (when
+each reply was posted), the nodes shown are those with an edge shown.
 
 ## Presentations (slides)
 
