@@ -5,7 +5,8 @@ graph uses arrowheads, curved edges, polygon shapes, pies or many labels, those 
 back to Pixi `Graphics`, which tessellates each one on the CPU every redraw, and frame times
 climb. This plan moves those elements onto the GPU path that already exists for plain ones.
 
-Not started. Companion plans: [GPU_LAYOUT_PLAN.md](GPU_LAYOUT_PLAN.md) (layouts on the GPU)
+**Status (2026-12-21): steps 0–4 built; 5 and 6 measured and left for now.** See "What was
+built" at the end. Companion plans: [GPU_LAYOUT_PLAN.md](GPU_LAYOUT_PLAN.md) (layouts on the GPU)
 and [WEBGPU_PLAN.md](WEBGPU_PLAN.md) (WebGPU instead of WebGL).
 
 ## What's there now
@@ -98,3 +99,58 @@ Matrix and glyph nodes, edge marks and badges stay on `Graphics`: they are few p
 Step 0, then 1–3 together (about a week), then 4, then 5. In total, roughly 4–6 weeks
 of work for everything, with the first visible gains after the first week. Steps 5 and 6
 are optional, depending on what the benchmark shows.
+
+## What was built (2026-12-21)
+
+Step 0 showed the plan's premise was only half right. The slow part was not the shader-less
+styles as such but Pixi's general-purpose triangulation (earcut) of long polygons: a tapered
+or curved edge became a polygon of up to 1,600 points, triangulated again on every redraw.
+Even a "plain" graph paid for it, because reciprocal pairs (a→b and b→a) are curved apart and
+so left the GPU path: 970 such edges in a 10k-node R-MAT graph cost ~360 ms a redraw.
+
+So instead of one shader per style, steps 1–4 became one general layer:
+
+- **`Tris`** (`web/src/fastdraw.ts`): instanced triangles, built in drawing order from the same
+  shape lists (`Prim`s from `edgestyles.ts`) that the Graphics path draws, so both paths share
+  all geometry. Polylines are mitred strips (round caps where Graphics has them), polygons fans
+  from their first point (every polygon made here is star-shaped from it), and the taper
+  outline a strip (`strip: true` on its `Prim`). Antialiasing is the canvas's multisampling,
+  as for Graphics. Covers arrowheads (all kinds), curves, arcs, bends, self-loops, wave,
+  double, fuzzy, edge marks, and polygon and pie nodes (`trisNode`, `trisMark`).
+- **Dashes, dots and flow** (`DashLines` in the same file): one quad per segment, the dash
+  pattern cut in the fragment shader, so a long dashed edge costs no more than a short one;
+  flow moves by a time uniform instead of being rebuilt 30 times a second.
+- **Fade and gradient** on straight edges: the existing edge shader got a second color.
+- Taper outlines resample to at most 32 points (they are linear in width, so more added
+  nothing; this also makes SVG exports smaller).
+- Still on Graphics: matrix (NodeTrix) nodes, image nodes (Sprites), "p" glyph marks (blobs),
+  hull glyphs, multi-edge ticks and badges; and everything when WebGL is off (`fast` false).
+
+Checks: `web/e2e/gpudraw.spec.ts` draws a scene with every edge style, arrowhead, polygon node
+and pie both ways and compares pixels (about 0.4% differ, all antialiasing);
+`web/e2e/perf.spec.ts` is the benchmark (`PERF=1`).
+
+Median full redraw (and pan frame), R-MAT graphs with 3 edges per node, random layout, on the
+development Mac:
+
+| style    | 10k before        | 10k after       | 50k after        |
+|----------|-------------------|-----------------|------------------|
+| plain    | 416 ms (11 ms)    | 28 ms (10 ms)   | 94 ms (49 ms)    |
+| arrows   | 151 ms (5 ms)     | 40 ms (5 ms)    | 183 ms (22 ms)   |
+| fade     | 866 ms (5 ms)     | 37 ms (10 ms)   | 107 ms (48 ms)   |
+| dashed   | > 30 s to turn on | 38 ms (11 ms)   | 128 ms (54 ms)   |
+| curves   | > 30 s to turn on | 106 ms (15 ms)  | 524 ms (78 ms)   |
+| polygons | 441 ms (11 ms)    | 36 ms (11 ms)   | 121 ms (52 ms)   |
+| pies     | 524 ms (12 ms)    | 132 ms (27 ms)  | 646 ms (132 ms)  |
+| labels   | 478 ms (29 ms)    | 61 ms (26 ms)   | 455 ms (136 ms)  |
+
+What's left, and why steps 5 and 6 wait:
+
+- **Labels**: with 10k labels showing, they take ~10 ms of a 20 ms pan frame (Pixi walks one
+  BitmapText per label). At 50k the redraw is mostly label *placement* on the CPU (275 ms),
+  which SDF text would not change. Making the world a Pixi render group did not help.
+  Revisit SDF labels only if pan frames with thousands of visible labels become a complaint.
+- **Pies**: about 260 triangles a pie (64-point circle, outline, wedges); 4x faster than before
+  but the slowest style at 50k. A shader pie (step 6) would make them as cheap as plain nodes.
+- **Plain at 50k**: the pan frame (49 ms) is the GPU filling 150k long random edges; a real
+  layout has far shorter edges.

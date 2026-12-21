@@ -17,7 +17,7 @@ export const ARROWHEADS = ["triangle", "swept", "open", "diamond", "circle", "te
 /** A stroked polyline (optionally dashed: [on, off]; on = 0 draws dots), a filled polygon, or a filled dot. */
 export type Prim =
   | { k: "line"; p: number[]; w: number; c: number; a: number; dash?: [number, number]; flow?: boolean; grad?: [number, number] }
-  | { k: "poly"; p: number[]; c: number; a: number }
+  | { k: "poly"; p: number[]; c: number; a: number; strip?: true }   // strip: one side, then the other reversed
   | { k: "dot"; x: number; y: number; r: number; c: number; a: number };
 
 export function dashFor(style: string, w: number): [number, number] | undefined {
@@ -45,9 +45,9 @@ function at(p: number[], cum: number[], s: number): [number, number, number, num
 }
 
 /** The polyline resampled every `step` (keeps both ends). */
-function resample(p: number[], step: number): { pts: number[]; dirs: number[]; total: number } {
+function resample(p: number[], step: number, most = 800): { pts: number[]; dirs: number[]; total: number } {
   const cum = lengths(p), total = cum[cum.length - 1];
-  const n = Math.max(2, Math.min(800, Math.ceil(total / step) + 1));
+  const n = Math.max(2, Math.min(most, Math.ceil(total / step) + 1));
   const pts: number[] = [], dirs: number[] = [];
   for (let k = 0; k < n; k++) {
     const [x, y, ux, uy] = at(p, cum, (total * k) / (n - 1));
@@ -104,7 +104,8 @@ export function linePrims(style: string, p: number[], w: number, c: number, a: n
       return [{ k: "line", p, w, c, a, dash: dashFor(style, w), flow: style === "flow" }];
     case "taper": {
       // wide at the source, narrowing to a point at the target: direction without arrowheads
-      const { pts, dirs } = resample(p, 4);
+      // (its width changes linearly, so a long edge needs no more points than a curve does)
+      const { pts, dirs } = resample(p, 4, 32);
       const n = pts.length / 2, w0 = Math.max(w * 2.4, 3);
       const left: number[] = [], right: number[] = [];
       for (let k = 0; k < n; k++) {
@@ -114,7 +115,7 @@ export function linePrims(style: string, p: number[], w: number, c: number, a: n
         right.push(x - nx * h, y - ny * h);
       }
       for (let k = right.length - 2; k >= 0; k -= 2) left.push(right[k], right[k + 1]);
-      return [{ k: "poly", p: left, c, a }];
+      return [{ k: "poly", p: left, c, a, strip: true }];
     }
     case "wave": {
       const amp = Math.max(2, w * 1.4), wl = Math.max(7, w * 4.5);

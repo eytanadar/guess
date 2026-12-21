@@ -1,6 +1,6 @@
 // Graph renderer on PixiJS. Holds only visual state; the model lives in the worker.
 import { Application, BitmapFont, BitmapText, Container, Graphics, RendererType, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
-import { EDGE_FLOATS, NODE_FLOATS, edgeLayer, fastShape, nodeLayer, putColor } from "./fastdraw";
+import { EDGE_FLOATS, NODE_FLOATS, Tris, edgeLayer, fastShape, nodeLayer, putColor } from "./fastdraw";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
 import type { Columns, DrawingRec, EdgeRec, GlyphMark, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
 import { GroupTree, OPEN_MS, OPEN_PX, FADE, eased, groupEdges, groupId, groupNodes, groupOf, zoomFade } from "./semzoom";
@@ -343,6 +343,10 @@ export class Renderer {
   /** plain nodes and straight edges, drawn by the GPU (fastdraw.ts); the Graphics layers keep the rest */
   private fastNodes = nodeLayer();
   private fastEdges = edgeLayer();
+  /** everything else the GPU draws as triangles: styled edges, flow edges, polygon and pie nodes */
+  private edgeTris = new Tris();
+  private flowTris = new Tris();
+  private nodeTris = new Tris();
   private fast = false;
   private labels = new Container();
   private labelPool = new Map<string, BitmapText>();
@@ -537,7 +541,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.edgeG, this.flowG, this.badgeG, this.badgeTexts, this.groupShapeG, this.fastNodes.mesh, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, ...this.edgeTris.meshes, this.edgeG, ...this.flowTris.meshes, this.flowG, this.badgeG, this.badgeTexts, this.groupShapeG, this.fastNodes.mesh, ...this.nodeTris.meshes, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -1797,7 +1801,10 @@ export class Renderer {
     if (this.flowEdges.length && !this.reducedMotion && !this.dirty) {
       const now = performance.now();
       if (now - this.flowAt > 33) {            // about 30 frames a second, only while flow edges show
-        this.drawFlow(now);
+        if (this.fast) {
+          this.flowAt = now;
+          this.flowTris.setTime(now / 1000);    // the shader moves the dashes
+        } else this.drawFlow(now);
         this.needsRender = true;
       }
     }
@@ -1832,6 +1839,8 @@ export class Renderer {
       const px = 1 / (this.scale * this.app.renderer.resolution);
       this.fastNodes.setPixel(px);
       this.fastEdges.setPixel(px);
+      this.edgeTris.setPixel(px);
+      this.flowTris.setPixel(px);
       this.needsRender = false;
       this.lastSize = [this.app.renderer.width, this.app.renderer.height];
       this.app.render();
@@ -2120,6 +2129,8 @@ export class Renderer {
     const flow: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
     const fe = this.fastEdges, fd = fe.begin(this.fast ? this.edges.size + this.ze.size + this.ghostE.size : 0);
     let nf = 0;
+    const et = this.edgeTris;
+    et.begin();
     const marks: [EdgeRec, NodeRec, NodeRec, number, number][] = [];     // pairs drawn with badges or ticks
     const glyphs: Prim[] = [];                                               // edgemark
     const ghostE = [...this.ghostE.values()].filter((e) => !this.edges.has(e.i));
@@ -2142,9 +2153,25 @@ export class Renderer {
         } else {
           fd[k] = a.x + a.w / 2; fd[k + 1] = a.y + a.h / 2; fd[k + 2] = b.x + b.w / 2; fd[k + 3] = b.y + b.h / 2;
         }
+        const st = e.st ?? (e.d ? this.directedStyle : "solid");
+        if (st === "fade" || st === "gradient") {
+          // dark to light, or source color to target color, as linePrims draws it
+          const q = linePrims(st, [], w, c, alpha, a.c, b.c, this.bgColor())[0] as Extract<Prim, { k: "line" }>;
+          fd[k + 4] = q.w; fd[k + 5] = q.w;
+          putColor(fd, k + 6, q.grad![0], alpha);
+          putColor(fd, k + 10, q.grad![1], alpha);
+          continue;
+        }
         // a directed edge tapers (as linePrims "taper"): wide at the source, a point at the target
         if (e.d) { fd[k + 4] = Math.max(w * 2.4, 3) + 0.4; fd[k + 5] = 0.4; } else { fd[k + 4] = w; fd[k + 5] = w; }
         putColor(fd, k + 6, c, alpha);
+        putColor(fd, k + 10, c, alpha);
+        continue;
+      }
+      if (this.fast) {
+        // everything else on the GPU too, as triangles (flow edges move, so they get a layer of their own)
+        if (e.st === "flow") flow.push([e, a, b, c, alpha]);
+        else et.prims(this.edgePrims(e, a, b, c, alpha));
         continue;
       }
       if (this.shaped(e, a, b)) {
@@ -2171,11 +2198,13 @@ export class Renderer {
       if (arrows) g.fill({ color: c, alpha });
     }
     fe.end(nf);
+    if (this.fast) et.prims(glyphs);
+    et.end();
     for (const [e, a, b, c, alpha] of styled) this.drawPrims(g, this.edgePrims(e, a, b, c, alpha));
     this.flowEdges = flow;
     this.drawFlow(performance.now());
     this.drawMarks(g, marks);
-    this.drawPrims(g, glyphs);
+    if (!this.fast) this.drawPrims(g, glyphs);
   }
 
   /** edgemark: the glyph on an edge, at markat along its drawn path, clear of its ends and arrowhead. */
@@ -2240,20 +2269,26 @@ export class Renderer {
   /** Flow edges: dashes moving from source to target (still when the system asks for less motion). */
   private drawFlow(now: number) {
     this.flowAt = now;
-    const g = this.flowG;
+    const g = this.flowG, ft = this.flowTris;
     g.clear();
+    ft.begin();
     for (const [e, a, b, c, alpha] of this.flowEdges) {
       const speed = Math.max(24, e.w * 10);                 // graph units a second
-      this.drawPrims(g, this.edgePrims(e, a, b, c, alpha), this.reducedMotion ? 0 : (now / 1000) * speed);
+      if (this.fast) ft.prims(this.edgePrims(e, a, b, c, alpha), this.reducedMotion ? 0 : speed);
+      else this.drawPrims(g, this.edgePrims(e, a, b, c, alpha), this.reducedMotion ? 0 : (now / 1000) * speed);
     }
+    ft.end();
+    ft.setTime(now / 1000);
   }
 
-  /** Whether the GPU layer can draw an edge: a straight line between centers, solid, or the default
-   *  taper of a directed edge; no bends, curves, arcs, self-loops, line styles or arrowheads. */
+  /** Whether the GPU edge layer can draw an edge: a straight line between centers, solid, fading or
+   *  graded, or the default taper of a directed edge; no bends, curves, arcs, self-loops, other line
+   *  styles or arrowheads (those go to the triangle layers). */
   private fastEdge(e: EdgeRec, a: NodeRec, b: NodeRec): boolean {
-    if (a === b || e.st || e.ah || (e.b && e.b.length >= 2) || e.k || this.curvature > 0 || this.curveOffset.get(e.i)) return false;
+    if (a === b || e.ah || (e.b && e.b.length >= 2) || e.k || this.curvature > 0 || this.curveOffset.get(e.i)) return false;
     if (e.pa !== undefined || e.pb !== undefined) return false;           // meets a matrix at a row or column
-    return !e.d || this.directedStyle === "taper";
+    if (e.st) return (e.st === "fade" || e.st === "gradient") && !(e.d && this.directedStyle === "arrow");
+    return !e.d || this.directedStyle === "taper" || this.directedStyle === "fade";
   }
 
   /** Whether an edge needs edgePrims (a style, an arrowhead, or a directed edge drawn tapered or faded). */
@@ -2611,6 +2646,8 @@ export class Renderer {
     for (const c of this.imageLayer.removeChildren()) c.destroy();
     const fn = this.fastNodes, fd = fn.begin(this.fast ? this.nodes.size + this.zn.size + this.ghostN.size : 0);
     let nf = 0;
+    const nt = this.nodeTris;
+    nt.begin();
     const extra = [...this.zn.keys(), ...[...this.ghostN.keys()].filter((id) => !this.nodes.has(id))];
     for (const id of extra.length ? this.order.concat(extra) : this.order) {
       const n0 = this.node(id);
@@ -2629,6 +2666,7 @@ export class Renderer {
         fd[k + 13] = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
         continue;
       }
+      if (this.fast && !tex && !n.mx && this.trisNode(n, id, alpha)) continue;
       if (tex) {
         const sp = new Sprite(tex);
         sp.position.set(n.x, n.y);
@@ -2666,6 +2704,7 @@ export class Renderer {
       else g.stroke({ width: border, color: sc >= 0 ? sc : darken(fill), alpha });
     }
     fn.end(nf);
+    nt.end();
     for (const [id, m] of this.matrixBoxes) {
       const n = this.nodes.get(id);
       if (!n?.mx || !n.v) {
@@ -2673,6 +2712,32 @@ export class Renderer {
         this.matrixBoxes.delete(id);
       }
     }
+  }
+
+  /** A polygon or pie node as GPU triangles, as drawNodes draws it with Graphics; false: leave it to Graphics. */
+  private trisNode(n: NodeRec, id: number, alpha: number): boolean {
+    const gl = n.gl;
+    if (gl && (gl.b || gl.m.some((m) => m[0] === "p"))) return false;       // hull marks and blobs stay on Graphics
+    const t = this.nodeTris, border = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
+    const outline = shapePoints(gl?.s === undefined ? n : { ...n, s: gl.s });
+    if (gl) {
+      t.color(gl.f === 0 ? this.bgColor() : n.c, alpha);
+      t.fan(outline);
+      for (const m of gl.m) trisMark(t, n, m, alpha);
+      t.color(n.sc >= 0 ? n.sc : darken(n.c), alpha);
+    } else {
+      const fill = this.pv("n", id) ?? n.c;
+      t.color(fill, alpha);
+      t.fan(outline);
+      // on a dark canvas a near-black node, or a near-black outline set on purpose, is drawn with a light outline
+      const sc = n.sc >= 0 && fill === n.c ? n.sc : -1;
+      if (this.bgDark && (nearBlack(fill) || (sc >= 0 && nearBlack(sc)))) {
+        t.color(0xd8d8d8, alpha);
+        if (border < 1.5) { t.line(outline, 1.5, false, true); return true; }
+      } else t.color(sc >= 0 ? sc : darken(fill), alpha);
+    }
+    if (border > 0) t.line(outline, border, false, true);
+    return true;
   }
 
   /** A matrix node as SVG, as drawMatrix draws it. */
@@ -4829,6 +4894,66 @@ export function glyphMarkSVG(n: NodeRec, m: GlyphMark, col: (c: number) => strin
     }
   }
   return "";
+}
+
+/** A node's outline as points, as shape() draws it (ellipses and round corners as short chords). */
+function shapePoints(n: { x: number; y: number; w: number; h: number; s: number }): number[] {
+  const poly = polyPoints(n);
+  if (poly) return poly;
+  const { x, y, w, h } = n, out: number[] = [];
+  switch (n.s) {
+    case 2: case 5: case 9: {
+      const k = 64;
+      for (let i = 0; i < k; i++) {
+        const t = (i / k) * 2 * Math.PI;
+        out.push(x + w / 2 + (w / 2) * Math.cos(t), y + h / 2 + (h / 2) * Math.sin(t));
+      }
+      return out;
+    }
+    case 3: case 6: case 10: {
+      const r = Math.min(w, h) * 0.25, k = 8;
+      for (const [cx, cy, a0] of [[x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, Math.PI / 2], [x + r, y + r, Math.PI]]) {
+        for (let i = 0; i <= k; i++) {
+          const t = a0 + (i / k) * (Math.PI / 2);
+          out.push(cx + r * Math.cos(t), cy + r * Math.sin(t));
+        }
+      }
+      return out;
+    }
+    default:
+      return [x, y, x + w, y, x + w, y + h, x, y + h];
+  }
+}
+
+/** A pie or glyph mark as triangles, as glyphMark draws it (not "p": that one stays on Graphics). */
+function trisMark(t: Tris, n: NodeRec, m: GlyphMark, alpha: number) {
+  const u = Math.min(n.w, n.h), X = (x: number) => n.x + x * n.w, Y = (y: number) => n.y + y * n.h;
+  switch (m[0]) {
+    case "w": {
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2, r = u / 2, a0 = m[1] * 2 * Math.PI - Math.PI / 2, a1 = m[2] * 2 * Math.PI - Math.PI / 2;
+      const k = Math.max(2, Math.ceil(64 * (m[2] - m[1])));
+      const arc = (rr: number, rev: boolean) => {
+        const out: number[] = [];
+        for (let i = 0; i <= k; i++) {
+          const a = a0 + ((rev ? k - i : i) / k) * (a1 - a0);
+          out.push(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
+        }
+        return out;
+      };
+      t.color(m[3], alpha);
+      if (m[4] > 0) t.strip([...arc(r, false), ...arc(r * m[4], true)]);
+      else t.fan([cx, cy, ...arc(r, false)]);
+      break;
+    }
+    case "r": {
+      const x = X(m[1]), y = Y(m[2]), w = m[3] * n.w, h = m[4] * n.h;
+      t.color(m[5], alpha);
+      t.fan([x, y, x + w, y, x + w, y + h, x, y + h]);
+      break;
+    }
+    case "l": t.color(m[5], alpha); t.line([X(m[1]), Y(m[2]), X(m[3]), Y(m[4])], m[6] * u); break;
+    case "c": t.color(m[4], alpha); t.dot(X(m[1]), Y(m[2]), m[3] * u); break;
+  }
 }
 
 function shape(g: Graphics, n: { x: number; y: number; w: number; h: number; s: number }) {

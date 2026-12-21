@@ -1,15 +1,18 @@
 // Plain nodes and straight edges drawn by the GPU: one instanced quad per node or
 // edge, shaded in the fragment shader (signed distance to the shape). Nothing is
 // tessellated on the CPU, so a full redraw of 100k nodes costs a buffer upload,
-// not seconds of triangulation. Styled elements (pies, images, polygons, curves,
-// line styles, arrowheads) stay on Pixi Graphics in renderer.ts.
+// not seconds of triangulation. Styled elements (polygons, pies, curves, line styles,
+// arrowheads) go to a triangle layer (Tris below), cut into triangles in linear time
+// and antialiased by the canvas's multisampling, as Pixi Graphics are.
 import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader } from "pixi.js";
+import { gradientPieces, type Prim } from "./edgestyles";
 
 const TRANSFORM = `
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
 uniform highp float uPx;
+uniform highp float uTime;
 vec4 place(vec2 p) {
   mat3 m = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
   return vec4((m * vec3(p, 1.0)).xy, 0.0, 1.0);
@@ -71,6 +74,7 @@ attribute vec2 aPosition;  // x: 0 at the source, 1 at the target; y: -1..1 acro
 attribute vec4 aEnds;      // source x, y; target x, y
 attribute vec2 aWidth;     // width at the source and at the target
 attribute vec4 aColor;
+attribute vec4 aColor2;    // the color at the target (the same as aColor unless the edge fades)
 ${TRANSFORM}
 varying float vAcross;
 varying float vHalf;
@@ -87,7 +91,8 @@ void main(void) {
   vAcross = aPosition.y * reach;
   gl_Position = place(mix(a, b, aPosition.x) + n * vAcross);
   vHalf = hw;
-  vColor = vec4(aColor.rgb, aColor.a * min(1.0, w / (2.0 * hw)));
+  vec4 c = mix(aColor, aColor2, aPosition.x);
+  vColor = vec4(c.rgb, c.a * min(1.0, w / (2.0 * hw)));
 }`;
 
 const EDGE_FRAG = `
@@ -103,7 +108,80 @@ void main(void) {
   gl_FragColor = vec4(vColor.rgb * a, a) * uColor;
 }`;
 
-/** One instanced layer: a quad drawn once per item, with `floats` per-item values. */
+const TRI_VERT = `
+attribute vec2 aPosition;  // which corner: (1,0) the first, (0,1) the second, (0,0) the third
+attribute vec4 aAB;        // the first two corners
+attribute vec2 aC;         // the third
+attribute vec4 aColor;
+${TRANSFORM}
+varying vec4 vColor;
+void main(void) {
+  gl_Position = place(aAB.xy * aPosition.x + aAB.zw * aPosition.y + aC * (1.0 - aPosition.x - aPosition.y));
+  vColor = aColor;
+}`;
+
+const TRI_FRAG = `
+varying vec4 vColor;
+uniform vec4 uColor;
+void main(void) {
+  gl_FragColor = vec4(vColor.rgb * vColor.a, vColor.a) * uColor;
+}`;
+
+const DASH_VERT = `
+attribute vec2 aPosition;  // x: 0 at the segment's start, 1 at its end; y: -1..1 across
+attribute vec4 aEnds;      // start x, y; end x, y
+attribute vec4 aDash;      // distance along the line at the start; line width; dash; gap (dash 0: dots)
+attribute vec4 aColor;
+attribute vec2 aFlow;      // flow speed (graph units a second), 0 for still dashes
+${TRANSFORM}
+varying vec2 vAt;          // distance along the whole line; distance across
+varying vec2 vRange;       // this segment's span along the line
+varying vec4 vDash;        // dash, gap, half width, dot radius
+varying float vPhase;
+varying vec4 vColor;
+void main(void) {
+  vec2 a = aEnds.xy, b = aEnds.zw, d = b - a;
+  float len = length(d);
+  vec2 u = len > 0.0 ? d / len : vec2(1.0, 0.0);
+  vec2 n = vec2(-u.y, u.x);
+  float hw = max(aDash.y * 0.5, uPx * 0.5), r = max(aDash.y * 0.6, 0.6);
+  float reach = (aDash.z <= 0.0 ? max(hw, r) : hw) + uPx;
+  float ext = (aDash.z <= 0.0 ? r : 0.0) + uPx;                  // dots near an end still draw whole
+  float t = mix(-ext, len + ext, aPosition.x);
+  gl_Position = place(a + u * t + n * aPosition.y * reach);
+  vAt = vec2(aDash.x + t, aPosition.y * reach);
+  vRange = vec2(aDash.x, aDash.x + len);
+  vDash = vec4(aDash.z, aDash.w, hw, r);
+  vPhase = uTime * aFlow.x;
+  vColor = vec4(aColor.rgb, aColor.a * min(1.0, aDash.y / (2.0 * hw)));
+}`;
+
+// as dashes() in edgestyles.ts: a dash wherever (s - phase) mod (dash + gap) < dash; dots centered at s = phase mod period
+const DASH_FRAG = `
+varying vec2 vAt;
+varying vec2 vRange;
+varying vec4 vDash;
+varying float vPhase;
+varying vec4 vColor;
+uniform highp float uPx;
+uniform vec4 uColor;
+void main(void) {
+  float s = vAt.x, period = vDash.x + vDash.y, cov;
+  if (vDash.x <= 0.0) {
+    float c = vPhase + floor((s - vPhase) / period + 0.5) * period;    // the nearest dot's center
+    if (c < vRange.x || c >= vRange.y) discard;                          // drawn by the segment it sits on
+    cov = clamp(0.5 - (length(vec2(s - c, vAt.y)) - vDash.w) / uPx, 0.0, 1.0);
+  } else {
+    if (s < vRange.x || s > vRange.y) discard;
+    float m = mod(s - vPhase, period);
+    cov = clamp(min(m, vDash.x - m) / uPx + 0.5, 0.0, 1.0) * clamp(0.5 - (abs(vAt.y) - vDash.z) / uPx, 0.0, 1.0);
+  }
+  if (cov <= 0.0) discard;
+  float a = cov * vColor.a;
+  gl_FragColor = vec4(vColor.rgb * a, a) * uColor;
+}`;
+
+/** One instanced layer: a quad (or triangle) drawn once per item, with `floats` per-item values. */
 class Instanced {
   readonly mesh: Mesh<Geometry, Shader>;
   private buf: Buffer;
@@ -112,7 +190,7 @@ class Instanced {
   private shader: Shader;
   readonly floats: number;
 
-  constructor(quad: number[], attrs: [string, number][], vertex: string, fragment: string) {
+  constructor(quad: number[], attrs: [string, number][], vertex: string, fragment: string, index = [0, 1, 2, 0, 2, 3]) {
     const floats = (this.floats = attrs.reduce((k, [, n]) => k + n, 0));
     this.data = new Float32Array(floats * 1024);
     this.buf = new Buffer({ data: this.data, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
@@ -124,10 +202,10 @@ class Instanced {
       attributes[name] = { buffer: this.buf, format: n === 2 ? "float32x2" : "float32x4", stride: floats * 4, offset: off * 4, instance: true };
       off += n;
     }
-    const geometry = new Geometry({ attributes: attributes as never, indexBuffer: [0, 1, 2, 0, 2, 3], instanceCount: 0 });
+    const geometry = new Geometry({ attributes: attributes as never, indexBuffer: index, instanceCount: 0 });
     this.shader = new Shader({
       glProgram: GlProgram.from({ vertex, fragment, name: "guess-fast", preferredFragmentPrecision: "highp" }),
-      resources: { fastUniforms: { uPx: { value: 1, type: "f32" } } },
+      resources: { fastUniforms: { uPx: { value: 1, type: "f32" }, uTime: { value: 0, type: "f32" } } },
     });
     this.mesh = new Mesh({ geometry, shader: this.shader });
     this.mesh.visible = false;
@@ -154,10 +232,15 @@ class Instanced {
   setPixel(px: number) {
     (this.shader.resources.fastUniforms as { uniforms: { uPx: number } }).uniforms.uPx = px;
   }
+
+  /** Seconds, for flow dashes. */
+  setTime(t: number) {
+    (this.shader.resources.fastUniforms as { uniforms: { uTime: number } }).uniforms.uTime = t;
+  }
 }
 
 export const NODE_FLOATS = 14;
-export const EDGE_FLOATS = 10;
+export const EDGE_FLOATS = 14;
 
 export function nodeLayer() {
   return new Instanced([-1, -1, 1, -1, 1, 1, -1, 1],
@@ -166,10 +249,190 @@ export function nodeLayer() {
 
 export function edgeLayer() {
   return new Instanced([0, -1, 1, -1, 1, 1, 0, 1],
-    [["aEnds", 4], ["aWidth", 2], ["aColor", 4]], EDGE_VERT, EDGE_FRAG);
+    [["aEnds", 4], ["aWidth", 2], ["aColor", 4], ["aColor2", 4]], EDGE_VERT, EDGE_FRAG);
 }
 
 export type FastLayer = ReturnType<typeof nodeLayer>;
+
+const TRI_FLOATS = 10;
+const DASH_FLOATS = 14;
+
+/** Dashed and dotted lines, one quad per segment, the dashes cut by the shader (so a long edge costs no more). */
+class DashLines {
+  readonly layer = new Instanced([0, -1, 1, -1, 1, 1, 0, 1], [["aEnds", 4], ["aDash", 4], ["aColor", 4], ["aFlow", 2]], DASH_VERT, DASH_FRAG);
+  private d = new Float32Array(DASH_FLOATS * 1024);
+  private n = 0;
+
+  begin() { this.n = 0; }
+
+  end() {
+    const out = this.layer.begin(this.n);
+    out.set(this.d.subarray(0, this.n * DASH_FLOATS));
+    this.layer.end(this.n);
+  }
+
+  add(p: number[], w: number, on: number, off: number, speed: number, col: number[]) {
+    let along = 0;
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const len = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]);
+      if (len <= 0) continue;
+      if (this.n * DASH_FLOATS >= this.d.length) {
+        const d = new Float32Array(this.d.length * 2);
+        d.set(this.d);
+        this.d = d;
+      }
+      const d = this.d, i = this.n++ * DASH_FLOATS;
+      d[i] = p[k]; d[i + 1] = p[k + 1]; d[i + 2] = p[k + 2]; d[i + 3] = p[k + 3];
+      d[i + 4] = along; d[i + 5] = w; d[i + 6] = on; d[i + 7] = off;
+      d[i + 8] = col[0]; d[i + 9] = col[1]; d[i + 10] = col[2]; d[i + 11] = col[3];
+      d[i + 12] = speed; d[i + 13] = 0;
+      along += len;
+    }
+  }
+}
+
+/**
+ * Triangles for the GPU, built shape by shape in drawing order (so overlaps stack as
+ * they would in Graphics) and sent in one upload by end(). Polylines are mitred strips,
+ * polygons fans from their first point (every polygon here is star-shaped from it), and
+ * a "strip" polygon (one side, then the other side reversed) quads; nothing calls earcut.
+ */
+export class Tris {
+  readonly layer = new Instanced([1, 0, 0, 1, 0, 0], [["aAB", 4], ["aC", 2], ["aColor", 4]], TRI_VERT, TRI_FRAG, [0, 1, 2]);
+  private dash = new DashLines();
+  /** the triangles, then the dashed lines over them */
+  readonly meshes = [this.layer.mesh, this.dash.layer.mesh];
+  private d = new Float32Array(TRI_FLOATS * 4096);
+  private n = 0;
+  private col = [0, 0, 0, 1];
+
+  begin() { this.n = 0; this.dash.begin(); }
+
+  end() {
+    const out = this.layer.begin(this.n);
+    out.set(this.d.subarray(0, this.n * TRI_FLOATS));
+    this.layer.end(this.n);
+    this.dash.end();
+  }
+
+  setPixel(px: number) { this.dash.layer.setPixel(px); }
+
+  /** Seconds since the flow started (0: still, for reduced motion). */
+  setTime(t: number) { this.dash.layer.setTime(t); }
+
+  color(c: number, a: number) {
+    this.col = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, a];
+  }
+
+  tri(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number) {
+    if (this.n * TRI_FLOATS >= this.d.length) {
+      const d = new Float32Array(this.d.length * 2);
+      d.set(this.d);
+      this.d = d;
+    }
+    const d = this.d, k = this.n++ * TRI_FLOATS, c = this.col;
+    d[k] = x0; d[k + 1] = y0; d[k + 2] = x1; d[k + 3] = y1; d[k + 4] = x2; d[k + 5] = y2;
+    d[k + 6] = c[0]; d[k + 7] = c[1]; d[k + 8] = c[2]; d[k + 9] = c[3];
+  }
+
+  /** A polygon star-shaped from its first point (convex ones, arrowheads, marks). */
+  fan(p: number[]) {
+    for (let k = 2; k + 3 < p.length; k += 2) this.tri(p[0], p[1], p[k], p[k + 1], p[k + 2], p[k + 3]);
+  }
+
+  /** A band given as one side's points, then the other side's in reverse (a taper). */
+  strip(p: number[]) {
+    const m = p.length >> 2;           // points per side
+    for (let i = 0; i + 1 < m; i++) {
+      const l0 = 2 * i, l1 = l0 + 2, r0 = p.length - 2 - 2 * i, r1 = r0 - 2;
+      this.tri(p[l0], p[l0 + 1], p[l1], p[l1 + 1], p[r1], p[r1 + 1]);
+      this.tri(p[l0], p[l0 + 1], p[r1], p[r1 + 1], p[r0], p[r0 + 1]);
+    }
+  }
+
+  dot(x: number, y: number, r: number) {
+    const k = r < 3 ? 10 : r < 12 ? 20 : 40;
+    let px = x + r, py = y;
+    for (let i = 1; i <= k; i++) {
+      const t = (i / k) * 2 * Math.PI, qx = x + r * Math.cos(t), qy = y + r * Math.sin(t);
+      this.tri(x, y, px, py, qx, qy);
+      px = qx; py = qy;
+    }
+  }
+
+  /** A polyline w wide with mitred joins; round: half-disc caps at the ends; closed: joins its ends too. */
+  line(p0: number[], w: number, round = false, closed = false) {
+    const p: number[] = [];
+    for (let k = 0; k + 1 < p0.length; k += 2) {
+      const m = p.length;
+      if (m && Math.abs(p0[k] - p[m - 2]) < 1e-9 && Math.abs(p0[k + 1] - p[m - 1]) < 1e-9) continue;
+      p.push(p0[k], p0[k + 1]);
+    }
+    if (closed && p.length > 4 && Math.abs(p[0] - p[p.length - 2]) < 1e-9 && Math.abs(p[1] - p[p.length - 1]) < 1e-9) p.length -= 2;
+    const m = p.length >> 1, hw = w / 2;
+    if (m < 2) {
+      if (round && m === 1) this.dot(p[0], p[1], hw);
+      return;
+    }
+    // the unit normal of segment i (from point i to i + 1; the last wraps when closed)
+    const segs = closed ? m : m - 1, nx = new Float64Array(segs), ny = new Float64Array(segs);
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % m, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1], L = Math.hypot(dx, dy) || 1;
+      nx[i] = -dy / L; ny[i] = dx / L;
+    }
+    const lx = new Float64Array(m), ly = new Float64Array(m);       // offset to the left side at each point
+    for (let i = 0; i < m; i++) {
+      const a = closed ? (i + segs - 1) % segs : i - 1, b = closed ? i : Math.min(i, segs - 1);
+      if (a < 0) { lx[i] = nx[b] * hw; ly[i] = ny[b] * hw; continue; }
+      let mx = nx[a] + nx[b], my = ny[a] + ny[b];
+      const ml = Math.hypot(mx, my);
+      if (ml < 1e-6) { lx[i] = nx[b] * hw; ly[i] = ny[b] * hw; continue; }
+      mx /= ml; my /= ml;
+      const len = hw / Math.max(mx * nx[b] + my * ny[b], 0.25);      // miter, at most 4 half-widths
+      lx[i] = mx * len; ly[i] = my * len;
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % m;
+      const ax = p[2 * i], ay = p[2 * i + 1], bx = p[2 * j], by = p[2 * j + 1];
+      this.tri(ax + lx[i], ay + ly[i], bx + lx[j], by + ly[j], bx - lx[j], by - ly[j]);
+      this.tri(ax + lx[i], ay + ly[i], bx - lx[j], by - ly[j], ax - lx[i], ay - ly[i]);
+    }
+    if (round && !closed) {
+      this.cap(p[0], p[1], -nx[0], -ny[0], hw, 1);
+      this.cap(p[2 * m - 2], p[2 * m - 1], nx[segs - 1], ny[segs - 1], hw, -1);
+    }
+  }
+
+  /** A half disc of radius r at (x, y), on the side away from the line (normal n, side s). */
+  private cap(x: number, y: number, nx: number, ny: number, r: number, s: number) {
+    const k = r < 3 ? 4 : 10, a0 = Math.atan2(ny, nx);
+    let px = x + nx * r, py = y + ny * r;
+    for (let i = 1; i <= k; i++) {
+      const t = a0 + s * (i / k) * Math.PI, qx = x + r * Math.cos(t), qy = y + r * Math.sin(t);
+      this.tri(x, y, px, py, qx, qy);
+      px = qx; py = qy;
+    }
+  }
+
+  /** Edge shapes (edgestyles.ts), drawn as drawPrims draws them with Graphics; flow dashes move
+   *  at speed graph units a second (see setTime). */
+  prims(prims: Prim[], speed = 0) {
+    for (const q of prims) {
+      this.color(q.c, q.a);
+      if (q.k === "poly") {
+        if (q.strip) this.strip(q.p);
+        else this.fan(q.p);
+      } else if (q.k === "dot") this.dot(q.x, q.y, q.r);
+      else if (q.grad) {
+        for (const [piece, col] of gradientPieces(q.p, q.grad[0], q.grad[1])) {
+          this.color(col, q.a);
+          this.line(piece, q.w);
+        }
+      } else if (q.dash) this.dash.add(q.p, q.w, q.dash[0], q.dash[1], q.flow ? speed : 0, this.col);
+      else this.line(q.p, q.w, true);
+    }
+  }
+}
 
 /** Node kinds the shader draws: 0 box, 1 ellipse, 2 rounded box; -1 = not drawable here. */
 export function fastShape(s: number): number {
