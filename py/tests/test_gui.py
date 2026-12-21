@@ -53,6 +53,23 @@ def test_graph_events_and_errors(s):
     assert not s.run("graphevents.bogus = 1")
 
 
+def test_double_and_modifier_clicks_and_svg_images(s):
+    s.run("graphevents.doubleClickNode = lambda n: setattr(n, 'color', 'red')\n"
+          "graphevents.altClickEdge = lambda e: setattr(e, 'width', 9)\ngraphevents.ctrlClickNode = None")
+    assert set(ui_msgs(s, "events")[-1]["enabled"]) == {"doubleClickNode", "altClickEdge"}
+    s.dispatch("graph", "doubleClickNode", ["n", ev(s, "bob")._id])
+    assert ev(s, "bob.color") == "red"
+    s.rec.clear()
+    s.run("bob.style = 'image'\nbob.image = '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><circle r=\"1\" cx=\"1\" cy=\"1\"/></svg>'")
+    (img,) = s.rec.of("image")
+    assert img["url"].startswith("data:image/svg+xml;base64,")
+    from guess.visuals import image_url
+    import base64
+    cat = image_url("🐱")
+    assert "🐱</text>" in base64.b64decode(cat.split(",", 1)[1]).decode()
+    assert image_url("https://x.org/a.png") == "https://x.org/a.png" and image_url("café") == "café"
+
+
 def test_timers(s):
     s.run("count = [0]\ndef tick():\n    count[0] += 1\nt = every(0.5, tick)")
     tid = ev(s, "t")._id

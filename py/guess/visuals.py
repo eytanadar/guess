@@ -619,6 +619,23 @@ def _data_url(path):
     return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
 
+def image_url(source):
+    """What the display loads for an image: a file as a data URL, SVG markup
+    ("<svg ...>...</svg>") as one too, an emoji ("🐱": a short text with no
+    plain-ASCII characters) as a picture of it, anything else (a URL) as it is."""
+    import os
+    text = str(source).strip()
+    if 0 < len(text) <= 16 and all(ord(c) > 127 for c in text):
+        text = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="54" font-size="88" '
+                f'text-anchor="middle" dominant-baseline="middle">{text}</text></svg>')
+    if text.startswith(("<svg", "<?xml")):
+        return f"data:image/svg+xml;base64,{base64.b64encode(text.encode()).decode()}"
+    try:
+        return _data_url(source) if os.path.exists(source) else source
+    except OSError:
+        return source
+
+
 def install(session):
     session.choices["setEdgeColorMode.mode"] = ["original", "source", "target", "mixed"]
     view = View(session)

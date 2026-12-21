@@ -501,7 +501,7 @@ behave, and you can set them in the file:
 | `labelpos` | where the label goes: `right`, `left`, `above`, `below`, `inside`, or `outside` (GUESS picks a free side; pictured in §12.4) | right |
 | `labelsize` | label size as a scale (1 = normal) | 1 |
 | `labelrotation` | the label's angle in degrees, clockwise; a label on the right points out from the node at that angle and is flipped on the left half so it never reads upside down (§12.4) | 0 |
-| `image` | an image file or URL (with style 7) | |
+| `image` | a picture for the node (with style 7): a PNG, JPEG or SVG file, a web address, SVG markup (`'<svg …>…</svg>'`), or an emoji (`'🐱'`) | |
 | `visible` | whether it's drawn | true |
 | `fixed` | layouts don't move it | false |
 | `indegree`, `outdegree`, `totaldegree` (`degree`) | the number of edges in, out and in total (read-only) | |
@@ -1910,6 +1910,26 @@ of sides from a whole-number field, or gives each value of another field its
 own polygon.
 
 ![The node shapes (the `style` field). Style 7 shows the node's `image`.](img/nodeshapes.png){width=90%}
+
+**Pictures as nodes.** Style 7 (`'image'`) draws the node's `image`
+instead of a shape, stretched to the node's width and height:
+
+```python
+v1.style = 'image'
+v1.image = "logo.png"                    # a PNG, JPEG or SVG file, or a web address
+v2.style = 'image'
+v2.image = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="m50 48c11.5 0 20.844-9.3438 20.844-20.844s-9.3438-20.812-20.844-20.812-20.844 9.3438-20.844 20.812 9.3438 20.844 20.844 20.844z" fill="teal"/><path d="m14.625 93.656h70.75c1.7188 0 3.125-1.4062 3.125-3.125v-9.6562c0-15.906-12.938-28.844-28.812-28.844h-19.375c-15.875 0-28.812 12.938-28.812 28.844v9.6562c0 1.7188 1.4062 3.125 3.125 3.125z" fill="teal"/></svg>'
+(dept == 'dept1').style = 'image'
+(dept == 'dept1').image = "person.svg"   # one picture for many nodes
+v3.style = 'image'
+v3.image = '🐱'                          # an emoji
+```
+
+A text of one or a few emoji (no plain letters or digits) is drawn as that
+emoji, in color. SVG pictures and emoji stay sharp when you zoom in. The
+pictures are kept in SVG and PDF exports and in `exportHTML` pages.
+
+![The karate club with the SVG person above as its nodes (a teal and an orange copy, one per side of the split) and each side's leader as an emoji: `highest(degree, 2)`.](img/nodepictures.png){width=70%}
 
 `colorize` and `colorBy` work on node fields and on edge fields (they color
 whichever the field belongs to). `colorize(freq, blue, red)` with two colors
@@ -4989,8 +5009,23 @@ graphevents.mouseLeaveNode = lambda n: setattr(n, 'labelvisible', false)
 ```
 
 The events are `clickNode`, `clickEdge`, `shiftClickNode`, `shiftClickEdge`,
-`mouseEnterNode`, `mouseLeaveNode`, `mouseEnterEdge` and `mouseLeaveEdge`.
-Setting one to `None` turns it off. `vf.defaultNodeHighlights(false)`,
+`altClickNode`, `altClickEdge`, `ctrlClickNode`, `ctrlClickEdge` (Ctrl, or
+Cmd on a Mac), `doubleClickNode`, `doubleClickEdge`, `mouseEnterNode`,
+`mouseLeaveNode`, `mouseEnterEdge` and `mouseLeaveEdge`. A handler replaces
+what that click does by default (selecting, adding to the selection, Alt's
+copy into the console, double-click zoom and expand); the clicks you leave
+alone keep their defaults. The first click of a double-click is still a
+click. Setting one to `None` turns it off. For example, a page for each node:
+
+```python
+addNodeField("url", VARCHAR, "")
+v1.url = "https://en.wikipedia.org/wiki/Graph_theory"
+graphevents.doubleClickNode = lambda n: openURL(n.url) if n.url else center(n)
+def redNeighborhood(n):
+    egoNetwork(n, 1).color = red
+graphevents.ctrlClickNode = redNeighborhood
+```
+ `vf.defaultNodeHighlights(false)`,
 `vf.defaultNodeZooming(false)`, `vf.defaultEdgeHighlights(false)` and
 `vf.defaultEdgeZooming(false)` turn off the built-in hover highlight and
 double-click zoom. Do this when your own handlers should be the only thing

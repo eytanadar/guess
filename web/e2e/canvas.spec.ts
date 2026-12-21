@@ -234,3 +234,34 @@ test("Cmd/Ctrl-drag carries a node, a selection or a console item into the input
   await expect(editor).toHaveText(text);
   expect(errors).toEqual([]);
 });
+
+test("graphevents: double, Alt and Ctrl/Cmd clicks run their handlers instead of the defaults; SVG and PNG node images", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "center([v1, v2])\nhits = []\n" +
+    "graphevents.doubleClickNode = lambda n: hits.append('double ' + n.name)\n" +
+    "graphevents.altClickNode = lambda n: hits.append('alt ' + n.name)\n" +
+    "graphevents.ctrlClickNode = lambda n: hits.append('ctrl ' + n.name)");
+  const [x, y] = await nodePoint(page, "v1");
+  await page.mouse.dblclick(x, y);
+  await page.keyboard.down("Alt");
+  await page.mouse.click(x, y);
+  await page.keyboard.up("Alt");
+  await page.keyboard.down("ControlOrMeta");
+  await page.mouse.click(x, y);
+  await page.keyboard.up("ControlOrMeta");
+  await run(page, "print(hits)");
+  await expect(page.locator(".cell").last()).toContainText("['double v1', 'alt v1', 'ctrl v1']");
+  expect(await sel(page)).toBe(1);        // the plain first click of the double-click selected; Ctrl-click didn't add
+  // node images: SVG markup and a PNG (here a data URL; a file path or web address works the same)
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+  await run(page, `v1.style = 'image'\nv1.image = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="red"/></svg>'\n` +
+    `v2.style = 'image'\nv2.image = "${png}"`);
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.imageLayer.children.length)).toBe(2);
+  const svg = await page.evaluate(() => (window as any).__guess.renderer.exportSVG());
+  expect(svg.match(/<image [^>]*href="data:image\/(svg\+xml|png)/g)?.length).toBe(2);
+  // and in the PDF, as bitmaps with their transparency
+  const [dl] = await Promise.all([page.waitForEvent("download"), run(page, 'exportPDF("g.pdf")')]);
+  const pdf = (await import("node:fs")).readFileSync(await dl.path()).toString("latin1");
+  expect(pdf.match(/\/Subtype \/Image [^>]*\/SMask/g)?.length).toBe(2);
+  expect(errors).toEqual([]);
+});

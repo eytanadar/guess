@@ -1604,15 +1604,10 @@ class Session:
             return None
         key = self._images.get(source)
         if key is None:
-            import os
-            from .visuals import _data_url
-            try:
-                url = _data_url(source) if os.path.exists(source) else source
-            except OSError:
-                url = source
+            from .visuals import image_url
             key = f"img{len(self._images) + 1}"
             self._images[source] = key
-            self.emit({"type": "image", "key": key, "url": url})
+            self.emit({"type": "image", "key": key, "url": image_url(source)})
         return key
 
     def edge_record(self, e):

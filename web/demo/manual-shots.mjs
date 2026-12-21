@@ -66,7 +66,8 @@ async function shotEl(name, selector, pad = 6) {
 async function tight(pad = 40) {
   await page.mouse.move(5, 5);  // no hover highlight
   await sleep(300);
-  const png = (await page.locator("#graph canvas").first().screenshot()).toString("base64");
+  // the console's collapse button sits over the canvas's right edge
+  const png = (await page.locator("#graph canvas").first().screenshot({ style: "#console-collapse { visibility: hidden }" })).toString("base64");
   return page.evaluate(async ({ png, pad }) => {
     const img = new Image();
     img.src = "data:image/png;base64," + png;
@@ -729,6 +730,15 @@ const SHOTS = {
       parts.push([cap, await tight(20)]);
     }
     saveData(await grid(parts, 3), "routing", 1400);
+  },
+  nodepictures: async () => {
+    const person = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="m50 48c11.5 0 20.844-9.3438 20.844-20.844s-9.3438-20.812-20.844-20.812-20.844 9.3438-20.844 20.812 9.3438 20.844 20.844 20.844z" fill="FILL"/><path d="m14.625 93.656h70.75c1.7188 0 3.125-1.4062 3.125-3.125v-9.6562c0-15.906-12.938-28.844-28.812-28.844h-19.375c-15.875 0-28.812 12.938-28.812 28.844v9.6562c0 1.7188 1.4062 3.125 3.125 3.125z" fill="FILL"/></svg>';
+    await run([CLEAR, "makeSample('karate')", "frLayout()", "g.nodes.style = 'image'", "g.nodes.width = g.nodes.height = 26",
+      `(club == 'Mr. Hi').image = '${person.replaceAll("FILL", "teal")}'`,
+      `(club == 'Officer').image = '${person.replaceAll("FILL", "darkorange")}'`,
+      "for n in highest(degree, 2):", "    n.image = '⭐' if n.club == 'Mr. Hi' else '👑'", "    n.width = n.height = 44", "noverlapLayout()",
+      "g.edges.color = '150,150,150'", "g.nodes.labelvisible = false", "center()"].join("\n"), 2000);
+    saveData(await tight(20), "nodepictures", 1000);
   },
 };
 

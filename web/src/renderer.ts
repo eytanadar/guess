@@ -56,7 +56,8 @@ export interface RendererEvents {
   context(hit: Hit, clientX: number, clientY: number): void;
   moved(id: number, x: number, y: number): void;
   /** at: where, in graph coordinates */
-  click(hit: Hit, shift: boolean, alt?: boolean, at?: { x: number; y: number }): void;
+  /** mod: the modifier held, for graphevents ("alt", "ctrl" for Ctrl or Cmd, "shift" or "") */
+  click(hit: Hit, shift: boolean, alt?: boolean, at?: { x: number; y: number }, mod?: string): void;
   /** the selection changed by a box or lasso gesture (add: Cmd/Ctrl held, extending it) */
   selected(ids: number[], add?: boolean): void;
   /** double-click; return true if handled (otherwise it zooms) */
@@ -474,6 +475,8 @@ export class Renderer {
   /** where edge colors come from (Gephi's preview edge color modes) */
   private edgeColorMode: "original" | "source" | "target" | "mixed" = "original";
   private textures = new Map<string, Texture>();
+  /** node images by key, for the SVG export */
+  private imageUrls = new Map<string, string>();
   private bgKey = "";
   private bgRect: [number, number, number, number] | null = null;
   private anim: Anim | null = null;
@@ -988,6 +991,7 @@ export class Renderer {
 
   /** Register an image (by key) for nodes with style 7. */
   addImage(key: string, url: string) {
+    this.imageUrls.set(key, url);
     loadTexture(url).then((tex) => {
       this.textures.set(key, tex);
       this.invalidate();
@@ -3618,7 +3622,8 @@ export class Renderer {
         const { sx, sy } = local(ev);
         const grp = hit ? null : this.zoomGroupAt(sx, sy);
         if (grp !== null && this.currentTool() === "select") return this.clickGroup(grp, ext(ev));
-        this.events.click(hit, ext(ev), ev.altKey, this.toWorld(sx, sy));
+        this.events.click(hit, ext(ev), ev.altKey, this.toWorld(sx, sy),
+          ev.altKey ? "alt" : ev.metaKey || ev.ctrlKey ? "ctrl" : ev.shiftKey ? "shift" : "");
       }
     };
     const savedPos = (id: number) => {
@@ -4264,6 +4269,11 @@ export class Renderer {
         if (!n.gl.b) out.push(svgShape(box, `fill="none" ${stroke}`));
         continue;
       }
+      const url = n.s === 7 && n.img ? this.imageUrls.get(n.img) : undefined;
+      if (url) {
+        out.push(`<image x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" opacity="${n.a}" preserveAspectRatio="none" href="${esc(url)}"/>`);
+        continue;
+      }
       out.push(svgShape(n, `fill="${col(n.c)}" fill-opacity="${n.a}" ${stroke}`));
     }
     // labels: the same placements as on screen (positions, wrapping, sizes, pills, rotation)
@@ -4321,7 +4331,14 @@ async function loadTexture(url: string): Promise<Texture> {
   img.crossOrigin = "anonymous";
   img.src = url;
   await img.decode();
-  return Texture.from(img);
+  if (!/^data:image\/svg|\.svg(\?|#|$)/i.test(url)) return Texture.from(img);
+  // SVG: drawn at its own size it blurs when zoomed in (or is 0x0 without width/height), so draw it at 512px
+  const w = img.naturalWidth || 1, h = img.naturalHeight || 1, k = 512 / Math.max(w, h);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return Texture.from(c);
 }
 
 /** Andrew's monotone chain. */

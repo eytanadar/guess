@@ -171,9 +171,10 @@ const renderer = new Renderer($("#graph"), {
     });
     pendingMoves.push(...fisheyeTrue([ident, x, y]));
   },
-  click: (hit, shift, alt, at) => {
+  click: (hit, shift, alt, at, mod) => {
     if (sampling) void takeSample(hit, shift);
     else if (EDIT_TOOLS.includes(tool)) void onEditClick(hit, at);
+    else if (hit && tool === "select" && userClick(hit, mod ?? "")) return;
     else if (alt && hit) void insertItems([[hit.kind, hit.id]]);
     else onGraphClick(hit, shift);
   },
@@ -244,6 +245,7 @@ const renderer = new Renderer($("#graph"), {
   },
   // double-clicking a collapsed group expands it
   dblclick: (hit, hull) => {
+    if (hit && tool === "select" && userClick(hit, "double")) return true;
     const editing = editBtn.getAttribute("aria-pressed") === "true";
     // Edit mode: a visible label is edited where it is; a shape's nodes are selected (a click selects the shape)
     if (hit && editing && editLabel(hit.kind, hit.id)) return true;
@@ -256,6 +258,16 @@ const renderer = new Renderer($("#graph"), {
     return true;
   },
 });
+
+/** graphevents: run the Python handler for this click, if one is set (ctrl falls back to
+ *  shiftClick, which Ctrl/Cmd-clicks ran before ctrlClick existed). */
+function userClick(hit: NonNullable<Hit>, mod: string): boolean {
+  const what = hit.kind === "n" ? "Node" : "Edge";
+  const names = mod === "double" ? [`doubleClick${what}`] : mod ? [`${mod}Click${what}`, ...(mod === "ctrl" ? [`shiftClick${what}`] : [])] : [`click${what}`];
+  const name = names.find((n) => graphEvents.has(n));
+  if (name) uiEvent("graph", name, [hit.kind, hit.id]);
+  return !!name;
+}
 
 /** Tell Python about a selection made on the display (bound to `sel`). */
 function syncSelection(ids: number[]) {

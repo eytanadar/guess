@@ -542,12 +542,16 @@ class PacedTimer:
 
 
 GRAPH_EVENTS = ("clickNode", "clickEdge", "shiftClickNode", "shiftClickEdge",
+                "altClickNode", "altClickEdge", "ctrlClickNode", "ctrlClickEdge",
+                "doubleClickNode", "doubleClickEdge",
                 "mouseEnterNode", "mouseLeaveNode", "mouseEnterEdge", "mouseLeaveEdge")
 
 
 class GraphEvents:
     """graphevents.clickNode = fn(node), and clickEdge, shiftClickNode, shiftClickEdge,
-    mouseEnterNode, mouseLeaveNode, mouseEnterEdge, mouseLeaveEdge."""
+    altClickNode, altClickEdge, ctrlClickNode, ctrlClickEdge (Ctrl or Cmd),
+    doubleClickNode, doubleClickEdge, mouseEnterNode, mouseLeaveNode,
+    mouseEnterEdge, mouseLeaveEdge. A handler replaces what that click does by default."""
 
     def __init__(self, gui):
         object.__setattr__(self, "_gui", gui)

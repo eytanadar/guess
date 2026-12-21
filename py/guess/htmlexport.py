@@ -102,12 +102,9 @@ def page_data(session, visible_only=True, fields=True, states=None, sliders=None
         eobj.append(e)
     images = {}
     if any(r.get("img") for r in nodes):
-        from .visuals import _data_url
+        from .visuals import image_url
         for source, key in session._images.items():
-            try:
-                images[key] = _data_url(source) if os.path.exists(source) else source
-            except OSError:
-                images[key] = source
+            images[key] = image_url(source)
     legends = []
     for lg in session.view.legends.values():
         rec = lg.record()

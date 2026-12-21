@@ -4,7 +4,8 @@
 // file (queryLocalFonts: Chrome and Edge, once font access is allowed); otherwise in
 // Helvetica or Courier. Either way it is stretched to the width the browser measured. Covers what the charts draw:
 // rect, circle, ellipse, line, polyline, polygon, path (all commands, arcs too) and
-// text, with fill, stroke, dashes, opacity, transforms and rectangular/path clips.
+// text, with fill, stroke, dashes, opacity, transforms and rectangular/path clips; <image>
+// (node pictures, density maps) as embedded bitmaps with their transparency.
 // shortcut: gradients are filled with their stops' average color; upgrade to PDF
 // axial shadings if a chart needs a visible gradient in print.
 
@@ -231,6 +232,14 @@ export async function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: num
       fonts.set(key, await loadFont(cs.fontFamily, Number(key.split("|")[1]), cs.fontStyle !== "normal"));
     }
   }
+  // the images, as bitmaps, decoded before the walk too
+  const images = new Map<Element, Bitmap | null>();
+  const same = new Map<string, Promise<Bitmap | null>>();      // one bitmap for each picture at each size
+  for (const im of root.querySelectorAll("image")) {
+    const key = ["href", "width", "height"].map((a) => im.getAttribute(a)).join("|");
+    if (!same.has(key)) same.set(key, bitmap(im as SVGImageElement, k));
+    images.set(im, await same.get(key)!);
+  }
   const embedded = new Map<Font, Embedded>();
   const missing = new Set<string>();
   const W = (x1 - x0) * k, H = (y1 - y0) * k;
@@ -264,7 +273,15 @@ export async function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: num
     if (clipOps) ops.push(`q ${mat(E)} cm ${clipOps} W n ${mat(invert(E))} cm`);
 
     if (tag === "text") drawText(el as SVGTextElement, E, cs, a);
-    else {
+    else if (tag === "image") {
+      const bm = images.get(el);
+      if (bm) {
+        const v = (name: string) => parseFloat(el.getAttribute(name) ?? "0") || 0;
+        const [x, y, w, h] = [v("x"), v("y"), v("width"), v("height")];
+        if (!bm.ref) bm.ref = `/Im${new Set([...images.values()].filter((b) => b?.ref)).size}`;
+        ops.push(`q ${mat(E)} cm ${gs(a, 1)} ${n(w)} 0 0 ${n(-h)} ${n(x)} ${n(y + h)} cm ${bm.ref} Do Q`);
+      }
+    } else {
       const shape = geometry(el);
       if (shape !== null) {
         const fill = cs.fill.startsWith("url(") ? gradientColour(root, cs.fill) : colour(cs.fill);
@@ -346,7 +363,45 @@ export async function svgToPDF(root: SVGSVGElement, frame: { x0: number; y0: num
     const how = "queryLocalFonts" in window ? "allow font access in Settings → Labels" : "use Chrome or Edge, which can read installed fonts";
     window.dispatchEvent(new CustomEvent(FONT_NOTE_EVENT, { detail: `PDF: ${list} couldn't be read, so that text is in Helvetica/Courier (${how})` }));
   }
-  return build(W, H, ops.join("\n"), states, [...embedded.values()]);
+  return build(W, H, ops.join("\n"), states, [...embedded.values()], [...new Set([...images.values()])].filter((b): b is Bitmap => !!b?.ref));
+}
+
+interface Bitmap { w: number; h: number; rgb: Uint8Array; alpha: Uint8Array; ref?: string }
+
+/** An <image> drawn at 4 pixels per PDF point (288 per inch, for print; at most
+ *  1024 px a side): its color and alpha, each deflated. */
+async function bitmap(el: SVGImageElement, k: number): Promise<Bitmap | null> {
+  const href = el.getAttribute("href") ?? el.getAttribute("xlink:href");
+  if (!href) return null;
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = href;
+    await img.decode();
+    const want = (v: string) => Math.min(1024, Math.max(1, Math.round((parseFloat(el.getAttribute(v) ?? "0") || 1) * k * 4)));
+    const w = want("width"), h = want("height");
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const rgb = new Uint8Array(w * h * 3), alpha = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2];
+      alpha[i] = px[i * 4 + 3];
+    }
+    return { w, h, rgb: await deflate(rgb), alpha: await deflate(alpha) };
+  } catch (err) {
+    console.warn("PDF: an image couldn't be drawn", err);
+    return null;
+  }
+}
+
+/** zlib-compressed bytes (PDF's FlateDecode). */
+async function deflate(data: Uint8Array): Promise<Uint8Array> {
+  const out = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new CompressionStream("deflate"));
+  return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
 function invert(m: M): M {
@@ -389,7 +444,7 @@ function fontObjects(e: Embedded, first: number, tag: string): (string | Uint8Ar
   ];
 }
 
-function build(W: number, H: number, content: string, states: Map<string, string>, embedded: Embedded[]): Blob {
+function build(W: number, H: number, content: string, states: Map<string, string>, embedded: Embedded[], bitmaps: Bitmap[] = []): Blob {
   const enc = new TextEncoder();
   const fonts = ["Helvetica", "Helvetica-Bold", "Courier", "Courier-Bold"];
   const gsDict = [...states].map(([key, name]) => {
@@ -398,13 +453,26 @@ function build(W: number, H: number, content: string, states: Map<string, string
   }).join(" ");
   const firstEmb = 5 + fonts.length;                 // each embedded font takes five objects from here
   const fontDict = [...fonts.map((_, i) => `/F${i + 1} ${5 + i} 0 R`), ...embedded.map((e, i) => `${e.ref} ${firstEmb + 5 * i} 0 R`)].join(" ");
+  const firstIm = firstEmb + 5 * embedded.length;    // each image takes two objects from here: its color, its alpha
+  const imDict = bitmaps.map((b, i) => `${b.ref} ${firstIm + 2 * i} 0 R`).join(" ");
+  const stream = (dict: string, body: Uint8Array) => {
+    const head = enc.encode(`<< ${dict} /Length ${body.length} >>\nstream\n`), tail = enc.encode("\nendstream");
+    const out = new Uint8Array(head.length + body.length + tail.length);
+    out.set(head); out.set(body, head.length); out.set(tail, head.length + body.length);
+    return out;
+  };
   const objs: (string | Uint8Array)[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents 4 0 R /Resources << /Font << ${fontDict} >> /ExtGState << ${gsDict} >> >> >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents 4 0 R /Resources << /Font << ${fontDict} >> /ExtGState << ${gsDict} >> /XObject << ${imDict} >> >> >>`,
     `<< /Length ${enc.encode(content).length} >>\nstream\n${content}\nendstream`,
     ...fonts.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`),
     ...embedded.flatMap((e, i) => fontObjects(e, firstEmb + 5 * i, `GUESS${String.fromCharCode(65 + (i % 26))}`)),
+    ...bitmaps.flatMap((b, i) => {
+      const size = `/Width ${b.w} /Height ${b.h} /BitsPerComponent 8 /Filter /FlateDecode`;
+      return [stream(`/Type /XObject /Subtype /Image ${size} /ColorSpace /DeviceRGB /SMask ${firstIm + 2 * i + 1} 0 R`, b.rgb),
+        stream(`/Type /XObject /Subtype /Image ${size} /ColorSpace /DeviceGray`, b.alpha)];
+    }),
   ];
   const parts: Uint8Array[] = [enc.encode("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")];
   let pos = parts[0].length;

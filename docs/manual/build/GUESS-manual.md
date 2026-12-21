@@ -501,7 +501,7 @@ behave, and you can set them in the file:
 | `labelpos` | where the label goes: `right`, `left`, `above`, `below`, `inside`, or `outside` (GUESS picks a free side; pictured in §12.4) | right |
 | `labelsize` | label size as a scale (1 = normal) | 1 |
 | `labelrotation` | the label's angle in degrees, clockwise; a label on the right points out from the node at that angle and is flipped on the left half so it never reads upside down (§12.4) | 0 |
-| `image` | an image file or URL (with style 7) | |
+| `image` | a picture for the node (with style 7): a PNG, JPEG or SVG file, a web address, SVG markup (`'<svg …>…</svg>'`), or an emoji (`'🐱'`) | |
 | `visible` | whether it's drawn | true |
 | `fixed` | layouts don't move it | false |
 | `indegree`, `outdegree`, `totaldegree` (`degree`) | the number of edges in, out and in total (read-only) | |
@@ -1910,6 +1910,26 @@ of sides from a whole-number field, or gives each value of another field its
 own polygon.
 
 ![The node shapes (the `style` field). Style 7 shows the node's `image`.](img/nodeshapes.png){width=90%}
+
+**Pictures as nodes.** Style 7 (`'image'`) draws the node's `image`
+instead of a shape, stretched to the node's width and height:
+
+```python
+v1.style = 'image'
+v1.image = "logo.png"                    # a PNG, JPEG or SVG file, or a web address
+v2.style = 'image'
+v2.image = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="m50 48c11.5 0 20.844-9.3438 20.844-20.844s-9.3438-20.812-20.844-20.812-20.844 9.3438-20.844 20.812 9.3438 20.844 20.844 20.844z" fill="teal"/><path d="m14.625 93.656h70.75c1.7188 0 3.125-1.4062 3.125-3.125v-9.6562c0-15.906-12.938-28.844-28.812-28.844h-19.375c-15.875 0-28.812 12.938-28.812 28.844v9.6562c0 1.7188 1.4062 3.125 3.125 3.125z" fill="teal"/></svg>'
+(dept == 'dept1').style = 'image'
+(dept == 'dept1').image = "person.svg"   # one picture for many nodes
+v3.style = 'image'
+v3.image = '🐱'                          # an emoji
+```
+
+A text of one or a few emoji (no plain letters or digits) is drawn as that
+emoji, in color. SVG pictures and emoji stay sharp when you zoom in. The
+pictures are kept in SVG and PDF exports and in `exportHTML` pages.
+
+![The karate club with the SVG person above as its nodes (a teal and an orange copy, one per side of the split) and each side's leader as an emoji: `highest(degree, 2)`.](img/nodepictures.png){width=70%}
 
 `colorize` and `colorBy` work on node fields and on edge fields (they color
 whichever the field belongs to). `colorize(freq, blue, red)` with two colors
@@ -4989,8 +5009,23 @@ graphevents.mouseLeaveNode = lambda n: setattr(n, 'labelvisible', false)
 ```
 
 The events are `clickNode`, `clickEdge`, `shiftClickNode`, `shiftClickEdge`,
-`mouseEnterNode`, `mouseLeaveNode`, `mouseEnterEdge` and `mouseLeaveEdge`.
-Setting one to `None` turns it off. `vf.defaultNodeHighlights(false)`,
+`altClickNode`, `altClickEdge`, `ctrlClickNode`, `ctrlClickEdge` (Ctrl, or
+Cmd on a Mac), `doubleClickNode`, `doubleClickEdge`, `mouseEnterNode`,
+`mouseLeaveNode`, `mouseEnterEdge` and `mouseLeaveEdge`. A handler replaces
+what that click does by default (selecting, adding to the selection, Alt's
+copy into the console, double-click zoom and expand); the clicks you leave
+alone keep their defaults. The first click of a double-click is still a
+click. Setting one to `None` turns it off. For example, a page for each node:
+
+```python
+addNodeField("url", VARCHAR, "")
+v1.url = "https://en.wikipedia.org/wiki/Graph_theory"
+graphevents.doubleClickNode = lambda n: openURL(n.url) if n.url else center(n)
+def redNeighborhood(n):
+    egoNetwork(n, 1).color = red
+graphevents.ctrlClickNode = redNeighborhood
+```
+ `vf.defaultNodeHighlights(false)`,
 `vf.defaultNodeZooming(false)`, `vf.defaultEdgeHighlights(false)` and
 `vf.defaultEdgeZooming(false)` turn off the built-in hover highlight and
 double-click zoom. Do this when your own handlers should be the only thing
@@ -5232,6 +5267,67 @@ The chart formats draw under the cell, as the other formats print there;
 `inline=false` puts the chart in the dock instead, where it stays while
 you work (`groupBy(dept) >> barchart(inline=false)`). The plot commands
 (`plotHistogram`, `plotScatter`, ...) still use the dock.
+
+**Views at the end of a pipe.** Any command can end a pipe: `x >> command`
+is `command(x)`, and `x >> command(a, b)` is `command(x, a, b)`. `>> table`
+prints in the console; `docked=true` opens the data table (*View → Data
+table*) with just those rows instead. A field, or a list of fields, makes a
+table of every node (or edge) with just those columns:
+
+```python
+freq >> table                                    # two columns: each edge and its freq
+[degree, pagerank] >> table(sort=pagerank)       # node, degree, pagerank; highest first
+(degree, pagerank) >> table(docked=true)         # the same in the data table, only those columns
+g.nodes >> table(docked=true)                    # every node, in the data table
+(degree > 8) >> table(docked=true, sort=degree)  # the hubs, busiest first
+dept == 'dept1' >> table(docked=true)            # the whole query, as with >> table
+```
+
+The chart formats take fields too, and every option of the plot command
+behind them, so a pipe never needs the longer name:
+
+```python
+degree >> histogram(log=true, bins=8)            # as plotHistogram(degree, log=true, bins=8)
+[degree, pagerank] >> scatterplot(logX=true)     # as plotScatter(degree, pagerank, logX=true)
+(degree > 3) >> scatterplot[degree, pagerank](yrange=(0, 0.02))   # just these nodes
+degree >> scatterplot(ends=true)                 # degree at either end of each edge
+{"model": [(1, 2), (2, 4)], "fit": [(1, 2.2), (2, 3.8)]} >> linechart(dashed=["fit"])
+louvainClusters(seed=1) >> gallery               # a drawing per community
+louvain_class >> gallery(order="name")           # the same, from the field
+```
+
+These commands read naturally after `>>`:
+
+| pipe | does |
+|---|---|
+| `x >> select` | selects `x` |
+| `x >> center` | zooms to `x` |
+| `x >> showOnly` | hides everything else |
+| `x >> remove` | removes `x` |
+| `x >> collapse(...)`, `x >> expand` | collapses `x` into a group; expands groups |
+| `x >> routeEdges(...)` | routes the edges among `x` around the nodes |
+| `x >> exportCSV("x.csv")`, any `export…` | writes just `x` (nodes and the edges among them, or edges and their ends) |
+| `v4 >> egoNetwork(depth=2)`, `v4 >> radialLayout` | a node's neighborhood; a layout around it |
+| `dept >> circleLayout`, `dept >> zoomGroups`, `dept >> legendFor` | commands that take a field |
+| `louvain_class >> exportPartition("c.clu")` | a field's values, for Pajek |
+
+`saveState` and `morph` take a state name, not what is piped in, so after
+`>>` they say so instead of saving a state named after a set; call them on
+their own. `dept >> colorize` and `name >> labelBy` work, but `dept >> color`
+and `name >> label` say the same thing.
+
+**Chains.** Each `>>` passes something on to the next. A format passes on
+what it showed; a command passes on what it returns, or, if it returns
+nothing (a gallery, a layout), what was piped into it. After a query, the
+first `>>` takes the whole query and the rest follow:
+
+```python
+(degree > 8) >> select >> table                  # select the hubs, then list them
+degree > 8 >> select >> center                   # select the hubs and zoom to them
+louvain_class >> gallery >> color                # a gallery, then color by the same field
+louvainClusters(seed=1) >> collapse(show="hull") >> expand   # hulls, then open them again
+dept == 'dept1' >> table >> collapse             # list department 1, then collapse it
+```
 
 **Choosing columns.** Square brackets after a format name the columns it
 uses, the same as listing them in parentheses: `table["a", "b"]` is
@@ -5919,6 +6015,10 @@ Gython is Python 3 with these additions:
 | `field['state']` | values in a saved state |
 | `true`, `false` | the same as `True`, `False` |
 | `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, `gallery`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
+| `x >> table(docked=true)` | opens the data table with just those nodes or edges |
+| `[degree, pagerank] >> table` | every node, with just those columns (`docked=true` for the data table) |
+| `x >> select`, `x >> exportCSV("x.csv")` | any command after `>>` runs on `x`: `select(x)`; an export writes just `x` |
+| `x >> a >> b` | `b` gets what `a` passes on: a format's value, a command's result, or `x` when the command returns nothing |
 | `x >> heatmap` (`barchart`, `linechart`, `scatterplot`, `histogram`) | draws `x` as a chart under the cell instead of printing it (`inline=false` puts it in the dock) |
 | `x >> table["a", "b"]`, `x >> scatterplot[x, y]` | square brackets after a format pick the columns, the same as `table("a", "b")` |
 | a trailing `;` | hides the echo of the line's value (`louvainClusters();`) |
@@ -6793,6 +6893,8 @@ colorize(field, "Set2") is the same): a categorical one ("Set2",
 diverging one ("Blues", "viridis", "RdBu") runs over the sorted
 values. palette="distinct" treats any field, numbers included, as
 classes: each value its own clearly different color, as many as needed.
+colorize(field, {"dept1": red, "dept2": blue}) colors the listed values
+(as field >> color({...}) does); the rest keep their color.
 
 ### `combineGraphs(other, how='union', name=None)`
 
@@ -9624,7 +9726,8 @@ draws it in the console under the cell instead (as chart >> inline).
 
 showGroupsAs("pie", by=dept) draws every collapsed group (or just
 groups=...) as a pie of its members' values of dept; "thumbnail" as a
-small drawing of its members and links; "node" as a plain node again.
+small drawing of its members and links; "hull" as the shape around
+its members, where they were; "node" as a plain node again.
 groupRepresentations() lists them all; groupRepresentation() adds your
 own. Matrices (nodeTrix) keep their matrix.
 
@@ -10120,7 +10223,7 @@ load measures as node fields:
 Prints the top `count` agents by cognitive demand and returns the
 cognitive_demand field.
 
-### `zoomGroups(fields, show=None, at=None, smallest=2, **options)`
+### `zoomGroups(fields, show=None, at=None, smallest=2, transition=None, **options)`
 
 zoomGroups(field) draws each group of nodes with the same value as
 one node from far away; zooming in on a group opens it into its
@@ -10131,10 +10234,14 @@ undo and saved states still see every node.
 A list of fields from coarse to fine nests them (zoomGroups([region,
 country])), as does zoomGroups(louvainLevels()). show="hull" draws a
 closed group as the shape around its members, with its name, and an
-open one as a faint shape behind them; show= any representation
+open one as a faint shape behind them (shape="box", "roundbox",
+"ellipse" or "blob" instead of the convex hull); show= any representation
 (show="pie", by=dept; see showGroupsAs) draws it as a node;
 at=2 opens every group at zoom 2 instead (1 is the whole graph in
 view); smallest= the fewest members a group needs (default 2).
+transition="spread" moves the members out of a group as it opens
+(and back as it closes); "fade" fades them in where they are, as the
+group fades out. Hulls fade by default, other groups spread.
 zoomGroups(None) turns it off.
 
 ### `zoomLimitBy(field, start=4.0, end=0.0, limit='labelzoom', transform='linear')`
@@ -12482,14 +12589,15 @@ count). legendFor(field, encoding="shape") explains them, in the same
 order with legendFor(..., order="value"). polygonBy(field) instead
 reads a whole-number field as the number of sides itself.
 
-### `table(seq=None, *more, sort=None, descending=None)`
+### `table(seq=None, *more, sort=None, descending=None, docked=None, columns=None)`
 
 table() opens the data table of all nodes; table(seq) shows just those
 nodes or edges (e.g. table(sel), table(freq > 10), table(g.edges)), and
 table(seq, sort=degree) in that order (largest first; descending=False
 for smallest first). After >> it is an output format: x >> table prints
 x as a table in the console, x >> table(degree, dept, sort=degree) with
-those columns.
+those columns; x >> table(docked=true) opens the data table with x
+instead (sort= and descending= as above).
 
 ## Pie nodes, borders and edge bundling
 
@@ -12560,7 +12668,8 @@ each community is made of. expandAll() goes back.
 ### `expand(node)`
 
 expand(node) brings back the nodes a meta-node stands for (also:
-double-click it). Returns them.
+double-click it). Returns them. expand(list) expands each group in it
+(louvainClusters() >> collapse >> expand).
 
 ### `expandAll()`
 
@@ -13397,7 +13506,7 @@ links={name: elements} ties a line to nodes or edges: pointing at it
 highlights them, clicking selects them, and pointing at them in the
 graph thickens the line.
 
-### `plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None, line=None, xrange=None, yrange=None)`
+### `plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None, line=None, xrange=None, yrange=None, elements=None)`
 
 plotScatter(degree, betweenness) plots one dot per node (or edge) at
 (x, y), in its own color; pointing at a dot highlights its element and
@@ -13407,8 +13516,8 @@ for undirected edges), which shows assortative mixing. Data works too:
 plotScatter([(x, y), ...]) or plotScatter({"name": points, ...}).
 log=true uses log scales on both axes (logX=/logY= for one; values <= 0
 are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
-e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. A chart with the same
-title replaces the last one.
+e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
+those nodes or edges. A chart with the same title replaces the last one.
 
 ### `plotSizes(field, horizontal=False)`
 
