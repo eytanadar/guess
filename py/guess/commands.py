@@ -747,8 +747,14 @@ def install(session):
         "tableau10") gives the largest group its first color; a sequential or
         diverging one ("Blues", "viridis", "RdBu") runs over the sorted
         values. palette="distinct" treats any field, numbers included, as
-        classes: each value its own clearly different color, as many as needed."""
+        classes: each value its own clearly different color, as many as needed.
+        colorize(field, {"dept1": red, "dept2": blue}) colors the listed values
+        (as field >> color({...}) does); the rest keep their color."""
         field = _field(field)
+        if len(cs) == 1 and isinstance(cs[0], dict) and palette is None and transform is None:
+            from .channels import _by_map
+            _by_map(session, field, "color", cs[0])
+            return
         encoded(field, "color")
         if palette is not None:
             if cs:

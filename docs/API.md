@@ -731,6 +731,8 @@ colorize(field, "Set2") is the same): a categorical one ("Set2",
 diverging one ("Blues", "viridis", "RdBu") runs over the sorted
 values. palette="distinct" treats any field, numbers included, as
 classes: each value its own clearly different color, as many as needed.
+colorize(field, {"dept1": red, "dept2": blue}) colors the listed values
+(as field >> color({...}) does); the rest keep their color.
 
 ### `combineGraphs(other, how='union', name=None)`
 

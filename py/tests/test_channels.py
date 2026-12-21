@@ -135,6 +135,9 @@ def test_a_dictionary_sets_chosen_values_and_leaves_the_rest():
     assert to_rgba_int(s.ns["v1"].color) == to_rgba_int("blue")
     assert s.graph.encodings[("node", "cls")] == ["color"]          # legendFor(cls) knows what it drives
     fails(s, 'dept >> color({"dept1": red}, palette="Set2")', "takes no other values or options")
+    ok(s, 'dept >> colorize({"dept1": blue})\ncolorize(dept, {"dept2": yellow})')   # colorize takes the same dictionary
+    assert to_rgba_int(n1.color) == to_rgba_int("blue")
+    assert {to_rgba_int(n.color) for n in s.graph._nodes_list() if n.dept == "dept2"} == {to_rgba_int("yellow")}
     s.out = []
     s2 = Session(lambda m: s.out.append(m))
     assert s2.run(f"makeFromGDF({str(SAMPLE)!r})\ndept >> color({{'dept1': red}})")
