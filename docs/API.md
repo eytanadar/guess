@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (357)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (361)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -2263,8 +2263,9 @@ a two-mode network (*Vertices 30 10) gets a node field `kind` (1 for the
 first 10 vertices, 2 for the rest), ready for project(kind, 1); time
 intervals like [5-10,12-*] become ranges for showTime and rcontains.
 A Pajek project (.paj) loads its first network (network=2 or
-network="name" picks another) and each partition (INTEGER field) and
-vector (DOUBLE field) with one value per vertex.
+network="name" picks another) and each partition (INTEGER field),
+vector (DOUBLE field), permutation (INTEGER field) and cluster (BOOLEAN
+field) that fits its vertices.
 
 ### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
 
@@ -2323,6 +2324,13 @@ writes it): one node per line ("id label"), a line with just #, then
 one edge per line ("source target label"). Edges are directed, as
 yEd reads them; the labels become node and edge labels.
 
+### `makeFromTLP(filename)`
+
+makeFromTLP("graph.tlp") replaces the current graph with a Tulip TLP
+file: its nodes and (directed) edges, labels, positions, colors and sizes
+(viewLabel, viewLayout, viewColor, viewSize), its other properties as
+fields, and each node's subgraph (cluster) in the node field `subgraph`.
+
 ### `makeFromTwoMode(filename, a=None, b=None, weight=None)`
 
 makeFromTwoMode("paper-authors.csv", "paper", "author") reads a table
@@ -2333,6 +2341,14 @@ to the column's name, ready for bipartiteLayout(kind) or
 project(kind, "author"). a= and b= name the columns (default: the
 first two); weight= names a numeric column to use as edge weight.
 Repeated rows add to the weight.
+
+### `makeFromVNA(filename)`
+
+makeFromVNA("net.vna") replaces the current graph with a NetDraw VNA
+file: node attributes become node fields, each relation column of the
+ties an edge field (ties are directed; a row with every relation 0 is no
+tie), and the node and tie properties (x, y, color, size, shortlabel,
+active) set positions, colors, sizes, labels and what's visible.
 
 ### `makeGeoPrefAttach(n, m, radius, seed=0)`
 
@@ -3195,6 +3211,12 @@ node field rank (higher = above; name= another) and returns it, with
 .agreement: the share of edges that agree with the ladder. alpha > 0
 pulls ranks toward 0 (useful when the network is in pieces).
 
+### `readCluster(filename, name=None)`
+
+readCluster("core.cls") reads a Pajek cluster, a list of vertex numbers,
+as a BOOLEAN node field (true for its vertices) and returns those nodes.
+name= names the field (default: the file's name).
+
 ### `readMatrix(filename, label=None)`
 
 readMatrix("fc.csv") reads a square table of numbers (comma, tab
@@ -3209,6 +3231,13 @@ qapCorrelation(m, ...)).
 readPartition("groups.clu") adds a Pajek partition as an INTEGER node
 field, one value per vertex in Pajek order (pajek1, pajek2, ... for a
 graph from makeFromPajek). name= names the field (default: the file's name).
+
+### `readPermutation(filename, name=None)`
+
+readPermutation("order.per") adds a Pajek permutation as an INTEGER node
+field: each vertex's place in an order (1 to n, each once), in Pajek vertex
+order, e.g. for sortBy(order) or circleLayout(order). name= names the field
+(default: the file's name).
 
 ### `readSets(filename, item=None, set=None, where=None)`
 

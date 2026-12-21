@@ -21,6 +21,19 @@ export function loadRecipes(): Promise<RecipeIndex> {
   return recipeIndex;
 }
 
+const LEVEL_FILLED: Record<string, number> = { Entry: 0, Basic: 1, Intermediate: 2, Advanced: 3 };
+/** A recipe's level as the books draw it (cookbooks/tools/level.lua): a pill cut in three, n filled. */
+function levelIcon(level: string): HTMLElement {
+  const n = LEVEL_FILLED[level];
+  const span = el("span", "help-level", n === undefined ? level : "");
+  if (n === undefined) return span;
+  span.title = `${level} level`;
+  const d = ["M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z", "M11.25 .5H18.75V9.5H11.25Z", "M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z"];
+  span.innerHTML = `<svg viewBox="0 0 30 10" role="img" aria-label="${level} level" stroke="currentColor" stroke-width="1">`
+    + d.map((p, i) => `<path d="${p}" fill="${i < n ? "currentColor" : "none"}"/>`).join("") + "</svg>";
+  return span;
+}
+
 /** A book's page, or a recipe's place in it. */
 export function bookUrl(book: string, anchor = ""): string {
   return new URL(`${COOKBOOKS}GUESS-for-${book}.html${anchor ? "#" + anchor : ""}`, document.baseURI).href;
@@ -342,7 +355,9 @@ export class HelpPanel {
         this.current = `cookbook:${r.book}#${r.id}`;
         this.render();
       };
-      a.append(el("span", "", r.title), el("span", "help-cmd-doc", `${books.get(r.book) ?? r.book} · ${r.chapter}${r.level ? " · " + r.level : ""}`));
+      const doc = el("span", "help-cmd-doc", `${books.get(r.book) ?? r.book} · ${r.chapter}`);
+      if (r.level) doc.append(" ", levelIcon(r.level));
+      a.append(el("span", "", r.title), doc);
       this.body.append(a);
     }
   }

@@ -854,6 +854,10 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .ask-actions button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 .ask-actions .primary { border-color: var(--accent); }
+/* choices too long for one row (choose()): one per line, Cancel last */
+.ask-actions.stacked { flex-direction: column; align-items: stretch; }
+.ask-actions.stacked button { text-align: left; }
+.ask-actions.stacked button:first-child { order: 1; text-align: center; }
 /* keep the help tabs and search in view while scrolling */
 .help .help-tabs { position: sticky; top: -8px; z-index: 3; background: var(--panel); padding: 8px 0 6px; margin: -8px 0 0; }
 .help .help-search { position: sticky; top: 30px; z-index: 3; box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.15); }
@@ -1134,6 +1138,7 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 
 .help-recipe { display: block; text-decoration: none; color: inherit; }
 .help-recipe > span:first-child { font-weight: 600; }
+.help-level svg { height: 7px; width: 21px; margin-left: 2px; vertical-align: 0; }
 .help-tabs button + button { margin-left: -1px; }
 .help.help-book-mode { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 8px; }
 .help-book-mode .help-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }

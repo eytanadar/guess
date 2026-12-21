@@ -88,6 +88,17 @@ export class Console {
     return this._busy;
   }
   private queue: Promise<unknown> = Promise.resolve();
+  /** commands run before start-up finished (restoring the saved session), from the editor,
+   *  menus or toolbars: they wait here and run after it, in order, so the restore doesn't
+   *  land on top of them. null: started */
+  private early: (() => void)[] | null = [];
+
+  /** Run now, or hold until start-up has finished (see early); a note says so unless hidden. */
+  private whenStarted<T>(code: string, hidden: boolean, go: () => Promise<T>): Promise<T> {
+    if (!this.early) return go();
+    if (!hidden) this.note(`Runs once GUESS has started: ${code.split("\n")[0].slice(0, 60)}${code.includes("\n") || code.length > 60 ? " …" : ""}`);
+    return new Promise<T>((resolve, reject) => this.early!.push(() => go().then(resolve, reject)));
+  }
   private cellCount = 0;
   /** where output goes while a cell runs (null: loose output, e.g. from timers) */
   private current: HTMLElement | null = null;
@@ -761,8 +772,18 @@ export class Console {
     // a model's suggestion run as it was suggested is marked as such
     const fromModel = this.suggestion !== null && code === this.suggestion.replace(/\s+$/, "");
     this.setAskNote(null);
-    const run = this.queue.then(() => this.execute(code, false, fromModel ? "AI" : undefined));
-    this.queue = run.catch(() => false);
+    void this.whenStarted(code, false, () => {
+      const run = this.queue.then(() => this.execute(code, false, fromModel ? "AI" : undefined));
+      this.queue = run.catch(() => false);
+      return run;
+    });
+  }
+
+  /** Start-up is done: run the commands that waited for it, in order. */
+  started() {
+    const early = this.early ?? [];
+    this.early = null;
+    for (const go of early) go();
   }
 
   // ---- asking a language model (Option/Alt+Enter) -------------------------------------
@@ -817,22 +838,28 @@ export class Console {
   }
 
   // ---- executed cells ----------------------------------------------------------------
-  /** Run code as a new cell (also used by menus and toolbar buttons). Cells run in order. */
-  submit(code: string, opts: { hidden?: boolean; focus?: boolean } = {}): Promise<boolean> {
-    const run = this.queue.then(() => this.execute(code, opts.hidden ?? false, undefined, opts.focus ?? true));
-    this.queue = run.catch(() => false);
-    return run;
+  /** Run code as a new cell (also used by menus and toolbar buttons). Cells run in order;
+   *  before start-up has finished they wait for it, except start-up's own (boot: true). */
+  submit(code: string, opts: { hidden?: boolean; focus?: boolean; boot?: boolean } = {}): Promise<boolean> {
+    const go = () => {
+      const run = this.queue.then(() => this.execute(code, opts.hidden ?? false, undefined, opts.focus ?? true));
+      this.queue = run.catch(() => false);
+      return run;
+    };
+    return opts.boot ? go() : this.whenStarted(code, opts.hidden ?? false, go);
   }
 
   /** Run code as a visible cell marked with a badge (e.g. "assistant") and
    *  resolve with whether it worked and the text it showed. */
   submitRead(code: string, badge: string): Promise<{ ok: boolean; output: string }> {
-    const run = this.queue.then(async () => {
-      const ok = await this.execute(code, false, badge);
-      return { ok, output: this.lastCellText };
+    return this.whenStarted(code, false, () => {
+      const run = this.queue.then(async () => {
+        const ok = await this.execute(code, false, badge);
+        return { ok, output: this.lastCellText };
+      });
+      this.queue = run.then(() => true, () => false);
+      return run;
     });
-    this.queue = run.then(() => true, () => false);
-    return run;
   }
   private lastCellText = "";
 

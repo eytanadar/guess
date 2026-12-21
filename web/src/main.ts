@@ -2259,7 +2259,7 @@ const LOADERS: [RegExp, string][] = [
   [/\.guess$/i, "makeFromSession"],
   // every graph format: makeFromFile picks the reader by extension, or by
   // content when the extension doesn't say (.xml, .txt, .json)
-  [/\.(gdf|bib|tgf|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
+  [/\.(gdf|bib|tgf|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
 ];
 
 /** A script's cells, split at `# %%` lines (the VS Code / Jupytext marker); null if it has none.
@@ -2270,19 +2270,50 @@ function scriptCells(text: string): string[] | null {
   return parts.map((p) => p.replace(/^\s*\n|\s+$/g, "")).filter((p) => p.split("\n").some((l) => l.trim() && !l.trim().startsWith("#")));
 }
 
-async function openFile(file: File) {
-  const name = file.name.replace(/[^\w.\-]/g, "_");
+/** Put a file the user gave into the session. On the web it goes in upload/ and is kept
+ *  in this browser (IndexedDB), so a later visit can read "upload/foo.net" again; the
+ *  desktop app reads files from disk, so it keeps the name alone. keep=false: not kept. */
+async function putFile(file: File, keep = true): Promise<{ name: string; data: Uint8Array }> {
+  const base = file.name.replace(/[^\w.\-]/g, "_");
+  const name = keep && location.protocol !== "guess:" ? `upload/${base}` : base;
   const data = new Uint8Array(await file.arrayBuffer());
   await request((id) => ({ type: "writeFile", id, name, data }));
+  if (name !== base && !(await store.set(name, data)))
+    term.note(`${name} is in this session but couldn't be kept in this browser (storage full or blocked): it'll be gone after a reload`);
+  return { name, data };
+}
+
+/** Files kept by putFile, back into the session (at start-up, before the saved session needs them). */
+async function restoreUploads() {
+  for (const [name, data] of await store.entries<Uint8Array>("upload/"))
+    await request((id) => ({ type: "writeFile", id, name, data }));
+}
+
+/** boot: opened by start-up itself (?load=), so its commands don't wait for start-up to finish */
+async function openFile(file: File, keep = true, boot = false) {
+  const { name, data } = await putFile(file, keep);
+  // files that add to this graph (Pajek .clu, .vec, ...) or could mean several things: see fileuses.py
+  const uses = await request<[string, string][]>((id) => ({ type: "query", id, what: "fileUses", kind: name }));
+  if (uses.length) {
+    const code = uses.length === 1 ? uses[0][1] : await choose({
+      title: `Open ${name.replace(/^upload\//, "")} as…`,
+      note: "This file could be read more than one way.",
+      choices: uses.map(([label, code]) => ({ label, value: code })),
+    });
+    if (code) await term.submit(code, { boot });
+    else term.note(`Saved ${name} without opening it; read it by name later`);
+    return;
+  }
   const loader = LOADERS.find(([re]) => re.test(name));
   const cells = loader?.[1] === "execfile" ? scriptCells(new TextDecoder().decode(data)) : null;
   if (cells) {
     // a script with `# %%` cells (saveHistory() writes them): run it as those cells, stopping at a failure
-    for (const c of cells) if (!(await term.submit(c))) break;
+    for (const c of cells) if (!(await term.submit(c, { boot }))) break;
     return;
   }
-  if (loader) await term.submit(`${loader[1]}(${JSON.stringify(name)})`, QUIET);
-  else term.note(`Saved ${name} — use it by name, e.g. setBackgroundImage("${name}") or bob.image = "${name}"`);
+  if (loader) await term.submit(`${loader[1]}(${JSON.stringify(name)})`, { ...QUIET, boot });
+  else term.note(`Saved ${name} — use it by name, e.g. setBackgroundImage("${name}") or bob.image = "${name}"`
+    + (name.startsWith("upload/") ? ". It's kept in this browser for later visits (File → Files… removes it)." : ""));
 }
 
 // drag and drop files onto the page
@@ -4255,25 +4286,30 @@ async function onReady() {
   term.docs = await request<Record<string, string>>((id) => ({ type: "docs", id }));
   term.colors = await request<Record<string, string>>((id) => ({ type: "colors", id }));
   term.scales = await request<Record<string, [string, string[]]>>((id) => ({ type: "scales", id }));
-  if (sharedSession) {
-    try {
-      const text = await unpackSession(sharedSession);
-      await request((id) => ({ type: "writeFile", id, name: "shared.guess", data: new TextEncoder().encode(text) }));
-      await term.submit(`makeFromSession("shared.guess")`);
-    } catch (e) {
-      term.error(`Could not open the shared link: ${e}`);
+  try {
+    await restoreUploads();
+    if (sharedSession) {
+      try {
+        const text = await unpackSession(sharedSession);
+        await request((id) => ({ type: "writeFile", id, name: "shared.guess", data: new TextEncoder().encode(text) }));
+        await term.submit(`makeFromSession("shared.guess")`, { boot: true });
+      } catch (e) {
+        term.error(`Could not open the shared link: ${e}`);
+      }
+    } else if (appManifestUrl) {
+      await loadApp(appManifestUrl);
+    } else if (loadUrl) {
+      await openUrl(loadUrl);
+    } else if (!params.has("new") && await restoreAutosave()) {
+      term.note("Restored your previous session (variables are not restored). Settings → Start fresh forgets it.");
+    } else {
+      showWelcome(!params.has("blank"));
+      if (!params.has("blank")) await term.submit(`makeFromGDF("sample.gdf")`, { boot: true });
     }
-  } else if (appManifestUrl) {
-    await loadApp(appManifestUrl);
-  } else if (loadUrl) {
-    await openUrl(loadUrl);
-  } else if (!params.has("new") && await restoreAutosave()) {
-    term.note("Restored your previous session (variables are not restored). Settings → Start fresh forgets it.");
-  } else {
-    showWelcome(!params.has("blank"));
-    if (!params.has("blank")) await term.submit(`makeFromGDF("sample.gdf")`);
+  } finally {
+    started = true;
+    term.started();                    // cells typed or pasted while GUESS was starting
   }
-  started = true;
   for (const file of earlyDrops.splice(0)) await openFile(file);
   window.setTimeout(() => offerTip("box"), 2500);
   term.focus();
@@ -4328,7 +4364,7 @@ function offerUpload(d: HTMLElement, missing: string, code: string) {
   const base = missing.split(/[\\/]/).pop() || missing;
   p.append(location.protocol === "guess:"            // the desktop app reads real paths (worker.ts)
     ? `Check the path, or upload a copy of ${base} to this session and use its name alone, e.g. "${base}". `
-    : `GUESS can't open files on your computer by their path. Upload ${base} to this session, then use its name alone, e.g. "${base}". `);
+    : `GUESS can't open files on your computer by their path. Upload ${base}, then read it as "upload/${base}" (kept in this browser for later visits). `);
   const input = document.createElement("input");
   input.type = "file";
   input.hidden = true;
@@ -4339,9 +4375,7 @@ function offerUpload(d: HTMLElement, missing: string, code: string) {
   input.onchange = async () => {
     const file = input.files?.[0];
     if (!file) return;
-    const name = file.name.replace(/[^\w.\-]/g, "_");    // as File → Files… names it
-    const data = new Uint8Array(await file.arrayBuffer());
-    await request((id) => ({ type: "writeFile", id, name, data }));
+    const { name } = await putFile(file);
     b.disabled = true;
     b.textContent = `Uploaded ${name}`;
     // the same cell, reading the uploaded copy: ready to run
@@ -4351,14 +4385,17 @@ function offerUpload(d: HTMLElement, missing: string, code: string) {
   d.append(p);
 }
 
-/** File → Files…: upload documents for this session (kept in memory only, gone on
- *  reload or Start fresh), list them and remove them. Uploading doesn't open them. */
+/** File → Files…: upload documents (see putFile), list them and remove them.
+ *  Uploading doesn't open them. */
 function filesDialog() {
   const dlg = document.createElement("dialog");
   dlg.className = "ask-dialog files-dialog";
+  const eg = location.protocol === "guess:" ? "notes.txt" : "upload/notes.txt";
   dlg.innerHTML = `<h3>Files</h3>
-    <p>Files for this session, read by name, e.g. <code>makeFromSentences("notes.txt")</code> or
-    <code>open("notes.txt").read()</code>. Drop files here to add them. They stay in this tab only: reloading or Settings → Start fresh removes them.</p>
+    <p>Files for this session, read by name, e.g. <code>makeFromSentences("${eg}")</code> or
+    <code>open("${eg}").read()</code>. Drop files here to add them. ${location.protocol === "guess:"
+      ? "They stay in this window only: reopening GUESS removes them."
+      : "Files you drop or upload are kept in this browser, in upload/, for later visits, until you remove them here or use Settings → Start fresh. Other files go when you reload."}</p>
     <ul class="files-list"></ul>
     <div class="ask-actions"><input type="file" multiple hidden />
     <button type="button" class="files-upload">Upload…</button><button type="button" class="primary files-close">Close</button></div>`;
@@ -4383,18 +4420,17 @@ function filesDialog() {
       rm.type = "button";
       rm.textContent = "Remove";
       rm.title = `Delete ${f.name} from this session`;
-      rm.onclick = async () => show(await request((id) => ({ type: "files", id, remove: f.name })));
+      rm.onclick = async () => {
+        if (f.name.startsWith("upload/")) await store.del(f.name);
+        show(await request((id) => ({ type: "files", id, remove: f.name })));
+      };
       li.append(name, size, rm);
       list.append(li);
     }
   };
   const refresh = async () => show(await request((id) => ({ type: "files", id })));
   const upload = async (files: File[]) => {
-    for (const file of files) {
-      const name = file.name.replace(/[^\w.\-]/g, "_");
-      const data = new Uint8Array(await file.arrayBuffer());
-      await request((id) => ({ type: "writeFile", id, name, data }));
-    }
+    for (const file of files) await putFile(file);
     await refresh();
   };
   input.onchange = async () => {
@@ -4461,7 +4497,7 @@ async function restoreAutosave(): Promise<boolean> {
   const saved = await store.get<string>("autosave");
   if (!saved) return false;
   await request((id) => ({ type: "writeFile", id, name: "autosave.guess", data: new TextEncoder().encode(saved) }));
-  return term.submit(`makeFromSession("autosave.guess")`);
+  return term.submit(`makeFromSession("autosave.guess")`, { boot: true });
 }
 
 async function openUrl(url: string) {
@@ -4469,7 +4505,7 @@ async function openUrl(url: string) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const name = (new URL(url, document.baseURI).pathname.split("/").pop() || "graph").replace(/[^\w.\-]/g, "_");
-    await openFile(new File([await res.arrayBuffer()], name));
+    await openFile(new File([await res.arrayBuffer()], name), false, true);   // a link is fetched again next time
   } catch (e) {
     term.error(`Could not load ${url}: ${e}`);
   }

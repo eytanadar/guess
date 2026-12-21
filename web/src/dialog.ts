@@ -93,6 +93,7 @@ export function choose(opts: { title: string; note?: string; choices: { label: s
     }
     const actions = document.createElement("div");
     actions.className = "ask-actions";
+    if (opts.choices.some((c) => c.label.length > 24)) actions.classList.add("stacked");
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = "Cancel";

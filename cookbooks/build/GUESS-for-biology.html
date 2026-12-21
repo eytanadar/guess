@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -260,62 +263,82 @@ case studies</p>
 <li><a href="#getting-the-data-in" id="toc-getting-the-data-in"><span class="toc-section-number">2</span> Getting the data in</a>
 <ul>
 <li><a href="#fetch-interactions-for-a-gene-list-basic" id="toc-fetch-interactions-for-a-gene-list-basic"><span class="toc-section-number">2.1</span> Fetch interactions for a gene list
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#diseases-linked-to-a-target-from-open-targets-basic" id="toc-diseases-linked-to-a-target-from-open-targets-basic"><span class="toc-section-number">2.2</span> Diseases linked to a target, from
-Open Targets <span class="level">Basic</span></a></li>
+Open Targets
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#drugs-shared-between-targets-from-dgidb-intermediate" id="toc-drugs-shared-between-targets-from-dgidb-intermediate"><span class="toc-section-number">2.3</span> Drugs shared between targets, from
-DGIdb <span class="level">Intermediate</span></a></li>
+DGIdb
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#open-interactions-from-intact-or-biogrid-basic" id="toc-open-interactions-from-intact-or-biogrid-basic"><span class="toc-section-number">2.4</span> Open interactions from IntAct or
-BioGRID <span class="level">Basic</span></a></li>
+BioGRID
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#open-the-yeast-network-and-add-measurements-basic" id="toc-open-the-yeast-network-and-add-measurements-basic"><span class="toc-section-number">2.5</span> Open the yeast network and add
-measurements <span class="level">Basic</span></a></li>
+measurements
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#hubs-and-bottlenecks" id="toc-hubs-and-bottlenecks"><span class="toc-section-number">3</span> Hubs and bottlenecks</a>
 <ul>
-<li><a href="#find-the-hubs-basic" id="toc-find-the-hubs-basic"><span class="toc-section-number">3.1</span> Find the hubs <span class="level">Basic</span></a></li>
+<li><a href="#find-the-hubs-basic" id="toc-find-the-hubs-basic"><span class="toc-section-number">3.1</span> Find the hubs
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#find-the-bottlenecks-between-modules-intermediate" id="toc-find-the-bottlenecks-between-modules-intermediate"><span class="toc-section-number">3.2</span> Find the bottlenecks between
-modules <span class="level">Intermediate</span></a></li>
+modules
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#modules-and-complexes" id="toc-modules-and-complexes"><span class="toc-section-number">4</span>
 Modules and complexes</a>
 <ul>
-<li><a href="#find-modules-and-name-them-intermediate" id="toc-find-modules-and-name-them-intermediate"><span class="toc-section-number">4.1</span> Find modules and name them <span class="level">Intermediate</span></a></li>
+<li><a href="#find-modules-and-name-them-intermediate" id="toc-find-modules-and-name-them-intermediate"><span class="toc-section-number">4.1</span> Find modules and name them
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#find-protein-complexes-with-mcode-and-mcl-intermediate" id="toc-find-protein-complexes-with-mcode-and-mcl-intermediate"><span class="toc-section-number">4.2</span> Find protein complexes with MCODE
-and MCL <span class="level">Intermediate</span></a></li>
+and MCL
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#which-wiring-patterns-are-over-represented-intermediate" id="toc-which-wiring-patterns-are-over-represented-intermediate"><span class="toc-section-number">4.3</span> Which wiring patterns are
-over-represented? <span class="level">Intermediate</span></a></li>
+over-represented?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#untangle-a-bait-and-prey-network-intermediate" id="toc-untangle-a-bait-and-prey-network-intermediate"><span class="toc-section-number">4.4</span> Untangle a bait-and-prey network
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#genes-and-their-annotations-as-one-network-intermediate" id="toc-genes-and-their-annotations-as-one-network-intermediate"><span class="toc-section-number">4.5</span> Genes and their annotations as one
-network <span class="level">Intermediate</span></a></li>
+network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#pathways-and-regulation" id="toc-pathways-and-regulation"><span class="toc-section-number">5</span> Pathways and regulation</a>
 <ul>
 <li><a href="#open-a-pathway-from-wikipathways-or-kegg-basic" id="toc-open-a-pathway-from-wikipathways-or-kegg-basic"><span class="toc-section-number">5.1</span> Open a pathway from WikiPathways
-or KEGG <span class="level">Basic</span></a></li>
-<li><a href="#draw-a-signaling-pathway-basic" id="toc-draw-a-signaling-pathway-basic"><span class="toc-section-number">5.2</span> Draw a signaling pathway <span class="level">Basic</span></a></li>
-<li><a href="#find-the-feedback-loops-advanced" id="toc-find-the-feedback-loops-advanced"><span class="toc-section-number">5.3</span> Find the feedback loops <span class="level">Advanced</span></a></li>
+or KEGG
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#draw-a-signaling-pathway-basic" id="toc-draw-a-signaling-pathway-basic"><span class="toc-section-number">5.2</span> Draw a signaling pathway
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#find-the-feedback-loops-advanced" id="toc-find-the-feedback-loops-advanced"><span class="toc-section-number">5.3</span> Find the feedback loops
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#which-proteins-steer-a-pathway-advanced" id="toc-which-proteins-steer-a-pathway-advanced"><span class="toc-section-number">5.4</span> Which proteins steer a pathway?
-<span class="level">Advanced</span></a></li>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#measurements-on-the-network" id="toc-measurements-on-the-network"><span class="toc-section-number">6</span> Measurements on the network</a>
 <ul>
-<li><a href="#color-genes-by-expression-basic" id="toc-color-genes-by-expression-basic"><span class="toc-section-number">6.1</span> Color genes by expression <span class="level">Basic</span></a></li>
-<li><a href="#animate-a-time-course-intermediate" id="toc-animate-a-time-course-intermediate"><span class="toc-section-number">6.2</span> Animate a time course <span class="level">Intermediate</span></a></li>
+<li><a href="#color-genes-by-expression-basic" id="toc-color-genes-by-expression-basic"><span class="toc-section-number">6.1</span> Color genes by expression
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#animate-a-time-course-intermediate" id="toc-animate-a-time-course-intermediate"><span class="toc-section-number">6.2</span> Animate a time course
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#case-studies" id="toc-case-studies"><span class="toc-section-number">7</span> Case studies</a>
 <ul>
-<li><a href="#a-proteins-contact-network-intermediate" id="toc-a-proteins-contact-network-intermediate"><span class="toc-section-number">7.1</span> A protein’s contact network <span class="level">Intermediate</span></a></li>
-<li><a href="#the-worms-wiring-intermediate" id="toc-the-worms-wiring-intermediate"><span class="toc-section-number">7.2</span> The worm’s wiring <span class="level">Intermediate</span></a></li>
+<li><a href="#a-proteins-contact-network-intermediate" id="toc-a-proteins-contact-network-intermediate"><span class="toc-section-number">7.1</span> A protein’s contact network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#the-worms-wiring-intermediate" id="toc-the-worms-wiring-intermediate"><span class="toc-section-number">7.2</span> The worm’s wiring
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-how-pheromone-stops-the-cell-cycle-intermediate" id="toc-case-study-how-pheromone-stops-the-cell-cycle-intermediate"><span class="toc-section-number">7.3</span> Case study: how pheromone stops
-the cell cycle <span class="level">Intermediate</span></a></li>
+the cell cycle
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-from-a-hit-list-to-modules-advanced" id="toc-case-study-from-a-hit-list-to-modules-advanced"><span class="toc-section-number">7.4</span> Case study: from a hit list to
-modules <span class="level">Advanced</span></a></li>
+modules
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">8</span> Capstone</a>
 <ul>
 <li><a href="#capstone-a-module-browser-for-a-time-course-advanced" id="toc-capstone-a-module-browser-for-a-time-course-advanced"><span class="toc-section-number">8.1</span> Capstone: a module browser for a
-time course <span class="level">Advanced</span></a></li>
+time course
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -397,7 +420,8 @@ to learn the recipes, never as results.</td>
 </table>
 <h1 data-number="2" id="getting-the-data-in"><span class="header-section-number">2</span> Getting the data in</h1>
 <h2 data-number="2.1" id="fetch-interactions-for-a-gene-list-basic"><span class="header-section-number">2.1</span> Fetch interactions for a gene
-list <span class="level">Basic</span></h2>
+list
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a list of genes (a screen’s hits, a
 differential-expression list). <strong>You want</strong> the known
 interactions among them.</p>
@@ -430,7 +454,8 @@ edges with strong experimental evidence,
 <code>showOnly(experiments &gt; 0.5)</code>, or build from a
 physical-interaction database.</p>
 <h2 data-number="2.2" id="diseases-linked-to-a-target-from-open-targets-basic"><span class="header-section-number">2.2</span> Diseases linked to a target,
-from Open Targets <span class="level">Basic</span></h2>
+from Open Targets
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a gene. <strong>You want</strong> the
 diseases it is associated with, and how they group.</p>
 <div class="ingredients">
@@ -466,7 +491,8 @@ gene partly reflects how much it has been studied. Lists come a page at
 a time, so raise <code>size</code> or ask for further pages to see past
 the strongest associations.</p>
 <h2 data-number="2.3" id="drugs-shared-between-targets-from-dgidb-intermediate"><span class="header-section-number">2.3</span> Drugs shared between targets,
-from DGIdb <span class="level">Intermediate</span></h2>
+from DGIdb
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a set of genes, here ten that drive many
 cancers. <strong>You want</strong> the drugs known to act on them, and
 which genes the same drugs hit.</p>
@@ -506,7 +532,8 @@ kinases and oncogenes. Use <code>interactionScore</code>, or keep only
 the claims from curated sources, before reading an edge as a
 mechanism.</p>
 <h2 data-number="2.4" id="open-interactions-from-intact-or-biogrid-basic"><span class="header-section-number">2.4</span> Open interactions from IntAct
-or BioGRID <span class="level">Basic</span></h2>
+or BioGRID
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> interactions downloaded from a molecular
 interaction database, in the PSI-MI format they share. <strong>You
 want</strong> a network with the evidence behind each tie.</p>
@@ -545,7 +572,8 @@ in other species. Names that clash get their identifier added, so check
 <code>aliases</code> before merging them with
 <code>mergeNodes</code>.</p>
 <h2 data-number="2.5" id="open-the-yeast-network-and-add-measurements-basic"><span class="header-section-number">2.5</span> Open the yeast network and add
-measurements <span class="level">Basic</span></h2>
+measurements
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;pheromone-expression-SIMULATED.csv&quot;</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>FUS1.description, FUS1.lfc60</span></code></pre></div>
@@ -557,7 +585,8 @@ per-gene table: expression, essentiality, abundance, mutation counts.
 Gene names must match node names. Check the message (“134 updated”),
 since unmatched IDs become new, unconnected nodes.</p>
 <h1 data-number="3" id="hubs-and-bottlenecks"><span class="header-section-number">3</span> Hubs and bottlenecks</h1>
-<h2 data-number="3.1" id="find-the-hubs-basic"><span class="header-section-number">3.1</span> Find the hubs <span class="level">Basic</span></h2>
+<h2 data-number="3.1" id="find-the-hubs-basic"><span class="header-section-number">3.1</span> Find the hubs
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>plotDistrib(degree)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>[(n.name, n.module, n.degree) <span class="cf">for</span> n <span class="kw">in</span> sortBy(degree)[<span class="op">-</span><span class="dv">5</span>:]]</span></code></pre></div>
@@ -595,7 +624,8 @@ before concluding that a hub is biologically central.</p>
 <p><strong>See also.</strong> <a href="#find-the-bottlenecks-between-modules-intermediate">Find the
 bottlenecks between modules</a>.</p>
 <h2 data-number="3.2" id="find-the-bottlenecks-between-modules-intermediate"><span class="header-section-number">3.2</span> Find the bottlenecks between
-modules <span class="level">Intermediate</span></h2>
+modules
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the proteins that connect otherwise
 separate parts of the network, which are often signaling or regulatory
 links.</p>
@@ -628,7 +658,7 @@ Find the brokers between groups</em></a> and <a href="GUESS-for-infrastructure.h
 Hubs are not the same as bridges</em></a>.</p>
 <h1 data-number="4" id="modules-and-complexes"><span class="header-section-number">4</span> Modules and complexes</h1>
 <h2 data-number="4.1" id="find-modules-and-name-them-intermediate"><span class="header-section-number">4.1</span> Find modules and name them
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> groups of genes that work together, and to
 know what each group does.</p>
 <div class="ingredients">
@@ -712,7 +742,8 @@ protein complexes with MCODE and MCL</a>, <a href="GUESS-for-text.html#name-the-
 Name the research fronts</em></a> and <a href="GUESS-for-core.html#communities-basic"><em>Kitchen:
 Communities</em></a>.</p>
 <h2 data-number="4.2" id="find-protein-complexes-with-mcode-and-mcl-intermediate"><span class="header-section-number">4.2</span> Find protein complexes with
-MCODE and MCL <span class="level">Intermediate</span></h2>
+MCODE and MCL
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the tightly knit complexes in an
 interaction network, the way Cytoscape users do with MCODE or MCL.</p>
 <div class="ingredients">
@@ -761,7 +792,8 @@ them</a>, <a href="GUESS-for-sna.html#members-of-several-groups-at-once-intermed
 Members of several groups at once</em></a> and <a href="GUESS-for-core.html#communities-basic"><em>Kitchen:
 Communities</em></a>.</p>
 <h2 data-number="4.3" id="which-wiring-patterns-are-over-represented-intermediate"><span class="header-section-number">4.3</span> Which wiring patterns are
-over-represented? <span class="level">Intermediate</span></h2>
+over-represented?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> an interaction network. <strong>You
 want</strong> the small patterns that occur far more (or less) often
 than chance: network motifs.</p>
@@ -805,7 +837,8 @@ functional constraints that produce the pattern.</p>
 <a href="GUESS-for-core.html#simplify-a-hairball-with-motifs-intermediate"><em>Kitchen:
 Simplify a hairball with motifs</em></a>.</p>
 <h2 data-number="4.4" id="untangle-a-bait-and-prey-network-intermediate"><span class="header-section-number">4.4</span> Untangle a bait-and-prey
-network <span class="level">Intermediate</span></h2>
+network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> interactions from pull-down experiments: a
 few bait proteins, each with dozens of partners found only with it.
 <strong>You want</strong> a drawing in which every protein can be
@@ -848,7 +881,8 @@ exports often list one pair many times; <code>simplify()</code> merges
 them, or the repeats are drawn as bundles of curves.</li>
 </ul>
 <h2 data-number="4.5" id="genes-and-their-annotations-as-one-network-intermediate"><span class="header-section-number">4.5</span> Genes and their annotations as
-one network <span class="level">Intermediate</span></h2>
+one network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a gene annotation table: genes and the GO
 terms, diseases or drugs linked to them. <strong>You want</strong> to
 treat it as the two-mode network it is: find the blocks of genes that
@@ -902,7 +936,8 @@ dominate both bicliques and predictions. Use specific terms (the full
 GO) for sharper blocks.</p>
 <h1 data-number="5" id="pathways-and-regulation"><span class="header-section-number">5</span> Pathways and regulation</h1>
 <h2 data-number="5.1" id="open-a-pathway-from-wikipathways-or-kegg-basic"><span class="header-section-number">5.1</span> Open a pathway from
-WikiPathways or KEGG <span class="level">Basic</span></h2>
+WikiPathways or KEGG
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a curated pathway diagram as a network you
 can analyze, drawn as its curators drew it.</p>
 <div class="ingredients">
@@ -935,7 +970,8 @@ stand for groups or other pathways (<code>kind</code> “group” or
 “Pathway”), and a gene can appear twice. <code>removeNode</code> the
 decorations, or <code>mergeNodes</code> the repeats, before measuring
 centrality.</p>
-<h2 data-number="5.2" id="draw-a-signaling-pathway-basic"><span class="header-section-number">5.2</span> Draw a signaling pathway <span class="level">Basic</span></h2>
+<h2 data-number="5.2" id="draw-a-signaling-pathway-basic"><span class="header-section-number">5.2</span> Draw a signaling pathway
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a directed, signed pathway. <strong>You
 want</strong> a readable picture, from receptor to response.</p>
 <div class="ingredients">
@@ -980,7 +1016,8 @@ every route along the arrows: 13, the shortest 5 steps (STE2, STE4,
 STE5, FUS3, FAR1, CDC28). Add <code>via=effect == &quot;activates&quot;</code> and
 there are none, because the last step, FAR1 to CDC28, is an inhibition.
 Eleven all-activating routes reach FAR1.</p>
-<h2 data-number="5.3" id="find-the-feedback-loops-advanced"><span class="header-section-number">5.3</span> Find the feedback loops <span class="level">Advanced</span></h2>
+<h2 data-number="5.3" id="find-the-feedback-loops-advanced"><span class="header-section-number">5.3</span> Find the feedback loops
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> the cycles in a pathway, and whether each
 one amplifies the signal (positive feedback) or damps it (negative
 feedback).</p>
@@ -1007,7 +1044,7 @@ breaks every cycle.</p>
 Find the import cycles</em></a> and <a href="GUESS-for-investigations.html#follow-the-big-money-round-in-circles-intermediate"><em>Investigations:
 Follow the big money round in circles</em></a>.</p>
 <h2 data-number="5.4" id="which-proteins-steer-a-pathway-advanced"><span class="header-section-number">5.4</span> Which proteins steer a pathway?
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You have</strong> a directed regulatory or signaling network.
 <strong>You want</strong> the fewest proteins that, if you could set
 them, would steer the whole network: the candidates for control.</p>
@@ -1041,7 +1078,8 @@ interaction strengths. It says nothing about how hard that is. The
 answer also depends on the direction of every edge, so check the map’s
 arrows first.</p>
 <h1 data-number="6" id="measurements-on-the-network"><span class="header-section-number">6</span> Measurements on the network</h1>
-<h2 data-number="6.1" id="color-genes-by-expression-basic"><span class="header-section-number">6.1</span> Color genes by expression <span class="level">Basic</span></h2>
+<h2 data-number="6.1" id="color-genes-by-expression-basic"><span class="header-section-number">6.1</span> Color genes by expression
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb22"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;pheromone-expression-SIMULATED.csv&quot;</span>)</span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>forceAtlas2Layout()</span>
@@ -1063,7 +1101,8 @@ three-color gradient puts its middle color halfway between the lowest
 and highest values. Here the values run from −3.0 to 4.4, so “white”
 would fall at +0.7 and every unchanged gene would be tinted. Always pin
 the center for signed data.</p>
-<h2 data-number="6.2" id="animate-a-time-course-intermediate"><span class="header-section-number">6.2</span> Animate a time course <span class="level">Intermediate</span></h2>
+<h2 data-number="6.2" id="animate-a-time-course-intermediate"><span class="header-section-number">6.2</span> Animate a time course
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb23"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;pheromone-expression-SIMULATED.csv&quot;</span>)</span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>forceAtlas2Layout()</span>
@@ -1085,7 +1124,7 @@ pie of its values. Pies work best with positive amounts (abundances,
 counts), not signed changes.</p>
 <h1 data-number="7" id="case-studies"><span class="header-section-number">7</span> Case studies</h1>
 <h2 data-number="7.1" id="a-proteins-contact-network-intermediate"><span class="header-section-number">7.1</span> A protein’s contact network
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to see a protein’s fold as a network, and
 find the residues that hold it together.</p>
 <div class="sourceCode" id="cb24"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>makeFromPDB(<span class="st">&quot;1ubq.pdb&quot;</span>)</span>
@@ -1120,7 +1159,8 @@ like this are used to find residues that pass signals across a protein
 residues that look close may not be, so trust the edges, not the
 distances on screen. The contact network depends on <code>cutoff</code>;
 7 to 8.5 Å is usual.</p>
-<h2 data-number="7.2" id="the-worms-wiring-intermediate"><span class="header-section-number">7.2</span> The worm’s wiring <span class="level">Intermediate</span></h2>
+<h2 data-number="7.2" id="the-worms-wiring-intermediate"><span class="header-section-number">7.2</span> The worm’s wiring
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a first look at a whole nervous system: who
 sends signals, who receives them, and the hubs.</p>
 <div class="sourceCode" id="cb25"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;celegans-neural.gdf&quot;</span>)</span>
@@ -1156,7 +1196,8 @@ n306, as in Watts and Strogatz’s version), not by their biological
 names. Weights count synapses, so a single connection can stand for
 many; <code>weight &gt;&gt; width</code> on the edges shows them.</p>
 <h2 data-number="7.3" id="case-study-how-pheromone-stops-the-cell-cycle-intermediate"><span class="header-section-number">7.3</span> Case study: how pheromone stops
-the cell cycle <span class="level">Intermediate</span></h2>
+the cell cycle
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p>A haploid yeast cell that senses mating pheromone stops dividing in
 G1, so it can fuse with a partner. Starting from the network alone, how
 does the signal reach the cell-cycle machinery?</p>
@@ -1186,7 +1227,8 @@ with its G1 cyclins), which the directed pathway map makes explicit:</p>
 -| CDC28: receptor, G-protein, scaffold, MAP kinase, then the CDK
 inhibitor.</p>
 <h2 data-number="7.4" id="case-study-from-a-hit-list-to-modules-advanced"><span class="header-section-number">7.4</span> Case study: from a hit list to
-modules <span class="level">Advanced</span></h2>
+modules
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p>A screen gives you genes. With a network connection, the full
 workflow is:</p>
 <div class="sourceCode" id="cb29"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>hits <span class="op">=</span> <span class="st">&quot;RPN11 RPT5 PRE1 CDC28 CLN2 FAR1 FUS3 STE12 RPO21 MSH2&quot;</span></span>
@@ -1218,7 +1260,8 @@ interaction”.</p>
 </div>
 <h1 data-number="8" id="capstone"><span class="header-section-number">8</span> Capstone</h1>
 <h2 data-number="8.1" id="capstone-a-module-browser-for-a-time-course-advanced"><span class="header-section-number">8.1</span> Capstone: a module browser for
-a time course <span class="level">Advanced</span></h2>
+a time course
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> A lab has a time course after a
 treatment and wants to browse it through the interaction network. Which
 modules respond? When? Which genes lead? This recipe builds a module

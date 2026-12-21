@@ -45,7 +45,7 @@ def _pajek_field(graph, name, ftype):
     name = _ident(name)
     while name in graph.node_schema and graph.node_schema[name].builtin:
         name += "_"
-    f = graph.addNodeField(name, ftype, 0 if ftype == INT else 0.0)
+    f = graph.addNodeField(name, ftype, False if ftype == BOOL else 0 if ftype == INT else 0.0)
     f.categorical = ftype == INT      # a partition's numbers are class labels: field >> color gives distinct colors
     return f
 
@@ -64,7 +64,8 @@ def read_pajek(graph, text, network=None):
     *Arcs/*Edges/*Arcslist/*Edgeslist/*Matrix (":k "label"" relation numbers
     go into an edge field `relation`), [time intervals] (as ranges), and in a
     project the first *Network (network= a number from 1, or a name) plus
-    every *Partition (INTEGER field) / *Vector (DOUBLE field) of the right length."""
+    every *Partition / *Permutation (INTEGER field), *Vector (DOUBLE field) and
+    *Cluster (BOOLEAN field) that fits it."""
     mode = None
     reading, found, nets = True, False, 0
     n = first = row = edges = 0
@@ -84,12 +85,12 @@ def read_pajek(graph, text, network=None):
                 reading = not found and (network is None or str(network) in (str(nets), rest_name))
                 found = found or reading
                 mode = None
-            elif word == "vertices" and mode in ("partition", "vector"):
-                pass                 # the length line of a partition/vector
-            elif word in ("partition", "vector"):
+            elif word == "vertices" and mode in ("partition", "vector", "permutation", "cluster"):
+                pass                 # the length line of a partition/vector/...
+            elif word in ("partition", "vector", "permutation", "cluster"):
                 mode = word
-                base = re.sub(r"\.(clu|vec)$", "", rest_name, flags=re.I) or word
-                extras.append((base, INT if word == "partition" else DOUBLE, []))
+                base = re.sub(r"\.(clu|vec|per|cls)$", "", rest_name, flags=re.I) or word
+                extras.append((base, word, []))
             elif not reading:
                 mode = None
             elif word == "vertices":
@@ -103,9 +104,9 @@ def read_pajek(graph, text, network=None):
                 if k is not None:
                     rel = rel_labels[k] = rest_name or k
             else:
-                mode = None          # permutations, clusters, hierarchies: skipped
+                mode = None          # hierarchies: skipped
             continue
-        if mode in ("partition", "vector"):
+        if mode in ("partition", "vector", "permutation", "cluster"):
             extras[-1][2].extend(line.split())
             continue
         if mode is None:
@@ -153,13 +154,15 @@ def read_pajek(graph, text, network=None):
         for i in range(1, n + 1):
             graph.getNodeByName(f"pajek{i}").kind = 1 if i <= first else 2
     nodes = pajek_order(graph)
-    for name, ftype, vals in extras:
-        if len(vals) != len(nodes):
-            print(f"skipped {name}: it has {len(vals)} values for {len(nodes)} vertices")
-            continue
-        f = _pajek_field(graph, name, ftype)
-        for node, v in zip(nodes, vals):
-            setattr(node, f.name, _pajek_value(v, ftype, name))
+    for name, what, vals in extras:
+        try:
+            if what == "cluster":
+                read_pajek_cluster(graph, "\n".join(vals), name)
+            else:
+                read_pajek_values(graph, "\n".join(vals), name, DOUBLE if what == "vector" else INT,
+                                  order=what == "permutation")
+        except GuessError as ex:
+            print(f"skipped {name}: {ex}")
     return len(graph._nodes), edges
 
 
@@ -285,17 +288,41 @@ def pajek_order(graph):
     return nodes
 
 
-def read_pajek_values(graph, text, name, ftype):
+def _pajek_numbers(text):
+    return [v for line in text.splitlines() if not line.strip().startswith(("*", "%")) for v in line.split()]
+
+
+def read_pajek_values(graph, text, name, ftype, order=False):
     """Add a node field from a .clu (INTEGER) or .vec (DOUBLE) file, one value
-    per vertex in Pajek order; returns the field."""
-    vals = [v for line in text.splitlines() if not line.strip().startswith(("*", "%")) for v in line.split()]
+    per vertex in Pajek order; returns the field. order=True: a .per permutation
+    (each vertex's place in an order: INTEGER, but a rank, not a class)."""
+    vals = _pajek_numbers(text)
     nodes = pajek_order(graph)
     if len(vals) != len(nodes):
         raise GuessError(f"the file has {len(vals)} values but the graph has {len(nodes)} nodes")
+    if order and sorted(_pajek_value(v, INT, name) for v in vals) != list(range(1, len(vals) + 1)):
+        raise GuessError(f"{name}: a permutation numbers the vertices 1 to {len(vals)}, each once")
     f = _pajek_field(graph, name, ftype)
+    f.categorical = ftype == INT and not order
     for node, v in zip(nodes, vals):
         setattr(node, f.name, _pajek_value(v, ftype, name))
     return f
+
+
+def read_pajek_cluster(graph, text, name):
+    """A .cls cluster (vertex numbers, a *Vertices line before them) as a BOOLEAN
+    node field, true for its vertices; returns (field, its nodes)."""
+    nodes = pajek_order(graph)
+    picked = []
+    for v in _pajek_numbers(text):
+        i = _pajek_value(v, INT, name)
+        if not 1 <= i <= len(nodes):
+            raise GuessError(f"{name}: vertex {i} isn't in the graph (it has {len(nodes)} vertices)")
+        picked.append(nodes[i - 1])
+    f = _pajek_field(graph, name, BOOL)
+    for n in picked:
+        setattr(n, f.name, True)
+    return f, list(dict.fromkeys(picked))
 
 
 def _pajek_partition(nodes, field):
@@ -720,3 +747,275 @@ def read_dl(graph, text):
     else:
         raise GuessError(f"unsupported DL format: {fmt}")
     return n, edges
+
+
+# ---- NetDraw VNA ---------------------------------------------------------------------
+
+def _vna_value(v):
+    return v[1:-1] if len(v) > 1 and v[0] == v[-1] == '"' else v
+
+
+def read_vna(graph, text):
+    """Read a NetDraw .vna file; returns (nodes, edges). Sections: *Node data (an
+    ID column, then attributes: node fields), *Node properties (x, y, color as
+    a Windows BGR number, size, shortlabel, active), *Tie data (from, to, then one
+    column per relation: edge fields; a row whose relation values are all 0 is
+    no tie) and *Tie properties (color, size, active). Ties are directed; with one
+    numeric relation its value is also the weight."""
+    from .gexf import _infer
+    sections, cur = {}, None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("*"):
+            cur = sections.setdefault(line[1:].strip().lower(), [])
+            continue
+        if cur is not None:
+            try:
+                cur.append([_vna_value(t) for t in shlex.split(line, posix=False)])
+            except ValueError:
+                cur.append(line.split())
+    if "tie data" not in sections and "node data" not in sections:
+        raise GuessError("not a VNA file: no *Node data or *Tie data section")
+
+    def node(ident):
+        n = graph.getNodeByName(ident)
+        if n is None:
+            n = graph.addNode(ident)
+            n.label = ident
+            n.x, n.y = scatter_position(ident)
+        return n
+
+    def table(key):
+        rows = sections.get(key) or []
+        return ([h.lower() for h in rows[0]], rows[0], rows[1:]) if rows else ([], [], [])
+
+    def add_fields(add, schema, head, rows, skip):
+        out = {}
+        for k, h in enumerate(head):
+            if h.lower() in skip:
+                continue
+            name = _ident(h)
+            if name in schema and schema[name].builtin:
+                name += "_"
+            ftype = _infer([r[k] if k < len(r) else "" for r in rows])
+            if name not in schema:
+                add(name, ftype, None)
+            out[k] = (name, ftype)
+        return out
+
+    def setv(x, name, ftype, v):
+        if v != "":
+            setattr(x, name, coerce(ftype, v))
+
+    def bgr(v):
+        try:
+            c = int(float(v))
+        except ValueError:
+            return None
+        return f"{c & 255},{(c >> 8) & 255},{(c >> 16) & 255}"
+
+    low, head, rows = table("node data")
+    fields = add_fields(graph.addNodeField, graph.node_schema, head, rows, {"id"})
+    for r in rows:
+        if r:
+            n = node(r[0])
+            for k, (name, ftype) in fields.items():
+                if k < len(r):
+                    setv(n, name, ftype, r[k])
+    low, head, rows = table("node properties")
+    for r in rows:
+        if not r:
+            continue
+        n = node(r[0])
+        p = dict(zip(low, r))
+        try:
+            if "x" in p and "y" in p:
+                n.x, n.y = float(p["x"]), float(p["y"])
+            if "size" in p:
+                n.size = float(p["size"])
+        except ValueError:
+            pass
+        if bgr(p.get("color", "")):
+            n.color = bgr(p["color"])
+        if p.get("shortlabel"):
+            n.label = p["shortlabel"]
+        if p.get("active", "").lower() == "false":
+            n.visible = False
+    low, head, rows = table("tie data")
+    ne = 0
+    ties = {}
+    if rows:
+        if len(head) < 2:
+            raise GuessError("VNA *Tie data needs from and to columns")
+        if "weight" not in graph.edge_schema:
+            graph.addEdgeField("weight", DOUBLE, 1.0)
+        fields = add_fields(graph.addEdgeField, graph.edge_schema, head[2:], rows and [r[2:] for r in rows], set())
+        nums = [k for k, (_n, t) in fields.items() if t in (INT, DOUBLE)]
+        for r in rows:
+            if len(r) < 2:
+                continue
+            vals = r[2:]
+            if nums and all(k < len(vals) and vals[k] not in ("",) and float(vals[k]) == 0 for k in nums):
+                continue
+            e = graph.addEdge(node(r[0]), node(r[1]), True)
+            for k, (name, ftype) in fields.items():
+                if k < len(vals):
+                    setv(e, name, ftype, vals[k])
+            if len(nums) == 1 and nums[0] < len(vals) and vals[nums[0]] != "":
+                e.weight = float(vals[nums[0]])
+            ties[(r[0], r[1])] = e
+            ne += 1
+    low, head, rows = table("tie properties")
+    for r in rows:
+        e = ties.get((r[0], r[1])) if len(r) > 1 else None
+        if e is None:
+            continue
+        p = dict(zip(low, r))
+        if bgr(p.get("color", "")):
+            e.color = bgr(p["color"])
+        if p.get("active", "").lower() == "false":
+            e.visible = False
+    return len(graph._nodes), ne
+
+
+# ---- Tulip TLP ---------------------------------------------------------------------
+
+_TLP_TOKEN = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))', re.S)
+
+
+def _tlp_tree(text):
+    """The TLP s-expression as nested lists; strings are (str,) tuples-free: plain str."""
+    stack, cur, pos = [], [], 0
+    text = re.sub(r";[^\n]*", "", text)           # ; comments
+    while pos < len(text):
+        m = _TLP_TOKEN.match(text, pos)
+        if not m or m.end() == pos:
+            break
+        pos = m.end()
+        if m.group(1):
+            stack.append(cur)
+            cur = []
+        elif m.group(2):
+            if not stack:
+                raise GuessError("TLP: a ')' without its '('")
+            done, cur = cur, stack.pop()
+            cur.append(done)
+        elif m.group(3) is not None:
+            cur.append(re.sub(r"\\(.)", r"\1", m.group(3)))
+        elif m.group(4):
+            cur.append(m.group(4))
+    if stack:
+        raise GuessError("TLP: the file ends inside a '(' (cut short?)")
+    return cur
+
+
+def _tlp_ids(items):
+    out = []
+    for t in items:
+        if isinstance(t, str) and ".." in t:
+            a, b = t.split("..", 1)
+            out.extend(range(int(a), int(b) + 1))
+        elif isinstance(t, str):
+            out.append(int(t))
+    return out
+
+
+def _tlp_tuple(v):
+    return [float(x) for x in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", v)]
+
+
+def read_tlp(graph, text):
+    """Read a Tulip .tlp file; returns (nodes, edges). Nodes and (directed) edges;
+    viewLabel, viewLayout (positions, y flipped), viewColor and viewSize set the
+    label, position, color and size of the nodes (and edges) that give one;
+    other properties become fields (bool, int, double/metric, string, others as
+    text); a node in a subgraph (cluster) gets the innermost one's name in the
+    node field `subgraph`."""
+    top = _tlp_tree(text)
+    if not top or not isinstance(top[0], list) or not top[0] or top[0][0] != "tlp":
+        raise GuessError("not a Tulip TLP file: it should start with (tlp \"2.3\" ...")
+    items = [x for x in top[0][1:] if isinstance(x, list) and x]
+    nodes = {}
+
+    def node(i):
+        if i not in nodes:
+            nodes[i] = graph.addNode(f"n{i}")
+            nodes[i].label = str(i)
+            nodes[i].x, nodes[i].y = scatter_position(f"n{i}")
+        return nodes[i]
+
+    edges = {}
+    for it in items:
+        if it[0] == "nodes":
+            for i in _tlp_ids(it[1:]):
+                node(i)
+        elif it[0] == "nb_nodes":
+            for i in range(int(it[1])):
+                node(i)
+        elif it[0] == "edge" and len(it) >= 4:
+            edges[int(it[1])] = graph.addEdge(node(int(it[2])), node(int(it[3])), True)
+    types = {"bool": BOOL, "int": INT, "double": DOUBLE, "metric": DOUBLE, "string": STRING}
+
+    def subgraphs(item, owner):
+        for x in item:
+            if isinstance(x, list) and x and x[0] in ("cluster", "graph"):
+                name = next((s for s in x[2:3] if isinstance(s, str)), None) or f"subgraph {x[1]}"
+                for y in x:
+                    if isinstance(y, list) and y and y[0] == "nodes":
+                        for i in _tlp_ids(y[1:]):
+                            if i in nodes:
+                                owner[i] = name
+                subgraphs(x, owner)
+    owner = {}
+    subgraphs(items, owner)
+    if owner:
+        graph.addNodeField("subgraph", STRING, None)
+        for i, name in owner.items():
+            nodes[i].subgraph = name
+    for it in items:
+        if it[0] != "property" or len(it) < 4:
+            continue
+        ptype, pname = str(it[2]).lower(), str(it[3])
+        default = next((x for x in it if isinstance(x, list) and x and x[0] == "default"), None)
+        vals = [(x[0], int(x[1]), x[2]) for x in it[4:]
+                if isinstance(x, list) and len(x) >= 3 and x[0] in ("node", "edge")]
+        view = {"viewLabel": "label", "viewLayout": "pos", "viewColor": "color", "viewSize": "size"}.get(pname)
+        if view is None and pname.startswith("view"):
+            continue                                  # Tulip's other drawing settings (shape, font, ...)
+        if view is None:
+            ftype = types.get(ptype, STRING)
+            name = _ident(pname)
+            for kind, schema, add in (("node", graph.node_schema, graph.addNodeField),
+                                      ("edge", graph.edge_schema, graph.addEdgeField)):
+                d = default[1 if kind == "node" else 2] if default and len(default) > 2 else None
+                if not any(k == kind for k, _i, _v in vals) and d in (None, "", "0", "false"):
+                    continue
+                nm = name + "_" if name in schema and schema[name].builtin else name
+                if nm not in schema:
+                    add(nm, ftype, coerce(ftype, d) if d not in (None, "") else None)
+                elems = nodes if kind == "node" else edges
+                for k, i, v in vals:
+                    if k == kind and i in elems:
+                        setattr(elems[i], nm, coerce(ftype, v))
+            continue
+        for k, i, v in vals:
+            x = (nodes if k == "node" else edges).get(i)
+            if x is None:
+                continue
+            if view == "label":
+                x.label = v
+            elif view == "pos" and k == "node":
+                p = _tlp_tuple(v)
+                if len(p) >= 2:
+                    x.x, x.y = 50 * p[0], -50 * p[1]
+            elif view == "color":
+                c = [int(t) for t in _tlp_tuple(v)]
+                if len(c) >= 3:
+                    x.color = ",".join(map(str, c[:4]))
+            elif view == "size" and k == "node":
+                p = _tlp_tuple(v)
+                if p:
+                    x.size = 10 * max(p[:2])
+    return len(nodes), len(edges)

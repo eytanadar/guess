@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -259,129 +262,171 @@ organization design, with three worked case studies</p>
 <li><a href="#why-networks" id="toc-why-networks"><span class="toc-section-number">1</span> Why networks?</a></li>
 <li><a href="#ego-networks" id="toc-ego-networks"><span class="toc-section-number">2</span> Ego networks</a>
 <ul>
-<li><a href="#draw-one-persons-world-basic" id="toc-draw-one-persons-world-basic"><span class="toc-section-number">2.1</span> Draw one person’s world <span class="level">Basic</span></a></li>
+<li><a href="#draw-one-persons-world-basic" id="toc-draw-one-persons-world-basic"><span class="toc-section-number">2.1</span> Draw one person’s world
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#ego-density-and-effective-size-basic" id="toc-ego-density-and-effective-size-basic"><span class="toc-section-number">2.2</span> Ego density and effective size
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#what-do-each-persons-contacts-look-like-intermediate" id="toc-what-do-each-persons-contacts-look-like-intermediate"><span class="toc-section-number">2.3</span> What do each person’s contacts
-look like? <span class="level">Intermediate</span></a></li>
+look like?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#centrality-and-power" id="toc-centrality-and-power"><span class="toc-section-number">3</span> Centrality and power</a>
 <ul>
-<li><a href="#which-kind-of-central-basic" id="toc-which-kind-of-central-basic"><span class="toc-section-number">3.1</span> Which kind of central? <span class="level">Basic</span></a></li>
+<li><a href="#which-kind-of-central-basic" id="toc-which-kind-of-central-basic"><span class="toc-section-number">3.1</span> Which kind of central?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#the-medici-power-from-position-intermediate" id="toc-the-medici-power-from-position-intermediate"><span class="toc-section-number">3.2</span> The Medici: power from position
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#how-centralized-is-the-network-intermediate" id="toc-how-centralized-is-the-network-intermediate"><span class="toc-section-number">3.3</span> How centralized is the network?
-<span class="level">Intermediate</span></a></li>
-<li><a href="#what-if-these-people-leave-intermediate" id="toc-what-if-these-people-leave-intermediate"><span class="toc-section-number">3.4</span> What if these people leave? <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#what-if-these-people-leave-intermediate" id="toc-what-if-these-people-leave-intermediate"><span class="toc-section-number">3.4</span> What if these people leave?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#heavy-tails-and-do-two-groups-differ-intermediate" id="toc-heavy-tails-and-do-two-groups-differ-intermediate"><span class="toc-section-number">3.5</span> Heavy tails, and do two groups
-differ? <span class="level">Intermediate</span></a></li>
+differ?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#brokerage-and-structural-holes" id="toc-brokerage-and-structural-holes"><span class="toc-section-number">4</span> Brokerage and structural holes</a>
 <ul>
 <li><a href="#find-the-brokers-between-groups-intermediate" id="toc-find-the-brokers-between-groups-intermediate"><span class="toc-section-number">4.1</span> Find the brokers between groups
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#brush-the-brokers-out-of-a-chart-intermediate" id="toc-brush-the-brokers-out-of-a-chart-intermediate"><span class="toc-section-number">4.2</span> Brush the brokers out of a chart
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#five-ways-to-broker-gould-and-fernandezs-roles-intermediate" id="toc-five-ways-to-broker-gould-and-fernandezs-roles-intermediate"><span class="toc-section-number">4.3</span> Five ways to broker: Gould and
-Fernandez’s roles <span class="level">Intermediate</span></a></li>
-<li><a href="#strong-ties-and-bridges-intermediate" id="toc-strong-ties-and-bridges-intermediate"><span class="toc-section-number">4.4</span> Strong ties and bridges <span class="level">Intermediate</span></a></li>
+Fernandez’s roles
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#strong-ties-and-bridges-intermediate" id="toc-strong-ties-and-bridges-intermediate"><span class="toc-section-number">4.4</span> Strong ties and bridges
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#keep-only-the-ties-that-matter-backbones-intermediate" id="toc-keep-only-the-ties-that-matter-backbones-intermediate"><span class="toc-section-number">4.5</span> Keep only the ties that matter
-(backbones) <span class="level">Intermediate</span></a></li>
+(backbones)
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#cores-cliques-and-cohesive-blocks-intermediate" id="toc-cores-cliques-and-cohesive-blocks-intermediate"><span class="toc-section-number">4.6</span> Cores, cliques and cohesive blocks
-<span class="level">Intermediate</span></a></li>
-<li><a href="#groups-looser-than-cliques-intermediate" id="toc-groups-looser-than-cliques-intermediate"><span class="toc-section-number">4.7</span> Groups looser than cliques <span class="level">Intermediate</span></a></li>
-<li><a href="#core-and-periphery-intermediate" id="toc-core-and-periphery-intermediate"><span class="toc-section-number">4.8</span> Core and periphery <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#groups-looser-than-cliques-intermediate" id="toc-groups-looser-than-cliques-intermediate"><span class="toc-section-number">4.7</span> Groups looser than cliques
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#core-and-periphery-intermediate" id="toc-core-and-periphery-intermediate"><span class="toc-section-number">4.8</span> Core and periphery
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#members-of-several-groups-at-once-intermediate" id="toc-members-of-several-groups-at-once-intermediate"><span class="toc-section-number">4.9</span> Members of several groups at once
-<span class="level">Intermediate</span></a></li>
-<li><a href="#bridges-with-few-ties-intermediate" id="toc-bridges-with-few-ties-intermediate"><span class="toc-section-number">4.10</span> Bridges with few ties <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#bridges-with-few-ties-intermediate" id="toc-bridges-with-few-ties-intermediate"><span class="toc-section-number">4.10</span> Bridges with few ties
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#grow-a-group-around-one-person-intermediate" id="toc-grow-a-group-around-one-person-intermediate"><span class="toc-section-number">4.11</span> Grow a group around one person
-<span class="level">Intermediate</span></a></li>
-<li><a href="#who-could-be-introduced-intermediate" id="toc-who-could-be-introduced-intermediate"><span class="toc-section-number">4.12</span> Who could be introduced? <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#who-could-be-introduced-intermediate" id="toc-who-could-be-introduced-intermediate"><span class="toc-section-number">4.12</span> Who could be introduced?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#communities-and-the-split-they-predict-basic" id="toc-communities-and-the-split-they-predict-basic"><span class="toc-section-number">4.13</span> Communities and the split they
-predict <span class="level">Basic</span></a></li>
+predict
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#which-community-method-should-i-trust-intermediate" id="toc-which-community-method-should-i-trust-intermediate"><span class="toc-section-number">4.14</span> Which community method should I
-trust? <span class="level">Intermediate</span></a></li>
+trust?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#roles-and-positions" id="toc-roles-and-positions"><span class="toc-section-number">5</span> Roles and positions</a>
 <ul>
 <li><a href="#find-structurally-equivalent-members-advanced" id="toc-find-structurally-equivalent-members-advanced"><span class="toc-section-number">5.1</span> Find structurally equivalent
-members <span class="level">Advanced</span></a></li>
+members
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#test-a-model-of-positions-generalized-blockmodeling-advanced" id="toc-test-a-model-of-positions-generalized-blockmodeling-advanced"><span class="toc-section-number">5.2</span> Test a model of positions
-(generalized blockmodeling) <span class="level">Advanced</span></a></li>
-<li><a href="#roles-you-can-explain-rolx-advanced" id="toc-roles-you-can-explain-rolx-advanced"><span class="toc-section-number">5.3</span> Roles you can explain (RolX) <span class="level">Advanced</span></a></li>
+(generalized blockmodeling)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
+<li><a href="#roles-you-can-explain-rolx-advanced" id="toc-roles-you-can-explain-rolx-advanced"><span class="toc-section-number">5.3</span> Roles you can explain (RolX)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#who-occupies-the-same-position-concor-rege-clustering-advanced" id="toc-who-occupies-the-same-position-concor-rege-clustering-advanced"><span class="toc-section-number">5.4</span> Who occupies the same position?
-(CONCOR, REGE, clustering) <span class="level">Advanced</span></a></li>
+(CONCOR, REGE, clustering)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#homophily-and-mixing" id="toc-homophily-and-mixing"><span class="toc-section-number">6</span> Homophily and mixing</a>
 <ul>
-<li><a href="#do-like-link-to-like-basic" id="toc-do-like-link-to-like-basic"><span class="toc-section-number">6.1</span> Do like link to like? <span class="level">Basic</span></a></li>
+<li><a href="#do-like-link-to-like-basic" id="toc-do-like-link-to-like-basic"><span class="toc-section-number">6.1</span> Do like link to like?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#is-it-homophily-or-just-friends-of-friends-ergm-advanced" id="toc-is-it-homophily-or-just-friends-of-friends-ergm-advanced"><span class="toc-section-number">6.2</span> Is it homophily, or just friends
-of friends? (ERGM) <span class="level">Advanced</span></a></li>
+of friends? (ERGM)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#is-this-pattern-more-than-chance-intermediate" id="toc-is-this-pattern-more-than-chance-intermediate"><span class="toc-section-number">6.3</span> Is this pattern more than chance?
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#does-one-relation-predict-another-qap-advanced" id="toc-does-one-relation-predict-another-qap-advanced"><span class="toc-section-number">6.4</span> Does one relation predict another?
-(QAP) <span class="level">Advanced</span></a></li>
+(QAP)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#reciprocity-triads-and-status-intermediate" id="toc-reciprocity-triads-and-status-intermediate"><span class="toc-section-number">6.5</span> Reciprocity, triads and status
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#is-the-hierarchy-really-a-hierarchy-intermediate" id="toc-is-the-hierarchy-really-a-hierarchy-intermediate"><span class="toc-section-number">6.6</span> Is the hierarchy really a
-hierarchy? <span class="level">Intermediate</span></a></li>
+hierarchy?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#signed-ties" id="toc-signed-ties"><span class="toc-section-number">7</span> Signed ties</a>
 <ul>
-<li><a href="#friends-and-enemies-intermediate" id="toc-friends-and-enemies-intermediate"><span class="toc-section-number">7.1</span> Friends and enemies <span class="level">Intermediate</span></a></li>
+<li><a href="#friends-and-enemies-intermediate" id="toc-friends-and-enemies-intermediate"><span class="toc-section-number">7.1</span> Friends and enemies
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#two-mode-networks" id="toc-two-mode-networks"><span class="toc-section-number">8</span> Two-mode networks</a>
 <ul>
 <li><a href="#people-and-the-events-they-attend-intermediate" id="toc-people-and-the-events-they-attend-intermediate"><span class="toc-section-number">8.1</span> People and the events they attend
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#the-core-of-a-two-mode-network-intermediate" id="toc-the-core-of-a-two-mode-network-intermediate"><span class="toc-section-number">8.2</span> The core of a two-mode network
-<span class="level">Intermediate</span></a></li>
-<li><a href="#project-onto-one-kind-intermediate" id="toc-project-onto-one-kind-intermediate"><span class="toc-section-number">8.3</span> Project onto one kind <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#project-onto-one-kind-intermediate" id="toc-project-onto-one-kind-intermediate"><span class="toc-section-number">8.3</span> Project onto one kind
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#which-shared-events-mean-something-advanced" id="toc-which-shared-events-mean-something-advanced"><span class="toc-section-number">8.4</span> Which shared events mean
-something? <span class="level">Advanced</span></a></li>
+something?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#women-and-events-in-the-same-groups-intermediate" id="toc-women-and-events-in-the-same-groups-intermediate"><span class="toc-section-number">8.5</span> Women and events in the same
-groups <span class="level">Intermediate</span></a></li>
-<li><a href="#is-it-really-two-mode-basic" id="toc-is-it-really-two-mode-basic"><span class="toc-section-number">8.6</span> Is it really two-mode? <span class="level">Basic</span></a></li>
-<li><a href="#pair-people-up-intermediate" id="toc-pair-people-up-intermediate"><span class="toc-section-number">8.7</span> Pair people up <span class="level">Intermediate</span></a></li>
+groups
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#is-it-really-two-mode-basic" id="toc-is-it-really-two-mode-basic"><span class="toc-section-number">8.6</span> Is it really two-mode?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#pair-people-up-intermediate" id="toc-pair-people-up-intermediate"><span class="toc-section-number">8.7</span> Pair people up
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#organization-design" id="toc-organization-design"><span class="toc-section-number">9</span> Organization design</a>
 <ul>
-<li><a href="#build-a-meta-network-intermediate" id="toc-build-a-meta-network-intermediate"><span class="toc-section-number">9.1</span> Build a meta-network <span class="level">Intermediate</span></a></li>
+<li><a href="#build-a-meta-network-intermediate" id="toc-build-a-meta-network-intermediate"><span class="toc-section-number">9.1</span> Build a meta-network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#who-is-overloaded-and-who-is-irreplaceable-intermediate" id="toc-who-is-overloaded-and-who-is-irreplaceable-intermediate"><span class="toc-section-number">9.2</span> Who is overloaded, and who is
-irreplaceable? <span class="level">Intermediate</span></a></li>
+irreplaceable?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#can-the-organization-get-its-work-done-advanced" id="toc-can-the-organization-get-its-work-done-advanced"><span class="toc-section-number">9.3</span> Can the organization get its work
-done? <span class="level">Advanced</span></a></li>
+done?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#how-far-does-it-spread-and-from-where-intermediate" id="toc-how-far-does-it-spread-and-from-where-intermediate"><span class="toc-section-number">9.4</span> How far does it spread, and from
-where? <span class="level">Intermediate</span></a></li>
-<li><a href="#simple-and-complex-contagion-advanced" id="toc-simple-and-complex-contagion-advanced"><span class="toc-section-number">9.5</span> Simple and complex contagion <span class="level">Advanced</span></a></li>
-<li><a href="#how-do-opinions-settle-intermediate" id="toc-how-do-opinions-settle-intermediate"><span class="toc-section-number">9.6</span> How do opinions settle? <span class="level">Intermediate</span></a></li>
+where?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#simple-and-complex-contagion-advanced" id="toc-simple-and-complex-contagion-advanced"><span class="toc-section-number">9.5</span> Simple and complex contagion
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
+<li><a href="#how-do-opinions-settle-intermediate" id="toc-how-do-opinions-settle-intermediate"><span class="toc-section-number">9.6</span> How do opinions settle?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#samples-and-models" id="toc-samples-and-models"><span class="toc-section-number">10</span> Samples and models</a>
 <ul>
 <li><a href="#how-you-sample-changes-what-you-see-intermediate" id="toc-how-you-sample-changes-what-you-see-intermediate"><span class="toc-section-number">10.1</span> How you sample changes what you
-see <span class="level">Intermediate</span></a></li>
+see
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#is-the-network-getting-denser-intermediate" id="toc-is-the-network-getting-denser-intermediate"><span class="toc-section-number">10.2</span> Is the network getting denser?
-<span class="level">Intermediate</span></a></li>
-<li><a href="#interactions-as-a-sequence-advanced" id="toc-interactions-as-a-sequence-advanced"><span class="toc-section-number">10.3</span> Interactions as a sequence <span class="level">Advanced</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#interactions-as-a-sequence-advanced" id="toc-interactions-as-a-sequence-advanced"><span class="toc-section-number">10.3</span> Interactions as a sequence
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#senders-receivers-and-reciprocity-p1-advanced" id="toc-senders-receivers-and-reciprocity-p1-advanced"><span class="toc-section-number">10.4</span> Senders, receivers and
-reciprocity (p1) <span class="level">Advanced</span></a></li>
+reciprocity (p1)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#which-random-graph-does-it-look-like-intermediate" id="toc-which-random-graph-does-it-look-like-intermediate"><span class="toc-section-number">10.5</span> Which random graph does it look
-like? <span class="level">Intermediate</span></a></li>
-<li><a href="#block-models-and-graphons-advanced" id="toc-block-models-and-graphons-advanced"><span class="toc-section-number">10.6</span> Block models and graphons <span class="level">Advanced</span></a></li>
+like?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#block-models-and-graphons-advanced" id="toc-block-models-and-graphons-advanced"><span class="toc-section-number">10.6</span> Block models and graphons
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#case-studies" id="toc-case-studies"><span class="toc-section-number">11</span> Case studies</a>
 <ul>
 <li><a href="#case-study-the-karate-club-split-intermediate" id="toc-case-study-the-karate-club-split-intermediate"><span class="toc-section-number">11.1</span> Case study: the karate club split
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-marriage-money-and-the-medici-intermediate" id="toc-case-study-marriage-money-and-the-medici-intermediate"><span class="toc-section-number">11.2</span> Case study: marriage, money and
-the Medici <span class="level">Intermediate</span></a></li>
+the Medici
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-the-formal-and-the-informal-organization-advanced" id="toc-case-study-the-formal-and-the-informal-organization-advanced"><span class="toc-section-number">11.3</span> Case study: the formal and the
-informal organization <span class="level">Advanced</span></a></li>
+informal organization
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">12</span> Capstone</a>
 <ul>
 <li><a href="#capstone-finding-the-brokers-in-an-organization-advanced" id="toc-capstone-finding-the-brokers-in-an-organization-advanced"><span class="toc-section-number">12.1</span> Capstone: finding the brokers in
-an organization <span class="level">Advanced</span></a></li>
+an organization
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -460,7 +505,8 @@ In <em>egocentric</em> data, each respondent describes their own
 contacts and the ties among them. Most recipes work on both; ego recipes
 work on either.</p>
 <h1 data-number="2" id="ego-networks"><span class="header-section-number">2</span> Ego networks</h1>
-<h2 data-number="2.1" id="draw-one-persons-world-basic"><span class="header-section-number">2.1</span> Draw one person’s world <span class="level">Basic</span></h2>
+<h2 data-number="2.1" id="draw-one-persons-world-basic"><span class="header-section-number">2.1</span> Draw one person’s world
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a whole network. <strong>You want</strong>
 to see it from one member’s point of view: their contacts (alters) and
 how those contacts are tied to each other.</p>
@@ -496,7 +542,7 @@ network as its own graph (<code>newGraph</code>, then <code>use</code>
 to switch between them) or keep them in one graph with an
 <code>ego</code> field.</p>
 <h2 data-number="2.2" id="ego-density-and-effective-size-basic"><span class="header-section-number">2.2</span> Ego density and effective size
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> numbers that summarize an ego network, to
 compare people.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
@@ -516,7 +562,8 @@ alternatives. Both are built-in node fields, computed for every node on
 first use, so <code>sortBy(constraint)[:5]</code> gives the least
 constrained people.</p>
 <h2 data-number="2.3" id="what-do-each-persons-contacts-look-like-intermediate"><span class="header-section-number">2.3</span> What do each person’s contacts
-look like? <span class="level">Intermediate</span></h2>
+look like?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the same ego numbers for everyone at once,
 and what kind of people each ego’s contacts are: their own side, the
 other side, a mix.</p>
@@ -561,7 +608,8 @@ describes whom an ego names or who names them in directed data.
 <code>information</code> is Stephenson and Zelen’s information
 centrality, which counts every path, not just the shortest.</p>
 <h1 data-number="3" id="centrality-and-power"><span class="header-section-number">3</span> Centrality and power</h1>
-<h2 data-number="3.1" id="which-kind-of-central-basic"><span class="header-section-number">3.1</span> Which kind of central? <span class="level">Basic</span></h2>
+<h2 data-number="3.1" id="which-kind-of-central-basic"><span class="header-section-number">3.1</span> Which kind of central?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know who is important, and to understand
 why the measures disagree.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
@@ -591,7 +639,7 @@ flow along shortest paths. Gossip, which wanders, is better modeled by
 <code>rwbetweenness</code> (random-walk betweenness) or
 <code>pagerank</code>.</p>
 <h2 data-number="3.2" id="the-medici-power-from-position-intermediate"><span class="header-section-number">3.2</span> The Medici: power from position
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> the Florentine marriage network.
 <strong>You want</strong> to see why one family dominated without having
 the most of anything.</p>
@@ -622,7 +670,7 @@ from size.</p>
 family at its degree (x) and betweenness (y). Families far above the
 diagonal are brokers.</p>
 <h2 data-number="3.3" id="how-centralized-is-the-network-intermediate"><span class="header-section-number">3.3</span> How centralized is the network?
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> one number for how much a network revolves
 around a few people, and measures of centrality that fit particular
 ideas of power: local reach, local brokerage, the power of a group.</p>
@@ -681,7 +729,7 @@ degree, betweenness, closeness or eigenvector has no known maximum, so
 it is scaled by the observed range (it says so): compare such values
 only within one network.</p>
 <h2 data-number="3.4" id="what-if-these-people-leave-intermediate"><span class="header-section-number">3.4</span> What if these people leave?
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know what the network loses if
 particular people go, compared with losing the same number of people at
 random.</p>
@@ -704,7 +752,8 @@ person’s change in degree and betweenness, to see who would take over
 the brokering. <code>keyPlayers</code> finds the set whose removal
 fragments the network most.</p>
 <h2 data-number="3.5" id="heavy-tails-and-do-two-groups-differ-intermediate"><span class="header-section-number">3.5</span> Heavy tails, and do two groups
-differ? <span class="level">Intermediate</span></h2>
+differ?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know whether a few people have far more
 contacts than the rest (a “scale-free” network), and whether two groups’
 numbers of contacts are distributed alike.</p>
@@ -737,7 +786,7 @@ error.</p>
 <h1 data-number="4" id="brokerage-and-structural-holes"><span class="header-section-number">4</span> Brokerage and structural
 holes</h1>
 <h2 data-number="4.1" id="find-the-brokers-between-groups-intermediate"><span class="header-section-number">4.1</span> Find the brokers between groups
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> an organization with formal departments.
 <strong>You want</strong> the people who connect departments.</p>
 <div class="ingredients">
@@ -770,7 +819,8 @@ ways to broker: Gould and Fernandez’s roles</a>, <a href="#bridges-with-few-ti
 <a href="GUESS-for-infrastructure.html#find-the-weak-points-basic"><em>Infrastructure:
 Find the weak points</em></a>.</p>
 <h2 data-number="4.2" id="brush-the-brokers-out-of-a-chart-intermediate"><span class="header-section-number">4.2</span> Brush the brokers out of a
-chart <span class="level">Intermediate</span></h2>
+chart
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> the brokers from the last recipe.
 <strong>You want</strong> to see how they stand out, and pick them by
 eye.</p>
@@ -803,7 +853,8 @@ shows who it is.</p>
 or only one), so they’re missing from the chart. A corner is a judgment
 call: the brush shows exactly which people your judgment includes.</p>
 <h2 data-number="4.3" id="five-ways-to-broker-gould-and-fernandezs-roles-intermediate"><span class="header-section-number">4.3</span> Five ways to broker: Gould and
-Fernandez’s roles <span class="level">Intermediate</span></h2>
+Fernandez’s roles
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> groups (departments, factions, firms).
 <strong>You want</strong> to know not just who brokers, but
 <em>how</em>: within their group, for it, or between others.</p>
@@ -843,7 +894,8 @@ degrees, or divide by the number of paths they sit on.</p>
 <p><strong>See also.</strong> <a href="#find-the-brokers-between-groups-intermediate">Find the brokers
 between groups</a> and <a href="#roles-you-can-explain-rolx-advanced">Roles you can explain
 (RolX)</a>.</p>
-<h2 data-number="4.4" id="strong-ties-and-bridges-intermediate"><span class="header-section-number">4.4</span> Strong ties and bridges <span class="level">Intermediate</span></h2>
+<h2 data-number="4.4" id="strong-ties-and-bridges-intermediate"><span class="header-section-number">4.4</span> Strong ties and bridges
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the weak ties that carry news between
 circles (Granovetter), and the people whose ties hold groups together or
 join them.</p>
@@ -888,7 +940,8 @@ triangle qualifies, so use it on directed data.
 <code>superFriends(5, weight=freq)</code> counts each person’s partners
 with at least 5 messages each way.</p>
 <h2 data-number="4.5" id="keep-only-the-ties-that-matter-backbones-intermediate"><span class="header-section-number">4.5</span> Keep only the ties that matter
-(backbones) <span class="level">Intermediate</span></h2>
+(backbones)
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a dense weighted network: here, which
 characters of <em>Les Misérables</em> share scenes, and how often.
 <strong>You want</strong> a sparser version that keeps its
@@ -929,7 +982,8 @@ it.</p>
 the size of the ranked backbones. <code>weights={&quot;edges&quot;: 3}</code>
 cares most about size.</p>
 <h2 data-number="4.6" id="cores-cliques-and-cohesive-blocks-intermediate"><span class="header-section-number">4.6</span> Cores, cliques and cohesive
-blocks <span class="level">Intermediate</span></h2>
+blocks
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the tight-knit groups inside a network.</p>
 <div class="sourceCode" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
@@ -956,7 +1010,7 @@ can’t form one k-component:</p>
 Cores and cliques</em></a>, <a href="#core-and-periphery-intermediate">Core and periphery</a> and <a href="#the-core-of-a-two-mode-network-intermediate">The core of a
 two-mode network</a>.</p>
 <h2 data-number="4.7" id="groups-looser-than-cliques-intermediate"><span class="header-section-number">4.7</span> Groups looser than cliques
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> cohesive groups that survive a missing tie
 or two: the classic relaxations of the clique that UCINET offers.</p>
 <div class="ingredients">
@@ -993,7 +1047,8 @@ core of 16 that includes both leaders. Each member’s set is in
 and their number grows fast with network size: use
 <code>smallest=</code> to keep the large ones, and read them as a map of
 overlapping circles, not a partition.</p>
-<h2 data-number="4.8" id="core-and-periphery-intermediate"><span class="header-section-number">4.8</span> Core and periphery <span class="level">Intermediate</span></h2>
+<h2 data-number="4.8" id="core-and-periphery-intermediate"><span class="header-section-number">4.8</span> Core and periphery
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know whether a network is organized
 around a dense core that everyone else hangs off, rather than around
 separate groups.</p>
@@ -1032,7 +1087,8 @@ club does.</p>
 a model of positions (generalized blockmodeling)</a> and <a href="GUESS-for-core.html#does-a-model-reproduce-my-network-advanced"><em>Kitchen:
 Does a model reproduce my network?</em></a>.</p>
 <h2 data-number="4.9" id="members-of-several-groups-at-once-intermediate"><span class="header-section-number">4.9</span> Members of several groups at
-once <span class="level">Intermediate</span></h2>
+once
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> groups that may overlap, because people
 belong to more than one.</p>
 <div class="ingredients">
@@ -1072,7 +1128,8 @@ none that close a triangle.</p>
 <p><strong>See also.</strong> <a href="#grow-a-group-around-one-person-intermediate">Grow a group around
 one person</a> and <a href="GUESS-for-core.html#communities-basic"><em>Kitchen:
 Communities</em></a>.</p>
-<h2 data-number="4.10" id="bridges-with-few-ties-intermediate"><span class="header-section-number">4.10</span> Bridges with few ties <span class="level">Intermediate</span></h2>
+<h2 data-number="4.10" id="bridges-with-few-ties-intermediate"><span class="header-section-number">4.10</span> Bridges with few ties
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the people who connect parts of a network
 without being busy hubs themselves.</p>
 <div class="ingredients">
@@ -1101,7 +1158,7 @@ betweenness.</p>
 between groups</a> and <a href="GUESS-for-core.html#components-bridges-and-cut-points-basic"><em>Kitchen:
 Components, bridges and cut points</em></a>.</p>
 <h2 data-number="4.11" id="grow-a-group-around-one-person-intermediate"><span class="header-section-number">4.11</span> Grow a group around one person
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> one person of interest. <strong>You
 want</strong> the group they belong to, without clustering
 everybody.</p>
@@ -1144,7 +1201,8 @@ between two groups gets a mixture, or one side. Compare a few seeds.</p>
 split they predict</a>, <a href="#members-of-several-groups-at-once-intermediate">Members of
 several groups at once</a> and <a href="GUESS-for-core.html#communities-basic"><em>Kitchen:
 Communities</em></a>.</p>
-<h2 data-number="4.12" id="who-could-be-introduced-intermediate"><span class="header-section-number">4.12</span> Who could be introduced? <span class="level">Intermediate</span></h2>
+<h2 data-number="4.12" id="who-could-be-introduced-intermediate"><span class="header-section-number">4.12</span> Who could be introduced?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a friendship network. <strong>You
 want</strong> the <em>open triads</em>: two friends of the same person
 who don’t know each other yet. They are the introductions most likely to
@@ -1204,7 +1262,8 @@ pair that never existed 69% of the time.</li>
 </ul>
 <p>It then lists the winner’s top 20 pairs.</p>
 <h2 data-number="4.13" id="communities-and-the-split-they-predict-basic"><span class="header-section-number">4.13</span> Communities and the split they
-predict <span class="level">Basic</span></h2>
+predict
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb27"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
 <span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
@@ -1231,7 +1290,8 @@ karate club split</a>, <a href="#test-a-model-of-positions-generalized-blockmode
 a model of positions (generalized blockmodeling)</a> and <a href="GUESS-for-core.html#communities-basic"><em>Kitchen:
 Communities</em></a>.</p>
 <h2 data-number="4.14" id="which-community-method-should-i-trust-intermediate"><span class="header-section-number">4.14</span> Which community method should
-I trust? <span class="level">Intermediate</span></h2>
+I trust?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a network and a dozen community-detection
 methods that give different answers. <strong>You want</strong> to know
 which answer holds up.</p>
@@ -1296,7 +1356,8 @@ split they predict</a> and <a href="GUESS-for-core.html#compare-community-method
 Compare community methods</em></a>.</p>
 <h1 data-number="5" id="roles-and-positions"><span class="header-section-number">5</span> Roles and positions</h1>
 <h2 data-number="5.1" id="find-structurally-equivalent-members-advanced"><span class="header-section-number">5.1</span> Find structurally equivalent
-members <span class="level">Advanced</span></h2>
+members
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> <em>roles</em>: sets of people tied in the
 same way to the same others, whether or not they’re tied to each other.
 Leaders who share the same followers, or followers who share the same
@@ -1350,7 +1411,8 @@ followers.</p>
 a model of positions (generalized blockmodeling)</a> and <a href="#roles-you-can-explain-rolx-advanced">Roles you can explain
 (RolX)</a>.</p>
 <h2 data-number="5.2" id="test-a-model-of-positions-generalized-blockmodeling-advanced"><span class="header-section-number">5.2</span> Test a model of positions
-(generalized blockmodeling) <span class="level">Advanced</span></h2>
+(generalized blockmodeling)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You have</strong> an idea of the structure: two rival
 factions, a core and its periphery, a chain of command. <strong>You
 want</strong> to know whether the network fits it, and who goes
@@ -1397,7 +1459,7 @@ the number of ties.</p>
 <p><strong>See also.</strong> <a href="#find-structurally-equivalent-members-advanced">Find structurally
 equivalent members</a> and <a href="#core-and-periphery-intermediate">Core and periphery</a>.</p>
 <h2 data-number="5.3" id="roles-you-can-explain-rolx-advanced"><span class="header-section-number">5.3</span> Roles you can explain (RolX)
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> roles, as in the last two recipes, but
 described in plain terms, and soft: a person can be partly one role and
 partly another.</p>
@@ -1429,7 +1491,8 @@ are rules of thumb applied to the explanations.</p>
 equivalent members</a> and <a href="#five-ways-to-broker-gould-and-fernandezs-roles-intermediate">Five
 ways to broker: Gould and Fernandez’s roles</a>.</p>
 <h2 data-number="5.4" id="who-occupies-the-same-position-concor-rege-clustering-advanced"><span class="header-section-number">5.4</span> Who occupies the same position?
-(CONCOR, REGE, clustering) <span class="level">Advanced</span></h2>
+(CONCOR, REGE, clustering)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> positions found the classic UCINET ways,
 and a tree of how they nest, to choose how many to keep.</p>
 <div class="ingredients">
@@ -1476,7 +1539,8 @@ ties (in the plain karate network everyone is regularly equivalent):</p>
 REGE gives the three levels of the chart. <code>&quot;hops&quot;</code> clusters
 by distance instead, which finds communities rather than positions.</p>
 <h1 data-number="6" id="homophily-and-mixing"><span class="header-section-number">6</span> Homophily and mixing</h1>
-<h2 data-number="6.1" id="do-like-link-to-like-basic"><span class="header-section-number">6.1</span> Do like link to like? <span class="level">Basic</span></h2>
+<h2 data-number="6.1" id="do-like-link-to-like-basic"><span class="header-section-number">6.1</span> Do like link to like?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a network and an attribute. <strong>You
 want</strong> to know whether ties stay within groups.</p>
 <div class="ingredients">
@@ -1512,7 +1576,8 @@ Telling them apart needs data over time.</p>
 <p><strong>See also.</strong> <a href="#is-it-homophily-or-just-friends-of-friends-ergm-advanced">Is it
 homophily, or just friends of friends? (ERGM)</a>.</p>
 <h2 data-number="6.2" id="is-it-homophily-or-just-friends-of-friends-ergm-advanced"><span class="header-section-number">6.2</span> Is it homophily, or just
-friends of friends? (ERGM) <span class="level">Advanced</span></h2>
+friends of friends? (ERGM)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You have</strong> a network with an attribute, and ties
 within groups look common. <strong>You want</strong> to know whether
 that is homophily, or something else (triangle closure, popular members)
@@ -1582,7 +1647,8 @@ estimates come from simulation, so they move a little between seeds
 like link to like?</a> and <a href="GUESS-for-core.html#compare-with-a-random-network-intermediate"><em>Kitchen:
 Compare with a random network</em></a>.</p>
 <h2 data-number="6.3" id="is-this-pattern-more-than-chance-intermediate"><span class="header-section-number">6.3</span> Is this pattern more than
-chance? <span class="level">Intermediate</span></h2>
+chance?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a pattern: ties stay within groups,
 teachers talk to teachers, some grades are busier. <strong>You
 want</strong> a p-value that doesn’t pretend ties are independent
@@ -1636,7 +1702,8 @@ use the default 1,000 or more for a finer p in a report.
 against “the same network, groups at random”, not against a model of how
 ties form; for that, see the ERGM recipe above.</p>
 <h2 data-number="6.4" id="does-one-relation-predict-another-qap-advanced"><span class="header-section-number">6.4</span> Does one relation predict
-another? (QAP) <span class="level">Advanced</span></h2>
+another? (QAP)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You have</strong> two or more relations among the same
 people: minutes of contact, being in the same class, being in the same
 grade. <strong>You want</strong> to correlate them, or regress one on
@@ -1682,7 +1749,7 @@ make the regression a model of how ties form, and with tens of thousands
 of pairs even tiny effects are significant: judge them by the
 coefficients.</p>
 <h2 data-number="6.5" id="reciprocity-triads-and-status-intermediate"><span class="header-section-number">6.5</span> Reciprocity, triads and status
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> directed ties (advice, citation, links).
 <strong>You want</strong> to know how often they’re returned and whether
 they form a hierarchy.</p>
@@ -1713,7 +1780,8 @@ of ties that agree with the ladder in <code>.agreement</code>:</p>
 <p><strong>See also.</strong> <a href="#friends-and-enemies-intermediate">Friends and enemies</a> and <a href="GUESS-for-software.html#draw-the-layers-basic"><em>Software: Draw
 the layers</em></a>.</p>
 <h2 data-number="6.6" id="is-the-hierarchy-really-a-hierarchy-intermediate"><span class="header-section-number">6.6</span> Is the hierarchy really a
-hierarchy? <span class="level">Intermediate</span></h2>
+hierarchy?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> directed ties that are supposed to run one
 way: reporting lines, advice up a chain. <strong>You want</strong> to
 measure how far they depart from a pure hierarchy, and in what way.</p>
@@ -1765,7 +1833,8 @@ of linked pairs are mutual, since a mutual pair has two links.
 liberals 0.67), and <code>method=&quot;node&quot;</code> stores each blog’s share
 in <code>reciprocated</code>.</p>
 <h1 data-number="7" id="signed-ties"><span class="header-section-number">7</span> Signed ties</h1>
-<h2 data-number="7.1" id="friends-and-enemies-intermediate"><span class="header-section-number">7.1</span> Friends and enemies <span class="level">Intermediate</span></h2>
+<h2 data-number="7.1" id="friends-and-enemies-intermediate"><span class="header-section-number">7.1</span> Friends and enemies
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> ties that are positive or negative (friend
 or rival, trust or distrust). <strong>You want</strong> to know whether
 the group is stable, and if not, which ties are the trouble.</p>
@@ -1840,7 +1909,8 @@ triangles with what the same signs shuffled at random would give
 and status</a>.</p>
 <h1 data-number="8" id="two-mode-networks"><span class="header-section-number">8</span> Two-mode networks</h1>
 <h2 data-number="8.1" id="people-and-the-events-they-attend-intermediate"><span class="header-section-number">8.1</span> People and the events they
-attend <span class="level">Intermediate</span></h2>
+attend
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a two-mode (bipartite) network: people and
 the groups, events or organizations they belong to. <strong>You
 want</strong> to see it, and then to study the people through what they
@@ -1863,7 +1933,7 @@ draws the two kinds of nodes in two rows and orders each row to reduce
 crossings, so groups of women who attend the same events cluster
 together.</p>
 <h2 data-number="8.2" id="the-core-of-a-two-mode-network-intermediate"><span class="header-section-number">8.2</span> The core of a two-mode network
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> people and events. <strong>You
 want</strong> the regulars: the people who come to many of the events
 that many of the regulars come to.</p>
@@ -1892,7 +1962,8 @@ of the 14 events, the large ones.</p>
 <p><strong>See also.</strong> <a href="#cores-cliques-and-cohesive-blocks-intermediate">Cores, cliques
 and cohesive blocks</a> and <a href="GUESS-for-ecology.html#is-a-pollination-network-nested-advanced"><em>Ecology:
 Is a pollination network nested?</em></a>.</p>
-<h2 data-number="8.3" id="project-onto-one-kind-intermediate"><span class="header-section-number">8.3</span> Project onto one kind <span class="level">Intermediate</span></h2>
+<h2 data-number="8.3" id="project-onto-one-kind-intermediate"><span class="header-section-number">8.3</span> Project onto one kind
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb54"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;southern-women.gdf&quot;</span>)</span>
 <span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>project(kind, <span class="st">&quot;woman&quot;</span>, method<span class="op">=</span><span class="st">&quot;newman&quot;</span>)</span>
 <span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
@@ -1972,7 +2043,8 @@ graph, and prefer weighted measures.</p>
 Who writes with whom?</em></a> and <a href="GUESS-for-investigations.html#link-people-by-what-they-share-intermediate"><em>Investigations:
 Link people by what they share</em></a>.</p>
 <h2 data-number="8.4" id="which-shared-events-mean-something-advanced"><span class="header-section-number">8.4</span> Which shared events mean
-something? <span class="level">Advanced</span></h2>
+something?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You have</strong> a projection, where every pair of women who
 attended any event together is tied. <strong>You want</strong> only the
 ties that are stronger than chance.</p>
@@ -2017,7 +2089,8 @@ also meet at another event. Here that’s 55 of the 89 attendances.</p>
 corrected for running 139 of them, so expect a few ties to pass by
 chance. Lower <code>alpha</code> for a stricter backbone.</p>
 <h2 data-number="8.5" id="women-and-events-in-the-same-groups-intermediate"><span class="header-section-number">8.5</span> Women and events in the same
-groups <span class="level">Intermediate</span></h2>
+groups
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a two-mode network. <strong>You
 want</strong> groups that hold both kinds of node: the women
 <em>and</em> the events that bring them together.</p>
@@ -2054,7 +2127,8 @@ central.</p>
 <code>twoModeClusters(kind, &quot;brim&quot;)</code> uses Barber’s BRIM and splits
 the middle group differently. <code>bicluster(kind, 2)</code> asks for
 exactly two blocks.</p>
-<h2 data-number="8.6" id="is-it-really-two-mode-basic"><span class="header-section-number">8.6</span> Is it really two-mode? <span class="level">Basic</span></h2>
+<h2 data-number="8.6" id="is-it-really-two-mode-basic"><span class="header-section-number">8.6</span> Is it really two-mode?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a network that should only join two kinds
 of node, such as buyers and sellers, mentors and mentees, or partners in
 a contact network. <strong>You want</strong> to check it, and find the
@@ -2094,7 +2168,8 @@ nodes into the two sides and stores the split in a field,
 connected piece on its own. For a piece with no labels, it can’t know
 which half is “buyers”, so it gives the larger half 1. When you know the
 kinds, keep your own field.</p>
-<h2 data-number="8.7" id="pair-people-up-intermediate"><span class="header-section-number">8.7</span> Pair people up <span class="level">Intermediate</span></h2>
+<h2 data-number="8.7" id="pair-people-up-intermediate"><span class="header-section-number">8.7</span> Pair people up
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> two groups to pair off, such as mentors and
 mentees, or reviewers and papers, where each side ranks the other.
 <strong>You want</strong> pairings that nobody would rather break.</p>
@@ -2140,7 +2215,8 @@ a task have what it needs? CMU’s ORA studies all of them together as one
 <em>meta-network</em>. These recipes use <code>makeSample(&quot;org&quot;)</code>,
 a small made-up team of 12 people, 6 tasks, 8 kinds of knowledge and 5
 resources.</p>
-<h2 data-number="9.1" id="build-a-meta-network-intermediate"><span class="header-section-number">9.1</span> Build a meta-network <span class="level">Intermediate</span></h2>
+<h2 data-number="9.1" id="build-a-meta-network-intermediate"><span class="header-section-number">9.1</span> Build a meta-network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> people, tasks, knowledge and resources in
 one network, an overview of how they connect, and derived networks such
 as “who needs which knowledge”.</p>
@@ -2184,7 +2260,8 @@ other than ORA’s names work; pass them to the commands
 separates several networks between the same classes, such as advice and
 friendship.</p>
 <h2 data-number="9.2" id="who-is-overloaded-and-who-is-irreplaceable-intermediate"><span class="header-section-number">9.2</span> Who is overloaded, and who is
-irreplaceable? <span class="level">Intermediate</span></h2>
+irreplaceable?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the people the organization leans on too
 hard, and those whose departure would take something no one else
 has.</p>
@@ -2226,7 +2303,8 @@ and the notes in the module <code>orgdesign</code>). Compare values
 between organizations measured the same way, not with numbers from ORA
 itself.</p>
 <h2 data-number="9.3" id="can-the-organization-get-its-work-done-advanced"><span class="header-section-number">9.3</span> Can the organization get its
-work done? <span class="level">Advanced</span></h2>
+work done?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> to know whether the people on each task
 have the knowledge and resources it needs, where coordination is likely
 to fail, and what training would fix.</p>
@@ -2272,7 +2350,8 @@ from one task in six to five: only testing still lacks someone who knows
 databases. Missing knowledge falls from 42% to 8%, while the new cloud
 skill adds to the waste.</p>
 <h2 data-number="9.4" id="how-far-does-it-spread-and-from-where-intermediate"><span class="header-section-number">9.4</span> How far does it spread, and
-from where? <span class="level">Intermediate</span></h2>
+from where?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know how far something (a rumor, an
 infection, an innovation) travels through a network, and how much it
 matters where it starts.</p>
@@ -2314,7 +2393,7 @@ Simulate an outbreak</em></a>, <a href="GUESS-for-epidemiology.html#who-infected
 Who infected whom, from dates alone</em></a> and <a href="GUESS-for-epidemiology.html#fit-the-textbook-model-to-a-curve-intermediate"><em>Epidemiology:
 Fit the textbook model to a curve</em></a>.</p>
 <h2 data-number="9.5" id="simple-and-complex-contagion-advanced"><span class="header-section-number">9.5</span> Simple and complex contagion
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <div class="sourceCode" id="cb66"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
 <span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a>spread([m1, m2], <span class="st">&quot;threshold&quot;</span>, threshold<span class="op">=</span><span class="fl">0.4</span>)</span>
 <span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a>spread([m1, m34], <span class="st">&quot;threshold&quot;</span>, threshold<span class="op">=</span><span class="fl">0.4</span>)</span></code></pre></div>
@@ -2330,7 +2409,8 @@ the advice for simple contagions, where a single central seed does
 well.</p>
 <p><strong>See also.</strong> <a href="#how-far-does-it-spread-and-from-where-intermediate">How far does
 it spread, and from where?</a>.</p>
-<h2 data-number="9.6" id="how-do-opinions-settle-intermediate"><span class="header-section-number">9.6</span> How do opinions settle? <span class="level">Intermediate</span></h2>
+<h2 data-number="9.6" id="how-do-opinions-settle-intermediate"><span class="header-section-number">9.6</span> How do opinions settle?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to model how views spread when people
 listen to their friends but don’t forget their own starting point, and
 see where each person ends up.</p>
@@ -2373,7 +2453,8 @@ Network Analysis</em> (2018) argues that the sampling scheme and the
 model should be chosen together. The recipes here show why, and fit
 models built for the way network data arrives.</p>
 <h2 data-number="10.1" id="how-you-sample-changes-what-you-see-intermediate"><span class="header-section-number">10.1</span> How you sample changes what
-you see <span class="level">Intermediate</span></h2>
+you see
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know how much a sampled network can be
 trusted, by sampling a network you know in different ways.</p>
 <div class="ingredients">
@@ -2418,7 +2499,7 @@ only when the model allows for how the sample was taken. A degree
 distribution from traceroute or an edge sample is a property of the
 sampling as much as of the network.</p>
 <h2 data-number="10.2" id="is-the-network-getting-denser-intermediate"><span class="header-section-number">10.2</span> Is the network getting denser?
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know whether a growing network keeps the
 same mean degree (sparse) or gets denser as it grows, which decides
 which models can describe it.</p>
@@ -2454,7 +2535,7 @@ a search) also “densifies”. The exponent describes the data as
 collected, and the search behind this dataset favored well-cited
 papers.</p>
 <h2 data-number="10.3" id="interactions-as-a-sequence-advanced"><span class="header-section-number">10.3</span> Interactions as a sequence
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> a model for a network that arrives one
 interaction at a time (calls, emails, co-authorships), and a forecast of
 how many new people the next interactions will bring.</p>
@@ -2502,7 +2583,8 @@ keeping such multiway interactions whole (a hyperedge per paper);
 splitting them inflates repeat ties among the same people.</li>
 </ul>
 <h2 data-number="10.4" id="senders-receivers-and-reciprocity-p1-advanced"><span class="header-section-number">10.4</span> Senders, receivers and
-reciprocity (p1) <span class="level">Advanced</span></h2>
+reciprocity (p1)
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> to separate three reasons for a directed
 tie: some people send many ties, some receive many, and ties tend to be
 returned.</p>
@@ -2532,7 +2614,8 @@ which with 80 coefficients needs a longer chain than the default:
 gives edges −2.23 and mutual 1.99 here. Without <code>mutual</code>,
 MPLE is the exact maximum likelihood.</p>
 <h2 data-number="10.5" id="which-random-graph-does-it-look-like-intermediate"><span class="header-section-number">10.5</span> Which random graph does it
-look like? <span class="level">Intermediate</span></h2>
+look like?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know what kind of network you have: is
 it random, driven by degrees, made of blocks, scale-free, or a small
 world?</p>
@@ -2588,7 +2671,7 @@ club’s hubs avoid each other more than any of these models’ hubs do.</p>
 only as good as the statistics you weight:
 <code>weights=&quot;clustering&quot;</code> fits clustering alone.</p>
 <h2 data-number="10.6" id="block-models-and-graphons-advanced"><span class="header-section-number">10.6</span> Block models and graphons
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> to see the structure a dense network’s ties
 come from: which kinds of nodes link to which, as a smooth or blocky
 surface.</p>
@@ -2625,7 +2708,8 @@ grows with size. Crane’s book is a long argument that most real networks
 are sparse, so fit them to dense data, or use them to teach.</p>
 <h1 data-number="11" id="case-studies"><span class="header-section-number">11</span> Case studies</h1>
 <h2 data-number="11.1" id="case-study-the-karate-club-split-intermediate"><span class="header-section-number">11.1</span> Case study: the karate club
-split <span class="level">Intermediate</span></h2>
+split
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p>Zachary watched a university karate club for two years, during which
 a dispute between the instructor and the club’s officer split it in two.
 He asked whether the split could be predicted from the friendships
@@ -2682,7 +2766,8 @@ and Newman) recovers the two factions, except <code>m9</code> and
 higher likelihood (−739.4) than the real one (−743.2). The model, too,
 can’t see why <code>m9</code> stayed with the instructor.</p>
 <h2 data-number="11.2" id="case-study-marriage-money-and-the-medici-intermediate"><span class="header-section-number">11.2</span> Case study: marriage, money
-and the Medici <span class="level">Intermediate</span></h2>
+and the Medici
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb79"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb79-1"><a href="#cb79-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;florentine.gdf&quot;</span>)</span>
 <span id="cb79-2"><a href="#cb79-2" aria-hidden="true" tabindex="-1"></a>kkLayout()</span>
 <span id="cb79-3"><a href="#cb79-3" aria-hidden="true" tabindex="-1"></a>name <span class="op">&gt;&gt;</span> label</span>
@@ -2706,7 +2791,8 @@ other eleven. Their marriages were the glue of the elite, which is why
 marrying into them was worth so much. <code>loadState(&quot;with&quot;)</code>
 brings them back.</p>
 <h2 data-number="11.3" id="case-study-the-formal-and-the-informal-organization-advanced"><span class="header-section-number">11.3</span> Case study: the formal and the
-informal organization <span class="level">Advanced</span></h2>
+informal organization
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p>Every organization has two structures: the chart (departments,
 reporting lines) and the network of who actually talks to whom. Where
 they differ is where coordination happens, or fails.</p>
@@ -2733,7 +2819,8 @@ exceptions are the brokers (<em>Find the brokers between groups</em>):
 the few people whose heavy ties cross departments.</p>
 <h1 data-number="12" id="capstone"><span class="header-section-number">12</span> Capstone</h1>
 <h2 data-number="12.1" id="capstone-finding-the-brokers-in-an-organization-advanced"><span class="header-section-number">12.1</span> Capstone: finding the brokers
-in an organization <span class="level">Advanced</span></h2>
+in an organization
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> An organisational consultant wants to
 find the people who connect departments, and to understand each one’s
 position. Who are they? Which departments do they bridge? How redundant

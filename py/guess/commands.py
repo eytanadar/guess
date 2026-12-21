@@ -34,6 +34,23 @@ def install(session):
         _load(filename, gdf.read, "GDF")
 
     @cmd
+    def makeFromVNA(filename):
+        """makeFromVNA("net.vna") replaces the current graph with a NetDraw VNA
+        file: node attributes become node fields, each relation column of the
+        ties an edge field (ties are directed; a row with every relation 0 is no
+        tie), and the node and tie properties (x, y, color, size, shortlabel,
+        active) set positions, colors, sizes, labels and what's visible."""
+        _load(filename, formats.read_vna, "VNA")
+
+    @cmd
+    def makeFromTLP(filename):
+        """makeFromTLP("graph.tlp") replaces the current graph with a Tulip TLP
+        file: its nodes and (directed) edges, labels, positions, colors and sizes
+        (viewLabel, viewLayout, viewColor, viewSize), its other properties as
+        fields, and each node's subgraph (cluster) in the node field `subgraph`."""
+        _load(filename, formats.read_tlp, "Tulip")
+
+    @cmd
     def makeFromPajek(filename, network=None):
         """makeFromPajek("file.net") replaces the current graph with a Pajek
         network; nodes are named pajek1, pajek2, ... with the file's labels.
@@ -43,8 +60,9 @@ def install(session):
         first 10 vertices, 2 for the rest), ready for project(kind, 1); time
         intervals like [5-10,12-*] become ranges for showTime and rcontains.
         A Pajek project (.paj) loads its first network (network=2 or
-        network="name" picks another) and each partition (INTEGER field) and
-        vector (DOUBLE field) with one value per vertex."""
+        network="name" picks another) and each partition (INTEGER field),
+        vector (DOUBLE field), permutation (INTEGER field) and cluster (BOOLEAN
+        field) that fits its vertices."""
         _load(filename, lambda gr, text: formats.read_pajek(gr, text, network), "Pajek")
 
     def _pajek_fields(fields):
@@ -66,11 +84,16 @@ def install(session):
         name = os.path.splitext(os.path.basename(filename))[0]
         _offer(filename, formats.write_pajek(g, parts, vecs, name))
 
-    def _read_values(filename, name, ftype, ext):
+    def _read_text(filename):
+        if not os.path.isfile(str(filename)):
+            raise GuessError(f"no file named {filename!r}")
         with open(filename, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-        name = name or os.path.basename(filename).rsplit(ext, 1)[0]
-        f = formats.read_pajek_values(g, text, name, ftype)
+            return fh.read()
+
+    def _read_values(filename, name, ftype, order=False):
+        text = _read_text(filename)
+        name = name or os.path.splitext(os.path.basename(filename))[0]
+        f = formats.read_pajek_values(g, text, name, ftype, order)
         print(f"added node field {f.name} from {os.path.basename(filename)}")
         return f
 
@@ -79,13 +102,31 @@ def install(session):
         """readPartition("groups.clu") adds a Pajek partition as an INTEGER node
         field, one value per vertex in Pajek order (pajek1, pajek2, ... for a
         graph from makeFromPajek). name= names the field (default: the file's name)."""
-        return _read_values(filename, name, "INTEGER", ".clu")
+        return _read_values(filename, name, "INTEGER")
 
     @cmd
     def readVector(filename, name=None):
         """readVector("sizes.vec") adds a Pajek vector as a DOUBLE node field, one
         value per vertex in Pajek order. name= names the field (default: the file's name)."""
-        return _read_values(filename, name, "DOUBLE", ".vec")
+        return _read_values(filename, name, "DOUBLE")
+
+    @cmd
+    def readPermutation(filename, name=None):
+        """readPermutation("order.per") adds a Pajek permutation as an INTEGER node
+        field: each vertex's place in an order (1 to n, each once), in Pajek vertex
+        order, e.g. for sortBy(order) or circleLayout(order). name= names the field
+        (default: the file's name)."""
+        return _read_values(filename, name, "INTEGER", order=True)
+
+    @cmd
+    def readCluster(filename, name=None):
+        """readCluster("core.cls") reads a Pajek cluster, a list of vertex numbers,
+        as a BOOLEAN node field (true for its vertices) and returns those nodes.
+        name= names the field (default: the file's name)."""
+        text = _read_text(filename)
+        f, nodes = formats.read_pajek_cluster(g, text, name or os.path.splitext(os.path.basename(filename))[0])
+        print(f"added node field {f.name} from {os.path.basename(filename)}: {len(nodes)} nodes")
+        return GSet(nodes, f.name)
 
     @cmd
     def exportPartition(field, filename=None):

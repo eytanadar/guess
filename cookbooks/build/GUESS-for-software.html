@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -260,48 +263,58 @@ follows its own folders</p>
 <li><a href="#getting-code-in" id="toc-getting-code-in"><span class="toc-section-number">2</span> Getting code in</a>
 <ul>
 <li><a href="#read-a-packages-import-graph-basic" id="toc-read-a-packages-import-graph-basic"><span class="toc-section-number">2.1</span> Read a package’s import graph
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#contributors-and-repositories-from-github-intermediate" id="toc-contributors-and-repositories-from-github-intermediate"><span class="toc-section-number">2.2</span> Contributors and repositories from
-GitHub <span class="level">Intermediate</span></a></li>
-<li><a href="#who-keeps-a-project-going-basic" id="toc-who-keeps-a-project-going-basic"><span class="toc-section-number">2.3</span> Who keeps a project going? <span class="level">Basic</span></a></li>
+GitHub
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#who-keeps-a-project-going-basic" id="toc-who-keeps-a-project-going-basic"><span class="toc-section-number">2.3</span> Who keeps a project going?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#structure" id="toc-structure"><span class="toc-section-number">3</span> Structure</a>
 <ul>
-<li><a href="#draw-the-layers-basic" id="toc-draw-the-layers-basic"><span class="toc-section-number">3.1</span> Draw the layers <span class="level">Basic</span></a></li>
+<li><a href="#draw-the-layers-basic" id="toc-draw-the-layers-basic"><span class="toc-section-number">3.1</span> Draw the layers
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#which-modules-does-everything-depend-on-basic" id="toc-which-modules-does-everything-depend-on-basic"><span class="toc-section-number">3.2</span> Which modules does everything
-depend on? <span class="level">Basic</span></a></li>
+depend on?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#cycles" id="toc-cycles"><span class="toc-section-number">4</span> Cycles</a>
 <ul>
-<li><a href="#find-the-import-cycles-intermediate" id="toc-find-the-import-cycles-intermediate"><span class="toc-section-number">4.1</span> Find the import cycles <span class="level">Intermediate</span></a></li>
+<li><a href="#find-the-import-cycles-intermediate" id="toc-find-the-import-cycles-intermediate"><span class="toc-section-number">4.1</span> Find the import cycles
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#change-impact" id="toc-change-impact"><span class="toc-section-number">5</span> Change impact</a>
 <ul>
-<li><a href="#what-could-a-change-break-basic" id="toc-what-could-a-change-break-basic"><span class="toc-section-number">5.1</span> What could a change break? <span class="level">Basic</span></a></li>
-<li><a href="#who-controls-access-to-whom-advanced" id="toc-who-controls-access-to-whom-advanced"><span class="toc-section-number">5.2</span> Who controls access to whom? <span class="level">Advanced</span></a></li>
+<li><a href="#what-could-a-change-break-basic" id="toc-what-could-a-change-break-basic"><span class="toc-section-number">5.1</span> What could a change break?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#who-controls-access-to-whom-advanced" id="toc-who-controls-access-to-whom-advanced"><span class="toc-section-number">5.2</span> Who controls access to whom?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#organization" id="toc-organization"><span class="toc-section-number">6</span> Organization</a>
 <ul>
 <li><a href="#does-the-code-follow-its-folders-intermediate" id="toc-does-the-code-follow-its-folders-intermediate"><span class="toc-section-number">6.1</span> Does the code follow its folders?
-<span class="level">Intermediate</span></a></li>
-<li><a href="#a-package-level-view-basic" id="toc-a-package-level-view-basic"><span class="toc-section-number">6.2</span> A package-level view <span class="level">Basic</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#a-package-level-view-basic" id="toc-a-package-level-view-basic"><span class="toc-section-number">6.2</span> A package-level view
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#call-graphs" id="toc-call-graphs"><span class="toc-section-number">7</span> Call graphs</a>
 <ul>
 <li><a href="#map-who-calls-whom-in-a-module-intermediate" id="toc-map-who-calls-whom-in-a-module-intermediate"><span class="toc-section-number">7.1</span> Map who calls whom in a module
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#case-studies" id="toc-case-studies"><span class="toc-section-number">8</span> Case studies</a>
 <ul>
 <li><a href="#case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate" id="toc-case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate"><span class="toc-section-number">8.1</span> Case study: the cycle hidden in
-<code>import networkx as nx</code> <span class="level">Intermediate</span></a></li>
+<code>import networkx as nx</code>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-guess-read-by-guess-basic" id="toc-case-study-guess-read-by-guess-basic"><span class="toc-section-number">8.2</span> Case study: GUESS, read by GUESS
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">9</span> Capstone</a>
 <ul>
 <li><a href="#capstone-a-refactoring-impact-assistant-advanced" id="toc-capstone-a-refactoring-impact-assistant-advanced"><span class="toc-section-number">9.1</span> Capstone: a refactoring impact
-assistant <span class="level">Advanced</span></a></li>
+assistant
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -352,7 +365,7 @@ They’re snapshots so that the numbers in this book stay true. Run the
 command on the installed packages to see their current state.</p>
 <h1 data-number="2" id="getting-code-in"><span class="header-section-number">2</span> Getting code in</h1>
 <h2 data-number="2.1" id="read-a-packages-import-graph-basic"><span class="header-section-number">2.1</span> Read a package’s import graph
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a Python package (installed, or a folder of
 source). <strong>You want</strong> its modules and who imports whom.</p>
 <div class="ingredients">
@@ -382,7 +395,8 @@ have a tool that writes the dependency graph as DOT, and
 <code>makeFromDOT</code> opens it. Function call graphs come from
 <code>makeFromCalls</code> (<em>Call graphs</em>, below).</p>
 <h2 data-number="2.2" id="contributors-and-repositories-from-github-intermediate"><span class="header-section-number">2.2</span> Contributors and repositories
-from GitHub <span class="level">Intermediate</span></h2>
+from GitHub
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the people around a project and where else
 they contribute.</p>
 <div class="ingredients">
@@ -412,7 +426,7 @@ public data and delete it when you are done. GitHub limits how much a
 query may fetch (each nested <code>first:</code> multiplies the cost),
 so grow the numbers step by step.</p>
 <h2 data-number="2.3" id="who-keeps-a-project-going-basic"><span class="header-section-number">2.3</span> Who keeps a project going?
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to see who does the work in an open-source
 project’s issue tracker, and how much rests on one person.</p>
 <div class="ingredients">
@@ -446,7 +460,8 @@ issues are a snapshot, so ask for more (<code>first:</code> up to 100 a
 page) or older ones before drawing conclusions about the project’s
 history.</p>
 <h1 data-number="3" id="structure"><span class="header-section-number">3</span> Structure</h1>
-<h2 data-number="3.1" id="draw-the-layers-basic"><span class="header-section-number">3.1</span> Draw the layers <span class="level">Basic</span></h2>
+<h2 data-number="3.1" id="draw-the-layers-basic"><span class="header-section-number">3.1</span> Draw the layers
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>labelBy(label)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>g.nodes.labelpos <span class="op">=</span> <span class="st">&quot;inside&quot;</span></span>
@@ -503,7 +518,8 @@ spreads them sideways.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-sna.html#reciprocity-triads-and-status-intermediate"><em>SNA:
 Reciprocity, triads and status</em></a>.</p>
 <h2 data-number="3.2" id="which-modules-does-everything-depend-on-basic"><span class="header-section-number">3.2</span> Which modules does everything
-depend on? <span class="level">Basic</span></h2>
+depend on?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>addNodeField(<span class="st">&quot;instability&quot;</span>, DOUBLE, <span class="dv">0</span>)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> g.nodes:</span>
@@ -522,7 +538,8 @@ stable modules. <code>guess.model</code> is imported by 33 of GUESS’s 42
 modules, and its instability is close to 0, as a data model’s should
 be.</p>
 <h1 data-number="4" id="cycles"><span class="header-section-number">4</span> Cycles</h1>
-<h2 data-number="4.1" id="find-the-import-cycles-intermediate"><span class="header-section-number">4.1</span> Find the import cycles <span class="level">Intermediate</span></h2>
+<h2 data-number="4.1" id="find-the-import-cycles-intermediate"><span class="header-section-number">4.1</span> Find the import cycles
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>cycles <span class="op">=</span> [grp <span class="cf">for</span> grp <span class="kw">in</span> groupBy(strongcomponent) <span class="cf">if</span> <span class="bu">len</span>(grp) <span class="op">&gt;</span> <span class="dv">1</span>]</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>[<span class="bu">sorted</span>(n.module <span class="cf">for</span> n <span class="kw">in</span> grp) <span class="cf">for</span> grp <span class="kw">in</span> cycles]</span>
@@ -546,7 +563,7 @@ study: the cycle hidden in <code>import networkx as nx</code></a> and <a href="G
 Find the feedback loops</em></a>.</p>
 <h1 data-number="5" id="change-impact"><span class="header-section-number">5</span> Change impact</h1>
 <h2 data-number="5.1" id="what-could-a-change-break-basic"><span class="header-section-number">5.1</span> What could a change break?
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know, before changing a module, which
 other modules could be affected.</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
@@ -565,7 +582,7 @@ mock to test it alone.</p>
 whom?</a> and <a href="GUESS-for-ecology.html#what-does-a-predator-depend-on-basic"><em>Ecology:
 What does a predator depend on?</em></a>.</p>
 <h2 data-number="5.2" id="who-controls-access-to-whom-advanced"><span class="header-section-number">5.2</span> Who controls access to whom?
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>dominatorTree(guess_session) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(<span class="bu">set</span>(n.idom <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.idom))</span></code></pre></div>
@@ -582,7 +599,8 @@ load which, useful when deciding what to load lazily.</p>
 break?</a>.</p>
 <h1 data-number="6" id="organization"><span class="header-section-number">6</span> Organization</h1>
 <h2 data-number="6.1" id="does-the-code-follow-its-folders-intermediate"><span class="header-section-number">6.1</span> Does the code follow its
-folders? <span class="level">Intermediate</span></h2>
+folders?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;networkx-imports.gdf&quot;</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>remove(module <span class="op">==</span> <span class="st">&quot;networkx&quot;</span>)<span class="op">;</span></span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>leidenClusters() <span class="op">&gt;&gt;</span> table</span>
@@ -604,7 +622,8 @@ which links each module to the root, so the first step is
 package whose <code>__init__.py</code> re-exports its contents.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-core.html#compare-two-groupings-intermediate"><em>Kitchen:
 Compare two groupings</em></a>.</p>
-<h2 data-number="6.2" id="a-package-level-view-basic"><span class="header-section-number">6.2</span> A package-level view <span class="level">Basic</span></h2>
+<h2 data-number="6.2" id="a-package-level-view-basic"><span class="header-section-number">6.2</span> A package-level view
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>makeFromImports(<span class="st">&quot;networkx&quot;</span>, level<span class="op">=</span><span class="dv">2</span>)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>module <span class="op">&gt;&gt;</span> label</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>lines <span class="op">&gt;&gt;</span> size(<span class="dv">10</span>, <span class="dv">60</span>)</span>
@@ -622,7 +641,7 @@ imports between them: the architecture diagram a newcomer needs, drawn
 from the code rather than from memory.</p>
 <h1 data-number="7" id="call-graphs"><span class="header-section-number">7</span> Call graphs</h1>
 <h2 data-number="7.1" id="map-who-calls-whom-in-a-module-intermediate"><span class="header-section-number">7.1</span> Map who calls whom in a module
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>makeFromCalls(<span class="st">&quot;guess.structure&quot;</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>indegree <span class="op">&gt;&gt;</span> size(<span class="dv">6</span>, <span class="dv">30</span>)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>public <span class="op">&gt;&gt;</span> color</span>
@@ -651,7 +670,8 @@ missed, and two functions with the same name in different classes can be
 confused. Treat the graph as a map for reading code, not a proof.</p>
 <h1 data-number="8" id="case-studies"><span class="header-section-number">8</span> Case studies</h1>
 <h2 data-number="8.1" id="case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate"><span class="header-section-number">8.1</span> Case study: the cycle hidden in
-<code>import networkx as nx</code> <span class="level">Intermediate</span></h2>
+<code>import networkx as nx</code>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;networkx-imports.gdf&quot;</span>)</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(feedbackEdges()), <span class="bu">len</span>(strongcomponent.distinct)</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> (module <span class="op">==</span> <span class="st">&quot;networkx&quot;</span>)</span>
@@ -672,7 +692,8 @@ Python finishes loading the root before the submodules use it, but it
 hides the real structure from naive analysis. Remove the facade before
 you read the architecture.</p>
 <h2 data-number="8.2" id="case-study-guess-read-by-guess-basic"><span class="header-section-number">8.2</span> Case study: GUESS, read by
-GUESS <span class="level">Basic</span></h2>
+GUESS
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>lines <span class="op">&gt;&gt;</span> size(<span class="dv">8</span>, <span class="dv">50</span>)</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>indegree <span class="op">&gt;&gt;</span> color(lightgray, red)</span>
@@ -698,7 +719,8 @@ these cookbooks, can be written without touching anything that depends
 on them.</p>
 <h1 data-number="9" id="capstone"><span class="header-section-number">9</span> Capstone</h1>
 <h2 data-number="9.1" id="capstone-a-refactoring-impact-assistant-advanced"><span class="header-section-number">9.1</span> Capstone: a refactoring impact
-assistant <span class="level">Advanced</span></h2>
+assistant
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> A developer is about to change a
 module, and wants to know the blast radius first. What imports it,
 directly and indirectly? What does it need? Is it caught in a cycle?

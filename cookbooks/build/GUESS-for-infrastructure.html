@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -259,49 +262,64 @@ with two worked case studies</p>
 <li><a href="#why-networks" id="toc-why-networks"><span class="toc-section-number">1</span> Why networks?</a></li>
 <li><a href="#networks-on-maps" id="toc-networks-on-maps"><span class="toc-section-number">2</span> Networks on maps</a>
 <ul>
-<li><a href="#put-a-network-on-a-map-basic" id="toc-put-a-network-on-a-map-basic"><span class="toc-section-number">2.1</span> Put a network on a map <span class="level">Basic</span></a></li>
-<li><a href="#a-world-network-basic" id="toc-a-world-network-basic"><span class="toc-section-number">2.2</span> A world network <span class="level">Basic</span></a></li>
+<li><a href="#put-a-network-on-a-map-basic" id="toc-put-a-network-on-a-map-basic"><span class="toc-section-number">2.1</span> Put a network on a map
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#a-world-network-basic" id="toc-a-world-network-basic"><span class="toc-section-number">2.2</span> A world network
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#take-the-network-to-google-earth-or-a-gis-basic" id="toc-take-the-network-to-google-earth-or-a-gis-basic"><span class="toc-section-number">2.3</span> Take the network to Google Earth
-or a GIS <span class="level">Basic</span></a></li>
-<li><a href="#color-a-map-intermediate" id="toc-color-a-map-intermediate"><span class="toc-section-number">2.4</span> Color a map <span class="level">Intermediate</span></a></li>
-<li><a href="#draw-flows-not-lines-intermediate" id="toc-draw-flows-not-lines-intermediate"><span class="toc-section-number">2.5</span> Draw flows, not lines <span class="level">Intermediate</span></a></li>
+or a GIS
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#color-a-map-intermediate" id="toc-color-a-map-intermediate"><span class="toc-section-number">2.4</span> Color a map
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#draw-flows-not-lines-intermediate" id="toc-draw-flows-not-lines-intermediate"><span class="toc-section-number">2.5</span> Draw flows, not lines
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#hubs-bridges-and-weak-points" id="toc-hubs-bridges-and-weak-points"><span class="toc-section-number">3</span> Hubs, bridges and weak points</a>
 <ul>
 <li><a href="#hubs-are-not-the-same-as-bridges-intermediate" id="toc-hubs-are-not-the-same-as-bridges-intermediate"><span class="toc-section-number">3.1</span> Hubs are not the same as bridges
-<span class="level">Intermediate</span></a></li>
-<li><a href="#do-the-hubs-form-a-club-intermediate" id="toc-do-the-hubs-form-a-club-intermediate"><span class="toc-section-number">3.2</span> Do the hubs form a club? <span class="level">Intermediate</span></a></li>
-<li><a href="#find-the-weak-points-basic" id="toc-find-the-weak-points-basic"><span class="toc-section-number">3.3</span> Find the weak points <span class="level">Basic</span></a></li>
-<li><a href="#what-if-a-hub-closes-intermediate" id="toc-what-if-a-hub-closes-intermediate"><span class="toc-section-number">3.4</span> What if a hub closes? <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#do-the-hubs-form-a-club-intermediate" id="toc-do-the-hubs-form-a-club-intermediate"><span class="toc-section-number">3.2</span> Do the hubs form a club?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#find-the-weak-points-basic" id="toc-find-the-weak-points-basic"><span class="toc-section-number">3.3</span> Find the weak points
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#what-if-a-hub-closes-intermediate" id="toc-what-if-a-hub-closes-intermediate"><span class="toc-section-number">3.4</span> What if a hub closes?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#robustness" id="toc-robustness"><span class="toc-section-number">4</span> Robustness</a>
 <ul>
-<li><a href="#failures-versus-attacks-intermediate" id="toc-failures-versus-attacks-intermediate"><span class="toc-section-number">4.1</span> Failures versus attacks <span class="level">Intermediate</span></a></li>
-<li><a href="#break-it-then-harden-it-advanced" id="toc-break-it-then-harden-it-advanced"><span class="toc-section-number">4.2</span> Break it, then harden it <span class="level">Advanced</span></a></li>
+<li><a href="#failures-versus-attacks-intermediate" id="toc-failures-versus-attacks-intermediate"><span class="toc-section-number">4.1</span> Failures versus attacks
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#break-it-then-harden-it-advanced" id="toc-break-it-then-harden-it-advanced"><span class="toc-section-number">4.2</span> Break it, then harden it
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#routes" id="toc-routes"><span class="toc-section-number">5</span> Routes</a>
 <ul>
 <li><a href="#fewest-hops-or-shortest-distance-intermediate" id="toc-fewest-hops-or-shortest-distance-intermediate"><span class="toc-section-number">5.1</span> Fewest hops or shortest distance?
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#a-round-trip-through-several-cities-intermediate" id="toc-a-round-trip-through-several-cities-intermediate"><span class="toc-section-number">5.2</span> A round trip through several
-cities <span class="level">Intermediate</span></a></li>
-<li><a href="#send-a-flow-at-least-cost-advanced" id="toc-send-a-flow-at-least-cost-advanced"><span class="toc-section-number">5.3</span> Send a flow at least cost <span class="level">Advanced</span></a></li>
+cities
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#send-a-flow-at-least-cost-advanced" id="toc-send-a-flow-at-least-cost-advanced"><span class="toc-section-number">5.3</span> Send a flow at least cost
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#regional-systems" id="toc-regional-systems"><span class="toc-section-number">6</span> Regional systems</a>
 <ul>
-<li><a href="#find-the-regional-systems-intermediate" id="toc-find-the-regional-systems-intermediate"><span class="toc-section-number">6.1</span> Find the regional systems <span class="level">Intermediate</span></a></li>
+<li><a href="#find-the-regional-systems-intermediate" id="toc-find-the-regional-systems-intermediate"><span class="toc-section-number">6.1</span> Find the regional systems
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#case-studies" id="toc-case-studies"><span class="toc-section-number">7</span> Case studies</a>
 <ul>
 <li><a href="#case-study-alaskas-single-point-of-failure-intermediate" id="toc-case-study-alaskas-single-point-of-failure-intermediate"><span class="toc-section-number">7.1</span> Case study: Alaska’s single point
-of failure <span class="level">Intermediate</span></a></li>
+of failure
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-hubs-of-the-world-intermediate" id="toc-case-study-hubs-of-the-world-intermediate"><span class="toc-section-number">7.2</span> Case study: hubs of the world
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">8</span> Capstone</a>
 <ul>
 <li><a href="#capstone-an-airport-disruption-simulator-advanced" id="toc-capstone-an-airport-disruption-simulator-advanced"><span class="toc-section-number">8.1</span> Capstone: an airport disruption
-simulator <span class="level">Advanced</span></a></li>
+simulator
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -362,7 +380,8 @@ Database License), a 2014 snapshot. They record which routes exist, not
 how often they’re flown or how many seats they carry, so a twice-weekly
 island hop counts the same as a shuttle.</p>
 <h1 data-number="2" id="networks-on-maps"><span class="header-section-number">2</span> Networks on maps</h1>
-<h2 data-number="2.1" id="put-a-network-on-a-map-basic"><span class="header-section-number">2.1</span> Put a network on a map <span class="level">Basic</span></h2>
+<h2 data-number="2.1" id="put-a-network-on-a-map-basic"><span class="header-section-number">2.1</span> Put a network on a map
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> nodes with latitude and longitude.
 <strong>You want</strong> them where they are, on a map.</p>
 <div class="ingredients">
@@ -430,7 +449,8 @@ matters, open the lower 48 as a graph of its own,
 <code>subgraph((longitude &gt; -130) &amp; (latitude &lt; 50))</code>,
 then run <code>geoLayout</code> again. Alaska gets the same treatment in
 the first case study.</p>
-<h2 data-number="2.2" id="a-world-network-basic"><span class="header-section-number">2.2</span> A world network <span class="level">Basic</span></h2>
+<h2 data-number="2.2" id="a-world-network-basic"><span class="header-section-number">2.2</span> A world network
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;world-airports.gdf&quot;</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>geoLayout()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>degree <span class="op">&gt;&gt;</span> size(<span class="dv">2</span>, <span class="dv">24</span>)</span>
@@ -444,7 +464,8 @@ European: Amsterdam, Frankfurt, Paris and Istanbul, then Atlanta. By
 betweenness the list changes to Paris, Los Angeles, Anchorage, Dubai and
 Frankfurt. These are the connectors between world regions.</p>
 <h2 data-number="2.3" id="take-the-network-to-google-earth-or-a-gis-basic"><span class="header-section-number">2.3</span> Take the network to Google
-Earth or a GIS <span class="level">Basic</span></h2>
+Earth or a GIS
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the airports and routes in Google Earth,
 QGIS or ArcGIS, with their data.</p>
 <div class="ingredients">
@@ -470,7 +491,8 @@ and its <code>bearing</code>, and prints the mean route length.</p>
 <p><strong>Pitfalls.</strong> Shapefile column names are cut to 10
 characters, so long field names come out shortened (and numbered when
 two would clash).</p>
-<h2 data-number="2.4" id="color-a-map-intermediate"><span class="header-section-number">2.4</span> Color a map <span class="level">Intermediate</span></h2>
+<h2 data-number="2.4" id="color-a-map-intermediate"><span class="header-section-number">2.4</span> Color a map
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a network of regions that share a border,
 for questions of adjacency: how many colors a map needs, which regions
 are neighbors, how far apart two regions are in border crossings.</p>
@@ -507,7 +529,8 @@ border crossings between two states.</p>
 edges: borders across the edges of the projection, and countries in
 several pieces, drawn at one point. Adjacency through the sea (ferries,
 tunnels) isn’t a border here.</p>
-<h2 data-number="2.5" id="draw-flows-not-lines-intermediate"><span class="header-section-number">2.5</span> Draw flows, not lines <span class="level">Intermediate</span></h2>
+<h2 data-number="2.5" id="draw-flows-not-lines-intermediate"><span class="header-section-number">2.5</span> Draw flows, not lines
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the big corridors of a network to stand out
 from the clutter of individual edges.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
@@ -539,7 +562,8 @@ routes straight when the route itself matters.</p>
 <h1 data-number="3" id="hubs-bridges-and-weak-points"><span class="header-section-number">3</span> Hubs, bridges and weak
 points</h1>
 <h2 data-number="3.1" id="hubs-are-not-the-same-as-bridges-intermediate"><span class="header-section-number">3.1</span> Hubs are not the same as
-bridges <span class="level">Intermediate</span></h2>
+bridges
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> sortBy(degree)[<span class="op">-</span><span class="dv">5</span>:]: <span class="bu">print</span>(n.iata, n.city, n.degree, <span class="bu">round</span>(n.betweenness))</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> sortBy(betweenness)[<span class="op">-</span><span class="dv">5</span>:]: <span class="bu">print</span>(n.iata, n.city, n.degree, <span class="bu">round</span>(n.betweenness))</span></code></pre></div>
@@ -555,7 +579,8 @@ substitute for Anchorage.</p>
 the weak points</a>, <a href="GUESS-for-sna.html#bridges-with-few-ties-intermediate"><em>SNA:
 Bridges with few ties</em></a> and <a href="GUESS-for-core.html#who-is-central-basic"><em>Kitchen: Who is
 central?</em></a>.</p>
-<h2 data-number="3.2" id="do-the-hubs-form-a-club-intermediate"><span class="header-section-number">3.2</span> Do the hubs form a club? <span class="level">Intermediate</span></h2>
+<h2 data-number="3.2" id="do-the-hubs-form-a-club-intermediate"><span class="header-section-number">3.2</span> Do the hubs form a club?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>rc <span class="op">=</span> richClub()</span></code></pre></div>
 <p><strong>How it works.</strong> The <em>rich-club coefficient</em> for
@@ -567,7 +592,8 @@ weakly a rich club (1.05 to 1.10 for hubs with 25–75 routes): the big
 hubs are connected to each other, but no more than their sheer number of
 routes implies. Airline hub systems feed each hub from its own region
 rather than tying the hubs into a tight core.</p>
-<h2 data-number="3.3" id="find-the-weak-points-basic"><span class="header-section-number">3.3</span> Find the weak points <span class="level">Basic</span></h2>
+<h2 data-number="3.3" id="find-the-weak-points-basic"><span class="header-section-number">3.3</span> Find the weak points
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>cuts <span class="op">=</span> cutNodes()</span>
@@ -594,7 +620,8 @@ is cut off from it.</p>
 <p><strong>See also.</strong> <a href="#what-if-a-hub-closes-intermediate">What if a hub closes?</a>, <a href="#failures-versus-attacks-intermediate">Failures versus attacks</a>
 and <a href="GUESS-for-epidemiology.html#whom-to-vaccinate-first-intermediate"><em>Epidemiology:
 Whom to vaccinate first?</em></a>.</p>
-<h2 data-number="3.4" id="what-if-a-hub-closes-intermediate"><span class="header-section-number">3.4</span> What if a hub closes? <span class="level">Intermediate</span></h2>
+<h2 data-number="3.4" id="what-if-a-hub-closes-intermediate"><span class="header-section-number">3.4</span> What if a hub closes?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&quot;open&quot;</span>)</span>
@@ -620,7 +647,8 @@ eleven. <code>loadState(&quot;open&quot;)</code> reopens it, and
 and <a href="#case-study-alaskas-single-point-of-failure-intermediate">Case
 study: Alaska’s single point of failure</a>.</p>
 <h1 data-number="4" id="robustness"><span class="header-section-number">4</span> Robustness</h1>
-<h2 data-number="4.1" id="failures-versus-attacks-intermediate"><span class="header-section-number">4.1</span> Failures versus attacks <span class="level">Intermediate</span></h2>
+<h2 data-number="4.1" id="failures-versus-attacks-intermediate"><span class="header-section-number">4.1</span> Failures versus attacks
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know how the network degrades as parts
 fail: by accident (at random), or by targeted attack on its most
 important parts.</p>
@@ -718,7 +746,8 @@ also counts a weekly flight the same as a shuttle.</p>
 the weak points</a>, <a href="GUESS-for-epidemiology.html#the-epidemic-threshold-intermediate"><em>Epidemiology:
 The epidemic threshold</em></a> and <a href="GUESS-for-ecology.html#extinction-cascades-intermediate"><em>Ecology:
 Extinction cascades</em></a>.</p>
-<h2 data-number="4.2" id="break-it-then-harden-it-advanced"><span class="header-section-number">4.2</span> Break it, then harden it <span class="level">Advanced</span></h2>
+<h2 data-number="4.2" id="break-it-then-harden-it-advanced"><span class="header-section-number">4.2</span> Break it, then harden it
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> the smallest set of stations whose loss
 breaks the grid into small pieces, to see how failures spread when load
 shifts, and to make the network harder to break.</p>
@@ -774,7 +803,8 @@ forecasts.</p>
 attacks</a>.</p>
 <h1 data-number="5" id="routes"><span class="header-section-number">5</span> Routes</h1>
 <h2 data-number="5.1" id="fewest-hops-or-shortest-distance-intermediate"><span class="header-section-number">5.1</span> Fewest hops or shortest
-distance? <span class="level">Intermediate</span></h2>
+distance?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>geoDistance()</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>hops <span class="op">=</span> shortestPath(BRW, MIA)</span>
@@ -807,7 +837,8 @@ separate them.</p>
 How far is it, for an epidemic?</em></a> and <a href="GUESS-for-core.html#paths-and-distances-basic"><em>Kitchen: Paths
 and distances</em></a>.</p>
 <h2 data-number="5.2" id="a-round-trip-through-several-cities-intermediate"><span class="header-section-number">5.2</span> A round trip through several
-cities <span class="level">Intermediate</span></h2>
+cities
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>geoDistance()</span>
@@ -823,7 +854,8 @@ route’s airports and flights in order, and <code>.length</code> is its
 total: here Seattle, Boston, Miami, Denver, Los Angeles and back, 11,705
 km in five flights. <code>cycle=False</code> gives a one-way route that
 starts at the first stop.</p>
-<h2 data-number="5.3" id="send-a-flow-at-least-cost-advanced"><span class="header-section-number">5.3</span> Send a flow at least cost <span class="level">Advanced</span></h2>
+<h2 data-number="5.3" id="send-a-flow-at-least-cost-advanced"><span class="header-section-number">5.3</span> Send a flow at least cost
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <div class="sourceCode" id="cb19"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>geoDistance()</span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>addEdgeField(<span class="st">&quot;capacity&quot;</span>, DOUBLE, <span class="va">None</span>)</span>
@@ -843,7 +875,8 @@ send one message per unit along those routes, so in GUESS you watch four
 units fly direct and one go by way of Tampa. That’s the shape of real
 logistics problems: freight, evacuation, network bandwidth.</p>
 <h1 data-number="6" id="regional-systems"><span class="header-section-number">6</span> Regional systems</h1>
-<h2 data-number="6.1" id="find-the-regional-systems-intermediate"><span class="header-section-number">6.1</span> Find the regional systems <span class="level">Intermediate</span></h2>
+<h2 data-number="6.1" id="find-the-regional-systems-intermediate"><span class="header-section-number">6.1</span> Find the regional systems
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
@@ -863,7 +896,8 @@ because a hub’s reach is continental.</p>
 Communities</em></a>.</p>
 <h1 data-number="7" id="case-studies"><span class="header-section-number">7</span> Case studies</h1>
 <h2 data-number="7.1" id="case-study-alaskas-single-point-of-failure-intermediate"><span class="header-section-number">7.1</span> Case study: Alaska’s single
-point of failure <span class="level">Intermediate</span></h2>
+point of failure
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb21"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>alaska <span class="op">=</span> (latitude <span class="op">&gt;</span> <span class="dv">51</span>) <span class="op">&amp;</span> (longitude <span class="op">&lt;</span> <span class="op">-</span><span class="dv">129</span>)</span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(alaska)</span>
@@ -884,7 +918,7 @@ nearly everyone. Back in the national network,
 <code>robustness(&quot;betweenness&quot;)</code> removes Anchorage first, which is
 why the bridge attack does so much damage so quickly.</p>
 <h2 data-number="7.2" id="case-study-hubs-of-the-world-intermediate"><span class="header-section-number">7.2</span> Case study: hubs of the world
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb22"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;world-airports.gdf&quot;</span>)</span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>geoLayout()</span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>top_routes <span class="op">=</span> sortBy(degree)[<span class="op">-</span><span class="dv">10</span>:]</span>
@@ -903,7 +937,8 @@ needs both lists: the first for traffic, the second for keeping regions
 connected at all.</p>
 <h1 data-number="8" id="capstone"><span class="header-section-number">8</span> Capstone</h1>
 <h2 data-number="8.1" id="capstone-an-airport-disruption-simulator-advanced"><span class="header-section-number">8.1</span> Capstone: an airport disruption
-simulator <span class="level">Advanced</span></h2>
+simulator
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> An operations planner wants to rehearse
 disruptions. Close an airport (weather, a strike, an accident) and see
 who loses service. Close the top few by some measure and see how fast

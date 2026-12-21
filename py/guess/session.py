@@ -1318,6 +1318,9 @@ class Session:
             return assistant.summary(self)
         if what == "workspace":
             return self.workspace()
+        if what == "fileUses":                     # a dropped file: what it could be (kind: its path)
+            from .fileuses import uses
+            return uses(self, kind)
         if what == "statePos":
             # a saved state's node positions as [id, x, y, ...] (kind: the state's name),
             # for previewing it on the display without loading it

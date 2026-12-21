@@ -436,6 +436,7 @@ json.dumps(__ai.request(session, json.loads(__q)))`) as string;
     case "writeFile":
       // a dataset not yet downloaded is a lazy, read-only file: replace it
       if (py!.FS.analyzePath(`/data/${msg.name}`).exists) py!.FS.unlink(`/data/${msg.name}`);
+      py!.FS.mkdirTree(`/data/${msg.name}`.replace(/\/[^/]*$/, ""));      // upload/foo.net
       py!.FS.writeFile(`/data/${msg.name}`, msg.data);
       post({ type: "reply", id: msg.id, value: `/data/${msg.name}` });
       break;
@@ -444,9 +445,12 @@ json.dumps(__ai.request(session, json.loads(__q)))`) as string;
       if (msg.remove && !bundled.has(msg.remove) && fs.analyzePath(`/data/${msg.remove}`).exists) {
         fs.unlink(`/data/${msg.remove}`);
       }
-      const files = fs.readdir("/data")
-        .filter((n) => !bundled.has(n) && fs.isFile(fs.stat(`/data/${n}`).mode))
-        .map((name) => ({ name, size: fs.stat(`/data/${name}`).size }));
+      const list = (dir: string) => fs.analyzePath(`/data/${dir}`).exists
+        ? fs.readdir(`/data/${dir}`).map((n) => dir + n)
+          .filter((n) => !bundled.has(n) && fs.isFile(fs.stat(`/data/${n}`).mode))
+          .map((name) => ({ name, size: fs.stat(`/data/${name}`).size }))
+        : [];
+      const files = [...list(""), ...list("upload/")];
       post({ type: "reply", id: msg.id, value: files });
       break;
     }

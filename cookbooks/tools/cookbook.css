@@ -1,5 +1,8 @@
 /* cookbook additions on top of the manual's stylesheet */
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; }   /* keep the sidebar TOC plain */
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }

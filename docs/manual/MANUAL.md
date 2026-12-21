@@ -89,10 +89,15 @@ e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.
 
 *File → Files…* holds documents for the session: upload a text, a table or
 an image without opening it as a graph, then read it by name
-(`makeFromSentences("notes.txt")`, `open("notes.txt").read()`). The dialog
-lists what you've uploaded or written and removes files. Drop several
-files on the dialog to upload them all at once. They're kept in the
-tab's memory only: reloading the page or *Start fresh* removes them.
+(`makeFromSentences("upload/notes.txt")`, `open("upload/notes.txt").read()`).
+The dialog lists what you've uploaded or written and removes files. Drop
+several files on the dialog to upload them all at once. In the browser,
+every file you upload, drop on the page or open with *File → Open…* goes
+in `upload/` and is kept in the browser, so a later visit can read it again
+(`makeFromPajek("upload/foo.net")`) until you remove it here or *Start
+fresh*. Files your code writes stay in the tab's memory only. The desktop
+app reads files from your disk, so it keeps uploads by their name alone
+and only until you close it.
 
 If you want to run your own copy, on a laptop with no network or on your
 group's web server, see [Deploying GUESS](#deploying-guess).
@@ -397,7 +402,17 @@ There are three ways to get a graph into GUESS:
 
 ## 4.1 Opening files
 
-*File → Open…* (or drag and drop) understands these formats. A file without
+*File → Open…* (or drag and drop) understands these formats. Some files
+add to the graph instead of replacing it: a Pajek partition (`.clu`),
+vector (`.vec`), permutation (`.per`) or cluster (`.cls`) runs
+`readPartition`, `readVector`, `readPermutation` or `readCluster`, each of
+which gives the nodes a field. GUESS also looks at what's in a file: one
+number per line under a `*Vertices` header is one of these whatever its
+extension. When a file could be read more than one way, GUESS asks which.
+For example, a table whose first column names this graph's nodes could be
+a new graph or sets for `readSets`. Likewise, a matrix over its nodes could
+be a new graph or `readMatrix`, and a list of its node names a new graph or
+`readNames`. A file without
 node positions is laid out with `frLayout()` as it opens, when it has up to
 1,000 nodes; a larger one gets a *lay it out* link (`fcoseLayout()`) after the
 "loaded" line. Random-graph generators that don't place their nodes
@@ -414,7 +429,10 @@ where the file or generator left them.
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
 | `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labeled hulls) | `makeFromMermaid("f.mmd")` |
-| `.net` | Pajek | `makeFromPajek("f.net")` |
+| `.net`, `.paj` | Pajek network or project (a project's partitions, vectors, permutations and clusters become fields) | `makeFromPajek("f.net")` |
+| `.clu`, `.vec`, `.per`, `.cls` | Pajek partition, vector, permutation, cluster: fields for the current graph | `readPartition("f.clu")` |
+| `.vna` | NetDraw (UCINET) | `makeFromVNA("f.vna")` |
+| `.tlp` | Tulip | `makeFromTLP("f.tlp")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |

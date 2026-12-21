@@ -172,12 +172,12 @@ test("open GEXF and CSV files", async ({ page }) => {
   const bib = "@article{a, author = {Ada Lovelace and Babbage, Charles}, title = {Notes}, year = 1843}\n"
     + "@article{b, author = {Lovelace, Ada and Mary Somerville}, title = {More}, year = 1844}\n";
   await page.locator("#file").setInputFiles({ name: "refs.bib", mimeType: "text/plain", buffer: Buffer.from(bib) });
-  await expect(page.locator(".cell").last()).toContainText('makeFromFile("refs.bib")');
+  await expect(page.locator(".cell").last()).toContainText('makeFromFile("upload/refs.bib")');
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
   await run(page, "print(len(g.nodes), len(g.edges))");
   await expect(page.locator(".cell").last()).toContainText("3 2");
   await page.locator("#file").setInputFiles({ name: "t.tgf", mimeType: "text/plain", buffer: Buffer.from("1 a\n2 b\n#\n1 2\n") });
-  await expect(page.locator(".cell").last()).toContainText('makeFromFile("t.tgf")');
+  await expect(page.locator(".cell").last()).toContainText('makeFromFile("upload/t.tgf")');
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
   await run(page, "print(len(g.nodes), len(g.edges))");
   await expect(page.locator(".cell").last()).toContainText("2 1");
@@ -641,7 +641,7 @@ test("open GML and DOT files; delete selected nodes (key, menu, right-click)", a
   const errors = await boot(page);
   const gml = 'graph [ node [ id 1 label "a" ] node [ id 2 label "b" ] node [ id 3 label "c" ] edge [ source 1 target 2 ] edge [ source 2 target 3 ] ]';
   await page.locator("#file").setInputFiles({ name: "t.gml", mimeType: "text/plain", buffer: Buffer.from(gml) });
-  await expect(page.locator(".cell").last()).toContainText('makeFromFile("t.gml")');
+  await expect(page.locator(".cell").last()).toContainText('makeFromFile("upload/t.gml")');
   await expect(page.locator(".cell").last()).toContainText("loaded 3 nodes, 2 edges from t.gml (GML)");
   const dot = "digraph { p -> q -> r; r -> w; w [color=red] }";
   await page.locator("#file").setInputFiles({ name: "t.dot", mimeType: "text/plain", buffer: Buffer.from(dot) });
@@ -1781,7 +1781,7 @@ test("Pause display holds the view while a layout runs; Resume shows the result"
   expect(await lastError(page)).toBeNull();
 });
 
-test("File → Files uploads documents for the session, lists them and removes them", async ({ page }) => {
+test("File → Files uploads documents, keeps them in upload/ across reloads, lists and removes them", async ({ page }) => {
   await boot(page);
   await menu(page, "File", "#files");
   const dlg = page.locator(".files-dialog");
@@ -1792,15 +1792,19 @@ test("File → Files uploads documents for the session, lists them and removes t
   ]);
   await expect(dlg.locator(".files-list li")).toHaveCount(2);
   await expect(dlg.locator(".files-list li").first()).toContainText("b.csv");
-  await expect(dlg.locator(".files-list li").last()).toContainText("notes_one.txt");
+  await expect(dlg.locator(".files-list li").last()).toContainText("upload/notes_one.txt");
   await dlg.locator(".files-close").click();
-  await run(page, 'print(open("notes_one.txt").read()[:6])');
+  await run(page, 'print(open("upload/notes_one.txt").read()[:6])');
   await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("Graphs");
   expect(await lastError(page)).toBeNull();
   await menu(page, "File", "#files");
   await dlg.locator(".files-list li", { hasText: "b.csv" }).getByRole("button", { name: "Remove" }).click();
   await expect(dlg.locator(".files-list li")).toHaveCount(1);
   await expect(dlg.locator(".files-list li")).toContainText("notes_one.txt");
+  // a reload brings back what's kept, and not what was removed
+  await boot(page, "/app/?new");
+  await run(page, 'import os\nprint("kept", os.path.exists("upload/notes_one.txt"), os.path.exists("upload/b.csv"))');
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("kept True False");
 });
 
 test("files dropped on the Files dialog are uploaded, not opened", async ({ page }) => {
@@ -2716,10 +2720,10 @@ test("a missing local file offers an upload and rewrites the command", async ({ 
   await expect(err.locator(".missing-file")).toContainText("foo.net");
   await err.locator(".missing-file input[type=file]").setInputFiles({
     name: "foo.net", mimeType: "text/plain", buffer: Buffer.from("*Vertices 2\n1 \"a\"\n2 \"b\"\n*Edges\n1 2\n") });
-  await expect(err.locator(".missing-file button")).toHaveText("Uploaded foo.net");
+  await expect(err.locator(".missing-file button")).toHaveText("Uploaded upload/foo.net");
   await expect(page.locator(".console-out .error-summary").last()).toHaveText("No file named 'e:/data/foo.net'");
   await page.keyboard.press("Shift+Enter");
-  await expect(page.locator(".cell").last()).toContainText('makeFromPajek("foo.net")');
+  await expect(page.locator(".cell").last()).toContainText('makeFromPajek("upload/foo.net")');
   await expect(page.locator(".console-out")).toContainText("loaded 2 nodes, 1 edges from foo.net");
 });
 
@@ -2874,4 +2878,35 @@ test("[degree, pagerank] >> table(docked=true): the data table shows just those 
   await expect.poll(async () => (await heads()).map((h) => h.replace(/[▲▼]/g, "").trim())).toEqual(["name", "degree", "pagerank"]);
   await page.locator("#table-pane .dtable-scope").click();
   await expect.poll(async () => (await heads()).length).toBeGreaterThan(3);
+});
+
+test("a cell run while GUESS is starting waits for the saved session, then runs", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(v2)");
+  await page.waitForTimeout(3000); // autosave debounce
+  await page.goto("/app/");
+  // paste and run straight away, while Python is still loading
+  await page.locator(input).click();
+  await page.locator(input).fill('addNode("early_cell")\nprint("early ran", len(g.nodes))');
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".console-out")).toContainText("Runs once GUESS has started");
+  await expect(page.locator(".console-out")).toContainText("early ran", { timeout: 90_000 });
+  const out = await page.locator(".console-out").innerText();
+  expect(out.indexOf("Restored your previous session")).toBeGreaterThanOrEqual(0);
+  expect(out.indexOf("Restored your previous session")).toBeLessThan(out.indexOf("early ran"));
+  await run(page, "print('kept', 'early_cell' in g._nodes, 'v2' in dir())");   // on top of the restored graph
+  await expect(page.locator(".cell").last()).toContainText("kept True False");
+});
+
+test("a menu command chosen while GUESS is starting waits for the saved session, then runs", async ({ page }) => {
+  await boot(page);
+  await run(page, "remove(v2)");
+  await page.waitForTimeout(3000); // autosave debounce
+  await page.goto("/app/");
+  await page.evaluate(() => (document.querySelector('[data-run="newGraph()"]') as HTMLElement).click());
+  await expect(page.locator(".console-out")).toContainText("Runs once GUESS has started: newGraph()");
+  await expect(page.locator(".console-out")).toContainText("Restored your previous session", { timeout: 90_000 });
+  await expect(page.locator(".cell-code").last()).toContainText("newGraph()");
+  await run(page, "print('menu-check', len(g.nodes))");               // the blank graph came after the restore
+  await expect(page.locator(".cell").last()).toContainText("menu-check 0");
 });

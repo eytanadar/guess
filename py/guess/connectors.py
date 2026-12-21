@@ -58,7 +58,7 @@ _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "ma
             (".ttl", "makeFromRDF"), (".nt", "makeFromRDF"), (".n3", "makeFromRDF"), (".rdf", "makeFromRDF"),
             (".owl", "makeFromRDF"),
             (".sif", "makeFromSIF"), (".nnf", "makeFromNNF"), (".cyjs", "makeFromCYJS"), (".json", "makeFromJSON"),
-            (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"),
+            (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"), (".vna", "makeFromVNA"), (".tlp", "makeFromTLP"),
             (".cx", "makeFromCX"), (".cx2", "makeFromCX"), (".xgmml", "makeFromXGMML"),
             (".guess", "makeFromSession"), (".py", "execfile"),
             (".mitab", "makeFromMITAB"), (".psimitab", "makeFromMITAB"), (".mif", "makeFromPSIMI"),
@@ -92,6 +92,7 @@ def detect_format(text, ext, forced=False):
             else ".rdf" if "<rdf:rdf" in head
             else ".ttl" if re.match(r"(#[^\n]*\n\s*)*(@prefix|@base|prefix\s)", head)
             else ".gdf" if head.startswith("nodedef") else ".net" if head.startswith("*vertices")
+            else ".dl" if re.match(r"dl\s+n\w*\s*=", head)           # UCINET DL (UCINET and Pajek call it .dat)
             else ".gml" if re.match(r"(#[^\n]*\n\s*)*(creator\s|version\s|graph\s*\[)", head)
             else ".dot" if re.match(r"(strict\s+)?(di)?graph\b[^{]*\{", head)
             else ".mmd" if re.match(r"(%%[^\n]*\n\s*)*(---\n.*?\n---\s*)?(flowchart|graph)\s+(tb|td|bt|lr|rl)\b", head, re.S)
@@ -164,13 +165,17 @@ def install(session):
         choosing the reader from the file's extension or, when the extension
         doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
         SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
-        Cytoscape.js JSON or CX in .json. Opening a file in the page (File →
+        Cytoscape.js JSON or CX in .json. A Pajek .clu, .vec, .per or .cls adds
+        a field to the current graph instead (readPartition, ...). Opening a file in the page (File →
         Open, or dropping it) does this."""
         name = str(filename)
         ext = os.path.splitext(name)[1].lower()
         binary = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".cys": "makeFromCYS"}
         if ext in binary:
             return loader(binary[ext])(name)
+        adds = {".clu": "readPartition", ".vec": "readVector", ".per": "readPermutation", ".cls": "readCluster"}
+        if ext in adds:                                  # Pajek values: fields for the current graph
+            return loader(adds[ext])(name)
         if not os.path.exists(name):
             raise GuessError(f"no file named {name!r}")
         with open(name, encoding="utf-8", errors="replace") as fh:

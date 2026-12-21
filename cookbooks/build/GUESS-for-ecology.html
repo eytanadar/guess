@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -260,43 +263,49 @@ and modules, with an extinction explorer</p>
 <li><a href="#food-webs" id="toc-food-webs"><span class="toc-section-number">2</span> Food webs</a>
 <ul>
 <li><a href="#build-a-food-web-and-draw-it-by-level-basic" id="toc-build-a-food-web-and-draw-it-by-level-basic"><span class="toc-section-number">2.1</span> Build a food web and draw it by
-level <span class="level">Basic</span></a></li>
+level
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#who-eats-whom-roles-and-levels-basic" id="toc-who-eats-whom-roles-and-levels-basic"><span class="toc-section-number">2.2</span> Who eats whom: roles and levels
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#what-does-a-predator-depend-on-basic" id="toc-what-does-a-predator-depend-on-basic"><span class="toc-section-number">2.3</span> What does a predator depend on?
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#keystones-and-extinctions" id="toc-keystones-and-extinctions"><span class="toc-section-number">3</span> Keystones and extinctions</a>
 <ul>
-<li><a href="#extinction-cascades-intermediate" id="toc-extinction-cascades-intermediate"><span class="toc-section-number">3.1</span> Extinction cascades <span class="level">Intermediate</span></a></li>
-<li><a href="#find-the-keystone-species-intermediate" id="toc-find-the-keystone-species-intermediate"><span class="toc-section-number">3.2</span> Find the keystone species <span class="level">Intermediate</span></a></li>
+<li><a href="#extinction-cascades-intermediate" id="toc-extinction-cascades-intermediate"><span class="toc-section-number">3.1</span> Extinction cascades
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#find-the-keystone-species-intermediate" id="toc-find-the-keystone-species-intermediate"><span class="toc-section-number">3.2</span> Find the keystone species
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#structure" id="toc-structure"><span class="toc-section-number">4</span> Structure</a>
 <ul>
-<li><a href="#compartments-basic" id="toc-compartments-basic"><span class="toc-section-number">4.1</span> Compartments <span class="level">Basic</span></a></li>
+<li><a href="#compartments-basic" id="toc-compartments-basic"><span class="toc-section-number">4.1</span> Compartments
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#mutualistic-networks" id="toc-mutualistic-networks"><span class="toc-section-number">5</span> Mutualistic networks</a>
 <ul>
 <li><a href="#is-a-pollination-network-nested-advanced" id="toc-is-a-pollination-network-nested-advanced"><span class="toc-section-number">5.1</span> Is a pollination network nested?
-<span class="level">Advanced</span></a></li>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#describe-a-pollination-web-in-numbers-intermediate" id="toc-describe-a-pollination-web-in-numbers-intermediate"><span class="toc-section-number">5.2</span> Describe a pollination web in
-numbers <span class="level">Intermediate</span></a></li>
+numbers
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#modules-in-a-pollination-network-intermediate" id="toc-modules-in-a-pollination-network-intermediate"><span class="toc-section-number">5.3</span> Modules in a pollination network
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#real-data" id="toc-real-data"><span class="toc-section-number">6</span> Real data</a>
 <ul>
-<li><a href="#fetch-observed-interactions-intermediate" id="toc-fetch-observed-interactions-intermediate"><span class="toc-section-number">6.1</span> Fetch observed interactions <span class="level">Intermediate</span></a></li>
+<li><a href="#fetch-observed-interactions-intermediate" id="toc-fetch-observed-interactions-intermediate"><span class="toc-section-number">6.1</span> Fetch observed interactions
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#case-study" id="toc-case-study"><span class="toc-section-number">7</span> Case study</a>
 <ul>
 <li><a href="#case-study-top-down-or-bottom-up-intermediate" id="toc-case-study-top-down-or-bottom-up-intermediate"><span class="toc-section-number">7.1</span> Case study: top-down or bottom-up?
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">8</span> Capstone</a>
 <ul>
 <li><a href="#capstone-an-extinction-explorer-advanced" id="toc-capstone-an-extinction-explorer-advanced"><span class="toc-section-number">8.1</span> Capstone: an extinction explorer
-<span class="level">Advanced</span></a></li>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -323,7 +332,8 @@ the Global Biotic Interactions database (GloBI), which needs an internet
 connection.</p>
 <h1 data-number="2" id="food-webs"><span class="header-section-number">2</span> Food webs</h1>
 <h2 data-number="2.1" id="build-a-food-web-and-draw-it-by-level-basic"><span class="header-section-number">2.1</span> Build a food web and draw it by
-level <span class="level">Basic</span></h2>
+level
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a food web to work with, drawn so that the
 producers are at the bottom and the top predators at the top.</p>
 <div class="ingredients">
@@ -355,7 +365,7 @@ average level of what it eats.
 <code>scatterLayout(niche, trophic)</code> draws the classic food-web
 picture.</p>
 <h2 data-number="2.2" id="who-eats-whom-roles-and-levels-basic"><span class="header-section-number">2.2</span> Who eats whom: roles and levels
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeNicheModel(<span class="dv">40</span>, <span class="fl">0.12</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>trophicLevels()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>[(grp[<span class="dv">0</span>].role, <span class="bu">len</span>(grp)) <span class="cf">for</span> grp <span class="kw">in</span> groupBy(role)]</span>
@@ -374,7 +384,7 @@ that lumps “phytoplankton” into one node and splits fish into twenty
 species will have long chains at the top and short ones at the bottom,
 whatever nature does. Compare webs only at similar resolution.</p>
 <h2 data-number="2.3" id="what-does-a-predator-depend-on-basic"><span class="header-section-number">2.3</span> What does a predator depend on?
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>makeNicheModel(<span class="dv">40</span>, <span class="fl">0.12</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>trophicLevels()</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>top <span class="op">=</span> sortBy(trophic)[<span class="op">-</span><span class="dv">1</span>]</span>
@@ -397,7 +407,8 @@ eats it, or eats something that does.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-software.html#what-could-a-change-break-basic"><em>Software:
 What could a change break?</em></a>.</p>
 <h1 data-number="3" id="keystones-and-extinctions"><span class="header-section-number">3</span> Keystones and extinctions</h1>
-<h2 data-number="3.1" id="extinction-cascades-intermediate"><span class="header-section-number">3.1</span> Extinction cascades <span class="level">Intermediate</span></h2>
+<h2 data-number="3.1" id="extinction-cascades-intermediate"><span class="header-section-number">3.1</span> Extinction cascades
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know how a web responds to species loss,
 and which losses hurt most.</p>
 <div class="ingredients">
@@ -457,7 +468,8 @@ better (when consumers switch prey).</p>
 <p><strong>See also.</strong> <a href="#find-the-keystone-species-intermediate">Find the keystone
 species</a> and <a href="GUESS-for-infrastructure.html#failures-versus-attacks-intermediate"><em>Infrastructure:
 Failures versus attacks</em></a>.</p>
-<h2 data-number="3.2" id="find-the-keystone-species-intermediate"><span class="header-section-number">3.2</span> Find the keystone species <span class="level">Intermediate</span></h2>
+<h2 data-number="3.2" id="find-the-keystone-species-intermediate"><span class="header-section-number">3.2</span> Find the keystone species
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeNicheModel(<span class="dv">40</span>, <span class="fl">0.12</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>addNodeField(<span class="st">&quot;cascade&quot;</span>, INTEGER, <span class="dv">0</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> networkx <span class="im">as</span> nx</span>
@@ -497,7 +509,8 @@ on entirely. They are not the best-connected species, which have 11 to
 <p><strong>See also.</strong> <a href="#extinction-cascades-intermediate">Extinction cascades</a> and <a href="GUESS-for-infrastructure.html#find-the-weak-points-basic"><em>Infrastructure:
 Find the weak points</em></a>.</p>
 <h1 data-number="4" id="structure"><span class="header-section-number">4</span> Structure</h1>
-<h2 data-number="4.1" id="compartments-basic"><span class="header-section-number">4.1</span> Compartments <span class="level">Basic</span></h2>
+<h2 data-number="4.1" id="compartments-basic"><span class="header-section-number">4.1</span> Compartments
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeNicheModel(<span class="dv">40</span>, <span class="fl">0.12</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>trophicLevels()</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>louvainClusters()</span>
@@ -521,7 +534,8 @@ niche.</p>
 Communities</em></a>.</p>
 <h1 data-number="5" id="mutualistic-networks"><span class="header-section-number">5</span> Mutualistic networks</h1>
 <h2 data-number="5.1" id="is-a-pollination-network-nested-advanced"><span class="header-section-number">5.1</span> Is a pollination network
-nested? <span class="level">Advanced</span></h2>
+nested?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You have</strong> a plant–pollinator (or seed-disperser, or
 host–parasite) network. <strong>You want</strong> to know whether it’s
 <em>nested</em>: specialists interacting with subsets of the
@@ -600,7 +614,8 @@ Always constrain a null model to what’s possible in the system.</p>
 The core of a two-mode network</em></a> and <a href="GUESS-for-core.html#compare-with-a-random-network-intermediate"><em>Kitchen:
 Compare with a random network</em></a>.</p>
 <h2 data-number="5.2" id="describe-a-pollination-web-in-numbers-intermediate"><span class="header-section-number">5.2</span> Describe a pollination web in
-numbers <span class="level">Intermediate</span></h2>
+numbers
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a plant–pollinator network with visit
 counts. <strong>You want</strong> the standard descriptors that papers
 report and compare across studies.</p>
@@ -663,7 +678,8 @@ reach the other side directly.</p>
 effort: a web recorded for one afternoon looks more specialized than the
 same web recorded for a season. Compare webs sampled the same way.</p>
 <h2 data-number="5.3" id="modules-in-a-pollination-network-intermediate"><span class="header-section-number">5.3</span> Modules in a pollination
-network <span class="level">Intermediate</span></h2>
+network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a mutualistic network. <strong>You
 want</strong> its modules: groups of plants and the pollinators that
 mostly visit them.</p>
@@ -715,7 +731,7 @@ calling modules real, compare with the same-degree null model,
 network nested?</a> Networks can be nested and modular at once.</p>
 <h1 data-number="6" id="real-data"><span class="header-section-number">6</span> Real data</h1>
 <h2 data-number="6.1" id="fetch-observed-interactions-intermediate"><span class="header-section-number">6.1</span> Fetch observed interactions
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>makeFromGloBI([<span class="st">&quot;Vulpes vulpes&quot;</span>, <span class="st">&quot;Lynx lynx&quot;</span>, <span class="st">&quot;Canis lupus&quot;</span>], limit<span class="op">=</span><span class="dv">300</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>query <span class="op">&gt;&gt;</span> color</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>degree <span class="op">&gt;&gt;</span> size(<span class="dv">4</span>, <span class="dv">30</span>)</span>
@@ -737,7 +753,8 @@ It’s a literature database, not a food web of one place and time. Cite
 GloBI and its underlying sources (each record has one).</p>
 <h1 data-number="7" id="case-study"><span class="header-section-number">7</span> Case study</h1>
 <h2 data-number="7.1" id="case-study-top-down-or-bottom-up-intermediate"><span class="header-section-number">7.1</span> Case study: top-down or
-bottom-up? <span class="level">Intermediate</span></h2>
+bottom-up?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>makeNicheModel(<span class="dv">40</span>, <span class="fl">0.12</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>trophicLevels()</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>top <span class="op">=</span> sortBy(trophic)[<span class="op">-</span><span class="dv">1</span>]</span>
@@ -757,7 +774,8 @@ It shows dependence, not dynamics. Pair it with population models when
 abundance matters.</p>
 <h1 data-number="8" id="capstone"><span class="header-section-number">8</span> Capstone</h1>
 <h2 data-number="8.1" id="capstone-an-extinction-explorer-advanced"><span class="header-section-number">8.1</span> Capstone: an extinction
-explorer <span class="level">Advanced</span></h2>
+explorer
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> A conservation planner wants to ask
 “what if?” of a food web: what happens if this species is lost, or that
 one, or those three? This recipe builds a small explorer:</p>

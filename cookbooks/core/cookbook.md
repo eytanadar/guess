@@ -19,7 +19,9 @@ Every recipe has the same parts:
 - **How it works**: what the commands did, and what the result means.
 - **Variations** and **pitfalls**: related tasks, and where the method misleads.
 
-Recipes are tagged *Basic*, *Intermediate* or *Advanced*. The data files
+Each recipe title ends with its level, one segment filled per step:
+*Basic*\ [Basic]{.level}, *Intermediate*\ [Intermediate]{.level} or
+*Advanced*\ [Advanced]{.level}. The data files
 named in the steps are in the cookbooks' `data` folder. Open them with
 *File → Open* (or drag them onto the page) and GUESS keeps a copy, so
 `makeFromGDF("karate.gdf")` finds it afterward. `sample.gdf` is the graph

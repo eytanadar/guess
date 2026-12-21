@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -260,27 +263,35 @@ lesions, with a stimulation explorer</p>
 <li><a href="#why-networks" id="toc-why-networks"><span class="toc-section-number">1</span> Why networks?</a></li>
 <li><a href="#the-connectome" id="toc-the-connectome"><span class="toc-section-number">2</span> The connectome</a>
 <ul>
-<li><a href="#load-and-draw-the-connectome-basic" id="toc-load-and-draw-the-connectome-basic"><span class="toc-section-number">2.1</span> Load and draw the connectome <span class="level">Basic</span></a></li>
-<li><a href="#hubs-and-modules-intermediate" id="toc-hubs-and-modules-intermediate"><span class="toc-section-number">2.2</span> Hubs and modules <span class="level">Intermediate</span></a></li>
-<li><a href="#is-it-a-small-world-basic" id="toc-is-it-a-small-world-basic"><span class="toc-section-number">2.3</span> Is it a small world? <span class="level">Basic</span></a></li>
+<li><a href="#load-and-draw-the-connectome-basic" id="toc-load-and-draw-the-connectome-basic"><span class="toc-section-number">2.1</span> Load and draw the connectome
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#hubs-and-modules-intermediate" id="toc-hubs-and-modules-intermediate"><span class="toc-section-number">2.2</span> Hubs and modules
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#is-it-a-small-world-basic" id="toc-is-it-a-small-world-basic"><span class="toc-section-number">2.3</span> Is it a small world?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#how-signals-travel" id="toc-how-signals-travel"><span class="toc-section-number">3</span> How signals travel</a>
 <ul>
 <li><a href="#shortest-paths-and-what-short-means-intermediate" id="toc-shortest-paths-and-what-short-means-intermediate"><span class="toc-section-number">3.1</span> Shortest paths, and what “short”
-means <span class="level">Intermediate</span></a></li>
+means
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#navigation-routing-without-a-map-intermediate" id="toc-navigation-routing-without-a-map-intermediate"><span class="toc-section-number">3.2</span> Navigation: routing without a map
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#diffusion-random-walks-and-communicability-intermediate" id="toc-diffusion-random-walks-and-communicability-intermediate"><span class="toc-section-number">3.3</span> Diffusion: random walks and
-communicability <span class="level">Intermediate</span></a></li>
+communicability
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#which-model-explains-brain-activity-advanced" id="toc-which-model-explains-brain-activity-advanced"><span class="toc-section-number">3.4</span> Which model explains brain
-activity? <span class="level">Advanced</span></a></li>
-<li><a href="#where-does-a-stimulus-go-intermediate" id="toc-where-does-a-stimulus-go-intermediate"><span class="toc-section-number">3.5</span> Where does a stimulus go? <span class="level">Intermediate</span></a></li>
-<li><a href="#what-does-a-lesion-break-intermediate" id="toc-what-does-a-lesion-break-intermediate"><span class="toc-section-number">3.6</span> What does a lesion break? <span class="level">Intermediate</span></a></li>
+activity?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
+<li><a href="#where-does-a-stimulus-go-intermediate" id="toc-where-does-a-stimulus-go-intermediate"><span class="toc-section-number">3.5</span> Where does a stimulus go?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#what-does-a-lesion-break-intermediate" id="toc-what-does-a-lesion-break-intermediate"><span class="toc-section-number">3.6</span> What does a lesion break?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">4</span> Capstone</a>
 <ul>
 <li><a href="#capstone-a-stimulation-explorer-advanced" id="toc-capstone-a-stimulation-explorer-advanced"><span class="toc-section-number">4.1</span> Capstone: a stimulation explorer
-<span class="level">Advanced</span></a></li>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -337,7 +348,7 @@ results as a demonstration of the method, not as findings about the
 brain.</p>
 <h1 data-number="2" id="the-connectome"><span class="header-section-number">2</span> The connectome</h1>
 <h2 data-number="2.1" id="load-and-draw-the-connectome-basic"><span class="header-section-number">2.1</span> Load and draw the connectome
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to see the network: regions in place,
 colored by lobe, sized by how strongly they are wired, with the strong
 connections on top.</p>
@@ -385,7 +396,8 @@ layout moves them, but <code>cx</code>, <code>cy</code> and
 </ul>
 <p><strong>See also.</strong> <a href="GUESS-for-biology.html"><em>GUESS
 for Biology: The C. elegans nervous system</em></a>.</p>
-<h2 data-number="2.2" id="hubs-and-modules-intermediate"><span class="header-section-number">2.2</span> Hubs and modules <span class="level">Intermediate</span></h2>
+<h2 data-number="2.2" id="hubs-and-modules-intermediate"><span class="header-section-number">2.2</span> Hubs and modules
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the brain’s modules, and to know which
 regions are hubs inside one module and which link several.</p>
 <div class="ingredients">
@@ -433,7 +445,8 @@ inherit those borders.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-sna.html#which-community-method-should-i-trust-intermediate"><em>GUESS
 for Social Network Analysis: Which community method should I
 trust?</em></a></p>
-<h2 data-number="2.3" id="is-it-a-small-world-basic"><span class="header-section-number">2.3</span> Is it a small world? <span class="level">Basic</span></h2>
+<h2 data-number="2.3" id="is-it-a-small-world-basic"><span class="header-section-number">2.3</span> Is it a small world?
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the classic test: is the brain clustered
 like a lattice yet as short as a random network? And do its hubs form a
 rich club?</p>
@@ -461,7 +474,8 @@ the threshold: a denser connectome is shorter and less clustered. State
 the density (here 15%) with the numbers.</p>
 <h1 data-number="3" id="how-signals-travel"><span class="header-section-number">3</span> How signals travel</h1>
 <h2 data-number="3.1" id="shortest-paths-and-what-short-means-intermediate"><span class="header-section-number">3.1</span> Shortest paths, and what
-“short” means <span class="level">Intermediate</span></h2>
+“short” means
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the routing view: if signals took the best
 path between two regions, how good would it be? And what does “best”
 mean for a weighted connectome?</p>
@@ -531,7 +545,8 @@ the best route to every target. That is the review’s main objection to
 them as a model of the brain. They remain the benchmark the other models
 are measured against.</p>
 <h2 data-number="3.2" id="navigation-routing-without-a-map-intermediate"><span class="header-section-number">3.2</span> Navigation: routing without a
-map <span class="level">Intermediate</span></h2>
+map
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a routing model with only local knowledge:
 each region passes the signal to its neighbor that is closest, in space,
 to the target.</p>
@@ -565,7 +580,8 @@ wrong side and can’t enter.</p>
 <code>x</code> and <code>y</code> you would navigate the picture, not
 the brain.</p>
 <h2 data-number="3.3" id="diffusion-random-walks-and-communicability-intermediate"><span class="header-section-number">3.3</span> Diffusion: random walks and
-communicability <span class="level">Intermediate</span></h2>
+communicability
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the other end of the spectrum: signals that
 spread without any map, and measures of how well the wiring steers
 them.</p>
@@ -606,7 +622,8 @@ by its two regions’ strengths (Crofts and Higham), so a weak region’s
 few links still count. Compare matrices from the same preprocessing
 only.</p>
 <h2 data-number="3.4" id="which-model-explains-brain-activity-advanced"><span class="header-section-number">3.4</span> Which model explains brain
-activity? <span class="level">Advanced</span></h2>
+activity?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> to compare the models the way the field
 does: how well does each communication matrix predict functional
 connectivity, the co-fluctuation of regions’ activity?</p>
@@ -649,7 +666,8 @@ paths.</li>
 data points, which they aren’t: use QAP for a p-value, not the textbook
 test.</li>
 </ul>
-<h2 data-number="3.5" id="where-does-a-stimulus-go-intermediate"><span class="header-section-number">3.5</span> Where does a stimulus go? <span class="level">Intermediate</span></h2>
+<h2 data-number="3.5" id="where-does-a-stimulus-go-intermediate"><span class="header-section-number">3.5</span> Where does a stimulus go?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to compare candidate sites for stimulating
 a deep target: regions the same number of steps away, which might reach
 it very differently.</p>
@@ -692,7 +710,8 @@ efficiency.</p>
 from a to b differ from b to a, because each region’s choices depend on
 its own connections. Use <code>column</code> for “into the target” and
 <code>row</code> for “out of the site”.</p>
-<h2 data-number="3.6" id="what-does-a-lesion-break-intermediate"><span class="header-section-number">3.6</span> What does a lesion break? <span class="level">Intermediate</span></h2>
+<h2 data-number="3.6" id="what-does-a-lesion-break-intermediate"><span class="header-section-number">3.6</span> What does a lesion break?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to simulate damage: remove a region, as a
 stroke or a pharmacological shutdown would, and see which surviving
 regions lose the most communication.</p>
@@ -735,7 +754,8 @@ many regions at once (<code>dismantle</code>,
 <code>robustness</code>).</p>
 <h1 data-number="4" id="capstone"><span class="header-section-number">4</span> Capstone</h1>
 <h2 data-number="4.1" id="capstone-a-stimulation-explorer-advanced"><span class="header-section-number">4.1</span> Capstone: a stimulation
-explorer <span class="level">Advanced</span></h2>
+explorer
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> A researcher planning a stimulation
 study wants to click a region and see where a stimulus there would
 reach, under the model of their choice, with the most-reached regions

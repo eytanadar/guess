@@ -231,7 +231,10 @@ div.sourceCode code span.er, div.sourceCode code span.al { color: #ff6b7a; }
 .formats a { font-weight: 600; }
 </style>
   <style type="text/css">
-h3 .level { font-size: .7em; font-weight: 600; color: var(--muted); margin-left: .5em; letter-spacing: .02em; }
+.level { color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.level svg { height: .6em; width: 1.8em; vertical-align: .08em; overflow: visible; }
+p .level svg { height: .7em; width: 2.1em; }
+#TOC .level, nav .level { display: none; } 
 div.ingredients { font-size: .92em; color: var(--muted); }
 div.ingredients code { color: var(--text); }
 div.pitfall { border-left: 3px solid #d7191c; }
@@ -260,77 +263,94 @@ maps, document similarity and knowledge graphs</p>
 <li><a href="#networks-from-text" id="toc-networks-from-text"><span class="toc-section-number">2</span> Networks from text</a>
 <ul>
 <li><a href="#map-the-characters-of-a-story-basic" id="toc-map-the-characters-of-a-story-basic"><span class="toc-section-number">2.1</span> Map the characters of a story
-<span class="level">Basic</span></a></li>
-<li><a href="#build-a-word-network-intermediate" id="toc-build-a-word-network-intermediate"><span class="toc-section-number">2.2</span> Build a word network <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#build-a-word-network-intermediate" id="toc-build-a-word-network-intermediate"><span class="toc-section-number">2.2</span> Build a word network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#language-networks" id="toc-language-networks"><span class="toc-section-number">3</span> Language networks</a>
 <ul>
 <li><a href="#find-the-keywords-of-a-text-textrank-basic" id="toc-find-the-keywords-of-a-text-textrank-basic"><span class="toc-section-number">3.1</span> Find the keywords of a text
-(TextRank) <span class="level">Basic</span></a></li>
-<li><a href="#summarize-a-text-intermediate" id="toc-summarize-a-text-intermediate"><span class="toc-section-number">3.2</span> Summarize a text <span class="level">Intermediate</span></a></li>
-<li><a href="#is-language-a-small-world-intermediate" id="toc-is-language-a-small-world-intermediate"><span class="toc-section-number">3.3</span> Is language a small world? <span class="level">Intermediate</span></a></li>
-<li><a href="#whose-side-is-each-word-on-intermediate" id="toc-whose-side-is-each-word-on-intermediate"><span class="toc-section-number">3.4</span> Whose side is each word on? <span class="level">Intermediate</span></a></li>
-<li><a href="#how-related-are-two-words-advanced" id="toc-how-related-are-two-words-advanced"><span class="toc-section-number">3.5</span> How related are two words? <span class="level">Advanced</span></a></li>
+(TextRank)
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#summarize-a-text-intermediate" id="toc-summarize-a-text-intermediate"><span class="toc-section-number">3.2</span> Summarize a text
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#is-language-a-small-world-intermediate" id="toc-is-language-a-small-world-intermediate"><span class="toc-section-number">3.3</span> Is language a small world?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#whose-side-is-each-word-on-intermediate" id="toc-whose-side-is-each-word-on-intermediate"><span class="toc-section-number">3.4</span> Whose side is each word on?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#how-related-are-two-words-advanced" id="toc-how-related-are-two-words-advanced"><span class="toc-section-number">3.5</span> How related are two words?
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 <li><a href="#word-senses-with-chinese-whispers-advanced" id="toc-word-senses-with-chinese-whispers-advanced"><span class="toc-section-number">3.6</span> Word senses with Chinese Whispers
-<span class="level">Advanced</span></a></li>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#citation-networks" id="toc-citation-networks"><span class="toc-section-number">4</span> Citation networks</a>
 <ul>
-<li><a href="#explore-a-citation-network-basic" id="toc-explore-a-citation-network-basic"><span class="toc-section-number">4.1</span> Explore a citation network <span class="level">Basic</span></a></li>
-<li><a href="#cumulative-advantage-intermediate" id="toc-cumulative-advantage-intermediate"><span class="toc-section-number">4.2</span> Cumulative advantage <span class="level">Intermediate</span></a></li>
-<li><a href="#does-the-field-densify-intermediate" id="toc-does-the-field-densify-intermediate"><span class="toc-section-number">4.3</span> Does the field densify? <span class="level">Intermediate</span></a></li>
+<li><a href="#explore-a-citation-network-basic" id="toc-explore-a-citation-network-basic"><span class="toc-section-number">4.1</span> Explore a citation network
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#cumulative-advantage-intermediate" id="toc-cumulative-advantage-intermediate"><span class="toc-section-number">4.2</span> Cumulative advantage
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#does-the-field-densify-intermediate" id="toc-does-the-field-densify-intermediate"><span class="toc-section-number">4.3</span> Does the field densify?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#what-is-this-collection-about-basic" id="toc-what-is-this-collection-about-basic"><span class="toc-section-number">4.4</span> What is this collection about?
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#find-the-main-path-of-a-field-intermediate" id="toc-find-the-main-path-of-a-field-intermediate"><span class="toc-section-number">4.5</span> Find the main path of a field
-<span class="level">Intermediate</span></a></li>
-<li><a href="#name-the-research-fronts-intermediate" id="toc-name-the-research-fronts-intermediate"><span class="toc-section-number">4.6</span> Name the research fronts <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#name-the-research-fronts-intermediate" id="toc-name-the-research-fronts-intermediate"><span class="toc-section-number">4.6</span> Name the research fronts
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#co-authorship-and-keywords" id="toc-co-authorship-and-keywords"><span class="toc-section-number">5</span> Co-authorship and keywords</a>
 <ul>
-<li><a href="#who-writes-with-whom-intermediate" id="toc-who-writes-with-whom-intermediate"><span class="toc-section-number">5.1</span> Who writes with whom? <span class="level">Intermediate</span></a></li>
+<li><a href="#who-writes-with-whom-intermediate" id="toc-who-writes-with-whom-intermediate"><span class="toc-section-number">5.1</span> Who writes with whom?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#co-authors-from-a-bibtex-file-basic" id="toc-co-authors-from-a-bibtex-file-basic"><span class="toc-section-number">5.2</span> Co-authors from a BibTeX file
-<span class="level">Basic</span></a></li>
-<li><a href="#map-the-keywords-intermediate" id="toc-map-the-keywords-intermediate"><span class="toc-section-number">5.3</span> Map the keywords <span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
+<li><a href="#map-the-keywords-intermediate" id="toc-map-the-keywords-intermediate"><span class="toc-section-number">5.3</span> Map the keywords
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#similarity" id="toc-similarity"><span class="toc-section-number">6</span> Similarity</a>
 <ul>
 <li><a href="#link-documents-with-similar-content-intermediate" id="toc-link-documents-with-similar-content-intermediate"><span class="toc-section-number">6.1</span> Link documents with similar
-content <span class="level">Intermediate</span></a></li>
+content
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#live-sources" id="toc-live-sources"><span class="toc-section-number">7</span> Live sources</a>
 <ul>
 <li><a href="#wikipedias-link-neighborhood-basic" id="toc-wikipedias-link-neighborhood-basic"><span class="toc-section-number">7.1</span> Wikipedia’s link neighborhood
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#the-bow-tie-of-a-link-network-intermediate" id="toc-the-bow-tie-of-a-link-network-intermediate"><span class="toc-section-number">7.2</span> The bow tie of a link network
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#any-fields-literature-from-openalex-basic" id="toc-any-fields-literature-from-openalex-basic"><span class="toc-section-number">7.3</span> Any field’s literature, from
-OpenAlex <span class="level">Basic</span></a></li>
+OpenAlex
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#who-voices-whom-from-anilist-basic" id="toc-who-voices-whom-from-anilist-basic"><span class="toc-section-number">7.4</span> Who voices whom, from AniList
-<span class="level">Basic</span></a></li>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#knowledge-graphs" id="toc-knowledge-graphs"><span class="toc-section-number">8</span> Knowledge graphs</a>
 <ul>
-<li><a href="#query-wikidata-intermediate" id="toc-query-wikidata-intermediate"><span class="toc-section-number">8.1</span> Query Wikidata <span class="level">Intermediate</span></a></li>
+<li><a href="#query-wikidata-intermediate" id="toc-query-wikidata-intermediate"><span class="toc-section-number">8.1</span> Query Wikidata
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#history-and-geography" id="toc-history-and-geography"><span class="toc-section-number">9</span>
 History and geography</a>
 <ul>
 <li><a href="#where-was-a-field-made-and-when-intermediate" id="toc-where-was-a-field-made-and-when-intermediate"><span class="toc-section-number">9.1</span> Where was a field made, and when?
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#do-collaborations-cross-borders-intermediate" id="toc-do-collaborations-cross-borders-intermediate"><span class="toc-section-number">9.2</span> Do collaborations cross borders?
-<span class="level">Intermediate</span></a></li>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 </ul></li>
 <li><a href="#case-studies" id="toc-case-studies"><span class="toc-section-number">10</span> Case studies</a>
 <ul>
 <li><a href="#case-study-the-contest-in-a-scandal-in-bohemia-basic" id="toc-case-study-the-contest-in-a-scandal-in-bohemia-basic"><span class="toc-section-number">10.1</span> Case study: the contest in “A
-Scandal in Bohemia” <span class="level">Basic</span></a></li>
+Scandal in Bohemia”
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></a></li>
 <li><a href="#case-study-how-graph-drawing-grew-up-advanced" id="toc-case-study-how-graph-drawing-grew-up-advanced"><span class="toc-section-number">10.2</span> Case study: how graph drawing
-grew up <span class="level">Advanced</span></a></li>
+grew up
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 <li><a href="#capstone" id="toc-capstone"><span class="toc-section-number">11</span> Capstone</a>
 <ul>
 <li><a href="#capstone-a-literature-explorer-advanced" id="toc-capstone-a-literature-explorer-advanced"><span class="toc-section-number">11.1</span> Capstone: a literature explorer
-<span class="level">Advanced</span></a></li>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></a></li>
 </ul></li>
 </ul>
 </nav>
@@ -405,7 +425,7 @@ CC0.</td>
 </table>
 <h1 data-number="2" id="networks-from-text"><span class="header-section-number">2</span> Networks from text</h1>
 <h2 data-number="2.1" id="map-the-characters-of-a-story-basic"><span class="header-section-number">2.1</span> Map the characters of a story
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a story. <strong>You want</strong> its cast
 as a network: who appears with whom.</p>
 <div class="ingredients">
@@ -447,7 +467,8 @@ only 11 times because he narrates, as “I”. A first-person narrator is
 everywhere and nowhere in a co-occurrence network. Pronouns (“he”,
 “she”) aren’t counted at all. Treat the network as “who is named
 together”.</p>
-<h2 data-number="2.2" id="build-a-word-network-intermediate"><span class="header-section-number">2.2</span> Build a word network <span class="level">Intermediate</span></h2>
+<h2 data-number="2.2" id="build-a-word-network-intermediate"><span class="header-section-number">2.2</span> Build a word network
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> text with no list of names. <strong>You
 want</strong> its main words and how they cluster.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromText(<span class="st">&quot;scandal-in-bohemia.txt&quot;</span>, maxTerms<span class="op">=</span><span class="dv">50</span>, minCount<span class="op">=</span><span class="dv">4</span>,</span>
@@ -478,7 +499,8 @@ Language Processing and Information Retrieval</em> (2011): words and
 sentences as nodes, and random walks over them to rank, summarize and
 relate.</p>
 <h2 data-number="3.1" id="find-the-keywords-of-a-text-textrank-basic"><span class="header-section-number">3.1</span> Find the keywords of a text
-(TextRank) <span class="level">Basic</span></h2>
+(TextRank)
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a text. <strong>You want</strong> the words
 it is about, which aren’t simply the most frequent ones.</p>
 <div class="ingredients">
@@ -505,7 +527,8 @@ does that job more roughly, so verbs such as <em>see</em> and
 <em>cried</em> slip in. Add them to <code>stopwords=[...]</code>.</p>
 <p><strong>See also.</strong> <a href="#build-a-word-network-intermediate">Build a word network</a> and
 <a href="#summarize-a-text-intermediate">Summarize a text</a>.</p>
-<h2 data-number="3.2" id="summarize-a-text-intermediate"><span class="header-section-number">3.2</span> Summarize a text <span class="level">Intermediate</span></h2>
+<h2 data-number="3.2" id="summarize-a-text-intermediate"><span class="header-section-number">3.2</span> Summarize a text
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a long text. <strong>You want</strong> the
 few sentences that best stand for it, or the ones about a given
 topic.</p>
@@ -546,7 +569,7 @@ chosen.</p>
 a text</a> and <a href="#link-documents-with-similar-content-intermediate">Link documents
 with similar content</a>.</p>
 <h2 data-number="3.3" id="is-language-a-small-world-intermediate"><span class="header-section-number">3.3</span> Is language a small world?
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know whether words are organized like a
 social network, tightly knit locally yet a few steps from anywhere
 (Ferrer i Cancho and Solé 2001).</p>
@@ -584,7 +607,7 @@ same size every time; clustering means little on its own.</p>
 Compare with a random network</em></a> and <a href="GUESS-for-core.html#fit-a-power-law-intermediate"><em>Kitchen: Fit
 a power law</em></a>.</p>
 <h2 data-number="3.4" id="whose-side-is-each-word-on-intermediate"><span class="header-section-number">3.4</span> Whose side is each word on?
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a word network and two words that stand for
 opposite poles (<em>good</em> and <em>bad</em>, two characters, two
 parties). <strong>You want</strong> every other word placed between
@@ -624,7 +647,7 @@ extremes, not the middle.</p>
 words?</a> and <a href="#word-senses-with-chinese-whispers-advanced">Word senses with
 Chinese Whispers</a>.</p>
 <h2 data-number="3.5" id="how-related-are-two-words-advanced"><span class="header-section-number">3.5</span> How related are two words?
-<span class="level">Advanced</span></h2>
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> a distance between words that counts every
 route between them, not only the shortest one.</p>
 <div class="ingredients">
@@ -661,7 +684,8 @@ connected part of up to 5,000 nodes.</p>
 on?</a> and <a href="GUESS-for-core.html#paths-and-distances-basic"><em>Kitchen: Paths
 and distances</em></a>.</p>
 <h2 data-number="3.6" id="word-senses-with-chinese-whispers-advanced"><span class="header-section-number">3.6</span> Word senses with Chinese
-Whispers <span class="level">Advanced</span></h2>
+Whispers
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>You want</strong> the different ways a word is used, found
 from the company it keeps (word sense induction; Biemann 2006).</p>
 <div class="ingredients">
@@ -695,7 +719,7 @@ trusting a split.</p>
 Communities</em></a>.</p>
 <h1 data-number="4" id="citation-networks"><span class="header-section-number">4</span> Citation networks</h1>
 <h2 data-number="4.1" id="explore-a-citation-network-basic"><span class="header-section-number">4.1</span> Explore a citation network
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>vis-papers.gdf</code> ·
 <code>indegree</code> · <code>pagerank</code> · <code>generation</code>
@@ -729,7 +753,8 @@ Fruchterman and Reingold, Kamada and Kawai, Eades, Di Battista et
 al. and Davidson and Harel. PageRank blends the two roles into one
 score; HITS keeps them apart, which is how to find the best reading list
 (a hub) on a topic.</p>
-<h2 data-number="4.2" id="cumulative-advantage-intermediate"><span class="header-section-number">4.2</span> Cumulative advantage <span class="level">Intermediate</span></h2>
+<h2 data-number="4.2" id="cumulative-advantage-intermediate"><span class="header-section-number">4.2</span> Cumulative advantage
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know why a few papers collect most of
 the citations, and whether “the cited get cited more” is enough to
 explain it.</p>
@@ -778,7 +803,8 @@ read, give the same tail.</p>
 <p><strong>See also.</strong> <a href="#does-the-field-densify-intermediate">Does the field densify?</a>
 and <a href="GUESS-for-core.html#fit-a-power-law-intermediate"><em>Kitchen: Fit
 a power law</em></a>.</p>
-<h2 data-number="4.3" id="does-the-field-densify-intermediate"><span class="header-section-number">4.3</span> Does the field densify? <span class="level">Intermediate</span></h2>
+<h2 data-number="4.3" id="does-the-field-densify-intermediate"><span class="header-section-number">4.3</span> Does the field densify?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a citation network with publication years.
 <strong>You want</strong> to see how it grew: does every new paper cite
 more of the old ones?</p>
@@ -817,7 +843,7 @@ fake or hide densification.</p>
 fronts</a> and <a href="GUESS-for-core.html#paths-and-distances-basic"><em>Kitchen: Paths
 and distances</em></a>.</p>
 <h2 data-number="4.4" id="what-is-this-collection-about-basic"><span class="header-section-number">4.4</span> What is this collection about?
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a quick look at what a set of documents
 covers, and anything that doesn’t belong.</p>
 <div class="ingredients">
@@ -848,7 +874,7 @@ next:</p>
 and “networks” are separate, and short phrases such as “force-directed”
 break into two words.</p>
 <h2 data-number="4.5" id="find-the-main-path-of-a-field-intermediate"><span class="header-section-number">4.5</span> Find the main path of a field
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the backbone of a field’s history: the
 chain of papers through which most of its citation paths run.</p>
 <div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;vis-papers.gdf&quot;</span>)</span>
@@ -888,7 +914,8 @@ the main path and its strongest tributaries.</p>
 set. It can’t pass through work that the search missed. Citation cycles
 (papers citing each other’s preprints) are ignored, so check
 <code>feedbackEdges()</code> if the path looks odd.</p>
-<h2 data-number="4.6" id="name-the-research-fronts-intermediate"><span class="header-section-number">4.6</span> Name the research fronts <span class="level">Intermediate</span></h2>
+<h2 data-number="4.6" id="name-the-research-fronts-intermediate"><span class="header-section-number">4.6</span> Name the research fronts
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> the field’s subareas, each with a name.</p>
 <div class="sourceCode" id="cb19"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;vis-papers.gdf&quot;</span>)</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>removeDisconnected()<span class="op">;</span></span>
@@ -940,7 +967,8 @@ from reshuffling between steps.</p>
 <p><strong>See also.</strong> <a href="#link-documents-with-similar-content-intermediate">Link documents
 with similar content</a> and <a href="#map-the-keywords-intermediate">Map the keywords</a>.</p>
 <h1 data-number="5" id="co-authorship-and-keywords"><span class="header-section-number">5</span> Co-authorship and keywords</h1>
-<h2 data-number="5.1" id="who-writes-with-whom-intermediate"><span class="header-section-number">5.1</span> Who writes with whom? <span class="level">Intermediate</span></h2>
+<h2 data-number="5.1" id="who-writes-with-whom-intermediate"><span class="header-section-number">5.1</span> Who writes with whom?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a table of papers and their authors.
 <strong>You want</strong> the collaboration network.</p>
 <div class="ingredients">
@@ -969,7 +997,7 @@ papers turn out to be atmospheric science: the title search for
 projecting. They’re where data problems hide. Removing papers with 20 or
 more authors fixes both problems.</p>
 <h2 data-number="5.2" id="co-authors-from-a-bibtex-file-basic"><span class="header-section-number">5.2</span> Co-authors from a BibTeX file
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> a bibliography in BibTeX, exported from
 Zotero, Mendeley, JabRef or Google Scholar, or kept by hand for a paper.
 <strong>You want</strong> the people in it and who wrote with whom.</p>
@@ -1006,7 +1034,8 @@ search built it, so look at the biggest groups before reading them as a
 field. Names also vary between sources: initials, accents and even the
 hyphen in “Jean‐Daniel” (here a Unicode hyphen) make one person into two
 nodes, so check near-duplicate labels.</p>
-<h2 data-number="5.3" id="map-the-keywords-intermediate"><span class="header-section-number">5.3</span> Map the keywords <span class="level">Intermediate</span></h2>
+<h2 data-number="5.3" id="map-the-keywords-intermediate"><span class="header-section-number">5.3</span> Map the keywords
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb23"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>makeFromTwoMode(<span class="st">&quot;vis-paper-keywords.csv&quot;</span>, <span class="st">&quot;paper&quot;</span>, <span class="st">&quot;keyword&quot;</span>)</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>project(kind, <span class="st">&quot;keyword&quot;</span>, method<span class="op">=</span><span class="st">&quot;jaccard&quot;</span>)</span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>remove(affiliations <span class="op">&lt;</span> <span class="dv">8</span>)<span class="op">;</span></span>
@@ -1033,7 +1062,8 @@ communities are the field’s topics. Filter first, then keep the largest
 component, since each removal can strand more nodes.</p>
 <h1 data-number="6" id="similarity"><span class="header-section-number">6</span> Similarity</h1>
 <h2 data-number="6.1" id="link-documents-with-similar-content-intermediate"><span class="header-section-number">6.1</span> Link documents with similar
-content <span class="level">Intermediate</span></h2>
+content
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> documents described by features (keywords,
 term counts, measurements). <strong>You want</strong> each document
 linked to the ones most like it, whether or not they cite each
@@ -1101,7 +1131,7 @@ look at the weights (<code>plotHistogram(weight)</code>). A threshold
 network leaves outliers isolated, which is often more honest.</p>
 <h1 data-number="7" id="live-sources"><span class="header-section-number">7</span> Live sources</h1>
 <h2 data-number="7.1" id="wikipedias-link-neighborhood-basic"><span class="header-section-number">7.1</span> Wikipedia’s link neighborhood
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb25"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>makeFromWikipedia(<span class="st">&quot;Graph drawing&quot;</span>, limit<span class="op">=</span><span class="dv">100</span>)</span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>indegree <span class="op">&gt;&gt;</span> size(<span class="dv">4</span>, <span class="dv">30</span>)</span>
 <span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>labelBy(label)</span>
@@ -1114,7 +1144,7 @@ concepts. Pages that citation templates link to everywhere (such as “Doi
 (identifier)”) are left out. <code>lang=</code> picks another language
 edition. Comparing editions is a study in itself.</p>
 <h2 data-number="7.2" id="the-bow-tie-of-a-link-network-intermediate"><span class="header-section-number">7.2</span> The bow tie of a link network
-<span class="level">Intermediate</span></h2>
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to know how a directed network of links
 hangs together: which pages can reach which, and which only receive or
 only send.</p>
@@ -1193,7 +1223,8 @@ outside the bow tie is partly an effect of sampling. In-sets and
 out-sets depend on direction, so check that edges run from the linking
 page to the linked one.</p>
 <h2 data-number="7.3" id="any-fields-literature-from-openalex-basic"><span class="header-section-number">7.3</span> Any field’s literature, from
-OpenAlex <span class="level">Basic</span></h2>
+OpenAlex
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb27"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>makeFromOpenAlex(<span class="st">&quot;edge bundling&quot;</span>, limit<span class="op">=</span><span class="dv">200</span>)</span>
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>removeDisconnected()</span>
 <span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>mp <span class="op">=</span> mainPath()</span>
@@ -1207,7 +1238,7 @@ citation chapters then works on the field you care about. Remember the
 pitfalls of title search: synonyms are missed and homonyms are
 caught.</p>
 <h2 data-number="7.4" id="who-voices-whom-from-anilist-basic"><span class="header-section-number">7.4</span> Who voices whom, from AniList
-<span class="level">Basic</span></h2>
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a series’ cast as a network: the characters
 and the actors who voice them.</p>
 <div class="sourceCode" id="cb28"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> <span class="st">&quot;&quot;&quot;{ Media(search: &quot;Cowboy Bebop&quot;, type: ANIME) { id __typename title { english }</span></span>
@@ -1230,7 +1261,8 @@ actor’s <code>languageV2</code> then says which. Asking for
 (<code>characterMedia</code>) grows the cast into a network of studios
 and series.</p>
 <h1 data-number="8" id="knowledge-graphs"><span class="header-section-number">8</span> Knowledge graphs</h1>
-<h2 data-number="8.1" id="query-wikidata-intermediate"><span class="header-section-number">8.1</span> Query Wikidata <span class="level">Intermediate</span></h2>
+<h2 data-number="8.1" id="query-wikidata-intermediate"><span class="header-section-number">8.1</span> Query Wikidata
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> a network from a public knowledge graph,
 here “influenced by” links among philosophers.</p>
 <div class="sourceCode" id="cb29"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> <span class="st">&quot;&quot;&quot;SELECT ?source ?sourceLabel ?target ?targetLabel WHERE {</span></span>
@@ -1259,7 +1291,8 @@ Wikidata records”, and check the total count with a
 <code>COUNT(*)</code> query.</p>
 <h1 data-number="9" id="history-and-geography"><span class="header-section-number">9</span> History and geography</h1>
 <h2 data-number="9.1" id="where-was-a-field-made-and-when-intermediate"><span class="header-section-number">9.1</span> Where was a field made, and
-when? <span class="level">Intermediate</span></h2>
+when?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You want</strong> to see the geography of a body of work
 change over time: which places took part, and when they joined.</p>
 <div class="ingredients">
@@ -1296,7 +1329,8 @@ the sample was drawn.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-core.html#show-a-network-as-of-a-date-intermediate"><em>Kitchen:
 Show a network as of a date</em></a>.</p>
 <h2 data-number="9.2" id="do-collaborations-cross-borders-intermediate"><span class="header-section-number">9.2</span> Do collaborations cross
-borders? <span class="level">Intermediate</span></h2>
+borders?
+<span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb31"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;vis-institutions.gdf&quot;</span>)</span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> d <span class="kw">in</span> (<span class="dv">1990</span>, <span class="dv">2000</span>, <span class="dv">2010</span>, <span class="dv">2020</span>):</span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    ties <span class="op">=</span> [e <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> d <span class="op">&lt;=</span> e.firstyear <span class="op">&lt;</span> d <span class="op">+</span> <span class="dv">10</span>]</span>
@@ -1315,7 +1349,8 @@ The last lines show only the cross-border ties on the map, bundled so
 the transatlantic and transpacific corridors stand out.</p>
 <h1 data-number="10" id="case-studies"><span class="header-section-number">10</span> Case studies</h1>
 <h2 data-number="10.1" id="case-study-the-contest-in-a-scandal-in-bohemia-basic"><span class="header-section-number">10.1</span> Case study: the contest in “A
-Scandal in Bohemia” <span class="level">Basic</span></h2>
+Scandal in Bohemia”
+<span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb32"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>cast <span class="op">=</span> {<span class="st">&quot;Holmes&quot;</span>: [<span class="st">&quot;Holmes&quot;</span>, <span class="st">&quot;Sherlock&quot;</span>],</span>
 <span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Irene Adler&quot;</span>: [<span class="st">&quot;Irene Adler&quot;</span>, <span class="st">&quot;Irene&quot;</span>, <span class="st">&quot;Miss Adler&quot;</span>, <span class="st">&quot;the woman&quot;</span>,</span>
 <span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>                        <span class="st">&quot;Mrs. Norton&quot;</span>],</span>
@@ -1335,7 +1370,8 @@ he speaks about her don’t mention him. A co-mention network shows who is
 but conversations don’t show up. For a play, where every speech is
 labeled with its speaker, link speakers by scene instead.</p>
 <h2 data-number="10.2" id="case-study-how-graph-drawing-grew-up-advanced"><span class="header-section-number">10.2</span> Case study: how graph drawing
-grew up <span class="level">Advanced</span></h2>
+grew up
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <div class="sourceCode" id="cb33"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;vis-papers.gdf&quot;</span>)</span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>removeDisconnected()<span class="op">;</span></span>
 <span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>leidenClusters() <span class="op">&gt;&gt;</span> table</span>
@@ -1363,7 +1399,8 @@ their names, the main path) give a defensible short history of a field.
 Check it against what its practitioners say, of course.</p>
 <h1 data-number="11" id="capstone"><span class="header-section-number">11</span> Capstone</h1>
 <h2 data-number="11.1" id="capstone-a-literature-explorer-advanced"><span class="header-section-number">11.1</span> Capstone: a literature
-explorer <span class="level">Advanced</span></h2>
+explorer
+<span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>
 <p><strong>The problem.</strong> A newcomer to a field wants to explore
 its literature as a living thing: how it grew, what its fronts are,
 which papers matter, and how the main line of work runs through it. This

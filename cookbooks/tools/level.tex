@@ -1,0 +1,10 @@
+% \levelicon{n}: the recipe-level pill, n of 3 segments filled (used by level.lua).
+% Robust, so it survives the TOC and running heads.
+\usepackage{tikz}
+\DeclareRobustCommand{\levelicon}[1]{\unskip\nobreak\hspace{.4em}\begin{tikzpicture}[x=.075em,y=.075em,baseline=0,
+  line width=.06em,draw=black!60,fill=black!60]
+  \def\lvl##1##2{\ifnum#1>##1 \filldraw\else\draw\fi ##2;}
+  \lvl0{(8.75,9.5)--(5,9.5) arc[start angle=90,end angle=270,radius=4.5]--(8.75,.5)--cycle}
+  \lvl1{(11.25,.5) rectangle (18.75,9.5)}
+  \lvl2{(21.25,9.5)--(25,9.5) arc[start angle=90,end angle=-90,radius=4.5]--(21.25,.5)--cycle}
+\end{tikzpicture}}

@@ -50,7 +50,7 @@ def meta(vol):
 
 
 COMMON = ["--from", "markdown+raw_tex", "--toc", "--toc-depth=2", "--syntax-highlighting=tango",
-          "--number-sections"]
+          "--number-sections", "--lua-filter", str(HERE / "level.lua")]
 FORMATS = {
     "html": ["--standalone", "--embed-resources", "--css", str(MANUAL_TOOLS / "chrome.css"),
              "--css", str(MANUAL_TOOLS / "manual.css"), "--css", str(HERE / "cookbook.css"),
@@ -60,7 +60,7 @@ FORMATS = {
     "pdf": ["--pdf-engine=xelatex", "-V", "geometry:margin=1in", "-V", "fontsize=11pt",
             "-V", "colorlinks=true", "-V", "linkcolor=[HTML]{1F4E8C}", "-V", "urlcolor=[HTML]{1F4E8C}",
             "-V", "documentclass=article", "-V", "papersize=letter",
-            "--include-in-header", str(MANUAL_TOOLS / "header.tex")],
+            "--include-in-header", str(MANUAL_TOOLS / "header.tex"), "--include-in-header", str(HERE / "level.tex")],
     "epub": ["--css", str(MANUAL_TOOLS / "chrome.css"), "--css", str(MANUAL_TOOLS / "manual.css"),
              "--css", str(HERE / "cookbook.css"),
              "--split-level=1"],
@@ -69,7 +69,7 @@ FORMATS = {
 
 def newest_input(vol):
     """The latest change to what a book is built from: its text, figures and the shared styles."""
-    files = [BOOKS / vol / "cookbook.md", *(BOOKS / vol / "img").glob("*"), *HERE.glob("*.css"),
+    files = [BOOKS / vol / "cookbook.md", *(BOOKS / vol / "img").glob("*"), *HERE.glob("*.css"), *HERE.glob("*.lua"), *HERE.glob("*.tex"),
              *MANUAL_TOOLS.glob("*.css"), *MANUAL_TOOLS.glob("*.tex"), *MANUAL_TOOLS.glob("*.html")]
     return max(f.stat().st_mtime for f in files if f.is_file())
 
@@ -102,11 +102,11 @@ def recipe_index(vol):
     parts = re.split(r'(<h[12][^>]*id="[^"]*"[^>]*>.*?</h[12]>)', page, flags=re.S)
     for i in range(1, len(parts), 2):
         h = parts[i]
-        title = " ".join(text(re.sub(r"<span class=\"(header-section-number|level)\">.*?</span>", "", h, flags=re.S)).split())
+        title = " ".join(text(re.sub(r"<span class=\"(header-section-number|level)\"[^>]*>.*?</span>", "", h, flags=re.S)).split())
         if h.startswith("<h1"):
             chapter = title
             continue
-        level = re.search(r'<span class="level">(.*?)</span>', h)
+        level = re.search(r'<span class="level" data-level="([^"]*)"', h)
         code = "\n".join(text(c) for c in re.findall(r"<pre[^>]*>(.*?)</pre>", parts[i + 1], flags=re.S))
         out.append({"book": vol, "id": re.search(r'id="([^"]*)"', h).group(1), "title": title,
                     "chapter": chapter, "level": level.group(1) if level else "", "code": code})
