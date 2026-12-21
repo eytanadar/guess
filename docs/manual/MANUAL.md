@@ -420,10 +420,17 @@ node positions is laid out with `frLayout()` as it opens, when it has up to
 only for commands run in the console: scripts and explainers get the nodes
 where the file or generator left them.
 
+Compressed files open too: a `.gz`, `.bz2` or `.xz` file is unpacked and the
+file inside opened as usual (`makeFromFile("net.graphml.gz")`). A `.zip`
+holding one graph file opens it; one holding several asks which, and in the
+console you name it: `makeFromFile("data.zip", "edges.csv")`. 7-Zip (`.7z`)
+and Unix `.Z` files aren't read: unpack those first.
+
 | extension | format | command |
 |---|---|---|
 | `.gdf` | GUESS data file (section 4.2) | `makeFromGDF("f.gdf")` |
 | `.gexf` | Gephi | `makeFromGEXF("f.gexf")` |
+| `.gephi` | Gephi project (the graph, its columns, colors, sizes, positions and time intervals; not the appearance or layout settings) | `makeFromGephi("f.gephi")` |
 | `.graphml`, `.xml` | GraphML | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
@@ -3757,6 +3764,11 @@ are saved with the session.
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
 | `printFigure()` | prints the graph and its legends (*File → Print…*, Cmd+P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
+| `exportXGMML("g.xgmml")`, `exportExcel("g.xlsx")`, `exportVNA("g.vna")`, `exportTLP("g.tlp")` | the graph, its fields, positions, colors and sizes, for Cytoscape, Excel, NetDraw and Tulip. NetDraw and Tulip ties are directed, so an undirected edge is written both ways |
+| `exportDL("g.dl")`, `exportTGF(...)`, `exportSIF(...)`, `exportNNF(...)` | just the network (names, labels, weights or interactions), for UCINET, yEd and Cytoscape |
+| `exportRDF("g.nt")` | RDF N-Triples (also Turtle): node fields as typed values, edges as triples named by `predicate` or the label |
+| `exportPermutation(degree)`, `exportCluster(degree > 3)` | a Pajek permutation (`.per`) or cluster (`.cls`), alongside `exportPartition` and `exportVector` |
+| `exportPajekZip("g.zip")` | a zip for Pajek: the network (`.net`), a project with everything (`.paj`), and a `.clu`, `.vec` or `.cls` file per node field (`partitions=`, `vectors=`, `clusters=`, `permutations=` choose them) |
 | `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colors, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
 | `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colors, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |

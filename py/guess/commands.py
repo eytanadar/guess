@@ -51,6 +51,21 @@ def install(session):
         _load(filename, formats.read_tlp, "Tulip")
 
     @cmd
+    def makeFromGephi(filename):
+        """makeFromGephi("project.gephi") replaces the current graph with the
+        graph in a Gephi project: nodes and edges, their columns as fields,
+        positions, colors and sizes, edge weights, edge types (the edge field
+        `relation`) and time intervals (as ranges, see showTime). Columns that
+        change over time become text ("3 [1920, 1925]; 5 [1925, 1930]")."""
+        from . import gephi
+        with open(filename, "rb") as fh:
+            data = fh.read()
+        g.clear()
+        nn, ne = gephi.read_gephi(g, data)
+        session.scene()
+        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Gephi)")
+
+    @cmd
     def makeFromPajek(filename, network=None):
         """makeFromPajek("file.net") replaces the current graph with a Pajek
         network; nodes are named pajek1, pajek2, ... with the file's labels.

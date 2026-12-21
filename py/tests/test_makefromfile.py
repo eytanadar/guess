@@ -63,6 +63,8 @@ def test_every_extension_opens(s, tmp_path):
     files[".tgf"] = b"1 a\n2 b\n#\n1 2\n"
     files[".vna"] = b"*Tie data\nfrom to friend\na b 1\n"
     files[".tlp"] = b'(tlp "2.3"\n(nodes 0..1)\n(edge 0 0 1)\n)\n'
+    from tests.test_file_uses import _gephi
+    files[".gephi"] = _gephi(tmp_path).read_bytes()
     pdb = (Path(__file__).resolve().parents[2] / "cookbooks" / "data" / "1ubq.pdb").read_text()
     files[".pdb"] = pdb.encode()
     cif = ["data_1UBQ", "loop_"] + [f"_atom_site.{c}" for c in (

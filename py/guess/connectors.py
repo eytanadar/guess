@@ -15,8 +15,11 @@ worker), so the server must allow cross-origin requests (CORS); Wikidata,
 NDEx and Neo4j's HTTP API do.
 """
 import base64
+import importlib
 import json
 import os
+import tempfile
+import zipfile
 from .model import scatter_position
 import re
 import urllib.parse
@@ -58,7 +61,7 @@ _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "ma
             (".ttl", "makeFromRDF"), (".nt", "makeFromRDF"), (".n3", "makeFromRDF"), (".rdf", "makeFromRDF"),
             (".owl", "makeFromRDF"),
             (".sif", "makeFromSIF"), (".nnf", "makeFromNNF"), (".cyjs", "makeFromCYJS"), (".json", "makeFromJSON"),
-            (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"), (".vna", "makeFromVNA"), (".tlp", "makeFromTLP"),
+            (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"), (".vna", "makeFromVNA"), (".gephi", "makeFromGephi"), (".tlp", "makeFromTLP"),
             (".cx", "makeFromCX"), (".cx2", "makeFromCX"), (".xgmml", "makeFromXGMML"),
             (".guess", "makeFromSession"), (".py", "execfile"),
             (".mitab", "makeFromMITAB"), (".psimitab", "makeFromMITAB"), (".mif", "makeFromPSIMI"),
@@ -69,6 +72,66 @@ _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "ma
 
 # extensions that don't say which format a file is in: look inside
 _AMBIGUOUS = {"", ".xml", ".txt", ".tab", ".json", ".owl", ".rdf", ".dat", ".tsv", ".csv"}
+
+
+_PACKED = {".gz": "gzip", ".bz2": "bz2", ".xz": "lzma"}
+_ADDS = {".clu": "readPartition", ".vec": "readVector", ".per": "readPermutation", ".cls": "readCluster"}
+_BINARY = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".cys": "makeFromCYS", ".gephi": "makeFromGephi"}
+
+
+def zip_graphs(path):
+    """The graph files in a .zip: what makeFromFile could open, without folders and macOS extras."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+    except (zipfile.BadZipFile, OSError):
+        raise GuessError(f"{os.path.basename(path)} isn't a zip archive, or is damaged") from None
+    known = set(dict(_LOADERS)) | set(_ADDS) | set(_BINARY) | set(_PACKED)
+    return [n for n in names if not n.endswith("/") and not n.startswith("__MACOSX/")
+            and not os.path.basename(n).startswith(".") and os.path.splitext(n)[1].lower() in known]
+
+
+def unpack(path, member=None):
+    """For a .gz, .bz2, .xz or .zip: the path of the graph file inside it, unpacked
+    into a temporary folder. None for any other file."""
+    base = os.path.basename(path)
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in _PACKED and ext != ".zip":
+        return None
+    if not os.path.exists(path):
+        raise GuessError(f"no file named {path!r}")
+    out = os.path.join(tempfile.gettempdir(), "guess-unpacked")
+    os.makedirs(out, exist_ok=True)
+    if ext == ".zip":
+        inside = zip_graphs(path)
+        if member is None:
+            if not inside:
+                raise GuessError(f"{base} holds no file GUESS can open as a graph")
+            if len(inside) > 1:
+                raise GuessError(f"{base} holds {len(inside)} graph files; open one with "
+                                 + ", ".join(f"makeFromFile({base!r}, {m!r})" for m in inside[:6])
+                                 + (", ..." if len(inside) > 6 else ""))
+            member = inside[0]
+        with zipfile.ZipFile(path) as z:
+            if member not in z.namelist():
+                raise GuessError(f"{base} has no file {member!r}; it holds " + ", ".join(inside or ["nothing GUESS opens"]))
+            data = z.read(member)
+        name = os.path.basename(member)
+    else:
+        try:
+            mod = importlib.import_module(_PACKED[ext])
+        except ImportError:
+            raise GuessError(f"this Python can't read {ext} files (no {_PACKED[ext]} module)") from None
+        try:
+            with mod.open(path, "rb") as fh:
+                data = fh.read()
+        except (OSError, EOFError, ValueError) as ex:   # gzip.BadGzipFile, bz2/lzma errors
+            raise GuessError(f"{base} isn't a valid {ext} file: {ex}") from None
+        name = base[:-len(ext)] or "unpacked"
+    target = os.path.join(out, name)
+    with open(target, "wb") as fh:
+        fh.write(data)
+    return target
 
 
 def detect_format(text, ext, forced=False):
@@ -160,22 +223,25 @@ def install(session):
         loader(dict(_LOADERS)[ext])(name)
 
     @cmd
-    def makeFromFile(filename):
+    def makeFromFile(filename, member=None):
         """makeFromFile(filename) opens a graph file in any format GUESS reads,
         choosing the reader from the file's extension or, when the extension
         doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
         SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
         Cytoscape.js JSON or CX in .json. A Pajek .clu, .vec, .per or .cls adds
-        a field to the current graph instead (readPartition, ...). Opening a file in the page (File →
-        Open, or dropping it) does this."""
+        a field to the current graph instead (readPartition, ...). Compressed
+        files (.gz, .bz2, .xz, .zip) are unpacked first; for a zip holding
+        several graph files, name one: makeFromFile("data.zip", "edges.csv").
+        Opening a file in the page (File → Open, or dropping it) does this."""
         name = str(filename)
+        inner = unpack(name, member)
+        if inner is not None:
+            return loader("makeFromFile")(inner)
         ext = os.path.splitext(name)[1].lower()
-        binary = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".cys": "makeFromCYS"}
-        if ext in binary:
-            return loader(binary[ext])(name)
-        adds = {".clu": "readPartition", ".vec": "readVector", ".per": "readPermutation", ".cls": "readCluster"}
-        if ext in adds:                                  # Pajek values: fields for the current graph
-            return loader(adds[ext])(name)
+        if ext in _BINARY:
+            return loader(_BINARY[ext])(name)
+        if ext in _ADDS:                                 # Pajek values: fields for the current graph
+            return loader(_ADDS[ext])(name)
         if not os.path.exists(name):
             raise GuessError(f"no file named {name!r}")
         with open(name, encoding="utf-8", errors="replace") as fh:

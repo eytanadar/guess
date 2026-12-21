@@ -113,6 +113,14 @@
 <button role="menuitem" data-run='exportDOT("graph.dot")'>Graphviz DOT</button>
 <button role="menuitem" data-run='exportMermaid("graph.mmd")' title="A Mermaid flowchart for Markdown (exportMermaid)">Mermaid flowchart</button>
 <button role="menuitem" data-run='exportCSV("edges.csv"); exportCSV("nodes.csv", "nodes")'>CSV tables</button>
+<button role="menuitem" data-run='exportExcel("graph.xlsx")' title="An Edges sheet and a Nodes sheet (exportExcel)">Excel workbook</button>
+<button role="menuitem" data-run='exportPajek("graph.net")'>Pajek (.net)</button>
+<button role="menuitem" data-run='exportPajekZip("graph.zip")' title="The network, a .paj project and a partition, vector or cluster file per node field (exportPajekZip)">Pajek bundle (.zip)</button>
+<button role="menuitem" data-run='exportXGMML("graph.xgmml")' title="Cytoscape's XML, with fields, positions and colors (exportXGMML)">Cytoscape (.xgmml)</button>
+<button role="menuitem" data-run='exportDL("graph.dl")' title="An edge list for UCINET (exportDL)">UCINET DL</button>
+<button role="menuitem" data-run='exportVNA("graph.vna")' title="For NetDraw, with fields, positions and colors (exportVNA)">NetDraw VNA</button>
+<button role="menuitem" data-run='exportTLP("graph.tlp")' title="For Tulip, with fields, positions and colors (exportTLP)">Tulip (.tlp)</button>
+<button role="menuitem" data-run='exportRDF("graph.nt")' title="RDF N-Triples, also valid Turtle (exportRDF)">RDF (N-Triples)</button>
 <button role="menuitem" data-run='exportJSON("graph.json")' title="graphology JSON for sigma.js and other web libraries (exportJSON)">JSON for sigma.js</button>
 <button role="menuitem" data-run='exportKML("graph.kml")' title="Placemarks and lines for Google Earth, from latitude and longitude fields (exportKML)">KML for Google Earth</button>
 <button role="menuitem" data-run='exportSHP("graph.zip")' title="Point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields (exportSHP)">Shapefiles for GIS</button>
@@ -519,7 +527,7 @@
 </div>
 </div>
 </nav>
-      <input id="file" type="file" accept=".guess,.gdf,.bib,.tgf,.vna,.tlp,.mat,.dat,.clu,.vec,.per,.cls,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.mmd,.mermaid,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
+      <input id="file" type="file" accept=".guess,.gdf,.gephi,.gz,.bz2,.xz,.zip,.bib,.tgf,.vna,.tlp,.mat,.dat,.clu,.vec,.per,.cls,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.mmd,.mermaid,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
       <span class="toolgroup" role="group" aria-label="Selection tools">
         <button data-tool="select" aria-pressed="true" title="Click a node to highlight it; shift-drag a box or Alt-drag a lasso to select (sel)">Select</button>
         <button data-tool="lens" aria-pressed="false" title="Excentric lens: lists the labels under the pointer; L toggles it (excentricLens)">◎ Lens</button>

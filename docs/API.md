@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (361)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (374)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1208,10 +1208,23 @@ where nothing travels back in time. Copies keep the node's position
 and get `layer` and `original`; run isometricLayout(layer) to stack
 the layers. use() goes back to the original.
 
+### `exportCluster(nodes, filename='cluster.cls')`
+
+exportCluster(degree > 3) writes a Pajek cluster (.cls): the vertex
+numbers of some nodes (a set, a list, or a BOOLEAN node field: its true
+nodes), in the vertex order exportPajek uses. readCluster reads it back.
+Offered as a download.
+
 ### `exportCSV(filename='edges.csv', table='edges')`
 
 exportCSV("edges.csv") writes the edge table (Source, Target, Type, Weight,
 Label and edge fields); exportCSV("nodes.csv", "nodes") the node table.
+
+### `exportDL(filename='graph.dl')`
+
+exportDL("graph.dl") writes the graph as UCINET DL (an edge list with
+weights). UCINET ties are directed, so an undirected edge is written both
+ways. Offered as a download.
 
 ### `exportDOT(filename='graph.dot', clusters='cluster', layout=True)`
 
@@ -1221,6 +1234,13 @@ every user field; nodes are grouped into cluster subgraphs by the field
 named by clusters= (default `cluster`, e.g. clusters="louvain_class").
 layout=False leaves positions out so Graphviz lays the graph out itself.
 makeFromDOT reads it back. Offered as a download.
+
+### `exportExcel(filename='graph.xlsx')`
+
+exportExcel("graph.xlsx") writes an Excel workbook with an Edges sheet
+(Source, Target, Type, Weight, Label, edge fields) and a Nodes sheet (Id,
+Label, node fields), as exportCSV writes them; makeFromExcel reads it
+back. Offered as a download.
 
 ### `exportGDF(filename)`
 
@@ -1250,6 +1270,12 @@ subgraphs by the field named by clusters= (default `cluster`). Mermaid
 lays the chart out itself, so positions are not kept. Hidden elements
 are left out. Offered as a download.
 
+### `exportNNF(filename='graph.nnf', network='graph')`
+
+exportNNF("graph.nnf") writes the graph as Cytoscape's nested network
+format: each edge in its network (the edge field `network`, or
+network=) with its interaction. Offered as a download.
+
 ### `exportPajek(filename=None, partitions=None, vectors=None)`
 
 exportPajek("graph.net") writes the graph for Pajek: vertices with
@@ -1259,11 +1285,53 @@ take node fields (one, or a list) and write a Pajek project (.paj)
 instead, e.g. exportPajek("g.paj", partitions=[cluster], vectors=pagerank).
 A text field is numbered 1, 2, ... in sorted order. Offered as a download.
 
+### `exportPajekZip(filename='graph.zip', partitions=None, vectors=None, clusters=None, permutations=None)`
+
+exportPajekZip("graph.zip") writes a zip of Pajek files: the network
+(graph.net), a project with everything in it (graph.paj, which Pajek
+opens in one go), and a file per node field: a partition (.clu) for
+whole numbers and for text that groups nodes (fewer distinct values
+than half the nodes), a vector (.vec) for decimals, a cluster (.cls)
+for true/false fields. partitions=, vectors=, clusters= and
+permutations= (.per) choose the fields instead, e.g.
+exportPajekZip("g.zip", partitions=[dept], vectors=pagerank). Offered
+as a download.
+
 ### `exportPartition(field, filename=None)`
 
 exportPartition(cluster) writes a node field as a Pajek partition
 (cluster.clu), in the vertex order exportPajek uses. A text field is
 numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
+
+### `exportPermutation(field, filename=None)`
+
+exportPermutation(degree) writes a Pajek permutation (degree.per): each
+vertex's place, 1 to n, when the nodes are sorted by the field (smallest
+first), in the vertex order exportPajek uses. readPermutation reads it
+back. Offered as a download.
+
+### `exportRDF(filename='graph.nt')`
+
+exportRDF("graph.nt") writes the graph as RDF N-Triples (also valid
+Turtle, so "graph.ttl" works): each node is a resource (its `uri` field,
+or urn:guess:node:<name>) with an rdfs:label and its fields as typed
+values; each edge a triple whose property is the edge's `predicate` (or
+its label). Edge fields aren't written. makeFromRDF reads it back.
+Offered as a download.
+
+### `exportSIF(filename='graph.sif')`
+
+exportSIF("graph.sif") writes the graph as Cytoscape's SIF: one line per
+edge (source, interaction, target; the interaction from the edge field
+`interaction`, `relation` or `predicate`, or the label) and each
+unconnected node on its own. Names only: no fields or positions. Offered
+as a download.
+
+### `exportTGF(filename='graph.tgf')`
+
+exportTGF("graph.tgf") writes the graph as Trivial Graph Format (yEd):
+node names and labels, then edges with their labels. makeFromTGF reads it
+back (as directed edges). Offered as a download.
 
 ### `exportTikZ(filename='graph.tex', width=8)`
 
@@ -1275,10 +1343,31 @@ left out). Include it with `\input{fig.tex}` after `\usepackage{tikz}` and
 (bundled edges, hulls) are not drawn; use the SVG export for those.
 Offered as a download.
 
+### `exportTLP(filename='graph.tlp')`
+
+exportTLP("graph.tlp") writes the graph as a Tulip TLP file: labels,
+positions, colors, sizes and every user field as properties. Tulip edges
+are directed, so an undirected edge is written both ways. Offered as a
+download.
+
 ### `exportVector(field, filename=None)`
 
 exportVector(pagerank) writes a number node field as a Pajek vector
 (pagerank.vec), in the vertex order exportPajek uses. Offered as a download.
+
+### `exportVNA(filename='graph.vna')`
+
+exportVNA("graph.vna") writes the graph as NetDraw VNA: node fields,
+positions, colors, sizes, labels and hidden nodes, and ties with their
+weight and text fields (number edge fields are left out: VNA reads a
+tie's only number as its weight). Ties are directed, so an undirected
+edge is written both ways. Offered as a download.
+
+### `exportXGMML(filename='graph.xgmml')`
+
+exportXGMML("graph.xgmml") writes the graph as XGMML (Cytoscape): names,
+labels, every user field, positions, sizes, shapes, colors and edge
+widths. makeFromXGMML reads it back. Offered as a download.
 
 ### `extensions()`
 
@@ -2178,6 +2267,14 @@ sparql() returns. Cycles in a P-graph are marriages between relatives
 or children of the same ancestors through two lines: the largest
 bicomponent, its "kinship core", is in node field core, and the
 printout gives the share of couples in it (structural endogamy).
+
+### `makeFromGephi(filename)`
+
+makeFromGephi("project.gephi") replaces the current graph with the
+graph in a Gephi project: nodes and edges, their columns as fields,
+positions, colors and sizes, edge weights, edge types (the edge field
+`relation`) and time intervals (as ranges, see showTime). Columns that
+change over time become text ("3 [1920, 1925]; 5 [1925, 1930]").
 
 ### `makeFromGEXF(filename)`
 
@@ -6722,14 +6819,17 @@ makeFromCypher(query, url, user, password) runs a Cypher query on a
 Neo4j server's HTTP API and builds the graph from the nodes and
 relationships it returns (properties become fields).
 
-### `makeFromFile(filename)`
+### `makeFromFile(filename, member=None)`
 
 makeFromFile(filename) opens a graph file in any format GUESS reads,
 choosing the reader from the file's extension or, when the extension
 doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
 SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
-Cytoscape.js JSON or CX in .json. Opening a file in the page (File →
-Open, or dropping it) does this.
+Cytoscape.js JSON or CX in .json. A Pajek .clu, .vec, .per or .cls adds
+a field to the current graph instead (readPartition, ...). Compressed
+files (.gz, .bz2, .xz, .zip) are unpacked first; for a zip holding
+several graph files, name one: makeFromFile("data.zip", "edges.csv").
+Opening a file in the page (File → Open, or dropping it) does this.
 
 ### `makeFromGraphQL(query, endpoint, token=None, headers=None, variables=None)`
 

@@ -163,6 +163,7 @@ async function loadImports(code: string) {
     /* a syntax error: the run reports it */
   }
   if (ALT_USE.test(code)) mods.push("altair");
+  if (/\.xz\b/.test(code)) mods.push("lzma"); // makeFromFile("net.graphml.xz") unpacks with lzma, not in Pyodide's core
   if (!mods.length) return;
   const lock = await pyodideLock();
   const byImport = new Map<string, string>();

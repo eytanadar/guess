@@ -130,3 +130,134 @@ def test_ucinet_dl_named_dat_opens_as_dl(tmp_path):
     (tmp_path / "a.dat").write_text("dl n=3\nformat = edgelist1\ndata:\n1 2\n2 3\n")
     ok(s, f"makeFromFile({str(tmp_path / 'a.dat')!r})")
     assert val(s, "len(g.nodes), len(g.edges)") == (3, 2)
+
+
+
+def _gephi(tmp_path):
+    """A tiny Gephi project, written the way Gephi's graphstore writes one."""
+    import struct
+    import zipfile
+
+    def pk(n):
+        out = b""
+        while True:
+            out += bytes([(n & 0x7F) | (0x80 if n > 0x7F else 0)])
+            n >>= 7
+            if not n:
+                return out
+
+    def st(t):
+        return bytes([103]) + pk(len(t)) + b"".join(pk(ord(c)) for c in t)
+
+    def i(n):
+        return bytes([16]) + pk(n)
+
+    def cls(name):
+        return bytes([126]) + st(name)
+
+    def col(cid, title, sid, typ):
+        return st(cid) + st(title) + bytes([203]) + st("DATA") + i(sid) + cls(typ) + b"\0\3\3\0"
+
+    def table(kind, cols):
+        return bytes([204]) + cls(kind) + i(len(cols)) + b"".join(cols) + bytes([58]) + pk(0)
+
+    def obj(vals):
+        return bytes([73]) + pk(len(vals)) + b"".join(vals)
+
+    def node(nid, sid, attrs, x, y, rgba):
+        props = (bytes([214, 46]) + struct.pack(">f", x) + bytes([46]) + struct.pack(">f", y) + bytes([42])
+                 + bytes([15 if rgba < 0 else 16]) + pk(abs(rgba)) + bytes([46]) + struct.pack(">f", 12.0) + b"\3\0")
+        return bytes([200]) + st(nid) + i(sid) + obj(attrs) + props
+
+    sv = bytes([224, 53]) + pk(2) + struct.pack(">2d", 1920.0, 1925.0)        # an IntervalSet
+    body = (bytes([46]) + struct.pack(">f", 0.5)
+            + bytes([205]) + cls("java.lang.String") * 3 + cls("java.lang.Double") + bytes([212]) + pk(8)
+            + b"".join(pk(ord(c)) for c in "INTERVAL") + b"\2"
+            + bytes([206, 211]) + b"\2\2\2\2" + bytes([213]) + i(1) + i(1)
+            + bytes([202]) + i(2) + bytes([58]) + pk(2) + struct.pack(">2h", 0, 1) + obj([b"\0", st("friend")])
+            + bytes([58]) + pk(0)
+            + table("org.gephi.graph.api.Node", [col("id", "Id", 0, "java.lang.String"),
+                                                 col("label", "Label", 1, "java.lang.String"),
+                                                 col("timeset", "Interval", 2, "org.gephi.graph.api.types.IntervalSet"),
+                                                 col("degree", "Degree", 3, "java.lang.Integer")])
+            + table("org.gephi.graph.api.Edge", [col("id", "Id", 0, "java.lang.String"),
+                                                 col("weight", "Weight", 3, "java.lang.Double")])
+            + bytes([222, 219]) + cls("org.gephi.graph.api.Node") + b"\5" + bytes([53, 0, 63, 0, 63, 0, 63, 0])
+            + bytes([219]) + cls("org.gephi.graph.api.Edge") + b"\5" + bytes([53, 0, 63, 0, 63, 0, 63, 0])
+            + bytes([207]) + i(2) + i(1) + bytes([218]) + b"\5" + bytes([221]) + st("DOUBLE")
+            + bytes([227]) + st("UTC") + i(3)
+            + node("a", 0, [st("a"), st("Alice"), sv, i(4)], 10.0, 20.0, -65536)       # opaque red
+            + node("b", 1, [st("b"), b"\0", b"\0", b"\7"], -10.0, 5.0, -16776961)     # opaque blue
+            + bytes([201]) + st("e1") + i(0) + i(1) + i(1) + bytes([49]) + b"\2"
+            + obj([st("e1"), b"\0", b"\0", bytes([52]) + struct.pack(">d", 2.5)]) + b"\0")
+    path = tmp_path / "p.gephi"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("Project_xml", "<projectFile/>")
+        z.writestr("Workspace_1_graphstore_bytes", body)
+    return path
+
+
+def test_a_gephi_project_opens_with_its_columns_looks_and_time(tmp_path):
+    s = _s()
+    assert s.run(f"makeFromFile({str(_gephi(tmp_path))!r})")
+    g = s.graph
+    a, b = (next(n for n in g._nodes_list() if n._name == k) for k in "ab")
+    assert (a.label, b.label, a.Degree, b.Degree) == ("Alice", "b", 4, 2)
+    assert (a.color, b.color, a.size) == ("255,0,0", "0,0,255", 12.0)
+    assert a.x + a.width / 2 == 10 and a.y + a.height / 2 == -20          # Gephi's y points up
+    assert g.ranges[a] == [(1920.0, 1925.0)] and b not in g.ranges
+    (e,) = g._edges_list() if hasattr(g, "_edges_list") else list(g.edges)
+    assert (e.weight, e.relation, e.directed) == (2.5, "friend", True)
+
+
+def test_a_damaged_gephi_project_says_so(tmp_path):
+    s = _s()
+    (tmp_path / "bad.gephi").write_bytes(b"not a zip")
+    assert not s.run(f"makeFromGephi({str(tmp_path / 'bad.gephi')!r})")
+    assert "not a zip" in str(s.rec.of("error")[-1])
+
+
+def test_a_gephi_project_with_several_workspaces_reads_the_open_one(tmp_path, capsys):
+    import zipfile
+    from guess.gephi import read_gephi
+    from guess.model import Graph
+    body = zipfile.ZipFile(_gephi(tmp_path)).read("Workspace_1_graphstore_bytes")
+    p = tmp_path / "two.gephi"
+    with zipfile.ZipFile(p, "w") as z:
+        for k, status in ((1, "closed"), (2, "open")):
+            z.writestr(f"Workspace_{k}_xml", f'<workspace name="Ws {k}" id="{k}" status="{status}"></workspace>')
+            z.writestr(f"Workspace_{k}_graphstore_bytes", body)
+    assert read_gephi(Graph(), p.read_bytes()) == (2, 1)
+    assert "reading 'Ws 2'" in capsys.readouterr().out
+
+
+def test_compressed_graph_files_open(tmp_path):
+    import bz2
+    import gzip
+    import lzma
+    import zipfile
+    gml = b"graph [ node [ id 1 label \"a\" ] node [ id 2 label \"b\" ] edge [ source 1 target 2 ] ]\n"
+    edges = b"Source,Target\na,b\nb,c\n"
+    (tmp_path / "g.gml.gz").write_bytes(gzip.compress(gml))
+    (tmp_path / "g.gml.bz2").write_bytes(bz2.compress(gml))
+    (tmp_path / "e.csv.xz").write_bytes(lzma.compress(edges))
+    with zipfile.ZipFile(tmp_path / "one.zip", "w") as z:
+        z.writestr("data/e.csv", edges)
+        z.writestr("__MACOSX/data/._e.csv", b"junk")
+        z.writestr("README.md", b"about")
+    with zipfile.ZipFile(tmp_path / "two.zip", "w") as z:
+        z.writestr("e.csv", edges)
+        z.writestr("g.gml", gml)
+    s = _s()
+    for name, n in (("g.gml.gz", 2), ("g.gml.bz2", 2), ("e.csv.xz", 3), ("one.zip", 3)):
+        assert s.run(f"makeFromFile({str(tmp_path / name)!r})"), name
+        assert len(s.graph._nodes) == n, name
+    two = str(tmp_path / "two.zip")
+    assert not s.run(f"makeFromFile({two!r})")
+    assert "makeFromFile('two.zip', 'g.gml')" in str(s.rec.of("error")[-1])
+    assert s.run(f"makeFromFile({two!r}, 'g.gml')") and len(s.graph._nodes) == 2
+    assert [label for label, _ in uses(s, two)] == ["e.csv", "g.gml"]
+    assert uses(s, two)[1][1] == f'makeFromFile("{two}", "g.gml")'
+    (tmp_path / "bad.gz").write_bytes(b"not gzip")
+    assert not s.run(f"makeFromFile({str(tmp_path / 'bad.gz')!r})")
+    assert "isn't a valid .gz file" in str(s.rec.of("error")[-1])

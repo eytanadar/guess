@@ -194,6 +194,8 @@ class Session:
         from . import assistant, attacks, best, clustercompare, communication, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, walks, tuliplayouts, hierlayouts, graphtests, tulipmetrics, tulipimports, streaming, webexport, choices, clusterview
         assistant.install(self)
         cyformats.install(self)
+        from . import moreexports
+        moreexports.install(self)
         bioformats.install(self)
         motiflayout.install(self)
         htmlexport.install(self)

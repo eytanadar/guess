@@ -37,6 +37,13 @@ def _pajek_values(text):
 
 def uses(session, path):
     """[[label, code], ...] for the file at path (see the module docstring)."""
+    if path.lower().endswith(".zip"):                     # several graph files inside: pick one
+        from .connectors import zip_graphs
+        inside = zip_graphs(path)
+        q = repr(path).replace("'", '"')
+        return [[m, f"makeFromFile({q}, {m!r})".replace("'", '"')] for m in inside] if len(inside) > 1 else []
+    if path.lower().endswith((".gz", ".bz2", ".xz")):
+        return []
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read(262144)
     ext = os.path.splitext(path)[1].lower()

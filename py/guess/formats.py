@@ -851,8 +851,11 @@ def read_vna(graph, text):
             raise GuessError("VNA *Tie data needs from and to columns")
         if "weight" not in graph.edge_schema:
             graph.addEdgeField("weight", DOUBLE, 1.0)
-        fields = add_fields(graph.addEdgeField, graph.edge_schema, head[2:], rows and [r[2:] for r in rows], set())
+        fields = add_fields(graph.addEdgeField, graph.edge_schema, head[2:], rows and [r[2:] for r in rows], {"weight"})
         nums = [k for k, (_n, t) in fields.items() if t in (INT, DOUBLE)]
+        wk = next((k for k, h in enumerate(low[2:]) if h == "weight"), None)   # a weight column: the weight
+        if wk is not None:
+            nums = [wk]
         for r in rows:
             if len(r) < 2:
                 continue
@@ -984,6 +987,11 @@ def read_tlp(graph, text):
         view = {"viewLabel": "label", "viewLayout": "pos", "viewColor": "color", "viewSize": "size"}.get(pname)
         if view is None and pname.startswith("view"):
             continue                                  # Tulip's other drawing settings (shape, font, ...)
+        if pname == "weight" and ptype in ("double", "int", "metric"):
+            for k, i, v in vals:
+                if k == "edge" and i in edges:
+                    edges[i].weight = float(v)
+            continue
         if view is None:
             ftype = types.get(ptype, STRING)
             name = _ident(pname)
