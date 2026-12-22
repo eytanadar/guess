@@ -3097,7 +3097,7 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 $("#label-outlines").addEventListener("click", () => term.submit(`labelOutlines(${$("#label-outlines").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
-// The Best menu's items (data-best="bestLayout"): Python lists the candidates in groups
+// The "Choose the best …" items (data-best="bestLayout"): Python lists the candidates in groups
 // (py/guess/best.py menu_choices); the command's own defaults come ticked, and ticking exactly those runs it plainly.
 document.querySelectorAll<HTMLElement>("[data-best]").forEach((b) => b.addEventListener("click", async () => {
   const cmd = b.dataset.best!;
@@ -3152,7 +3152,7 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 $("#open-settings").addEventListener("click", () => void openSettings());
-// Edit → Install Extension…: the file is shown (its commands and code) with a link that installs it
+// Edit → Extensions → Install an extension…: the file is shown (its commands and code) with a link that installs it
 const EXT_KEY = "guess.extensions";
 $("#install-ext").addEventListener("click", () => {
   const input = Object.assign(document.createElement("input"), { type: "file", accept: ".gy,.py" });
@@ -3181,7 +3181,7 @@ async function deleteSelection() {
   }
 }
 $("#delete-sel").addEventListener("click", () => void deleteSelection());
-// Edit → Clear selection, like Esc: selecting is not recorded, so neither is clearing
+// Edit → Select → Clear selection, like Esc: selecting is not recorded, so neither is clearing
 function clearSelection() {
   renderer.setSelection([]);
   syncSelection([]);

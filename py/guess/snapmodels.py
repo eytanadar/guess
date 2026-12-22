@@ -522,8 +522,8 @@ def install(session):
         for a, b in zip(edges_s.tolist(), edges_d.tolist()):
             gr.addEdge(nodes[a], nodes[b], directed)
         session.scene()
-        if layout and 0 < n <= 3000:
-            session.ns["frLayout"]()
+        if layout and n > 0:
+            session.lay_out_generated(n)
         print(f"generated {label}: {n} nodes, {len(edges_s)} edges")
 
     def _check_levels(n1, k):

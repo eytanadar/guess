@@ -311,8 +311,8 @@ def install(session):
         for v, x in zip(nodes, values):
             f.set(v, float(x) if floats else int(x))
         session.scene()
-        if layout and 0 < n <= 3000:
-            session.ns["frLayout"]()
+        if layout and n > 0:
+            session.lay_out_generated(n)
         loops = sum(1 for a, b in edges if a == b)
         pairs = {}
         for a, b in edges:
@@ -405,8 +405,8 @@ def install(session):
             for name, (_t, vals) in edge_fields.items():
                 efs[name].set(e, vals[k])
         session.scene()
-        if layout and 0 < n <= 3000:
-            session.ns["frLayout"]()
+        if layout and n > 0:
+            session.lay_out_generated(n)
         print(f"generated {label}: {n} nodes, {len(edges)} edges")
 
     def makePriceModel(n, c=3, a=1.0, seed=0, layout=True):

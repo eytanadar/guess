@@ -620,6 +620,14 @@ class Session:
 
     AUTO_LAYOUT_MAX = 1000    # nodes: frLayout takes about 0.3 s natively at this size
 
+    def lay_out_generated(self, n):
+        """A generator's new graph: frLayout up to 3000 nodes; bigger, a random layout pulled
+        toward neighbors (randomLayout(smooth=3), quick at any size) instead of a scatter."""
+        if n <= 3000:
+            self.ns["frLayout"]()
+        else:
+            self.ns["randomLayout"](smooth=3)
+
     def _lay_out_new_graph(self):
         """A console cell loaded or generated a graph without coordinates: lay it out if it's
         small, else offer to (a link that runs the layout)."""
@@ -633,7 +641,9 @@ class Session:
                 self._run("frLayout()", False, "<auto layout>")
                 self.say("the new graph had no positions: laid out with frLayout()")
             else:
-                self.say("the new graph has no positions: ", run_link("lay it out", "fcoseLayout()"),
+                self._run("randomLayout(smooth=3)", False, "<auto layout>")
+                self.say("the new graph had no positions: placed at random, pulled toward neighbors; ",
+                         run_link("lay it out", "fcoseLayout()"),
                          " (fCoSE, fast on large graphs), or pick one from the Layout menu")
         finally:
             sys.stdout = old

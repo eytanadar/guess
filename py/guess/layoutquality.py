@@ -20,7 +20,7 @@ METRICS = {"crossings": False, "crossingAngle": True, "overlaps": False, "nodeEd
 # style (orthogonality) or context (how far from the drawing you had): measured, only scored when weighted
 UNSCORED = {"edgeOrthogonality", "displacement"}
 COUNTS = {"crossings", "overlaps", "nodeEdgeOverlaps", "labelClutter"}
-# every layout worth comparing, by family, for the Best menu's Layout… (DEFAULT_LAYOUTS ticked)
+# every layout worth comparing, by family, for Layout → Choose the best layout… (DEFAULT_LAYOUTS ticked)
 LAYOUT_FAMILIES = [
     ("Force", ["forceAtlas2Layout()", "forceAtlas2Layout(linLog=true)", "frLayout()", "gemLayout()", "springLayout()",
                "physicsLayout()", "fcoseLayout()", "colaLayout()", "dhLayout()", "fdpLayout()", "isomLayout()",

@@ -335,7 +335,7 @@ class ExtensionList(list):
     def __guess_segment__(self):
         from .outformats import _table, run_link
         if not self:
-            return "no extensions installed: installExtension(\"file.gy\"), or Edit → Install Extension…"
+            return "no extensions installed: installExtension(\"file.gy\"), or Edit → Extensions → Install an extension…"
         rows = []
         for e in self:
             state = "on" if e.loaded else ("failed" if e.error else "off")

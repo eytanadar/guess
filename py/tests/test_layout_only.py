@@ -50,3 +50,45 @@ def test_one_undo_step_and_bad_arguments():
     assert s.run("undo()") and {n._id: (n.x, n.y) for n in s.graph.nodes} == before
     assert not s.run("layoutOnly(dept == 'dept1', center)")
     assert not s.run("layoutOnly([v1])")
+
+
+def test_random_layout_smooth_shortens_edges_and_stays_in_its_box():
+    import numpy as np
+    s = _s()
+    lens = {}
+    for k in (0, 3):
+        assert s.run(f"randomLayout(500, 500, smooth={k})"), s.rec.of("error")
+        g = s.graph
+        lens[k] = np.median([_edge(e) for e in g.edges])
+        assert all(-1 <= n.x <= 500 and -1 <= n.y <= 500 for n in g.nodes)
+    assert lens[3] < lens[0] / 2
+    s.run("v1.fixed = true\nv1.x, v1.y = 7, 9")
+    assert s.run("randomLayout(smooth=2)") and (s.graph._nodes["v1"].x, s.graph._nodes["v1"].y) == (7, 9)
+
+
+def test_big_generated_graphs_are_pulled_toward_neighbors_not_scattered():
+    from guess.model import scatter_position
+    from guess.session import Session
+    from tests.test_gython import Recorder
+    s = Session(Recorder())
+    assert s.run("makeRMat(5000, 15000, seed=1)"), s.rec if hasattr(s, "rec") else None
+    g = s.graph
+
+    def rel():      # median edge, as a share of the drawing's diagonal
+        xs, ys = [n.x for n in g.nodes], [n.y for n in g.nodes]
+        return _med([_edge(e) for e in g.edges]) / math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+    smoothed = rel()
+    for n in g.nodes:
+        n.x, n.y = scatter_position(n._name)
+    assert smoothed < rel() / 3
+
+
+def test_a_big_new_graph_in_the_console_is_smoothed_and_offers_a_layout():
+    from guess.session import Session
+    from tests.test_gython import Recorder
+    r = Recorder()
+    s = Session(r)
+    s.current_cell = 1
+    assert s.run("makeSimpleRandom(2000, 4000)")
+    said = " ".join(str(m) for m in r.msgs)
+    assert "pulled toward neighbors" in said and "fcoseLayout()" in said

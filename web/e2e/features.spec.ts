@@ -1399,10 +1399,10 @@ test("density map and label font", async ({ page }) => {
   await run(page, "densityMap(degree, heat=false, levels=[0.5])\nlabelFont('Georgia, serif', weight='bold')\ng.nodes[0].labelvisible = true");
   await expect.poll(async () => (await d()).heat).toBe(false);
   expect((await d()).lines).toBe(1);
+  // labels draw with a font installed from the label style (renderer.ts installLabelFonts)
   await expect.poll(() => page.evaluate(() => {
-    const r = (window as any).__guess.renderer;
-    const t = [...r.labelPool.values()][0];
-    return t ? `${t.style.fontFamily}|${t.style.fontWeight}` : "";
+    const f = (window as any).__guess.renderer.labelFont;
+    return `${f.family}|${f.weight}`;
   })).toBe("Georgia, serif|bold");
   await page.screenshot({ path: test.info().outputPath("density-lines-font.png") });
   const svg = await page.evaluate(() => (window as any).__guess.renderer.exportSVG());

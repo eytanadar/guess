@@ -130,8 +130,8 @@ def install(session):
             for k, vals in edge_fields.items():
                 efs[k].set(e, int(vals[j]))
         session.scene()
-        if layout and xy is None and len(names) <= 3000:
-            session.ns["frLayout"]()
+        if layout and xy is None and names:
+            session.lay_out_generated(len(names))
         print(f"generated {label}: {len(names)} nodes, {len(edges)} edges")
 
     def whole(name, **vals):

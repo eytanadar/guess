@@ -33,11 +33,12 @@ def test_scripts_and_placed_graphs_are_left_alone(tmp_path):
     assert "laid out with" not in repr(out)
 
 
-def test_a_large_graph_gets_a_link_instead(tmp_path):
+def test_a_large_graph_gets_a_quick_placement_and_a_link(tmp_path):
     s, out, f = _session(tmp_path, n_edges=Session.AUTO_LAYOUT_MAX + 10)
     s.current_cell = 1
     assert s.run(f"makeFromCSV({str(f)!r})")
-    assert unplaced(s.graph)
+    assert not unplaced(s.graph)                  # randomLayout(smooth=3): quick at any size
+    assert "pulled toward neighbors" in repr(out)
     assert "'r': 'fcoseLayout()'" in repr(out)
 
 
@@ -51,5 +52,5 @@ def test_generators_that_dont_place_their_nodes_get_the_same():
     out.clear()
     s.current_cell = 2
     assert s.run("makeSimpleRandom(1500, 3000)")
-    assert unplaced(s.graph)
+    assert not unplaced(s.graph)
     assert "'r': 'fcoseLayout()'" in repr(out)

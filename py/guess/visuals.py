@@ -1047,7 +1047,7 @@ def install(session):
         and edge fields to edges'; a kind you don't mention keeps its fields.
         hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
         field both have, such as color); hoverFields() goes back to labels
-        only. View → Hover fields… picks them from a list."""
+        only. View → Labels and tooltips → Hover fields… picks them from a list."""
         from .model import EDGE, NODE, as_field
         g = session.graph
         new = {}
@@ -1393,7 +1393,7 @@ def install(session):
         display's; labels and legends take colors that suit it.
             figure("fig1.pdf", width=8.5, units="cm", legends="right")
             figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
-        File → Export figure… sets all of this in a dialog."""
+        File → Export → Figure… sets all of this in a dialog."""
         name = os.path.basename(str(filename))
         fmt = FIGURE_FORMATS.get(os.path.splitext(name)[1].lower().lstrip("."))
         if fmt is None:

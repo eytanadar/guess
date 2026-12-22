@@ -233,8 +233,8 @@ def install(session):
         for a, b in edges:
             eb.set(gr.addEdge(nodes[a], nodes[b], bool(directed)), a)
         session.scene()
-        if layout and n <= 3000:
-            session.ns["frLayout"]()
+        if layout and n > 0:
+            session.lay_out_generated(n)
         print(f"generated makeForestFire: {n} nodes, {len(edges)} edges")
 
     # ---- sampling ----------------------------------------------------------------

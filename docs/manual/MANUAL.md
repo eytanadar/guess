@@ -424,9 +424,13 @@ a new graph or sets for `readSets`. Likewise, a matrix over its nodes could
 be a new graph or `readMatrix`, and a list of its node names a new graph or
 `readNames`. A file without
 node positions is laid out with `frLayout()` as it opens, when it has up to
-1,000 nodes; a larger one gets a *lay it out* link (`fcoseLayout()`) after the
+1,000 nodes; a larger one is placed at random and pulled toward its
+neighbors (`randomLayout(smooth=3)`, quick at any size, edges much shorter
+than a plain scatter), with a *lay it out* link (`fcoseLayout()`) after the
 "loaded" line. Random-graph generators that don't place their nodes
-(`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. This happens
+(`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. The other
+generators (`makeRMat`, `makeLFR`, `makePriceModel`, ...) run `frLayout()` up
+to 3,000 nodes and `randomLayout(smooth=3)` above that, in scripts too. This happens
 only for commands run in the console: scripts and explainers get the nodes
 where the file or generator left them.
 
@@ -1158,8 +1162,8 @@ Graphviz) runs to its end before either notices.
 
 The spring layouts (`forceAtlas2Layout`, `frLayout`, `springLayout`,
 `weightedSpringLayout`, `physicsLayout`) can also keep running while you
-work, as in Gephi: add `continuous=true`, or tick *Layout → Run continuously
-(ForceAtlas2)*. The console stays free. A node you drag stays under the
+work, as in Gephi: add `continuous=true`, or tick *Layout → Run ForceAtlas2
+continuously*. The console stays free. A node you drag stays under the
 pointer, held in place while the rest of the layout moves around it, until
 you let go; change the graph and the layout carries on from there. `stopLayout()`, Esc (on the graph) or
 starting another layout stops it. Continuous running isn't recorded for undo.
@@ -1194,7 +1198,7 @@ stopLayout()
 | `circleLayout()` | a circle; `circleLayout(dept)` makes one circle per group |
 | `hiveLayout(axis, position)` | a hive plot (below) |
 | `scatterLayout(x, y)` | a scatter plot of two fields |
-| `randomLayout()` | random positions |
+| `randomLayout()`, `randomLayout(smooth=3)` | random positions; smooth= then pulls each node toward its neighbors a few times (quick, much shorter edges) |
 | `drlLayout()`, `lglLayout()`, `umapLayout()` | for large graphs (igraph, section 7.9): DrL (tens of thousands of nodes, clusters well apart), LGL (grown from a root), UMAP (tight islands) |
 | `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |

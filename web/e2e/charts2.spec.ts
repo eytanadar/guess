@@ -318,7 +318,7 @@ test("exports take legends= : beside the graph, never over it, or inside its cor
   expect(errors).toEqual([]);
 });
 
-test("figure() sizes the whole graph for print; Print… and File → Export figure… use it", async ({ page }) => {
+test("figure() sizes the whole graph for print; Print… and File → Export → Figure… use it", async ({ page }) => {
   const errors = await boot(page);
   await run(page, "colorize(dept)\nlegendFor(dept)");
   const S = process.env.SHOT;

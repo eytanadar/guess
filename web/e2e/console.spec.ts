@@ -416,7 +416,7 @@ test("completion finds a word inside names: layout lists every layout", async ({
   await page.keyboard.press("Tab");
   await expect(list).toContainText("frLayout");
   await expect(list).toContainText("radialLayout");
-  await expect(list.locator("li").first()).toHaveText(/^layoutSta/);       // names starting with it come first
+  await expect(list.locator("li").first()).toHaveText(/^layout(Only|Sta)/);   // names starting with it come first
   await page.keyboard.press("Escape");
   // typed letter by letter: the list from "la" is asked again at "lay", so the layouts come in
   await page.keyboard.press("ControlOrMeta+a");

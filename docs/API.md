@@ -5797,11 +5797,14 @@ radialLayout(node, edges) restricts the tree to the given edges.
 Directed edges are followed outwards; direction="in" follows them
 backwards (everything that leads to node), "both" ignores direction.
 
-### `randomLayout(width=None, height=None)`
+### `randomLayout(width=None, height=None, smooth=0)`
 
 randomLayout() places nodes at random in a square sized for the graph
 (side about 8 x node size x sqrt(nodes): 10 nodes of size 10, 253);
-randomLayout(width, height) uses a width x height area.
+randomLayout(width, height) uses a width x height area. smooth=3 then
+moves each node halfway to its neighbors' average, 3 times: still quick
+on huge graphs (about 50 ms more for 50,000 nodes), with edges about 6
+times shorter. More rounds shorten them further but pile leaves onto hubs.
 
 ### `rescaleLayout(*d)`
 
@@ -6219,7 +6222,7 @@ their text size in points (8 when a size is given). background="white",
 display's; labels and legends take colors that suit it.
     figure("fig1.pdf", width=8.5, units="cm", legends="right")
     figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
-File → Export figure… sets all of this in a dialog.
+File → Export → Figure… sets all of this in a dialog.
 
 ### `fisheyeLens(on=True, distortion=None, radius=None, mode=None, sizes=None, focus=None)`
 
@@ -6285,7 +6288,7 @@ Waiting a moment shows every field. Node fields go to nodes' tooltips
 and edge fields to edges'; a kind you don't mention keeps its fields.
 hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
 field both have, such as color); hoverFields() goes back to labels
-only. View → Hover fields… picks them from a list.
+only. View → Labels and tooltips → Hover fields… picks them from a list.
 
 ### `hoverStyle(color=None, width=None, dim=None, neighbors=None)`
 

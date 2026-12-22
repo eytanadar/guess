@@ -139,8 +139,8 @@ def install(session):
             for name, (_t, vals) in edge_fields.items():
                 efs[name].set(e, vals[k])
         session.scene()
-        if layout and 0 < n <= 3000:
-            session.ns["frLayout"]()
+        if layout and n > 0:
+            session.lay_out_generated(n)
         print(f"generated {label}: {n} nodes, {len(edges)} edges")
 
     @cmd
