@@ -330,16 +330,7 @@ def install(session):
         network, which stays as it is (side="bottom": in a row under it)."""
         I, ig, size, rows = census(size, trials, seed, directed, "showMotifs")
         if panel:
-            from .clusterview import emit_tiles
-
-            def tint(z):
-                # blue (rarer than chance) - gray - red (commoner), as the grid's colorize
-                if z is None:
-                    return 0x6495ED
-                t = max(-1.0, min(1.0, z / 3))
-                end = (220, 40, 40) if t > 0 else (40, 80, 220)
-                r, gg, b = (round(220 + (c - 220) * abs(t)) for c in end)
-                return (r << 16) | (gg << 8) | b
+            from .clusterview import emit_tiles, z_color as tint
             tiles = []
             for row in rows:
                 P = ig.Graph.Isoclass(size, row["motif"], directed=I.directed)

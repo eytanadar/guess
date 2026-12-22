@@ -748,14 +748,32 @@ export class Dock {
           c.setAttribute("class", "tile-ghost");
           svg.append(c);
         }
+        const arcs = new Set<string>();
+        for (let k = 0; k < tile.edges.length; k += 2) arcs.add(`${tile.edges[k]},${tile.edges[k + 1]}`);
         for (let k = 0; k < tile.edges.length; k += 2) {
           const a = tile.edges[k], b = tile.edges[k + 1];
+          let x1 = px(a), y1 = py(a), x2 = px(b), y2 = py(b);
+          const cls = addedE.has(k / 2) ? "tile-edge new" : "tile-edge";
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          if (tile.directed && len > 0) {
+            // an arrowhead at the target; a mutual pair as two lines side by side
+            const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+            const off = arcs.has(`${b},${a}`) ? 2 : 0;
+            x1 += -uy * off; y1 += ux * off; x2 += -uy * off; y2 += ux * off;
+            const tx = x2 - ux * (r(b) + 0.5), ty = y2 - uy * (r(b) + 0.5), h = 4.5, w = 2;
+            x2 = tx - ux * h; y2 = ty - uy * h;
+            const head = document.createElementNS(SVG, "polygon");
+            head.setAttribute("points", [[tx, ty], [x2 - uy * w, y2 + ux * w], [x2 + uy * w, y2 - ux * w]]
+              .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
+            head.setAttribute("class", `${cls} tile-arrow`);
+            svg.append(head);
+          }
           const line = document.createElementNS(SVG, "line");
-          line.setAttribute("x1", px(a).toFixed(1));
-          line.setAttribute("y1", py(a).toFixed(1));
-          line.setAttribute("x2", px(b).toFixed(1));
-          line.setAttribute("y2", py(b).toFixed(1));
-          line.setAttribute("class", addedE.has(k / 2) ? "tile-edge new" : "tile-edge");
+          line.setAttribute("x1", x1.toFixed(1));
+          line.setAttribute("y1", y1.toFixed(1));
+          line.setAttribute("x2", x2.toFixed(1));
+          line.setAttribute("y2", y2.toFixed(1));
+          line.setAttribute("class", cls);
           svg.append(line);
         }
         for (let k = 0; k < n; k++) {
@@ -798,7 +816,7 @@ export class Dock {
         fig.addEventListener("click", () => this.host.run?.(code));
       } else if (tile.ids.length) {
         marks.push({ el: pic, keys: new Set(tile.ids.map(([k, id]) => k + id)) });
-        const lines = tile.caption ? [tile.caption] : [];
+        const lines = tile.tip ?? (tile.caption ? [tile.caption] : []);
         fig.addEventListener("mouseenter", (ev) => this.host.hover(tile.ids as Item[], tile.label, lines, ev));
         fig.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
         fig.addEventListener("click", (ev) => this.host.click(tile.ids as Item[], ev, tile.q));
@@ -806,7 +824,10 @@ export class Dock {
           ev.preventDefault();
           this.host.context(tile.ids as Item[], ev, tile.q, tile.label);
         });
-      } else fig.classList.add("static");
+      } else {
+        fig.classList.add("static");
+        fig.title = [tile.label, ...(tile.tip ?? (tile.caption ? [tile.caption] : []))].join("\n");
+      }
       grid.append(fig);
     }
     body.replaceChildren(grid);

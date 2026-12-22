@@ -5,7 +5,7 @@ graph uses arrowheads, curved edges, polygon shapes, pies or many labels, those 
 back to Pixi `Graphics`, which tessellates each one on the CPU every redraw, and frame times
 climb. This plan moves those elements onto the GPU path that already exists for plain ones.
 
-**Status (2026-12-21): steps 0–4 and 6 built; step 5 (SDF labels) not needed (see the end).** See "What was
+**Status (2026-12-22): all steps built; step 5 (SDF labels) as a hybrid (see the end).** See "What was
 built" at the end. Companion plans: [GPU_LAYOUT_PLAN.md](GPU_LAYOUT_PLAN.md) (layouts on the GPU)
 and [WEBGPU_PLAN.md](WEBGPU_PLAN.md) (WebGPU instead of WebGL).
 
@@ -161,8 +161,10 @@ development Mac:
 
 What's left:
 
-- **SDF labels (step 5)**: not needed for speed any more; labels now cost about what nodes
-  do. It would still make text sharper when zoomed far in.
+- **SDF labels (step 5)**: built as a hybrid (`web/src/sdffont.ts`, `sharpLabels()` in
+  renderer.ts). Bitmap labels as before; zoomed in past 1.3x of the font's size, the on-screen
+  labels switch to an SDF copy of the same font (made on the fly, no build-time atlas) and stay
+  sharp. Off-screen labels aren't drawn while zoomed in, so panning stays fast.
 - **The 50k pan floor** (~50 ms) is the GPU filling 150k long edges of a random layout
   (tapered directed edges are fat at the source); real layouts have far shorter edges.
 - "Turn on" times at 50k (1–2 s for dashes, pies, labels) are the Python side and the

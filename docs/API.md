@@ -4892,12 +4892,29 @@ transitivity(directed=true): the share of two-step paths i -> j -> k
 (i and k different) with a direct i -> k as well; undirected edges
 count both ways (cyclicity() is the share closed by k -> i).
 
-### `triadCensus(show=True)`
+### `triadCensus(show=True, method='batagelj', panel=False, side='right', trials=0, null='degree', seed=0)`
 
 triadCensus() counts the 16 kinds of directed triads (Holland and
 Leinhardt): how often three nodes form a cycle, a transitive triple, a
 star and so on. Undirected edges count as mutual. Prints the types that
-occur and returns {type: count}.
+occur and returns {type: count}. method="batagelj" (default) is Batagelj
+and Mrvar's algorithm (2001) in numpy: fast on large sparse graphs, slower
+only when some nodes have very many neighbors; method="networkx" counts
+with networkx's version of the same algorithm (a check). panel=true also
+draws the 16 types in a gallery panel beside the network (side="bottom":
+in a row under it), each with its count; clicking one selects the nodes
+in triads of that type (003, 012 and 102 have none to select).
+trials=20 compares each count with that many random graphs: z = (count -
+random mean) / random sd, red in the panel when far commoner than chance,
+blue when far rarer. null="degree" (default) keeps every node's in- and
+out-degree (arc swaps, as motifCensus), so hubs alone don't make out- and
+in-stars stand out; but it breaks mutual pairs, so in a graph with many
+of them every type with one looks common. null="man" keeps the numbers
+of mutual, one-way and empty pairs instead (U|MAN), but not degrees. With
+trials, returns {type: {"count", "random", "sd", "z"}}. In a graph with no
+directed edges only 003, 102 (one edge), 201 (open triad) and 300
+(triangle) can occur: just those are shown and returned, edges are drawn
+without arrows, and null="degree" swaps undirected edges.
 
 ## Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows
 

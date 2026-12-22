@@ -47,6 +47,154 @@ def _undirected(graph, prefer=None):
     return G
 
 
+TRIAD_TYPES = ("003", "012", "102", "021D", "021U", "021C", "111D", "111U",
+               "030T", "030C", "201", "120D", "120U", "120C", "210", "300")
+UNDIRECTED_TRIADS = ("003", "102", "201", "300")     # all an undirected graph can have
+UNDIRECTED_MEANING = {"102": "one edge", "201": "open triad", "300": "triangle"}
+# Batagelj & Mrvar (2001), Table 1: Tricode(v, u, w) -> triad type (1-based, as TRIAD_TYPES)
+_TRICODE_TYPE = np.array([
+    1, 2, 2, 3, 2, 4, 6, 8, 2, 6, 5, 7, 3, 8, 7, 11,
+    2, 6, 4, 8, 5, 9, 9, 13, 6, 10, 9, 14, 7, 14, 12, 15,
+    2, 5, 6, 7, 6, 9, 10, 14, 4, 9, 9, 12, 8, 13, 14, 15,
+    3, 7, 8, 11, 7, 12, 14, 15, 8, 14, 13, 15, 11, 15, 15, 16]) - 1
+
+
+def triad_census(graph, members=False, chunk=4_000_000):
+    """The directed triad census of Batagelj & Mrvar, "A subquadratic triad census algorithm
+    for large sparse networks with small maximum degree" (Social Networks 23, 2001), with numpy:
+    each pair of tied nodes counts as 012/102 against every node tied to neither; each connected
+    triad is found once from a pair of a node's neighbors (a triangle only from its lowest
+    node) and typed by its Tricode; 003 is what is left of n choose 3. Undirected edges count
+    both ways; self-loops and repeated edges don't count. Returns ({type: count}, and with
+    members=True {type: set of node indices} for the connected types)."""
+    n, A = _arcs(graph)
+    return census_of_arcs(n, A, members, chunk)
+
+
+def _arcs(graph):
+    """(n, the graph's arcs as an (m, 2) int64 array of node indices, sorted, no self-loops or
+    repeats); an undirected edge is two arcs."""
+    nodes = graph._nodes_list()
+    idx = {v: i for i, v in enumerate(nodes)}
+    arcs = set()
+    for e in graph._edges_list():
+        a, b = idx[e._n1], idx[e._n2]
+        if a != b:
+            arcs.add((a, b))
+            if not e._directed:
+                arcs.add((b, a))
+    return len(nodes), np.array(sorted(arcs), dtype=np.int64).reshape(-1, 2)
+
+
+def rewired_arcs(n, A, rng, rounds=20, undirected=False):
+    """A random graph with every node's in- and out-degree kept: rounds of arc swaps
+    (a->b, c->d becomes a->d, c->b), half the arcs paired up at random each round, a swap
+    skipped if it would make a self-loop or an arc already there (about 10 tries per arc,
+    as motifCensus's rewiring). Mutual pairs aren't kept. undirected=True: A holds each
+    edge once and degrees are kept (edges are turned at random before each round, so
+    a-b, c-d can become a-d, c-b or a-c, b-d)."""
+    A = A.copy()
+    m = len(A)
+
+    def key(x, y):
+        return np.minimum(x, y) * n + np.maximum(x, y) if undirected else x * n + y
+    for _ in range(rounds if m >= 2 else 0):
+        if undirected:
+            flip = rng.random(m) < 0.5
+            A[flip] = A[flip, ::-1]
+        keys = np.sort(key(A[:, 0], A[:, 1]))
+        perm = rng.permutation(m)
+        i, j = perm[0:m - 1:2], perm[1::2]
+        k1, k2 = key(A[i, 0], A[j, 1]), key(A[j, 0], A[i, 1])
+        ok = (A[i, 0] != A[j, 1]) & (A[j, 0] != A[i, 1]) & ~np.isin(k1, keys) & ~np.isin(k2, keys)
+        new, cnt = np.unique(np.concatenate([k1[ok], k2[ok]]), return_counts=True)
+        ok &= ~np.isin(k1, new[cnt > 1]) & ~np.isin(k2, new[cnt > 1])     # two swaps making one arc
+        i, j = i[ok], j[ok]
+        A[i, 1], A[j, 1] = A[j, 1].copy(), A[i, 1].copy()
+    return A[np.argsort(key(A[:, 0], A[:, 1]))]
+
+
+def man_arcs(n, A, rng):
+    """A random graph with the same numbers of mutual, one-way (and so empty) pairs as A (the
+    U|MAN null of Holland & Leinhardt): the pairs at random, each one-way pair a random way."""
+    keys = A[:, 0] * n + A[:, 1]
+    mutual = np.isin(A[:, 1] * n + A[:, 0], keys)
+    M, one = int(mutual.sum()) // 2, int((~mutual).sum())
+    pairs = np.zeros(0, np.int64)
+    while len(pairs) < M + one:
+        a, b = rng.integers(0, n, 2 * (M + one) + 16), rng.integers(0, n, 2 * (M + one) + 16)
+        k = np.concatenate([pairs, (np.minimum(a, b) * n + np.maximum(a, b))[a != b]])
+        u, first = np.unique(k, return_index=True)
+        pairs = u[np.argsort(first)]                     # distinct, in the order drawn
+    pairs = pairs[:M + one]
+    lo, hi = pairs // n, pairs % n
+    flip = rng.random(one) < 0.5
+    src = np.concatenate([lo[:M], hi[:M], np.where(flip, hi[M:], lo[M:])])
+    dst = np.concatenate([hi[:M], lo[:M], np.where(flip, lo[M:], hi[M:])])
+    B = np.stack([src, dst], 1).astype(np.int64)
+    return B[np.argsort(B[:, 0] * n + B[:, 1])]
+
+
+def census_of_arcs(n, A, members=False, chunk=4_000_000):
+    """triad_census on n nodes and the arcs A (as _arcs gives them, sorted and unique)."""
+    census = dict.fromkeys(TRIAD_TYPES, 0)
+    found = {t: set() for t in TRIAD_TYPES} if members else None
+    arc_keys = A[:, 0] * n + A[:, 1]                     # sorted: membership by searchsorted
+
+    def link(x, y):
+        k = x * n + y
+        pos = np.searchsorted(arc_keys, k)
+        return (pos < len(arc_keys)) & (arc_keys[np.minimum(pos, len(arc_keys) - 1)] == k)
+
+    # undirected neighbor lists (CSR, sorted within each row)
+    lo, hi = np.minimum(A[:, 0], A[:, 1]), np.maximum(A[:, 0], A[:, 1])
+    pairs = np.unique(lo * n + hi) if len(A) else np.zeros(0, np.int64)
+    pa, pb = pairs // n, pairs % n
+    src = np.concatenate([pa, pb]); dst = np.concatenate([pb, pa])
+    order = np.lexsort((dst, src))
+    src, dst = src[order], dst[order]
+    deg = np.bincount(src, minlength=n)
+    start = np.concatenate([[0], np.cumsum(deg)])
+    common = np.zeros(len(pairs), np.int64)               # shared neighbors of each tied pair
+
+    # wedges: center c with neighbors a < b, centers in chunks of about `chunk` wedges
+    later = deg[src] - 1 - (np.arange(len(src)) - start[src])   # neighbors after this one in its row
+    cum = np.cumsum(later)
+    p0 = 0
+    while p0 < len(src):
+        p1 = int(np.searchsorted(cum, (cum[p0 - 1] if p0 else 0) + chunk, side="right"))
+        p1 = max(p1, p0 + 1)
+        cnt = later[p0:p1]
+        tot = int(cnt.sum())
+        if tot:
+            first = np.repeat(np.arange(p0, p1), cnt)
+            off = np.arange(tot) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+            c, a, b = src[first], dst[first], dst[first + 1 + off]
+            closed = link(a, b) | link(b, a)
+            if closed.any():                              # the pair (a, b) shares neighbor c
+                np.add.at(common, np.searchsorted(pairs, a[closed] * n + b[closed]), 1)
+            keep = ~closed | (c < a)                       # a triangle counts once, from its lowest node
+            c, a, b = c[keep], a[keep], b[keep]
+            code = (link(c, a) + 2 * link(a, c) + 4 * link(c, b) + 8 * link(b, c)
+                    + 16 * link(a, b) + 32 * link(b, a))
+            kinds = _TRICODE_TYPE[code]
+            for t, k in zip(*np.unique(kinds, return_counts=True)):
+                census[TRIAD_TYPES[t]] += int(k)
+                if members:
+                    m = kinds == t
+                    found[TRIAD_TYPES[t]].update(np.unique(np.concatenate([c[m], a[m], b[m]])).tolist())
+        p0 = p1
+
+    # dyadic triads: each tied pair with every node tied to neither
+    if len(pairs):
+        others = n - 2 - (deg[pa] - 1 + deg[pb] - 1 - common)
+        mutual = link(pa, pb) & link(pb, pa)
+        census["102"] = int(others[mutual].sum())
+        census["012"] = int(others[~mutual].sum())
+    census["003"] = n * (n - 1) * (n - 2) // 6 - sum(census.values())   # Python ints: no overflow
+    return (census, found) if members else census
+
+
 def _directed(graph, only_directed=False):
     """A simple DiGraph: directed edges one way, undirected edges both ways
     (unless only_directed). `edges` on each arc lists the GUESS edges."""
@@ -521,39 +669,115 @@ def install(session):
     }
 
     @cmd
-    def triadCensus(show=True):
+    def triadCensus(show=True, method="batagelj", panel=False, side="right", trials=0, null="degree", seed=0):
         """triadCensus() counts the 16 kinds of directed triads (Holland and
         Leinhardt): how often three nodes form a cycle, a transitive triple, a
         star and so on. Undirected edges count as mutual. Prints the types that
-        occur and returns {type: count}."""
-        nx = _nx()
-        G = _directed(g())
-        census = nx.triadic_census(G)
+        occur and returns {type: count}. method="batagelj" (default) is Batagelj
+        and Mrvar's algorithm (2001) in numpy: fast on large sparse graphs, slower
+        only when some nodes have very many neighbors; method="networkx" counts
+        with networkx's version of the same algorithm (a check). panel=true also
+        draws the 16 types in a gallery panel beside the network (side="bottom":
+        in a row under it), each with its count; clicking one selects the nodes
+        in triads of that type (003, 012 and 102 have none to select).
+        trials=20 compares each count with that many random graphs: z = (count -
+        random mean) / random sd, red in the panel when far commoner than chance,
+        blue when far rarer. null="degree" (default) keeps every node's in- and
+        out-degree (arc swaps, as motifCensus), so hubs alone don't make out- and
+        in-stars stand out; but it breaks mutual pairs, so in a graph with many
+        of them every type with one looks common. null="man" keeps the numbers
+        of mutual, one-way and empty pairs instead (U|MAN), but not degrees. With
+        trials, returns {type: {"count", "random", "sd", "z"}}. In a graph with no
+        directed edges only 003, 102 (one edge), 201 (open triad) and 300
+        (triangle) can occur: just those are shown and returned, edges are drawn
+        without arrows, and null="degree" swaps undirected edges."""
+        method, null = str(method).lower(), str(null).lower()
+        if method not in ("batagelj", "networkx"):
+            raise GuessError('triadCensus: method should be "batagelj" or "networkx"')
+        if null not in ("degree", "man"):
+            raise GuessError('triadCensus: null should be "degree" (keep degrees) or "man" (keep mutual/one-way pair counts)')
+        trials = int(trials)
+        if trials < 0 or trials == 1:
+            raise GuessError("triadCensus: trials should be 0 (no comparison) or at least 2")
+        # undirected: every edge is a mutual pair, so only 4 types can occur
+        undirected = not any(e._directed for e in g()._edges_list())
+        kinds = UNDIRECTED_TRIADS if undirected else TRIAD_TYPES
+        meaning = {**TRIADS, **UNDIRECTED_MEANING} if undirected else TRIADS
+        if method == "networkx":
+            census, members = dict(_nx().triadic_census(_directed(g()))), {}
+        else:
+            census, members = triad_census(g(), members=True) if show or panel else (triad_census(g()), {})
+        stats = {}
+        if trials:
+            n, A = _arcs(g())
+            rng = np.random.default_rng(seed)
+            if null == "man":
+                def make():
+                    return man_arcs(n, A, rng)
+            elif undirected:
+                def make():
+                    B = rewired_arcs(n, A[A[:, 0] < A[:, 1]], rng, undirected=True)
+                    B = np.concatenate([B, B[:, ::-1]])
+                    return B[np.argsort(B[:, 0] * n + B[:, 1])]
+            else:
+                def make():
+                    return rewired_arcs(n, A, rng)
+            runs = [census_of_arcs(n, make()) for _ in range(trials)]
+            for k in kinds:
+                vals = np.array([r[k] for r in runs], float)
+                mean, sd = float(vals.mean()), float(vals.std())
+                stats[k] = {"count": census[k], "random": mean, "sd": sd,
+                            "z": (census[k] - mean) / sd if sd > 0 else None}
+
+        def zs(k):
+            z = stats[k]["z"] if stats else None
+            return "" if z is None else f"{z:+.1f}"
         if show:
-            # triads with two or more tied pairs, found through pairs of neighbors, so pointing
-            # at a count shows its nodes (the one-tie types involve nearly everyone: not linked)
-            members = defaultdict(set)
-            U = G.to_undirected(as_view=True)
-            seen, budget = set(), 200_000
-            for v in U:
-                nb = list(U[v])
-                for i in range(len(nb)):
-                    for j in range(i + 1, len(nb)):
-                        tri = frozenset((v, nb[i], nb[j]))
-                        if len(tri) < 3 or tri in seen:          # a self-loop's "neighbor" is the node itself
-                            continue
-                        seen.add(tri)
-                        H = nx.DiGraph(G.subgraph(tri))
-                        H.remove_edges_from([(x, x) for x in tri])   # self-loops aren't part of a triad
-                        members[nx.triad_type(H)].update(tri)
-                if len(seen) > budget:
-                    members.clear()                    # too many to list: counts only
-                    break
-            session.say_table(["type", "count", "meaning"],
-                              [[k, (str(v), sorted(members[k], key=lambda n: n._id)) if members.get(k) else v, TRIADS[k]]
-                               for k, v in census.items() if v and k != "003"]
-                              + [["003", census["003"], TRIADS["003"]]], ann="triad census")
-        return dict(census)
+            # pointing at a count of a connected type shows its nodes (the one-tie types involve
+            # nearly everyone: not linked)
+            nodes = g()._nodes_list()
+            head = ["type", "count"] + (["random", "z"] if stats else []) + ["meaning"]
+
+            def row(k, v):
+                cell = (str(v), [nodes[i] for i in sorted(members[k])]) if members.get(k) else v
+                extra = [f"{stats[k]['random']:,.1f}", zs(k)] if stats else []
+                return [k, cell] + extra + [meaning[k]]
+            session.say_table(head, [row(k, census[k]) for k in kinds if (census[k] or stats) and k != "003"]
+                              + [row("003", census["003"])],
+                              ann="triad census" + (f" against {trials} random graphs ({'same degrees' if null == 'degree' else 'U|MAN'})" if stats else ""))
+        if panel:
+            from .clusterview import emit_tiles, z_color
+            if method == "networkx":
+                members = triad_census(g(), members=True)[1]
+            nodes = g()._nodes_list()
+            pts = [(0.0, -1.0), (0.87, 0.5), (-0.87, 0.5)]      # v on top, u right, w left
+            tiles = []
+            for kind in kinds:
+                code = int(np.flatnonzero(_TRICODE_TYPE == TRIAD_TYPES.index(kind))[0])   # one Tricode of it
+                bits = [(0, 1), (1, 0), (0, 2), (2, 0), (1, 2), (2, 1)]   # Tricode's bit order
+                if stats:
+                    color = z_color(stats[kind]["z"]) if stats[kind]["z"] is not None else 0xB0B0B0
+                else:
+                    color = 0x4E79A7 if census[kind] and kind != "003" else 0xB0B0B0
+                c = census[kind]
+                short = f"{c:,}" if c < 100_000 else f"{c / 1e6:.1f}M" if c < 1e9 else f"{c:.2g}"
+                tip = [f"{c:,} {meaning[kind]}"]
+                if stats:
+                    st = stats[kind]
+                    tip.append(f"random graphs: {st['random']:,.1f} ± {st['sd']:,.1f}"
+                               + (f", z {zs(kind)}" if zs(kind) else ", no z (no spread)"))
+                tiles.append({"label": kind, "tip": tip,
+                              "caption": short + (f"  z {zs(kind)}" if zs(kind) else f"  {meaning[kind]}"),
+                              "nodes": [c for x, y in pts for c in (x, y, 1.0, color)],
+                              # undirected: each tied pair once, as a plain line
+                              "edges": [c for k, (a, b) in enumerate(bits)
+                                        if code >> k & 1 and not (undirected and a > b) for c in (a, b)],
+                              "directed": not undirected,
+                              "ids": [["n", nodes[i]._id] for i in sorted(members.get(kind, ()))]})
+            emit_tiles(session, "triads", f"triad census ({len(nodes):,} nodes)", tiles, side=side)
+        if undirected:
+            census = {k: census[k] for k in kinds}
+        return stats or census
 
     @cmd
     def percolation(order="random", bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None):

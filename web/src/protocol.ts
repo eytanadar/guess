@@ -240,6 +240,8 @@ export interface TilesMsg {
   canLive?: boolean; live?: boolean;
   tiles: { label: string; caption?: string; nodes: number[]; edges: number[]; directed?: boolean;
            ids: ["n" | "e", number][]; q?: string;
+           /** lines shown on hover, instead of the caption (which may be cut off) */
+           tip?: string[];
            /** the live node behind each drawn node: pointing at one picks it out everywhere */
            nids?: number[];
            /** code to run when the tile is clicked (a film strip frame: morph to it) */

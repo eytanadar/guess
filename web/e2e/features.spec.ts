@@ -2392,6 +2392,33 @@ test("cluster viewer: a tile per cluster, linked to the graph, live", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("triadCensus(panel=true): the 16 triad types in a gallery; clicking one selects its nodes", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "makeSimpleDirectedRandom(30, 80)\ntriadCensus(False, panel=true)");
+  const panel = page.locator(".panel", { hasText: "triad census" });
+  await expect(panel.locator(".tile")).toHaveCount(16);
+  // directed tiles draw arrowheads; 102's mutual pair is two arcs, one each way
+  await expect(panel.locator(".tile", { hasText: "102" }).locator(".tile-arrow")).toHaveCount(2);
+  await expect(panel.locator(".tile", { hasText: "003" }).locator(".tile-arrow")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("triads.png") });
+  await panel.locator(".tile", { hasText: "021C" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.selection.size)).toBeGreaterThan(2);
+  // trials: each tile captioned with its z-score against random graphs
+  await run(page, "triadCensus(False, panel=true, trials=5)");
+  await expect(panel.locator(".tile", { hasText: "021C" })).toContainText(/z [+-]\d/);
+  // the full figures on hover: a tooltip on tiles without nodes (003), the hover card on the others
+  await expect(panel.locator(".tile", { hasText: "003" })).toHaveAttribute("title", /random graphs: .* ± /);
+  await panel.locator(".tile", { hasText: "021C" }).hover();
+  await expect(page.locator("#tip")).toContainText("random graphs");
+  // an undirected graph: only empty, one edge, open triad and triangle, drawn without arrows
+  await run(page, "makeSample('karate')\ntriadCensus(False, panel=true)");
+  await expect(panel.locator(".tile")).toHaveCount(4);
+  await expect(panel.locator(".tile-arrow")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("triads-undirected.png") });
+  await page.screenshot({ path: test.info().outputPath("triads-z.png") });
+  expect(errors).toEqual([]);
+});
+
 test("hover lines join console text to the graph, both ways, when turned on", async ({ page }) => {
   const errors = await boot(page);
   await run(page, "sortBy(degree)[-5:]");

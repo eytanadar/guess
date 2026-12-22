@@ -14,6 +14,17 @@ from .model import NODE, Field, GuessError, group_by
 SIDES = ("right", "bottom")
 
 
+def z_color(z):
+    """A z-score as a color: blue (rarer than chance) - gray - red (commoner), saturating at |z| = 3;
+    no z (nothing to compare with) is cornflower blue."""
+    if z is None:
+        return 0x6495ED
+    t = max(-1.0, min(1.0, z / 3))
+    end = (220, 40, 40) if t > 0 else (40, 80, 220)
+    r, g, b = (round(220 + (c - 220) * abs(t)) for c in end)
+    return (r << 16) | (g << 8) | b
+
+
 def emit_tiles(session, key, title, tiles, columns=None, live=False, images=False, side="right", shared=False):
     """Show tiles in a gallery panel (one per key). Sent as a chart, so one made by a
     chart command (clusterGallery) can be live. shared=true draws every tile at one

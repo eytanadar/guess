@@ -2158,7 +2158,15 @@ Whole-graph measures are commands: `density()` (linked ordered pairs over
 n(n−1) when edges are directed), `diameter()`,
 `averagePathLength()`, `averageClustering()`, `transitivity()`,
 `assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges),
-`triadCensus()`, and `graphStats()` for a summary. `distance(v1, v2)` is the distance between two nodes on the screen.
+`triadCensus()` (the 16 directed triad types, counted with Batagelj and
+Mrvar's 2001 algorithm: about a second for 100,000 nodes;
+`triadCensus(method="networkx")` counts with networkx instead, as a check;
+`triadCensus(panel=true)` draws the 16 types in a gallery, and clicking one
+selects its nodes; `trials=20` adds each type's z-score against random graphs
+that keep every node's degrees, or with `null="man"` the numbers of mutual and
+one-way pairs; in a graph with no directed edges it counts just the four
+undirected types: empty, one edge, open triad and triangle),
+and `graphStats()` for a summary. `distance(v1, v2)` is the distance between two nodes on the screen.
 
 A few more commands measure and store:
 

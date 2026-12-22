@@ -1189,6 +1189,7 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 .tile:hover, .tile:has(.tile-svg.linked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tile-svg { width: 100%; height: auto; display: block; }
 .tile-edge { stroke: var(--muted); stroke-opacity: 0.55; stroke-width: 0.7; }
+.tile-arrow { fill: var(--muted); fill-opacity: 0.8; stroke: none; }
 .tile figcaption { display: flex; justify-content: space-between; gap: 4px; font-size: 10.5px; line-height: 1.3; }
 .tile figcaption b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile figcaption span { color: var(--muted); white-space: nowrap; }
