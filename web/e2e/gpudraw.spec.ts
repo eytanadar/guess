@@ -1,7 +1,7 @@
 // The GPU triangle and dash layers (fastdraw.ts Tris) draw what Pixi Graphics drew:
 // the same scene is drawn both ways and compared pixel by pixel.
 import { expect, test, type Page } from "@playwright/test";
-import { boot, lastError, run } from "./helpers";
+import { boot, lastError, nodePoint, run } from "./helpers";
 
 const SCENE = `
 g.clear()
@@ -92,4 +92,30 @@ test("the GPU draws styled edges, polygon nodes and pies as Graphics did", async
     // antialiasing and dash ends differ a little; a shape drawn in the wrong place would differ a lot
     expect(result.off / result.drawn).toBeLessThan(0.03);
   }
+});
+
+test("labels switch to sharp (SDF) glyphs zoomed in, drawing only those on screen, and back", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "g.nodes.labelvisible = true\ncenter()");
+  const state = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const ts = [...r.labelPool.values()] as any[];
+    return { sharp: r.sharp, sdf: ts.filter((t) => t.style.fontFamily.endsWith("-sdf")).length,
+             drawn: ts.filter((t) => t.visible && t.renderable).length, all: ts.length };
+  });
+  let s = await state();
+  expect(s.sharp).toBe(false);
+  expect(s.sdf).toBe(0);
+  const [x, y] = await nodePoint(page, "v100");
+  for (let i = 0; i < 9; i++) { await page.mouse.move(x + 6, y); await page.mouse.wheel(0, -300); await page.waitForTimeout(60); }
+  await expect.poll(async () => (await state()).sharp).toBe(true);
+  s = await state();
+  expect(s.sdf).toBe(s.all);
+  expect(s.drawn).toBeGreaterThan(0);
+  expect(s.drawn).toBeLessThan(s.all / 4);
+  await run(page, "center()");
+  await expect.poll(async () => (await state()).sharp).toBe(false);
+  s = await state();
+  expect(s.sdf).toBe(0);
+  expect(errors).toEqual([]);
 });

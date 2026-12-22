@@ -1,5 +1,6 @@
 // Graph renderer on PixiJS. Holds only visual state; the model lives in the worker.
-import { Application, BitmapFont, BitmapText, Container, Graphics, RendererType, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
+import { makeSdf } from "./sdffont";
+import { Application, BitmapFont, BitmapText, Cache, Container, Graphics, RendererType, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
 import { CURVE_FLOATS, EDGE_FLOATS, NODE_FLOATS, PIE_FLOATS, PIE_SLICES, Tris, curveLayer, edgeLayer, fastShape, nodeLayer, pieLayer, putColor } from "./fastdraw";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
 import type { Columns, DrawingRec, EdgeRec, GlyphMark, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
@@ -114,16 +115,28 @@ const DEFAULT_FONT = "Helvetica, Arial, sans-serif";
 const LABEL_STYLE = { fontFamily: DEFAULT_FONT, fontSize: 40, fill: 0xffffff, fontWeight: "normal" as TextStyleFontWeight };
 const LABEL_SCALE = 0.25;
 const THEME_BG = { light: 0xffffff, dark: 0x18181a };
-// the same glyphs with a thick stroke, drawn underneath in the background color; installed
-// once by name (a stroked style passed directly would make Pixi build a font per label)
+// Node and edge labels draw with fonts installed by name from LABEL_STYLE. The halo is the
+// same glyphs with a thick stroke, drawn underneath in the background color (installed by
+// name too: a stroked style passed directly would make Pixi build a font per label). Zoomed in
+// past where the glyph bitmaps would blur, labels switch to the same fonts as signed distance
+// fields (sdffont.ts), sharp at any size; those draw one label at a time, so only then, and
+// only the labels on screen (see sharpLabels).
+const LABEL_FONT = { fontFamily: "guess-label", fontSize: 40 };
 const HALO_STYLE = { fontFamily: "guess-label-halo", fontSize: 40 };
-function installHaloFont() {
-  BitmapFont.install({
-    name: "guess-label-halo",
-    style: { ...LABEL_STYLE, stroke: { color: 0xffffff, width: 12, join: "round" } },
-    chars: " ",
-    dynamicFill: true,
-  });
+const SDF_RADIUS = 6;
+/** on-screen pixels per glyph-bitmap pixel above which labels switch to SDF */
+const SHARP_AT = 1.3;
+let sdfLabels = false;
+function installLabelFonts() {
+  for (const [name, style] of [["guess-label", { ...LABEL_STYLE }],
+    ["guess-label-halo", { ...LABEL_STYLE, stroke: { color: 0xffffff, width: 12, join: "round" as const } }]] as const) {
+    for (const sdf of sdfLabels ? [false, true] : [false]) {
+      const id = sdf ? `${name}-sdf` : name;
+      BitmapFont.uninstall(id);
+      BitmapFont.install({ name: id, style, chars: " ", dynamicFill: true, padding: SDF_RADIUS + 2 });
+      if (sdf) makeSdf(Cache.get<BitmapFont>(`${id}-bitmap`), SDF_RADIUS);
+    }
+  }
 }
 const DIM_EDGE = 0.08, DIM_NODE = 0.15;
 /** edge labels are a little smaller than node labels */
@@ -531,7 +544,9 @@ export class Renderer {
     });
     this.host.appendChild(this.app.canvas);
     this.fast = this.app.renderer.type === RendererType.WEBGL;     // the shaders are GLSL only
-    installHaloFont();
+    sdfLabels = this.fast;                                          // the canvas renderer has no SDF shader
+    installLabelFonts();
+    if (sdfLabels) this.sdfPipe();
     // the host also changes size when the console divider is dragged, not just with the window
     new ResizeObserver(() => {
       this.app.queueResize();
@@ -1913,6 +1928,7 @@ export class Renderer {
     } else if (this.labelCull && Math.abs(this.scale / (this.cullScale || 1) - 1) > 0.03) this.cullLabels();
     if (this.needsRender || this.app.renderer.width !== this.lastSize[0] || this.app.renderer.height !== this.lastSize[1]) {
       const px = 1 / (this.scale * this.app.renderer.resolution);
+      if (sdfLabels) this.sharpLabels();
       this.fastNodes.setPixel(px);
       this.fastPies.setPixel(px);
       this.fastEdges.setPixel(px);
@@ -1926,6 +1942,60 @@ export class Renderer {
   }
 
   private lastSize = [0, 0];
+
+  // ---- SDF labels: how sharp the outline is drawn --------------------------
+  // Pixi measures a label's scale within its render group, which leaves out the camera zoom,
+  // and only when the label changes; the shader then draws the outline as a blur. Here it's
+  // the scale on screen, set again whenever the zoom changes.
+  private sdfScale = 0;
+  private sharp = false;
+  private sharpView = "";
+  private sdfSharpness: (t: BitmapText) => void = () => {};
+  /** Zoomed in past SHARP_AT, labels use the SDF fonts and only those on screen are drawn;
+   *  zoomed out, the (batched) bitmap fonts again. Run before each render. */
+  private sharpLabels() {
+    const res = this.app.renderer.resolution;
+    const sharp = this.scale * LABEL_SCALE * res > SHARP_AT;
+    if (sharp !== this.sharp) {
+      this.sharp = sharp;
+      for (const [map, base] of [[this.labelPool, LABEL_FONT.fontFamily], [this.haloPool, HALO_STYLE.fontFamily]] as const) {
+        for (const t of map.values()) {
+          t.style.fontFamily = sharp ? `${base}-sdf` : base;
+          if (!sharp) t.renderable = true;
+        }
+      }
+      this.sdfScale = 0;
+      this.sharpView = "";
+    }
+    if (!sharp) return;
+    const view = `${this.world.x}|${this.world.y}|${this.scale}|${this.labelPool.size}`;
+    if (view !== this.sharpView) {
+      // the labels on screen (with a margin): the rest aren't drawn
+      this.sharpView = view;
+      const w = this.app.renderer.width / res, h = this.app.renderer.height / res, m = 100;
+      for (const map of [this.labelPool, this.haloPool]) {
+        for (const t of map.values()) {
+          const b = t.getBounds();
+          t.renderable = b.maxX > -m && b.minX < w + m && b.maxY > -m && b.minY < h + m;
+        }
+      }
+    }
+    if (this.sdfScale !== this.scale) {
+      this.sdfScale = this.scale;
+      for (const map of [this.labelPool, this.haloPool]) for (const t of map.values()) if (t.visible && t.renderable) this.sdfSharpness(t);
+    }
+  }
+  private sdfPipe() {
+    const pipe = (this.app.renderer.renderPipes as unknown as Record<string, unknown>).bitmapText as {
+      _getGpuBitmapText(t: BitmapText): { context: { customShader?: { resources: { localUniforms: { uniforms: { uDistance: number } } } } } };
+      _updateDistanceField(t: BitmapText): void;
+    };
+    this.sdfSharpness = (t) => {
+      const shader = pipe._getGpuBitmapText(t).context.customShader;
+      if (shader) shader.resources.localUniforms.uniforms.uDistance = this.scale * Math.abs(t.scale.x) * this.app.renderer.resolution * 2 * SDF_RADIUS;
+    };
+    pipe._updateDistanceField = this.sdfSharpness;
+  }
 
   /** Land/borders fill and line colors for the map: given, or from the theme. */
   private mapColors(): [number, number] {
@@ -1971,8 +2041,7 @@ export class Renderer {
       if (this.fontWanted !== want) return;      // a later labelFont() won
       LABEL_STYLE.fontFamily = family;
       LABEL_STYLE.fontWeight = weight as TextStyleFontWeight;
-      BitmapFont.uninstall("guess-label-halo");
-      installHaloFont();
+      installLabelFonts();
       for (const map of [this.labelPool, this.haloPool]) {
         for (const t of map.values()) t.destroy();
         map.clear();
@@ -2962,7 +3031,7 @@ export class Renderer {
   private measure(text: string): [number, number] {
     let m = this.measureCache.get(text);
     if (m) return m;
-    if (!this.probe) this.probe = new BitmapText({ text: "", style: LABEL_STYLE });
+    if (!this.probe) this.probe = new BitmapText({ text: "", style: LABEL_FONT });
     this.probe.text = text;
     const b = this.probe.getLocalBounds();
     m = [b.width, b.height || LABEL_STYLE.fontSize * 1.15];
@@ -3329,10 +3398,12 @@ export class Renderer {
       return t;
     };
     this.placements = this.layoutLabels();
+    this.sharpView = "";            // labels moved or came: which are on screen, how sharp (sharpLabels)
+    this.sdfScale = 0;
     for (const p of this.placements) {
       used.add(p.key);
       this.labelPriority.set(p.key, p.priority);
-      const t = pool(this.labelPool, this.labels, LABEL_STYLE, p.key, p.text);
+      const t = pool(this.labelPool, this.labels, this.sharp ? { ...LABEL_FONT, fontFamily: `${LABEL_FONT.fontFamily}-sdf` } : LABEL_FONT, p.key, p.text);
       const align = p.text.includes("\n") ? "center" : "left";
       if (t.style.align !== align) t.style.align = align;
       t.scale.set(p.scale);
@@ -3342,7 +3413,7 @@ export class Renderer {
       t.rotation = p.rot;
       t.alpha = this.labelFade(p.key);
       if ((this.labelOutline || p.haloAlways) && p.halo) {
-        const h = pool(this.haloPool, this.halos, HALO_STYLE, p.key, p.text);
+        const h = pool(this.haloPool, this.halos, this.sharp ? { ...HALO_STYLE, fontFamily: `${HALO_STYLE.fontFamily}-sdf` } : HALO_STYLE, p.key, p.text);
         if (h.style.align !== align) h.style.align = align;
         h.scale.set(p.scale);
         h.tint = bg;
